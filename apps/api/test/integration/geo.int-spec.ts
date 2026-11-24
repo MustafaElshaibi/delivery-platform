@@ -137,6 +137,8 @@ describe('Geography: cities and service areas (real API + PostGIS)', () => {
 
     for (const [body, code] of [
       [{ timezone: 'Mars/Olympus' }, 'INVALID_TIMEZONE'],
+      // Intl accepts any letter case; PostgreSQL's zone list does not. Must be a 400, not a 500.
+      [{ timezone: 'asia/aden' }, 'INVALID_TIMEZONE'],
       [{ code: 'Bad Code' }, 'INVALID_CITY'],
     ] as const) {
       const res = await http()

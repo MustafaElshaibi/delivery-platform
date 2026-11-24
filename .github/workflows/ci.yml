@@ -26,10 +26,13 @@ jobs:
         env:
           POSTGRES_USER: dp
           POSTGRES_PASSWORD: ci-only-password
-          POSTGRES_DB: delivery_test
+          # Not delivery_test: the image's init script installs PostGIS into public of
+          # POSTGRES_DB, and the geo_core migration needs it in the `extensions` schema
+          # (ADR-0010). delivery_test is created empty in "Provision the test database".
+          POSTGRES_DB: postgres
         ports: ['5432:5432']
         options: >-
-          --health-cmd "pg_isready -U dp -d delivery_test"
+          --health-cmd "pg_isready -U dp -d postgres"
           --health-interval 5s --health-timeout 5s --health-retries 20
       redis:
         image: redis:8.10.3-trixie
@@ -81,13 +84,14 @@ jobs:
       - name: Unit tests
         run: pnpm test:unit
 
-      - name: Provision the restricted runtime role
+      - name: Provision the test database and the restricted runtime role
         env:
           PGPASSWORD: ci-only-password
         run: |
-          psql -h 127.0.0.1 -U dp -d delivery_test -v ON_ERROR_STOP=1 -c "
-            CREATE ROLE app_runtime NOLOGIN;
-            CREATE ROLE dp_app LOGIN PASSWORD 'ci-only-app-password' IN ROLE app_runtime;"
+          psql -h 127.0.0.1 -U dp -d postgres -v ON_ERROR_STOP=1 \
+            -c "CREATE DATABASE delivery_test OWNER dp" \
+            -c "CREATE ROLE app_runtime NOLOGIN" \
+            -c "CREATE ROLE dp_app LOGIN PASSWORD 'ci-only-app-password' IN ROLE app_runtime"
 
       - name: Apply migrations to the test database
         run: pnpm --filter @dp/api exec prisma migrate deploy

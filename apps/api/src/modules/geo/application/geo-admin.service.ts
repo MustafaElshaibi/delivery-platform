@@ -120,6 +120,7 @@ export class GeoAdminService {
     };
     try {
       return await this.prisma.$transaction(async (tx) => {
+        await assertKnownTimezone(tx, data.timezone);
         const city = await tx.city.create({ data });
         await this.record(tx, actor, ctx, 'geo.city_created', 'city', city.id, {
           code: city.code,
@@ -155,6 +156,7 @@ export class GeoAdminService {
     return this.prisma.$transaction(async (tx) => {
       const existing = await tx.city.findUnique({ where: { id: cityId } });
       if (!existing) throw cityNotFound();
+      if (data.timezone !== undefined) await assertKnownTimezone(tx, data.timezone);
       const city = await tx.city.update({ where: { id: cityId }, data });
       await this.record(tx, actor, ctx, 'geo.city_updated', 'city', cityId, {
         changed: Object.keys(data),
@@ -313,5 +315,20 @@ async function assertValidGeometry(tx: TransactionClient, json: string): Promise
       'The service-area boundary is not a valid shape.',
       [{ field: 'boundary', issue: result?.reason ?? 'invalid geometry' }],
     );
+  }
+}
+
+/**
+ * PostgreSQL's zone list is the source of truth (the table trigger checks the same list).
+ * Intl accepts names case-insensitively and Node's ICU data can differ from the server's tzdata,
+ * so without this a name that passes `validateTimezone` could still fail as a 500.
+ */
+async function assertKnownTimezone(tx: TransactionClient, timezone: string): Promise<void> {
+  const rows = await tx.$queryRaw<{ ok: number }[]>`
+    SELECT 1 AS ok FROM pg_timezone_names WHERE name = ${timezone} LIMIT 1`;
+  if (rows.length === 0) {
+    throw new DomainError('INVALID_INPUT', 'INVALID_TIMEZONE', 'Time zone is not valid.', [
+      { field: 'timezone', issue: 'must be an IANA time zone such as Asia/Aden (exact case)' },
+    ]);
   }
 }
