@@ -6,7 +6,7 @@ A task is `DONE` only when its acceptance criteria are verified; evidence must n
 
 ## Progress summary
 
-_Last updated: 2026-11-25 (session 5). Counts are computed from the rows below. Implemented: platform foundation, identity & access API, customer addresses, first admin-web slice; Phases 3–8 not started._
+_Last updated: 2026-11-25 (session 6). Counts are computed from the rows below. Implemented: platform foundation, identity & access API, customer addresses, admin-web (sign-in/MFA, users, staff, password reset); Phases 3–8 not started._
 
 | Phase | Total | Done | In review | In progress | Blocked | Todo |
 |---|---|---|---|---|---|---|
@@ -19,9 +19,9 @@ _Last updated: 2026-11-25 (session 5). Counts are computed from the rows below. 
 | P6 Dispatch & delivery | 12 | 0 | 0 | 0 | 11 | 1 |
 | P7 Notifications | 6 | 0 | 0 | 0 | 6 | 0 |
 | P8 Payments & settlements | 10 | 0 | 0 | 0 | 10 | 0 |
-| P9 Applications | 17 | 0 | 0 | 1 | 15 | 1 |
+| P9 Applications | 17 | 0 | 0 | 2 | 14 | 1 |
 | P10 Perf, security, pilot | 10 | 0 | 0 | 0 | 10 | 0 |
-| **Total** | **133** | **35** | **4** | **4** | **85** | **5** |
+| **Total** | **133** | **35** | **4** | **5** | **84** | **5** |
 
 `BLOCKED` in P2–P10 means "waiting on an upstream phase and/or an open decision"; the specific blocker is listed per task.
 
@@ -336,7 +336,7 @@ _Last updated: 2026-11-25 (session 5). Counts are computed from the rows below. 
 | T-MOBILE-007 | Courier background location | §16.3 | P1 | 006 | BLOCKED | Real-device test |
 | T-WEB-004 | Merchant catalog & inventory UI | §18.2 | P0 | T-WEB-001, Phase 3 | BLOCKED | Playwright CRUD |
 | T-WEB-005 | Merchant settlements view | §18.2 | P1 | Phase 8 | BLOCKED | Matches ledger |
-| T-WEB-006 | Admin merchants/stores/couriers/customers | §18.3 | P0 | T-WEB-003 | BLOCKED | Audited actions |
+| T-WEB-006 | Admin merchants/stores/couriers/customers | §18.3 | P0 | T-WEB-003 | IN_PROGRESS | Staff part DONE (session 6): /staff create (roles.platform.manage), role grant/revoke on user page, public reset-password page (first password for new staff); Playwright: create OPS_ADMIN → code via worker → set password → MFA enrolment → no Staff access, platform-role grant refused, courier grant OK. Remaining: merchants, stores, couriers, customers directory (needs list endpoints, Phase 3) |
 | T-WEB-007 | Admin dispatch & order intervention | §18.3 | P0 | Phase 6 | BLOCKED | Manual assign works |
 | T-WEB-008 | Admin finance (payments, cash, settlements) | §18.3 | P1 | Phase 8 | BLOCKED | Four-eyes if D-017b |
 | T-WEB-009 | Admin audit log & support tickets | §18.3 | P1 | T-SUPPORT-001 | BLOCKED | Read-only audit |

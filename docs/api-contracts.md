@@ -63,7 +63,7 @@ Legend: **Auth** column values are `public`, `C` (customer), `M` (merchant membe
 | POST | `/auth/password-reset/request` | public, auth rate limit | Always 202 `{requestId}` (no enumeration) |
 | POST | `/auth/password-reset/confirm` | public, auth rate limit | `{requestId, code, newPassword}`. 422 `VERIFICATION_FAILED`, 400 `WEAK_PASSWORD`. |
 | POST | `/auth/mfa/verify` | bearer (MFA pending) | `{code}` or `{recoveryCode}`. 422 `MFA_CODE_INVALID`. |
-| GET / PATCH | `/me` | bearer | Profile. PATCH updates `displayName`. |
+| GET / PATCH | `/me` | bearer | Profile, including `permissions` (effective permissions computed by the server, for UI only). PATCH updates `displayName`. |
 | GET | `/me/sessions` | bearer | Own active sessions |
 | DELETE | `/me/sessions/:sessionId` | bearer | Own session only (another user's gives 404) |
 | POST | `/me/password` | bearer | Current password required; signs out other sessions |

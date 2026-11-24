@@ -4,6 +4,15 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-11-25, session 6)
+
+- **admin-web staff management:**
+  - `/staff` page to create platform staff accounts, shown only with `roles.platform.manage`;
+  - role grant and revoke on the user page;
+  - public `/reset-password` page, which is how new staff set their first password and also works as forgot-password.
+- **API:** `GET /me` and `PATCH /me` now also return `permissions`, the caller's effective permissions computed by the server, so clients never re-implement the role-to-permission mapping.
+- **Tests:** a second Playwright journey covering staff creation, password set via an emailed code delivered by the real worker, MFA enrolment, and least-privilege checks.
+
 ### Added (2026-11-25, session 5)
 
 - **Customer addresses (T-USER-001), new `customers` module:**

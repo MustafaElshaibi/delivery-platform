@@ -1,6 +1,6 @@
 # Progress
 
-_Last updated: 2026-11-25, end of session 5. Latest handover: [`docs/sessions/2026-11-25-session-05.md`](docs/sessions/2026-11-25-session-05.md)_
+_Last updated: 2026-11-25, end of session 6. Latest handover: [`docs/sessions/2026-11-25-session-06.md`](docs/sessions/2026-11-25-session-06.md)_
 
 ## Current phase
 
@@ -9,10 +9,10 @@ _Last updated: 2026-11-25, end of session 5. Latest handover: [`docs/sessions/20
 | 0 Requirements & contracts | 3 of 11 tasks done. Approvals recorded (D-001, 002, 003, 013, 014, 016, 017, 018). The state-machine and finance proposals (D-003a, D-005 to D-012) are waiting for you. |
 | 1 Foundation | 17 of 20 done. Still open: T-FOUND-012 (image size), T-FOUND-013 (CI has never run) and T-FOUND-018 (Dart client, Flutter not installed). |
 | **2 Identity & access** | **15 of 18 done.** The API is complete per D-002 and D-017. Customer addresses (T-USER-001) and browser sessions (T-AUTH-010) are done. |
-| 9 Applications | **First web slice is live:** `apps/admin-web`, with staff sign-in, mandatory MFA, overview, and user lookup with suspend/activate, all on the real API (T-WEB-003, T-AUTH-010). Flutter is still blocked by the missing SDK. |
+| 9 Applications | **admin-web on the real API:** staff sign-in, mandatory MFA, overview, user lookup with suspend/activate and role management, staff creation, and a public password-reset page (T-WEB-003, T-AUTH-010, staff part of T-WEB-006). Flutter is still blocked by the missing SDK. |
 | 3–8, 10 | Not started. Phase 3 needs D-004 (seed only) and D-022 (onboarding) for some tasks. |
 
-Counts are computed from [`TASKS.md`](TASKS.md): 133 tasks in total; 35 done, 4 in review, 4 in progress, 85 blocked and 5 todo.
+Counts are computed from [`TASKS.md`](TASKS.md): 133 tasks in total; 35 done, 4 in review, 5 in progress, 84 blocked and 5 todo.
 
 ## Implemented and verified
 
@@ -27,10 +27,11 @@ Counts are computed from [`TASKS.md`](TASKS.md): 133 tasks in total; 35 done, 4 
 | First-admin bootstrap CLI and secrets generator | Run against the dev DB: created, refused a second run, refused when the password is missing |
 | Rate limiting (Redis, fail-open) | 429 and `Retry-After` integration test |
 | Customer addresses: owner-only CRUD, soft delete, one default under concurrency, limit 20, pin and phone validation, snapshot contract for ordering | `addresses.int-spec.ts` (7 tests) |
+| admin-web staff management: create staff (permission-gated), grant/revoke roles, password reset with emailed code; `/me` returns server-computed permissions | Playwright journey 2: create OPS_ADMIN → code via the real worker → set password → MFA → least privilege; 3 runs green |
 | admin-web BFF: sealed HttpOnly SameSite=Strict session cookie, CSRF middleware, server-side token refresh with de-duplication; no tokens or secrets in the browser bundle | 6 Vitest unit tests; Playwright journey (real API and test DB) passed 3 times in a row; build output checked |
 | OpenAPI lint plus typed TypeScript client (`@dp/api-client`) | `pnpm openapi:lint` valid; client builds and contract check compiles |
 
-**Tests (2026-11-25):** API unit 30/30, e2e 13/13, integration 43/43; admin-web unit 6/6 and Playwright 1/1, all against real PostgreSQL and Redis.
+**Tests (2026-11-25):** API unit 30/30, e2e 13/13, integration 43/43; admin-web unit 6/6 and Playwright 2/2 (3 consecutive runs), all against real PostgreSQL and Redis.
 
 ## Issues found this session
 
@@ -73,8 +74,7 @@ Counts are computed from [`TASKS.md`](TASKS.md): 133 tasks in total; 35 done, 4 
 
 ## Next recommended tasks (no decision needed)
 
-1. Staff self-service password reset and staff creation in admin-web (both APIs exist).
-2. T-LEDGER-001 minimal double-entry ledger. The structure is approved and it has no business-rule dependency.
-3. Phase 3 groundwork that does not depend on D-022: the PostGIS extension and geo schema (T-GEO-001 without seed values), and the catalog data model.
-4. T-FOUND-012 image size.
-5. Push to a remote, with your authorization, so CI runs.
+1. T-LEDGER-001 minimal double-entry ledger. The structure is approved and it has no business-rule dependency.
+2. Phase 3 groundwork that does not depend on D-022: the PostGIS extension and geo schema (T-GEO-001 without seed values), and the catalog data model.
+3. T-FOUND-012 image size.
+4. Push to a remote, with your authorization, so CI runs.

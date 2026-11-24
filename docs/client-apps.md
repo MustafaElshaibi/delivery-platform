@@ -1,7 +1,7 @@
 # Client applications: web (merchant and admin) and mobile (customer and courier)
 
 > **Status:**
-> - `apps/admin-web` **[Implemented: first slice]**: login, mandatory MFA (enrolment and verification), overview, and user lookup with suspend/activate, all against the real API.
+> - `apps/admin-web` **[Implemented]**: login, mandatory MFA (enrolment and verification), password reset, overview, user lookup with suspend/activate and role management, and staff creation, all against the real API. Navigation shows features based on the permissions `GET /me` returns; the API enforces every action.
 > - `apps/merchant-web` **[Planned]**. It needs merchant memberships (T-AUTH-006, D-022).
 > - Flutter apps **[Blocked]**: the Flutter SDK is not installed (T-MOBILE-001).
 >
