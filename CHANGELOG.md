@@ -7,7 +7,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 ### Added (2026-11-25, session 8)
 
 - **Cities and service areas** (T-GEO-001, ADR-0010): PostGIS installed in an `extensions` schema; `cities` and `service_areas` tables (geography MultiPolygon with GiST index and validity CHECK).
-- **Admin API** (permission `geo.manage`, SUPER_ADMIN only for now, every change audited): `GET/POST /admin/geo/cities`, `PATCH /admin/geo/cities/:cityId`, `GET/POST /admin/geo/cities/:cityId/service-areas`, `PATCH /admin/geo/service-areas/:areaId`. Boundaries are GeoJSON Polygon or MultiPolygon.
+- **Admin API** (permission `geo.manage`, held by OPS_ADMIN and SUPER_ADMIN per D-017c, every change audited): `GET/POST /admin/geo/cities`, `PATCH /admin/geo/cities/:cityId`, `GET/POST /admin/geo/cities/:cityId/service-areas`, `PATCH /admin/geo/service-areas/:areaId`. Boundaries are GeoJSON Polygon or MultiPolygon.
 - **`ServiceAreaQueries.findAreaFor({lat,lng})`** for catalog, checkout and dispatch: smallest active area in an active city.
 - **Migration:** `geo_core`.
 

@@ -11,7 +11,7 @@ _Last updated: 2026-11-25, end of session 8. Latest handover: [`docs/sessions/20
 | **2 Identity & access** | **15 of 18 done.** The API is complete per D-002 and D-017. Customer addresses (T-USER-001) and browser sessions (T-AUTH-010) are done. |
 | 9 Applications | **admin-web on the real API:** staff sign-in, mandatory MFA, overview, user lookup with suspend/activate and role management, staff creation, and a public password-reset page (T-WEB-003, T-AUTH-010, staff part of T-WEB-006). Flutter is still blocked by the missing SDK. |
 | 6 Dispatch & delivery | **Ledger engine done** (T-LEDGER-001): balanced, immutable, idempotent postings and reversals, enforced by PostgreSQL. No business postings yet: they need D-011 and D-012. |
-| 3 Merchants & catalog | **Geography done** (T-GEO-001): PostGIS, cities and service areas managed through the admin API, point-in-area lookup for other modules. Merchants and catalog need D-022 (onboarding). |
+| 3 Merchants & catalog | **Geography done** (T-GEO-001): PostGIS, cities and service areas managed through the admin API (Operations and super admins, D-017c approved), point-in-area lookup for other modules. Merchants and catalog need D-022 (onboarding). |
 | 4, 5, 7, 8, 10 | Not started. |
 
 Counts are computed from [`TASKS.md`](TASKS.md): 133 tasks in total; 37 done, 4 in review, 5 in progress, 83 blocked and 4 todo.
@@ -91,7 +91,6 @@ Counts are computed from [`TASKS.md`](TASKS.md): 133 tasks in total; 37 done, 4 
 4. **D-004:** launch city and currency regime.
 5. **D-022:** merchant and courier onboarding. Blocks Phase 3 merchant creation.
 6. **D-002b:** confirm that only a delivered OTP proves phone ownership, so an admin cannot verify a phone manually.
-7. **D-017c:** should Operations (OPS_ADMIN) manage cities and service areas? Today only SUPER_ADMIN has `geo.manage`.
 
 ## Next recommended tasks (no decision needed)
 

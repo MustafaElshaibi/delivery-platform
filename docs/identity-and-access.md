@@ -56,7 +56,7 @@ Roles combined with ownership and context checks (plan §5.2):
 | `MERCHANT_MANAGER` | Assigned stores | Catalog, inventory, orders. No finance and no member management. |
 | `MERCHANT_STAFF` | Assigned stores | Order handling only |
 | `SUPPORT` | Platform | Read orders, add notes and tickets, limited cancels. No money or role changes (plan §5.1). |
-| `OPS_ADMIN` | Platform | Merchants, couriers, dispatch, order overrides |
+| `OPS_ADMIN` | Platform | Merchants, couriers, dispatch, order overrides, cities and service areas (D-017c) |
 | `FINANCE` | Platform | Refunds, cash reconciliation, settlements |
 | `SUPER_ADMIN` | Platform | Role management. Use sparingly. MFA required. |
 
@@ -76,6 +76,7 @@ Roles combined with ownership and context checks (plan §5.2):
 | Confirm cash or settlement | – | – | view | – | – | – | – | ✅ | ✅ |
 | Change roles | – | – | members only | – | – | – | – | – | ✅ |
 | View audit log | – | – | – | – | – | – | read | read | ✅ |
+| Manage cities and service areas (`geo.manage`) | – | – | – | – | – | – | ✅ | – | ✅ |
 
 Every admin and support mutation, and every view of sensitive personal data by staff, writes `audit_logs` (plan §20.5).
 

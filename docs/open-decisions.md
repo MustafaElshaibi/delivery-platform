@@ -13,6 +13,7 @@ This register tracks decisions that need the product owner's approval. A decisio
 | Date | Decision | Approved by | Notes |
 |---|---|---|---|
 | 2026-11-24 | D-001, D-002 (Option A), D-003, D-013, D-014, D-016, D-017, D-018 | Product owner (session 2 brief) | Conditions recorded per decision below |
+| 2026-11-25 | D-017c (OPS_ADMIN gets `geo.manage`) | Product owner (session 8, "Yes, grant it") | Operations manages cities and service areas; Finance and Support do not |
 
 ---
 
@@ -107,7 +108,7 @@ If the price, stock, fees or other quote conditions change, the API returns a st
 - **Permissions:** granular, with merchant/branch scoping and least privilege. Ownership is checked on the server. Authorization never relies on role names alone.
 - **Admin accounts:** safe provisioning, with privilege-escalation prevention.
 - **Open sub-decision D-017b (four-eyes approval for settlement payouts):** recommended yes. It blocks T-SETTLEMENT-004 only.
-- **Open sub-decision D-017c (who manages cities and service areas):** the approved matrix does not list it, so `geo.manage` is SUPER_ADMIN-only for now. Recommended: also grant it to OPS_ADMIN, since coverage is day-to-day operations. Blocks nothing.
+- **Sub-decision D-017c (who manages cities and service areas): APPROVED 2026-11-25.** `geo.manage` is granted to OPS_ADMIN and SUPER_ADMIN.
 
 ### D-018 Payment methods: **APPROVED**
 
@@ -154,7 +155,6 @@ If the price, stock, fees or other quote conditions change, the API returns a st
 | D-025 | Delivery PIN for online-paid orders | Defer | – |
 | D-026 | Hosting provider and region | Decide with budget; check sanctions | T-OPS-003 |
 | D-017b | Four-eyes approval for settlement payouts | Yes | T-SETTLEMENT-004 |
-| D-017c | Grant `geo.manage` (cities, service areas) to OPS_ADMIN | Yes | Nothing (SUPER_ADMIN can manage meanwhile) |
 
 ---
 

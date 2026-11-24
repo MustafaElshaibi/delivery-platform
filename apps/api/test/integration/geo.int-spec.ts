@@ -36,7 +36,7 @@ describe('Geography: cities and service areas (real API + PostGIS)', () => {
   let admin: { Authorization: string };
   const http = () => request(app.getHttpServer());
 
-  async function staffSession(role: 'SUPER_ADMIN' | 'OPS_ADMIN') {
+  async function staffSession(role: 'SUPER_ADMIN' | 'OPS_ADMIN' | 'FINANCE' | 'SUPPORT') {
     const email = randomEmail(role.toLowerCase());
     await prisma.user.create({
       data: {
@@ -118,10 +118,30 @@ describe('Geography: cities and service areas (real API + PostGIS)', () => {
       .get('/api/v1/admin/geo/cities')
       .set('Authorization', `Bearer ${customer.body.data.accessToken as string}`)
       .expect(403);
-    const ops = await staffSession('OPS_ADMIN');
-    const denied = await http().post('/api/v1/admin/geo/cities').set(ops).send({}).expect(403);
-    expect(denied.body.error.code).toBe('FORBIDDEN');
+    for (const role of ['FINANCE', 'SUPPORT'] as const) {
+      const staff = await staffSession(role);
+      const denied = await http().post('/api/v1/admin/geo/cities').set(staff).send({}).expect(403);
+      expect(denied.body.error.code).toBe('FORBIDDEN');
+    }
     await http().get('/api/v1/admin/geo/cities').set(admin).expect(200);
+
+    // D-017c: Operations manages coverage day to day.
+    const ops = await staffSession('OPS_ADMIN');
+    const created = await http()
+      .post('/api/v1/admin/geo/cities')
+      .set(ops)
+      .send({
+        code: `ops-${randomInt(0, 1e9)}`,
+        nameAr: 'عدن',
+        nameEn: 'Aden',
+        timezone: 'Asia/Aden',
+      })
+      .expect(201);
+    await http()
+      .post(`/api/v1/admin/geo/cities/${created.body.data.id as string}/service-areas`)
+      .set(ops)
+      .send({ name: 'Ops area', boundary: polygon(box(45.0, 12.75, 45.05, 12.8)) })
+      .expect(201);
   });
 
   it('creates and updates cities with validation, uniqueness and audit', async () => {

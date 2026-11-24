@@ -21,7 +21,7 @@ import {
 
 /**
  * Cities and service areas (T-GEO-001). Managed as data, never hard-coded (plan §3).
- * Requires `geo.manage` (SUPER_ADMIN only until D-017b decides whether Operations gets it).
+ * Requires `geo.manage`: Operations and SUPER_ADMIN (D-017c).
  * Every change is audited. Nothing is deleted: deactivate instead.
  */
 @ApiTags('admin')

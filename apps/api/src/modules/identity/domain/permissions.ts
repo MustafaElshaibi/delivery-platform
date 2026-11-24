@@ -11,7 +11,7 @@ export const Permission = {
   /** Grant/revoke platform staff roles. SUPER_ADMIN only. */
   ROLES_PLATFORM_MANAGE: 'roles.platform.manage',
   AUDIT_READ: 'audit.read',
-  /** Cities and service areas (T-GEO-001). SUPER_ADMIN only until D-017b decides on Operations. */
+  /** Cities and service areas (T-GEO-001). Operations and SUPER_ADMIN (D-017c). */
   GEO_MANAGE: 'geo.manage',
   /** Manage one's OWN delivery addresses (customer accounts). */
   ADDRESSES_OWN: 'addresses.own',
@@ -35,6 +35,7 @@ const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
     Permission.USERS_SUSPEND,
     Permission.ROLES_ACCOUNT_MANAGE,
     Permission.AUDIT_READ,
+    Permission.GEO_MANAGE,
   ],
   FINANCE: [Permission.USERS_READ, Permission.AUDIT_READ],
   SUPPORT: [Permission.USERS_READ],
