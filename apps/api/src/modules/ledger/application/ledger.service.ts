@@ -1,0 +1,335 @@
+import { Injectable } from '@nestjs/common';
+import { DomainError } from '../../../common/errors/domain-error.js';
+import {
+  PrismaService,
+  type TransactionClient,
+} from '../../../platform/database/prisma.service.js';
+import {
+  type AccountSpec,
+  type LedgerSide,
+  type PostingLine,
+  reversalLines,
+  samePostingLines,
+  signedBalance,
+  validateAccountSpec,
+  validatePosting,
+} from '../domain/posting-rules.js';
+
+export interface LedgerAccountView extends AccountSpec {
+  id: string;
+}
+
+export type LedgerMetadata = Record<string, string | number | boolean | null>;
+
+export interface PostingInput {
+  /** What happened, e.g. a business event name. Part of the idempotency key. */
+  kind: string;
+  /** The business record that caused it (type + id). Part of the idempotency key. */
+  sourceType: string;
+  sourceId: string;
+  lines: PostingLine[];
+  description?: string;
+  metadata?: LedgerMetadata;
+}
+
+export interface PostingResult {
+  transactionId: string;
+  /** True when an identical posting already existed and nothing new was written. */
+  replayed: boolean;
+}
+
+export interface LedgerTransactionView {
+  id: string;
+  kind: string;
+  sourceType: string;
+  sourceId: string;
+  description: string | null;
+  reversesId: string | null;
+  reversedById: string | null;
+  occurredAt: Date;
+  lines: PostingLine[];
+}
+
+export interface AccountBalance {
+  accountId: string;
+  currency: string;
+  normalSide: LedgerSide;
+  debitsMinor: bigint;
+  creditsMinor: bigint;
+  /** Signed by the account's normal side (positive = normal balance). */
+  balanceMinor: bigint;
+}
+
+/** Reserved source for reversals: business callers cannot post with it. */
+export const REVERSAL_SOURCE_TYPE = 'ledger_transaction';
+export const REVERSAL_KIND = 'ledger.reversal';
+
+const IDENTIFIER = /^[a-z][a-z0-9_.]{1,99}$/;
+
+interface TransactionHeader {
+  kind: string;
+  sourceType: string;
+  sourceId: string;
+  description: string | null;
+  metadata: LedgerMetadata;
+  reversesId: string | null;
+}
+
+/**
+ * Minimal double-entry ledger engine (T-LEDGER-001, D-013, ADR-0009).
+ *
+ * Every write takes the caller's transaction client: a posting must commit atomically with the
+ * business change that caused it, and the database only accepts entries written in the same DB
+ * transaction as their ledger transaction. Requires READ COMMITTED (the Prisma default) so an
+ * idempotent replay can see a concurrent winner's committed row.
+ *
+ * No business postings live here; they arrive with D-011 (chart of accounts) and D-012.
+ */
+@Injectable()
+export class LedgerService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  /** Returns the account for (code, owner, currency), creating it on first use. */
+  async ensureAccount(tx: TransactionClient, spec: AccountSpec): Promise<LedgerAccountView> {
+    validateAccountSpec(spec);
+    await tx.ledgerAccount.createManyAndReturn({ data: [spec], skipDuplicates: true });
+    const row = await tx.ledgerAccount.findFirst({
+      where: {
+        code: spec.code,
+        ownerType: spec.ownerType,
+        ownerId: spec.ownerId,
+        currency: spec.currency,
+      },
+    });
+    if (!row) throw new Error('ledger account vanished after insert');
+    if (row.normalSide !== spec.normalSide) {
+      throw new DomainError(
+        'CONFLICT',
+        'LEDGER_ACCOUNT_MISMATCH',
+        `Account ${spec.code} already exists with normal side ${row.normalSide}.`,
+      );
+    }
+    return {
+      id: row.id,
+      code: row.code,
+      ownerType: row.ownerType,
+      ownerId: row.ownerId,
+      currency: row.currency,
+      normalSide: row.normalSide,
+    };
+  }
+
+  /**
+   * Records a balanced posting once per (sourceType, sourceId, kind). Replaying the same lines
+   * returns the original transaction; different lines under the same key are a conflict.
+   */
+  async post(tx: TransactionClient, input: PostingInput): Promise<PostingResult> {
+    for (const [field, value] of [
+      ['kind', input.kind],
+      ['sourceType', input.sourceType],
+    ] as const) {
+      if (!IDENTIFIER.test(value)) {
+        throw new DomainError('INVALID_INPUT', 'LEDGER_INVALID_POSTING', `${field} is not valid.`, [
+          { field, issue: 'lowercase letters, digits, "_" or ".", 2–100 chars' },
+        ]);
+      }
+    }
+    if (input.sourceId.trim().length === 0 || input.sourceId.length > 200) {
+      throw new DomainError('INVALID_INPUT', 'LEDGER_INVALID_POSTING', 'sourceId is not valid.', [
+        { field: 'sourceId', issue: '1–200 characters' },
+      ]);
+    }
+    if (input.sourceType === REVERSAL_SOURCE_TYPE) {
+      throw new DomainError(
+        'INVALID_INPUT',
+        'LEDGER_INVALID_POSTING',
+        'Reversals are recorded with reverse(), not post().',
+      );
+    }
+    return this.write(tx, {
+      header: {
+        kind: input.kind,
+        sourceType: input.sourceType,
+        sourceId: input.sourceId,
+        description: input.description ?? null,
+        metadata: input.metadata ?? {},
+        reversesId: null,
+      },
+      lines: input.lines,
+    });
+  }
+
+  /**
+   * Posts the mirror image of a transaction. A transaction is reversed at most once (replays
+   * return the same reversal) and a reversal itself cannot be reversed.
+   */
+  async reverse(
+    tx: TransactionClient,
+    input: { transactionId: string; reason: string },
+  ): Promise<PostingResult> {
+    const reason = input.reason.trim();
+    if (reason.length === 0 || reason.length > 500) {
+      throw new DomainError('INVALID_INPUT', 'LEDGER_INVALID_POSTING', 'A reason is required.', [
+        { field: 'reason', issue: '1–500 characters' },
+      ]);
+    }
+    const original = await this.getTransaction(input.transactionId, tx);
+    if (!original) {
+      throw new DomainError(
+        'NOT_FOUND',
+        'LEDGER_TRANSACTION_NOT_FOUND',
+        'Ledger transaction not found.',
+      );
+    }
+    if (original.reversesId !== null) {
+      throw new DomainError(
+        'RULE_VIOLATION',
+        'LEDGER_REVERSAL_NOT_REVERSIBLE',
+        'A reversal cannot be reversed; post the corrected business event instead.',
+      );
+    }
+    return this.write(tx, {
+      header: {
+        kind: REVERSAL_KIND,
+        sourceType: REVERSAL_SOURCE_TYPE,
+        sourceId: original.id,
+        description: reason,
+        metadata: { reason },
+        reversesId: original.id,
+      },
+      lines: reversalLines(original.lines),
+      // A second reverse() with another reason is still the same reversal.
+      ignoreDescriptionOnReplay: true,
+    });
+  }
+
+  async getTransaction(
+    id: string,
+    db: TransactionClient = this.prisma,
+  ): Promise<LedgerTransactionView | null> {
+    const row = await db.ledgerTransaction.findUnique({
+      where: { id },
+      include: { entries: true, reversedBy: { select: { id: true } } },
+    });
+    if (!row) return null;
+    return {
+      id: row.id,
+      kind: row.kind,
+      sourceType: row.sourceType,
+      sourceId: row.sourceId,
+      description: row.description,
+      reversesId: row.reversesId,
+      reversedById: row.reversedBy?.id ?? null,
+      occurredAt: row.occurredAt,
+      lines: row.entries.map((e) => ({
+        accountId: e.accountId,
+        direction: e.direction,
+        amountMinor: e.amountMinor,
+        currency: e.currency,
+      })),
+    };
+  }
+
+  async balance(accountId: string, db: TransactionClient = this.prisma): Promise<AccountBalance> {
+    const account = await db.ledgerAccount.findUnique({ where: { id: accountId } });
+    if (!account) {
+      throw new DomainError('NOT_FOUND', 'LEDGER_ACCOUNT_NOT_FOUND', 'Ledger account not found.');
+    }
+    const sums = await db.ledgerEntry.groupBy({
+      by: ['direction'],
+      where: { accountId },
+      _sum: { amountMinor: true },
+    });
+    const total = (side: LedgerSide) =>
+      sums.find((s) => s.direction === side)?._sum.amountMinor ?? 0n;
+    const debitsMinor = total('DEBIT');
+    const creditsMinor = total('CREDIT');
+    return {
+      accountId,
+      currency: account.currency,
+      normalSide: account.normalSide,
+      debitsMinor,
+      creditsMinor,
+      balanceMinor: signedBalance(account.normalSide, debitsMinor, creditsMinor),
+    };
+  }
+
+  private async write(
+    tx: TransactionClient,
+    args: { header: TransactionHeader; lines: PostingLine[]; ignoreDescriptionOnReplay?: boolean },
+  ): Promise<PostingResult> {
+    const { header, lines } = args;
+    validatePosting(lines);
+    await this.assertAccounts(tx, lines);
+
+    // ON CONFLICT DO NOTHING: a concurrent identical posting waits for the winner instead of
+    // aborting this transaction with a unique violation.
+    const created = await tx.ledgerTransaction.createManyAndReturn({
+      data: [header],
+      skipDuplicates: true,
+      select: { id: true },
+    });
+    const inserted = created[0];
+    if (inserted) {
+      await tx.ledgerEntry.createMany({
+        data: lines.map((l) => ({ ...l, transactionId: inserted.id })),
+      });
+      return { transactionId: inserted.id, replayed: false };
+    }
+
+    const existing = await tx.ledgerTransaction.findUnique({
+      where: {
+        sourceType_sourceId_kind: {
+          sourceType: header.sourceType,
+          sourceId: header.sourceId,
+          kind: header.kind,
+        },
+      },
+      select: { id: true },
+    });
+    if (!existing) throw new Error('ledger transaction conflict without an existing row');
+    const stored = await this.getTransaction(existing.id, tx);
+    const same =
+      stored !== null &&
+      stored.reversesId === header.reversesId &&
+      (args.ignoreDescriptionOnReplay === true || stored.description === header.description) &&
+      samePostingLines(stored.lines, lines);
+    if (!same) {
+      throw new DomainError(
+        'CONFLICT',
+        'LEDGER_POSTING_CONFLICT',
+        'A different posting was already recorded for this source and kind.',
+      );
+    }
+    return { transactionId: existing.id, replayed: true };
+  }
+
+  /** Every account exists and each line's currency is the account's currency. */
+  private async assertAccounts(tx: TransactionClient, lines: PostingLine[]): Promise<void> {
+    const ids = [...new Set(lines.map((l) => l.accountId))];
+    const accounts = await tx.ledgerAccount.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, currency: true },
+    });
+    const currencyOf = new Map(accounts.map((a) => [a.id, a.currency]));
+    lines.forEach((line, i) => {
+      const currency = currencyOf.get(line.accountId);
+      if (currency === undefined) {
+        throw new DomainError(
+          'NOT_FOUND',
+          'LEDGER_ACCOUNT_NOT_FOUND',
+          'Ledger account not found.',
+          [{ field: `lines[${i}].accountId`, issue: 'unknown account' }],
+        );
+      }
+      if (currency !== line.currency) {
+        throw new DomainError(
+          'RULE_VIOLATION',
+          'LEDGER_CURRENCY_MISMATCH',
+          'A line currency differs from its account currency.',
+          [{ field: `lines[${i}].currency`, issue: `account currency is ${currency}` }],
+        );
+      }
+    });
+  }
+}

@@ -4,6 +4,7 @@ import { ConfigModule } from './config/config.module.js';
 import { CustomersModule } from './modules/customers/customers.module.js';
 import { IdentityModule } from './modules/identity/identity.module.js';
 import { AuthGuard, PermissionsGuard } from './modules/identity/presentation/auth.guards.js';
+import { LedgerModule } from './modules/ledger/ledger.module.js';
 import { HealthController } from './platform/health/health.controller.js';
 import { ResponseEnvelopeInterceptor } from './platform/http/envelope.js';
 import { GlobalExceptionFilter } from './platform/http/global-exception.filter.js';
@@ -23,6 +24,7 @@ import { RateLimitGuard, RateLimitModule } from './platform/rate-limit/rate-limi
     RateLimitModule,
     IdentityModule,
     CustomersModule,
+    LedgerModule,
   ],
   controllers: [HealthController],
   providers: [

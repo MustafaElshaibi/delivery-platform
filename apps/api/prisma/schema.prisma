@@ -301,3 +301,79 @@ model Address {
   @@index([userId])
   @@map("addresses")
 }
+
+// ─── Ledger (module: ledger; D-013, ADR-0009) ───────────────────────────────
+// Minimal double-entry engine. Invariants are enforced by PostgreSQL (see migration):
+// balanced per currency, entries only in the transaction's own DB transaction, immutable rows
+// (runtime role has no UPDATE/DELETE), at most one reversal per transaction.
+// The chart of accounts and business posting rules are pending (D-011, D-012).
+
+enum LedgerOwnerType {
+  PLATFORM
+  MERCHANT
+  COURIER
+  CUSTOMER
+}
+
+enum LedgerSide {
+  DEBIT
+  CREDIT
+}
+
+/// Owner: ledger. One account per (code, owner, currency).
+model LedgerAccount {
+  id         String          @id @default(uuid(7)) @db.Uuid
+  /// Purpose of the account, e.g. `courier_cash_in_hand` (chart of accounts pending D-011/D-012).
+  code       String
+  ownerType  LedgerOwnerType @map("owner_type")
+  /// Null for PLATFORM accounts.
+  ownerId    String?         @map("owner_id") @db.Uuid
+  currency   String          @db.Char(3)
+  /// Side that increases the balance (assets/expenses: DEBIT; liabilities/revenue: CREDIT).
+  normalSide LedgerSide      @map("normal_side")
+  createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  entries    LedgerEntry[]
+
+  @@unique([id, currency])
+  /// Owned accounts. Platform accounts (owner_id NULL) are kept unique by the partial index
+  /// `ledger_accounts_platform_key` in migration ledger_guards (Prisma cannot model it).
+  @@unique([code, ownerType, ownerId, currency])
+  @@map("ledger_accounts")
+}
+
+/// Owner: ledger. One business event = one transaction; idempotent by (source_type, source_id, kind).
+model LedgerTransaction {
+  id          String             @id @default(uuid(7)) @db.Uuid
+  kind        String
+  sourceType  String             @map("source_type")
+  sourceId    String             @map("source_id")
+  description String?
+  metadata    Json               @default("{}")
+  /// Set only on reversal transactions; unique → a transaction can be reversed at most once.
+  reversesId  String?            @unique @map("reverses_id") @db.Uuid
+  reverses    LedgerTransaction? @relation("Reversal", fields: [reversesId], references: [id], onDelete: Restrict)
+  reversedBy  LedgerTransaction? @relation("Reversal")
+  occurredAt  DateTime           @default(now()) @map("occurred_at") @db.Timestamptz(3)
+  /// DB transaction that created this row; entries may only be added within it.
+  createdTxid BigInt             @default(dbgenerated("txid_current()")) @map("created_txid")
+  entries     LedgerEntry[]
+
+  @@unique([sourceType, sourceId, kind])
+  @@map("ledger_transactions")
+}
+
+/// Owner: ledger. Amounts are positive minor units; the side carries the sign.
+model LedgerEntry {
+  id            String            @id @default(uuid(7)) @db.Uuid
+  transactionId String            @map("transaction_id") @db.Uuid
+  accountId     String            @map("account_id") @db.Uuid
+  direction     LedgerSide
+  amountMinor   BigInt            @map("amount_minor")
+  currency      String            @db.Char(3)
+  transaction   LedgerTransaction @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+  account       LedgerAccount     @relation(fields: [accountId, currency], references: [id, currency], onDelete: Restrict)
+
+  @@index([transactionId])
+  @@index([accountId])
+  @@map("ledger_entries")
+}
