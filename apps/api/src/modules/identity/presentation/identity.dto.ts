@@ -1,0 +1,240 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  IsIn,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Length,
+  Matches,
+  MaxLength,
+} from 'class-validator';
+import { ACCOUNT_ROLES, PLATFORM_ROLES } from '../domain/permissions.js';
+
+const CLIENT_TYPES = ['CUSTOMER_APP', 'COURIER_APP', 'MERCHANT_WEB', 'ADMIN_WEB'] as const;
+const ALL_ROLES = [...ACCOUNT_ROLES, ...PLATFORM_ROLES] as const;
+
+// ── Requests ────────────────────────────────────────────────────────────────
+
+export class RegisterCustomerDto {
+  @ApiProperty({ example: '+967771234567', description: 'E.164 or national (default region YE)' })
+  @IsString()
+  @Length(5, 32)
+  phone!: string;
+
+  // Length/strength rules come from the domain password policy (precise messages);
+  // the DTO only bounds the input size.
+  @ApiProperty({ minLength: 10, maxLength: 128 })
+  @IsString()
+  @Length(1, 256)
+  password!: string;
+
+  @ApiProperty({ example: 'Ahmed' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(80)
+  displayName!: string;
+}
+
+export class LoginDto {
+  @ApiProperty({ description: 'Phone for CUSTOMER_APP/COURIER_APP, email for web clients' })
+  @IsString()
+  @Length(3, 254)
+  identifier!: string;
+
+  @ApiProperty()
+  @IsString()
+  @Length(1, 256)
+  password!: string;
+
+  @ApiProperty({ enum: CLIENT_TYPES })
+  @IsIn(CLIENT_TYPES)
+  clientType!: (typeof CLIENT_TYPES)[number];
+}
+
+export class RefreshDto {
+  @ApiProperty()
+  @IsString()
+  @Length(20, 200)
+  refreshToken!: string;
+}
+
+export class PasswordResetRequestDto {
+  @ApiProperty({ description: 'Phone number or email of the account' })
+  @IsString()
+  @Length(3, 254)
+  identifier!: string;
+}
+
+export class PasswordResetConfirmDto {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  requestId!: string;
+
+  @ApiProperty({ example: '123456' })
+  @Matches(/^\d{6}$/)
+  code!: string;
+
+  @ApiProperty()
+  @IsString()
+  @Length(1, 256)
+  newPassword!: string;
+}
+
+export class ChangePasswordDto {
+  @ApiProperty()
+  @IsString()
+  @Length(1, 256)
+  currentPassword!: string;
+
+  @ApiProperty()
+  @IsString()
+  @Length(1, 256)
+  newPassword!: string;
+}
+
+export class UpdateProfileDto {
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(80)
+  displayName!: string;
+}
+
+export class ChangeIdentifierDto {
+  @ApiProperty({ description: 'The new phone number or email' })
+  @IsString()
+  @Length(3, 254)
+  value!: string;
+
+  @ApiProperty()
+  @IsString()
+  @Length(1, 256)
+  currentPassword!: string;
+}
+
+export class ConfirmCodeDto {
+  @ApiProperty({ example: '123456' })
+  @Matches(/^\d{6}$/)
+  code!: string;
+}
+
+export class MfaCodeDto {
+  @ApiProperty({ example: '123456' })
+  @Matches(/^\d{6}$/)
+  code!: string;
+}
+
+export class MfaVerifyDto {
+  @ApiPropertyOptional({ example: '123456' })
+  @IsOptional()
+  @Matches(/^\d{6}$/)
+  code?: string;
+
+  @ApiPropertyOptional({ example: 'a1b2c-d3e4f' })
+  @IsOptional()
+  @Matches(/^[0-9a-f]{5}-[0-9a-f]{5}$/i)
+  recoveryCode?: string;
+}
+
+export class CreateStaffDto {
+  @ApiProperty()
+  @IsString()
+  @Length(3, 254)
+  email!: string;
+
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(80)
+  displayName!: string;
+
+  @ApiProperty({ enum: PLATFORM_ROLES })
+  @IsIn(PLATFORM_ROLES)
+  role!: (typeof PLATFORM_ROLES)[number];
+}
+
+export class SuspendUserDto {
+  @ApiProperty({ example: 'Fraud investigation #123' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(500)
+  reason!: string;
+}
+
+export class GrantRoleDto {
+  @ApiProperty({ enum: ALL_ROLES })
+  @IsIn(ALL_ROLES)
+  role!: (typeof ALL_ROLES)[number];
+}
+
+// ── Responses ───────────────────────────────────────────────────────────────
+
+export class TokensResponseDto {
+  @ApiProperty() accessToken!: string;
+  @ApiProperty({ description: 'Seconds' }) accessTokenExpiresIn!: number;
+  @ApiProperty({ description: 'Opaque, single use; store in secure storage' })
+  refreshToken!: string;
+  @ApiProperty({ format: 'uuid' }) sessionId!: string;
+  @ApiProperty({ enum: ['SATISFIED', 'PENDING_VERIFICATION', 'ENROLLMENT_REQUIRED'] })
+  mfa!: string;
+}
+
+export class RegisterResponseDto extends TokensResponseDto {
+  @ApiProperty({ format: 'uuid' }) userId!: string;
+  @ApiProperty({ format: 'uuid', description: 'Challenge to confirm with the SMS code' })
+  phoneVerificationId!: string;
+}
+
+export class RequestIdResponseDto {
+  @ApiProperty({ format: 'uuid' }) requestId!: string;
+}
+
+export class ChallengeResponseDto {
+  @ApiProperty({ format: 'uuid' }) challengeId!: string;
+}
+
+export class StatusResponseDto {
+  @ApiProperty({ example: 'ok' }) status!: string;
+}
+
+export class ProfileDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() displayName!: string;
+  @ApiProperty({ type: String, nullable: true }) phone!: string | null;
+  @ApiProperty() phoneVerified!: boolean;
+  @ApiProperty({ type: String, nullable: true }) email!: string | null;
+  @ApiProperty() emailVerified!: boolean;
+  @ApiProperty({ enum: ALL_ROLES, isArray: true }) roles!: string[];
+  @ApiProperty() mfaEnabled!: boolean;
+}
+
+export class SessionDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ enum: CLIENT_TYPES }) clientType!: string;
+  @ApiProperty() createdAt!: Date;
+  @ApiProperty() lastRefreshedAt!: Date;
+  @ApiProperty({ type: String, nullable: true }) userAgent!: string | null;
+  @ApiProperty() current!: boolean;
+}
+
+export class MfaEnrollmentDto {
+  @ApiProperty({ description: 'otpauth:// URI for authenticator apps (QR code)' })
+  otpauthUri!: string;
+  @ApiProperty({ description: 'Base32 secret for manual entry' }) secret!: string;
+}
+
+export class RecoveryCodesDto {
+  @ApiProperty({ type: [String], description: 'Shown once; store safely' })
+  recoveryCodes!: string[];
+}
+
+export class AdminUserDto extends ProfileDto {
+  @ApiProperty({ enum: ['ACTIVE', 'SUSPENDED'] }) status!: string;
+  @ApiProperty() locked!: boolean;
+  @ApiProperty() createdAt!: Date;
+}
+
+export class UserIdResponseDto {
+  @ApiProperty({ format: 'uuid' }) userId!: string;
+}

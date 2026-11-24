@@ -21,7 +21,9 @@
     "test": "pnpm test:unit && pnpm test:e2e && pnpm test:integration",
     "test:unit": "pnpm prisma:generate && node --experimental-vm-modules node_modules/jest/bin/jest.js -c jest.unit.config.js",
     "test:e2e": "pnpm prisma:generate && node --experimental-vm-modules node_modules/jest/bin/jest.js -c jest.e2e.config.js",
-    "test:integration": "pnpm prisma:generate && node -e \"require('fs').mkdirSync('test-results',{recursive:true})\" && node --experimental-vm-modules node_modules/jest/bin/jest.js -c jest.integration.config.js --runInBand --json --outputFile=test-results/integration.json"
+    "test:integration": "pnpm prisma:generate && node -e \"require('fs').mkdirSync('test-results',{recursive:true})\" && node --experimental-vm-modules node_modules/jest/bin/jest.js -c jest.integration.config.js --runInBand --json --outputFile=test-results/integration.json",
+    "admin:bootstrap": "node --enable-source-maps dist/cli/bootstrap-admin.js",
+    "secrets:generate": "node dist/cli/generate-secrets.js"
   },
   "dependencies": {
     "@nestjs/common": "12.6.0",
@@ -30,12 +32,16 @@
     "@nestjs/swagger": "12.1.2",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "argon2": "0.45.2",
     "bullmq": "5.81.6",
     "class-transformer": "0.5.1",
     "class-validator": "0.15.1",
     "helmet": "8.3.0",
     "ioredis": "5.11.1",
+    "jose": "6.2.18",
+    "libphonenumber-js": "1.13.17",
     "nestjs-pino": "5.3.2",
+    "otpauth": "9.6.0",
     "pg": "8.23.1",
     "pino": "10.4.0",
     "pino-http": "11.0.0",

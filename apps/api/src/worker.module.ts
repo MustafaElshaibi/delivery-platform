@@ -3,6 +3,7 @@ import { ConfigModule } from './config/config.module.js';
 import { LoggingModule } from './platform/logging/logging.module.js';
 import { WorkerMessagingModule } from './platform/messaging/worker-messaging.module.js';
 import { PlatformModule } from './platform/platform.module.js';
+import { IdentityWorkerModule } from './modules/identity/identity-worker.module.js';
 
 /**
  * Root module of the background worker process: outbox relay, BullMQ consumers, scheduled jobs.
@@ -14,6 +15,7 @@ import { PlatformModule } from './platform/platform.module.js';
     LoggingModule.forService('worker'),
     PlatformModule,
     WorkerMessagingModule,
+    IdentityWorkerModule,
   ],
 })
 export class WorkerModule {}

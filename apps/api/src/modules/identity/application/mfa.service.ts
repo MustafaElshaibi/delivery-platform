@@ -1,0 +1,201 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { randomBytes } from 'node:crypto';
+import * as OTPAuth from 'otpauth';
+import { APP_ENV } from '../../../config/config.module.js';
+import type { AppEnv } from '../../../config/env.js';
+import { DomainError } from '../../../common/errors/domain-error.js';
+import { AuditLogService } from '../../../platform/audit/audit-log.service.js';
+import { PrismaService } from '../../../platform/database/prisma.service.js';
+import { decryptSecret, encryptSecret, hmacCode } from '../infrastructure/security-crypto.js';
+import type { Principal, RequestContext } from './principal.js';
+import { SessionService } from './session.service.js';
+
+const PERIOD_SECONDS = 30;
+const RECOVERY_CODE_COUNT = 10;
+/** Wrong MFA codes allowed per session before the session is revoked. */
+export const MFA_MAX_FAILED_ATTEMPTS = 5;
+
+const invalidCode = () =>
+  new DomainError('RULE_VIOLATION', 'MFA_CODE_INVALID', 'The authentication code is not valid.');
+
+/**
+ * TOTP (RFC 6238) MFA with one-time recovery codes (D-002: required for platform staff before
+ * the pilot, enforced when ADMIN_MFA_REQUIRED=true).
+ * - Secrets are AES-256-GCM encrypted at rest (MFA_ENCRYPTION_KEY).
+ * - Codes cannot be replayed: the last accepted time step is stored per user.
+ * - Recovery codes are HMAC'd, single use, shown once.
+ */
+@Injectable()
+export class MfaService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly sessions: SessionService,
+    private readonly audit: AuditLogService,
+    @Inject(APP_ENV) private readonly env: AppEnv,
+  ) {}
+
+  async beginEnrollment(principal: Principal): Promise<{ otpauthUri: string; secret: string }> {
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: principal.userId } });
+    if (user.mfaEnabledAt) {
+      throw new DomainError('CONFLICT', 'MFA_ALREADY_ENABLED', 'MFA is already enabled.');
+    }
+    const secret = new OTPAuth.Secret({ size: 20 });
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { mfaSecretEnc: encryptSecret(this.env.MFA_ENCRYPTION_KEY, secret.base32) },
+    });
+    return {
+      otpauthUri: this.totp(secret.base32, user.email ?? user.phone ?? user.id).toString(),
+      secret: secret.base32,
+    };
+  }
+
+  /** Confirms enrollment with a first code; returns the recovery codes (shown only once). */
+  async activate(
+    principal: Principal,
+    code: string,
+    context: RequestContext,
+  ): Promise<{ recoveryCodes: string[] }> {
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: principal.userId } });
+    if (user.mfaEnabledAt) {
+      throw new DomainError('CONFLICT', 'MFA_ALREADY_ENABLED', 'MFA is already enabled.');
+    }
+    if (!user.mfaSecretEnc) {
+      throw new DomainError('RULE_VIOLATION', 'MFA_NOT_ENROLLING', 'Start MFA enrollment first.');
+    }
+    const step = this.matchStep(user.mfaSecretEnc, user.id, code);
+    if (step === null) throw invalidCode();
+
+    const recoveryCodes = Array.from({ length: RECOVERY_CODE_COUNT }, () =>
+      randomBytes(5)
+        .toString('hex')
+        .replace(/(.{5})(.{5})/, '$1-$2'),
+    );
+    await this.prisma.$transaction(async (tx) => {
+      const enabled = await tx.user.updateMany({
+        where: { id: user.id, mfaEnabledAt: null },
+        data: { mfaEnabledAt: new Date(), mfaLastUsedStep: BigInt(step) },
+      });
+      if (enabled.count !== 1) {
+        throw new DomainError('CONFLICT', 'MFA_ALREADY_ENABLED', 'MFA is already enabled.');
+      }
+      await tx.mfaRecoveryCode.deleteMany({ where: { userId: user.id } });
+      await tx.mfaRecoveryCode.createMany({
+        data: recoveryCodes.map((c) => ({
+          userId: user.id,
+          codeHash: this.recoveryHash(user.id, c),
+        })),
+      });
+      await tx.userSession.update({
+        where: { id: principal.sessionId },
+        data: { mfaVerifiedAt: new Date() },
+      });
+      await this.audit.record(
+        {
+          actorType: 'USER',
+          actorId: user.id,
+          action: 'auth.mfa_enabled',
+          resourceType: 'user',
+          resourceId: user.id,
+          requestId: context.requestId ?? null,
+        },
+        tx,
+      );
+    });
+    return { recoveryCodes };
+  }
+
+  /** Completes the MFA step of a session with a TOTP code or a recovery code. */
+  async verifySession(
+    principal: Principal,
+    input: { code?: string; recoveryCode?: string },
+    context: RequestContext,
+  ): Promise<void> {
+    if (principal.mfa !== 'PENDING_VERIFICATION') {
+      throw new DomainError(
+        'CONFLICT',
+        'MFA_NOT_PENDING',
+        'This session does not need MFA verification.',
+      );
+    }
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: principal.userId } });
+    let method: 'totp' | 'recovery_code' | null = null;
+
+    if (input.code && user.mfaSecretEnc) {
+      const step = this.matchStep(user.mfaSecretEnc, user.id, input.code);
+      if (step !== null) {
+        // Replay protection: the same (or an older) time step cannot be used twice.
+        const accepted = await this.prisma.$executeRaw`
+          UPDATE users SET mfa_last_used_step = ${BigInt(step)}
+           WHERE id = ${user.id}::uuid
+             AND (mfa_last_used_step IS NULL OR mfa_last_used_step < ${BigInt(step)})`;
+        if (accepted === 1) method = 'totp';
+      }
+    } else if (input.recoveryCode) {
+      const used = await this.prisma.mfaRecoveryCode.updateMany({
+        where: {
+          userId: user.id,
+          usedAt: null,
+          codeHash: this.recoveryHash(user.id, input.recoveryCode),
+        },
+        data: { usedAt: new Date() },
+      });
+      if (used.count === 1) method = 'recovery_code';
+    }
+
+    if (!method) {
+      const session = await this.prisma.userSession.update({
+        where: { id: principal.sessionId },
+        data: { mfaFailedAttempts: { increment: 1 } },
+        select: { mfaFailedAttempts: true },
+      });
+      if (session.mfaFailedAttempts >= MFA_MAX_FAILED_ATTEMPTS) {
+        await this.sessions.revoke(principal.sessionId, 'MFA_TOO_MANY_FAILURES', {
+          userId: null,
+          context,
+        });
+      }
+      throw invalidCode();
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.userSession.update({
+        where: { id: principal.sessionId },
+        data: { mfaVerifiedAt: new Date(), mfaFailedAttempts: 0 },
+      });
+      await this.audit.record(
+        {
+          actorType: 'USER',
+          actorId: user.id,
+          action: method === 'totp' ? 'auth.mfa_verified' : 'auth.mfa_recovery_code_used',
+          resourceType: 'user_session',
+          resourceId: principal.sessionId,
+          requestId: context.requestId ?? null,
+        },
+        tx,
+      );
+    });
+  }
+
+  /** Returns the matching time step (±1 window for clock drift), or null. */
+  private matchStep(secretEnc: string, label: string, code: string): number | null {
+    const secret = decryptSecret(this.env.MFA_ENCRYPTION_KEY, secretEnc);
+    const delta = this.totp(secret, label).validate({ token: code, window: 1 });
+    return delta === null ? null : Math.floor(Date.now() / 1000 / PERIOD_SECONDS) + delta;
+  }
+
+  private totp(secretBase32: string, label: string): OTPAuth.TOTP {
+    return new OTPAuth.TOTP({
+      issuer: 'Delivery Platform',
+      label,
+      algorithm: 'SHA1',
+      digits: 6,
+      period: PERIOD_SECONDS,
+      secret: OTPAuth.Secret.fromBase32(secretBase32),
+    });
+  }
+
+  private recoveryHash(userId: string, code: string): string {
+    return hmacCode(this.env.OTP_HMAC_SECRET, `mfa-recovery:${userId}`, code.trim().toLowerCase());
+  }
+}

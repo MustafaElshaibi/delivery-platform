@@ -21,6 +21,10 @@ const commaSeparatedOrigins = z
   )
   .pipe(z.array(z.url({ protocol: /^https?$/ })));
 
+/** Empty strings (e.g. `JWT_KEY_ID=` in .env) count as unset. */
+const optionalText = (max = 10_000) =>
+  z.preprocess((v) => (v === '' ? undefined : v), z.string().min(1).max(max).optional());
+
 export const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'staging', 'production']),
@@ -38,7 +42,64 @@ export const envSchema = z
     OUTBOX_BATCH_SIZE: z.coerce.number().int().min(1).max(500).default(50),
     SWAGGER_ENABLED: booleanFlag,
     /** Worker liveness file, touched by every outbox relay iteration (see src/healthcheck.ts). */
-    WORKER_HEARTBEAT_FILE: z.string().min(1).optional(),
+    WORKER_HEARTBEAT_FILE: optionalText(),
+
+    // ── Rate limiting (T-FOUND-019) ──
+    RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(300),
+    AUTH_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(10),
+
+    // ── Identity (D-002, ADR-0006) ──
+    /** Base64 of a PKCS#8 PEM Ed25519 private key. Required in staging/production. */
+    JWT_PRIVATE_KEY: optionalText(),
+    JWT_KEY_ID: optionalText(64),
+    /** JSON array of {kid, publicKey (base64 SPKI PEM)} still accepted during key rotation. */
+    JWT_PREVIOUS_PUBLIC_KEYS: z.string().default('[]'),
+    JWT_ISSUER: z.string().min(1).default('delivery-platform'),
+    JWT_AUDIENCE: z.string().min(1).default('delivery-platform-api'),
+    ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(600),
+    /** Session lifetimes in minutes (D-002c defaults; configurable). */
+    SESSION_MOBILE_ABSOLUTE_MINUTES: z.coerce
+      .number()
+      .int()
+      .min(5)
+      .default(90 * 24 * 60),
+    SESSION_MOBILE_IDLE_MINUTES: z.coerce
+      .number()
+      .int()
+      .min(5)
+      .default(30 * 24 * 60),
+    SESSION_MERCHANT_WEB_ABSOLUTE_MINUTES: z.coerce
+      .number()
+      .int()
+      .min(5)
+      .default(30 * 24 * 60),
+    SESSION_MERCHANT_WEB_IDLE_MINUTES: z.coerce
+      .number()
+      .int()
+      .min(5)
+      .default(7 * 24 * 60),
+    SESSION_ADMIN_WEB_ABSOLUTE_MINUTES: z.coerce
+      .number()
+      .int()
+      .min(5)
+      .default(12 * 60),
+    SESSION_ADMIN_WEB_IDLE_MINUTES: z.coerce.number().int().min(5).default(30),
+    /** HMAC key for OTP codes (shared by API and worker). >= 32 chars. */
+    OTP_HMAC_SECRET: z.string().min(32),
+    /** `dev` stores codes in Redis for local testing and is refused in production. */
+    OTP_PROVIDER: z.enum(['dev', 'disabled']).default('disabled'),
+    /** Base64 of 32 random bytes; encrypts TOTP secrets at rest (AES-256-GCM). */
+    MFA_ENCRYPTION_KEY: z
+      .string()
+      .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be base64 of 32 bytes'),
+    ADMIN_MFA_REQUIRED: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((v) => v === 'true'),
+    DEFAULT_PHONE_REGION: z
+      .string()
+      .regex(/^[A-Z]{2}$/)
+      .default('YE'),
   })
   .superRefine((env, ctx) => {
     const deployed = env.NODE_ENV === 'production' || env.NODE_ENV === 'staging';
@@ -47,6 +108,34 @@ export const envSchema = z
         code: 'custom',
         path: ['SWAGGER_ENABLED'],
         message: 'must be false in production',
+      });
+    }
+    if (env.NODE_ENV === 'production' && env.OTP_PROVIDER === 'dev') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['OTP_PROVIDER'],
+        message: 'the development OTP provider must never be used in production',
+      });
+    }
+    if (deployed && (!env.JWT_PRIVATE_KEY || !env.JWT_KEY_ID)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['JWT_PRIVATE_KEY'],
+        message: 'JWT_PRIVATE_KEY and JWT_KEY_ID are required outside development/test',
+      });
+    }
+    if (deployed && !env.ADMIN_MFA_REQUIRED) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ADMIN_MFA_REQUIRED'],
+        message: 'admin MFA cannot be disabled outside development/test',
+      });
+    }
+    if (deployed && /change-me|dev-only/i.test(env.OTP_HMAC_SECRET + env.MFA_ENCRYPTION_KEY)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['OTP_HMAC_SECRET'],
+        message: 'placeholder secrets must not be used outside local development',
       });
     }
     if (deployed && /change-me/i.test(env.DATABASE_URL + env.REDIS_URL)) {

@@ -1,0 +1,84 @@
+import { DomainError } from '../../../common/errors/domain-error.js';
+import { decryptSecret, encryptSecret, hmacCode } from '../infrastructure/security-crypto.js';
+import { lockMinutesAfter, mayUseClient } from './client-policy.js';
+import { normalizeEmail, normalizePhone } from './identifiers.js';
+import { assertAcceptablePassword } from './password-policy.js';
+import { Permission, permissionsFor, permissionToManageRole } from './permissions.js';
+
+describe('identifier normalization', () => {
+  it('normalizes Yemeni national and international formats to E.164', () => {
+    expect(normalizePhone('0771234567', 'YE')).toBe('+967771234567');
+    expect(normalizePhone('771 234 567', 'YE')).toBe('+967771234567');
+    expect(normalizePhone('+967 77 123 4567', 'YE')).toBe('+967771234567');
+  });
+
+  it('rejects invalid phone numbers and emails', () => {
+    expect(() => normalizePhone('12', 'YE')).toThrow(DomainError);
+    expect(() => normalizePhone('not a phone', 'YE')).toThrow(DomainError);
+    expect(() => normalizeEmail('no-at-sign')).toThrow(DomainError);
+  });
+
+  it('lower-cases and trims emails', () => {
+    expect(normalizeEmail('  Admin@Example.COM ')).toBe('admin@example.com');
+  });
+});
+
+describe('password policy', () => {
+  it('accepts long, uncommon passwords', () => {
+    expect(() => assertAcceptablePassword('correct horse battery')).not.toThrow();
+  });
+
+  it('rejects short, common, repeated and identifier-containing passwords', () => {
+    expect(() => assertAcceptablePassword('short')).toThrow(/policy/);
+    expect(() => assertAcceptablePassword('password123')).toThrow(DomainError);
+    expect(() => assertAcceptablePassword('aaaaaaaaaaaa')).toThrow(DomainError);
+    expect(() => assertAcceptablePassword('my771234567pass', ['+967771234567'])).toThrow(
+      DomainError,
+    );
+  });
+});
+
+describe('login lockout', () => {
+  it('is progressive and capped', () => {
+    expect(lockMinutesAfter(4)).toBe(0);
+    expect(lockMinutesAfter(5)).toBe(1);
+    expect(lockMinutesAfter(7)).toBe(4);
+    expect(lockMinutesAfter(50)).toBe(60);
+  });
+});
+
+describe('roles and permissions', () => {
+  it('uses permissions, and only SUPER_ADMIN may manage platform roles', () => {
+    expect(permissionsFor(['SUPER_ADMIN']).has(Permission.ROLES_PLATFORM_MANAGE)).toBe(true);
+    expect(permissionsFor(['OPS_ADMIN']).has(Permission.ROLES_PLATFORM_MANAGE)).toBe(false);
+    expect(permissionsFor(['SUPPORT']).has(Permission.USERS_SUSPEND)).toBe(false);
+    expect(permissionToManageRole('FINANCE')).toBe(Permission.ROLES_PLATFORM_MANAGE);
+    expect(permissionToManageRole('COURIER')).toBe(Permission.ROLES_ACCOUNT_MANAGE);
+  });
+
+  it('restricts which accounts may use each client', () => {
+    expect(mayUseClient('CUSTOMER_APP', ['CUSTOMER'])).toBe(true);
+    expect(mayUseClient('COURIER_APP', ['CUSTOMER'])).toBe(false);
+    expect(mayUseClient('ADMIN_WEB', ['CUSTOMER', 'COURIER'])).toBe(false);
+    expect(mayUseClient('ADMIN_WEB', ['SUPPORT'])).toBe(true);
+    expect(mayUseClient('MERCHANT_WEB', ['SUPER_ADMIN'])).toBe(false); // memberships: Phase 3
+  });
+});
+
+describe('secret handling', () => {
+  const key = Buffer.alloc(32, 7).toString('base64');
+
+  it('encrypts TOTP secrets with authenticated encryption', () => {
+    const sealed = encryptSecret(key, 'JBSWY3DPEHPK3PXP');
+    expect(sealed).not.toContain('JBSWY3DPEHPK3PXP');
+    expect(decryptSecret(key, sealed)).toBe('JBSWY3DPEHPK3PXP');
+    const tampered = sealed.slice(0, -2) + (sealed.endsWith('A') ? 'BB' : 'AA');
+    expect(() => decryptSecret(key, tampered)).toThrow();
+  });
+
+  it('binds OTP hashes to their challenge', () => {
+    expect(hmacCode('s'.repeat(32), 'challenge-1', '123456')).not.toBe(
+      hmacCode('s'.repeat(32), 'challenge-2', '123456'),
+    );
+  });
+});

@@ -4,6 +4,8 @@ const valid = {
   NODE_ENV: 'development',
   DATABASE_URL: 'postgresql://u:p@localhost:5432/db',
   REDIS_URL: 'redis://:p@localhost:6379/0',
+  OTP_HMAC_SECRET: 'x'.repeat(32),
+  MFA_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64'),
 };
 
 describe('parseEnv', () => {
