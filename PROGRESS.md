@@ -12,7 +12,7 @@ _Last updated: 2026-11-25, end of session 8. Latest handover: [`docs/sessions/20
 | 9 Applications | **admin-web on the real API:** staff sign-in, mandatory MFA, overview, user lookup with suspend/activate and role management, staff creation, and a public password-reset page (T-WEB-003, T-AUTH-010, staff part of T-WEB-006). Flutter is still blocked by the missing SDK. |
 | 6 Dispatch & delivery | **Ledger engine done** (T-LEDGER-001): balanced, immutable, idempotent postings and reversals, enforced by PostgreSQL. No business postings yet: they need D-011 and D-012. |
 | 3 Merchants & catalog | **Geography done** (T-GEO-001): PostGIS, cities and service areas managed through the admin API, point-in-area lookup for other modules. Merchants and catalog need D-022 (onboarding). |
-| 4, 5, 7, 8, 10 | Not started. Phase 3 needs D-004 (seed only) and D-022 (onboarding) for some tasks. |
+| 4, 5, 7, 8, 10 | Not started. |
 
 Counts are computed from [`TASKS.md`](TASKS.md): 133 tasks in total; 37 done, 4 in review, 5 in progress, 83 blocked and 4 todo.
 
@@ -67,8 +67,10 @@ Counts are computed from [`TASKS.md`](TASKS.md): 133 tasks in total; 37 done, 4 
 
 | Issue | Type | Impact | Status | Approval needed? |
 |---|---|---|---|---|
-| The session-7 doc script used `String.replace` with a replacement containing `$\``, which duplicated half of `docs/database-erd.md` inside the ledger row | Confirmed (documentation) | ERD unreadable in one place | Fixed (commit f004d2b); scripts now use literal replacement | No |
+| The session-7 doc script used `String.replace` with a replacement containing `` $` ``, which duplicated half of `docs/database-erd.md` inside the ledger row | Confirmed (documentation) | ERD unreadable in one place | Fixed (commit f004d2b); scripts now use literal replacement | No |
 | Prisma would drop the GiST index on `service_areas.boundary` in the next migration unless it is declared in the schema | Confirmed (tooling) | Point lookups would silently become sequential scans | Fixed: index declared with `type: Gist`; drift probe empty | No |
+| CI would have failed on the first run: the CI PostGIS service pre-installs PostGIS into `public` of `POSTGRES_DB` (`delivery_test`), so `geo_core` could not create it in `extensions` | Confirmed defect (reproduced: P3018 / 42704 in a CI-like container) | CI pipeline broken | Fixed: the CI service starts with `postgres`, and the provisioning step creates an empty `delivery_test`. Reproduced the fix: all migrations apply. | No |
+| A time zone in the wrong letter case (`asia/aden`) passed the Node check but failed the database trigger, so city create/update returned 500 | Confirmed defect | Admin saw a server error instead of a clear 400 | Fixed: the name is checked against `pg_timezone_names` in the transaction; regression test added | No |
 | `prisma migrate dev` waits forever on an interactive prompt when it sees drift, which hung two commands | Tooling behaviour | Wasted time; held the migration lock | Probes now run with stdin closed and a timeout (ADR-0010) | No |
 
 ## Not done or not verified

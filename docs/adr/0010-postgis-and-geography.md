@@ -21,6 +21,7 @@ The plan asks for cities and service areas as manageable data (never hard-coded)
 
 ## Consequences
 
-- Managed PostgreSQL must allow `CREATE EXTENSION postgis` for the migration role (most providers do; check in T-OPS-003). CI and Docker already use the `postgis/postgis` image.
+- **Precondition:** the target database must not already have PostGIS installed in another schema. `CREATE EXTENSION IF NOT EXISTS … SCHEMA extensions` would silently do nothing and the migration fails. The `postgis/postgis` image pre-installs it into `public` of `POSTGRES_DB`, so CI creates `delivery_test` itself (compose replaces the image init scripts). Some managed providers pre-enable PostGIS in `public`; check in T-OPS-003.
+- Managed PostgreSQL must allow `CREATE EXTENSION postgis` for the migration role (most providers do; check in T-OPS-003).
 - `prisma migrate dev` may wait on an interactive prompt when it detects drift. Run drift probes with stdin closed (`< /dev/null`) and a timeout, or use `prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script`.
 - Addresses keep plain `latitude`/`longitude`; coverage checks build the point at query time. A generated geography column on `addresses` is only worth adding if a query needs "all addresses in an area".
