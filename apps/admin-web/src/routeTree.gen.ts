@@ -17,6 +17,8 @@ import { Route as AuthedStaffRouteImport } from './routes/_authed/staff'
 import { Route as AuthedUsersRouteImport } from './routes/_authed/users'
 import { Route as MfaSetupRouteImport } from './routes/mfa.setup'
 import { Route as MfaVerifyRouteImport } from './routes/mfa.verify'
+import { Route as AuthedGeoIndexRouteImport } from './routes/_authed/geo.index'
+import { Route as AuthedGeoCityIdRouteImport } from './routes/_authed/geo.$cityId'
 
 const AuthedRoute = AuthedRouteImport.update({
   id: '/_authed',
@@ -57,6 +59,16 @@ const MfaVerifyRoute = MfaVerifyRouteImport.update({
   path: '/mfa/verify',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthedGeoIndexRoute = AuthedGeoIndexRouteImport.update({
+  id: '/geo/',
+  path: '/geo/',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedGeoCityIdRoute = AuthedGeoCityIdRouteImport.update({
+  id: '/geo/$cityId',
+  path: '/geo/$cityId',
+  getParentRoute: () => AuthedRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthedIndexRoute
@@ -66,6 +78,8 @@ export interface FileRoutesByFullPath {
   '/users': typeof AuthedUsersRoute
   '/mfa/setup': typeof MfaSetupRoute
   '/mfa/verify': typeof MfaVerifyRoute
+  '/geo/$cityId': typeof AuthedGeoCityIdRoute
+  '/geo/': typeof AuthedGeoIndexRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
@@ -75,6 +89,8 @@ export interface FileRoutesByTo {
   '/mfa/setup': typeof MfaSetupRoute
   '/mfa/verify': typeof MfaVerifyRoute
   '/': typeof AuthedIndexRoute
+  '/geo/$cityId': typeof AuthedGeoCityIdRoute
+  '/geo': typeof AuthedGeoIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -86,6 +102,8 @@ export interface FileRoutesById {
   '/mfa/setup': typeof MfaSetupRoute
   '/mfa/verify': typeof MfaVerifyRoute
   '/_authed/': typeof AuthedIndexRoute
+  '/_authed/geo/$cityId': typeof AuthedGeoCityIdRoute
+  '/_authed/geo/': typeof AuthedGeoIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -97,6 +115,8 @@ export interface FileRouteTypes {
     | '/users'
     | '/mfa/setup'
     | '/mfa/verify'
+    | '/geo/$cityId'
+    | '/geo/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
@@ -106,6 +126,8 @@ export interface FileRouteTypes {
     | '/mfa/setup'
     | '/mfa/verify'
     | '/'
+    | '/geo/$cityId'
+    | '/geo'
   id:
     | '__root__'
     | '/_authed'
@@ -116,6 +138,8 @@ export interface FileRouteTypes {
     | '/mfa/setup'
     | '/mfa/verify'
     | '/_authed/'
+    | '/_authed/geo/$cityId'
+    | '/_authed/geo/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -184,6 +208,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MfaVerifyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authed/geo/': {
+      id: '/_authed/geo/'
+      path: '/geo'
+      fullPath: '/geo/'
+      preLoaderRoute: typeof AuthedGeoIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/geo/$cityId': {
+      id: '/_authed/geo/$cityId'
+      path: '/geo/$cityId'
+      fullPath: '/geo/$cityId'
+      preLoaderRoute: typeof AuthedGeoCityIdRouteImport
+      parentRoute: typeof AuthedRoute
+    }
   }
 }
 
@@ -191,12 +229,16 @@ interface AuthedRouteChildren {
   AuthedStaffRoute: typeof AuthedStaffRoute
   AuthedUsersRoute: typeof AuthedUsersRoute
   AuthedIndexRoute: typeof AuthedIndexRoute
+  AuthedGeoCityIdRoute: typeof AuthedGeoCityIdRoute
+  AuthedGeoIndexRoute: typeof AuthedGeoIndexRoute
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedStaffRoute: AuthedStaffRoute,
   AuthedUsersRoute: AuthedUsersRoute,
   AuthedIndexRoute: AuthedIndexRoute,
+  AuthedGeoCityIdRoute: AuthedGeoCityIdRoute,
+  AuthedGeoIndexRoute: AuthedGeoIndexRoute,
 }
 
 const AuthedRouteWithChildren =

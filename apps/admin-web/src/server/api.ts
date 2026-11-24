@@ -71,6 +71,8 @@ export function anonymousApi(): ApiClient {
 export interface ApiFailure {
   code: string;
   message: string;
+  /** Field-level issues, e.g. the PostGIS reason for an invalid boundary. */
+  details?: { field?: string; issue: string }[];
 }
 
 export class NotAuthenticatedError extends Error {
@@ -81,10 +83,25 @@ export class NotAuthenticatedError extends Error {
 }
 
 export function failureFrom(error: unknown): ApiFailure {
-  const body = error as { error?: { code?: unknown; message?: unknown } } | undefined;
+  const body = error as
+    { error?: { code?: unknown; message?: unknown; details?: unknown } } | undefined;
+  const details = Array.isArray(body?.error?.details)
+    ? body.error.details
+        .filter(
+          (d): d is { field?: unknown; issue: string } =>
+            typeof d === 'object' &&
+            d !== null &&
+            typeof (d as { issue?: unknown }).issue === 'string',
+        )
+        .map((d) => ({
+          ...(typeof d.field === 'string' ? { field: d.field } : {}),
+          issue: d.issue,
+        }))
+    : [];
   return {
     code: typeof body?.error?.code === 'string' ? body.error.code : 'UNKNOWN_ERROR',
     message: typeof body?.error?.message === 'string' ? body.error.message : 'The request failed.',
+    ...(details.length > 0 ? { details } : {}),
   };
 }
 

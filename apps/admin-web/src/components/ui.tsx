@@ -84,6 +84,25 @@ export function describeError(code: string, fallback: string): string {
     WEAK_PASSWORD: 'Choose a longer, less common password (at least 10 characters).',
     VALIDATION_FAILED: 'Some fields are not valid.',
     MFA_REQUIRED: 'Complete two-factor authentication first.',
+    CITY_CODE_TAKEN: 'A city with this code already exists.',
+    INVALID_CITY: 'Use a code of lowercase letters, digits or dashes (for example sanaa).',
+    INVALID_TIMEZONE: 'Use an exact IANA time zone name, for example Asia/Aden.',
+    CITY_NOT_FOUND: 'This city no longer exists.',
+    INVALID_BOUNDARY: 'The boundary is not a valid shape.',
+    SERVICE_AREA_NAME_TAKEN: 'Another area in this city already has that name.',
+    SERVICE_AREA_NOT_FOUND: 'This service area no longer exists.',
   };
   return messages[code] ?? fallback;
+}
+
+/** describeError plus the server's reason where it helps (e.g. where a polygon crosses itself). */
+export function describeFailure(error: {
+  code: string;
+  message: string;
+  details?: { issue: string }[];
+}): string {
+  const base = describeError(error.code, error.message);
+  return error.code === 'INVALID_BOUNDARY' && error.details?.length
+    ? `${base} ${error.details.map((d) => d.issue).join('; ')}`
+    : base;
 }

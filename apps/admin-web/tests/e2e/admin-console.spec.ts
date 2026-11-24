@@ -7,6 +7,8 @@ import { latestResetCode, signIn } from './helpers';
 // The tests share the super administrator's authenticator, enrolled by the first test.
 test.describe.configure({ mode: 'serial' });
 let adminTotp: OTPAuth.TOTP | undefined;
+// The Operations account created by the second test, reused by the geography journey.
+let opsAccount: { email: string; password: string; totp: OTPAuth.TOTP } | undefined;
 
 /**
  * One continuous staff journey through the real stack (browser → BFF → API → PostgreSQL).
@@ -180,6 +182,7 @@ test('super admin creates staff who sets a password and gets least privilege', a
     await page.getByRole('button', { name: 'Start setup' }).click();
     const secret = (await page.getByTestId('mfa-secret').textContent())?.trim() ?? '';
     const staffTotp = new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(secret) });
+    opsAccount = { email: staffEmail, password: staffPassword, totp: staffTotp };
     await page.getByLabel('6-digit code from the app').fill(staffTotp.generate());
     await page.getByRole('button', { name: 'Activate' }).click();
     await page.getByRole('link', { name: /continue/ }).click();
@@ -210,5 +213,122 @@ test('super admin creates staff who sets a password and gets least privilege', a
     await page.getByLabel('Grant role').selectOption('COURIER');
     await page.getByRole('button', { name: 'Grant' }).click();
     await expect(page.getByTestId('user-roles')).toContainText('Courier');
+  });
+});
+
+/**
+ * T-GEO-001 screens + D-017c: Operations staff create a city and a service area by pasting
+ * GeoJSON, see API validation errors in plain language, and activate/deactivate coverage.
+ */
+test('Operations manages cities and service areas', async ({ page }) => {
+  expect(opsAccount, 'runs after the second test created the Operations account').toBeDefined();
+  const ops = opsAccount!;
+  const code = `e2e-${randomInt(0, 1e9)}`;
+
+  await test.step('Operations signs in and opens Geography', async () => {
+    await signIn(page, ops.email, ops.password);
+    await expect(page).toHaveURL(/\/mfa\/verify$/);
+    // Next time step: enrolment in the previous test used the current one (replay protection).
+    await page
+      .getByLabel('6-digit code')
+      .fill(ops.totp.generate({ timestamp: Date.now() + 30_000 }));
+    await page.getByRole('button', { name: 'Verify' }).click();
+    await expect(page.getByTestId('roles')).toHaveText('OPS_ADMIN');
+    await page.getByRole('link', { name: 'Geography' }).click();
+    await expect(page.getByRole('heading', { name: 'Geography' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Create city' })).toBeEnabled();
+  });
+
+  await test.step('creates a city; bad time zone and duplicate code are explained', async () => {
+    await page.getByLabel('Code').fill(code);
+    await page.getByLabel('English name').fill('Aden');
+    await page.getByLabel('Arabic name').fill('عدن');
+    await page.getByLabel('Time zone').fill('asia/aden');
+    await page.getByRole('button', { name: 'Create city' }).click();
+    await expect(page.getByRole('alert')).toHaveText(
+      'Use an exact IANA time zone name, for example Asia/Aden.',
+    );
+
+    await page.getByLabel('Time zone').fill('Asia/Aden');
+    await page.getByRole('button', { name: 'Create city' }).click();
+    await expect(page.getByRole('status')).toHaveText(`City ${code} created (inactive).`);
+    const row = page.getByTestId(`city-${code}`);
+    await expect(row.getByTestId('city-status')).toHaveText('INACTIVE');
+
+    await page.getByLabel('Code').fill(code);
+    await page.getByLabel('English name').fill('Duplicate');
+    await page.getByLabel('Arabic name').fill('مكرر');
+    await page.getByRole('button', { name: 'Create city' }).click();
+    await expect(page.getByRole('alert')).toHaveText('A city with this code already exists.');
+
+    await row.getByRole('button', { name: 'Activate' }).click();
+    await expect(row.getByTestId('city-status')).toHaveText('ACTIVE');
+    await row.getByRole('link', { name: code }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Aden');
+  });
+
+  const boundary = page.getByLabel('Boundary (GeoJSON)');
+  const createArea = page.getByRole('button', { name: 'Create area' });
+
+  await test.step('invalid JSON and a self-crossing polygon are refused', async () => {
+    await page.getByLabel('Area name').fill('Crater');
+    await boundary.fill('{ not json');
+    await expect(page.getByTestId('boundary-parse-error')).toHaveText('This is not valid JSON.');
+    await expect(createArea).toBeDisabled();
+
+    const bowtie = {
+      type: 'Polygon',
+      coordinates: [
+        [
+          [45.0, 12.75],
+          [45.05, 12.8],
+          [45.05, 12.75],
+          [45.0, 12.8],
+          [45.0, 12.75],
+        ],
+      ],
+    };
+    await boundary.fill(JSON.stringify(bowtie));
+    await expect(page.getByTestId('boundary-preview')).toBeVisible();
+    await createArea.click();
+    await expect(page.getByRole('alert')).toContainText('The boundary is not a valid shape.');
+    await expect(page.getByRole('alert')).toContainText(/Self-intersection/i);
+  });
+
+  await test.step('a geojson.io FeatureCollection creates an active area', async () => {
+    const square = {
+      type: 'FeatureCollection',
+      features: [
+        {
+          type: 'Feature',
+          properties: {},
+          geometry: {
+            type: 'Polygon',
+            coordinates: [
+              [
+                [45.0, 12.75],
+                [45.05, 12.75],
+                [45.05, 12.8],
+                [45.0, 12.8],
+                [45.0, 12.75],
+              ],
+            ],
+          },
+        },
+      ],
+    };
+    await boundary.fill(JSON.stringify(square));
+    await page.getByLabel('Activate now').check();
+    await createArea.click();
+    await expect(page.getByRole('status')).toHaveText('Service area Crater created.');
+
+    const area = page.getByTestId('area-Crater');
+    await expect(area.getByTestId('area-status')).toHaveText('ACTIVE');
+    // 0.05° × 0.05° at ~12.8°N ≈ 5.4 km × 5.5 km ≈ 30 km².
+    await expect(area).toContainText(/Area: (29|30|31)\.\d+ km²/);
+    await expect(area.getByTestId('boundary-preview')).toBeVisible();
+
+    await area.getByRole('button', { name: 'Deactivate' }).click();
+    await expect(area.getByTestId('area-status')).toHaveText('INACTIVE');
   });
 });

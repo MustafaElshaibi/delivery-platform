@@ -34,6 +34,11 @@ function AuthedLayout() {
           <Link to="/users" activeProps={{ className: 'font-semibold' }}>
             Users
           </Link>
+          {hasPermission(profile, 'geo.manage') && (
+            <Link to="/geo" activeProps={{ className: 'font-semibold' }}>
+              Geography
+            </Link>
+          )}
           {hasPermission(profile, 'roles.platform.manage') && (
             <Link to="/staff" activeProps={{ className: 'font-semibold' }}>
               Staff
