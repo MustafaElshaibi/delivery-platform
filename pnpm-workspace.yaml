@@ -16,5 +16,7 @@ allowBuilds:
   # Install-time telemetry pulled in by swagger-ui-dist; not needed.
   '@scarf/scarf': false
 
-minimumReleaseAgeExclude:
-  - '@redocly/cli@2.83.0'
+# Pinned below the latest release to satisfy pnpm's minimumReleaseAge supply-chain policy
+# (a release must be at least a day old). Revisit when bumping dependencies.
+overrides:
+  '@types/react': 19.3.0

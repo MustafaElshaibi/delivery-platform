@@ -1,0 +1,134 @@
+import { type ApiClient, createApiClient } from '@dp/api-client';
+import { deleteCookie, getCookie, setCookie } from '@tanstack/react-start/server';
+import { bffConfig } from './config';
+import {
+  needsRefresh,
+  RefreshCoordinator,
+  sealSession,
+  sessionDataSchema,
+  type SessionData,
+  unsealSession,
+} from './session-crypto';
+
+/** Admin console sessions are short (D-002c: 12 h absolute on the API side). */
+const COOKIE_MAX_AGE_SECONDS = 12 * 60 * 60;
+
+function cookieName(): string {
+  // __Host- binds the cookie to this exact origin (requires Secure, Path=/, no Domain).
+  return bffConfig().COOKIE_SECURE ? '__Host-dp_admin_session' : 'dp_admin_session';
+}
+
+function cookieOptions() {
+  return {
+    httpOnly: true,
+    secure: bffConfig().COOKIE_SECURE,
+    sameSite: 'strict' as const, // admin console: no cross-site navigation needed
+    path: '/',
+  };
+}
+
+export function readSession(): SessionData | null {
+  const raw = getCookie(cookieName());
+  return raw ? unsealSession(raw, bffConfig().SESSION_SECRET) : null;
+}
+
+export function writeSession(data: SessionData): void {
+  setCookie(cookieName(), sealSession(data, bffConfig().SESSION_SECRET), {
+    ...cookieOptions(),
+    maxAge: COOKIE_MAX_AGE_SECONDS,
+  });
+}
+
+export function clearSession(): void {
+  deleteCookie(cookieName(), cookieOptions());
+}
+
+export interface TokenResponse {
+  accessToken: string;
+  accessTokenExpiresIn: number;
+  refreshToken: string;
+  sessionId: string;
+  mfa: string;
+}
+
+export function toSessionData(tokens: TokenResponse): SessionData {
+  return {
+    v: 1,
+    accessToken: tokens.accessToken,
+    refreshToken: tokens.refreshToken,
+    accessExpiresAt: Date.now() + tokens.accessTokenExpiresIn * 1000,
+    sessionId: tokens.sessionId,
+    mfa: sessionDataSchema.shape.mfa.parse(tokens.mfa),
+  };
+}
+
+/** API client without credentials (login, password reset). */
+export function anonymousApi(): ApiClient {
+  return createApiClient({ baseUrl: bffConfig().API_BASE_URL });
+}
+
+/** Error code + message from the API's standard error envelope (ADR-0004). */
+export interface ApiFailure {
+  code: string;
+  message: string;
+}
+
+export class NotAuthenticatedError extends Error {
+  constructor() {
+    super('NOT_AUTHENTICATED');
+    this.name = 'NotAuthenticatedError';
+  }
+}
+
+export function failureFrom(error: unknown): ApiFailure {
+  const body = error as { error?: { code?: unknown; message?: unknown } } | undefined;
+  return {
+    code: typeof body?.error?.code === 'string' ? body.error.code : 'UNKNOWN_ERROR',
+    message: typeof body?.error?.message === 'string' ? body.error.message : 'The request failed.',
+  };
+}
+
+const refreshes = new RefreshCoordinator<SessionData | null>();
+
+async function refreshSession(session: SessionData): Promise<SessionData | null> {
+  return refreshes.run(session.refreshToken, async () => {
+    const { data } = await anonymousApi().POST('/api/v1/auth/refresh', {
+      body: { refreshToken: session.refreshToken },
+    });
+    return data ? toSessionData(data.data) : null;
+  });
+}
+
+/**
+ * Runs `call` with an API client authenticated as the browser's session. Refreshes the access
+ * token when it is about to expire (or the API answers 401 once), re-seals the cookie, and
+ * clears it when the session is gone. Throws NotAuthenticatedError when there is no session.
+ */
+export async function withApi<T>(call: (api: ApiClient) => Promise<T>): Promise<T> {
+  let session = readSession();
+  if (!session) throw new NotAuthenticatedError();
+
+  if (needsRefresh(session)) {
+    session = await refreshSession(session);
+    if (!session) {
+      clearSession();
+      throw new NotAuthenticatedError();
+    }
+    writeSession(session);
+  }
+
+  const current = session;
+  const api = createApiClient({
+    baseUrl: bffConfig().API_BASE_URL,
+    getAccessToken: () => current.accessToken,
+  });
+  return call(api);
+}
+
+/** For handlers: the API rejected the session (revoked/suspended) → drop the cookie. */
+export function handleUnauthorized(status: number): void {
+  if (status === 401) {
+    clearSession();
+    throw new NotAuthenticatedError();
+  }
+}

@@ -48,3 +48,7 @@ Thumbs.db
 
 # Generated TypeScript client types (regenerated from packages/api-spec/openapi.json)
 packages/api-client-ts/src/schema.ts
+
+# Playwright
+playwright-report/
+blob-report/

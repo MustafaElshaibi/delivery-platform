@@ -101,6 +101,15 @@ jobs:
       - name: Build
         run: pnpm build
 
+      - name: admin-web unit tests
+        run: pnpm --filter @dp/admin-web test
+
+      - name: admin-web end-to-end tests (Playwright, real API + test DB)
+        run: |
+          cp apps/admin-web/.env.example apps/admin-web/.env
+          pnpm --filter @dp/admin-web exec playwright install --with-deps chromium
+          pnpm --filter @dp/admin-web exec playwright test
+
       - name: OpenAPI contract is up to date
         run: |
           pnpm openapi:export

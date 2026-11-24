@@ -1,0 +1,55 @@
+import { createFileRoute, Link, Outlet, redirect, useNavigate } from '@tanstack/react-router';
+import { useServerFn } from '@tanstack/react-start';
+import { Button } from '../components/ui';
+import { nextStepFor } from '../lib/auth-flow';
+import { getAuthState, logout } from '../server/auth.functions';
+
+/**
+ * Layout for signed-in staff. This guard is navigation UX only: every server function enforces
+ * the session itself and the NestJS API enforces permissions.
+ */
+export const Route = createFileRoute('/_authed')({
+  beforeLoad: async () => {
+    const state = await getAuthState();
+    if (!state.authenticated) throw redirect({ to: '/login' });
+    if (state.mfa !== 'SATISFIED') throw redirect({ to: nextStepFor(state.mfa) });
+    return { profile: state.profile };
+  },
+  component: AuthedLayout,
+});
+
+function AuthedLayout() {
+  const { profile } = Route.useRouteContext();
+  const navigate = useNavigate();
+  const logoutFn = useServerFn(logout);
+  return (
+    <div className="min-h-screen">
+      <header className="border-b border-slate-200 bg-white">
+        <nav className="mx-auto flex max-w-5xl items-center gap-6 px-4 py-3 text-sm">
+          <span className="font-semibold">Delivery Platform · Admin</span>
+          <Link to="/" activeProps={{ className: 'font-semibold' }} activeOptions={{ exact: true }}>
+            Overview
+          </Link>
+          <Link to="/users" activeProps={{ className: 'font-semibold' }}>
+            Users
+          </Link>
+          <span className="ml-auto text-slate-500" data-testid="signed-in-as">
+            {profile.displayName} ({profile.email})
+          </span>
+          <Button
+            variant="ghost"
+            onClick={async () => {
+              await logoutFn();
+              await navigate({ to: '/login' });
+            }}
+          >
+            Sign out
+          </Button>
+        </nav>
+      </header>
+      <main className="mx-auto max-w-5xl px-4 py-8">
+        <Outlet />
+      </main>
+    </div>
+  );
+}

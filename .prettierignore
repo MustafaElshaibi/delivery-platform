@@ -5,6 +5,9 @@ pnpm-lock.yaml
 **/generated
 packages/api-spec/openapi.json
 packages/api-client-ts/src/schema.ts
+apps/admin-web/src/routeTree.gen.ts
+**/playwright-report
+**/test-results
 delivery_platform_final_technical_plan.md
 
 # Documentation is formatted by hand; the original plan must never be modified.
