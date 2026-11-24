@@ -123,9 +123,9 @@ If the price, stock, fees or other quote conditions change, the API returns a st
 |---|---|---|---|---|
 | D-003a | Money rules: rounding, allocation, negatives, overflow, whole-rial cash | TR-A12 | See [`pricing-and-inventory.md`](pricing-and-inventory.md#money-rules-proposed-for-confirmation) | T-PRICING-001 |
 | D-004 | Launch city and currency regime (Sana'a vs Aden notes and rates) | TR-B01 | Currency configured per city, as data | Seed data and pricing configuration, T-GEO-001 seed only |
-| D-005 | Order, delivery and payment state machines (revised in session 2) | TR-A05, A07 | See [`domain-state-machines.md`](domain-state-machines.md) | T-ORDER-001 |
+| D-005 | Order, delivery and payment state machines (revised in session 2) | TR-A05, A07 | See [`order-lifecycle.md`](order-lifecycle.md) | T-ORDER-001 |
 | D-006 | Store acceptance timeout | TR-A06 | Remind at 3 min, expire at 8 min; configurable | T-ORDER-006 (configuration values only) |
-| D-007 | Cancellation and refund matrix | TR-A08 | See [`domain-state-machines.md`](domain-state-machines.md#cancellation-matrix-proposed) | T-ORDER-005 |
+| D-007 | Cancellation and refund matrix | TR-A08 | See [`order-lifecycle.md`](order-lifecycle.md#cancellation-matrix-proposed) | T-ORDER-005 |
 | D-010 | Inventory modes and reservation timing | TR-A13 | Stores choose TRACKED or AVAILABILITY_ONLY. Reserve at order creation and commit at pickup. | T-INVENTORY-002, T-ORDER-002 |
 | D-011 | Commission base, fee ownership, discount funding, courier pay (data model only now; values later) | TR-A14 | See D-011 notes in [`payments-and-settlements.md`](payments-and-settlements.md) | T-PRICING-003, T-ORDER-002 (snapshot fields) |
 | D-012 | Cash custody model per delivery mode | TR-A15 | See [`payments-and-settlements.md`](payments-and-settlements.md#cash-custody-models-proposed) | T-PAY-CASH-001 posting rules (Phase 6) |

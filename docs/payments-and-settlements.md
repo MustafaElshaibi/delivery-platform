@@ -1,69 +1,127 @@
-# Payments, ledger, cash, and settlements
+# Payments, cash custody, ledger, and settlements
 
-> **Status:** [Pending D-011, D-012, D-013, D-018]. Not implemented. This covers the prompt's `payments.md` and `settlements.md`. Sources: plan §8.8, §8.9, §10.4, §10.5, §14.4, §15; TR-A14, TR-A15, TR-A16, TR-B02.
-> Plan §14.4 requires the financial model to be reviewed by someone with accounting and operational experience before real settlements run.
+> **Approved:**
+> - D-003 (BIGINT minor units, currency metadata, string API amounts)
+> - D-013 (minimal double-entry ledger: immutable, balanced, idempotent, reversal-based)
+> - D-018 (cash-first, provider interfaces, sandbox adapters only)
+>
+> **Proposed, awaiting approval:** every **posting policy** below (D-011, D-012), plus the chart of accounts. Per D-013, these need commercial and accounting review before launch.
+>
+> Not implemented yet. Sources: plan §8.8, §8.9, §10.4, §10.5, §14.4 and §15.
 
-## Payment methods
+## 1. Payment methods
 
 | Method | MVP | Notes |
 |---|---|---|
-| Cash on delivery | ✅ launch method | Collected by the courier, or by the merchant for store couriers (D-012) |
-| Online (wallet or gateway) | ❌ until D-018 | `PaymentProvider` port with a clearly labelled `FakePaymentProvider` for development and tests only, which the config refuses to load in production |
+| Cash on delivery | ✅ launch | Who collects depends on the delivery mode (D-014) |
+| Online (wallet or gateway) | Architecture only | `PaymentProvider` port and a `SandboxPaymentProvider` that config refuses in production. No real provider until D-018a. |
 
-### Provider port (plan §15.1)
+The provider port, webhook verification, de-duplication, forward-only state, reconciliation of unknown outcomes and refunds are unchanged from the design in session 1. They are summarised in [`order-lifecycle.md`](order-lifecycle.md#3-payment-owner-payments).
 
-```ts
-interface PaymentProvider {
-  readonly name: string;
-  readonly capabilities: { authorizeCapture: boolean; refunds: boolean; partialRefunds: boolean };
-  createPayment(input: { paymentId: string; amount: Money; orderRef: string; idempotencyKey: string }): Promise<CreatePaymentResult>;
-  verifyWebhook(input: { rawBody: Buffer; headers: Record<string, string> }): Promise<VerifiedPaymentEvent>;
-  getPaymentStatus(externalPaymentId: string): Promise<ExternalPaymentStatus>;
-  refund?(input: { paymentId: string; amount: Money; idempotencyKey: string }): Promise<RefundResult>;
-}
-```
+## 2. Financial sequencing (session 2 correction)
 
-### Webhooks and reconciliation
+| Phase | Financial foundation required | Tasks |
+|---|---|---|
+| 4 Orders | Money type and rules (D-003a). Immutable price snapshot. A **cash payment obligation** (`payments` row `EXPECTED`) created with every cash order. Settlement-input snapshot: commission rule and fee owner, recorded as data with no values hard-coded. | T-PRICING-001, T-PAY-CASH-001, T-ORDER-002 |
+| 6 Delivery | **Minimal ledger** (accounts, balanced immutable transactions, idempotent posting by source event). **Cash collection** at delivery with expected and collected amounts. **Custody posting** per delivery mode. Courier cash-in-hand balance (the limit value is configurable). | T-LEDGER-001, T-PAY-CASH-002, T-PAY-CASH-003 |
+| 8 Finance | Remittance verification, settlements, refunds, online provider sandbox, reconciliation, reports | T-SETTLEMENT-*, T-PAYMENT-* |
 
-1. The endpoint `POST /payments/webhooks/:provider` reads the **raw body**, verifies the signature, and then parses it.
-2. Insert into `payment_events` with UNIQUE `(provider, provider_event_id)`. A duplicate returns `200` and does nothing else (plan §21.2 #4).
-3. Validate that the amount, currency and our payment reference match the stored payment.
-4. Apply only forward state transitions. A late or out-of-order event is stored but does not regress the status (plan §21.2 #5).
-5. Write the outbox event (`payment.succeeded` and so on) in the same transaction. The order moves `PENDING_PAYMENT → PENDING_STORE`.
-6. **Reconciliation job:** payments in `PENDING` or `REQUIRES_ACTION` for more than N minutes are polled with `getPaymentStatus`. This covers "success but the API timed out" and "provider unavailable" (plan §23.3).
-7. **Payment after expiry or cancel:** the payment is refunded automatically, the incident is flagged, and it appears in the admin finance queue.
-8. **Daily provider report:** imported and matched against `payments`. Mismatches are listed for finance.
+## 3. Ledger model (approved structure; accounts proposed)
 
-### Refunds
+- `ledger_accounts (id, code, owner_type, owner_id, currency, normal_side)`
+  - One account per (purpose, party, currency).
+  - Party accounts are created lazily: merchant, courier and customer.
+- `ledger_transactions (id, kind, source_type, source_id, occurred_at, reverses_id)`
+  - `UNIQUE (source_type, source_id, kind)` makes posting idempotent.
+- `ledger_entries (transaction_id, account_id, direction, amount_minor > 0, currency)`
+  - A deferred trigger enforces Σ debits = Σ credits per transaction and currency.
+- **Immutable.** The runtime role cannot UPDATE or DELETE ledger rows (same pattern as ADR-0007). A correction is a new transaction whose `reverses_id` points at the original.
 
-- A refund is a separate aggregate with a reason, the actor (requires the `FINANCE` permission), an idempotency key, and an audit entry.
-- The sum of refunds can never exceed the amount captured, enforced by a check inside the transaction with the row locked.
-- Partial refunds post reversing ledger entries for the refunded portion only (plan §21.2 #12).
+### Proposed chart of accounts (per currency)
 
-## Ledger (proposed double-entry, D-013)
+| Code | Meaning | Normal side |
+|---|---|---|
+| `courier_cash_in_hand:{courier}` | Customer cash physically held by a platform courier and owed to the platform | Debit (asset) |
+| `platform_cash` | Cash received from couriers at the platform | Debit |
+| `merchant_payable:{merchant}` | What the platform owes the merchant | Credit (liability) |
+| `merchant_receivable:{merchant}` | What the merchant owes the platform, e.g. commission on cash it collected itself | Debit |
+| `courier_payable:{courier}` | Courier earnings owed by the platform | Credit |
+| `courier_receivable:{courier}` | Shortages the courier owes the platform | Debit |
+| `revenue_commission` | Platform commission | Credit |
+| `revenue_delivery_fee` | Delivery fees owned by the platform | Credit |
+| `expense_courier_cost` | Payouts to platform couriers | Debit |
+| `expense_platform_discount` | Discounts funded by the platform | Debit |
+| `suspense_cash_overage` | Overpayments pending resolution | Credit |
+| `refunds_payable` / `customer_payable:{customer}` | Refunds owed to customers | Credit |
 
-- `ledger_accounts`:
-  - per party: `merchant:{id}:payable`, `courier:{id}:cash_in_hand`, `courier:{id}:payable`
-  - system: `platform:revenue:commission`, `platform:revenue:delivery_fees`, `platform:expense:discounts`, `platform:cash_clearing`, `customer_receivable`, `refunds_payable`
-- `ledger_transactions`: one per business event. `UNIQUE(source_type, source_id, kind)` makes posting idempotent.
-- `ledger_entries`: `account_id`, `direction` (DEBIT or CREDIT), `amount_minor > 0`, `currency`. A deferred trigger enforces Σ debits = Σ credits per transaction. Rows are immutable, and corrections are reversing transactions.
+## 4. Cash custody models (proposed, D-012)
 
-### Illustrative postings (amounts symbolic; rules pending D-011 and D-012)
+Approved delivery modes (D-014) produce **two different custody chains**. They must not share postings.
 
-**Cash order delivered by a platform courier, model A in D-012.** Subtotal S, delivery fee F, commission C (merchant-funded), courier payout P.
+**Notation:**
+
+| Symbol | Meaning |
+|---|---|
+| S | Item subtotal after merchant-funded discounts |
+| Dm | Merchant-funded discount |
+| Dp | Platform-funded discount |
+| F | Delivery fee |
+| C | Commission (on the base defined by D-011) |
+| P | Courier payout |
+| G | Grand total owed by the customer: G = S + F − Dp |
+| K | Cash actually collected |
+
+All amounts are snapshotted on the order (S, Dp, F, C, fee owner) or on the delivery (P).
+
+### 4.1 Platform courier (`PLATFORM_ONLY`, or the platform leg of `STORE_FIRST_THEN_PLATFORM`)
+
+**Chain:** customer → courier (custody) → platform → merchant.
 
 | Event | Debit | Credit |
 |---|---|---|
-| Delivered and cash collected (S + F) | courier cash_in_hand S + F | merchant payable S − C; platform commission revenue C; platform delivery fee revenue F |
-| Courier payout accrued | platform delivery cost P | courier payable P |
-| Courier remits cash to the platform | platform cash_clearing | courier cash_in_hand |
-| Merchant settlement paid | merchant payable | platform cash_clearing / bank |
+| Delivered, cash collected K = G | `courier_cash_in_hand` G; `expense_platform_discount` Dp | `merchant_payable` S − C; `revenue_commission` C; `revenue_delivery_fee` F |
+| Courier payout accrued | `expense_courier_cost` P | `courier_payable` P |
+| Courier remits cash R | `platform_cash` R | `courier_cash_in_hand` R |
+| Remittance shortage X (approved) | `courier_receivable` X | `courier_cash_in_hand` X |
+| Settlement: merchant paid | `merchant_payable` | `platform_cash` / bank |
+| Settlement: courier netted | `courier_payable` | `courier_receivable`, then cash |
 
-**Cash shortage or overpayment.** `cash_collections` records the expected and collected amounts. A discrepancy needs a reason and a finance approver, and posts to `courier:{id}:receivable` or a suspense account.
+Clarifications:
 
-## Settlements
+- The platform-funded discount shows as an expense, and the customer pays G = S + F − Dp.
+- Line 1 balances: G + Dp = (S − C) + C + F.
+- Merchant-funded discounts are already deducted from S, so the merchant bears them.
 
-- A settlement period (weekly by default, pending D-011) produces `settlements` per merchant and per courier, built from ledger balances at the cutoff time.
-- **Lifecycle:** `DRAFT → APPROVED (finance; four-eyes if D-017b) → PAID (payment reference recorded) → CLOSED`.
-- **Statement totals** must equal the ledger account movements for the period. This is a reconciliation test.
-- **Discrepancies** are handled with adjustment transactions. A posted settlement is never edited.
+### 4.2 Merchant courier (`STORE_ONLY`, or the store leg of `STORE_FIRST_THEN_PLATFORM`)
+
+**Chain:** customer → merchant or merchant courier (custody stays with the merchant) → the merchant owes the platform its commission.
+
+| Event | Debit | Credit |
+|---|---|---|
+| Delivered, merchant collected K = G | `merchant_receivable` C; `expense_platform_discount` Dp | `revenue_commission` C; `merchant_payable` Dp |
+| Settlement | `merchant_payable` (offset) | `merchant_receivable` (netted); the merchant pays the remainder |
+
+Clarifications:
+
+- The platform never touches the cash, so no courier custody accounts are used.
+- The delivery fee F belongs to the merchant (D-011 recommendation), so the platform posts nothing for F.
+- The platform owes the merchant back any platform-funded discount the customer did not pay.
+
+### 4.3 Exceptions (proposed rules)
+
+| Case | Rule |
+|---|---|
+| **Shortage** (K < G) | The courier records K with a reason. The difference G − K posts to `courier_receivable` (platform courier) or `merchant_receivable` (merchant courier) only after finance approval. Until then it sits in a suspense account. The customer is never charged twice. |
+| **Overpayment** (K > G), e.g. no change available | Posts to `suspense_cash_overage`. It is resolved as a customer credit or a refund (no customer wallet in the MVP, so finance decides) or as courier change returned. Requires a reason. |
+| **Whole-rial cash** (D-003a) | Cash collection uses **whole-rial** amounts. G is computed in minor units and rounded **up** or **half-up** to whole rials as the final line of the quote, so collection is exact and the rounding line is visible to the customer. This needs confirmation. |
+| **Failed delivery after pickup, cash order** | Nothing collected (`NOT_COLLECTED`), so no revenue posting. Goods return per D-009. If the courier is still paid (D-009 recommendation): `expense_courier_cost` / `courier_payable` P. If the merchant prepared the food: a merchant compensation policy is needed (**D-009 open**). |
+| **Cancellation after preparation** | No customer payment for cash. Merchant compensation (if any) is platform expense, per D-007. |
+| **Refund (online)** | A reversal transaction for the refunded portion, plus `refunds_payable` until paid. Commission on the refunded part is reversed proportionally, using the largest-remainder allocation. |
+| **Correction of a posted entry** | A reversing transaction followed by a correct one. Never an UPDATE. |
+| **Negative adjustments** | Always expressed as a positive amount on the opposite side. Ledger amounts are > 0, enforced by a CHECK. |
+
+## 5. Settlements
+
+- A period (frequency per D-011, configurable) produces statements per merchant and per courier from ledger balances at the cutoff. Lifecycle: `DRAFT → APPROVED → PAID` (see [`order-lifecycle.md`](order-lifecycle.md#5-settlement-owner-ledger)).
+- Statement totals must equal the ledger movements for the period. This is a reconciliation test.
+- Courier cash remittance is reconciled daily during the pilot. A configurable cash-in-hand limit blocks new cash offers (the value is not hard-coded).

@@ -2,9 +2,23 @@
 
 > **Status:** [Pending D-003, D-010, D-011, D-015, D-016]. Not implemented. This covers the prompt's `pricing.md` and `inventory.md`. Sources: plan §8.4, §8.5, §9.3, §14; TR-A12, TR-A13, TR-A14, TR-A18, TR-A22.
 
-## Money representation (proposal, D-003)
+## Money rules (proposed for confirmation)
 
-- **Storage:** `BIGINT amount_minor` plus `currency CHAR(3)` on every monetary row. A `currencies` table holds `{ code, exponent, display_rounding }`, with YER at exponent 2 per ISO 4217.
+This is rule set D-003a. The representation itself is approved under D-003. The rules below must be confirmed before T-PRICING-001.
+
+| Rule | Proposal |
+|---|---|
+| Currency metadata | `currencies(code, exponent, cash_rounding_minor)`. Example: YER has exponent 2 and `cash_rounding_minor = 100`, meaning cash is collected in whole rials. Each city references one currency. No exchange rates are stored or applied. |
+| Overflow | Every stored amount satisfies `CHECK (amount_minor BETWEEN 0 AND 10^15)`. `Money` operations use `bigint` and throw `MONEY_OUT_OF_RANGE` beyond ±10^15. API input is validated as a digit string within that range. |
+| Negative values | Stored amounts are never negative. Direction comes from the column meaning (discount, refund) or the ledger side. Negative intermediate values are allowed in calculations only. |
+| Percentages | Basis points as integers. `round_half_up(base × bps / 10000)` to the minor unit, computed once per order on the defined base, not per line. |
+| Allocation | Proportional splits (refunds across lines, commission reversal) use the largest-remainder method. Ties are broken by line order, so parts always sum exactly to the total. |
+| Cash rounding | Cash orders only. The grand total is rounded half-up to `cash_rounding_minor` and shown as an explicit "rounding" line. The platform bears or keeps the difference, posted to a rounding account. Online orders are charged the exact amount. |
+| Mixing currencies | An operation on two different currencies throws. One currency per order, and no cross-city sums. |
+
+## Money representation (approved, D-003)
+
+- **Storage:** `BIGINT amount_minor` plus `currency CHAR(3)` on every monetary row. A `currencies` table holds `{ code, exponent, cash_rounding_minor }`, with YER at exponent 2 per ISO 4217.
 - **Code:** a `Money` value object (T-PRICING-001) with `add`, `subtract`, `multiply(qty)`, `percentage(bps, rounding)` and `allocate(ratios)` using the largest-remainder method. It throws on currency mismatch and never uses floating-point maths. `bigint` is used internally.
 - **Wire format:** `{ "amountMinor": "1280000", "currency": "YER" }`. The amount is a string.
 - **Rounding:**
