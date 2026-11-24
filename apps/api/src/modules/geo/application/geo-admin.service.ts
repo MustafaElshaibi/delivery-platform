@@ -1,0 +1,317 @@
+import { Injectable } from '@nestjs/common';
+import { DomainError } from '../../../common/errors/domain-error.js';
+import { AuditLogService } from '../../../platform/audit/audit-log.service.js';
+import {
+  PrismaService,
+  type TransactionClient,
+} from '../../../platform/database/prisma.service.js';
+import type { Principal, RequestContext } from '../../identity/identity.public.js';
+import {
+  boundaryVertexCount,
+  cleanName,
+  type MultiPolygonGeoJson,
+  parseBoundary,
+  validateCityCode,
+  validateTimezone,
+} from '../domain/geo-rules.js';
+
+export type GeoStatusValue = 'ACTIVE' | 'INACTIVE';
+export const GEO_STATUSES: readonly GeoStatusValue[] = ['ACTIVE', 'INACTIVE'];
+
+export interface CityView {
+  id: string;
+  code: string;
+  nameAr: string;
+  nameEn: string;
+  timezone: string;
+  status: GeoStatusValue;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface ServiceAreaView {
+  id: string;
+  cityId: string;
+  name: string;
+  status: GeoStatusValue;
+  boundary: MultiPolygonGeoJson;
+  /** Geodesic area in km², rounded to 3 decimals. */
+  areaKm2: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface CreateCityInput {
+  code: string;
+  nameAr: string;
+  nameEn: string;
+  timezone: string;
+  status?: GeoStatusValue;
+}
+export type UpdateCityInput = Partial<Omit<CreateCityInput, 'code'>>;
+
+export interface CreateAreaInput {
+  name: string;
+  boundary: unknown;
+  status?: GeoStatusValue;
+}
+export type UpdateAreaInput = Partial<CreateAreaInput>;
+
+interface AreaRow {
+  id: string;
+  cityId: string;
+  name: string;
+  status: GeoStatusValue;
+  boundary: MultiPolygonGeoJson;
+  areaKm2: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const cityNotFound = () => new DomainError('NOT_FOUND', 'CITY_NOT_FOUND', 'City not found.');
+const areaNotFound = () =>
+  new DomainError('NOT_FOUND', 'SERVICE_AREA_NOT_FOUND', 'Service area not found.');
+const areaNameTaken = () =>
+  new DomainError(
+    'CONFLICT',
+    'SERVICE_AREA_NAME_TAKEN',
+    'Another service area in this city already has that name.',
+  );
+const nothingToUpdate = () =>
+  new DomainError('INVALID_INPUT', 'VALIDATION_FAILED', 'Nothing to update.', [
+    { issue: 'send at least one field' },
+  ]);
+
+function isUniqueViolation(error: unknown, constraint?: string): boolean {
+  const e = error as { code?: string; message?: string } | null;
+  if (e?.code === 'P2002') return true;
+  // Raw queries surface the PostgreSQL error text instead of P2002.
+  const text = String(e?.message ?? '');
+  return /23505|duplicate key/.test(text) && (!constraint || text.includes(constraint));
+}
+
+/**
+ * Platform administration of cities and service areas (T-GEO-001). Every change is audited in
+ * the same transaction. Service-area boundaries are PostGIS geography, so they are written and
+ * read with parameterised raw SQL; all spatial functions are schema-qualified (`extensions.`).
+ */
+@Injectable()
+export class GeoAdminService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditLogService,
+  ) {}
+
+  async listCities(): Promise<CityView[]> {
+    return this.prisma.city.findMany({ orderBy: { code: 'asc' } });
+  }
+
+  async createCity(
+    actor: Principal,
+    input: CreateCityInput,
+    ctx: RequestContext,
+  ): Promise<CityView> {
+    const data = {
+      code: validateCityCode(input.code),
+      nameAr: cleanName(input.nameAr, 'nameAr'),
+      nameEn: cleanName(input.nameEn, 'nameEn'),
+      timezone: validateTimezone(input.timezone),
+      status: input.status ?? 'INACTIVE',
+    };
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const city = await tx.city.create({ data });
+        await this.record(tx, actor, ctx, 'geo.city_created', 'city', city.id, {
+          code: city.code,
+          status: city.status,
+        });
+        return city;
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw new DomainError(
+          'CONFLICT',
+          'CITY_CODE_TAKEN',
+          'A city with this code already exists.',
+        );
+      }
+      throw error;
+    }
+  }
+
+  async updateCity(
+    actor: Principal,
+    cityId: string,
+    input: UpdateCityInput,
+    ctx: RequestContext,
+  ): Promise<CityView> {
+    const data: UpdateCityInput = {};
+    if (input.nameAr !== undefined) data.nameAr = cleanName(input.nameAr, 'nameAr');
+    if (input.nameEn !== undefined) data.nameEn = cleanName(input.nameEn, 'nameEn');
+    if (input.timezone !== undefined) data.timezone = validateTimezone(input.timezone);
+    if (input.status !== undefined) data.status = input.status;
+    if (Object.keys(data).length === 0) throw nothingToUpdate();
+
+    return this.prisma.$transaction(async (tx) => {
+      const existing = await tx.city.findUnique({ where: { id: cityId } });
+      if (!existing) throw cityNotFound();
+      const city = await tx.city.update({ where: { id: cityId }, data });
+      await this.record(tx, actor, ctx, 'geo.city_updated', 'city', cityId, {
+        changed: Object.keys(data),
+        ...(data.status ? { status: data.status } : {}),
+      });
+      return city;
+    });
+  }
+
+  async listAreas(cityId: string): Promise<ServiceAreaView[]> {
+    const city = await this.prisma.city.findUnique({ where: { id: cityId }, select: { id: true } });
+    if (!city) throw cityNotFound();
+    const rows = await this.prisma.$queryRaw<AreaRow[]>`
+      SELECT id, city_id AS "cityId", name, status::text AS status,
+             extensions.ST_AsGeoJSON(boundary)::json AS boundary,
+             extensions.ST_Area(boundary) / 1e6 AS "areaKm2",
+             created_at AS "createdAt", updated_at AS "updatedAt"
+        FROM service_areas
+       WHERE city_id = ${cityId}::uuid
+       ORDER BY name`;
+    return rows.map(toView);
+  }
+
+  async createArea(
+    actor: Principal,
+    cityId: string,
+    input: CreateAreaInput,
+    ctx: RequestContext,
+  ): Promise<ServiceAreaView> {
+    const name = cleanName(input.name, 'name');
+    const boundary = parseBoundary(input.boundary);
+    const status = input.status ?? 'INACTIVE';
+    const json = JSON.stringify(boundary);
+
+    return this.prisma.$transaction(async (tx) => {
+      const city = await tx.city.findUnique({ where: { id: cityId }, select: { id: true } });
+      if (!city) throw cityNotFound();
+      await assertValidGeometry(tx, json);
+      const inserted = await tx.$queryRaw<{ id: string }[]>`
+        INSERT INTO service_areas (city_id, name, boundary, status)
+        VALUES (${cityId}::uuid, ${name},
+                extensions.ST_Multi(extensions.ST_SetSRID(extensions.ST_GeomFromGeoJSON(${json}), 4326))::extensions.geography,
+                ${status}::"GeoStatus")
+        ON CONFLICT (city_id, name) DO NOTHING
+        RETURNING id`;
+      const id = inserted[0]?.id;
+      if (!id) throw areaNameTaken();
+      await this.record(tx, actor, ctx, 'geo.area_created', 'service_area', id, {
+        cityId,
+        name,
+        status,
+        vertices: boundaryVertexCount(boundary),
+      });
+      return this.loadArea(tx, id);
+    });
+  }
+
+  async updateArea(
+    actor: Principal,
+    areaId: string,
+    input: UpdateAreaInput,
+    ctx: RequestContext,
+  ): Promise<ServiceAreaView> {
+    const name = input.name === undefined ? null : cleanName(input.name, 'name');
+    const boundary = input.boundary === undefined ? null : parseBoundary(input.boundary);
+    const status = input.status ?? null;
+    if (name === null && boundary === null && status === null) throw nothingToUpdate();
+    const json = boundary === null ? null : JSON.stringify(boundary);
+
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        if (json !== null) await assertValidGeometry(tx, json);
+        const updated = await tx.$queryRaw<{ id: string; cityId: string }[]>`
+          UPDATE service_areas
+             SET name = COALESCE(${name}::text, name),
+                 status = COALESCE(${status}::"GeoStatus", status),
+                 boundary = CASE WHEN ${json}::text IS NULL THEN boundary
+                   ELSE extensions.ST_Multi(extensions.ST_SetSRID(
+                          extensions.ST_GeomFromGeoJSON(${json}::text), 4326))::extensions.geography END,
+                 updated_at = now()
+           WHERE id = ${areaId}::uuid
+       RETURNING id, city_id AS "cityId"`;
+        const row = updated[0];
+        if (!row) throw areaNotFound();
+        await this.record(tx, actor, ctx, 'geo.area_updated', 'service_area', areaId, {
+          cityId: row.cityId,
+          changed: [
+            ...(name !== null ? ['name'] : []),
+            ...(status !== null ? ['status'] : []),
+            ...(boundary !== null ? ['boundary'] : []),
+          ],
+          ...(status !== null ? { status } : {}),
+          ...(boundary !== null ? { vertices: boundaryVertexCount(boundary) } : {}),
+        });
+        return this.loadArea(tx, areaId);
+      });
+    } catch (error) {
+      if (isUniqueViolation(error, 'service_areas_city_id_name_key')) throw areaNameTaken();
+      throw error;
+    }
+  }
+
+  private async loadArea(tx: TransactionClient, id: string): Promise<ServiceAreaView> {
+    const rows = await tx.$queryRaw<AreaRow[]>`
+      SELECT id, city_id AS "cityId", name, status::text AS status,
+             extensions.ST_AsGeoJSON(boundary)::json AS boundary,
+             extensions.ST_Area(boundary) / 1e6 AS "areaKm2",
+             created_at AS "createdAt", updated_at AS "updatedAt"
+        FROM service_areas
+       WHERE id = ${id}::uuid`;
+    const row = rows[0];
+    if (!row) throw areaNotFound();
+    return toView(row);
+  }
+
+  private record(
+    tx: TransactionClient,
+    actor: Principal,
+    ctx: RequestContext,
+    action: string,
+    resourceType: string,
+    resourceId: string,
+    metadata: Record<string, unknown>,
+  ): Promise<void> {
+    return this.audit.record(
+      {
+        actorType: 'USER',
+        actorId: actor.userId,
+        action,
+        resourceType,
+        resourceId,
+        requestId: ctx.requestId ?? null,
+        metadata,
+      },
+      tx,
+    );
+  }
+}
+
+function toView(row: AreaRow): ServiceAreaView {
+  return { ...row, areaKm2: Math.round(Number(row.areaKm2) * 1000) / 1000 };
+}
+
+/**
+ * Self-intersections, duplicate rings and similar problems need PostGIS to detect. Checking
+ * here returns a clear 400 with the reason; the table CHECK constraint is the backstop.
+ */
+async function assertValidGeometry(tx: TransactionClient, json: string): Promise<void> {
+  const [result] = await tx.$queryRaw<{ valid: boolean; reason: string }[]>`
+    SELECT extensions.ST_IsValid(g) AS valid, extensions.ST_IsValidReason(g) AS reason
+      FROM (SELECT extensions.ST_SetSRID(extensions.ST_GeomFromGeoJSON(${json}::text), 4326) AS g) AS s`;
+  if (!result?.valid) {
+    throw new DomainError(
+      'INVALID_INPUT',
+      'INVALID_BOUNDARY',
+      'The service-area boundary is not a valid shape.',
+      [{ field: 'boundary', issue: result?.reason ?? 'invalid geometry' }],
+    );
+  }
+}

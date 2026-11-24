@@ -11,6 +11,8 @@ export const Permission = {
   /** Grant/revoke platform staff roles. SUPER_ADMIN only. */
   ROLES_PLATFORM_MANAGE: 'roles.platform.manage',
   AUDIT_READ: 'audit.read',
+  /** Cities and service areas (T-GEO-001). SUPER_ADMIN only until D-017b decides on Operations. */
+  GEO_MANAGE: 'geo.manage',
   /** Manage one's OWN delivery addresses (customer accounts). */
   ADDRESSES_OWN: 'addresses.own',
 } as const;

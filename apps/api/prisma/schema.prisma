@@ -377,3 +377,48 @@ model LedgerEntry {
   @@index([accountId])
   @@map("ledger_entries")
 }
+
+// ─── Geography (T-GEO-001) ──────────────────────────────────────────────────
+// PostGIS lives in the `extensions` schema (not managed by Prisma). Every spatial
+// expression in SQL is schema-qualified: extensions.ST_Covers(...), extensions.geography.
+
+enum GeoStatus {
+  ACTIVE
+  INACTIVE
+}
+
+/// Owner: geo. A city the platform operates in. Launch city and currency regime: D-004 (data only).
+model City {
+  id           String        @id @default(uuid(7)) @db.Uuid
+  /// Stable slug, e.g. `sanaa`.
+  code         String        @unique
+  nameAr       String        @map("name_ar")
+  nameEn       String        @map("name_en")
+  /// IANA zone for business hours and reports, e.g. `Asia/Aden`.
+  timezone     String
+  status       GeoStatus     @default(INACTIVE)
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  serviceAreas ServiceArea[]
+
+  @@map("cities")
+}
+
+/// Owner: geo. A delivery coverage polygon inside a city. Areas may overlap; the smallest
+/// covering area is the most specific. Written and read with raw SQL (boundary is PostGIS).
+model ServiceArea {
+  id        String                                                 @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  cityId    String                                                 @map("city_id") @db.Uuid
+  city      City                                                   @relation(fields: [cityId], references: [id], onDelete: Restrict)
+  name      String
+  boundary  Unsupported("extensions.geography(MultiPolygon,4326)")
+  status    GeoStatus                                              @default(INACTIVE)
+  createdAt DateTime                                               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime                                               @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([cityId, name])
+  @@index([cityId])
+  /// Point-in-area lookups (created in migration geo_core).
+  @@index([boundary], map: "service_areas_boundary_gist", type: Gist)
+  @@map("service_areas")
+}

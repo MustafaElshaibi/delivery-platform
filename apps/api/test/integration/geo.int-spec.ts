@@ -1,0 +1,308 @@
+import type { INestApplication } from '@nestjs/common';
+import { randomInt } from 'node:crypto';
+import * as OTPAuth from 'otpauth';
+import request from 'supertest';
+import { ServiceAreaQueries } from '../../src/modules/geo/geo.public.js';
+import { PasswordHasher } from '../../src/modules/identity/infrastructure/password-hasher.js';
+import { PrismaService } from '../../src/platform/database/prisma.service.js';
+import { RedisService } from '../../src/platform/redis/redis.service.js';
+import { createTestApp } from '../helpers/create-test-app.js';
+
+const PASSWORD = 'correct horse battery staple';
+const randomEmail = (prefix: string) => `${prefix}-${randomInt(0, 1e9)}@example.test`;
+const randomPhone = () => `+96777${String(randomInt(0, 10_000_000)).padStart(7, '0')}`;
+
+/** Closed GeoJSON ring for a lng/lat box. */
+const box = (minLng: number, minLat: number, maxLng: number, maxLat: number) => [
+  [minLng, minLat],
+  [maxLng, minLat],
+  [maxLng, maxLat],
+  [minLng, maxLat],
+  [minLng, minLat],
+];
+const polygon = (ring: number[][]) => ({ type: 'Polygon', coordinates: [ring] });
+
+/** A large district and a small neighbourhood inside it (central Sana'a). */
+const DISTRICT = box(44.1, 15.25, 44.3, 15.45);
+const NEIGHBOURHOOD = box(44.18, 15.35, 44.22, 15.39);
+const IN_BOTH = { lat: 15.37, lng: 44.2 };
+const DISTRICT_ONLY = { lat: 15.3, lng: 44.15 };
+const OUTSIDE = { lat: 15.6, lng: 44.2 };
+
+describe('Geography: cities and service areas (real API + PostGIS)', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let areas: ServiceAreaQueries;
+  let admin: { Authorization: string };
+  const http = () => request(app.getHttpServer());
+
+  async function staffSession(role: 'SUPER_ADMIN' | 'OPS_ADMIN') {
+    const email = randomEmail(role.toLowerCase());
+    await prisma.user.create({
+      data: {
+        email,
+        passwordHash: await app.get(PasswordHasher).hash(PASSWORD),
+        displayName: role,
+        roles: { create: [{ role }] },
+      },
+    });
+    const login = await http()
+      .post('/api/v1/auth/login')
+      .send({ identifier: email, password: PASSWORD, clientType: 'ADMIN_WEB' })
+      .expect(200);
+    const auth = { Authorization: `Bearer ${login.body.data.accessToken as string}` };
+    const enroll = await http().post('/api/v1/me/mfa/totp/enroll').set(auth).expect(200);
+    const totp = new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(enroll.body.data.secret) });
+    await http()
+      .post('/api/v1/me/mfa/totp/activate')
+      .set(auth)
+      .send({ code: totp.generate() })
+      .expect(200);
+    return auth;
+  }
+
+  beforeAll(async () => {
+    app = await createTestApp();
+    prisma = app.get(PrismaService);
+    areas = app.get(ServiceAreaQueries);
+    await prisma.$queryRaw`SELECT 1`;
+    const redis = app.get(RedisService);
+    await redis.ping();
+    const keys = await redis.client.keys('rl:*');
+    if (keys.length) await redis.client.del(...keys);
+    // Geo rows are reference data with no history yet: tests start from an empty map.
+    await prisma.$executeRawUnsafe('DELETE FROM service_areas');
+    await prisma.$executeRawUnsafe('DELETE FROM cities');
+    admin = await staffSession('SUPER_ADMIN');
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  async function createCity(overrides: Record<string, unknown> = {}) {
+    const res = await http()
+      .post('/api/v1/admin/geo/cities')
+      .set(admin)
+      .send({
+        code: `city-${randomInt(0, 1e9)}`,
+        nameAr: 'صنعاء',
+        nameEn: "Sana'a",
+        timezone: 'Asia/Aden',
+        ...overrides,
+      })
+      .expect(201);
+    return res.body.data as { id: string; code: string; status: string };
+  }
+
+  async function createArea(cityId: string, name: string, ring: number[][], status = 'ACTIVE') {
+    const res = await http()
+      .post(`/api/v1/admin/geo/cities/${cityId}/service-areas`)
+      .set(admin)
+      .send({ name, boundary: polygon(ring), status })
+      .expect(201);
+    return res.body.data as {
+      id: string;
+      name: string;
+      boundary: { type: string };
+      areaKm2: number;
+    };
+  }
+
+  it('only geo.manage holders can manage geography', async () => {
+    const customer = await http()
+      .post('/api/v1/auth/register')
+      .send({ phone: randomPhone(), password: PASSWORD, displayName: 'Geo Customer' })
+      .expect(201);
+    await http()
+      .get('/api/v1/admin/geo/cities')
+      .set('Authorization', `Bearer ${customer.body.data.accessToken as string}`)
+      .expect(403);
+    const ops = await staffSession('OPS_ADMIN');
+    const denied = await http().post('/api/v1/admin/geo/cities').set(ops).send({}).expect(403);
+    expect(denied.body.error.code).toBe('FORBIDDEN');
+    await http().get('/api/v1/admin/geo/cities').set(admin).expect(200);
+  });
+
+  it('creates and updates cities with validation, uniqueness and audit', async () => {
+    const city = await createCity();
+    expect(city.status).toBe('INACTIVE');
+
+    const dup = await http()
+      .post('/api/v1/admin/geo/cities')
+      .set(admin)
+      .send({ code: city.code, nameAr: 'x', nameEn: 'x', timezone: 'Asia/Aden' })
+      .expect(409);
+    expect(dup.body.error.code).toBe('CITY_CODE_TAKEN');
+
+    for (const [body, code] of [
+      [{ timezone: 'Mars/Olympus' }, 'INVALID_TIMEZONE'],
+      [{ code: 'Bad Code' }, 'INVALID_CITY'],
+    ] as const) {
+      const res = await http()
+        .post('/api/v1/admin/geo/cities')
+        .set(admin)
+        .send({
+          code: `c-${randomInt(0, 1e9)}`,
+          nameAr: 'x',
+          nameEn: 'x',
+          timezone: 'Asia/Aden',
+          ...body,
+        })
+        .expect(400);
+      expect(res.body.error.code).toBe(code);
+    }
+
+    const updated = await http()
+      .patch(`/api/v1/admin/geo/cities/${city.id}`)
+      .set(admin)
+      .send({ status: 'ACTIVE', nameEn: '  Sanaa  ' })
+      .expect(200);
+    expect(updated.body.data).toMatchObject({ status: 'ACTIVE', nameEn: 'Sanaa' });
+    await http().patch(`/api/v1/admin/geo/cities/${city.id}`).set(admin).send({}).expect(400);
+
+    const audit = await prisma.auditLog.findMany({
+      where: { resourceType: 'city', resourceId: city.id },
+      orderBy: { occurredAt: 'asc' },
+    });
+    expect(audit.map((a) => a.action)).toEqual(['geo.city_created', 'geo.city_updated']);
+
+    // The database refuses an unknown time zone even when the application is bypassed.
+    await expect(
+      prisma.$executeRaw`INSERT INTO cities (id, code, name_ar, name_en, timezone, updated_at)
+        VALUES (gen_random_uuid(), ${`raw-${randomInt(0, 1e9)}`}, 'x', 'x', 'Not/AZone', now())`,
+    ).rejects.toThrow(/unknown time zone/);
+  });
+
+  it('stores a GeoJSON Polygon as a MultiPolygon with its geodesic area', async () => {
+    const city = await createCity();
+    const area = await createArea(city.id, 'Neighbourhood', NEIGHBOURHOOD, 'INACTIVE');
+    expect(area.boundary.type).toBe('MultiPolygon');
+    // 0.04° × 0.04° at latitude ~15.4° ≈ 4.29 km × 4.42 km ≈ 19 km².
+    expect(area.areaKm2).toBeGreaterThan(17);
+    expect(area.areaKm2).toBeLessThan(21);
+
+    const listed = await http()
+      .get(`/api/v1/admin/geo/cities/${city.id}/service-areas`)
+      .set(admin)
+      .expect(200);
+    expect(listed.body.data).toHaveLength(1);
+    expect(listed.body.data[0].boundary.coordinates[0][0][0]).toEqual([44.18, 15.35]);
+  });
+
+  it('finds the most specific active area; swapped lat/lng is not covered', async () => {
+    const city = await createCity({ status: 'ACTIVE' });
+    const district = await createArea(city.id, 'District', DISTRICT);
+    const neighbourhood = await createArea(city.id, 'Neighbourhood', NEIGHBOURHOOD);
+
+    expect((await areas.findAreaFor(IN_BOTH))?.areaId).toBe(neighbourhood.id);
+    expect(await areas.findAreaFor(DISTRICT_ONLY)).toMatchObject({
+      areaId: district.id,
+      areaName: 'District',
+      cityId: city.id,
+      cityCode: city.code,
+      timezone: 'Asia/Aden',
+    });
+    expect(await areas.findAreaFor(OUTSIDE)).toBeNull();
+    // The classic bug: lat and lng swapped lands in Europe, which is not served.
+    expect(await areas.findAreaFor({ lat: IN_BOTH.lng, lng: IN_BOTH.lat })).toBeNull();
+
+    // Deactivating the neighbourhood falls back to the district.
+    await http()
+      .patch(`/api/v1/admin/geo/service-areas/${neighbourhood.id}`)
+      .set(admin)
+      .send({ status: 'INACTIVE' })
+      .expect(200);
+    expect((await areas.findAreaFor(IN_BOTH))?.areaId).toBe(district.id);
+
+    // An inactive city serves nothing.
+    await http()
+      .patch(`/api/v1/admin/geo/cities/${city.id}`)
+      .set(admin)
+      .send({ status: 'INACTIVE' })
+      .expect(200);
+    expect(await areas.isCovered(IN_BOTH)).toBe(false);
+  });
+
+  it('reshaping an area changes coverage; names stay unique per city', async () => {
+    const city = await createCity({ status: 'ACTIVE' });
+    const area = await createArea(city.id, 'Reshaped', NEIGHBOURHOOD);
+    await createArea(city.id, 'Other', box(44.5, 15.5, 44.6, 15.6), 'INACTIVE');
+    expect(await areas.isCovered(DISTRICT_ONLY)).toBe(false);
+
+    const reshaped = await http()
+      .patch(`/api/v1/admin/geo/service-areas/${area.id}`)
+      .set(admin)
+      .send({ boundary: polygon(DISTRICT) })
+      .expect(200);
+    expect(reshaped.body.data.areaKm2).toBeGreaterThan(400);
+    expect((await areas.findAreaFor(DISTRICT_ONLY))?.areaId).toBe(area.id);
+
+    const dupCreate = await http()
+      .post(`/api/v1/admin/geo/cities/${city.id}/service-areas`)
+      .set(admin)
+      .send({ name: 'Other', boundary: polygon(NEIGHBOURHOOD) })
+      .expect(409);
+    expect(dupCreate.body.error.code).toBe('SERVICE_AREA_NAME_TAKEN');
+    const dupRename = await http()
+      .patch(`/api/v1/admin/geo/service-areas/${area.id}`)
+      .set(admin)
+      .send({ name: 'Other' })
+      .expect(409);
+    expect(dupRename.body.error.code).toBe('SERVICE_AREA_NAME_TAKEN');
+
+    await http()
+      .patch('/api/v1/admin/geo/service-areas/0190a1b2-0000-7000-8000-000000000099')
+      .set(admin)
+      .send({ name: 'Ghost' })
+      .expect(404);
+    const audit = await prisma.auditLog.count({
+      where: { resourceType: 'service_area', resourceId: area.id, action: 'geo.area_updated' },
+    });
+    expect(audit).toBe(1);
+  });
+
+  it('rejects invalid shapes in the application and in the database', async () => {
+    const city = await createCity();
+    const bowtie = [
+      [44.0, 15.0],
+      [44.1, 15.1],
+      [44.1, 15.0],
+      [44.0, 15.1],
+      [44.0, 15.0],
+    ];
+    const res = await http()
+      .post(`/api/v1/admin/geo/cities/${city.id}/service-areas`)
+      .set(admin)
+      .send({ name: 'Bowtie', boundary: polygon(bowtie) })
+      .expect(400);
+    expect(res.body.error.code).toBe('INVALID_BOUNDARY');
+    expect(res.body.error.details[0].issue).toMatch(/Self-intersection/i);
+
+    const open = await http()
+      .post(`/api/v1/admin/geo/cities/${city.id}/service-areas`)
+      .set(admin)
+      .send({ name: 'Open', boundary: polygon(NEIGHBOURHOOD.slice(0, 4)) })
+      .expect(400);
+    expect(open.body.error.code).toBe('INVALID_BOUNDARY');
+
+    await expect(
+      prisma.$executeRaw`INSERT INTO service_areas (city_id, name, boundary)
+        VALUES (${city.id}::uuid, 'Raw bowtie',
+          extensions.ST_Multi(extensions.ST_GeomFromText(
+            'POLYGON((44 15, 44.1 15.1, 44.1 15, 44 15.1, 44 15))', 4326))::extensions.geography)`,
+    ).rejects.toThrow(/service_areas_boundary_valid_check/);
+    expect(await prisma.serviceArea.count({ where: { cityId: city.id } })).toBe(0);
+  });
+
+  it('point lookups use the GiST index', async () => {
+    const plan = await prisma.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe('SET LOCAL enable_seqscan = off');
+      return tx.$queryRaw<{ 'QUERY PLAN': string }[]>`
+        EXPLAIN SELECT id FROM service_areas
+         WHERE extensions.ST_Covers(boundary,
+           extensions.ST_SetSRID(extensions.ST_MakePoint(44.2, 15.37), 4326)::extensions.geography)`;
+    });
+    expect(plan.map((r) => r['QUERY PLAN']).join('\n')).toContain('service_areas_boundary_gist');
+  });
+});

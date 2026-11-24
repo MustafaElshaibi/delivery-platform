@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ConfigModule } from './config/config.module.js';
 import { CustomersModule } from './modules/customers/customers.module.js';
+import { GeoModule } from './modules/geo/geo.module.js';
 import { IdentityModule } from './modules/identity/identity.module.js';
 import { AuthGuard, PermissionsGuard } from './modules/identity/presentation/auth.guards.js';
 import { LedgerModule } from './modules/ledger/ledger.module.js';
@@ -24,6 +25,7 @@ import { RateLimitGuard, RateLimitModule } from './platform/rate-limit/rate-limi
     RateLimitModule,
     IdentityModule,
     CustomersModule,
+    GeoModule,
     LedgerModule,
   ],
   controllers: [HealthController],
