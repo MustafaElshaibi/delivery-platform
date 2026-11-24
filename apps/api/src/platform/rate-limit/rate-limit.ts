@@ -15,6 +15,8 @@ import { ApiError } from '../http/api-error.js';
 import { ErrorCode } from '../http/error-codes.js';
 import { RedisService } from '../redis/redis.service.js';
 
+/** Upper bound a rate-limit check may add to a request when Redis is slow. */
+const REDIS_TIMEOUT_MS = 150;
 const AUTH_RATE_LIMIT = 'dp:auth-rate-limit';
 const SKIP_RATE_LIMIT = 'dp:skip-rate-limit';
 
@@ -98,12 +100,21 @@ export class RateLimitGuard implements CanActivate {
     return true;
   }
 
-  /** Returns 0 when allowed, otherwise the remaining block time in ms. */
+  /**
+   * Returns 0 when allowed, otherwise the remaining block time in ms. Never makes a request
+   * wait on Redis: if it is not connected we skip immediately (reconnecting in the background)
+   * and each call is capped at REDIS_TIMEOUT_MS.
+   */
   private async hit(bucket: Bucket, client: string): Promise<number> {
+    if (this.redis.client.status !== 'ready') {
+      if (this.redis.client.status === 'wait') {
+        this.redis.ping().catch(() => undefined); // lazy first connection, not awaited
+      }
+      return 0;
+    }
     try {
-      if (this.redis.client.status !== 'ready') await this.redis.ping();
       const key = `rl:${bucket.name}:${client}`;
-      const [, blocked, retryAfterMs] = (await this.redis.client.eval(
+      const call = this.redis.client.eval(
         SCRIPT,
         2,
         `${key}:hits`,
@@ -111,7 +122,14 @@ export class RateLimitGuard implements CanActivate {
         String(bucket.windowMs),
         String(bucket.limit),
         String(bucket.blockMs),
-      )) as [number, number, number];
+      ) as Promise<[number, number, number]>;
+      let timer: NodeJS.Timeout | undefined;
+      const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('rate limiter timeout')), REDIS_TIMEOUT_MS);
+      });
+      const [, blocked, retryAfterMs] = await Promise.race([call, timeout]).finally(() =>
+        clearTimeout(timer),
+      );
       return blocked === 1 ? Math.max(retryAfterMs, 1) : 0;
     } catch (error) {
       this.logger.warn(

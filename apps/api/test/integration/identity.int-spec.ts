@@ -14,6 +14,16 @@ const PASSWORD = 'correct horse battery staple';
 const randomPhone = () => `+96777${String(randomInt(0, 10_000_000)).padStart(7, '0')}`;
 const randomEmail = (prefix: string) => `${prefix}-${randomInt(0, 1e9)}@example.test`;
 
+/** Removes identity rows from previous runs (runtime role has DELETE; audit rows stay). */
+async function clearIdentityData(prisma: PrismaService): Promise<void> {
+  await prisma.mfaRecoveryCode.deleteMany();
+  await prisma.verificationChallenge.deleteMany();
+  await prisma.refreshToken.deleteMany();
+  await prisma.userSession.deleteMany();
+  await prisma.userRoleGrant.deleteMany();
+  await prisma.user.deleteMany();
+}
+
 /** Rate-limit counters live in Redis and outlive a run; tests must not inherit blocks. */
 async function clearRateLimits(redis: RedisService): Promise<void> {
   await redis.ping();
@@ -37,6 +47,7 @@ describe('Identity & access (real API + PostgreSQL + Redis + worker)', () => {
     // warm it up here (inside beforeAll) before the worker starts.
     await prisma.$queryRaw`SELECT 1`;
     await clearRateLimits(redis);
+    await clearIdentityData(prisma);
     // The real worker (outbox relay + consumer + OTP sender) delivers verification codes.
     worker = await Test.createTestingModule({ imports: [WorkerModule] }).compile();
     await worker.get(PrismaService).$queryRaw`SELECT 1`;
@@ -365,6 +376,31 @@ describe('Identity & access (real API + PostgreSQL + Redis + worker)', () => {
     expect(user.phoneVerifiedAt).not.toBeNull();
   });
 
+  it('MFA failures count against the account across sessions (no reset by re-login)', async () => {
+    const superAdmin = await createSuperAdmin();
+    await adminSession(superAdmin.email);
+    const loginAndFail = async (attempts: number) => {
+      const login = await http()
+        .post('/api/v1/auth/login')
+        .send({ identifier: superAdmin.email, password: PASSWORD, clientType: 'ADMIN_WEB' });
+      if (login.status !== 200) return login.status;
+      for (let i = 0; i < attempts; i += 1) {
+        await http()
+          .post('/api/v1/auth/mfa/verify')
+          .set('Authorization', `Bearer ${login.body.data.accessToken}`)
+          .send({ code: '000000' });
+      }
+      return 200;
+    };
+    expect(await loginAndFail(3)).toBe(200);
+    expect(await loginAndFail(3)).toBe(200); // 6 failures in total → account locked
+    const third = await http()
+      .post('/api/v1/auth/login')
+      .send({ identifier: superAdmin.email, password: PASSWORD, clientType: 'ADMIN_WEB' })
+      .expect(401);
+    expect(third.body.error.code).toBe('INVALID_CREDENTIALS');
+  });
+
   it('enforces OTP resend cooldown in the database', async () => {
     const customer = await registerCustomer(); // registration already sent one code
     const res = await http()
@@ -402,5 +438,50 @@ describe('Auth rate limiting (Redis)', () => {
     const limited = await attempt().expect(429);
     expect(limited.body.error.code).toBe('RATE_LIMITED');
     expect(Number(limited.headers['retry-after'])).toBeGreaterThan(0);
+  });
+});
+
+describe('Redis unavailable', () => {
+  let app: INestApplication;
+  const saved = process.env.REDIS_URL;
+
+  beforeAll(async () => {
+    process.env.REDIS_URL = 'redis://127.0.0.1:6390/1'; // nothing listens here
+    app = await createTestApp();
+    await app.get(PrismaService).$queryRaw`SELECT 1`;
+  });
+
+  afterAll(async () => {
+    process.env.REDIS_URL = saved;
+    await app.close();
+  });
+
+  it('auth works without Redis and rate limiting fails open without delaying requests', async () => {
+    const timed = async <T>(fn: () => Promise<T>) => {
+      const started = Date.now();
+      const result = await fn();
+      return { result, ms: Date.now() - started };
+    };
+    const phone = randomPhone();
+    const register = await timed(() =>
+      request(app.getHttpServer())
+        .post('/api/v1/auth/register')
+        .send({ phone, password: PASSWORD, displayName: 'No Redis' }),
+    );
+    expect(register.result.status).toBe(201);
+    const me = await timed(() =>
+      request(app.getHttpServer())
+        .get('/api/v1/me')
+        .set('Authorization', `Bearer ${register.result.body.data.accessToken}`),
+    );
+    expect(me.result.status).toBe(200);
+    const wrongLogin = await timed(() =>
+      request(app.getHttpServer())
+        .post('/api/v1/auth/login')
+        .send({ identifier: phone, password: 'wrong password!', clientType: 'CUSTOMER_APP' }),
+    );
+    expect(wrongLogin.result.status).toBe(401);
+    // Generous bound (argon2 dominates); the old behaviour waited ~2 s per request on Redis.
+    expect(Math.max(register.ms, me.ms, wrongLogin.ms)).toBeLessThan(1500);
   });
 });

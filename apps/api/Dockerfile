@@ -19,6 +19,8 @@ WORKDIR /repo
 FROM base AS deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json apps/api/
+# Every workspace importer in the lockfile must be present for --frozen-lockfile.
+COPY packages/api-client-ts/package.json packages/api-client-ts/
 RUN pnpm install --frozen-lockfile --filter @dp/api...
 
 # ── Build ───────────────────────────────────────────────────────────────────

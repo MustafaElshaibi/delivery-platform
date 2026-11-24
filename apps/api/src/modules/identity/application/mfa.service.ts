@@ -6,6 +6,7 @@ import type { AppEnv } from '../../../config/env.js';
 import { DomainError } from '../../../common/errors/domain-error.js';
 import { AuditLogService } from '../../../platform/audit/audit-log.service.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
+import { lockMinutesAfter } from '../domain/client-policy.js';
 import { decryptSecret, encryptSecret, hmacCode } from '../infrastructure/security-crypto.js';
 import type { Principal, RequestContext } from './principal.js';
 import { SessionService } from './session.service.js';
@@ -144,17 +145,7 @@ export class MfaService {
     }
 
     if (!method) {
-      const session = await this.prisma.userSession.update({
-        where: { id: principal.sessionId },
-        data: { mfaFailedAttempts: { increment: 1 } },
-        select: { mfaFailedAttempts: true },
-      });
-      if (session.mfaFailedAttempts >= MFA_MAX_FAILED_ATTEMPTS) {
-        await this.sessions.revoke(principal.sessionId, 'MFA_TOO_MANY_FAILURES', {
-          userId: null,
-          context,
-        });
-      }
+      await this.recordFailure(principal, context);
       throw invalidCode();
     }
 
@@ -162,6 +153,11 @@ export class MfaService {
       await tx.userSession.update({
         where: { id: principal.sessionId },
         data: { mfaVerifiedAt: new Date(), mfaFailedAttempts: 0 },
+      });
+      // Login is now complete: clear the account failure counter (see AuthService.login).
+      await tx.user.update({
+        where: { id: user.id },
+        data: { failedLoginCount: 0, lockedUntil: null },
       });
       await this.audit.record(
         {
@@ -171,6 +167,58 @@ export class MfaService {
           resourceType: 'user_session',
           resourceId: principal.sessionId,
           requestId: context.requestId ?? null,
+        },
+        tx,
+      );
+    });
+  }
+
+  /**
+   * A wrong second factor counts against the ACCOUNT, not only the session: logging in again
+   * must not reset the budget. Uses the same progressive lockout as password failures; when the
+   * account locks, every session still waiting for MFA is revoked. The per-session cap remains.
+   */
+  private async recordFailure(principal: Principal, context: RequestContext): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const session = await tx.userSession.update({
+        where: { id: principal.sessionId },
+        data: { mfaFailedAttempts: { increment: 1 } },
+        select: { mfaFailedAttempts: true },
+      });
+      const { failedLoginCount } = await tx.user.update({
+        where: { id: principal.userId },
+        data: { failedLoginCount: { increment: 1 } },
+        select: { failedLoginCount: true },
+      });
+      const lockMinutes = lockMinutesAfter(failedLoginCount);
+      if (lockMinutes > 0) {
+        await tx.user.update({
+          where: { id: principal.userId },
+          data: { lockedUntil: new Date(Date.now() + lockMinutes * 60_000) },
+        });
+        const pending = await tx.userSession.findMany({
+          where: { userId: principal.userId, revokedAt: null, mfaVerifiedAt: null },
+          select: { id: true },
+        });
+        for (const { id } of pending) {
+          await this.sessions.revoke(id, 'MFA_TOO_MANY_FAILURES', { userId: null, context }, tx);
+        }
+      } else if (session.mfaFailedAttempts >= MFA_MAX_FAILED_ATTEMPTS) {
+        await this.sessions.revoke(
+          principal.sessionId,
+          'MFA_TOO_MANY_FAILURES',
+          { userId: null, context },
+          tx,
+        );
+      }
+      await this.audit.record(
+        {
+          actorType: 'SYSTEM',
+          action: lockMinutes > 0 ? 'auth.account_locked' : 'auth.mfa_failed',
+          resourceType: 'user',
+          resourceId: principal.userId,
+          requestId: context.requestId ?? null,
+          metadata: { failedLoginCount, lockMinutes },
         },
         tx,
       );
