@@ -4,6 +4,14 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-11-25, session 9)
+
+- **admin-web Geography screens** (T-WEB-011), shown to staff with `geo.manage` (Operations and super admins):
+  - `/geo`: list cities, create a city, activate or deactivate it.
+  - `/geo/$cityId`: list service areas with their area in km² and an outline preview; create an area or replace its boundary by pasting GeoJSON (a geometry, a Feature, or a one-feature FeatureCollection such as a geojson.io export); activate or deactivate it.
+  - API validation errors are shown in plain language, including the PostGIS reason for an invalid shape.
+- **BFF:** API error details are now passed to the UI (`ApiFailure.details`).
+
 ### Added (2026-11-25, session 8)
 
 - **Cities and service areas** (T-GEO-001, ADR-0010): PostGIS installed in an `extensions` schema; `cities` and `service_areas` tables (geography MultiPolygon with GiST index and validity CHECK).

@@ -6,7 +6,7 @@ A task is `DONE` only when its acceptance criteria are verified; evidence must n
 
 ## Progress summary
 
-_Last updated: 2026-11-25 (session 8). Counts are computed from the rows below. Implemented: platform foundation, identity & access API, customer addresses, admin-web (sign-in/MFA, users, staff, password reset), ledger engine (no business postings), cities and service areas (PostGIS); Phases 4, 5, 7, 8 not started._
+_Last updated: 2026-11-25 (session 9). Counts are computed from the rows below. Implemented: platform foundation, identity & access API, customer addresses, admin-web (sign-in/MFA, users, staff, password reset, geography), ledger engine (no business postings), cities and service areas (PostGIS); Phases 4, 5, 7, 8 not started._
 
 | Phase | Total | Done | In review | In progress | Blocked | Todo |
 |---|---|---|---|---|---|---|
@@ -19,9 +19,9 @@ _Last updated: 2026-11-25 (session 8). Counts are computed from the rows below. 
 | P6 Dispatch & delivery | 12 | 1 | 0 | 0 | 11 | 0 |
 | P7 Notifications | 6 | 0 | 0 | 0 | 6 | 0 |
 | P8 Payments & settlements | 10 | 0 | 0 | 0 | 10 | 0 |
-| P9 Applications | 17 | 0 | 0 | 2 | 14 | 1 |
+| P9 Applications | 18 | 1 | 0 | 2 | 14 | 1 |
 | P10 Perf, security, pilot | 10 | 0 | 0 | 0 | 10 | 0 |
-| **Total** | **133** | **37** | **4** | **5** | **83** | **4** |
+| **Total** | **134** | **38** | **4** | **5** | **83** | **4** |
 
 `BLOCKED` in P2–P10 means "waiting on an upstream phase and/or an open decision"; the specific blocker is listed per task.
 
@@ -341,6 +341,7 @@ _Last updated: 2026-11-25 (session 8). Counts are computed from the rows below. 
 | T-WEB-008 | Admin finance (payments, cash, settlements) | §18.3 | P1 | Phase 8 | BLOCKED | Four-eyes if D-017b |
 | T-WEB-009 | Admin audit log & support tickets | §18.3 | P1 | T-SUPPORT-001 | BLOCKED | Read-only audit |
 | T-WEB-010 | Arabic/RTL localisation of admin-web (ar default, en) | §19.4, NFR-13 | P1 | T-WEB-003 | TODO | All UI strings externalised; dir=rtl layouts verified; API error codes mapped to localised messages |
+| T-WEB-011 | Admin geography screens (cities, service areas) | §18.3 (service-areas) | P0 | T-GEO-001 | DONE | DONE (session 9): /geo cities list + create + activate/deactivate; /geo/$cityId areas with GeoJSON paste (geometry, Feature or one-feature FeatureCollection), outline preview (no map provider, D-020), activate/deactivate, replace boundary; API errors shown in plain language incl. the PostGIS reason. Nav gated by geo.manage (API enforces). Evidence: 4 Vitest tests (geojson.test.ts), Playwright journey 3 (Operations: bad tz, duplicate code, invalid JSON, self-crossing polygon, FeatureCollection → active area ~30 km², deactivate), 3 consecutive green runs |
 | T-SUPPORT-001 | Support tickets & notes API | §8.11 | P1 | Phase 4 | BLOCKED | Support role limits |
 | T-REVIEW-001 | Reviews API | §8.11 | P2 | Phase 6 | BLOCKED | Only after DELIVERED; one per order |
 | T-E2E-001 | Playwright critical flows | §21.1 | P0 | T-WEB-002 | IN_PROGRESS | Playwright runs in CI config; first critical flow (staff sign-in + MFA + admin action + CSRF) green. Merchant/admin order flows follow their modules |

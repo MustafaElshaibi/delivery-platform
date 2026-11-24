@@ -1,7 +1,7 @@
 # Client applications: web (merchant and admin) and mobile (customer and courier)
 
 > **Status:**
-> - `apps/admin-web` **[Implemented]**: login, mandatory MFA (enrolment and verification), password reset, overview, user lookup with suspend/activate and role management, and staff creation, all against the real API. Navigation shows features based on the permissions `GET /me` returns; the API enforces every action.
+> - `apps/admin-web` **[Implemented]**: login, mandatory MFA (enrolment and verification), password reset, overview, user lookup with suspend/activate and role management, staff creation, and geography (cities and service areas with GeoJSON paste and an outline preview), all against the real API. Navigation shows features based on the permissions `GET /me` returns; the API enforces every action.
 > - `apps/merchant-web` **[Planned]**. It needs merchant memberships (T-AUTH-006, D-022).
 > - Flutter apps **[Blocked]**: the Flutter SDK is not installed (T-MOBILE-001).
 >
@@ -73,7 +73,7 @@ sequenceDiagram
 
 - **Production runtime:** the build emits a standard `fetch` handler. Running it on Node needs the Nitro adapter, which the bundled Start docs reference as `nitro-nightly`; this is evaluated in T-OPS-003 (deployment) before adding it.
 - **Localisation:** Arabic/RTL for the console is tracked as T-WEB-010.
-- **Self-service password reset:** not in the console yet. Staff use the API reset flow.
+- **Map editing:** service-area boundaries are pasted as GeoJSON and shown as an outline. A real map (drawing, base tiles) needs a map provider (D-020).
 
 **Tests:**
 

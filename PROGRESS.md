@@ -1,6 +1,6 @@
 # Progress
 
-_Last updated: 2026-11-25, end of session 8. Latest handover: [`docs/sessions/2026-11-25-session-08.md`](docs/sessions/2026-11-25-session-08.md)_
+_Last updated: 2026-11-25, end of session 9. Latest handover: [`docs/sessions/2026-11-25-session-09.md`](docs/sessions/2026-11-25-session-09.md)_
 
 ## Current phase
 
@@ -9,12 +9,12 @@ _Last updated: 2026-11-25, end of session 8. Latest handover: [`docs/sessions/20
 | 0 Requirements & contracts | 3 of 11 tasks done. Approvals recorded (D-001, 002, 003, 013, 014, 016, 017, 018). The state-machine and finance proposals (D-003a, D-005 to D-012) are waiting for you. |
 | 1 Foundation | 17 of 20 done. Still open: T-FOUND-012 (image size), T-FOUND-013 (CI has never run) and T-FOUND-018 (Dart client, Flutter not installed). |
 | **2 Identity & access** | **15 of 18 done.** The API is complete per D-002 and D-017. Customer addresses (T-USER-001) and browser sessions (T-AUTH-010) are done. |
-| 9 Applications | **admin-web on the real API:** staff sign-in, mandatory MFA, overview, user lookup with suspend/activate and role management, staff creation, and a public password-reset page (T-WEB-003, T-AUTH-010, staff part of T-WEB-006). Flutter is still blocked by the missing SDK. |
+| 9 Applications | **admin-web on the real API:** staff sign-in, mandatory MFA, overview, user lookup with suspend/activate and role management, staff creation, a public password-reset page, and geography screens for cities and service areas (T-WEB-003, T-AUTH-010, staff part of T-WEB-006, T-WEB-011). Flutter is still blocked by the missing SDK. |
 | 6 Dispatch & delivery | **Ledger engine done** (T-LEDGER-001): balanced, immutable, idempotent postings and reversals, enforced by PostgreSQL. No business postings yet: they need D-011 and D-012. |
 | 3 Merchants & catalog | **Geography done** (T-GEO-001): PostGIS, cities and service areas managed through the admin API (Operations and super admins, D-017c approved), point-in-area lookup for other modules. Merchants and catalog need D-022 (onboarding). |
 | 4, 5, 7, 8, 10 | Not started. |
 
-Counts are computed from [`TASKS.md`](TASKS.md): 133 tasks in total; 37 done, 4 in review, 5 in progress, 83 blocked and 4 todo.
+Counts are computed from [`TASKS.md`](TASKS.md): 134 tasks in total; 38 done, 4 in review, 5 in progress, 83 blocked and 4 todo.
 
 ## Implemented and verified
 
@@ -31,11 +31,12 @@ Counts are computed from [`TASKS.md`](TASKS.md): 133 tasks in total; 37 done, 4 
 | Customer addresses: owner-only CRUD, soft delete, one default under concurrency, limit 20, pin and phone validation, snapshot contract for ordering | `addresses.int-spec.ts` (7 tests) |
 | Cities and service areas: PostGIS in its own schema, admin API (`geo.manage`, audited), validated GeoJSON boundaries, smallest-covering-area lookup | `geo-rules.spec.ts` (7 unit tests); `geo.int-spec.ts` (7 tests: point-in-polygon, swapped lat/lng, inactive areas and cities, overlaps, invalid shapes in app and DB, GiST index used) |
 | Ledger engine: accounts, balanced postings, idempotent replay (also under concurrency), single reversal, signed balances, multi-currency. The database rejects unbalanced transactions, appends to committed transactions, forged `created_txid`, currency mismatches, and any update/delete/truncate (runtime role by privilege, every role by trigger; only owner DDL, i.e. a migration, can disable the triggers). | `posting-rules.spec.ts` (14 unit tests); `ledger.int-spec.ts` (17 tests, including raw-SQL bypass attempts) |
+| admin-web geography: cities (create, activate/deactivate) and service areas (paste GeoJSON incl. geojson.io exports, outline preview, activate/deactivate, replace boundary); API errors shown with the PostGIS reason | Vitest `geojson.test.ts` (4); Playwright journey 3 as Operations; 3 runs green |
 | admin-web staff management: create staff (permission-gated), grant/revoke roles, password reset with emailed code; `/me` returns server-computed permissions | Playwright journey 2: create OPS_ADMIN → code via the real worker → set password → MFA → least privilege; 3 runs green |
 | admin-web BFF: sealed HttpOnly SameSite=Strict session cookie, CSRF middleware, server-side token refresh with de-duplication; no tokens or secrets in the browser bundle | 6 Vitest unit tests; Playwright journey (real API and test DB) passed 3 times in a row; build output checked |
 | OpenAPI lint plus typed TypeScript client (`@dp/api-client`) | `pnpm openapi:lint` valid; client builds and contract check compiles |
 
-**Tests (2026-11-25, session 8):** API unit 51/51, e2e 13/13, integration 67/67; admin-web unit 6/6 and Playwright 2/2, all against real PostgreSQL/PostGIS and Redis.
+**Tests (2026-11-25, session 9):** API unit 51/51, e2e 13/13, integration 67/67; admin-web unit 10/10 and Playwright 3/3 (3 consecutive runs), all against real PostgreSQL/PostGIS and Redis.
 
 ## Issues found this session
 
