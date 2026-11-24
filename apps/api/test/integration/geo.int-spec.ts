@@ -317,6 +317,43 @@ describe('Geography: cities and service areas (real API + PostGIS)', () => {
     expect(await prisma.serviceArea.count({ where: { cityId: city.id } })).toBe(0);
   });
 
+  it('accepts detailed boundaries above the global 100 kB body limit, only on geo routes', async () => {
+    const city = await createCity();
+    // 5 000-vertex circle at full double precision ≈ 190 kB of JSON (> 100 kB, < 512 kB).
+    const n = 5_000;
+    const circle = Array.from({ length: n }, (_, i) => {
+      const a = (2 * Math.PI * i) / n;
+      return [44.2 + 0.05 * Math.cos(a) + 1e-13, 15.37 + 0.05 * Math.sin(a) + 1e-13];
+    });
+    circle.push(circle[0]!);
+    const body = { name: 'Detailed', boundary: polygon(circle) };
+    expect(JSON.stringify(body).length).toBeGreaterThan(100 * 1024);
+    const res = await http()
+      .post(`/api/v1/admin/geo/cities/${city.id}/service-areas`)
+      .set(admin)
+      .send(body)
+      .expect(201);
+    expect(res.body.data.areaKm2).toBeGreaterThan(25);
+
+    // Every other route keeps the 100 kB limit.
+    const big = await http()
+      .post('/api/v1/auth/login')
+      .send({
+        identifier: 'x@example.test',
+        password: 'x'.repeat(150 * 1024),
+        clientType: 'ADMIN_WEB',
+      })
+      .expect(413);
+    expect(big.body.error.code).toBe('PAYLOAD_TOO_LARGE');
+    // And geo routes still have a ceiling.
+    const huge = await http()
+      .post(`/api/v1/admin/geo/cities/${city.id}/service-areas`)
+      .set(admin)
+      .send({ name: 'Huge', boundary: polygon(circle), padding: 'x'.repeat(600 * 1024) })
+      .expect(413);
+    expect(huge.body.error.code).toBe('PAYLOAD_TOO_LARGE');
+  });
+
   it('point lookups use the GiST index', async () => {
     const plan = await prisma.$transaction(async (tx) => {
       await tx.$executeRawUnsafe('SET LOCAL enable_seqscan = off');

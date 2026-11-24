@@ -331,4 +331,23 @@ test('Operations manages cities and service areas', async ({ page }) => {
     await area.getByRole('button', { name: 'Deactivate' }).click();
     await expect(area.getByTestId('area-status')).toHaveText('INACTIVE');
   });
+
+  await test.step('replaces the boundary with a detailed 5,000-point outline', async () => {
+    const area = page.getByTestId('area-Crater');
+    await area.getByRole('button', { name: 'Replace boundary' }).click();
+    // ~190 kB of JSON: above the API's global 100 kB limit, within the geo routes' 512 kB.
+    const n = 5_000;
+    const circle = Array.from({ length: n }, (_, i) => {
+      const a = (2 * Math.PI * i) / n;
+      return [45.025 + 0.05 * Math.cos(a) + 1e-13, 12.775 + 0.05 * Math.sin(a) + 1e-13];
+    });
+    circle.push(circle[0]!);
+    await area
+      .getByLabel('Boundary (GeoJSON)')
+      .fill(JSON.stringify({ type: 'Polygon', coordinates: [circle] }));
+    await area.getByRole('button', { name: 'Save boundary' }).click();
+    // Radius 0.05° at ~12.8°N: π × 5.53 km × 5.42 km ≈ 94 km².
+    await expect(area).toContainText(/Area: 9[0-9]\.\d+ km²/);
+    await expect(area.getByLabel('Boundary (GeoJSON)')).toHaveCount(0); // edit form closed
+  });
 });

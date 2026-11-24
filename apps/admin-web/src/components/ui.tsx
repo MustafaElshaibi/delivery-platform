@@ -91,6 +91,8 @@ export function describeError(code: string, fallback: string): string {
     INVALID_BOUNDARY: 'The boundary is not a valid shape.',
     SERVICE_AREA_NAME_TAKEN: 'Another area in this city already has that name.',
     SERVICE_AREA_NOT_FOUND: 'This service area no longer exists.',
+    PAYLOAD_TOO_LARGE:
+      'This is too large to send. For a boundary, simplify it (fewer points) and try again.',
   };
   return messages[code] ?? fallback;
 }

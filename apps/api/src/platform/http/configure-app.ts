@@ -1,3 +1,4 @@
+import type { IncomingMessage } from 'node:http';
 import type { INestApplication } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { SwaggerModule } from '@nestjs/swagger';
@@ -9,6 +10,17 @@ import { createValidationPipe } from './validation.js';
 
 export const API_PREFIX = 'api/v1';
 export const JSON_BODY_LIMIT = '100kb';
+/**
+ * Service-area boundaries only: up to 10 000 positions (MAX_VERTICES) at full GeoJSON precision
+ * is about 400 kB compact (ADR-0010). Every other route keeps the 100 kB limit.
+ */
+export const GEO_JSON_BODY_LIMIT = '512kb';
+const GEO_ADMIN_PATH = `/${API_PREFIX}/admin/geo/`;
+
+function isJson(req: IncomingMessage): boolean {
+  const type = (req.headers['content-type'] ?? '').toLowerCase();
+  return type.startsWith('application/json') || /\+json\b/.test(type);
+}
 
 /**
  * HTTP pipeline shared by main.ts and the e2e tests, so tests exercise the real configuration.
@@ -22,6 +34,12 @@ export function configureApp(app: INestApplication, env: AppEnv): void {
   express.set('trust proxy', env.TRUST_PROXY_HOPS);
   express.use(requestIdMiddleware);
   express.use(helmet());
+  // Order matters: the geo parser runs first and marks the body parsed; the global parser then
+  // skips it. For every other request the geo parser declines (type → false).
+  express.useBodyParser('json', {
+    limit: GEO_JSON_BODY_LIMIT,
+    type: (req: IncomingMessage) => isJson(req) && (req.url ?? '').startsWith(GEO_ADMIN_PATH),
+  });
   express.useBodyParser('json', { limit: JSON_BODY_LIMIT });
   express.enableCors({
     origin: env.CORS_ORIGINS,
