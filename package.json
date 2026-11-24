@@ -1,0 +1,39 @@
+{
+  "name": "delivery-platform",
+  "private": true,
+  "type": "module",
+  "description": "Multi-service delivery platform (restaurants & groceries) — monorepo",
+  "packageManager": "pnpm@12.4.2",
+  "engines": {
+    "node": ">=24.13.0 <25"
+  },
+  "scripts": {
+    "infra:up": "docker compose up -d --wait",
+    "infra:down": "docker compose down",
+    "infra:reset": "docker compose down -v",
+    "dev": "pnpm --filter @dp/api dev",
+    "dev:worker": "pnpm --filter @dp/api dev:worker",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "pnpm -r test",
+    "test:unit": "pnpm --filter @dp/api test:unit",
+    "test:e2e": "pnpm --filter @dp/api test:e2e",
+    "test:integration": "pnpm --filter @dp/api test:integration",
+    "db:migrate": "pnpm --filter @dp/api db:migrate",
+    "db:migrate:test": "pnpm --filter @dp/api db:migrate:test",
+    "db:seed": "pnpm --filter @dp/api db:seed",
+    "openapi:export": "pnpm --filter @dp/api openapi:export"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.15.0",
+    "eslint-config-prettier": "10.1.8",
+    "globals": "17.14.0",
+    "prettier": "3.10.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0"
+  }
+}

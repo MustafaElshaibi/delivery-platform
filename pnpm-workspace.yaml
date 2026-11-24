@@ -1,0 +1,16 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Run package scripts through pnpm's bash-like shell so `VAR=value cmd` works on Windows too.
+shellEmulator: true
+
+# pnpm >= 10 blocks dependency build scripts unless explicitly allowed.
+allowBuilds:
+  prisma: true
+  '@prisma/engines': true
+  '@nestjs/core': false
+  '@parcel/watcher': false
+  msgpackr-extract: true
+  # Install-time telemetry pulled in by swagger-ui-dist; not needed.
+  '@scarf/scarf': false
