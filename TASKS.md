@@ -106,7 +106,7 @@ _Last updated: 2026-11-24 (end of session 1). Feature completion: 0 business fea
 §3, §7 · P1 · Pri P0 · Deps 002 · **Status: DONE**
 - Req: Nest 12 ESM; `/api/v1` prefix; graceful shutdown hooks; helmet; CORS allow-list from env; body limit.
 - Acceptance: `pnpm --filter @dp/api dev` serves `/api/v1/health/live`.
-- Evidence: Built `dist/main.js` served `/api/v1/health/ready` → 200 (manual smoke); e2e suite boots the real AppModule.
+- Evidence: Built `dist/main.js` served `/api/v1/health/ready` → 200 (manual smoke); e2e suite boots the real AppModule; from a fresh clone `pnpm dev` and `pnpm dev:worker` run side by side (API live 200, relay + consumer started).
 
 ### T-FOUND-004 Environment configuration validation
 §24 P1 · P1 · Pri P0 · Deps 003 · **Status: DONE**
@@ -160,7 +160,7 @@ _Last updated: 2026-11-24 (end of session 1). Feature completion: 0 business fea
 §22.5 · P1 · Pri P1 · Deps 003 · **Status: IN_REVIEW**
 - Req: multi-stage, pinned base, non-root user, prod deps only, same image runs API or worker by command.
 - Acceptance: `docker build` succeeds; container runs as non-root and serves `/health/live`.
-- Evidence: `docker build` succeeds; container runs as uid 1000 (node); serves /health/live in development and production modes; Swagger 404 in production. Remaining: image is ~900 MB because pnpm auto-installs the `prisma` CLI peer into prod deps — prune and re-verify.
+- Evidence: `docker build` succeeds; container runs as uid 1000 (node); serves /health/live in development and production modes; Swagger 404 in production; API and worker containers both report `healthy` (worker via relay heartbeat file); `docker stop` (SIGTERM) → exit 0 for both, worker logs "Outbox relay stopped"; `migrate` target applied the migration to a scratch DB and was a no-op on re-run. Remaining: image is ~900 MB because pnpm auto-installs the `prisma` CLI peer into prod deps — prune and re-verify.
 
 ### T-FOUND-013 CI pipeline
 §21.3, §22 · P1 · Pri P0 · Deps 014 · **Status: IN_REVIEW**
@@ -172,7 +172,7 @@ _Last updated: 2026-11-24 (end of session 1). Feature completion: 0 business fea
 §21 · P1 · Pri P0 · Deps 003 · **Status: DONE**
 - Req: Jest 30 + ts-jest ESM; separate `test:unit`, `test:e2e`, `test:integration`; integration uses real PostgreSQL test DB + Redis; no mocks of PG.
 - Acceptance: all suites run locally with documented commands.
-- Evidence: Unit 20/20, e2e 12/12, integration 19/19 passing locally (2026-11-24).
+- Evidence: Unit 20/20, e2e 12/12, integration 19/19 passing locally (2026-11-24), also from a fresh `git clone` + `pnpm install --frozen-lockfile` (test scripts now run `prisma generate` first). Integration suite run 18 consecutive times green after one unexplained run with 3 failures (details not captured; see session note) — watch for recurrence.
 
 ### T-FOUND-015 Seed framework
 §22.4 · P1 · Pri P1 · Deps 008 · **Status: DONE**

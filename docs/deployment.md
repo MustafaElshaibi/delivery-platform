@@ -37,7 +37,10 @@ External: payment, SMS, email, push (FCM), maps, S3-compatible object storage, o
 
 ## Docker
 
-- One image serves both processes; see `apps/api/Dockerfile`. It is multi-stage, uses a pinned `node:24.22.3-bookworm-slim` base, runs as the non-root user `node`, and declares a `HEALTHCHECK` on `/health/live`.
+- One image serves both processes; see `apps/api/Dockerfile`. It is multi-stage, uses a pinned `node:24.22.3-bookworm-slim` base, and runs as the non-root user `node`.
+- **Health check:** `HEALTHCHECK` runs `dist/healthcheck.js`. Worker containers have no HTTP server, so the outbox relay loop touches `WORKER_HEARTBEAT_FILE` (`/tmp/worker-heartbeat`) on every iteration, and the container is healthy while that file is less than 30 s old. API containers never create the file, so the check falls back to HTTP `/api/v1/health/live`. Verified on 2026-11-24: both containers reported `healthy`.
+- **Graceful stop:** `docker stop` sends SIGTERM. Verified: both the API and worker exited with code 0, and the worker logged "Outbox relay stopped".
+- **Migrations:** the `migrate` target runs `./node_modules/.bin/prisma migrate deploy` directly. `pnpm exec` was tried first and failed: as the non-root user it tried to modify root-owned files. Verified against a scratch database: the first run applied the migration including triggers, and the second run was a no-op.
 - **Known issue:** the image is about 900 MB. pnpm auto-installs `@prisma/client`'s optional peer `prisma` (the CLI, with Studio, React and TypeScript) into production dependencies. The fix is tracked as a follow-up in T-FOUND-012: disable auto-installed peers for the deploy or prune the CLI from the runtime stage, then verify Prisma still works at runtime.
 
 ## Observability (plan §23.1)

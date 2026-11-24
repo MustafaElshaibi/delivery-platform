@@ -33,7 +33,12 @@ _Last updated: 2026-11-24, end of session 1. Latest handover: [`docs/sessions/20
 - **OpenAPI validation:** no formal validation or lint step in CI yet (T-FOUND-007).
 - **TypeScript client:** generation not started (T-FOUND-017). Rate limiting not started (T-FOUND-019).
 - **Flutter:** the SDK is not installed, so mobile work is blocked (T-FOUND-018, T-MOBILE-*).
-- **Graceful shutdown:** wired through Nest shutdown hooks, `worker.close()` and the relay stop, but not exercised with real SIGTERM on Windows.
+- **Flaky run:** one integration run had 3 failures that did not reproduce in 18 consecutive runs. The cause is unconfirmed; see the session note.
+- **Verified since the first draft of this file:**
+  - Graceful shutdown under a real SIGTERM in Docker (exit 0).
+  - Worker container health check.
+  - The `migrate` image.
+  - A fresh-clone setup following the README.
 
 ## Decisions needed from the owner (priority order)
 

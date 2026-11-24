@@ -82,6 +82,8 @@ pnpm dev:worker
 
 The worker runs the outbox relay and the BullMQ consumer. It has no HTTP port.
 
+Run the two dev commands in separate terminals. They can run at the same time because the worker compiles into its own `dist-worker/` folder. On a fresh clone, start `pnpm dev` first so that it generates the Prisma client once.
+
 Useful endpoints:
 
 - `GET /api/v1/health/live` checks process liveness.
