@@ -1,5 +1,6 @@
-pnpm-lock.yaml
+﻿pnpm-lock.yaml
 **/dist
+**/dist-worker
 **/coverage
 **/generated
 packages/api-spec/openapi.json

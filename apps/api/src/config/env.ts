@@ -37,6 +37,8 @@ export const envSchema = z
     OUTBOX_POLL_INTERVAL_MS: z.coerce.number().int().min(50).max(60_000).default(1000),
     OUTBOX_BATCH_SIZE: z.coerce.number().int().min(1).max(500).default(50),
     SWAGGER_ENABLED: booleanFlag,
+    /** Worker liveness file, touched by every outbox relay iteration (see src/healthcheck.ts). */
+    WORKER_HEARTBEAT_FILE: z.string().min(1).optional(),
   })
   .superRefine((env, ctx) => {
     const deployed = env.NODE_ENV === 'production' || env.NODE_ENV === 'staging';

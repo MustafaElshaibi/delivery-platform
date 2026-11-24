@@ -177,13 +177,18 @@ describe('Transactional outbox (PostgreSQL + Redis)', () => {
         attempts: 1,
         lastError: 'redis unavailable',
       });
-      expect(afterFirst.availableAt.getTime()).toBeGreaterThan(Date.now());
+      // Backoff is computed on the DB clock, so ask the DB whether the row is due yet.
+      const [due] = await prisma.$queryRaw<{ isDue: boolean }[]>`
+        SELECT available_at <= now() AS "isDue" FROM outbox_messages WHERE id = ${afterFirst.id}::uuid`;
+      expect(due?.isDue).toBe(false);
       expect(await relay.relayOnce()).toBe(0); // not yet due
 
       // Fast-forward: make it due with attempts at the limit.
       await prisma.outboxMessage.update({
         where: { id: afterFirst.id },
-        data: { availableAt: new Date(Date.now() - 1000), attempts: OUTBOX_MAX_ATTEMPTS - 1 },
+        // Generous margins: the relay compares against the DB clock, which may differ slightly
+        // from the test host clock (Docker VM).
+        data: { availableAt: new Date(Date.now() - 60_000), attempts: OUTBOX_MAX_ATTEMPTS - 1 },
       });
       await relay.relayOnce();
       const parked = await prisma.outboxMessage.findFirstOrThrow();
@@ -200,7 +205,9 @@ describe('Transactional outbox (PostgreSQL + Redis)', () => {
       const relay = moduleRef.get(OutboxRelayService);
       expect(await relay.relayOnce()).toBe(0); // lease still held
 
-      await prisma.outboxMessage.updateMany({ data: { lockedUntil: new Date(Date.now() - 1) } });
+      await prisma.outboxMessage.updateMany({
+        data: { lockedUntil: new Date(Date.now() - 60_000) },
+      });
       expect(await relay.relayOnce()).toBe(1);
       expect(publisher.published).toHaveLength(1);
     });

@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.build.json",
+  "compilerOptions": {
+    // `pnpm dev:worker` compiles into its own folder so it can run alongside `pnpm dev`
+    // (nest-cli deletes its outDir on start; sharing dist/ would make the two watchers collide).
+    "outDir": "dist-worker"
+  }
+}

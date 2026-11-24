@@ -5,6 +5,7 @@ import {
   type OnApplicationShutdown,
 } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { writeFile } from 'node:fs/promises';
 import { APP_ENV } from '../../config/config.module.js';
 import type { AppEnv } from '../../config/env.js';
 import { PrismaService } from '../database/prisma.service.js';
@@ -132,19 +133,33 @@ export class OutboxRelayService implements OnApplicationBootstrap, OnApplication
   private async recordFailure(row: ClaimedRow, error: unknown): Promise<void> {
     const message = error instanceof Error ? error.message : String(error);
     const exhausted = row.attempts >= OUTBOX_MAX_ATTEMPTS;
-    await this.prisma.outboxMessage.update({
-      where: { id: row.id },
-      data: {
-        status: exhausted ? 'FAILED' : 'PENDING',
-        lockedUntil: null,
-        lastError: message.slice(0, 1000),
-        availableAt: new Date(Date.now() + outboxBackoffMs(row.attempts)),
-      },
-    });
+    const backoffMs = outboxBackoffMs(row.attempts);
+    // All outbox timing uses the DATABASE clock (as the claim query does), so relays on hosts
+    // with skewed clocks never retry too early or too late.
+    await this.prisma.$executeRaw`
+      UPDATE outbox_messages
+         SET status = ${exhausted ? 'FAILED' : 'PENDING'}::"OutboxStatus",
+             locked_until = NULL,
+             last_error = ${message.slice(0, 1000)},
+             available_at = now() + make_interval(secs => ${backoffMs / 1000})
+       WHERE id = ${row.id}::uuid`;
     this.logger.warn(
       { outboxId: row.id, eventType: row.eventType, attempts: row.attempts, exhausted },
       'Outbox publish failed',
     );
+  }
+
+  /**
+   * Liveness signal for container health checks: proves the relay loop is still iterating
+   * (a hung loop stops touching the file). Failures here never affect relaying.
+   */
+  private async touchHeartbeat(): Promise<void> {
+    if (!this.env.WORKER_HEARTBEAT_FILE) return;
+    try {
+      await writeFile(this.env.WORKER_HEARTBEAT_FILE, new Date().toISOString());
+    } catch (error) {
+      this.logger.warn({ err: error }, 'Could not write worker heartbeat file');
+    }
   }
 
   private async runLoop(): Promise<void> {
@@ -155,6 +170,7 @@ export class OutboxRelayService implements OnApplicationBootstrap, OnApplication
       } catch (error) {
         this.logger.error({ err: error }, 'Outbox relay iteration failed');
       }
+      await this.touchHeartbeat();
       if (claimed < this.env.OUTBOX_BATCH_SIZE && this.running) {
         await new Promise<void>((resolve) => {
           const timer = setTimeout(resolve, this.env.OUTBOX_POLL_INTERVAL_MS);

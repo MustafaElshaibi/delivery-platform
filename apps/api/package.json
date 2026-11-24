@@ -6,10 +6,11 @@
   "type": "module",
   "scripts": {
     "prisma:generate": "prisma generate",
+    "prisma:generate:if-missing": "node -e \"process.exit(require('fs').existsSync('src/generated/prisma/client.ts') ? 0 : 1)\" || prisma generate",
     "build": "pnpm prisma:generate && tsc -p tsconfig.build.json",
     "typecheck": "pnpm prisma:generate && tsc -p tsconfig.json --noEmit",
     "dev": "pnpm prisma:generate && nest start --watch",
-    "dev:worker": "pnpm prisma:generate && nest start --watch --entryFile worker.main",
+    "dev:worker": "pnpm prisma:generate:if-missing && nest start --watch --entryFile worker.main --path tsconfig.worker-dev.json",
     "start": "node --enable-source-maps dist/main.js",
     "start:worker": "node --enable-source-maps dist/worker.main.js",
     "db:migrate": "prisma migrate dev",
@@ -18,9 +19,9 @@
     "db:seed": "prisma db seed",
     "openapi:export": "pnpm build && node dist/openapi.export.js",
     "test": "pnpm test:unit && pnpm test:e2e && pnpm test:integration",
-    "test:unit": "node --experimental-vm-modules node_modules/jest/bin/jest.js -c jest.unit.config.js",
-    "test:e2e": "node --experimental-vm-modules node_modules/jest/bin/jest.js -c jest.e2e.config.js",
-    "test:integration": "node --experimental-vm-modules node_modules/jest/bin/jest.js -c jest.integration.config.js --runInBand"
+    "test:unit": "pnpm prisma:generate && node --experimental-vm-modules node_modules/jest/bin/jest.js -c jest.unit.config.js",
+    "test:e2e": "pnpm prisma:generate && node --experimental-vm-modules node_modules/jest/bin/jest.js -c jest.e2e.config.js",
+    "test:integration": "pnpm prisma:generate && node --experimental-vm-modules node_modules/jest/bin/jest.js -c jest.integration.config.js --runInBand"
   },
   "dependencies": {
     "@nestjs/common": "12.6.0",

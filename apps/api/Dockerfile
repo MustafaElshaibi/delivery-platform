@@ -19,7 +19,6 @@ WORKDIR /repo
 FROM base AS deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json apps/api/
-COPY packages/api-spec/package.json packages/api-spec/
 RUN pnpm install --frozen-lockfile --filter @dp/api...
 
 # ── Build ───────────────────────────────────────────────────────────────────
@@ -35,16 +34,20 @@ RUN pnpm --filter @dp/api build \
 FROM build AS migrate
 WORKDIR /repo/apps/api
 USER node
-CMD ["pnpm", "exec", "prisma", "migrate", "deploy"]
+# Call the Prisma binary directly: `pnpm exec` would re-verify the install and try to modify
+# root-owned files as the non-root user.
+CMD ["./node_modules/.bin/prisma", "migrate", "deploy"]
 
 # ── Runtime: production dependencies + compiled code only, non-root ─────────
 FROM ${NODE_IMAGE} AS runtime
-ENV NODE_ENV=production
+ENV NODE_ENV=production \
+    WORKER_HEARTBEAT_FILE=/tmp/worker-heartbeat
 WORKDIR /app
 COPY --from=build --chown=node:node /out /app
 USER node
 EXPOSE 3000
 STOPSIGNAL SIGTERM
-HEALTHCHECK --interval=15s --timeout=3s --start-period=20s --retries=3 \
-  CMD ["node", "-e", "fetch('http://127.0.0.1:'+(process.env.APP_PORT||3000)+'/api/v1/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+# Worker: heartbeat file freshness. API: HTTP /health/live. See src/healthcheck.ts.
+HEALTHCHECK --interval=15s --timeout=4s --start-period=20s --retries=3 \
+  CMD ["node", "dist/healthcheck.js"]
 CMD ["node", "--enable-source-maps", "dist/main.js"]

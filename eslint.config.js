@@ -1,4 +1,4 @@
-// @ts-check
+﻿// @ts-check
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import prettier from 'eslint-config-prettier';
@@ -8,6 +8,7 @@ export default tseslint.config(
   {
     ignores: [
       '**/dist/**',
+      '**/dist-worker/**',
       '**/coverage/**',
       '**/generated/**',
       '**/node_modules/**',
