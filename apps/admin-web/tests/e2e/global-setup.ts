@@ -1,14 +1,15 @@
-import { execFileSync } from 'node:child_process';
+import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { resolve } from 'node:path';
 import pg from 'pg';
 import { ADMIN_EMAIL, ADMIN_PASSWORD, apiTestEnv } from './env';
 
 /**
- * Prepares the shared test database:
+ * Prepares the shared test database and starts the real worker:
  * 1. takes the same advisory lock as the API integration tests (no concurrent runs);
  * 2. removes identity rows from earlier runs;
- * 3. creates the e2e super administrator with the real bootstrap CLI (no hard-coded hash).
- * Returns the teardown that releases the lock.
+ * 3. creates the e2e super administrator with the real bootstrap CLI (no hard-coded hash);
+ * 4. starts the API worker (outbox relay → OTP delivery through the dev provider).
+ * Returns the teardown that stops the worker and releases the lock.
  */
 export default async function globalSetup(): Promise<() => Promise<void>> {
   const env = apiTestEnv();
@@ -34,19 +35,28 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     await client.query(`DELETE FROM ${table}`);
   }
 
+  const apiDist = resolve(import.meta.dirname, '../../../api/dist');
   execFileSync(
     process.execPath,
-    [
-      resolve(import.meta.dirname, '../../../api/dist/cli/bootstrap-admin.js'),
-      '--email',
-      ADMIN_EMAIL,
-      '--name',
-      'E2E Admin',
-    ],
+    [resolve(apiDist, 'cli/bootstrap-admin.js'), '--email', ADMIN_EMAIL, '--name', 'E2E Admin'],
     { env: { ...process.env, ...env, BOOTSTRAP_ADMIN_PASSWORD: ADMIN_PASSWORD }, stdio: 'pipe' },
   );
 
+  const worker: ChildProcess = spawn(process.execPath, [resolve(apiDist, 'worker.main.js')], {
+    env: { ...process.env, ...env },
+    stdio: 'ignore',
+  });
+
   return async () => {
+    await new Promise<void>((done) => {
+      if (worker.exitCode !== null) return done();
+      worker.once('exit', () => done());
+      worker.kill('SIGTERM');
+      setTimeout(() => {
+        worker.kill('SIGKILL');
+        done();
+      }, 10_000).unref();
+    });
     await client.end(); // releases the advisory lock
   };
 }

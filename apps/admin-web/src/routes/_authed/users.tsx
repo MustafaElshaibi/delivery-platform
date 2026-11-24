@@ -6,7 +6,14 @@ import { useState } from 'react';
 import { z } from 'zod';
 import { useHydrated } from '../../lib/use-hydrated';
 import { Alert, Button, Card, describeError, errorMessages, TextField } from '../../components/ui';
-import { activateUser, getUser, suspendUser } from '../../server/users.functions';
+import { ROLE_LABELS } from '../../lib/permissions';
+import {
+  activateUser,
+  getUser,
+  grantRole,
+  revokeRole,
+  suspendUser,
+} from '../../server/users.functions';
 
 export const Route = createFileRoute('/_authed/users')({
   validateSearch: z.object({ id: z.uuid().optional() }),
@@ -96,8 +103,6 @@ function UserDetails({ userId }: { userId: string }) {
       <dl className="mb-6 grid grid-cols-[10rem_1fr] gap-y-2 text-sm">
         <dt className="text-slate-500">Status</dt>
         <dd data-testid="user-status">{u.status}</dd>
-        <dt className="text-slate-500">Roles</dt>
-        <dd>{u.roles.join(', ') || '—'}</dd>
         <dt className="text-slate-500">Phone</dt>
         <dd>
           {u.phone ?? '—'} {u.phone && (u.phoneVerified ? '(verified)' : '(unverified)')}
@@ -138,6 +143,95 @@ function UserDetails({ userId }: { userId: string }) {
           Re-activate
         </Button>
       )}
+      <RolesSection userId={userId} roles={u.roles} />
     </Card>
+  );
+}
+
+const ROLE_VALUES = [
+  'SUPPORT',
+  'FINANCE',
+  'OPS_ADMIN',
+  'SUPER_ADMIN',
+  'COURIER',
+  'CUSTOMER',
+] as const;
+type RoleValue = (typeof ROLE_VALUES)[number];
+
+/**
+ * Grant/revoke roles. Shown to everyone with access to this page; the API decides: platform
+ * roles need roles.platform.manage, account roles roles.account.manage, nobody can change their
+ * own roles, and the last super administrator cannot be removed (ADR-0006).
+ */
+function RolesSection({ userId, roles }: { userId: string; roles: string[] }) {
+  const queryClient = useQueryClient();
+  const grantFn = useServerFn(grantRole);
+  const revokeFn = useServerFn(revokeRole);
+  const available = ROLE_VALUES.filter((r) => !roles.includes(r));
+  const [selected, setSelected] = useState<RoleValue | ''>('');
+  const change = useMutation({
+    mutationFn: (input: { kind: 'grant' | 'revoke'; role: RoleValue }) =>
+      input.kind === 'grant'
+        ? grantFn({ data: { userId, role: input.role } })
+        : revokeFn({ data: { userId, role: input.role } }),
+    onSuccess: (result) => {
+      if (result.ok) {
+        setSelected('');
+        void queryClient.invalidateQueries({ queryKey: ['admin-user', userId] });
+      }
+    },
+  });
+
+  return (
+    <section className="mt-8 border-t border-slate-200 pt-6">
+      <h3 className="mb-3 font-semibold">Roles</h3>
+      {change.data && !change.data.ok && (
+        <Alert>{describeError(change.data.error.code, change.data.error.message)}</Alert>
+      )}
+      <ul className="my-3 space-y-2" data-testid="user-roles">
+        {roles.length === 0 && <li className="text-sm text-slate-500">No roles</li>}
+        {roles.map((role) => (
+          <li key={role} className="flex items-center justify-between text-sm">
+            <span>{ROLE_LABELS[role] ?? role}</span>
+            <Button
+              variant="ghost"
+              disabled={change.isPending}
+              aria-label={`Remove role ${ROLE_LABELS[role] ?? role}`}
+              onClick={() => {
+                const role_ = ROLE_VALUES.find((r) => r === role);
+                if (role_) change.mutate({ kind: 'revoke', role: role_ });
+              }}
+            >
+              Remove
+            </Button>
+          </li>
+        ))}
+      </ul>
+      {available.length > 0 && (
+        <div className="flex items-end gap-3">
+          <label className="block flex-1 text-sm">
+            <span className="mb-1 block font-medium text-slate-700">Grant role</span>
+            <select
+              value={selected}
+              onChange={(e) => setSelected(ROLE_VALUES.find((r) => r === e.target.value) ?? '')}
+              className="w-full rounded-md border border-slate-300 px-3 py-2"
+            >
+              <option value="">Choose a role…</option>
+              {available.map((role) => (
+                <option key={role} value={role}>
+                  {ROLE_LABELS[role] ?? role}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Button
+            disabled={!selected || change.isPending}
+            onClick={() => selected && change.mutate({ kind: 'grant', role: selected })}
+          >
+            Grant
+          </Button>
+        </div>
+      )}
+    </section>
   );
 }

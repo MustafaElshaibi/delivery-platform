@@ -2,6 +2,11 @@ import { expect, request, test } from '@playwright/test';
 import { randomInt } from 'node:crypto';
 import * as OTPAuth from 'otpauth';
 import { ADMIN_EMAIL, ADMIN_PASSWORD, API_URL } from './env';
+import { latestResetCode, signIn } from './helpers';
+
+// The tests share the super administrator's authenticator, enrolled by the first test.
+test.describe.configure({ mode: 'serial' });
+let adminTotp: OTPAuth.TOTP | undefined;
 
 /**
  * One continuous staff journey through the real stack (browser → BFF → API → PostgreSQL).
@@ -34,6 +39,7 @@ test('staff sign in with MFA, suspend a customer, and sign out', async ({ page, 
     const secret = (await page.getByTestId('mfa-secret').textContent())?.trim() ?? '';
     expect(secret).toMatch(/^[A-Z2-7]+$/);
     const totp = new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(secret) });
+    adminTotp = totp;
     await page.getByLabel('6-digit code from the app').fill(totp.generate());
     await page.getByRole('button', { name: 'Activate' }).click();
     await expect(page.getByTestId('recovery-codes').locator('li')).toHaveCount(10);
@@ -104,4 +110,105 @@ test('staff sign in with MFA, suspend a customer, and sign out', async ({ page, 
   });
 
   await api.dispose();
+});
+
+/**
+ * T-WEB-006 (staff part) + reset flow: a super administrator creates an Operations staff member;
+ * the person sets a password with the emailed code, must enrol MFA, and then has exactly the
+ * Operations permissions — no staff management, no platform-role grants, but courier onboarding.
+ */
+test('super admin creates staff who sets a password and gets least privilege', async ({ page }) => {
+  expect(adminTotp, 'runs after the first test enrolled MFA').toBeDefined();
+  const totp = adminTotp!;
+  const staffEmail = `ops-${randomInt(0, 1e9)}@example.test`;
+  const staffPassword = 'ops staff long passphrase';
+
+  await test.step('the super admin signs in with a fresh TOTP code', async () => {
+    await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
+    await expect(page).toHaveURL(/\/mfa\/verify$/);
+    // Next time step: the first test already used the current one (replay protection).
+    await page.getByLabel('6-digit code').fill(totp.generate({ timestamp: Date.now() + 30_000 }));
+    await page.getByRole('button', { name: 'Verify' }).click();
+    await expect(page.getByTestId('roles')).toHaveText('SUPER_ADMIN');
+  });
+
+  await test.step('creates an Operations staff account', async () => {
+    await page.getByRole('link', { name: 'Staff' }).click();
+    await expect(page.getByRole('button', { name: 'Create account' })).toBeEnabled();
+    await page.getByLabel('Work email').fill(staffEmail);
+    await page.getByLabel('Name').fill('Ops Person');
+    await page.getByLabel('Role').selectOption('OPS_ADMIN');
+    await page.getByRole('button', { name: 'Create account' }).click();
+    await expect(page.getByRole('status')).toContainText(`Account created for ${staffEmail}`);
+
+    // Duplicate email is refused with a clear message.
+    await page.getByLabel('Work email').fill(staffEmail);
+    await page.getByLabel('Name').fill('Duplicate');
+    await page.getByRole('button', { name: 'Create account' }).click();
+    await expect(page.getByRole('alert')).toHaveText('An account with this email already exists.');
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await expect(page).toHaveURL(/\/login$/);
+  });
+
+  await test.step('the new staff member sets a password with the emailed code', async () => {
+    // The new account cannot sign in before setting a password.
+    await signIn(page, staffEmail, staffPassword);
+    await expect(page.getByRole('alert')).toHaveText('Email or password is incorrect.');
+
+    await page.getByRole('link', { name: /Forgot your password/ }).click();
+    await expect(page.getByRole('button', { name: 'Send code' })).toBeEnabled();
+    await page.getByLabel('Email').fill(staffEmail);
+    await page.getByRole('button', { name: 'Send code' }).click();
+    const code = await latestResetCode(staffEmail);
+
+    await page.getByLabel('6-digit code').fill(code === '000000' ? '111111' : '000000');
+    await page.getByLabel('New password', { exact: true }).fill(staffPassword);
+    await page.getByLabel('Repeat new password').fill(staffPassword);
+    await page.getByRole('button', { name: 'Set password' }).click();
+    await expect(page.getByRole('alert')).toHaveText(
+      'The code is wrong or has expired. Request a new one.',
+    );
+
+    await page.getByLabel('6-digit code').fill(code);
+    await page.getByRole('button', { name: 'Set password' }).click();
+    await expect(page.getByRole('status')).toContainText('Your password has been set');
+  });
+
+  await test.step('first sign-in requires MFA enrolment; the console shows least privilege', async () => {
+    await signIn(page, staffEmail, staffPassword);
+    await expect(page).toHaveURL(/\/mfa\/setup$/);
+    await page.getByRole('button', { name: 'Start setup' }).click();
+    const secret = (await page.getByTestId('mfa-secret').textContent())?.trim() ?? '';
+    const staffTotp = new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(secret) });
+    await page.getByLabel('6-digit code from the app').fill(staffTotp.generate());
+    await page.getByRole('button', { name: 'Activate' }).click();
+    await page.getByRole('link', { name: /continue/ }).click();
+    await expect(page.getByTestId('roles')).toHaveText('OPS_ADMIN');
+    await expect(page.getByRole('link', { name: 'Staff' })).toHaveCount(0);
+    await page.goto('/staff');
+    await expect(page).toHaveURL(/\/$/); // navigation guard; the API refuses regardless
+  });
+
+  await test.step('Operations cannot grant platform roles but can onboard a courier', async () => {
+    const api = await request.newContext({ baseURL: API_URL });
+    const registered = await api.post('/api/v1/auth/register', {
+      data: {
+        phone: `+96777${String(randomInt(0, 10_000_000)).padStart(7, '0')}`,
+        password: 'customer passphrase two',
+        displayName: 'Future Courier',
+      },
+    });
+    const customerId = ((await registered.json()).data as { userId: string }).userId;
+    await api.dispose();
+
+    await page.goto(`/users?id=${customerId}`);
+    await expect(page.getByTestId('user-status')).toHaveText('ACTIVE');
+    await page.getByLabel('Grant role').selectOption('SUPER_ADMIN');
+    await page.getByRole('button', { name: 'Grant' }).click();
+    await expect(page.getByRole('alert')).toHaveText('You do not have permission to do this.');
+
+    await page.getByLabel('Grant role').selectOption('COURIER');
+    await page.getByRole('button', { name: 'Grant' }).click();
+    await expect(page.getByTestId('user-roles')).toContainText('Courier');
+  });
 });

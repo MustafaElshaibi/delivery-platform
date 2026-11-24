@@ -1,5 +1,5 @@
 import { useForm } from '@tanstack/react-form';
-import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { z } from 'zod';
@@ -92,9 +92,10 @@ function LoginPage() {
           </form.Subscribe>
         </form>
       </Card>
-      <p className="mt-4 text-xs text-slate-500">
-        Forgot your password or setting it for the first time? Use the password-reset flow (email
-        code). Self-service reset in this console is planned.
+      <p className="mt-4 text-center text-sm">
+        <Link to="/reset-password" className="underline">
+          Forgot your password, or setting it for the first time?
+        </Link>
       </p>
     </main>
   );

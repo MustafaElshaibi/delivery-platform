@@ -1,0 +1,43 @@
+import { expect, type Page } from '@playwright/test';
+import { Redis } from 'ioredis';
+import pg from 'pg';
+import { apiTestEnv } from './env';
+
+/**
+ * Reads the code delivered for the latest password-reset challenge of `email` from the
+ * development OTP provider (Redis key dev:otp:<challengeId>; never available in production).
+ */
+export async function latestResetCode(email: string): Promise<string> {
+  const env = apiTestEnv();
+  const db = new pg.Client({ connectionString: env.DATABASE_URL });
+  const redis = new Redis(env.REDIS_URL ?? '', { lazyConnect: true, maxRetriesPerRequest: 1 });
+  await db.connect();
+  await redis.connect();
+  try {
+    for (let i = 0; i < 100; i += 1) {
+      const result = await db.query<{ id: string }>(
+        `SELECT c.id FROM verification_challenges c JOIN users u ON u.id = c.user_id
+          WHERE u.email = $1 AND c.purpose = 'PASSWORD_RESET'
+          ORDER BY c.created_at DESC LIMIT 1`,
+        [email],
+      );
+      const challengeId = result.rows[0]?.id;
+      const code = challengeId ? await redis.get(`dev:otp:${challengeId}`) : null;
+      if (code) return code;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    throw new Error(`No reset code delivered for ${email}`);
+  } finally {
+    await db.end();
+    redis.disconnect();
+  }
+}
+
+/** Fills the login form once React has hydrated (the button is disabled before). */
+export async function signIn(page: Page, email: string, password: string): Promise<void> {
+  await page.goto('/login');
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeEnabled();
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+}

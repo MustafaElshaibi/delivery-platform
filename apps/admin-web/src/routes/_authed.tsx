@@ -2,6 +2,7 @@ import { createFileRoute, Link, Outlet, redirect, useNavigate } from '@tanstack/
 import { useServerFn } from '@tanstack/react-start';
 import { Button } from '../components/ui';
 import { nextStepFor } from '../lib/auth-flow';
+import { hasPermission } from '../lib/permissions';
 import { getAuthState, logout } from '../server/auth.functions';
 
 /**
@@ -33,6 +34,11 @@ function AuthedLayout() {
           <Link to="/users" activeProps={{ className: 'font-semibold' }}>
             Users
           </Link>
+          {hasPermission(profile, 'roles.platform.manage') && (
+            <Link to="/staff" activeProps={{ className: 'font-semibold' }}>
+              Staff
+            </Link>
+          )}
           <span className="ml-auto text-slate-500" data-testid="signed-in-as">
             {profile.displayName} ({profile.email})
           </span>

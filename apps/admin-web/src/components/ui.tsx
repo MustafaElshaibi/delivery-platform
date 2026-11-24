@@ -77,7 +77,13 @@ export function describeError(code: string, fallback: string): string {
     MFA_CODE_INVALID: 'The authentication code is not valid.',
     FORBIDDEN: 'You do not have permission to do this.',
     USER_NOT_FOUND: 'No user with this ID.',
-    LAST_SUPER_ADMIN: 'The last active super administrator cannot be suspended.',
+    LAST_SUPER_ADMIN: 'The last active super administrator cannot be suspended or removed.',
+    IDENTIFIER_UNAVAILABLE: 'An account with this email already exists.',
+    EMAIL_REQUIRED: 'Staff roles need an account with an email address.',
+    VERIFICATION_FAILED: 'The code is wrong or has expired. Request a new one.',
+    WEAK_PASSWORD: 'Choose a longer, less common password (at least 10 characters).',
+    VALIDATION_FAILED: 'Some fields are not valid.',
+    MFA_REQUIRED: 'Complete two-factor authentication first.',
   };
   return messages[code] ?? fallback;
 }
