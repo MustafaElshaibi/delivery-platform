@@ -6,14 +6,14 @@ A task is `DONE` only when its acceptance criteria are verified; evidence must n
 
 ## Progress summary
 
-_Last updated: 2026-11-25 (session 7). Counts are computed from the rows below. Implemented: platform foundation, identity & access API, customer addresses, admin-web (sign-in/MFA, users, staff, password reset), ledger engine (no business postings); Phases 3–5, 7, 8 not started._
+_Last updated: 2026-11-25 (session 8). Counts are computed from the rows below. Implemented: platform foundation, identity & access API, customer addresses, admin-web (sign-in/MFA, users, staff, password reset), ledger engine (no business postings), cities and service areas (PostGIS); Phases 4, 5, 7, 8 not started._
 
 | Phase | Total | Done | In review | In progress | Blocked | Todo |
 |---|---|---|---|---|---|---|
 | P0 Requirements & contracts | 11 | 3 | 2 | 1 | 2 | 3 |
 | P1 Foundation | 20 | 17 | 2 | 0 | 1 | 0 |
 | P2 Identity & access | 18 | 15 | 0 | 1 | 2 | 0 |
-| P3 Merchants & catalog | 10 | 0 | 0 | 0 | 10 | 0 |
+| P3 Merchants & catalog | 10 | 1 | 0 | 0 | 9 | 0 |
 | P4 Cart, pricing, orders | 12 | 0 | 0 | 0 | 12 | 0 |
 | P5 Merchant ops | 7 | 0 | 0 | 1 | 6 | 0 |
 | P6 Dispatch & delivery | 12 | 1 | 0 | 0 | 11 | 0 |
@@ -21,7 +21,7 @@ _Last updated: 2026-11-25 (session 7). Counts are computed from the rows below. 
 | P8 Payments & settlements | 10 | 0 | 0 | 0 | 10 | 0 |
 | P9 Applications | 17 | 0 | 0 | 2 | 14 | 1 |
 | P10 Perf, security, pilot | 10 | 0 | 0 | 0 | 10 | 0 |
-| **Total** | **133** | **36** | **4** | **5** | **84** | **4** |
+| **Total** | **133** | **37** | **4** | **5** | **83** | **4** |
 
 `BLOCKED` in P2–P10 means "waiting on an upstream phase and/or an open decision"; the specific blocker is listed per task.
 
@@ -240,7 +240,7 @@ _Last updated: 2026-11-25 (session 7). Counts are computed from the rows below. 
 
 | ID | Title | § | Pri | Deps | Status | Acceptance (summary) |
 |---|---|---|---|---|---|---|
-| T-GEO-001 | Cities & service areas (PostGIS) | §8.2, §9.3 | P0 | Phase 2, D-004 | BLOCKED | Point-in-polygon query tested; lon/lat order validated |
+| T-GEO-001 | Cities & service areas (PostGIS) | §8.2, §9.3 | P0 | Phase 2, D-004 | DONE | DONE (session 8, ADR-0010): PostGIS in `extensions` schema; cities (IANA tz, DB-checked) and service areas (geography MultiPolygon, GiST, validity CHECK); admin API /admin/geo/* (geo.manage, audited); ServiceAreaQueries.findAreaFor (smallest active area in active city). Evidence: 7 unit tests (geo-rules.spec.ts), 7 integration tests (geo.int-spec.ts): point-in-polygon, swapped lat/lng not covered, inactive area/city excluded, overlap → smallest, bowtie 400 + DB CHECK, GiST used. Launch city data is entered through the API once D-004 is decided (no seed) |
 | T-MERCHANT-001 | Admin merchants & stores CRUD | §8.2 | P0 | T-AUTH-004, D-022 | BLOCKED | Audited; status transitions validated |
 | T-MERCHANT-002 | Store hours, closures, busy mode, open-status | §8.2 | P0 | 001 | BLOCKED | Overnight hours & Asia/Aden tests |
 | T-MERCHANT-003 | Store delivery settings & prep time | §2.3 | P0 | 001, D-014 | BLOCKED | Delivery mode stored; used by dispatch |

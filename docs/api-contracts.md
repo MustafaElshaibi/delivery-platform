@@ -80,6 +80,17 @@ Legend: **Auth** column values are `public`, `C` (customer), `M` (merchant membe
 | POST | `/me/addresses/:addressId/default` | `addresses.own` | **[Implemented]** Exactly one default per customer |
 | – | `/me/devices`, `/realtime/ticket` | – | **[Planned]** T-NOTIFY-003, T-RT-001 |
 
+### Geography (admin) **[Implemented]** (T-GEO-001, ADR-0010)
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET / POST | `/admin/geo/cities` | `geo.manage` | Create: `{code, nameAr, nameEn, timezone, status?}`; inactive by default. 409 `CITY_CODE_TAKEN`, 400 `INVALID_CITY` / `INVALID_TIMEZONE`. |
+| PATCH | `/admin/geo/cities/:cityId` | `geo.manage` | Any of `nameAr, nameEn, timezone, status` |
+| GET / POST | `/admin/geo/cities/:cityId/service-areas` | `geo.manage` | Create: `{name, boundary, status?}`. `boundary` is a GeoJSON Polygon or MultiPolygon with **[lng, lat]** positions; returned as MultiPolygon with `areaKm2`. 400 `INVALID_BOUNDARY` (with the PostGIS reason), 409 `SERVICE_AREA_NAME_TAKEN`. |
+| PATCH | `/admin/geo/service-areas/:areaId` | `geo.manage` | Any of `name, boundary, status` |
+
+Points elsewhere in the API stay `{lat, lng}` objects. Only GeoJSON uses `[lng, lat]` arrays.
+
 While a session's MFA state is `PENDING_VERIFICATION` or `ENROLLMENT_REQUIRED`, every non-public route returns 403 `MFA_REQUIRED`. The exceptions are the routes marked "MFA may be pending".
 
 ### Stores and catalog (public browse)
@@ -149,7 +160,7 @@ All merchant routes are scoped by membership: `?storeId=` is required wherever t
 ### Admin ➕ (role and permission scoped; every mutation is audited)
 
 - **Directory:** `/admin/merchants`, `/admin/stores`, `/admin/couriers` (including approve and suspend), `/admin/customers`, `/admin/users/:id/roles`, `/admin/users/:id/suspend`
-- **Configuration:** `/admin/cities`, `/admin/service-areas`, `/admin/pricing-rules`, `/admin/commission-rules`
+- **Configuration:** `/admin/geo/*` (implemented, see above), `/admin/pricing-rules`, `/admin/commission-rules`
 - **Operations:** `/admin/orders` (search, detail, status override with reason), `/admin/dispatch/queue`, `/admin/deliveries/:id/assign`
 - **Finance:** `/admin/payments`, `/admin/refunds`, `/admin/cash-collections` (reconciliation), `/admin/settlements` (create, approve, mark paid)
 - **Audit and support:** `/admin/audit-logs` (read-only), `/admin/support/tickets`, `/admin/jobs/failed` (DLQ review and retry)

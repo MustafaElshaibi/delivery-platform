@@ -1,6 +1,6 @@
 # Progress
 
-_Last updated: 2026-11-25, end of session 7. Latest handover: [`docs/sessions/2026-11-25-session-07.md`](docs/sessions/2026-11-25-session-07.md)_
+_Last updated: 2026-11-25, end of session 8. Latest handover: [`docs/sessions/2026-11-25-session-08.md`](docs/sessions/2026-11-25-session-08.md)_
 
 ## Current phase
 
@@ -11,9 +11,10 @@ _Last updated: 2026-11-25, end of session 7. Latest handover: [`docs/sessions/20
 | **2 Identity & access** | **15 of 18 done.** The API is complete per D-002 and D-017. Customer addresses (T-USER-001) and browser sessions (T-AUTH-010) are done. |
 | 9 Applications | **admin-web on the real API:** staff sign-in, mandatory MFA, overview, user lookup with suspend/activate and role management, staff creation, and a public password-reset page (T-WEB-003, T-AUTH-010, staff part of T-WEB-006). Flutter is still blocked by the missing SDK. |
 | 6 Dispatch & delivery | **Ledger engine done** (T-LEDGER-001): balanced, immutable, idempotent postings and reversals, enforced by PostgreSQL. No business postings yet: they need D-011 and D-012. |
-| 3–5, 7, 8, 10 | Not started. Phase 3 needs D-004 (seed only) and D-022 (onboarding) for some tasks. |
+| 3 Merchants & catalog | **Geography done** (T-GEO-001): PostGIS, cities and service areas managed through the admin API, point-in-area lookup for other modules. Merchants and catalog need D-022 (onboarding). |
+| 4, 5, 7, 8, 10 | Not started. Phase 3 needs D-004 (seed only) and D-022 (onboarding) for some tasks. |
 
-Counts are computed from [`TASKS.md`](TASKS.md): 133 tasks in total; 36 done, 4 in review, 5 in progress, 84 blocked and 4 todo.
+Counts are computed from [`TASKS.md`](TASKS.md): 133 tasks in total; 37 done, 4 in review, 5 in progress, 83 blocked and 4 todo.
 
 ## Implemented and verified
 
@@ -28,12 +29,13 @@ Counts are computed from [`TASKS.md`](TASKS.md): 133 tasks in total; 36 done, 4 
 | First-admin bootstrap CLI and secrets generator | Run against the dev DB: created, refused a second run, refused when the password is missing |
 | Rate limiting (Redis, fail-open) | 429 and `Retry-After` integration test |
 | Customer addresses: owner-only CRUD, soft delete, one default under concurrency, limit 20, pin and phone validation, snapshot contract for ordering | `addresses.int-spec.ts` (7 tests) |
+| Cities and service areas: PostGIS in its own schema, admin API (`geo.manage`, audited), validated GeoJSON boundaries, smallest-covering-area lookup | `geo-rules.spec.ts` (7 unit tests); `geo.int-spec.ts` (7 tests: point-in-polygon, swapped lat/lng, inactive areas and cities, overlaps, invalid shapes in app and DB, GiST index used) |
 | Ledger engine: accounts, balanced postings, idempotent replay (also under concurrency), single reversal, signed balances, multi-currency. The database rejects unbalanced transactions, appends to committed transactions, forged `created_txid`, currency mismatches, and any update/delete/truncate (runtime role by privilege, every role by trigger; only owner DDL, i.e. a migration, can disable the triggers). | `posting-rules.spec.ts` (14 unit tests); `ledger.int-spec.ts` (17 tests, including raw-SQL bypass attempts) |
 | admin-web staff management: create staff (permission-gated), grant/revoke roles, password reset with emailed code; `/me` returns server-computed permissions | Playwright journey 2: create OPS_ADMIN → code via the real worker → set password → MFA → least privilege; 3 runs green |
 | admin-web BFF: sealed HttpOnly SameSite=Strict session cookie, CSRF middleware, server-side token refresh with de-duplication; no tokens or secrets in the browser bundle | 6 Vitest unit tests; Playwright journey (real API and test DB) passed 3 times in a row; build output checked |
 | OpenAPI lint plus typed TypeScript client (`@dp/api-client`) | `pnpm openapi:lint` valid; client builds and contract check compiles |
 
-**Tests (2026-11-25, session 7):** API unit 44/44, e2e 13/13, integration 60/60; admin-web unit 6/6 and Playwright 2/2, all against real PostgreSQL and Redis.
+**Tests (2026-11-25, session 8):** API unit 51/51, e2e 13/13, integration 67/67; admin-web unit 6/6 and Playwright 2/2, all against real PostgreSQL/PostGIS and Redis.
 
 ## Issues found this session
 
@@ -61,6 +63,14 @@ Counts are computed from [`TASKS.md`](TASKS.md): 133 tasks in total; 36 done, 4 
 | Prisma cannot see a `NULLS NOT DISTINCT` unique index; a drift probe showed the next migration would rename or drop the platform-account uniqueness index | Confirmed (tooling) | Platform ledger accounts could later be duplicated silently | Fixed in migration `ledger_guards`: ordinary unique in the schema plus a partial unique index. Drift probe now empty. | No |
 | `created_txid` (the append guard's anchor) was only a column default, so a caller could forge it and append entries to a committed ledger transaction later | Confirmed defect (found in review before release) | Books could become unbalanced without an error | Fixed: trigger always stamps it, and the balance check also runs per entry insert. Both tested. | No |
 
+### Found in session 8
+
+| Issue | Type | Impact | Status | Approval needed? |
+|---|---|---|---|---|
+| The session-7 doc script used `String.replace` with a replacement containing `$\``, which duplicated half of `docs/database-erd.md` inside the ledger row | Confirmed (documentation) | ERD unreadable in one place | Fixed (commit f004d2b); scripts now use literal replacement | No |
+| Prisma would drop the GiST index on `service_areas.boundary` in the next migration unless it is declared in the schema | Confirmed (tooling) | Point lookups would silently become sequential scans | Fixed: index declared with `type: Gist`; drift probe empty | No |
+| `prisma migrate dev` waits forever on an interactive prompt when it sees drift, which hung two commands | Tooling behaviour | Wasted time; held the migration lock | Probes now run with stdin closed and a timeout (ADR-0010) | No |
+
 ## Not done or not verified
 
 - CI has never run, because there is no GitHub remote.
@@ -79,9 +89,10 @@ Counts are computed from [`TASKS.md`](TASKS.md): 133 tasks in total; 36 done, 4 
 4. **D-004:** launch city and currency regime.
 5. **D-022:** merchant and courier onboarding. Blocks Phase 3 merchant creation.
 6. **D-002b:** confirm that only a delivered OTP proves phone ownership, so an admin cannot verify a phone manually.
+7. **D-017c:** should Operations (OPS_ADMIN) manage cities and service areas? Today only SUPER_ADMIN has `geo.manage`.
 
 ## Next recommended tasks (no decision needed)
 
-1. Phase 3 groundwork that does not depend on D-022: the PostGIS extension and geo schema (T-GEO-001 without seed values), and the catalog data model.
+1. Phase 3 groundwork that does not depend on D-022: the catalog data model. (Geography is done.)
 2. T-FOUND-012 image size.
 3. Push to a remote, with your authorization, so CI runs.

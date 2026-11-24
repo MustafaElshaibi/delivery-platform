@@ -14,7 +14,7 @@
   - partial and GiST indexes
   - immutability triggers
   - PostGIS columns, as `Unsupported("geography(Point,4326)")` in Prisma
-- **PostGIS installation (planned, T-GEO-001).** Install the extension into a dedicated `extensions` schema so that `prisma migrate dev` does not see `spatial_ref_sys` as drift. Coordinates in the API are always `{ lat, lng }` objects, which avoids lon/lat order mistakes. The database uses `ST_MakePoint(lng, lat)`.
+- **PostGIS installation [Implemented, ADR-0010].** The extension lives in a dedicated `extensions` schema so that `prisma migrate dev` does not see `spatial_ref_sys` as drift. All spatial SQL is schema-qualified (`extensions.ST_Covers`). Coordinates in the API are always `{ lat, lng }` objects, which avoids lon/lat order mistakes. The database uses `ST_MakePoint(lng, lat)`.
 
 ## Implemented tables (migration `20261124173311_platform_foundation`)
 
@@ -31,7 +31,16 @@
 |---|---|---|
 | `addresses` | customers | FK `user_id → users` (RESTRICT). CHECKs: latitude and longitude ranges, label 1–40 and details 5–500 characters, `contact_phone` in E.164, and a deleted address is never the default. Partial UNIQUE `(user_id) WHERE is_default AND deleted_at IS NULL`. Partial index for live addresses. Soft delete only; orders keep their own snapshot. |
 
-Coordinates are stored as validated `latitude`/`longitude` (double precision, rounded to 6 decimals). T-GEO-001 adds a generated PostGIS `geography(Point,4326)` column with a GiST index for service-area checks.
+Coordinates are stored as validated `latitude`/`longitude` (double precision, rounded to 6 decimals). Coverage checks build the point at query time (`ServiceAreaQueries`); a generated geography column is added only if a query needs "all addresses in an area" (ADR-0010).
+
+## Implemented: geography (migration `geo_core`; ADR-0010)
+
+| Table | Owner | Key constraints |
+|---|---|---|
+| `cities` | geo | UNIQUE `code` (slug CHECK). Names 1–100 chars. `timezone` must exist in `pg_timezone_names` (trigger). Status ACTIVE/INACTIVE, inactive by default. No currency column until D-004. |
+| `service_areas` | geo | FK `city_id → cities` (RESTRICT). UNIQUE `(city_id, name)`. `boundary geography(MultiPolygon,4326)` with GiST index and CHECK `ST_IsValid` and not empty. Id defaults to `uuidv7()` (raw inserts). Areas may overlap. |
+
+Nothing is deleted: cities and areas are deactivated.
 
 ## Implemented: ledger (migrations `ledger_core`, `ledger_guards`; ADR-0009)
 

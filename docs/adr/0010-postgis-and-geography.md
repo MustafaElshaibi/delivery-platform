@@ -1,0 +1,26 @@
+# ADR-0010: PostGIS placement and spatial data access
+
+- **Status:** Accepted
+- **Date:** 2026-11-25 (session 8)
+- **Implements:** T-GEO-001 (plan §3, §8.2, §9.3 "geographic data")
+
+## Context
+
+The plan asks for cities and service areas as manageable data (never hard-coded), with spatial types such as `geography(Point, 4326)`, a single longitude/latitude convention in API contracts, and validated geographic bounds. Prisma 7 manages only the `public` schema and has no spatial types.
+
+## Decision
+
+1. **PostGIS lives in a dedicated `extensions` schema** (`CREATE EXTENSION postgis SCHEMA extensions`, migration `geo_core`). Prisma never sees `spatial_ref_sys` or PostGIS functions as drift. The runtime role gets `USAGE` on the schema and only SELECT on `spatial_ref_sys`; the `public`-only default privileges (ADR-0007) do not reach it.
+2. **Everything spatial is schema-qualified** in SQL (`extensions.ST_Covers`, `extensions.geography`). Nothing depends on `search_path`.
+3. **Boundaries are `geography(MultiPolygon, 4326)`.** Geodesic: areas and coverage are correct in metres without projection. Polygon input is stored with `ST_Multi`.
+4. **Prisma models the table; raw SQL handles the column.** `boundary` is `Unsupported(...)`, so Prisma cannot create or read it. Writes and boundary reads use parameterised `$queryRaw` tagged templates (GeoJSON passed as a parameter to `ST_GeomFromGeoJSON`), never `$queryRawUnsafe`. The id defaults to `uuidv7()` in the database for raw inserts.
+5. **The GiST index is declared in `schema.prisma`** (`@@index([boundary], type: Gist, map: ...)`). Without it Prisma plans to drop the index in the next migration (found with the drift probe).
+6. **Coordinate conventions:** points in the API are `{ lat, lng }` objects; boundaries are standard GeoJSON with `[lng, lat]` positions (RFC 7946). Tests prove that a swapped point is not covered.
+7. **Validity:** structure (closed rings, ≥ 4 positions, 2D, ranges, ≤ 50 polygons, ≤ 10 000 positions) is checked in the domain; geometric validity (self-intersection) by `ST_IsValidReason` before writing, returning `400 INVALID_BOUNDARY` with the reason. A table CHECK (`ST_IsValid`, not empty) is the backstop.
+8. **Overlapping areas are allowed.** `ServiceAreaQueries.findAreaFor` returns the smallest active area in an active city that covers the point.
+
+## Consequences
+
+- Managed PostgreSQL must allow `CREATE EXTENSION postgis` for the migration role (most providers do; check in T-OPS-003). CI and Docker already use the `postgis/postgis` image.
+- `prisma migrate dev` may wait on an interactive prompt when it detects drift. Run drift probes with stdin closed (`< /dev/null`) and a timeout, or use `prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script`.
+- Addresses keep plain `latitude`/`longitude`; coverage checks build the point at query time. A generated geography column on `addresses` is only worth adding if a query needs "all addresses in an area".
