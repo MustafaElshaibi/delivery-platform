@@ -23,7 +23,7 @@ import {
   ConfirmCodeDto,
   MfaCodeDto,
   MfaEnrollmentDto,
-  ProfileDto,
+  MeDto,
   RecoveryCodesDto,
   SessionDto,
   StatusResponseDto,
@@ -42,14 +42,14 @@ export class MeController {
   @Get()
   @AllowMfaPending()
   @ApiOperation({ summary: 'Current account' })
-  @ApiEnvelopedResponse(ProfileDto)
+  @ApiEnvelopedResponse(MeDto)
   profile(@CurrentPrincipal() principal: Principal) {
     return this.account.getProfile(principal.userId);
   }
 
   @Patch()
   @ApiOperation({ summary: 'Update display name' })
-  @ApiEnvelopedResponse(ProfileDto)
+  @ApiEnvelopedResponse(MeDto)
   update(@CurrentPrincipal() principal: Principal, @Body() body: UpdateProfileDto) {
     return this.account.updateDisplayName(principal.userId, body.displayName);
   }

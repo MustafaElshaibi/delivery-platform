@@ -631,7 +631,7 @@
                       ]
                     },
                     "data": {
-                      "$ref": "#/components/schemas/ProfileDto"
+                      "$ref": "#/components/schemas/MeDto"
                     },
                     "meta": {
                       "$ref": "#/components/schemas/ResponseMetaDto"
@@ -700,7 +700,7 @@
                       ]
                     },
                     "data": {
-                      "$ref": "#/components/schemas/ProfileDto"
+                      "$ref": "#/components/schemas/MeDto"
                     },
                     "meta": {
                       "$ref": "#/components/schemas/ResponseMetaDto"
@@ -2817,7 +2817,7 @@
           }
         }
       },
-      "ProfileDto": {
+      "MeDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -2857,6 +2857,15 @@
           },
           "mfaEnabled": {
             "type": "boolean"
+          },
+          "permissions": {
+            "example": [
+              "users.read"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -2867,7 +2876,8 @@
           "email",
           "emailVerified",
           "roles",
-          "mfaEnabled"
+          "mfaEnabled",
+          "permissions"
         ]
       },
       "UpdateProfileDto": {

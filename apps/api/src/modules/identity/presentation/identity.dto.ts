@@ -209,6 +209,12 @@ export class ProfileDto {
   @ApiProperty() mfaEnabled!: boolean;
 }
 
+/** The caller's own profile, plus effective permissions computed by the server (for UI only;
+ * the API enforces every permission itself). */
+export class MeDto extends ProfileDto {
+  @ApiProperty({ type: [String], example: ['users.read'] }) permissions!: string[];
+}
+
 export class SessionDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ enum: CLIENT_TYPES }) clientType!: string;

@@ -7,6 +7,7 @@ import { AuditLogService } from '../../../platform/audit/audit-log.service.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { maskEmail, maskPhone, normalizeEmail, normalizePhone } from '../domain/identifiers.js';
 import { assertAcceptablePassword } from '../domain/password-policy.js';
+import { permissionsFor, type Role } from '../domain/permissions.js';
 import { PasswordHasher } from '../infrastructure/password-hasher.js';
 import { isUniqueViolation } from './auth.service.js';
 import type { Principal, RequestContext } from './principal.js';
@@ -52,6 +53,7 @@ export class AccountService {
       email: user.email,
       emailVerified: user.emailVerifiedAt !== null,
       roles: user.roles.map((r) => r.role),
+      permissions: [...permissionsFor(user.roles.map((r) => r.role as Role))].sort(),
       mfaEnabled: user.mfaEnabledAt !== null,
     };
   }
