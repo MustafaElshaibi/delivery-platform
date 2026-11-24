@@ -23,6 +23,7 @@ const KIND_TO_STATUS: Record<DomainErrorKind, number> = {
   NOT_FOUND: 404,
   CONFLICT: 409,
   RULE_VIOLATION: 422,
+  RATE_LIMITED: 429,
 };
 
 const STATUS_TO_CODE: Record<number, string> = {

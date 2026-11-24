@@ -7,6 +7,7 @@ shellEmulator: true
 
 # pnpm >= 10 blocks dependency build scripts unless explicitly allowed.
 allowBuilds:
+  argon2: true
   prisma: true
   '@prisma/engines': true
   '@nestjs/core': false
@@ -14,3 +15,6 @@ allowBuilds:
   msgpackr-extract: true
   # Install-time telemetry pulled in by swagger-ui-dist; not needed.
   '@scarf/scarf': false
+
+minimumReleaseAgeExclude:
+  - '@redocly/cli@2.83.0'

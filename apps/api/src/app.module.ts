@@ -1,21 +1,32 @@
 import { Module } from '@nestjs/common';
-import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ConfigModule } from './config/config.module.js';
+import { IdentityModule } from './modules/identity/identity.module.js';
+import { AuthGuard, PermissionsGuard } from './modules/identity/presentation/auth.guards.js';
 import { HealthController } from './platform/health/health.controller.js';
 import { ResponseEnvelopeInterceptor } from './platform/http/envelope.js';
 import { GlobalExceptionFilter } from './platform/http/global-exception.filter.js';
 import { LoggingModule } from './platform/logging/logging.module.js';
 import { PlatformModule } from './platform/platform.module.js';
+import { RateLimitGuard, RateLimitModule } from './platform/rate-limit/rate-limit.js';
 
 /**
- * Root module of the HTTP API process.
- * Business modules (identity, merchants, catalog, orders, …) are added under src/modules/
- * as their phases are implemented — see IMPLEMENTATION_PLAN.md.
+ * Root module of the HTTP API process (composition root).
+ * Global guards run in this order: rate limit → authentication → permissions.
  */
 @Module({
-  imports: [ConfigModule, LoggingModule.forService('api'), PlatformModule],
+  imports: [
+    ConfigModule,
+    LoggingModule.forService('api'),
+    PlatformModule,
+    RateLimitModule,
+    IdentityModule,
+  ],
   controllers: [HealthController],
   providers: [
+    { provide: APP_GUARD, useExisting: RateLimitGuard },
+    { provide: APP_GUARD, useExisting: AuthGuard },
+    { provide: APP_GUARD, useExisting: PermissionsGuard },
     { provide: APP_FILTER, useClass: GlobalExceptionFilter },
     { provide: APP_INTERCEPTOR, useClass: ResponseEnvelopeInterceptor },
   ],

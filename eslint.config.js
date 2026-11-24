@@ -13,6 +13,7 @@ export default tseslint.config(
       '**/generated/**',
       '**/node_modules/**',
       'packages/api-spec/**',
+      'packages/api-client-ts/src/schema.ts',
     ],
   },
   js.configs.recommended,

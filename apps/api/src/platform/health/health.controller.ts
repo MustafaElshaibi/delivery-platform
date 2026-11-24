@@ -4,6 +4,8 @@ import { PrismaService } from '../database/prisma.service.js';
 import { ApiError } from '../http/api-error.js';
 import { ErrorCode } from '../http/error-codes.js';
 import { ApiEnvelopedResponse, ApiErrorResponses } from '../http/openapi.js';
+import { Public } from '../http/public.decorator.js';
+import { SkipRateLimit } from '../rate-limit/rate-limit.js';
 import { RedisService } from '../redis/redis.service.js';
 
 type DependencyState = 'up' | 'down';
@@ -48,6 +50,8 @@ async function probe(check: () => Promise<unknown>): Promise<DependencyState> {
 
 /** Liveness and readiness probes for the reverse proxy / orchestrator (plan §22.5). */
 @ApiTags('health')
+@Public()
+@SkipRateLimit()
 @Controller('health')
 export class HealthController {
   constructor(

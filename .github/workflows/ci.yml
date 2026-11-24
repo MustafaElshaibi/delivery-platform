@@ -49,6 +49,12 @@ jobs:
       MIGRATION_DATABASE_URL: postgresql://dp:ci-only-password@127.0.0.1:5432/delivery_test?schema=public
       REDIS_URL: redis://127.0.0.1:6379/1
       SWAGGER_ENABLED: 'false'
+      # Identity (CI-only values; JWT key is ephemeral in test)
+      OTP_HMAC_SECRET: ci-only-otp-hmac-secret-0123456789abcdef
+      OTP_PROVIDER: dev
+      MFA_ENCRYPTION_KEY: Y2ktb25seS1tZmEta2V5LTAxMjM0NTY3ODlhYmNkZWY=
+      RATE_LIMIT_PER_MINUTE: '100000'
+      AUTH_RATE_LIMIT_PER_MINUTE: '100000'
 
     steps:
       - uses: actions/checkout@v7
@@ -100,6 +106,9 @@ jobs:
           pnpm openapi:export
           git diff --exit-code -- packages/api-spec/openapi.json \
             || (echo "::error::openapi.json is stale. Run 'pnpm openapi:export' and commit." && exit 1)
+
+      - name: OpenAPI contract lint
+        run: pnpm openapi:lint
 
       - name: Dependency audit (production deps, report only)
         run: pnpm audit --prod --audit-level high

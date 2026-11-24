@@ -1,0 +1,10 @@
+# OpenAPI contract lint (T-FOUND-007). Run: pnpm openapi:lint
+extends:
+  - recommended
+rules:
+  # Servers are environment-specific and injected at deploy time.
+  no-server-example.com: off
+  no-empty-servers: off
+  # Health probes are intentionally public and need no 4xx documentation.
+  operation-4xx-response: warn
+  info-license: off

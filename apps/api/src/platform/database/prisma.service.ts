@@ -1,4 +1,4 @@
-import { Inject, Injectable, type OnModuleDestroy } from '@nestjs/common';
+import { Inject, Injectable, type OnApplicationShutdown } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { APP_ENV } from '../../config/config.module.js';
 import type { AppEnv } from '../../config/env.js';
@@ -12,12 +12,13 @@ export type { Prisma } from '../../generated/prisma/client.js';
  * do not need a database.
  */
 @Injectable()
-export class PrismaService extends PrismaClient implements OnModuleDestroy {
+export class PrismaService extends PrismaClient implements OnApplicationShutdown {
   constructor(@Inject(APP_ENV) env: AppEnv) {
     super({ adapter: new PrismaPg({ connectionString: env.DATABASE_URL }) });
   }
 
-  async onModuleDestroy(): Promise<void> {
+  /** Last shutdown phase, after the relay/consumers stopped (they still query until then). */
+  async onApplicationShutdown(): Promise<void> {
     await this.$disconnect();
   }
 }

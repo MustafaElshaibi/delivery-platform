@@ -2,7 +2,7 @@ import {
   Inject,
   Injectable,
   type OnApplicationBootstrap,
-  type OnApplicationShutdown,
+  type BeforeApplicationShutdown,
 } from '@nestjs/common';
 import { type Job, Worker } from 'bullmq';
 import { PinoLogger } from 'nestjs-pino';
@@ -42,7 +42,9 @@ export async function dispatchIntegrationEvent(
 
 /** BullMQ worker for the integration-events queue (worker process only). */
 @Injectable()
-export class IntegrationEventsConsumer implements OnApplicationBootstrap, OnApplicationShutdown {
+export class IntegrationEventsConsumer
+  implements OnApplicationBootstrap, BeforeApplicationShutdown
+{
   private worker: Worker<IntegrationEventJob> | undefined;
 
   constructor(
@@ -88,7 +90,7 @@ export class IntegrationEventsConsumer implements OnApplicationBootstrap, OnAppl
     this.logger.info('Integration events consumer started');
   }
 
-  async onApplicationShutdown(): Promise<void> {
+  async beforeApplicationShutdown(): Promise<void> {
     // close() waits for in-flight jobs to finish (graceful shutdown, plan §22.5).
     await this.worker?.close();
   }

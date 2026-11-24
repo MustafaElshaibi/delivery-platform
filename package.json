@@ -25,10 +25,12 @@
     "db:migrate": "pnpm --filter @dp/api db:migrate",
     "db:migrate:test": "pnpm --filter @dp/api db:migrate:test",
     "db:seed": "pnpm --filter @dp/api db:seed",
-    "openapi:export": "pnpm --filter @dp/api openapi:export"
+    "openapi:export": "pnpm --filter @dp/api openapi:export",
+    "openapi:lint": "redocly lint packages/api-spec/openapi.json --format=stylish"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@redocly/cli": "2.83.0",
     "eslint": "10.15.0",
     "eslint-config-prettier": "10.1.8",
     "globals": "17.14.0",

@@ -6,7 +6,13 @@
  * machine-readable identifier that clients may branch on (plan §11.2).
  */
 export type DomainErrorKind =
-  'NOT_FOUND' | 'CONFLICT' | 'RULE_VIOLATION' | 'FORBIDDEN' | 'UNAUTHENTICATED' | 'INVALID_INPUT';
+  | 'NOT_FOUND'
+  | 'CONFLICT'
+  | 'RULE_VIOLATION'
+  | 'FORBIDDEN'
+  | 'UNAUTHENTICATED'
+  | 'INVALID_INPUT'
+  | 'RATE_LIMITED';
 
 export interface ErrorDetail {
   field?: string;

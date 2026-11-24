@@ -1,4 +1,4 @@
-import { Inject, Injectable, type OnModuleDestroy } from '@nestjs/common';
+import { Inject, Injectable, type OnApplicationShutdown } from '@nestjs/common';
 import { Redis } from 'ioredis';
 import { PinoLogger } from 'nestjs-pino';
 import { APP_ENV } from '../../config/config.module.js';
@@ -11,7 +11,7 @@ import { redisOptionsFromUrl } from './redis-options.js';
  * require it.
  */
 @Injectable()
-export class RedisService implements OnModuleDestroy {
+export class RedisService implements OnApplicationShutdown {
   readonly client: Redis;
 
   constructor(
@@ -38,7 +38,7 @@ export class RedisService implements OnModuleDestroy {
     return (await this.client.ping()) === 'PONG';
   }
 
-  async onModuleDestroy(): Promise<void> {
+  async onApplicationShutdown(): Promise<void> {
     if (this.client.status === 'ready') {
       await this.client.quit();
     } else {

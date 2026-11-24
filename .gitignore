@@ -45,3 +45,6 @@ Thumbs.db
 # Local tooling
 .turbo/
 .claude/settings.local.json
+
+# Generated TypeScript client types (regenerated from packages/api-spec/openapi.json)
+packages/api-client-ts/src/schema.ts

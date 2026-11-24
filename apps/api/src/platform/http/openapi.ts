@@ -9,6 +9,7 @@ import {
   type OpenAPIObject,
   SwaggerModule,
 } from '@nestjs/swagger';
+import { PUBLIC_OPENAPI_EXTENSION } from './public.decorator.js';
 
 export class ResponseMetaDto {
   @ApiProperty({ type: String, nullable: true, format: 'uuid' })
@@ -92,11 +93,23 @@ export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
         'success/error envelope. See docs/api-contracts.md.',
     )
     .setVersion('v1')
-    .addBearerAuth()
+    .addBearerAuth({ type: 'http', scheme: 'bearer', bearerFormat: 'JWT' }, 'bearer')
+    // Authenticated by default; @Public() routes override with an empty requirement.
+    .addSecurityRequirements('bearer')
     .build();
-  return SwaggerModule.createDocument(app, config, {
+  const document = SwaggerModule.createDocument(app, config, {
     extraModels: [ErrorEnvelopeDto, ResponseMetaDto],
     operationIdFactory: (controllerKey, methodKey) =>
       `${controllerKey.replace(/Controller$/, '')}_${methodKey}`,
   });
+  // @Public() operations: explicit "no authentication" instead of the root bearer requirement.
+  for (const pathItem of Object.values(document.paths)) {
+    for (const operation of Object.values(pathItem) as Array<Record<string, unknown>>) {
+      if (operation && typeof operation === 'object' && operation[PUBLIC_OPENAPI_EXTENSION]) {
+        operation['security'] = [];
+        delete operation[PUBLIC_OPENAPI_EXTENSION];
+      }
+    }
+  }
+  return document;
 }

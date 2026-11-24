@@ -3,6 +3,7 @@ import { Type } from 'class-transformer';
 import { IsInt, IsString, Max, Min, MinLength, ValidateNested } from 'class-validator';
 import request from 'supertest';
 import { DomainError } from '../../src/common/errors/domain-error.js';
+import { Public } from '../../src/platform/http/public.decorator.js';
 import { createTestApp } from '../helpers/create-test-app.js';
 
 class ProbeItemDto {
@@ -23,6 +24,7 @@ class ProbeBodyDto {
 }
 
 /** Test-only routes that exercise the global pipeline. Never registered in production code. */
+@Public()
 @Controller('__probe')
 class ProbeController {
   @Post('echo')
@@ -86,6 +88,16 @@ describe('HTTP pipeline (e2e)', () => {
       meta: { requestId: expect.stringMatching(UUID) },
     });
     expect(res.body.error.message).not.toContain('does-not-exist');
+  });
+
+  it('protected routes require a valid access token (UNAUTHENTICATED)', async () => {
+    const missing = await request(app.getHttpServer()).get('/api/v1/me').expect(401);
+    expect(missing.body.error.code).toBe('UNAUTHENTICATED');
+    const forged = await request(app.getHttpServer())
+      .get('/api/v1/me')
+      .set('Authorization', 'Bearer eyJhbGciOiJub25lIn0.eyJzdWIiOiJ4In0.')
+      .expect(401);
+    expect(forged.body.error.code).toBe('UNAUTHENTICATED');
   });
 
   it('routes outside /api/v1 are not served', async () => {

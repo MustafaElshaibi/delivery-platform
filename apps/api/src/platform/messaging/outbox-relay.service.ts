@@ -2,7 +2,7 @@ import {
   Inject,
   Injectable,
   type OnApplicationBootstrap,
-  type OnApplicationShutdown,
+  type BeforeApplicationShutdown,
 } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { writeFile } from 'node:fs/promises';
@@ -52,7 +52,7 @@ export function outboxBackoffMs(attempts: number): number {
  * - All timing uses the database clock.
  */
 @Injectable()
-export class OutboxRelayService implements OnApplicationBootstrap, OnApplicationShutdown {
+export class OutboxRelayService implements OnApplicationBootstrap, BeforeApplicationShutdown {
   private running = false;
   private loop: Promise<void> | undefined;
   private wake: (() => void) | undefined;
@@ -73,7 +73,11 @@ export class OutboxRelayService implements OnApplicationBootstrap, OnApplication
     this.logger.info('Outbox relay started');
   }
 
-  async onApplicationShutdown(): Promise<void> {
+  /**
+   * Stops BEFORE connections close (Nest order: onModuleDestroy → beforeApplicationShutdown →
+   * onApplicationShutdown; PrismaService/RedisService close in onApplicationShutdown).
+   */
+  async beforeApplicationShutdown(): Promise<void> {
     this.running = false;
     this.wake?.();
     await this.loop;
