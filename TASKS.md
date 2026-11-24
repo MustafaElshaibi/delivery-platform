@@ -11,7 +11,7 @@ _Last updated: 2026-11-25 (session 9). Counts are computed from the rows below. 
 | Phase | Total | Done | In review | In progress | Blocked | Todo |
 |---|---|---|---|---|---|---|
 | P0 Requirements & contracts | 11 | 3 | 2 | 1 | 2 | 3 |
-| P1 Foundation | 20 | 17 | 2 | 0 | 1 | 0 |
+| P1 Foundation | 20 | 18 | 1 | 0 | 1 | 0 |
 | P2 Identity & access | 18 | 15 | 0 | 1 | 2 | 0 |
 | P3 Merchants & catalog | 10 | 1 | 0 | 0 | 9 | 0 |
 | P4 Cart, pricing, orders | 12 | 0 | 0 | 0 | 12 | 0 |
@@ -21,7 +21,7 @@ _Last updated: 2026-11-25 (session 9). Counts are computed from the rows below. 
 | P8 Payments & settlements | 10 | 0 | 0 | 0 | 10 | 0 |
 | P9 Applications | 18 | 1 | 0 | 2 | 14 | 1 |
 | P10 Perf, security, pilot | 10 | 0 | 0 | 0 | 10 | 0 |
-| **Total** | **134** | **38** | **4** | **5** | **83** | **4** |
+| **Total** | **134** | **39** | **3** | **5** | **83** | **4** |
 
 `BLOCKED` in P2–P10 means "waiting on an upstream phase and/or an open decision"; the specific blocker is listed per task.
 
@@ -166,10 +166,10 @@ _Last updated: 2026-11-25 (session 9). Counts are computed from the rows below. 
 - Evidence: Session 3: rebuilt with identity module; ran NODE_ENV=production with generated secrets → API and worker healthy, readiness 200, register/login OK, Swagger 404, migrate target applied all 5 migrations. Dockerfile fixed to copy every lockfile importer. Remaining: ~907 MB image (Prisma CLI peer in prod deps).
 
 ### T-FOUND-013 CI pipeline
-§21.3, §22 · P1 · Pri P0 · Deps 014 · **Status: IN_REVIEW**
+§21.3, §22 · P1 · Pri P0 · Deps 014 · **Status: DONE**
 - Req: GitHub Actions: install (frozen), lint, typecheck, unit, migrate + integration/e2e against service containers, build, OpenAPI export diff, `pnpm audit --prod` (non-blocking initially), Docker build.
 - Acceptance: workflow file validated; green on first push (cannot be verified until a remote exists).
-- Evidence: Workflow updated for runtime/migration DB roles, identity env vars, OpenAPI lint. Still never executed (no GitHub remote).
+- Evidence: **Green on the first push** (2026-11-25, private repo MustafaElshaibi/delivery-platform, [run 45509529941](https://github.com/MustafaElshaibi/delivery-platform/actions/runs/45509529941)): backend job 2m54s (lint, format, typecheck, unit 51, migrations on a fresh PostGIS DB, e2e 13, integration 68, build, admin-web Vitest, Playwright 3, OpenAPI drift + lint) and Docker image job 1m20s. The report-only audit flagged 1 high advisory (effect ≤3.22.0 via @prisma/config, GHSA-7589-6fvf-x4pw), recorded in PROGRESS.
 
 ### T-FOUND-014 Test harness
 §21 · P1 · Pri P0 · Deps 003 · **Status: DONE**
