@@ -1,0 +1,62 @@
+# Deployment, environments, and observability
+
+> Sources: plan §22 and §23. Hosting provider and budget are pending D-026, and RPO/RTO are pending D-024. This file also covers the prompt's `observability.md`.
+
+## Environments (plan §22.2)
+
+| Env | Purpose | Data | Providers | Status |
+|---|---|---|---|---|
+| local | Development | Synthetic | Fakes and sandboxes | **[Implemented]** with `compose.yaml` |
+| test / CI | Automated tests | Synthetic, recreated per run | Fakes | **[Implemented]** (GitHub Actions service containers; not yet run on GitHub because there is no remote) |
+| staging | Pre-production verification | Synthetic or anonymised | Sandboxes | [Planned, T-OPS-003] |
+| production | Pilot | Real | Approved providers only | [Planned] |
+
+Each environment has separate secrets, databases, buckets and keys. Production data never flows into lower environments without anonymisation.
+
+## Target topology (initial, single region)
+
+```text
+Internet → HTTPS reverse proxy (Nginx or managed LB; TLS, request size/time limits, WebSocket upgrade)
+            ├─ merchant-web / admin-web (TanStack Start, Node)
+            └─ api (NestJS, ≥1 instance; Socket.IO; /api/v1/health/ready behind the proxy)
+Private network:
+            ├─ worker (same image, worker command; ≥1 instance; no inbound ports)
+            ├─ PostgreSQL 18 + PostGIS (managed or VM with WAL archiving)
+            ├─ Redis 8 (AOF, noeviction, password/ACL, private only)
+            └─ monitoring / error tracking
+External: payment, SMS, email, push (FCM), maps, S3-compatible object storage, off-site backups
+```
+
+## Release procedure (planned, T-OPS-003)
+
+1. CI passes on `main`: lint, typecheck, tests, build, contract check and image build.
+2. Build and tag the image with the git SHA, scan it, and push it to the registry.
+3. **Migrations:** run the `migrate` target image (`prisma migrate deploy`) as a separate step before rolling out code. Migrations must be backward compatible (expand, then contract) so that old and new versions can run side by side (plan §22.4).
+4. Roll out the worker and then the API. Readiness gates traffic. Graceful shutdown drains in-flight requests and BullMQ jobs: Nest shutdown hooks, `worker.close()`, and the relay stop.
+5. **Rollback:** redeploy the previous image tag. Because migrations are expand-only, rollback requires no down-migration. A destructive "contract" migration ships only in a later release.
+
+## Docker
+
+- One image serves both processes; see `apps/api/Dockerfile`. It is multi-stage, uses a pinned `node:24.22.3-bookworm-slim` base, runs as the non-root user `node`, and declares a `HEALTHCHECK` on `/health/live`.
+- **Known issue:** the image is about 900 MB. pnpm auto-installs `@prisma/client`'s optional peer `prisma` (the CLI, with Studio, React and TypeScript) into production dependencies. The fix is tracked as a follow-up in T-FOUND-012: disable auto-installed peers for the deploy or prune the CLI from the runtime stage, then verify Prisma still works at runtime.
+
+## Observability (plan §23.1)
+
+| Signal | Status | Notes |
+|---|---|---|
+| Structured JSON logs (Pino) with `reqId` and `service` | **[Implemented]** | Pretty output only in development, when `pino-pretty` is installed |
+| Request ID propagation (HTTP header, response meta, outbox headers) | **[Implemented]** | |
+| Health and readiness | **[Implemented]** | |
+| Traces (OpenTelemetry: HTTP, Prisma, BullMQ) | [Planned, T-OPS-001] | The exporter target depends on hosting (D-026) |
+| Metrics | [Planned] | RED per route (rate, errors, p50/p95/p99), order creation/acceptance/assignment failures, BullMQ depth and oldest-job age, oldest pending outbox row, failed outbox count, webhook errors and duplicates, notification failure rate, DB connections, disk, backup age, expired offers and reassignment count |
+| Error tracking (Sentry or an equivalent, with PII scrubbing) | [Planned] | The choice may involve cost, so it needs approval |
+| Alerts | [Planned, T-OPS-002] | 5xx rate, readiness failing, outbox age > 2 min, any `FAILED` outbox row, queue age, disk > 80%, backup older than 26 h, webhook signature failures |
+
+## Backups and disaster recovery (plan §23.2)
+
+These are pending D-024. Proposed:
+
+- PostgreSQL point-in-time recovery: continuous WAL archiving plus a daily base backup, stored off-site in a separate account.
+- RPO ≤ 15 min and RTO ≤ 4 h.
+- A monthly restore drill into a fresh environment, with checksum and row-count verification, documented in `runbooks/` (T-OPS-004).
+- Redis is not backed up as a source of truth. After a Redis loss, the outbox and database sweepers rebuild the job state.

@@ -1,0 +1,31 @@
+# ADR-0002: Toolchain and dependency versions
+
+- **Status:** Accepted (reversible; stays within the approved stack)
+- **Date:** 2026-11-24
+- **Related:** plan §3, §3.1; TR-B12
+
+## Context
+
+Plan §3.1 asks for pinned, stable and mutually compatible versions. The versions available on npm on 2026-11-24 contained several traps.
+
+## Decision
+
+| Component | Pinned version | Reason |
+|---|---|---|
+| Node.js | 24 LTS, 24.22.3 in CI/Docker (`.node-version`), engines `>=24.13 <25` | Current LTS line |
+| pnpm | 12.4.2 (`packageManager`) | Current version. Dependency build scripts must be allow-listed in `pnpm-workspace.yaml` (`allowBuilds`). |
+| TypeScript | **6.0.3** | TS 7.0 (the native compiler) is outside the supported range of `ts-jest` (`<7`) and `typescript-eslint` (`<6.1`). |
+| NestJS | **12.6.0**, ESM-only | Current major. A spike (Nest 12, Jest 30, ts-jest ESM, Supertest) passed. |
+| Jest / ts-jest | 30.5.2 / 29.4.15, run with `node --experimental-vm-modules` | Required for ESM. The plan mandates Jest. |
+| Prisma | **7.10.1** (`prisma`, `@prisma/client`, `@prisma/adapter-pg`) | npm's `latest` tag points to `8.0.0-rc.35`, a release candidate. 7.10.1 is the newest stable release. Prisma 7 uses driver adapters and `prisma.config.ts`, and does not load `.env` automatically. |
+| BullMQ | **5.81.6** (with ioredis 5.11.1) | BullMQ 6, released 2026-07, made the Redis client pluggable and changed its connection API. 5.x is the mature, well-documented line. Upgrading to 6 is a separate task once its migration guide has been reviewed. |
+| Validation | `class-validator` 0.15 + `class-transformer` 0.5 | `nestjs-zod` 5.6 does not support Nest 12. `@nestjs/swagger` 12 natively reads class-validator DTOs. Zod remains in use for environment validation and in the web apps. |
+| Logging | `nestjs-pino` 5.3.2 / `pino` 10 | Supports Nest 12 |
+| PostgreSQL | `postgis/postgis:18-3.6` | Current PostgreSQL with PostGIS available for Phase 3 |
+| Redis | `redis:8.10.3-trixie` | Pinned patch tag. AOF persistence and `noeviction` are required by BullMQ. |
+
+## Consequences
+
+- **ESM test caveat.** `jest.mock()` does not work for ES modules. Tests substitute dependencies through Nest DI, which the architecture favours anyway. Node prints an `ExperimentalWarning` for VM modules. If this path becomes unstable, the fallback is NestJS 11.2.x (CommonJS), which still receives patches. Switching the test runner to Vitest would change the approved stack and needs approval.
+- **Jest environments.** Each Jest environment gets its own copy of `process.env`, so `test/setup-env.ts` parses `.env.test` with `util.parseEnv` instead of `process.loadEnvFile`.
+- **Upgrades** happen one at a time, with the full test suite run after each (plan §3.1).

@@ -1,0 +1,42 @@
+# Documentation index
+
+Status markers used across these docs: **[Implemented]** means verified in code and tests. **[Planned]** means designed but not built. **[Pending D-xxx]** means it waits on an owner decision in [`open-decisions.md`](open-decisions.md).
+
+## Start here
+
+| Document | Purpose |
+|---|---|
+| [`technical-review.md`](technical-review.md) | Review of the approved plan: 42 findings with severity, scenarios, recommendations |
+| [`open-decisions.md`](open-decisions.md) | Decisions needing owner approval (D-001…D-026), plus decisions already taken (ADRs) |
+| [`requirements.md`](requirements.md) | Functional and non-functional requirements, MVP scope and exclusions |
+| [`requirements-traceability.md`](requirements-traceability.md) | Plan §25 acceptance criteria and requirements mapped to tasks and evidence |
+| [`risks.md`](risks.md) | Risk register |
+
+## Design
+
+| Document | Covers (the prompt's requested file names) |
+|---|---|
+| [`architecture.md`](architecture.md) | `architecture.md`: processes, module catalogue (responsibilities, ownership, contracts, events), dependencies |
+| [`database-erd.md`](database-erd.md) | `database-erd.md`: conventions, implemented tables, planned ERD, integrity rules |
+| [`business-rules.md`](business-rules.md) | `business-rules.md`: rules and invariants, labelled PLAN / PROPOSED |
+| [`order-lifecycle.md`](order-lifecycle.md) | `order-lifecycle.md`: order and payment state machines, cancellation matrix |
+| [`delivery-lifecycle.md`](delivery-lifecycle.md) | `delivery-lifecycle.md`: dispatch, offers, atomic assignment, failure, reassignment |
+| [`api-contracts.md`](api-contracts.md) | `api-contracts.md`: endpoint index, error codes, idempotency |
+| [`realtime-events.md`](realtime-events.md) | `realtime-events.md`: Socket.IO auth, rooms, events, reconnection |
+| [`identity-and-access.md`](identity-and-access.md) | `authentication.md` and `authorization.md`: sessions, tokens, OTP, roles, access matrix |
+| [`pricing-and-inventory.md`](pricing-and-inventory.md) | `pricing.md` and `inventory.md`: money, quotes, fees, stock and reservations |
+| [`payments-and-settlements.md`](payments-and-settlements.md) | `payments.md` and `settlements.md`: providers, webhooks, refunds, ledger, cash, settlements |
+| [`integrations.md`](integrations.md) | `integrations.md` and `notifications.md`: provider research, adapters, notification pipeline, failure plans |
+| [`background-jobs.md`](background-jobs.md) | `background-jobs.md`: outbox, BullMQ, scheduled work |
+| [`client-apps.md`](client-apps.md) | `frontend-architecture.md` and `mobile-architecture.md` |
+| [`security.md`](security.md) | `security.md`: implemented controls, threat model, privacy and retention |
+| [`testing.md`](testing.md) | `testing.md`: strategy, layers, plan §21.2 critical-test status |
+| [`deployment.md`](deployment.md) | `deployment.md` and `observability.md`: environments, topology, release, monitoring, backups |
+
+Related topics are combined into one file where separate files would duplicate each other, as the brief allowed.
+
+## Records
+
+- [`adr/`](adr/): architecture decision records (0001–0005)
+- [`runbooks/`](runbooks/): operational procedures
+- [`sessions/`](sessions/): per-session handover notes (read the newest first)

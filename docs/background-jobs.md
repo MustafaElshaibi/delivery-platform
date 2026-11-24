@@ -1,0 +1,51 @@
+# Background jobs, outbox, and scheduled work
+
+> Design: [ADR-0005](adr/0005-outbox-and-jobs.md). Operations: [`runbooks/outbox-and-queues.md`](runbooks/outbox-and-queues.md). Source: plan §13.
+
+## Implemented (Phase 1, T-FOUND-009)
+
+| Component | File | Behaviour |
+|---|---|---|
+| `OutboxWriter` | `platform/messaging/outbox.writer.ts` | `append(tx, event)` inside the business transaction |
+| `OutboxRelayService` | `platform/messaging/outbox-relay.service.ts` | Polls every `OUTBOX_POLL_INTERVAL_MS`. Claims up to `OUTBOX_BATCH_SIZE` rows with `SKIP LOCKED` and a 30 s lease, publishes, then marks them `DISPATCHED`. Backoff runs from 1 s up to 5 min. A row becomes `FAILED` after 10 attempts. |
+| `BullMqIntegrationEventPublisher` | `platform/messaging/publisher.ts` | Queue `integration-events`. `jobId` is the outbox ID. 8 attempts with exponential backoff. Completed jobs are kept 24 h and failed jobs 14 days. |
+| `IntegrationEventsConsumer` | `platform/messaging/integration-events.consumer.ts` | BullMQ worker with concurrency 10. Dispatches each job to its registered handlers. Graceful close on shutdown. |
+| `ProcessedMessages` | `platform/messaging/processed-messages.ts` | Exactly-once database effects per `(consumer, messageId)` |
+| `EventHandlerRegistry` | `platform/messaging/event-handler.registry.ts` | Modules register handlers in the worker process |
+
+Verified by `test/integration/outbox.int-spec.ts` and `platform-data.int-spec.ts`:
+
+- a rolled-back transaction emits no event;
+- each event is published once;
+- re-publishing a row does not duplicate the job;
+- 120 rows drained by 3 concurrent relays are each published exactly once;
+- failure handling applies backoff and then marks the row `FAILED`;
+- rows whose lease expired are recovered;
+- handlers run once per message, and a failed handler is retried.
+
+## Planned jobs
+
+| Job | Trigger | Phase / task | Notes |
+|---|---|---|---|
+| Store acceptance reminder and expiry | Delayed job at order creation plus a sweeper | P4, T-ORDER-006 | D-006 |
+| Offer expiry and next candidate | Delayed job per offer plus a 30 s sweeper | P6, T-DELIVERY-004 | D-008 |
+| Reservation expiry (online payment window) | Delayed job plus sweeper | P4/P8 | D-010 |
+| Courier heartbeat timeout (auto-release before pickup) | Repeatable job, 30 s | P6 | |
+| Notification channel sends | Outbox consumer, then per-channel jobs | P7 | Retries and DLQ |
+| Payment reconciliation poll | Repeatable job, 1 min | P8, T-PAYMENT-005 | |
+| Ledger posting per order or payment event | Outbox consumer | P8 | Idempotent by source event |
+| Settlement generation | Repeatable, per period | P8 | D-011 |
+| Retention purges (location pings, idempotency records, processed messages, audit logs) | Nightly repeatable | P10, T-OPS-006 | D-023. Audit purge uses `app.audit_retention_purge`. |
+| Outbox housekeeping (delete `DISPATCHED` rows after 7 days) | Nightly | P10 | |
+
+## Rules (plan §13.3)
+
+- Use exponential backoff with bounded attempts. Distinguish transient from permanent errors; permanent errors fail fast.
+- Never retry a payment or refund without the provider's idempotency key.
+- Job payloads contain IDs and minimal data. No secrets and no personal data.
+- **Monitoring** (T-OPS-002):
+  - queue depth;
+  - age of the oldest waiting job;
+  - age of the oldest `PENDING` outbox row;
+  - count of `FAILED` outbox rows;
+  - BullMQ failed-set size.

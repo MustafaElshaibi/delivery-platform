@@ -1,0 +1,91 @@
+# Identity and access: authentication and authorization
+
+> **Status:** [Pending D-002 and D-017]. Nothing is implemented yet. This document covers the files the prompt asked for as `authentication.md` and `authorization.md`, which are combined because they share one model. Sources: plan §5, §8.1, §18.4, §20.1, §20.2; TR-A02, TR-A03, TR-A20, TR-A23.
+
+## Part A: Authentication (recommended design, Option A in D-002)
+
+| Concern | Design |
+|---|---|
+| Identifiers | Customers and couriers use a phone number (E.164, unique). Merchant and admin users use email (citext, unique) plus phone. |
+| Passwords | Argon2id (`argon2` package; memory ≥ 19 MiB, t = 2 per OWASP). Minimum 8 characters, checked against a breached-password list where feasible. |
+| Access token | JWT signed with EdDSA through `jose`. TTL 10 min. Claims `iss`, `aud`, `sub`, `sid`, `roles`, `iat`, `exp`. The signing key comes from the secret store, and the key ID (`kid`) supports rotation. |
+| Refresh token | 256-bit opaque random value, stored as a SHA-256 hash in `user_sessions`. Rotated on every use. Reuse of an old token revokes the whole session family. TTLs are in D-002c. |
+| Session check | Every request verifies the JWT and then checks that the `sid` session is active and the user is not suspended. The check is cached in Redis for at most 30 s and invalidated on revocation. |
+| Mobile storage | `flutter_secure_storage` (Keychain and Keystore). Tokens are never logged. |
+| Web | The TanStack Start BFF keeps tokens server-side and gives the browser an HttpOnly, Secure, SameSite=Lax session cookie. CSRF is handled with double-submit or origin checks on mutations. NestJS still authorizes every call, because the BFF is not a security boundary (plan §18.4). |
+| OTP | 6 digits, hashed, 5-minute TTL, at most 5 attempts, resend cooldown, per-phone and per-IP rate limits. Never logged (plan §17.3). The provider is pending D-019, so non-production uses a dev OTP sink. |
+| Recovery | Password reset via SMS OTP (customers and couriers) or email link (merchant and admin users). The response is identical whether or not the account exists. |
+| Brute force | Per-account and per-IP throttling with exponential delay. Login errors are generic (`INVALID_CREDENTIALS`). |
+| MFA | TOTP for admin and finance roles (D-002d). |
+
+### Session lifecycle
+
+```mermaid
+sequenceDiagram
+  participant App
+  participant API
+  participant DB
+  App->>API: POST /auth/login (phone, password)
+  API->>DB: verify Argon2id hash, create session (refresh hash)
+  API-->>App: access (10m) + refresh (opaque)
+  App->>API: POST /auth/refresh (refresh)
+  API->>DB: rotate: mark old used, store new hash (same family)
+  Note over API,DB: old token reused → revoke entire family (theft detected)
+  App->>API: POST /auth/logout
+  API->>DB: revoke session, emit session.revoked (sockets disconnect)
+```
+
+## Part B: Authorization
+
+### Model
+
+Roles combined with ownership and context checks (plan §5.2):
+
+1. **Role:** coarse capability, for example `MERCHANT_MANAGER` or `FINANCE`.
+2. **Permission:** a constant checked by guards, for example `orders.accept` or `refunds.create`. Roles map to permissions in a code-defined table that is seeded to the database.
+3. **Ownership and context:** a policy function per resource. For example, `canActOnStore(principal, storeId)` checks `merchant_members` for that store's merchant. Resource lookups always filter by ownership in the query itself (`WHERE id = :id AND customer_id = :me`). Anything else returns `404`, which prevents IDOR and ID enumeration.
+
+### Roles (proposed in D-017)
+
+| Role | Scope | Notes |
+|---|---|---|
+| `CUSTOMER` | Own data | |
+| `COURIER` | Own profile, own offers and deliveries | `PLATFORM` or `STORE` type (D-014) |
+| `MERCHANT_OWNER` | One merchant, all its stores | Manages members and sees finance |
+| `MERCHANT_MANAGER` | Assigned stores | Catalog, inventory, orders. No finance and no member management. |
+| `MERCHANT_STAFF` | Assigned stores | Order handling only |
+| `SUPPORT` | Platform | Read orders, add notes and tickets, limited cancels. No money or role changes (plan §5.1). |
+| `OPS_ADMIN` | Platform | Merchants, couriers, dispatch, order overrides |
+| `FINANCE` | Platform | Refunds, cash reconciliation, settlements |
+| `SUPER_ADMIN` | Platform | Role management. Use sparingly. MFA required. |
+
+### Access-control matrix (key operations)
+
+| Operation | C | K | M-Owner | M-Mgr | M-Staff | Support | Ops | Finance | Super |
+|---|---|---|---|---|---|---|---|---|---|
+| View own order | ✅ | – | – | – | – | – | – | – | – |
+| View any order | – | – | own stores | own stores | own stores | ✅ | ✅ | ✅ | ✅ |
+| Accept or reject an order | – | – | ✅ | ✅ | ✅ | – | ✅ override | – | ✅ |
+| Edit catalog or price | – | – | ✅ | ✅ | – | – | – | – | – |
+| Adjust inventory | – | – | ✅ | ✅ | ✅ (if permitted) | – | – | – | – |
+| Accept an offer | – | eligible only | – | – | – | – | – | – | – |
+| See customer contact | after placing | after assignment only | own orders, minimal | ✓ | ✓ | ✅ (audited) | ✅ (audited) | – | ✅ |
+| Cancel after acceptance | – | – | – | – | – | ✅ reason | ✅ | – | ✅ |
+| Refund | – | – | – | – | – | – | – | ✅ | ✅ |
+| Confirm cash or settlement | – | – | view | – | – | – | – | ✅ | ✅ |
+| Change roles | – | – | members only | – | – | – | – | – | ✅ |
+| View audit log | – | – | – | – | – | – | read | read | ✅ |
+
+Every admin and support mutation, and every view of sensitive personal data by staff, writes `audit_logs` (plan §20.5).
+
+### Security test obligations (T-SEC-001)
+
+For every resource route, the suite proves that:
+
+- one customer cannot read another customer's order;
+- a merchant member cannot act on another merchant's store;
+- an ineligible courier cannot accept an offer;
+- a courier cannot see customer details before assignment;
+- a suspended user's existing token is rejected within the cache TTL;
+- an unauthorized room join is refused;
+- the support role cannot refund or change roles.

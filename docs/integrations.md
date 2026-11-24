@@ -1,0 +1,56 @@
+# External integrations and notifications
+
+> **Status:** [Planned]. No external provider is integrated, and none is selected (plan §3.2). This covers the prompt's `integrations.md` and `notifications.md`. Sources: plan §15.4, §16, §17, §23.3; TR-B02, TR-B03, TR-B04.
+
+## Principles
+
+- Every provider sits behind a port (interface) owned by the consuming module. SDKs appear only in `infrastructure/` adapters.
+- **Development and sandbox adapters** (`Fake*`, `Dev*`) are explicitly named. They are selected by configuration, and the config validator rejects them in `production`.
+- **Calls:**
+  - Every call has a timeout (default 5 s), bounded retries for transient errors only, and an idempotency key where the provider supports one.
+  - No provider call happens inside a database transaction.
+  - Calls run from worker jobs that the outbox triggers.
+- **A provider failure never invalidates a committed business change** (plan §17.3, §23.3).
+
+## Provider research status (Yemen)
+
+Nothing below is verified for production. Research tasks are T-INT-001 to T-INT-003.
+
+| Capability | Candidates found (unverified) | Key risks | Decision |
+|---|---|---|---|
+| Online payment | Local mobile wallets (e.g. ONE Cash, Cash Wallet, Shamil Money, Yemen Post wallet; also Jaib, Floosak, Kuraimi to be checked). These were found as consumer and merchant QR/phone payment apps. **No public developer API with signed webhooks has been confirmed.** | Merchant account requirements, webhook support, refunds, settlement reports, and the split currency regime (TR-B01) | D-018: cash-only at launch |
+| SMS / OTP | International aggregators claim Yemen routes, with vendor-reported delivery of about 80–87%. Two-way SMS and short codes are generally unavailable. | Deliverability per operator (Yemen Mobile, Sabafon, YOU); cost | D-019: pilot at least 2 aggregators |
+| Push | Firebase Cloud Messaging (Android, and iOS via APNs) | Device and Play Services availability; push is never the source of truth | Adapter in T-NOTIFY-003 |
+| Email | Nodemailer behind `EmailProvider`. A Mailpit container will be used for local development (added with T-NOTIFY-004). | Deliverability; the production SMTP or API provider needs a choice | Later |
+| Maps / geocoding / routing | Google Maps Platform or Mapbox (plan §3); OSM-based options are possible | Address quality in the launch city, cost, licence terms for storing results | D-020: straight-line distance in the MVP |
+| Object storage | Any S3-compatible service | Region and data residency; cost | Chosen with hosting (D-026) |
+
+Research sources consulted on 2026-11-24 are cited in [`technical-review.md`](technical-review.md) (TR-B01 to TR-B03).
+
+## Notification pipeline (planned, Phase 7)
+
+```text
+Business event (outbox) → worker consumer → Notification policy (who, which channels, user prefs, quiet rules)
+  → notifications row (in-app, always persisted first)
+  → notification_deliveries rows per channel (push/SMS/email) → channel adapter job (retries, DLQ)
+```
+
+| Rule | Source |
+|---|---|
+| In-app notifications are persisted before any external send | plan §17.3 |
+| Templates are versioned, with ID and locale (`ar` default, `en`) and declared variables | plan §17.3 |
+| No full address, OTP or payment data in push or lock-screen text | plan §17.3 |
+| OTP codes are never logged or stored in plain text | plan §17.3, §20.3 |
+| Marketing messages respect opt-in. Transactional messages are always sent. | plan §17.3 |
+| A failed push or email leaves the order unchanged, and its retry is visible in the DLQ tooling | plan §21.2 #8, §25 |
+
+## Failure plans (plan §23.3)
+
+| Dependency down | Effect | Recovery |
+|---|---|---|
+| Redis | Outbox rows accumulate in PostgreSQL. No jobs run, and realtime stops. The API keeps accepting orders. | The relay drains the backlog when Redis returns. Alert on outbox age. |
+| Email / SMS / Push | Delivery rows go to retry, then to the DLQ | Retry manually from the admin DLQ view. The in-app record still exists. |
+| Payment provider | Payments stay `PENDING` | Reconciliation job polls the provider. Finance sees stuck payments. |
+| Maps | Couriers use the address text, landmark and phone | Fees use the stored straight-line distance |
+| PostgreSQL | The API returns 503 and readiness fails | See the restore runbook (T-OPS-004) |
+| Socket.IO | Clients resync over REST | – |
