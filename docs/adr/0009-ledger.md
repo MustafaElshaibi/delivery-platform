@@ -26,7 +26,7 @@ A `ledger` module (`apps/api/src/modules/ledger`) owns three tables. **The invar
 | Σ debits = Σ credits per currency, at least 2 entries | Deferred constraint triggers on transaction insert **and** on every entry insert (checked at COMMIT) | `validatePosting` (`LEDGER_UNBALANCED`) |
 | Entry currency equals the account currency | Composite FK `(account_id, currency) → ledger_accounts (id, currency)` | `LEDGER_CURRENCY_MISMATCH` |
 | No entries added to a committed transaction | `BEFORE INSERT` trigger: the parent's `created_txid` must equal `txid_current()`. `created_txid` is always stamped by a trigger, so the caller cannot forge it. | Writes happen in one call |
-| Immutable | Runtime role has only SELECT and INSERT (explicit REVOKE, because default privileges grant full DML). Triggers also reject UPDATE, DELETE and TRUNCATE for every role, including the owner. | No update API |
+| Immutable | Runtime role has only SELECT and INSERT (explicit REVOKE, because default privileges grant full DML). Triggers also reject UPDATE, DELETE and TRUNCATE for every role, including the owner. Only DDL by the table owner or a superuser (in practice, a migration) can disable the triggers; the runtime role cannot (tested). | No update API |
 | A transaction is reversed at most once; a reversal cannot be reversed | Unique `reverses_id`, plus a `BEFORE INSERT` trigger | `reverse()` replays the existing reversal; `LEDGER_REVERSAL_NOT_REVERSIBLE` |
 | Idempotent posting | Unique `(source_type, source_id, kind)` | Insert with `ON CONFLICT DO NOTHING` (Prisma `createManyAndReturn` + `skipDuplicates`). An identical replay returns the original (`replayed: true`); different lines are `LEDGER_POSTING_CONFLICT`. Concurrent identical posts wait for the winner instead of failing. |
 | One account per identity | Unique `(code, owner_type, owner_id, currency)` plus partial unique `(code, currency) WHERE owner_id IS NULL` for platform accounts | `ensureAccount` is idempotent; a different normal side is `LEDGER_ACCOUNT_MISMATCH` |
@@ -44,6 +44,8 @@ A `ledger` module (`apps/api/src/modules/ledger`) owns three tables. **The invar
 Every write takes the caller's transaction client, so a posting commits or rolls back with the business change that caused it. The idempotent replay relies on READ COMMITTED (the Prisma default).
 
 ## Consequences
+
+- **Remaining tampering surface.** Every DML path is blocked for every role. The owner or a superuser can still bypass the triggers with DDL (`ALTER TABLE … DISABLE TRIGGER`, `session_replication_role = replica`). Keep the owner credentials limited to the migration step, and review any migration that touches ledger tables.
 
 - **Test data is permanent.** Not even the owner can delete or truncate ledger rows in the test database, so tests use fresh owners, codes and source ids. Only dropping the schema clears them. This is deliberate.
 - **Prisma cannot model `NULLS NOT DISTINCT`.** The first migration used such an index; a drift probe showed Prisma would rename or drop it. Migration `ledger_guards` replaced it with an ordinary unique (declared in `schema.prisma`) plus a partial unique index for platform accounts, which Prisma ignores, as for addresses. Run `prisma migrate dev --create-only` as a drift probe after any hand-written index.

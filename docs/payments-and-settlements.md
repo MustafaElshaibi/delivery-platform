@@ -35,7 +35,7 @@ The provider port, webhook verification, de-duplication, forward-only state, rec
   - `UNIQUE (source_type, source_id, kind)` makes posting idempotent.
 - `ledger_entries (transaction_id, account_id, direction, amount_minor > 0, currency)`
   - A deferred trigger enforces Σ debits = Σ credits per transaction and currency.
-- **Immutable.** The runtime role cannot UPDATE or DELETE ledger rows (same pattern as ADR-0007), and triggers block every role. A correction is a new transaction whose `reverses_id` points at the original.
+- **Immutable.** The runtime role cannot UPDATE or DELETE ledger rows (same pattern as ADR-0007), and triggers block UPDATE, DELETE and TRUNCATE for every role (only owner DDL, i.e. a migration, could disable them). A correction is a new transaction whose `reverses_id` points at the original.
 - **Implemented status:** the engine (`LedgerService`) and its database guarantees exist. No business event posts yet. The codes below are proposals (D-011, D-012). In the implementation the owner is a column, so `courier_cash_in_hand:{courier}` becomes code `courier_cash_in_hand` with owner `COURIER:<id>`.
 
 ### Proposed chart of accounts (per currency)

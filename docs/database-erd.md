@@ -76,7 +76,7 @@ Coordinates are stored as validated `latitude`/`longitude` (double precision, ro
 | `ledger_transactions` | ledger | UNIQUE `(source_type, source_id, kind)` (idempotency). UNIQUE `reverses_id` with a self-FK; a reversal cannot be reversed (trigger). `created_txid` is stamped by a trigger. Deferred balance trigger. |
 | `ledger_entries` | ledger | FK `(account_id, currency) → ledger_accounts (id, currency)`. CHECK `amount_minor > 0`. Insert only in the DB transaction that created the parent; deferred balance trigger per entry. |
 
-All three are immutable: the runtime role has SELECT and INSERT only, and triggers reject UPDATE, DELETE and TRUNCATE for every role. Rows are never deleted, including in the test database.
+All three are immutable: the runtime role has SELECT and INSERT only, and triggers reject UPDATE, DELETE and TRUNCATE for every role. Only DDL by the table owner or a superuser (in practice, a migration) can disable the triggers; the runtime role cannot (tested). Rows are never deleted, including in the test database.
 
 ## Planned ERD (core MVP flow)
 
@@ -137,7 +137,7 @@ These rules become constraints or tests in the listed tasks.
 | One active delivery per courier (if D-008c is approved) | Partial UNIQUE `(courier_id) WHERE status IN (active states)` | T-DELIVERY-004 |
 | External payment IDs and provider event IDs are unique | UNIQUE `(provider, external_id)` and `(provider, event_id)` | T-PAYMENT-003 |
 | Ledger transactions balance **[Implemented]** | Deferred constraint triggers on transaction and entry insert: at least 2 entries, Σ debit = Σ credit per currency | T-LEDGER-001 |
-| Ledger rows are immutable **[Implemented]** | REVOKE UPDATE/DELETE/TRUNCATE from the runtime role, plus triggers for every role; entries cannot be appended to a committed transaction | T-LEDGER-001 |
+| Ledger rows are immutable **[Implemented]** | REVOKE UPDATE/DELETE/TRUNCATE from the runtime role, plus triggers for every role (bypassable only by owner DDL, i.e. migrations); entries cannot be appended to a committed transaction | T-LEDGER-001 |
 | Product deletion never deletes orders | `order_items.product_id` uses `ON DELETE SET NULL`; the snapshot keeps name and price | T-ORDER-002 |
 
 ## Seeds

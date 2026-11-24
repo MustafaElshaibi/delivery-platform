@@ -323,6 +323,12 @@ describe('Ledger (real PostgreSQL, runtime role)', () => {
       for (const table of ['ledger_entries', 'ledger_transactions', 'ledger_accounts']) {
         await expect(prisma.$executeRawUnsafe(`TRUNCATE ${table}`)).rejects.toThrow(denied);
       }
+      // Nor can it switch the guards off: only the owner (migrations) can run DDL.
+      await expect(
+        prisma.$executeRawUnsafe(
+          'ALTER TABLE ledger_entries DISABLE TRIGGER ledger_entries_immutable',
+        ),
+      ).rejects.toThrow(/must be owner/);
       expect((await ledger.balance(asset.id)).balanceMinor).toBe(400n);
     });
 
