@@ -80,6 +80,11 @@ pnpm --filter @dp/api secrets:generate                 # JWT key, OTP HMAC secre
 - Never implement an unapproved assumption as a final business rule. Use configuration and a `D-xxx` reference instead.
 - Do not rewrite working subsystems or swap core tools (NestJS, Prisma, TanStack, Flutter, BullMQ) without a documented reason and approval.
 
+## 7a. Dependencies
+
+- pnpm 12 enforces a minimum release age (packages must be at least a day old). When an install fails on it, choose an older version. **Never add `minimumReleaseAgeExclude` entries.** pnpm may add them automatically during `pnpm add`, so review `pnpm-workspace.yaml` after every install and remove them. Exceptions are an owner decision.
+- Verify peer-dependency compatibility (`pnpm peers check`) and record version findings in ADR-0002.
+
 ## 8. Git
 
 - Make small, logically grouped commits. Do not push, deploy or force-push without the owner's authorization.

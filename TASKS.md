@@ -6,22 +6,22 @@ A task is `DONE` only when its acceptance criteria are verified; evidence must n
 
 ## Progress summary
 
-_Last updated: 2026-11-24 (session 3). Counts are computed from the rows below. Business features: identity & access (Phase 2) implemented; Phases 3–10 not started._
+_Last updated: 2026-11-25 (session 4). Counts are computed from the rows below. Implemented: platform foundation, identity & access API, first admin-web slice; Phases 3–8 not started._
 
 | Phase | Total | Done | In review | In progress | Blocked | Todo |
 |---|---|---|---|---|---|---|
 | P0 Requirements & contracts | 11 | 3 | 2 | 1 | 2 | 3 |
 | P1 Foundation | 20 | 17 | 2 | 0 | 1 | 0 |
-| P2 Identity & access | 18 | 13 | 0 | 1 | 2 | 2 |
+| P2 Identity & access | 18 | 14 | 0 | 1 | 2 | 1 |
 | P3 Merchants & catalog | 10 | 0 | 0 | 0 | 10 | 0 |
 | P4 Cart, pricing, orders | 12 | 0 | 0 | 0 | 12 | 0 |
-| P5 Merchant ops | 7 | 0 | 0 | 0 | 7 | 0 |
+| P5 Merchant ops | 7 | 0 | 0 | 1 | 6 | 0 |
 | P6 Dispatch & delivery | 12 | 0 | 0 | 0 | 11 | 1 |
 | P7 Notifications | 6 | 0 | 0 | 0 | 6 | 0 |
 | P8 Payments & settlements | 10 | 0 | 0 | 0 | 10 | 0 |
-| P9 Applications | 16 | 0 | 0 | 0 | 16 | 0 |
+| P9 Applications | 17 | 0 | 0 | 1 | 15 | 1 |
 | P10 Perf, security, pilot | 10 | 0 | 0 | 0 | 10 | 0 |
-| **Total** | **132** | **33** | **4** | **2** | **87** | **6** |
+| **Total** | **133** | **34** | **4** | **4** | **85** | **6** |
 
 `BLOCKED` in P2–P10 means "waiting on an upstream phase and/or an open decision"; the specific blocker is listed per task.
 
@@ -226,9 +226,9 @@ _Last updated: 2026-11-24 (session 3). Counts are computed from the rows below. 
 | T-AUTH-007 | Audit log service for sensitive actions | §20.5 | P0 | T-FOUND-008 | DONE | AuditLogService used by all identity mutations; immutability proven (platform-data.int-spec); PII masked |
 | T-AUTH-008 | `/me` profile and sessions endpoints | §11.3 | P1 | 002 | DONE | GET/PATCH /me, GET /me/sessions, DELETE /me/sessions/:id (own only → others 404) |
 | T-AUTH-009 | Admin user management (suspend, roles) | §5.1 | P1 | 004, 007 | DONE | POST /admin/staff, GET /admin/users/:id (view audited), suspend/activate, grant/revoke roles; self-change and last-SUPER_ADMIN rules |
-| T-AUTH-010 | Web BFF session + socket ticket | §18.4, TR-A20 | P0 | 002 | TODO | HttpOnly cookie; CSRF protection; single-use socket ticket — built with merchant-web/admin-web (T-WEB-001/003) |
+| T-AUTH-010 | Web BFF session + socket ticket | §18.4, TR-A20 | P0 | 002 | DONE | admin-web BFF: AES-256-GCM sealed HttpOnly SameSite=Strict (__Host-, Secure in prod) session cookie, Start CSRF middleware on non-GET, single-flight refresh; Playwright: cookie flags, not readable by JS, cross-site POST → 403. Socket ticket moved to T-RT-001 |
 | T-USER-001 | Addresses CRUD | §5.1 | P0 | 001 | TODO | Owner-only; soft delete; coordinates validated (unblocked: identity done; no D-004 dependency for CRUD) |
-| T-SEC-001 | Authorization test suite | §21.2 #6-7 | P0 | 004–006 | IN_PROGRESS | Identity routes covered (cross-role, escalation, suspension). Cross-customer/cross-merchant resource tests follow each resource module |
+| T-SEC-001 | Authorization test suite | §21.2 #6-7 | P0 | 004–006 | IN_PROGRESS | Identity routes covered (cross-role, escalation, suspension) + admin-web BFF (session only via sealed cookie, CSRF). Cross-customer/cross-merchant resource tests follow each resource module |
 | T-AUTH-011 | Password reset and change | §20.1, D-002 | P0 | 002, 003 | DONE | Reset: no enumeration, OTP, all sessions revoked, lockout cleared; change: current password, other sessions revoked (int-spec) |
 | T-AUTH-012 | Phone/email verification and change | D-002 | P0 | 003 | DONE | Change needs password + code to NEW identifier; other sessions revoked; uniqueness race → 409 |
 | T-AUTH-013 | Admin MFA: TOTP + recovery codes | D-002 | P0 | 002 | DONE | Encrypted secrets, replay blocked, staff held in ENROLLMENT_REQUIRED; MFA failures count toward the account lockout across sessions (int-spec: 2 logins × 3 wrong codes → locked) |
@@ -274,11 +274,11 @@ _Last updated: 2026-11-24 (session 3). Counts are computed from the rows below. 
 |---|---|---|---|---|---|---|
 | T-ORDER-007 | Merchant order queue & transitions | §11.3 | P0 | Phase 4 | BLOCKED | 409 on invalid transitions |
 | T-ORDER-008 | Partial availability before accept | TR-A18 | P1 | D-015 | BLOCKED | Totals recomputed; customer preference honoured |
-| T-RT-001 | Socket.IO gateway, auth, rooms | §12 | P0 | T-AUTH-010 | BLOCKED | Unauthorized room join rejected |
+| T-RT-001 | Socket.IO gateway, auth, rooms | §12 | P0 | T-AUTH-010 | BLOCKED | Unauthorized room join rejected; single-use socket ticket for web BFF sessions (moved from T-AUTH-010); disconnect on identity.sessions_revoked |
 | T-RT-002 | Outbox-driven realtime events | §12.2 | P0 | 001, T-FOUND-009 | BLOCKED | Minimal payloads; REST resync documented |
 | T-WEB-001 | merchant-web scaffold (TanStack Start, BFF, client) | §18 | P0 | T-AUTH-010, T-FOUND-017 | BLOCKED | Login against real API |
 | T-WEB-002 | Merchant live order board | §18.2 | P0 | 001, T-ORDER-007 | BLOCKED | Playwright: accept → ready |
-| T-WEB-003 | admin-web scaffold + order monitor | §18.3 | P0 | T-AUTH-010 | BLOCKED | Real data only |
+| T-WEB-003 | admin-web scaffold + order monitor | §18.3 | P0 | T-AUTH-010 | IN_PROGRESS | Done: TanStack Start scaffold, login, MFA enrolment/verify, overview, user lookup + suspend/activate on the real API (Playwright journey green ×3). Remaining: order monitor (needs Phase 5 orders) |
 
 ## Phase 6 — Dispatch & delivery
 
@@ -340,9 +340,10 @@ _Last updated: 2026-11-24 (session 3). Counts are computed from the rows below. 
 | T-WEB-007 | Admin dispatch & order intervention | §18.3 | P0 | Phase 6 | BLOCKED | Manual assign works |
 | T-WEB-008 | Admin finance (payments, cash, settlements) | §18.3 | P1 | Phase 8 | BLOCKED | Four-eyes if D-017b |
 | T-WEB-009 | Admin audit log & support tickets | §18.3 | P1 | T-SUPPORT-001 | BLOCKED | Read-only audit |
+| T-WEB-010 | Arabic/RTL localisation of admin-web (ar default, en) | §19.4, NFR-13 | P1 | T-WEB-003 | TODO | All UI strings externalised; dir=rtl layouts verified; API error codes mapped to localised messages |
 | T-SUPPORT-001 | Support tickets & notes API | §8.11 | P1 | Phase 4 | BLOCKED | Support role limits |
 | T-REVIEW-001 | Reviews API | §8.11 | P2 | Phase 6 | BLOCKED | Only after DELIVERED; one per order |
-| T-E2E-001 | Playwright critical flows | §21.1 | P0 | T-WEB-002 | BLOCKED | Runs in CI |
+| T-E2E-001 | Playwright critical flows | §21.1 | P0 | T-WEB-002 | IN_PROGRESS | Playwright runs in CI config; first critical flow (staff sign-in + MFA + admin action + CSRF) green. Merchant/admin order flows follow their modules |
 
 ## Phase 10 — Performance, security & pilot
 
@@ -350,7 +351,7 @@ _Last updated: 2026-11-24 (session 3). Counts are computed from the rows below. 
 |---|---|---|---|---|---|---|
 | T-OPS-001 | OpenTelemetry traces/metrics + error tracker | §23.1 | P0 | Phase 1 | BLOCKED | Waits on hosting decision for exporter (D-026); in-process instrumentation can start earlier |
 | T-OPS-002 | Dashboards & alerts | §23.1 | P0 | 001 | BLOCKED | Alerts for queue age, 5xx, disk, backups |
-| T-OPS-003 | Staging environment & deploy pipeline | §22.2 | P0 | D-026 | BLOCKED | Deploy + rollback rehearsed |
+| T-OPS-003 | Staging environment & deploy pipeline | §22.2 | P0 | D-026 | BLOCKED | Deploy + rollback rehearsed. Includes choosing the production Node runtime for TanStack Start apps (Nitro adapter; bundled docs point to a nightly build). Blocker: D-026 |
 | T-OPS-004 | Backups & restore drill | §23.2 | P0 | 003, D-024 | BLOCKED | Restore to new env verified (§21.2 #14) |
 | T-OPS-005 | Reverse proxy, TLS, prod compose hardening | §22.5 | P0 | 003 | BLOCKED | TLS only; DB/Redis not exposed |
 | T-OPS-006 | Retention jobs | §16.3 | P1 | D-023 | BLOCKED | Location pings purged per policy |

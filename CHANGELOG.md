@@ -4,6 +4,22 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-11-25, session 4)
+
+- **`apps/admin-web`:** the platform administration console, built with TanStack Start, Query, Form and Zod, and Tailwind 4.
+  - Screens: staff sign-in, mandatory TOTP enrolment showing the recovery codes once, MFA verification, account overview, and user lookup with suspend/activate.
+  - All screens use the real API through `@dp/api-client`.
+- **Browser session security (BFF, T-AUTH-010):**
+  - API tokens live only in an AES-256-GCM sealed, HttpOnly, SameSite=Strict cookie (`__Host-` and `Secure` in production).
+  - TanStack Start CSRF middleware on every non-GET request.
+  - Server-side refresh with single-flight de-duplication.
+  - Security headers.
+- **Tests:** Vitest unit tests for the BFF helpers, and a Playwright end-to-end journey against the real API and test database (also added to CI).
+
+### Fixed (session 4)
+
+- A pre-hydration native form submission could send login credentials as URL query parameters. Forms now use POST, and submit buttons are disabled until hydration.
+
 ### Added (2026-11-24, session 3)
 
 - **Identity and access API (D-002, D-017, ADR-0006):**

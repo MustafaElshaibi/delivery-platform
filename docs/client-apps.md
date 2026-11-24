@@ -1,11 +1,11 @@
 # Client applications: web (merchant and admin) and mobile (customer and courier)
 
-> **Status:** [Planned]. No client app exists yet. This covers the prompt's `frontend-architecture.md` and `mobile-architecture.md`. Sources: plan §18 and §19.
-> **Blockers:**
-> - Web login needs D-002.
-> - Mobile development needs the Flutter SDK, which is not installed on the development machine (T-MOBILE-001).
+> **Status:**
+> - `apps/admin-web` **[Implemented: first slice]**: login, mandatory MFA (enrolment and verification), overview, and user lookup with suspend/activate, all against the real API.
+> - `apps/merchant-web` **[Planned]**. It needs merchant memberships (T-AUTH-006, D-022).
+> - Flutter apps **[Blocked]**: the Flutter SDK is not installed (T-MOBILE-001).
 >
-> Every screen must call the real API through generated clients. Mock dashboards do not count as done.
+> Sources: plan §18 and §19. Every screen calls the real API through `@dp/api-client`; mock dashboards do not count as done.
 
 ## Shared rules
 
@@ -41,6 +41,45 @@ Delivery order (vertical slices):
 6. Dispatch
 7. Finance
 8. Audit and support
+
+## admin-web: BFF session security (T-AUTH-010, implemented)
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant S as admin-web server (TanStack Start BFF)
+  participant A as NestJS API
+  B->>S: POST /_serverFn/login (same-origin; CSRF middleware checks Sec-Fetch-Site/Origin)
+  S->>A: POST /api/v1/auth/login {clientType: ADMIN_WEB}
+  A-->>S: access JWT (10 min) + refresh token + mfa state
+  S-->>B: Set-Cookie __Host-dp_admin_session = AES-256-GCM sealed {tokens, mfa}; HttpOnly; Secure; SameSite=Strict
+  B->>S: GET/POST /_serverFn/... (cookie only — no token in the browser)
+  S->>S: unseal; refresh if expiring (single-flight per refresh token)
+  S->>A: Authorization: Bearer <access>
+```
+
+| Control | Implementation |
+|---|---|
+| Token storage | Tokens exist only in the sealed cookie, which JavaScript cannot read, and in BFF memory. The browser bundle contains no secrets or crypto (checked in the build output). |
+| Cookie | `__Host-` prefix with `Secure` (production), `HttpOnly`, `SameSite=Strict`, `Path=/`, 12 h max-age. `COOKIE_SECURE=false` is allowed only on localhost; config refuses it when deployed. |
+| CSRF | TanStack Start `createCsrfMiddleware` runs on every non-GET request (Sec-Fetch-Site `same-origin`, with an Origin/Referer fallback). Together with SameSite=Strict, this also blocks sibling subdomains. Verified by e2e: a cross-site POST returns 403. |
+| Authorization | Every server function enforces the session itself. Route `beforeLoad` guards are only for navigation. **All permission decisions stay in the NestJS API.** |
+| MFA | The session's MFA state comes from the API and is sealed in the cookie. Staff are routed to enrolment or verification, and the API enforces it independently (`403 MFA_REQUIRED`). |
+| Refresh | Proactive refresh 30 s before expiry. A `RefreshCoordinator` de-duplicates parallel refreshes, so concurrent requests cannot trip refresh-reuse detection. **Limitation:** this works per BFF process. Several instances need sticky sessions or a shared store. |
+| Headers | `X-Frame-Options: DENY`, CSP `frame-ancestors 'none'; object-src 'none'`, `nosniff`, `Referrer-Policy: same-origin`. A full script CSP is pending (T-SEC-004). |
+| Configuration | `API_BASE_URL`, `SESSION_SECRET` (base64, 32 bytes), `COOKIE_SECURE` (`apps/admin-web/.env.example`). The example secret is refused when deployed. |
+
+**Not yet done:**
+
+- **Production runtime:** the build emits a standard `fetch` handler. Running it on Node needs the Nitro adapter, which the bundled Start docs reference as `nitro-nightly`; this is evaluated in T-OPS-003 (deployment) before adding it.
+- **Localisation:** Arabic/RTL for the console is tracked as T-WEB-010.
+- **Self-service password reset:** not in the console yet. Staff use the API reset flow.
+
+**Tests:**
+
+- `apps/admin-web/tests/unit` (Vitest): cookie sealing and tamper rejection, refresh timing, refresh de-duplication, MFA routing.
+- `tests/e2e/admin-console.spec.ts` (Playwright, real API and test DB): the complete staff journey.
+- Run with `pnpm --filter @dp/admin-web test:e2e`. It needs the infrastructure up and must not run at the same time as the API integration tests.
 
 ## Mobile apps: `apps/customer-mobile`, `apps/courier-mobile` (Flutter)
 

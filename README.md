@@ -25,7 +25,7 @@ docs/                  architecture, contracts, lifecycles, ADRs, runbooks, sess
 compose.yaml           local PostgreSQL/PostGIS + Redis
 ```
 
-Planned additions are `apps/merchant-web`, `apps/admin-web`, `apps/customer-mobile`, `apps/courier-mobile` and `packages/api-client-ts` (see `IMPLEMENTATION_PLAN.md`).
+`apps/admin-web` (TanStack Start admin console, `pnpm --filter @dp/admin-web dev` → http://localhost:3002; e2e: `pnpm --filter @dp/admin-web test:e2e`) and `packages/api-client-ts` exist. Planned additions are `apps/merchant-web`, `apps/customer-mobile`, `apps/courier-mobile` and `packages/api-client-ts` (see `IMPLEMENTATION_PLAN.md`).
 
 ## Prerequisites
 
