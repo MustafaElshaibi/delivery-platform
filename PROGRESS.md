@@ -36,7 +36,7 @@ Counts are computed from [`TASKS.md`](TASKS.md): 134 tasks in total; 38 done, 4 
 | admin-web BFF: sealed HttpOnly SameSite=Strict session cookie, CSRF middleware, server-side token refresh with de-duplication; no tokens or secrets in the browser bundle | 6 Vitest unit tests; Playwright journey (real API and test DB) passed 3 times in a row; build output checked |
 | OpenAPI lint plus typed TypeScript client (`@dp/api-client`) | `pnpm openapi:lint` valid; client builds and contract check compiles |
 
-**Tests (2026-11-25, session 9):** API unit 51/51, e2e 13/13, integration 67/67; admin-web unit 10/10 and Playwright 3/3 (3 consecutive runs), all against real PostgreSQL/PostGIS and Redis.
+**Tests (2026-11-25, session 9):** API unit 51/51, e2e 13/13, integration 68/68; admin-web unit 10/10 and Playwright 3/3 (3 consecutive runs), all against real PostgreSQL/PostGIS and Redis.
 
 ## Issues found this session
 
@@ -72,6 +72,7 @@ Counts are computed from [`TASKS.md`](TASKS.md): 134 tasks in total; 38 done, 4 
 | Prisma would drop the GiST index on `service_areas.boundary` in the next migration unless it is declared in the schema | Confirmed (tooling) | Point lookups would silently become sequential scans | Fixed: index declared with `type: Gist`; drift probe empty | No |
 | CI would have failed on the first run: the CI PostGIS service pre-installs PostGIS into `public` of `POSTGRES_DB` (`delivery_test`), so `geo_core` could not create it in `extensions` | Confirmed defect (reproduced: P3018 / 42704 in a CI-like container) | CI pipeline broken | Fixed: the CI service starts with `postgres`, and the provisioning step creates an empty `delivery_test`. Reproduced the fix: all migrations apply. | No |
 | A time zone in the wrong letter case (`asia/aden`) passed the Node check but failed the database trigger, so city create/update returned 500 | Confirmed defect | Admin saw a server error instead of a clear 400 | Fixed: the name is checked against `pg_timezone_names` in the transaction; regression test added | No |
+| The 10 000-position boundary cap (ADR-0010) was unreachable: the API rejected JSON bodies over 100 kB, i.e. about 2 500–4 500 positions | Confirmed defect (session 9) | Detailed real-world areas would fail with 413 | Fixed: geo routes accept up to 512 kB, all other routes keep 100 kB; tested at API level and through the console (5 000 points ≈ 190 kB) | No |
 | `prisma migrate dev` waits forever on an interactive prompt when it sees drift, which hung two commands | Tooling behaviour | Wasted time; held the migration lock | Probes now run with stdin closed and a timeout (ADR-0010) | No |
 
 ## Not done or not verified

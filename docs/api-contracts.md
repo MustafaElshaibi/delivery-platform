@@ -89,7 +89,7 @@ Legend: **Auth** column values are `public`, `C` (customer), `M` (merchant membe
 | GET / POST | `/admin/geo/cities/:cityId/service-areas` | `geo.manage` | Create: `{name, boundary, status?}`. `boundary` is a GeoJSON Polygon or MultiPolygon with **[lng, lat]** positions; returned as MultiPolygon with `areaKm2`. 400 `INVALID_BOUNDARY` (with the PostGIS reason), 409 `SERVICE_AREA_NAME_TAKEN`. |
 | PATCH | `/admin/geo/service-areas/:areaId` | `geo.manage` | Any of `name, boundary, status` |
 
-`geo.manage` is held by OPS_ADMIN and SUPER_ADMIN (D-017c). Points elsewhere in the API stay `{lat, lng}` objects. Only GeoJSON uses `[lng, lat]` arrays.
+`geo.manage` is held by OPS_ADMIN and SUPER_ADMIN (D-017c). Geo routes accept JSON bodies up to 512 kB (detailed boundaries); every other route is limited to 100 kB (413 `PAYLOAD_TOO_LARGE`). Points elsewhere in the API stay `{lat, lng}` objects. Only GeoJSON uses `[lng, lat]` arrays.
 
 While a session's MFA state is `PENDING_VERIFICATION` or `ENROLLMENT_REQUIRED`, every non-public route returns 403 `MFA_REQUIRED`. The exceptions are the routes marked "MFA may be pending".
 

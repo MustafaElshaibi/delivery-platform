@@ -17,7 +17,8 @@ The plan asks for cities and service areas as manageable data (never hard-coded)
 5. **The GiST index is declared in `schema.prisma`** (`@@index([boundary], type: Gist, map: ...)`). Without it Prisma plans to drop the index in the next migration (found with the drift probe).
 6. **Coordinate conventions:** points in the API are `{ lat, lng }` objects; boundaries are standard GeoJSON with `[lng, lat]` positions (RFC 7946). Tests prove that a swapped point is not covered.
 7. **Validity:** structure (closed rings, ≥ 4 positions, 2D, ranges, ≤ 50 polygons, ≤ 10 000 positions) is checked in the domain; geometric validity (self-intersection) by `ST_IsValidReason` before writing, returning `400 INVALID_BOUNDARY` with the reason. A table CHECK (`ST_IsValid`, not empty) is the backstop.
-8. **Overlapping areas are allowed.** `ServiceAreaQueries.findAreaFor` returns the smallest active area in an active city that covers the point.
+8. **Request size:** `/api/v1/admin/geo/*` accepts JSON bodies up to 512 kB, enough for 10 000 positions at full precision (about 400 kB compact). Every other route keeps the global 100 kB limit. A first body parser matches only geo routes (body-parser `type` function); the global parser then skips already-parsed bodies. Found because the 10 000-position cap was unreachable under 100 kB.
+9. **Overlapping areas are allowed.** `ServiceAreaQueries.findAreaFor` returns the smallest active area in an active city that covers the point.
 
 ## Consequences
 
