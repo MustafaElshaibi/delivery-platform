@@ -20,3 +20,6 @@ allowBuilds:
 # (a release must be at least a day old). Revisit when bumping dependencies.
 overrides:
   '@types/react': 19.3.0
+  # Security: Prisma 7.10.1 pins effect 3.20.0 (GHSA-7589-6fvf-x4pw, ReDoS, fixed in 3.22.1).
+  # Scoped to Prisma's config loader; drop when a Prisma release ships a patched effect.
+  '@prisma/config>effect': 3.22.5

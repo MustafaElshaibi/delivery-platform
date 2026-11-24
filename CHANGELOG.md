@@ -12,6 +12,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
   - API validation errors are shown in plain language, including the PostGIS reason for an invalid shape.
 - **BFF:** API error details are now passed to the UI (`ApiFailure.details`).
 
+### Security (2026-11-25, session 9)
+
+- `effect` (used only by Prisma's config loader) overridden from 3.20.0 to 3.22.5 for GHSA-7589-6fvf-x4pw (ReDoS). `pnpm audit --prod` is clean.
+
 ### Changed (2026-11-25, session 9)
 
 - **API:** `/api/v1/admin/geo/*` accepts JSON bodies up to 512 kB so detailed boundaries (up to 10 000 positions) fit; all other routes keep the 100 kB limit.

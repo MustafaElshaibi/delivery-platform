@@ -43,4 +43,10 @@ Plan §3.1 asks for pinned, stable and mutually compatible versions. The version
 | `openapi-fetch` | 0.17.0 | Runtime client for `@dp/api-client` |
 | `@redocly/cli` | 2.83.0 | OpenAPI lint (dev only) |
 
+## Addendum: session 9 (2026-11-25), security override
+
+| Package | Version | Finding |
+|---|---|---|
+| `effect` (via `@prisma/config`) | **3.22.5** (override; Prisma 7.10.1 pins 3.20.0) | The first CI audit flagged GHSA-7589-6fvf-x4pw (ReDoS in `Schema.TemplateLiteral`, fixed in 3.22.1). Low exposure: only Prisma's config loader uses it, on our own `prisma.config.ts`. The override is scoped (`'@prisma/config>effect'` in `pnpm-workspace.yaml`) and stays within major version 3. 3.22.5 is older than the release-age minimum, so no policy exception was needed. Verified: `prisma validate`, `migrate status`, `migrate deploy`, `migrate diff` (empty), and every test suite. `pnpm audit --prod`: no known vulnerabilities. **Remove the override** when a Prisma release depends on effect ≥3.22.1. |
+
 Testing note: Prisma 7 loads its WASM query compiler with a dynamic `import()` on the first query. Jest forbids dynamic imports *between* tests, so suites that start background loops (relay, consumers) must issue one query in `beforeAll` first.

@@ -78,7 +78,7 @@ Counts are computed from [`TASKS.md`](TASKS.md): 134 tasks in total; 39 done, 3 
 ## Not done or not verified
 
 - The code is in the private repository `MustafaElshaibi/delivery-platform` (pushed 2026-11-25 with the owner's authorization). The first CI run was fully green ([run 45509529941](https://github.com/MustafaElshaibi/delivery-platform/actions/runs/45509529941)).
-- The report-only dependency audit flags 1 high advisory: `effect` ≤3.22.0 (GHSA-7589-6fvf-x4pw, ReDoS), pulled in only by Prisma's config loader (`@prisma/config`), which parses our own `prisma.config.ts`. No user input reaches it. A fix is an override to ≥3.22.1 (not applied yet).
+- The dependency audit's one finding (`effect` ≤3.22.0 via `@prisma/config`, GHSA-7589-6fvf-x4pw) is fixed with a scoped override to 3.22.5 (ADR-0002). `pnpm audit --prod` now reports no known vulnerabilities. Remove the override once Prisma ships a patched `effect`.
 - The Docker image is about 900 MB (T-FOUND-012).
 - admin-web has no production Node runtime yet: Start needs the Nitro adapter, which its docs point to as a nightly build. It is decided with deployment (T-OPS-003). Development and tests run on the Vite server.
 - admin-web is English-only for now (Arabic/RTL is T-WEB-010). Token-refresh de-duplication is per process, so several BFF instances need sticky sessions or a shared store.
@@ -99,4 +99,3 @@ Counts are computed from [`TASKS.md`](TASKS.md): 134 tasks in total; 39 done, 3 
 
 1. Phase 3 groundwork that does not depend on D-022: the catalog data model. (Geography is done.)
 2. T-FOUND-012 image size.
-3. Resolve the `effect` audit advisory (override to ≥3.22.1, then re-run CI).
