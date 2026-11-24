@@ -44,7 +44,9 @@ jobs:
       LOG_LEVEL: silent
       CORS_ORIGINS: http://localhost:3001
       TRUST_PROXY_HOPS: '0'
-      DATABASE_URL: postgresql://dp:ci-only-password@127.0.0.1:5432/delivery_test?schema=public
+      # Runtime role (restricted) for the app/tests; owner role for migrations (ADR-0007).
+      DATABASE_URL: postgresql://dp_app:ci-only-app-password@127.0.0.1:5432/delivery_test?schema=public
+      MIGRATION_DATABASE_URL: postgresql://dp:ci-only-password@127.0.0.1:5432/delivery_test?schema=public
       REDIS_URL: redis://127.0.0.1:6379/1
       SWAGGER_ENABLED: 'false'
 
@@ -72,6 +74,14 @@ jobs:
 
       - name: Unit tests
         run: pnpm test:unit
+
+      - name: Provision the restricted runtime role
+        env:
+          PGPASSWORD: ci-only-password
+        run: |
+          psql -h 127.0.0.1 -U dp -d delivery_test -v ON_ERROR_STOP=1 -c "
+            CREATE ROLE app_runtime NOLOGIN;
+            CREATE ROLE dp_app LOGIN PASSWORD 'ci-only-app-password' IN ROLE app_runtime;"
 
       - name: Apply migrations to the test database
         run: pnpm --filter @dp/api exec prisma migrate deploy

@@ -15,6 +15,7 @@ export class OutboxWriter {
         eventType: message.eventType,
         aggregateType: message.aggregateType,
         aggregateId: message.aggregateId,
+        aggregateVersion: message.aggregateVersion ?? null,
         payload: message.payload as object,
         headers: message.headers ?? {},
       },

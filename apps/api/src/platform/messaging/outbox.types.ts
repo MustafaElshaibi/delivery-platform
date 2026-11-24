@@ -7,6 +7,11 @@ export interface NewOutboxMessage {
   eventType: string;
   aggregateType: string;
   aggregateId: string;
+  /**
+   * Aggregate version AFTER the change (e.g. `orders.version`). Delivery order is not guaranteed;
+   * consumers that apply state must ignore events older than what they have already applied.
+   */
+  aggregateVersion?: bigint;
   /** Minimal, PII-free payload; consumers re-read current state from the DB when needed. */
   payload: Record<string, unknown>;
   /** Correlation data, e.g. `{ requestId }`. */
@@ -19,6 +24,8 @@ export interface IntegrationEventJob {
   eventType: string;
   aggregateType: string;
   aggregateId: string;
+  /** Decimal string (bigint is not JSON-serialisable) or null. */
+  aggregateVersion: string | null;
   payload: Record<string, unknown>;
   headers: Record<string, string>;
   occurredAt: string;

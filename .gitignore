@@ -1,4 +1,4 @@
-﻿# Dependencies
+# Dependencies
 node_modules/
 .pnpm-store/
 
@@ -10,6 +10,7 @@ build/
 .vinxi/
 .tanstack/
 coverage/
+test-results/
 *.tsbuildinfo
 
 # Generated code (regenerated from schema/contract)

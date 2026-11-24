@@ -1,6 +1,6 @@
 # ADR-0005: Transactional outbox, relay, and background jobs
 
-- **Status:** Accepted (infrastructure only; moving it to Phase 1 is proposed in D-001)
+- **Status:** Accepted; D-001 approved. **The guarantee statements are superseded by [ADR-0008](0008-outbox-delivery-guarantees.md)** (at-least-once delivery, fencing, lost-job sweeper).
 - **Date:** 2026-11-24
 - **Related:** plan §13; TR-A01, TR-B05, TR-B06
 

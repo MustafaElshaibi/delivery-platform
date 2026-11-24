@@ -1,7 +1,9 @@
 import type { TestingModule } from '@nestjs/testing';
 import { PrismaService } from '../../src/platform/database/prisma.service.js';
+import { IntegrationEventsConsumer } from '../../src/platform/messaging/integration-events.consumer.js';
 import {
   OUTBOX_MAX_ATTEMPTS,
+  OUTBOX_MAX_REDISPATCHES,
   OutboxRelayService,
 } from '../../src/platform/messaging/outbox-relay.service.js';
 import { OutboxWriter } from '../../src/platform/messaging/outbox.writer.js';
@@ -13,12 +15,14 @@ import {
 } from '../../src/platform/messaging/publisher.js';
 import { createIntegrationModule, resetMessagingTables } from '../helpers/integration-module.js';
 
-/** Records publishes; optionally fails. Used to test concurrency and failure handling. */
-class RecordingPublisher implements IntegrationEventPublisher {
+/** Records publishes; can fail or block until released. */
+class ControllablePublisher implements IntegrationEventPublisher {
   readonly published: string[] = [];
   fail = false;
+  gate: Promise<void> | undefined;
   async publish(job: IntegrationEventJob): Promise<void> {
     await new Promise((r) => setTimeout(r, 2)); // widen the race window
+    if (this.gate) await this.gate;
     if (this.fail) throw new Error('redis unavailable');
     this.published.push(job.messageId);
   }
@@ -31,11 +35,19 @@ async function appendEvents(prisma: PrismaService, writer: OutboxWriter, count: 
         eventType: 'test.happened',
         aggregateType: 'test',
         aggregateId: `agg-${i}`,
+        aggregateVersion: BigInt(i + 1),
         payload: { i },
         headers: { requestId: 'req-1' },
       });
     }
   });
+}
+
+/** Time travel on the DB clock: makes timestamps look `seconds` older. */
+async function ageColumn(prisma: PrismaService, column: string, seconds: number): Promise<void> {
+  await prisma.$executeRawUnsafe(
+    `UPDATE outbox_messages SET ${column} = now() - make_interval(secs => ${seconds})`,
+  );
 }
 
 describe('Transactional outbox (PostgreSQL + Redis)', () => {
@@ -78,22 +90,20 @@ describe('Transactional outbox (PostgreSQL + Redis)', () => {
       expect(await prisma.outboxMessage.count()).toBe(0);
     });
 
-    it('publishes committed events to BullMQ exactly once and marks them dispatched', async () => {
+    it('publishes committed events to BullMQ and marks them dispatched', async () => {
       await appendEvents(prisma, writer, 3);
 
       expect(await relay.relayOnce()).toBe(3);
       expect(await relay.relayOnce()).toBe(0);
 
       const rows = await prisma.outboxMessage.findMany();
-      expect(rows.every((r) => r.status === 'DISPATCHED' && r.dispatchedAt !== null)).toBe(true);
-
-      const jobs = await publisher.queue.getJobs(['waiting', 'delayed', 'active']);
-      expect(jobs).toHaveLength(3);
+      expect(rows.every((r) => r.status === 'DISPATCHED' && r.leaseToken === null)).toBe(true);
       for (const row of rows) {
         const job = await publisher.queue.getJob(row.id);
         expect(job?.data).toMatchObject({
           messageId: row.id,
           eventType: 'test.happened',
+          aggregateVersion: row.aggregateVersion?.toString(),
           headers: { requestId: 'req-1' },
         });
       }
@@ -103,16 +113,42 @@ describe('Transactional outbox (PostgreSQL + Redis)', () => {
       await appendEvents(prisma, writer, 1);
       await relay.relayOnce();
       const row = await prisma.outboxMessage.findFirstOrThrow();
-
       // Simulate a relay that crashed after enqueueing but before marking DISPATCHED.
       await prisma.outboxMessage.update({
         where: { id: row.id },
         data: { status: 'PENDING', dispatchedAt: null, lockedUntil: null },
       });
       expect(await relay.relayOnce()).toBe(1);
+      expect(await publisher.queue.getJobs(['waiting', 'delayed', 'active'])).toHaveLength(1);
+    });
 
-      const jobs = await publisher.queue.getJobs(['waiting', 'delayed', 'active']);
-      expect(jobs).toHaveLength(1);
+    it('re-dispatches an event whose job was lost (e.g. Redis data loss), then parks it', async () => {
+      await appendEvents(prisma, writer, 1);
+      await relay.relayOnce();
+      await publisher.queue.obliterate({ force: true }); // the job is gone; row says DISPATCHED
+      await ageColumn(prisma, 'dispatched_at', 3600);
+
+      expect(await relay.sweepUnconfirmed()).toBe(1);
+      expect(await relay.relayOnce()).toBe(1);
+      expect(await publisher.queue.getJobs(['waiting', 'delayed', 'active'])).toHaveLength(1);
+
+      // Never confirmed again and again → parked for manual review instead of looping forever.
+      await prisma.outboxMessage.updateMany({ data: { redispatchCount: OUTBOX_MAX_REDISPATCHES } });
+      await ageColumn(prisma, 'dispatched_at', 3600);
+      expect(await relay.sweepUnconfirmed()).toBe(0);
+      expect((await prisma.outboxMessage.findFirstOrThrow()).status).toBe('FAILED');
+    });
+
+    it('a consumer confirmation prevents re-dispatch', async () => {
+      await appendEvents(prisma, writer, 1);
+      await relay.relayOnce();
+      const row = await prisma.outboxMessage.findFirstOrThrow();
+      const job = await publisher.queue.getJob(row.id);
+      await moduleRef.get(IntegrationEventsConsumer).process(job!.data);
+
+      await ageColumn(prisma, 'dispatched_at', 3600);
+      expect(await relay.sweepUnconfirmed()).toBe(0);
+      expect((await prisma.outboxMessage.findFirstOrThrow()).processedAt).not.toBeNull();
     });
   });
 
@@ -120,10 +156,10 @@ describe('Transactional outbox (PostgreSQL + Redis)', () => {
     let moduleRef: TestingModule;
     let prisma: PrismaService;
     let writer: OutboxWriter;
-    let publisher: RecordingPublisher;
+    let publisher: ControllablePublisher;
 
     beforeAll(async () => {
-      publisher = new RecordingPublisher();
+      publisher = new ControllablePublisher();
       moduleRef = await createIntegrationModule({
         provide: INTEGRATION_EVENT_PUBLISHER,
         useValue: publisher,
@@ -136,23 +172,30 @@ describe('Transactional outbox (PostgreSQL + Redis)', () => {
       await resetMessagingTables(prisma);
       publisher.published.length = 0;
       publisher.fail = false;
+      publisher.gate = undefined;
     });
 
     afterAll(async () => {
       await moduleRef.close();
     });
 
+    function secondRelay(): OutboxRelayService {
+      const relayA = moduleRef.get(OutboxRelayService) as unknown as {
+        env: object;
+        logger: never;
+      };
+      return new OutboxRelayService(
+        prisma,
+        publisher,
+        { ...relayA.env, OUTBOX_BATCH_SIZE: 50 } as never,
+        relayA.logger,
+      );
+    }
+
     it('concurrent relays never claim the same row (FOR UPDATE SKIP LOCKED)', async () => {
       await appendEvents(prisma, writer, 120);
       const relayA = moduleRef.get(OutboxRelayService);
-      // A second, independent relay instance sharing the same database.
-      const relayB = new OutboxRelayService(
-        prisma,
-        publisher,
-        { ...(relayA as unknown as { env: object }).env, OUTBOX_BATCH_SIZE: 50 } as never,
-        (relayA as unknown as { logger: never }).logger,
-      );
-
+      const relayB = secondRelay();
       const drain = async (relay: OutboxRelayService) => {
         while ((await relay.relayOnce()) > 0) {
           /* keep draining */
@@ -165,7 +208,32 @@ describe('Transactional outbox (PostgreSQL + Redis)', () => {
       expect(await prisma.outboxMessage.count({ where: { status: 'DISPATCHED' } })).toBe(120);
     });
 
-    it('keeps the row pending with backoff when publishing fails, then parks it as FAILED', async () => {
+    it('a stale relay whose lease expired cannot overwrite the new owner (fencing token)', async () => {
+      await appendEvents(prisma, writer, 1);
+      let release: () => void = () => undefined;
+      publisher.gate = new Promise<void>((r) => (release = r));
+      publisher.fail = true;
+
+      const relayA = moduleRef.get(OutboxRelayService);
+      const stale = relayA.relayOnce(); // claims, then blocks inside publish
+      await new Promise((r) => setTimeout(r, 100));
+
+      // Lease expires; relay B takes over and succeeds.
+      await prisma.outboxMessage.updateMany({ data: { lockedUntil: new Date(0) } });
+      publisher.gate = undefined;
+      publisher.fail = false;
+      expect(await secondRelay().relayOnce()).toBe(1);
+
+      // Relay A's publish now fails; its failure must not reset B's outcome.
+      publisher.fail = true;
+      release();
+      await stale;
+      const row = await prisma.outboxMessage.findFirstOrThrow();
+      expect(row.status).toBe('DISPATCHED');
+      expect(row.lastError).toBeNull();
+    });
+
+    it('keeps the row pending with DB-clock backoff when publishing fails, then parks it', async () => {
       await appendEvents(prisma, writer, 1);
       const relay = moduleRef.get(OutboxRelayService);
       publisher.fail = true;
@@ -177,19 +245,16 @@ describe('Transactional outbox (PostgreSQL + Redis)', () => {
         attempts: 1,
         lastError: 'redis unavailable',
       });
-      // Backoff is computed on the DB clock, so ask the DB whether the row is due yet.
       const [due] = await prisma.$queryRaw<{ isDue: boolean }[]>`
         SELECT available_at <= now() AS "isDue" FROM outbox_messages WHERE id = ${afterFirst.id}::uuid`;
       expect(due?.isDue).toBe(false);
       expect(await relay.relayOnce()).toBe(0); // not yet due
 
-      // Fast-forward: make it due with attempts at the limit.
       await prisma.outboxMessage.update({
         where: { id: afterFirst.id },
-        // Generous margins: the relay compares against the DB clock, which may differ slightly
-        // from the test host clock (Docker VM).
-        data: { availableAt: new Date(Date.now() - 60_000), attempts: OUTBOX_MAX_ATTEMPTS - 1 },
+        data: { attempts: OUTBOX_MAX_ATTEMPTS - 1 },
       });
+      await ageColumn(prisma, 'available_at', 60);
       await relay.relayOnce();
       const parked = await prisma.outboxMessage.findFirstOrThrow();
       expect(parked.status).toBe('FAILED');
@@ -198,16 +263,13 @@ describe('Transactional outbox (PostgreSQL + Redis)', () => {
 
     it('recovers rows whose lease expired after a relay crash', async () => {
       await appendEvents(prisma, writer, 1);
-      // Simulate a crashed relay: claimed (lease set) but never finished.
-      await prisma.outboxMessage.updateMany({
-        data: { attempts: 1, lockedUntil: new Date(Date.now() + 60_000) },
-      });
+      await prisma.$executeRawUnsafe(
+        "UPDATE outbox_messages SET attempts = 1, locked_until = now() + interval '60 seconds', lease_token = gen_random_uuid()",
+      );
       const relay = moduleRef.get(OutboxRelayService);
       expect(await relay.relayOnce()).toBe(0); // lease still held
 
-      await prisma.outboxMessage.updateMany({
-        data: { lockedUntil: new Date(Date.now() - 60_000) },
-      });
+      await ageColumn(prisma, 'locked_until', 60);
       expect(await relay.relayOnce()).toBe(1);
       expect(publisher.published).toHaveLength(1);
     });

@@ -19,7 +19,9 @@ export default defineConfig({
   // Not `env('DATABASE_URL')`: that helper throws when the variable is missing, which would break
   // `prisma generate` in Docker/CI builds where no database exists. Migrate commands still fail
   // with a clear error if the URL is absent.
+  // Migrations run as the schema-owner role (MIGRATION_DATABASE_URL); the API/worker use the
+  // restricted runtime role (DATABASE_URL). See docs/adr/0007-database-roles.md.
   datasource: {
-    url: process.env.DATABASE_URL,
+    url: process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL,
   },
 });

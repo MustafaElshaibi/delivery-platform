@@ -31,19 +31,26 @@ enum OutboxStatus {
 
 /// Owner: platform/outbox. Written in the same transaction as the business change it describes.
 model OutboxMessage {
-  id            String       @id @default(uuid(7)) @db.Uuid
-  eventType     String       @map("event_type")
-  aggregateType String       @map("aggregate_type")
-  aggregateId   String       @map("aggregate_id")
-  payload       Json
-  headers       Json         @default("{}")
-  status        OutboxStatus @default(PENDING)
-  attempts      Int          @default(0)
-  availableAt   DateTime     @default(now()) @map("available_at") @db.Timestamptz(3)
-  lockedUntil   DateTime?    @map("locked_until") @db.Timestamptz(3)
-  dispatchedAt  DateTime?    @map("dispatched_at") @db.Timestamptz(3)
-  lastError     String?      @map("last_error")
-  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  id               String       @id @default(uuid(7)) @db.Uuid
+  eventType        String       @map("event_type")
+  aggregateType    String       @map("aggregate_type")
+  aggregateId      String       @map("aggregate_id")
+  /// Monotonic version of the aggregate after the change; consumers ignore stale versions.
+  aggregateVersion BigInt?      @map("aggregate_version")
+  payload          Json
+  headers          Json         @default("{}")
+  status           OutboxStatus @default(PENDING)
+  attempts         Int          @default(0)
+  availableAt      DateTime     @default(now()) @map("available_at") @db.Timestamptz(3)
+  lockedUntil      DateTime?    @map("locked_until") @db.Timestamptz(3)
+  /// Fencing token of the relay that currently holds the lease.
+  leaseToken       String?      @map("lease_token") @db.Uuid
+  dispatchedAt     DateTime?    @map("dispatched_at") @db.Timestamptz(3)
+  /// Set by the consumer after all handlers succeeded; unset rows are re-dispatched (lost jobs).
+  processedAt      DateTime?    @map("processed_at") @db.Timestamptz(3)
+  redispatchCount  Int          @default(0) @map("redispatch_count")
+  lastError        String?      @map("last_error")
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@index([aggregateType, aggregateId])
   @@map("outbox_messages")
@@ -77,6 +84,8 @@ model IdempotencyRecord {
   responseStatus Int?              @map("response_status")
   responseBody   Json?             @map("response_body")
   lockedUntil    DateTime          @map("locked_until") @db.Timestamptz(3)
+  /// Fencing token: only the current lease holder may complete the record.
+  leaseToken     String            @default(dbgenerated("gen_random_uuid()")) @map("lease_token") @db.Uuid
   createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
   expiresAt      DateTime          @map("expires_at") @db.Timestamptz(3)
 
@@ -92,8 +101,8 @@ enum AuditActorType {
   SYSTEM
 }
 
-/// Owner: platform/audit. Append-only: UPDATE is always rejected and DELETE is rejected unless
-/// the retention job explicitly enables it in its own transaction (see migration trigger).
+/// Owner: platform/audit. Append-only: the runtime DB role has only SELECT/INSERT; a trigger
+/// rejects UPDATE/DELETE/TRUNCATE; old rows are removed only via purge_audit_logs() (ADR-0007).
 model AuditLog {
   id           String         @id @default(uuid(7)) @db.Uuid
   occurredAt   DateTime       @default(now()) @map("occurred_at") @db.Timestamptz(3)

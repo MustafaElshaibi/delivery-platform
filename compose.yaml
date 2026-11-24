@@ -10,6 +10,9 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-dp}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
       POSTGRES_DB: ${POSTGRES_DB:-delivery}
+      # Restricted runtime login created by the init script (ADR-0007)
+      POSTGRES_APP_USER: ${POSTGRES_APP_USER:-dp_app}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?POSTGRES_APP_PASSWORD must be set in .env}
     ports:
       - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
     volumes:
