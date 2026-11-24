@@ -4,6 +4,11 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-11-25, session 7)
+
+- **Ledger engine** (T-LEDGER-001, D-013, ADR-0009): `ledger_accounts`, `ledger_transactions` and `ledger_entries`, with `LedgerService` (`ensureAccount`, `post`, `reverse`, `balance`) for other modules. PostgreSQL enforces balance, immutability, currency consistency, append protection and single reversal. Posting is idempotent per source event. No business postings or account codes yet (D-011, D-012). No HTTP API changes.
+- **Migrations:** `ledger_core` and `ledger_guards`.
+
 ### Added (2026-11-25, session 6)
 
 - **admin-web staff management:**

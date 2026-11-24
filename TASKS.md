@@ -6,7 +6,7 @@ A task is `DONE` only when its acceptance criteria are verified; evidence must n
 
 ## Progress summary
 
-_Last updated: 2026-11-25 (session 6). Counts are computed from the rows below. Implemented: platform foundation, identity & access API, customer addresses, admin-web (sign-in/MFA, users, staff, password reset); Phases 3–8 not started._
+_Last updated: 2026-11-25 (session 7). Counts are computed from the rows below. Implemented: platform foundation, identity & access API, customer addresses, admin-web (sign-in/MFA, users, staff, password reset), ledger engine (no business postings); Phases 3–5, 7, 8 not started._
 
 | Phase | Total | Done | In review | In progress | Blocked | Todo |
 |---|---|---|---|---|---|---|
@@ -16,12 +16,12 @@ _Last updated: 2026-11-25 (session 6). Counts are computed from the rows below. 
 | P3 Merchants & catalog | 10 | 0 | 0 | 0 | 10 | 0 |
 | P4 Cart, pricing, orders | 12 | 0 | 0 | 0 | 12 | 0 |
 | P5 Merchant ops | 7 | 0 | 0 | 1 | 6 | 0 |
-| P6 Dispatch & delivery | 12 | 0 | 0 | 0 | 11 | 1 |
+| P6 Dispatch & delivery | 12 | 1 | 0 | 0 | 11 | 0 |
 | P7 Notifications | 6 | 0 | 0 | 0 | 6 | 0 |
 | P8 Payments & settlements | 10 | 0 | 0 | 0 | 10 | 0 |
 | P9 Applications | 17 | 0 | 0 | 2 | 14 | 1 |
 | P10 Perf, security, pilot | 10 | 0 | 0 | 0 | 10 | 0 |
-| **Total** | **133** | **35** | **4** | **5** | **84** | **5** |
+| **Total** | **133** | **36** | **4** | **5** | **84** | **4** |
 
 `BLOCKED` in P2–P10 means "waiting on an upstream phase and/or an open decision"; the specific blocker is listed per task.
 
@@ -290,7 +290,7 @@ _Last updated: 2026-11-25 (session 6). Counts are computed from the rows below. 
 | T-DELIVERY-004 | Offers with TTL & atomic accept | §11.3 | P0 | 003 | BLOCKED | §21.2 #3; expired offer rejected |
 | T-DELIVERY-005 | Courier transitions (arrived → delivered) | §10.2 | P0 | 004 | BLOCKED | Expected-state check; order synced in same tx |
 | T-DELIVERY-006 | Cash collection at delivery | §15.3 | P0 | 005, D-012 | BLOCKED | Implemented by T-PAY-CASH-002 (cash collection with expected vs collected) |
-| T-LEDGER-001 | Minimal double-entry ledger (accounts, balanced immutable transactions, idempotent posting) | §14.4, D-013 | P0 | T-FOUND-008 | TODO | Deferred balance trigger; runtime role cannot UPDATE/DELETE; reversal-only corrections. Structure approved; can start before Phase 6 |
+| T-LEDGER-001 | Minimal double-entry ledger (accounts, balanced immutable transactions, idempotent posting) | §14.4, D-013 | P0 | T-FOUND-008 | DONE | DONE (session 7, ADR-0009): engine only, no business postings (D-011/D-012). DB-enforced: deferred balance triggers on transaction and entry insert, composite FK for currency, append guard via trigger-stamped created_txid, immutability triggers + REVOKE UPDATE/DELETE/TRUNCATE from runtime role, single reversal. LedgerService ensureAccount/post/reverse/balance, idempotent replay incl. concurrency. Evidence: 14 unit tests (posting-rules.spec.ts), 17 integration tests (ledger.int-spec.ts) incl. raw-SQL bypass attempts and owner-role triggers |
 | T-PAY-CASH-002 | Cash collection at handover (expected vs collected, discrepancy reason) | §15.3 | P0 | T-PAY-CASH-001, T-DELIVERY-005 | BLOCKED | Collected amount recorded in delivery transaction; whole-rial rule per D-003a |
 | T-PAY-CASH-003 | Custody postings per delivery mode | §14.4, D-012, D-014 | P0 | T-LEDGER-001, T-PAY-CASH-002 | BLOCKED | Platform-courier and merchant-courier chains post differently (docs/payments-and-settlements.md §4). Blocker: D-011, D-012 |
 | T-DELIVERY-007 | Failure & reassignment | §8.7 | P0 | 005, D-009 | BLOCKED | History of all attempts preserved |

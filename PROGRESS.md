@@ -1,6 +1,6 @@
 # Progress
 
-_Last updated: 2026-11-25, end of session 6. Latest handover: [`docs/sessions/2026-11-25-session-06.md`](docs/sessions/2026-11-25-session-06.md)_
+_Last updated: 2026-11-25, end of session 7. Latest handover: [`docs/sessions/2026-11-25-session-07.md`](docs/sessions/2026-11-25-session-07.md)_
 
 ## Current phase
 
@@ -10,9 +10,10 @@ _Last updated: 2026-11-25, end of session 6. Latest handover: [`docs/sessions/20
 | 1 Foundation | 17 of 20 done. Still open: T-FOUND-012 (image size), T-FOUND-013 (CI has never run) and T-FOUND-018 (Dart client, Flutter not installed). |
 | **2 Identity & access** | **15 of 18 done.** The API is complete per D-002 and D-017. Customer addresses (T-USER-001) and browser sessions (T-AUTH-010) are done. |
 | 9 Applications | **admin-web on the real API:** staff sign-in, mandatory MFA, overview, user lookup with suspend/activate and role management, staff creation, and a public password-reset page (T-WEB-003, T-AUTH-010, staff part of T-WEB-006). Flutter is still blocked by the missing SDK. |
-| 3–8, 10 | Not started. Phase 3 needs D-004 (seed only) and D-022 (onboarding) for some tasks. |
+| 6 Dispatch & delivery | **Ledger engine done** (T-LEDGER-001): balanced, immutable, idempotent postings and reversals, enforced by PostgreSQL. No business postings yet: they need D-011 and D-012. |
+| 3–5, 7, 8, 10 | Not started. Phase 3 needs D-004 (seed only) and D-022 (onboarding) for some tasks. |
 
-Counts are computed from [`TASKS.md`](TASKS.md): 133 tasks in total; 35 done, 4 in review, 5 in progress, 84 blocked and 5 todo.
+Counts are computed from [`TASKS.md`](TASKS.md): 133 tasks in total; 36 done, 4 in review, 5 in progress, 84 blocked and 4 todo.
 
 ## Implemented and verified
 
@@ -27,11 +28,12 @@ Counts are computed from [`TASKS.md`](TASKS.md): 133 tasks in total; 35 done, 4 
 | First-admin bootstrap CLI and secrets generator | Run against the dev DB: created, refused a second run, refused when the password is missing |
 | Rate limiting (Redis, fail-open) | 429 and `Retry-After` integration test |
 | Customer addresses: owner-only CRUD, soft delete, one default under concurrency, limit 20, pin and phone validation, snapshot contract for ordering | `addresses.int-spec.ts` (7 tests) |
+| Ledger engine: accounts, balanced postings, idempotent replay (also under concurrency), single reversal, signed balances, multi-currency. The database rejects unbalanced transactions, appends to committed transactions, forged `created_txid`, currency mismatches, and any update/delete/truncate (runtime role by privilege, every role by trigger). | `posting-rules.spec.ts` (14 unit tests); `ledger.int-spec.ts` (17 tests, including raw-SQL bypass attempts) |
 | admin-web staff management: create staff (permission-gated), grant/revoke roles, password reset with emailed code; `/me` returns server-computed permissions | Playwright journey 2: create OPS_ADMIN → code via the real worker → set password → MFA → least privilege; 3 runs green |
 | admin-web BFF: sealed HttpOnly SameSite=Strict session cookie, CSRF middleware, server-side token refresh with de-duplication; no tokens or secrets in the browser bundle | 6 Vitest unit tests; Playwright journey (real API and test DB) passed 3 times in a row; build output checked |
 | OpenAPI lint plus typed TypeScript client (`@dp/api-client`) | `pnpm openapi:lint` valid; client builds and contract check compiles |
 
-**Tests (2026-11-25):** API unit 30/30, e2e 13/13, integration 43/43; admin-web unit 6/6 and Playwright 2/2 (3 consecutive runs), all against real PostgreSQL and Redis.
+**Tests (2026-11-25, session 7):** API unit 44/44, e2e 13/13, integration 60/60; admin-web unit 6/6 and Playwright 2/2, all against real PostgreSQL and Redis.
 
 ## Issues found this session
 
@@ -52,6 +54,13 @@ Counts are computed from [`TASKS.md`](TASKS.md): 133 tasks in total; 35 done, 4 
 | `openapi-typescript` 7.13 declares a peer of TypeScript ^5 | Possible risk | Client generation could break on a TS upgrade | Verified working on TS 6; tracked in ADR-0002 | No |
 | Refresh-token reuse detection logs out a mobile client that retries after a lost response | Product trade-off | Occasional forced logout on flaky networks | Accepted; single-flight refresh required in the apps | Optional: you may prefer a short grace window (less strict) |
 
+### Found in session 7
+
+| Issue | Type | Impact | Status | Approval needed? |
+|---|---|---|---|---|
+| Prisma cannot see a `NULLS NOT DISTINCT` unique index; a drift probe showed the next migration would rename or drop the platform-account uniqueness index | Confirmed (tooling) | Platform ledger accounts could later be duplicated silently | Fixed in migration `ledger_guards`: ordinary unique in the schema plus a partial unique index. Drift probe now empty. | No |
+| `created_txid` (the append guard's anchor) was only a column default, so a caller could forge it and append entries to a committed ledger transaction later | Confirmed defect (found in review before release) | Books could become unbalanced without an error | Fixed: trigger always stamps it, and the balance check also runs per entry insert. Both tested. | No |
+
 ## Not done or not verified
 
 - CI has never run, because there is no GitHub remote.
@@ -59,9 +68,8 @@ Counts are computed from [`TASKS.md`](TASKS.md): 133 tasks in total; 35 done, 4 
 - admin-web has no production Node runtime yet: Start needs the Nitro adapter, which its docs point to as a nightly build. It is decided with deployment (T-OPS-003). Development and tests run on the Vite server.
 - admin-web is English-only for now (Arabic/RTL is T-WEB-010). Token-refresh de-duplication is per process, so several BFF instances need sticky sessions or a shared store.
 - Merchant memberships and branch scoping (T-AUTH-006) need Phase 3 merchants.
-- The BFF cookie sessions with CSRF (T-AUTH-010) and the Socket.IO auth consumer (T-RT-001) are not built.
+- The Socket.IO auth consumer (T-RT-001) is not built.
 - No real SMS or email provider (D-019): production OTP is impossible by design until then.
-- Addresses CRUD (T-USER-001) is unblocked but not started.
 
 ## Decisions needed from you
 
@@ -74,7 +82,6 @@ Counts are computed from [`TASKS.md`](TASKS.md): 133 tasks in total; 35 done, 4 
 
 ## Next recommended tasks (no decision needed)
 
-1. T-LEDGER-001 minimal double-entry ledger. The structure is approved and it has no business-rule dependency.
-2. Phase 3 groundwork that does not depend on D-022: the PostGIS extension and geo schema (T-GEO-001 without seed values), and the catalog data model.
-3. T-FOUND-012 image size.
-4. Push to a remote, with your authorization, so CI runs.
+1. Phase 3 groundwork that does not depend on D-022: the PostGIS extension and geo schema (T-GEO-001 without seed values), and the catalog data model.
+2. T-FOUND-012 image size.
+3. Push to a remote, with your authorization, so CI runs.
