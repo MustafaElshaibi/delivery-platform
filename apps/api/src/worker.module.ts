@@ -1,0 +1,19 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule } from './config/config.module.js';
+import { LoggingModule } from './platform/logging/logging.module.js';
+import { WorkerMessagingModule } from './platform/messaging/worker-messaging.module.js';
+import { PlatformModule } from './platform/platform.module.js';
+
+/**
+ * Root module of the background worker process: outbox relay, BullMQ consumers, scheduled jobs.
+ * Exposes no public HTTP interface (plan §7 "API and Worker organisation").
+ */
+@Module({
+  imports: [
+    ConfigModule,
+    LoggingModule.forService('worker'),
+    PlatformModule,
+    WorkerMessagingModule,
+  ],
+})
+export class WorkerModule {}

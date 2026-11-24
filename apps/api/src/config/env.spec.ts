@@ -1,0 +1,71 @@
+import { ConfigValidationError, parseEnv } from './env.js';
+
+const valid = {
+  NODE_ENV: 'development',
+  DATABASE_URL: 'postgresql://u:p@localhost:5432/db',
+  REDIS_URL: 'redis://:p@localhost:6379/0',
+};
+
+describe('parseEnv', () => {
+  it('applies defaults and coerces types', () => {
+    const env = parseEnv({
+      ...valid,
+      APP_PORT: '4000',
+      CORS_ORIGINS: 'http://a.test, https://b.test',
+    });
+    expect(env.APP_PORT).toBe(4000);
+    expect(env.LOG_LEVEL).toBe('info');
+    expect(env.SWAGGER_ENABLED).toBe(false);
+    expect(env.CORS_ORIGINS).toEqual(['http://a.test', 'https://b.test']);
+  });
+
+  it('rejects missing and malformed values with readable issues', () => {
+    expect(() => parseEnv({ NODE_ENV: 'development', DATABASE_URL: 'mysql://x' })).toThrow(
+      ConfigValidationError,
+    );
+    try {
+      parseEnv({ NODE_ENV: 'development', DATABASE_URL: 'mysql://x' });
+    } catch (error) {
+      const issues = (error as ConfigValidationError).issues.join('\n');
+      expect(issues).toMatch(/DATABASE_URL/);
+      expect(issues).toMatch(/REDIS_URL/);
+    }
+  });
+
+  it('rejects invalid CORS origins', () => {
+    expect(() => parseEnv({ ...valid, CORS_ORIGINS: 'not-a-url' })).toThrow(ConfigValidationError);
+  });
+
+  it('forbids Swagger in production', () => {
+    expect(() =>
+      parseEnv({
+        ...valid,
+        NODE_ENV: 'production',
+        SWAGGER_ENABLED: 'true',
+        DATABASE_URL: 'postgresql://u:real@db:5432/x',
+      }),
+    ).toThrow(/SWAGGER_ENABLED/);
+  });
+
+  it('forbids placeholder credentials in deployed environments', () => {
+    expect(() =>
+      parseEnv({
+        ...valid,
+        NODE_ENV: 'staging',
+        DATABASE_URL: 'postgresql://u:change-me-local-only@db:5432/x',
+      }),
+    ).toThrow(/placeholder/);
+  });
+
+  it('never echoes secret values in the error message', () => {
+    try {
+      parseEnv({
+        NODE_ENV: 'development',
+        DATABASE_URL: 'mysql://user:SuperSecret@x',
+        REDIS_URL: '',
+      });
+    } catch (error) {
+      expect((error as Error).message).not.toContain('SuperSecret');
+    }
+  });
+});

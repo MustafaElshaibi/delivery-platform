@@ -1,0 +1,102 @@
+import { applyDecorators, type INestApplication, type Type } from '@nestjs/common';
+import {
+  ApiExtraModels,
+  ApiProperty,
+  ApiPropertyOptional,
+  ApiResponse,
+  DocumentBuilder,
+  getSchemaPath,
+  type OpenAPIObject,
+  SwaggerModule,
+} from '@nestjs/swagger';
+
+export class ResponseMetaDto {
+  @ApiProperty({ type: String, nullable: true, format: 'uuid' })
+  requestId!: string | null;
+}
+
+export class ErrorDetailDto {
+  @ApiPropertyOptional({ example: 'items[0].quantity' })
+  field?: string;
+
+  @ApiProperty({ example: 'quantity must not be less than 1' })
+  issue!: string;
+}
+
+export class ErrorBodyDto {
+  @ApiProperty({ example: 'VALIDATION_FAILED', description: 'Stable machine-readable code' })
+  code!: string;
+
+  @ApiProperty({ example: 'Request validation failed.' })
+  message!: string;
+
+  @ApiProperty({ type: [ErrorDetailDto] })
+  details!: ErrorDetailDto[];
+}
+
+export class ErrorEnvelopeDto {
+  @ApiProperty({ enum: [false] })
+  success!: false;
+
+  @ApiProperty({ type: ErrorBodyDto })
+  error!: ErrorBodyDto;
+
+  @ApiProperty({ type: ResponseMetaDto })
+  meta!: ResponseMetaDto;
+}
+
+/**
+ * Documents a success response wrapped in the standard envelope so generated clients
+ * (TypeScript and Dart) see the real wire shape `{ success, data, meta }`.
+ */
+export function ApiEnvelopedResponse<T extends Type<unknown>>(
+  model: T,
+  options: { status?: number; description?: string; isArray?: boolean } = {},
+) {
+  const data = options.isArray
+    ? { type: 'array', items: { $ref: getSchemaPath(model) } }
+    : { $ref: getSchemaPath(model) };
+  return applyDecorators(
+    ApiExtraModels(model, ResponseMetaDto),
+    ApiResponse({
+      status: options.status ?? 200,
+      description: options.description ?? 'Success',
+      schema: {
+        type: 'object',
+        required: ['success', 'data', 'meta'],
+        properties: {
+          success: { type: 'boolean', enum: [true] },
+          data,
+          meta: { $ref: getSchemaPath(ResponseMetaDto) },
+        },
+      },
+    }),
+  );
+}
+
+/** Documents error responses using the standard error envelope. */
+export function ApiErrorResponses(...statuses: number[]) {
+  return applyDecorators(
+    ApiExtraModels(ErrorEnvelopeDto),
+    ...statuses.map((status) =>
+      ApiResponse({ status, description: 'Error', type: ErrorEnvelopeDto }),
+    ),
+  );
+}
+
+export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
+  const config = new DocumentBuilder()
+    .setTitle('Delivery Platform API')
+    .setDescription(
+      'REST API for the multi-service delivery platform. All responses use the standard ' +
+        'success/error envelope. See docs/api-contracts.md.',
+    )
+    .setVersion('v1')
+    .addBearerAuth()
+    .build();
+  return SwaggerModule.createDocument(app, config, {
+    extraModels: [ErrorEnvelopeDto, ResponseMetaDto],
+    operationIdFactory: (controllerKey, methodKey) =>
+      `${controllerKey.replace(/Controller$/, '')}_${methodKey}`,
+  });
+}
