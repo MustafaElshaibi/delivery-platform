@@ -1,0 +1,132 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import {
+  IsBoolean,
+  IsNotEmptyObject,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Length,
+  Max,
+  MaxLength,
+  Min,
+  ValidateIf,
+  ValidateNested,
+} from 'class-validator';
+
+/** Coordinates are always `{ lat, lng }` objects in the API (docs/api-contracts.md). */
+export class LocationDto {
+  @ApiProperty({ example: 15.3694, minimum: -90, maximum: 90 })
+  @IsNumber({ allowNaN: false, allowInfinity: false })
+  @Min(-90)
+  @Max(90)
+  lat!: number;
+
+  @ApiProperty({ example: 44.191, minimum: -180, maximum: 180 })
+  @IsNumber({ allowNaN: false, allowInfinity: false })
+  @Min(-180)
+  @Max(180)
+  lng!: number;
+}
+
+export class CreateAddressDto {
+  @ApiProperty({ example: 'Home', maxLength: 40 })
+  @IsString()
+  @Length(1, 40)
+  label!: string;
+
+  @ApiProperty({
+    example: 'Hadda Street, building next to Al-Saeed pharmacy, 3rd floor',
+    description: 'Street, building, district and a nearby landmark',
+    minLength: 5,
+    maxLength: 500,
+  })
+  @IsString()
+  @Length(5, 500)
+  details!: string;
+
+  @ApiPropertyOptional({ maxLength: 300, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  courierNotes?: string | null;
+
+  @ApiPropertyOptional({ maxLength: 80, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  contactName?: string | null;
+
+  @ApiPropertyOptional({
+    example: '+967771234567',
+    nullable: true,
+    description: 'Phone to call on arrival; omitted → the account phone',
+  })
+  @IsOptional()
+  @IsString()
+  @Length(5, 32)
+  contactPhone?: string | null;
+
+  @ApiProperty({ type: LocationDto })
+  @IsNotEmptyObject()
+  @ValidateNested()
+  @Type(() => LocationDto)
+  location!: LocationDto;
+
+  @ApiPropertyOptional({ description: 'Make this the default address (the first one always is)' })
+  @IsOptional()
+  @IsBoolean()
+  makeDefault?: boolean;
+}
+
+/** PATCH: omitted fields are unchanged; `null` clears an optional field. */
+export class UpdateAddressDto {
+  @ApiPropertyOptional({ maxLength: 40 })
+  @IsOptional()
+  @IsString()
+  @Length(1, 40)
+  label?: string;
+
+  @ApiPropertyOptional({ minLength: 5, maxLength: 500 })
+  @IsOptional()
+  @IsString()
+  @Length(5, 500)
+  details?: string;
+
+  @ApiPropertyOptional({ maxLength: 300, nullable: true })
+  @ValidateIf((_, v) => v !== null && v !== undefined)
+  @IsString()
+  @MaxLength(300)
+  courierNotes?: string | null;
+
+  @ApiPropertyOptional({ maxLength: 80, nullable: true })
+  @ValidateIf((_, v) => v !== null && v !== undefined)
+  @IsString()
+  @MaxLength(80)
+  contactName?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @ValidateIf((_, v) => v !== null && v !== undefined)
+  @IsString()
+  @Length(5, 32)
+  contactPhone?: string | null;
+
+  @ApiPropertyOptional({ type: LocationDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => LocationDto)
+  location?: LocationDto;
+}
+
+export class AddressDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() label!: string;
+  @ApiProperty() details!: string;
+  @ApiProperty({ type: String, nullable: true }) courierNotes!: string | null;
+  @ApiProperty({ type: String, nullable: true }) contactName!: string | null;
+  @ApiProperty({ type: String, nullable: true }) contactPhone!: string | null;
+  @ApiProperty({ type: LocationDto }) location!: LocationDto;
+  @ApiProperty() isDefault!: boolean;
+  @ApiProperty() createdAt!: Date;
+  @ApiProperty() updatedAt!: Date;
+}

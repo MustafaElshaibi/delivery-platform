@@ -24,6 +24,10 @@ export const REDACT_PATHS = [
   '*.secret',
   '*.cardNumber',
   '*.cvv',
+  // Full addresses are personal data (plan §20.3): never in logs.
+  '*.details',
+  '*.courierNotes',
+  '*.contactPhone',
 ];
 
 /**

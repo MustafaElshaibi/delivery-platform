@@ -16,6 +16,7 @@ const randomEmail = (prefix: string) => `${prefix}-${randomInt(0, 1e9)}@example.
 
 /** Removes identity rows from previous runs (runtime role has DELETE; audit rows stay). */
 async function clearIdentityData(prisma: PrismaService): Promise<void> {
+  await prisma.address.deleteMany();
   await prisma.mfaRecoveryCode.deleteMany();
   await prisma.verificationChallenge.deleteMany();
   await prisma.refreshToken.deleteMany();

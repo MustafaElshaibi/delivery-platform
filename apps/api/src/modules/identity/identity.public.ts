@@ -1,0 +1,8 @@
+/**
+ * Public contract of the identity module (AGENTS.md §2: other modules use this file, never the
+ * module's internals or tables).
+ */
+export type { Principal, RequestContext } from './application/principal.js';
+export { normalizePhone, maskPhone } from './domain/identifiers.js';
+export { Permission, type PermissionValue } from './domain/permissions.js';
+export { CurrentPrincipal, ReqContext, RequirePermissions } from './presentation/auth.guards.js';

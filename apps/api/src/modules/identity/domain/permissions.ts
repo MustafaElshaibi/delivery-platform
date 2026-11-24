@@ -11,9 +11,14 @@ export const Permission = {
   /** Grant/revoke platform staff roles. SUPER_ADMIN only. */
   ROLES_PLATFORM_MANAGE: 'roles.platform.manage',
   AUDIT_READ: 'audit.read',
+  /** Manage one's OWN delivery addresses (customer accounts). */
+  ADDRESSES_OWN: 'addresses.own',
 } as const;
 
 export type PermissionValue = (typeof Permission)[keyof typeof Permission];
+
+/** Self-service capabilities of end-user accounts; not administrative, so not implied by SUPER_ADMIN. */
+const ACCOUNT_PERMISSIONS: readonly PermissionValue[] = [Permission.ADDRESSES_OWN];
 
 export const PLATFORM_ROLES = ['SUPER_ADMIN', 'OPS_ADMIN', 'FINANCE', 'SUPPORT'] as const;
 export const ACCOUNT_ROLES = ['CUSTOMER', 'COURIER'] as const;
@@ -22,7 +27,7 @@ export type AccountRole = (typeof ACCOUNT_ROLES)[number];
 export type Role = PlatformRole | AccountRole;
 
 const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
-  SUPER_ADMIN: Object.values(Permission),
+  SUPER_ADMIN: Object.values(Permission).filter((p) => !ACCOUNT_PERMISSIONS.includes(p)),
   OPS_ADMIN: [
     Permission.USERS_READ,
     Permission.USERS_SUSPEND,
@@ -31,7 +36,7 @@ const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
   ],
   FINANCE: [Permission.USERS_READ, Permission.AUDIT_READ],
   SUPPORT: [Permission.USERS_READ],
-  CUSTOMER: [],
+  CUSTOMER: [Permission.ADDRESSES_OWN],
   COURIER: [],
 };
 

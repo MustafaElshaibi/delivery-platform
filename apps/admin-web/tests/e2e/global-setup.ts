@@ -23,6 +23,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     throw new Error('The test database is in use by another test run.');
   }
   for (const table of [
+    'addresses',
     'mfa_recovery_codes',
     'verification_challenges',
     'refresh_tokens',

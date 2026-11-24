@@ -187,6 +187,7 @@ model User {
   roles         UserRoleGrant[]
   sessions      UserSession[]
   challenges    VerificationChallenge[]
+  addresses     Address[]
   recoveryCodes MfaRecoveryCode[]
 
   @@map("users")
@@ -271,4 +272,32 @@ model MfaRecoveryCode {
 
   @@index([userId])
   @@map("mfa_recovery_codes")
+}
+
+// ─── Customers: delivery addresses (module: customers; T-USER-001) ──────────
+
+/// Owner: customers. Soft-deleted only (orders keep their own address snapshot, TR-A11).
+/// Yemen addressing is informal (TR-B04): a map pin plus a free-text description is the address.
+/// PostGIS point + service-area checks are added by T-GEO-001.
+model Address {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  label        String
+  /// Building, street, district and nearby landmark, as the customer describes it.
+  details      String
+  /// Instructions for the courier (gate colour, floor, call on arrival, …).
+  courierNotes String?   @map("courier_notes")
+  contactName  String?   @map("contact_name")
+  /// E.164. Null = use the account phone at order time.
+  contactPhone String?   @map("contact_phone")
+  latitude     Float
+  longitude    Float
+  isDefault    Boolean   @default(false) @map("is_default")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(3)
+  user         User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@map("addresses")
 }
