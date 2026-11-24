@@ -6,13 +6,13 @@ A task is `DONE` only when its acceptance criteria are verified; evidence must n
 
 ## Progress summary
 
-_Last updated: 2026-11-25 (session 4). Counts are computed from the rows below. Implemented: platform foundation, identity & access API, first admin-web slice; Phases 3–8 not started._
+_Last updated: 2026-11-25 (session 5). Counts are computed from the rows below. Implemented: platform foundation, identity & access API, customer addresses, first admin-web slice; Phases 3–8 not started._
 
 | Phase | Total | Done | In review | In progress | Blocked | Todo |
 |---|---|---|---|---|---|---|
 | P0 Requirements & contracts | 11 | 3 | 2 | 1 | 2 | 3 |
 | P1 Foundation | 20 | 17 | 2 | 0 | 1 | 0 |
-| P2 Identity & access | 18 | 14 | 0 | 1 | 2 | 1 |
+| P2 Identity & access | 18 | 15 | 0 | 1 | 2 | 0 |
 | P3 Merchants & catalog | 10 | 0 | 0 | 0 | 10 | 0 |
 | P4 Cart, pricing, orders | 12 | 0 | 0 | 0 | 12 | 0 |
 | P5 Merchant ops | 7 | 0 | 0 | 1 | 6 | 0 |
@@ -21,7 +21,7 @@ _Last updated: 2026-11-25 (session 4). Counts are computed from the rows below. 
 | P8 Payments & settlements | 10 | 0 | 0 | 0 | 10 | 0 |
 | P9 Applications | 17 | 0 | 0 | 1 | 15 | 1 |
 | P10 Perf, security, pilot | 10 | 0 | 0 | 0 | 10 | 0 |
-| **Total** | **133** | **34** | **4** | **4** | **85** | **6** |
+| **Total** | **133** | **35** | **4** | **4** | **85** | **5** |
 
 `BLOCKED` in P2–P10 means "waiting on an upstream phase and/or an open decision"; the specific blocker is listed per task.
 
@@ -227,7 +227,7 @@ _Last updated: 2026-11-25 (session 4). Counts are computed from the rows below. 
 | T-AUTH-008 | `/me` profile and sessions endpoints | §11.3 | P1 | 002 | DONE | GET/PATCH /me, GET /me/sessions, DELETE /me/sessions/:id (own only → others 404) |
 | T-AUTH-009 | Admin user management (suspend, roles) | §5.1 | P1 | 004, 007 | DONE | POST /admin/staff, GET /admin/users/:id (view audited), suspend/activate, grant/revoke roles; self-change and last-SUPER_ADMIN rules |
 | T-AUTH-010 | Web BFF session + socket ticket | §18.4, TR-A20 | P0 | 002 | DONE | admin-web BFF: AES-256-GCM sealed HttpOnly SameSite=Strict (__Host-, Secure in prod) session cookie, Start CSRF middleware on non-GET, single-flight refresh; Playwright: cookie flags, not readable by JS, cross-site POST → 403. Socket ticket moved to T-RT-001 |
-| T-USER-001 | Addresses CRUD | §5.1 | P0 | 001 | TODO | Owner-only; soft delete; coordinates validated (unblocked: identity done; no D-004 dependency for CRUD) |
+| T-USER-001 | Addresses CRUD | §5.1 | P0 | 001 | DONE | customers module: GET/POST/PATCH/DELETE /me/addresses, POST /:id/default; owner-only (others → 404); soft delete; one default (partial unique index + advisory lock); limit 20 under concurrency; pin validation (range, not 0,0); E.164 contact phone; AddressQueries.snapshotFor for ordering (TR-A11). addresses.int-spec: 7 tests |
 | T-SEC-001 | Authorization test suite | §21.2 #6-7 | P0 | 004–006 | IN_PROGRESS | Identity routes covered (cross-role, escalation, suspension) + admin-web BFF (session only via sealed cookie, CSRF). Cross-customer/cross-merchant resource tests follow each resource module |
 | T-AUTH-011 | Password reset and change | §20.1, D-002 | P0 | 002, 003 | DONE | Reset: no enumeration, OTP, all sessions revoked, lockout cleared; change: current password, other sessions revoked (int-spec) |
 | T-AUTH-012 | Phone/email verification and change | D-002 | P0 | 003 | DONE | Change needs password + code to NEW identifier; other sessions revoked; uniqueness race → 409 |

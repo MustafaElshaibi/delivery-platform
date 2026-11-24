@@ -4,6 +4,19 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-11-25, session 5)
+
+- **Customer addresses (T-USER-001), new `customers` module:**
+  - endpoints `GET/POST /me/addresses`, `GET/PATCH/DELETE /me/addresses/:id` and `POST /me/addresses/:id/default`;
+  - owner-only access (another customer's address returns 404);
+  - soft delete, and a single default address enforced by the database;
+  - a limit of 20 addresses per customer;
+  - map-pin and phone validation;
+  - `AddressQueries.snapshotFor`, the contract ordering will use to copy an address into an order.
+- **`identity.public.ts`:** the identity module's public contract for other modules.
+- **New permission `addresses.own`:** granted to customers; account-level permissions are no longer implied by SUPER_ADMIN.
+- **Logging:** address details, courier notes and contact phones are redacted from logs.
+
 ### Added (2026-11-25, session 4)
 
 - **`apps/admin-web`:** the platform administration console, built with TanStack Start, Query, Form and Zod, and Tailwind 4.

@@ -25,6 +25,14 @@
 | `idempotency_records` | platform/idempotency | UNIQUE `(scope, operation, key)`; key length 8–128; `COMPLETED ⇒ response_status IS NOT NULL` |
 | `audit_logs` | platform/audit | Append-only: a trigger rejects UPDATE, DELETE and TRUNCATE. DELETE is allowed only when the transaction sets `app.audit_retention_purge='on'`, which the retention job does. |
 
+## Implemented: customer addresses (migration `customer_addresses`)
+
+| Table | Owner | Key constraints |
+|---|---|---|
+| `addresses` | customers | FK `user_id → users` (RESTRICT). CHECKs: latitude and longitude ranges, label 1–40 and details 5–500 characters, `contact_phone` in E.164, and a deleted address is never the default. Partial UNIQUE `(user_id) WHERE is_default AND deleted_at IS NULL`. Partial index for live addresses. Soft delete only; orders keep their own snapshot. |
+
+Coordinates are stored as validated `latitude`/`longitude` (double precision, rounded to 6 decimals). T-GEO-001 adds a generated PostGIS `geography(Point,4326)` column with a GiST index for service-area checks.
+
 ## Planned ERD (core MVP flow)
 
 ```mermaid

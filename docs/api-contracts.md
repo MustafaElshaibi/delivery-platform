@@ -75,7 +75,10 @@ Legend: **Auth** column values are `public`, `C` (customer), `M` (merchant membe
 | GET | `/admin/users/:userId` | `users.read` | Access is audited |
 | POST | `/admin/users/:userId/suspend`, `/activate` | `users.suspend` | Suspension revokes all sessions |
 | POST / DELETE | `/admin/users/:userId/roles[/:role]` | depends on the role | Escalation rules in ADR-0006 |
-| – | `/me/addresses`, `/me/devices`, `/realtime/ticket` | – | **[Planned]** T-USER-001, T-NOTIFY-003, T-AUTH-010 |
+| GET / POST | `/me/addresses` | `addresses.own` (customers) | **[Implemented]** List (default first) and create. Body: `{label, details, courierNotes?, contactName?, contactPhone?, location:{lat,lng}, makeDefault?}`. The first address becomes the default. 422 `ADDRESS_LIMIT_REACHED` (20), 400 `INVALID_LOCATION` (out of range or 0,0) / `INVALID_PHONE`. |
+| GET / PATCH / DELETE | `/me/addresses/:addressId` | `addresses.own` | **[Implemented]** PATCH: omitted fields are unchanged and `null` clears optional fields. DELETE is a soft delete. Another customer's address gives 404 `ADDRESS_NOT_FOUND`. |
+| POST | `/me/addresses/:addressId/default` | `addresses.own` | **[Implemented]** Exactly one default per customer |
+| – | `/me/devices`, `/realtime/ticket` | – | **[Planned]** T-NOTIFY-003, T-RT-001 |
 
 While a session's MFA state is `PENDING_VERIFICATION` or `ENROLLMENT_REQUIRED`, every non-public route returns 403 `MFA_REQUIRED`. The exceptions are the routes marked "MFA may be pending".
 
