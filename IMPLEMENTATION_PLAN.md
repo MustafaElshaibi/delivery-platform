@@ -1,0 +1,231 @@
+# Implementation Plan
+
+This document turns [`delivery_platform_final_technical_plan.md`](delivery_platform_final_technical_plan.md) ("the plan") into a dependency-aware roadmap. The phases follow plan §24. Task IDs refer to [`TASKS.md`](TASKS.md), the authoritative tracker. Decisions marked `D-xxx` are open items in [`docs/open-decisions.md`](docs/open-decisions.md). Work that depends on them waits until they are approved.
+
+## Guiding approach
+
+- **Vertical slices.** Each feature goes from the database through the API and contract to a UI before the next one starts (plan §24 Phase 9 principle). The first full slice follows the plan's closing directive: customer creates order, store accepts, courier is assigned, delivery is completed.
+- **Decision-neutral work first.** When a decision blocks a phase, independent foundation work continues.
+- **A phase is complete only when** its acceptance criteria are verified by tests or operational evidence. Writing documentation does not count as completing a feature.
+
+## Phase dependency graph
+
+```mermaid
+flowchart LR
+  P0[P0 Requirements & contracts] --> P1[P1 Foundation<br/>+ Outbox/BullMQ core D-001]
+  P1 --> P2[P2 Identity & access]
+  P2 --> P3[P3 Merchants, stores, catalog]
+  P3 --> P4[P4 Cart, pricing, orders]
+  P4 --> P5[P5 Merchant ops]
+  P5 --> P6[P6 Dispatch & delivery]
+  P1 --> P7[P7 Notification channels]
+  P4 --> P8[P8 Payments & settlements]
+  P6 --> P8
+  P2 -.slices.-> P9[P9 Apps: web + Flutter]
+  P5 -.slices.-> P9
+  P6 -.slices.-> P9
+  P8 --> P10[P10 Perf, security, pilot]
+  P9 --> P10
+```
+
+### Changes to the original sequence (proposed in D-001, TR-A01)
+
+| Change | Reason |
+|---|---|
+| Outbox table, relay, BullMQ connection, and job conventions move from Phase 7 to Phase 1 | Phase 4 writes outbox records (§10.6). Phase 5 needs live events. Phase 6 needs delayed offer-expiry jobs. |
+| Socket.IO gateway core moves into Phase 5 | Phase 5's acceptance criteria require live merchant updates |
+| The Money value object and allocation helpers are built at the start of Phase 4 | Order snapshots must store final monetary fields |
+| Order snapshot fields for settlement inputs (commission rule, fee owner) are added in Phase 4 | Historical orders must remain settleable (TR-A14) |
+| UI slices start in Phase 5 (merchant web) and Phase 6 (courier app) instead of all waiting for Phase 9 | Follows the plan's vertical-slice principle |
+
+---
+
+## Phase 0: Requirements and contracts (P0)
+
+- **Objectives:** Remove contradictions, settle the state machines, ownership, and money rules, and select the identity approach.
+- **Requirements:** Plan §24 Phase 0 and §26.
+- **Dependencies:** None.
+- **Tasks:**
+  - T-REQ-001 to T-REQ-008
+  - T-INT-001 to T-INT-003, which are provider research and need commercial outreach by the owner
+- **DB / API / UI:** Documentation only. Covers the ERD draft, the API index, and the event catalog.
+- **Security:** Threat model draft in `docs/security.md`.
+- **Tests:** None.
+- **Acceptance:** No conflicting rules remain in the order, payment, or resource-ownership lifecycles. Every D-001 to D-015 decision is `APPROVED` or explicitly deferred.
+- **Definition of Done:** Review published, decisions recorded, owner approvals logged in `open-decisions.md`.
+- **Blockers:** Owner decisions D-002 through D-015.
+
+## Phase 1: Repository and infrastructure foundation (P0)
+
+- **Objectives:** A new developer can clone the repo, follow the README, and run the API, worker, database, and tests.
+- **Dependencies:** None (decision-neutral).
+- **Tasks:** T-FOUND-001 to T-FOUND-020.
+- **DB changes:**
+  - Extensions `postgis`, `pgcrypto`, `citext`
+  - Tables `outbox_messages`, `idempotency_records`, `audit_logs`, `processed_messages`
+  - No business tables, because those depend on the auth and state-machine decisions
+- **API:**
+  - `/api/v1` prefix
+  - `GET /health/live` and `GET /health/ready`
+  - Standard envelopes and error codes
+  - OpenAPI export
+  - Swagger UI outside production
+- **Infra:**
+  - Docker Compose: PostGIS, Redis with AOF and password, MinIO, Mailpit, all bound to 127.0.0.1
+  - Separate test database
+  - Multi-stage non-root Dockerfile
+  - GitHub Actions CI
+- **Security:**
+  - Environment validation that fails fast on startup
+  - Secrets only in `.env`, which is git-ignored
+  - Helmet security headers, a CORS allow-list, and a body size limit
+  - Pino redaction of authorization headers, cookies, and token/password fields
+- **Tests:**
+  - Unit: error mapping and config validation
+  - E2E with Supertest: health, 404 envelope, validation envelope, request-ID propagation
+  - Integration against real PostgreSQL: outbox write and claim with `SKIP LOCKED`, and relay idempotency
+- **Acceptance:** `pnpm install`, `pnpm infra:up`, `pnpm db:migrate`, `pnpm test`, `pnpm build`, and `pnpm dev` all work on a clean machine. CI is green.
+- **Definition of Done:** All of the above, plus the README and runbook for local development.
+
+## Phase 2: Identity and access (P0)
+
+- **Objectives:** Login, logout, refresh, session revocation, RBAC, ownership checks, and an audit trail.
+- **Dependencies:** D-002 and D-017.
+- **Tasks:** T-AUTH-001 to T-AUTH-010, T-USER-001, T-SEC-001.
+- **DB changes:** `users`, `user_sessions`, `otp_challenges`, `roles`, `user_roles`, `merchant_members`, `addresses`.
+- **API:**
+  - `/auth/*` (register, login, refresh, logout, otp)
+  - `/me`, `/me/sessions`, `/me/addresses`
+  - Admin user management
+- **Web:** The TanStack Start BFF session (HttpOnly cookie) and a socket-ticket endpoint.
+- **Mobile:** Secure token storage and a refresh interceptor that avoids refresh loops.
+- **Security:**
+  - Argon2id password hashing
+  - Refresh-token rotation with reuse detection
+  - Login and OTP rate limiting that does not reveal whether an account exists
+  - Suspension revokes access immediately (TR-A03)
+- **Tests:**
+  - Role-boundary and cross-tenant tests (plan §21.2 #6–7)
+  - Refresh reuse invalidates the whole session family
+  - Suspended users are rejected within the cache TTL
+- **Acceptance:** Plan §24 Phase 2: tests prove users cannot cross role or resource boundaries.
+
+## Phase 3: Merchants, stores, and catalog (P0)
+
+- **Dependencies:** Phase 2, D-004, D-010, D-014, D-022.
+- **Tasks:** T-GEO-001, T-MERCHANT-001 to T-MERCHANT-003, T-CATALOG-001 to T-CATALOG-004, T-INVENTORY-001 and T-INVENTORY-002.
+- **DB changes:**
+  - Geography: `cities`, `service_areas` (geography polygons)
+  - Merchants and stores: `merchants`, `stores` (geography point), `store_hours`, `store_closures`
+  - Catalog: `categories`, `products`, `product_variants`, `product_option_groups`, `product_options`, `product_images`
+  - Inventory: `inventory_items`, `inventory_movements`, `inventory_reservations`
+  - Hand-written SQL for GiST indexes and CHECK constraints
+- **API:**
+  - Admin merchants and stores CRUD
+  - Merchant catalog CRUD
+  - Public `GET /stores` (filtered by service area containing the address point), `/stores/:id`, `/stores/:id/products`, `/products/:id`
+  - Presigned upload URLs for images
+- **UI slice:** Merchant-web catalog screens (T-WEB-004) once T-WEB-001 exists.
+- **Tests:**
+  - Store visibility by service area and open hours, including overnight hours and the Asia/Aden timezone
+  - A merchant cannot edit another merchant's product
+  - Concurrent reservation of the last unit: exactly one succeeds
+- **Acceptance:** Plan §24 Phase 3.
+
+## Phase 4: Cart, pricing, and orders (P0)
+
+- **Dependencies:** Phase 3, D-003, D-005, D-007, D-011, D-016, D-021.
+- **Tasks:** T-PRICING-001 to T-PRICING-003, T-CART-001, T-ORDER-001 to T-ORDER-006, T-SEC-002.
+- **DB changes:**
+  - `carts`, `cart_items`, `price_quotes`
+  - `orders`, which includes the address snapshot and settlement-input snapshot
+  - `order_items`, `order_item_options`, `order_status_history`
+  - Partial unique indexes and an immutability trigger on history
+- **API:**
+  - `/cart`
+  - `/checkout/quote`
+  - `POST /orders` with `Idempotency-Key`
+  - `/orders`, `/orders/:id`, `/orders/:id/cancel`, `/orders/:id/status-history`
+- **Events (outbox):** `order.created`, `order.status_changed`, `order.cancelled`.
+- **Tests:**
+  - Unit: the state machine
+  - Duplicate `Idempotency-Key`, including the same key sent with a different body
+  - Concurrent checkout of the last unit
+  - Server recomputes totals and ignores client totals
+  - Snapshot is unaffected by later catalog edits
+- **Acceptance:** Plan §24 Phase 4: a test cash order can be created, orders are never duplicated, and inventory stays consistent under concurrency.
+
+## Phase 5: Merchant operations (P0)
+
+- **Dependencies:** Phase 4, D-006, D-015.
+- **Tasks:** T-ORDER-007 and T-ORDER-008, T-RT-001 and T-RT-002, T-WEB-001 to T-WEB-003.
+- **API:**
+  - `/merchant/orders` and the accept, reject, start-preparing, and ready actions
+  - Admin order monitor
+- **Realtime:** Socket.IO gateway, handshake auth, server-assigned rooms, outbox-driven emits.
+- **UI slice:** Merchant-web live order board and admin-web order monitor, both connected to the real API.
+- **Tests:**
+  - Invalid transitions return `409 ORDER_STATE_CONFLICT`
+  - Staff from another store are rejected
+  - Room authorization
+  - The client resyncs over REST after reconnecting
+- **Acceptance:** A complete flow from customer order creation to ready-for-pickup.
+
+## Phase 6: Dispatch and delivery (P0/P1)
+
+- **Dependencies:** Phase 5, D-008, D-009, D-012, D-014, D-023.
+- **Tasks:** T-DELIVERY-001 to T-DELIVERY-008, T-SEC-003. Courier app slices: T-MOBILE-005 and T-MOBILE-006.
+- **DB changes:**
+  - `courier_profiles`, `courier_store_memberships`
+  - `deliveries`, `delivery_offers`, `delivery_status_history`
+  - `courier_locations` (latest) and `location_pings` (retained per D-023)
+  - `proof_of_delivery`
+- **API:** The courier endpoints in plan §11.3, plus reject, en-route, cash-collected, and active-delivery; admin manual dispatch.
+- **Jobs:** Offer expiry (delayed job plus a database sweeper), escalation to the admin queue.
+- **Tests:**
+  - Concurrent accepts: exactly one wins
+  - An expired offer is rejected
+  - Reassignment preserves offer history
+  - Courier actions check the expected current state
+- **Acceptance:** An order can be completed through delivery, with correct order, delivery, and courier records.
+
+## Phase 7: Notification channels (P1)
+
+The core outbox and BullMQ work was moved to Phase 1 under D-001.
+
+- **Dependencies:** Phase 1 and D-019. Can run in parallel with Phases 3–6 after Phase 2.
+- **Tasks:** T-NOTIFY-001 to T-NOTIFY-006.
+- **DB changes:** `notifications`, `notification_deliveries`, `device_tokens`, `notification_templates`.
+- **Tests:**
+  - A push provider failure leaves the order intact and the job retries
+  - Restarting the worker resumes processing with no duplicate sends
+- **Acceptance:** Plan §24 Phase 7.
+
+## Phase 8: Payments and settlements (P1)
+
+- **Dependencies:** Phases 4 and 6, D-011, D-012, D-013, D-018.
+- **Tasks:** T-PAYMENT-001 to T-PAYMENT-005, T-SETTLEMENT-001 to T-SETTLEMENT-005.
+- **DB changes:**
+  - `payments`, `payment_events` (unique on provider event ID), `refunds`
+  - `ledger_accounts`, `ledger_transactions`, `ledger_entries` (balanced, immutable)
+  - `cash_collections`, `settlements`, `settlement_items`
+- **Tests:**
+  - Duplicate and out-of-order webhooks
+  - Success arriving after expiry triggers an automatic refund
+  - Partial refunds post ledger reversals
+  - The ledger balances for every transaction
+  - Cash shortages require a reason and an approver
+- **Acceptance:** Plan §24 Phase 8. Online payment stays sandbox-only until D-018 is resolved.
+
+## Phase 9: Applications (runs alongside the backend phases)
+
+- **Web:** T-WEB-001 to T-WEB-009.
+- **Flutter:** T-MOBILE-001 to T-MOBILE-007.
+- **Other:** T-SUPPORT-001, T-REVIEW-001, T-E2E-001.
+- **Blocker:** The Flutter SDK is not installed on the development machine, so T-MOBILE-001 is `BLOCKED`.
+- **Rule:** No screen counts as done until it uses the generated client against the real API.
+
+## Phase 10: Performance, security, and pilot (P0 before production)
+
+- **Tasks:** T-OPS-001 to T-OPS-009, T-SEC-004.
+- **Acceptance:** Every item on the plan §25 checklist has evidence (mapped in [`docs/requirements-traceability.md`](docs/requirements-traceability.md)).

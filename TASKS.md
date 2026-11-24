@@ -1,0 +1,345 @@
+# TASKS — Authoritative Task Tracker
+
+Format: each task lists **§** (plan section), **Phase**, **Pri**, **Deps**, **Status**, then Description / Requirements / Acceptance / Evidence / Blockers.
+Statuses: `TODO` · `IN_PROGRESS` · `BLOCKED` · `IN_REVIEW` · `DONE` · `DEFERRED`.
+A task is `DONE` only when its acceptance criteria are verified; evidence must name the command/test that proved it. Documentation tasks never count toward feature completion.
+
+## Progress summary
+
+_Last updated: 2026-11-24 (end of session 1). Feature completion: 0 business features; Phase 1 foundation 14/20 done._
+
+| Phase | Total | Done | In review | In progress | Blocked | Todo |
+|---|---|---|---|---|---|---|
+| P0 Requirements & contracts | 11 | 1 | 3 | 1 | 3 | 3 |
+| P1 Foundation | 20 | 14 | 3 | 0 | 1 | 2 |
+| P2 Identity & access | 12 | 0 | 0 | 0 | 12 | 0 |
+| P3 Merchants & catalog | 10 | 0 | 0 | 0 | 10 | 0 |
+| P4 Cart, pricing, orders | 11 | 0 | 0 | 0 | 11 | 0 |
+| P5 Merchant ops | 7 | 0 | 0 | 0 | 7 | 0 |
+| P6 Dispatch & delivery | 9 | 0 | 0 | 0 | 9 | 0 |
+| P7 Notifications | 6 | 0 | 0 | 0 | 6 | 0 |
+| P8 Payments & settlements | 10 | 0 | 0 | 0 | 10 | 0 |
+| P9 Applications | 16 | 0 | 0 | 0 | 16 | 0 |
+| P10 Perf, security, pilot | 10 | 0 | 0 | 0 | 10 | 0 |
+| **Total** | **122** | **15** | **6** | **1** | **95** | **5** |
+
+`BLOCKED` in P2–P10 means "waiting on an upstream phase and/or an open decision"; the specific blocker is listed per task.
+
+---
+
+## Phase 0 — Requirements & contracts
+
+### T-REQ-001 Technical & business review of the plan
+§ all · P0 · Pri P0 · Deps — · **Status: IN_REVIEW**
+- Desc: Review all 28 sections for errors, contradictions, gaps, risks.
+- Acceptance: `docs/technical-review.md` lists findings with ID, section, severity, scenario, recommendation, alternatives, impact, approval flag; owner has read it.
+- Evidence: `docs/technical-review.md` (42 findings). Awaiting owner review.
+
+### T-REQ-002 Decision register and approvals
+§26 · P0 · Pri P0 · Deps T-REQ-001 · **Status: IN_PROGRESS**
+- Desc: Record decisions D-001…D-026 with options and recommendation; collect approvals.
+- Acceptance: each P1-priority decision APPROVED/REJECTED with date.
+- Evidence: `docs/open-decisions.md` created. Blockers: owner input.
+
+### T-REQ-003 Approve order / delivery / payment state machines
+§10 · P0 · Pri P0 · Deps T-REQ-001 · **Status: BLOCKED**
+- Desc: Finalise states/transitions and cancellation matrix.
+- Acceptance: `docs/order-lifecycle.md`, `docs/delivery-lifecycle.md` marked APPROVED.
+- Blockers: D-005, D-006, D-007, D-008, D-009.
+
+### T-REQ-004 ERD and table ownership per module
+§9, §6.4 · P0 · Pri P0 · Deps — · **Status: IN_REVIEW**
+- Acceptance: every planned table has an owning module and key constraints; `docs/database-erd.md`.
+- Evidence: draft written; final shape depends on D-005/D-011/D-013.
+
+### T-REQ-005 Commission, fee and settlement model
+§14, §15.3 · P0 · Pri P0 · Deps — · **Status: BLOCKED**
+- Acceptance: approved D-011, D-012, D-013 reflected in `docs/payments-and-settlements.md` and `docs/pricing-and-inventory.md`.
+- Blockers: owner + accountant input.
+
+### T-REQ-006 Initial API contract index
+§11 · P0 · Pri P0 · Deps T-REQ-001 · **Status: IN_REVIEW**
+- Acceptance: `docs/api-contracts.md` lists every planned endpoint with auth, idempotency and status.
+- Evidence: written; auth endpoints provisional pending D-002.
+
+### T-REQ-007 Identity architecture decision
+§20.1, §26 · P0 · Pri P0 · Deps — · **Status: BLOCKED**
+- Acceptance: D-002 APPROVED; ADR written.
+- Blockers: owner decision D-002.
+
+### T-REQ-008 AI/dev rule files and architecture doc
+§27.1 · P0 · Pri P0 · Deps — · **Status: DONE**
+- Acceptance: `AGENTS.md`, `CLAUDE.md`, `README.md`, `docs/architecture.md` exist and are consistent.
+- Evidence: AGENTS.md, CLAUDE.md (imports AGENTS.md), README.md, docs/architecture.md written; README commands executed in session 1.
+
+### T-INT-001 Payment provider research (Yemen)
+§15.4, §26 · P0→P8 · Pri P1 · Deps D-004 · **Status: TODO**
+- Desc: Contact wallet providers (e.g. ONE Cash, Cash Wallet, Shamil Money, Jaib, Floosak, Kuraimi) for merchant API docs, webhook signing, refunds, settlement reports, fees, account requirements.
+- Acceptance: comparison matrix in `docs/integrations.md` with verified (not marketing) answers.
+- Note: requires commercial outreach by the owner.
+
+### T-INT-002 SMS provider pilot
+§17, §26 · P0→P7 · Pri P1 · Deps — · **Status: TODO**
+- Acceptance: measured delivery rate/latency per operator (Yemen Mobile, Sabafon, YOU) for ≥2 aggregators.
+
+### T-INT-003 Maps provider evaluation in the launch city
+§16.2 · P0→P6 · Pri P2 · Deps D-004 · **Status: TODO**
+- Acceptance: geocoding/routing quality test on 30 real addresses; cost estimate.
+
+---
+
+## Phase 1 — Foundation
+
+### T-FOUND-001 Monorepo skeleton and version pins
+§7, §3.1 · P1 · Pri P0 · Deps — · **Status: DONE**
+- Req: pnpm workspace; `packageManager` pinned; `.node-version`; `.editorconfig`; `.gitattributes` (LF); root scripts.
+- Acceptance: `pnpm install --frozen-lockfile` succeeds on a clean clone.
+- Evidence: `pnpm install --frozen-lockfile` exit 0 (after fixing a pnpm 12 lockfile quirk, see packages/api-spec/README.md); pins: packageManager pnpm@12.4.2, .node-version 24.22.3.
+
+### T-FOUND-002 Shared TypeScript, ESLint, Prettier config
+§3, §27.3 · P1 · Pri P0 · Deps 001 · **Status: DONE**
+- Req: `strict`, `noUncheckedIndexedAccess`; ESLint flat config with `no-explicit-any` as error.
+- Acceptance: `pnpm lint` and `pnpm typecheck` pass.
+- Evidence: `pnpm lint` exit 0, `pnpm typecheck` exit 0, `pnpm format:check` clean. Follow-up: module-boundary lint rule when the 2nd business module lands.
+
+### T-FOUND-003 NestJS API bootstrap
+§3, §7 · P1 · Pri P0 · Deps 002 · **Status: DONE**
+- Req: Nest 12 ESM; `/api/v1` prefix; graceful shutdown hooks; helmet; CORS allow-list from env; body limit.
+- Acceptance: `pnpm --filter @dp/api dev` serves `/api/v1/health/live`.
+- Evidence: Built `dist/main.js` served `/api/v1/health/ready` → 200 (manual smoke); e2e suite boots the real AppModule.
+
+### T-FOUND-004 Environment configuration validation
+§24 P1 · P1 · Pri P0 · Deps 003 · **Status: DONE**
+- Req: Zod schema; fail fast with readable error listing; no defaults for secrets in production.
+- Acceptance: unit test for valid/invalid env; process exits non-zero on invalid config.
+- Evidence: `src/config/env.spec.ts` (6 tests); `node dist/main.js` with invalid DATABASE_URL exits 1 with readable message; production container refused placeholder credentials.
+
+### T-FOUND-005 Structured logging and request IDs
+§3, §23.1 · P1 · Pri P0 · Deps 003 · **Status: DONE**
+- Req: nestjs-pino; accept inbound `x-request-id` only if UUID; echo in response header; redact auth headers, cookies, `password`, `token`, `otp`.
+- Acceptance: e2e asserts header propagation; redaction unit-tested.
+- Evidence: e2e: request-id propagation + invalid id replaced; `redaction.spec.ts` proves tokens/passwords/OTP/card data are removed.
+
+### T-FOUND-006 Response envelopes and error model
+§11.2 · P1 · Pri P0 · Deps 005 · **Status: DONE**
+- Req: global exception filter → `{success:false,error:{code,message,details},meta:{requestId}}`; success interceptor → `{success:true,data,meta}`; `DomainError` base with stable codes; validation errors → `VALIDATION_FAILED` 400 with details; unknown → `INTERNAL_ERROR` without stack in prod.
+- Acceptance: e2e tests for 404, 400 validation, 500 mapping, success shape.
+- Evidence: e2e: 404, VALIDATION_FAILED (nested field paths), MALFORMED_JSON, PAYLOAD_TOO_LARGE, domain 409, INTERNAL_ERROR without leak, success envelope; `error-mapping.spec.ts`.
+
+### T-FOUND-007 OpenAPI generation and export
+§11.4 · P1 · Pri P0 · Deps 006 · **Status: IN_REVIEW**
+- Req: Swagger at `/api/docs` (non-prod only); envelope-aware schema helpers; `pnpm openapi:export` writes `packages/api-spec/openapi.json` without DB/Redis.
+- Acceptance: export runs in CI; spec validates; contains health endpoints.
+- Evidence: `pnpm openapi:export` writes packages/api-spec/openapi.json (OpenAPI 3.0, health paths + envelope schemas) without DB/Redis. Remaining: add a formal OpenAPI lint/validation step to CI.
+
+### T-FOUND-008 Prisma, PostgreSQL/PostGIS and base migration
+§9, §22.4 · P1 · Pri P0 · Deps 003 · **Status: DONE**
+- Req: Prisma 7.10.1 with `@prisma/adapter-pg`; `prisma.config.ts`; initial migration: extensions, `outbox_messages`, `idempotency_records`, `processed_messages`, `audit_logs` (+ immutability trigger); migration policy documented.
+- Acceptance: `pnpm db:migrate` on empty DB; integration test proves audit log UPDATE/DELETE are rejected.
+- Evidence: Migration `20261124173311_platform_foundation` applied to dev + test DBs; integration test proves audit UPDATE/DELETE/TRUNCATE rejected and retention purge allowed.
+
+### T-FOUND-009 Worker process, BullMQ and outbox relay (D-001)
+§13 · P1 · Pri P0 · Deps 008 · **Status: DONE**
+- Req: `worker.main.ts` application context (no HTTP); relay claims batches with `FOR UPDATE SKIP LOCKED`, enqueues with `jobId = outbox.id`, marks dispatched; backoff on failure; `processed_messages` for consumer idempotency; graceful shutdown.
+- Acceptance: integration tests (real PG + Redis): row published once; two concurrent relays never claim the same row; failed publish is retried.
+- Evidence: `test/integration/outbox.int-spec.ts` (6 tests: rollback, exactly-once publish, re-publish dedupe, 3 concurrent relays × 120 rows, backoff→FAILED, lease recovery); manual smoke: row inserted via psql → DISPATCHED and consumed by running worker.
+
+### T-FOUND-010 Health and readiness endpoints
+§22.5 · P1 · Pri P0 · Deps 008 · **Status: DONE**
+- Req: `/health/live` (process), `/health/ready` (DB + Redis ping); readiness returns 503 when a dependency is down.
+- Acceptance: e2e for live; integration for ready.
+- Evidence: `readiness.int-spec.ts`: 200 with real PG+Redis, 503 SERVICE_UNAVAILABLE with details when Redis down; container with bad creds → 503.
+
+### T-FOUND-011 Docker Compose for local development
+§22.3 · P1 · Pri P0 · Deps — · **Status: DONE**
+- Req: pinned images: PostGIS, Redis (AOF, `noeviction`, password), MinIO, Mailpit; ports bound to `127.0.0.1`; named volumes; separate test database init.
+- Acceptance: `pnpm infra:up` → all healthchecks healthy.
+- Evidence: `pnpm infra:up` → postgres + redis healthy on 127.0.0.1; `delivery_test` DB created by init script.
+
+### T-FOUND-012 Production Dockerfile
+§22.5 · P1 · Pri P1 · Deps 003 · **Status: IN_REVIEW**
+- Req: multi-stage, pinned base, non-root user, prod deps only, same image runs API or worker by command.
+- Acceptance: `docker build` succeeds; container runs as non-root and serves `/health/live`.
+- Evidence: `docker build` succeeds; container runs as uid 1000 (node); serves /health/live in development and production modes; Swagger 404 in production. Remaining: image is ~900 MB because pnpm auto-installs the `prisma` CLI peer into prod deps — prune and re-verify.
+
+### T-FOUND-013 CI pipeline
+§21.3, §22 · P1 · Pri P0 · Deps 014 · **Status: IN_REVIEW**
+- Req: GitHub Actions: install (frozen), lint, typecheck, unit, migrate + integration/e2e against service containers, build, OpenAPI export diff, `pnpm audit --prod` (non-blocking initially), Docker build.
+- Acceptance: workflow file validated; green on first push (cannot be verified until a remote exists).
+- Evidence: `.github/workflows/ci.yml` written (lint, format, typecheck, unit, migrate, e2e, integration, build, OpenAPI drift, audit, image build). Not yet executed: repository has no GitHub remote.
+
+### T-FOUND-014 Test harness
+§21 · P1 · Pri P0 · Deps 003 · **Status: DONE**
+- Req: Jest 30 + ts-jest ESM; separate `test:unit`, `test:e2e`, `test:integration`; integration uses real PostgreSQL test DB + Redis; no mocks of PG.
+- Acceptance: all suites run locally with documented commands.
+- Evidence: Unit 20/20, e2e 12/12, integration 19/19 passing locally (2026-11-24).
+
+### T-FOUND-015 Seed framework
+§22.4 · P1 · Pri P1 · Deps 008 · **Status: DONE**
+- Req: idempotent `pnpm db:seed` for dev reference data only; no production seeds of business values.
+- Acceptance: running seed twice is a no-op.
+- Evidence: `pnpm db:seed` run twice → no-op both times (no seed data approved yet).
+
+### T-FOUND-016 Idempotency service (storage + semantics)
+§11.1, TR-A21 · P1 · Pri P0 · Deps 008 · **Status: DONE**
+- Req: service implementing scope/hash/in-progress/replay rules on `idempotency_records`; HTTP interceptor wired once auth exists (T-ORDER-002).
+- Acceptance: integration tests: replay, hash mismatch 422, concurrent same key → one winner.
+- Evidence: `platform-data.int-spec.ts` idempotency suite: replay, 422 key reuse, 8 concurrent → 1 started + 7×409, release→retry, per-principal scope, key validation. HTTP interceptor wiring belongs to T-ORDER-002.
+
+### T-FOUND-017 TypeScript API client package
+§11.4 · P1 · Pri P1 · Deps 007 · **Status: TODO**
+- Req: `packages/api-client-ts` generated from `openapi.json`; regeneration script; CI check for drift.
+- Acceptance: package builds; typed call to health endpoint compiles.
+
+### T-FOUND-018 Dart API client generation
+§11.4 · P1 · Pri P1 · Deps 007, Flutter SDK · **Status: BLOCKED**
+- Blockers: Flutter/Dart SDK not installed on the dev machine.
+
+### T-FOUND-019 Rate limiting infrastructure
+§20.3 · P1 · Pri P1 · Deps 003 · **Status: TODO**
+- Req: `@nestjs/throttler` with Redis storage; global default; per-route overrides for auth/OTP later.
+- Acceptance: e2e shows 429 envelope after limit.
+
+### T-FOUND-020 Security baseline (headers, CORS, limits)
+§20.3 · P1 · Pri P0 · Deps 003 · **Status: DONE**
+- Req: helmet, CORS allow-list from env, JSON body limit, trust-proxy config, `x-powered-by` off.
+- Acceptance: e2e asserts headers and CORS behaviour.
+- Evidence: e2e: helmet headers present, x-powered-by absent, CORS allow-list honoured and foreign origin refused, 100 kB body limit.
+
+---
+
+## Phase 2 — Identity & access (all blocked on D-002 unless noted)
+
+| ID | Title | § | Pri | Deps | Status | Acceptance (summary) |
+|---|---|---|---|---|---|---|
+| T-AUTH-001 | Users, sessions, OTP schema | §8.1, §9.1 | P0 | T-FOUND-008, D-002 | BLOCKED | Migration with unique phone/email (citext), session table with hashed refresh token, status enum |
+| T-AUTH-002 | Register / login / refresh / logout | §11.3 | P0 | 001 | BLOCKED | Argon2id; rotation + reuse detection test; generic login errors |
+| T-AUTH-003 | Phone verification OTP (dev provider) | §17, §20.1 | P0 | 001, D-002b | BLOCKED | OTP hashed, TTL, attempt limit, never logged |
+| T-AUTH-004 | RBAC roles, permissions, guards | §5.2 | P0 | 001, D-017 | BLOCKED | Permission constants; guard tests per role |
+| T-AUTH-005 | Suspension & session revocation enforcement | §8.1, TR-A03 | P0 | 002 | BLOCKED | Suspended user rejected ≤30 s; sockets disconnected |
+| T-AUTH-006 | Merchant membership & ownership policies | §5.2 | P0 | 004 | BLOCKED | Member of store A cannot act on store B (test) |
+| T-AUTH-007 | Audit log service for sensitive actions | §20.5 | P0 | T-FOUND-008 | BLOCKED | Role changes audited; audit rows immutable |
+| T-AUTH-008 | `/me` profile and sessions endpoints | §11.3 | P1 | 002 | BLOCKED | List/revoke own sessions only |
+| T-AUTH-009 | Admin user management (suspend, roles) | §5.1 | P1 | 004, 007 | BLOCKED | Audited; least privilege |
+| T-AUTH-010 | Web BFF session + socket ticket | §18.4, TR-A20 | P0 | 002 | BLOCKED | HttpOnly cookie; CSRF protection; single-use ticket |
+| T-USER-001 | Addresses CRUD | §5.1 | P0 | 001 | BLOCKED | Owner-only; soft delete; coordinates validated |
+| T-SEC-001 | Authorization test suite | §21.2 #6-7 | P0 | 004–006 | BLOCKED | Cross-customer and cross-merchant access denied for every resource route |
+
+## Phase 3 — Merchants, stores & catalog
+
+| ID | Title | § | Pri | Deps | Status | Acceptance (summary) |
+|---|---|---|---|---|---|---|
+| T-GEO-001 | Cities & service areas (PostGIS) | §8.2, §9.3 | P0 | Phase 2, D-004 | BLOCKED | Point-in-polygon query tested; lon/lat order validated |
+| T-MERCHANT-001 | Admin merchants & stores CRUD | §8.2 | P0 | T-AUTH-004, D-022 | BLOCKED | Audited; status transitions validated |
+| T-MERCHANT-002 | Store hours, closures, busy mode, open-status | §8.2 | P0 | 001 | BLOCKED | Overnight hours & Asia/Aden tests |
+| T-MERCHANT-003 | Store delivery settings & prep time | §2.3 | P0 | 001, D-014 | BLOCKED | Delivery mode stored; used by dispatch |
+| T-CATALOG-001 | Categories & products CRUD | §8.3 | P0 | T-AUTH-006 | BLOCKED | Ownership enforced; no hard delete when referenced |
+| T-CATALOG-002 | Variants & option groups | §8.3 | P0 | 001 | BLOCKED | Min/max selection rules validated server-side |
+| T-CATALOG-003 | Product images (S3 presigned) | §20.3 | P1 | 001 | BLOCKED | Type/size validated; private bucket |
+| T-CATALOG-004 | Public browse APIs | §11.3 | P0 | T-GEO-001 | BLOCKED | Only open, active stores in area; pagination |
+| T-INVENTORY-001 | Inventory items, movements, availability-only mode | §8.4 | P0 | 001, D-010 | BLOCKED | Every change = movement row |
+| T-INVENTORY-002 | Reservation primitives + concurrency | §14.3 | P0 | 001 | BLOCKED | N parallel reservations of last unit → exactly 1 succeeds |
+
+## Phase 4 — Cart, pricing & orders
+
+| ID | Title | § | Pri | Deps | Status | Acceptance (summary) |
+|---|---|---|---|---|---|---|
+| T-PRICING-001 | Money value object & allocation | §9.3 | P0 | D-003 | BLOCKED | Property tests: allocations sum to total; no floats |
+| T-CART-001 | Cart CRUD (single store) | §8.5 | P0 | Phase 3 | BLOCKED | Store switch requires explicit clear |
+| T-PRICING-002 | Quote engine | §14.1–14.2 | P0 | 001 | BLOCKED | Server totals only; quote TTL |
+| T-PRICING-003 | Delivery fee & commission rules (versioned) | §14.1 | P0 | D-011 | BLOCKED | Rules are data; snapshot on order |
+| T-ORDER-001 | Order state machine (domain) | §10.1 | P0 | D-005 | BLOCKED | Exhaustive transition unit tests |
+| T-ORDER-002 | Create order (idempotent, snapshots, reservation, outbox) | §10.4, §10.6 | P0 | 001, T-FOUND-016, D-016, D-021 | BLOCKED | §21.2 #1, #2; address snapshot |
+| T-ORDER-003 | Customer order read APIs | §11.3 | P0 | 002 | BLOCKED | Owner-only (§21.2 #6) |
+| T-ORDER-004 | Status history (immutable) | §8.6 | P0 | 001 | BLOCKED | Trigger blocks UPDATE/DELETE |
+| T-ORDER-005 | Cancellation policy | §10.1 | P0 | D-007 | BLOCKED | Matrix tests incl. inventory release (§21.2 #11) |
+| T-ORDER-006 | Acceptance timeout & expiry | TR-A06 | P0 | D-006 | BLOCKED | Delayed job + DB sweeper |
+| T-SEC-002 | Concurrency test suite (inventory, idempotency) | §21.2 | P0 | 002 | BLOCKED | Parallel tests against real PG |
+
+## Phase 5 — Merchant operations
+
+| ID | Title | § | Pri | Deps | Status | Acceptance (summary) |
+|---|---|---|---|---|---|---|
+| T-ORDER-007 | Merchant order queue & transitions | §11.3 | P0 | Phase 4 | BLOCKED | 409 on invalid transitions |
+| T-ORDER-008 | Partial availability before accept | TR-A18 | P1 | D-015 | BLOCKED | Totals recomputed; customer preference honoured |
+| T-RT-001 | Socket.IO gateway, auth, rooms | §12 | P0 | T-AUTH-010 | BLOCKED | Unauthorized room join rejected |
+| T-RT-002 | Outbox-driven realtime events | §12.2 | P0 | 001, T-FOUND-009 | BLOCKED | Minimal payloads; REST resync documented |
+| T-WEB-001 | merchant-web scaffold (TanStack Start, BFF, client) | §18 | P0 | T-AUTH-010, T-FOUND-017 | BLOCKED | Login against real API |
+| T-WEB-002 | Merchant live order board | §18.2 | P0 | 001, T-ORDER-007 | BLOCKED | Playwright: accept → ready |
+| T-WEB-003 | admin-web scaffold + order monitor | §18.3 | P0 | T-AUTH-010 | BLOCKED | Real data only |
+
+## Phase 6 — Dispatch & delivery
+
+| ID | Title | § | Pri | Deps | Status | Acceptance (summary) |
+|---|---|---|---|---|---|---|
+| T-DELIVERY-001 | Courier profiles, onboarding, availability | §5.1 | P0 | D-014, D-022 | BLOCKED | Only approved couriers go available |
+| T-DELIVERY-002 | Location ingest, latest position, retention | §16.3 | P1 | 001, D-023 | BLOCKED | Implausible jumps flagged; retention job |
+| T-DELIVERY-003 | Candidate selection | §8.7 | P0 | 001, D-008 | BLOCKED | PostGIS distance; store-courier rules |
+| T-DELIVERY-004 | Offers with TTL & atomic accept | §11.3 | P0 | 003 | BLOCKED | §21.2 #3; expired offer rejected |
+| T-DELIVERY-005 | Courier transitions (arrived → delivered) | §10.2 | P0 | 004 | BLOCKED | Expected-state check; order synced in same tx |
+| T-DELIVERY-006 | Cash collection at delivery | §15.3 | P0 | 005, D-012 | BLOCKED | Expected vs collected recorded |
+| T-DELIVERY-007 | Failure & reassignment | §8.7 | P0 | 005, D-009 | BLOCKED | History of all attempts preserved |
+| T-DELIVERY-008 | Admin manual dispatch | §5.1 | P1 | 004 | BLOCKED | Audited |
+| T-SEC-003 | Concurrent offer acceptance tests | §21.2 #3 | P0 | 004 | BLOCKED | Exactly one winner across N parallel accepts |
+
+## Phase 7 — Notification channels
+
+| ID | Title | § | Pri | Deps | Status | Acceptance (summary) |
+|---|---|---|---|---|---|---|
+| T-NOTIFY-001 | Notification records & in-app API | §17 | P1 | Phase 2 | BLOCKED | Persisted before external send |
+| T-NOTIFY-002 | Versioned templates, ar/en | §17.3 | P1 | 001 | BLOCKED | No PII on lock-screen text |
+| T-NOTIFY-003 | Push (FCM) adapter + device tokens | §17 | P1 | 001 | BLOCKED | Failure doesn't affect order (§21.2 #8) |
+| T-NOTIFY-004 | Email adapter (Nodemailer; Mailpit dev) | §3 | P2 | 001 | BLOCKED | Retries with backoff |
+| T-NOTIFY-005 | SMS adapter | §17 | P1 | D-019 | BLOCKED | OTP never logged |
+| T-NOTIFY-006 | Failed-job review tooling | §13.3 | P1 | T-FOUND-009 | BLOCKED | Admin can inspect/retry DLQ |
+
+## Phase 8 — Payments & settlements
+
+| ID | Title | § | Pri | Deps | Status | Acceptance (summary) |
+|---|---|---|---|---|---|---|
+| T-PAYMENT-001 | Payment aggregate & cash payment records | §8.8 | P0 | Phase 4 | BLOCKED | Payment separate from order state |
+| T-PAYMENT-002 | Provider port + fake sandbox adapter | §15.1 | P1 | 001 | BLOCKED | Fake clearly non-production |
+| T-PAYMENT-003 | Webhook verification, idempotency, ordering | §15.2 | P1 | 002 | BLOCKED | §21.2 #4, #5 |
+| T-PAYMENT-004 | Refunds (full/partial) | §8.8 | P1 | 003 | BLOCKED | §21.2 #12 |
+| T-PAYMENT-005 | Reconciliation of unknown states | §23.3 | P1 | 003 | BLOCKED | Timeout-after-success recovered |
+| T-SETTLEMENT-001 | Double-entry ledger | §14.4 | P0 | D-013 | BLOCKED | Balanced & immutable (DB-enforced) |
+| T-SETTLEMENT-002 | Posting rules per business event | §14.4 | P0 | 001, D-011 | BLOCKED | Idempotent posting by source event |
+| T-SETTLEMENT-003 | Cash reconciliation (courier remittance) | §15.3 | P0 | 001, D-012 | BLOCKED | Shortage requires reason + approver |
+| T-SETTLEMENT-004 | Merchant & courier settlement statements | §8.9 | P1 | 002 | BLOCKED | Statement totals = ledger balances |
+| T-SETTLEMENT-005 | Admin financial reports | §8.9 | P1 | 004 | BLOCKED | Reconciles with ledger |
+
+## Phase 9 — Applications
+
+| ID | Title | § | Pri | Deps | Status | Acceptance (summary) |
+|---|---|---|---|---|---|---|
+| T-MOBILE-001 | Flutter toolchain, Melos decision, Dart client | §19 | P0 | Flutter SDK | BLOCKED | Flutter SDK not installed |
+| T-MOBILE-002 | Customer app shell (auth, routing, RTL, secure storage) | §19.1 | P0 | 001, T-AUTH-002 | BLOCKED | Refresh loop-safe interceptor |
+| T-MOBILE-003 | Customer browse, cart, checkout | §19.1 | P0 | 002, Phase 4 | BLOCKED | Real API |
+| T-MOBILE-004 | Customer order tracking & notifications | §19.1 | P0 | 003, T-RT-002 | BLOCKED | REST resync on reconnect |
+| T-MOBILE-005 | Courier app shell & availability | §19.2 | P0 | 001, T-DELIVERY-001 | BLOCKED | Account status checked |
+| T-MOBILE-006 | Courier offers & delivery flow, offline resync | §19.2 | P0 | 005, T-DELIVERY-005 | BLOCKED | §21.2 #10 |
+| T-MOBILE-007 | Courier background location | §16.3 | P1 | 006 | BLOCKED | Real-device test |
+| T-WEB-004 | Merchant catalog & inventory UI | §18.2 | P0 | T-WEB-001, Phase 3 | BLOCKED | Playwright CRUD |
+| T-WEB-005 | Merchant settlements view | §18.2 | P1 | Phase 8 | BLOCKED | Matches ledger |
+| T-WEB-006 | Admin merchants/stores/couriers/customers | §18.3 | P0 | T-WEB-003 | BLOCKED | Audited actions |
+| T-WEB-007 | Admin dispatch & order intervention | §18.3 | P0 | Phase 6 | BLOCKED | Manual assign works |
+| T-WEB-008 | Admin finance (payments, cash, settlements) | §18.3 | P1 | Phase 8 | BLOCKED | Four-eyes if D-017b |
+| T-WEB-009 | Admin audit log & support tickets | §18.3 | P1 | T-SUPPORT-001 | BLOCKED | Read-only audit |
+| T-SUPPORT-001 | Support tickets & notes API | §8.11 | P1 | Phase 4 | BLOCKED | Support role limits |
+| T-REVIEW-001 | Reviews API | §8.11 | P2 | Phase 6 | BLOCKED | Only after DELIVERED; one per order |
+| T-E2E-001 | Playwright critical flows | §21.1 | P0 | T-WEB-002 | BLOCKED | Runs in CI |
+
+## Phase 10 — Performance, security & pilot
+
+| ID | Title | § | Pri | Deps | Status | Acceptance (summary) |
+|---|---|---|---|---|---|---|
+| T-OPS-001 | OpenTelemetry traces/metrics + error tracker | §23.1 | P0 | Phase 1 | BLOCKED | Waits on hosting decision for exporter (D-026); in-process instrumentation can start earlier |
+| T-OPS-002 | Dashboards & alerts | §23.1 | P0 | 001 | BLOCKED | Alerts for queue age, 5xx, disk, backups |
+| T-OPS-003 | Staging environment & deploy pipeline | §22.2 | P0 | D-026 | BLOCKED | Deploy + rollback rehearsed |
+| T-OPS-004 | Backups & restore drill | §23.2 | P0 | 003, D-024 | BLOCKED | Restore to new env verified (§21.2 #14) |
+| T-OPS-005 | Reverse proxy, TLS, prod compose hardening | §22.5 | P0 | 003 | BLOCKED | TLS only; DB/Redis not exposed |
+| T-OPS-006 | Retention jobs | §16.3 | P1 | D-023 | BLOCKED | Location pings purged per policy |
+| T-OPS-007 | k6 load tests | §21.1 | P1 | Phase 6 | BLOCKED | Targets agreed and met |
+| T-OPS-008 | Runbooks & pilot training | §24 P10 | P0 | Phase 9 | BLOCKED | Support procedures (§25) |
+| T-OPS-009 | Pilot launch checklist | §25 | P0 | all | BLOCKED | All §25 items evidenced |
+| T-SEC-004 | Security review (ASVS L2), dependency scanning | §20 | P0 | Phase 9 | BLOCKED | Findings resolved or accepted |
