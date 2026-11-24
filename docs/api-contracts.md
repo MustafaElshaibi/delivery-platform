@@ -52,21 +52,32 @@ Legend: **Auth** column values are `public`, `C` (customer), `M` (merchant membe
 | GET | `/health/live` | public | **[Implemented]** |
 | GET | `/health/ready` | public; restrict at the proxy in production | **[Implemented]** |
 
-### Identity (pending D-002; TR-A04 additions marked ➕)
+### Identity **[Implemented]** (ADR-0006; the authoritative contract is openapi.json)
 
 | Method | Path | Auth | Notes |
 |---|---|---|---|
-| POST | `/auth/register` ➕ | public | Phone + password; rate limited |
-| POST | `/auth/otp/request` ➕, `/auth/otp/verify` ➕ | public | D-002b; generic responses |
-| POST | `/auth/login` | public | Generic `INVALID_CREDENTIALS` |
-| POST | `/auth/refresh` | refresh token | Rotation with reuse detection |
-| POST | `/auth/logout` | any | Revokes the current session |
-| POST | `/auth/password/reset-request` ➕, `/auth/password/reset` ➕ | public | |
-| GET / PATCH | `/me` | any | |
-| GET | `/me/sessions`; DELETE `/me/sessions/:sessionId` | any | Own sessions only |
-| GET / POST / PATCH / DELETE | `/me/addresses[/:id]` ➕ | C | Soft delete |
-| POST | `/me/devices` ➕ | any | Push token registration |
-| POST | `/realtime/ticket` ➕ | web session | Single-use socket ticket (TR-A20) |
+| POST | `/auth/register` | public, auth rate limit | Customer: phone + password, returns tokens and `phoneVerificationId`. 409 `IDENTIFIER_UNAVAILABLE`. |
+| POST | `/auth/login` | public, auth rate limit | `{identifier, password, clientType}`. 401 `INVALID_CREDENTIALS` (generic), 403 `ACCOUNT_SUSPENDED` / `CLIENT_NOT_ALLOWED` |
+| POST | `/auth/refresh` | public | Rotation. Reuse gives 401 `INVALID_REFRESH_TOKEN` and revokes the session. 401 `SESSION_EXPIRED`. |
+| POST | `/auth/logout` | bearer (MFA may be pending) | Revokes the current session |
+| POST | `/auth/password-reset/request` | public, auth rate limit | Always 202 `{requestId}` (no enumeration) |
+| POST | `/auth/password-reset/confirm` | public, auth rate limit | `{requestId, code, newPassword}`. 422 `VERIFICATION_FAILED`, 400 `WEAK_PASSWORD`. |
+| POST | `/auth/mfa/verify` | bearer (MFA pending) | `{code}` or `{recoveryCode}`. 422 `MFA_CODE_INVALID`. |
+| GET / PATCH | `/me` | bearer | Profile. PATCH updates `displayName`. |
+| GET | `/me/sessions` | bearer | Own active sessions |
+| DELETE | `/me/sessions/:sessionId` | bearer | Own session only (another user's gives 404) |
+| POST | `/me/password` | bearer | Current password required; signs out other sessions |
+| POST | `/me/phone/verification`, `/me/email/verification` | bearer | 202 `{challengeId}`. 429 `OTP_RESEND_TOO_SOON` / `OTP_LIMIT_REACHED`, 409 `ALREADY_VERIFIED`. |
+| POST | `/me/phone/change`, `/me/email/change` | bearer | `{value, currentPassword}`, then confirm the code |
+| POST | `/me/verifications/:challengeId/confirm` | bearer | `{code}` |
+| POST | `/me/mfa/totp/enroll`, `/me/mfa/totp/activate` | bearer (MFA pending) | Activation returns the recovery codes once |
+| POST | `/admin/staff` | `roles.platform.manage` | Creates a staff account; the person sets a password through password reset |
+| GET | `/admin/users/:userId` | `users.read` | Access is audited |
+| POST | `/admin/users/:userId/suspend`, `/activate` | `users.suspend` | Suspension revokes all sessions |
+| POST / DELETE | `/admin/users/:userId/roles[/:role]` | depends on the role | Escalation rules in ADR-0006 |
+| – | `/me/addresses`, `/me/devices`, `/realtime/ticket` | – | **[Planned]** T-USER-001, T-NOTIFY-003, T-AUTH-010 |
+
+While a session's MFA state is `PENDING_VERIFICATION` or `ENROLLMENT_REQUIRED`, every non-public route returns 403 `MFA_REQUIRED`. The exceptions are the routes marked "MFA may be pending".
 
 ### Stores and catalog (public browse)
 

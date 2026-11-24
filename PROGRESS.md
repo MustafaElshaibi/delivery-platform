@@ -1,62 +1,70 @@
 # Progress
 
-_Last updated: 2026-11-24, end of session 1. Latest handover: [`docs/sessions/2026-11-24-session-01.md`](docs/sessions/2026-11-24-session-01.md)_
+_Last updated: 2026-11-24, end of session 3. Latest handover: [`docs/sessions/2026-11-24-session-03.md`](docs/sessions/2026-11-24-session-03.md)_
 
 ## Current phase
 
-- **Phase 0 (requirements and contracts):** review and documentation are complete. **Waiting on owner decisions** (see below).
-- **Phase 1 (foundation):** 14 of 20 tasks done and 3 in review. The platform layer works and is tested.
-- **Business features implemented:** none yet. Phase 2 and beyond are blocked on D-002 (identity) and the lifecycle and finance decisions.
+| Phase | Status |
+|---|---|
+| 0 Requirements & contracts | 3 of 11 tasks done. Approvals recorded (D-001, 002, 003, 013, 014, 016, 017, 018). The state-machine and finance proposals (D-003a, D-005 to D-012) are waiting for you. |
+| 1 Foundation | 17 of 20 done. Still open: T-FOUND-012 (image size), T-FOUND-013 (CI has never run) and T-FOUND-018 (Dart client, Flutter not installed). |
+| **2 Identity & access** | **13 of 18 done.** The API is complete per D-002 and D-017. |
+| 3–10 | Not started. Phase 3 needs D-004 (seed only) and D-022 (onboarding) for some tasks. |
+
+Counts are computed from [`TASKS.md`](TASKS.md): 132 tasks in total; 33 done, 4 in review, 2 in progress, 87 blocked and 6 todo.
 
 ## Implemented and verified
 
 | Area | Evidence |
 |---|---|
-| pnpm monorepo, pinned toolchain (Node 24, pnpm 12, TS 6, NestJS 12 ESM, Prisma 7.10) | `pnpm install --frozen-lockfile`, lint, typecheck, format all clean |
-| HTTP pipeline: `/api/v1`, envelopes, error codes, validation, request IDs, helmet, CORS, body limit | 12 e2e tests |
-| Config validation that fails fast (with production guards) | 6 unit tests plus manual run |
-| Structured logging with redaction | Redaction unit test |
-| Health and readiness (PostgreSQL and Redis) | Integration tests plus container smoke test |
-| Transactional outbox, relay (`SKIP LOCKED`, lease, backoff), BullMQ publish/consume, consumer de-duplication | 9 integration tests plus a live API/worker smoke test |
-| Idempotency service (replay, 409, 422, concurrency, takeover) | 6 integration tests |
-| Append-only audit log (DB trigger) | 2 integration tests |
-| Docker Compose infrastructure (PostGIS 18-3.6, Redis 8.10 with AOF) | Containers healthy |
-| Production Dockerfile (non-root, one image for API and worker, migrate target) | Built and run in dev and prod modes |
-| OpenAPI export | `packages/api-spec/openapi.json` |
+| Platform: HTTP pipeline, config, logging, health, outbox (at-least-once, fenced), idempotency (fenced, atomic with the business transaction), audit log (runtime role cannot tamper) | Unit, e2e and integration suites |
+| Restricted runtime DB role; migrations run as the owner | `platform-data.int-spec.ts` (all tests run as the runtime role) |
+| Identity: register, login, refresh rotation with reuse detection, logout, sessions, lockout | `identity.int-spec.ts` |
+| OTP verification, password reset and change, phone/email change, with limits in the DB | `identity.int-spec.ts` |
+| Admin MFA (TOTP, recovery codes, replay and attempt limits); staff must enroll | `identity.int-spec.ts` |
+| RBAC with permissions; escalation rules; suspension takes effect on the next request | `identity.int-spec.ts` |
+| First-admin bootstrap CLI and secrets generator | Run against the dev DB: created, refused a second run, refused when the password is missing |
+| Rate limiting (Redis, fail-open) | 429 and `Retry-After` integration test |
+| OpenAPI lint plus typed TypeScript client (`@dp/api-client`) | `pnpm openapi:lint` valid; client builds and contract check compiles |
 
-**Test totals:** unit 20/20, e2e 12/12, integration 19/19. All 51 pass locally against real PostgreSQL and Redis.
+**Tests (2026-11-24):** unit 30/30, e2e 13/13, integration 34/34. The integration suite passed 5 consecutive runs, each exiting in 16–20 s.
+
+## Issues found this session
+
+| Issue | Type | Status |
+|---|---|---|
+| Shutdown order: Prisma and Redis closed before the relay and consumer stopped, so the relay could reconnect and keep the process alive. This explains the intermittent hang and also affects container SIGTERM. | Confirmed defect | Fixed |
+| `@nestjs/throttler` 6.8 (CommonJS) is incompatible with ESM NestJS 12 under Jest | Confirmed incompatibility | Replaced by an in-house guard |
+| The password policy missed national-format phone numbers in passwords | Confirmed defect | Fixed |
+| The OpenAPI document declared no security, so clients could not tell public routes from protected ones | Confirmed contract defect | Fixed: root bearer plus explicit public routes |
+| Rate-limit tests leaked Redis blocks into the next run | Test isolation defect | Fixed |
+| Prisma 7 lazy WASM loading conflicts with Jest when background loops start | Test-environment issue | Documented and handled in `beforeAll` |
+| `openapi-typescript` 7.13 declares a peer of TypeScript ^5 | Possible risk | Verified working on TS 6; tracked in ADR-0002 |
+| Refresh-token reuse detection logs out a mobile client that retries after a lost response | Product trade-off | Accepted; single-flight refresh required in the apps |
 
 ## Not done or not verified
 
-- **CI:** the workflow is written but has **never run**, because the repository has no remote.
-- **Docker image size:** about 900 MB. pnpm auto-installs the Prisma CLI as a peer of `@prisma/client` (T-FOUND-012).
-- **OpenAPI validation:** no formal validation or lint step in CI yet (T-FOUND-007).
-- **TypeScript client:** generation not started (T-FOUND-017). Rate limiting not started (T-FOUND-019).
-- **Flutter:** the SDK is not installed, so mobile work is blocked (T-FOUND-018, T-MOBILE-*).
-- **Flaky run:** one integration run had 3 failures that did not reproduce in 18 consecutive runs. The cause is unconfirmed; see the session note.
-- **Verified since the first draft of this file:**
-  - Graceful shutdown under a real SIGTERM in Docker (exit 0).
-  - Worker container health check.
-  - The `migrate` image.
-  - A fresh-clone setup following the README.
+- CI has never run, because there is no GitHub remote.
+- The Docker image is about 900 MB (T-FOUND-012).
+- The image was not rebuilt after the identity changes.
+- Merchant memberships and branch scoping (T-AUTH-006) need Phase 3 merchants.
+- The BFF cookie sessions with CSRF (T-AUTH-010) and the Socket.IO auth consumer (T-RT-001) are not built.
+- No real SMS or email provider (D-019): production OTP is impossible by design until then.
+- Addresses CRUD (T-USER-001) is unblocked but not started.
 
-## Decisions needed from the owner (priority order)
+## Decisions needed from you
 
-1. **D-002:** identity architecture. Recommended: in-app NestJS auth with Argon2id, short JWTs and rotating refresh sessions. This unblocks Phase 2 and every UI.
-2. **D-004 and D-003:** launch city and currency regime, and the money representation (recommended: BIGINT minor units, ISO exponent).
-3. **D-005, D-006, D-007:** revised order states, acceptance timeout, and cancellation matrix.
-4. **D-011, D-012, D-013:** commission, fees, discount funding, cash custody, and a double-entry ledger. This needs accountant input.
-5. **D-014 and D-008:** store-courier model and dispatch policy.
-6. **D-001:** confirm moving the outbox and worker foundation into Phase 1 (already built, and reversible).
-7. **D-010 and D-015:** inventory policy, and grocery partial availability.
-
-The full list is in [`docs/open-decisions.md`](docs/open-decisions.md).
+1. **D-003a:** money rules, including whole-rial cash rounding. Blocks pricing (Phase 4).
+2. **D-005, D-006, D-007:** the five-domain state machines and the cancellation matrix in `docs/order-lifecycle.md`. Blocks orders.
+3. **D-011, D-012:** commission and fee ownership, and the cash custody postings in `docs/payments-and-settlements.md`. These need accounting review.
+4. **D-004:** launch city and currency regime.
+5. **D-022:** merchant and courier onboarding. Blocks Phase 3 merchant creation.
+6. **D-002b:** confirm that only a delivered OTP proves phone ownership, so an admin cannot verify a phone manually.
 
 ## Next recommended tasks (no decision needed)
 
-1. T-FOUND-012 follow-up: shrink the Docker image (prune the peer-installed Prisma CLI) and re-verify runtime.
-2. T-FOUND-017: generate the TypeScript API client package from `openapi.json`, and add a drift check.
-3. T-FOUND-019: `@nestjs/throttler` with Redis storage and a 429 envelope.
-4. T-FOUND-007: add an OpenAPI validation and lint step to CI.
-5. Push to a GitHub remote, once the owner authorizes it, so CI (T-FOUND-013) can run.
-6. Once D-002 is approved: start T-AUTH-001 (users, sessions, OTP schema).
+1. T-USER-001 addresses CRUD.
+2. T-LEDGER-001 minimal double-entry ledger. The structure is approved and it has no business-rule dependency.
+3. Phase 3 groundwork that does not depend on D-022: the PostGIS extension and geo schema (T-GEO-001 without seed values), and the catalog data model.
+4. T-FOUND-012 image size.
+5. Push to a remote, with your authorization, so CI runs.

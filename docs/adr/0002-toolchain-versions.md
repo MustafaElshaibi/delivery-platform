@@ -29,3 +29,18 @@ Plan §3.1 asks for pinned, stable and mutually compatible versions. The version
 - **ESM test caveat.** `jest.mock()` does not work for ES modules. Tests substitute dependencies through Nest DI, which the architecture favours anyway. Node prints an `ExperimentalWarning` for VM modules. If this path becomes unstable, the fallback is NestJS 11.2.x (CommonJS), which still receives patches. Switching the test runner to Vitest would change the approved stack and needs approval.
 - **Jest environments.** Each Jest environment gets its own copy of `process.env`, so `test/setup-env.ts` parses `.env.test` with `util.parseEnv` instead of `process.loadEnvFile`.
 - **Upgrades** happen one at a time, with the full test suite run after each (plan §3.1).
+
+## Addendum: session 3 (2026-11-24)
+
+| Package | Version | Finding |
+|---|---|---|
+| `@nestjs/throttler` | **removed** | 6.8.0 is CommonJS and `require()`s the ESM-only `@nestjs/common` 12. Jest's ESM runtime rejects this as a require cycle. Rate limiting is an in-house Redis guard (`platform/rate-limit/rate-limit.ts`). |
+| `argon2` | 0.45.2 | Native build; allowed in `allowBuilds` |
+| `jose` | 6.2.18 | ESM; EdDSA (Ed25519) JWTs |
+| `libphonenumber-js` | 1.13.17 (`/max` metadata) | Jest warns about JSON imports without import attributes. The warning is harmless and comes from the library. |
+| `otpauth` | 9.6.0 | TOTP |
+| `openapi-typescript` | 7.13.0 | Declares a peer of `typescript ^5`. Generation verified on TS 6.0.3; `pnpm peers check` reports this one known mismatch. |
+| `openapi-fetch` | 0.17.0 | Runtime client for `@dp/api-client` |
+| `@redocly/cli` | 2.83.0 | OpenAPI lint (dev only) |
+
+Testing note: Prisma 7 loads its WASM query compiler with a dynamic `import()` on the first query. Jest forbids dynamic imports *between* tests, so suites that start background loops (relay, consumers) must issue one query in `beforeAll` first.

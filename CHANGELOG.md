@@ -4,6 +4,43 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-11-24, session 3)
+
+- **Identity and access API (D-002, D-017, ADR-0006):**
+  - Customer registration (phone + password), and login per client (phone for mobile, email for web).
+  - Refresh rotation with reuse detection, logout, session listing and revocation.
+  - Progressive lockout.
+  - OTP verification through the worker, with HMAC-hashed codes and database limits.
+  - Password reset and change, and phone/email change.
+  - TOTP MFA with recovery codes; MFA is required for platform staff.
+  - Permission-based RBAC with escalation rules.
+  - Admin staff creation, suspension and activation, and role grants.
+  - Security audit events.
+- **Operator tools:**
+  - `admin:bootstrap` creates the first super admin, with no hard-coded credentials.
+  - `secrets:generate` produces Ed25519 JWT keys, the OTP HMAC secret and the MFA encryption key.
+- **Rate limiting:** Redis-backed per-IP limits, with a stricter limit on auth routes (fail-open).
+- **Contract tooling:**
+  - `pnpm openapi:lint` (Redocly), also run in CI.
+  - The OpenAPI document declares bearer security, with explicit public routes.
+  - New `@dp/api-client` typed TypeScript client package.
+
+### Changed (session 3)
+
+- **Shutdown order:** producers (outbox relay, consumer) now stop before the Prisma and Redis connections close. This fixes an intermittent process hang.
+- **Removed `@nestjs/throttler`:** it is incompatible with ESM NestJS 12 under Jest.
+
+### Changed (session 2)
+
+- **Outbox:**
+  - at-least-once delivery made explicit;
+  - lease fencing;
+  - lost-job re-dispatch;
+  - aggregate versions;
+  - retention cleanup.
+- **Idempotency:** completion is fenced and atomic with the business transaction.
+- **Database roles:** separate migration and runtime roles. The audit log is append-only for the app role, and insert time is stamped by the database.
+
 ### Added (2026-11-24, session 1)
 
 - **Planning:**

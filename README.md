@@ -7,7 +7,7 @@ A multi-service delivery platform for **restaurants and groceries**, launching i
 - **Roadmap:** [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md). **Task tracker:** [`TASKS.md`](TASKS.md). **Status:** [`PROGRESS.md`](PROGRESS.md)
 - **Documentation index:** [`docs/README.md`](docs/README.md). **Rules for AI assistants:** [`AGENTS.md`](AGENTS.md)
 
-> **Current state (Phase 1 foundation).** The backend platform layer is implemented and tested: HTTP pipeline, configuration, logging, health checks, transactional outbox, worker, idempotency and audit log. **No business features exist yet.** Identity, catalog, orders and the rest are blocked on the owner decisions listed in `docs/open-decisions.md`. The web and mobile apps have not been created yet.
+> **Current state (session 3).** The platform foundation and the **identity & access API** (Phase 2) are implemented and tested. Business modules from Phase 3 onwards (stores, catalog, orders, delivery, payments) are not built yet; several wait on owner decisions in `docs/open-decisions.md`. Web and mobile apps do not exist yet; the typed TypeScript client `@dp/api-client` is ready for them.
 
 ## Repository layout
 
@@ -122,7 +122,7 @@ pnpm build
 pnpm openapi:export
 ```
 
-`pnpm openapi:export` regenerates `packages/api-spec/openapi.json`. CI fails if the committed copy is stale.
+`pnpm openapi:lint` validates the contract (Redocly). `pnpm openapi:export` regenerates `packages/api-spec/openapi.json`. CI fails if the committed copy is stale.
 
 CI (`.github/workflows/ci.yml`) runs lint, format, typecheck, unit tests, migrations, e2e and integration tests against PostgreSQL and Redis service containers, then the build, the OpenAPI drift check, a dependency audit and the Docker image build.
 
@@ -147,6 +147,13 @@ These are validated at startup (`apps/api/src/config/env.ts`), and the process e
 | `REDIS_URL` | Redis URL (`redis://` or `rediss://`) |
 | `OUTBOX_POLL_INTERVAL_MS`, `OUTBOX_BATCH_SIZE` | Outbox relay tuning |
 | `SWAGGER_ENABLED` | Swagger UI. Rejected in production. |
+| `MIGRATION_DATABASE_URL` | Schema-owner connection used only by migrations (ADR-0007) |
+| `RATE_LIMIT_PER_MINUTE`, `AUTH_RATE_LIMIT_PER_MINUTE` | Per-IP limits (Redis, fail-open) |
+| `JWT_PRIVATE_KEY`, `JWT_KEY_ID`, `JWT_PREVIOUS_PUBLIC_KEYS` | Ed25519 signing key (required outside dev/test; generate with `secrets:generate`) |
+| `ACCESS_TOKEN_TTL_SECONDS`, `SESSION_*_MINUTES` | Token and session lifetimes (D-002c) |
+| `OTP_HMAC_SECRET`, `OTP_PROVIDER` | OTP hashing key; `dev` provider is refused in production |
+| `MFA_ENCRYPTION_KEY`, `ADMIN_MFA_REQUIRED` | TOTP secret encryption; staff MFA (cannot be disabled outside dev/test) |
+| `DEFAULT_PHONE_REGION` | Region for national phone numbers (`YE`) |
 | `POSTGRES_*`, `REDIS_PASSWORD`, `*_PORT` | Used only by `compose.yaml` |
 
 ## Docker image

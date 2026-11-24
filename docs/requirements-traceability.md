@@ -6,8 +6,8 @@ Maps requirements and the plan §25 acceptance criteria to tasks and evidence. A
 
 | # | Acceptance criterion (plan §25) | Tasks | Evidence | Status |
 |---|---|---|---|---|
-| 1 | Login, logout and session revocation work per the identity policy | T-AUTH-002, T-AUTH-005 | – | Blocked (D-002) |
-| 2 | Users cannot read or modify resources they don't own | T-SEC-001, T-AUTH-006 | – | Blocked |
+| 1 | Login, logout and session revocation work per the identity policy | T-AUTH-002, T-AUTH-005 | `identity.int-spec.ts`: login, logout, refresh rotation and reuse, suspension take effect on the next request | **Evidenced (API)**. The web BFF and mobile clients are still pending. |
+| 2 | Users cannot read or modify resources they don't own | T-SEC-001, T-AUTH-006 | Identity routes: own sessions only, customer → admin returns 403, escalation blocked (`identity.int-spec.ts`) | Partial: resource modules are not built yet |
 | 3 | Customer sees an available store and its products in the service area | T-GEO-001, T-CATALOG-004 | – | Blocked |
 | 4 | Server recomputes prices and ignores client totals | T-PRICING-002, T-ORDER-002 | Validation already rejects unknown body fields (e2e) | Partial foundation |
 | 5 | Order items are independent snapshots | T-ORDER-002 | – | Blocked |

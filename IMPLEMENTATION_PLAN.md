@@ -37,6 +37,10 @@ flowchart LR
 | The Money value object and allocation helpers are built at the start of Phase 4 | Order snapshots must store final monetary fields |
 | Order snapshot fields for settlement inputs (commission rule, fee owner) are added in Phase 4 | Historical orders must remain settleable (TR-A14) |
 | UI slices start in Phase 5 (merchant web) and Phase 6 (courier app) instead of all waiting for Phase 9 | Follows the plan's vertical-slice principle |
+| **Session 2:** Phase 4 gets the cash payment obligation (T-PAY-CASH-001), the money rules (T-PRICING-001, D-003a) and immutable price and settlement-input snapshots | A cash order must create its financial obligation atomically. Financial integrity must not wait for Phase 8. |
+| **Session 2:** the minimal ledger (T-LEDGER-001), cash collection (T-PAY-CASH-002) and custody postings per delivery mode (T-PAY-CASH-003) move to Phase 6 | Completing a cash delivery creates a liability (courier custody, or a merchant receivable for commission). It must be posted at that moment. D-013 approved the structure. |
+| **Session 2:** Phase 8 keeps settlements, remittance verification, refunds, online provider sandbox and reconciliation | These build on balances that already exist |
+| **Session 3:** MinIO and Mailpit containers move from T-FOUND-011 to T-CATALOG-003 and T-NOTIFY-004 | They are added when the first feature needs them |
 
 ---
 
@@ -88,6 +92,12 @@ flowchart LR
 - **Definition of Done:** All of the above, plus the README and runbook for local development.
 
 ## Phase 2: Identity and access (P0)
+
+> **Status (session 3):** the API is implemented and tested per D-002 and D-017 ([ADR-0006](docs/adr/0006-identity-and-sessions.md)). Remaining items:
+> - T-AUTH-006 merchant memberships (needs Phase 3 merchants)
+> - T-AUTH-010 BFF cookies and CSRF (built with the web apps)
+> - T-AUTH-016 real OTP provider (D-019)
+> - T-USER-001 addresses
 
 - **Objectives:** Login, logout, refresh, session revocation, RBAC, ownership checks, and an audit trail.
 - **Dependencies:** D-002 and D-017.

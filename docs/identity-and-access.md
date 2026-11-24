@@ -1,7 +1,8 @@
 # Identity and access: authentication and authorization
 
-> **Status:** [Pending D-002 and D-017]. Nothing is implemented yet. This document covers the files the prompt asked for as `authentication.md` and `authorization.md`, which are combined because they share one model. Sources: plan §5, §8.1, §18.4, §20.1, §20.2; TR-A02, TR-A03, TR-A20, TR-A23.
-
+> **Status:** **[Implemented]** for the API: authentication, sessions, OTP verification, password reset/change, phone/email change, MFA, platform RBAC, admin user management, rate limits. The authoritative design is in [ADR-0006](adr/0006-identity-and-sessions.md). Still **[Planned]**: merchant memberships and branch scoping (T-AUTH-006, Phase 3), the web BFF cookie session with CSRF (T-AUTH-010), Socket.IO auth (T-RT-001), mobile secure storage (Flutter is blocked), and a real SMS/email provider (D-019).
+>
+> **Session revocation and staleness (answer to the session-2 review):** there is no authorization cache. Every request re-reads the session, user status and roles from PostgreSQL, so revocation, suspension and role changes apply to the very next request. This works when Redis is down, because Redis is used only for coarse per-IP rate limits, which fail open. Open sockets are disconnected through the `identity.sessions_revoked` and `identity.user_suspended` outbox events (consumer T-RT-001).
 ## Part A: Authentication (recommended design, Option A in D-002)
 
 | Concern | Design |
@@ -10,7 +11,7 @@
 | Passwords | Argon2id (`argon2` package; memory ≥ 19 MiB, t = 2 per OWASP). Minimum 8 characters, checked against a breached-password list where feasible. |
 | Access token | JWT signed with EdDSA through `jose`. TTL 10 min. Claims `iss`, `aud`, `sub`, `sid`, `roles`, `iat`, `exp`. The signing key comes from the secret store, and the key ID (`kid`) supports rotation. |
 | Refresh token | 256-bit opaque random value, stored as a SHA-256 hash in `user_sessions`. Rotated on every use. Reuse of an old token revokes the whole session family. TTLs are in D-002c. |
-| Session check | Every request verifies the JWT and then checks that the `sid` session is active and the user is not suspended. The check is cached in Redis for at most 30 s and invalidated on revocation. |
+| Session check | Every request verifies the JWT, then loads the `sid` session, user status and roles from PostgreSQL. There is **no cache** (ADR-0006). |
 | Mobile storage | `flutter_secure_storage` (Keychain and Keystore). Tokens are never logged. |
 | Web | The TanStack Start BFF keeps tokens server-side and gives the browser an HttpOnly, Secure, SameSite=Lax session cookie. CSRF is handled with double-submit or origin checks on mutations. NestJS still authorizes every call, because the BFF is not a security boundary (plan §18.4). |
 | OTP | 6 digits, hashed, 5-minute TTL, at most 5 attempts, resend cooldown, per-phone and per-IP rate limits. Never logged (plan §17.3). The provider is pending D-019, so non-production uses a dev OTP sink. |

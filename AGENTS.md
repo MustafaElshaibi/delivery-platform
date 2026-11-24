@@ -37,7 +37,9 @@ pnpm dev                     # API with watch   → http://localhost:3000/api/v1
 pnpm dev:worker              # worker with watch
 pnpm lint; pnpm format:check; pnpm typecheck
 pnpm test:unit; pnpm test:e2e; pnpm test:integration   # integration needs infra:up
-pnpm build; pnpm openapi:export
+pnpm build; pnpm openapi:export; pnpm openapi:lint
+pnpm --filter @dp/api admin:bootstrap -- --email <e>   # first super admin (password from BOOTSTRAP_ADMIN_PASSWORD)
+pnpm --filter @dp/api secrets:generate                 # JWT key, OTP HMAC secret, MFA key for one environment
 ```
 
 ## 4. Definition of Done for any change
@@ -63,6 +65,7 @@ pnpm build; pnpm openapi:export
 
 - Treat every client as untrusted. The server computes prices, totals, roles, payment results and state transitions (plan §4.4).
 - **Authorization:** check role **and** ownership/membership on every resource access. Hiding a button is not access control.
+- **Routes are authenticated by default.** Use `@Public()` only for endpoints that must work without a session (it also marks the OpenAPI operation public). Use `@RequirePermissions(...)` with permission constants, never role names, plus an ownership check in the service.
 - Validate all input with class-validator DTOs. Unknown fields are rejected (`forbidNonWhitelisted`).
 - **Secrets:** never commit secrets. `.env*` files are git-ignored except the `*.example` templates.
 - **Never log** tokens, passwords, OTPs, card data or full addresses. Pino redaction is configured in `platform/logging`. Extend it when new sensitive fields appear.

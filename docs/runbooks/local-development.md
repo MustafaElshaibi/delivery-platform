@@ -28,6 +28,22 @@ pnpm db:migrate:test
 
 Expected result: `docker compose ps` shows `postgres` and `redis` as **healthy** on `127.0.0.1`.
 
+## Upgrading an existing local volume (sessions 1–2 → 3)
+
+The init script runs only when the Docker volume is first created. Volumes created before session 2 lack the restricted runtime role (ADR-0007). Create it once, then copy the new `.env.example` and `.env.test.example` values (`DATABASE_URL` now uses `dp_app`, `MIGRATION_DATABASE_URL` uses `dp`, and there are new identity variables):
+
+```powershell
+docker compose exec -T postgres psql -U dp -d delivery -c "CREATE ROLE app_runtime NOLOGIN; CREATE ROLE dp_app LOGIN PASSWORD 'change-me-local-app-only' IN ROLE app_runtime;"
+```
+
+## First administrator (local)
+
+```powershell
+$env:BOOTSTRAP_ADMIN_PASSWORD='choose a long passphrase'; pnpm --filter @dp/api build; pnpm --filter @dp/api admin:bootstrap -- --email you@example.test --name "Local Admin"; Remove-Item Env:BOOTSTRAP_ADMIN_PASSWORD
+```
+
+Then log in with `clientType=ADMIN_WEB` and enroll TOTP (`/me/mfa/totp/enroll`, then `/activate`). Development OTP codes (`OTP_PROVIDER=dev`) are readable from Redis key `dev:otp:<challengeId>` while `pnpm dev:worker` is running.
+
 ## Daily commands
 
 | Goal | Command |
