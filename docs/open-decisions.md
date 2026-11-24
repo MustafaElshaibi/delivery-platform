@@ -128,7 +128,7 @@ If the price, stock, fees or other quote conditions change, the API returns a st
 | D-007 | Cancellation and refund matrix | TR-A08 | See [`order-lifecycle.md`](order-lifecycle.md#cancellation-matrix-proposed) | T-ORDER-005 |
 | D-010 | Inventory modes and reservation timing | TR-A13 | Stores choose TRACKED or AVAILABILITY_ONLY. Reserve at order creation and commit at pickup. | T-INVENTORY-002, T-ORDER-002 |
 | D-011 | Commission base, fee ownership, discount funding, courier pay (data model only now; values later) | TR-A14 | See D-011 notes in [`payments-and-settlements.md`](payments-and-settlements.md) | T-PRICING-003, T-ORDER-002 (snapshot fields) |
-| D-012 | Cash custody model per delivery mode | TR-A15 | See [`payments-and-settlements.md`](payments-and-settlements.md#cash-custody-models-proposed) | T-PAY-CASH-001 posting rules (Phase 6) |
+| D-012 | Cash custody model per delivery mode | TR-A15 | See [`payments-and-settlements.md`](payments-and-settlements.md#cash-custody-models-proposed) | T-PAY-CASH-003 custody postings (Phase 6) |
 | D-015 | Grocery partial availability; no weighed items | TR-A18, A19 | Remove-or-cancel choice; no substitutions or weighed items in the MVP | T-ORDER-008 |
 | D-021 | Rules against cash-order abuse | TR-B07 | Phone verified before the first cash order; limit on active orders; no-show threshold. All configurable. | T-ORDER-002 (enforcement hook; values configurable) |
 

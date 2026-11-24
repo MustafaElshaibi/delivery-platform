@@ -27,26 +27,29 @@ Counts are computed from [`TASKS.md`](TASKS.md): 132 tasks in total; 33 done, 4 
 | Rate limiting (Redis, fail-open) | 429 and `Retry-After` integration test |
 | OpenAPI lint plus typed TypeScript client (`@dp/api-client`) | `pnpm openapi:lint` valid; client builds and contract check compiles |
 
-**Tests (2026-11-24):** unit 30/30, e2e 13/13, integration 34/34. The integration suite passed 5 consecutive runs, each exiting in 16–20 s.
+**Tests (2026-11-24):** unit 30/30, e2e 13/13, integration 36/36. The integration suite passed 5 consecutive runs, each exiting in 16–20 s. The production-mode Docker smoke test passed. The review of the MVP requirements against the task list was **not** redone this session; only task IDs were cross-checked (132 defined, 0 undefined references).
 
 ## Issues found this session
 
-| Issue | Type | Status |
-|---|---|---|
-| Shutdown order: Prisma and Redis closed before the relay and consumer stopped, so the relay could reconnect and keep the process alive. This explains the intermittent hang and also affects container SIGTERM. | Confirmed defect | Fixed |
-| `@nestjs/throttler` 6.8 (CommonJS) is incompatible with ESM NestJS 12 under Jest | Confirmed incompatibility | Replaced by an in-house guard |
-| The password policy missed national-format phone numbers in passwords | Confirmed defect | Fixed |
-| The OpenAPI document declared no security, so clients could not tell public routes from protected ones | Confirmed contract defect | Fixed: root bearer plus explicit public routes |
-| Rate-limit tests leaked Redis blocks into the next run | Test isolation defect | Fixed |
-| Prisma 7 lazy WASM loading conflicts with Jest when background loops start | Test-environment issue | Documented and handled in `beforeAll` |
-| `openapi-typescript` 7.13 declares a peer of TypeScript ^5 | Possible risk | Verified working on TS 6; tracked in ADR-0002 |
-| Refresh-token reuse detection logs out a mobile client that retries after a lost response | Product trade-off | Accepted; single-flight refresh required in the apps |
+| Issue | Type | Impact | Status | Approval needed? |
+|---|---|---|---|---|
+| Shutdown order: Prisma and Redis closed before the relay and consumer stopped, so the relay could reconnect and keep the process alive. This explains the intermittent hang. | Confirmed defect | Worker containers could hang on SIGTERM | Fixed | No |
+| `@nestjs/throttler` 6.8 (CommonJS) is incompatible with ESM NestJS 12 under Jest | Confirmed incompatibility | Tests could not load the app | Replaced by an in-house guard | No (stack unchanged) |
+| The password policy missed national-format phone numbers in passwords | Confirmed defect | Weak passwords accepted | Fixed | No |
+| MFA attempt cap was per session; re-login reset the budget, and a password login cleared the failure counter while MFA was still pending | Confirmed security defect | Unlimited guessing of the second factor with a stolen password | Fixed: account-level counter and lockout | No |
+| Rate limiter waited up to 2 s on Redis when Redis was down ("fail-open" added latency) | Confirmed defect | Every request slowed down during a Redis outage | Fixed: immediate skip and 150 ms cap | No |
+| The Dockerfile did not copy the new workspace package manifest, so `--frozen-lockfile` would fail in the image build | Confirmed defect | CI image job would fail | Fixed; image verified in production mode | No |
+| The OpenAPI document declared no security, so clients could not tell public routes from protected ones | Confirmed contract defect | Generated clients could not tell which routes need a token | Fixed: root bearer plus explicit public routes | No |
+| Rate-limit tests leaked Redis blocks into the next run | Test isolation defect | False test failures | Fixed (identity rows are also cleaned before each run) | No |
+| Per-IP auth limit groups users behind the proxy (if `TRUST_PROXY_HOPS` is wrong) and behind carrier CGNAT | Possible risk (R-16) | Legitimate users blocked for 5 min | Recommended: key the auth bucket on IP + identifier | No (tuning). The production value is your call. |
+| Prisma 7 lazy WASM loading conflicts with Jest when background loops start | Test-environment issue | Tests only | Documented and handled in `beforeAll` | No |
+| `openapi-typescript` 7.13 declares a peer of TypeScript ^5 | Possible risk | Client generation could break on a TS upgrade | Verified working on TS 6; tracked in ADR-0002 | No |
+| Refresh-token reuse detection logs out a mobile client that retries after a lost response | Product trade-off | Occasional forced logout on flaky networks | Accepted; single-flight refresh required in the apps | Optional: you may prefer a short grace window (less strict) |
 
 ## Not done or not verified
 
 - CI has never run, because there is no GitHub remote.
 - The Docker image is about 900 MB (T-FOUND-012).
-- The image was not rebuilt after the identity changes.
 - Merchant memberships and branch scoping (T-AUTH-006) need Phase 3 merchants.
 - The BFF cookie sessions with CSRF (T-AUTH-010) and the Socket.IO auth consumer (T-RT-001) are not built.
 - No real SMS or email provider (D-019): production OTP is impossible by design until then.
@@ -63,8 +66,9 @@ Counts are computed from [`TASKS.md`](TASKS.md): 132 tasks in total; 33 done, 4 
 
 ## Next recommended tasks (no decision needed)
 
-1. T-USER-001 addresses CRUD.
-2. T-LEDGER-001 minimal double-entry ledger. The structure is approved and it has no business-rule dependency.
-3. Phase 3 groundwork that does not depend on D-022: the PostGIS extension and geo schema (T-GEO-001 without seed values), and the catalog data model.
-4. T-FOUND-012 image size.
-5. Push to a remote, with your authorization, so CI runs.
+1. **First frontend vertical slice:** admin-web scaffold (T-WEB-003) with the BFF cookie session and CSRF (T-AUTH-010), logging in against the real identity API through `@dp/api-client`. It needs no open decision.
+2. T-USER-001 addresses CRUD.
+3. T-LEDGER-001 minimal double-entry ledger. The structure is approved and it has no business-rule dependency.
+4. Phase 3 groundwork that does not depend on D-022: the PostGIS extension and geo schema (T-GEO-001 without seed values), and the catalog data model.
+5. T-FOUND-012 image size.
+6. Push to a remote, with your authorization, so CI runs.

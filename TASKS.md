@@ -163,7 +163,7 @@ _Last updated: 2026-11-24 (session 3). Counts are computed from the rows below. 
 §22.5 · P1 · Pri P1 · Deps 003 · **Status: IN_REVIEW**
 - Req: multi-stage, pinned base, non-root user, prod deps only, same image runs API or worker by command.
 - Acceptance: `docker build` succeeds; container runs as non-root and serves `/health/live`.
-- Evidence: Image builds, non-root, healthy API+worker, SIGTERM exit 0, migrate target verified (session 1). Remaining: ~900 MB image (Prisma CLI peer auto-installed into prod deps). Deliberately deferred so it does not delay Phase 2.
+- Evidence: Session 3: rebuilt with identity module; ran NODE_ENV=production with generated secrets → API and worker healthy, readiness 200, register/login OK, Swagger 404, migrate target applied all 5 migrations. Dockerfile fixed to copy every lockfile importer. Remaining: ~907 MB image (Prisma CLI peer in prod deps).
 
 ### T-FOUND-013 CI pipeline
 §21.3, §22 · P1 · Pri P0 · Deps 014 · **Status: IN_REVIEW**
@@ -203,7 +203,7 @@ _Last updated: 2026-11-24 (session 3). Counts are computed from the rows below. 
 §20.3 · P1 · Pri P1 · Deps 003 · **Status: DONE**
 - Req: `@nestjs/throttler` with Redis storage; global default; per-route overrides for auth/OTP later.
 - Acceptance: e2e shows 429 envelope after limit.
-- Evidence: In-house Redis rate-limit guard (platform/rate-limit/rate-limit.ts; @nestjs/throttler 6.8 is CJS and incompatible with ESM Jest on Nest 12). Global + stricter auth bucket with 5-min block; fail-open by design. Integration test: 429 RATE_LIMITED + Retry-After.
+- Evidence: In-house Redis guard (platform/rate-limit/rate-limit.ts). Global + auth bucket with a 5-min block; fail-open without delay (skip when not connected, 150 ms cap). Tests: 429 + Retry-After; with Redis unreachable, register/me/login succeed in < 1.5 s. CGNAT/proxy caveat: risk R-16.
 
 ### T-FOUND-020 Security baseline (headers, CORS, limits)
 §20.3 · P1 · Pri P0 · Deps 003 · **Status: DONE**
@@ -231,7 +231,7 @@ _Last updated: 2026-11-24 (session 3). Counts are computed from the rows below. 
 | T-SEC-001 | Authorization test suite | §21.2 #6-7 | P0 | 004–006 | IN_PROGRESS | Identity routes covered (cross-role, escalation, suspension). Cross-customer/cross-merchant resource tests follow each resource module |
 | T-AUTH-011 | Password reset and change | §20.1, D-002 | P0 | 002, 003 | DONE | Reset: no enumeration, OTP, all sessions revoked, lockout cleared; change: current password, other sessions revoked (int-spec) |
 | T-AUTH-012 | Phone/email verification and change | D-002 | P0 | 003 | DONE | Change needs password + code to NEW identifier; other sessions revoked; uniqueness race → 409 |
-| T-AUTH-013 | Admin MFA: TOTP + recovery codes | D-002 | P0 | 002 | DONE | Encrypted secrets, replay blocked, 5 failures revoke session, staff held in ENROLLMENT_REQUIRED (int-spec) |
+| T-AUTH-013 | Admin MFA: TOTP + recovery codes | D-002 | P0 | 002 | DONE | Encrypted secrets, replay blocked, staff held in ENROLLMENT_REQUIRED; MFA failures count toward the account lockout across sessions (int-spec: 2 logins × 3 wrong codes → locked) |
 | T-AUTH-014 | First admin provisioning + staff creation | D-002, D-017 | P0 | 009 | DONE | `admin:bootstrap` (password from env, refuses if a SUPER_ADMIN exists, audited) verified on dev DB; POST /admin/staff |
 | T-AUTH-015 | Signing keys and rotation | D-002 | P0 | 002 | DONE | Ed25519 kid-based keys, previous public keys accepted, `secrets:generate`; procedure in ADR-0006 |
 | T-AUTH-016 | Production SMS/email OTP providers | §17, D-019 | P0 | 003 | BLOCKED | Real provider behind OtpSender; delivery measured per operator. Blocker: D-019 |
