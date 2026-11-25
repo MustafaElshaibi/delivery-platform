@@ -160,14 +160,18 @@ Scopes: `STORE > MERCHANT > SERVICE_AREA > CITY > MARKET` (most specific wins; w
 | GET | `/products/:productId` | public | Includes option groups; 404 `PRODUCT_NOT_FOUND` when hidden |
 | GET | `/categories?storeId` | public | Active categories only |
 
-### Cart, checkout and orders (customer)
+### Cart, checkout and orders (customer) — cart and quote **[Implemented]** (T-CART-001, T-PRICING-002)
+
+Cart and quote routes need `orders.own` (customer accounts). Quote errors (422 unless noted): `CART_EMPTY`, `PAYMENT_METHOD_UNAVAILABLE` (only CASH until D-018a), `STORE_UNAVAILABLE`, `STORE_CLOSED`, `STORE_BUSY`, `OUTSIDE_SERVICE_AREA`, `ITEM_UNAVAILABLE`, `INVALID_SELECTION`, `INSUFFICIENT_STOCK`, `MINIMUM_ORDER_NOT_MET`, `PRICING_NOT_CONFIGURED`; 404 `ADDRESS_NOT_FOUND`. The quote returns every component as minor-unit strings, including the signed `cashRoundingMinor`; commission is never shown to customers.
+
 
 | Method | Path | Auth | Notes |
 |---|---|---|---|
 | GET | `/cart` | C | |
 | POST | `/cart/items` | C | Rejects items from another store (`CART_STORE_MISMATCH`) unless `replaceCart=true` |
-| PATCH / DELETE | `/cart/items/:itemId` | C | |
-| POST | `/checkout/quote` | C | Server-computed; returns `quoteId` and `expiresAt` |
+| PATCH / DELETE | `/cart/items/:itemId` | C | 404 `CART_ITEM_NOT_FOUND` for other customers' items |
+| DELETE | `/cart` | C | Empty the cart |
+| POST | `/checkout/quote` | C | `{addressId, paymentMethod}` → server-computed quote with `quoteId` and `expiresAt` |
 | POST | `/orders` **(I)** | C | Body `{ quoteId, addressId, paymentMethod, notes, missingItemsPolicy }`; never accepts totals |
 | GET | `/orders`, `/orders/:orderId` | C (own) | Other customers' orders return 404 |
 | POST | `/orders/:orderId/cancel` **(I)** | C (own) | Allowed per the cancellation matrix |

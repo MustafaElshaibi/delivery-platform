@@ -9,6 +9,7 @@ import { LedgerModule } from './modules/ledger/ledger.module.js';
 import { MerchantsModule } from './modules/merchants/merchants.module.js';
 import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { InventoryModule } from './modules/inventory/inventory.module.js';
+import { OrderingModule } from './modules/ordering/ordering.module.js';
 import { PricingModule } from './modules/pricing/pricing.module.js';
 import { HealthController } from './platform/health/health.controller.js';
 import { ResponseEnvelopeInterceptor } from './platform/http/envelope.js';
@@ -35,6 +36,7 @@ import { RateLimitGuard, RateLimitModule } from './platform/rate-limit/rate-limi
     InventoryModule,
     CatalogModule,
     PricingModule,
+    OrderingModule,
   ],
   controllers: [HealthController],
   providers: [

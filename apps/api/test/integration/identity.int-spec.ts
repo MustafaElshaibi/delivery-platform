@@ -147,7 +147,7 @@ describe('Identity & access (real API + PostgreSQL + Redis + worker)', () => {
       phone: `+967${national.slice(1)}`,
       phoneVerified: false,
       roles: ['CUSTOMER'],
-      permissions: ['addresses.own'], // computed by the server
+      permissions: ['addresses.own', 'orders.own'], // computed by the server
     });
 
     const code = await otpFor(customer.phoneVerificationId);

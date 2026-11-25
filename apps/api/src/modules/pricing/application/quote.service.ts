@@ -1,0 +1,359 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { createHash } from 'node:crypto';
+import { DomainError } from '../../../common/errors/domain-error.js';
+import { APP_ENV } from '../../../config/config.module.js';
+import type { AppEnv } from '../../../config/env.js';
+import {
+  PrismaService,
+  type TransactionClient,
+} from '../../../platform/database/prisma.service.js';
+import {
+  type CatalogLine,
+  CatalogQueries,
+  type LineSelection,
+} from '../../catalog/catalog.public.js';
+import { MarketQueries, ServiceAreaQueries } from '../../geo/geo.public.js';
+import { InventoryService, unitKey } from '../../inventory/inventory.public.js';
+import { MerchantQueries, StoreService } from '../../merchants/merchants.public.js';
+import { computeQuote, type QuoteComponents } from '../domain/quote.js';
+import { PricingRulesService } from './pricing-rules.service.js';
+
+export type PaymentMethodValue = 'CASH' | 'ONLINE';
+
+export interface QuoteRequest {
+  customerId: string;
+  storeId: string;
+  address: { addressId: string; location: { lat: number; lng: number } };
+  paymentMethod: PaymentMethodValue;
+  lines: readonly LineSelection[];
+}
+
+/** A priced line as shown to the customer and snapshotted on the quote and the order. */
+export interface QuotedLine {
+  productId: string;
+  variantId: string | null;
+  productName: string;
+  productNameAr: string | null;
+  variantName: string | null;
+  options: { optionId: string; groupName: string; name: string; priceMinor: string }[];
+  quantity: number;
+  unitPriceMinor: string;
+  lineTotalMinor: string;
+}
+
+/** Everything a quote fixes: what order creation re-checks and snapshots (D-016, D-011). */
+export interface PricedQuote {
+  storeId: string;
+  merchantId: string;
+  marketId: string;
+  cityId: string;
+  currency: string;
+  serviceAreaId: string;
+  paymentMethod: PaymentMethodValue;
+  cartHash: string;
+  lines: QuotedLine[];
+  catalogLines: CatalogLine[];
+  components: QuoteComponents;
+  deliveryFeeRule: { id: string; version: number };
+  commissionRule: {
+    id: string;
+    version: number;
+    strategy: 'PERCENTAGE' | 'FIXED';
+    rateBps: number | null;
+    fixedMinor: bigint | null;
+  };
+  prepTimeMinutes: number;
+  inventoryMode: 'AVAILABILITY_ONLY' | 'TRACKED';
+}
+
+export interface QuoteView {
+  quoteId: string;
+  expiresAt: Date;
+  storeId: string;
+  currency: string;
+  paymentMethod: PaymentMethodValue;
+  lines: QuotedLine[];
+  itemsSubtotalMinor: string;
+  discountMinor: string;
+  deliveryFeeMinor: string;
+  serviceFeeMinor: string;
+  taxMinor: string;
+  exactPayableMinor: string;
+  cashRoundingMinor: string;
+  payableMinor: string;
+}
+
+const rule = (code: string, message: string, issue?: string) =>
+  new DomainError('RULE_VIOLATION', code, message, issue ? [{ issue }] : []);
+
+/**
+ * Server-side quotes (T-PRICING-002, D-016, D-006). `price` re-validates everything against live
+ * data (branch open, coverage, catalog, stock, rules) and is reused by order creation inside its
+ * transaction; `create` persists a quote valid for QUOTE_TTL_MINUTES.
+ */
+@Injectable()
+export class QuoteService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly merchants: MerchantQueries,
+    private readonly stores: StoreService,
+    private readonly markets: MarketQueries,
+    private readonly areas: ServiceAreaQueries,
+    private readonly catalog: CatalogQueries,
+    private readonly inventory: InventoryService,
+    private readonly rules: PricingRulesService,
+    @Inject(APP_ENV) private readonly env: AppEnv,
+  ) {}
+
+  async price(db: TransactionClient, request: QuoteRequest, at = new Date()): Promise<PricedQuote> {
+    if (request.paymentMethod !== 'CASH') {
+      // D-018a (provider selection) is deferred: only cash can be offered.
+      throw rule('PAYMENT_METHOD_UNAVAILABLE', 'Only cash payment is available for now.');
+    }
+    if (request.lines.length === 0) throw rule('CART_EMPTY', 'The cart is empty.');
+    const store = await this.merchants.storeContext(request.storeId, db);
+    if (
+      !store ||
+      store.merchantStatus !== 'ACTIVE' ||
+      store.storeStatus === 'SUSPENDED' ||
+      store.storeStatus === 'CLOSED'
+    ) {
+      throw rule('STORE_UNAVAILABLE', 'This store is not taking orders.');
+    }
+    const view = await this.stores.view(request.storeId, db, at);
+    if (!view.openNow.open) {
+      throw view.openNow.reason === 'BUSY'
+        ? rule('STORE_BUSY', 'The store is busy and not taking new orders right now.')
+        : rule('STORE_CLOSED', 'The store is closed right now.', view.openNow.reason);
+    }
+    const market = await this.markets.get(store.marketId, db);
+    if (!market?.active) throw rule('STORE_UNAVAILABLE', 'This store is not taking orders.');
+    const area = await this.areas.coversInCity(request.address.location, store.cityId, db);
+    if (!area) {
+      throw rule('OUTSIDE_SERVICE_AREA', 'This address is outside the delivery area of the store.');
+    }
+
+    const catalogLines = await this.catalog.priceLines(db, request.storeId, request.lines);
+    if (store.inventoryMode === 'TRACKED') {
+      const items = await this.inventory.itemsFor(db, request.storeId, catalogLines);
+      const wanted = new Map<string, number>();
+      for (const l of catalogLines) {
+        const key = unitKey(l.productId, l.variantId);
+        wanted.set(key, (wanted.get(key) ?? 0) + l.quantity);
+      }
+      for (const [key, quantity] of wanted) {
+        const item = items.get(key);
+        if (!item || item.available < quantity) {
+          throw new DomainError('RULE_VIOLATION', 'INSUFFICIENT_STOCK', 'Not enough stock.', [
+            { field: key.split(':')[0], issue: `available ${item?.available ?? 0}` },
+          ]);
+        }
+      }
+    }
+
+    const context = {
+      storeId: store.storeId,
+      merchantId: store.merchantId,
+      serviceAreaId: area.areaId,
+      cityId: store.cityId,
+      marketId: store.marketId,
+    };
+    const fee = await this.rules.resolveDeliveryFee(context, market.currencyCode, at, db);
+    const commission = await this.rules.resolveCommission(context, at, db);
+    const components = computeQuote({
+      currency: market.currencyCode,
+      marketId: market.id,
+      lines: catalogLines.map((l) => ({
+        unitPriceMinor: l.unitPriceMinor,
+        optionPricesMinor: l.options.map((o) => o.priceMinor),
+        quantity: l.quantity,
+      })),
+      deliveryFeeMinor: fee.fee.minor,
+      commission,
+      paymentMethod: request.paymentMethod,
+      cashRoundingMinor: market.cashRoundingMinor,
+      minimumOrderMinor: store.minimumOrderMinor,
+    });
+    const lines: QuotedLine[] = catalogLines.map((l, i) => ({
+      productId: l.productId,
+      variantId: l.variantId,
+      productName: l.productName,
+      productNameAr: l.productNameAr,
+      variantName: l.variantName,
+      options: l.options.map((o) => ({ ...o, priceMinor: o.priceMinor.toString() })),
+      quantity: l.quantity,
+      unitPriceMinor: l.unitPriceMinor.toString(),
+      lineTotalMinor: components.lineTotals[i]!.minor.toString(),
+    }));
+    return {
+      storeId: store.storeId,
+      merchantId: store.merchantId,
+      marketId: market.id,
+      cityId: store.cityId,
+      currency: market.currencyCode,
+      serviceAreaId: area.areaId,
+      paymentMethod: request.paymentMethod,
+      cartHash: cartHash(request),
+      lines,
+      catalogLines,
+      components,
+      deliveryFeeRule: { id: fee.ruleId, version: fee.version },
+      commissionRule: {
+        id: commission.ruleId,
+        version: commission.version,
+        strategy: commission.strategy,
+        rateBps: commission.rateBps,
+        fixedMinor: commission.fixedMinor,
+      },
+      prepTimeMinutes: store.prepTimeMinutes,
+      inventoryMode: store.inventoryMode,
+    };
+  }
+
+  /** Prices and stores a quote in its own transaction. */
+  async create(request: QuoteRequest): Promise<QuoteView> {
+    return this.prisma.$transaction(async (tx) => {
+      const priced = await this.price(tx, request);
+      const row = await this.persist(tx, request, priced);
+      return toView(row.id, row.expiresAt, priced);
+    });
+  }
+
+  async persist(tx: TransactionClient, request: QuoteRequest, priced: PricedQuote) {
+    const c = priced.components;
+    // Database clock: expiry is compared with now() in SQL at order time.
+    const ttl = await tx.$queryRaw<{ expiresAt: Date }[]>`
+      SELECT now() + make_interval(mins => ${this.env.QUOTE_TTL_MINUTES}) AS "expiresAt"`;
+    const expiresAt = ttl[0]!.expiresAt;
+    return tx.priceQuote.create({
+      data: {
+        customerId: request.customerId,
+        storeId: priced.storeId,
+        marketId: priced.marketId,
+        currency: priced.currency,
+        addressId: request.address.addressId,
+        serviceAreaId: priced.serviceAreaId,
+        paymentMethod: priced.paymentMethod,
+        cartHash: priced.cartHash,
+        lines: priced.lines as unknown as object,
+        itemsSubtotalMinor: c.itemsSubtotal.minor,
+        merchantDiscountMinor: c.merchantDiscounts.minor,
+        platformDiscountMinor: c.platformDiscounts.minor,
+        commissionBaseMinor: c.commissionBase.minor,
+        commissionMinor: c.commission.minor,
+        deliveryFeeMinor: c.deliveryFee.minor,
+        serviceFeeMinor: c.serviceFee.minor,
+        taxMinor: c.tax.minor,
+        exactPayableMinor: c.exactPayable.minor,
+        cashRoundingMinor: c.cashRoundingMinor,
+        payableMinor: c.payable.minor,
+        deliveryFeeRuleId: priced.deliveryFeeRule.id,
+        deliveryFeeRuleVersion: priced.deliveryFeeRule.version,
+        commissionRuleId: priced.commissionRule.id,
+        commissionRuleVersion: priced.commissionRule.version,
+        commissionStrategy: priced.commissionRule.strategy,
+        commissionRateBps: priced.commissionRule.rateBps,
+        commissionFixedMinor: priced.commissionRule.fixedMinor,
+        expiresAt,
+      },
+    });
+  }
+
+  /**
+   * Order creation (D-016): the stored quote must belong to the customer, must not have expired
+   * (database clock), and a fresh pricing of the same request must match it exactly — every
+   * component, line and rule version. Otherwise QUOTE_CHANGED (the caller issues a new quote).
+   */
+  async confirm(
+    tx: TransactionClient,
+    quoteId: string,
+    request: QuoteRequest,
+  ): Promise<{ quoteId: string; priced: PricedQuote }> {
+    const rows = await tx.$queryRaw<{ id: string; expired: boolean }[]>`
+      SELECT id, expires_at <= now() AS expired FROM price_quotes
+       WHERE id = ${quoteId}::uuid AND customer_id = ${request.customerId}::uuid`;
+    if (!rows[0]) {
+      throw new DomainError('NOT_FOUND', 'QUOTE_NOT_FOUND', 'This quote does not exist.');
+    }
+    const stored = await tx.priceQuote.findUniqueOrThrow({ where: { id: quoteId } });
+    const priced = await this.price(tx, request);
+    const c = priced.components;
+    const same =
+      !rows[0].expired &&
+      stored.cartHash === priced.cartHash &&
+      stored.storeId === priced.storeId &&
+      stored.payableMinor === c.payable.minor &&
+      stored.exactPayableMinor === c.exactPayable.minor &&
+      stored.itemsSubtotalMinor === c.itemsSubtotal.minor &&
+      stored.deliveryFeeMinor === c.deliveryFee.minor &&
+      stored.commissionMinor === c.commission.minor &&
+      stored.cashRoundingMinor === c.cashRoundingMinor &&
+      stored.deliveryFeeRuleId === priced.deliveryFeeRule.id &&
+      stored.deliveryFeeRuleVersion === priced.deliveryFeeRule.version &&
+      stored.commissionRuleId === priced.commissionRule.id &&
+      stored.commissionRuleVersion === priced.commissionRule.version &&
+      canonicalJson(stored.lines) === canonicalJson(priced.lines);
+    if (!same) {
+      throw new DomainError(
+        'CONFLICT',
+        'QUOTE_CHANGED',
+        rows[0].expired
+          ? 'The quote has expired. Please review the new total.'
+          : 'Prices or availability changed. Please review the new total.',
+        [{ field: 'quoteId', issue: rows[0].expired ? 'expired' : 'changed' }],
+      );
+    }
+    return { quoteId, priced };
+  }
+}
+
+/** JSON with object keys sorted (jsonb does not keep key order). */
+export function canonicalJson(value: unknown): string {
+  return JSON.stringify(value, (_key, v: unknown) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(
+          Object.entries(v as Record<string, unknown>).sort(([a], [b]) =>
+            a < b ? -1 : a > b ? 1 : 0,
+          ),
+        )
+      : v,
+  );
+}
+
+/** Canonical selection hash: same store, address pin, lines and payment method ⇒ same hash. */
+export function cartHash(request: QuoteRequest): string {
+  const canonical = {
+    storeId: request.storeId,
+    addressId: request.address.addressId,
+    lat: request.address.location.lat,
+    lng: request.address.location.lng,
+    paymentMethod: request.paymentMethod,
+    lines: request.lines.map((l) => ({
+      productId: l.productId,
+      variantId: l.variantId ?? null,
+      optionIds: [...(l.optionIds ?? [])].sort(),
+      quantity: l.quantity,
+    })),
+  };
+  return createHash('sha256').update(JSON.stringify(canonical)).digest('hex');
+}
+
+export function toView(quoteId: string, expiresAt: Date, priced: PricedQuote): QuoteView {
+  const c = priced.components;
+  return {
+    quoteId,
+    expiresAt,
+    storeId: priced.storeId,
+    currency: priced.currency,
+    paymentMethod: priced.paymentMethod,
+    lines: priced.lines,
+    itemsSubtotalMinor: c.itemsSubtotal.minor.toString(),
+    discountMinor: (c.merchantDiscounts.minor + c.platformDiscounts.minor).toString(),
+    deliveryFeeMinor: c.deliveryFee.minor.toString(),
+    serviceFeeMinor: c.serviceFee.minor.toString(),
+    taxMinor: c.tax.minor.toString(),
+    exactPayableMinor: c.exactPayable.minor.toString(),
+    cashRoundingMinor: c.cashRoundingMinor.toString(),
+    payableMinor: c.payable.minor.toString(),
+  };
+}

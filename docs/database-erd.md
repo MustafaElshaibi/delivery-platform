@@ -63,6 +63,14 @@ Nothing is deleted: cities and areas are deactivated.
 | `pricing_rules` | pricing | Delivery fee 0–10^15; UNIQUE (scope, scope_id, version); `valid_until > valid_from`; MARKET scope ⇒ scope_id = market_id; immutable except setting `valid_until` once (trigger); no DELETE/TRUNCATE |
 | `commission_rules` | pricing | Same, plus strategy CHECK: PERCENTAGE ⇒ `rate_bps` 0–10000 and no fixed amount; FIXED ⇒ `fixed_minor` 0–10^15 and no rate |
 
+## Implemented: cart and quotes (session 12; migration `cart_quotes`)
+
+| Table | Owner | Key constraints |
+|---|---|---|
+| `carts` | ordering | UNIQUE (customer_id); one branch per cart |
+| `cart_items` | ordering | Quantity 1–1000; ≤ 50 options; selections only (no prices) |
+| `price_quotes` | pricing | Every component; amounts 0–10^15 except the signed rounding line; formula CHECK (base, exact payable, payable); rounding only for CASH; commission strategy CHECK; immutable (trigger + REVOKE UPDATE) |
+
 Ledger accounts and transactions also carry `market_id` (triggers: account currency = market currency; no transaction mixes markets).
 
 ## Implemented: ledger (migrations `ledger_core`, `ledger_guards`; ADR-0009)

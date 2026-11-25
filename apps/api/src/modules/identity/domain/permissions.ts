@@ -15,6 +15,8 @@ export const Permission = {
   GEO_MANAGE: 'geo.manage',
   /** Manage one's OWN delivery addresses (customer accounts). */
   ADDRESSES_OWN: 'addresses.own',
+  /** One's OWN cart, quotes and orders (customer accounts). */
+  ORDERS_OWN: 'orders.own',
   /** Platform administration of merchant organisations, branches and owner invitations (D-022). */
   MERCHANTS_MANAGE: 'merchants.manage',
   /**
@@ -34,6 +36,7 @@ export type PermissionValue = (typeof Permission)[keyof typeof Permission];
 /** Self-service capabilities of end-user accounts; not administrative, so not implied by SUPER_ADMIN. */
 const ACCOUNT_PERMISSIONS: readonly PermissionValue[] = [
   Permission.ADDRESSES_OWN,
+  Permission.ORDERS_OWN,
   Permission.MERCHANT_PORTAL,
 ];
 
@@ -58,7 +61,7 @@ const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
   ],
   FINANCE: [Permission.USERS_READ, Permission.AUDIT_READ, Permission.PRICING_MANAGE],
   SUPPORT: [Permission.USERS_READ],
-  CUSTOMER: [Permission.ADDRESSES_OWN],
+  CUSTOMER: [Permission.ADDRESSES_OWN, Permission.ORDERS_OWN],
   COURIER: [],
   MERCHANT: [Permission.MERCHANT_PORTAL],
 };

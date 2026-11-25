@@ -96,6 +96,22 @@ export const envSchema = z
     SESSION_ADMIN_WEB_IDLE_MINUTES: z.coerce.number().int().min(5).default(30),
     /** Merchant invitation validity (D-022). */
     MERCHANT_INVITATION_TTL_HOURS: z.coerce.number().int().min(1).max(720).default(72),
+    /** D-006: a price quote is valid this long (default 5 min). */
+    QUOTE_TTL_MINUTES: z.coerce.number().int().min(1).max(60).default(5),
+    /** D-006: remind the branch this long after an order is placed (default 3 min). */
+    ORDER_ACCEPT_REMINDER_MINUTES: z.coerce.number().int().min(1).max(60).default(3),
+    /** D-006: an order not accepted this long after it is placed expires (default 8 min). */
+    ORDER_ACCEPT_TIMEOUT_MINUTES: z.coerce.number().int().min(2).max(120).default(8),
+    /** D-006: database recovery sweep for deadlines (default 30 s). */
+    ORDER_SWEEP_INTERVAL_SECONDS: z.coerce.number().int().min(5).max(600).default(30),
+    /**
+     * D-021: completed orders that make a customer "established" (2 active cash orders instead of
+     * 1). The threshold is not approved yet; this is configuration, not a business rule.
+     */
+    CASH_ESTABLISHED_MIN_COMPLETED_ORDERS: z.coerce.number().int().min(1).max(1000).default(3),
+    /** D-021 active cash orders per customer: new / established (approved defaults 1 / 2). */
+    CASH_ACTIVE_ORDERS_NEW: z.coerce.number().int().min(0).max(20).default(1),
+    CASH_ACTIVE_ORDERS_ESTABLISHED: z.coerce.number().int().min(0).max(20).default(2),
     /** HMAC key for OTP codes (shared by API and worker). >= 32 chars. */
     OTP_HMAC_SECRET: z.string().min(32),
     /** `dev` stores codes in Redis for local testing and is refused in production. */

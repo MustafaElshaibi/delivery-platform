@@ -190,6 +190,7 @@ model User {
   sessions      UserSession[]
   challenges    VerificationChallenge[]
   addresses     Address[]
+  cart          Cart?
   recoveryCodes MfaRecoveryCode[]
   memberships   MerchantMember[]
 
@@ -448,6 +449,7 @@ model Market {
   ledgerAccounts     LedgerAccount[]
   ledgerTransactions LedgerTransaction[]
   pricingRules       PricingRule[]
+  priceQuotes        PriceQuote[]
   commissionRules    CommissionRule[]
 
   @@map("markets")
@@ -574,6 +576,7 @@ model Store {
   categories        Category[]
   products          Product[]
   inventoryItems    InventoryItem[]
+  carts             Cart[]
 
   @@index([merchantId])
   @@index([cityId])
@@ -902,4 +905,83 @@ model CommissionRule {
   @@unique([scope, scopeId, version])
   @@index([marketId])
   @@map("commission_rules")
+}
+
+// ── Cart and quotes (Phase 4; T-CART-001, T-PRICING-002) ────────────────────
+
+enum PaymentMethod {
+  CASH
+  ONLINE
+}
+
+/// Owner: ordering. One cart per customer, for one branch (switching branches clears it).
+model Cart {
+  id         String     @id @default(uuid(7)) @db.Uuid
+  customerId String     @unique @map("customer_id") @db.Uuid
+  customer   User       @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  storeId    String     @map("store_id") @db.Uuid
+  store      Store      @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  items      CartItem[]
+
+  @@map("carts")
+}
+
+/// A selection (product, optional variant, options, quantity). Prices are never stored here: the
+/// quote prices the cart from the live catalog.
+model CartItem {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  cartId    String   @map("cart_id") @db.Uuid
+  cart      Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  productId String   @map("product_id") @db.Uuid
+  variantId String?  @map("variant_id") @db.Uuid
+  optionIds String[] @default([]) @map("option_ids") @db.Uuid
+  quantity  Int
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([cartId])
+  @@map("cart_items")
+}
+
+/// Owner: pricing. A server-computed price quote (D-016): every component, the rule versions used
+/// and the market, valid until expires_at (D-006, default 5 min). Immutable once written.
+model PriceQuote {
+  id                     String             @id @default(uuid(7)) @db.Uuid
+  customerId             String             @map("customer_id") @db.Uuid
+  storeId                String             @map("store_id") @db.Uuid
+  marketId               String             @map("market_id") @db.Uuid
+  market                 Market             @relation(fields: [marketId], references: [id], onDelete: Restrict)
+  currency               String             @db.Char(3)
+  addressId              String             @map("address_id") @db.Uuid
+  serviceAreaId          String             @map("service_area_id") @db.Uuid
+  paymentMethod          PaymentMethod      @map("payment_method")
+  /// SHA-256 of the canonical selection (store, address and pin, lines, payment method).
+  cartHash               String             @map("cart_hash")
+  /// Snapshot of the priced lines (names, options, quantities, unit and line totals).
+  lines                  Json
+  itemsSubtotalMinor     BigInt             @map("items_subtotal_minor")
+  merchantDiscountMinor  BigInt             @map("merchant_discount_minor")
+  platformDiscountMinor  BigInt             @map("platform_discount_minor")
+  commissionBaseMinor    BigInt             @map("commission_base_minor")
+  commissionMinor        BigInt             @map("commission_minor")
+  deliveryFeeMinor       BigInt             @map("delivery_fee_minor")
+  serviceFeeMinor        BigInt             @map("service_fee_minor")
+  taxMinor               BigInt             @map("tax_minor")
+  exactPayableMinor      BigInt             @map("exact_payable_minor")
+  /// Signed: + customer pays more, − platform absorbs (cash only).
+  cashRoundingMinor      BigInt             @map("cash_rounding_minor")
+  payableMinor           BigInt             @map("payable_minor")
+  deliveryFeeRuleId      String             @map("delivery_fee_rule_id") @db.Uuid
+  deliveryFeeRuleVersion Int                @map("delivery_fee_rule_version")
+  commissionRuleId       String             @map("commission_rule_id") @db.Uuid
+  commissionRuleVersion  Int                @map("commission_rule_version")
+  commissionStrategy     CommissionStrategy @map("commission_strategy")
+  commissionRateBps      Int?               @map("commission_rate_bps")
+  commissionFixedMinor   BigInt?            @map("commission_fixed_minor")
+  expiresAt              DateTime           @map("expires_at") @db.Timestamptz(3)
+  createdAt              DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([customerId, createdAt])
+  @@map("price_quotes")
 }

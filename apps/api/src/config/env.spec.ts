@@ -56,6 +56,20 @@ describe('parseEnv', () => {
     expect(env.ACCESS_TOKEN_TTL_SECONDS).toBe(600);
   });
 
+  it('uses the approved D-006 and D-021 order defaults', () => {
+    const env = parseEnv(valid);
+    expect([
+      env.QUOTE_TTL_MINUTES,
+      env.ORDER_ACCEPT_REMINDER_MINUTES,
+      env.ORDER_ACCEPT_TIMEOUT_MINUTES,
+      env.ORDER_SWEEP_INTERVAL_SECONDS,
+    ]).toEqual([5, 3, 8, 30]);
+    expect([env.CASH_ACTIVE_ORDERS_NEW, env.CASH_ACTIVE_ORDERS_ESTABLISHED]).toEqual([1, 2]);
+    expect(() => parseEnv({ ...valid, ORDER_ACCEPT_TIMEOUT_MINUTES: '1' })).toThrow(
+      ConfigValidationError,
+    );
+  });
+
   it('rejects invalid CORS origins', () => {
     expect(() => parseEnv({ ...valid, CORS_ORIGINS: 'not-a-url' })).toThrow(ConfigValidationError);
   });
