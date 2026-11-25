@@ -40,12 +40,19 @@ USER node
 # root-owned files as the non-root user.
 CMD ["./node_modules/.bin/prisma", "migrate", "deploy"]
 
+# ── Prune: drop what production code never loads (T-FOUND-012) ─────────────
+# The Prisma CLI (an optional peer of @prisma/client that pnpm auto-installs), compilers for
+# other databases, type declarations, source maps. See scripts/prune-runtime-deps.mjs.
+FROM build AS prune
+RUN node apps/api/scripts/prune-runtime-deps.mjs /out \
+ && rm -rf /out/scripts
+
 # ── Runtime: production dependencies + compiled code only, non-root ─────────
 FROM ${NODE_IMAGE} AS runtime
 ENV NODE_ENV=production \
     WORKER_HEARTBEAT_FILE=/tmp/worker-heartbeat
 WORKDIR /app
-COPY --from=build --chown=node:node /out /app
+COPY --from=prune --chown=node:node /out /app
 USER node
 EXPOSE 3000
 STOPSIGNAL SIGTERM
