@@ -24,6 +24,9 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     throw new Error('The test database is in use by another test run.');
   }
   for (const table of [
+    // Memberships reference users; merchants, branches and invitations may stay.
+    'merchant_member_stores',
+    'merchant_members',
     'addresses',
     'mfa_recovery_codes',
     'verification_challenges',

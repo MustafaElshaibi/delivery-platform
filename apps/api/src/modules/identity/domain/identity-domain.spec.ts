@@ -61,7 +61,9 @@ describe('roles and permissions', () => {
     expect(mayUseClient('COURIER_APP', ['CUSTOMER'])).toBe(false);
     expect(mayUseClient('ADMIN_WEB', ['CUSTOMER', 'COURIER'])).toBe(false);
     expect(mayUseClient('ADMIN_WEB', ['SUPPORT'])).toBe(true);
-    expect(mayUseClient('MERCHANT_WEB', ['SUPER_ADMIN'])).toBe(false); // memberships: Phase 3
+    expect(mayUseClient('MERCHANT_WEB', ['SUPER_ADMIN'])).toBe(false); // staff are not merchants
+    expect(mayUseClient('MERCHANT_WEB', ['CUSTOMER'])).toBe(false);
+    expect(mayUseClient('MERCHANT_WEB', ['CUSTOMER', 'MERCHANT'])).toBe(true); // derived from a membership
   });
 });
 

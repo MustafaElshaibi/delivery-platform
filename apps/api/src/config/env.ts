@@ -94,6 +94,8 @@ export const envSchema = z
       .min(5)
       .default(12 * 60),
     SESSION_ADMIN_WEB_IDLE_MINUTES: z.coerce.number().int().min(5).default(30),
+    /** Merchant invitation validity (D-022). */
+    MERCHANT_INVITATION_TTL_HOURS: z.coerce.number().int().min(1).max(720).default(72),
     /** HMAC key for OTP codes (shared by API and worker). >= 32 chars. */
     OTP_HMAC_SECRET: z.string().min(32),
     /** `dev` stores codes in Redis for local testing and is refused in production. */

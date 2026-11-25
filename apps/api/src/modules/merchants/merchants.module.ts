@@ -1,0 +1,30 @@
+import { Module } from '@nestjs/common';
+import { GeoModule } from '../geo/geo.module.js';
+import { IdentityModule } from '../identity/identity.module.js';
+import { MerchantAdminService } from './application/merchant-admin.service.js';
+import { MerchantPortalService } from './application/merchant-portal.service.js';
+import { MembershipAccess } from './application/membership-access.js';
+import { MembershipService } from './application/membership.service.js';
+import { StoreService } from './application/store.service.js';
+import { AdminMerchantsController } from './presentation/admin-merchants.controller.js';
+import { MerchantInvitationsController } from './presentation/invitations.controller.js';
+import { MerchantPortalController } from './presentation/merchant-portal.controller.js';
+
+/**
+ * Merchants & branches (T-MERCHANT-001…004, T-AUTH-006, D-022, ADR-0011). Owns: merchants,
+ * stores, store_hours, store_closures, merchant_members, merchant_member_stores,
+ * merchant_invitations. Public contract: MembershipAccess and StoreService (merchants.public.ts).
+ */
+@Module({
+  imports: [IdentityModule, GeoModule],
+  controllers: [AdminMerchantsController, MerchantPortalController, MerchantInvitationsController],
+  providers: [
+    MembershipAccess,
+    MembershipService,
+    StoreService,
+    MerchantAdminService,
+    MerchantPortalService,
+  ],
+  exports: [MembershipAccess, StoreService],
+})
+export class MerchantsModule {}

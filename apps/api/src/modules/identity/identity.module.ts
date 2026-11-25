@@ -2,6 +2,7 @@ import { Module, type Provider } from '@nestjs/common';
 import { AccountService } from './application/account.service.js';
 import { AdminUsersService } from './application/admin-users.service.js';
 import { AuthService } from './application/auth.service.js';
+import { MerchantAccountCommands } from './application/merchant-account.commands.js';
 import { MfaService } from './application/mfa.service.js';
 import { SessionService } from './application/session.service.js';
 import { VerificationService } from './application/verification.service.js';
@@ -21,6 +22,7 @@ const CORE_PROVIDERS: Provider[] = [
   AccountService,
   MfaService,
   AdminUsersService,
+  MerchantAccountCommands,
 ];
 
 /**
@@ -31,6 +33,12 @@ const CORE_PROVIDERS: Provider[] = [
 @Module({
   controllers: [AuthController, MeController, AdminUsersController],
   providers: [...CORE_PROVIDERS, AuthGuard, PermissionsGuard],
-  exports: [AuthGuard, PermissionsGuard, AccessTokenService, SessionService],
+  exports: [
+    AuthGuard,
+    PermissionsGuard,
+    AccessTokenService,
+    SessionService,
+    MerchantAccountCommands,
+  ],
 })
 export class IdentityModule {}

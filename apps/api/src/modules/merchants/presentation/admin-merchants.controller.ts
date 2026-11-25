@@ -1,0 +1,169 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
+import { ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { DomainError } from '../../../common/errors/domain-error.js';
+import { ApiEnvelopedResponse, ApiErrorResponses } from '../../../platform/http/openapi.js';
+import {
+  CurrentPrincipal,
+  Permission,
+  type Principal,
+  ReqContext,
+  type RequestContext,
+  RequirePermissions,
+} from '../../identity/identity.public.js';
+import { MerchantAdminService } from '../application/merchant-admin.service.js';
+import { MembershipService } from '../application/membership.service.js';
+import { StoreService } from '../application/store.service.js';
+import type { MerchantStatusValue } from '../domain/merchant-rules.js';
+import {
+  AdminStoreSettingsDto,
+  CreateMerchantDto,
+  CreateStoreDto,
+  InvitationDto,
+  InvitationIssuedDto,
+  MerchantDetailDto,
+  MerchantStatusDto,
+  MerchantSummaryDto,
+  OkDto,
+  StoreDto,
+  StoreSuspensionDto,
+} from './merchant.dto.js';
+
+const STATUSES: readonly MerchantStatusValue[] = [
+  'PENDING_REVIEW',
+  'ACTIVE',
+  'SUSPENDED',
+  'REJECTED',
+];
+
+/**
+ * Platform administration of merchants and branches (D-022). `merchants.manage`: Operations and
+ * super admins (D-017 matrix). Every mutation is audited.
+ */
+@ApiTags('admin')
+@ApiErrorResponses(400, 401, 403, 404, 409, 422)
+@Controller('admin')
+@RequirePermissions(Permission.MERCHANTS_MANAGE)
+export class AdminMerchantsController {
+  constructor(
+    private readonly merchants: MerchantAdminService,
+    private readonly stores: StoreService,
+    private readonly memberships: MembershipService,
+  ) {}
+
+  @Get('merchants')
+  @ApiOperation({ summary: 'List merchants (newest first, up to 200)' })
+  @ApiQuery({ name: 'status', required: false, enum: STATUSES })
+  @ApiEnvelopedResponse(MerchantSummaryDto, { isArray: true })
+  list(@Query('status') status?: string) {
+    if (status !== undefined && !(STATUSES as readonly string[]).includes(status)) {
+      throw new DomainError('INVALID_INPUT', 'VALIDATION_FAILED', 'Unknown status.', [
+        { field: 'status', issue: 'unknown' },
+      ]);
+    }
+    return this.merchants.list(status as MerchantStatusValue | undefined);
+  }
+
+  @Post('merchants')
+  @ApiOperation({ summary: 'Create a merchant organisation (PENDING_REVIEW)' })
+  @ApiEnvelopedResponse(MerchantDetailDto, { status: 201 })
+  create(
+    @CurrentPrincipal() principal: Principal,
+    @Body() body: CreateMerchantDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.merchants.create(body, { principal, ctx });
+  }
+
+  @Get('merchants/:merchantId')
+  @ApiOperation({ summary: 'Merchant with branches, members and pending invitations' })
+  @ApiEnvelopedResponse(MerchantDetailDto)
+  get(@Param('merchantId', new ParseUUIDPipe()) merchantId: string) {
+    return this.merchants.get(merchantId);
+  }
+
+  @Post('merchants/:merchantId/status')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Approve (ACTIVE), suspend or reject a merchant' })
+  @ApiEnvelopedResponse(MerchantDetailDto)
+  setStatus(
+    @CurrentPrincipal() principal: Principal,
+    @Param('merchantId', new ParseUUIDPipe()) merchantId: string,
+    @Body() body: MerchantStatusDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.merchants.setStatus(merchantId, body.status, body.reason, { principal, ctx });
+  }
+
+  @Post('merchants/:merchantId/stores')
+  @ApiOperation({ summary: "Create a branch (its city must be in the merchant's market)" })
+  @ApiEnvelopedResponse(StoreDto, { status: 201 })
+  createStore(
+    @CurrentPrincipal() principal: Principal,
+    @Param('merchantId', new ParseUUIDPipe()) merchantId: string,
+    @Body() body: CreateStoreDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.stores.create(merchantId, body, { principal, ctx });
+  }
+
+  @Patch('stores/:storeId/admin-settings')
+  @ApiOperation({ summary: 'Change delivery mode or inventory mode (admin only)' })
+  @ApiEnvelopedResponse(StoreDto)
+  adminSettings(
+    @CurrentPrincipal() principal: Principal,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+    @Body() body: AdminStoreSettingsDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.stores.updateAdminSettings(storeId, body, { principal, ctx });
+  }
+
+  @Post('stores/:storeId/suspension')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Suspend a branch or lift the suspension (back to PAUSED)' })
+  @ApiEnvelopedResponse(StoreDto)
+  suspension(
+    @CurrentPrincipal() principal: Principal,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+    @Body() body: StoreSuspensionDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.stores.setAdminSuspension(storeId, body.suspended, body.reason, { principal, ctx });
+  }
+
+  @Post('merchants/:merchantId/invitations')
+  @ApiOperation({ summary: 'Invite a member (incl. the first OWNER). The token is returned once.' })
+  @ApiEnvelopedResponse(InvitationIssuedDto, { status: 201 })
+  invite(
+    @CurrentPrincipal() principal: Principal,
+    @Param('merchantId', new ParseUUIDPipe()) merchantId: string,
+    @Body() body: InvitationDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.memberships.invite(merchantId, body, { principal, ctx, asPlatformStaff: true });
+  }
+
+  @Delete('merchants/:merchantId/members/:memberId')
+  @ApiOperation({ summary: 'Remove a member (never the last owner)' })
+  @ApiEnvelopedResponse(OkDto)
+  async removeMember(
+    @CurrentPrincipal() principal: Principal,
+    @Param('merchantId', new ParseUUIDPipe()) merchantId: string,
+    @Param('memberId', new ParseUUIDPipe()) memberId: string,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    await this.memberships.removeMember(merchantId, memberId, { principal, ctx });
+    return { status: 'ok' };
+  }
+}

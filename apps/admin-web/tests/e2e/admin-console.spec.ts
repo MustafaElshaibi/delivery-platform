@@ -263,9 +263,9 @@ test('Operations manages cities and service areas', async ({ page }) => {
 
     await page.getByLabel('Time zone').fill('Asia/Aden');
     await page.getByRole('button', { name: 'Create city' }).click();
-    await expect(
-      page.getByRole('status').filter({ hasText: 'City ' }),
-    ).toHaveText(`City ${code} created (inactive).`);
+    await expect(page.getByRole('status').filter({ hasText: 'City ' })).toHaveText(
+      `City ${code} created (inactive).`,
+    );
     const row = page.getByTestId(`city-${code}`);
     await expect(row.getByTestId('city-status')).toHaveText('INACTIVE');
 

@@ -1,0 +1,198 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Put,
+} from '@nestjs/common';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiEnvelopedResponse, ApiErrorResponses } from '../../../platform/http/openapi.js';
+import {
+  CurrentPrincipal,
+  Permission,
+  type Principal,
+  ReqContext,
+  type RequestContext,
+  RequirePermissions,
+} from '../../identity/identity.public.js';
+import { MembershipAccess } from '../application/membership-access.js';
+import { MembershipService } from '../application/membership.service.js';
+import { MerchantPortalService } from '../application/merchant-portal.service.js';
+import { StoreService } from '../application/store.service.js';
+import {
+  BusyDto,
+  ClosureDto,
+  HoursDto,
+  InvitationDto,
+  InvitationIssuedDto,
+  MemberDto,
+  MembershipDto,
+  MerchantStoreSettingsDto,
+  OkDto,
+  StoreDto,
+  StoreStatusChangeDto,
+} from './merchant.dto.js';
+
+/**
+ * Merchant portal (merchant web). `merchant.portal` only opens the door: every route re-checks
+ * the caller's membership, branch scope and capability (MembershipAccess). Outside the caller's
+ * scope everything is 404.
+ */
+@ApiTags('merchant')
+@ApiErrorResponses(400, 401, 403, 404, 409, 422)
+@Controller('merchant')
+@RequirePermissions(Permission.MERCHANT_PORTAL)
+export class MerchantPortalController {
+  constructor(
+    private readonly access: MembershipAccess,
+    private readonly portal: MerchantPortalService,
+    private readonly stores: StoreService,
+    private readonly memberships: MembershipService,
+  ) {}
+
+  @Get('memberships')
+  @ApiOperation({ summary: 'Merchants and branches I can work with, with my capabilities' })
+  @ApiEnvelopedResponse(MembershipDto, { isArray: true })
+  memberships_(@CurrentPrincipal() p: Principal) {
+    return this.portal.memberships(p.userId);
+  }
+
+  @Get('stores/:storeId')
+  @ApiOperation({ summary: 'A branch in my scope (settings, hours, closures, open now)' })
+  @ApiEnvelopedResponse(StoreDto)
+  async store(
+    @CurrentPrincipal() p: Principal,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+  ) {
+    await this.access.forStore(p.userId, storeId, 'merchant.view', { write: false });
+    return this.stores.view(storeId);
+  }
+
+  @Patch('stores/:storeId')
+  @ApiOperation({ summary: 'Branch settings: names, phone, prep time, minimum order' })
+  @ApiEnvelopedResponse(StoreDto)
+  async settings(
+    @CurrentPrincipal() principal: Principal,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+    @Body() body: MerchantStoreSettingsDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    await this.access.forStore(principal.userId, storeId, 'store.settings', { write: true });
+    return this.stores.updateMerchantSettings(storeId, body, { principal, ctx });
+  }
+
+  @Post('stores/:storeId/status')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Open (ACTIVE) or pause a branch' })
+  @ApiEnvelopedResponse(StoreDto)
+  async status(
+    @CurrentPrincipal() principal: Principal,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+    @Body() body: StoreStatusChangeDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    await this.access.forStore(principal.userId, storeId, 'store.settings', { write: true });
+    return this.stores.setMerchantStatus(storeId, body.status, { principal, ctx });
+  }
+
+  @Put('stores/:storeId/hours')
+  @ApiOperation({ summary: 'Replace the weekly opening hours (city time zone)' })
+  @ApiEnvelopedResponse(StoreDto)
+  async hours(
+    @CurrentPrincipal() principal: Principal,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+    @Body() body: HoursDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    await this.access.forStore(principal.userId, storeId, 'store.hours', { write: true });
+    return this.stores.replaceHours(storeId, body.intervals, { principal, ctx });
+  }
+
+  @Post('stores/:storeId/closures')
+  @ApiOperation({ summary: 'Add a temporary closure' })
+  @ApiEnvelopedResponse(StoreDto, { status: 201 })
+  async addClosure(
+    @CurrentPrincipal() principal: Principal,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+    @Body() body: ClosureDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    await this.access.forStore(principal.userId, storeId, 'store.hours', { write: true });
+    return this.stores.addClosure(
+      storeId,
+      { startsAt: new Date(body.startsAt), endsAt: new Date(body.endsAt), reason: body.reason },
+      { principal, ctx },
+    );
+  }
+
+  @Delete('stores/:storeId/closures/:closureId')
+  @ApiOperation({ summary: 'Remove a temporary closure' })
+  @ApiEnvelopedResponse(StoreDto)
+  async removeClosure(
+    @CurrentPrincipal() principal: Principal,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+    @Param('closureId', new ParseUUIDPipe()) closureId: string,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    await this.access.forStore(principal.userId, storeId, 'store.hours', { write: true });
+    return this.stores.removeClosure(storeId, closureId, { principal, ctx });
+  }
+
+  @Put('stores/:storeId/busy')
+  @ApiOperation({ summary: 'Busy mode: no new orders for N minutes (null ends it)' })
+  @ApiEnvelopedResponse(StoreDto)
+  async busy(
+    @CurrentPrincipal() principal: Principal,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+    @Body() body: BusyDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    await this.access.forStore(principal.userId, storeId, 'orders.handle', { write: true });
+    return this.stores.setBusy(storeId, body.minutes, { principal, ctx });
+  }
+
+  @Get('merchants/:merchantId/members')
+  @ApiOperation({ summary: 'Members of my merchant (owners only)' })
+  @ApiEnvelopedResponse(MemberDto, { isArray: true })
+  async members(
+    @CurrentPrincipal() p: Principal,
+    @Param('merchantId', new ParseUUIDPipe()) merchantId: string,
+  ) {
+    await this.access.forMerchant(p.userId, merchantId, 'members.manage', { write: false });
+    return this.memberships.members(merchantId);
+  }
+
+  @Post('merchants/:merchantId/invitations')
+  @ApiOperation({
+    summary: 'Invite a manager or staff member (owners only). The token is returned once.',
+  })
+  @ApiEnvelopedResponse(InvitationIssuedDto, { status: 201 })
+  async invite(
+    @CurrentPrincipal() principal: Principal,
+    @Param('merchantId', new ParseUUIDPipe()) merchantId: string,
+    @Body() body: InvitationDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    await this.access.forMerchant(principal.userId, merchantId, 'members.manage', { write: true });
+    return this.memberships.invite(merchantId, body, { principal, ctx, asPlatformStaff: false });
+  }
+
+  @Delete('merchants/:merchantId/members/:memberId')
+  @ApiOperation({ summary: 'Remove a member (never the last owner)' })
+  @ApiEnvelopedResponse(OkDto)
+  async removeMember(
+    @CurrentPrincipal() principal: Principal,
+    @Param('merchantId', new ParseUUIDPipe()) merchantId: string,
+    @Param('memberId', new ParseUUIDPipe()) memberId: string,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    await this.access.forMerchant(principal.userId, merchantId, 'members.manage', { write: true });
+    await this.memberships.removeMember(merchantId, memberId, { principal, ctx });
+    return { status: 'ok' };
+  }
+}

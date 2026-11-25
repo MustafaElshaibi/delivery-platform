@@ -79,3 +79,41 @@ export class MarketQueries {
     };
   }
 }
+
+/** City facts other modules need (merchants: branch market check, opening-hours time zone). */
+export interface CityInfo {
+  id: string;
+  code: string;
+  marketId: string | null;
+  timezone: string;
+  active: boolean;
+}
+
+@Injectable()
+export class CityQueries {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async get(cityId: string, db: TransactionClient = this.prisma): Promise<CityInfo | null> {
+    const c = await db.city.findUnique({ where: { id: cityId } });
+    return c
+      ? {
+          id: c.id,
+          code: c.code,
+          marketId: c.marketId,
+          timezone: c.timezone,
+          active: c.status === 'ACTIVE',
+        }
+      : null;
+  }
+
+  async timezones(
+    cityIds: string[],
+    db: TransactionClient = this.prisma,
+  ): Promise<Map<string, string>> {
+    const rows = await db.city.findMany({
+      where: { id: { in: cityIds } },
+      select: { id: true, timezone: true },
+    });
+    return new Map(rows.map((r) => [r.id, r.timezone]));
+  }
+}

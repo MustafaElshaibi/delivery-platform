@@ -15,18 +15,31 @@ export const Permission = {
   GEO_MANAGE: 'geo.manage',
   /** Manage one's OWN delivery addresses (customer accounts). */
   ADDRESSES_OWN: 'addresses.own',
+  /** Platform administration of merchant organisations, branches and owner invitations (D-022). */
+  MERCHANTS_MANAGE: 'merchants.manage',
+  /**
+   * Entry to the merchant portal API. Grants NO data access by itself: every merchant endpoint
+   * checks the caller's membership, branch scope and capability (ADR-0011).
+   */
+  MERCHANT_PORTAL: 'merchant.portal',
 } as const;
 
 export type PermissionValue = (typeof Permission)[keyof typeof Permission];
 
 /** Self-service capabilities of end-user accounts; not administrative, so not implied by SUPER_ADMIN. */
-const ACCOUNT_PERMISSIONS: readonly PermissionValue[] = [Permission.ADDRESSES_OWN];
+const ACCOUNT_PERMISSIONS: readonly PermissionValue[] = [
+  Permission.ADDRESSES_OWN,
+  Permission.MERCHANT_PORTAL,
+];
 
 export const PLATFORM_ROLES = ['SUPER_ADMIN', 'OPS_ADMIN', 'FINANCE', 'SUPPORT'] as const;
 export const ACCOUNT_ROLES = ['CUSTOMER', 'COURIER'] as const;
+/** Derived from other records (merchant memberships); never granted through the role endpoints. */
+export const DERIVED_ROLES = ['MERCHANT'] as const;
 export type PlatformRole = (typeof PLATFORM_ROLES)[number];
 export type AccountRole = (typeof ACCOUNT_ROLES)[number];
-export type Role = PlatformRole | AccountRole;
+export type DerivedRole = (typeof DERIVED_ROLES)[number];
+export type Role = PlatformRole | AccountRole | DerivedRole;
 
 const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
   SUPER_ADMIN: Object.values(Permission).filter((p) => !ACCOUNT_PERMISSIONS.includes(p)),
@@ -36,11 +49,13 @@ const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
     Permission.ROLES_ACCOUNT_MANAGE,
     Permission.AUDIT_READ,
     Permission.GEO_MANAGE,
+    Permission.MERCHANTS_MANAGE,
   ],
   FINANCE: [Permission.USERS_READ, Permission.AUDIT_READ],
   SUPPORT: [Permission.USERS_READ],
   CUSTOMER: [Permission.ADDRESSES_OWN],
   COURIER: [],
+  MERCHANT: [Permission.MERCHANT_PORTAL],
 };
 
 export function permissionsFor(roles: readonly Role[]): Set<PermissionValue> {

@@ -9,8 +9,8 @@ export function loginIdentifierKind(client: ClientTypeValue): 'phone' | 'email' 
 }
 
 /**
- * Whether an account may open a session in a client. Merchant web requires a merchant
- * membership, which arrives with Phase 3 (T-AUTH-006); until then no account qualifies.
+ * Whether an account may open a session in a client. Merchant web requires the derived MERCHANT
+ * role, which exists only while the account has an active merchant membership (ADR-0011).
  */
 export function mayUseClient(client: ClientTypeValue, roles: readonly Role[]): boolean {
   switch (client) {
@@ -21,7 +21,7 @@ export function mayUseClient(client: ClientTypeValue, roles: readonly Role[]): b
     case 'ADMIN_WEB':
       return hasPlatformRole(roles);
     case 'MERCHANT_WEB':
-      return false;
+      return roles.includes('MERCHANT');
   }
 }
 

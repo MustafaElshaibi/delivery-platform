@@ -131,6 +131,8 @@ enum UserStatus {
 enum UserRole {
   CUSTOMER
   COURIER
+  /// Derived from an active merchant membership (ADR-0011); never granted by hand.
+  MERCHANT
   SUPER_ADMIN
   OPS_ADMIN
   FINANCE
@@ -189,6 +191,7 @@ model User {
   challenges    VerificationChallenge[]
   addresses     Address[]
   recoveryCodes MfaRecoveryCode[]
+  memberships   MerchantMember[]
 
   @@map("users")
 }
@@ -410,6 +413,7 @@ model City {
   createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
   serviceAreas ServiceArea[]
+  stores       Store[]
 
   @@index([marketId])
   @@map("cities")
@@ -440,6 +444,7 @@ model Market {
   createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
   cities             City[]
+  merchants          Merchant[]
   ledgerAccounts     LedgerAccount[]
   ledgerTransactions LedgerTransaction[]
 
@@ -463,4 +468,192 @@ model ServiceArea {
   /// Point-in-area lookups (created in migration geo_core).
   @@index([boundary], map: "service_areas_boundary_gist", type: Gist)
   @@map("service_areas")
+}
+
+// ─── Merchants, branches and memberships (T-MERCHANT-*, T-AUTH-006, D-022, ADR-0011) ─────
+
+enum MerchantStatus {
+  PENDING_REVIEW
+  ACTIVE
+  SUSPENDED
+  REJECTED
+}
+
+/// ACTIVE: open per hours · PAUSED: merchant paused it · CLOSED: permanently closed ·
+/// SUSPENDED: platform suspended it (only an admin can lift it).
+enum StoreStatus {
+  ACTIVE
+  PAUSED
+  CLOSED
+  SUSPENDED
+}
+
+enum StoreKind {
+  RESTAURANT
+  GROCERY
+}
+
+enum DeliveryMode {
+  PLATFORM_ONLY
+  STORE_ONLY
+  STORE_FIRST_THEN_PLATFORM
+}
+
+enum InventoryMode {
+  AVAILABILITY_ONLY
+  TRACKED
+}
+
+enum MerchantRole {
+  OWNER
+  MANAGER
+  STAFF
+}
+
+enum MembershipStatus {
+  ACTIVE
+  REMOVED
+}
+
+/// Owner: merchants. The merchant organisation (legal/commercial party); branches are Stores.
+model Merchant {
+  id           String               @id @default(uuid(7)) @db.Uuid
+  name         String
+  nameAr       String?              @map("name_ar")
+  contactEmail String?              @map("contact_email")
+  contactPhone String?              @map("contact_phone")
+  /// Settlement market (D-004); every branch must be in a city of this market.
+  marketId     String               @map("market_id") @db.Uuid
+  market       Market               @relation(fields: [marketId], references: [id], onDelete: Restrict)
+  status       MerchantStatus       @default(PENDING_REVIEW)
+  statusReason String?              @map("status_reason")
+  createdById  String?              @map("created_by_id") @db.Uuid
+  createdAt    DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+  stores       Store[]
+  members      MerchantMember[]
+  invitations  MerchantInvitation[]
+
+  @@index([marketId])
+  @@index([status])
+  @@map("merchants")
+}
+
+/// Owner: merchants. A physical branch.
+model Store {
+  id                String                @id @default(uuid(7)) @db.Uuid
+  merchantId        String                @map("merchant_id") @db.Uuid
+  merchant          Merchant              @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  cityId            String                @map("city_id") @db.Uuid
+  city              City                  @relation(fields: [cityId], references: [id], onDelete: Restrict)
+  name              String
+  nameAr            String?               @map("name_ar")
+  kind              StoreKind
+  addressText       String                @map("address_text")
+  latitude          Float
+  longitude         Float
+  phone             String?
+  status            StoreStatus           @default(PAUSED)
+  /// D-014: who delivers. Admin-only setting (changes fee ownership and dispatch).
+  deliveryMode      DeliveryMode          @map("delivery_mode")
+  /// D-010. Admin-only setting (changes reservations).
+  inventoryMode     InventoryMode         @map("inventory_mode")
+  prepTimeMinutes   Int                   @map("prep_time_minutes")
+  /// Minimum items subtotal in the market currency's minor units (null = none).
+  minimumOrderMinor BigInt?               @map("minimum_order_minor")
+  /// Busy mode: no new orders until this time.
+  busyUntil         DateTime?             @map("busy_until") @db.Timestamptz(3)
+  version           Int                   @default(0)
+  createdAt         DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+  hours             StoreHours[]
+  closures          StoreClosure[]
+  memberScopes      MerchantMemberStore[]
+
+  @@index([merchantId])
+  @@index([cityId])
+  @@map("stores")
+}
+
+/// Weekly opening hours in the city's time zone. Minutes from local midnight; an interval with
+/// closes <= opens runs past midnight into the next day.
+model StoreHours {
+  id           String @id @default(uuid(7)) @db.Uuid
+  storeId      String @map("store_id") @db.Uuid
+  store        Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  /// 0 = Sunday … 6 = Saturday.
+  dayOfWeek    Int    @map("day_of_week") @db.SmallInt
+  opensMinute  Int    @map("opens_minute") @db.SmallInt
+  closesMinute Int    @map("closes_minute") @db.SmallInt
+
+  @@unique([storeId, dayOfWeek, opensMinute])
+  @@map("store_hours")
+}
+
+/// Temporary closure (holiday, maintenance).
+model StoreClosure {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  storeId     String   @map("store_id") @db.Uuid
+  store       Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  startsAt    DateTime @map("starts_at") @db.Timestamptz(3)
+  endsAt      DateTime @map("ends_at") @db.Timestamptz(3)
+  reason      String
+  createdById String   @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([storeId, endsAt])
+  @@map("store_closures")
+}
+
+/// Merchant membership. OWNER always covers all branches; MANAGER/STAFF cover all branches or
+/// the listed ones (MerchantMemberStore).
+model MerchantMember {
+  id          String                @id @default(uuid(7)) @db.Uuid
+  merchantId  String                @map("merchant_id") @db.Uuid
+  merchant    Merchant              @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  userId      String                @map("user_id") @db.Uuid
+  user        User                  @relation(fields: [userId], references: [id], onDelete: Restrict)
+  role        MerchantRole
+  allBranches Boolean               @default(false) @map("all_branches")
+  status      MembershipStatus      @default(ACTIVE)
+  invitedById String?               @map("invited_by_id") @db.Uuid
+  createdAt   DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+  stores      MerchantMemberStore[]
+
+  @@unique([merchantId, userId])
+  @@index([userId])
+  @@map("merchant_members")
+}
+
+model MerchantMemberStore {
+  memberId String         @map("member_id") @db.Uuid
+  member   MerchantMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  storeId  String         @map("store_id") @db.Uuid
+  store    Store          @relation(fields: [storeId], references: [id], onDelete: Restrict)
+
+  @@id([memberId, storeId])
+  @@map("merchant_member_stores")
+}
+
+/// One-time invitation. Only the SHA-256 of the token is stored; the token is shown once to the
+/// inviter (no email provider yet, D-019), so accepting does NOT verify the email address.
+model MerchantInvitation {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  merchantId     String       @map("merchant_id") @db.Uuid
+  merchant       Merchant     @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  email          String
+  role           MerchantRole
+  allBranches    Boolean      @default(false) @map("all_branches")
+  storeIds       String[]     @map("store_ids") @db.Uuid
+  tokenHash      String       @unique @map("token_hash")
+  expiresAt      DateTime     @map("expires_at") @db.Timestamptz(3)
+  acceptedAt     DateTime?    @map("accepted_at") @db.Timestamptz(3)
+  acceptedUserId String?      @map("accepted_user_id") @db.Uuid
+  revokedAt      DateTime?    @map("revoked_at") @db.Timestamptz(3)
+  createdById    String       @map("created_by_id") @db.Uuid
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([merchantId, email])
+  @@map("merchant_invitations")
 }

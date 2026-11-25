@@ -1,0 +1,424 @@
+import { Injectable } from '@nestjs/common';
+import { DomainError } from '../../../common/errors/domain-error.js';
+import { AuditLogService } from '../../../platform/audit/audit-log.service.js';
+import {
+  PrismaService,
+  type TransactionClient,
+} from '../../../platform/database/prisma.service.js';
+import { CityQueries } from '../../geo/geo.public.js';
+import type { Principal, RequestContext } from '../../identity/identity.public.js';
+import {
+  cleanText,
+  formatTime,
+  type HoursInterval,
+  openStatus,
+  type OpenReason,
+  parseMinimumOrder,
+  parseTime,
+  type StoreStatusValue,
+  validatePrepTime,
+  validateSchedule,
+} from '../domain/merchant-rules.js';
+import { storeNotFound } from './membership-access.js';
+
+export type StoreKindValue = 'RESTAURANT' | 'GROCERY';
+export type DeliveryModeValue = 'PLATFORM_ONLY' | 'STORE_ONLY' | 'STORE_FIRST_THEN_PLATFORM';
+export type InventoryModeValue = 'AVAILABILITY_ONLY' | 'TRACKED';
+
+export interface StoreView {
+  id: string;
+  merchantId: string;
+  cityId: string;
+  timezone: string;
+  name: string;
+  nameAr: string | null;
+  kind: StoreKindValue;
+  addressText: string;
+  location: { lat: number; lng: number };
+  phone: string | null;
+  status: StoreStatusValue;
+  deliveryMode: DeliveryModeValue;
+  inventoryMode: InventoryModeValue;
+  prepTimeMinutes: number;
+  /** Minor units, decimal string; null = no minimum. */
+  minimumOrderMinor: string | null;
+  busyUntil: Date | null;
+  hours: { dayOfWeek: number; opens: string; closes: string }[];
+  closures: { id: string; startsAt: Date; endsAt: Date; reason: string }[];
+  openNow: { open: boolean; reason: OpenReason };
+}
+
+export interface CreateStoreInput {
+  name: string;
+  nameAr?: string | null;
+  kind: StoreKindValue;
+  cityId: string;
+  addressText: string;
+  location: { lat: number; lng: number };
+  phone?: string | null;
+  deliveryMode: DeliveryModeValue;
+  /** Defaults per D-010: restaurants AVAILABILITY_ONLY, grocery TRACKED. */
+  inventoryMode?: InventoryModeValue;
+  prepTimeMinutes: number;
+}
+
+export interface MerchantStoreSettings {
+  name?: string;
+  nameAr?: string | null;
+  phone?: string | null;
+  prepTimeMinutes?: number;
+  minimumOrderMinor?: string | null;
+}
+
+export interface Actor {
+  principal: Principal;
+  ctx: RequestContext;
+}
+
+const MAX_BUSY_MINUTES = 240;
+
+@Injectable()
+export class StoreService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly cities: CityQueries,
+    private readonly audit: AuditLogService,
+  ) {}
+
+  async view(
+    storeId: string,
+    db: TransactionClient = this.prisma,
+    at = new Date(),
+  ): Promise<StoreView> {
+    const s = await db.store.findUnique({
+      where: { id: storeId },
+      include: {
+        merchant: { select: { status: true } },
+        hours: { orderBy: [{ dayOfWeek: 'asc' }, { opensMinute: 'asc' }] },
+        closures: { where: { endsAt: { gt: at } }, orderBy: { startsAt: 'asc' } },
+      },
+    });
+    if (!s) throw storeNotFound();
+    const city = await this.cities.get(s.cityId, db);
+    const timezone = city?.timezone ?? 'UTC';
+    return {
+      id: s.id,
+      merchantId: s.merchantId,
+      cityId: s.cityId,
+      timezone,
+      name: s.name,
+      nameAr: s.nameAr,
+      kind: s.kind,
+      addressText: s.addressText,
+      location: { lat: s.latitude, lng: s.longitude },
+      phone: s.phone,
+      status: s.status,
+      deliveryMode: s.deliveryMode,
+      inventoryMode: s.inventoryMode,
+      prepTimeMinutes: s.prepTimeMinutes,
+      minimumOrderMinor: s.minimumOrderMinor?.toString() ?? null,
+      busyUntil: s.busyUntil,
+      hours: s.hours.map((h) => ({
+        dayOfWeek: h.dayOfWeek,
+        opens: formatTime(h.opensMinute),
+        closes: formatTime(h.closesMinute),
+      })),
+      closures: s.closures.map((c) => ({
+        id: c.id,
+        startsAt: c.startsAt,
+        endsAt: c.endsAt,
+        reason: c.reason,
+      })),
+      openNow: openStatus(
+        {
+          merchantStatus: s.merchant.status,
+          storeStatus: s.status,
+          timeZone: timezone,
+          hours: s.hours,
+          closures: s.closures,
+          busyUntil: s.busyUntil,
+        },
+        at,
+      ),
+    };
+  }
+
+  async listForMerchant(merchantId: string, onlyIds?: string[]): Promise<StoreView[]> {
+    const rows = await this.prisma.store.findMany({
+      where: { merchantId, ...(onlyIds ? { id: { in: onlyIds } } : {}) },
+      select: { id: true },
+      orderBy: { createdAt: 'asc' },
+    });
+    return Promise.all(rows.map((r) => this.view(r.id)));
+  }
+
+  /** Admin: create a branch. Its city must be in the merchant's market (also a DB trigger). */
+  async create(merchantId: string, input: CreateStoreInput, actor: Actor): Promise<StoreView> {
+    const name = cleanText(input.name, 'name', 1, 150);
+    const nameAr = input.nameAr ? cleanText(input.nameAr, 'nameAr', 1, 150) : null;
+    const addressText = cleanText(input.addressText, 'addressText', 5, 500);
+    const prepTimeMinutes = validatePrepTime(input.prepTimeMinutes);
+    const { lat, lng } = input.location;
+    if (!(Math.abs(lat) <= 90 && Math.abs(lng) <= 180) || (lat === 0 && lng === 0)) {
+      throw new DomainError('INVALID_INPUT', 'INVALID_LOCATION', 'The map location is not valid.');
+    }
+    const inventoryMode =
+      input.inventoryMode ?? (input.kind === 'RESTAURANT' ? 'AVAILABILITY_ONLY' : 'TRACKED');
+
+    return this.prisma.$transaction(async (tx) => {
+      const merchant = await tx.merchant.findUnique({ where: { id: merchantId } });
+      if (!merchant)
+        throw new DomainError('NOT_FOUND', 'MERCHANT_NOT_FOUND', 'Merchant not found.');
+      const city = await this.cities.get(input.cityId, tx);
+      if (!city) throw new DomainError('NOT_FOUND', 'CITY_NOT_FOUND', 'City not found.');
+      if (city.marketId !== merchant.marketId) {
+        throw new DomainError(
+          'RULE_VIOLATION',
+          'STORE_CITY_OUTSIDE_MARKET',
+          "The branch's city is not in the merchant's market.",
+        );
+      }
+      const store = await tx.store.create({
+        data: {
+          merchantId,
+          cityId: city.id,
+          name,
+          nameAr,
+          kind: input.kind,
+          addressText,
+          latitude: lat,
+          longitude: lng,
+          phone: input.phone?.trim() || null,
+          deliveryMode: input.deliveryMode,
+          inventoryMode,
+          prepTimeMinutes,
+        },
+      });
+      await this.record(tx, actor, 'merchant.store_created', store.id, {
+        merchantId,
+        cityId: city.id,
+        deliveryMode: input.deliveryMode,
+        inventoryMode,
+      });
+      return this.view(store.id, tx);
+    });
+  }
+
+  /** Admin-only settings that change dispatch, fee ownership or reservations (D-014, D-010). */
+  async updateAdminSettings(
+    storeId: string,
+    input: { deliveryMode?: DeliveryModeValue; inventoryMode?: InventoryModeValue },
+    actor: Actor,
+  ): Promise<StoreView> {
+    if (input.deliveryMode === undefined && input.inventoryMode === undefined)
+      throw nothingToUpdate();
+    return this.prisma.$transaction(async (tx) => {
+      await this.mustExist(tx, storeId);
+      await tx.store.update({
+        where: { id: storeId },
+        data: { ...input, version: { increment: 1 } },
+      });
+      await this.record(tx, actor, 'merchant.store_admin_settings_changed', storeId, { ...input });
+      return this.view(storeId, tx);
+    });
+  }
+
+  /** Admin: suspend or lift a suspension (lifting returns the branch to PAUSED). */
+  async setAdminSuspension(storeId: string, suspended: boolean, reason: string, actor: Actor) {
+    const why = cleanText(reason, 'reason', 3, 300);
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.store.updateMany({
+        where: suspended
+          ? { id: storeId, status: { not: 'SUSPENDED' } }
+          : { id: storeId, status: 'SUSPENDED' },
+        data: { status: suspended ? 'SUSPENDED' : 'PAUSED', version: { increment: 1 } },
+      });
+      if (updated.count === 0) {
+        await this.mustExist(tx, storeId);
+        throw stateConflict(suspended ? 'already suspended' : 'not suspended');
+      }
+      await this.record(
+        tx,
+        actor,
+        suspended ? 'merchant.store_suspended' : 'merchant.store_unsuspended',
+        storeId,
+        {
+          reason: why,
+        },
+      );
+      return this.view(storeId, tx);
+    });
+  }
+
+  /** Merchant: pause or open a branch (never lifts a platform suspension or reopens CLOSED). */
+  async setMerchantStatus(storeId: string, status: 'ACTIVE' | 'PAUSED', actor: Actor) {
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.store.updateMany({
+        where: { id: storeId, status: { in: ['ACTIVE', 'PAUSED'] } },
+        data: { status, version: { increment: 1 } },
+      });
+      if (updated.count === 0) {
+        await this.mustExist(tx, storeId);
+        throw stateConflict('the branch is suspended or closed');
+      }
+      await this.record(tx, actor, 'merchant.store_status_changed', storeId, { status });
+      return this.view(storeId, tx);
+    });
+  }
+
+  async updateMerchantSettings(storeId: string, input: MerchantStoreSettings, actor: Actor) {
+    const data: {
+      name?: string;
+      nameAr?: string | null;
+      phone?: string | null;
+      prepTimeMinutes?: number;
+      minimumOrderMinor?: bigint | null;
+    } = {};
+    if (input.name !== undefined) data.name = cleanText(input.name, 'name', 1, 150);
+    if (input.nameAr !== undefined)
+      data.nameAr = input.nameAr ? cleanText(input.nameAr, 'nameAr', 1, 150) : null;
+    if (input.phone !== undefined) data.phone = input.phone?.trim() || null;
+    if (input.prepTimeMinutes !== undefined)
+      data.prepTimeMinutes = validatePrepTime(input.prepTimeMinutes);
+    if (input.minimumOrderMinor !== undefined)
+      data.minimumOrderMinor = parseMinimumOrder(input.minimumOrderMinor);
+    if (Object.keys(data).length === 0) throw nothingToUpdate();
+    return this.prisma.$transaction(async (tx) => {
+      await tx.store.update({
+        where: { id: storeId },
+        data: { ...data, version: { increment: 1 } },
+      });
+      await this.record(tx, actor, 'merchant.store_settings_changed', storeId, {
+        changed: Object.keys(data),
+      });
+      return this.view(storeId, tx);
+    });
+  }
+
+  /** Replaces the whole weekly schedule atomically. */
+  async replaceHours(
+    storeId: string,
+    intervals: { dayOfWeek: number; opens: string; closes: string }[],
+    actor: Actor,
+  ): Promise<StoreView> {
+    const parsed: HoursInterval[] = intervals.map((i, k) => ({
+      dayOfWeek: i.dayOfWeek,
+      opensMinute: parseTime(i.opens, `intervals[${k}].opens`),
+      closesMinute: parseTime(i.closes, `intervals[${k}].closes`, true),
+    }));
+    validateSchedule(parsed);
+    return this.prisma.$transaction(async (tx) => {
+      await tx.storeHours.deleteMany({ where: { storeId } });
+      if (parsed.length > 0)
+        await tx.storeHours.createMany({ data: parsed.map((p) => ({ ...p, storeId })) });
+      await tx.store.update({ where: { id: storeId }, data: { version: { increment: 1 } } });
+      await this.record(tx, actor, 'merchant.store_hours_replaced', storeId, {
+        intervals: parsed.length,
+      });
+      return this.view(storeId, tx);
+    });
+  }
+
+  async addClosure(
+    storeId: string,
+    input: { startsAt: Date; endsAt: Date; reason: string },
+    actor: Actor,
+  ): Promise<StoreView> {
+    const reason = cleanText(input.reason, 'reason', 1, 300);
+    if (
+      !(input.endsAt.getTime() > input.startsAt.getTime()) ||
+      input.endsAt.getTime() <= Date.now()
+    ) {
+      throw new DomainError(
+        'INVALID_INPUT',
+        'INVALID_CLOSURE',
+        'The closure period is not valid.',
+        [{ field: 'endsAt', issue: 'must be after startsAt and in the future' }],
+      );
+    }
+    return this.prisma.$transaction(async (tx) => {
+      const closure = await tx.storeClosure.create({
+        data: {
+          storeId,
+          startsAt: input.startsAt,
+          endsAt: input.endsAt,
+          reason,
+          createdById: actor.principal.userId,
+        },
+      });
+      await this.record(tx, actor, 'merchant.store_closure_added', storeId, {
+        closureId: closure.id,
+      });
+      return this.view(storeId, tx);
+    });
+  }
+
+  async removeClosure(storeId: string, closureId: string, actor: Actor): Promise<StoreView> {
+    return this.prisma.$transaction(async (tx) => {
+      const removed = await tx.storeClosure.deleteMany({ where: { id: closureId, storeId } });
+      if (removed.count === 0)
+        throw new DomainError('NOT_FOUND', 'CLOSURE_NOT_FOUND', 'Closure not found.');
+      await this.record(tx, actor, 'merchant.store_closure_removed', storeId, { closureId });
+      return this.view(storeId, tx);
+    });
+  }
+
+  /** Busy mode: no new orders for `minutes` (null clears it). */
+  async setBusy(storeId: string, minutes: number | null, actor: Actor): Promise<StoreView> {
+    if (
+      minutes !== null &&
+      (!Number.isInteger(minutes) || minutes < 5 || minutes > MAX_BUSY_MINUTES)
+    ) {
+      throw new DomainError('INVALID_INPUT', 'VALIDATION_FAILED', 'Busy time is not valid.', [
+        { field: 'minutes', issue: `5–${MAX_BUSY_MINUTES}` },
+      ]);
+    }
+    const busyUntil = minutes === null ? null : new Date(Date.now() + minutes * 60_000);
+    return this.prisma.$transaction(async (tx) => {
+      await tx.store.update({
+        where: { id: storeId },
+        data: { busyUntil, version: { increment: 1 } },
+      });
+      await this.record(tx, actor, 'merchant.store_busy_changed', storeId, { minutes });
+      return this.view(storeId, tx);
+    });
+  }
+
+  private async mustExist(tx: TransactionClient, storeId: string): Promise<void> {
+    if (!(await tx.store.findUnique({ where: { id: storeId }, select: { id: true } })))
+      throw storeNotFound();
+  }
+
+  private record(
+    tx: TransactionClient,
+    actor: Actor,
+    action: string,
+    storeId: string,
+    metadata: Record<string, unknown>,
+  ): Promise<void> {
+    return this.audit.record(
+      {
+        actorType: 'USER',
+        actorId: actor.principal.userId,
+        action,
+        resourceType: 'store',
+        resourceId: storeId,
+        requestId: actor.ctx.requestId ?? null,
+        metadata,
+      },
+      tx,
+    );
+  }
+}
+
+const nothingToUpdate = () =>
+  new DomainError('INVALID_INPUT', 'VALIDATION_FAILED', 'Nothing to update.', [
+    { issue: 'send at least one field' },
+  ]);
+const stateConflict = (issue: string) =>
+  new DomainError(
+    'CONFLICT',
+    'STORE_STATE_CONFLICT',
+    'The branch is not in a state that allows this.',
+    [{ issue }],
+  );
