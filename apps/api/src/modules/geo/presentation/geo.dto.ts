@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional, type ApiPropertyOptions } from '@nestjs/swagger';
-import { IsIn, IsObject, IsOptional, IsString, Length } from 'class-validator';
+import { IsIn, IsObject, IsOptional, IsString, IsUUID, Length, Matches } from 'class-validator';
 import { GEO_STATUSES, type GeoStatusValue } from '../application/geo-admin.service.js';
 
 const BOUNDARY_SCHEMA = {
@@ -42,6 +42,10 @@ export class CreateCityDto {
   @Length(1, 64)
   timezone!: string;
 
+  @ApiProperty({ format: 'uuid', description: 'Settlement market (D-004); fixed once created' })
+  @IsUUID()
+  marketId!: string;
+
   @ApiPropertyOptional({ enum: GEO_STATUSES, default: 'INACTIVE' })
   @IsOptional()
   @IsIn(GEO_STATUSES)
@@ -79,6 +83,62 @@ export class CityDto {
   @ApiProperty() nameAr!: string;
   @ApiProperty() nameEn!: string;
   @ApiProperty() timezone!: string;
+  @ApiProperty({ enum: GEO_STATUSES }) status!: GeoStatusValue;
+  @ApiProperty({ type: String, format: 'uuid', nullable: true }) marketId!: string | null;
+  @ApiProperty() createdAt!: Date;
+  @ApiProperty() updatedAt!: Date;
+}
+
+export class CreateMarketDto {
+  @ApiProperty({ example: 'aden-yer', description: 'Stable slug' })
+  @IsString()
+  @Length(2, 50)
+  code!: string;
+
+  @ApiProperty({ example: 'Aden (YER)' })
+  @IsString()
+  @Length(1, 100)
+  name!: string;
+
+  @ApiProperty({ example: 'YER', description: 'ISO 4217 code' })
+  @Matches(/^[A-Za-z]{3}$/)
+  currencyCode!: string;
+
+  @ApiProperty({ example: '100', description: 'Cash rounding increment in minor units (D-003a)' })
+  @Matches(/^[0-9]{1,7}$/)
+  cashRoundingMinor!: string;
+
+  @ApiPropertyOptional({ enum: GEO_STATUSES, default: 'INACTIVE' })
+  @IsOptional()
+  @IsIn(GEO_STATUSES)
+  status?: GeoStatusValue;
+}
+
+export class UpdateMarketDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @Length(1, 100)
+  name?: string;
+
+  @ApiPropertyOptional({ example: '100' })
+  @IsOptional()
+  @Matches(/^[0-9]{1,7}$/)
+  cashRoundingMinor?: string;
+
+  @ApiPropertyOptional({ enum: GEO_STATUSES })
+  @IsOptional()
+  @IsIn(GEO_STATUSES)
+  status?: GeoStatusValue;
+}
+
+export class MarketDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() code!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty() currencyCode!: string;
+  @ApiProperty() currencyExponent!: number;
+  @ApiProperty({ description: 'Minor units, decimal string' }) cashRoundingMinor!: string;
   @ApiProperty({ enum: GEO_STATUSES }) status!: GeoStatusValue;
   @ApiProperty() createdAt!: Date;
   @ApiProperty() updatedAt!: Date;

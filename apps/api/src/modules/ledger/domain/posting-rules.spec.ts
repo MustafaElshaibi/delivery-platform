@@ -166,6 +166,7 @@ describe('validateAccountSpec', () => {
     ownerType: 'COURIER' as const,
     ownerId: A,
     currency: 'YER',
+    marketId: '0190a1b2-0000-7000-8000-0000000000aa',
     normalSide: 'DEBIT' as const,
   };
 
@@ -181,6 +182,7 @@ describe('validateAccountSpec', () => {
       { ...spec, code: 'Cash' },
       { ...spec, code: 'x' },
       { ...spec, currency: 'YE' },
+      { ...spec, marketId: 'not-a-market' },
       { ...spec, ownerId: null },
       { ...spec, ownerType: 'PLATFORM' as const },
       { ...spec, ownerId: 'not-a-uuid' },

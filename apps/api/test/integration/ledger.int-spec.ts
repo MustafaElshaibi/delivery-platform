@@ -22,12 +22,30 @@ describe('Ledger (real PostgreSQL, runtime role)', () => {
   let prisma: PrismaService;
   let ledger: LedgerService;
   const run = String(randomInt(0, 1e9));
+  const markets: Record<'YER' | 'YER_B' | 'USD', string> = { YER: '', YER_B: '', USD: '' };
+  const marketFor = (currency: string) => (currency === 'USD' ? markets.USD : markets.YER);
 
   beforeAll(async () => {
     moduleRef = await createIntegrationModule(undefined, [LedgerService]);
     prisma = moduleRef.get(PrismaService);
     ledger = moduleRef.get(LedgerService);
     await prisma.$queryRaw`SELECT 1`;
+    // Two YER markets (settled separately, D-004) and one USD market.
+    for (const [key, currencyCode] of [
+      ['YER', 'YER'],
+      ['YER_B', 'YER'],
+      ['USD', 'USD'],
+    ] as const) {
+      const market = await prisma.market.create({
+        data: {
+          code: `ledger-${key.toLowerCase().replace('_', '-')}-${run}`,
+          name: `Ledger test ${key}`,
+          currencyCode,
+          cashRoundingMinor: 100n,
+        },
+      });
+      markets[key] = market.id;
+    }
   });
 
   afterAll(async () => {
@@ -38,7 +56,7 @@ describe('Ledger (real PostgreSQL, runtime role)', () => {
   const source = () => `src-${randomUUID()}`;
 
   /** A debit-normal and a credit-normal account owned by a fresh merchant. */
-  async function accountPair(currency = 'YER') {
+  async function accountPair(currency = 'YER', marketId = marketFor(currency)) {
     const ownerId = randomUUID();
     return prisma.$transaction(async (tx) => {
       const asset = await ledger.ensureAccount(tx, {
@@ -46,6 +64,7 @@ describe('Ledger (real PostgreSQL, runtime role)', () => {
         ownerType: 'MERCHANT',
         ownerId,
         currency,
+        marketId,
         normalSide: 'DEBIT',
       });
       const liability = await ledger.ensureAccount(tx, {
@@ -53,6 +72,7 @@ describe('Ledger (real PostgreSQL, runtime role)', () => {
         ownerType: 'MERCHANT',
         ownerId,
         currency,
+        marketId,
         normalSide: 'CREDIT',
       });
       return { asset, liability };
@@ -78,9 +98,14 @@ describe('Ledger (real PostgreSQL, runtime role)', () => {
     throw new Error('expected a DomainError');
   }
 
-  const postOnce = (lines: PostingLine[], sourceId = source(), kind = 'test.event') =>
+  const postOnce = (
+    lines: PostingLine[],
+    sourceId = source(),
+    kind = 'test.event',
+    marketId = marketFor(lines[0]?.currency ?? 'YER'),
+  ) =>
     prisma.$transaction((tx) =>
-      ledger.post(tx, { kind, sourceType: 'test_source', sourceId, lines }),
+      ledger.post(tx, { kind, sourceType: 'test_source', sourceId, marketId, lines }),
     );
 
   describe('accounts', () => {
@@ -90,6 +115,7 @@ describe('Ledger (real PostgreSQL, runtime role)', () => {
         ownerType: 'PLATFORM',
         ownerId: null,
         currency: 'YER',
+        marketId: markets.YER,
         normalSide: 'DEBIT',
       };
       const first = await prisma.$transaction((tx) => ledger.ensureAccount(tx, spec));
@@ -98,8 +124,8 @@ describe('Ledger (real PostgreSQL, runtime role)', () => {
 
       // NULLS NOT DISTINCT: the database refuses a duplicate platform account directly.
       await expect(
-        prisma.$executeRaw`INSERT INTO ledger_accounts (id, code, owner_type, owner_id, currency, normal_side)
-          VALUES (gen_random_uuid(), ${spec.code}, 'PLATFORM', NULL, 'YER', 'DEBIT')`,
+        prisma.$executeRaw`INSERT INTO ledger_accounts (id, code, owner_type, owner_id, currency, normal_side, market_id)
+          VALUES (gen_random_uuid(), ${spec.code}, 'PLATFORM', NULL, 'YER', 'DEBIT', ${markets.YER}::uuid)`,
       ).rejects.toThrow(/ledger_accounts_platform_key/);
 
       expect(
@@ -111,13 +137,23 @@ describe('Ledger (real PostgreSQL, runtime role)', () => {
 
     it('the database rejects malformed accounts', async () => {
       await expect(
-        prisma.$executeRaw`INSERT INTO ledger_accounts (id, code, owner_type, owner_id, currency, normal_side)
-          VALUES (gen_random_uuid(), 'test.no_owner', 'MERCHANT', NULL, 'YER', 'DEBIT')`,
+        prisma.$executeRaw`INSERT INTO ledger_accounts (id, code, owner_type, owner_id, currency, normal_side, market_id)
+          VALUES (gen_random_uuid(), 'test.no_owner', 'MERCHANT', NULL, 'YER', 'DEBIT', ${markets.YER}::uuid)`,
       ).rejects.toThrow(/ledger_accounts_owner_check/);
       await expect(
+        prisma.$executeRaw`INSERT INTO ledger_accounts (id, code, owner_type, owner_id, currency, normal_side, market_id)
+          VALUES (gen_random_uuid(), 'test.bad_currency', 'MERCHANT', gen_random_uuid(), 'yer', 'DEBIT', ${markets.YER}::uuid)`,
+      ).rejects.toThrow(/ledger_accounts_currency_check|does not match its market currency/);
+      // An account's currency must be its market's currency (D-004).
+      await expect(
+        prisma.$executeRaw`INSERT INTO ledger_accounts (id, code, owner_type, owner_id, currency, normal_side, market_id)
+          VALUES (gen_random_uuid(), 'test.wrong_market', 'MERCHANT', gen_random_uuid(), 'USD', 'DEBIT', ${markets.YER}::uuid)`,
+      ).rejects.toThrow(/does not match its market currency/);
+      // New accounts always need a market.
+      await expect(
         prisma.$executeRaw`INSERT INTO ledger_accounts (id, code, owner_type, owner_id, currency, normal_side)
-          VALUES (gen_random_uuid(), 'test.bad_currency', 'MERCHANT', gen_random_uuid(), 'yer', 'DEBIT')`,
-      ).rejects.toThrow(/ledger_accounts_currency_check/);
+          VALUES (gen_random_uuid(), 'test.no_market', 'MERCHANT', gen_random_uuid(), 'YER', 'DEBIT')`,
+      ).rejects.toThrow(/ledger_accounts_market_required|does not match its market currency/);
     });
   });
 
@@ -174,7 +210,6 @@ describe('Ledger (real PostgreSQL, runtime role)', () => {
 
     it('rejects unbalanced postings, unknown accounts and currency mismatches before writing', async () => {
       const { asset, liability } = await accountPair();
-      const usd = await accountPair('USD');
       const sourceId = source();
       const unbalanced: PostingLine[] = [
         { accountId: asset.id, direction: 'DEBIT', amountMinor: 100n, currency: 'YER' },
@@ -186,7 +221,12 @@ describe('Ledger (real PostgreSQL, runtime role)', () => {
       ).toBe('LEDGER_ACCOUNT_NOT_FOUND');
       expect(
         await domainCode(
-          postOnce(pair(asset, { ...usd.liability, currency: 'YER' }, 5n), sourceId),
+          postOnce(
+            pair({ ...asset, currency: 'USD' }, { ...liability, currency: 'USD' }, 5n),
+            sourceId,
+            'test.event',
+            markets.YER,
+          ),
         ),
       ).toBe('LEDGER_CURRENCY_MISMATCH');
       expect(
@@ -196,6 +236,7 @@ describe('Ledger (real PostgreSQL, runtime role)', () => {
               kind: 'test.event',
               sourceType: REVERSAL_SOURCE_TYPE,
               sourceId,
+              marketId: markets.YER,
               lines: pair(asset, liability, 5n),
             }),
           ),
@@ -204,15 +245,32 @@ describe('Ledger (real PostgreSQL, runtime role)', () => {
       expect(await prisma.ledgerTransaction.count({ where: { sourceId } })).toBe(0);
     });
 
-    it('keeps balances per currency', async () => {
+    it('keeps currencies and markets apart', async () => {
       const yer = await accountPair('YER');
       const usd = await accountPair('USD');
-      const sourceId = source();
-      await postOnce(
-        [...pair(yer.asset, yer.liability, 50_000n), ...pair(usd.asset, usd.liability, 25n)],
-        sourceId,
-      );
+      await postOnce(pair(yer.asset, yer.liability, 50_000n));
+      await postOnce(pair(usd.asset, usd.liability, 25n));
       expect((await ledger.balance(yer.asset.id)).balanceMinor).toBe(50_000n);
+
+      // Same currency (YER), different market: one posting may never mix them.
+      const other = await accountPair('YER', markets.YER_B);
+      expect(await domainCode(postOnce(pair(yer.asset, other.liability, 10n)))).toBe(
+        'LEDGER_MARKET_MISMATCH',
+      );
+      await expect(
+        prisma.$transaction(async (tx) => {
+          const id = randomUUID();
+          await tx.$executeRaw`INSERT INTO ledger_transactions (id, kind, source_type, source_id, market_id)
+            VALUES (${id}::uuid, 'test.raw', 'test_source', ${source()}, ${markets.YER}::uuid)`;
+          for (const [accountId, direction] of [
+            [yer.asset.id, 'DEBIT'],
+            [other.liability.id, 'CREDIT'],
+          ] as const) {
+            await tx.$executeRaw`INSERT INTO ledger_entries (id, transaction_id, account_id, direction, amount_minor, currency)
+              VALUES (gen_random_uuid(), ${id}::uuid, ${accountId}::uuid, ${direction}::"LedgerSide", 10, 'YER')`;
+          }
+        }),
+      ).rejects.toThrow(/differs from transaction market/);
       expect(await ledger.balance(usd.asset.id)).toMatchObject({
         currency: 'USD',
         balanceMinor: 25n,
@@ -227,8 +285,8 @@ describe('Ledger (real PostgreSQL, runtime role)', () => {
     ) {
       return prisma.$transaction(async (tx) => {
         const id = randomUUID();
-        await tx.$executeRaw`INSERT INTO ledger_transactions (id, kind, source_type, source_id)
-          VALUES (${id}::uuid, 'test.raw', 'test_source', ${source()})`;
+        await tx.$executeRaw`INSERT INTO ledger_transactions (id, kind, source_type, source_id, market_id)
+          VALUES (${id}::uuid, 'test.raw', 'test_source', ${source()}, ${markets.YER}::uuid)`;
         for (const e of entries) {
           await tx.$executeRaw`INSERT INTO ledger_entries (id, transaction_id, account_id, direction, amount_minor, currency)
             VALUES (gen_random_uuid(), ${id}::uuid, ${e.accountId}::uuid, ${e.direction}::"LedgerSide", ${e.amount}, ${e.currency})`;
@@ -289,8 +347,8 @@ describe('Ledger (real PostgreSQL, runtime role)', () => {
       const { asset, liability } = await accountPair();
       const { id, txid } = await prisma.$transaction(async (tx) => {
         const txId = randomUUID();
-        await tx.$executeRaw`INSERT INTO ledger_transactions (id, kind, source_type, source_id, created_txid)
-          VALUES (${txId}::uuid, 'test.raw', 'test_source', ${source()}, 1)`;
+        await tx.$executeRaw`INSERT INTO ledger_transactions (id, kind, source_type, source_id, created_txid, market_id)
+          VALUES (${txId}::uuid, 'test.raw', 'test_source', ${source()}, 1, ${markets.YER}::uuid)`;
         for (const [accountId, direction] of [
           [asset.id, 'DEBIT'],
           [liability.id, 'CREDIT'],
@@ -436,8 +494,8 @@ describe('Ledger (real PostgreSQL, runtime role)', () => {
       const rawReversal = (reversesId: string) =>
         prisma.$transaction(async (tx) => {
           const id = randomUUID();
-          await tx.$executeRaw`INSERT INTO ledger_transactions (id, kind, source_type, source_id, reverses_id)
-            VALUES (${id}::uuid, 'test.raw_reversal', 'test_source', ${source()}, ${reversesId}::uuid)`;
+          await tx.$executeRaw`INSERT INTO ledger_transactions (id, kind, source_type, source_id, reverses_id, market_id)
+            VALUES (${id}::uuid, 'test.raw_reversal', 'test_source', ${source()}, ${reversesId}::uuid, ${markets.YER}::uuid)`;
           for (const [accountId, direction] of [
             [asset.id, 'DEBIT'],
             [liability.id, 'CREDIT'],

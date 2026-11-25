@@ -120,11 +120,18 @@ export interface AccountSpec {
   ownerType: LedgerOwnerType;
   ownerId: string | null;
   currency: string;
+  /** Settlement market (D-004); its currency must equal `currency`. */
+  marketId: string;
   normalSide: LedgerSide;
 }
 
 /** Validates an account definition; mirrors the table CHECK constraints. */
 export function validateAccountSpec(spec: AccountSpec): void {
+  if (!UUID.test(spec.marketId)) {
+    throw invalid('LEDGER_INVALID_ACCOUNT', 'Market is not valid.', [
+      { field: 'marketId', issue: 'must be a market UUID' },
+    ]);
+  }
   if (!ACCOUNT_CODE.test(spec.code)) {
     throw invalid('LEDGER_INVALID_ACCOUNT', 'Account code is not valid.', [
       {

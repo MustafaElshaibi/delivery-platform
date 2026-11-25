@@ -34,6 +34,7 @@ describe('Geography: cities and service areas (real API + PostGIS)', () => {
   let prisma: PrismaService;
   let areas: ServiceAreaQueries;
   let admin: { Authorization: string };
+  let marketId: string;
   const http = () => request(app.getHttpServer());
 
   async function staffSession(role: 'SUPER_ADMIN' | 'OPS_ADMIN' | 'FINANCE' | 'SUPPORT') {
@@ -74,6 +75,17 @@ describe('Geography: cities and service areas (real API + PostGIS)', () => {
     await prisma.$executeRawUnsafe('DELETE FROM service_areas');
     await prisma.$executeRawUnsafe('DELETE FROM cities');
     admin = await staffSession('SUPER_ADMIN');
+    const market = await http()
+      .post('/api/v1/admin/geo/markets')
+      .set(admin)
+      .send({
+        code: `aden-${randomInt(0, 1e9)}`,
+        name: 'Aden (test)',
+        currencyCode: 'YER',
+        cashRoundingMinor: '100',
+      })
+      .expect(201);
+    marketId = market.body.data.id as string;
   });
 
   afterAll(async () => {
@@ -89,6 +101,7 @@ describe('Geography: cities and service areas (real API + PostGIS)', () => {
         nameAr: 'صنعاء',
         nameEn: "Sana'a",
         timezone: 'Asia/Aden',
+        marketId,
         ...overrides,
       })
       .expect(201);
@@ -108,6 +121,69 @@ describe('Geography: cities and service areas (real API + PostGIS)', () => {
       areaKm2: number;
     };
   }
+
+  it('manages markets: validation, uniqueness, and cities need one (D-004)', async () => {
+    const code = `sanaa-${randomInt(0, 1e9)}`;
+    const created = await http()
+      .post('/api/v1/admin/geo/markets')
+      .set(admin)
+      .send({ code, name: "Sana'a (test)", currencyCode: 'yer', cashRoundingMinor: '100' })
+      .expect(201);
+    expect(created.body.data).toMatchObject({
+      code,
+      currencyCode: 'YER',
+      currencyExponent: 2,
+      cashRoundingMinor: '100',
+      status: 'INACTIVE',
+    });
+    const dup = await http()
+      .post('/api/v1/admin/geo/markets')
+      .set(admin)
+      .send({ code, name: 'Dup', currencyCode: 'YER', cashRoundingMinor: '100' })
+      .expect(409);
+    expect(dup.body.error.code).toBe('MARKET_CODE_TAKEN');
+    for (const [body, errorCode] of [
+      [{ currencyCode: 'XXX', cashRoundingMinor: '100' }, 'UNSUPPORTED_CURRENCY'],
+      [{ currencyCode: 'YER', cashRoundingMinor: '0' }, 'INVALID_CASH_ROUNDING'],
+    ] as const) {
+      const res = await http()
+        .post('/api/v1/admin/geo/markets')
+        .set(admin)
+        .send({ code: `m-${randomInt(0, 1e9)}`, name: 'Bad', ...body })
+        .expect(400);
+      expect(res.body.error.code).toBe(errorCode);
+    }
+    const updated = await http()
+      .patch(`/api/v1/admin/geo/markets/${created.body.data.id as string}`)
+      .set(admin)
+      .send({ status: 'ACTIVE', cashRoundingMinor: '1000' })
+      .expect(200);
+    expect(updated.body.data).toMatchObject({ status: 'ACTIVE', cashRoundingMinor: '1000' });
+
+    // A city must name an existing market.
+    await http()
+      .post('/api/v1/admin/geo/cities')
+      .set(admin)
+      .send({ code: `c-${randomInt(0, 1e9)}`, nameAr: 'x', nameEn: 'x', timezone: 'Asia/Aden' })
+      .expect(400);
+    const missing = await http()
+      .post('/api/v1/admin/geo/cities')
+      .set(admin)
+      .send({
+        code: `c-${randomInt(0, 1e9)}`,
+        nameAr: 'x',
+        nameEn: 'x',
+        timezone: 'Asia/Aden',
+        marketId: '0190a1b2-0000-7000-8000-000000000099',
+      })
+      .expect(404);
+    expect(missing.body.error.code).toBe('MARKET_NOT_FOUND');
+    // The database refuses a new city without a market even when the app is bypassed.
+    await expect(
+      prisma.$executeRaw`INSERT INTO cities (id, code, name_ar, name_en, timezone, updated_at)
+        VALUES (gen_random_uuid(), ${`raw-${randomInt(0, 1e9)}`}, 'x', 'x', 'Asia/Aden', now())`,
+    ).rejects.toThrow(/cities_market_required/);
+  });
 
   it('only geo.manage holders can manage geography', async () => {
     const customer = await http()
@@ -135,6 +211,7 @@ describe('Geography: cities and service areas (real API + PostGIS)', () => {
         nameAr: 'عدن',
         nameEn: 'Aden',
         timezone: 'Asia/Aden',
+        marketId,
       })
       .expect(201);
     await http()
@@ -151,7 +228,7 @@ describe('Geography: cities and service areas (real API + PostGIS)', () => {
     const dup = await http()
       .post('/api/v1/admin/geo/cities')
       .set(admin)
-      .send({ code: city.code, nameAr: 'x', nameEn: 'x', timezone: 'Asia/Aden' })
+      .send({ code: city.code, nameAr: 'x', nameEn: 'x', timezone: 'Asia/Aden', marketId })
       .expect(409);
     expect(dup.body.error.code).toBe('CITY_CODE_TAKEN');
 
@@ -169,6 +246,7 @@ describe('Geography: cities and service areas (real API + PostGIS)', () => {
           nameAr: 'x',
           nameEn: 'x',
           timezone: 'Asia/Aden',
+          marketId,
           ...body,
         })
         .expect(400);
@@ -224,6 +302,7 @@ describe('Geography: cities and service areas (real API + PostGIS)', () => {
       cityId: city.id,
       cityCode: city.code,
       timezone: 'Asia/Aden',
+      marketId,
     });
     expect(await areas.findAreaFor(OUTSIDE)).toBeNull();
     // The classic bug: lat and lng swapped lands in Europe, which is not served.

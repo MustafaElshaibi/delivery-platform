@@ -53,6 +53,7 @@ export const createCity = createServerFn({ method: 'POST' })
       nameAr: z.string().trim().min(1).max(100),
       nameEn: z.string().trim().min(1).max(100),
       timezone: z.string().trim().min(1).max(64),
+      marketId: z.uuid(),
     }),
   )
   .handler(async ({ data }): Promise<Result<{ cityId: string }>> =>
@@ -146,6 +147,68 @@ export const updateArea = createServerFn({ method: 'POST' })
             ...(data.status ? { status: data.status } : {}),
             ...(data.boundary ? { boundary: data.boundary } : {}),
           },
+        });
+        if (!res.data) {
+          handleUnauthorized(res.response.status);
+          return { ok: false, error: failureFrom(res.error) };
+        }
+        return { ok: true };
+      }),
+    ),
+  );
+
+/** Markets = settlement regimes (D-004): currency and cash rounding (D-003a). */
+export const listMarkets = createServerFn({ method: 'GET' }).handler(async () =>
+  authenticated(() =>
+    withApi(async (api) => {
+      const res = await api.GET('/api/v1/admin/geo/markets');
+      if (!res.data) {
+        handleUnauthorized(res.response.status);
+        return { ok: false as const, error: failureFrom(res.error) };
+      }
+      return { ok: true as const, markets: res.data.data };
+    }),
+  ),
+);
+
+export const createMarket = createServerFn({ method: 'POST' })
+  .validator(
+    z.object({
+      code: z.string().trim().min(2).max(50),
+      name: z.string().trim().min(1).max(100),
+      currencyCode: z
+        .string()
+        .trim()
+        .regex(/^[A-Za-z]{3}$/),
+      cashRoundingMinor: z
+        .string()
+        .trim()
+        .regex(/^[0-9]{1,7}$/),
+    }),
+  )
+  .handler(async ({ data }): Promise<Result<object>> =>
+    authenticated(() =>
+      withApi(async (api) => {
+        const res = await api.POST('/api/v1/admin/geo/markets', {
+          body: { ...data, status: 'INACTIVE' },
+        });
+        if (!res.data) {
+          handleUnauthorized(res.response.status);
+          return { ok: false, error: failureFrom(res.error) };
+        }
+        return { ok: true };
+      }),
+    ),
+  );
+
+export const setMarketStatus = createServerFn({ method: 'POST' })
+  .validator(z.object({ marketId: z.uuid(), status }))
+  .handler(async ({ data }): Promise<Result<object>> =>
+    authenticated(() =>
+      withApi(async (api) => {
+        const res = await api.PATCH('/api/v1/admin/geo/markets/{marketId}', {
+          params: { path: { marketId: data.marketId } },
+          body: { status: data.status },
         });
         if (!res.data) {
           handleUnauthorized(res.response.status);

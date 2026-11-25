@@ -239,8 +239,20 @@ test('Operations manages cities and service areas', async ({ page }) => {
     await expect(page.getByRole('button', { name: 'Create city' })).toBeEnabled();
   });
 
+  await test.step('creates a market (D-004) for the city', async () => {
+    await page.getByLabel('Market code').fill(`${code}-yer`);
+    await page.getByLabel('Market name').fill('Aden (E2E)');
+    await page.getByRole('button', { name: 'Create market' }).click();
+    await expect(page.getByRole('status')).toHaveText(`Market ${code}-yer created (inactive).`);
+    const market = page.getByTestId(`market-${code}-yer`);
+    await expect(market).toContainText('100 minor units');
+    await market.getByRole('button', { name: 'Activate' }).click();
+    await expect(market.getByTestId('market-status')).toHaveText('ACTIVE');
+  });
+
   await test.step('creates a city; bad time zone and duplicate code are explained', async () => {
-    await page.getByLabel('Code').fill(code);
+    await page.getByLabel('Market', { exact: true }).selectOption({ label: `${code}-yer (YER)` });
+    await page.getByLabel('City code').fill(code);
     await page.getByLabel('English name').fill('Aden');
     await page.getByLabel('Arabic name').fill('عدن');
     await page.getByLabel('Time zone').fill('asia/aden');
@@ -251,11 +263,14 @@ test('Operations manages cities and service areas', async ({ page }) => {
 
     await page.getByLabel('Time zone').fill('Asia/Aden');
     await page.getByRole('button', { name: 'Create city' }).click();
-    await expect(page.getByRole('status')).toHaveText(`City ${code} created (inactive).`);
+    await expect(
+      page.getByRole('status').filter({ hasText: 'City ' }),
+    ).toHaveText(`City ${code} created (inactive).`);
     const row = page.getByTestId(`city-${code}`);
     await expect(row.getByTestId('city-status')).toHaveText('INACTIVE');
 
-    await page.getByLabel('Code').fill(code);
+    await page.getByLabel('Market', { exact: true }).selectOption({ label: `${code}-yer (YER)` });
+    await page.getByLabel('City code').fill(code);
     await page.getByLabel('English name').fill('Duplicate');
     await page.getByLabel('Arabic name').fill('مكرر');
     await page.getByRole('button', { name: 'Create city' }).click();

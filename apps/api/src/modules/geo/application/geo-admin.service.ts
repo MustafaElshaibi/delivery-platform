@@ -25,6 +25,8 @@ export interface CityView {
   nameEn: string;
   timezone: string;
   status: GeoStatusValue;
+  /** Settlement market (D-004). Null only for cities created before markets existed. */
+  marketId: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -46,9 +48,11 @@ export interface CreateCityInput {
   nameAr: string;
   nameEn: string;
   timezone: string;
+  marketId: string;
   status?: GeoStatusValue;
 }
-export type UpdateCityInput = Partial<Omit<CreateCityInput, 'code'>>;
+/** A city's market is fixed once created (orders and settlements depend on it). */
+export type UpdateCityInput = Partial<Omit<CreateCityInput, 'code' | 'marketId'>>;
 
 export interface CreateAreaInput {
   name: string;
@@ -116,15 +120,22 @@ export class GeoAdminService {
       nameAr: cleanName(input.nameAr, 'nameAr'),
       nameEn: cleanName(input.nameEn, 'nameEn'),
       timezone: validateTimezone(input.timezone),
+      marketId: input.marketId,
       status: input.status ?? 'INACTIVE',
     };
     try {
       return await this.prisma.$transaction(async (tx) => {
+        const market = await tx.market.findUnique({
+          where: { id: data.marketId },
+          select: { id: true },
+        });
+        if (!market) throw new DomainError('NOT_FOUND', 'MARKET_NOT_FOUND', 'Market not found.');
         await assertKnownTimezone(tx, data.timezone);
         const city = await tx.city.create({ data });
         await this.record(tx, actor, ctx, 'geo.city_created', 'city', city.id, {
           code: city.code,
           status: city.status,
+          marketId: city.marketId,
         });
         return city;
       });

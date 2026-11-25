@@ -27,6 +27,8 @@ export interface PostingInput {
   /** The business record that caused it (type + id). Part of the idempotency key. */
   sourceType: string;
   sourceId: string;
+  /** Settlement market (D-004): every line's account must belong to it. */
+  marketId: string;
   lines: PostingLine[];
   description?: string;
   metadata?: LedgerMetadata;
@@ -44,6 +46,7 @@ export interface LedgerTransactionView {
   sourceType: string;
   sourceId: string;
   description: string | null;
+  marketId: string | null;
   reversesId: string | null;
   reversedById: string | null;
   occurredAt: Date;
@@ -72,6 +75,7 @@ interface TransactionHeader {
   sourceId: string;
   description: string | null;
   metadata: LedgerMetadata;
+  marketId: string;
   reversesId: string | null;
 }
 
@@ -89,7 +93,7 @@ interface TransactionHeader {
 export class LedgerService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Returns the account for (code, owner, currency), creating it on first use. */
+  /** Returns the account for (code, owner, currency, market), creating it on first use. */
   async ensureAccount(tx: TransactionClient, spec: AccountSpec): Promise<LedgerAccountView> {
     validateAccountSpec(spec);
     await tx.ledgerAccount.createManyAndReturn({ data: [spec], skipDuplicates: true });
@@ -99,6 +103,7 @@ export class LedgerService {
         ownerType: spec.ownerType,
         ownerId: spec.ownerId,
         currency: spec.currency,
+        marketId: spec.marketId,
       },
     });
     if (!row) throw new Error('ledger account vanished after insert');
@@ -115,6 +120,7 @@ export class LedgerService {
       ownerType: row.ownerType,
       ownerId: row.ownerId,
       currency: row.currency,
+      marketId: spec.marketId,
       normalSide: row.normalSide,
     };
   }
@@ -153,6 +159,7 @@ export class LedgerService {
         sourceId: input.sourceId,
         description: input.description ?? null,
         metadata: input.metadata ?? {},
+        marketId: input.marketId,
         reversesId: null,
       },
       lines: input.lines,
@@ -181,6 +188,13 @@ export class LedgerService {
         'Ledger transaction not found.',
       );
     }
+    if (original.marketId === null) {
+      throw new DomainError(
+        'RULE_VIOLATION',
+        'LEDGER_MARKET_REQUIRED',
+        'Transactions recorded before markets existed cannot be reversed through the service.',
+      );
+    }
     if (original.reversesId !== null) {
       throw new DomainError(
         'RULE_VIOLATION',
@@ -195,6 +209,7 @@ export class LedgerService {
         sourceId: original.id,
         description: reason,
         metadata: { reason },
+        marketId: original.marketId,
         reversesId: original.id,
       },
       lines: reversalLines(original.lines),
@@ -218,6 +233,7 @@ export class LedgerService {
       sourceType: row.sourceType,
       sourceId: row.sourceId,
       description: row.description,
+      marketId: row.marketId,
       reversesId: row.reversesId,
       reversedById: row.reversedBy?.id ?? null,
       occurredAt: row.occurredAt,
@@ -260,7 +276,7 @@ export class LedgerService {
   ): Promise<PostingResult> {
     const { header, lines } = args;
     validatePosting(lines);
-    await this.assertAccounts(tx, lines);
+    await this.assertAccounts(tx, lines, header.marketId);
 
     // ON CONFLICT DO NOTHING: a concurrent identical posting waits for the winner instead of
     // aborting this transaction with a unique violation.
@@ -292,6 +308,7 @@ export class LedgerService {
     const same =
       stored !== null &&
       stored.reversesId === header.reversesId &&
+      stored.marketId === header.marketId &&
       (args.ignoreDescriptionOnReplay === true || stored.description === header.description) &&
       samePostingLines(stored.lines, lines);
     if (!same) {
@@ -304,16 +321,29 @@ export class LedgerService {
     return { transactionId: existing.id, replayed: true };
   }
 
-  /** Every account exists and each line's currency is the account's currency. */
-  private async assertAccounts(tx: TransactionClient, lines: PostingLine[]): Promise<void> {
+  /** Every account exists, is in the posting's market, and has the line's currency. */
+  private async assertAccounts(
+    tx: TransactionClient,
+    lines: PostingLine[],
+    marketId: string,
+  ): Promise<void> {
     const ids = [...new Set(lines.map((l) => l.accountId))];
     const accounts = await tx.ledgerAccount.findMany({
       where: { id: { in: ids } },
-      select: { id: true, currency: true },
+      select: { id: true, currency: true, marketId: true },
     });
-    const currencyOf = new Map(accounts.map((a) => [a.id, a.currency]));
+    const byId = new Map(accounts.map((a) => [a.id, a]));
     lines.forEach((line, i) => {
-      const currency = currencyOf.get(line.accountId);
+      const account = byId.get(line.accountId);
+      const currency = account?.currency;
+      if (account && account.marketId !== marketId) {
+        throw new DomainError(
+          'RULE_VIOLATION',
+          'LEDGER_MARKET_MISMATCH',
+          'A line account belongs to a different market than the posting.',
+          [{ field: `lines[${i}].accountId`, issue: 'account is in another market' }],
+        );
+      }
       if (currency === undefined) {
         throw new DomainError(
           'NOT_FOUND',

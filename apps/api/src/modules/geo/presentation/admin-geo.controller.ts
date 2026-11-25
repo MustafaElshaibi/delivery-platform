@@ -10,9 +10,13 @@ import {
   RequirePermissions,
 } from '../../identity/identity.public.js';
 import { GeoAdminService } from '../application/geo-admin.service.js';
+import { MarketAdminService } from '../application/market-admin.service.js';
 import {
   CityDto,
   CreateCityDto,
+  CreateMarketDto,
+  MarketDto,
+  UpdateMarketDto,
   CreateServiceAreaDto,
   ServiceAreaDto,
   UpdateCityDto,
@@ -29,7 +33,40 @@ import {
 @Controller('admin/geo')
 @RequirePermissions(Permission.GEO_MANAGE)
 export class AdminGeoController {
-  constructor(private readonly geo: GeoAdminService) {}
+  constructor(
+    private readonly geo: GeoAdminService,
+    private readonly markets: MarketAdminService,
+  ) {}
+
+  @Get('markets')
+  @ApiOperation({ summary: 'List markets (settlement regimes, D-004)' })
+  @ApiEnvelopedResponse(MarketDto, { isArray: true })
+  listMarkets() {
+    return this.markets.list();
+  }
+
+  @Post('markets')
+  @ApiOperation({ summary: 'Create a market (inactive by default)' })
+  @ApiEnvelopedResponse(MarketDto, { status: 201 })
+  createMarket(
+    @CurrentPrincipal() actor: Principal,
+    @Body() body: CreateMarketDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.markets.create(actor, body, ctx);
+  }
+
+  @Patch('markets/:marketId')
+  @ApiOperation({ summary: 'Rename, change cash rounding (future orders), activate or deactivate' })
+  @ApiEnvelopedResponse(MarketDto)
+  updateMarket(
+    @CurrentPrincipal() actor: Principal,
+    @Param('marketId', new ParseUUIDPipe()) marketId: string,
+    @Body() body: UpdateMarketDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.markets.update(actor, marketId, body, ctx);
+  }
 
   @Get('cities')
   @ApiOperation({ summary: 'List cities' })

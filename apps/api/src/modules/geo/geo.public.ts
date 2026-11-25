@@ -12,6 +12,18 @@ export interface CoveringArea {
   cityCode: string;
   /** IANA zone of the city (business hours, reports). */
   timezone: string;
+  /** Settlement market of the city (D-004); null only for legacy cities. */
+  marketId: string | null;
+}
+
+/** Market facts other modules snapshot onto orders and financial rows (D-003a, D-004). */
+export interface MarketInfo {
+  id: string;
+  code: string;
+  currencyCode: string;
+  currencyExponent: number;
+  cashRoundingMinor: bigint;
+  active: boolean;
 }
 
 /**
@@ -30,7 +42,7 @@ export class ServiceAreaQueries {
     const { lat, lng } = validatePoint(point);
     const rows = await db.$queryRaw<CoveringArea[]>`
       SELECT sa.id AS "areaId", sa.name AS "areaName",
-             c.id AS "cityId", c.code AS "cityCode", c.timezone
+             c.id AS "cityId", c.code AS "cityCode", c.timezone, c.market_id AS "marketId"
         FROM service_areas sa
         JOIN cities c ON c.id = sa.city_id
        WHERE sa.status = 'ACTIVE' AND c.status = 'ACTIVE'
@@ -44,5 +56,26 @@ export class ServiceAreaQueries {
 
   async isCovered(point: LatLng, db: TransactionClient = this.prisma): Promise<boolean> {
     return (await this.findAreaFor(point, db)) !== null;
+  }
+}
+
+@Injectable()
+export class MarketQueries {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async get(marketId: string, db: TransactionClient = this.prisma): Promise<MarketInfo | null> {
+    const m = await db.market.findUnique({
+      where: { id: marketId },
+      include: { currency: { select: { exponent: true } } },
+    });
+    if (!m) return null;
+    return {
+      id: m.id,
+      code: m.code,
+      currencyCode: m.currencyCode,
+      currencyExponent: m.currency.exponent,
+      cashRoundingMinor: m.cashRoundingMinor,
+      active: m.status === 'ACTIVE',
+    };
   }
 }

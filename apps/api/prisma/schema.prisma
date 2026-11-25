@@ -331,13 +331,17 @@ model LedgerAccount {
   currency   String          @db.Char(3)
   /// Side that increases the balance (assets/expenses: DEBIT; liabilities/revenue: CREDIT).
   normalSide LedgerSide      @map("normal_side")
+  /// Settlement market (D-004). Required for every new account (NOT VALID CHECK: legacy dev/test
+  /// rows created before markets existed keep NULL; ledger rows are immutable and cannot be backfilled).
+  marketId   String?         @map("market_id") @db.Uuid
+  market     Market?         @relation(fields: [marketId], references: [id], onDelete: Restrict)
   createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   entries    LedgerEntry[]
 
   @@unique([id, currency])
   /// Owned accounts. Platform accounts (owner_id NULL) are kept unique by the partial index
-  /// `ledger_accounts_platform_key` in migration ledger_guards (Prisma cannot model it).
-  @@unique([code, ownerType, ownerId, currency])
+  /// `ledger_accounts_platform_key` (code, currency, market_id) in migration markets (Prisma cannot model it).
+  @@unique([code, ownerType, ownerId, currency, marketId])
   @@map("ledger_accounts")
 }
 
@@ -356,6 +360,9 @@ model LedgerTransaction {
   occurredAt  DateTime           @default(now()) @map("occurred_at") @db.Timestamptz(3)
   /// DB transaction that created this row; entries may only be added within it.
   createdTxid BigInt             @default(dbgenerated("txid_current()")) @map("created_txid")
+  /// Every entry's account must belong to this market (trigger); never mixes markets (D-004).
+  marketId    String?            @map("market_id") @db.Uuid
+  market      Market?            @relation(fields: [marketId], references: [id], onDelete: Restrict)
   entries     LedgerEntry[]
 
   @@unique([sourceType, sourceId, kind])
@@ -397,11 +404,46 @@ model City {
   /// IANA zone for business hours and reports, e.g. `Asia/Aden`.
   timezone     String
   status       GeoStatus     @default(INACTIVE)
+  /// Settlement market (D-004). Required for new and updated rows (NOT VALID CHECK).
+  marketId     String?       @map("market_id") @db.Uuid
+  market       Market?       @relation(fields: [marketId], references: [id], onDelete: Restrict)
   createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
   serviceAreas ServiceArea[]
 
+  @@index([marketId])
   @@map("cities")
+}
+
+/// Owner: geo. ISO 4217 reference data (not commercial values).
+model Currency {
+  code     String   @id @db.Char(3)
+  exponent Int      @db.SmallInt
+  name     String
+  markets  Market[]
+
+  @@map("currencies")
+}
+
+/// Owner: geo. An operating market / settlement regime (D-004). Two markets may share a currency
+/// code (e.g. YER) and are still settled separately; financial rows carry the market.
+model Market {
+  id                 String              @id @default(uuid(7)) @db.Uuid
+  /// Stable slug, e.g. `aden-yer`.
+  code               String              @unique
+  name               String
+  currencyCode       String              @map("currency_code") @db.Char(3)
+  currency           Currency            @relation(fields: [currencyCode], references: [code], onDelete: Restrict)
+  /// Cash payable rounding increment in minor units (D-003a; e.g. 100 = whole rials).
+  cashRoundingMinor  BigInt              @map("cash_rounding_minor")
+  status             GeoStatus           @default(INACTIVE)
+  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+  cities             City[]
+  ledgerAccounts     LedgerAccount[]
+  ledgerTransactions LedgerTransaction[]
+
+  @@map("markets")
 }
 
 /// Owner: geo. A delivery coverage polygon inside a city. Areas may overlap; the smallest
