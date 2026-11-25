@@ -447,6 +447,8 @@ model Market {
   merchants          Merchant[]
   ledgerAccounts     LedgerAccount[]
   ledgerTransactions LedgerTransaction[]
+  pricingRules       PricingRule[]
+  commissionRules    CommissionRule[]
 
   @@map("markets")
 }
@@ -836,4 +838,68 @@ model InventoryReservation {
   @@unique([orderId, itemId])
   @@index([status, expiresAt])
   @@map("inventory_reservations")
+}
+
+// ── Pricing (Phase 4; D-011, D-003a) ─────────────────────────────────────────
+
+/// Scope of a versioned pricing rule. Precedence: STORE > MERCHANT > SERVICE_AREA > CITY > MARKET.
+enum PricingScope {
+  STORE
+  MERCHANT
+  SERVICE_AREA
+  CITY
+  MARKET
+}
+
+enum CommissionStrategy {
+  PERCENTAGE
+  FIXED
+}
+
+/// Owner: pricing. Customer delivery fee, zone-based (D-011, D-020). Immutable: a change is a new
+/// version; only valid_until may be set once (retire). Amounts are in the market currency.
+/// Fixture rules are illustrative development values and are never used in production.
+model PricingRule {
+  id               String       @id @default(uuid(7)) @db.Uuid
+  marketId         String       @map("market_id") @db.Uuid
+  market           Market       @relation(fields: [marketId], references: [id], onDelete: Restrict)
+  scope            PricingScope
+  /// Id of the store, merchant, service area, city or market named by the scope.
+  scopeId          String       @map("scope_id") @db.Uuid
+  version          Int
+  deliveryFeeMinor BigInt       @map("delivery_fee_minor")
+  validFrom        DateTime     @default(now()) @map("valid_from") @db.Timestamptz(3)
+  validUntil       DateTime?    @map("valid_until") @db.Timestamptz(3)
+  fixture          Boolean      @default(false)
+  note             String?
+  createdBy        String?      @map("created_by") @db.Uuid
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([scope, scopeId, version])
+  @@index([marketId])
+  @@map("pricing_rules")
+}
+
+/// Owner: pricing. Merchant commission (D-011): percentage (basis points) or fixed, computed once on
+/// the order's commission base and capped at it. Same versioning and immutability as PricingRule.
+model CommissionRule {
+  id         String             @id @default(uuid(7)) @db.Uuid
+  marketId   String             @map("market_id") @db.Uuid
+  market     Market             @relation(fields: [marketId], references: [id], onDelete: Restrict)
+  scope      PricingScope
+  scopeId    String             @map("scope_id") @db.Uuid
+  version    Int
+  strategy   CommissionStrategy
+  rateBps    Int?               @map("rate_bps")
+  fixedMinor BigInt?            @map("fixed_minor")
+  validFrom  DateTime           @default(now()) @map("valid_from") @db.Timestamptz(3)
+  validUntil DateTime?          @map("valid_until") @db.Timestamptz(3)
+  fixture    Boolean            @default(false)
+  note       String?
+  createdBy  String?            @map("created_by") @db.Uuid
+  createdAt  DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([scope, scopeId, version])
+  @@index([marketId])
+  @@map("commission_rules")
 }

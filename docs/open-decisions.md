@@ -287,3 +287,4 @@ Five independently owned domains: Ordering, Delivery, Payments, Inventory Reserv
 | [ADR-0009](adr/0009-ledger.md) | Minimal double-entry ledger (implements D-013) |
 | [ADR-0010](adr/0010-postgis-and-geography.md) | PostGIS placement and spatial data access |
 | [ADR-0011](adr/0011-markets-and-merchants.md) | Markets (settlement regimes), merchants, branches and scoped memberships (implements D-004, D-022) |
+| Session 12 | New permission `pricing.manage` for delivery-fee and commission rules, granted to FINANCE and SUPER_ADMIN (least privilege; Operations does not get it). Reversible: change the role mapping in `permissions.ts`. |

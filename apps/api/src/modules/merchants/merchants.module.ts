@@ -4,6 +4,7 @@ import { IdentityModule } from '../identity/identity.module.js';
 import { MerchantAdminService } from './application/merchant-admin.service.js';
 import { MerchantPortalService } from './application/merchant-portal.service.js';
 import { MembershipAccess } from './application/membership-access.js';
+import { MerchantQueries } from './application/merchant-queries.js';
 import { MembershipService } from './application/membership.service.js';
 import { StoreService } from './application/store.service.js';
 import { AdminMerchantsController } from './presentation/admin-merchants.controller.js';
@@ -24,7 +25,8 @@ import { MerchantPortalController } from './presentation/merchant-portal.control
     StoreService,
     MerchantAdminService,
     MerchantPortalService,
+    MerchantQueries,
   ],
-  exports: [MembershipAccess, StoreService],
+  exports: [MembershipAccess, StoreService, MerchantQueries],
 })
 export class MerchantsModule {}

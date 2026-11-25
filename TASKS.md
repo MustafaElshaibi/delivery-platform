@@ -14,14 +14,14 @@ _Last updated: 2026-11-25 (end of session 11). Counts are computed from the rows
 | P1 Foundation | 20 | 19 | 0 | 0 | 1 | 0 |
 | P2 Identity & access | 22 | 18 | 0 | 1 | 1 | 2 |
 | P3 Merchants & catalog | 13 | 10 | 0 | 0 | 2 | 1 |
-| P4 Cart, pricing, orders | 13 | 0 | 0 | 0 | 11 | 2 |
+| P4 Cart, pricing, orders | 13 | 3 | 0 | 0 | 10 | 0 |
 | P5 Merchant ops | 7 | 1 | 0 | 1 | 5 | 0 |
 | P6 Dispatch & delivery | 13 | 1 | 0 | 0 | 12 | 0 |
 | P7 Notifications | 6 | 0 | 0 | 0 | 6 | 0 |
 | P8 Payments & settlements | 10 | 0 | 0 | 0 | 10 | 0 |
 | P9 Applications | 19 | 2 | 0 | 2 | 13 | 2 |
 | P10 Perf, security, pilot | 10 | 0 | 0 | 0 | 9 | 1 |
-| **Total** | **144** | **54** | **2** | **5** | **72** | **11** |
+| **Total** | **144** | **57** | **2** | **5** | **71** | **9** |
 
 `BLOCKED` in P2–P10 means "waiting on an upstream phase and/or an open decision"; the specific blocker is listed per task.
 
@@ -262,11 +262,11 @@ _Last updated: 2026-11-25 (end of session 11). Counts are computed from the rows
 
 | ID | Title | § | Pri | Deps | Status | Acceptance (summary) |
 |---|---|---|---|---|---|---|
-| T-PRICING-001 | Money value object & allocation | §9.3 | P0 | – | TODO | D-003a approved: bigint, half-up, largest remainder with deterministic ties, 10^15 cap, currency+market mismatch errors; worked examples in docs/pricing-and-inventory.md as tests |
+| T-PRICING-001 | Money value object & allocation | §9.3 | P0 | – | DONE | D-003a approved: bigint, half-up, largest remainder with deterministic ties, 10^15 cap, currency+market mismatch errors; worked examples in docs/pricing-and-inventory.md as tests. DONE (session 12): `pricing/domain/money.ts` — `Money` (bigint, currency + market, 0…10^15), `CURRENCY_MISMATCH` / `MARKET_MISMATCH` / `MONEY_OUT_OF_RANGE` / `MONEY_NEGATIVE`, half-up bps percentage, largest-remainder allocation (earlier-line ties; all-zero weights refused), half-up cash rounding with a signed adjustment. Evidence: money.spec.ts (12 tests: every worked example + 500-case sum property) |
 | T-CART-001 | Cart CRUD (single store) | §8.5 | P0 | Phase 3 | BLOCKED | Store switch requires explicit clear |
 | T-PRICING-002 | Quote engine | §14.1–14.2 | P0 | 001 | BLOCKED | Server totals only; quote TTL 5 min (D-006); cash rounding line (D-003a) |
-| T-PRICING-003 | Delivery fee & commission rules (versioned) | §14.1 | P0 | 001 | BLOCKED | Versioned rules with scope precedence branch > merchant > service area > city > market; no fallback to fixtures in production (D-011) |
-| T-ORDER-001 | Order state machine (domain) | §10.1 | P0 | – | TODO | Approved D-005 states; exhaustive transition unit tests; customer-status precedence table |
+| T-PRICING-003 | Delivery fee & commission rules (versioned) | §14.1 | P0 | 001 | DONE | Versioned rules with scope precedence branch > merchant > service area > city > market; no fallback to fixtures in production (D-011). DONE (session 12): `pricing_rules` (delivery fee) and `commission_rules` (PERCENTAGE bps | FIXED), versioned per (scope, scopeId) under an advisory lock; resolution STORE > MERCHANT > SERVICE_AREA > CITY > MARKET, newest valid version, else PRICING_NOT_CONFIGURED; values immutable by trigger (only valid_until set once); fixtures refused at creation and skipped at resolution in production; admin API `/admin/pricing/*` with new permission `pricing.manage` (FINANCE, SUPER_ADMIN). Evidence: rule-selection.spec.ts (7), pricing.int-spec.ts (7: permissions, precedence + retire fallback + future version, commission validation + DB CHECK, trigger immutability, scope/amount validation, 6 concurrent versions, production fixture refusal) |
+| T-ORDER-001 | Order state machine (domain) | §10.1 | P0 | – | DONE | Approved D-005 states; exhaustive transition unit tests; customer-status precedence table. DONE (session 12): `ordering/domain/order-state.ts` — transitions per actor (D-005, D-007), 409 ORDER_STATE_CONFLICT vs 403 ORDER_ACTION_NOT_ALLOWED, REASON_REQUIRED for terminal moves, `customerStatusOf` first-match precedence. Evidence: order-state.spec.ts (26 tests incl. the full 10×10×5 matrix and every precedence row) |
 | T-ORDER-002 | Create order (idempotent, snapshots, reservation, outbox) | §10.4, §10.6 | P0 | 001, T-PRICING-002, T-INVENTORY-002, T-FOUND-016 | BLOCKED | §21.2 #1, #2; address snapshot |
 | T-PAY-CASH-001 | Cash payment obligation created with each cash order | §10.4, §15.3 | P0 | T-PRICING-001 | BLOCKED | `payments` row EXPECTED (amount = grand total, currency) in the order transaction; moved here from Phase 8 (session 2) |
 | T-ORDER-003 | Customer order read APIs | §11.3 | P0 | 002 | BLOCKED | Owner-only (§21.2 #6) |

@@ -35,6 +35,18 @@ export interface MarketInfo {
 export class ServiceAreaQueries {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** City (and so market) of a service area, for pricing-rule scope checks. */
+  async get(
+    areaId: string,
+    db: TransactionClient = this.prisma,
+  ): Promise<{ id: string; cityId: string; active: boolean } | null> {
+    const area = await db.serviceArea.findUnique({
+      where: { id: areaId },
+      select: { id: true, cityId: true, status: true },
+    });
+    return area ? { id: area.id, cityId: area.cityId, active: area.status === 'ACTIVE' } : null;
+  }
+
   async findAreaFor(
     point: LatLng,
     db: TransactionClient = this.prisma,

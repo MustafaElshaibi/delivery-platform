@@ -22,6 +22,11 @@ export const Permission = {
    * checks the caller's membership, branch scope and capability (ADR-0011).
    */
   MERCHANT_PORTAL: 'merchant.portal',
+  /**
+   * Versioned delivery-fee and commission rules (T-PRICING-003, D-011). Finance and SUPER_ADMIN
+   * (engineering choice, reversible; recorded in docs/open-decisions.md).
+   */
+  PRICING_MANAGE: 'pricing.manage',
 } as const;
 
 export type PermissionValue = (typeof Permission)[keyof typeof Permission];
@@ -51,7 +56,7 @@ const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
     Permission.GEO_MANAGE,
     Permission.MERCHANTS_MANAGE,
   ],
-  FINANCE: [Permission.USERS_READ, Permission.AUDIT_READ],
+  FINANCE: [Permission.USERS_READ, Permission.AUDIT_READ, Permission.PRICING_MANAGE],
   SUPPORT: [Permission.USERS_READ],
   CUSTOMER: [Permission.ADDRESSES_OWN],
   COURIER: [],

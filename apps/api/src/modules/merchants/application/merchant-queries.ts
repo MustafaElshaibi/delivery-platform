@@ -1,0 +1,64 @@
+import { Injectable } from '@nestjs/common';
+import {
+  PrismaService,
+  type TransactionClient,
+} from '../../../platform/database/prisma.service.js';
+
+/** Facts other modules need about a branch without reading merchant tables (AGENTS.md §2). */
+export interface StoreContext {
+  storeId: string;
+  merchantId: string;
+  marketId: string;
+  cityId: string;
+  storeStatus: 'ACTIVE' | 'PAUSED' | 'CLOSED' | 'SUSPENDED';
+  merchantStatus: 'PENDING_REVIEW' | 'ACTIVE' | 'SUSPENDED' | 'REJECTED';
+  kind: 'RESTAURANT' | 'GROCERY';
+  deliveryMode: 'PLATFORM_ONLY' | 'STORE_ONLY' | 'STORE_FIRST_THEN_PLATFORM';
+  inventoryMode: 'AVAILABILITY_ONLY' | 'TRACKED';
+  prepTimeMinutes: number;
+  /** Minimum items subtotal (minor units), null = none. */
+  minimumOrderMinor: bigint | null;
+  location: { lat: number; lng: number };
+}
+
+@Injectable()
+export class MerchantQueries {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async storeContext(
+    storeId: string,
+    db: TransactionClient = this.prisma,
+  ): Promise<StoreContext | null> {
+    const s = await db.store.findUnique({
+      where: { id: storeId },
+      include: { merchant: { select: { marketId: true, status: true } } },
+    });
+    if (!s) return null;
+    return {
+      storeId: s.id,
+      merchantId: s.merchantId,
+      marketId: s.merchant.marketId,
+      cityId: s.cityId,
+      storeStatus: s.status,
+      merchantStatus: s.merchant.status,
+      kind: s.kind,
+      deliveryMode: s.deliveryMode,
+      inventoryMode: s.inventoryMode,
+      prepTimeMinutes: s.prepTimeMinutes,
+      minimumOrderMinor: s.minimumOrderMinor,
+      location: { lat: s.latitude, lng: s.longitude },
+    };
+  }
+
+  /** Settlement market of a merchant, or null when it does not exist. */
+  async merchantMarket(
+    merchantId: string,
+    db: TransactionClient = this.prisma,
+  ): Promise<string | null> {
+    const m = await db.merchant.findUnique({
+      where: { id: merchantId },
+      select: { marketId: true },
+    });
+    return m?.marketId ?? null;
+  }
+}

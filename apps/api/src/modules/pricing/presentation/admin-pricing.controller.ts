@@ -1,0 +1,86 @@
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { ApiEnvelopedResponse, ApiErrorResponses } from '../../../platform/http/openapi.js';
+import {
+  CurrentPrincipal,
+  Permission,
+  type Principal,
+  ReqContext,
+  type RequestContext,
+  RequirePermissions,
+} from '../../identity/identity.public.js';
+import { PricingRulesService } from '../application/pricing-rules.service.js';
+import { CreateCommissionRuleDto, CreateDeliveryFeeRuleDto, RuleDto } from './pricing.dto.js';
+
+/**
+ * Versioned delivery-fee and commission rules (T-PRICING-003, D-011). Values never change: send a
+ * new version, retire the old one. Every change is audited. No commercial value is approved yet;
+ * production uses only what authorised staff enter here.
+ */
+@ApiTags('admin')
+@ApiErrorResponses(400, 401, 403, 404, 422)
+@Controller('admin/pricing')
+@RequirePermissions(Permission.PRICING_MANAGE)
+export class AdminPricingController {
+  constructor(private readonly rules: PricingRulesService) {}
+
+  @Get('rules')
+  @ApiOperation({ summary: 'Delivery-fee and commission rules of a market, all versions' })
+  @ApiQuery({ name: 'marketId', format: 'uuid' })
+  @ApiEnvelopedResponse(RuleDto, { isArray: true })
+  list(@Query('marketId', new ParseUUIDPipe()) marketId: string) {
+    return this.rules.list(marketId);
+  }
+
+  @Post('delivery-fee-rules')
+  @ApiOperation({ summary: 'Add a delivery-fee rule version for a scope' })
+  @ApiEnvelopedResponse(RuleDto, { status: 201 })
+  createDeliveryFee(
+    @CurrentPrincipal() principal: Principal,
+    @Body() body: CreateDeliveryFeeRuleDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.rules.createDeliveryFeeRule(
+      { ...body, validFrom: body.validFrom ? new Date(body.validFrom) : undefined },
+      { principal, ctx },
+    );
+  }
+
+  @Post('commission-rules')
+  @ApiOperation({ summary: 'Add a commission rule version for a scope' })
+  @ApiEnvelopedResponse(RuleDto, { status: 201 })
+  createCommission(
+    @CurrentPrincipal() principal: Principal,
+    @Body() body: CreateCommissionRuleDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.rules.createCommissionRule(
+      { ...body, validFrom: body.validFrom ? new Date(body.validFrom) : undefined },
+      { principal, ctx },
+    );
+  }
+
+  @Post('delivery-fee-rules/:ruleId/retire')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'End a delivery-fee rule now (its values stay in history)' })
+  @ApiEnvelopedResponse(RuleDto)
+  retireDeliveryFee(
+    @CurrentPrincipal() principal: Principal,
+    @Param('ruleId', new ParseUUIDPipe()) ruleId: string,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.rules.retire('DELIVERY_FEE', ruleId, { principal, ctx });
+  }
+
+  @Post('commission-rules/:ruleId/retire')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'End a commission rule now (its values stay in history)' })
+  @ApiEnvelopedResponse(RuleDto)
+  retireCommission(
+    @CurrentPrincipal() principal: Principal,
+    @Param('ruleId', new ParseUUIDPipe()) ruleId: string,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.rules.retire('COMMISSION', ruleId, { principal, ctx });
+  }
+}

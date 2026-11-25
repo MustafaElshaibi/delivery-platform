@@ -56,6 +56,13 @@ Nothing is deleted: cities and areas are deactivated.
 | `inventory_movements` | inventory | Append-only (REVOKE + trigger) |
 | `inventory_reservations` | inventory | UNIQUE (order, item); quantity > 0; `expires_at` only while awaiting payment |
 
+## Implemented: pricing rules (session 12; migration `pricing_rules`)
+
+| Table | Owner | Key constraints |
+|---|---|---|
+| `pricing_rules` | pricing | Delivery fee 0–10^15; UNIQUE (scope, scope_id, version); `valid_until > valid_from`; MARKET scope ⇒ scope_id = market_id; immutable except setting `valid_until` once (trigger); no DELETE/TRUNCATE |
+| `commission_rules` | pricing | Same, plus strategy CHECK: PERCENTAGE ⇒ `rate_bps` 0–10000 and no fixed amount; FIXED ⇒ `fixed_minor` 0–10^15 and no rate |
+
 Ledger accounts and transactions also carry `market_id` (triggers: account currency = market currency; no transaction mixes markets).
 
 ## Implemented: ledger (migrations `ledger_core`, `ledger_guards`; ADR-0009)
