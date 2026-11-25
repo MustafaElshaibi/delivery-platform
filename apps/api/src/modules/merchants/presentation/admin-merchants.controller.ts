@@ -118,7 +118,7 @@ export class AdminMerchantsController {
   }
 
   @Patch('stores/:storeId/admin-settings')
-  @ApiOperation({ summary: 'Change delivery mode or inventory mode (admin only)' })
+  @ApiOperation({ summary: 'Change the delivery mode (admin only)' })
   @ApiEnvelopedResponse(StoreDto)
   adminSettings(
     @CurrentPrincipal() principal: Principal,

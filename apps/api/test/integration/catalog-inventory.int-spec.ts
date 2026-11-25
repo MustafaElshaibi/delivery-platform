@@ -502,4 +502,77 @@ describe('Catalog and inventory (real API + PostgreSQL)', () => {
       prisma.$executeRaw`DELETE FROM inventory_movements WHERE item_id = ${itemId}::uuid`,
     ).rejects.toThrow(/permission denied/);
   });
+
+  it('switching inventory mode keeps stock consistent; category renames cannot collide', async () => {
+    const { restaurant, owner } = await setup();
+    const categoryId = await category(owner, restaurant, 'Mains');
+    await category(owner, restaurant, 'Drinks');
+    const renamed = await http()
+      .patch(`/api/v1/merchant/stores/${restaurant}/categories/${categoryId}`)
+      .set(owner)
+      .send({ name: 'Drinks' })
+      .expect(409);
+    expect(renamed.body.error.code).toBe('CATEGORY_NAME_TAKEN');
+
+    const product = (
+      await http()
+        .post(`/api/v1/merchant/stores/${restaurant}/products`)
+        .set(owner)
+        .send({
+          categoryId,
+          name: 'Kabsa',
+          priceMinor: '200000',
+          variants: [
+            { name: 'Half', priceMinor: '120000' },
+            { name: 'Full', priceMinor: '200000' },
+          ],
+        })
+        .expect(201)
+    ).body.data.id as string;
+    expect(await prisma.inventoryItem.count({ where: { productId: product } })).toBe(0);
+
+    // To TRACKED: every existing sellable unit (here: two variants) gets a stock row.
+    const tracked = await http()
+      .patch(`/api/v1/admin/stores/${restaurant}/inventory-mode`)
+      .set(ops)
+      .send({ inventoryMode: 'TRACKED' })
+      .expect(200);
+    expect(tracked.body.data.inventoryMode).toBe('TRACKED');
+    const items = await prisma.inventoryItem.findMany({ where: { productId: product } });
+    expect(items).toHaveLength(2);
+
+    // Away from TRACKED is refused while stock is reserved for an open order.
+    await inventory.adjust(items[0]!.id, {
+      onHand: 5,
+      reason: 'First count',
+      actorId: randomUUID(),
+      storeId: restaurant,
+    });
+    const orderId = randomUUID();
+    await prisma.$transaction((tx) =>
+      inventory.reserve(tx, {
+        orderId,
+        lines: [{ itemId: items[0]!.id, quantity: 1 }],
+        expiresAt: null,
+      }),
+    );
+    const locked = await http()
+      .patch(`/api/v1/admin/stores/${restaurant}/inventory-mode`)
+      .set(ops)
+      .send({ inventoryMode: 'AVAILABILITY_ONLY' })
+      .expect(409);
+    expect(locked.body.error.code).toBe('INVENTORY_MODE_LOCKED');
+    await prisma.$transaction((tx) => inventory.release(tx, orderId, 'cancelled'));
+    await http()
+      .patch(`/api/v1/admin/stores/${restaurant}/inventory-mode`)
+      .set(ops)
+      .send({ inventoryMode: 'AVAILABILITY_ONLY' })
+      .expect(200);
+    // The general admin settings route no longer accepts the inventory mode.
+    await http()
+      .patch(`/api/v1/admin/stores/${restaurant}/admin-settings`)
+      .set(ops)
+      .send({ inventoryMode: 'TRACKED' })
+      .expect(400);
+  });
 });

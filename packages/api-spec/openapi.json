@@ -4075,7 +4075,7 @@
             }
           }
         },
-        "summary": "Change delivery mode or inventory mode (admin only)",
+        "summary": "Change the delivery mode (admin only)",
         "tags": [
           "admin"
         ]
@@ -7016,6 +7016,116 @@
           "merchant"
         ]
       }
+    },
+    "/api/v1/admin/stores/{storeId}/inventory-mode": {
+      "patch": {
+        "operationId": "AdminCatalog_change",
+        "parameters": [
+          {
+            "name": "storeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InventoryModeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/StoreDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Switch AVAILABILITY_ONLY ⇄ TRACKED (creates stock rows; refused with open reservations)",
+        "tags": [
+          "admin"
+        ]
+      }
     }
   },
   "info": {
@@ -8812,13 +8922,6 @@
               "STORE_ONLY",
               "STORE_FIRST_THEN_PLATFORM"
             ]
-          },
-          "inventoryMode": {
-            "type": "string",
-            "enum": [
-              "AVAILABILITY_ONLY",
-              "TRACKED"
-            ]
           }
         }
       },
@@ -9589,6 +9692,21 @@
         "required": [
           "onHand",
           "reason"
+        ]
+      },
+      "InventoryModeDto": {
+        "type": "object",
+        "properties": {
+          "inventoryMode": {
+            "type": "string",
+            "enum": [
+              "AVAILABILITY_ONLY",
+              "TRACKED"
+            ]
+          }
+        },
+        "required": [
+          "inventoryMode"
         ]
       }
     }

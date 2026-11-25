@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { InventoryModule } from '../inventory/inventory.module.js';
 import { MerchantsModule } from '../merchants/merchants.module.js';
 import { CatalogService } from './application/catalog.service.js';
+import { AdminCatalogController } from './presentation/admin-catalog.controller.js';
 import { MerchantCatalogController } from './presentation/merchant-catalog.controller.js';
 
 /**
@@ -11,7 +12,7 @@ import { MerchantCatalogController } from './presentation/merchant-catalog.contr
  */
 @Module({
   imports: [MerchantsModule, InventoryModule],
-  controllers: [MerchantCatalogController],
+  controllers: [MerchantCatalogController, AdminCatalogController],
   providers: [CatalogService],
   exports: [CatalogService],
 })

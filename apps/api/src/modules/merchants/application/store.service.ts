@@ -207,11 +207,10 @@ export class StoreService {
   /** Admin-only settings that change dispatch, fee ownership or reservations (D-014, D-010). */
   async updateAdminSettings(
     storeId: string,
-    input: { deliveryMode?: DeliveryModeValue; inventoryMode?: InventoryModeValue },
+    input: { deliveryMode?: DeliveryModeValue },
     actor: Actor,
   ): Promise<StoreView> {
-    if (input.deliveryMode === undefined && input.inventoryMode === undefined)
-      throw nothingToUpdate();
+    if (input.deliveryMode === undefined) throw nothingToUpdate();
     return this.prisma.$transaction(async (tx) => {
       await this.mustExist(tx, storeId);
       await tx.store.update({
@@ -220,6 +219,25 @@ export class StoreService {
       });
       await this.record(tx, actor, 'merchant.store_admin_settings_changed', storeId, { ...input });
       return this.view(storeId, tx);
+    });
+  }
+
+  /**
+   * Changes the inventory mode inside the caller's transaction. Only the catalog module calls
+   * this, after it has prepared stock rows / checked reservations (see CatalogAdminService).
+   */
+  async setInventoryMode(
+    tx: TransactionClient,
+    storeId: string,
+    mode: InventoryModeValue,
+    actor: Actor,
+  ): Promise<void> {
+    await tx.store.update({
+      where: { id: storeId },
+      data: { inventoryMode: mode, version: { increment: 1 } },
+    });
+    await this.record(tx, actor, 'merchant.store_inventory_mode_changed', storeId, {
+      inventoryMode: mode,
     });
   }
 

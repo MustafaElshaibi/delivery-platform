@@ -252,7 +252,18 @@ export class CatalogService {
     if (input.sortOrder !== undefined) data.sortOrder = input.sortOrder;
     if (input.isActive !== undefined) data.isActive = input.isActive;
     await this.prisma.$transaction(async (tx) => {
-      const updated = await tx.category.updateMany({ where: { id: categoryId, storeId }, data });
+      const updated = await tx.category
+        .updateMany({ where: { id: categoryId, storeId }, data })
+        .catch((error: unknown) => {
+          if ((error as { code?: string }).code === 'P2002') {
+            throw new DomainError(
+              'CONFLICT',
+              'CATEGORY_NAME_TAKEN',
+              'A category with this name already exists.',
+            );
+          }
+          throw error;
+        });
       if (updated.count === 0) throw categoryNotFound();
       await this.record(tx, actor, 'catalog.category_updated', 'category', categoryId, {
         changed: Object.keys(data),
@@ -327,8 +338,10 @@ export class CatalogService {
       'optionGroups',
     );
 
-    const store = await this.stores.view(storeId);
     const productId = await this.prisma.$transaction(async (tx) => {
+      // Same lock as the inventory-mode switch; the mode is read inside this transaction.
+      await this.inventory.lockStore(tx, storeId);
+      const store = await this.stores.view(storeId, tx);
       const category = await tx.category.findFirst({
         where: { id: input.categoryId, storeId },
         select: { id: true },
@@ -418,6 +431,38 @@ export class CatalogService {
       });
       if (updated.count === 0) throw productNotFound();
       await this.record(tx, actor, 'catalog.product_deleted', 'product', productId, { storeId });
+    });
+  }
+
+  /**
+   * Admin: switch a branch between AVAILABILITY_ONLY and TRACKED (D-010) consistently.
+   * To TRACKED: every existing sellable unit gets a stock row (starting at 0) in the same
+   * transaction. Away from TRACKED: refused while reservations are active.
+   */
+  async changeInventoryMode(storeId: string, mode: 'AVAILABILITY_ONLY' | 'TRACKED', actor: Actor) {
+    return this.prisma.$transaction(async (tx) => {
+      await this.inventory.lockStore(tx, storeId);
+      const store = await this.stores.view(storeId, tx);
+      if (store.inventoryMode === mode) return store;
+      if (mode === 'TRACKED') {
+        const products = await tx.product.findMany({
+          where: { storeId, deletedAt: null },
+          select: { id: true, variants: { select: { id: true } } },
+        });
+        for (const p of products) {
+          const units = p.variants.length > 0 ? p.variants.map((v) => v.id) : [null];
+          for (const variantId of units)
+            await this.inventory.ensureItem(tx, { storeId, productId: p.id, variantId });
+        }
+      } else if (await this.inventory.hasActiveReservations(tx, storeId)) {
+        throw new DomainError(
+          'CONFLICT',
+          'INVENTORY_MODE_LOCKED',
+          'The branch has stock reserved for open orders; finish or cancel them first.',
+        );
+      }
+      await this.stores.setInventoryMode(tx, storeId, mode, actor);
+      return this.stores.view(storeId, tx);
     });
   }
 

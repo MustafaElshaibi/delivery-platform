@@ -105,10 +105,12 @@ export class AdminStoreSettingsDto {
   @IsOptional()
   @IsIn(DELIVERY_MODES)
   deliveryMode?: (typeof DELIVERY_MODES)[number];
-  @ApiPropertyOptional({ enum: INVENTORY_MODES })
-  @IsOptional()
+}
+
+export class InventoryModeDto {
+  @ApiProperty({ enum: INVENTORY_MODES })
   @IsIn(INVENTORY_MODES)
-  inventoryMode?: (typeof INVENTORY_MODES)[number];
+  inventoryMode!: (typeof INVENTORY_MODES)[number];
 }
 
 export class StoreSuspensionDto {

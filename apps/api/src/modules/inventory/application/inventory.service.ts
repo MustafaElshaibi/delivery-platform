@@ -38,6 +38,21 @@ const MAX_QUANTITY = 1000;
 export class InventoryService {
   constructor(private readonly prisma: PrismaService) {}
 
+  /**
+   * Serialises everything that depends on a branch's inventory mode (mode switch, product
+   * creation) so a product can never be created "between" a switch and miss its stock row.
+   */
+  async lockStore(tx: TransactionClient, storeId: string): Promise<void> {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'inventory-mode:' + storeId}))`;
+  }
+
+  async hasActiveReservations(tx: TransactionClient, storeId: string): Promise<boolean> {
+    const n = await tx.inventoryReservation.count({
+      where: { status: 'ACTIVE', item: { storeId } },
+    });
+    return n > 0;
+  }
+
   /** Creates the stock row for a sellable unit if missing (idempotent). */
   async ensureItem(
     tx: TransactionClient,
