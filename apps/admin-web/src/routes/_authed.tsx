@@ -39,6 +39,16 @@ function AuthedLayout() {
               Merchants
             </Link>
           )}
+          {hasPermission(profile, 'couriers.manage') && (
+            <Link to="/couriers" activeProps={{ className: 'font-semibold' }}>
+              Couriers
+            </Link>
+          )}
+          {hasPermission(profile, 'deliveries.manage') && (
+            <Link to="/deliveries" activeProps={{ className: 'font-semibold' }}>
+              Deliveries
+            </Link>
+          )}
           {hasPermission(profile, 'geo.manage') && (
             <Link to="/geo" activeProps={{ className: 'font-semibold' }}>
               Geography

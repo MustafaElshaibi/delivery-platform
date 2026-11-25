@@ -1,0 +1,349 @@
+import { randomInt, randomUUID } from 'node:crypto';
+import pg from 'pg';
+import { API_URL, apiTestEnv } from './env';
+
+/**
+ * Seeding for the delivery journey through the real API: the super administrator's API session
+ * prepares the market, branch, customer order and courier. The screens under test are driven
+ * through the browser only.
+ */
+
+export async function api<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  token?: string,
+  headers: Record<string, string> = {},
+): Promise<T> {
+  const res = await fetch(`${API_URL}/api/v1${path}`, {
+    method,
+    headers: {
+      'content-type': 'application/json',
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+      ...headers,
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const json = (await res.json()) as { data?: T; error?: { code: string } };
+  if (!res.ok || json.data === undefined) {
+    throw new Error(`${method} ${path} → ${res.status} ${json.error?.code ?? ''}`);
+  }
+  return json.data;
+}
+
+export async function withDb<T>(fn: (db: pg.Client) => Promise<T>): Promise<T> {
+  const db = new pg.Client({ connectionString: apiTestEnv().DATABASE_URL });
+  await db.connect();
+  try {
+    return await fn(db);
+  } finally {
+    await db.end();
+  }
+}
+
+/**
+ * A super administrator's API session for seeding: password sign-in, then the TOTP code the
+ * caller provides (the bootstrap CLI creates only one super administrator per run, whose
+ * authenticator the first journey enrols).
+ */
+export async function adminApiToken(
+  email: string,
+  password: string,
+  code: string,
+): Promise<string> {
+  const login = await api<{ accessToken: string }>('POST', '/auth/login', {
+    identifier: email,
+    password,
+    clientType: 'ADMIN_WEB',
+  });
+  // Verification marks this session as MFA-satisfied on the server; the token stays the same.
+  await api('POST', '/auth/mfa/verify', { code }, login.accessToken);
+  return login.accessToken;
+}
+
+let seedTokenValue: string | undefined;
+
+/** Sets the administrator session the seeding helpers use (see adminApiToken). */
+export function setSeedToken(token: string): void {
+  seedTokenValue = token;
+}
+
+function seedToken(): Promise<string> {
+  if (!seedTokenValue) throw new Error('call setSeedToken() first');
+  return Promise.resolve(seedTokenValue);
+}
+
+/** Crater, Aden: the branch and the customer (about 300 m apart). */
+export const STORE_AT = { lat: 12.7797, lng: 45.0367 };
+const CUSTOMER_AT = { lat: 12.7824, lng: 45.0367 };
+
+export interface DeliveryBranch {
+  storeId: string;
+  storeName: string;
+  cityId: string;
+  ownerToken: string;
+  productId: string;
+}
+
+/**
+ * An open restaurant with platform delivery: active market and service area, development
+ * fixture pricing (never used in production), approved merchant, ACTIVE branch open all week,
+ * one product, and the owner's merchant-web token.
+ */
+export async function seedDeliveryBranch(): Promise<DeliveryBranch> {
+  const token = await seedToken();
+  const code = `dl-${randomInt(0, 1e9)}`;
+  const market = await api<{ id: string }>(
+    'POST',
+    '/admin/geo/markets',
+    { code, name: 'Aden (delivery e2e)', currencyCode: 'YER', cashRoundingMinor: '100' },
+    token,
+  );
+  await api('PATCH', `/admin/geo/markets/${market.id}`, { status: 'ACTIVE' }, token);
+  const city = await api<{ id: string }>(
+    'POST',
+    '/admin/geo/cities',
+    {
+      code,
+      nameAr: 'عدن',
+      nameEn: 'Aden',
+      timezone: 'Asia/Aden',
+      marketId: market.id,
+      status: 'ACTIVE',
+    },
+    token,
+  );
+  const ring = [
+    [45.0, 12.75],
+    [45.1, 12.75],
+    [45.1, 12.85],
+    [45.0, 12.85],
+    [45.0, 12.75],
+  ];
+  await api(
+    'POST',
+    `/admin/geo/cities/${city.id}/service-areas`,
+    {
+      name: `Crater ${code}`,
+      status: 'ACTIVE',
+      boundary: { type: 'Polygon', coordinates: [ring] },
+    },
+    token,
+  );
+  await api(
+    'POST',
+    '/admin/pricing/delivery-fee-rules',
+    { scope: 'MARKET', scopeId: market.id, deliveryFeeMinor: '50000', fixture: true },
+    token,
+  );
+  await api(
+    'POST',
+    '/admin/pricing/commission-rules',
+    { scope: 'MARKET', scopeId: market.id, strategy: 'PERCENTAGE', rateBps: 1000, fixture: true },
+    token,
+  );
+  const merchant = await api<{ id: string }>(
+    'POST',
+    '/admin/merchants',
+    { name: `Crater Grill ${code}`, marketId: market.id },
+    token,
+  );
+  await api(
+    'POST',
+    `/admin/merchants/${merchant.id}/status`,
+    { status: 'ACTIVE', reason: 'Documents verified (e2e)' },
+    token,
+  );
+  const storeName = `Grill ${code}`;
+  const store = await api<{ id: string }>(
+    'POST',
+    `/admin/merchants/${merchant.id}/stores`,
+    {
+      name: storeName,
+      kind: 'RESTAURANT',
+      cityId: city.id,
+      addressText: 'Queen Arwa Street, near the post office',
+      location: STORE_AT,
+      deliveryMode: 'PLATFORM_ONLY',
+      prepTimeMinutes: 15,
+    },
+    token,
+  );
+  const ownerEmail = `delivery-owner-${randomInt(0, 1e9)}@example.test`;
+  const ownerPassword = 'delivery owner passphrase';
+  const invitation = await api<{ token: string }>(
+    'POST',
+    `/admin/merchants/${merchant.id}/invitations`,
+    { email: ownerEmail, role: 'OWNER', allBranches: true },
+    token,
+  );
+  await api('POST', '/merchant-invitations/accept', {
+    token: invitation.token,
+    password: ownerPassword,
+    displayName: 'Grill Owner',
+  });
+  const owner = await api<{ accessToken: string }>('POST', '/auth/login', {
+    identifier: ownerEmail,
+    password: ownerPassword,
+    clientType: 'MERCHANT_WEB',
+  });
+  const ot = owner.accessToken;
+  const allWeek = Array.from({ length: 7 }, (_, dayOfWeek) => ({
+    dayOfWeek,
+    opens: '00:00',
+    closes: '24:00',
+  }));
+  await api('PUT', `/merchant/stores/${store.id}/hours`, { intervals: allWeek }, ot);
+  await api('POST', `/merchant/stores/${store.id}/status`, { status: 'ACTIVE' }, ot);
+  const category = await api<{ id: string }>(
+    'POST',
+    `/merchant/stores/${store.id}/categories`,
+    { name: 'Wraps' },
+    ot,
+  );
+  const product = await api<{ id: string }>(
+    'POST',
+    `/merchant/stores/${store.id}/products`,
+    { categoryId: category.id, name: 'Falafel wrap', priceMinor: '150000' },
+    ot,
+  );
+  return { storeId: store.id, storeName, cityId: city.id, ownerToken: ot, productId: product.id };
+}
+
+/** A new customer (phone verified in the test database) places one cash order. */
+export async function placeOrder(branch: DeliveryBranch): Promise<string> {
+  const customer = await verifiedAccount('Customer');
+  const address = await api<{ id: string }>(
+    'POST',
+    '/me/addresses',
+    { label: 'Home', details: 'Crater, near the old market, blue door', location: CUSTOMER_AT },
+    customer.token,
+  );
+  await api(
+    'POST',
+    '/cart/items',
+    { storeId: branch.storeId, productId: branch.productId, quantity: 1 },
+    customer.token,
+  );
+  const quote = await api<{ quoteId: string }>(
+    'POST',
+    '/checkout/quote',
+    { addressId: address.id, paymentMethod: 'CASH' },
+    customer.token,
+  );
+  const order = await api<{ id: string }>(
+    'POST',
+    '/orders',
+    { quoteId: quote.quoteId, addressId: address.id, paymentMethod: 'CASH' },
+    customer.token,
+    { 'Idempotency-Key': `e2e-${randomUUID()}` },
+  );
+  return order.id;
+}
+
+/** The branch moves its order along (accept, start-preparing, ready). */
+export async function merchantAction(
+  branch: DeliveryBranch,
+  orderId: string,
+  action: 'accept' | 'start-preparing' | 'ready',
+  expectedStatus: string,
+): Promise<void> {
+  await api(
+    'POST',
+    `/merchant/orders/${orderId}/${action}`,
+    { expectedStatus },
+    branch.ownerToken,
+    { 'Idempotency-Key': randomUUID() },
+  );
+}
+
+export interface Applicant {
+  userId: string;
+  displayName: string;
+  phone: string;
+  password: string;
+}
+
+/** A person with a verified phone applies to be a courier in the branch's city (D-022). */
+export async function courierApplicant(cityId: string): Promise<Applicant> {
+  const account = await verifiedAccount(`Courier ${randomInt(0, 1e6)}`);
+  await api(
+    'POST',
+    '/me/courier-application',
+    { cityId, vehicleType: 'MOTORCYCLE' },
+    account.token,
+  );
+  return {
+    userId: account.userId,
+    displayName: account.displayName,
+    phone: account.phone,
+    password: account.password,
+  };
+}
+
+/** The approved courier signs in to the courier app and goes online next to the branch. */
+export async function courierOnline(applicant: Applicant): Promise<string> {
+  const login = await api<{ accessToken: string }>('POST', '/auth/login', {
+    identifier: applicant.phone,
+    password: applicant.password,
+    clientType: 'COURIER_APP',
+  });
+  const t = login.accessToken;
+  await api('PUT', '/courier/me/availability', { available: true }, t);
+  await api(
+    'POST',
+    '/courier/me/location',
+    { lat: STORE_AT.lat + 0.001, lng: STORE_AT.lng, recordedAt: new Date().toISOString() },
+    t,
+  );
+  return t;
+}
+
+/** One courier step on a delivery (each with its own Idempotency-Key). */
+export async function courierStep(
+  token: string,
+  deliveryId: string,
+  action: 'arrived' | 'picked-up' | 'departed' | 'failed',
+  body: object = {},
+): Promise<void> {
+  await api('POST', `/courier/deliveries/${deliveryId}/${action}`, body, token, {
+    'Idempotency-Key': randomUUID(),
+  });
+}
+
+/**
+ * The automatic search has run out (D-008): instead of waiting 5 minutes, the test database
+ * starts the search if the worker has not yet, then records the escalation the worker would.
+ */
+export async function escalate(orderId: string): Promise<string> {
+  return withDb(async (db) => {
+    await db.query(
+      `UPDATE deliveries SET status = 'SEARCHING', version = version + 1,
+              searching_since = now(), updated_at = now()
+        WHERE order_id = $1 AND status = 'PENDING'`,
+      [orderId],
+    );
+    const res = await db.query<{ id: string }>(
+      `UPDATE deliveries SET escalated_at = now(), escalation_reason = 'SEARCH_TIMEOUT'
+        WHERE order_id = $1 AND status = 'SEARCHING' RETURNING id`,
+      [orderId],
+    );
+    const id = res.rows[0]?.id;
+    if (!id) throw new Error(`no searching delivery for order ${orderId}`);
+    return id;
+  });
+}
+
+async function verifiedAccount(displayName: string) {
+  const phone = `+96777${String(randomInt(0, 10_000_000)).padStart(7, '0')}`;
+  const password = 'delivery e2e passphrase';
+  const reg = await api<{ accessToken: string; userId: string }>('POST', '/auth/register', {
+    phone,
+    password,
+    displayName,
+  });
+  await withDb((db) =>
+    db.query('UPDATE users SET phone_verified_at = now() WHERE id = $1', [reg.userId]),
+  );
+  return { userId: reg.userId, token: reg.accessToken, phone, password, displayName };
+}

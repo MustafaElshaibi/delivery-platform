@@ -2,6 +2,19 @@ import { expect, request, test } from '@playwright/test';
 import { randomInt } from 'node:crypto';
 import * as OTPAuth from 'otpauth';
 import { ADMIN_EMAIL, ADMIN_PASSWORD, API_URL } from './env';
+import {
+  adminApiToken,
+  courierApplicant,
+  courierOnline,
+  courierStep,
+  escalate,
+  merchantAction,
+  placeOrder,
+  seedDeliveryBranch,
+  withDb,
+  api as seedApi,
+  setSeedToken,
+} from './delivery-seed';
 import { latestResetCode, signIn } from './helpers';
 
 // The tests share the super administrator's authenticator, enrolled by the first test.
@@ -422,5 +435,155 @@ test('Operations manages geography and onboards a merchant', async ({ page }) =>
     await api.dispose();
     await page.reload();
     await expect(page.getByTestId('members')).toContainText(`${ownerEmail} · OWNER`);
+  });
+});
+
+/**
+ * A TOTP code the API will accept for `email`: the API takes the current step ±1 and refuses any
+ * step at or before the last one used (replay protection), so wait for the next usable step.
+ */
+async function nextTotpCode(email: string, totp: OTPAuth.TOTP): Promise<string> {
+  const last = await withDb(async (db) => {
+    const r = await db.query<{ step: string | null }>(
+      'SELECT mfa_last_used_step::text AS step FROM users WHERE email = $1',
+      [email],
+    );
+    return Number(r.rows[0]?.step ?? 0);
+  });
+  const target = (last + 1) * 30_000;
+  const wait = target - (Date.now() + 30_000);
+  if (wait > 0) await new Promise((r) => setTimeout(r, wait + 500));
+  return totp.generate({ timestamp: Math.max(target + 1_000, Date.now()) });
+}
+
+/**
+ * T-WEB-013: Operations approves a courier, assigns a delivery nobody accepted (D-008), and
+ * resolves a failed delivery once the branch confirms the goods are back (D-009). The customer,
+ * branch and courier act through the real API; Operations works only in the browser.
+ */
+test('Operations approves couriers, assigns stuck deliveries and resolves failed ones', async ({
+  page,
+}) => {
+  test.setTimeout(150_000);
+  expect(opsAccount, 'runs after the second test created the Operations account').toBeDefined();
+  const ops = opsAccount!;
+  expect(adminTotp, 'runs after the first test enrolled MFA').toBeDefined();
+  setSeedToken(
+    await adminApiToken(ADMIN_EMAIL, ADMIN_PASSWORD, await nextTotpCode(ADMIN_EMAIL, adminTotp!)),
+  );
+  const branch = await seedDeliveryBranch();
+  const applicant = await courierApplicant(branch.cityId);
+  const row = page.getByTestId(`courier-${applicant.userId}`);
+
+  await test.step('Operations signs in and sees the application', async () => {
+    await signIn(page, ops.email, ops.password);
+    await expect(page).toHaveURL(/\/mfa\/verify$/);
+    await page.getByLabel('6-digit code').fill(await nextTotpCode(ops.email, ops.totp));
+    await page.getByRole('button', { name: 'Verify' }).click();
+    await expect(page.getByTestId('roles')).toHaveText('OPS_ADMIN');
+    await page.getByRole('link', { name: 'Couriers' }).click();
+    await expect(row).toContainText(applicant.displayName);
+    await expect(row).toContainText('Aden');
+    await expect(row.getByTestId('courier-status')).toHaveText('APPLIED');
+  });
+
+  await test.step('approving needs a reason; the courier then appears as approved', async () => {
+    await expect(row.getByRole('button', { name: 'Approve' })).toBeDisabled();
+    await row.getByLabel('Reason (recorded in the audit log)').fill('Licence and ID checked');
+    await row.getByRole('button', { name: 'Approve' }).click();
+    await expect(row).toHaveCount(0);
+    await page.getByRole('tab', { name: 'Approved' }).click();
+    await expect(row.getByTestId('courier-status')).toHaveText('APPROVED');
+    await expect(row.getByTestId('courier-availability')).toHaveText('Offline');
+  });
+
+  // Nobody is online when the branch accepts, so the automatic search finds no courier.
+  const orderId = await placeOrder(branch);
+  await merchantAction(branch, orderId, 'accept', 'PLACED');
+  const deliveryId = await escalate(orderId);
+  const courierToken = await courierOnline(applicant);
+  const ref = `#${orderId.replace(/-/g, '').slice(-6).toUpperCase()}`;
+
+  await test.step('the stuck delivery is assigned by hand to an online courier', async () => {
+    await page.getByRole('link', { name: 'Deliveries' }).click();
+    const stuck = page.getByTestId(`escalated-${orderId}`);
+    await expect(stuck).toContainText(ref);
+    await expect(stuck).toContainText(branch.storeName);
+    await expect(stuck).toContainText('Searching for too long');
+    await stuck.getByRole('button', { name: 'Assign a courier' }).click();
+    const choice = stuck.getByRole('radio', { name: applicant.displayName });
+    await expect(choice).toBeVisible();
+    await expect(stuck).toContainText(/1\d\d m/); // about 110 m from the branch
+    await choice.check();
+    await stuck.getByLabel('Reason (recorded in the audit log)').fill('Nobody accepted');
+    await stuck.getByRole('button', { name: 'Assign' }).click();
+    await expect(page.getByRole('status')).toHaveText(
+      `Order ${ref} assigned to ${applicant.displayName}.`,
+    );
+    await expect(stuck).toHaveCount(0);
+  });
+
+  // The courier collects the order and the customer refuses it at the door.
+  await merchantAction(branch, orderId, 'start-preparing', 'ACCEPTED');
+  await merchantAction(branch, orderId, 'ready', 'PREPARING');
+  await courierStep(courierToken, deliveryId, 'arrived');
+  await courierStep(courierToken, deliveryId, 'picked-up');
+  await courierStep(courierToken, deliveryId, 'departed');
+  await courierStep(courierToken, deliveryId, 'failed', {
+    cause: 'CUSTOMER_REFUSED',
+    note: 'Refused at the door',
+  });
+  const incident = page.getByTestId(`incident-${orderId}`);
+
+  await test.step('the failed delivery waits for the branch before it can count as returned', async () => {
+    await page.reload();
+    await expect(incident).toContainText('Customer refused the order');
+    await expect(incident).toContainText('Refused at the door');
+    await expect(incident.getByTestId('branch-confirmation')).toContainText(
+      'has not confirmed a return',
+    );
+    await expect(incident.getByRole('option', { name: /Returned to the store/ })).toBeDisabled();
+    // Courier holding goods of an open incident cannot be suspended.
+    await page.getByRole('link', { name: 'Couriers' }).click();
+    await page.getByRole('tab', { name: 'Approved' }).click();
+    await row.getByLabel('Reason (recorded in the audit log)').fill('Complaint review');
+    await row.getByRole('button', { name: 'Suspend' }).click();
+    await expect(row.getByRole('alert')).toHaveText(
+      'The courier is holding a delivery (or the goods of a failed one). Resolve that first.',
+    );
+  });
+
+  await test.step('after the branch confirms, Operations resolves it as returned', async () => {
+    await seedApi(
+      'POST',
+      `/merchant/orders/${orderId}/confirm-return`,
+      undefined,
+      branch.ownerToken,
+    );
+    await page.getByRole('link', { name: 'Deliveries' }).click();
+    await expect(incident.getByTestId('branch-confirmation')).toContainText(
+      'The branch confirmed the goods are back',
+    );
+    await incident.getByLabel('Outcome').selectOption('RETURNED_TO_STORE');
+    await incident.getByLabel('Responsible party').selectOption('CUSTOMER');
+    await incident
+      .getByLabel('Resolution note (recorded in the audit log)')
+      .fill('Customer refused a correct order');
+    await incident.getByRole('button', { name: 'Resolve' }).click();
+    await expect(incident).toHaveCount(0);
+    await page.getByRole('tab', { name: 'Resolved' }).click();
+    await expect(incident.getByTestId('incident-resolution')).toContainText(
+      'Returned to the store · responsible: Customer',
+    );
+  });
+
+  await test.step('with the goods settled, the courier can be suspended', async () => {
+    await page.getByRole('link', { name: 'Couriers' }).click();
+    await page.getByRole('tab', { name: 'Approved' }).click();
+    await row.getByLabel('Reason (recorded in the audit log)').fill('Complaint review');
+    await row.getByRole('button', { name: 'Suspend' }).click();
+    await expect(row).toHaveCount(0);
+    await page.getByRole('tab', { name: 'Suspended' }).click();
+    await expect(row.getByTestId('courier-status')).toHaveText('SUSPENDED');
   });
 });

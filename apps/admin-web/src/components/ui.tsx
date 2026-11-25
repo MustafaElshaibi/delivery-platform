@@ -100,6 +100,19 @@ export function describeError(code: string, fallback: string): string {
     INVALID_BOUNDARY: 'The boundary is not a valid shape.',
     SERVICE_AREA_NAME_TAKEN: 'Another area in this city already has that name.',
     SERVICE_AREA_NOT_FOUND: 'This service area no longer exists.',
+    COURIER_NOT_FOUND: 'This courier no longer exists.',
+    COURIER_STATE_CONFLICT: 'The courier cannot move to that status from the current one.',
+    COURIER_HAS_ACTIVE_DELIVERY:
+      'The courier is holding a delivery (or the goods of a failed one). Resolve that first.',
+    COURIER_NOT_ELIGIBLE:
+      'This courier cannot take the delivery now (offline, suspended or in another market).',
+    DELIVERY_NOT_FOUND: 'This delivery no longer exists.',
+    DELIVERY_ALREADY_ASSIGNED: 'A courier already has this delivery. The list is refreshed.',
+    CASH_EXPOSURE_LIMIT: 'The courier holds too much cash to take another cash delivery.',
+    INCIDENT_NOT_FOUND: 'This incident no longer exists.',
+    INCIDENT_ALREADY_RESOLVED: 'Someone already resolved this incident.',
+    RETURN_NOT_CONFIRMED: 'The branch has not confirmed that the goods are back.',
+    REASON_REQUIRED: 'Enter a reason (at least 3 characters).',
     PAYLOAD_TOO_LARGE:
       'This is too large to send. For a boundary, simplify it (fewer points) and try again.',
   };

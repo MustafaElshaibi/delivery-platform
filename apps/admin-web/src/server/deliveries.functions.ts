@@ -1,0 +1,144 @@
+import { redirect } from '@tanstack/react-router';
+import { createServerFn } from '@tanstack/react-start';
+import { z } from 'zod';
+import {
+  type ApiFailure,
+  failureFrom,
+  handleUnauthorized,
+  NotAuthenticatedError,
+  withApi,
+} from './api';
+
+/**
+ * Couriers, dispatch and failed deliveries for platform staff (T-WEB-013). The API enforces
+ * `couriers.manage` / `deliveries.manage`, eligibility, transitions and auditing; the BFF only
+ * forwards the session and returns `{ ok, value }` or the API's error code.
+ */
+
+type Result<T> = { ok: true; value: T } | { ok: false; error: ApiFailure };
+
+interface ApiResponse<T> {
+  data?: { data: T };
+  error?: unknown;
+  response: Response;
+}
+
+async function call<T>(
+  request: (api: Parameters<Parameters<typeof withApi>[0]>[0]) => Promise<ApiResponse<T>>,
+): Promise<Result<T>> {
+  try {
+    return await withApi(async (api) => {
+      const res = await request(api);
+      if (!res.data) {
+        handleUnauthorized(res.response.status);
+        return { ok: false as const, error: failureFrom(res.error) };
+      }
+      return { ok: true as const, value: res.data.data };
+    });
+  } catch (error) {
+    if (error instanceof NotAuthenticatedError) throw redirect({ to: '/login' });
+    throw error;
+  }
+}
+
+const COURIER_STATUSES = ['APPLIED', 'APPROVED', 'REJECTED', 'SUSPENDED'] as const;
+
+export const listCouriers = createServerFn({ method: 'GET' })
+  .validator(z.object({ status: z.enum(COURIER_STATUSES).optional() }))
+  .handler(async ({ data }) =>
+    call((api) =>
+      api.GET('/api/v1/admin/couriers', {
+        params: { query: data.status ? { status: data.status } : {} },
+      }),
+    ),
+  );
+
+export const decideCourier = createServerFn({ method: 'POST' })
+  .validator(
+    z.object({
+      courierId: z.uuid(),
+      decision: z.enum(['approve', 'reject', 'suspend', 'reinstate']),
+      reason: z.string().trim().min(3).max(500),
+    }),
+  )
+  .handler(async ({ data }) =>
+    call((api) => {
+      const options = {
+        params: { path: { courierId: data.courierId } },
+        body: { reason: data.reason },
+      };
+      switch (data.decision) {
+        case 'approve':
+          return api.POST('/api/v1/admin/couriers/{courierId}/approve', options);
+        case 'reject':
+          return api.POST('/api/v1/admin/couriers/{courierId}/reject', options);
+        case 'suspend':
+          return api.POST('/api/v1/admin/couriers/{courierId}/suspend', options);
+        case 'reinstate':
+          return api.POST('/api/v1/admin/couriers/{courierId}/reinstate', options);
+      }
+    }),
+  );
+
+export const listEscalated = createServerFn({ method: 'GET' }).handler(async () =>
+  call((api) => api.GET('/api/v1/admin/deliveries/escalated')),
+);
+
+export const assignableCouriers = createServerFn({ method: 'GET' })
+  .validator(z.object({ deliveryId: z.uuid() }))
+  .handler(async ({ data }) =>
+    call((api) =>
+      api.GET('/api/v1/admin/deliveries/{deliveryId}/assignable-couriers', {
+        params: { path: { deliveryId: data.deliveryId } },
+      }),
+    ),
+  );
+
+export const assignDelivery = createServerFn({ method: 'POST' })
+  .validator(
+    z.object({
+      deliveryId: z.uuid(),
+      courierId: z.uuid(),
+      reason: z.string().trim().min(3).max(300),
+    }),
+  )
+  .handler(async ({ data }) =>
+    call((api) =>
+      api.POST('/api/v1/admin/deliveries/{deliveryId}/assign', {
+        params: { path: { deliveryId: data.deliveryId } },
+        body: { courierId: data.courierId, reason: data.reason },
+      }),
+    ),
+  );
+
+export const listIncidents = createServerFn({ method: 'GET' })
+  .validator(z.object({ status: z.enum(['OPEN', 'RESOLVED']).optional() }))
+  .handler(async ({ data }) =>
+    call((api) =>
+      api.GET('/api/v1/admin/delivery-incidents', {
+        params: { query: data.status ? { status: data.status } : {} },
+      }),
+    ),
+  );
+
+export const resolveIncident = createServerFn({ method: 'POST' })
+  .validator(
+    z.object({
+      incidentId: z.uuid(),
+      resolution: z.enum(['RETURNED_TO_STORE', 'DISPOSED', 'LOST']),
+      responsibleParty: z.enum(['CUSTOMER', 'COURIER', 'MERCHANT', 'PLATFORM', 'UNDETERMINED']),
+      note: z.string().trim().min(3).max(1000),
+    }),
+  )
+  .handler(async ({ data }) =>
+    call((api) =>
+      api.POST('/api/v1/admin/delivery-incidents/{incidentId}/resolve', {
+        params: { path: { incidentId: data.incidentId } },
+        body: {
+          resolution: data.resolution,
+          responsibleParty: data.responsibleParty,
+          note: data.note,
+        },
+      }),
+    ),
+  );

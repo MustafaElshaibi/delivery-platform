@@ -13,6 +13,8 @@ import { Route as AuthedRouteImport } from './routes/_authed'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthedIndexRouteImport } from './routes/_authed/index'
+import { Route as AuthedCouriersRouteImport } from './routes/_authed/couriers'
+import { Route as AuthedDeliveriesRouteImport } from './routes/_authed/deliveries'
 import { Route as AuthedStaffRouteImport } from './routes/_authed/staff'
 import { Route as AuthedUsersRouteImport } from './routes/_authed/users'
 import { Route as MfaSetupRouteImport } from './routes/mfa.setup'
@@ -39,6 +41,16 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
 const AuthedIndexRoute = AuthedIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedCouriersRoute = AuthedCouriersRouteImport.update({
+  id: '/couriers',
+  path: '/couriers',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedDeliveriesRoute = AuthedDeliveriesRouteImport.update({
+  id: '/deliveries',
+  path: '/deliveries',
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedStaffRoute = AuthedStaffRouteImport.update({
@@ -87,6 +99,8 @@ export interface FileRoutesByFullPath {
   '/': typeof AuthedIndexRoute
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/couriers': typeof AuthedCouriersRoute
+  '/deliveries': typeof AuthedDeliveriesRoute
   '/staff': typeof AuthedStaffRoute
   '/users': typeof AuthedUsersRoute
   '/mfa/setup': typeof MfaSetupRoute
@@ -99,6 +113,8 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/couriers': typeof AuthedCouriersRoute
+  '/deliveries': typeof AuthedDeliveriesRoute
   '/staff': typeof AuthedStaffRoute
   '/users': typeof AuthedUsersRoute
   '/mfa/setup': typeof MfaSetupRoute
@@ -114,6 +130,8 @@ export interface FileRoutesById {
   '/_authed': typeof AuthedRouteWithChildren
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/_authed/couriers': typeof AuthedCouriersRoute
+  '/_authed/deliveries': typeof AuthedDeliveriesRoute
   '/_authed/staff': typeof AuthedStaffRoute
   '/_authed/users': typeof AuthedUsersRoute
   '/mfa/setup': typeof MfaSetupRoute
@@ -130,6 +148,8 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/reset-password'
+    | '/couriers'
+    | '/deliveries'
     | '/staff'
     | '/users'
     | '/mfa/setup'
@@ -142,6 +162,8 @@ export interface FileRouteTypes {
   to:
     | '/login'
     | '/reset-password'
+    | '/couriers'
+    | '/deliveries'
     | '/staff'
     | '/users'
     | '/mfa/setup'
@@ -156,6 +178,8 @@ export interface FileRouteTypes {
     | '/_authed'
     | '/login'
     | '/reset-password'
+    | '/_authed/couriers'
+    | '/_authed/deliveries'
     | '/_authed/staff'
     | '/_authed/users'
     | '/mfa/setup'
@@ -203,6 +227,20 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof AuthedIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/couriers': {
+      id: '/_authed/couriers'
+      path: '/couriers'
+      fullPath: '/couriers'
+      preLoaderRoute: typeof AuthedCouriersRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/deliveries': {
+      id: '/_authed/deliveries'
+      path: '/deliveries'
+      fullPath: '/deliveries'
+      preLoaderRoute: typeof AuthedDeliveriesRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/staff': {
@@ -265,6 +303,8 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthedRouteChildren {
+  AuthedCouriersRoute: typeof AuthedCouriersRoute
+  AuthedDeliveriesRoute: typeof AuthedDeliveriesRoute
   AuthedStaffRoute: typeof AuthedStaffRoute
   AuthedUsersRoute: typeof AuthedUsersRoute
   AuthedIndexRoute: typeof AuthedIndexRoute
@@ -275,6 +315,8 @@ interface AuthedRouteChildren {
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
+  AuthedCouriersRoute: AuthedCouriersRoute,
+  AuthedDeliveriesRoute: AuthedDeliveriesRoute,
   AuthedStaffRoute: AuthedStaffRoute,
   AuthedUsersRoute: AuthedUsersRoute,
   AuthedIndexRoute: AuthedIndexRoute,
