@@ -80,6 +80,37 @@ Legend: **Auth** column values are `public`, `C` (customer), `M` (merchant membe
 | POST | `/me/addresses/:addressId/default` | `addresses.own` | **[Implemented]** Exactly one default per customer |
 | – | `/me/devices`, `/realtime/ticket` | – | **[Planned]** T-NOTIFY-003, T-RT-001 |
 
+### Merchants and branches **[Implemented]** (T-MERCHANT-001…004, T-AUTH-006, ADR-0011)
+
+Admin (`merchants.manage`: Operations, super admins; audited):
+
+| Method | Path | Notes |
+|---|---|---|
+| GET / POST | `/admin/merchants` | List (`?status=`), create `{name, nameAr?, contactEmail?, contactPhone?, marketId}` → `PENDING_REVIEW` |
+| GET | `/admin/merchants/:merchantId` | Detail with branches, members, pending invitations |
+| POST | `/admin/merchants/:merchantId/status` | `{status: ACTIVE \| SUSPENDED \| REJECTED, reason}`; 409 `MERCHANT_STATE_CONFLICT` |
+| POST | `/admin/merchants/:merchantId/stores` | Create branch `{name, nameAr?, kind, cityId, addressText, location, phone?, deliveryMode, inventoryMode?, prepTimeMinutes}`; 422 `STORE_CITY_OUTSIDE_MARKET` |
+| PATCH | `/admin/stores/:storeId/admin-settings` | `{deliveryMode?, inventoryMode?}` |
+| POST | `/admin/stores/:storeId/suspension` | `{suspended, reason}` |
+| POST | `/admin/merchants/:merchantId/invitations` | `{email, role, allBranches?, storeIds?}` → token returned **once** |
+| DELETE | `/admin/merchants/:merchantId/members/:memberId` | 422 `LAST_OWNER` |
+
+Merchant portal (`merchant.portal` + membership, branch scope and capability; outside scope → 404):
+
+| Method | Path | Capability |
+|---|---|---|
+| GET | `/merchant/memberships` | – (own memberships, capabilities, visible branches) |
+| GET / PATCH | `/merchant/stores/:storeId` | `merchant.view` / `store.settings` (`name, nameAr, phone, prepTimeMinutes, minimumOrderMinor`) |
+| POST | `/merchant/stores/:storeId/status` | `store.settings` (`ACTIVE` / `PAUSED`; never lifts a suspension) |
+| PUT | `/merchant/stores/:storeId/hours` | `store.hours` (`{intervals: [{dayOfWeek, opens: "HH:MM", closes: "HH:MM"}]}`; 400 `INVALID_HOURS`) |
+| POST / DELETE | `/merchant/stores/:storeId/closures[/:closureId]` | `store.hours` |
+| PUT | `/merchant/stores/:storeId/busy` | `orders.handle` (`{minutes: 5–240 \| null}`) |
+| GET | `/merchant/merchants/:merchantId/members` | `members.manage` |
+| POST | `/merchant/merchants/:merchantId/invitations` | `members.manage` (MANAGER/STAFF only) |
+| DELETE | `/merchant/merchants/:merchantId/members/:memberId` | `members.manage` |
+
+Invitations: `POST /merchant-invitations/accept` (public, auth rate limit; `{token, password, displayName}`; 409 `INVITATION_REQUIRES_SIGN_IN` when the email has an account) and `POST /me/merchant-invitations/accept` (signed in; email must match). 422 `INVITATION_NOT_VALID` for used, expired or replaced tokens.
+
 ### Geography (admin) **[Implemented]** (T-GEO-001, T-MARKET-001, ADR-0010, ADR-0011)
 
 | Method | Path | Permission | Notes |

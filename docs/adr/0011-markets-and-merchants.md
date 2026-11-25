@@ -30,4 +30,19 @@ Yemen has more than one rial regime: the same ISO code `YER` can mean money that
 
 ## Part 2 — Merchants, branches and memberships
 
-See the section added with the merchant implementation below.
+### Decision
+
+- **Merchant organisation vs branch.** `merchants` is the commercial party (status `PENDING_REVIEW → ACTIVE | REJECTED`, `ACTIVE ⇄ SUSPENDED`; `REJECTED` is final) in one market. `stores` are physical branches (status `ACTIVE | PAUSED | CLOSED | SUSPENDED`, kind, delivery mode D-014, inventory mode D-010, prep time, minimum order, busy mode). A branch's city must be in the merchant's market (service check + trigger). New branches start `PAUSED`.
+- **Admin-only settings:** delivery mode and inventory mode (they change dispatch, fee ownership and reservations). Platform suspension can only be lifted by staff and returns the branch to `PAUSED`.
+- **Opening hours** are minutes from local midnight in the city's time zone; an interval with `closes ≤ opens` runs past midnight. `openNow` is computed by a pure domain function in a fixed order: merchant status → branch status → temporary closure → busy mode → hours.
+- **Memberships:** `merchant_members` (OWNER, MANAGER, STAFF) with `all_branches` or listed branches (`merchant_member_stores`). OWNER always covers all branches (CHECK). Capabilities come from a code-defined map per role; call sites check capabilities, never role names.
+- **Access check** (`MembershipAccess`, the only authority, re-evaluated on every request): not a member, removed, rejected merchant or branch outside scope → **404**; member without the capability → 403 `FORBIDDEN`; suspended merchant → read-only (403 `MERCHANT_NOT_ACTIVE` on writes).
+- **Derived `MERCHANT` role.** Identity must not depend on the merchants module, so an active membership grants an account-level `MERCHANT` role that only allows a `MERCHANT_WEB` session (permission `merchant.portal`, no data access). It is granted and revoked only through `MerchantAccountCommands` inside the membership transaction (per-user advisory lock), never through the role endpoints (`DERIVED_ROLES`, refused by validation). When the last membership ends, the role is removed and the user's merchant-web sessions are revoked.
+- **Invitations:** 32-byte random token, only its SHA-256 stored; expiry `MERCHANT_INVITATION_TTL_HOURS` (default 72); single use by conditional update; a new invitation for the same email revokes the previous one; bound to the email (a signed-in account must match). **Delivery:** no email provider exists yet (D-019), so the token is returned once to the inviter, who passes it on. Consequently **accepting does not mark the email verified** (D-002b principles applied to email). When an email provider exists, invitations can be delivered by the worker like reset codes, and acceptance may then verify the address.
+- **Owners:** platform staff invite the first OWNER; owners invite only MANAGER and STAFF; the last active OWNER cannot be removed (per-merchant advisory lock).
+- **Catalog scope:** products belong to branches (plan ERD). A merchant-level shared catalog is possible future work.
+
+### Consequences
+
+- Merchant data is never reachable through a global role: platform staff use `/admin/*` (`merchants.manage`), members use `/merchant/*` with membership checks.
+- Tests that delete users must delete memberships first (identity suite, Playwright global setup).
