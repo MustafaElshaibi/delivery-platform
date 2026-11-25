@@ -3,4 +3,5 @@ export {
   InventoryService,
   type ReservationLine,
   type StockView,
+  unitKey,
 } from './application/inventory.service.js';

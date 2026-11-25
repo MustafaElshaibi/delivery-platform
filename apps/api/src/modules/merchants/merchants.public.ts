@@ -5,5 +5,6 @@
 export { MembershipAccess, type MemberContext } from './application/membership-access.js';
 export { StoreService, type StoreView } from './application/store.service.js';
 export { MerchantQueries, type StoreContext } from './application/merchant-queries.js';
+export { PublicStores, type PublicStoreView } from './application/public-stores.js';
 export type { MerchantCapability } from './domain/merchant-rules.js';
 export { InventoryModeDto, StoreDto } from './presentation/merchant.dto.js';

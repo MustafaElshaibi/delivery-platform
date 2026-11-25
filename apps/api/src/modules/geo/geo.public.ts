@@ -66,6 +66,40 @@ export class ServiceAreaQueries {
     return rows[0] ?? null;
   }
 
+  /** Every active city with an active service area covering the point (usually one). */
+  async citiesCovering(point: LatLng, db: TransactionClient = this.prisma): Promise<string[]> {
+    const { lat, lng } = validatePoint(point);
+    const rows = await db.$queryRaw<{ cityId: string }[]>`
+      SELECT DISTINCT c.id AS "cityId"
+        FROM service_areas sa
+        JOIN cities c ON c.id = sa.city_id
+       WHERE sa.status = 'ACTIVE' AND c.status = 'ACTIVE'
+         AND extensions.ST_Covers(
+               sa.boundary,
+               extensions.ST_SetSRID(extensions.ST_MakePoint(${lng}::float8, ${lat}::float8), 4326)::extensions.geography)`;
+    return rows.map((r) => r.cityId);
+  }
+
+  /** Whether an active area of this city covers the point (delivery coverage for a branch). */
+  async coversInCity(
+    point: LatLng,
+    cityId: string,
+    db: TransactionClient = this.prisma,
+  ): Promise<{ areaId: string } | null> {
+    const { lat, lng } = validatePoint(point);
+    const rows = await db.$queryRaw<{ areaId: string }[]>`
+      SELECT sa.id AS "areaId"
+        FROM service_areas sa
+        JOIN cities c ON c.id = sa.city_id
+       WHERE sa.city_id = ${cityId}::uuid AND sa.status = 'ACTIVE' AND c.status = 'ACTIVE'
+         AND extensions.ST_Covers(
+               sa.boundary,
+               extensions.ST_SetSRID(extensions.ST_MakePoint(${lng}::float8, ${lat}::float8), 4326)::extensions.geography)
+       ORDER BY extensions.ST_Area(sa.boundary) ASC, sa.id
+       LIMIT 1`;
+    return rows[0] ?? null;
+  }
+
   async isCovered(point: LatLng, db: TransactionClient = this.prisma): Promise<boolean> {
     return (await this.findAreaFor(point, db)) !== null;
   }

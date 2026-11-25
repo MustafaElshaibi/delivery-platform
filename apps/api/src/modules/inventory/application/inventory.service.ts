@@ -61,6 +61,26 @@ export class InventoryService {
     await tx.inventoryItem.createMany({ data: [unit], skipDuplicates: true });
   }
 
+  /**
+   * Stock rows for sellable units (key `productId` or `productId:variantId`), for reservations at
+   * order time and availability at quote time. Units without a row are missing from the map.
+   */
+  async itemsFor(
+    db: TransactionClient,
+    storeId: string,
+    units: readonly { productId: string; variantId: string | null }[],
+  ): Promise<Map<string, { itemId: string; available: number }>> {
+    const rows = await db.inventoryItem.findMany({
+      where: { storeId, productId: { in: [...new Set(units.map((u) => u.productId))] } },
+    });
+    return new Map(
+      rows.map((r) => [
+        unitKey(r.productId, r.variantId),
+        { itemId: r.id, available: r.onHand - r.reserved },
+      ]),
+    );
+  }
+
   async list(storeId: string, db: TransactionClient = this.prisma): Promise<StockView[]> {
     const rows = await db.inventoryItem.findMany({
       where: { storeId },
@@ -274,4 +294,9 @@ export class InventoryService {
     }
     return closed;
   }
+}
+
+/** Map key of a sellable unit: the product, or the product and its variant. */
+export function unitKey(productId: string, variantId: string | null): string {
+  return variantId ? `${productId}:${variantId}` : productId;
 }

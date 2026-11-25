@@ -5,11 +5,13 @@ import { MerchantAdminService } from './application/merchant-admin.service.js';
 import { MerchantPortalService } from './application/merchant-portal.service.js';
 import { MembershipAccess } from './application/membership-access.js';
 import { MerchantQueries } from './application/merchant-queries.js';
+import { PublicStores } from './application/public-stores.js';
 import { MembershipService } from './application/membership.service.js';
 import { StoreService } from './application/store.service.js';
 import { AdminMerchantsController } from './presentation/admin-merchants.controller.js';
 import { MerchantInvitationsController } from './presentation/invitations.controller.js';
 import { MerchantPortalController } from './presentation/merchant-portal.controller.js';
+import { PublicStoresController } from './presentation/public-stores.controller.js';
 
 /**
  * Merchants & branches (T-MERCHANT-001…004, T-AUTH-006, D-022, ADR-0011). Owns: merchants,
@@ -18,7 +20,12 @@ import { MerchantPortalController } from './presentation/merchant-portal.control
  */
 @Module({
   imports: [IdentityModule, GeoModule],
-  controllers: [AdminMerchantsController, MerchantPortalController, MerchantInvitationsController],
+  controllers: [
+    AdminMerchantsController,
+    MerchantPortalController,
+    MerchantInvitationsController,
+    PublicStoresController,
+  ],
   providers: [
     MembershipAccess,
     MembershipService,
@@ -26,7 +33,8 @@ import { MerchantPortalController } from './presentation/merchant-portal.control
     MerchantAdminService,
     MerchantPortalService,
     MerchantQueries,
+    PublicStores,
   ],
-  exports: [MembershipAccess, StoreService, MerchantQueries],
+  exports: [MembershipAccess, StoreService, MerchantQueries, PublicStores],
 })
 export class MerchantsModule {}

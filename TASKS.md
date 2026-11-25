@@ -13,7 +13,7 @@ _Last updated: 2026-11-25 (end of session 11). Counts are computed from the rows
 | P0 Requirements & contracts | 11 | 3 | 2 | 1 | 2 | 3 |
 | P1 Foundation | 20 | 19 | 0 | 0 | 1 | 0 |
 | P2 Identity & access | 22 | 18 | 0 | 1 | 1 | 2 |
-| P3 Merchants & catalog | 13 | 10 | 0 | 0 | 2 | 1 |
+| P3 Merchants & catalog | 13 | 11 | 0 | 0 | 2 | 0 |
 | P4 Cart, pricing, orders | 13 | 3 | 0 | 0 | 10 | 0 |
 | P5 Merchant ops | 7 | 1 | 0 | 1 | 5 | 0 |
 | P6 Dispatch & delivery | 13 | 1 | 0 | 0 | 12 | 0 |
@@ -21,7 +21,7 @@ _Last updated: 2026-11-25 (end of session 11). Counts are computed from the rows
 | P8 Payments & settlements | 10 | 0 | 0 | 0 | 10 | 0 |
 | P9 Applications | 19 | 2 | 0 | 2 | 13 | 2 |
 | P10 Perf, security, pilot | 10 | 0 | 0 | 0 | 9 | 1 |
-| **Total** | **144** | **57** | **2** | **5** | **71** | **9** |
+| **Total** | **144** | **58** | **2** | **5** | **71** | **8** |
 
 `BLOCKED` in P2–P10 means "waiting on an upstream phase and/or an open decision"; the specific blocker is listed per task.
 
@@ -254,7 +254,7 @@ _Last updated: 2026-11-25 (end of session 11). Counts are computed from the rows
 | T-CATALOG-001 | Categories & products CRUD | §8.3 | P0 | T-AUTH-006, T-MERCHANT-001 | DONE | DONE (session 10): categories and products per branch via merchant portal; membership/branch/capability enforced (cross-merchant 404, staff 403); soft delete; product category must be in the same branch (composite FK). Evidence: catalog-inventory.int-spec.ts (4 tests, real API + PG) |
 | T-CATALOG-002 | Variants & option groups | §8.3 | P0 | 001 | DONE | DONE (session 10): variants and option groups created with the product; minSelect/maxSelect and unique names validated on the server; availability switches for product/variant/option. Evidence: catalog-inventory.int-spec.ts (4 tests, real API + PG) |
 | T-CATALOG-003 | Product images (S3 presigned) | §20.3 | P1 | 001, object storage | BLOCKED | Type/size validated; private bucket; presigned upload. Needs S3-compatible storage (dev MinIO) |
-| T-CATALOG-004 | Public browse APIs | §11.3 | P0 | T-GEO-001, T-MERCHANT-002 | TODO | Only open, active stores in area; pagination |
+| T-CATALOG-004 | Public browse APIs | §11.3 | P0 | T-GEO-001, T-MERCHANT-002 | DONE | Only open, active stores in area; pagination. DONE (session 12): public `GET /stores?lat&lng&type&q` (branches of every active city whose active service area covers the point; merchant and branch ACTIVE; open-now; first 100 by name, cursor paging later), `GET /stores/:id`, `GET /categories?storeId`, `GET /stores/:id/products?categoryId&q`, `GET /products/:id`; only active categories and active, available products; no stock quantities or internal settings. Catalog public contract `CatalogQueries.priceLines` validates variants, option limits, duplicates, availability and branch ownership. Evidence: browse.int-spec.ts (4) |
 | T-INVENTORY-001 | Inventory items, movements, availability-only mode | §8.4 | P0 | 001 | DONE | DONE (session 10): AVAILABILITY_ONLY (flags only, no stock rows) and TRACKED (one item per sellable unit); manual counts with reason, never below reserved; append-only movements (REVOKE + trigger). Mode switch via PATCH /admin/stores/:id/inventory-mode creates stock rows for every existing unit and is refused with active reservations (409 INVENTORY_MODE_LOCKED); product creation and mode switch share a per-branch lock. Evidence: catalog-inventory.int-spec.ts (4 tests, real API + PG) |
 | T-INVENTORY-002 | Reservation primitives + concurrency | §14.3 | P0 | 001 | DONE | DONE (session 10): reserve (deterministic order, conditional update), release, partial release (D-015), commit, write-off, clearDeadline (D-010); 8 concurrent reservations of the last unit → exactly 1. Evidence: catalog-inventory.int-spec.ts (4 tests, real API + PG). Expiry sweeper joins the order lifecycle and arrives with T-ORDER-006 |
 

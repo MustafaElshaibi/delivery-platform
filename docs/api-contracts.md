@@ -150,15 +150,15 @@ While a session's MFA state is `PENDING_VERIFICATION` or `ENROLLMENT_REQUIRED`, 
 
 Scopes: `STORE > MERCHANT > SERVICE_AREA > CITY > MARKET` (most specific wins; within a scope the newest valid version). No rule → 422 `PRICING_NOT_CONFIGURED` at quote time. `pricing.manage` is held by FINANCE and SUPER_ADMIN.
 
-### Stores and catalog (public browse)
+### Stores and catalog (public browse) **[Implemented]** (T-CATALOG-004)
 
 | Method | Path | Auth | Notes |
 |---|---|---|---|
-| GET | `/stores?lat&lng&type&q&cursor` | public | Only active stores whose service area contains the point; includes `isOpenNow` |
-| GET | `/stores/:storeId` | public | |
-| GET | `/stores/:storeId/products?categoryId&q` | public | Only available products |
-| GET | `/products/:productId` | public | Includes option groups |
-| GET | `/categories?storeId` | public | |
+| GET | `/stores?lat&lng&type&q` | public | Branches (merchant and branch ACTIVE) of every active city with an active service area covering the point; `openNow {open, reason}`, `currency`, `timezone`, hours. First 100 by name (cursor paging planned) |
+| GET | `/stores/:storeId` | public | 404 `STORE_NOT_FOUND` when paused, closed, suspended or the merchant is not active |
+| GET | `/stores/:storeId/products?categoryId&q` | public | Only active, available products in active categories; variants and options carry `isAvailable` |
+| GET | `/products/:productId` | public | Includes option groups; 404 `PRODUCT_NOT_FOUND` when hidden |
+| GET | `/categories?storeId` | public | Active categories only |
 
 ### Cart, checkout and orders (customer)
 
