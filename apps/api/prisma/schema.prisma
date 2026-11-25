@@ -1215,6 +1215,8 @@ model CourierProfile {
   /// Operating city (and so market, for cash and payouts).
   cityId         String               @map("city_id") @db.Uuid
   city           City                 @relation(fields: [cityId], references: [id], onDelete: Restrict)
+  /// Market of the operating city (D-004): couriers only serve deliveries of this market.
+  marketId       String               @map("market_id") @db.Uuid
   status         CourierStatus        @default(APPLIED)
   availability   CourierAvailability  @default(OFFLINE)
   vehicleType    VehicleType          @map("vehicle_type")
@@ -1232,6 +1234,7 @@ model CourierProfile {
   offers         DeliveryOffer[]
 
   @@index([cityId, status, availability])
+  @@index([marketId, status, availability], map: "courier_profiles_dispatch_idx")
   @@map("courier_profiles")
 }
 

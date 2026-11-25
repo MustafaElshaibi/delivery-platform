@@ -83,6 +83,7 @@ export class CourierService {
     if (!city?.active || !city.marketId) {
       throw new DomainError('NOT_FOUND', 'CITY_NOT_FOUND', 'This city is not served.');
     }
+    const marketId = city.marketId;
     await this.prisma.$transaction(async (tx) => {
       const existing = await tx.courierProfile.findUnique({ where: { userId } });
       if (existing && existing.status !== 'REJECTED') {
@@ -95,6 +96,7 @@ export class CourierService {
       }
       const data = {
         cityId: input.cityId,
+        marketId,
         vehicleType: input.vehicleType,
         status: 'APPLIED' as const,
         availability: 'OFFLINE' as const,

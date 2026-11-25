@@ -56,6 +56,16 @@ export class PaymentsService {
     }
   }
 
+  /** Cash collected for these orders (courier cash in hand, D-012), in minor units. */
+  async collectedCash(db: TransactionClient, orderIds: readonly string[]): Promise<bigint> {
+    if (orderIds.length === 0) return 0n;
+    const agg = await db.payment.aggregate({
+      where: { orderId: { in: [...orderIds] }, method: 'CASH', status: 'COLLECTED' },
+      _sum: { collectedMinor: true },
+    });
+    return agg._sum.collectedMinor ?? 0n;
+  }
+
   async forOrder(
     orderId: string,
     db: TransactionClient = this.prisma,

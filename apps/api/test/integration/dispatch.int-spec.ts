@@ -1,0 +1,269 @@
+import type { INestApplication } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { APP_ENV } from '../../src/config/config.module.js';
+import type { AppEnv } from '../../src/config/env.js';
+import { DispatchService } from '../../src/modules/delivery/application/dispatch.service.js';
+import { FulfilmentRegistry } from '../../src/modules/delivery/delivery.public.js';
+import { PaymentsService } from '../../src/modules/payments/payments.public.js';
+import { PrismaService } from '../../src/platform/database/prisma.service.js';
+import { OutboxWriter } from '../../src/platform/messaging/outbox.writer.js';
+import { RedisService } from '../../src/platform/redis/redis.service.js';
+import { createTestApp } from '../helpers/create-test-app.js';
+import { type Auth, CRATER, marketplace } from '../helpers/marketplace.js';
+import { ordering } from '../helpers/ordering.js';
+
+/** ~0.0045° of latitude ≈ 500 m. */
+const north = (metres: number) => ({ lat: CRATER.lat + (metres / 500) * 0.0045, lng: CRATER.lng });
+
+/**
+ * T-DELIVERY-003/004 and T-SEC-003 (D-008, D-012, D-023): candidate selection, sequential offers,
+ * expiry, escalation and atomic acceptance against real PostgreSQL/PostGIS.
+ */
+describe('Dispatch (real API + PostgreSQL)', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let dispatch: DispatchService;
+  let world: ReturnType<typeof marketplace>;
+  let orders: ReturnType<typeof ordering>;
+  let ops: Auth;
+  let geo: { marketId: string; cityId: string; areaId: string };
+  let shop: { merchantId: string; storeId: string; owner: Auth };
+  let productId: string;
+  const http = () => world.http();
+
+  /** An accepted order whose delivery is SEARCHING (dispatch started by the service). */
+  async function searchingDelivery(
+    where: { shop: { storeId: string; owner: Auth }; productId: string } = { shop, productId },
+  ) {
+    const placed = await orders.placeOrder(where.shop, where.productId);
+    await orders.merchant(where.shop.owner, placed.orderId, 'accept').expect(200);
+    const d = await prisma.delivery.findFirstOrThrow({ where: { orderId: placed.orderId } });
+    return { ...placed, deliveryId: d.id };
+  }
+
+  const offerOf = async (deliveryId: string) =>
+    prisma.deliveryOffer.findFirst({ where: { deliveryId, status: 'PENDING' } });
+
+  const acceptOffer = (auth: Auth, offerId: string, key = `k-${randomUUID()}`) =>
+    http()
+      .post(`/api/v1/courier/offers/${offerId}/accept`)
+      .set(auth)
+      .set('Idempotency-Key', key)
+      .send({});
+
+  beforeAll(async () => {
+    app = await createTestApp();
+    prisma = app.get(PrismaService);
+    dispatch = app.get(DispatchService);
+    const redis = app.get(RedisService);
+    await redis.ping();
+    const keys = await redis.client.keys('rl:*');
+    if (keys.length) await redis.client.del(...keys);
+    world = marketplace(app);
+    orders = ordering(world);
+    ops = await world.staff('OPS_ADMIN');
+    const priced = await orders.pricedShop(ops);
+    geo = priced.geo;
+    shop = priced.shop;
+    productId = priced.productId;
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('offers the nearest eligible courier; skips offline, stale, busy and other-market couriers', async () => {
+    const near = await world.courier(ops, geo.cityId, { online: true, location: north(500) });
+    const farther = await world.courier(ops, geo.cityId, { online: true, location: north(1000) });
+    const offline = await world.courier(ops, geo.cityId, { online: true, location: north(100) });
+    await http()
+      .put('/api/v1/courier/me/availability')
+      .set(offline.auth)
+      .send({ available: false })
+      .expect(200);
+    const stale = await world.courier(ops, geo.cityId, { online: true, location: north(200) });
+    await prisma.$executeRaw`UPDATE courier_locations SET recorded_at = now() - interval '5 minutes' WHERE courier_id = ${stale.userId}::uuid`;
+    const otherGeo = await world.geography(ops);
+    const otherMarket = await world.courier(ops, otherGeo.cityId, {
+      online: true,
+      location: north(50),
+    });
+
+    const { customer, deliveryId } = await searchingDelivery();
+    expect(await dispatch.startDue(deliveryId)).toBe(true);
+    expect(await dispatch.startDue(deliveryId)).toBe(false); // idempotent
+    const first = await offerOf(deliveryId);
+    expect(first?.courierId).toBe(near.userId);
+    expect(first!.distanceM).toBeGreaterThan(400);
+    expect(first!.distanceM).toBeLessThan(600);
+
+    // The courier sees the store, distances and cash — never the customer (D-023).
+    const view = await http().get('/api/v1/courier/offers/current').set(near.auth).expect(200);
+    expect(view.body.data).toMatchObject({
+      offerId: first!.id,
+      deliveryId,
+      cashToCollectMinor: '170000',
+      currency: 'YER',
+    });
+    expect(view.body.data.secondsLeft).toBeGreaterThan(40);
+    expect(JSON.stringify(view.body.data)).not.toContain(customer.phone);
+    expect(JSON.stringify(view.body.data)).not.toMatch(/blue door|addressDetails|contact/);
+    for (const other of [farther, offline, stale, otherMarket]) {
+      const none = await http().get('/api/v1/courier/offers/current').set(other.auth).expect(200);
+      expect(none.body.data).toBeNull();
+    }
+
+    // Declining moves on to the next nearest; the decliner is not asked again.
+    await http().post(`/api/v1/courier/offers/${first!.id}/decline`).set(near.auth).expect(200);
+    expect((await offerOf(deliveryId))?.courierId).toBe(farther.userId);
+    // Expiry (database clock) moves on; nobody else is eligible → no offer.
+    const second = (await offerOf(deliveryId))!;
+    expect(await dispatch.expireOffer(second.id)).toBe(false); // not yet expired
+    await prisma.$executeRaw`UPDATE delivery_offers SET expires_at = now() - interval '1 second' WHERE id = ${second.id}::uuid`;
+    const late = await acceptOffer(farther.auth, second.id);
+    expect([late.status, late.body.error.code]).toEqual([409, 'OFFER_NOT_AVAILABLE']);
+    expect(await dispatch.expireOffer(second.id)).toBe(true);
+    expect(await offerOf(deliveryId)).toBeNull();
+    const d = await prisma.delivery.findUniqueOrThrow({ where: { id: deliveryId } });
+    expect([d.status, d.offersMade]).toEqual(['SEARCHING', 2]);
+  });
+
+  it('widens 3 km → 5 km only when nobody is closer, and escalates after 5 minutes', async () => {
+    // Its own market, so couriers from other tests cannot be closer.
+    const local = await orders.pricedShop(ops);
+    const outer = await world.courier(ops, local.geo.cityId, {
+      online: true,
+      location: north(4000),
+    });
+    const tooFar = await world.courier(ops, local.geo.cityId, {
+      online: true,
+      location: north(7000),
+    });
+    const { deliveryId } = await searchingDelivery({
+      shop: local.shop,
+      productId: local.productId,
+    });
+    await dispatch.startDue(deliveryId);
+    const offer = await offerOf(deliveryId);
+    expect(offer?.courierId).toBe(outer.userId); // inside 5 km, nobody inside 3 km
+    await http().post(`/api/v1/courier/offers/${offer!.id}/decline`).set(outer.auth).expect(200);
+    expect(await offerOf(deliveryId)).toBeNull(); // 7 km is beyond 5 km (no maximum configured)
+    void tooFar;
+
+    await prisma.$executeRaw`UPDATE deliveries SET searching_since = now() - interval '6 minutes' WHERE id = ${deliveryId}::uuid`;
+    await dispatch.offerNext(deliveryId);
+    const d = await prisma.delivery.findUniqueOrThrow({ where: { id: deliveryId } });
+    expect([d.escalationReason, d.escalatedAt !== null]).toEqual(['SEARCH_TIMEOUT', true]);
+    expect(
+      await prisma.outboxMessage.count({
+        where: { aggregateId: deliveryId, eventType: 'delivery.escalated' },
+      }),
+    ).toBe(1);
+    await dispatch.offerNext(deliveryId); // escalates once
+    expect(
+      await prisma.outboxMessage.count({
+        where: { aggregateId: deliveryId, eventType: 'delivery.escalated' },
+      }),
+    ).toBe(1);
+  });
+
+  it('accepting assigns the courier atomically: one winner among parallel taps (T-SEC-003)', async () => {
+    const courier = await world.courier(ops, geo.cityId, { online: true, location: north(300) });
+    const { customer, orderId, deliveryId } = await searchingDelivery();
+    await dispatch.startDue(deliveryId);
+    const offer = (await offerOf(deliveryId))!;
+    expect(offer.courierId).toBe(courier.userId);
+
+    const results = await Promise.all(
+      Array.from({ length: 6 }, () => acceptOffer(courier.auth, offer.id)),
+    );
+    expect(results.filter((r) => r.status === 200)).toHaveLength(1);
+    for (const r of results.filter((x) => x.status !== 200)) {
+      expect(['OFFER_NOT_AVAILABLE', 'IDEMPOTENCY_IN_PROGRESS']).toContain(r.body.error.code);
+    }
+    const d = await prisma.delivery.findUniqueOrThrow({ where: { id: deliveryId } });
+    expect([d.status, d.courierId]).toEqual(['ASSIGNED', courier.userId]);
+    const assignments = await prisma.deliveryAssignment.findMany({ where: { deliveryId } });
+    expect(assignments.map((a) => a.status)).toEqual(['ACTIVE']);
+    expect(d.assignmentId).toBe(assignments[0]!.id);
+
+    // The same key replays the first answer.
+    const k = `k-${randomUUID()}`;
+    const other = await world.courier(ops, geo.cityId, { online: true, location: north(300) });
+    const { deliveryId: second } = await searchingDelivery();
+    await dispatch.startDue(second);
+    const o2 = (await offerOf(second))!;
+    expect(o2.courierId).toBe(other.userId); // the assigned courier is busy now
+    const a1 = await acceptOffer(other.auth, o2.id, k).expect(200);
+    const a2 = await acceptOffer(other.auth, o2.id, k).expect(200);
+    expect(a2.body.data).toEqual(a1.body.data);
+
+    const view = await http().get(`/api/v1/orders/${orderId}`).set(customer.auth).expect(200);
+    expect(view.body.data).toMatchObject({
+      customerStatus: 'BEING_PREPARED',
+      courierAssigned: true,
+      deliveryStatus: 'ASSIGNED',
+    });
+    // The database refuses a second active delivery for the courier and a second pending offer.
+    await expect(
+      prisma.$executeRaw`INSERT INTO delivery_offers (id, delivery_id, courier_id, distance_m, expires_at)
+        VALUES (${randomUUID()}::uuid, ${second}::uuid, ${courier.userId}::uuid, 1, now() + interval '1 minute'),
+               (${randomUUID()}::uuid, ${second}::uuid, ${other.userId}::uuid, 1, now() + interval '1 minute')`,
+    ).rejects.toThrow(/one_pending_per/);
+  });
+
+  it('re-checks eligibility at acceptance: offline couriers and the cash exposure limit', async () => {
+    const courier = await world.courier(ops, geo.cityId, { online: true, location: north(250) });
+    const { deliveryId } = await searchingDelivery();
+    await dispatch.startDue(deliveryId);
+    const offer = (await offerOf(deliveryId))!;
+    await http()
+      .put('/api/v1/courier/me/availability')
+      .set(courier.auth)
+      .send({ available: false })
+      .expect(200);
+    const offline = await acceptOffer(courier.auth, offer.id);
+    expect([offline.status, offline.body.error.code]).toEqual([403, 'COURIER_NOT_ELIGIBLE']);
+    await http()
+      .put('/api/v1/courier/me/availability')
+      .set(courier.auth)
+      .send({ available: true })
+      .expect(200);
+
+    const limited = new DispatchService(
+      prisma,
+      app.get(OutboxWriter),
+      app.get(PaymentsService),
+      app.get(FulfilmentRegistry),
+      { ...app.get<AppEnv>(APP_ENV), COURIER_CASH_EXPOSURE_LIMIT_MINOR: 100000n },
+    );
+    await expect(limited.accept(courier.userId, offer.id)).rejects.toMatchObject({
+      code: 'CASH_EXPOSURE_LIMIT',
+    });
+    const d = await prisma.delivery.findUniqueOrThrow({ where: { id: deliveryId } });
+    expect(d.status).toBe('SEARCHING'); // the refused acceptance changed nothing
+    expect((await prisma.deliveryOffer.findUniqueOrThrow({ where: { id: offer.id } })).status).toBe(
+      'PENDING',
+    );
+  });
+
+  it('merchant-courier modes are created but not dispatched to platform couriers (D-014)', async () => {
+    await http()
+      .patch(`/api/v1/admin/stores/${shop.storeId}/admin-settings`)
+      .set(ops)
+      .send({ deliveryMode: 'STORE_ONLY' })
+      .expect(200);
+    try {
+      const { deliveryId } = await searchingDelivery();
+      const d = await prisma.delivery.findUniqueOrThrow({ where: { id: deliveryId } });
+      expect([d.mode, d.status]).toEqual(['STORE_ONLY', 'PENDING']);
+      expect(await dispatch.startDue(deliveryId)).toBe(false);
+    } finally {
+      await http()
+        .patch(`/api/v1/admin/stores/${shop.storeId}/admin-settings`)
+        .set(ops)
+        .send({ deliveryMode: 'PLATFORM_ONLY' })
+        .expect(200);
+    }
+  });
+});

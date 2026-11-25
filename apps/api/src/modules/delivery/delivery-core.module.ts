@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { InventoryModule } from '../inventory/inventory.module.js';
 import { PaymentsModule } from '../payments/payments.module.js';
 import { DeliveryService } from './application/delivery.service.js';
+import { DispatchService } from './application/dispatch.service.js';
 import { FulfilmentRegistry } from './application/fulfilment-port.js';
 
 /**
@@ -10,7 +11,7 @@ import { FulfilmentRegistry } from './application/fulfilment-port.js';
  */
 @Module({
   imports: [InventoryModule, PaymentsModule],
-  providers: [DeliveryService, FulfilmentRegistry],
-  exports: [DeliveryService, FulfilmentRegistry],
+  providers: [DeliveryService, DispatchService, FulfilmentRegistry],
+  exports: [DeliveryService, DispatchService, FulfilmentRegistry],
 })
 export class DeliveryCoreModule {}

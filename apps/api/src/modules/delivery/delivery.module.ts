@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { GeoModule } from '../geo/geo.module.js';
 import { IdentityModule } from '../identity/identity.module.js';
+import { MerchantsModule } from '../merchants/merchants.module.js';
+import { CourierWorkService } from './application/courier-work.service.js';
 import { CourierService } from './application/courier.service.js';
 import { DeliveryCoreModule } from './delivery-core.module.js';
 import {
@@ -8,6 +10,7 @@ import {
   CourierApplicationController,
   CourierSelfController,
 } from './presentation/courier.controllers.js';
+import { CourierOffersController } from './presentation/courier-offers.controller.js';
 
 /**
  * Delivery (Phase 6: T-DELIVERY-*, D-008, D-009, D-014, D-022, D-023). Owns: courier_profiles,
@@ -15,9 +18,14 @@ import {
  * Public contract: delivery.public.ts.
  */
 @Module({
-  imports: [IdentityModule, GeoModule, DeliveryCoreModule],
-  controllers: [CourierApplicationController, CourierSelfController, AdminCouriersController],
-  providers: [CourierService],
+  imports: [IdentityModule, GeoModule, MerchantsModule, DeliveryCoreModule],
+  controllers: [
+    CourierApplicationController,
+    CourierSelfController,
+    AdminCouriersController,
+    CourierOffersController,
+  ],
+  providers: [CourierService, CourierWorkService],
   exports: [CourierService],
 })
 export class DeliveryModule {}
