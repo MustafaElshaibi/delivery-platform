@@ -47,7 +47,7 @@ Counts are computed from [`TASKS.md`](TASKS.md): 144 tasks in total; 66 done, 2 
 | Order lifecycle: cancel, merchant accept/reject/progress, D-006 expiry (delayed job + sweep), accept vs expiry race | order-state.spec.ts (26), order-lifecycle.int-spec.ts (6) |
 | OpenAPI lint plus typed TypeScript client (`@dp/api-client`) | `pnpm openapi:lint` valid; client builds and contract check compiles |
 
-**Tests (2026-11-25, end of session 12):** API unit 118/118, e2e 13/13, integration 108/108; admin-web unit 10/10 and Playwright 3/3; merchant-web unit 18/18 and Playwright 2/2, all against real PostgreSQL/PostGIS and Redis.
+**Tests (2026-11-25, end of session 12):** API unit 118/118, e2e 13/13, integration 109/109; admin-web unit 10/10 and Playwright 3/3; merchant-web unit 18/18 and Playwright 2/2, all against real PostgreSQL/PostGIS and Redis.
 
 ## Issues found this session
 

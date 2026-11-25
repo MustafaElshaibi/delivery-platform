@@ -238,6 +238,43 @@ describe('Order lifecycle (real API + PostgreSQL)', () => {
     ).toEqual(['PLACED:CUSTOMER', 'ACCEPTED:MERCHANT', 'PREPARING:MERCHANT', 'READY:MERCHANT']);
   });
 
+  it('a quote places at most one order, even after the first one was cancelled', async () => {
+    const c = await world.customer();
+    await http()
+      .post('/api/v1/cart/items')
+      .set(c.auth)
+      .send({ storeId: shop.storeId, productId: ids.kofta, quantity: 1 })
+      .expect(201);
+    const addressId = (
+      await http()
+        .post('/api/v1/me/addresses')
+        .set(c.auth)
+        .send({
+          label: 'Home',
+          details: 'Crater, near the old market, blue door',
+          location: CRATER,
+        })
+        .expect(201)
+    ).body.data.id as string;
+    const quoteId = (
+      await http()
+        .post('/api/v1/checkout/quote')
+        .set(c.auth)
+        .send({ addressId, paymentMethod: 'CASH' })
+        .expect(201)
+    ).body.data.quoteId as string;
+    const body = { quoteId, addressId, paymentMethod: 'CASH' };
+    const first = await act(c.auth, '/api/v1/orders', body).expect(201);
+    await act(c.auth, `/api/v1/orders/${first.body.data.id}/cancel`).expect(200);
+    await http()
+      .post('/api/v1/cart/items')
+      .set(c.auth)
+      .send({ storeId: shop.storeId, productId: ids.kofta, quantity: 1 })
+      .expect(201);
+    const reused = await act(c.auth, '/api/v1/orders', body);
+    expect([reused.status, reused.body.error.code]).toEqual([409, 'QUOTE_ALREADY_USED']);
+  });
+
   it('merchants reject with a reason: stock released, cash voided', async () => {
     const { orderId } = await order(grocery.storeId, ids.rice, {
       missingItemsPolicy: 'REMOVE_AND_CONTINUE',

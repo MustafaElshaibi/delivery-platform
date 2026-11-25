@@ -75,7 +75,7 @@ Nothing is deleted: cities and areas are deactivated.
 
 | Table | Owner | Key constraints |
 |---|---|---|
-| `orders` | ordering | UNIQUE quote, UNIQUE (customer, idempotency key); amounts and formula CHECKs as quotes; PLACED ⇒ placed_at + acceptance_deadline; terminal ⇒ closed_reason + closed_at; `orders_guard` trigger: never deleted, snapshot immutable, only D-005 transitions, version +1, accept only before / expire only after the deadline. Customer, store, market and quote FKs RESTRICT (never cascade) |
+| `orders` | ordering | UNIQUE quote, UNIQUE (customer, idempotency key); amounts and formula CHECKs as quotes; PLACED ⇒ placed_at + acceptance_deadline; terminal ⇒ closed_reason + closed_at; `orders_guard` trigger: never deleted, snapshot immutable, only D-005 transitions, version +1, accept only before / expire only after the deadline. Customer, store, market and quote FKs RESTRICT (never cascade). **Limitation:** the deadline columns themselves stay writable (needed when an online order moves into PLACED), so the trigger enforces transitions against the *stored* deadline; only `OrderService.place` and `OrderLifecycle` write them |
 | `order_items`, `order_item_options` | ordering | Immutable snapshots (names, prices, quantity 1–1000) |
 | `order_status_history` | ordering | Append-only (trigger + REVOKE) |
 | `payments` | payments | Cash and online state sets never mix (CHECK); one live obligation per order (partial unique); cash states final once they leave EXPECTED (trigger); collected amount only when COLLECTED; never deleted |

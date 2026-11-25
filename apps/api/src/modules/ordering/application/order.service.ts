@@ -187,6 +187,7 @@ export class OrderService {
         tx.order.count({ where: { customerId, status: 'COMPLETED' } }),
       ]);
       const limit =
+        this.env.CASH_ESTABLISHED_MIN_COMPLETED_ORDERS !== undefined &&
         completed >= this.env.CASH_ESTABLISHED_MIN_COMPLETED_ORDERS
           ? this.env.CASH_ACTIVE_ORDERS_ESTABLISHED
           : this.env.CASH_ACTIVE_ORDERS_NEW;

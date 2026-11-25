@@ -268,6 +268,7 @@ Five independently owned domains: Ordering, Delivery, Payments, Inventory Reserv
 | SMS provider (D-019) | Production OTP, hence real customer ordering |
 | Maps provider (D-020) | Road-distance pricing (zone fees work without it) |
 | Hosting provider (D-026) | Deployment |
+| What makes a customer "established" for D-021 (2 active cash orders instead of 1): number of completed orders and any account-history condition. Configured by `CASH_ESTABLISHED_MIN_COMPLETED_ORDERS`; **unset by default, so every customer keeps the 1-order limit** | Raising the cash-order limit for regular customers |
 | How an existing account with no merchant membership (a customer, courier or staff email) accepts a merchant invitation (T-AUTH-019, D-022). It cannot sign in to merchant web today. Options: a verified-email acceptance flow, or accepting from another signed-in client | Onboarding people who already have an account; platform support handles it until decided |
 
 ---
@@ -288,4 +289,6 @@ Five independently owned domains: Ordering, Delivery, Payments, Inventory Reserv
 | [ADR-0010](adr/0010-postgis-and-geography.md) | PostGIS placement and spatial data access |
 | [ADR-0011](adr/0011-markets-and-merchants.md) | Markets (settlement regimes), merchants, branches and scoped memberships (implements D-004, D-022) |
 | Session 12 | Store coverage for browse and checkout: a customer point is served by the branches of every active city that has an active service area covering the point (no radius invented; road distance needs D-020). Reversible: one query in `ServiceAreaQueries`. |
+| Session 12 | `409 QUOTE_CHANGED` names the fresh quote in the standard error envelope (`details: [{field: "quoteId", issue: <id>}, {field: "reason", issue: "changed"\|"expired"}]`) instead of embedding the quote, so the envelope (ADR-0004) stays unchanged; clients read it with `GET /checkout/quotes/:id`. |
+| Session 12 | Merchant reject reason codes (`OUT_OF_STOCK, TOO_BUSY, CLOSING, CANNOT_PREPARE, OTHER`) are UX categories for reporting, not compensation rules. |
 | Session 12 | New permission `pricing.manage` for delivery-fee and commission rules, granted to FINANCE and SUPER_ADMIN (least privilege; Operations does not get it). Reversible: change the role mapping in `permissions.ts`. |

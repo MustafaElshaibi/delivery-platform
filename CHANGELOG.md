@@ -12,7 +12,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - **Cart and quotes:** `/cart`, `/cart/items`, `POST /checkout/quote`, `GET /checkout/quotes/:id` (new customer permission `orders.own`). Cash only until D-018a.
 - **Orders:** `POST /orders` (Idempotency-Key), `GET /orders`, `/orders/:id`, `/orders/:id/status-history`, `POST /orders/:id/cancel`; merchant `GET /merchant/orders` and `POST /merchant/orders/:id/accept|reject|start-preparing|ready`.
 - **Worker:** acceptance-deadline jobs (queue `order-deadlines`) and a 30 s recovery sweep.
-- **Configuration:** `QUOTE_TTL_MINUTES` (5), `ORDER_ACCEPT_REMINDER_MINUTES` (3), `ORDER_ACCEPT_TIMEOUT_MINUTES` (8), `ORDER_SWEEP_INTERVAL_SECONDS` (30), `CASH_ACTIVE_ORDERS_NEW` (1), `CASH_ACTIVE_ORDERS_ESTABLISHED` (2), `CASH_ESTABLISHED_MIN_COMPLETED_ORDERS` (3, not approved: D-021 detail).
+- **Configuration:** `QUOTE_TTL_MINUTES` (5), `ORDER_ACCEPT_REMINDER_MINUTES` (3), `ORDER_ACCEPT_TIMEOUT_MINUTES` (8), `ORDER_SWEEP_INTERVAL_SECONDS` (30), `CASH_ACTIVE_ORDERS_NEW` (1), `CASH_ACTIVE_ORDERS_ESTABLISHED` (2), `CASH_ESTABLISHED_MIN_COMPLETED_ORDERS` (unset: not approved, D-021 detail).
 - **Database:** migrations `pricing_rules`, `cart_quotes`, `orders_payments` with formula CHECKs and guard triggers.
 
 ### Added (2026-11-25, session 11)

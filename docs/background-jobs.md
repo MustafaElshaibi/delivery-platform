@@ -23,11 +23,22 @@ Verified by `test/integration/outbox.int-spec.ts` and `platform-data.int-spec.ts
 - rows whose lease expired are recovered;
 - handlers run once per message, and a failed handler is retried.
 
+## Implemented: orders (session 12, T-ORDER-006, D-006)
+
+| Component | File | Behaviour |
+|---|---|---|
+| Outbox events | `ordering/application/order.service.ts`, `order-lifecycle.ts` | `order.placed` (payload: orderId, storeId, acceptanceDeadline, reminderAt) and one event per transition: `order.accepted`, `order.rejected`, `order.cancelled`, `order.expired`, `order.preparing`, `order.ready` (payload: orderId, storeId, from, to, reasonCode). PII-free. |
+| `OrderDeadlineScheduler` | `ordering/infrastructure/order-deadlines.ts` | External handler for `order.placed`: adds a delayed job to queue `order-deadlines` at the acceptance deadline + 1 s, jobId `expire-<orderId>` (BullMQ forbids `:`), so redelivery adds nothing |
+| `OrderDeadlineConsumer` | same | BullMQ worker (concurrency 5) running `OrderLifecycle.expireOne` (conditional, idempotent) |
+| `OrderDeadlineSweeper` | same | Every `ORDER_SWEEP_INTERVAL_SECONDS` (30 s): expires every `PLACED` order past its deadline, whatever happened to its job. Sweeps never overlap |
+
+PostgreSQL deadlines are the source of truth: a merchant accept after the deadline is refused by the API (409 `ACCEPTANCE_DEADLINE_PASSED`) and by the `orders_guard` trigger, even if no job has run yet. The 3-minute reminder time is stored (`reminder_at`); sending it waits for notifications (T-NOTIFY-001).
+
 ## Planned jobs
 
 | Job | Trigger | Phase / task | Notes |
 |---|---|---|---|
-| Store acceptance reminder and expiry | Delayed job at order creation plus a sweeper | P4, T-ORDER-006 | D-006 |
+| Store acceptance reminder (sending) | Delayed job at `reminder_at` | P7, T-NOTIFY-001 | D-006; expiry is implemented above |
 | Offer expiry and next candidate | Delayed job per offer plus a 30 s sweeper | P6, T-DELIVERY-004 | D-008 |
 | Reservation expiry (online payment window) | Delayed job plus sweeper | P4/P8 | D-010 |
 | Courier heartbeat timeout (auto-release before pickup) | Repeatable job, 30 s | P6 | |

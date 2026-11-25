@@ -65,6 +65,7 @@ describe('parseEnv', () => {
       env.ORDER_SWEEP_INTERVAL_SECONDS,
     ]).toEqual([5, 3, 8, 30]);
     expect([env.CASH_ACTIVE_ORDERS_NEW, env.CASH_ACTIVE_ORDERS_ESTABLISHED]).toEqual([1, 2]);
+    expect(env.CASH_ESTABLISHED_MIN_COMPLETED_ORDERS).toBeUndefined(); // not approved yet
     expect(() => parseEnv({ ...valid, ORDER_ACCEPT_TIMEOUT_MINUTES: '1' })).toThrow(
       ConfigValidationError,
     );

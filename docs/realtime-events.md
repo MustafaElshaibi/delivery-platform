@@ -2,6 +2,8 @@
 
 > **Status:** [Planned]. Target tasks are T-RT-001 and T-RT-002 in Phase 5. Source: plan §12.
 > Realtime is a notification channel only. All state lives in PostgreSQL and is readable over REST (plan §12.1).
+>
+> **Source events available now (session 12):** the outbox already carries `order.placed`, `order.accepted`, `order.rejected`, `order.cancelled`, `order.expired`, `order.preparing` and `order.ready` (see `background-jobs.md`). The Socket.IO gateway (T-RT-001) will map them to the server-to-client events below.
 
 ## Connection and authentication
 

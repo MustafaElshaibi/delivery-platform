@@ -106,9 +106,10 @@ export const envSchema = z
     ORDER_SWEEP_INTERVAL_SECONDS: z.coerce.number().int().min(5).max(600).default(30),
     /**
      * D-021: completed orders that make a customer "established" (2 active cash orders instead of
-     * 1). The threshold is not approved yet; this is configuration, not a business rule.
+     * 1). Not approved yet (open decision): unset means nobody is established, so every customer
+     * keeps the 1-order limit.
      */
-    CASH_ESTABLISHED_MIN_COMPLETED_ORDERS: z.coerce.number().int().min(1).max(1000).default(3),
+    CASH_ESTABLISHED_MIN_COMPLETED_ORDERS: z.coerce.number().int().min(1).max(1000).optional(),
     /** D-021 active cash orders per customer: new / established (approved defaults 1 / 2). */
     CASH_ACTIVE_ORDERS_NEW: z.coerce.number().int().min(0).max(20).default(1),
     CASH_ACTIVE_ORDERS_ESTABLISHED: z.coerce.number().int().min(0).max(20).default(2),
