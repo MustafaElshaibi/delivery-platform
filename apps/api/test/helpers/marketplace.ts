@@ -191,5 +191,47 @@ export function marketplace(app: INestApplication) {
     };
   }
 
-  return { http, prisma, staff, geography, merchantWithStore, customer };
+  /**
+   * An approved platform courier in `cityId`, signed in to the courier app. Optionally online at
+   * `location` (a fresh fix, usable for dispatch).
+   */
+  async function courier(
+    ops: Auth,
+    cityId: string,
+    options: { online?: boolean; location?: { lat: number; lng: number } } = {},
+  ) {
+    const applicant = await customer();
+    await http()
+      .post('/api/v1/me/courier-application')
+      .set(applicant.auth)
+      .send({ cityId, vehicleType: 'MOTORCYCLE' })
+      .expect(201);
+    await http()
+      .post(`/api/v1/admin/couriers/${applicant.userId}/approve`)
+      .set(ops)
+      .send({ reason: 'Documents verified' })
+      .expect(200);
+    const login = await http()
+      .post('/api/v1/auth/login')
+      .send({ identifier: applicant.phone, password: PASSWORD, clientType: 'COURIER_APP' })
+      .expect(200);
+    const auth = { Authorization: `Bearer ${login.body.data.accessToken as string}` };
+    if (options.online) {
+      await http()
+        .put('/api/v1/courier/me/availability')
+        .set(auth)
+        .send({ available: true })
+        .expect(200);
+    }
+    if (options.location) {
+      await http()
+        .post('/api/v1/courier/me/location')
+        .set(auth)
+        .send({ ...options.location, recordedAt: new Date().toISOString() })
+        .expect(200);
+    }
+    return { userId: applicant.userId, phone: applicant.phone, auth };
+  }
+
+  return { http, prisma, staff, geography, merchantWithStore, customer, courier };
 }

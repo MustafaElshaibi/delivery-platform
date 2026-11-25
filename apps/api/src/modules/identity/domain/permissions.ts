@@ -29,6 +29,10 @@ export const Permission = {
    * (engineering choice, reversible; recorded in docs/open-decisions.md).
    */
   PRICING_MANAGE: 'pricing.manage',
+  /** Courier applications, approval and suspension (D-022). Operations and SUPER_ADMIN. */
+  COURIERS_MANAGE: 'couriers.manage',
+  /** Courier work: availability, location, offers and own deliveries (approved couriers). */
+  COURIER_WORK: 'courier.work',
 } as const;
 
 export type PermissionValue = (typeof Permission)[keyof typeof Permission];
@@ -37,6 +41,7 @@ export type PermissionValue = (typeof Permission)[keyof typeof Permission];
 const ACCOUNT_PERMISSIONS: readonly PermissionValue[] = [
   Permission.ADDRESSES_OWN,
   Permission.ORDERS_OWN,
+  Permission.COURIER_WORK,
   Permission.MERCHANT_PORTAL,
 ];
 
@@ -58,11 +63,12 @@ const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
     Permission.AUDIT_READ,
     Permission.GEO_MANAGE,
     Permission.MERCHANTS_MANAGE,
+    Permission.COURIERS_MANAGE,
   ],
   FINANCE: [Permission.USERS_READ, Permission.AUDIT_READ, Permission.PRICING_MANAGE],
   SUPPORT: [Permission.USERS_READ],
   CUSTOMER: [Permission.ADDRESSES_OWN, Permission.ORDERS_OWN],
-  COURIER: [],
+  COURIER: [Permission.COURIER_WORK],
   MERCHANT: [Permission.MERCHANT_PORTAL],
 };
 

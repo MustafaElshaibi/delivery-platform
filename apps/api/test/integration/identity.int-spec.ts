@@ -20,6 +20,9 @@ async function clearIdentityData(prisma: PrismaService): Promise<void> {
   await prisma.merchantMemberStore.deleteMany();
   await prisma.merchantMember.deleteMany();
   await prisma.address.deleteMany();
+  // Couriers without delivery history (location rows cascade).
+  await prisma.courierLocationPing.deleteMany();
+  await prisma.courierProfile.deleteMany();
   await prisma.mfaRecoveryCode.deleteMany();
   await prisma.verificationChallenge.deleteMany();
   await prisma.refreshToken.deleteMany();

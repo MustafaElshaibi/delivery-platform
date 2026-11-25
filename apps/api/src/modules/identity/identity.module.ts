@@ -3,6 +3,7 @@ import { AccountQueries } from './application/account-queries.js';
 import { AccountService } from './application/account.service.js';
 import { AdminUsersService } from './application/admin-users.service.js';
 import { AuthService } from './application/auth.service.js';
+import { CourierAccountCommands } from './application/courier-account.commands.js';
 import { MerchantAccountCommands } from './application/merchant-account.commands.js';
 import { MfaService } from './application/mfa.service.js';
 import { SessionService } from './application/session.service.js';
@@ -25,6 +26,7 @@ const CORE_PROVIDERS: Provider[] = [
   AdminUsersService,
   MerchantAccountCommands,
   AccountQueries,
+  CourierAccountCommands,
 ];
 
 /**
@@ -42,6 +44,7 @@ const CORE_PROVIDERS: Provider[] = [
     SessionService,
     MerchantAccountCommands,
     AccountQueries,
+    CourierAccountCommands,
   ],
 })
 export class IdentityModule {}

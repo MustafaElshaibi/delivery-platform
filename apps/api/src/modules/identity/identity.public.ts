@@ -8,4 +8,5 @@ export { Permission, type PermissionValue } from './domain/permissions.js';
 export { CurrentPrincipal, ReqContext, RequirePermissions } from './presentation/auth.guards.js';
 export { MerchantAccountCommands } from './application/merchant-account.commands.js';
 export { AccountQueries } from './application/account-queries.js';
+export { CourierAccountCommands } from './application/courier-account.commands.js';
 export { normalizeEmail } from './domain/identifiers.js';

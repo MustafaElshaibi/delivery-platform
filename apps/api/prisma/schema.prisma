@@ -186,14 +186,15 @@ model User {
   createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  roles         UserRoleGrant[]
-  sessions      UserSession[]
-  challenges    VerificationChallenge[]
-  addresses     Address[]
-  cart          Cart?
-  orders        Order[]
-  recoveryCodes MfaRecoveryCode[]
-  memberships   MerchantMember[]
+  roles          UserRoleGrant[]
+  sessions       UserSession[]
+  challenges     VerificationChallenge[]
+  addresses      Address[]
+  cart           Cart?
+  orders         Order[]
+  courierProfile CourierProfile?
+  recoveryCodes  MfaRecoveryCode[]
+  memberships    MerchantMember[]
 
   @@map("users")
 }
@@ -401,21 +402,22 @@ enum GeoStatus {
 
 /// Owner: geo. A city the platform operates in. Launch city and currency regime: D-004 (data only).
 model City {
-  id           String        @id @default(uuid(7)) @db.Uuid
+  id           String           @id @default(uuid(7)) @db.Uuid
   /// Stable slug, e.g. `sanaa`.
-  code         String        @unique
-  nameAr       String        @map("name_ar")
-  nameEn       String        @map("name_en")
+  code         String           @unique
+  nameAr       String           @map("name_ar")
+  nameEn       String           @map("name_en")
   /// IANA zone for business hours and reports, e.g. `Asia/Aden`.
   timezone     String
-  status       GeoStatus     @default(INACTIVE)
+  status       GeoStatus        @default(INACTIVE)
   /// Settlement market (D-004). Required for new and updated rows (NOT VALID CHECK).
-  marketId     String?       @map("market_id") @db.Uuid
-  market       Market?       @relation(fields: [marketId], references: [id], onDelete: Restrict)
-  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  marketId     String?          @map("market_id") @db.Uuid
+  market       Market?          @relation(fields: [marketId], references: [id], onDelete: Restrict)
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
   serviceAreas ServiceArea[]
   stores       Store[]
+  couriers     CourierProfile[]
 
   @@index([marketId])
   @@map("cities")
@@ -1181,4 +1183,79 @@ model Payment {
 
   @@index([orderId])
   @@map("payments")
+}
+
+// ── Couriers (Phase 6; T-DELIVERY-001/002; D-008, D-014, D-022, D-023) ─────────
+
+enum CourierStatus {
+  APPLIED
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum CourierAvailability {
+  OFFLINE
+  AVAILABLE
+}
+
+enum VehicleType {
+  MOTORCYCLE
+  CAR
+  BICYCLE
+  ON_FOOT
+}
+
+/// Owner: delivery. A platform courier's profile (merchant couriers, D-014, come later). Only an
+/// APPROVED courier holds the COURIER role and can go AVAILABLE.
+model CourierProfile {
+  userId         String              @id @map("user_id") @db.Uuid
+  user           User                @relation(fields: [userId], references: [id], onDelete: Restrict)
+  /// Operating city (and so market, for cash and payouts).
+  cityId         String              @map("city_id") @db.Uuid
+  city           City                @relation(fields: [cityId], references: [id], onDelete: Restrict)
+  status         CourierStatus       @default(APPLIED)
+  availability   CourierAvailability @default(OFFLINE)
+  vehicleType    VehicleType         @map("vehicle_type")
+  statusReason   String?             @map("status_reason")
+  decidedBy      String?             @map("decided_by") @db.Uuid
+  decidedAt      DateTime?           @map("decided_at") @db.Timestamptz(3)
+  /// When the courier last became AVAILABLE (fairness: longest idle first).
+  availableSince DateTime?           @map("available_since") @db.Timestamptz(3)
+  version        Int                 @default(0)
+  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+  location       CourierLocation?
+
+  @@index([cityId, status, availability])
+  @@map("courier_profiles")
+}
+
+/// Owner: delivery. Latest usable position per courier (overwritten; D-023). Only unflagged,
+/// recent points are used for dispatch.
+model CourierLocation {
+  courierId  String         @id @map("courier_id") @db.Uuid
+  courier    CourierProfile @relation(fields: [courierId], references: [userId], onDelete: Cascade)
+  latitude   Float
+  longitude  Float
+  /// Device time of the fix (clamped to the server clock when it is in the future).
+  recordedAt DateTime       @map("recorded_at") @db.Timestamptz(3)
+  receivedAt DateTime       @default(now()) @map("received_at") @db.Timestamptz(3)
+
+  @@map("courier_locations")
+}
+
+/// Owner: delivery. Raw location pings, kept 30 days (D-023 retention job, T-OPS-006).
+model CourierLocationPing {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  courierId  String   @map("courier_id") @db.Uuid
+  latitude   Float
+  longitude  Float
+  recordedAt DateTime @map("recorded_at") @db.Timestamptz(3)
+  receivedAt DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
+  /// Why the point was not used: STALE (older than 2 min) or IMPLAUSIBLE_SPEED (> 150 km/h).
+  flag       String?
+
+  @@index([courierId, receivedAt])
+  @@map("courier_location_pings")
 }
