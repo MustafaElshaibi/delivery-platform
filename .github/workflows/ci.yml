@@ -114,6 +114,15 @@ jobs:
           pnpm --filter @dp/admin-web exec playwright install --with-deps chromium
           pnpm --filter @dp/admin-web exec playwright test
 
+      - name: merchant-web unit tests
+        run: pnpm --filter @dp/merchant-web test
+
+      # Runs after admin-web: both suites hold the shared test-database lock.
+      - name: merchant-web end-to-end tests (Playwright, real API + test DB)
+        run: |
+          cp apps/merchant-web/.env.example apps/merchant-web/.env
+          pnpm --filter @dp/merchant-web exec playwright test
+
       - name: OpenAPI contract is up to date
         run: |
           pnpm openapi:export

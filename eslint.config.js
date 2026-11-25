@@ -15,6 +15,7 @@ export default tseslint.config(
       'packages/api-spec/**',
       'packages/api-client-ts/src/schema.ts',
       'apps/admin-web/src/routeTree.gen.ts',
+      'apps/merchant-web/src/routeTree.gen.ts',
       'apps/*/test-results/**',
       'apps/*/playwright-report/**',
     ],

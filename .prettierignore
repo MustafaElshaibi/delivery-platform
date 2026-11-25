@@ -6,6 +6,7 @@ pnpm-lock.yaml
 packages/api-spec/openapi.json
 packages/api-client-ts/src/schema.ts
 apps/admin-web/src/routeTree.gen.ts
+apps/merchant-web/src/routeTree.gen.ts
 **/playwright-report
 **/test-results
 delivery_platform_final_technical_plan.md
