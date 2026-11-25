@@ -8430,6 +8430,24 @@
           "createdAt"
         ]
       },
+      "StoreCurrencyDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "YER"
+          },
+          "exponent": {
+            "type": "number",
+            "example": 2,
+            "description": "Minor units per major unit = 10^exponent"
+          }
+        },
+        "required": [
+          "code",
+          "exponent"
+        ]
+      },
       "StoreLocationDto": {
         "type": "object",
         "properties": {
@@ -8533,6 +8551,9 @@
           "timezone": {
             "type": "string"
           },
+          "currency": {
+            "$ref": "#/components/schemas/StoreCurrencyDto"
+          },
           "name": {
             "type": "string"
           },
@@ -8614,6 +8635,7 @@
           "merchantId",
           "cityId",
           "timezone",
+          "currency",
           "name",
           "nameAr",
           "kind",

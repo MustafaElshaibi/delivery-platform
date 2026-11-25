@@ -228,6 +228,12 @@ export class StoreClosureViewDto {
   @ApiProperty() reason!: string;
 }
 
+export class StoreCurrencyDto {
+  @ApiProperty({ example: 'YER' }) code!: string;
+  @ApiProperty({ example: 2, description: 'Minor units per major unit = 10^exponent' })
+  exponent!: number;
+}
+
 export class OpenNowDto {
   @ApiProperty() open!: boolean;
   @ApiProperty({
@@ -248,6 +254,7 @@ export class StoreDto {
   @ApiProperty({ format: 'uuid' }) merchantId!: string;
   @ApiProperty({ format: 'uuid' }) cityId!: string;
   @ApiProperty() timezone!: string;
+  @ApiProperty({ type: StoreCurrencyDto }) currency!: StoreCurrencyDto;
   @ApiProperty() name!: string;
   @ApiProperty({ type: String, nullable: true }) nameAr!: string | null;
   @ApiProperty({ enum: STORE_KINDS }) kind!: string;

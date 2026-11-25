@@ -168,6 +168,7 @@ describe('Merchants, branches and memberships (real API + PostgreSQL)', () => {
       status: 'PAUSED',
       inventoryMode: 'AVAILABILITY_ONLY', // D-010 default for restaurants
       timezone: 'Asia/Aden',
+      currency: { code: 'YER', exponent: 2 }, // the merchant market's currency (ISO 4217 data)
       openNow: { open: false, reason: 'MERCHANT_NOT_ACTIVE' },
     });
     expect((await store(merchantId, cityA, 'GROCERY')).body.data.inventoryMode).toBe('TRACKED');

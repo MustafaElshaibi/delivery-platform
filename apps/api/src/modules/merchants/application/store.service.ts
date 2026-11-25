@@ -5,7 +5,7 @@ import {
   PrismaService,
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
-import { CityQueries } from '../../geo/geo.public.js';
+import { CityQueries, MarketQueries } from '../../geo/geo.public.js';
 import type { Principal, RequestContext } from '../../identity/identity.public.js';
 import {
   cleanText,
@@ -30,6 +30,8 @@ export interface StoreView {
   merchantId: string;
   cityId: string;
   timezone: string;
+  /** Currency of the merchant's market (D-004): code and minor-unit exponent, for display. */
+  currency: { code: string; exponent: number };
   name: string;
   nameAr: string | null;
   kind: StoreKindValue;
@@ -82,6 +84,7 @@ export class StoreService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly cities: CityQueries,
+    private readonly markets: MarketQueries,
     private readonly audit: AuditLogService,
   ) {}
 
@@ -93,7 +96,7 @@ export class StoreService {
     const s = await db.store.findUnique({
       where: { id: storeId },
       include: {
-        merchant: { select: { status: true } },
+        merchant: { select: { status: true, marketId: true } },
         hours: { orderBy: [{ dayOfWeek: 'asc' }, { opensMinute: 'asc' }] },
         closures: { where: { endsAt: { gt: at } }, orderBy: { startsAt: 'asc' } },
       },
@@ -101,11 +104,13 @@ export class StoreService {
     if (!s) throw storeNotFound();
     const city = await this.cities.get(s.cityId, db);
     const timezone = city?.timezone ?? 'UTC';
+    const market = await this.markets.get(s.merchant.marketId, db);
     return {
       id: s.id,
       merchantId: s.merchantId,
       cityId: s.cityId,
       timezone,
+      currency: { code: market?.currencyCode ?? '', exponent: market?.currencyExponent ?? 0 },
       name: s.name,
       nameAr: s.nameAr,
       kind: s.kind,
