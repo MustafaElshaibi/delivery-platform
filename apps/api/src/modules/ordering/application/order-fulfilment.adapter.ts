@@ -1,7 +1,11 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { DomainError } from '../../../common/errors/domain-error.js';
 import type { TransactionClient } from '../../../platform/database/prisma.service.js';
-import { FulfilmentRegistry, type OrderFulfilmentPort } from '../../delivery/delivery.public.js';
+import {
+  FulfilmentRegistry,
+  type HandoverDetails,
+  type OrderFulfilmentPort,
+} from '../../delivery/delivery.public.js';
 import { OrderLifecycle } from './order-lifecycle.js';
 
 /**
@@ -25,6 +29,25 @@ export class OrderFulfilmentAdapter implements OrderFulfilmentPort, OnModuleInit
     if (!rows[0])
       throw new DomainError('NOT_FOUND', 'ORDER_NOT_FOUND', 'This order does not exist.');
     return rows[0].status;
+  }
+
+  async handover(db: TransactionClient, orderId: string): Promise<HandoverDetails> {
+    const o = await db.order.findUniqueOrThrow({
+      where: { id: orderId },
+      include: { items: { orderBy: { position: 'asc' } } },
+    });
+    return {
+      orderStatus: o.status,
+      contactName: o.contactName,
+      contactPhone: o.contactPhone,
+      addressLabel: o.addressLabel,
+      addressDetails: o.addressDetails,
+      courierNotes: o.courierNotes,
+      items: o.items.map((i) => ({
+        name: i.variantName ? `${i.productName} · ${i.variantName}` : i.productName,
+        quantity: i.quantity,
+      })),
+    };
   }
 
   async complete(tx: TransactionClient, orderId: string, _actorId: string | null): Promise<void> {

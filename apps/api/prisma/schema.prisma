@@ -1167,20 +1167,25 @@ model OrderStatusHistory {
 /// Owner: payments. One payment obligation per order and method (cash: the amount the courier
 /// collects). Expected and collected amounts are separate (D-005, D-012).
 model Payment {
-  id                  String        @id @default(uuid(7)) @db.Uuid
-  orderId             String        @map("order_id") @db.Uuid
-  order               Order         @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  marketId            String        @map("market_id") @db.Uuid
+  id                  String             @id @default(uuid(7)) @db.Uuid
+  orderId             String             @map("order_id") @db.Uuid
+  order               Order              @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  marketId            String             @map("market_id") @db.Uuid
   method              PaymentMethod
   status              PaymentStatus
-  currency            String        @db.Char(3)
-  expectedMinor       BigInt        @map("expected_minor")
-  collectedMinor      BigInt?       @map("collected_minor")
-  changeReturnedMinor BigInt?       @map("change_returned_minor")
-  version             Int           @default(0)
-  statusReason        String?       @map("status_reason")
-  createdAt           DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt           DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  currency            String             @db.Char(3)
+  expectedMinor       BigInt             @map("expected_minor")
+  collectedMinor      BigInt?            @map("collected_minor")
+  changeReturnedMinor BigInt?            @map("change_returned_minor")
+  collectionOutcome   CollectionOutcome? @map("collection_outcome")
+  collectedAt         DateTime?          @map("collected_at") @db.Timestamptz(3)
+  /// Courier who collected the cash (custody, D-012).
+  collectedBy         String?            @map("collected_by") @db.Uuid
+  discrepancies       CashDiscrepancy[]
+  version             Int                @default(0)
+  statusReason        String?            @map("status_reason")
+  createdAt           DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@index([orderId])
   @@map("payments")
@@ -1398,4 +1403,45 @@ model DeliveryStatusHistory {
 
   @@index([deliveryId, createdAt])
   @@map("delivery_status_history")
+}
+
+// ── Cash collection (T-PAY-CASH-002, T-DELIVERY-006; D-005, D-012) ─────────────
+
+/// How the cash handover went (D-005). SHORT and OVER open a discrepancy for review (D-012).
+enum CollectionOutcome {
+  EXACT
+  SHORT
+  OVER
+  DISPUTED
+}
+
+enum DiscrepancyKind {
+  CUSTOMER_COLLECTION_SHORTAGE
+  OVERPAYMENT_KEPT
+  DISPUTED_COLLECTION
+}
+
+enum DiscrepancyStatus {
+  OPEN
+  RESOLVED
+}
+
+/// Owner: payments. A cash difference held for review; never turned into courier debt or a new
+/// customer charge automatically (D-012).
+model CashDiscrepancy {
+  id              String            @id @default(uuid(7)) @db.Uuid
+  paymentId       String            @map("payment_id") @db.Uuid
+  payment         Payment           @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  kind            DiscrepancyKind
+  status          DiscrepancyStatus @default(OPEN)
+  expectedMinor   BigInt            @map("expected_minor")
+  collectedMinor  BigInt            @map("collected_minor")
+  /// collected − expected (negative for a shortage).
+  differenceMinor BigInt            @map("difference_minor")
+  note            String?
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  resolvedAt      DateTime?         @map("resolved_at") @db.Timestamptz(3)
+
+  @@index([status, createdAt])
+  @@map("cash_discrepancies")
 }

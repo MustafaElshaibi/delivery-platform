@@ -45,12 +45,16 @@ export function ordering(world: World) {
   }
 
   /** A new customer places one cash order (1 × 1,200.00 + 500.00 delivery = 1,700.00 YER). */
-  async function placeOrder(shop: { storeId: string }, productId: string) {
+  async function placeOrder(
+    shop: { storeId: string },
+    productId: string,
+    extra: { quantity?: number; missingItemsPolicy?: string } = {},
+  ) {
     const c = await world.customer();
     await http()
       .post('/api/v1/cart/items')
       .set(c.auth)
-      .send({ storeId: shop.storeId, productId, quantity: 1 })
+      .send({ storeId: shop.storeId, productId, quantity: extra.quantity ?? 1 })
       .expect(201);
     const addressId = (
       await http()
@@ -72,7 +76,12 @@ export function ordering(world: World) {
       .post('/api/v1/orders')
       .set(c.auth)
       .set('Idempotency-Key', key())
-      .send({ quoteId: quote.body.data.quoteId, addressId, paymentMethod: 'CASH' })
+      .send({
+        quoteId: quote.body.data.quoteId,
+        addressId,
+        paymentMethod: 'CASH',
+        ...(extra.missingItemsPolicy ? { missingItemsPolicy: extra.missingItemsPolicy } : {}),
+      })
       .expect(201);
     return { customer: c, orderId: order.body.data.id as string };
   }

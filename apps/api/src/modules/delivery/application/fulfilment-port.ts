@@ -1,6 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import type { TransactionClient } from '../../../platform/database/prisma.service.js';
 
+/** What the assigned courier needs for the handover (D-023: only during the assignment). */
+export interface HandoverDetails {
+  orderStatus: string;
+  contactName: string | null;
+  contactPhone: string;
+  addressLabel: string;
+  addressDetails: string;
+  courierNotes: string | null;
+  items: { name: string; quantity: number }[];
+}
+
 /**
  * What the delivery module needs from ordering, inside the delivery's own transaction
  * (order-lifecycle.md §7 rows 13–17). Ordering implements this port and registers it at startup,
@@ -11,6 +22,7 @@ import type { TransactionClient } from '../../../platform/database/prisma.servic
 export interface OrderFulfilmentPort {
   /** Locks the order row (`FOR UPDATE`) and returns its status. */
   lockOrder(tx: TransactionClient, orderId: string): Promise<string>;
+  handover(db: TransactionClient, orderId: string): Promise<HandoverDetails>;
   /** Delivered and the payment recorded: the order becomes COMPLETED (same tx). */
   complete(tx: TransactionClient, orderId: string, actorId: string | null): Promise<void>;
   /** A delivery incident was resolved as failed: FULFILLMENT_FAILED (same tx, D-009). */

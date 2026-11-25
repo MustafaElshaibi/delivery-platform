@@ -1,7 +1,10 @@
 import { Module } from '@nestjs/common';
 import { GeoModule } from '../geo/geo.module.js';
 import { IdentityModule } from '../identity/identity.module.js';
+import { InventoryModule } from '../inventory/inventory.module.js';
 import { MerchantsModule } from '../merchants/merchants.module.js';
+import { PaymentsModule } from '../payments/payments.module.js';
+import { CourierDeliveryService } from './application/courier-delivery.service.js';
 import { CourierWorkService } from './application/courier-work.service.js';
 import { CourierService } from './application/courier.service.js';
 import { DeliveryCoreModule } from './delivery-core.module.js';
@@ -10,6 +13,7 @@ import {
   CourierApplicationController,
   CourierSelfController,
 } from './presentation/courier.controllers.js';
+import { CourierDeliveriesController } from './presentation/courier-deliveries.controller.js';
 import { CourierOffersController } from './presentation/courier-offers.controller.js';
 
 /**
@@ -18,14 +22,22 @@ import { CourierOffersController } from './presentation/courier-offers.controlle
  * Public contract: delivery.public.ts.
  */
 @Module({
-  imports: [IdentityModule, GeoModule, MerchantsModule, DeliveryCoreModule],
+  imports: [
+    IdentityModule,
+    GeoModule,
+    MerchantsModule,
+    InventoryModule,
+    PaymentsModule,
+    DeliveryCoreModule,
+  ],
   controllers: [
     CourierApplicationController,
     CourierSelfController,
     AdminCouriersController,
     CourierOffersController,
+    CourierDeliveriesController,
   ],
-  providers: [CourierService, CourierWorkService],
+  providers: [CourierService, CourierWorkService, CourierDeliveryService],
   exports: [CourierService],
 })
 export class DeliveryModule {}

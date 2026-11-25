@@ -56,6 +56,95 @@ export class PaymentsService {
     }
   }
 
+  /**
+   * T-PAY-CASH-002: the courier hands the order over and records the cash kept (after any change
+   * returned). Expected and collected stay separate; SHORT and OVER open a discrepancy for review
+   * (D-012) and never count as fully paid, never become courier debt automatically.
+   */
+  async recordCashCollection(
+    tx: TransactionClient,
+    input: {
+      orderId: string;
+      courierId: string;
+      collectedMinor: bigint;
+      changeReturnedMinor: bigint | null;
+      disputed: boolean;
+    },
+  ): Promise<{ outcome: 'EXACT' | 'SHORT' | 'OVER' | 'DISPUTED' }> {
+    const p = await tx.payment.findFirst({
+      where: { orderId: input.orderId, method: 'CASH', status: 'EXPECTED' },
+    });
+    if (!p) {
+      throw new DomainError(
+        'CONFLICT',
+        'PAYMENT_STATE_CONFLICT',
+        'There is no open cash payment for this order.',
+      );
+    }
+    if (input.collectedMinor < 0n || input.collectedMinor > 10n ** 15n) {
+      throw new DomainError(
+        'INVALID_INPUT',
+        'INVALID_AMOUNT',
+        'The collected amount is not valid.',
+      );
+    }
+    const outcome = input.disputed
+      ? 'DISPUTED'
+      : input.collectedMinor === p.expectedMinor
+        ? 'EXACT'
+        : input.collectedMinor < p.expectedMinor
+          ? 'SHORT'
+          : 'OVER';
+    const updated = await tx.payment.updateMany({
+      where: { id: p.id, status: 'EXPECTED', version: p.version },
+      data: {
+        status: 'COLLECTED',
+        collectedMinor: input.collectedMinor,
+        changeReturnedMinor: input.changeReturnedMinor,
+        collectionOutcome: outcome,
+        collectedAt: new Date(),
+        collectedBy: input.courierId,
+        version: { increment: 1 },
+      },
+    });
+    if (updated.count !== 1) {
+      throw new DomainError(
+        'CONFLICT',
+        'PAYMENT_STATE_CONFLICT',
+        'The payment changed. Try again.',
+      );
+    }
+    if (outcome !== 'EXACT') {
+      await tx.cashDiscrepancy.create({
+        data: {
+          paymentId: p.id,
+          kind:
+            outcome === 'SHORT'
+              ? 'CUSTOMER_COLLECTION_SHORTAGE'
+              : outcome === 'OVER'
+                ? 'OVERPAYMENT_KEPT'
+                : 'DISPUTED_COLLECTION',
+          expectedMinor: p.expectedMinor,
+          collectedMinor: input.collectedMinor,
+          differenceMinor: input.collectedMinor - p.expectedMinor,
+        },
+      });
+    }
+    return { outcome };
+  }
+
+  /** Delivery failed or refused: nothing was collected (D-009). */
+  async markCashNotCollected(
+    tx: TransactionClient,
+    orderId: string,
+    reason: string,
+  ): Promise<void> {
+    await tx.payment.updateMany({
+      where: { orderId, method: 'CASH', status: 'EXPECTED' },
+      data: { status: 'NOT_COLLECTED', statusReason: reason, version: { increment: 1 } },
+    });
+  }
+
   /** Cash collected for these orders (courier cash in hand, D-012), in minor units. */
   async collectedCash(db: TransactionClient, orderIds: readonly string[]): Promise<bigint> {
     if (orderIds.length === 0) return 0n;
