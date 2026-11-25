@@ -191,6 +191,7 @@ model User {
   challenges    VerificationChallenge[]
   addresses     Address[]
   cart          Cart?
+  orders        Order[]
   recoveryCodes MfaRecoveryCode[]
   memberships   MerchantMember[]
 
@@ -450,6 +451,7 @@ model Market {
   ledgerTransactions LedgerTransaction[]
   pricingRules       PricingRule[]
   priceQuotes        PriceQuote[]
+  orders             Order[]
   commissionRules    CommissionRule[]
 
   @@map("markets")
@@ -577,6 +579,7 @@ model Store {
   products          Product[]
   inventoryItems    InventoryItem[]
   carts             Cart[]
+  orders            Order[]
 
   @@index([merchantId])
   @@index([cityId])
@@ -981,7 +984,201 @@ model PriceQuote {
   commissionFixedMinor   BigInt?            @map("commission_fixed_minor")
   expiresAt              DateTime           @map("expires_at") @db.Timestamptz(3)
   createdAt              DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  order                  Order?
 
   @@index([customerId, createdAt])
   @@map("price_quotes")
+}
+
+// ── Orders and payments (Phase 4; T-ORDER-001…006, T-PAY-CASH-001; D-005, D-006, D-007) ──
+
+/// D-005 order states. Delivery, payment, refund and inventory states live in their own tables.
+enum OrderStatus {
+  AWAITING_PAYMENT
+  PLACED
+  ACCEPTED
+  PREPARING
+  READY
+  COMPLETED
+  REJECTED
+  EXPIRED
+  CANCELLED
+  FULFILLMENT_FAILED
+}
+
+enum OrderActorType {
+  CUSTOMER
+  MERCHANT
+  SUPPORT
+  ADMIN
+  SYSTEM
+}
+
+/// D-015: what the customer wants when a grocery item is unavailable.
+enum MissingItemsPolicy {
+  REMOVE_AND_CONTINUE
+  ASK_ME
+  CANCEL_ORDER
+}
+
+/// D-005 payment states: cash uses EXPECTED/COLLECTED/VOIDED/NOT_COLLECTED; online the rest.
+enum PaymentStatus {
+  EXPECTED
+  COLLECTED
+  VOIDED
+  NOT_COLLECTED
+  PENDING
+  REQUIRES_ACTION
+  AUTHORIZED
+  CAPTURED
+  FAILED
+  EXPIRED
+  UNKNOWN
+}
+
+/// Owner: ordering. The order and its immutable commercial snapshot (address, prices, rules).
+/// Never cascade-deleted. State changes are conditional updates on (status, version).
+model Order {
+  id                     String               @id @default(uuid(7)) @db.Uuid
+  customerId             String               @map("customer_id") @db.Uuid
+  customer               User                 @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  storeId                String               @map("store_id") @db.Uuid
+  store                  Store                @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  merchantId             String               @map("merchant_id") @db.Uuid
+  marketId               String               @map("market_id") @db.Uuid
+  market                 Market               @relation(fields: [marketId], references: [id], onDelete: Restrict)
+  quoteId                String               @unique @map("quote_id") @db.Uuid
+  quote                  PriceQuote           @relation(fields: [quoteId], references: [id], onDelete: Restrict)
+  idempotencyKey         String               @map("idempotency_key")
+  status                 OrderStatus
+  version                Int                  @default(0)
+  paymentMethod          PaymentMethod        @map("payment_method")
+  currency               String               @db.Char(3)
+  /// Address snapshot (TR-A11): later edits of the saved address never change the order.
+  addressId              String               @map("address_id") @db.Uuid
+  addressLabel           String               @map("address_label")
+  addressDetails         String               @map("address_details")
+  courierNotes           String?              @map("courier_notes")
+  contactName            String?              @map("contact_name")
+  contactPhone           String               @map("contact_phone")
+  deliveryLat            Float                @map("delivery_lat")
+  deliveryLng            Float                @map("delivery_lng")
+  serviceAreaId          String               @map("service_area_id") @db.Uuid
+  notes                  String?
+  missingItemsPolicy     MissingItemsPolicy?  @map("missing_items_policy")
+  /// Branch facts at order time (D-014 delivery mode decides fee ownership at dispatch, D-011).
+  deliveryMode           DeliveryMode         @map("delivery_mode")
+  inventoryMode          InventoryMode        @map("inventory_mode")
+  prepTimeMinutes        Int                  @map("prep_time_minutes")
+  // Financial snapshot (settlement input, D-011).
+  itemsSubtotalMinor     BigInt               @map("items_subtotal_minor")
+  merchantDiscountMinor  BigInt               @map("merchant_discount_minor")
+  platformDiscountMinor  BigInt               @map("platform_discount_minor")
+  commissionBaseMinor    BigInt               @map("commission_base_minor")
+  commissionMinor        BigInt               @map("commission_minor")
+  deliveryFeeMinor       BigInt               @map("delivery_fee_minor")
+  serviceFeeMinor        BigInt               @map("service_fee_minor")
+  taxMinor               BigInt               @map("tax_minor")
+  exactPayableMinor      BigInt               @map("exact_payable_minor")
+  cashRoundingMinor      BigInt               @map("cash_rounding_minor")
+  payableMinor           BigInt               @map("payable_minor")
+  deliveryFeeRuleId      String               @map("delivery_fee_rule_id") @db.Uuid
+  deliveryFeeRuleVersion Int                  @map("delivery_fee_rule_version")
+  commissionRuleId       String               @map("commission_rule_id") @db.Uuid
+  commissionRuleVersion  Int                  @map("commission_rule_version")
+  commissionStrategy     CommissionStrategy   @map("commission_strategy")
+  commissionRateBps      Int?                 @map("commission_rate_bps")
+  commissionFixedMinor   BigInt?              @map("commission_fixed_minor")
+  // Deadlines (D-006): PostgreSQL is the source of truth.
+  placedAt               DateTime?            @map("placed_at") @db.Timestamptz(3)
+  acceptanceDeadline     DateTime?            @map("acceptance_deadline") @db.Timestamptz(3)
+  reminderAt             DateTime?            @map("reminder_at") @db.Timestamptz(3)
+  paymentDeadline        DateTime?            @map("payment_deadline") @db.Timestamptz(3)
+  /// Reason code of the terminal state (REJECTED, EXPIRED, CANCELLED, FULFILLMENT_FAILED).
+  closedReason           String?              @map("closed_reason")
+  closedAt               DateTime?            @map("closed_at") @db.Timestamptz(3)
+  createdAt              DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+  items                  OrderItem[]
+  history                OrderStatusHistory[]
+  payments               Payment[]
+
+  @@unique([customerId, idempotencyKey])
+  @@index([customerId, createdAt])
+  @@index([storeId, status])
+  @@index([status, acceptanceDeadline])
+  @@map("orders")
+}
+
+/// Owner: ordering. Immutable line snapshot (names and prices at order time).
+model OrderItem {
+  id             String            @id @default(uuid(7)) @db.Uuid
+  orderId        String            @map("order_id") @db.Uuid
+  order          Order             @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  position       Int
+  productId      String?           @map("product_id") @db.Uuid
+  variantId      String?           @map("variant_id") @db.Uuid
+  productName    String            @map("product_name")
+  productNameAr  String?           @map("product_name_ar")
+  variantName    String?           @map("variant_name")
+  quantity       Int
+  unitPriceMinor BigInt            @map("unit_price_minor")
+  lineTotalMinor BigInt            @map("line_total_minor")
+  options        OrderItemOption[]
+
+  @@unique([orderId, position])
+  @@map("order_items")
+}
+
+model OrderItemOption {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  orderItemId String    @map("order_item_id") @db.Uuid
+  orderItem   OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+  optionId    String?   @map("option_id") @db.Uuid
+  groupName   String    @map("group_name")
+  name        String
+  priceMinor  BigInt    @map("price_minor")
+
+  @@index([orderItemId])
+  @@map("order_item_options")
+}
+
+/// Owner: ordering. Append-only history of every order transition (T-ORDER-004).
+model OrderStatusHistory {
+  id         String         @id @default(uuid(7)) @db.Uuid
+  orderId    String         @map("order_id") @db.Uuid
+  order      Order          @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  fromStatus OrderStatus?   @map("from_status")
+  toStatus   OrderStatus    @map("to_status")
+  actorType  OrderActorType @map("actor_type")
+  actorId    String?        @map("actor_id") @db.Uuid
+  reasonCode String?        @map("reason_code")
+  note       String?
+  requestId  String?        @map("request_id")
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([orderId, createdAt])
+  @@map("order_status_history")
+}
+
+/// Owner: payments. One payment obligation per order and method (cash: the amount the courier
+/// collects). Expected and collected amounts are separate (D-005, D-012).
+model Payment {
+  id                  String        @id @default(uuid(7)) @db.Uuid
+  orderId             String        @map("order_id") @db.Uuid
+  order               Order         @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  marketId            String        @map("market_id") @db.Uuid
+  method              PaymentMethod
+  status              PaymentStatus
+  currency            String        @db.Char(3)
+  expectedMinor       BigInt        @map("expected_minor")
+  collectedMinor      BigInt?       @map("collected_minor")
+  changeReturnedMinor BigInt?       @map("change_returned_minor")
+  version             Int           @default(0)
+  statusReason        String?       @map("status_reason")
+  createdAt           DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([orderId])
+  @@map("payments")
 }

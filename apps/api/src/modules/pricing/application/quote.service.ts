@@ -7,6 +7,7 @@ import {
   PrismaService,
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
+import { canonicalJson } from '../../../platform/idempotency/request-hash.js';
 import {
   type CatalogLine,
   CatalogQueries,
@@ -64,6 +65,8 @@ export interface PricedQuote {
   };
   prepTimeMinutes: number;
   inventoryMode: 'AVAILABILITY_ONLY' | 'TRACKED';
+  storeKind: 'RESTAURANT' | 'GROCERY';
+  deliveryMode: 'PLATFORM_ONLY' | 'STORE_ONLY' | 'STORE_FIRST_THEN_PLATFORM';
 }
 
 export interface QuoteView {
@@ -207,6 +210,8 @@ export class QuoteService {
       },
       prepTimeMinutes: store.prepTimeMinutes,
       inventoryMode: store.inventoryMode,
+      storeKind: store.kind,
+      deliveryMode: store.deliveryMode,
     };
   }
 
@@ -259,6 +264,28 @@ export class QuoteService {
     });
   }
 
+  /** A customer's own stored quote (e.g. the fresh one named by a QUOTE_CHANGED error). */
+  async view(customerId: string, quoteId: string): Promise<QuoteView> {
+    const q = await this.prisma.priceQuote.findFirst({ where: { id: quoteId, customerId } });
+    if (!q) throw new DomainError('NOT_FOUND', 'QUOTE_NOT_FOUND', 'This quote does not exist.');
+    return {
+      quoteId: q.id,
+      expiresAt: q.expiresAt,
+      storeId: q.storeId,
+      currency: q.currency,
+      paymentMethod: q.paymentMethod,
+      lines: q.lines as unknown as QuotedLine[],
+      itemsSubtotalMinor: q.itemsSubtotalMinor.toString(),
+      discountMinor: (q.merchantDiscountMinor + q.platformDiscountMinor).toString(),
+      deliveryFeeMinor: q.deliveryFeeMinor.toString(),
+      serviceFeeMinor: q.serviceFeeMinor.toString(),
+      taxMinor: q.taxMinor.toString(),
+      exactPayableMinor: q.exactPayableMinor.toString(),
+      cashRoundingMinor: q.cashRoundingMinor.toString(),
+      payableMinor: q.payableMinor.toString(),
+    };
+  }
+
   /**
    * Order creation (D-016): the stored quote must belong to the customer, must not have expired
    * (database clock), and a fresh pricing of the same request must match it exactly — every
@@ -305,19 +332,6 @@ export class QuoteService {
     }
     return { quoteId, priced };
   }
-}
-
-/** JSON with object keys sorted (jsonb does not keep key order). */
-export function canonicalJson(value: unknown): string {
-  return JSON.stringify(value, (_key, v: unknown) =>
-    v && typeof v === 'object' && !Array.isArray(v)
-      ? Object.fromEntries(
-          Object.entries(v as Record<string, unknown>).sort(([a], [b]) =>
-            a < b ? -1 : a > b ? 1 : 0,
-          ),
-        )
-      : v,
-  );
 }
 
 /** Canonical selection hash: same store, address pin, lines and payment method ⇒ same hash. */

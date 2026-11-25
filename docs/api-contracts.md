@@ -172,10 +172,11 @@ Cart and quote routes need `orders.own` (customer accounts). Quote errors (422 u
 | PATCH / DELETE | `/cart/items/:itemId` | C | 404 `CART_ITEM_NOT_FOUND` for other customers' items |
 | DELETE | `/cart` | C | Empty the cart |
 | POST | `/checkout/quote` | C | `{addressId, paymentMethod}` → server-computed quote with `quoteId` and `expiresAt` |
-| POST | `/orders` **(I)** | C | Body `{ quoteId, addressId, paymentMethod, notes, missingItemsPolicy }`; never accepts totals |
-| GET | `/orders`, `/orders/:orderId` | C (own) | Other customers' orders return 404 |
+| POST | `/orders` **(I)** | C | **[Implemented]** Body `{ quoteId, addressId, paymentMethod, notes?, missingItemsPolicy? }`; never accepts totals. 201 with the order (a retry with the same key replays it, header `Idempotent-Replayed: true`). 409 `QUOTE_CHANGED` with `details: [{field: "quoteId", issue: <fresh quote id>}, {field: "reason", issue: "changed"\|"expired"}]` — show the fresh quote (`GET /checkout/quotes/:id`) and retry (the same key is allowed). 403 `PHONE_NOT_VERIFIED`, 422 `CASH_ORDER_LIMIT` (D-021), 400 `MISSING_ITEMS_POLICY_REQUIRED` (grocery, D-015), 409 `QUOTE_ALREADY_USED`, plus the quote errors |
+| GET | `/checkout/quotes/:quoteId` | C (own) | **[Implemented]** A stored quote |
+| GET | `/orders`, `/orders/:orderId` | C (own) | **[Implemented]** Other customers' orders return 404; `customerStatus` computed on the server |
 | POST | `/orders/:orderId/cancel` **(I)** | C (own) | Allowed per the cancellation matrix |
-| GET | `/orders/:orderId/status-history` | C (own) | |
+| GET | `/orders/:orderId/status-history` | C (own) | **[Implemented]** |
 | GET | `/orders/:orderId/tracking` ➕ | C (own) | Delivery state; courier location only while active |
 | POST | `/orders/:orderId/review` ➕ | C (own) | After `DELIVERED` only |
 | POST | `/support/tickets` ➕ | C / M / K | |

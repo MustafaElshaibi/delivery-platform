@@ -1,0 +1,127 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsIn, IsOptional, IsString, IsUUID, Length } from 'class-validator';
+
+export class PlaceOrderDto {
+  @ApiProperty({ format: 'uuid', description: 'The quote the customer confirmed' })
+  @IsUUID()
+  quoteId!: string;
+  @ApiProperty({ format: 'uuid' }) @IsUUID() addressId!: string;
+  @ApiProperty({ enum: ['CASH', 'ONLINE'], description: 'Only CASH for now (D-018a deferred)' })
+  @IsIn(['CASH', 'ONLINE'])
+  paymentMethod!: 'CASH' | 'ONLINE';
+  @ApiPropertyOptional({ type: String, nullable: true, description: 'Note for the store' })
+  @IsOptional()
+  @IsString()
+  @Length(1, 500)
+  notes?: string | null;
+  @ApiPropertyOptional({
+    enum: ['REMOVE_AND_CONTINUE', 'ASK_ME', 'CANCEL_ORDER'],
+    description: 'Required for grocery stores (D-015); ignored otherwise',
+  })
+  @IsOptional()
+  @IsIn(['REMOVE_AND_CONTINUE', 'ASK_ME', 'CANCEL_ORDER'])
+  missingItemsPolicy?: 'REMOVE_AND_CONTINUE' | 'ASK_ME' | 'CANCEL_ORDER' | null;
+}
+
+class OrderItemOptionDto {
+  @ApiProperty() groupName!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty() priceMinor!: string;
+}
+
+class OrderItemDto {
+  @ApiProperty({ type: String, format: 'uuid', nullable: true }) productId!: string | null;
+  @ApiProperty({ type: String, format: 'uuid', nullable: true }) variantId!: string | null;
+  @ApiProperty() productName!: string;
+  @ApiProperty({ type: String, nullable: true }) productNameAr!: string | null;
+  @ApiProperty({ type: String, nullable: true }) variantName!: string | null;
+  @ApiProperty({ type: [OrderItemOptionDto] }) options!: OrderItemOptionDto[];
+  @ApiProperty() quantity!: number;
+  @ApiProperty() unitPriceMinor!: string;
+  @ApiProperty() lineTotalMinor!: string;
+}
+
+class OrderTotalsDto {
+  @ApiProperty() itemsSubtotalMinor!: string;
+  @ApiProperty() discountMinor!: string;
+  @ApiProperty() deliveryFeeMinor!: string;
+  @ApiProperty() serviceFeeMinor!: string;
+  @ApiProperty() taxMinor!: string;
+  @ApiProperty() exactPayableMinor!: string;
+  @ApiProperty({ description: 'Signed cash rounding line' }) cashRoundingMinor!: string;
+  @ApiProperty() payableMinor!: string;
+}
+
+class OrderLocationDto {
+  @ApiProperty() lat!: number;
+  @ApiProperty() lng!: number;
+}
+
+class OrderAddressDto {
+  @ApiProperty() label!: string;
+  @ApiProperty() details!: string;
+  @ApiProperty({ type: String, nullable: true }) courierNotes!: string | null;
+  @ApiProperty({ type: String, nullable: true }) contactName!: string | null;
+  @ApiProperty() contactPhone!: string;
+  @ApiProperty({ type: OrderLocationDto }) location!: OrderLocationDto;
+}
+
+class OrderPaymentDto {
+  @ApiProperty({ enum: ['CASH', 'ONLINE'] }) method!: string;
+  @ApiProperty({ example: 'EXPECTED' }) status!: string;
+  @ApiProperty() expectedMinor!: string;
+}
+
+const ORDER_STATUSES = [
+  'AWAITING_PAYMENT',
+  'PLACED',
+  'ACCEPTED',
+  'PREPARING',
+  'READY',
+  'COMPLETED',
+  'REJECTED',
+  'EXPIRED',
+  'CANCELLED',
+  'FULFILLMENT_FAILED',
+];
+
+export class OrderDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ format: 'uuid' }) storeId!: string;
+  @ApiProperty() storeName!: string;
+  @ApiProperty({ enum: ORDER_STATUSES }) status!: string;
+  @ApiProperty({ example: 'WAITING_FOR_STORE', description: 'Computed on the server (§6)' })
+  customerStatus!: string;
+  @ApiProperty() version!: number;
+  @ApiProperty({ enum: ['CASH', 'ONLINE'] }) paymentMethod!: string;
+  @ApiProperty({ example: 'YER' }) currency!: string;
+  @ApiProperty({ type: [OrderItemDto] }) items!: OrderItemDto[];
+  @ApiProperty({ type: OrderTotalsDto }) totals!: OrderTotalsDto;
+  @ApiProperty({ type: OrderAddressDto }) address!: OrderAddressDto;
+  @ApiProperty({ type: String, nullable: true }) notes!: string | null;
+  @ApiProperty({ type: String, nullable: true }) missingItemsPolicy!: string | null;
+  @ApiProperty({ type: OrderPaymentDto, nullable: true }) payment!: OrderPaymentDto | null;
+  @ApiProperty({ type: Date, nullable: true }) placedAt!: Date | null;
+  @ApiProperty({ type: Date, nullable: true }) acceptanceDeadline!: Date | null;
+  @ApiProperty({ type: String, nullable: true }) closedReason!: string | null;
+  @ApiProperty() createdAt!: Date;
+}
+
+export class OrderSummaryDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ format: 'uuid' }) storeId!: string;
+  @ApiProperty() storeName!: string;
+  @ApiProperty({ enum: ORDER_STATUSES }) status!: string;
+  @ApiProperty() customerStatus!: string;
+  @ApiProperty() currency!: string;
+  @ApiProperty() payableMinor!: string;
+  @ApiProperty() createdAt!: Date;
+}
+
+export class OrderHistoryDto {
+  @ApiProperty({ enum: ORDER_STATUSES, nullable: true, type: String }) fromStatus!: string | null;
+  @ApiProperty({ enum: ORDER_STATUSES }) toStatus!: string;
+  @ApiProperty({ enum: ['CUSTOMER', 'MERCHANT', 'SUPPORT', 'ADMIN', 'SYSTEM'] }) actorType!: string;
+  @ApiProperty({ type: String, nullable: true }) reasonCode!: string | null;
+  @ApiProperty() createdAt!: Date;
+}

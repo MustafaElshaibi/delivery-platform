@@ -7,4 +7,5 @@ export { normalizePhone, maskPhone } from './domain/identifiers.js';
 export { Permission, type PermissionValue } from './domain/permissions.js';
 export { CurrentPrincipal, ReqContext, RequirePermissions } from './presentation/auth.guards.js';
 export { MerchantAccountCommands } from './application/merchant-account.commands.js';
+export { AccountQueries } from './application/account-queries.js';
 export { normalizeEmail } from './domain/identifiers.js';

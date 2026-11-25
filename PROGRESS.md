@@ -14,7 +14,7 @@ _Last updated: 2026-11-25, end of session 11. Latest handover: [`docs/sessions/2
 | **3 Merchants & catalog** | **Mostly done (session 10):** geography and markets, merchants and branches (hours, closures, busy mode, open-now), scoped memberships and invitations, catalog (variants, options, availability), tracked inventory with safe reservations; admin-web merchant onboarding. Merchant-web screens done (session 11). Remaining: public browse (T-CATALOG-004), product images (storage). |
 | 4, 5, 7, 8, 10 | Not started. |
 
-Counts are computed from [`TASKS.md`](TASKS.md): 144 tasks in total; 60 done, 2 in review, 5 in progress, 69 blocked and 8 todo.
+Counts are computed from [`TASKS.md`](TASKS.md): 144 tasks in total; 64 done, 2 in review, 7 in progress, 63 blocked and 8 todo.
 
 ## Implemented and verified
 

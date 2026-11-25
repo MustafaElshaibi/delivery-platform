@@ -1,0 +1,465 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { DomainError } from '../../../common/errors/domain-error.js';
+import { APP_ENV } from '../../../config/config.module.js';
+import type { AppEnv } from '../../../config/env.js';
+import {
+  PrismaService,
+  type TransactionClient,
+} from '../../../platform/database/prisma.service.js';
+import { IdempotencyService } from '../../../platform/idempotency/idempotency.service.js';
+import { hashRequest } from '../../../platform/idempotency/request-hash.js';
+import { OutboxWriter } from '../../../platform/messaging/outbox.writer.js';
+import { AddressQueries } from '../../customers/customers.public.js';
+import { AccountQueries, type RequestContext } from '../../identity/identity.public.js';
+import { InventoryService, unitKey } from '../../inventory/inventory.public.js';
+import { MerchantQueries } from '../../merchants/merchants.public.js';
+import { PaymentsService } from '../../payments/payments.public.js';
+import { type PaymentMethodValue, QuoteService } from '../../pricing/pricing.public.js';
+import { customerStatusOf, type OrderStatus } from '../domain/order-state.js';
+import { CartService } from './cart.service.js';
+import { addressNotFound, CheckoutService } from './checkout.service.js';
+
+export interface PlaceOrderInput {
+  quoteId: string;
+  addressId: string;
+  paymentMethod: PaymentMethodValue;
+  notes?: string | null;
+  missingItemsPolicy?: 'REMOVE_AND_CONTINUE' | 'ASK_ME' | 'CANCEL_ORDER' | null;
+}
+
+export interface OrderView {
+  id: string;
+  storeId: string;
+  storeName: string;
+  status: OrderStatus;
+  customerStatus: string;
+  version: number;
+  paymentMethod: 'CASH' | 'ONLINE';
+  currency: string;
+  items: {
+    productId: string | null;
+    variantId: string | null;
+    productName: string;
+    productNameAr: string | null;
+    variantName: string | null;
+    options: { groupName: string; name: string; priceMinor: string }[];
+    quantity: number;
+    unitPriceMinor: string;
+    lineTotalMinor: string;
+  }[];
+  totals: {
+    itemsSubtotalMinor: string;
+    discountMinor: string;
+    deliveryFeeMinor: string;
+    serviceFeeMinor: string;
+    taxMinor: string;
+    exactPayableMinor: string;
+    cashRoundingMinor: string;
+    payableMinor: string;
+  };
+  address: {
+    label: string;
+    details: string;
+    courierNotes: string | null;
+    contactName: string | null;
+    contactPhone: string;
+    location: { lat: number; lng: number };
+  };
+  notes: string | null;
+  missingItemsPolicy: string | null;
+  payment: { method: string; status: string; expectedMinor: string } | null;
+  placedAt: Date | null;
+  acceptanceDeadline: Date | null;
+  closedReason: string | null;
+  createdAt: Date;
+}
+
+export interface OrderSummary {
+  id: string;
+  storeId: string;
+  storeName: string;
+  status: OrderStatus;
+  customerStatus: string;
+  currency: string;
+  payableMinor: string;
+  createdAt: Date;
+}
+
+const ACTIVE_CASH_STATUSES: OrderStatus[] = ['PLACED', 'ACCEPTED', 'PREPARING', 'READY'];
+
+const orderInclude = {
+  items: { orderBy: { position: 'asc' as const }, include: { options: true } },
+  payments: { orderBy: { createdAt: 'desc' as const }, take: 1 },
+};
+
+/**
+ * Orders (T-ORDER-002/003, T-PAY-CASH-001, D-021). Placement runs in ONE transaction with the
+ * idempotency record: phone and cash-limit checks under a per-customer lock, re-pricing against
+ * the quote (D-016), the immutable snapshot, stock reservation (TRACKED), the cash obligation, the
+ * history row and the `order.placed` outbox event. Any failure rolls everything back.
+ */
+@Injectable()
+export class OrderService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly idempotency: IdempotencyService,
+    private readonly outbox: OutboxWriter,
+    private readonly checkout: CheckoutService,
+    private readonly carts: CartService,
+    private readonly quotes: QuoteService,
+    private readonly addresses: AddressQueries,
+    private readonly accounts: AccountQueries,
+    private readonly inventory: InventoryService,
+    private readonly payments: PaymentsService,
+    private readonly merchants: MerchantQueries,
+    @Inject(APP_ENV) private readonly env: AppEnv,
+  ) {}
+
+  async place(
+    customerId: string,
+    input: PlaceOrderInput,
+    idempotencyKey: string,
+    ctx: RequestContext,
+  ): Promise<{ status: number; body: OrderView; replayed: boolean }> {
+    try {
+      return await this.idempotency.execute<OrderView>(
+        {
+          scope: `user:${customerId}`,
+          operation: 'POST /api/v1/orders',
+          key: idempotencyKey,
+          requestHash: hashRequest(input),
+        },
+        async (tx) => ({
+          status: 201,
+          body: await this.placeInTx(tx, customerId, input, idempotencyKey, ctx),
+        }),
+      );
+    } catch (error) {
+      if (error instanceof DomainError && error.code === 'QUOTE_CHANGED') {
+        // The order transaction rolled back; issue the fresh quote in its own transaction.
+        const fresh = await this.checkout.quote(customerId, {
+          addressId: input.addressId,
+          paymentMethod: input.paymentMethod,
+        });
+        throw new DomainError('CONFLICT', 'QUOTE_CHANGED', error.message, [
+          { field: 'quoteId', issue: fresh.quoteId },
+          { field: 'reason', issue: error.details[0]?.issue ?? 'changed' },
+        ]);
+      }
+      const prismaError = error as { code?: string; meta?: { target?: unknown }; message?: string };
+      if (
+        prismaError.code === 'P2002' &&
+        String(prismaError.meta?.target ?? prismaError.message ?? '').includes('quote')
+      ) {
+        throw new DomainError(
+          'CONFLICT',
+          'QUOTE_ALREADY_USED',
+          'An order was already placed with this quote.',
+        );
+      }
+      throw error;
+    }
+  }
+
+  private async placeInTx(
+    tx: TransactionClient,
+    customerId: string,
+    input: PlaceOrderInput,
+    idempotencyKey: string,
+    ctx: RequestContext,
+  ): Promise<OrderView> {
+    const contact = await this.accounts.contact(customerId, tx);
+    if (!contact?.phoneVerified || !contact.phone) {
+      throw new DomainError(
+        'FORBIDDEN',
+        'PHONE_NOT_VERIFIED',
+        'Verify your phone number before placing an order.',
+      );
+    }
+
+    // D-021: active cash orders per customer, enforced atomically under a per-customer lock.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`cash-orders:${customerId}`}))`;
+    if (input.paymentMethod === 'CASH') {
+      const [active, completed] = await Promise.all([
+        tx.order.count({
+          where: { customerId, paymentMethod: 'CASH', status: { in: ACTIVE_CASH_STATUSES } },
+        }),
+        tx.order.count({ where: { customerId, status: 'COMPLETED' } }),
+      ]);
+      const limit =
+        completed >= this.env.CASH_ESTABLISHED_MIN_COMPLETED_ORDERS
+          ? this.env.CASH_ACTIVE_ORDERS_ESTABLISHED
+          : this.env.CASH_ACTIVE_ORDERS_NEW;
+      if (active >= limit) {
+        throw new DomainError(
+          'RULE_VIOLATION',
+          'CASH_ORDER_LIMIT',
+          'You already have an active cash order. Wait until it is delivered.',
+          [{ issue: `at most ${limit} active cash order(s)` }],
+        );
+      }
+    }
+
+    const request = await this.checkout.request(tx, customerId, input);
+    const { quoteId, priced } = await this.quotes.confirm(tx, input.quoteId, request);
+
+    const grocery = priced.storeKind === 'GROCERY';
+    if (grocery && !input.missingItemsPolicy) {
+      throw new DomainError(
+        'INVALID_INPUT',
+        'MISSING_ITEMS_POLICY_REQUIRED',
+        'Choose what to do if an item is unavailable.',
+        [{ field: 'missingItemsPolicy', issue: 'required for grocery stores (D-015)' }],
+      );
+    }
+    const address = await this.addresses.snapshotFor(tx, customerId, input.addressId);
+    if (!address) throw addressNotFound();
+
+    const clock = await tx.$queryRaw<{ now: Date }[]>`SELECT now() AS now`;
+    const now = clock[0]!.now;
+    const minutes = (m: number) => new Date(now.getTime() + m * 60_000);
+    const c = priced.components;
+
+    const order = await tx.order.create({
+      data: {
+        customerId,
+        storeId: priced.storeId,
+        merchantId: priced.merchantId,
+        marketId: priced.marketId,
+        quoteId,
+        idempotencyKey,
+        status: 'PLACED',
+        paymentMethod: priced.paymentMethod,
+        currency: priced.currency,
+        addressId: address.addressId,
+        addressLabel: address.label,
+        addressDetails: address.details,
+        courierNotes: address.courierNotes,
+        contactName: address.contactName,
+        contactPhone: address.contactPhone ?? contact.phone,
+        deliveryLat: address.location.lat,
+        deliveryLng: address.location.lng,
+        serviceAreaId: priced.serviceAreaId,
+        notes: input.notes?.trim() || null,
+        missingItemsPolicy: grocery ? input.missingItemsPolicy : null,
+        deliveryMode: priced.deliveryMode,
+        inventoryMode: priced.inventoryMode,
+        prepTimeMinutes: priced.prepTimeMinutes,
+        itemsSubtotalMinor: c.itemsSubtotal.minor,
+        merchantDiscountMinor: c.merchantDiscounts.minor,
+        platformDiscountMinor: c.platformDiscounts.minor,
+        commissionBaseMinor: c.commissionBase.minor,
+        commissionMinor: c.commission.minor,
+        deliveryFeeMinor: c.deliveryFee.minor,
+        serviceFeeMinor: c.serviceFee.minor,
+        taxMinor: c.tax.minor,
+        exactPayableMinor: c.exactPayable.minor,
+        cashRoundingMinor: c.cashRoundingMinor,
+        payableMinor: c.payable.minor,
+        deliveryFeeRuleId: priced.deliveryFeeRule.id,
+        deliveryFeeRuleVersion: priced.deliveryFeeRule.version,
+        commissionRuleId: priced.commissionRule.id,
+        commissionRuleVersion: priced.commissionRule.version,
+        commissionStrategy: priced.commissionRule.strategy,
+        commissionRateBps: priced.commissionRule.rateBps,
+        commissionFixedMinor: priced.commissionRule.fixedMinor,
+        placedAt: now,
+        acceptanceDeadline: minutes(this.env.ORDER_ACCEPT_TIMEOUT_MINUTES),
+        reminderAt: minutes(this.env.ORDER_ACCEPT_REMINDER_MINUTES),
+      },
+    });
+
+    for (const [position, line] of priced.lines.entries()) {
+      await tx.orderItem.create({
+        data: {
+          orderId: order.id,
+          position,
+          productId: line.productId,
+          variantId: line.variantId,
+          productName: line.productName,
+          productNameAr: line.productNameAr,
+          variantName: line.variantName,
+          quantity: line.quantity,
+          unitPriceMinor: BigInt(line.unitPriceMinor),
+          lineTotalMinor: BigInt(line.lineTotalMinor),
+          options: {
+            create: line.options.map((o) => ({
+              optionId: o.optionId,
+              groupName: o.groupName,
+              name: o.name,
+              priceMinor: BigInt(o.priceMinor),
+            })),
+          },
+        },
+      });
+    }
+
+    await tx.orderStatusHistory.create({
+      data: {
+        orderId: order.id,
+        fromStatus: null,
+        toStatus: 'PLACED',
+        actorType: 'CUSTOMER',
+        actorId: customerId,
+        requestId: ctx.requestId ?? null,
+      },
+    });
+
+    if (priced.inventoryMode === 'TRACKED') {
+      const items = await this.inventory.itemsFor(tx, priced.storeId, priced.catalogLines);
+      await this.inventory.reserve(tx, {
+        orderId: order.id,
+        // Cash orders are PLACED at once: no payment window, so the reservation has no deadline.
+        expiresAt: null,
+        lines: priced.catalogLines.map((l) => {
+          const item = items.get(unitKey(l.productId, l.variantId));
+          if (!item) {
+            throw new DomainError('RULE_VIOLATION', 'INSUFFICIENT_STOCK', 'Not enough stock.');
+          }
+          return { itemId: item.itemId, quantity: l.quantity };
+        }),
+      });
+    }
+
+    await this.payments.createCashObligation(tx, {
+      orderId: order.id,
+      marketId: priced.marketId,
+      currency: priced.currency,
+      expectedMinor: c.payable.minor,
+    });
+    await this.carts.clear(customerId, tx);
+    await this.outbox.append(tx, {
+      eventType: 'order.placed',
+      aggregateType: 'order',
+      aggregateId: order.id,
+      aggregateVersion: BigInt(order.version),
+      payload: {
+        orderId: order.id,
+        storeId: order.storeId,
+        acceptanceDeadline: order.acceptanceDeadline?.toISOString() ?? null,
+        reminderAt: order.reminderAt?.toISOString() ?? null,
+      },
+      headers: ctx.requestId ? { requestId: ctx.requestId } : {},
+    });
+
+    return this.view(order.id, customerId, tx);
+  }
+
+  // ── Customer reads (T-ORDER-003): own orders only; others are 404 ────────────
+
+  async list(customerId: string): Promise<OrderSummary[]> {
+    const rows = await this.prisma.order.findMany({
+      where: { customerId },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+      select: {
+        id: true,
+        storeId: true,
+        status: true,
+        currency: true,
+        payableMinor: true,
+        createdAt: true,
+      },
+    });
+    const names = await this.merchants.storeNames(rows.map((r) => r.storeId));
+    return rows.map((r) => ({
+      id: r.id,
+      storeId: r.storeId,
+      storeName: names.get(r.storeId) ?? '',
+      status: r.status,
+      customerStatus: customerStatusOf({ order: r.status }).customerStatus,
+      currency: r.currency,
+      payableMinor: r.payableMinor.toString(),
+      createdAt: r.createdAt,
+    }));
+  }
+
+  async view(
+    orderId: string,
+    customerId: string,
+    db: TransactionClient = this.prisma,
+  ): Promise<OrderView> {
+    const o = await db.order.findFirst({
+      where: { id: orderId, customerId },
+      include: orderInclude,
+    });
+    if (!o) throw orderNotFound();
+    const names = await this.merchants.storeNames([o.storeId], db);
+    const payment = o.payments[0];
+    return {
+      id: o.id,
+      storeId: o.storeId,
+      storeName: names.get(o.storeId) ?? '',
+      status: o.status,
+      customerStatus: customerStatusOf({ order: o.status }).customerStatus,
+      version: o.version,
+      paymentMethod: o.paymentMethod,
+      currency: o.currency,
+      items: o.items.map((i) => ({
+        productId: i.productId,
+        variantId: i.variantId,
+        productName: i.productName,
+        productNameAr: i.productNameAr,
+        variantName: i.variantName,
+        options: i.options.map((op) => ({
+          groupName: op.groupName,
+          name: op.name,
+          priceMinor: op.priceMinor.toString(),
+        })),
+        quantity: i.quantity,
+        unitPriceMinor: i.unitPriceMinor.toString(),
+        lineTotalMinor: i.lineTotalMinor.toString(),
+      })),
+      totals: {
+        itemsSubtotalMinor: o.itemsSubtotalMinor.toString(),
+        discountMinor: (o.merchantDiscountMinor + o.platformDiscountMinor).toString(),
+        deliveryFeeMinor: o.deliveryFeeMinor.toString(),
+        serviceFeeMinor: o.serviceFeeMinor.toString(),
+        taxMinor: o.taxMinor.toString(),
+        exactPayableMinor: o.exactPayableMinor.toString(),
+        cashRoundingMinor: o.cashRoundingMinor.toString(),
+        payableMinor: o.payableMinor.toString(),
+      },
+      address: {
+        label: o.addressLabel,
+        details: o.addressDetails,
+        courierNotes: o.courierNotes,
+        contactName: o.contactName,
+        contactPhone: o.contactPhone,
+        location: { lat: o.deliveryLat, lng: o.deliveryLng },
+      },
+      notes: o.notes,
+      missingItemsPolicy: o.missingItemsPolicy,
+      payment: payment
+        ? {
+            method: payment.method,
+            status: payment.status,
+            expectedMinor: payment.expectedMinor.toString(),
+          }
+        : null,
+      placedAt: o.placedAt,
+      acceptanceDeadline: o.acceptanceDeadline,
+      closedReason: o.closedReason,
+      createdAt: o.createdAt,
+    };
+  }
+
+  async history(orderId: string, customerId: string) {
+    const owned = await this.prisma.order.count({ where: { id: orderId, customerId } });
+    if (owned !== 1) throw orderNotFound();
+    const rows = await this.prisma.orderStatusHistory.findMany({
+      where: { orderId },
+      orderBy: { createdAt: 'asc' },
+    });
+    return rows.map((h) => ({
+      fromStatus: h.fromStatus,
+      toStatus: h.toStatus,
+      actorType: h.actorType,
+      reasonCode: h.reasonCode,
+      createdAt: h.createdAt,
+    }));
+  }
+}
+
+export const orderNotFound = () =>
+  new DomainError('NOT_FOUND', 'ORDER_NOT_FOUND', 'This order does not exist.');

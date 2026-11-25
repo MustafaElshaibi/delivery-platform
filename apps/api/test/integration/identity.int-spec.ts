@@ -25,7 +25,8 @@ async function clearIdentityData(prisma: PrismaService): Promise<void> {
   await prisma.refreshToken.deleteMany();
   await prisma.userSession.deleteMany();
   await prisma.userRoleGrant.deleteMany();
-  await prisma.user.deleteMany();
+  // Orders keep their customer forever (never cascade-deleted, D-005), so those accounts stay.
+  await prisma.$executeRaw`DELETE FROM users WHERE id NOT IN (SELECT customer_id FROM orders)`;
 }
 
 /** Rate-limit counters live in Redis and outlive a run; tests must not inherit blocks. */

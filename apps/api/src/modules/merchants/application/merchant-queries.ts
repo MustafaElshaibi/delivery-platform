@@ -61,4 +61,16 @@ export class MerchantQueries {
     });
     return m?.marketId ?? null;
   }
+
+  /** Branch names for lists (orders, receipts). */
+  async storeNames(
+    storeIds: readonly string[],
+    db: TransactionClient = this.prisma,
+  ): Promise<Map<string, string>> {
+    const rows = await db.store.findMany({
+      where: { id: { in: [...new Set(storeIds)] } },
+      select: { id: true, name: true },
+    });
+    return new Map(rows.map((r) => [r.id, r.name]));
+  }
 }

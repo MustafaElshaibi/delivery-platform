@@ -33,10 +33,11 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     'refresh_tokens',
     'user_sessions',
     'user_roles',
-    'users',
   ]) {
     await client.query(`DELETE FROM ${table}`);
   }
+  // Orders keep their customer forever (never cascade-deleted), so those accounts stay.
+  await client.query('DELETE FROM users WHERE id NOT IN (SELECT customer_id FROM orders)');
 
   const apiDist = resolve(import.meta.dirname, '../../../api/dist');
   execFileSync(
