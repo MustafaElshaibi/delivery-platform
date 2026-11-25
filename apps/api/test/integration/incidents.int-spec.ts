@@ -147,6 +147,11 @@ describe('Failed deliveries and incidents (real API + PostgreSQL)', () => {
       where: { deliveryId: t.deliveryId },
     });
     expect(assignment.status).toBe('ACTIVE'); // the goods are still with the courier
+    const suspend = await http()
+      .post(`/api/v1/admin/couriers/${t.courier.userId}/suspend`)
+      .set(ops)
+      .send({ reason: 'Customer complaint' });
+    expect([suspend.status, suspend.body.error.code]).toEqual([409, 'COURIER_HAS_ACTIVE_DELIVERY']);
 
     // A new order nearby is not offered to a courier holding goods of an open incident.
     const next = await orders.placeOrder(t.shop, t.productId);

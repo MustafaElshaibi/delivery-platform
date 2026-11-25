@@ -161,7 +161,7 @@ export class CourierDeliveryService {
         body: await this.actInTx(tx, courierId, deliveryId, action, body),
       }),
     );
-    if (action === 'release') await this.dispatch.offerNext(deliveryId);
+    if (action === 'release') await this.dispatch.offerNextSafely(deliveryId);
     return result.body;
   }
 

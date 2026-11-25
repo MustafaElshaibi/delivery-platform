@@ -6,10 +6,12 @@
 > - **Radius:** the search widens from 3 km to 5 km only when nobody eligible is found at the smaller radius; the "configured maximum" is unset until approved.
 > - **Dispatch time:** no courier-arrival estimate is approved, so searching starts at acceptance.
 > - **Cash exposure:** computed under the courier lock (collected cash counts until remittance exists in Phase 8); nothing is blocked until a limit is configured.
-> - **Escalation** is recorded once and the search continues; manual assignment is T-DELIVERY-008.
+> - **Escalation** is recorded once and the search continues; Operations can assign manually (`/admin/deliveries/:id/assign`, same eligibility checks).
+> - **Re-offers:** when nobody fresh is eligible, couriers whose earlier offer for the delivery merely expired are asked again; couriers who declined or released it are not.
+> - **Withdrawal:** going offline or being suspended withdraws the courier's pending offer at once (status WITHDRAWN) and the next courier is asked.
 > - **Unreachable customer:** the 10-minute wait is measured from the delivery's EN_ROUTE transition on the server clock.
 > - **Custody:** after a failure the courier keeps the assignment (and gets no new offers) until support resolves the incident; the cash stays EXPECTED until then.
-> - **Not yet:** merchant couriers and the store leg (T-DELIVERY-011; such deliveries stay PENDING and are never given to platform couriers), courier payout snapshot (T-DELIVERY-010), PIN (T-DELIVERY-009), post-pickup reassignment with custody transfer and the DELIVERED_LATER_BY_SUPPORT resolution (T-DELIVERY-007).
+> - **Not yet:** merchant couriers and the store leg (T-DELIVERY-011; until then branches in those modes refuse quotes with `DELIVERY_UNAVAILABLE`, so no order is taken that nobody can deliver), courier payout snapshot (T-DELIVERY-010), PIN (T-DELIVERY-009), post-pickup reassignment with custody transfer and the DELIVERED_LATER_BY_SUPPORT resolution (T-DELIVERY-007).
 > - The "one ACCEPTED offer per delivery" index listed below was dropped: after a release, a later courier legitimately accepts a new offer. Exclusivity is guaranteed by the conditional assignment and one ACTIVE assignment per delivery.
 > State names (identical in schema, domain, API, SQL, tests): `PENDING, SEARCHING, ASSIGNED, AT_STORE, PICKED_UP, EN_ROUTE, DELIVERED, FAILED, RETURNED, CANCELLED`. The state machine and its coupling to orders, payments and inventory are in [`order-lifecycle.md`](order-lifecycle.md#2-delivery-owner-delivery).
 

@@ -5,6 +5,8 @@ import type { AppEnv } from '../../src/config/env.js';
 import { DispatchService } from '../../src/modules/delivery/application/dispatch.service.js';
 import { FulfilmentRegistry } from '../../src/modules/delivery/delivery.public.js';
 import { PaymentsService } from '../../src/modules/payments/payments.public.js';
+import { PinoLogger } from 'nestjs-pino';
+import { AuditLogService } from '../../src/platform/audit/audit-log.service.js';
 import { PrismaService } from '../../src/platform/database/prisma.service.js';
 import { OutboxWriter } from '../../src/platform/messaging/outbox.writer.js';
 import { RedisService } from '../../src/platform/redis/redis.service.js';
@@ -123,9 +125,10 @@ describe('Dispatch (real API + PostgreSQL)', () => {
     const late = await acceptOffer(farther.auth, second.id);
     expect([late.status, late.body.error.code]).toEqual([409, 'OFFER_NOT_AVAILABLE']);
     expect(await dispatch.expireOffer(second.id)).toBe(true);
-    expect(await offerOf(deliveryId)).toBeNull();
+    // Nobody fresh is left: the courier whose offer only expired is asked again (the decliner is not).
+    expect((await offerOf(deliveryId))?.courierId).toBe(farther.userId);
     const d = await prisma.delivery.findUniqueOrThrow({ where: { id: deliveryId } });
-    expect([d.status, d.offersMade]).toEqual(['SEARCHING', 2]);
+    expect([d.status, d.offersMade]).toEqual(['SEARCHING', 3]);
   });
 
   it('widens 3 km → 5 km only when nobody is closer, and escalates after 5 minutes', async () => {
@@ -217,18 +220,11 @@ describe('Dispatch (real API + PostgreSQL)', () => {
     const { deliveryId } = await searchingDelivery();
     await dispatch.startDue(deliveryId);
     const offer = (await offerOf(deliveryId))!;
-    await http()
-      .put('/api/v1/courier/me/availability')
-      .set(courier.auth)
-      .send({ available: false })
-      .expect(200);
+    // Going offline normally withdraws the offer; simulate the race where it has not happened yet.
+    await prisma.$executeRaw`UPDATE courier_profiles SET availability = 'OFFLINE' WHERE user_id = ${courier.userId}::uuid`;
     const offline = await acceptOffer(courier.auth, offer.id);
     expect([offline.status, offline.body.error.code]).toEqual([403, 'COURIER_NOT_ELIGIBLE']);
-    await http()
-      .put('/api/v1/courier/me/availability')
-      .set(courier.auth)
-      .send({ available: true })
-      .expect(200);
+    await prisma.$executeRaw`UPDATE courier_profiles SET availability = 'AVAILABLE' WHERE user_id = ${courier.userId}::uuid`;
 
     const limited = new DispatchService(
       prisma,
@@ -236,6 +232,8 @@ describe('Dispatch (real API + PostgreSQL)', () => {
       app.get(PaymentsService),
       app.get(FulfilmentRegistry),
       { ...app.get<AppEnv>(APP_ENV), COURIER_CASH_EXPOSURE_LIMIT_MINOR: 100000n },
+      app.get(AuditLogService),
+      await app.resolve(PinoLogger),
     );
     await expect(limited.accept(courier.userId, offer.id)).rejects.toMatchObject({
       code: 'CASH_EXPOSURE_LIMIT',
@@ -247,17 +245,31 @@ describe('Dispatch (real API + PostgreSQL)', () => {
     );
   });
 
-  it('merchant-courier modes are created but not dispatched to platform couriers (D-014)', async () => {
+  it('merchant-courier branches refuse quotes until merchant couriers exist (D-014)', async () => {
     await http()
       .patch(`/api/v1/admin/stores/${shop.storeId}/admin-settings`)
       .set(ops)
       .send({ deliveryMode: 'STORE_ONLY' })
       .expect(200);
     try {
-      const { deliveryId } = await searchingDelivery();
-      const d = await prisma.delivery.findUniqueOrThrow({ where: { id: deliveryId } });
-      expect([d.mode, d.status]).toEqual(['STORE_ONLY', 'PENDING']);
-      expect(await dispatch.startDue(deliveryId)).toBe(false);
+      const c = await world.customer();
+      await http()
+        .post('/api/v1/cart/items')
+        .set(c.auth)
+        .send({ storeId: shop.storeId, productId, quantity: 1 })
+        .expect(201);
+      const addressId = (
+        await http()
+          .post('/api/v1/me/addresses')
+          .set(c.auth)
+          .send({ label: 'Home', details: 'Crater, near the old market', location: CRATER })
+          .expect(201)
+      ).body.data.id as string;
+      const quote = await http()
+        .post('/api/v1/checkout/quote')
+        .set(c.auth)
+        .send({ addressId, paymentMethod: 'CASH' });
+      expect([quote.status, quote.body.error.code]).toEqual([422, 'DELIVERY_UNAVAILABLE']);
     } finally {
       await http()
         .patch(`/api/v1/admin/stores/${shop.storeId}/admin-settings`)
@@ -265,5 +277,133 @@ describe('Dispatch (real API + PostgreSQL)', () => {
         .send({ deliveryMode: 'PLATFORM_ONLY' })
         .expect(200);
     }
+  });
+
+  it('two deliveries competing for one courier: exactly one offer, no failure', async () => {
+    const local = await orders.pricedShop(ops);
+    const where = { shop: local.shop, productId: local.productId };
+    const a = await searchingDelivery(where);
+    const b = await searchingDelivery(where);
+    await dispatch.startDue(a.deliveryId); // nobody online yet: SEARCHING without an offer
+    await dispatch.startDue(b.deliveryId);
+    const courier = await world.courier(ops, local.geo.cityId, {
+      online: true,
+      location: north(300),
+    });
+    const results = await Promise.all([
+      dispatch.offerNext(a.deliveryId),
+      dispatch.offerNext(b.deliveryId),
+    ]);
+    expect(results.filter((r) => r !== null)).toHaveLength(1);
+    expect(
+      await prisma.deliveryOffer.count({ where: { courierId: courier.userId, status: 'PENDING' } }),
+    ).toBe(1);
+    const sweep = await dispatch.sweep();
+    expect(sweep.failed).toBe(0);
+  });
+
+  it('an expired offer is retried when nobody else is left; Operations assigns escalated deliveries', async () => {
+    const local = await orders.pricedShop(ops);
+    const where = { shop: local.shop, productId: local.productId };
+    const quiet = await world.courier(ops, local.geo.cityId, {
+      online: true,
+      location: north(200),
+    });
+    const busy = await world.courier(ops, local.geo.cityId, { online: true, location: north(400) });
+    const t = await searchingDelivery(where);
+    await dispatch.startDue(t.deliveryId);
+    const first = (await offerOf(t.deliveryId))!;
+    expect(first.courierId).toBe(quiet.userId);
+    await prisma.$executeRaw`UPDATE delivery_offers SET expires_at = now() - interval '1 second' WHERE id = ${first.id}::uuid`;
+    await dispatch.expireOffer(first.id); // → busy
+    const second = (await offerOf(t.deliveryId))!;
+    expect(second.courierId).toBe(busy.userId);
+    await http().post(`/api/v1/courier/offers/${second.id}/decline`).set(busy.auth).expect(200);
+    // Nobody fresh is left: the courier whose offer only expired is asked again; the decliner is not.
+    const third = (await offerOf(t.deliveryId))!;
+    expect(third.courierId).toBe(quiet.userId);
+    await http().post(`/api/v1/courier/offers/${third.id}/decline`).set(quiet.auth).expect(200);
+    expect(await offerOf(t.deliveryId)).toBeNull();
+
+    await prisma.$executeRaw`UPDATE deliveries SET searching_since = now() - interval '6 minutes' WHERE id = ${t.deliveryId}::uuid`;
+    await dispatch.offerNext(t.deliveryId);
+    const escalated = await http().get('/api/v1/admin/deliveries/escalated').set(ops).expect(200);
+    expect(
+      escalated.body.data.some((x: { deliveryId: string }) => x.deliveryId === t.deliveryId),
+    ).toBe(true);
+
+    const assign = (courierId: string, auth: Auth = ops) =>
+      http()
+        .post(`/api/v1/admin/deliveries/${t.deliveryId}/assign`)
+        .set(auth)
+        .send({ courierId, reason: 'No courier accepted' });
+    await assign(busy.userId, busy.auth).expect(403);
+    const otherGeo = await world.geography(ops);
+    const elsewhere = await world.courier(ops, otherGeo.cityId, {
+      online: true,
+      location: north(100),
+    });
+    expect((await assign(elsewhere.userId)).body.error.code).toBe('COURIER_NOT_ELIGIBLE');
+    await http()
+      .put('/api/v1/courier/me/availability')
+      .set(busy.auth)
+      .send({ available: false })
+      .expect(200);
+    expect((await assign(busy.userId)).body.error.code).toBe('COURIER_NOT_ELIGIBLE');
+    await http()
+      .put('/api/v1/courier/me/availability')
+      .set(busy.auth)
+      .send({ available: true })
+      .expect(200);
+    await assign(busy.userId).expect(200);
+    const d = await prisma.delivery.findUniqueOrThrow({ where: { id: t.deliveryId } });
+    expect([d.status, d.courierId]).toEqual(['ASSIGNED', busy.userId]);
+    expect(
+      await prisma.auditLog.count({
+        where: { action: 'delivery.assigned_manually', resourceId: t.deliveryId },
+      }),
+    ).toBe(1);
+    expect((await assign(quiet.userId)).body.error.code).toBe('DELIVERY_ALREADY_ASSIGNED');
+
+    // The manually assigned courier completes the delivery.
+    const step = (action: string, body: object = {}) =>
+      http()
+        .post(`/api/v1/courier/deliveries/${t.deliveryId}/${action}`)
+        .set(busy.auth)
+        .set('Idempotency-Key', `k-${randomUUID()}`)
+        .send(body);
+    await orders.merchant(local.shop.owner, t.orderId, 'start-preparing').expect(200);
+    await orders.merchant(local.shop.owner, t.orderId, 'ready').expect(200);
+    await step('arrived').expect(200);
+    await step('picked-up').expect(200);
+    await step('departed').expect(200);
+    await step('delivered', { collectedMinor: '170000' }).expect(200);
+    const order = await http().get(`/api/v1/orders/${t.orderId}`).set(t.customer.auth).expect(200);
+    expect(order.body.data.status).toBe('COMPLETED');
+  });
+
+  it('going offline withdraws the pending offer at once and the next courier is asked', async () => {
+    const local = await orders.pricedShop(ops);
+    const first = await world.courier(ops, local.geo.cityId, {
+      online: true,
+      location: north(200),
+    });
+    const second = await world.courier(ops, local.geo.cityId, {
+      online: true,
+      location: north(600),
+    });
+    const t = await searchingDelivery({ shop: local.shop, productId: local.productId });
+    await dispatch.startDue(t.deliveryId);
+    const offer = (await offerOf(t.deliveryId))!;
+    expect(offer.courierId).toBe(first.userId);
+    await http()
+      .put('/api/v1/courier/me/availability')
+      .set(first.auth)
+      .send({ available: false })
+      .expect(200);
+    expect((await prisma.deliveryOffer.findUniqueOrThrow({ where: { id: offer.id } })).status).toBe(
+      'WITHDRAWN',
+    );
+    expect((await offerOf(t.deliveryId))?.courierId).toBe(second.userId);
   });
 });

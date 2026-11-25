@@ -143,7 +143,7 @@ export class CourierDeliveriesController {
 
   @Get('current')
   @ApiOperation({ summary: 'My active delivery with the handover details, or null' })
-  @ApiEnvelopedResponse(CurrentDeliveryDto)
+  @ApiEnvelopedResponse(CurrentDeliveryDto, { nullable: true })
   current(@CurrentPrincipal() p: Principal) {
     return this.deliveries.current(p.userId);
   }

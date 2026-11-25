@@ -162,7 +162,7 @@ Scopes: `STORE > MERCHANT > SERVICE_AREA > CITY > MARKET` (most specific wins; w
 
 ### Cart, checkout and orders (customer) — cart and quote **[Implemented]** (T-CART-001, T-PRICING-002)
 
-Cart and quote routes need `orders.own` (customer accounts). Quote errors (422 unless noted): `CART_EMPTY`, `PAYMENT_METHOD_UNAVAILABLE` (only CASH until D-018a), `STORE_UNAVAILABLE`, `STORE_CLOSED`, `STORE_BUSY`, `OUTSIDE_SERVICE_AREA`, `ITEM_UNAVAILABLE`, `INVALID_SELECTION`, `INSUFFICIENT_STOCK`, `MINIMUM_ORDER_NOT_MET`, `PRICING_NOT_CONFIGURED`; 404 `ADDRESS_NOT_FOUND`. The quote returns every component as minor-unit strings, including the signed `cashRoundingMinor`; commission is never shown to customers.
+Cart and quote routes need `orders.own` (customer accounts). Quote errors (422 unless noted): `CART_EMPTY`, `PAYMENT_METHOD_UNAVAILABLE` (only CASH until D-018a), `DELIVERY_UNAVAILABLE` (the branch uses merchant couriers, not built yet: T-DELIVERY-011), `STORE_UNAVAILABLE`, `STORE_CLOSED`, `STORE_BUSY`, `OUTSIDE_SERVICE_AREA`, `ITEM_UNAVAILABLE`, `INVALID_SELECTION`, `INSUFFICIENT_STOCK`, `MINIMUM_ORDER_NOT_MET`, `PRICING_NOT_CONFIGURED`; 404 `ADDRESS_NOT_FOUND`. The quote returns every component as minor-unit strings, including the signed `cashRoundingMinor`; commission is never shown to customers.
 
 
 | Method | Path | Auth | Notes |
@@ -205,7 +205,7 @@ All merchant routes are scoped by membership: `?storeId=` is required wherever t
 | POST / GET | `/me/courier-application` | Any signed-in account with a verified phone: `{cityId, vehicleType}` → APPLIED. 403 `PHONE_NOT_VERIFIED`, 409 `COURIER_APPLICATION_EXISTS` |
 | GET | `/courier/me` | Profile, status, availability, latest position |
 | PUT | `/courier/me/availability` | `{available}`; 403 `COURIER_NOT_APPROVED` |
-| POST | `/courier/me/location` | `{lat, lng, recordedAt}` while online or delivering → `{accepted, flag}` (`STALE` / `IMPLAUSIBLE_SPEED` stored, not used); 409 `COURIER_NOT_ON_DUTY`, 400 `INVALID_LOCATION_TIME` |
+| POST | `/courier/me/location` | Per-courier rate limit (about 1 every 5 s) is **planned**. `{lat, lng, recordedAt}` while online or delivering → `{accepted, flag}` (`STALE` / `IMPLAUSIBLE_SPEED` stored, not used); 409 `COURIER_NOT_ON_DUTY`, 400 `INVALID_LOCATION_TIME` |
 | GET | `/courier/offers/current` | The pending offer or null: store, straight-line distances, cash to collect, `secondsLeft` (server clock). No customer data (D-023) |
 | POST | `/courier/offers/:offerId/accept` **(I)** | Atomic; 409 `OFFER_NOT_AVAILABLE` / `DELIVERY_ALREADY_ASSIGNED` / `COURIER_HAS_ACTIVE_DELIVERY`, 403 `COURIER_NOT_ELIGIBLE`, 422 `CASH_EXPOSURE_LIMIT` (only when a limit is configured) |
 | POST | `/courier/offers/:offerId/decline` | The next courier is offered |
@@ -220,6 +220,7 @@ All merchant routes are scoped by membership: `?storeId=` is required wherever t
 | GET | `/admin/couriers?status&cityId`, `/admin/couriers/:id` | `couriers.manage` | Operations, SUPER_ADMIN |
 | POST | `/admin/couriers/:id/approve` \| `reject` \| `suspend` \| `reinstate` | `couriers.manage` | `{reason}` (audited); approve grants COURIER, suspend/reject revoke it and end courier-app sessions; 409 `COURIER_STATE_CONFLICT`, `COURIER_HAS_ACTIVE_DELIVERY` |
 | GET | `/admin/deliveries/escalated` | `deliveries.manage` | Operations, Support |
+| POST | `/admin/deliveries/:deliveryId/assign` | `deliveries.manage` | `{courierId, reason}`: same eligibility as an acceptance (same market, approved, online, no active assignment, exposure); audited. 403 `COURIER_NOT_ELIGIBLE`, 409 `DELIVERY_ALREADY_ASSIGNED`, `COURIER_HAS_ACTIVE_DELIVERY` |
 | GET | `/admin/delivery-incidents?status` | `deliveries.manage` | |
 | POST | `/admin/delivery-incidents/:id/resolve` | `deliveries.manage` | `{resolution: RETURNED_TO_STORE\|DISPOSED\|LOST, responsibleParty, note}`; 409 `RETURN_NOT_CONFIRMED`, `INCIDENT_ALREADY_RESOLVED` |
 | POST | `/merchant/orders/:orderId/confirm-return` | `orders.handle` in the branch | The goods of a failed delivery are back in the store |

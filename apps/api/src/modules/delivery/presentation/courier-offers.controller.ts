@@ -47,7 +47,7 @@ export class CourierOffersController {
 
   @Get('current')
   @ApiOperation({ summary: 'My pending offer, or null (no customer details before acceptance)' })
-  @ApiEnvelopedResponse(OfferDto)
+  @ApiEnvelopedResponse(OfferDto, { nullable: true })
   current(@CurrentPrincipal() p: Principal) {
     return this.work.currentOffer(p.userId);
   }

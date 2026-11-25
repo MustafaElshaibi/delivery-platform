@@ -123,6 +123,15 @@ export class QuoteService {
     ) {
       throw rule('STORE_UNAVAILABLE', 'This store is not taking orders.');
     }
+    if (store.deliveryMode !== 'PLATFORM_ONLY') {
+      // Merchant couriers (D-014) are not built yet (T-DELIVERY-011): refuse rather than take an
+      // order nobody can deliver. Never switch to platform couriers silently (payments §4.4).
+      throw rule(
+        'DELIVERY_UNAVAILABLE',
+        'This store cannot take delivery orders right now.',
+        store.deliveryMode,
+      );
+    }
     const view = await this.stores.view(request.storeId, db, at);
     if (!view.openNow.open) {
       throw view.openNow.reason === 'BUSY'

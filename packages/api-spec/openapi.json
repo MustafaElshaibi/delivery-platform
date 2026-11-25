@@ -11306,7 +11306,13 @@
                       ]
                     },
                     "data": {
-                      "$ref": "#/components/schemas/OfferDto"
+                      "type": "object",
+                      "nullable": true,
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/OfferDto"
+                        }
+                      ]
                     },
                     "meta": {
                       "$ref": "#/components/schemas/ResponseMetaDto"
@@ -11636,7 +11642,13 @@
                       ]
                     },
                     "data": {
-                      "$ref": "#/components/schemas/CurrentDeliveryDto"
+                      "type": "object",
+                      "nullable": true,
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/CurrentDeliveryDto"
+                        }
+                      ]
                     },
                     "meta": {
                       "$ref": "#/components/schemas/ResponseMetaDto"
@@ -12484,6 +12496,116 @@
         "summary": "Give the delivery back before pickup (it is offered to others)",
         "tags": [
           "couriers"
+        ]
+      }
+    },
+    "/api/v1/admin/deliveries/{deliveryId}/assign": {
+      "post": {
+        "operationId": "AdminDeliveries_assign",
+        "parameters": [
+          {
+            "name": "deliveryId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManualAssignDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AssignedDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Assign a searching delivery to a chosen courier (T-DELIVERY-008): same eligibility checks as an acceptance; audited",
+        "tags": [
+          "admin"
         ]
       }
     },
@@ -17722,6 +17844,36 @@
             "example": "Vehicle problem"
           }
         }
+      },
+      "AssignedDto": {
+        "type": "object",
+        "properties": {
+          "deliveryId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "deliveryId"
+        ]
+      },
+      "ManualAssignDto": {
+        "type": "object",
+        "properties": {
+          "courierId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "An online, approved courier of the same market"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Recorded in the audit log"
+          }
+        },
+        "required": [
+          "courierId",
+          "reason"
+        ]
       },
       "EscalatedDeliveryDto": {
         "type": "object",

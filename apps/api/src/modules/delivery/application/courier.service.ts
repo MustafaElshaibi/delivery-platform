@@ -14,6 +14,7 @@ import {
 } from '../../identity/identity.public.js';
 import { clampRecordedAt, classifyFix } from '../domain/location-rules.js';
 import { DeliveryService } from './delivery.service.js';
+import { DispatchService } from './dispatch.service.js';
 
 export type CourierStatusValue = 'APPLIED' | 'APPROVED' | 'REJECTED' | 'SUSPENDED';
 export type VehicleTypeValue = 'MOTORCYCLE' | 'CAR' | 'BICYCLE' | 'ON_FOOT';
@@ -63,6 +64,7 @@ export class CourierService {
     private readonly accounts: AccountQueries,
     private readonly roles: CourierAccountCommands,
     private readonly deliveries: DeliveryService,
+    private readonly dispatch: DispatchService,
   ) {}
 
   /** A phone-verified account applies (or re-applies after a rejection) for a city. */
@@ -186,6 +188,10 @@ export class CourierService {
         tx,
       );
     });
+    // A courier who stops working never keeps an offer waiting for its TTL.
+    if (decision !== 'approve' && decision !== 'reinstate') {
+      await this.dispatch.withdrawOffersOf(courierId);
+    }
     return this.view(courierId);
   }
 
@@ -209,6 +215,7 @@ export class CourierService {
           : { availability: 'OFFLINE', availableSince: null, version: { increment: 1 } },
       });
     });
+    if (!available) await this.dispatch.withdrawOffersOf(courierId);
     return this.view(courierId);
   }
 

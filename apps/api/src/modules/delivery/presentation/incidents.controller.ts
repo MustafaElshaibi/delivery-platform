@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { ApiOperation, ApiProperty, ApiQuery, ApiTags } from '@nestjs/swagger';
-import { IsIn, IsString, Length } from 'class-validator';
+import { IsIn, IsString, IsUUID, Length } from 'class-validator';
 import { ApiEnvelopedResponse, ApiErrorResponses } from '../../../platform/http/openapi.js';
 import {
   CurrentPrincipal,
@@ -10,6 +10,7 @@ import {
   type RequestContext,
   RequirePermissions,
 } from '../../identity/identity.public.js';
+import { DispatchService } from '../application/dispatch.service.js';
 import { IncidentService } from '../application/incident.service.js';
 
 const RESOLUTIONS = ['RETURNED_TO_STORE', 'DISPOSED', 'LOST'] as const;
@@ -24,6 +25,20 @@ export class ResolveIncidentDto {
   @IsString()
   @Length(3, 1000)
   note!: string;
+}
+
+export class ManualAssignDto {
+  @ApiProperty({ format: 'uuid', description: 'An online, approved courier of the same market' })
+  @IsUUID()
+  courierId!: string;
+  @ApiProperty({ description: 'Recorded in the audit log' })
+  @IsString()
+  @Length(3, 300)
+  reason!: string;
+}
+
+export class AssignedDto {
+  @ApiProperty({ format: 'uuid' }) deliveryId!: string;
 }
 
 export class IncidentDto {
@@ -62,7 +77,29 @@ export class EscalatedDeliveryDto {
 @Controller('admin')
 @RequirePermissions(Permission.DELIVERIES_MANAGE)
 export class AdminDeliveriesController {
-  constructor(private readonly incidents: IncidentService) {}
+  constructor(
+    private readonly incidents: IncidentService,
+    private readonly dispatch: DispatchService,
+  ) {}
+
+  @Post('deliveries/:deliveryId/assign')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'Assign a searching delivery to a chosen courier (T-DELIVERY-008): same eligibility checks as an acceptance; audited',
+  })
+  @ApiEnvelopedResponse(AssignedDto)
+  assign(
+    @CurrentPrincipal() principal: Principal,
+    @Param('deliveryId', new ParseUUIDPipe()) deliveryId: string,
+    @Body() body: ManualAssignDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.dispatch.assignManually(deliveryId, body.courierId, body.reason, {
+      userId: principal.userId,
+      requestId: ctx.requestId ?? null,
+    });
+  }
 
   @Get('deliveries/escalated')
   @ApiOperation({ summary: 'Deliveries still waiting for a courier after escalation (D-008)' })

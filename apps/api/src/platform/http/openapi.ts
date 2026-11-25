@@ -52,11 +52,13 @@ export class ErrorEnvelopeDto {
  */
 export function ApiEnvelopedResponse<T extends Type<unknown>>(
   model: T,
-  options: { status?: number; description?: string; isArray?: boolean } = {},
+  options: { status?: number; description?: string; isArray?: boolean; nullable?: boolean } = {},
 ) {
   const data = options.isArray
     ? { type: 'array', items: { $ref: getSchemaPath(model) } }
-    : { $ref: getSchemaPath(model) };
+    : options.nullable
+      ? { type: 'object', nullable: true, allOf: [{ $ref: getSchemaPath(model) }] }
+      : { $ref: getSchemaPath(model) };
   return applyDecorators(
     ApiExtraModels(model, ResponseMetaDto),
     ApiResponse({

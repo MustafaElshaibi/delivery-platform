@@ -6,7 +6,7 @@ import {
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
 import { OutboxWriter } from '../../../platform/messaging/outbox.writer.js';
-import { ACTIVE_STATUSES, type DeliveryStatus, dispatchAt } from '../domain/delivery-state.js';
+import { type DeliveryStatus, dispatchAt } from '../domain/delivery-state.js';
 
 export interface NewDeliveryInput {
   orderId: string;
@@ -90,13 +90,15 @@ export class DeliveryService {
     return new Map(rows.map((r) => [r.orderId, r.status]));
   }
 
+  /**
+   * Whether the courier holds a delivery: an active one, or the goods of a failed one awaiting
+   * resolution (D-009 custody). Both keep the assignment ACTIVE.
+   */
   async hasActiveDelivery(
     courierId: string,
     db: TransactionClient = this.prisma,
   ): Promise<boolean> {
-    const n = await db.delivery.count({
-      where: { courierId, status: { in: [...ACTIVE_STATUSES] } },
-    });
+    const n = await db.deliveryAssignment.count({ where: { courierId, status: 'ACTIVE' } });
     return n > 0;
   }
 }
