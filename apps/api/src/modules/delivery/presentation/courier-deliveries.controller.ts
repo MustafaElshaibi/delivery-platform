@@ -15,7 +15,17 @@ import {
   ApiPropertyOptional,
   ApiTags,
 } from '@nestjs/swagger';
-import { IsBoolean, IsIn, IsOptional, IsString, Length, Matches } from 'class-validator';
+import {
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  Length,
+  Matches,
+  Max,
+  Min,
+} from 'class-validator';
 import { ApiEnvelopedResponse, ApiErrorResponses } from '../../../platform/http/openapi.js';
 import {
   CurrentPrincipal,
@@ -26,6 +36,7 @@ import {
 import {
   type CourierAction,
   CourierDeliveryService,
+  INCIDENT_CAUSES,
 } from '../application/courier-delivery.service.js';
 import { DELIVERY_STATUSES, type DeliveryStatus } from '../domain/delivery-state.js';
 
@@ -62,6 +73,20 @@ export class ReleaseDto extends DeliveryActionDto {
   @IsString()
   @Length(3, 200)
   reason?: string;
+}
+
+export class FailedDto extends DeliveryActionDto {
+  @ApiProperty({ enum: INCIDENT_CAUSES }) @IsIn(INCIDENT_CAUSES) cause!: string;
+  @ApiPropertyOptional({
+    example: 2,
+    description: 'Documented attempts to reach the customer (CUSTOMER_UNREACHABLE needs 2)',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(50)
+  contactAttempts?: number;
+  @ApiPropertyOptional() @IsOptional() @IsString() @Length(3, 1000) note?: string;
 }
 
 class PointDto {
@@ -180,6 +205,23 @@ export class CourierDeliveriesController {
     @Headers('idempotency-key') key: string | undefined,
   ) {
     return this.run(p, id, 'delivered', body, key);
+  }
+
+  @Post(':deliveryId/failed')
+  @HttpCode(200)
+  @ApiHeader(IDEMPOTENCY)
+  @ApiOperation({
+    summary:
+      'Report a failed delivery after pickup (D-009): an incident opens; you keep the goods until support resolves it',
+  })
+  @ApiEnvelopedResponse(DeliveryActionResultDto)
+  failed(
+    @CurrentPrincipal() p: Principal,
+    @Param('deliveryId', new ParseUUIDPipe()) id: string,
+    @Body() body: FailedDto,
+    @Headers('idempotency-key') key: string | undefined,
+  ) {
+    return this.run(p, id, 'failed', body, key);
   }
 
   @Post(':deliveryId/release')

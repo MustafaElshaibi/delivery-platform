@@ -1,4 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
+import { APP_ENV } from '../../../config/config.module.js';
+import type { AppEnv } from '../../../config/env.js';
 import { DomainError } from '../../../common/errors/domain-error.js';
 import {
   PrismaService,
@@ -19,7 +21,21 @@ import {
 import { DispatchService } from './dispatch.service.js';
 import { FulfilmentRegistry } from './fulfilment-port.js';
 
-export type CourierAction = 'arrived' | 'picked-up' | 'departed' | 'delivered' | 'release';
+export type CourierAction =
+  'arrived' | 'picked-up' | 'departed' | 'delivered' | 'release' | 'failed';
+
+/** D-009 causes of a failed delivery after pickup. */
+export const INCIDENT_CAUSES = [
+  'CUSTOMER_UNREACHABLE',
+  'INCORRECT_ADDRESS',
+  'CUSTOMER_REFUSED',
+  'COURIER_PROBLEM',
+  'MERCHANT_ERROR',
+  'GOODS_DAMAGED_OR_MISSING',
+  'PLATFORM_FAILURE',
+  'SAFETY_INCIDENT',
+] as const;
+export type IncidentCause = (typeof INCIDENT_CAUSES)[number];
 
 export interface ActionBody {
   expectedStatus?: DeliveryStatus;
@@ -30,6 +46,10 @@ export interface ActionBody {
   disputed?: boolean;
   /** release: why the courier gives the delivery back before pickup. */
   reason?: string;
+  /** failed: D-009 cause, documented contact attempts and a note. */
+  cause?: IncidentCause;
+  contactAttempts?: number;
+  note?: string;
 }
 
 export interface ActionResult {
@@ -67,6 +87,7 @@ const TARGET: Record<CourierAction, DeliveryStatus> = {
   departed: 'EN_ROUTE',
   delivered: 'DELIVERED',
   release: 'SEARCHING',
+  failed: 'FAILED',
 };
 
 const notFound = () =>
@@ -90,6 +111,7 @@ export class CourierDeliveryService {
     private readonly payments: PaymentsService,
     private readonly dispatch: DispatchService,
     private readonly merchants: MerchantQueries,
+    @Inject(APP_ENV) private readonly env: AppEnv,
   ) {}
 
   async current(courierId: string): Promise<CurrentDeliveryView | null> {
@@ -196,6 +218,8 @@ export class CourierDeliveryService {
       );
     }
 
+    if (action === 'failed') await this.checkFailure(tx, deliveryId, d.status, body);
+
     let collectionOutcome: string | undefined;
     if (action === 'delivered') {
       const collected = parseMinor(body.collectedMinor, 'collectedMinor');
@@ -234,6 +258,19 @@ export class CourierDeliveryService {
          WHERE id = ${deliveryId}::uuid`;
     }
     if (action === 'picked-up') await this.inventory.commit(tx, ref.orderId);
+    if (action === 'failed') {
+      // The courier keeps custody (assignment stays ACTIVE) and the cash stays EXPECTED until
+      // support resolves the incident (D-009); stock is never put back automatically.
+      await tx.deliveryIncident.create({
+        data: {
+          deliveryId,
+          cause: body.cause!,
+          reportedBy: courierId,
+          contactAttempts: body.contactAttempts ?? 0,
+          note: body.note?.trim() || null,
+        },
+      });
+    }
     if (action === 'delivered') {
       await tx.deliveryAssignment.update({
         where: { id: mine.id },
@@ -248,7 +285,12 @@ export class CourierDeliveryService {
         toStatus: to,
         actorType: 'COURIER',
         actorId: courierId,
-        reasonCode: action === 'release' ? body.reason?.trim() || 'COURIER_RELEASED' : null,
+        reasonCode:
+          action === 'release'
+            ? body.reason?.trim() || 'COURIER_RELEASED'
+            : action === 'failed'
+              ? (body.cause ?? null)
+              : null,
       },
     });
     await this.outbox.append(tx, {
@@ -265,6 +307,51 @@ export class CourierDeliveryService {
       version,
       ...(collectionOutcome ? { collectionOutcome } : {}),
     };
+  }
+
+  /**
+   * D-009: a failure needs a cause; an unreachable customer needs the documented contact attempts
+   * and the waiting time since the courier set off (server clock). Safety incidents are exempt.
+   */
+  private async checkFailure(
+    tx: TransactionClient,
+    deliveryId: string,
+    status: DeliveryStatus,
+    body: ActionBody,
+  ): Promise<void> {
+    if (!body.cause || !(INCIDENT_CAUSES as readonly string[]).includes(body.cause)) {
+      throw new DomainError('INVALID_INPUT', 'VALIDATION_FAILED', 'Choose what went wrong.', [
+        { field: 'cause', issue: INCIDENT_CAUSES.join(', ') },
+      ]);
+    }
+    if (body.cause !== 'CUSTOMER_UNREACHABLE') return;
+    const attempts = body.contactAttempts ?? 0;
+    if (attempts < this.env.DELIVERY_UNREACHABLE_MIN_CONTACT_ATTEMPTS) {
+      throw new DomainError(
+        'RULE_VIOLATION',
+        'CONTACT_ATTEMPTS_REQUIRED',
+        'Try to reach the customer first.',
+        [
+          {
+            field: 'contactAttempts',
+            issue: `at least ${this.env.DELIVERY_UNREACHABLE_MIN_CONTACT_ATTEMPTS}`,
+          },
+        ],
+      );
+    }
+    const rows = await tx.$queryRaw<{ waited: number | null }[]>`
+      SELECT EXTRACT(EPOCH FROM now() - max(created_at)) / 60 AS waited
+        FROM delivery_status_history
+       WHERE delivery_id = ${deliveryId}::uuid AND to_status = 'EN_ROUTE'`;
+    const waited = status === 'EN_ROUTE' ? (rows[0]?.waited ?? 0) : 0;
+    if (waited < this.env.DELIVERY_UNREACHABLE_WAIT_MINUTES) {
+      throw new DomainError(
+        'RULE_VIOLATION',
+        'WAIT_REQUIRED',
+        `Wait at least ${this.env.DELIVERY_UNREACHABLE_WAIT_MINUTES} minutes for the customer.`,
+        [{ field: 'waitedMinutes', issue: String(Math.floor(waited)) }],
+      );
+    }
   }
 }
 

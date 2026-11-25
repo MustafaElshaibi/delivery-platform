@@ -1344,6 +1344,7 @@ model Delivery {
   assignments       DeliveryAssignment[]
   offers            DeliveryOffer[]
   history           DeliveryStatusHistory[]
+  incident          DeliveryIncident?
 
   @@index([status, dispatchAt])
   @@index([storeId, status])
@@ -1444,4 +1445,63 @@ model CashDiscrepancy {
 
   @@index([status, createdAt])
   @@map("cash_discrepancies")
+}
+
+// ── Delivery incidents (T-DELIVERY-007; D-009) ──────────────────────────────────
+
+enum IncidentCause {
+  CUSTOMER_UNREACHABLE
+  INCORRECT_ADDRESS
+  CUSTOMER_REFUSED
+  COURIER_PROBLEM
+  MERCHANT_ERROR
+  GOODS_DAMAGED_OR_MISSING
+  PLATFORM_FAILURE
+  SAFETY_INCIDENT
+}
+
+enum IncidentStatus {
+  OPEN
+  RESOLVED
+}
+
+/// D-009 resolutions. DELIVERED_LATER_BY_SUPPORT is approved but not offered yet (needs a later
+/// collection flow); see docs/delivery-lifecycle.md.
+enum IncidentResolution {
+  RETURNED_TO_STORE
+  DISPOSED
+  LOST
+}
+
+/// Never assigned to the platform automatically (D-009).
+enum ResponsibleParty {
+  CUSTOMER
+  COURIER
+  MERCHANT
+  PLATFORM
+  UNDETERMINED
+}
+
+/// Owner: delivery. A failed delivery after pickup: cause, custody, evidence and resolution.
+model DeliveryIncident {
+  id               String              @id @default(uuid(7)) @db.Uuid
+  deliveryId       String              @unique @map("delivery_id") @db.Uuid
+  delivery         Delivery            @relation(fields: [deliveryId], references: [id], onDelete: Restrict)
+  cause            IncidentCause
+  status           IncidentStatus      @default(OPEN)
+  reportedBy       String              @map("reported_by") @db.Uuid
+  contactAttempts  Int                 @default(0) @map("contact_attempts")
+  note             String?
+  /// The branch confirmed it received the goods back (required for RETURNED_TO_STORE).
+  storeConfirmedAt DateTime?           @map("store_confirmed_at") @db.Timestamptz(3)
+  storeConfirmedBy String?             @map("store_confirmed_by") @db.Uuid
+  resolution       IncidentResolution?
+  responsibleParty ResponsibleParty?   @map("responsible_party")
+  resolutionNote   String?             @map("resolution_note")
+  resolvedBy       String?             @map("resolved_by") @db.Uuid
+  resolvedAt       DateTime?           @map("resolved_at") @db.Timestamptz(3)
+  createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([status, createdAt])
+  @@map("delivery_incidents")
 }

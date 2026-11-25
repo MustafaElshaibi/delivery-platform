@@ -176,6 +176,9 @@ export class DispatchService {
                  ${radius}::float8)
            AND NOT EXISTS (SELECT 1 FROM deliveries x WHERE x.courier_id = cp.user_id
                             AND x.status IN ('ASSIGNED', 'AT_STORE', 'PICKED_UP', 'EN_ROUTE'))
+           -- Still holding goods of an unresolved failed delivery (D-009 custody).
+           AND NOT EXISTS (SELECT 1 FROM delivery_assignments a WHERE a.courier_id = cp.user_id
+                            AND a.status = 'ACTIVE')
            AND NOT EXISTS (SELECT 1 FROM delivery_offers o WHERE o.courier_id = cp.user_id
                             AND o.status = 'PENDING')
            AND NOT EXISTS (SELECT 1 FROM delivery_offers o WHERE o.courier_id = cp.user_id
@@ -218,6 +221,14 @@ export class DispatchService {
     if (!ORDER_OPEN_FOR_DELIVERY.includes(orderStatus)) throw offerNotAvailable();
     if (courier[0]?.status !== 'APPROVED' || courier[0].availability !== 'AVAILABLE') {
       throw new DomainError('FORBIDDEN', 'COURIER_NOT_ELIGIBLE', 'Go online to accept deliveries.');
+    }
+    const holding = await tx.deliveryAssignment.count({ where: { courierId, status: 'ACTIVE' } });
+    if (holding > 0) {
+      throw new DomainError(
+        'CONFLICT',
+        'COURIER_HAS_ACTIVE_DELIVERY',
+        'Finish (or hand back) your current delivery first.',
+      );
     }
     await this.assertExposure(tx, courierId, offer.deliveryId);
 

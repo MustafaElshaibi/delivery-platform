@@ -149,6 +149,9 @@ export const envSchema = z
       .regex(/^[0-9]{1,16}$/)
       .transform((v) => BigInt(v))
       .optional(),
+    /** D-009 approved defaults: an unreachable customer needs 2 contact attempts and a 10-minute wait. */
+    DELIVERY_UNREACHABLE_MIN_CONTACT_ATTEMPTS: z.coerce.number().int().min(0).max(20).default(2),
+    DELIVERY_UNREACHABLE_WAIT_MINUTES: z.coerce.number().int().min(0).max(120).default(10),
     CASH_ACTIVE_ORDERS_NEW: z.coerce.number().int().min(0).max(20).default(1),
     CASH_ACTIVE_ORDERS_ESTABLISHED: z.coerce.number().int().min(0).max(20).default(2),
     /** HMAC key for OTP codes (shared by API and worker). >= 32 chars. */

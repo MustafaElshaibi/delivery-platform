@@ -33,6 +33,8 @@ export const Permission = {
   COURIERS_MANAGE: 'couriers.manage',
   /** Courier work: availability, location, offers and own deliveries (approved couriers). */
   COURIER_WORK: 'courier.work',
+  /** Delivery oversight: escalations and failed-delivery incidents (D-009). Operations, Support. */
+  DELIVERIES_MANAGE: 'deliveries.manage',
 } as const;
 
 export type PermissionValue = (typeof Permission)[keyof typeof Permission];
@@ -64,9 +66,10 @@ const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
     Permission.GEO_MANAGE,
     Permission.MERCHANTS_MANAGE,
     Permission.COURIERS_MANAGE,
+    Permission.DELIVERIES_MANAGE,
   ],
   FINANCE: [Permission.USERS_READ, Permission.AUDIT_READ, Permission.PRICING_MANAGE],
-  SUPPORT: [Permission.USERS_READ],
+  SUPPORT: [Permission.USERS_READ, Permission.DELIVERIES_MANAGE],
   CUSTOMER: [Permission.ADDRESSES_OWN, Permission.ORDERS_OWN],
   COURIER: [Permission.COURIER_WORK],
   MERCHANT: [Permission.MERCHANT_PORTAL],
