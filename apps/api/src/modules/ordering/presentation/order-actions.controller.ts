@@ -71,10 +71,63 @@ export class MerchantOrderDto {
   @ApiProperty() currency!: string;
   @ApiProperty() payableMinor!: string;
   @ApiProperty({ enum: ['CASH', 'ONLINE'] }) paymentMethod!: string;
-  @ApiProperty() itemCount!: number;
+  @ApiProperty({ description: 'Units to prepare (sum of line quantities)' }) itemCount!: number;
   @ApiProperty({ type: Date, nullable: true }) placedAt!: Date | null;
   @ApiProperty({ type: Date, nullable: true }) acceptanceDeadline!: Date | null;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'Seconds left to accept by the server clock (PLACED only)',
+  })
+  secondsToAccept!: number | null;
   @ApiProperty({ type: String, nullable: true }) notes!: string | null;
+}
+
+class MerchantOrderOptionDto {
+  @ApiProperty() groupName!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty() priceMinor!: string;
+}
+
+class MerchantOrderItemDto {
+  @ApiProperty() productName!: string;
+  @ApiProperty({ type: String, nullable: true }) variantName!: string | null;
+  @ApiProperty({ type: [MerchantOrderOptionDto] }) options!: MerchantOrderOptionDto[];
+  @ApiProperty() quantity!: number;
+  @ApiProperty() unitPriceMinor!: string;
+  @ApiProperty() lineTotalMinor!: string;
+}
+
+class MerchantOrderTotalsDto {
+  @ApiProperty() itemsSubtotalMinor!: string;
+  @ApiProperty() deliveryFeeMinor!: string;
+  @ApiProperty() cashRoundingMinor!: string;
+  @ApiProperty() payableMinor!: string;
+}
+
+class MerchantOrderPaymentDto {
+  @ApiProperty({ enum: ['CASH', 'ONLINE'] }) method!: string;
+  @ApiProperty() status!: string;
+  @ApiProperty() expectedMinor!: string;
+}
+
+class MerchantOrderHistoryDto {
+  @ApiProperty({ enum: ORDER_STATUSES }) toStatus!: string;
+  @ApiProperty() actorType!: string;
+  @ApiProperty({ type: String, nullable: true }) reasonCode!: string | null;
+  @ApiProperty() createdAt!: Date;
+}
+
+export class MerchantOrderDetailDto extends MerchantOrderDto {
+  @ApiProperty({ format: 'uuid' }) storeId!: string;
+  @ApiProperty() deliveryMode!: string;
+  @ApiProperty({ type: String, nullable: true }) missingItemsPolicy!: string | null;
+  @ApiProperty({ type: [MerchantOrderItemDto] }) items!: MerchantOrderItemDto[];
+  @ApiProperty({ type: MerchantOrderTotalsDto }) totals!: MerchantOrderTotalsDto;
+  @ApiProperty({ type: MerchantOrderPaymentDto, nullable: true })
+  payment!: MerchantOrderPaymentDto | null;
+  @ApiProperty({ type: String, nullable: true }) closedReason!: string | null;
+  @ApiProperty({ type: [MerchantOrderHistoryDto] }) history!: MerchantOrderHistoryDto[];
 }
 
 /** Customer cancellation (D-007): free while AWAITING_PAYMENT or PLACED. */
@@ -123,6 +176,15 @@ export class MerchantOrdersController {
       ? (status as OrderStatus)
       : undefined;
     return this.actions.listForStore(p, storeId, filter);
+  }
+
+  @Get(':orderId')
+  @ApiOperation({
+    summary: 'One order of my branch: items, notes, totals, payment, history (no customer contact)',
+  })
+  @ApiEnvelopedResponse(MerchantOrderDetailDto)
+  detail(@CurrentPrincipal() p: Principal, @Param('orderId', new ParseUUIDPipe()) orderId: string) {
+    return this.actions.detailForMerchant(p, orderId);
   }
 
   @Post(':orderId/accept')

@@ -92,7 +92,9 @@ The server layer is a copy of admin-web's (sealed cookie, CSRF middleware, refre
 | Time | Hours and closures are in the branch's city time zone (`StoreDto.timezone`), not the browser's. `src/lib/zoned-time.ts` converts closure inputs to instants with Intl (DST-aware); labels name the zone. A closing time of 00:00 is sent as 24:00 (end of day). |
 | Invitation codes | Typed or read from the URL fragment (`#code=`), then removed from the address bar; never sent in a query string. |
 
-**Known gaps:** an existing account with no merchant membership cannot accept an invitation in the portal (T-AUTH-019); Arabic/RTL (T-WEB-012); product images (T-CATALOG-003); live order board (T-WEB-002, needs orders).
+**Order board (session 13, T-WEB-002):** the Orders tab shows New / Accepted / Preparing / Ready with a countdown computed from the server's `secondsToAccept` (a wrong device clock cannot mislead staff), one-click actions sending `expectedStatus` and a fresh Idempotency-Key per click, a detail panel with reject reasons, and "(n) New orders" in the tab title. It refreshes every 5 s until Socket.IO (T-RT-001) pushes changes.
+
+**Known gaps:** an existing account with no merchant membership cannot accept an invitation in the portal (T-AUTH-019); Arabic/RTL (T-WEB-012); product images (T-CATALOG-003); live push updates and an audible new-order alert (T-RT-001).
 
 **Tests:** `apps/merchant-web/tests/unit` (Vitest, 18: session cookie, money, branch time zone, hours) and `tests/e2e/merchant-portal.spec.ts` (Playwright, 2 journeys on the real API and test DB; seeding goes through the real admin API, never raw SQL). Run with `pnpm --filter @dp/merchant-web test:e2e`; not at the same time as the other database suites.
 

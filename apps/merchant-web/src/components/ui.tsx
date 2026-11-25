@@ -152,6 +152,12 @@ export function describeError(code: string, fallback: string): string {
       'The count cannot be below the quantity already reserved for open orders.',
     INSUFFICIENT_STOCK: 'There is not enough stock.',
     INVENTORY_MODE_LOCKED: 'Stock is reserved for open orders; try again once they finish.',
+    ORDER_NOT_FOUND: 'This order is not available to your account.',
+    ORDER_STATE_CONFLICT: 'This order changed in the meantime. The list has been refreshed.',
+    ACCEPTANCE_DEADLINE_PASSED: 'Too late: the time to accept this order has passed.',
+    ORDER_ACTION_NOT_ALLOWED: 'Your role cannot make this change to the order.',
+    REASON_REQUIRED: 'Choose a reason.',
+    IDEMPOTENCY_IN_PROGRESS: 'This action is still being processed. Wait a moment.',
   };
   return messages[code] ?? fallback;
 }

@@ -20,6 +20,7 @@ import { Route as AuthedStoresStoreIdRouteImport } from './routes/_authed/stores
 import { Route as AuthedTeamMerchantIdRouteImport } from './routes/_authed/team.$merchantId'
 import { Route as AuthedStoresStoreIdIndexRouteImport } from './routes/_authed/stores.$storeId.index'
 import { Route as AuthedStoresStoreIdCatalogRouteImport } from './routes/_authed/stores.$storeId.catalog'
+import { Route as AuthedStoresStoreIdOrdersRouteImport } from './routes/_authed/stores.$storeId.orders'
 import { Route as AuthedStoresStoreIdStockRouteImport } from './routes/_authed/stores.$storeId.stock'
 
 const AuthedRoute = AuthedRouteImport.update({
@@ -78,6 +79,12 @@ const AuthedStoresStoreIdCatalogRoute =
     path: '/catalog',
     getParentRoute: () => AuthedStoresStoreIdRoute,
   } as any)
+const AuthedStoresStoreIdOrdersRoute =
+  AuthedStoresStoreIdOrdersRouteImport.update({
+    id: '/orders',
+    path: '/orders',
+    getParentRoute: () => AuthedStoresStoreIdRoute,
+  } as any)
 const AuthedStoresStoreIdStockRoute =
   AuthedStoresStoreIdStockRouteImport.update({
     id: '/stock',
@@ -95,6 +102,7 @@ export interface FileRoutesByFullPath {
   '/stores/$storeId': typeof AuthedStoresStoreIdRouteWithChildren
   '/team/$merchantId': typeof AuthedTeamMerchantIdRoute
   '/stores/$storeId/catalog': typeof AuthedStoresStoreIdCatalogRoute
+  '/stores/$storeId/orders': typeof AuthedStoresStoreIdOrdersRoute
   '/stores/$storeId/stock': typeof AuthedStoresStoreIdStockRoute
   '/stores/$storeId/': typeof AuthedStoresStoreIdIndexRoute
 }
@@ -107,6 +115,7 @@ export interface FileRoutesByTo {
   '/': typeof AuthedIndexRoute
   '/team/$merchantId': typeof AuthedTeamMerchantIdRoute
   '/stores/$storeId/catalog': typeof AuthedStoresStoreIdCatalogRoute
+  '/stores/$storeId/orders': typeof AuthedStoresStoreIdOrdersRoute
   '/stores/$storeId/stock': typeof AuthedStoresStoreIdStockRoute
   '/stores/$storeId': typeof AuthedStoresStoreIdIndexRoute
 }
@@ -122,6 +131,7 @@ export interface FileRoutesById {
   '/_authed/stores/$storeId': typeof AuthedStoresStoreIdRouteWithChildren
   '/_authed/team/$merchantId': typeof AuthedTeamMerchantIdRoute
   '/_authed/stores/$storeId/catalog': typeof AuthedStoresStoreIdCatalogRoute
+  '/_authed/stores/$storeId/orders': typeof AuthedStoresStoreIdOrdersRoute
   '/_authed/stores/$storeId/stock': typeof AuthedStoresStoreIdStockRoute
   '/_authed/stores/$storeId/': typeof AuthedStoresStoreIdIndexRoute
 }
@@ -137,6 +147,7 @@ export interface FileRouteTypes {
     | '/stores/$storeId'
     | '/team/$merchantId'
     | '/stores/$storeId/catalog'
+    | '/stores/$storeId/orders'
     | '/stores/$storeId/stock'
     | '/stores/$storeId/'
   fileRoutesByTo: FileRoutesByTo
@@ -149,6 +160,7 @@ export interface FileRouteTypes {
     | '/'
     | '/team/$merchantId'
     | '/stores/$storeId/catalog'
+    | '/stores/$storeId/orders'
     | '/stores/$storeId/stock'
     | '/stores/$storeId'
   id:
@@ -163,6 +175,7 @@ export interface FileRouteTypes {
     | '/_authed/stores/$storeId'
     | '/_authed/team/$merchantId'
     | '/_authed/stores/$storeId/catalog'
+    | '/_authed/stores/$storeId/orders'
     | '/_authed/stores/$storeId/stock'
     | '/_authed/stores/$storeId/'
   fileRoutesById: FileRoutesById
@@ -255,6 +268,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedStoresStoreIdCatalogRouteImport
       parentRoute: typeof AuthedStoresStoreIdRoute
     }
+    '/_authed/stores/$storeId/orders': {
+      id: '/_authed/stores/$storeId/orders'
+      path: '/orders'
+      fullPath: '/stores/$storeId/orders'
+      preLoaderRoute: typeof AuthedStoresStoreIdOrdersRouteImport
+      parentRoute: typeof AuthedStoresStoreIdRoute
+    }
     '/_authed/stores/$storeId/stock': {
       id: '/_authed/stores/$storeId/stock'
       path: '/stock'
@@ -267,12 +287,14 @@ declare module '@tanstack/react-router' {
 
 interface AuthedStoresStoreIdRouteChildren {
   AuthedStoresStoreIdCatalogRoute: typeof AuthedStoresStoreIdCatalogRoute
+  AuthedStoresStoreIdOrdersRoute: typeof AuthedStoresStoreIdOrdersRoute
   AuthedStoresStoreIdStockRoute: typeof AuthedStoresStoreIdStockRoute
   AuthedStoresStoreIdIndexRoute: typeof AuthedStoresStoreIdIndexRoute
 }
 
 const AuthedStoresStoreIdRouteChildren: AuthedStoresStoreIdRouteChildren = {
   AuthedStoresStoreIdCatalogRoute: AuthedStoresStoreIdCatalogRoute,
+  AuthedStoresStoreIdOrdersRoute: AuthedStoresStoreIdOrdersRoute,
   AuthedStoresStoreIdStockRoute: AuthedStoresStoreIdStockRoute,
   AuthedStoresStoreIdIndexRoute: AuthedStoresStoreIdIndexRoute,
 }

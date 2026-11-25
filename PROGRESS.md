@@ -13,10 +13,10 @@ _Last updated: 2026-11-25, end of session 12. Latest handover: [`docs/sessions/2
 | 6 Dispatch & delivery | **Ledger engine done** (T-LEDGER-001): balanced, immutable, idempotent postings and reversals, enforced by PostgreSQL. No business postings yet: they need D-011 and D-012. |
 | **3 Merchants & catalog** | **Mostly done (session 10):** geography and markets, merchants and branches (hours, closures, busy mode, open-now), scoped memberships and invitations, catalog (variants, options, availability), tracked inventory with safe reservations; admin-web merchant onboarding. Merchant-web screens done (session 11). Public browse done (session 12). Remaining: product images (storage). |
 | **4 Cart, pricing, orders** | **Mostly done (session 12):** money rules (D-003a), versioned delivery-fee and commission rules, one-store cart, server-computed cash quotes, idempotent cash orders with immutable snapshots, reservations, cash obligation, history and outbox events; customer cancel; acceptance deadline (job + sweep); D-021 verified phone and active-order limit. Remaining: support cancellation with release/write-off choice, no-show review (needs delivery), online payments (D-018a). |
-| 5 Merchant ops | **Started (session 12):** order list and accept/reject/prepare/ready API. Remaining: live updates and the merchant-web board (T-WEB-002), partial availability (D-015). |
+| 5 Merchant ops | **Started (sessions 12–13):** order list, detail and accept/reject/prepare/ready API; merchant-web order board (5 s refresh). Remaining: live push updates (T-RT-001), partial availability (D-015). |
 | 7, 8, 10 | Not started. |
 
-Counts are computed from [`TASKS.md`](TASKS.md): 144 tasks in total; 66 done, 2 in review, 8 in progress, 60 blocked and 8 todo.
+Counts are computed from [`TASKS.md`](TASKS.md): 144 tasks in total; 67 done, 2 in review, 8 in progress, 59 blocked and 8 todo.
 
 ## Implemented and verified
 
@@ -47,7 +47,7 @@ Counts are computed from [`TASKS.md`](TASKS.md): 144 tasks in total; 66 done, 2 
 | Order lifecycle: cancel, merchant accept/reject/progress, D-006 expiry (delayed job + sweep), accept vs expiry race | order-state.spec.ts (26), order-lifecycle.int-spec.ts (6) |
 | OpenAPI lint plus typed TypeScript client (`@dp/api-client`) | `pnpm openapi:lint` valid; client builds and contract check compiles |
 
-**Tests (2026-11-25, end of session 12):** API unit 118/118, e2e 13/13, integration 109/109; admin-web unit 10/10 and Playwright 3/3; merchant-web unit 18/18 and Playwright 2/2, all against real PostgreSQL/PostGIS and Redis.
+**Tests (2026-11-25, session 13):** API unit 118/118, e2e 13/13, integration 110/110; admin-web unit 10/10 and Playwright 3/3; merchant-web unit 18/18 and Playwright 3/3, all against real PostgreSQL/PostGIS and Redis.
 
 ## Issues found this session
 
@@ -108,7 +108,7 @@ Session 10 approved the business policies for Phases 3–8 (see the approval log
 5. Providers: online payments (D-018a), SMS (D-019), maps (D-020), hosting (D-026).
 ## Next recommended tasks
 
-1. Merchant live order board (T-WEB-002): merchant-web screen on the new order API, then live updates (T-RT-001).
+1. Live updates (T-RT-001): Socket.IO pushes order events to the merchant board (done in session 13 with a 5 s refresh) and customers.
 2. Support/admin order tools: search, detail, cancellation after acceptance with the release/write-off choice (T-ORDER-005 remainder, §21.2 #11).
 3. Phase 6 dispatch and delivery (T-DELIVERY-*): deliveries created at acceptance, offers, pickup commits stock, delivered completes the order and records cash collection.
 4. Product images once S3-compatible storage is configured (T-CATALOG-003; dev: MinIO).

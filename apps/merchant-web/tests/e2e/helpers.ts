@@ -1,15 +1,23 @@
-import { randomInt } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
+import pg from 'pg';
 import { expect, type Page } from '@playwright/test';
 import * as OTPAuth from 'otpauth';
-import { ADMIN_EMAIL, ADMIN_PASSWORD, API_URL } from './env';
+import { ADMIN_EMAIL, ADMIN_PASSWORD, API_URL, apiTestEnv } from './env';
 
 /** Minimal JSON client for the real API (seeding only; the journey itself uses the browser). */
-async function api<T>(method: string, path: string, body?: unknown, token?: string): Promise<T> {
+async function api<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  token?: string,
+  headers: Record<string, string> = {},
+): Promise<T> {
   const res = await fetch(`${API_URL}/api/v1${path}`, {
     method,
     headers: {
       'content-type': 'application/json',
       ...(token ? { authorization: `Bearer ${token}` } : {}),
+      ...headers,
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
@@ -33,18 +41,36 @@ export interface SeededMerchant {
  * enrols TOTP, then creates an active market, city, approved merchant, a GROCERY branch (TRACKED
  * stock, D-010) and an owner invitation. The one-time invitation code is what the owner receives.
  */
+let adminSession: Promise<string> | undefined;
+
+/**
+ * The setup super administrator's access token. Signs in and enrols TOTP once per test file run
+ * (global setup recreates the account every run); later calls reuse the same session.
+ */
+function adminToken(): Promise<string> {
+  adminSession ??= (async () => {
+    const login = await api<{ accessToken: string; mfa: string }>('POST', '/auth/login', {
+      identifier: ADMIN_EMAIL,
+      password: ADMIN_PASSWORD,
+      clientType: 'ADMIN_WEB',
+    });
+    if (login.mfa === 'ENROLLMENT_REQUIRED') {
+      const { secret } = await api<{ secret: string }>(
+        'POST',
+        '/me/mfa/totp/enroll',
+        {},
+        login.accessToken,
+      );
+      const totp = new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(secret) });
+      await api('POST', '/me/mfa/totp/activate', { code: totp.generate() }, login.accessToken);
+    }
+    return login.accessToken;
+  })();
+  return adminSession;
+}
+
 export async function seedMerchant(): Promise<SeededMerchant> {
-  const login = await api<{ accessToken: string; mfa: string }>('POST', '/auth/login', {
-    identifier: ADMIN_EMAIL,
-    password: ADMIN_PASSWORD,
-    clientType: 'ADMIN_WEB',
-  });
-  const token = login.accessToken;
-  if (login.mfa === 'ENROLLMENT_REQUIRED') {
-    const { secret } = await api<{ secret: string }>('POST', '/me/mfa/totp/enroll', {}, token);
-    const totp = new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(secret) });
-    await api('POST', '/me/mfa/totp/activate', { code: totp.generate() }, token);
-  }
+  const token = await adminToken();
 
   const code = `mw-${randomInt(0, 1e9)}`;
   const market = await api<{ id: string }>(
@@ -136,4 +162,211 @@ export async function signIn(page: Page, email: string, password: string): Promi
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
+}
+
+/** Crater, Aden: inside the service area the ordering seed creates. */
+const CRATER = { lat: 12.7797, lng: 45.0367 };
+
+export interface OrderingBranch {
+  storeId: string;
+  storeName: string;
+  ownerEmail: string;
+  productId: string;
+  productName: string;
+}
+
+/**
+ * An open restaurant ready to receive orders: active market with a service area, development
+ * fixture pricing (fee and commission, never used in production), approved merchant, an ACTIVE
+ * branch open all week, one product, and an owner who has accepted the invitation.
+ */
+export async function seedOrderingBranch(ownerPassword: string): Promise<OrderingBranch> {
+  const token = await adminToken();
+  const code = `ob-${randomInt(0, 1e9)}`;
+  const market = await api<{ id: string }>(
+    'POST',
+    '/admin/geo/markets',
+    { code, name: 'Aden (orders e2e)', currencyCode: 'YER', cashRoundingMinor: '100' },
+    token,
+  );
+  await api('PATCH', `/admin/geo/markets/${market.id}`, { status: 'ACTIVE' }, token);
+  const city = await api<{ id: string }>(
+    'POST',
+    '/admin/geo/cities',
+    {
+      code,
+      nameAr: 'عدن',
+      nameEn: 'Aden',
+      timezone: 'Asia/Aden',
+      marketId: market.id,
+      status: 'ACTIVE',
+    },
+    token,
+  );
+  const ring = [
+    [45.0, 12.75],
+    [45.1, 12.75],
+    [45.1, 12.85],
+    [45.0, 12.85],
+    [45.0, 12.75],
+  ];
+  await api(
+    'POST',
+    `/admin/geo/cities/${city.id}/service-areas`,
+    {
+      name: `Crater ${code}`,
+      status: 'ACTIVE',
+      boundary: { type: 'Polygon', coordinates: [ring] },
+    },
+    token,
+  );
+  await api(
+    'POST',
+    '/admin/pricing/delivery-fee-rules',
+    { scope: 'MARKET', scopeId: market.id, deliveryFeeMinor: '50000', fixture: true },
+    token,
+  );
+  await api(
+    'POST',
+    '/admin/pricing/commission-rules',
+    { scope: 'MARKET', scopeId: market.id, strategy: 'PERCENTAGE', rateBps: 1000, fixture: true },
+    token,
+  );
+  const merchant = await api<{ id: string }>(
+    'POST',
+    '/admin/merchants',
+    { name: `Crater Grill ${code}`, marketId: market.id },
+    token,
+  );
+  await api(
+    'POST',
+    `/admin/merchants/${merchant.id}/status`,
+    { status: 'ACTIVE', reason: 'Documents verified (e2e)' },
+    token,
+  );
+  const storeName = 'Crater Grill';
+  const store = await api<{ id: string }>(
+    'POST',
+    `/admin/merchants/${merchant.id}/stores`,
+    {
+      name: storeName,
+      kind: 'RESTAURANT',
+      cityId: city.id,
+      addressText: 'Queen Arwa Street, near the post office',
+      location: CRATER,
+      deliveryMode: 'PLATFORM_ONLY',
+      prepTimeMinutes: 15,
+    },
+    token,
+  );
+  const ownerEmail = `grill-owner-${randomInt(0, 1e9)}@example.test`;
+  const invitation = await api<{ token: string }>(
+    'POST',
+    `/admin/merchants/${merchant.id}/invitations`,
+    { email: ownerEmail, role: 'OWNER', allBranches: true },
+    token,
+  );
+  await api('POST', '/merchant-invitations/accept', {
+    token: invitation.token,
+    password: ownerPassword,
+    displayName: 'Grill Owner',
+  });
+  const owner = await api<{ accessToken: string }>('POST', '/auth/login', {
+    identifier: ownerEmail,
+    password: ownerPassword,
+    clientType: 'MERCHANT_WEB',
+  });
+  const ot = owner.accessToken;
+  const allWeek = Array.from({ length: 7 }, (_, dayOfWeek) => ({
+    dayOfWeek,
+    opens: '00:00',
+    closes: '24:00',
+  }));
+  await api('PUT', `/merchant/stores/${store.id}/hours`, { intervals: allWeek }, ot);
+  await api('POST', `/merchant/stores/${store.id}/status`, { status: 'ACTIVE' }, ot);
+  const category = await api<{ id: string }>(
+    'POST',
+    `/merchant/stores/${store.id}/categories`,
+    { name: 'Wraps' },
+    ot,
+  );
+  const productName = 'Falafel wrap';
+  const product = await api<{ id: string }>(
+    'POST',
+    `/merchant/stores/${store.id}/products`,
+    { categoryId: category.id, name: productName, priceMinor: '150000' },
+    ot,
+  );
+  return { storeId: store.id, storeName, ownerEmail, productId: product.id, productName };
+}
+
+/**
+ * A new customer places one cash order through the real API (register, address, cart, quote,
+ * order). The phone is marked verified directly in the test database: the OTP flow itself is
+ * covered by the API identity suite; only its outcome matters here (D-021 requires it).
+ */
+export async function placeOrder(
+  branch: OrderingBranch,
+  options: { quantity?: number; notes?: string } = {},
+): Promise<string> {
+  const phone = `+96777${String(randomInt(0, 10_000_000)).padStart(7, '0')}`;
+  const reg = await api<{ accessToken: string; userId: string }>('POST', '/auth/register', {
+    phone,
+    password: 'customer e2e passphrase',
+    displayName: 'Customer',
+  });
+  await withDb((db) =>
+    db.query('UPDATE users SET phone_verified_at = now() WHERE id = $1', [reg.userId]),
+  );
+  const t = reg.accessToken;
+  const address = await api<{ id: string }>(
+    'POST',
+    '/me/addresses',
+    { label: 'Home', details: 'Crater, near the old market, blue door', location: CRATER },
+    t,
+  );
+  await api(
+    'POST',
+    '/cart/items',
+    { storeId: branch.storeId, productId: branch.productId, quantity: options.quantity ?? 1 },
+    t,
+  );
+  const quote = await api<{ quoteId: string }>(
+    'POST',
+    '/checkout/quote',
+    { addressId: address.id, paymentMethod: 'CASH' },
+    t,
+  );
+  const order = await api<{ id: string }>(
+    'POST',
+    '/orders',
+    {
+      quoteId: quote.quoteId,
+      addressId: address.id,
+      paymentMethod: 'CASH',
+      ...(options.notes ? { notes: options.notes } : {}),
+    },
+    t,
+    { 'Idempotency-Key': `e2e-${randomUUID()}` },
+  );
+  return order.id;
+}
+
+/** Moves an order's acceptance deadline into the past (test database only). */
+export async function passAcceptanceDeadline(orderId: string): Promise<void> {
+  await withDb((db) =>
+    db.query("UPDATE orders SET acceptance_deadline = now() - interval '1 second' WHERE id = $1", [
+      orderId,
+    ]),
+  );
+}
+
+async function withDb<T>(fn: (db: pg.Client) => Promise<T>): Promise<T> {
+  const db = new pg.Client({ connectionString: apiTestEnv().DATABASE_URL });
+  await db.connect();
+  try {
+    return await fn(db);
+  } finally {
+    await db.end();
+  }
 }

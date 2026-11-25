@@ -15,13 +15,13 @@ _Last updated: 2026-11-25 (end of session 12). Counts are computed from the rows
 | P2 Identity & access | 22 | 18 | 0 | 1 | 1 | 2 |
 | P3 Merchants & catalog | 13 | 11 | 0 | 0 | 2 | 0 |
 | P4 Cart, pricing, orders | 13 | 11 | 0 | 2 | 0 | 0 |
-| P5 Merchant ops | 7 | 1 | 0 | 2 | 4 | 0 |
+| P5 Merchant ops | 7 | 2 | 0 | 2 | 3 | 0 |
 | P6 Dispatch & delivery | 13 | 1 | 0 | 0 | 12 | 0 |
 | P7 Notifications | 6 | 0 | 0 | 0 | 6 | 0 |
 | P8 Payments & settlements | 10 | 0 | 0 | 0 | 10 | 0 |
 | P9 Applications | 19 | 2 | 0 | 2 | 13 | 2 |
 | P10 Perf, security, pilot | 10 | 0 | 0 | 0 | 9 | 1 |
-| **Total** | **144** | **66** | **2** | **8** | **60** | **8** |
+| **Total** | **144** | **67** | **2** | **8** | **59** | **8** |
 
 `BLOCKED` in P2–P10 means "waiting on an upstream phase and/or an open decision"; the specific blocker is listed per task.
 
@@ -280,12 +280,12 @@ _Last updated: 2026-11-25 (end of session 12). Counts are computed from the rows
 
 | ID | Title | § | Pri | Deps | Status | Acceptance (summary) |
 |---|---|---|---|---|---|---|
-| T-ORDER-007 | Merchant order queue & transitions | §11.3 | P0 | Phase 4 | IN_PROGRESS | 409 on invalid transitions. Session 12 (API): `GET /merchant/orders?storeId&status`, `POST /merchant/orders/:id/accept|reject|start-preparing|ready` (Idempotency-Key, `orders.handle` in the branch, 404 outside it, `expectedStatus` → 409 for stale screens, 409 on invalid transitions). Remaining: live updates (Socket.IO) and the merchant-web board (T-WEB-002). Evidence: order-lifecycle.int-spec.ts |
+| T-ORDER-007 | Merchant order queue & transitions | §11.3 | P0 | Phase 4 | DONE | 409 on invalid transitions. Session 12 (API): `GET /merchant/orders?storeId&status`, `POST /merchant/orders/:id/accept. DONE (session 13): `GET /merchant/orders/:id` detail added (items, options, notes, totals, payment, history; no customer address or phone, D-023), list and detail carry `secondsToAccept` by the database clock and `itemCount` = units. Live updates remain with T-RT-001/T-WEB-002 |
 | T-ORDER-008 | Partial availability before accept | TR-A18 | P1 | T-ORDER-007 | BLOCKED | D-015: remove/ask/cancel preference; revisions + amendments with deadline; never raises the confirmed total |
 | T-RT-001 | Socket.IO gateway, auth, rooms | §12 | P0 | T-AUTH-010 | BLOCKED | Unauthorized room join rejected; single-use socket ticket for web BFF sessions (moved from T-AUTH-010); disconnect on identity.sessions_revoked |
 | T-RT-002 | Outbox-driven realtime events | §12.2 | P0 | 001, T-FOUND-009 | BLOCKED | Minimal payloads; REST resync documented |
 | T-WEB-001 | merchant-web scaffold (TanStack Start, BFF, client) | §18 | P0 | T-AUTH-010, T-FOUND-017 | DONE | DONE (session 11): `apps/merchant-web` built like admin-web: AES-GCM sealed HttpOnly SameSite=Strict cookie (own name; 7 d, D-002c), CSRF middleware, single-flight refresh, MERCHANT_WEB sign-in, MFA verify/enrol when the account has or needs it, password reset, public invitation acceptance (code typed or from the URL fragment, never a query string), signed-in acceptance for existing members, memberships home, team page (owners: members, scoped invitations with one-time code, removal). Controls follow API capabilities; the API enforces them. Evidence: Vitest 18 (session cookie, money, branch time zone, hours), Playwright 2 journeys (owner + staff, CSRF 403, removal ends access), 9 of 10 local runs green (one failure, output lost, not reproduced in 5 back-to-back reruns). Known gaps: an existing account with no merchant membership cannot accept an invitation through the portal (T-AUTH-019); Arabic/RTL (T-WEB-012); Node production adapter (T-OPS-003, as admin-web) |
-| T-WEB-002 | Merchant live order board | §18.2 | P0 | 001, T-ORDER-007 | BLOCKED | Playwright: accept → ready |
+| T-WEB-002 | Merchant live order board | §18.2 | P0 | 001, T-ORDER-007 | IN_PROGRESS | Playwright: accept → ready. Session 13: merchant-web Orders tab (shown with `orders.handle`): New / Accepted / Preparing / Ready columns, countdown from the server-computed `secondsToAccept` (immune to a wrong device clock; Accept disabled at 0), one-click Accept / Start preparing / Mark ready with a fresh Idempotency-Key per click and `expectedStatus`, detail panel (items, options, notes, missing-items choice, totals with the cash rounding line, payment, history) with reject reason + confirmation, recently finished list, tab title "(n) New orders"; refreshes every 5 s. Evidence: Playwright journey 3 (2 units → accept → prepare → ready; a new order appears without reload; reject with reason; deadline passed → "Time is up", Accept disabled), green 3 runs in a row. Remaining: live push updates (T-RT-001) replacing the 5 s refresh, and an audible alert |
 | T-WEB-003 | admin-web scaffold + order monitor | §18.3 | P0 | T-AUTH-010 | IN_PROGRESS | Done: TanStack Start scaffold, login, MFA enrolment/verify, overview, user lookup + suspend/activate on the real API (Playwright journey green ×3). Remaining: order monitor (needs Phase 5 orders) |
 
 ## Phase 6 — Dispatch & delivery

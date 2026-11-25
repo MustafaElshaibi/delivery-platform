@@ -1,12 +1,21 @@
 import { expect, request, test } from '@playwright/test';
-import { adenDay, adenLocal, seedMerchant, type SeededMerchant, signIn } from './helpers';
+import {
+  adenDay,
+  adenLocal,
+  passAcceptanceDeadline,
+  placeOrder,
+  seedMerchant,
+  seedOrderingBranch,
+  type SeededMerchant,
+  signIn,
+} from './helpers';
 
 /**
  * Merchant portal through the real stack (browser → merchant-web BFF → API → PostgreSQL):
  * an invited owner creates an account, runs a branch (status, hours in the branch's time zone,
  * closures, busy mode, settings with exact money entry), builds the menu, counts stock, and
- * invites staff whose controls follow their capabilities. Cross-site server-function calls are
- * refused (CSRF).
+ * invites staff whose controls follow their capabilities, and works customer orders on the order
+ * board. Cross-site server-function calls are refused (CSRF).
  */
 test.describe.configure({ mode: 'serial' });
 
@@ -268,4 +277,82 @@ test('staff see only what their role allows; the owner can remove them', async (
     await expect(staff).toHaveURL(/\/login$/);
   });
   await staff.close();
+});
+
+test('the branch works customer orders on the board: accept, prepare, ready, reject', async ({
+  page,
+}) => {
+  const grillPassword = 'grill owner passphrase 1';
+  const branch = await seedOrderingBranch(grillPassword);
+  const first = await placeOrder(branch, { quantity: 2, notes: 'No pickles please' });
+  const card = page.getByTestId(`order-${first}`);
+
+  await test.step('a new order appears in the New column with its countdown', async () => {
+    await signIn(page, branch.ownerEmail, grillPassword);
+    await page.getByRole('link', { name: branch.storeName }).click();
+    await page.getByRole('link', { name: 'Orders' }).click();
+    const fresh = page.getByTestId('column-PLACED').getByTestId(`order-${first}`);
+    await expect(fresh).toBeVisible();
+    await expect(fresh).toContainText('2 items');
+    await expect(fresh).toContainText('3,500.00 YER'); // 2 × 1,500 + 500 delivery
+    await expect(fresh).toContainText('No pickles please');
+    await expect(fresh.getByTestId('countdown')).toHaveText(/^[78]:\d\d left to accept$/);
+    await expect(page).toHaveTitle(/^\(1\) New orders/);
+  });
+
+  await test.step('details show the items and what the customer pays, not their contact', async () => {
+    await card.getByRole('button', { name: 'Details / reject' }).click();
+    const panel = page.getByTestId('order-panel');
+    await expect(panel.getByTestId('panel-items')).toContainText('2×');
+    await expect(panel.getByTestId('panel-items')).toContainText(branch.productName);
+    await expect(panel.getByTestId('panel-total')).toHaveText('3,500.00 YER');
+    await expect(panel).toContainText('Cash on delivery');
+    await expect(panel).not.toContainText('+967');
+    await panel.getByRole('button', { name: 'Close' }).click();
+  });
+
+  await test.step('accept, start preparing and mark ready move the card along', async () => {
+    await card.getByRole('button', { name: 'Accept' }).click();
+    await expect(page.getByTestId('column-ACCEPTED').getByTestId(`order-${first}`)).toBeVisible();
+    await expect(card.getByTestId('countdown')).toHaveCount(0);
+    await card.getByRole('button', { name: 'Start preparing' }).click();
+    await expect(page.getByTestId('column-PREPARING').getByTestId(`order-${first}`)).toBeVisible();
+    await card.getByRole('button', { name: 'Mark ready' }).click();
+    await expect(page.getByTestId('column-READY').getByTestId(`order-${first}`)).toBeVisible();
+    // READY: the courier picks it up next (Phase 6); the branch has no further action.
+    await expect(
+      card.getByRole('button', { name: /^(Accept|Start preparing|Mark ready)$/ }),
+    ).toHaveCount(0);
+  });
+
+  await test.step('an order placed while the board is open shows up by itself', async () => {
+    const second = await placeOrder(branch);
+    await expect(page.getByTestId('column-PLACED').getByTestId(`order-${second}`)).toBeVisible({
+      timeout: 15_000,
+    });
+
+    await test.step('rejecting needs a reason and a confirmation', async () => {
+      await page
+        .getByTestId(`order-${second}`)
+        .getByRole('button', { name: 'Details / reject' })
+        .click();
+      const panel = page.getByTestId('order-panel');
+      await panel.getByLabel('Reject reason').selectOption('TOO_BUSY');
+      page.once('dialog', (d) => void d.accept());
+      await panel.getByRole('button', { name: 'Reject order' }).click();
+      await expect(panel.getByTestId('panel-status')).toHaveText('Rejected');
+      await expect(panel).toContainText('(Too busy)');
+      await expect(page.getByTestId(`finished-${second}`)).toContainText('Rejected');
+      await expect(page.getByTestId('column-PLACED').getByTestId(`order-${second}`)).toHaveCount(0);
+    });
+  });
+
+  await test.step('after the acceptance deadline the order can no longer be accepted', async () => {
+    const late = await placeOrder(branch);
+    const lateCard = page.getByTestId(`order-${late}`);
+    await expect(lateCard).toBeVisible({ timeout: 15_000 });
+    await passAcceptanceDeadline(late);
+    await expect(lateCard.getByTestId('countdown')).toHaveText('Time is up', { timeout: 15_000 });
+    await expect(lateCard.getByRole('button', { name: 'Accept' })).toBeDisabled();
+  });
 });

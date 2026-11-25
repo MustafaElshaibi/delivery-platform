@@ -187,7 +187,8 @@ All merchant routes are scoped by membership: `?storeId=` is required wherever t
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/merchant/orders?storeId&status` | **[Implemented]** `orders.handle` in the branch (404 outside it); newest 100 |
+| GET | `/merchant/orders?storeId&status` | **[Implemented]** `orders.handle` in the branch (404 outside it); newest 100; `itemCount` = units; `secondsToAccept` by the server clock (PLACED only) |
+| GET | `/merchant/orders/:orderId` | **[Implemented]** Items with options, notes, missing-items choice, totals (incl. the cash rounding line), payment, history. No customer address or phone (D-023): platform couriers deliver |
 | POST | `/merchant/orders/:id/accept` **(I)**, `/reject` **(I)**, `/start-preparing` **(I)**, `/ready` **(I)** | **[Implemented]** Body `{expectedStatus?, note?}` (+ `reasonCode` for reject: `OUT_OF_STOCK, TOO_BUSY, CLOSING, CANNOT_PREPARE, OTHER`). 409 `ORDER_STATE_CONFLICT` on an invalid or stale state; 409 `ACCEPTANCE_DEADLINE_PASSED` after the D-006 deadline |
 | POST | `/merchant/orders/:id/unavailable-items` ➕ **(I)** | D-015 |
 | CRUD | `/merchant/products`, `/merchant/categories` ➕, `/merchant/option-groups` ➕ | |

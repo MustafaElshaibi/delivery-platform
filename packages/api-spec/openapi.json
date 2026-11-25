@@ -9515,6 +9515,116 @@
         ]
       }
     },
+    "/api/v1/merchant/orders/{orderId}": {
+      "get": {
+        "operationId": "MerchantOrders_detail",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MerchantOrderDetailDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "One order of my branch: items, notes, totals, payment, history (no customer contact)",
+        "tags": [
+          "merchant"
+        ]
+      }
+    },
     "/api/v1/merchant/orders/{orderId}/accept": {
       "post": {
         "operationId": "MerchantOrders_accept",
@@ -13954,7 +14064,8 @@
             ]
           },
           "itemCount": {
-            "type": "number"
+            "type": "number",
+            "description": "Units to prepare (sum of line quantities)"
           },
           "placedAt": {
             "format": "date-time",
@@ -13965,6 +14076,11 @@
             "format": "date-time",
             "type": "string",
             "nullable": true
+          },
+          "secondsToAccept": {
+            "type": "number",
+            "nullable": true,
+            "description": "Seconds left to accept by the server clock (PLACED only)"
           },
           "notes": {
             "type": "string",
@@ -13982,7 +14098,272 @@
           "itemCount",
           "placedAt",
           "acceptanceDeadline",
+          "secondsToAccept",
           "notes"
+        ]
+      },
+      "MerchantOrderOptionDto": {
+        "type": "object",
+        "properties": {
+          "groupName": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "priceMinor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "groupName",
+          "name",
+          "priceMinor"
+        ]
+      },
+      "MerchantOrderItemDto": {
+        "type": "object",
+        "properties": {
+          "productName": {
+            "type": "string"
+          },
+          "variantName": {
+            "type": "string",
+            "nullable": true
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MerchantOrderOptionDto"
+            }
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "unitPriceMinor": {
+            "type": "string"
+          },
+          "lineTotalMinor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "productName",
+          "variantName",
+          "options",
+          "quantity",
+          "unitPriceMinor",
+          "lineTotalMinor"
+        ]
+      },
+      "MerchantOrderTotalsDto": {
+        "type": "object",
+        "properties": {
+          "itemsSubtotalMinor": {
+            "type": "string"
+          },
+          "deliveryFeeMinor": {
+            "type": "string"
+          },
+          "cashRoundingMinor": {
+            "type": "string"
+          },
+          "payableMinor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "itemsSubtotalMinor",
+          "deliveryFeeMinor",
+          "cashRoundingMinor",
+          "payableMinor"
+        ]
+      },
+      "MerchantOrderPaymentDto": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "ONLINE"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "expectedMinor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "method",
+          "status",
+          "expectedMinor"
+        ]
+      },
+      "MerchantOrderHistoryDto": {
+        "type": "object",
+        "properties": {
+          "toStatus": {
+            "type": "string",
+            "enum": [
+              "AWAITING_PAYMENT",
+              "PLACED",
+              "ACCEPTED",
+              "PREPARING",
+              "READY",
+              "COMPLETED",
+              "REJECTED",
+              "EXPIRED",
+              "CANCELLED",
+              "FULFILLMENT_FAILED"
+            ]
+          },
+          "actorType": {
+            "type": "string"
+          },
+          "reasonCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "toStatus",
+          "actorType",
+          "reasonCode",
+          "createdAt"
+        ]
+      },
+      "MerchantOrderDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "AWAITING_PAYMENT",
+              "PLACED",
+              "ACCEPTED",
+              "PREPARING",
+              "READY",
+              "COMPLETED",
+              "REJECTED",
+              "EXPIRED",
+              "CANCELLED",
+              "FULFILLMENT_FAILED"
+            ]
+          },
+          "customerStatus": {
+            "type": "string"
+          },
+          "version": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "payableMinor": {
+            "type": "string"
+          },
+          "paymentMethod": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "ONLINE"
+            ]
+          },
+          "itemCount": {
+            "type": "number",
+            "description": "Units to prepare (sum of line quantities)"
+          },
+          "placedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "acceptanceDeadline": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "secondsToAccept": {
+            "type": "number",
+            "nullable": true,
+            "description": "Seconds left to accept by the server clock (PLACED only)"
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true
+          },
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "deliveryMode": {
+            "type": "string"
+          },
+          "missingItemsPolicy": {
+            "type": "string",
+            "nullable": true
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MerchantOrderItemDto"
+            }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/MerchantOrderTotalsDto"
+          },
+          "payment": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MerchantOrderPaymentDto"
+              }
+            ]
+          },
+          "closedReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MerchantOrderHistoryDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "customerStatus",
+          "version",
+          "currency",
+          "payableMinor",
+          "paymentMethod",
+          "itemCount",
+          "placedAt",
+          "acceptanceDeadline",
+          "secondsToAccept",
+          "notes",
+          "storeId",
+          "deliveryMode",
+          "missingItemsPolicy",
+          "items",
+          "totals",
+          "payment",
+          "closedReason",
+          "history"
         ]
       },
       "RejectOrderDto": {

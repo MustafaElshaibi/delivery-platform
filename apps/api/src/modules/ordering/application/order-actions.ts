@@ -28,10 +28,41 @@ export interface MerchantOrderSummary {
   currency: string;
   payableMinor: string;
   paymentMethod: string;
+  /** Units to prepare (sum of line quantities). */
   itemCount: number;
   placedAt: Date | null;
   acceptanceDeadline: Date | null;
+  /** Seconds left to accept, by the database clock (PLACED only; never negative). */
+  secondsToAccept: number | null;
   notes: string | null;
+}
+
+/**
+ * What a branch sees of one order. Customer address and phone are left out (data minimisation,
+ * D-023): with platform delivery the branch does not need them. Merchant-courier delivery
+ * (STORE_ONLY) will expose the handover details with the delivery, not here.
+ */
+export interface MerchantOrderDetail extends MerchantOrderSummary {
+  storeId: string;
+  deliveryMode: string;
+  missingItemsPolicy: string | null;
+  items: {
+    productName: string;
+    variantName: string | null;
+    options: { groupName: string; name: string; priceMinor: string }[];
+    quantity: number;
+    unitPriceMinor: string;
+    lineTotalMinor: string;
+  }[];
+  totals: {
+    itemsSubtotalMinor: string;
+    deliveryFeeMinor: string;
+    cashRoundingMinor: string;
+    payableMinor: string;
+  };
+  payment: { method: string; status: string; expectedMinor: string } | null;
+  closedReason: string | null;
+  history: { toStatus: string; actorType: string; reasonCode: string | null; createdAt: Date }[];
 }
 
 type ActionBody = { expectedStatus?: OrderStatus; reasonCode?: string; note?: string | null };
@@ -128,21 +159,68 @@ export class OrderActions {
       where: { storeId, ...(status ? { status } : {}) },
       orderBy: { createdAt: 'desc' },
       take: 100,
-      include: { _count: { select: { items: true } } },
+      include: { items: { select: { quantity: true } } },
     });
-    return rows.map((o) => ({
-      id: o.id,
-      status: o.status,
-      customerStatus: customerStatusOf({ order: o.status }).customerStatus,
-      version: o.version,
-      currency: o.currency,
-      payableMinor: o.payableMinor.toString(),
-      paymentMethod: o.paymentMethod,
-      itemCount: o._count.items,
-      placedAt: o.placedAt,
-      acceptanceDeadline: o.acceptanceDeadline,
-      notes: o.notes,
-    }));
+    const now = await this.dbNow();
+    return rows.map((o) => summary(o, units(o.items), now));
+  }
+
+  /** One order of a branch the member works in (404 for any other order). */
+  async detailForMerchant(principal: Principal, orderId: string): Promise<MerchantOrderDetail> {
+    const o = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      include: {
+        items: { orderBy: { position: 'asc' }, include: { options: true } },
+        payments: { orderBy: { createdAt: 'desc' }, take: 1 },
+        history: { orderBy: { createdAt: 'asc' } },
+      },
+    });
+    if (!o) throw orderNotFound();
+    await this.access.forStore(principal.userId, o.storeId, 'orders.handle', { write: false });
+    const payment = o.payments[0];
+    return {
+      ...summary(o, units(o.items), await this.dbNow()),
+      storeId: o.storeId,
+      deliveryMode: o.deliveryMode,
+      missingItemsPolicy: o.missingItemsPolicy,
+      items: o.items.map((i) => ({
+        productName: i.productName,
+        variantName: i.variantName,
+        options: i.options.map((op) => ({
+          groupName: op.groupName,
+          name: op.name,
+          priceMinor: op.priceMinor.toString(),
+        })),
+        quantity: i.quantity,
+        unitPriceMinor: i.unitPriceMinor.toString(),
+        lineTotalMinor: i.lineTotalMinor.toString(),
+      })),
+      totals: {
+        itemsSubtotalMinor: o.itemsSubtotalMinor.toString(),
+        deliveryFeeMinor: o.deliveryFeeMinor.toString(),
+        cashRoundingMinor: o.cashRoundingMinor.toString(),
+        payableMinor: o.payableMinor.toString(),
+      },
+      payment: payment
+        ? {
+            method: payment.method,
+            status: payment.status,
+            expectedMinor: payment.expectedMinor.toString(),
+          }
+        : null,
+      closedReason: o.closedReason,
+      history: o.history.map((h) => ({
+        toStatus: h.toStatus,
+        actorType: h.actorType,
+        reasonCode: h.reasonCode,
+        createdAt: h.createdAt,
+      })),
+    };
+  }
+
+  private async dbNow(): Promise<Date> {
+    const rows = await this.prisma.$queryRaw<{ now: Date }[]>`SELECT now() AS now`;
+    return rows[0]!.now;
   }
 
   private async run(
@@ -159,3 +237,39 @@ export class OrderActions {
     return result.body;
   }
 }
+
+function summary(
+  o: {
+    id: string;
+    status: OrderStatus;
+    version: number;
+    currency: string;
+    payableMinor: bigint;
+    paymentMethod: string;
+    placedAt: Date | null;
+    acceptanceDeadline: Date | null;
+    notes: string | null;
+  },
+  itemCount: number,
+  now: Date,
+): MerchantOrderSummary {
+  return {
+    id: o.id,
+    status: o.status,
+    customerStatus: customerStatusOf({ order: o.status }).customerStatus,
+    version: o.version,
+    currency: o.currency,
+    payableMinor: o.payableMinor.toString(),
+    paymentMethod: o.paymentMethod,
+    itemCount,
+    placedAt: o.placedAt,
+    acceptanceDeadline: o.acceptanceDeadline,
+    secondsToAccept:
+      o.status === 'PLACED' && o.acceptanceDeadline
+        ? Math.max(0, Math.floor((o.acceptanceDeadline.getTime() - now.getTime()) / 1000))
+        : null,
+    notes: o.notes,
+  };
+}
+
+const units = (items: { quantity: number }[]) => items.reduce((n, i) => n + i.quantity, 0);

@@ -10,7 +10,7 @@ const activeTab = 'bg-slate-900 text-white hover:bg-slate-900';
 
 function BranchLayout() {
   const { storeId } = Route.useParams();
-  const { store, membership } = useBranch(storeId);
+  const { store, membership, can } = useBranch(storeId);
 
   if (store.isPending) return <p className="text-sm text-slate-500">Loading…</p>;
   if (store.isError) return <Alert>Could not load the branch. Try again.</Alert>;
@@ -41,6 +41,16 @@ function BranchLayout() {
         )}
       </div>
       <nav className="flex gap-2" aria-label="Branch sections">
+        {can('orders.handle') && (
+          <Link
+            to="/stores/$storeId/orders"
+            params={{ storeId }}
+            className={tab}
+            activeProps={{ className: activeTab }}
+          >
+            Orders
+          </Link>
+        )}
         <Link
           to="/stores/$storeId"
           params={{ storeId }}

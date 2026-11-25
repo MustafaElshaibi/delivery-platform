@@ -4,6 +4,11 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-11-25, session 13)
+
+- **merchant-web order board:** Orders tab per branch with countdown, accept / start preparing / mark ready, reject with a reason, order details; refreshes every 5 s.
+- **API:** `GET /merchant/orders/:orderId`; merchant order list and detail carry `secondsToAccept` (server clock); `itemCount` now counts units.
+
 ### Added (2026-11-25, session 12, Phase 4)
 
 - **Money rules (D-003a):** `Money` value object, rates, allocation and cash rounding.

@@ -24,6 +24,8 @@ export const membershipsKey = ['memberships'] as const;
 export const storeKey = (storeId: string) => ['store', storeId] as const;
 export const catalogKey = (storeId: string) => ['catalog', storeId] as const;
 export const stockKey = (storeId: string) => ['stock', storeId] as const;
+export const ordersKey = (storeId: string) => ['orders', storeId] as const;
+export const orderKey = (orderId: string) => ['order', orderId] as const;
 
 export function useMemberships() {
   const fn = useServerFn(getMemberships);

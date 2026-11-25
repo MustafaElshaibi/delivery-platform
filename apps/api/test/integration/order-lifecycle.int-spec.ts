@@ -275,6 +275,49 @@ describe('Order lifecycle (real API + PostgreSQL)', () => {
     expect([reused.status, reused.body.error.code]).toEqual([409, 'QUOTE_ALREADY_USED']);
   });
 
+  it('merchant order detail: own branch only, no customer contact, server countdown', async () => {
+    const { orderId } = await order(shop.storeId, ids.kofta, { notes: 'Extra napkins' });
+    const detail = await http()
+      .get(`/api/v1/merchant/orders/${orderId}`)
+      .set(shop.owner)
+      .expect(200);
+    const d = detail.body.data;
+    expect(d).toMatchObject({
+      id: orderId,
+      status: 'PLACED',
+      notes: 'Extra napkins',
+      deliveryMode: 'PLATFORM_ONLY',
+      payment: { method: 'CASH', status: 'EXPECTED' },
+      items: [expect.objectContaining({ productName: 'Kofta', quantity: 1 })],
+      history: [expect.objectContaining({ toStatus: 'PLACED', actorType: 'CUSTOMER' })],
+    });
+    expect(d.secondsToAccept).toBeGreaterThan(7 * 60);
+    expect(d.secondsToAccept).toBeLessThanOrEqual(8 * 60);
+    const text = JSON.stringify(d);
+    expect(text).not.toMatch(/contactPhone|addressDetails|deliveryLat|courierNotes|\+967/);
+
+    const list = await http()
+      .get(`/api/v1/merchant/orders?storeId=${shop.storeId}`)
+      .set(shop.owner)
+      .expect(200);
+    expect(
+      list.body.data.find((o: { id: string }) => o.id === orderId).secondsToAccept,
+    ).toBeGreaterThan(0);
+
+    const cityId = (await prisma.store.findUniqueOrThrow({ where: { id: shop.storeId } })).cityId;
+    const marketId = (await prisma.order.findUniqueOrThrow({ where: { id: orderId } })).marketId;
+    const stranger = await world.merchantWithStore(ops, { marketId, cityId });
+    await http().get(`/api/v1/merchant/orders/${orderId}`).set(stranger.owner).expect(404);
+    await http().get(`/api/v1/merchant/orders/${randomUUID()}`).set(shop.owner).expect(404);
+
+    await act(shop.owner, `/api/v1/merchant/orders/${orderId}/accept`).expect(200);
+    const accepted = await http()
+      .get(`/api/v1/merchant/orders/${orderId}`)
+      .set(shop.owner)
+      .expect(200);
+    expect(accepted.body.data.secondsToAccept).toBeNull();
+  });
+
   it('merchants reject with a reason: stock released, cash voided', async () => {
     const { orderId } = await order(grocery.storeId, ids.rice, {
       missingItemsPolicy: 'REMOVE_AND_CONTINUE',
