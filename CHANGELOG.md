@@ -12,6 +12,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
   - API validation errors are shown in plain language, including the PostGIS reason for an invalid shape.
 - **BFF:** API error details are now passed to the UI (`ApiFailure.details`).
 
+### Changed (2026-11-25, session 9): container image
+
+- **Runtime image 908 MB → 448 MB** (T-FOUND-012): a build-stage prune removes the Prisma CLI toolchain (pulled in as an optional peer), unused Prisma query compilers, type declarations and source maps. The `migrate` image is unchanged. Verified in production mode (API, worker, migrate).
+
 ### Security (2026-11-25, session 9)
 
 - `effect` (used only by Prisma's config loader) overridden from 3.20.0 to 3.22.5 for GHSA-7589-6fvf-x4pw (ReDoS). `pnpm audit --prod` is clean.

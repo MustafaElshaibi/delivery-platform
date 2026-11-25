@@ -7,14 +7,14 @@ _Last updated: 2026-11-25, end of session 9. Latest handover: [`docs/sessions/20
 | Phase | Status |
 |---|---|
 | 0 Requirements & contracts | 3 of 11 tasks done. Approvals recorded (D-001, 002, 003, 013, 014, 016, 017, 018). The state-machine and finance proposals (D-003a, D-005 to D-012) are waiting for you. |
-| 1 Foundation | 17 of 20 done. Still open: T-FOUND-012 (image size) and T-FOUND-018 (Dart client, Flutter not installed). **CI is green** on GitHub (T-FOUND-013, [first run](https://github.com/MustafaElshaibi/delivery-platform/actions/runs/45509529941)). |
+| 1 Foundation | 17 of 20 done. Still open: T-FOUND-018 (Dart client, Flutter not installed). The runtime image is 448 MB, down from 908 MB (T-FOUND-012). **CI is green** on GitHub (T-FOUND-013, [first run](https://github.com/MustafaElshaibi/delivery-platform/actions/runs/45509529941)). |
 | **2 Identity & access** | **15 of 18 done.** The API is complete per D-002 and D-017. Customer addresses (T-USER-001) and browser sessions (T-AUTH-010) are done. |
 | 9 Applications | **admin-web on the real API:** staff sign-in, mandatory MFA, overview, user lookup with suspend/activate and role management, staff creation, a public password-reset page, and geography screens for cities and service areas (T-WEB-003, T-AUTH-010, staff part of T-WEB-006, T-WEB-011). Flutter is still blocked by the missing SDK. |
 | 6 Dispatch & delivery | **Ledger engine done** (T-LEDGER-001): balanced, immutable, idempotent postings and reversals, enforced by PostgreSQL. No business postings yet: they need D-011 and D-012. |
 | 3 Merchants & catalog | **Geography done** (T-GEO-001): PostGIS, cities and service areas managed through the admin API (Operations and super admins, D-017c approved), point-in-area lookup for other modules. Merchants and catalog need D-022 (onboarding). |
 | 4, 5, 7, 8, 10 | Not started. |
 
-Counts are computed from [`TASKS.md`](TASKS.md): 134 tasks in total; 39 done, 3 in review, 5 in progress, 83 blocked and 4 todo.
+Counts are computed from [`TASKS.md`](TASKS.md): 134 tasks in total; 40 done, 2 in review, 5 in progress, 83 blocked and 4 todo.
 
 ## Implemented and verified
 
@@ -79,7 +79,6 @@ Counts are computed from [`TASKS.md`](TASKS.md): 134 tasks in total; 39 done, 3 
 
 - The code is in the private repository `MustafaElshaibi/delivery-platform` (pushed 2026-11-25 with the owner's authorization). The first CI run was fully green ([run 45509529941](https://github.com/MustafaElshaibi/delivery-platform/actions/runs/45509529941)).
 - The dependency audit's one finding (`effect` ≤3.22.0 via `@prisma/config`, GHSA-7589-6fvf-x4pw) is fixed with a scoped override to 3.22.5 (ADR-0002). `pnpm audit --prod` now reports no known vulnerabilities. Remove the override once Prisma ships a patched `effect`.
-- The Docker image is about 900 MB (T-FOUND-012).
 - admin-web has no production Node runtime yet: Start needs the Nitro adapter, which its docs point to as a nightly build. It is decided with deployment (T-OPS-003). Development and tests run on the Vite server.
 - admin-web is English-only for now (Arabic/RTL is T-WEB-010). Token-refresh de-duplication is per process, so several BFF instances need sticky sessions or a shared store.
 - Merchant memberships and branch scoping (T-AUTH-006) need Phase 3 merchants.
@@ -98,4 +97,3 @@ Counts are computed from [`TASKS.md`](TASKS.md): 134 tasks in total; 39 done, 3 
 ## Next recommended tasks (no decision needed)
 
 1. Phase 3 groundwork that does not depend on D-022: the catalog data model. (Geography is done.)
-2. T-FOUND-012 image size.

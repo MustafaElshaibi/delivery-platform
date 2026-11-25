@@ -11,7 +11,7 @@ _Last updated: 2026-11-25 (session 9). Counts are computed from the rows below. 
 | Phase | Total | Done | In review | In progress | Blocked | Todo |
 |---|---|---|---|---|---|---|
 | P0 Requirements & contracts | 11 | 3 | 2 | 1 | 2 | 3 |
-| P1 Foundation | 20 | 18 | 1 | 0 | 1 | 0 |
+| P1 Foundation | 20 | 19 | 0 | 0 | 1 | 0 |
 | P2 Identity & access | 18 | 15 | 0 | 1 | 2 | 0 |
 | P3 Merchants & catalog | 10 | 1 | 0 | 0 | 9 | 0 |
 | P4 Cart, pricing, orders | 12 | 0 | 0 | 0 | 12 | 0 |
@@ -21,7 +21,7 @@ _Last updated: 2026-11-25 (session 9). Counts are computed from the rows below. 
 | P8 Payments & settlements | 10 | 0 | 0 | 0 | 10 | 0 |
 | P9 Applications | 18 | 1 | 0 | 2 | 14 | 1 |
 | P10 Perf, security, pilot | 10 | 0 | 0 | 0 | 10 | 0 |
-| **Total** | **134** | **39** | **3** | **5** | **83** | **4** |
+| **Total** | **134** | **40** | **2** | **5** | **83** | **4** |
 
 `BLOCKED` in P2–P10 means "waiting on an upstream phase and/or an open decision"; the specific blocker is listed per task.
 
@@ -160,10 +160,10 @@ _Last updated: 2026-11-25 (session 9). Counts are computed from the rows below. 
 - Evidence: Scope corrected (session 3): MinIO moves to T-CATALOG-003 and Mailpit to T-NOTIFY-004, where they are first needed. Verified: postgres + redis healthy on 127.0.0.1; test DB and restricted runtime role created by init script (ADR-0007).
 
 ### T-FOUND-012 Production Dockerfile
-§22.5 · P1 · Pri P1 · Deps 003 · **Status: IN_REVIEW**
+§22.5 · P1 · Pri P1 · Deps 003 · **Status: DONE**
 - Req: multi-stage, pinned base, non-root user, prod deps only, same image runs API or worker by command.
 - Acceptance: `docker build` succeeds; container runs as non-root and serves `/health/live`.
-- Evidence: Session 3: rebuilt with identity module; ran NODE_ENV=production with generated secrets → API and worker healthy, readiness 200, register/login OK, Swagger 404, migrate target applied all 5 migrations. Dockerfile fixed to copy every lockfile importer. Remaining: ~907 MB image (Prisma CLI peer in prod deps).
+- Evidence: Session 3: rebuilt with identity module; ran NODE_ENV=production with generated secrets → API and worker healthy, readiness 200, register/login OK, Swagger 404, migrate target applied all 5 migrations. Dockerfile fixed to copy every lockfile importer. Session 9: runtime image **908 MB → 448 MB** (base node:24.22.3-bookworm-slim is 333 MB; app layer ~575 → ~115 MB). A prune stage (`apps/api/scripts/prune-runtime-deps.mjs`) keeps only packages reachable from production dependencies without following `@prisma/client`'s optional peers `prisma`/`typescript` (removed 125 packages, 223 MB: Prisma CLI, Studio, React, pglite, engines, effect, TypeScript), drops non-PostgreSQL Prisma query compilers (52 MB) and type declarations/source maps/markdown (44 MB). Verified in NODE_ENV=production with fresh secrets, a temporary least-privilege DB role and a throwaway Redis: uid 1000; API healthy, readiness 200, Swagger 404; register, argon2 login, JWT, `/me`, Prisma write (address), 403 on a geo route; worker healthy, relay dispatched the pending outbox events, OTP send fails as designed (D-019); zero error-level logs. The `migrate` target (unpruned) ran `prisma migrate status`: 9 migrations, up to date.
 
 ### T-FOUND-013 CI pipeline
 §21.3, §22 · P1 · Pri P0 · Deps 014 · **Status: DONE**
