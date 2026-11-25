@@ -80,11 +80,13 @@ Legend: **Auth** column values are `public`, `C` (customer), `M` (merchant membe
 | POST | `/me/addresses/:addressId/default` | `addresses.own` | **[Implemented]** Exactly one default per customer |
 | – | `/me/devices`, `/realtime/ticket` | – | **[Planned]** T-NOTIFY-003, T-RT-001 |
 
-### Geography (admin) **[Implemented]** (T-GEO-001, ADR-0010)
+### Geography (admin) **[Implemented]** (T-GEO-001, T-MARKET-001, ADR-0010, ADR-0011)
 
 | Method | Path | Permission | Notes |
 |---|---|---|---|
-| GET / POST | `/admin/geo/cities` | `geo.manage` | Create: `{code, nameAr, nameEn, timezone, status?}`; inactive by default. 409 `CITY_CODE_TAKEN`, 400 `INVALID_CITY` / `INVALID_TIMEZONE`. |
+| GET / POST | `/admin/geo/markets` | `geo.manage` | Create: `{code, name, currencyCode, cashRoundingMinor (string), status?}`. 409 `MARKET_CODE_TAKEN`, 400 `UNSUPPORTED_CURRENCY` / `INVALID_CASH_ROUNDING`. |
+| PATCH | `/admin/geo/markets/:marketId` | `geo.manage` | Any of `name, cashRoundingMinor, status` (rounding affects future orders only) |
+| GET / POST | `/admin/geo/cities` | `geo.manage` | Create: `{code, nameAr, nameEn, timezone, marketId, status?}` (market fixed once created; 404 `MARKET_NOT_FOUND`); inactive by default. 409 `CITY_CODE_TAKEN`, 400 `INVALID_CITY` / `INVALID_TIMEZONE`. |
 | PATCH | `/admin/geo/cities/:cityId` | `geo.manage` | Any of `nameAr, nameEn, timezone, status` |
 | GET / POST | `/admin/geo/cities/:cityId/service-areas` | `geo.manage` | Create: `{name, boundary, status?}`. `boundary` is a GeoJSON Polygon or MultiPolygon with **[lng, lat]** positions; returned as MultiPolygon with `areaKm2`. 400 `INVALID_BOUNDARY` (with the PostGIS reason), 409 `SERVICE_AREA_NAME_TAKEN`. |
 | PATCH | `/admin/geo/service-areas/:areaId` | `geo.manage` | Any of `name, boundary, status` |

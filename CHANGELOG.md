@@ -4,6 +4,13 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added / changed (2026-11-25, session 10)
+
+- **Decisions:** owner approvals for D-003a … D-025 recorded; lifecycle, money, custody and inventory designs corrected (see `docs/open-decisions.md`).
+- **Markets** (D-004): `/admin/geo/markets`; cities require `marketId`; ledger postings require `marketId` and the database refuses mixing markets. Admin-web market management.
+- **Security:** auth routes keep a bounded rate limit when Redis is down and are limited per hashed identifier as well as per IP.
+- **Configuration:** new `SESSION_COURIER_MOBILE_ABSOLUTE_MINUTES` / `SESSION_COURIER_MOBILE_IDLE_MINUTES` (30 d / 7 d); merchant web defaults now 7 d / 12 h; idempotency records kept 72 h.
+
 ### Added (2026-11-25, session 9)
 
 - **admin-web Geography screens** (T-WEB-011), shown to staff with `geo.manage` (Operations and super admins):

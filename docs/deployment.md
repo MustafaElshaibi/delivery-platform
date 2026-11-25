@@ -50,7 +50,7 @@ External: payment, SMS, email, push (FCM), maps, S3-compatible object storage, o
 
 - The API rate-limits per client IP (`req.ip`). Behind the reverse proxy, **`TRUST_PROXY_HOPS` must equal the number of trusted proxies**. Otherwise every user appears as the proxy's IP and they share one budget.
 - Mobile carriers often use CGNAT, so many customers share an IP even with a correct proxy configuration. Treat `AUTH_RATE_LIMIT_PER_MINUTE` (default 10) as a pilot value to tune; see risk R-16.
-- When Redis is unavailable, rate limiting is skipped without delaying requests (fail-open, verified by test). Brute-force protection for accounts stays active because it lives in PostgreSQL.
+- When Redis is unavailable, general rate limiting is skipped without delaying requests (fail-open), but **auth routes fall back to a bounded in-process limiter** (per instance, memory-capped; session 10). Account brute-force protection also lives in PostgreSQL.
 
 ## Observability (plan §23.1)
 

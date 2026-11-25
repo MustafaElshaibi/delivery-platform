@@ -1,6 +1,6 @@
 # Progress
 
-_Last updated: 2026-11-25, end of session 9. Latest handover: [`docs/sessions/2026-11-25-session-09.md`](docs/sessions/2026-11-25-session-09.md)_
+_Last updated: 2026-11-25, session 10 (in progress). Latest handover: [`docs/sessions/2026-11-25-session-10.md`](docs/sessions/2026-11-25-session-10.md)_
 
 ## Current phase
 
@@ -14,7 +14,7 @@ _Last updated: 2026-11-25, end of session 9. Latest handover: [`docs/sessions/20
 | 3 Merchants & catalog | **Geography done** (T-GEO-001): PostGIS, cities and service areas managed through the admin API (Operations and super admins, D-017c approved), point-in-area lookup for other modules. Merchants and catalog need D-022 (onboarding). |
 | 4, 5, 7, 8, 10 | Not started. |
 
-Counts are computed from [`TASKS.md`](TASKS.md): 134 tasks in total; 40 done, 2 in review, 5 in progress, 83 blocked and 4 todo.
+Counts are computed from [`TASKS.md`](TASKS.md): 141 tasks in total; 43 done, 2 in review, 5 in progress, 74 blocked and 17 todo.
 
 ## Implemented and verified
 
@@ -27,7 +27,8 @@ Counts are computed from [`TASKS.md`](TASKS.md): 134 tasks in total; 40 done, 2 
 | Admin MFA (TOTP, recovery codes, replay and attempt limits); staff must enroll | `identity.int-spec.ts` |
 | RBAC with permissions; escalation rules; suspension takes effect on the next request | `identity.int-spec.ts` |
 | First-admin bootstrap CLI and secrets generator | Run against the dev DB: created, refused a second run, refused when the password is missing |
-| Rate limiting (Redis, fail-open) | 429 and `Retry-After` integration test |
+| Rate limiting (Redis): general traffic fails open; **auth routes keep a bounded in-process limit when Redis is down**, and are limited per IP and per hashed identifier (session 10) | 429 and `Retry-After` integration test; `rate-limit.spec.ts` Redis-down tests |
+| Markets (settlement regimes, D-004): currencies, markets, cities in a market; ledger accounts and transactions carry the market and the database refuses mixing markets | `ledger.int-spec.ts`, `geo.int-spec.ts`; Playwright journey 3 |
 | Customer addresses: owner-only CRUD, soft delete, one default under concurrency, limit 20, pin and phone validation, snapshot contract for ordering | `addresses.int-spec.ts` (7 tests) |
 | Cities and service areas: PostGIS in its own schema, admin API (`geo.manage`, audited), validated GeoJSON boundaries, smallest-covering-area lookup | `geo-rules.spec.ts` (7 unit tests); `geo.int-spec.ts` (7 tests: point-in-polygon, swapped lat/lng, inactive areas and cities, overlaps, invalid shapes in app and DB, GiST index used) |
 | Ledger engine: accounts, balanced postings, idempotent replay (also under concurrency), single reversal, signed balances, multi-currency. The database rejects unbalanced transactions, appends to committed transactions, forged `created_txid`, currency mismatches, and any update/delete/truncate (runtime role by privilege, every role by trigger; only owner DDL, i.e. a migration, can disable the triggers). | `posting-rules.spec.ts` (14 unit tests); `ledger.int-spec.ts` (17 tests, including raw-SQL bypass attempts) |
@@ -87,13 +88,14 @@ Counts are computed from [`TASKS.md`](TASKS.md): 134 tasks in total; 40 done, 2 
 
 ## Decisions needed from you
 
-1. **D-003a:** money rules, including whole-rial cash rounding. Blocks pricing (Phase 4).
-2. **D-005, D-006, D-007:** the five-domain state machines and the cancellation matrix in `docs/order-lifecycle.md`. Blocks orders.
-3. **D-011, D-012:** commission and fee ownership, and the cash custody postings in `docs/payments-and-settlements.md`. These need accounting review.
-4. **D-004:** launch city and currency regime.
-5. **D-022:** merchant and courier onboarding. Blocks Phase 3 merchant creation.
-6. **D-002b:** confirm that only a delivered OTP proves phone ownership, so an admin cannot verify a phone manually.
+Session 10 approved the business policies for Phases 3–8 (see the approval log in [`docs/open-decisions.md`](docs/open-decisions.md)). What remains open does **not** block development:
 
-## Next recommended tasks (no decision needed)
+1. Production launch city (D-004).
+2. Commercial values: commission rates, delivery fees, courier payout rates, cash limits, compensation policies.
+3. Accounting review of the chart of accounts and posting rules before real money (D-012, D-013).
+4. Legal confirmation of retention periods (D-023).
+5. Providers: online payments (D-018a), SMS (D-019), maps (D-020), hosting (D-026).
+## Next recommended tasks
 
-1. Phase 3 groundwork that does not depend on D-022: the catalog data model. (Geography is done.)
+1. Phase 3: merchants, branches, memberships and invitations (T-MERCHANT-001…004, T-AUTH-006), then catalog and inventory (T-CATALOG-*, T-INVENTORY-*), with admin-web and merchant-web screens.
+2. Phase 4: money rules (T-PRICING-001), pricing, cart, quotes, orders.

@@ -6,22 +6,22 @@ A task is `DONE` only when its acceptance criteria are verified; evidence must n
 
 ## Progress summary
 
-_Last updated: 2026-11-25 (session 9). Counts are computed from the rows below. Implemented: platform foundation, identity & access API, customer addresses, admin-web (sign-in/MFA, users, staff, password reset, geography), ledger engine (no business postings), cities and service areas (PostGIS); Phases 4, 5, 7, 8 not started._
+_Last updated: 2026-11-25 (session 10). Counts are computed from the rows below. Session 10 recorded the owner approvals (D-003a … D-025) and unblocked Phases 3–6 business rules; implemented: markets, auth rate-limit fallback, session defaults; merchants in progress._
 
 | Phase | Total | Done | In review | In progress | Blocked | Todo |
 |---|---|---|---|---|---|---|
 | P0 Requirements & contracts | 11 | 3 | 2 | 1 | 2 | 3 |
 | P1 Foundation | 20 | 19 | 0 | 0 | 1 | 0 |
-| P2 Identity & access | 18 | 15 | 0 | 1 | 2 | 0 |
-| P3 Merchants & catalog | 10 | 1 | 0 | 0 | 9 | 0 |
-| P4 Cart, pricing, orders | 12 | 0 | 0 | 0 | 12 | 0 |
+| P2 Identity & access | 20 | 17 | 0 | 1 | 1 | 1 |
+| P3 Merchants & catalog | 13 | 2 | 0 | 0 | 2 | 9 |
+| P4 Cart, pricing, orders | 13 | 0 | 0 | 0 | 11 | 2 |
 | P5 Merchant ops | 7 | 0 | 0 | 1 | 6 | 0 |
-| P6 Dispatch & delivery | 12 | 1 | 0 | 0 | 11 | 0 |
+| P6 Dispatch & delivery | 13 | 1 | 0 | 0 | 12 | 0 |
 | P7 Notifications | 6 | 0 | 0 | 0 | 6 | 0 |
 | P8 Payments & settlements | 10 | 0 | 0 | 0 | 10 | 0 |
 | P9 Applications | 18 | 1 | 0 | 2 | 14 | 1 |
-| P10 Perf, security, pilot | 10 | 0 | 0 | 0 | 10 | 0 |
-| **Total** | **134** | **40** | **2** | **5** | **83** | **4** |
+| P10 Perf, security, pilot | 10 | 0 | 0 | 0 | 9 | 1 |
+| **Total** | **141** | **43** | **2** | **5** | **74** | **17** |
 
 `BLOCKED` in P2–P10 means "waiting on an upstream phase and/or an open decision"; the specific blocker is listed per task.
 
@@ -235,15 +235,15 @@ _Last updated: 2026-11-25 (session 9). Counts are computed from the rows below. 
 | T-AUTH-014 | First admin provisioning + staff creation | D-002, D-017 | P0 | 009 | DONE | `admin:bootstrap` (password from env, refuses if a SUPER_ADMIN exists, audited) verified on dev DB; POST /admin/staff |
 | T-AUTH-015 | Signing keys and rotation | D-002 | P0 | 002 | DONE | Ed25519 kid-based keys, previous public keys accepted, `secrets:generate`; procedure in ADR-0006 |
 | T-AUTH-016 | Production SMS/email OTP providers | §17, D-019 | P0 | 003 | BLOCKED | Real provider behind OtpSender; evaluate ≥2 SMS providers across Yemeni operators (D-019 strategy approved, vendor deferred); disabled provider must not retry endlessly |
-| T-AUTH-017 | Session defaults per client (D-002c) | D-002c | P0 | T-AUTH-002 | TODO | Courier mobile 30 d/7 d separate from customer 90 d/30 d; merchant web 7 d/12 h; admin 12 h/30 min; all configurable |
-| T-SEC-005 | Bounded auth rate limiting when Redis is down | §20, TR-B10 | P0 | T-AUTH-008 | TODO | Sensitive auth endpoints keep an in-process bounded limit when Redis is unavailable (no silent fail-open); IP + identifier buckets for CGNAT |
+| T-AUTH-017 | Session defaults per client (D-002c) | D-002c | P0 | T-AUTH-002 | DONE | DONE (session 10): SESSION_COURIER_MOBILE_* (30 d/7 d) separate from customer mobile (90 d/30 d); merchant web 7 d/12 h; admin 12 h/30 min; env.spec asserts the defaults |
+| T-SEC-005 | Bounded auth rate limiting when Redis is down | §20, TR-B10 | P0 | T-AUTH-008 | DONE | DONE (session 10): auth buckets fall back to a bounded in-process limiter when Redis is down (general traffic stays fail-open); per-identifier (hashed) auth bucket next to per-IP. Evidence: rate-limit.spec.ts (6 tests) incl. Redis-down guard tests; identity integration suite green |
 
 ## Phase 3 — Merchants, stores & catalog
 
 | ID | Title | § | Pri | Deps | Status | Acceptance (summary) |
 |---|---|---|---|---|---|---|
 | T-GEO-001 | Cities & service areas (PostGIS) | §8.2, §9.3 | P0 | Phase 2, D-004 | DONE | DONE (session 8, ADR-0010): PostGIS in `extensions` schema; cities (IANA tz, DB-checked) and service areas (geography MultiPolygon, GiST, validity CHECK); admin API /admin/geo/* (geo.manage, audited); ServiceAreaQueries.findAreaFor (smallest active area in active city). Evidence: 7 unit tests (geo-rules.spec.ts), 7 integration tests (geo.int-spec.ts): point-in-polygon, swapped lat/lng not covered, inactive area/city excluded, overlap → smallest, bowtie 400 + DB CHECK, GiST used. Launch city data is entered through the API once D-004 is decided (no seed) |
-| T-MARKET-001 | Markets (settlement regimes) and market identity on financial rows | D-004 | P0 | T-GEO-001, T-LEDGER-001 | TODO | Cities belong to a market (currency, cash rounding); ledger accounts/transactions/entries carry market; a transaction never mixes markets (DB-enforced) |
+| T-MARKET-001 | Markets (settlement regimes) and market identity on financial rows | D-004 | P0 | T-GEO-001, T-LEDGER-001 | DONE | DONE (session 10, ADR-0011): currencies + markets (cash rounding), cities.market_id, ledger accounts/transactions carry market; DB triggers: account currency = market currency, no transaction mixes markets; NOT VALID required-market checks. Admin API + admin-web market management. Evidence: ledger.int-spec (17) and geo.int-spec (9) incl. raw-SQL bypass; Playwright journey 3 creates a market |
 | T-MERCHANT-001 | Merchant organisations & branches (admin) | §8.2 | P0 | T-AUTH-004, T-MARKET-001 | TODO | Merchant org separate from branches (stores); onboarding states PENDING_REVIEW/ACTIVE/SUSPENDED/REJECTED; audited transitions (D-022) |
 | T-MERCHANT-002 | Store hours, closures, busy mode, open-status | §8.2 | P0 | 001 | TODO | Weekly hours incl. overnight, temporary closures, busy mode; open-status computed in the branch time zone (Asia/Aden tests) |
 | T-MERCHANT-003 | Store delivery settings & prep time | §2.3 | P0 | 001 | TODO | Delivery mode (D-014), prep time estimate, minimum order (config), inventory mode; used by dispatch and quotes |
