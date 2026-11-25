@@ -1,0 +1,496 @@
+import { Injectable } from '@nestjs/common';
+import { DomainError } from '../../../common/errors/domain-error.js';
+import { AuditLogService } from '../../../platform/audit/audit-log.service.js';
+import {
+  PrismaService,
+  type TransactionClient,
+} from '../../../platform/database/prisma.service.js';
+import type { Principal, RequestContext } from '../../identity/identity.public.js';
+import { InventoryService } from '../../inventory/inventory.public.js';
+import { StoreService } from '../../merchants/merchants.public.js';
+
+export interface Actor {
+  principal: Principal;
+  ctx: RequestContext;
+}
+
+export interface OptionInput {
+  name: string;
+  nameAr?: string | null;
+  priceMinor?: string;
+}
+export interface OptionGroupInput {
+  name: string;
+  nameAr?: string | null;
+  minSelect: number;
+  maxSelect: number;
+  options: OptionInput[];
+}
+export interface VariantInput {
+  name: string;
+  nameAr?: string | null;
+  priceMinor: string;
+}
+export interface CreateProductInput {
+  categoryId: string;
+  name: string;
+  nameAr?: string | null;
+  description?: string | null;
+  priceMinor: string;
+  sortOrder?: number;
+  variants?: VariantInput[];
+  optionGroups?: OptionGroupInput[];
+}
+export interface UpdateProductInput {
+  categoryId?: string;
+  name?: string;
+  nameAr?: string | null;
+  description?: string | null;
+  priceMinor?: string;
+  isActive?: boolean;
+  sortOrder?: number;
+}
+
+export interface ProductView {
+  id: string;
+  categoryId: string;
+  name: string;
+  nameAr: string | null;
+  description: string | null;
+  priceMinor: string;
+  isActive: boolean;
+  isAvailable: boolean;
+  sortOrder: number;
+  variants: {
+    id: string;
+    name: string;
+    nameAr: string | null;
+    priceMinor: string;
+    isAvailable: boolean;
+    isActive: boolean;
+  }[];
+  optionGroups: {
+    id: string;
+    name: string;
+    nameAr: string | null;
+    minSelect: number;
+    maxSelect: number;
+    options: {
+      id: string;
+      name: string;
+      nameAr: string | null;
+      priceMinor: string;
+      isAvailable: boolean;
+    }[];
+  }[];
+}
+
+export interface CategoryView {
+  id: string;
+  name: string;
+  nameAr: string | null;
+  sortOrder: number;
+  isActive: boolean;
+  products: ProductView[];
+}
+
+const MAX_MINOR = 1_000_000_000_000_000n;
+const invalid = (code: string, message: string, field: string, issue: string) =>
+  new DomainError('INVALID_INPUT', code, message, [{ field, issue }]);
+
+function money(value: string, field: string): bigint {
+  if (!/^[0-9]{1,16}$/.test(value) || BigInt(value) > MAX_MINOR) {
+    throw invalid(
+      'INVALID_PRICE',
+      'Price is not valid.',
+      field,
+      'minor units as a decimal string, 0–10^15',
+    );
+  }
+  return BigInt(value);
+}
+
+function text(value: string, field: string, max: number): string {
+  const v = value.trim();
+  if (v.length < 1 || v.length > max)
+    throw invalid('VALIDATION_FAILED', `${field} is not valid.`, field, `1–${max} characters`);
+  return v;
+}
+const optionalText = (value: string | null | undefined, field: string, max: number) =>
+  value ? text(value, field, max) : null;
+
+function uniqueNames(names: string[], field: string): void {
+  const lower = names.map((n) => n.trim().toLowerCase());
+  if (new Set(lower).size !== lower.length)
+    throw invalid('VALIDATION_FAILED', 'Names must be unique.', field, 'duplicate name');
+}
+
+const productNotFound = () =>
+  new DomainError('NOT_FOUND', 'PRODUCT_NOT_FOUND', 'Product not found.');
+const categoryNotFound = () =>
+  new DomainError('NOT_FOUND', 'CATEGORY_NOT_FOUND', 'Category not found.');
+
+/**
+ * Branch catalog (T-CATALOG-001/002). Prices are minor units of the branch's market currency
+ * (D-003a), exchanged as decimal strings. Products are soft-deleted (orders keep snapshots).
+ * In TRACKED branches every sellable unit gets an inventory item (D-010); AVAILABILITY_ONLY
+ * branches use availability flags and never invent quantities.
+ */
+@Injectable()
+export class CatalogService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly stores: StoreService,
+    private readonly inventory: InventoryService,
+    private readonly audit: AuditLogService,
+  ) {}
+
+  async view(storeId: string): Promise<CategoryView[]> {
+    const categories = await this.prisma.category.findMany({
+      where: { storeId },
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+      include: {
+        products: {
+          where: { deletedAt: null },
+          orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+          include: {
+            variants: { orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] },
+            optionGroups: {
+              orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+              include: { options: { orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] } },
+            },
+          },
+        },
+      },
+    });
+    return categories.map((c) => ({
+      id: c.id,
+      name: c.name,
+      nameAr: c.nameAr,
+      sortOrder: c.sortOrder,
+      isActive: c.isActive,
+      products: c.products.map((p) => ({
+        id: p.id,
+        categoryId: p.categoryId,
+        name: p.name,
+        nameAr: p.nameAr,
+        description: p.description,
+        priceMinor: p.priceMinor.toString(),
+        isActive: p.isActive,
+        isAvailable: p.isAvailable,
+        sortOrder: p.sortOrder,
+        variants: p.variants.map((v) => ({
+          id: v.id,
+          name: v.name,
+          nameAr: v.nameAr,
+          priceMinor: v.priceMinor.toString(),
+          isAvailable: v.isAvailable,
+          isActive: v.isActive,
+        })),
+        optionGroups: p.optionGroups.map((g) => ({
+          id: g.id,
+          name: g.name,
+          nameAr: g.nameAr,
+          minSelect: g.minSelect,
+          maxSelect: g.maxSelect,
+          options: g.options.map((o) => ({
+            id: o.id,
+            name: o.name,
+            nameAr: o.nameAr,
+            priceMinor: o.priceMinor.toString(),
+            isAvailable: o.isAvailable,
+          })),
+        })),
+      })),
+    }));
+  }
+
+  async createCategory(
+    storeId: string,
+    input: { name: string; nameAr?: string | null; sortOrder?: number },
+    actor: Actor,
+  ) {
+    const name = text(input.name, 'name', 100);
+    const nameAr = optionalText(input.nameAr, 'nameAr', 100);
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const c = await tx.category.create({
+          data: { storeId, name, nameAr, sortOrder: input.sortOrder ?? 0 },
+        });
+        await this.record(tx, actor, 'catalog.category_created', 'category', c.id, { storeId });
+        return {
+          id: c.id,
+          name: c.name,
+          nameAr: c.nameAr,
+          sortOrder: c.sortOrder,
+          isActive: c.isActive,
+          products: [],
+        };
+      });
+    } catch (error) {
+      if ((error as { code?: string }).code === 'P2002') {
+        throw new DomainError(
+          'CONFLICT',
+          'CATEGORY_NAME_TAKEN',
+          'A category with this name already exists.',
+        );
+      }
+      throw error;
+    }
+  }
+
+  async updateCategory(
+    storeId: string,
+    categoryId: string,
+    input: { name?: string; nameAr?: string | null; sortOrder?: number; isActive?: boolean },
+    actor: Actor,
+  ): Promise<void> {
+    const data: { name?: string; nameAr?: string | null; sortOrder?: number; isActive?: boolean } =
+      {};
+    if (input.name !== undefined) data.name = text(input.name, 'name', 100);
+    if (input.nameAr !== undefined) data.nameAr = optionalText(input.nameAr, 'nameAr', 100);
+    if (input.sortOrder !== undefined) data.sortOrder = input.sortOrder;
+    if (input.isActive !== undefined) data.isActive = input.isActive;
+    await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.category.updateMany({ where: { id: categoryId, storeId }, data });
+      if (updated.count === 0) throw categoryNotFound();
+      await this.record(tx, actor, 'catalog.category_updated', 'category', categoryId, {
+        changed: Object.keys(data),
+      });
+    });
+  }
+
+  async createProduct(
+    storeId: string,
+    input: CreateProductInput,
+    actor: Actor,
+  ): Promise<ProductView> {
+    const name = text(input.name, 'name', 150);
+    const nameAr = optionalText(input.nameAr, 'nameAr', 150);
+    const description = input.description ? input.description.trim().slice(0, 1000) : null;
+    const priceMinor = money(input.priceMinor, 'priceMinor');
+    const variants = (input.variants ?? []).map((v, i) => ({
+      name: text(v.name, `variants[${i}].name`, 100),
+      nameAr: optionalText(v.nameAr, `variants[${i}].nameAr`, 100),
+      priceMinor: money(v.priceMinor, `variants[${i}].priceMinor`),
+      sortOrder: i,
+    }));
+    uniqueNames(
+      variants.map((v) => v.name),
+      'variants',
+    );
+    const groups = (input.optionGroups ?? []).map((g, i) => {
+      if (
+        !Number.isInteger(g.minSelect) ||
+        !Number.isInteger(g.maxSelect) ||
+        g.minSelect < 0 ||
+        g.maxSelect < 1 ||
+        g.minSelect > g.maxSelect ||
+        g.maxSelect > 50
+      ) {
+        throw invalid(
+          'INVALID_OPTION_RULES',
+          'Option selection rules are not valid.',
+          `optionGroups[${i}]`,
+          '0 ≤ minSelect ≤ maxSelect, 1 ≤ maxSelect ≤ 50',
+        );
+      }
+      if (g.options.length < 1 || g.minSelect > g.options.length) {
+        throw invalid(
+          'INVALID_OPTION_RULES',
+          'Option selection rules are not valid.',
+          `optionGroups[${i}].options`,
+          'needs at least minSelect options (and at least one)',
+        );
+      }
+      const options = g.options.map((o, k) => ({
+        name: text(o.name, `optionGroups[${i}].options[${k}].name`, 100),
+        nameAr: optionalText(o.nameAr, `optionGroups[${i}].options[${k}].nameAr`, 100),
+        priceMinor: money(o.priceMinor ?? '0', `optionGroups[${i}].options[${k}].priceMinor`),
+        sortOrder: k,
+      }));
+      uniqueNames(
+        options.map((o) => o.name),
+        `optionGroups[${i}].options`,
+      );
+      return {
+        name: text(g.name, `optionGroups[${i}].name`, 100),
+        nameAr: optionalText(g.nameAr, `optionGroups[${i}].nameAr`, 100),
+        minSelect: g.minSelect,
+        maxSelect: g.maxSelect,
+        sortOrder: i,
+        options,
+      };
+    });
+    uniqueNames(
+      groups.map((g) => g.name),
+      'optionGroups',
+    );
+
+    const store = await this.stores.view(storeId);
+    const productId = await this.prisma.$transaction(async (tx) => {
+      const category = await tx.category.findFirst({
+        where: { id: input.categoryId, storeId },
+        select: { id: true },
+      });
+      if (!category) throw categoryNotFound();
+      const product = await tx.product.create({
+        data: {
+          storeId,
+          categoryId: category.id,
+          name,
+          nameAr,
+          description,
+          priceMinor,
+          sortOrder: input.sortOrder ?? 0,
+          variants: { create: variants },
+          optionGroups: {
+            create: groups.map(({ options, ...g }) => ({ ...g, options: { create: options } })),
+          },
+        },
+        include: { variants: { select: { id: true } } },
+      });
+      if (store.inventoryMode === 'TRACKED') {
+        const units = product.variants.length > 0 ? product.variants.map((v) => v.id) : [null];
+        for (const variantId of units)
+          await this.inventory.ensureItem(tx, { storeId, productId: product.id, variantId });
+      }
+      await this.record(tx, actor, 'catalog.product_created', 'product', product.id, {
+        storeId,
+        priceMinor: priceMinor.toString(),
+        variants: variants.length,
+      });
+      return product.id;
+    });
+    return this.product(storeId, productId);
+  }
+
+  async updateProduct(
+    storeId: string,
+    productId: string,
+    input: UpdateProductInput,
+    actor: Actor,
+  ): Promise<ProductView> {
+    const data: {
+      categoryId?: string;
+      name?: string;
+      nameAr?: string | null;
+      description?: string | null;
+      priceMinor?: bigint;
+      isActive?: boolean;
+      sortOrder?: number;
+    } = {};
+    if (input.name !== undefined) data.name = text(input.name, 'name', 150);
+    if (input.nameAr !== undefined) data.nameAr = optionalText(input.nameAr, 'nameAr', 150);
+    if (input.description !== undefined)
+      data.description = input.description ? input.description.trim().slice(0, 1000) : null;
+    if (input.priceMinor !== undefined) data.priceMinor = money(input.priceMinor, 'priceMinor');
+    if (input.isActive !== undefined) data.isActive = input.isActive;
+    if (input.sortOrder !== undefined) data.sortOrder = input.sortOrder;
+    await this.prisma.$transaction(async (tx) => {
+      if (input.categoryId !== undefined) {
+        const category = await tx.category.findFirst({
+          where: { id: input.categoryId, storeId },
+          select: { id: true },
+        });
+        if (!category) throw categoryNotFound();
+        data.categoryId = category.id;
+      }
+      const updated = await tx.product.updateMany({
+        where: { id: productId, storeId, deletedAt: null },
+        data: { ...data, version: { increment: 1 } },
+      });
+      if (updated.count === 0) throw productNotFound();
+      await this.record(tx, actor, 'catalog.product_updated', 'product', productId, {
+        changed: Object.keys(data),
+        ...(data.priceMinor !== undefined ? { priceMinor: data.priceMinor.toString() } : {}),
+      });
+    });
+    return this.product(storeId, productId);
+  }
+
+  /** Soft delete: past orders keep their snapshot; the product disappears from the catalog. */
+  async deleteProduct(storeId: string, productId: string, actor: Actor): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.product.updateMany({
+        where: { id: productId, storeId, deletedAt: null },
+        data: { deletedAt: new Date(), isActive: false, version: { increment: 1 } },
+      });
+      if (updated.count === 0) throw productNotFound();
+      await this.record(tx, actor, 'catalog.product_deleted', 'product', productId, { storeId });
+    });
+  }
+
+  /** Sold-out switch for a product, one variant or one option. */
+  async setAvailability(
+    storeId: string,
+    productId: string,
+    input: { available: boolean; variantId?: string; optionId?: string },
+    actor: Actor,
+  ): Promise<ProductView> {
+    await this.prisma.$transaction(async (tx) => {
+      const product = await tx.product.findFirst({
+        where: { id: productId, storeId, deletedAt: null },
+        select: { id: true },
+      });
+      if (!product) throw productNotFound();
+      let count: number;
+      if (input.variantId) {
+        count = (
+          await tx.productVariant.updateMany({
+            where: { id: input.variantId, productId },
+            data: { isAvailable: input.available },
+          })
+        ).count;
+      } else if (input.optionId) {
+        count = (
+          await tx.productOption.updateMany({
+            where: { id: input.optionId, group: { productId } },
+            data: { isAvailable: input.available },
+          })
+        ).count;
+      } else {
+        count = (
+          await tx.product.updateMany({
+            where: { id: productId },
+            data: { isAvailable: input.available, version: { increment: 1 } },
+          })
+        ).count;
+      }
+      if (count === 0) throw productNotFound();
+      await this.record(tx, actor, 'catalog.availability_changed', 'product', productId, {
+        ...input,
+      });
+    });
+    return this.product(storeId, productId);
+  }
+
+  private async product(storeId: string, productId: string): Promise<ProductView> {
+    const all = await this.view(storeId);
+    const found = all.flatMap((c) => c.products).find((p) => p.id === productId);
+    if (!found) throw productNotFound();
+    return found;
+  }
+
+  private record(
+    tx: TransactionClient,
+    actor: Actor,
+    action: string,
+    resourceType: string,
+    resourceId: string,
+    metadata: Record<string, unknown>,
+  ): Promise<void> {
+    return this.audit.record(
+      {
+        actorType: 'USER',
+        actorId: actor.principal.userId,
+        action,
+        resourceType,
+        resourceId,
+        requestId: actor.ctx.requestId ?? null,
+        metadata,
+      },
+      tx,
+    );
+  }
+}

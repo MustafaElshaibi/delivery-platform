@@ -7,6 +7,8 @@ import { IdentityModule } from './modules/identity/identity.module.js';
 import { AuthGuard, PermissionsGuard } from './modules/identity/presentation/auth.guards.js';
 import { LedgerModule } from './modules/ledger/ledger.module.js';
 import { MerchantsModule } from './modules/merchants/merchants.module.js';
+import { CatalogModule } from './modules/catalog/catalog.module.js';
+import { InventoryModule } from './modules/inventory/inventory.module.js';
 import { HealthController } from './platform/health/health.controller.js';
 import { ResponseEnvelopeInterceptor } from './platform/http/envelope.js';
 import { GlobalExceptionFilter } from './platform/http/global-exception.filter.js';
@@ -29,6 +31,8 @@ import { RateLimitGuard, RateLimitModule } from './platform/rate-limit/rate-limi
     GeoModule,
     LedgerModule,
     MerchantsModule,
+    InventoryModule,
+    CatalogModule,
   ],
   controllers: [HealthController],
   providers: [

@@ -569,6 +569,9 @@ model Store {
   hours             StoreHours[]
   closures          StoreClosure[]
   memberScopes      MerchantMemberStore[]
+  categories        Category[]
+  products          Product[]
+  inventoryItems    InventoryItem[]
 
   @@index([merchantId])
   @@index([cityId])
@@ -656,4 +659,181 @@ model MerchantInvitation {
 
   @@index([merchantId, email])
   @@map("merchant_invitations")
+}
+
+// ─── Catalog (T-CATALOG-001/002) and inventory (T-INVENTORY-001/002, D-010, D-015) ─────
+// Products belong to a branch (plan ERD). Prices are minor units of the branch's market currency.
+
+/// Owner: catalog.
+model Category {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  storeId   String    @map("store_id") @db.Uuid
+  store     Store     @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  name      String
+  nameAr    String?   @map("name_ar")
+  sortOrder Int       @default(0) @map("sort_order")
+  isActive  Boolean   @default(true) @map("is_active")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  products  Product[]
+
+  @@unique([storeId, name])
+  /// Target of the composite FK that keeps a product's category in the same branch.
+  @@unique([id, storeId])
+  @@map("categories")
+}
+
+/// Owner: catalog. Soft-deleted only (orders keep their own snapshots).
+model Product {
+  id             String               @id @default(uuid(7)) @db.Uuid
+  storeId        String               @map("store_id") @db.Uuid
+  store          Store                @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  categoryId     String               @map("category_id") @db.Uuid
+  category       Category             @relation(fields: [categoryId, storeId], references: [id, storeId], onDelete: Restrict)
+  name           String
+  nameAr         String?              @map("name_ar")
+  description    String?
+  /// Price when the product has no variants (minor units).
+  priceMinor     BigInt               @map("price_minor")
+  isActive       Boolean              @default(true) @map("is_active")
+  /// Availability flag (AVAILABILITY_ONLY stores; also a quick "sold out" switch).
+  isAvailable    Boolean              @default(true) @map("is_available")
+  sortOrder      Int                  @default(0) @map("sort_order")
+  deletedAt      DateTime?            @map("deleted_at") @db.Timestamptz(3)
+  version        Int                  @default(0)
+  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+  variants       ProductVariant[]
+  optionGroups   ProductOptionGroup[]
+  inventoryItems InventoryItem[]
+
+  @@unique([id, storeId])
+  @@index([storeId])
+  @@index([categoryId])
+  @@map("products")
+}
+
+/// Owner: catalog. When a product has active variants the customer picks one; its price applies.
+model ProductVariant {
+  id             String          @id @default(uuid(7)) @db.Uuid
+  productId      String          @map("product_id") @db.Uuid
+  product        Product         @relation(fields: [productId], references: [id], onDelete: Restrict)
+  name           String
+  nameAr         String?         @map("name_ar")
+  priceMinor     BigInt          @map("price_minor")
+  isAvailable    Boolean         @default(true) @map("is_available")
+  isActive       Boolean         @default(true) @map("is_active")
+  sortOrder      Int             @default(0) @map("sort_order")
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  inventoryItems InventoryItem[]
+
+  @@unique([productId, name])
+  @@unique([id, productId])
+  @@map("product_variants")
+}
+
+/// Owner: catalog. Selection rules are validated on the server (minSelect…maxSelect).
+model ProductOptionGroup {
+  id        String          @id @default(uuid(7)) @db.Uuid
+  productId String          @map("product_id") @db.Uuid
+  product   Product         @relation(fields: [productId], references: [id], onDelete: Restrict)
+  name      String
+  nameAr    String?         @map("name_ar")
+  minSelect Int             @default(0) @map("min_select")
+  maxSelect Int             @default(1) @map("max_select")
+  sortOrder Int             @default(0) @map("sort_order")
+  options   ProductOption[]
+
+  @@unique([productId, name])
+  @@map("product_option_groups")
+}
+
+/// Owner: catalog. Options are not stock-tracked in the MVP.
+model ProductOption {
+  id          String             @id @default(uuid(7)) @db.Uuid
+  groupId     String             @map("group_id") @db.Uuid
+  group       ProductOptionGroup @relation(fields: [groupId], references: [id], onDelete: Restrict)
+  name        String
+  nameAr      String?            @map("name_ar")
+  priceMinor  BigInt             @default(0) @map("price_minor")
+  isAvailable Boolean            @default(true) @map("is_available")
+  sortOrder   Int                @default(0) @map("sort_order")
+
+  @@unique([groupId, name])
+  @@map("product_options")
+}
+
+enum InventoryMovementType {
+  RECEIVE
+  ADJUSTMENT
+  RESERVE
+  RELEASE
+  RELEASE_PARTIAL
+  SALE
+  WRITE_OFF
+}
+
+enum ReservationStatus {
+  ACTIVE
+  COMMITTED
+  RELEASED
+  EXPIRED
+  WRITTEN_OFF
+}
+
+/// Owner: inventory. One row per sellable unit (product without variants, or one variant) in a
+/// TRACKED branch. available = on_hand − reserved.
+model InventoryItem {
+  id           String                 @id @default(uuid(7)) @db.Uuid
+  storeId      String                 @map("store_id") @db.Uuid
+  store        Store                  @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  productId    String                 @map("product_id") @db.Uuid
+  product      Product                @relation(fields: [productId, storeId], references: [id, storeId], onDelete: Restrict)
+  variantId    String?                @map("variant_id") @db.Uuid
+  variant      ProductVariant?        @relation(fields: [variantId, productId], references: [id, productId], onDelete: Restrict)
+  onHand       Int                    @default(0) @map("on_hand")
+  reserved     Int                    @default(0)
+  version      Int                    @default(0)
+  createdAt    DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
+  movements    InventoryMovement[]
+  reservations InventoryReservation[]
+
+  @@index([storeId])
+  @@map("inventory_items")
+}
+
+/// Owner: inventory. Append-only: every quantity change has a movement.
+model InventoryMovement {
+  id            String                @id @default(uuid(7)) @db.Uuid
+  itemId        String                @map("item_id") @db.Uuid
+  item          InventoryItem         @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  type          InventoryMovementType
+  onHandDelta   Int                   @map("on_hand_delta")
+  reservedDelta Int                   @map("reserved_delta")
+  reason        String?
+  actorId       String?               @map("actor_id") @db.Uuid
+  orderId       String?               @map("order_id") @db.Uuid
+  createdAt     DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([itemId, createdAt])
+  @@map("inventory_movements")
+}
+
+/// Owner: inventory. expires_at is set only while the order awaits online payment (D-010).
+model InventoryReservation {
+  id        String            @id @default(uuid(7)) @db.Uuid
+  orderId   String            @map("order_id") @db.Uuid
+  itemId    String            @map("item_id") @db.Uuid
+  item      InventoryItem     @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  quantity  Int
+  status    ReservationStatus @default(ACTIVE)
+  expiresAt DateTime?         @map("expires_at") @db.Timestamptz(3)
+  createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([orderId, itemId])
+  @@index([status, expiresAt])
+  @@map("inventory_reservations")
 }
