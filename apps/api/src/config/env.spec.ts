@@ -34,6 +34,28 @@ describe('parseEnv', () => {
     }
   });
 
+  it('uses the approved D-002c session defaults (minutes)', () => {
+    const env = parseEnv(valid);
+    const day = 24 * 60;
+    expect([env.SESSION_MOBILE_ABSOLUTE_MINUTES, env.SESSION_MOBILE_IDLE_MINUTES]).toEqual([
+      90 * day,
+      30 * day,
+    ]);
+    expect([
+      env.SESSION_COURIER_MOBILE_ABSOLUTE_MINUTES,
+      env.SESSION_COURIER_MOBILE_IDLE_MINUTES,
+    ]).toEqual([30 * day, 7 * day]);
+    expect([
+      env.SESSION_MERCHANT_WEB_ABSOLUTE_MINUTES,
+      env.SESSION_MERCHANT_WEB_IDLE_MINUTES,
+    ]).toEqual([7 * day, 12 * 60]);
+    expect([env.SESSION_ADMIN_WEB_ABSOLUTE_MINUTES, env.SESSION_ADMIN_WEB_IDLE_MINUTES]).toEqual([
+      12 * 60,
+      30,
+    ]);
+    expect(env.ACCESS_TOKEN_TTL_SECONDS).toBe(600);
+  });
+
   it('rejects invalid CORS origins', () => {
     expect(() => parseEnv({ ...valid, CORS_ORIGINS: 'not-a-url' })).toThrow(ConfigValidationError);
   });

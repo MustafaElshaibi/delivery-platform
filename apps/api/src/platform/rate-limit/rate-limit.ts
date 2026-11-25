@@ -7,6 +7,7 @@ import {
   SetMetadata,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { createHash } from 'node:crypto';
 import type { Request, Response } from 'express';
 import { PinoLogger } from 'nestjs-pino';
 import { APP_ENV } from '../../config/config.module.js';
@@ -14,6 +15,7 @@ import type { AppEnv } from '../../config/env.js';
 import { ApiError } from '../http/api-error.js';
 import { ErrorCode } from '../http/error-codes.js';
 import { RedisService } from '../redis/redis.service.js';
+import { LocalRateLimiter } from './local-rate-limiter.js';
 
 /** Upper bound a rate-limit check may add to a request when Redis is slow. */
 const REDIS_TIMEOUT_MS = 150;
@@ -43,18 +45,40 @@ return {hits, 0, 0}
 
 interface Bucket {
   name: string;
+  /** Client key within the bucket (IP, or a hash of the submitted identifier). */
+  key: string;
   limit: number;
   windowMs: number;
   blockMs: number;
+  /** Sensitive buckets fall back to a bounded in-process limiter instead of failing open. */
+  sensitive: boolean;
+}
+
+/** Login/registration/reset bodies carry the account identifier under one of these names. */
+const IDENTIFIER_FIELDS = ['identifier', 'phone', 'email'] as const;
+
+function identifierKey(body: unknown): string | null {
+  if (typeof body !== 'object' || body === null) return null;
+  for (const field of IDENTIFIER_FIELDS) {
+    const value = (body as Record<string, unknown>)[field];
+    if (typeof value === 'string' && value.trim().length > 0) {
+      // Hashed: identifiers never appear in Redis keys or logs.
+      return createHash('sha256').update(value.trim().toLowerCase()).digest('hex').slice(0, 32);
+    }
+  }
+  return null;
 }
 
 /**
  * Per-client-IP rate limits shared by all API instances (T-FOUND-019).
  *
- * FAIL-OPEN: if Redis is unavailable the request is allowed and a warning is logged. These
- * limits are coarse abuse control. Protection that must not fail open is enforced in PostgreSQL
- * by the identity module (progressive login lockout, OTP resend/hourly/attempt limits,
- * MFA attempt limit).
+ * When Redis is unavailable:
+ * - the general per-IP bucket FAILS OPEN (coarse abuse control only, logged);
+ * - sensitive auth buckets fall back to a bounded in-process limiter (T-SEC-005), so login,
+ *   registration, OTP and password endpoints are never left without a limit.
+ * Auth routes are limited per IP **and** per submitted identifier (hashed), so one account
+ * cannot be sprayed from many IPs, independent of carrier NAT. Account protections that must
+ * hold regardless (login lockout, OTP and MFA attempt limits) are enforced in PostgreSQL.
  *
  * Implemented in-house instead of @nestjs/throttler: throttler 6.8 is CommonJS and `require()`s
  * the ESM-only NestJS 12, which Jest's ESM runtime rejects (ADR-0002 addendum).
@@ -70,28 +94,39 @@ export class RateLimitGuard implements CanActivate {
     this.logger.setContext(RateLimitGuard.name);
   }
 
+  private readonly fallback = new LocalRateLimiter();
+
   async canActivate(context: ExecutionContext): Promise<boolean> {
     if (context.getType() !== 'http') return true;
     const targets = [context.getHandler(), context.getClass()];
     if (this.reflector.getAllAndOverride<boolean>(SKIP_RATE_LIMIT, targets)) return true;
 
+    const http = context.switchToHttp();
+    const req = http.getRequest<Request>();
+    const ip = req.ip ?? 'unknown';
     const buckets: Bucket[] = [
-      { name: 'default', limit: this.env.RATE_LIMIT_PER_MINUTE, windowMs: 60_000, blockMs: 60_000 },
+      {
+        name: 'default',
+        key: ip,
+        limit: this.env.RATE_LIMIT_PER_MINUTE,
+        windowMs: 60_000,
+        blockMs: 60_000,
+        sensitive: false,
+      },
     ];
     if (this.reflector.getAllAndOverride<boolean>(AUTH_RATE_LIMIT, targets)) {
-      buckets.push({
-        name: 'auth',
+      const auth = {
         limit: this.env.AUTH_RATE_LIMIT_PER_MINUTE,
         windowMs: 60_000,
         blockMs: 5 * 60_000,
-      });
+      };
+      buckets.push({ name: 'auth', key: ip, ...auth, sensitive: true });
+      const identifier = identifierKey(req.body);
+      if (identifier) buckets.push({ name: 'auth-id', key: identifier, ...auth, sensitive: true });
     }
 
-    const http = context.switchToHttp();
-    const req = http.getRequest<Request>();
-    const client = req.ip ?? 'unknown';
     for (const bucket of buckets) {
-      const retryAfterMs = await this.hit(bucket, client);
+      const retryAfterMs = await this.hit(bucket);
       if (retryAfterMs > 0) {
         http.getResponse<Response>().setHeader('Retry-After', Math.ceil(retryAfterMs / 1000));
         throw new ApiError(429, ErrorCode.RATE_LIMITED, 'Too many requests. Please retry later.');
@@ -105,15 +140,15 @@ export class RateLimitGuard implements CanActivate {
    * wait on Redis: if it is not connected we skip immediately (reconnecting in the background)
    * and each call is capped at REDIS_TIMEOUT_MS.
    */
-  private async hit(bucket: Bucket, client: string): Promise<number> {
+  private async hit(bucket: Bucket): Promise<number> {
     if (this.redis.client.status !== 'ready') {
       if (this.redis.client.status === 'wait') {
         this.redis.ping().catch(() => undefined); // lazy first connection, not awaited
       }
-      return 0;
+      return this.unavailable(bucket);
     }
     try {
-      const key = `rl:${bucket.name}:${client}`;
+      const key = `rl:${bucket.name}:${bucket.key}`;
       const call = this.redis.client.eval(
         SCRIPT,
         2,
@@ -133,11 +168,17 @@ export class RateLimitGuard implements CanActivate {
       return blocked === 1 ? Math.max(retryAfterMs, 1) : 0;
     } catch (error) {
       this.logger.warn(
-        { err: { message: (error as Error).message } },
-        'Rate limiter unavailable; allowing request (fail-open)',
+        { err: { message: (error as Error).message }, bucket: bucket.name },
+        bucket.sensitive
+          ? 'Rate limiter unavailable; using bounded in-process fallback'
+          : 'Rate limiter unavailable; allowing request (fail-open)',
       );
-      return 0;
+      return this.unavailable(bucket);
     }
+  }
+
+  private unavailable(bucket: Bucket): number {
+    return bucket.sensitive ? this.fallback.hit(`${bucket.name}:${bucket.key}`, bucket) : 0;
   }
 }
 

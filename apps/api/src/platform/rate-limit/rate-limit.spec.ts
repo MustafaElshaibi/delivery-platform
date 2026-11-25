@@ -1,0 +1,106 @@
+import type { ExecutionContext } from '@nestjs/common';
+import type { Reflector } from '@nestjs/core';
+import type { PinoLogger } from 'nestjs-pino';
+import type { AppEnv } from '../../config/env.js';
+import { ApiError } from '../http/api-error.js';
+import type { RedisService } from '../redis/redis.service.js';
+import { LocalRateLimiter } from './local-rate-limiter.js';
+import { RateLimitGuard } from './rate-limit.js';
+
+describe('LocalRateLimiter', () => {
+  const limit = { limit: 2, windowMs: 1_000, blockMs: 5_000 };
+
+  it('allows up to the limit in a window, then blocks for blockMs', () => {
+    let now = 0;
+    const rl = new LocalRateLimiter(100, () => now);
+    expect(rl.hit('k', limit)).toBe(0);
+    expect(rl.hit('k', limit)).toBe(0);
+    expect(rl.hit('k', limit)).toBe(5_000);
+    now = 4_000;
+    expect(rl.hit('k', limit)).toBe(1_000); // still blocked
+    now = 5_001;
+    expect(rl.hit('k', limit)).toBe(0); // block over, new window
+  });
+
+  it('starts a new window after windowMs', () => {
+    let now = 0;
+    const rl = new LocalRateLimiter(100, () => now);
+    rl.hit('k', limit);
+    rl.hit('k', limit);
+    now = 1_000;
+    expect(rl.hit('k', limit)).toBe(0);
+  });
+
+  it('keeps memory bounded', () => {
+    const now = 0;
+    const rl = new LocalRateLimiter(50, () => now);
+    for (let i = 0; i < 500; i += 1) rl.hit(`k${i}`, limit);
+    expect(rl.size).toBeLessThanOrEqual(50);
+  });
+});
+
+describe('RateLimitGuard when Redis is unavailable', () => {
+  const env = { RATE_LIMIT_PER_MINUTE: 2, AUTH_RATE_LIMIT_PER_MINUTE: 3 } as AppEnv;
+  const redis = {
+    client: { status: 'end' },
+    ping: () => Promise.resolve('PONG'),
+  } as unknown as RedisService;
+  const logger = { setContext: () => undefined, warn: () => undefined } as unknown as PinoLogger;
+
+  function guardFor(auth: boolean) {
+    const reflector = {
+      getAllAndOverride: (key: string) => (key === 'dp:auth-rate-limit' ? auth : false),
+    } as unknown as Reflector;
+    return new RateLimitGuard(reflector, redis, env, logger);
+  }
+
+  function context(ip: string, body: unknown): ExecutionContext {
+    const headers: Record<string, unknown> = {};
+    return {
+      getType: () => 'http',
+      getHandler: () => undefined,
+      getClass: () => undefined,
+      switchToHttp: () => ({
+        getRequest: () => ({ ip, body }),
+        getResponse: () => ({ setHeader: (k: string, v: unknown) => (headers[k] = v) }),
+      }),
+    } as unknown as ExecutionContext;
+  }
+
+  async function attempts(guard: RateLimitGuard, n: number, ip: string, body: unknown) {
+    const results: (number | 'ok')[] = [];
+    for (let i = 0; i < n; i += 1) {
+      try {
+        await guard.canActivate(context(ip, body));
+        results.push('ok');
+      } catch (e) {
+        results.push(e instanceof ApiError ? e.getStatus() : -1);
+      }
+    }
+    return results;
+  }
+
+  it('general routes fail open (coarse control only)', async () => {
+    expect(await attempts(guardFor(false), 10, '10.0.0.1', {})).toEqual(Array(10).fill('ok'));
+  });
+
+  it('auth routes stay limited per IP with the bounded fallback', async () => {
+    const res = await attempts(guardFor(true), 5, '10.0.0.2', { password: 'x' });
+    expect(res).toEqual(['ok', 'ok', 'ok', 429, 429]);
+  });
+
+  it('auth routes are also limited per identifier across many IPs', async () => {
+    const guard = guardFor(true);
+    const res: (number | 'ok')[] = [];
+    for (let i = 0; i < 5; i += 1) {
+      res.push(
+        ...(await attempts(guard, 1, `10.1.0.${i}`, { identifier: ' Victim@Example.test ' })),
+      );
+    }
+    expect(res).toEqual(['ok', 'ok', 'ok', 429, 429]);
+    // A different account from the same IPs is unaffected.
+    expect(await attempts(guard, 1, '10.1.0.9', { identifier: 'other@example.test' })).toEqual([
+      'ok',
+    ]);
+  });
+});

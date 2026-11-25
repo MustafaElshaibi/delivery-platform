@@ -280,10 +280,14 @@ export class SessionService {
     const e = this.env;
     switch (client) {
       case 'CUSTOMER_APP':
-      case 'COURIER_APP':
         return {
           absoluteMinutes: e.SESSION_MOBILE_ABSOLUTE_MINUTES,
           idleMinutes: e.SESSION_MOBILE_IDLE_MINUTES,
+        };
+      case 'COURIER_APP':
+        return {
+          absoluteMinutes: e.SESSION_COURIER_MOBILE_ABSOLUTE_MINUTES,
+          idleMinutes: e.SESSION_COURIER_MOBILE_IDLE_MINUTES,
         };
       case 'MERCHANT_WEB':
         return {

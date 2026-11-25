@@ -5,7 +5,8 @@ import { ApiError } from '../http/api-error.js';
 import { ErrorCode } from '../http/error-codes.js';
 
 /** Records are kept for replay for this long (TR-A21). */
-export const IDEMPOTENCY_TTL_MS = 48 * 3600_000;
+/** D-023: ordinary idempotency responses are kept 72 h (financial duplicates are blocked by the ledger). */
+export const IDEMPOTENCY_TTL_MS = 72 * 3600_000;
 /** An IN_PROGRESS record whose owner crashed may be taken over after this lease. */
 export const IDEMPOTENCY_LEASE_MS = 60_000;
 

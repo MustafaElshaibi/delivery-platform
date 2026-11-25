@@ -57,7 +57,7 @@ export const envSchema = z
     JWT_ISSUER: z.string().min(1).default('delivery-platform'),
     JWT_AUDIENCE: z.string().min(1).default('delivery-platform-api'),
     ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(600),
-    /** Session lifetimes in minutes (D-002c defaults; configurable). */
+    /** Session lifetimes in minutes (D-002c approved defaults; configurable). MOBILE = customer app. */
     SESSION_MOBILE_ABSOLUTE_MINUTES: z.coerce
       .number()
       .int()
@@ -68,16 +68,26 @@ export const envSchema = z
       .int()
       .min(5)
       .default(30 * 24 * 60),
-    SESSION_MERCHANT_WEB_ABSOLUTE_MINUTES: z.coerce
+    SESSION_COURIER_MOBILE_ABSOLUTE_MINUTES: z.coerce
       .number()
       .int()
       .min(5)
       .default(30 * 24 * 60),
-    SESSION_MERCHANT_WEB_IDLE_MINUTES: z.coerce
+    SESSION_COURIER_MOBILE_IDLE_MINUTES: z.coerce
       .number()
       .int()
       .min(5)
       .default(7 * 24 * 60),
+    SESSION_MERCHANT_WEB_ABSOLUTE_MINUTES: z.coerce
+      .number()
+      .int()
+      .min(5)
+      .default(7 * 24 * 60),
+    SESSION_MERCHANT_WEB_IDLE_MINUTES: z.coerce
+      .number()
+      .int()
+      .min(5)
+      .default(12 * 60),
     SESSION_ADMIN_WEB_ABSOLUTE_MINUTES: z.coerce
       .number()
       .int()
