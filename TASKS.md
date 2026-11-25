@@ -12,7 +12,7 @@ _Last updated: 2026-11-25 (end of session 10). Counts are computed from the rows
 |---|---|---|---|---|---|---|
 | P0 Requirements & contracts | 11 | 3 | 2 | 1 | 2 | 3 |
 | P1 Foundation | 20 | 19 | 0 | 0 | 1 | 0 |
-| P2 Identity & access | 20 | 18 | 0 | 1 | 1 | 0 |
+| P2 Identity & access | 21 | 18 | 0 | 1 | 1 | 1 |
 | P3 Merchants & catalog | 13 | 10 | 0 | 0 | 2 | 1 |
 | P4 Cart, pricing, orders | 13 | 0 | 0 | 0 | 11 | 2 |
 | P5 Merchant ops | 7 | 0 | 0 | 1 | 5 | 1 |
@@ -21,7 +21,7 @@ _Last updated: 2026-11-25 (end of session 10). Counts are computed from the rows
 | P8 Payments & settlements | 10 | 0 | 0 | 0 | 10 | 0 |
 | P9 Applications | 18 | 1 | 0 | 2 | 14 | 1 |
 | P10 Perf, security, pilot | 10 | 0 | 0 | 0 | 9 | 1 |
-| **Total** | **141** | **52** | **2** | **5** | **73** | **9** |
+| **Total** | **142** | **52** | **2** | **5** | **73** | **10** |
 
 `BLOCKED` in P2–P10 means "waiting on an upstream phase and/or an open decision"; the specific blocker is listed per task.
 
@@ -236,6 +236,7 @@ _Last updated: 2026-11-25 (end of session 10). Counts are computed from the rows
 | T-AUTH-015 | Signing keys and rotation | D-002 | P0 | 002 | DONE | Ed25519 kid-based keys, previous public keys accepted, `secrets:generate`; procedure in ADR-0006 |
 | T-AUTH-016 | Production SMS/email OTP providers | §17, D-019 | P0 | 003 | BLOCKED | Real provider behind OtpSender; evaluate ≥2 SMS providers across Yemeni operators (D-019 strategy approved, vendor deferred); disabled provider must not retry endlessly |
 | T-AUTH-017 | Session defaults per client (D-002c) | D-002c | P0 | T-AUTH-002 | DONE | DONE (session 10): SESSION_COURIER_MOBILE_* (30 d/7 d) separate from customer mobile (90 d/30 d); merchant web 7 d/12 h; admin 12 h/30 min; env.spec asserts the defaults |
+| T-AUTH-018 | Step-up authentication for sensitive operations | D-002c | P0 | T-AUTH-012 | TODO | Recent authentication + MFA required for privileged financial actions (refunds, payouts, manual ledger corrections) and merchant owners' member/payout actions; configurable freshness window |
 | T-SEC-005 | Bounded auth rate limiting when Redis is down | §20, TR-B10 | P0 | T-AUTH-008 | DONE | DONE (session 10): auth buckets fall back to a bounded in-process limiter when Redis is down (general traffic stays fail-open); per-identifier (hashed) auth bucket next to per-IP. Evidence: rate-limit.spec.ts (6 tests) incl. Redis-down guard tests; identity integration suite green |
 
 ## Phase 3 — Merchants, stores & catalog
@@ -253,7 +254,7 @@ _Last updated: 2026-11-25 (end of session 10). Counts are computed from the rows
 | T-CATALOG-002 | Variants & option groups | §8.3 | P0 | 001 | DONE | DONE (session 10): variants and option groups created with the product; minSelect/maxSelect and unique names validated on the server; availability switches for product/variant/option. Evidence: catalog-inventory.int-spec.ts (4 tests, real API + PG) |
 | T-CATALOG-003 | Product images (S3 presigned) | §20.3 | P1 | 001, object storage | BLOCKED | Type/size validated; private bucket; presigned upload. Needs S3-compatible storage (dev MinIO) |
 | T-CATALOG-004 | Public browse APIs | §11.3 | P0 | T-GEO-001, T-MERCHANT-002 | TODO | Only open, active stores in area; pagination |
-| T-INVENTORY-001 | Inventory items, movements, availability-only mode | §8.4 | P0 | 001 | DONE | DONE (session 10): AVAILABILITY_ONLY (flags only, no stock rows) and TRACKED (one item per sellable unit); manual counts with reason, never below reserved; append-only movements (REVOKE + trigger). Evidence: catalog-inventory.int-spec.ts (4 tests, real API + PG) |
+| T-INVENTORY-001 | Inventory items, movements, availability-only mode | §8.4 | P0 | 001 | DONE | DONE (session 10): AVAILABILITY_ONLY (flags only, no stock rows) and TRACKED (one item per sellable unit); manual counts with reason, never below reserved; append-only movements (REVOKE + trigger). Mode switch via PATCH /admin/stores/:id/inventory-mode creates stock rows for every existing unit and is refused with active reservations (409 INVENTORY_MODE_LOCKED); product creation and mode switch share a per-branch lock. Evidence: catalog-inventory.int-spec.ts (4 tests, real API + PG) |
 | T-INVENTORY-002 | Reservation primitives + concurrency | §14.3 | P0 | 001 | DONE | DONE (session 10): reserve (deterministic order, conditional update), release, partial release (D-015), commit, write-off, clearDeadline (D-010); 8 concurrent reservations of the last unit → exactly 1. Evidence: catalog-inventory.int-spec.ts (4 tests, real API + PG). Expiry sweeper joins the order lifecycle and arrives with T-ORDER-006 |
 
 ## Phase 4 — Cart, pricing & orders

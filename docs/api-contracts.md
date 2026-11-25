@@ -90,7 +90,8 @@ Admin (`merchants.manage`: Operations, super admins; audited):
 | GET | `/admin/merchants/:merchantId` | Detail with branches, members, pending invitations |
 | POST | `/admin/merchants/:merchantId/status` | `{status: ACTIVE \| SUSPENDED \| REJECTED, reason}`; 409 `MERCHANT_STATE_CONFLICT` |
 | POST | `/admin/merchants/:merchantId/stores` | Create branch `{name, nameAr?, kind, cityId, addressText, location, phone?, deliveryMode, inventoryMode?, prepTimeMinutes}`; 422 `STORE_CITY_OUTSIDE_MARKET` |
-| PATCH | `/admin/stores/:storeId/admin-settings` | `{deliveryMode?, inventoryMode?}` |
+| PATCH | `/admin/stores/:storeId/admin-settings` | `{deliveryMode}` |
+| PATCH | `/admin/stores/:storeId/inventory-mode` | `{inventoryMode}`; to TRACKED creates stock rows for existing units; 409 `INVENTORY_MODE_LOCKED` while stock is reserved |
 | POST | `/admin/stores/:storeId/suspension` | `{suspended, reason}` |
 | POST | `/admin/merchants/:merchantId/invitations` | `{email, role, allBranches?, storeIds?}` → token returned **once** |
 | DELETE | `/admin/merchants/:merchantId/members/:memberId` | 422 `LAST_OWNER` |

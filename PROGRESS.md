@@ -14,7 +14,7 @@ _Last updated: 2026-11-25, end of session 10. Latest handover: [`docs/sessions/2
 | **3 Merchants & catalog** | **Mostly done (session 10):** geography and markets, merchants and branches (hours, closures, busy mode, open-now), scoped memberships and invitations, catalog (variants, options, availability), tracked inventory with safe reservations; admin-web merchant onboarding. Remaining: public browse (T-CATALOG-004), product images (storage), merchant-web app. |
 | 4, 5, 7, 8, 10 | Not started. |
 
-Counts are computed from [`TASKS.md`](TASKS.md): 141 tasks in total; 52 done, 2 in review, 5 in progress, 73 blocked and 9 todo.
+Counts are computed from [`TASKS.md`](TASKS.md): 142 tasks in total; 52 done, 2 in review, 5 in progress, 73 blocked and 10 todo.
 
 ## Implemented and verified
 
@@ -39,7 +39,7 @@ Counts are computed from [`TASKS.md`](TASKS.md): 141 tasks in total; 52 done, 2 
 | admin-web BFF: sealed HttpOnly SameSite=Strict session cookie, CSRF middleware, server-side token refresh with de-duplication; no tokens or secrets in the browser bundle | 6 Vitest unit tests; Playwright journey (real API and test DB) passed 3 times in a row; build output checked |
 | OpenAPI lint plus typed TypeScript client (`@dp/api-client`) | `pnpm openapi:lint` valid; client builds and contract check compiles |
 
-**Tests (2026-11-25, end of session 10):** API unit 66/66, e2e 13/13, integration 79/79; admin-web unit 10/10 and Playwright 3/3, all against real PostgreSQL/PostGIS and Redis.
+**Tests (2026-11-25, end of session 10):** API unit 66/66, e2e 13/13, integration 80/80; admin-web unit 10/10 and Playwright 3/3, all against real PostgreSQL/PostGIS and Redis.
 
 ## Issues found this session
 
