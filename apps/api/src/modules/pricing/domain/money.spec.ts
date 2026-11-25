@@ -57,7 +57,7 @@ describe('Money (D-003a worked examples, docs/pricing-and-inventory.md)', () => 
     for (let run = 0; run < 500; run += 1) {
       const total = BigInt(next() % 1_000_000);
       const weights = Array.from({ length: 1 + (next() % 8) }, () => BigInt(next() % 100_000));
-      if (weights.every((w) => w === 0n)) weights[0] = 1n;
+      if (weights.reduce((a, w) => a + w, 0n) === 0n) weights[0] = 1n;
       const shares = yer(total).allocate(weights);
       expect(shares.reduce((a, s) => a + s.minor, 0n)).toBe(total);
       for (const s of shares) expect(s.minor).toBeGreaterThanOrEqual(0n);
