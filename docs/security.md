@@ -45,17 +45,20 @@
 - **TLS** everywhere in production, terminated at the reverse proxy. Database TLS is used if the database is not on a private host network.
 - **Admin hardening.** MFA (D-002d), a separate admin origin, and an optional IP allow-list.
 
-## Privacy and retention
+## Privacy and retention (D-023, approved as initial technical policy)
 
-The following periods are proposals pending D-023 and legal confirmation for Yemen.
+Approved in session 10 as the initial **technical** policy, subject to legal confirmation. All periods are configuration. **No Yemeni statutory period is invented**, and irreversible purges stay disabled in production until the policy is reviewed (legal holds and exceptions always win over a purge).
 
-| Data | Proposed retention | Notes |
+| Data | Retention | Notes |
 |---|---|---|
-| Courier location pings | 30 days | A per-delivery summary (distance, timestamps) is kept with the delivery |
-| Courier's latest location | Overwritten | Visible to the customer only during an active delivery |
-| Idempotency records | 48 h | **[Implemented]** as `expires_at` |
-| Processed-message markers | 30 days | |
+| Raw courier GPS pings | 30 days | A per-delivery summary (distance, timestamps) stays with the delivery |
+| Courier's latest location | Overwritten; removed when no longer needed | Visible to the customer only during an active authorised delivery |
+| Idempotency response records | 72 h (unless a longer workflow needs them) | Implemented as `expires_at` (session 10: 48 h → 72 h). Duplicate **financial** posting is prevented permanently by the ledger's unique source key, not by these records. |
+| Financial source references and posting de-duplication | With the financial records | |
+| Processed-event markers | At least the maximum retry and replay window | Never deleted while an event can still be replayed |
 | Notification payloads | 90 days | |
-| Audit logs | 2 years | Purged only through the retention job flag **[Implemented]** |
-| Orders and financial records | ≥ statutory period, to be confirmed | Never soft-deleted |
-| Deleted customer accounts | Personal data anonymised after the retention period; order financials kept | |
+| Audit logs | 2 years (initial) | Purged only through the retention job flag **[Implemented]** (365-day floor in the database) |
+| Orders and financial records | Statutory and contractual periods (to be confirmed) | Never soft-deleted |
+| Deleted customer accounts | Personal data anonymised when legal and operational retention allows; order financials kept | |
+
+Access rules: live courier tracking only during an active authorised delivery; courier access to customer phone, address and instructions ends when the assignment ends or is transferred; exceptional later access is permission-gated and audited.

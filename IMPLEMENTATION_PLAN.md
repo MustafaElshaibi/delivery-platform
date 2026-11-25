@@ -37,6 +37,7 @@ flowchart LR
 | The Money value object and allocation helpers are built at the start of Phase 4 | Order snapshots must store final monetary fields |
 | Order snapshot fields for settlement inputs (commission rule, fee owner) are added in Phase 4 | Historical orders must remain settleable (TR-A14) |
 | UI slices start in Phase 5 (merchant web) and Phase 6 (courier app) instead of all waiting for Phase 9 | Follows the plan's vertical-slice principle |
+| **Session 10:** all business-policy gates for Phases 3–6 approved (D-003a … D-025, see `docs/open-decisions.md`). Markets (settlement regimes) added to Phase 3 (T-MARKET-001); merchant invitations (T-MERCHANT-004); cash-order abuse limits (T-ORDER-009); delivery PIN (T-DELIVERY-009); bounded auth rate limiting (T-SEC-005) and session defaults (T-AUTH-017) | Owner approvals in the session 10 brief. Remaining gates are commercial values, accounting/legal review and provider selection, none of which blocks development. |
 | **Session 2:** Phase 4 gets the cash payment obligation (T-PAY-CASH-001), the money rules (T-PRICING-001, D-003a) and immutable price and settlement-input snapshots | A cash order must create its financial obligation atomically. Financial integrity must not wait for Phase 8. |
 | **Session 2:** the minimal ledger (T-LEDGER-001), cash collection (T-PAY-CASH-002) and custody postings per delivery mode (T-PAY-CASH-003) move to Phase 6 | Completing a cash delivery creates a liability (courier custody, or a merchant receivable for commission). It must be posted at that moment. D-013 approved the structure. |
 | **Session 2:** Phase 8 keeps settlements, remittance verification, refunds, online provider sandbox and reconciliation | These build on balances that already exist |
@@ -122,11 +123,11 @@ flowchart LR
 
 ## Phase 3: Merchants, stores, and catalog (P0)
 
-- **Dependencies:** Phase 2, D-004, D-010, D-014, D-022.
-- **Tasks:** T-GEO-001, T-MERCHANT-001 to T-MERCHANT-003, T-CATALOG-001 to T-CATALOG-004, T-INVENTORY-001 and T-INVENTORY-002.
+- **Dependencies:** Phase 2. Decisions D-004, D-010, D-014, D-022 approved (session 10).
+- **Tasks:** T-GEO-001 (done), T-MARKET-001, T-AUTH-006, T-MERCHANT-001 to T-MERCHANT-005, T-CATALOG-001 to T-CATALOG-004, T-INVENTORY-001 and T-INVENTORY-002, T-WEB-004 and the admin merchant screens of T-WEB-006.
 - **DB changes:**
-  - Geography: `cities`, `service_areas` (geography polygons)
-  - Merchants and stores: `merchants`, `stores` (geography point), `store_hours`, `store_closures`
+  - Geography: `markets` (settlement regime: currency, cash rounding), `cities`, `service_areas` (geography polygons)
+  - Merchants and branches: `merchants` (organisation, onboarding status), `stores` (branch: geography point, delivery mode, prep time, inventory mode, busy mode), `store_hours`, `store_closures`, `merchant_members` (merchant + optional branch scope), `merchant_invitations` (hashed one-time tokens)
   - Catalog: `categories`, `products`, `product_variants`, `product_option_groups`, `product_options`, `product_images`
   - Inventory: `inventory_items`, `inventory_movements`, `inventory_reservations`
   - Hand-written SQL for GiST indexes and CHECK constraints
@@ -144,11 +145,12 @@ flowchart LR
 
 ## Phase 4: Cart, pricing, and orders (P0)
 
-- **Dependencies:** Phase 3, D-003, D-005, D-007, D-011, D-016, D-021.
+- **Dependencies:** Phase 3. Decisions D-003a, D-005, D-006, D-007, D-011, D-015, D-016, D-021 approved.
 - **Tasks:** T-PRICING-001 to T-PRICING-003, T-CART-001, T-ORDER-001 to T-ORDER-006, T-SEC-002.
 - **DB changes:**
   - `carts`, `cart_items`, `price_quotes`
-  - `orders`, which includes the address snapshot and settlement-input snapshot
+  - `orders`, which includes the address snapshot, settlement-input snapshot, market, `acceptance_deadline` and cash rounding
+  - `order_revisions`, `order_amendments` (D-015)
   - `order_items`, `order_item_options`, `order_status_history`
   - Partial unique indexes and an immutability trigger on history
 - **API:**
@@ -167,7 +169,7 @@ flowchart LR
 
 ## Phase 5: Merchant operations (P0)
 
-- **Dependencies:** Phase 4, D-006, D-015.
+- **Dependencies:** Phase 4 (D-006, D-015 approved).
 - **Tasks:** T-ORDER-007 and T-ORDER-008, T-RT-001 and T-RT-002, T-WEB-001 to T-WEB-003.
 - **API:**
   - `/merchant/orders` and the accept, reject, start-preparing, and ready actions
@@ -183,13 +185,13 @@ flowchart LR
 
 ## Phase 6: Dispatch and delivery (P0/P1)
 
-- **Dependencies:** Phase 5, D-008, D-009, D-012, D-014, D-023.
+- **Dependencies:** Phase 5 (D-008, D-009, D-012, D-014, D-023, D-025 approved).
 - **Tasks:** T-DELIVERY-001 to T-DELIVERY-008, T-SEC-003. Courier app slices: T-MOBILE-005 and T-MOBILE-006.
 - **DB changes:**
   - `courier_profiles`, `courier_store_memberships`
   - `deliveries`, `delivery_offers`, `delivery_status_history`
   - `courier_locations` (latest) and `location_pings` (retained per D-023)
-  - `proof_of_delivery`
+  - `proof_of_delivery`, `delivery_confirmations` (hashed PIN, D-025), `delivery_incidents` (D-009), `delivery_assignments` and custody transfers
 - **API:** The courier endpoints in plan §11.3, plus reject, en-route, cash-collected, and active-delivery; admin manual dispatch.
 - **Jobs:** Offer expiry (delayed job plus a database sweeper), escalation to the admin queue.
 - **Tests:**
@@ -213,12 +215,12 @@ The core outbox and BullMQ work was moved to Phase 1 under D-001.
 
 ## Phase 8: Payments and settlements (P1)
 
-- **Dependencies:** Phases 4 and 6, D-011, D-012, D-013, D-018.
+- **Dependencies:** Phases 4 and 6 (D-011, D-012, D-013, D-017b, D-018 approved; D-018a provider deferred).
 - **Tasks:** T-PAYMENT-001 to T-PAYMENT-005, T-SETTLEMENT-001 to T-SETTLEMENT-005.
 - **DB changes:**
   - `payments`, `payment_events` (unique on provider event ID), `refunds`
   - `ledger_accounts`, `ledger_transactions`, `ledger_entries` (balanced, immutable)
-  - `cash_collections`, `settlements`, `settlement_items`
+  - `cash_collections`, `cash_discrepancies`, `settlements`, `settlement_items`, `payouts` (four-eyes, D-017b)
 - **Tests:**
   - Duplicate and out-of-order webhooks
   - Success arriving after expiry triggers an automatic refund

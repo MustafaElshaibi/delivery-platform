@@ -1,58 +1,103 @@
 # Delivery lifecycle: dispatch, assignment, pickup, delivery, failure, reassignment
 
-> **Status: PROPOSED, pending D-008, D-009, D-012 and D-014.** Not implemented. This reviews plan §8.7, §10.2 and §16, with fixes from TR-A09, TR-A10 and TR-A17.
+> **Status: APPROVED (D-008, D-009, D-012 exposure rules, D-014, D-020, D-023 access rules, D-025; session 10).** Implementation: Phase 6 (T-DELIVERY-*). Fixes TR-A09, TR-A10, TR-A17.
+> State names (identical in schema, domain, API, SQL, tests): `PENDING, SEARCHING, ASSIGNED, AT_STORE, PICKED_UP, EN_ROUTE, DELIVERED, FAILED, RETURNED, CANCELLED`. The state machine and its coupling to orders, payments and inventory are in [`order-lifecycle.md`](order-lifecycle.md#2-delivery-owner-delivery).
 
-## Delivery states
+## Configuration (defaults approved; all values configurable)
 
-The delivery state machine (PENDING → SEARCHING → ASSIGNED → AT_STORE → PICKED_UP → DELIVERED, plus FAILED/RETURNED/CANCELLED) and its coupling to orders, payments and inventory are defined in [`order-lifecycle.md`](order-lifecycle.md#2-delivery-owner-delivery). This document covers dispatch mechanics.
+| Setting | Default |
+|---|---|
+| Dispatch start | After merchant acceptance, at `dispatch_at = accepted_at + prep_estimate − courier_arrival_estimate` (never before acceptance) |
+| Offer strategy | Sequential; **one active offer per delivery** |
+| Offer TTL | 45 s |
+| Search radius | 3 km → 5 km → configured maximum |
+| Max location age for automatic selection | 2 min |
+| Active deliveries per courier | 1 (MVP) |
+| Escalation | After 5 unsuccessful offers **or** 5 min of searching, whichever comes first |
+| Recovery sweeper | ~30 s |
+
+Distances here are **straight-line PostGIS estimates** for filtering and ranking, never presented as road distance (D-020).
+
+## Eligibility and ranking
+
+A courier is a candidate only if all hold (re-checked at acceptance, not just when the offer is created):
+
+1. Courier profile `APPROVED`, not suspended, status `AVAILABLE`.
+2. Courier organisation matches the store's mode (D-014): platform couriers for `PLATFORM_ONLY` and the platform leg of `STORE_FIRST_THEN_PLATFORM`; the merchant's approved couriers (and, if configured, branch) for `STORE_ONLY` and the store leg.
+3. No active delivery (partial unique index on `deliveries(courier_id) WHERE status IN ('ASSIGNED','AT_STORE','PICKED_UP','EN_ROUTE')`).
+4. Last location no older than 2 min and within the current radius.
+5. **Cash exposure** (D-012): `cash_in_hand + expected cash of the courier's assigned cash deliveries + this delivery's expected cash ≤ limit` (limit configurable per market; no value approved). Evaluated with the courier row locked (`SELECT … FOR UPDATE` on `courier_profiles`) in the acceptance transaction, so concurrent acceptances cannot bypass it.
+
+Ranking among eligible couriers: shortest estimated pickup distance/time, then location freshness, then lower cash exposure, then longest idle time (fairness), then courier id (deterministic).
 
 ## Offers and atomic acceptance
 
-The offer strategy is still pending D-008b.
-
 ```sql
--- in one transaction
-UPDATE delivery_offers SET status='ACCEPTED', responded_at=now()
- WHERE id=:offerId AND courier_id=:me AND status='PENDING' AND expires_at > now();   -- 0 rows → 409 OFFER_NOT_AVAILABLE
-UPDATE deliveries SET status='ASSIGNED', courier_id=:me, version=version+1
- WHERE id=:deliveryId AND status='OFFERING' AND courier_id IS NULL;                 -- 0 rows → rollback, 409 DELIVERY_ALREADY_ASSIGNED
--- partial unique index guarantees at most one ACCEPTED offer per delivery
+-- one transaction
+SELECT … FROM courier_profiles WHERE user_id = :me FOR UPDATE;            -- serialises exposure checks per courier
+UPDATE delivery_offers SET status = 'ACCEPTED', responded_at = now()
+ WHERE id = :offerId AND delivery_id = :deliveryId AND courier_id = :me
+   AND status = 'PENDING' AND expires_at > now();                         -- 0 rows → 409 OFFER_NOT_AVAILABLE
+UPDATE deliveries SET status = 'ASSIGNED', courier_id = :me, assignment_id = :newAssignment,
+                      version = version + 1
+ WHERE id = :deliveryId AND status = 'SEARCHING' AND courier_id IS NULL;  -- 0 rows → rollback, 409 DELIVERY_ALREADY_ASSIGNED
+-- + order still READY/ACCEPTED/PREPARING (not terminal) checked in the same tx
+-- + courier payout snapshotted on the assignment (D-011)
+-- partial unique indexes: one ACCEPTED offer per delivery; one PENDING offer per delivery;
+--                         one active delivery per courier
 ```
 
-- **Expired offer.** Accepting an expired offer fails the `expires_at > now()` check in the database. The client's clock does not matter.
-- **Offer expiry** is triggered by a BullMQ delayed job, with a 30-second database sweeper as the safety net (TR-B05).
-- **Eligibility.** A courier is eligible when all of the following hold:
-  - the courier is `APPROVED` and `AVAILABLE`;
-  - its last location is no older than 2 minutes;
-  - it is inside the candidate radius (D-008d);
-  - its courier type matches the store's delivery mode (D-014);
-  - it has no active delivery (D-008c);
-  - its cash-in-hand is below the cap (D-012).
+- The offer must belong to that delivery **and** that courier.
+- **Expired offers** fail the `expires_at > now()` check; client clocks do not matter.
+- **Offer expiry** runs from a BullMQ delayed job, with the database sweeper as the safety net. Expiry moves the offer to `EXPIRED` and the dispatcher creates the next offer.
+- **Escalation** sets `escalated_at`, alerts operations and enables manual assignment. Manual assignment goes through the same transaction and the same eligibility checks (an admin can override only the ranking, never eligibility).
 
 ## Courier actions
 
-- **Endpoint shape.** Each action is `POST /courier/deliveries/:id/<action>` with an `Idempotency-Key` header and an `expectedStatus` in the body.
-- **Stale state.** If the server state differs from `expectedStatus`, the server returns `409 DELIVERY_STATE_CONFLICT` with the current state. The app then resyncs before trying again (plan §21.2 #10).
-- **Location.** Location is accepted only from the assigned courier while the delivery is active, or while the courier is available (plan §16.3).
-- **Implausible locations.** Points that imply more than 150 km/h, or that are older than 2 minutes, are stored with a flag but not used for dispatch.
-- **Customer visibility.** The customer sees the courier location only between `ASSIGNED` and `DELIVERED`.
+- `POST /courier/deliveries/:id/<action>` with an `Idempotency-Key` header and `expectedStatus` in the body; `409 DELIVERY_STATE_CONFLICT` returns the current state for resync (plan §21.2 #10).
+- Every action also checks that the caller holds the **current** assignment (`assignment_id`); a stale action after reassignment gets `409 ASSIGNMENT_NOT_CURRENT`.
+- Pickup is allowed only when the order is `READY`. `AT_STORE` before `READY` is fine.
+- Location is accepted only from the assigned courier during an active delivery, or from an available courier (plan §16.3). Points implying more than 150 km/h or older than 2 min are stored with a flag and not used for dispatch.
 
-## Access to customer data
+## Delivery confirmation PIN (D-025)
 
-- Before assignment, a courier sees only the store location, an approximate drop-off area, the fee and the distance.
-- After assignment, the courier sees the customer's first name, phone number, address snapshot and notes.
-- Access ends 1 hour after the delivery reaches a terminal state (TR-C06, D-023).
+- A per-delivery code is generated at assignment, stored only as a hash in `delivery_confirmations` with expiry, attempt counter (configurable limit) and single use, bound to the delivery, the current assignment and the customer.
+- The customer sees it in their app (and it can be re-sent). **It is never returned to the courier API.**
+- Required for online-paid deliveries and for cash deliveries matching a configurable higher-risk rule.
+- **The PIN confirms handover only.** Cash collection is a separate recorded operation with its own amount (payments doc). A correct PIN never marks cash as collected.
+- Fallback: support can confirm handover after verifying the customer through an audited support action. There is no courier-side bypass.
+
+## Reassignment
+
+| When | Rule |
+|---|---|
+| Before pickup (`ASSIGNED`, `AT_STORE`) | The courier can release; support can release an unresponsive courier after connectivity checks (missed heartbeats plus failed contact). Delivery returns to `SEARCHING`, the assignment is closed with a reason, a new offer cycle starts. |
+| After pickup (`PICKED_UP`, `EN_ROUTE`) | Only authorised staff. A **custody transfer** is recorded (from courier, to courier, time, reason, evidence). Missed heartbeats alone never transfer goods in someone's possession. |
+
+## Failed delivery after pickup (D-009)
+
+- **Unreachable customer:** at least 2 documented contact attempts and a 10-minute wait (configurable), with escalation to support before final failure. No forced waiting or contact attempts in an emergency (`SAFETY_INCIDENT`).
+- **Causes:** `CUSTOMER_UNREACHABLE`, `INCORRECT_ADDRESS`, `CUSTOMER_REFUSED`, `COURIER_PROBLEM`, `MERCHANT_ERROR`, `GOODS_DAMAGED_OR_MISSING`, `PLATFORM_FAILURE`, `SAFETY_INCIDENT`.
+- The delivery moves to `FAILED` and a `delivery_incidents` row records cause, evidence, custody of goods and cash, and (at resolution) the responsible party and outcome. `RETURNED` only after the store confirms receipt. Returned or prepared goods never go back to sellable stock automatically.
+- Financial responsibility and courier/merchant compensation follow reviewed, reason-based policies (configuration; none approved yet). The platform is not made responsible automatically.
+
+## Access to customer data (D-023)
+
+- Before assignment: store location, approximate drop-off area, estimated fee/payout and straight-line distance only.
+- During the current assignment: customer first name, phone, address snapshot and delivery instructions.
+- Access ends **immediately** when the assignment ends or is transferred. Later access is permission-gated and audited.
+- Live courier location is shown to the customer only during an active authorised delivery (`ASSIGNED` … `EN_ROUTE`).
 
 ## Scenario handling
 
 | Scenario | Handling |
 |---|---|
-| Two couriers accept the same offer | The conditional updates and partial unique index guarantee exactly one winner. The other gets `409`. |
-| A courier accepts an expired offer | `409 OFFER_NOT_AVAILABLE` |
-| No courier available | `SEARCHING (escalated)`, with an admin alert and customer ETA messaging |
-| Courier becomes unavailable after accepting | Before pickup: auto-release after 3 missed heartbeats, then reassign. After pickup: admin intervention. |
-| Courier arrives before the order is ready | `AT_STORE` is allowed; pickup is blocked until the order is `READY_FOR_PICKUP` |
-| Customer unreachable or delivery fails after pickup | D-009 flow |
-| Merchant uses its own couriers | D-014 delivery modes |
-| Courier loses connectivity | Actions are idempotent; the app resyncs from REST on reconnect |
-| Manual intervention | Admin dispatch endpoints, audited |
+| Two couriers accept the same delivery | Conditional updates and partial unique indexes give exactly one winner; the other gets `409` |
+| One courier accepts two deliveries | Partial unique index on active deliveries per courier |
+| Expired offer | `409 OFFER_NOT_AVAILABLE` |
+| Order cancelled while searching or assigned | Delivery `CANCELLED` in the same tx; pending offers withdrawn; later courier actions → `409` |
+| No courier available | Escalation after 5 offers or 5 min; manual assignment; customer ETA messaging |
+| Concurrent cash-exposure violation | Courier row lock in the acceptance tx |
+| `STORE_FIRST_THEN_PLATFORM` fallback | Store leg times out or is declined → platform leg. The confirmed customer total never changes; fee ownership switches to the platform with an audited adjustment (payments doc §4.4) |
+| Courier loses connectivity | Actions are idempotent; resync from REST |
+| Customer unreachable | D-009 flow above |

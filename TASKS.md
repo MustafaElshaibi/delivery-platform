@@ -222,7 +222,7 @@ _Last updated: 2026-11-25 (session 9). Counts are computed from the rows below. 
 | T-AUTH-003 | Phone verification OTP (dev provider) | §17, §20.1 | P0 | 001, D-002b | DONE | Worker generates code, stores HMAC only; dev provider refused in prod; TTL 10 min, 5 attempts, 60 s cooldown, 5/h — all in PostgreSQL (int-spec) |
 | T-AUTH-004 | RBAC roles, permissions, guards | §5.2 | P0 | 001, D-017 | DONE | Permission constants + PermissionsGuard; platform roles; customer→admin 403, OPS→SUPER_ADMIN grant 403 (int-spec). Merchant scoping: T-AUTH-006 |
 | T-AUTH-005 | Suspension & session revocation enforcement | §8.1, TR-A03 | P0 | 002 | DONE | No auth cache: suspended/revoked token rejected on the next request (int-spec). Socket disconnection consumer = T-RT-001 |
-| T-AUTH-006 | Merchant membership & ownership policies | §5.2 | P0 | 004 | BLOCKED | Needs merchants/stores tables (Phase 3, D-022). Branch-scoped membership + ownership policies |
+| T-AUTH-006 | Merchant membership & ownership policies | §5.2 | P0 | 004, T-MERCHANT-001 | TODO | Merchant + optional branch-scoped memberships (D-022); a member never reaches another merchant or an unassigned branch; global roles never grant merchant data access |
 | T-AUTH-007 | Audit log service for sensitive actions | §20.5 | P0 | T-FOUND-008 | DONE | AuditLogService used by all identity mutations; immutability proven (platform-data.int-spec); PII masked |
 | T-AUTH-008 | `/me` profile and sessions endpoints | §11.3 | P1 | 002 | DONE | GET/PATCH /me, GET /me/sessions, DELETE /me/sessions/:id (own only → others 404) |
 | T-AUTH-009 | Admin user management (suspend, roles) | §5.1 | P1 | 004, 007 | DONE | POST /admin/staff, GET /admin/users/:id (view audited), suspend/activate, grant/revoke roles; self-change and last-SUPER_ADMIN rules |
@@ -234,38 +234,44 @@ _Last updated: 2026-11-25 (session 9). Counts are computed from the rows below. 
 | T-AUTH-013 | Admin MFA: TOTP + recovery codes | D-002 | P0 | 002 | DONE | Encrypted secrets, replay blocked, staff held in ENROLLMENT_REQUIRED; MFA failures count toward the account lockout across sessions (int-spec: 2 logins × 3 wrong codes → locked) |
 | T-AUTH-014 | First admin provisioning + staff creation | D-002, D-017 | P0 | 009 | DONE | `admin:bootstrap` (password from env, refuses if a SUPER_ADMIN exists, audited) verified on dev DB; POST /admin/staff |
 | T-AUTH-015 | Signing keys and rotation | D-002 | P0 | 002 | DONE | Ed25519 kid-based keys, previous public keys accepted, `secrets:generate`; procedure in ADR-0006 |
-| T-AUTH-016 | Production SMS/email OTP providers | §17, D-019 | P0 | 003 | BLOCKED | Real provider behind OtpSender; delivery measured per operator. Blocker: D-019 |
+| T-AUTH-016 | Production SMS/email OTP providers | §17, D-019 | P0 | 003 | BLOCKED | Real provider behind OtpSender; evaluate ≥2 SMS providers across Yemeni operators (D-019 strategy approved, vendor deferred); disabled provider must not retry endlessly |
+| T-AUTH-017 | Session defaults per client (D-002c) | D-002c | P0 | T-AUTH-002 | TODO | Courier mobile 30 d/7 d separate from customer 90 d/30 d; merchant web 7 d/12 h; admin 12 h/30 min; all configurable |
+| T-SEC-005 | Bounded auth rate limiting when Redis is down | §20, TR-B10 | P0 | T-AUTH-008 | TODO | Sensitive auth endpoints keep an in-process bounded limit when Redis is unavailable (no silent fail-open); IP + identifier buckets for CGNAT |
 
 ## Phase 3 — Merchants, stores & catalog
 
 | ID | Title | § | Pri | Deps | Status | Acceptance (summary) |
 |---|---|---|---|---|---|---|
 | T-GEO-001 | Cities & service areas (PostGIS) | §8.2, §9.3 | P0 | Phase 2, D-004 | DONE | DONE (session 8, ADR-0010): PostGIS in `extensions` schema; cities (IANA tz, DB-checked) and service areas (geography MultiPolygon, GiST, validity CHECK); admin API /admin/geo/* (geo.manage, audited); ServiceAreaQueries.findAreaFor (smallest active area in active city). Evidence: 7 unit tests (geo-rules.spec.ts), 7 integration tests (geo.int-spec.ts): point-in-polygon, swapped lat/lng not covered, inactive area/city excluded, overlap → smallest, bowtie 400 + DB CHECK, GiST used. Launch city data is entered through the API once D-004 is decided (no seed) |
-| T-MERCHANT-001 | Admin merchants & stores CRUD | §8.2 | P0 | T-AUTH-004, D-022 | BLOCKED | Audited; status transitions validated |
-| T-MERCHANT-002 | Store hours, closures, busy mode, open-status | §8.2 | P0 | 001 | BLOCKED | Overnight hours & Asia/Aden tests |
-| T-MERCHANT-003 | Store delivery settings & prep time | §2.3 | P0 | 001, D-014 | BLOCKED | Delivery mode stored; used by dispatch |
-| T-CATALOG-001 | Categories & products CRUD | §8.3 | P0 | T-AUTH-006 | BLOCKED | Ownership enforced; no hard delete when referenced |
-| T-CATALOG-002 | Variants & option groups | §8.3 | P0 | 001 | BLOCKED | Min/max selection rules validated server-side |
-| T-CATALOG-003 | Product images (S3 presigned) | §20.3 | P1 | 001 | BLOCKED | Type/size validated; private bucket |
-| T-CATALOG-004 | Public browse APIs | §11.3 | P0 | T-GEO-001 | BLOCKED | Only open, active stores in area; pagination |
-| T-INVENTORY-001 | Inventory items, movements, availability-only mode | §8.4 | P0 | 001, D-010 | BLOCKED | Every change = movement row |
-| T-INVENTORY-002 | Reservation primitives + concurrency | §14.3 | P0 | 001 | BLOCKED | N parallel reservations of last unit → exactly 1 succeeds |
+| T-MARKET-001 | Markets (settlement regimes) and market identity on financial rows | D-004 | P0 | T-GEO-001, T-LEDGER-001 | TODO | Cities belong to a market (currency, cash rounding); ledger accounts/transactions/entries carry market; a transaction never mixes markets (DB-enforced) |
+| T-MERCHANT-001 | Merchant organisations & branches (admin) | §8.2 | P0 | T-AUTH-004, T-MARKET-001 | TODO | Merchant org separate from branches (stores); onboarding states PENDING_REVIEW/ACTIVE/SUSPENDED/REJECTED; audited transitions (D-022) |
+| T-MERCHANT-002 | Store hours, closures, busy mode, open-status | §8.2 | P0 | 001 | TODO | Weekly hours incl. overnight, temporary closures, busy mode; open-status computed in the branch time zone (Asia/Aden tests) |
+| T-MERCHANT-003 | Store delivery settings & prep time | §2.3 | P0 | 001 | TODO | Delivery mode (D-014), prep time estimate, minimum order (config), inventory mode; used by dispatch and quotes |
+| T-MERCHANT-004 | Merchant invitations & member management | D-022 | P0 | 001, T-AUTH-006 | TODO | One-time hashed invitation tokens (owner, branch staff); accept sets password; no plaintext passwords stored or sent |
+| T-MERCHANT-005 | Merchant verification documents (private object storage) | D-022 | P1 | 001 | BLOCKED | Needs S3-compatible storage configuration (D-026 deferred; dev: local MinIO) |
+| T-CATALOG-001 | Categories & products CRUD | §8.3 | P0 | T-AUTH-006, T-MERCHANT-001 | TODO | Ownership enforced; no hard delete when referenced |
+| T-CATALOG-002 | Variants & option groups | §8.3 | P0 | 001 | TODO | Min/max selection rules validated server-side |
+| T-CATALOG-003 | Product images (S3 presigned) | §20.3 | P1 | 001, object storage | BLOCKED | Type/size validated; private bucket; presigned upload. Needs S3-compatible storage (dev MinIO) |
+| T-CATALOG-004 | Public browse APIs | §11.3 | P0 | T-GEO-001, T-MERCHANT-002 | TODO | Only open, active stores in area; pagination |
+| T-INVENTORY-001 | Inventory items, movements, availability-only mode | §8.4 | P0 | 001 | TODO | AVAILABILITY_ONLY (no invented quantities) and TRACKED; every change = movement row; manual adjustments need reason + permission (D-010) |
+| T-INVENTORY-002 | Reservation primitives + concurrency | §14.3 | P0 | 001 | TODO | N parallel reservations of last unit → exactly 1 succeeds; deterministic lock order; reservation deadline follows order lifecycle (D-010) |
 
 ## Phase 4 — Cart, pricing & orders
 
 | ID | Title | § | Pri | Deps | Status | Acceptance (summary) |
 |---|---|---|---|---|---|---|
-| T-PRICING-001 | Money value object & allocation | §9.3 | P0 | D-003 | BLOCKED | Property tests: allocations sum to total; no floats. Blocker: D-003a money rules (representation approved) |
+| T-PRICING-001 | Money value object & allocation | §9.3 | P0 | – | TODO | D-003a approved: bigint, half-up, largest remainder with deterministic ties, 10^15 cap, currency+market mismatch errors; worked examples in docs/pricing-and-inventory.md as tests |
 | T-CART-001 | Cart CRUD (single store) | §8.5 | P0 | Phase 3 | BLOCKED | Store switch requires explicit clear |
-| T-PRICING-002 | Quote engine | §14.1–14.2 | P0 | 001 | BLOCKED | Server totals only; quote TTL |
-| T-PRICING-003 | Delivery fee & commission rules (versioned) | §14.1 | P0 | D-011 | BLOCKED | Rules are data; snapshot on order |
-| T-ORDER-001 | Order state machine (domain) | §10.1 | P0 | D-005 | BLOCKED | Exhaustive transition unit tests |
-| T-ORDER-002 | Create order (idempotent, snapshots, reservation, outbox) | §10.4, §10.6 | P0 | 001, T-FOUND-016, D-016, D-021 | BLOCKED | §21.2 #1, #2; address snapshot |
-| T-PAY-CASH-001 | Cash payment obligation created with each cash order | §10.4, §15.3 | P0 | T-PRICING-001, D-003a | BLOCKED | `payments` row EXPECTED (amount = grand total, currency) in the order transaction; moved here from Phase 8 (session 2) |
+| T-PRICING-002 | Quote engine | §14.1–14.2 | P0 | 001 | BLOCKED | Server totals only; quote TTL 5 min (D-006); cash rounding line (D-003a) |
+| T-PRICING-003 | Delivery fee & commission rules (versioned) | §14.1 | P0 | 001 | BLOCKED | Versioned rules with scope precedence branch > merchant > service area > city > market; no fallback to fixtures in production (D-011) |
+| T-ORDER-001 | Order state machine (domain) | §10.1 | P0 | – | TODO | Approved D-005 states; exhaustive transition unit tests; customer-status precedence table |
+| T-ORDER-002 | Create order (idempotent, snapshots, reservation, outbox) | §10.4, §10.6 | P0 | 001, T-PRICING-002, T-INVENTORY-002, T-FOUND-016 | BLOCKED | §21.2 #1, #2; address snapshot |
+| T-PAY-CASH-001 | Cash payment obligation created with each cash order | §10.4, §15.3 | P0 | T-PRICING-001 | BLOCKED | `payments` row EXPECTED (amount = grand total, currency) in the order transaction; moved here from Phase 8 (session 2) |
 | T-ORDER-003 | Customer order read APIs | §11.3 | P0 | 002 | BLOCKED | Owner-only (§21.2 #6) |
 | T-ORDER-004 | Status history (immutable) | §8.6 | P0 | 001 | BLOCKED | Trigger blocks UPDATE/DELETE |
-| T-ORDER-005 | Cancellation policy | §10.1 | P0 | D-007 | BLOCKED | Matrix tests incl. inventory release (§21.2 #11) |
-| T-ORDER-006 | Acceptance timeout & expiry | TR-A06 | P0 | D-006 | BLOCKED | Delayed job + DB sweeper |
+| T-ORDER-005 | Cancellation policy | §10.1 | P0 | 001 | BLOCKED | D-007 matrix tests incl. inventory release/write-off choice (§21.2 #11) |
+| T-ORDER-006 | Acceptance timeout & expiry | TR-A06 | P0 | 001 | BLOCKED | Deadline snapshotted at PLACED; delayed job + 30 s sweeper; accept vs expiry race test (D-006) |
+| T-ORDER-009 | Cash-order abuse limits | D-021 | P0 | T-ORDER-002 | BLOCKED | Verified phone required; 1/2 active cash orders (new/established), no-show review after 2 in 30 days; atomic under concurrency |
 | T-SEC-002 | Concurrency test suite (inventory, idempotency) | §21.2 | P0 | 002 | BLOCKED | Parallel tests against real PG |
 
 ## Phase 5 — Merchant operations
@@ -273,7 +279,7 @@ _Last updated: 2026-11-25 (session 9). Counts are computed from the rows below. 
 | ID | Title | § | Pri | Deps | Status | Acceptance (summary) |
 |---|---|---|---|---|---|---|
 | T-ORDER-007 | Merchant order queue & transitions | §11.3 | P0 | Phase 4 | BLOCKED | 409 on invalid transitions |
-| T-ORDER-008 | Partial availability before accept | TR-A18 | P1 | D-015 | BLOCKED | Totals recomputed; customer preference honoured |
+| T-ORDER-008 | Partial availability before accept | TR-A18 | P1 | T-ORDER-007 | BLOCKED | D-015: remove/ask/cancel preference; revisions + amendments with deadline; never raises the confirmed total |
 | T-RT-001 | Socket.IO gateway, auth, rooms | §12 | P0 | T-AUTH-010 | BLOCKED | Unauthorized room join rejected; single-use socket ticket for web BFF sessions (moved from T-AUTH-010); disconnect on identity.sessions_revoked |
 | T-RT-002 | Outbox-driven realtime events | §12.2 | P0 | 001, T-FOUND-009 | BLOCKED | Minimal payloads; REST resync documented |
 | T-WEB-001 | merchant-web scaffold (TanStack Start, BFF, client) | §18 | P0 | T-AUTH-010, T-FOUND-017 | BLOCKED | Login against real API |
@@ -284,17 +290,18 @@ _Last updated: 2026-11-25 (session 9). Counts are computed from the rows below. 
 
 | ID | Title | § | Pri | Deps | Status | Acceptance (summary) |
 |---|---|---|---|---|---|---|
-| T-DELIVERY-001 | Courier profiles, onboarding, availability | §5.1 | P0 | D-014, D-022 | BLOCKED | Only approved couriers go available |
-| T-DELIVERY-002 | Location ingest, latest position, retention | §16.3 | P1 | 001, D-023 | BLOCKED | Implausible jumps flagged; retention job |
-| T-DELIVERY-003 | Candidate selection | §8.7 | P0 | 001, D-008 | BLOCKED | PostGIS distance; store-courier rules |
+| T-DELIVERY-001 | Courier profiles, onboarding, availability | §5.1 | P0 | Phase 5 | BLOCKED | Only approved couriers go available |
+| T-DELIVERY-002 | Location ingest, latest position, retention | §16.3 | P1 | 001 | BLOCKED | Implausible jumps flagged; retention job |
+| T-DELIVERY-003 | Candidate selection | §8.7 | P0 | 001 | BLOCKED | D-008: radius 3→5 km→max, location ≤2 min, ranking incl. cash exposure; straight-line PostGIS (D-020) |
 | T-DELIVERY-004 | Offers with TTL & atomic accept | §11.3 | P0 | 003 | BLOCKED | §21.2 #3; expired offer rejected |
 | T-DELIVERY-005 | Courier transitions (arrived → delivered) | §10.2 | P0 | 004 | BLOCKED | Expected-state check; order synced in same tx |
-| T-DELIVERY-006 | Cash collection at delivery | §15.3 | P0 | 005, D-012 | BLOCKED | Implemented by T-PAY-CASH-002 (cash collection with expected vs collected) |
+| T-DELIVERY-006 | Cash collection at delivery | §15.3 | P0 | 005 | BLOCKED | Implemented by T-PAY-CASH-002 (cash collection with expected vs collected) |
 | T-LEDGER-001 | Minimal double-entry ledger (accounts, balanced immutable transactions, idempotent posting) | §14.4, D-013 | P0 | T-FOUND-008 | DONE | DONE (session 7, ADR-0009): engine only, no business postings (D-011/D-012). DB-enforced: deferred balance triggers on transaction and entry insert, composite FK for currency, append guard via trigger-stamped created_txid, immutability triggers + REVOKE UPDATE/DELETE/TRUNCATE from runtime role, single reversal. LedgerService ensureAccount/post/reverse/balance, idempotent replay incl. concurrency. Evidence: 14 unit tests (posting-rules.spec.ts), 17 integration tests (ledger.int-spec.ts) incl. raw-SQL bypass attempts and owner-role triggers |
 | T-PAY-CASH-002 | Cash collection at handover (expected vs collected, discrepancy reason) | §15.3 | P0 | T-PAY-CASH-001, T-DELIVERY-005 | BLOCKED | Collected amount recorded in delivery transaction; whole-rial rule per D-003a |
-| T-PAY-CASH-003 | Custody postings per delivery mode | §14.4, D-012, D-014 | P0 | T-LEDGER-001, T-PAY-CASH-002 | BLOCKED | Platform-courier and merchant-courier chains post differently (docs/payments-and-settlements.md §4). Blocker: D-011, D-012 |
-| T-DELIVERY-007 | Failure & reassignment | §8.7 | P0 | 005, D-009 | BLOCKED | History of all attempts preserved |
+| T-PAY-CASH-003 | Custody postings per delivery mode | §14.4, D-012, D-014 | P0 | T-LEDGER-001, T-PAY-CASH-002 | BLOCKED | Approved development posting rules (docs/payments-and-settlements.md §4) incl. rounding, discrepancies, fee-ownership fallback; accounting review before real money (D-013) |
+| T-DELIVERY-007 | Failure & reassignment | §8.7 | P0 | 005 | BLOCKED | D-009 incidents with causes, custody and resolution; FAILED never implies RETURNED; post-pickup reassignment records custody transfer |
 | T-DELIVERY-008 | Admin manual dispatch | §5.1 | P1 | 004 | BLOCKED | Audited |
+| T-DELIVERY-009 | Delivery confirmation PIN | D-025 | P0 | 005 | BLOCKED | Hashed per-delivery code, expiry, attempt limit, single use; never shown to courier; audited support fallback; independent of cash collection |
 | T-SEC-003 | Concurrent offer acceptance tests | §21.2 #3 | P0 | 004 | BLOCKED | Exactly one winner across N parallel accepts |
 
 ## Phase 7 — Notification channels
@@ -318,9 +325,9 @@ _Last updated: 2026-11-25 (session 9). Counts are computed from the rows below. 
 | T-PAYMENT-004 | Refunds (full/partial) | §8.8 | P1 | 003 | BLOCKED | §21.2 #12 |
 | T-PAYMENT-005 | Reconciliation of unknown states | §23.3 | P1 | 003 | BLOCKED | Timeout-after-success recovered |
 | T-SETTLEMENT-001 | Double-entry ledger | §14.4 | P0 | D-013 | BLOCKED | Superseded by T-LEDGER-001 (moved to Phase 6, D-013 approved); this row now covers ledger reports |
-| T-SETTLEMENT-002 | Posting rules per business event | §14.4 | P0 | 001, D-011 | BLOCKED | Idempotent posting by source event |
-| T-SETTLEMENT-003 | Cash reconciliation (courier remittance) | §15.3 | P0 | 001, D-012 | BLOCKED | Shortage requires reason + approver |
-| T-SETTLEMENT-004 | Merchant & courier settlement statements | §8.9 | P1 | 002 | BLOCKED | Statement totals = ledger balances |
+| T-SETTLEMENT-002 | Posting rules per business event | §14.4 | P0 | 001 | BLOCKED | Idempotent posting by source event |
+| T-SETTLEMENT-003 | Cash reconciliation (courier remittance) | §15.3 | P0 | 001 | BLOCKED | Shortage requires reason + approver |
+| T-SETTLEMENT-004 | Merchant & courier settlement statements | §8.9 | P1 | 002 | BLOCKED | Statement totals = ledger balances; four-eyes payouts (D-017b); partial payouts as payout rows; UNKNOWN outcomes reconciled |
 | T-SETTLEMENT-005 | Admin financial reports | §8.9 | P1 | 004 | BLOCKED | Reconciles with ledger |
 
 ## Phase 9 — Applications
@@ -353,9 +360,9 @@ _Last updated: 2026-11-25 (session 9). Counts are computed from the rows below. 
 | T-OPS-001 | OpenTelemetry traces/metrics + error tracker | §23.1 | P0 | Phase 1 | BLOCKED | Waits on hosting decision for exporter (D-026); in-process instrumentation can start earlier |
 | T-OPS-002 | Dashboards & alerts | §23.1 | P0 | 001 | BLOCKED | Alerts for queue age, 5xx, disk, backups |
 | T-OPS-003 | Staging environment & deploy pipeline | §22.2 | P0 | D-026 | BLOCKED | Deploy + rollback rehearsed. Includes choosing the production Node runtime for TanStack Start apps (Nitro adapter; bundled docs point to a nightly build). Blocker: D-026 |
-| T-OPS-004 | Backups & restore drill | §23.2 | P0 | 003, D-024 | BLOCKED | Restore to new env verified (§21.2 #14) |
+| T-OPS-004 | Backups & restore drill | §23.2 | P0 | 003, D-024 | BLOCKED | RPO 15 min / RTO 4 h targets (D-024) proven only by a restore drill; restore never re-executes payments or payouts |
 | T-OPS-005 | Reverse proxy, TLS, prod compose hardening | §22.5 | P0 | 003 | BLOCKED | TLS only; DB/Redis not exposed |
-| T-OPS-006 | Retention jobs | §16.3 | P1 | D-023 | BLOCKED | Location pings purged per policy |
+| T-OPS-006 | Retention jobs | §16.3 | P1 | Phase 1 | TODO | D-023 initial policy: configurable periods; legal holds; irreversible purges disabled in production until legal review |
 | T-OPS-007 | k6 load tests | §21.1 | P1 | Phase 6 | BLOCKED | Targets agreed and met |
 | T-OPS-008 | Runbooks & pilot training | §24 P10 | P0 | Phase 9 | BLOCKED | Support procedures (§25) |
 | T-OPS-009 | Pilot launch checklist | §25 | P0 | all | BLOCKED | All §25 items evidenced |

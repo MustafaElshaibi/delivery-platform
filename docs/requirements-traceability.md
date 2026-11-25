@@ -2,6 +2,24 @@
 
 Maps requirements and the plan §25 acceptance criteria to tasks and evidence. A row is "Evidenced" only when a test or operational proof exists.
 
+## Approved amendments (session 10)
+
+The original plan is unchanged; these approved decisions amend it. Each row names where the rule is specified and which tasks implement it.
+
+| Decision | Specified in | Tasks |
+|---|---|---|
+| D-003a money rules | `docs/pricing-and-inventory.md` | T-PRICING-001 |
+| D-004 markets | `docs/open-decisions.md`, ADR-0011 | T-MARKET-001, T-GEO-001 |
+| D-005 state machines, D-006 deadlines, D-007 cancellation | `docs/order-lifecycle.md` | T-ORDER-001, T-ORDER-005, T-ORDER-006 |
+| D-008 dispatch, D-009 failure, D-025 PIN | `docs/delivery-lifecycle.md` | T-DELIVERY-003 to 009 |
+| D-010 inventory, D-015 partial fulfilment | `docs/pricing-and-inventory.md` | T-INVENTORY-001/002, T-ORDER-008 |
+| D-011 pricing model, D-012 custody, D-017b payouts | `docs/payments-and-settlements.md` | T-PRICING-003, T-PAY-CASH-*, T-SETTLEMENT-* |
+| D-021 cash abuse limits | `docs/order-lifecycle.md` | T-ORDER-009 |
+| D-022 onboarding | ADR-0011 | T-MERCHANT-001 to 005, T-AUTH-006, T-DELIVERY-001 |
+| D-023 retention | `docs/security.md` | T-OPS-006, T-DELIVERY-002 |
+| D-002b/c identity | `docs/open-decisions.md` | T-AUTH-017, T-SEC-005 |
+| D-024 backups | `docs/open-decisions.md` | T-OPS-004 |
+
 ## Plan §25: MVP acceptance checklist
 
 | # | Acceptance criterion (plan §25) | Tasks | Evidence | Status |
