@@ -29,7 +29,6 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     'addresses',
     'courier_location_pings',
     'courier_locations',
-    'courier_profiles',
     'mfa_recovery_codes',
     'verification_challenges',
     'refresh_tokens',
@@ -38,8 +37,13 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   ]) {
     await client.query(`DELETE FROM ${table}`);
   }
-  // Orders keep their customer forever (never cascade-deleted), so those accounts stay.
-  await client.query('DELETE FROM users WHERE id NOT IN (SELECT customer_id FROM orders)');
+  // Orders keep their customer and deliveries their courier forever (never cascade-deleted).
+  await client.query(
+    'DELETE FROM courier_profiles WHERE user_id NOT IN (SELECT courier_id FROM delivery_offers UNION SELECT courier_id FROM delivery_assignments)',
+  );
+  await client.query(
+    'DELETE FROM users WHERE id NOT IN (SELECT customer_id FROM orders UNION SELECT user_id FROM courier_profiles)',
+  );
 
   const apiDist = resolve(import.meta.dirname, '../../../api/dist');
   execFileSync(

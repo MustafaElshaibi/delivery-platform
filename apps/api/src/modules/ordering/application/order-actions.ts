@@ -6,8 +6,9 @@ import {
 import { IdempotencyService } from '../../../platform/idempotency/idempotency.service.js';
 import { hashRequest } from '../../../platform/idempotency/request-hash.js';
 import type { Principal, RequestContext } from '../../identity/identity.public.js';
+import { DeliveryService } from '../../delivery/delivery.public.js';
 import { MembershipAccess } from '../../merchants/merchants.public.js';
-import { customerStatusOf, type OrderStatus } from '../domain/order-state.js';
+import { customerStatusOf, type DeliveryStatus, type OrderStatus } from '../domain/order-state.js';
 import { OrderLifecycle, type TransitionResult } from './order-lifecycle.js';
 import { orderNotFound } from './order.service.js';
 
@@ -32,6 +33,8 @@ export interface MerchantOrderSummary {
   itemCount: number;
   placedAt: Date | null;
   acceptanceDeadline: Date | null;
+  /** Delivery status once the order is accepted (PENDING … DELIVERED), else null. */
+  deliveryStatus: string | null;
   /** Seconds left to accept, by the database clock (PLACED only; never negative). */
   secondsToAccept: number | null;
   notes: string | null;
@@ -79,6 +82,7 @@ export class OrderActions {
     private readonly idempotency: IdempotencyService,
     private readonly lifecycle: OrderLifecycle,
     private readonly access: MembershipAccess,
+    private readonly deliveries: DeliveryService,
   ) {}
 
   /** D-007: customers cancel free of charge while the order is AWAITING_PAYMENT or PLACED. */
@@ -162,7 +166,8 @@ export class OrderActions {
       include: { items: { select: { quantity: true } } },
     });
     const now = await this.dbNow();
-    return rows.map((o) => summary(o, units(o.items), now));
+    const delivery = await this.deliveries.statusByOrder(rows.map((o) => o.id));
+    return rows.map((o) => summary(o, units(o.items), now, delivery.get(o.id)));
   }
 
   /** One order of a branch the member works in (404 for any other order). */
@@ -179,7 +184,12 @@ export class OrderActions {
     await this.access.forStore(principal.userId, o.storeId, 'orders.handle', { write: false });
     const payment = o.payments[0];
     return {
-      ...summary(o, units(o.items), await this.dbNow()),
+      ...summary(
+        o,
+        units(o.items),
+        await this.dbNow(),
+        (await this.deliveries.statusByOrder([o.id])).get(o.id),
+      ),
       storeId: o.storeId,
       deliveryMode: o.deliveryMode,
       missingItemsPolicy: o.missingItemsPolicy,
@@ -252,11 +262,13 @@ function summary(
   },
   itemCount: number,
   now: Date,
+  delivery: DeliveryStatus | undefined,
 ): MerchantOrderSummary {
   return {
     id: o.id,
     status: o.status,
-    customerStatus: customerStatusOf({ order: o.status }).customerStatus,
+    customerStatus: customerStatusOf({ order: o.status, delivery }).customerStatus,
+    deliveryStatus: delivery ?? null,
     version: o.version,
     currency: o.currency,
     payableMinor: o.payableMinor.toString(),

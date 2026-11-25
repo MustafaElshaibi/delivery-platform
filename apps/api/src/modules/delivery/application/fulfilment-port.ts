@@ -1,0 +1,38 @@
+import { Injectable } from '@nestjs/common';
+import type { TransactionClient } from '../../../platform/database/prisma.service.js';
+
+/**
+ * What the delivery module needs from ordering, inside the delivery's own transaction
+ * (order-lifecycle.md §7 rows 13–17). Ordering implements this port and registers it at startup,
+ * so the dependency points one way only: ordering → delivery (AGENTS.md §2, no circular imports).
+ *
+ * Lock order everywhere: the order row first (`lockOrder`), then the delivery row.
+ */
+export interface OrderFulfilmentPort {
+  /** Locks the order row (`FOR UPDATE`) and returns its status. */
+  lockOrder(tx: TransactionClient, orderId: string): Promise<string>;
+  /** Delivered and the payment recorded: the order becomes COMPLETED (same tx). */
+  complete(tx: TransactionClient, orderId: string, actorId: string | null): Promise<void>;
+  /** A delivery incident was resolved as failed: FULFILLMENT_FAILED (same tx, D-009). */
+  fail(
+    tx: TransactionClient,
+    orderId: string,
+    reasonCode: string,
+    actorId: string | null,
+  ): Promise<void>;
+}
+
+/** Holds the port registered by the ordering module. */
+@Injectable()
+export class FulfilmentRegistry {
+  private port: OrderFulfilmentPort | undefined;
+
+  register(port: OrderFulfilmentPort): void {
+    this.port = port;
+  }
+
+  get(): OrderFulfilmentPort {
+    if (!this.port) throw new Error('No OrderFulfilmentPort registered (ordering module missing)');
+    return this.port;
+  }
+}

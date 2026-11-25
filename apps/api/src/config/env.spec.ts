@@ -71,6 +71,26 @@ describe('parseEnv', () => {
     );
   });
 
+  it('uses the approved D-008 dispatch defaults and leaves unapproved values unset', () => {
+    const env = parseEnv(valid);
+    expect(env.DISPATCH_OFFER_TTL_SECONDS).toBe(45);
+    expect(env.DISPATCH_RADII_METERS).toEqual([3000, 5000]);
+    expect(env.DISPATCH_LOCATION_MAX_AGE_SECONDS).toBe(120);
+    expect([env.DISPATCH_ESCALATE_AFTER_OFFERS, env.DISPATCH_ESCALATE_AFTER_MINUTES]).toEqual([
+      5, 5,
+    ]);
+    expect(env.DISPATCH_MAX_RADIUS_METERS).toBeUndefined();
+    expect(env.COURIER_ARRIVAL_ESTIMATE_MINUTES).toBeUndefined();
+    expect(env.COURIER_CASH_EXPOSURE_LIMIT_MINOR).toBeUndefined();
+    expect(
+      parseEnv({ ...valid, COURIER_CASH_EXPOSURE_LIMIT_MINOR: '5000000' })
+        .COURIER_CASH_EXPOSURE_LIMIT_MINOR,
+    ).toBe(5000000n);
+    expect(() => parseEnv({ ...valid, DISPATCH_RADII_METERS: '5000,3000' })).toThrow(
+      ConfigValidationError,
+    );
+  });
+
   it('rejects invalid CORS origins', () => {
     expect(() => parseEnv({ ...valid, CORS_ORIGINS: 'not-a-url' })).toThrow(ConfigValidationError);
   });

@@ -5,7 +5,9 @@ import {
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
 import { OutboxWriter } from '../../../platform/messaging/outbox.writer.js';
+import { DeliveryService } from '../../delivery/delivery.public.js';
 import { InventoryService } from '../../inventory/inventory.public.js';
+import { MerchantQueries } from '../../merchants/merchants.public.js';
 import { PaymentsService } from '../../payments/payments.public.js';
 import {
   assertTransition,
@@ -51,6 +53,8 @@ export class OrderLifecycle {
     private readonly inventory: InventoryService,
     private readonly payments: PaymentsService,
     private readonly outbox: OutboxWriter,
+    private readonly deliveries: DeliveryService,
+    private readonly merchants: MerchantQueries,
   ) {}
 
   async apply(tx: TransactionClient, input: TransitionInput): Promise<TransitionResult> {
@@ -117,6 +121,8 @@ export class OrderLifecycle {
       await this.payments.voidCash(tx, input.orderId, reason);
     }
 
+    if (input.to === 'ACCEPTED') await this.createDelivery(tx, input.orderId);
+
     await this.outbox.append(tx, {
       eventType: `order.${input.to.toLowerCase()}`,
       aggregateType: 'order',
@@ -138,6 +144,26 @@ export class OrderLifecycle {
       to: input.to,
       version,
     };
+  }
+
+  /** Row 7 of the cross-domain matrix: acceptance creates the delivery in the same transaction. */
+  private async createDelivery(tx: TransactionClient, orderId: string): Promise<void> {
+    const o = await tx.order.findUniqueOrThrow({ where: { id: orderId } });
+    const store = await this.merchants.storeContext(o.storeId, tx);
+    if (!store) throw new Error(`store ${o.storeId} of order ${orderId} not found`);
+    const clock = await tx.$queryRaw<{ now: Date }[]>`SELECT now() AS now`;
+    await this.deliveries.createForOrder(tx, {
+      orderId,
+      storeId: o.storeId,
+      marketId: o.marketId,
+      mode: o.deliveryMode,
+      acceptedAt: clock[0]!.now,
+      prepTimeMinutes: o.prepTimeMinutes,
+      pickup: store.location,
+      dropoff: { lat: o.deliveryLat, lng: o.deliveryLng },
+      expectedCashMinor: o.paymentMethod === 'CASH' ? o.payableMinor : 0n,
+      currency: o.currency,
+    });
   }
 
   /**

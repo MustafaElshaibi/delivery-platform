@@ -111,6 +111,44 @@ export const envSchema = z
      */
     CASH_ESTABLISHED_MIN_COMPLETED_ORDERS: z.coerce.number().int().min(1).max(1000).optional(),
     /** D-021 active cash orders per customer: new / established (approved defaults 1 / 2). */
+    /**
+     * D-008 approved defaults (configurable). The search widens to the next radius only when no
+     * eligible courier is found at the current one.
+     */
+    DISPATCH_OFFER_TTL_SECONDS: z.coerce.number().int().min(10).max(600).default(45),
+    DISPATCH_RADII_METERS: z
+      .string()
+      .default('3000,5000')
+      .transform((v) => v.split(',').map((x) => Number(x.trim())))
+      .refine(
+        (r) =>
+          r.length >= 1 &&
+          r.every((m, i) => Number.isInteger(m) && m > 0 && (i === 0 || m > r[i - 1]!)),
+        'increasing positive integers (metres)',
+      ),
+    /**
+     * D-008 "configured maximum" radius: not approved yet. Unset = the search stops at the last
+     * value of DISPATCH_RADII_METERS.
+     */
+    DISPATCH_MAX_RADIUS_METERS: z.coerce.number().int().min(1).max(200_000).optional(),
+    DISPATCH_LOCATION_MAX_AGE_SECONDS: z.coerce.number().int().min(10).max(3600).default(120),
+    DISPATCH_ESCALATE_AFTER_OFFERS: z.coerce.number().int().min(1).max(100).default(5),
+    DISPATCH_ESCALATE_AFTER_MINUTES: z.coerce.number().int().min(1).max(120).default(5),
+    DISPATCH_SWEEP_INTERVAL_SECONDS: z.coerce.number().int().min(5).max(600).default(30),
+    /**
+     * D-008 courier arrival estimate for dispatch_at: not approved yet. Unset = searching starts
+     * when the store accepts.
+     */
+    COURIER_ARRIVAL_ESTIMATE_MINUTES: z.coerce.number().int().min(0).max(120).optional(),
+    /**
+     * D-012 courier cash exposure limit (minor units): no value approved. Unset = exposure is
+     * computed under the courier lock but nothing is blocked.
+     */
+    COURIER_CASH_EXPOSURE_LIMIT_MINOR: z
+      .string()
+      .regex(/^[0-9]{1,16}$/)
+      .transform((v) => BigInt(v))
+      .optional(),
     CASH_ACTIVE_ORDERS_NEW: z.coerce.number().int().min(0).max(20).default(1),
     CASH_ACTIVE_ORDERS_ESTABLISHED: z.coerce.number().int().min(0).max(20).default(2),
     /** HMAC key for OTP codes (shared by API and worker). >= 32 chars. */

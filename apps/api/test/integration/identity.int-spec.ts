@@ -20,16 +20,20 @@ async function clearIdentityData(prisma: PrismaService): Promise<void> {
   await prisma.merchantMemberStore.deleteMany();
   await prisma.merchantMember.deleteMany();
   await prisma.address.deleteMany();
-  // Couriers without delivery history (location rows cascade).
+  // Couriers without delivery history (location rows cascade); delivery records keep theirs.
   await prisma.courierLocationPing.deleteMany();
-  await prisma.courierProfile.deleteMany();
+  await prisma.$executeRawUnsafe(
+    'DELETE FROM courier_profiles WHERE user_id NOT IN (SELECT courier_id FROM delivery_offers UNION SELECT courier_id FROM delivery_assignments)',
+  );
   await prisma.mfaRecoveryCode.deleteMany();
   await prisma.verificationChallenge.deleteMany();
   await prisma.refreshToken.deleteMany();
   await prisma.userSession.deleteMany();
   await prisma.userRoleGrant.deleteMany();
-  // Orders keep their customer forever (never cascade-deleted, D-005), so those accounts stay.
-  await prisma.$executeRaw`DELETE FROM users WHERE id NOT IN (SELECT customer_id FROM orders)`;
+  // Orders keep their customer and deliveries their courier forever (never cascade-deleted).
+  await prisma.$executeRawUnsafe(
+    'DELETE FROM users WHERE id NOT IN (SELECT customer_id FROM orders UNION SELECT user_id FROM courier_profiles)',
+  );
 }
 
 /** Rate-limit counters live in Redis and outlive a run; tests must not inherit blocks. */

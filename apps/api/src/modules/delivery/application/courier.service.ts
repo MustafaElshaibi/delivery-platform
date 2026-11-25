@@ -13,6 +13,7 @@ import {
   type RequestContext,
 } from '../../identity/identity.public.js';
 import { clampRecordedAt, classifyFix } from '../domain/location-rules.js';
+import { DeliveryService } from './delivery.service.js';
 
 export type CourierStatusValue = 'APPLIED' | 'APPROVED' | 'REJECTED' | 'SUSPENDED';
 export type VehicleTypeValue = 'MOTORCYCLE' | 'CAR' | 'BICYCLE' | 'ON_FOOT';
@@ -61,6 +62,7 @@ export class CourierService {
     private readonly cities: CityQueries,
     private readonly accounts: AccountQueries,
     private readonly roles: CourierAccountCommands,
+    private readonly deliveries: DeliveryService,
   ) {}
 
   /** A phone-verified account applies (or re-applies after a rejection) for a city. */
@@ -299,9 +301,8 @@ export class CourierService {
     };
   }
 
-  /** Deliveries arrive in the next slice; until then no courier has an active delivery. */
-  protected async hasActiveDelivery(_db: TransactionClient, _courierId: string): Promise<boolean> {
-    return false;
+  protected hasActiveDelivery(db: TransactionClient, courierId: string): Promise<boolean> {
+    return this.deliveries.hasActiveDelivery(courierId, db);
   }
 
   protected async assertNoActiveDelivery(db: TransactionClient, courierId: string): Promise<void> {

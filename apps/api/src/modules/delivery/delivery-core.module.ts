@@ -1,0 +1,16 @@
+import { Module } from '@nestjs/common';
+import { InventoryModule } from '../inventory/inventory.module.js';
+import { PaymentsModule } from '../payments/payments.module.js';
+import { DeliveryService } from './application/delivery.service.js';
+import { FulfilmentRegistry } from './application/fulfilment-port.js';
+
+/**
+ * Delivery services without HTTP controllers, shared by the API and the worker. Owns: deliveries,
+ * delivery_assignments, delivery_offers, delivery_status_history.
+ */
+@Module({
+  imports: [InventoryModule, PaymentsModule],
+  providers: [DeliveryService, FulfilmentRegistry],
+  exports: [DeliveryService, FulfilmentRegistry],
+})
+export class DeliveryCoreModule {}

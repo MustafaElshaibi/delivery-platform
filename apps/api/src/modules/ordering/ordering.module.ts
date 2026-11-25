@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { CatalogModule } from '../catalog/catalog.module.js';
 import { CustomersModule } from '../customers/customers.module.js';
+import { DeliveryCoreModule } from '../delivery/delivery.public.js';
 import { IdentityModule } from '../identity/identity.module.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
 import { MerchantsModule } from '../merchants/merchants.module.js';
@@ -9,6 +10,7 @@ import { PricingModule } from '../pricing/pricing.module.js';
 import { CartService } from './application/cart.service.js';
 import { CheckoutService } from './application/checkout.service.js';
 import { OrderActions } from './application/order-actions.js';
+import { OrderFulfilmentAdapter } from './application/order-fulfilment.adapter.js';
 import { OrderLifecycle } from './application/order-lifecycle.js';
 import { OrderService } from './application/order.service.js';
 import { CartController } from './presentation/cart.controller.js';
@@ -33,6 +35,7 @@ import { OrdersController } from './presentation/orders.controller.js';
     InventoryModule,
     PricingModule,
     PaymentsModule,
+    DeliveryCoreModule,
   ],
   controllers: [
     CartController,
@@ -40,7 +43,14 @@ import { OrdersController } from './presentation/orders.controller.js';
     CustomerOrderActionsController,
     MerchantOrdersController,
   ],
-  providers: [CartService, CheckoutService, OrderService, OrderLifecycle, OrderActions],
+  providers: [
+    CartService,
+    CheckoutService,
+    OrderService,
+    OrderLifecycle,
+    OrderFulfilmentAdapter,
+    OrderActions,
+  ],
   exports: [OrderLifecycle],
 })
 export class OrderingModule {}

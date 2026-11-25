@@ -14838,6 +14838,15 @@
             "example": "WAITING_FOR_STORE",
             "description": "Computed on the server (§6)"
           },
+          "courierAssigned": {
+            "type": "boolean",
+            "description": "A courier holds the delivery (before pickup)"
+          },
+          "deliveryStatus": {
+            "type": "string",
+            "nullable": true,
+            "example": "SEARCHING"
+          },
           "version": {
             "type": "number"
           },
@@ -14906,6 +14915,7 @@
           "storeName",
           "status",
           "customerStatus",
+          "deliveryStatus",
           "version",
           "paymentMethod",
           "currency",
@@ -15180,6 +15190,11 @@
           "customerStatus": {
             "type": "string"
           },
+          "deliveryStatus": {
+            "type": "string",
+            "nullable": true,
+            "example": "SEARCHING"
+          },
           "version": {
             "type": "number"
           },
@@ -15224,6 +15239,7 @@
           "id",
           "status",
           "customerStatus",
+          "deliveryStatus",
           "version",
           "currency",
           "payableMinor",
@@ -15397,6 +15413,11 @@
           "customerStatus": {
             "type": "string"
           },
+          "deliveryStatus": {
+            "type": "string",
+            "nullable": true,
+            "example": "SEARCHING"
+          },
           "version": {
             "type": "number"
           },
@@ -15480,6 +15501,7 @@
           "id",
           "status",
           "customerStatus",
+          "deliveryStatus",
           "version",
           "currency",
           "payableMinor",

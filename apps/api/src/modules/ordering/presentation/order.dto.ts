@@ -92,6 +92,10 @@ export class OrderDto {
   @ApiProperty({ enum: ORDER_STATUSES }) status!: string;
   @ApiProperty({ example: 'WAITING_FOR_STORE', description: 'Computed on the server (§6)' })
   customerStatus!: string;
+  @ApiPropertyOptional({ description: 'A courier holds the delivery (before pickup)' })
+  courierAssigned?: boolean;
+  @ApiProperty({ type: String, nullable: true, example: 'SEARCHING' })
+  deliveryStatus!: string | null;
   @ApiProperty() version!: number;
   @ApiProperty({ enum: ['CASH', 'ONLINE'] }) paymentMethod!: string;
   @ApiProperty({ example: 'YER' }) currency!: string;

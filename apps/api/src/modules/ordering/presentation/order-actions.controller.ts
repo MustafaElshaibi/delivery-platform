@@ -67,6 +67,8 @@ export class MerchantOrderDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ enum: ORDER_STATUSES }) status!: string;
   @ApiProperty() customerStatus!: string;
+  @ApiProperty({ type: String, nullable: true, example: 'SEARCHING' })
+  deliveryStatus!: string | null;
   @ApiProperty() version!: number;
   @ApiProperty() currency!: string;
   @ApiProperty() payableMinor!: string;

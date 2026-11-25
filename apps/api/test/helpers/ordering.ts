@@ -1,0 +1,89 @@
+import { randomUUID } from 'node:crypto';
+import { type Auth, CRATER, type marketplace } from './marketplace.js';
+
+type World = ReturnType<typeof marketplace>;
+
+/**
+ * Ordering fixtures for Phase 6 suites: a priced market (development fixture rules, never used
+ * in production), a restaurant with one product, and cash orders placed through the real API.
+ */
+export function ordering(world: World) {
+  const http = () => world.http();
+  const key = () => `k-${randomUUID()}`;
+
+  async function pricedShop(ops: Auth) {
+    const finance = await world.staff('FINANCE');
+    const geo = await world.geography(ops);
+    await http()
+      .post('/api/v1/admin/pricing/delivery-fee-rules')
+      .set(finance)
+      .send({ scope: 'MARKET', scopeId: geo.marketId, deliveryFeeMinor: '50000', fixture: true })
+      .expect(201);
+    await http()
+      .post('/api/v1/admin/pricing/commission-rules')
+      .set(finance)
+      .send({
+        scope: 'MARKET',
+        scopeId: geo.marketId,
+        strategy: 'PERCENTAGE',
+        rateBps: 1000,
+        fixture: true,
+      })
+      .expect(201);
+    const shop = await world.merchantWithStore(ops, geo);
+    const cat = await http()
+      .post(`/api/v1/merchant/stores/${shop.storeId}/categories`)
+      .set(shop.owner)
+      .send({ name: 'Mains' })
+      .expect(201);
+    const product = await http()
+      .post(`/api/v1/merchant/stores/${shop.storeId}/products`)
+      .set(shop.owner)
+      .send({ categoryId: cat.body.data.id, name: 'Kofta', priceMinor: '120000' })
+      .expect(201);
+    return { geo, shop, productId: product.body.data.id as string };
+  }
+
+  /** A new customer places one cash order (1 × 1,200.00 + 500.00 delivery = 1,700.00 YER). */
+  async function placeOrder(shop: { storeId: string }, productId: string) {
+    const c = await world.customer();
+    await http()
+      .post('/api/v1/cart/items')
+      .set(c.auth)
+      .send({ storeId: shop.storeId, productId, quantity: 1 })
+      .expect(201);
+    const addressId = (
+      await http()
+        .post('/api/v1/me/addresses')
+        .set(c.auth)
+        .send({
+          label: 'Home',
+          details: 'Crater, near the old market, blue door',
+          location: CRATER,
+        })
+        .expect(201)
+    ).body.data.id as string;
+    const quote = await http()
+      .post('/api/v1/checkout/quote')
+      .set(c.auth)
+      .send({ addressId, paymentMethod: 'CASH' })
+      .expect(201);
+    const order = await http()
+      .post('/api/v1/orders')
+      .set(c.auth)
+      .set('Idempotency-Key', key())
+      .send({ quoteId: quote.body.data.quoteId, addressId, paymentMethod: 'CASH' })
+      .expect(201);
+    return { customer: c, orderId: order.body.data.id as string };
+  }
+
+  /** Merchant action with a fresh Idempotency-Key. */
+  const merchant = (owner: Auth, orderId: string, action: string, body: object = {}) =>
+    http()
+      .post(`/api/v1/merchant/orders/${orderId}/${action}`)
+      .set(owner)
+      .set('Idempotency-Key', key())
+      .send(body);
+
+  return { pricedShop, placeOrder, merchant, key };
+}

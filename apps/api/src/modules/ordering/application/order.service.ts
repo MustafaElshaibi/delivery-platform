@@ -12,6 +12,7 @@ import { OutboxWriter } from '../../../platform/messaging/outbox.writer.js';
 import { AddressQueries } from '../../customers/customers.public.js';
 import { AccountQueries, type RequestContext } from '../../identity/identity.public.js';
 import { InventoryService, unitKey } from '../../inventory/inventory.public.js';
+import { DeliveryService } from '../../delivery/delivery.public.js';
 import { MerchantQueries } from '../../merchants/merchants.public.js';
 import { PaymentsService } from '../../payments/payments.public.js';
 import { type PaymentMethodValue, QuoteService } from '../../pricing/pricing.public.js';
@@ -33,6 +34,9 @@ export interface OrderView {
   storeName: string;
   status: OrderStatus;
   customerStatus: string;
+  /** True while a courier holds the delivery before pickup (customer-status rule 12). */
+  courierAssigned?: boolean;
+  deliveryStatus: string | null;
   version: number;
   paymentMethod: 'CASH' | 'ONLINE';
   currency: string;
@@ -112,6 +116,7 @@ export class OrderService {
     private readonly inventory: InventoryService,
     private readonly payments: PaymentsService,
     private readonly merchants: MerchantQueries,
+    private readonly deliveries: DeliveryService,
     @Inject(APP_ENV) private readonly env: AppEnv,
   ) {}
 
@@ -363,12 +368,14 @@ export class OrderService {
       },
     });
     const names = await this.merchants.storeNames(rows.map((r) => r.storeId));
+    const delivery = await this.deliveries.statusByOrder(rows.map((r) => r.id));
     return rows.map((r) => ({
       id: r.id,
       storeId: r.storeId,
       storeName: names.get(r.storeId) ?? '',
       status: r.status,
-      customerStatus: customerStatusOf({ order: r.status }).customerStatus,
+      customerStatus: customerStatusOf({ order: r.status, delivery: delivery.get(r.id) })
+        .customerStatus,
       currency: r.currency,
       payableMinor: r.payableMinor.toString(),
       createdAt: r.createdAt,
@@ -386,13 +393,15 @@ export class OrderService {
     });
     if (!o) throw orderNotFound();
     const names = await this.merchants.storeNames([o.storeId], db);
+    const delivery = (await this.deliveries.statusByOrder([o.id], db)).get(o.id);
     const payment = o.payments[0];
     return {
       id: o.id,
       storeId: o.storeId,
       storeName: names.get(o.storeId) ?? '',
       status: o.status,
-      customerStatus: customerStatusOf({ order: o.status }).customerStatus,
+      ...customerStatusOf({ order: o.status, delivery }),
+      deliveryStatus: delivery ?? null,
       version: o.version,
       paymentMethod: o.paymentMethod,
       currency: o.currency,
