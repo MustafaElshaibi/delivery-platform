@@ -220,7 +220,7 @@ test('super admin creates staff who sets a password and gets least privilege', a
  * T-GEO-001 screens + D-017c: Operations staff create a city and a service area by pasting
  * GeoJSON, see API validation errors in plain language, and activate/deactivate coverage.
  */
-test('Operations manages cities and service areas', async ({ page }) => {
+test('Operations manages geography and onboards a merchant', async ({ page }) => {
   expect(opsAccount, 'runs after the second test created the Operations account').toBeDefined();
   const ops = opsAccount!;
   const code = `e2e-${randomInt(0, 1e9)}`;
@@ -364,5 +364,63 @@ test('Operations manages cities and service areas', async ({ page }) => {
     // Radius 0.05° at ~12.8°N: π × 5.53 km × 5.42 km ≈ 94 km².
     await expect(area).toContainText(/Area: 9[0-9]\.\d+ km²/);
     await expect(area.getByLabel('Boundary (GeoJSON)')).toHaveCount(0); // edit form closed
+  });
+
+  // D-022: Operations onboards a merchant in the same market.
+  const ownerEmail = `owner-${randomInt(0, 1e9)}@example.test`;
+  let invitationToken = '';
+
+  await test.step('creates and approves a merchant, adds a branch, invites the owner', async () => {
+    await page.getByRole('link', { name: 'Merchants' }).click();
+    await expect(page.getByRole('heading', { name: 'Merchants', level: 1 })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Create merchant' })).toBeVisible();
+    await page.getByLabel('Merchant name').fill(`Crater Kitchen ${code}`);
+    await page.getByLabel('Market', { exact: true }).selectOption({ label: `${code}-yer (YER)` });
+    await page.getByRole('button', { name: 'Create merchant' }).click();
+    await page.getByRole('status').getByRole('link', { name: 'Open' }).click();
+    await expect(page.getByTestId('merchant-status')).toHaveText('PENDING_REVIEW');
+
+    await page.getByLabel('Reason (recorded in the audit log)').fill('Documents verified');
+    await page.getByRole('button', { name: 'Approve' }).click();
+    await expect(page.getByTestId('merchant-status')).toHaveText('ACTIVE');
+
+    await page.getByLabel('Branch name').fill('Crater');
+    await page.getByLabel('City', { exact: true }).selectOption({ label: `Aden (${code})` });
+    await page.getByLabel('Address and landmark').fill('Queen Arwa Street, near the post office');
+    await page.getByLabel('Latitude').fill('12.7797');
+    await page.getByLabel('Longitude').fill('45.0367');
+    await page.getByRole('button', { name: 'Create branch' }).click();
+    const branch = page.getByTestId('branch-Crater');
+    await expect(branch.getByTestId('branch-status')).toHaveText('PAUSED');
+    await expect(branch).toContainText('Branch not active');
+
+    await page.getByLabel('Member email').fill(ownerEmail);
+    await page.getByRole('button', { name: 'Create invitation' }).click();
+    invitationToken = ((await page.getByTestId('invitation-token').textContent()) ?? '').trim();
+    expect(invitationToken.length).toBeGreaterThan(30);
+    await expect(page.getByTestId('pending-invitations')).toContainText(ownerEmail);
+  });
+
+  await test.step('the owner accepts the invitation and appears as a member', async () => {
+    const api = await request.newContext({ baseURL: API_URL });
+    const accepted = await api.post('/api/v1/merchant-invitations/accept', {
+      data: {
+        token: invitationToken,
+        password: 'merchant owner passphrase',
+        displayName: 'Crater Owner',
+      },
+    });
+    expect(accepted.status()).toBe(200);
+    const login = await api.post('/api/v1/auth/login', {
+      data: {
+        identifier: ownerEmail,
+        password: 'merchant owner passphrase',
+        clientType: 'MERCHANT_WEB',
+      },
+    });
+    expect(login.status()).toBe(200);
+    await api.dispose();
+    await page.reload();
+    await expect(page.getByTestId('members')).toContainText(`${ownerEmail} · OWNER`);
   });
 });

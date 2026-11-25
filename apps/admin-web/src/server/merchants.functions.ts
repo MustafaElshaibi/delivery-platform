@@ -1,0 +1,190 @@
+import { redirect } from '@tanstack/react-router';
+import { createServerFn } from '@tanstack/react-start';
+import { z } from 'zod';
+import {
+  type ApiFailure,
+  failureFrom,
+  handleUnauthorized,
+  NotAuthenticatedError,
+  withApi,
+} from './api';
+
+/**
+ * Merchant onboarding for platform staff (D-022). The API enforces `merchants.manage`, the
+ * market/city rule, status transitions and invitation rules; the BFF only forwards the session.
+ */
+
+type Result<T> = ({ ok: true } & T) | { ok: false; error: ApiFailure };
+
+async function authenticated<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (error) {
+    if (error instanceof NotAuthenticatedError) throw redirect({ to: '/login' });
+    throw error;
+  }
+}
+
+export const listMerchants = createServerFn({ method: 'GET' }).handler(async () =>
+  authenticated(() =>
+    withApi(async (api) => {
+      const res = await api.GET('/api/v1/admin/merchants');
+      if (!res.data) {
+        handleUnauthorized(res.response.status);
+        return { ok: false as const, error: failureFrom(res.error) };
+      }
+      return { ok: true as const, merchants: res.data.data };
+    }),
+  ),
+);
+
+export const getMerchant = createServerFn({ method: 'GET' })
+  .validator(z.object({ merchantId: z.uuid() }))
+  .handler(async ({ data }) =>
+    authenticated(() =>
+      withApi(async (api) => {
+        const res = await api.GET('/api/v1/admin/merchants/{merchantId}', {
+          params: { path: { merchantId: data.merchantId } },
+        });
+        if (!res.data) {
+          handleUnauthorized(res.response.status);
+          return { ok: false as const, error: failureFrom(res.error) };
+        }
+        return { ok: true as const, merchant: res.data.data };
+      }),
+    ),
+  );
+
+export const createMerchant = createServerFn({ method: 'POST' })
+  .validator(
+    z.object({
+      name: z.string().trim().min(1).max(150),
+      nameAr: z.string().trim().max(150).optional(),
+      contactEmail: z.email().optional(),
+      marketId: z.uuid(),
+    }),
+  )
+  .handler(async ({ data }): Promise<Result<{ merchantId: string }>> =>
+    authenticated(() =>
+      withApi(async (api) => {
+        const res = await api.POST('/api/v1/admin/merchants', {
+          body: {
+            name: data.name,
+            marketId: data.marketId,
+            ...(data.nameAr ? { nameAr: data.nameAr } : {}),
+            ...(data.contactEmail ? { contactEmail: data.contactEmail } : {}),
+          },
+        });
+        if (!res.data) {
+          handleUnauthorized(res.response.status);
+          return { ok: false, error: failureFrom(res.error) };
+        }
+        return { ok: true, merchantId: res.data.data.id };
+      }),
+    ),
+  );
+
+export const setMerchantStatus = createServerFn({ method: 'POST' })
+  .validator(
+    z.object({
+      merchantId: z.uuid(),
+      status: z.enum(['ACTIVE', 'SUSPENDED', 'REJECTED']),
+      reason: z.string().trim().min(3).max(500),
+    }),
+  )
+  .handler(async ({ data }): Promise<Result<object>> =>
+    authenticated(() =>
+      withApi(async (api) => {
+        const res = await api.POST('/api/v1/admin/merchants/{merchantId}/status', {
+          params: { path: { merchantId: data.merchantId } },
+          body: { status: data.status, reason: data.reason },
+        });
+        if (!res.data) {
+          handleUnauthorized(res.response.status);
+          return { ok: false, error: failureFrom(res.error) };
+        }
+        return { ok: true };
+      }),
+    ),
+  );
+
+export const createStore = createServerFn({ method: 'POST' })
+  .validator(
+    z.object({
+      merchantId: z.uuid(),
+      name: z.string().trim().min(1).max(150),
+      kind: z.enum(['RESTAURANT', 'GROCERY']),
+      cityId: z.uuid(),
+      addressText: z.string().trim().min(5).max(500),
+      lat: z.number().min(-90).max(90),
+      lng: z.number().min(-180).max(180),
+      deliveryMode: z.enum(['PLATFORM_ONLY', 'STORE_ONLY', 'STORE_FIRST_THEN_PLATFORM']),
+      prepTimeMinutes: z.number().int().min(1).max(240),
+    }),
+  )
+  .handler(async ({ data }): Promise<Result<object>> =>
+    authenticated(() =>
+      withApi(async (api) => {
+        const { merchantId, lat, lng, ...rest } = data;
+        const res = await api.POST('/api/v1/admin/merchants/{merchantId}/stores', {
+          params: { path: { merchantId } },
+          body: { ...rest, location: { lat, lng } },
+        });
+        if (!res.data) {
+          handleUnauthorized(res.response.status);
+          return { ok: false, error: failureFrom(res.error) };
+        }
+        return { ok: true };
+      }),
+    ),
+  );
+
+/** Returns the one-time token; the page shows it once and never stores it. */
+export const inviteMember = createServerFn({ method: 'POST' })
+  .validator(
+    z.object({
+      merchantId: z.uuid(),
+      email: z.email(),
+      role: z.enum(['OWNER', 'MANAGER', 'STAFF']),
+    }),
+  )
+  .handler(async ({ data }): Promise<Result<{ token: string; email: string; expiresAt: string }>> =>
+    authenticated(() =>
+      withApi(async (api) => {
+        const res = await api.POST('/api/v1/admin/merchants/{merchantId}/invitations', {
+          params: { path: { merchantId: data.merchantId } },
+          body: { email: data.email, role: data.role, allBranches: true },
+        });
+        if (!res.data) {
+          handleUnauthorized(res.response.status);
+          return { ok: false, error: failureFrom(res.error) };
+        }
+        const i = res.data.data;
+        return { ok: true, token: i.token, email: i.email, expiresAt: String(i.expiresAt) };
+      }),
+    ),
+  );
+
+export const setStoreSuspension = createServerFn({ method: 'POST' })
+  .validator(
+    z.object({
+      storeId: z.uuid(),
+      suspended: z.boolean(),
+      reason: z.string().trim().min(3).max(300),
+    }),
+  )
+  .handler(async ({ data }): Promise<Result<object>> =>
+    authenticated(() =>
+      withApi(async (api) => {
+        const res = await api.POST('/api/v1/admin/stores/{storeId}/suspension', {
+          params: { path: { storeId: data.storeId } },
+          body: { suspended: data.suspended, reason: data.reason },
+        });
+        if (!res.data) {
+          handleUnauthorized(res.response.status);
+          return { ok: false, error: failureFrom(res.error) };
+        }
+        return { ok: true };
+      }),
+    ),
+  );

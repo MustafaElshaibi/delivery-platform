@@ -19,6 +19,8 @@ import { Route as MfaSetupRouteImport } from './routes/mfa.setup'
 import { Route as MfaVerifyRouteImport } from './routes/mfa.verify'
 import { Route as AuthedGeoIndexRouteImport } from './routes/_authed/geo.index'
 import { Route as AuthedGeoCityIdRouteImport } from './routes/_authed/geo.$cityId'
+import { Route as AuthedMerchantsIndexRouteImport } from './routes/_authed/merchants.index'
+import { Route as AuthedMerchantsMerchantIdRouteImport } from './routes/_authed/merchants.$merchantId'
 
 const AuthedRoute = AuthedRouteImport.update({
   id: '/_authed',
@@ -69,6 +71,17 @@ const AuthedGeoCityIdRoute = AuthedGeoCityIdRouteImport.update({
   path: '/geo/$cityId',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedMerchantsIndexRoute = AuthedMerchantsIndexRouteImport.update({
+  id: '/merchants/',
+  path: '/merchants/',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedMerchantsMerchantIdRoute =
+  AuthedMerchantsMerchantIdRouteImport.update({
+    id: '/merchants/$merchantId',
+    path: '/merchants/$merchantId',
+    getParentRoute: () => AuthedRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthedIndexRoute
@@ -79,7 +92,9 @@ export interface FileRoutesByFullPath {
   '/mfa/setup': typeof MfaSetupRoute
   '/mfa/verify': typeof MfaVerifyRoute
   '/geo/$cityId': typeof AuthedGeoCityIdRoute
+  '/merchants/$merchantId': typeof AuthedMerchantsMerchantIdRoute
   '/geo/': typeof AuthedGeoIndexRoute
+  '/merchants/': typeof AuthedMerchantsIndexRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
@@ -90,7 +105,9 @@ export interface FileRoutesByTo {
   '/mfa/verify': typeof MfaVerifyRoute
   '/': typeof AuthedIndexRoute
   '/geo/$cityId': typeof AuthedGeoCityIdRoute
+  '/merchants/$merchantId': typeof AuthedMerchantsMerchantIdRoute
   '/geo': typeof AuthedGeoIndexRoute
+  '/merchants': typeof AuthedMerchantsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -103,7 +120,9 @@ export interface FileRoutesById {
   '/mfa/verify': typeof MfaVerifyRoute
   '/_authed/': typeof AuthedIndexRoute
   '/_authed/geo/$cityId': typeof AuthedGeoCityIdRoute
+  '/_authed/merchants/$merchantId': typeof AuthedMerchantsMerchantIdRoute
   '/_authed/geo/': typeof AuthedGeoIndexRoute
+  '/_authed/merchants/': typeof AuthedMerchantsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -116,7 +135,9 @@ export interface FileRouteTypes {
     | '/mfa/setup'
     | '/mfa/verify'
     | '/geo/$cityId'
+    | '/merchants/$merchantId'
     | '/geo/'
+    | '/merchants/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
@@ -127,7 +148,9 @@ export interface FileRouteTypes {
     | '/mfa/verify'
     | '/'
     | '/geo/$cityId'
+    | '/merchants/$merchantId'
     | '/geo'
+    | '/merchants'
   id:
     | '__root__'
     | '/_authed'
@@ -139,7 +162,9 @@ export interface FileRouteTypes {
     | '/mfa/verify'
     | '/_authed/'
     | '/_authed/geo/$cityId'
+    | '/_authed/merchants/$merchantId'
     | '/_authed/geo/'
+    | '/_authed/merchants/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -222,6 +247,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedGeoCityIdRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/merchants/': {
+      id: '/_authed/merchants/'
+      path: '/merchants'
+      fullPath: '/merchants/'
+      preLoaderRoute: typeof AuthedMerchantsIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/merchants/$merchantId': {
+      id: '/_authed/merchants/$merchantId'
+      path: '/merchants/$merchantId'
+      fullPath: '/merchants/$merchantId'
+      preLoaderRoute: typeof AuthedMerchantsMerchantIdRouteImport
+      parentRoute: typeof AuthedRoute
+    }
   }
 }
 
@@ -230,7 +269,9 @@ interface AuthedRouteChildren {
   AuthedUsersRoute: typeof AuthedUsersRoute
   AuthedIndexRoute: typeof AuthedIndexRoute
   AuthedGeoCityIdRoute: typeof AuthedGeoCityIdRoute
+  AuthedMerchantsMerchantIdRoute: typeof AuthedMerchantsMerchantIdRoute
   AuthedGeoIndexRoute: typeof AuthedGeoIndexRoute
+  AuthedMerchantsIndexRoute: typeof AuthedMerchantsIndexRoute
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
@@ -238,7 +279,9 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedUsersRoute: AuthedUsersRoute,
   AuthedIndexRoute: AuthedIndexRoute,
   AuthedGeoCityIdRoute: AuthedGeoCityIdRoute,
+  AuthedMerchantsMerchantIdRoute: AuthedMerchantsMerchantIdRoute,
   AuthedGeoIndexRoute: AuthedGeoIndexRoute,
+  AuthedMerchantsIndexRoute: AuthedMerchantsIndexRoute,
 }
 
 const AuthedRouteWithChildren =
