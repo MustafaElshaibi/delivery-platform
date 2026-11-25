@@ -268,6 +268,7 @@ Five independently owned domains: Ordering, Delivery, Payments, Inventory Reserv
 | SMS provider (D-019) | Production OTP, hence real customer ordering |
 | Maps provider (D-020) | Road-distance pricing (zone fees work without it) |
 | Hosting provider (D-026) | Deployment |
+| How an existing account with no merchant membership (a customer, courier or staff email) accepts a merchant invitation (T-AUTH-019, D-022). It cannot sign in to merchant web today. Options: a verified-email acceptance flow, or accepting from another signed-in client | Onboarding people who already have an account; platform support handles it until decided |
 
 ---
 
