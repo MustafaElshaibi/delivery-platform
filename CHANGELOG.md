@@ -4,6 +4,16 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-11-26, session 13, Phase 6)
+
+- **Couriers:** `/me/courier-application`, `/courier/me` (availability, location), Operations `/admin/couriers` (approve, reject, suspend, reinstate).
+- **Dispatch:** deliveries created when the store accepts; sequential offers (`/courier/offers/current`, accept, decline); worker queue `delivery-dispatch` and a 30 s sweep.
+- **Courier actions:** `/courier/deliveries/current` and arrived / picked-up / departed / delivered (cash collection, discrepancies) / failed / release.
+- **Incidents:** `/admin/delivery-incidents`, `/admin/deliveries/escalated`, `/merchant/orders/:id/confirm-return`.
+- **Orders:** customer and merchant order views carry `deliveryStatus` (and `courierAssigned`); orders complete on delivery and fail after a resolved incident.
+- **Permissions:** `couriers.manage`, `deliveries.manage`, `courier.work`.
+- **Configuration:** D-008 `DISPATCH_*` (offer TTL 45 s, radii 3000,5000 m, location age 120 s, escalation 5 offers / 5 min, sweep 30 s), D-009 `DELIVERY_UNREACHABLE_*` (2 attempts, 10 min); unset until approved: `DISPATCH_MAX_RADIUS_METERS`, `COURIER_ARRIVAL_ESTIMATE_MINUTES`, `COURIER_CASH_EXPOSURE_LIMIT_MINOR`.
+
 ### Added (2026-11-25, session 13)
 
 - **merchant-web order board:** Orders tab per branch with countdown, accept / start preparing / mark ready, reject with a reason, order details; refreshes every 5 s.

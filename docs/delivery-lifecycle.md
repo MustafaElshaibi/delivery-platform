@@ -1,6 +1,16 @@
 # Delivery lifecycle: dispatch, assignment, pickup, delivery, failure, reassignment
 
 > **Status: APPROVED (D-008, D-009, D-012 exposure rules, D-014, D-020, D-023 access rules, D-025; session 10).** Implementation: Phase 6 (T-DELIVERY-*). Fixes TR-A09, TR-A10, TR-A17.
+>
+> **Implemented in session 13** for platform couriers: onboarding, availability and location, deliveries at acceptance, dispatch (candidates, sequential offers, expiry, escalation), atomic acceptance with eligibility and exposure re-checks, courier actions with cash collection, failed deliveries with incidents and resolution. Implementation notes, where this document left a detail open:
+> - **Radius:** the search widens from 3 km to 5 km only when nobody eligible is found at the smaller radius; the "configured maximum" is unset until approved.
+> - **Dispatch time:** no courier-arrival estimate is approved, so searching starts at acceptance.
+> - **Cash exposure:** computed under the courier lock (collected cash counts until remittance exists in Phase 8); nothing is blocked until a limit is configured.
+> - **Escalation** is recorded once and the search continues; manual assignment is T-DELIVERY-008.
+> - **Unreachable customer:** the 10-minute wait is measured from the delivery's EN_ROUTE transition on the server clock.
+> - **Custody:** after a failure the courier keeps the assignment (and gets no new offers) until support resolves the incident; the cash stays EXPECTED until then.
+> - **Not yet:** merchant couriers and the store leg (T-DELIVERY-011; such deliveries stay PENDING and are never given to platform couriers), courier payout snapshot (T-DELIVERY-010), PIN (T-DELIVERY-009), post-pickup reassignment with custody transfer and the DELIVERED_LATER_BY_SUPPORT resolution (T-DELIVERY-007).
+> - The "one ACCEPTED offer per delivery" index listed below was dropped: after a release, a later courier legitimately accepts a new offer. Exclusivity is guaranteed by the conditional assignment and one ACTIVE assignment per delivery.
 > State names (identical in schema, domain, API, SQL, tests): `PENDING, SEARCHING, ASSIGNED, AT_STORE, PICKED_UP, EN_ROUTE, DELIVERED, FAILED, RETURNED, CANCELLED`. The state machine and its coupling to orders, payments and inventory are in [`order-lifecycle.md`](order-lifecycle.md#2-delivery-owner-delivery).
 
 ## Configuration (defaults approved; all values configurable)

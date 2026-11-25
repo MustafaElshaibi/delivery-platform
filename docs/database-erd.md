@@ -71,6 +71,20 @@ Nothing is deleted: cities and areas are deactivated.
 | `cart_items` | ordering | Quantity 1–1000; ≤ 50 options; selections only (no prices) |
 | `price_quotes` | pricing | Every component; amounts 0–10^15 except the signed rounding line; formula CHECK (base, exact payable, payable); rounding only for CASH; commission strategy CHECK; immutable (trigger + REVOKE UPDATE) |
 
+## Implemented: couriers and deliveries (session 13; migrations `couriers`, `deliveries`, `courier_market`, `cash_collection`, `offer_reassignment`, `delivery_incidents`)
+
+| Table | Owner | Key constraints |
+|---|---|---|
+| `courier_profiles` | delivery | PK user; city and market; AVAILABLE only when APPROVED (CHECK) |
+| `courier_locations`, `courier_location_pings` | delivery | Latest usable position (GiST expression index); pings with STALE / IMPLAUSIBLE_SPEED flags (30-day retention planned) |
+| `deliveries` | delivery | Order FK (RESTRICT); one live delivery per order, one active delivery per courier (partial unique); courier set exactly while assigned (CHECK); `deliveries_guard` trigger: D-005 edges, version +1, snapshot immutable, never deleted |
+| `delivery_assignments` | delivery | One ACTIVE per delivery; ended ones carry the reason; payout snapshot column (rules: T-DELIVERY-010) |
+| `delivery_offers` | delivery | One PENDING per delivery and per courier; responded_at exactly when not PENDING. No "one ACCEPTED per delivery" index: after a release a later courier may accept (exclusivity comes from the conditional assignment and one active assignment) |
+| `delivery_status_history` | delivery | Append-only |
+| `delivery_incidents` | delivery | One per delivery; resolved ⇔ resolution + responsible party + who + when (CHECK); RETURNED_TO_STORE only after the branch confirmed receipt (CHECK) |
+| `payments` (new columns) | payments | `collection_outcome`, `collected_at`, `collected_by` set exactly when COLLECTED (CHECK) |
+| `cash_discrepancies` | payments | difference = collected − expected (CHECK); never deleted |
+
 ## Implemented: orders and payments (session 12; migration `orders_payments`)
 
 | Table | Owner | Key constraints |

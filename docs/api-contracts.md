@@ -198,18 +198,31 @@ All merchant routes are scoped by membership: `?storeId=` is required wherever t
 | GET | `/merchant/settlements` | Finance permission |
 | POST | `/merchant/uploads` ➕ | Presigned URL |
 
-### Courier
+### Courier **[Implemented, session 13]** (T-DELIVERY-001…007; permission `courier.work`)
 
 | Method | Path | Notes |
 |---|---|---|
-| POST | `/courier/availability` | `{ available, location }` |
-| GET | `/courier/offers` | Pending, unexpired offers addressed to the caller |
-| POST | `/courier/offers/:offerId/accept` **(I)**, `/reject` ➕ **(I)** | Atomic |
-| GET | `/courier/deliveries/active` ➕ | Resync after reconnect |
-| POST | `/courier/deliveries/:id/arrived` **(I)**, `/pickup` **(I)**, `/en-route` ➕ **(I)**, `/delivered` **(I)**, `/failed` **(I)** | Body includes `expectedStatus` |
-| POST | `/courier/deliveries/:id/cash-collected` ➕ **(I)** | `{ amountMinor }` (D-012) |
-| POST | `/courier/location` | Rate limited, about 1 every 5 s |
-| GET | `/courier/history`, `/courier/earnings` ➕ | |
+| POST / GET | `/me/courier-application` | Any signed-in account with a verified phone: `{cityId, vehicleType}` → APPLIED. 403 `PHONE_NOT_VERIFIED`, 409 `COURIER_APPLICATION_EXISTS` |
+| GET | `/courier/me` | Profile, status, availability, latest position |
+| PUT | `/courier/me/availability` | `{available}`; 403 `COURIER_NOT_APPROVED` |
+| POST | `/courier/me/location` | `{lat, lng, recordedAt}` while online or delivering → `{accepted, flag}` (`STALE` / `IMPLAUSIBLE_SPEED` stored, not used); 409 `COURIER_NOT_ON_DUTY`, 400 `INVALID_LOCATION_TIME` |
+| GET | `/courier/offers/current` | The pending offer or null: store, straight-line distances, cash to collect, `secondsLeft` (server clock). No customer data (D-023) |
+| POST | `/courier/offers/:offerId/accept` **(I)** | Atomic; 409 `OFFER_NOT_AVAILABLE` / `DELIVERY_ALREADY_ASSIGNED` / `COURIER_HAS_ACTIVE_DELIVERY`, 403 `COURIER_NOT_ELIGIBLE`, 422 `CASH_EXPOSURE_LIMIT` (only when a limit is configured) |
+| POST | `/courier/offers/:offerId/decline` | The next courier is offered |
+| GET | `/courier/deliveries/current` | Active delivery with customer name, phone, address and items (only during the assignment) |
+| POST | `/courier/deliveries/:id/arrived` \| `picked-up` \| `departed` \| `delivered` \| `failed` \| `release` **(I)** | Body `{expectedStatus?}`; `delivered` adds `{collectedMinor, changeReturnedMinor?, disputed?}` → `collectionOutcome`; `failed` adds `{cause, contactAttempts?, note?}` (D-009); `release` `{reason?}` before pickup only. 409 `ASSIGNMENT_NOT_CURRENT`, `DELIVERY_STATE_CONFLICT`, `ORDER_NOT_READY`, `RELEASE_NOT_ALLOWED`; 422 `CONTACT_ATTEMPTS_REQUIRED`, `WAIT_REQUIRED` |
+| GET | `/courier/history`, `/courier/earnings` ➕ | Planned (payout rules T-DELIVERY-010) |
+
+### Couriers, dispatch and incidents (admin) **[Implemented, session 13]**
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | `/admin/couriers?status&cityId`, `/admin/couriers/:id` | `couriers.manage` | Operations, SUPER_ADMIN |
+| POST | `/admin/couriers/:id/approve` \| `reject` \| `suspend` \| `reinstate` | `couriers.manage` | `{reason}` (audited); approve grants COURIER, suspend/reject revoke it and end courier-app sessions; 409 `COURIER_STATE_CONFLICT`, `COURIER_HAS_ACTIVE_DELIVERY` |
+| GET | `/admin/deliveries/escalated` | `deliveries.manage` | Operations, Support |
+| GET | `/admin/delivery-incidents?status` | `deliveries.manage` | |
+| POST | `/admin/delivery-incidents/:id/resolve` | `deliveries.manage` | `{resolution: RETURNED_TO_STORE\|DISPOSED\|LOST, responsibleParty, note}`; 409 `RETURN_NOT_CONFIRMED`, `INCIDENT_ALREADY_RESOLVED` |
+| POST | `/merchant/orders/:orderId/confirm-return` | `orders.handle` in the branch | The goods of a failed delivery are back in the store |
 
 ### Payments
 

@@ -34,6 +34,15 @@ Verified by `test/integration/outbox.int-spec.ts` and `platform-data.int-spec.ts
 
 PostgreSQL deadlines are the source of truth: a merchant accept after the deadline is refused by the API (409 `ACCEPTANCE_DEADLINE_PASSED`) and by the `orders_guard` trigger, even if no job has run yet. The 3-minute reminder time is stored (`reminder_at`); sending it waits for notifications (T-NOTIFY-001).
 
+## Implemented: dispatch (session 13, T-DELIVERY-004, D-008)
+
+| Component | File | Behaviour |
+|---|---|---|
+| Outbox events | `delivery/application/*.ts` | `delivery.created` (dispatchAt), `delivery.offered` (offerId, expiresAt), `delivery.assigned`, `delivery.escalated`, one per courier transition (`delivery.at_store`, `delivery.picked_up`, `delivery.en_route`, `delivery.delivered`, `delivery.failed`, `delivery.searching` after a release), `delivery.incident_resolved` |
+| `DispatchScheduler` | `delivery/infrastructure/dispatch-jobs.ts` | Handlers for `delivery.created` and `delivery.offered`: delayed jobs on queue `delivery-dispatch` with ids `dispatch-<deliveryId>` and `offer-<offerId>` |
+| `DispatchConsumer` | same | Starts the search / expires the offer (conditional, idempotent) |
+| `DispatchSweeper` | same | Every `DISPATCH_SWEEP_INTERVAL_SECONDS` (30): starts due deliveries, expires overdue offers, re-offers idle searches |
+
 ## Planned jobs
 
 | Job | Trigger | Phase / task | Notes |
