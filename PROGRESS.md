@@ -1,6 +1,6 @@
 # Progress
 
-_Last updated: 2026-11-25, end of session 11. Latest handover: [`docs/sessions/2026-11-25-session-11.md`](docs/sessions/2026-11-25-session-11.md)_
+_Last updated: 2026-11-25, end of session 12. Latest handover: [`docs/sessions/2026-11-25-session-12.md`](docs/sessions/2026-11-25-session-12.md)_
 
 ## Current phase
 
@@ -11,8 +11,10 @@ _Last updated: 2026-11-25, end of session 11. Latest handover: [`docs/sessions/2
 | **2 Identity & access** | **15 of 18 done.** The API is complete per D-002 and D-017. Customer addresses (T-USER-001) and browser sessions (T-AUTH-010) are done. |
 | 9 Applications | **admin-web on the real API:** staff sign-in, mandatory MFA, overview, user lookup with suspend/activate and role management, staff creation, a public password-reset page, and geography screens for cities and service areas (T-WEB-003, T-AUTH-010, staff part of T-WEB-006, T-WEB-011). **merchant-web on the real API (session 11):** invitation acceptance, sign-in, branch status/busy/details/hours/closures, menu and availability, stock counts, owner team page (T-WEB-001, T-WEB-004). Flutter is still blocked by the missing SDK. |
 | 6 Dispatch & delivery | **Ledger engine done** (T-LEDGER-001): balanced, immutable, idempotent postings and reversals, enforced by PostgreSQL. No business postings yet: they need D-011 and D-012. |
-| **3 Merchants & catalog** | **Mostly done (session 10):** geography and markets, merchants and branches (hours, closures, busy mode, open-now), scoped memberships and invitations, catalog (variants, options, availability), tracked inventory with safe reservations; admin-web merchant onboarding. Merchant-web screens done (session 11). Remaining: public browse (T-CATALOG-004), product images (storage). |
-| 4, 5, 7, 8, 10 | Not started. |
+| **3 Merchants & catalog** | **Mostly done (session 10):** geography and markets, merchants and branches (hours, closures, busy mode, open-now), scoped memberships and invitations, catalog (variants, options, availability), tracked inventory with safe reservations; admin-web merchant onboarding. Merchant-web screens done (session 11). Public browse done (session 12). Remaining: product images (storage). |
+| **4 Cart, pricing, orders** | **Mostly done (session 12):** money rules (D-003a), versioned delivery-fee and commission rules, one-store cart, server-computed cash quotes, idempotent cash orders with immutable snapshots, reservations, cash obligation, history and outbox events; customer cancel; acceptance deadline (job + sweep); D-021 verified phone and active-order limit. Remaining: support cancellation with release/write-off choice, no-show review (needs delivery), online payments (D-018a). |
+| 5 Merchant ops | **Started (session 12):** order list and accept/reject/prepare/ready API. Remaining: live updates and the merchant-web board (T-WEB-002), partial availability (D-015). |
+| 7, 8, 10 | Not started. |
 
 Counts are computed from [`TASKS.md`](TASKS.md): 144 tasks in total; 66 done, 2 in review, 8 in progress, 60 blocked and 8 todo.
 
@@ -38,9 +40,14 @@ Counts are computed from [`TASKS.md`](TASKS.md): 144 tasks in total; 66 done, 2 
 | admin-web staff management: create staff (permission-gated), grant/revoke roles, password reset with emailed code; `/me` returns server-computed permissions | Playwright journey 2: create OPS_ADMIN → code via the real worker → set password → MFA → least privilege; 3 runs green |
 | admin-web BFF: sealed HttpOnly SameSite=Strict session cookie, CSRF middleware, server-side token refresh with de-duplication; no tokens or secrets in the browser bundle | 6 Vitest unit tests; Playwright journey (real API and test DB) passed 3 times in a row; build output checked |
 | merchant-web: invitation (code from URL fragment, single use), owner and staff journeys with capability-gated controls, hours in the branch time zone with midnight = 24:00, exact money entry from the market currency exponent, stock counts, CSRF refusal, member removal ends portal access | Vitest 18 (money, time zone, hours, session cookie); Playwright 2 journeys; 9 of 10 local runs green (one unexplained failure, see the session-11 note) |
+| Money (D-003a): bigint minor units, 10^15 cap, currency and market mismatch errors, half-up rates, largest-remainder allocation, cash rounding line | money.spec.ts (12, every worked example) |
+| Pricing rules: versioned, scope precedence, immutable in PostgreSQL, no fixtures in production | rule-selection.spec.ts (7), pricing.int-spec.ts (7) |
+| Public browse; cart; quotes with every component, rule versions and market; QUOTE_CHANGED re-check | browse (4), quote.spec (6), cart-quote (5) |
+| Cash orders: idempotent placement, snapshot, reservation, cash obligation, history, outbox event; D-021; DB guards on transitions and snapshots | orders.int-spec.ts (6, incl. parallel cash orders and the last grocery unit) |
+| Order lifecycle: cancel, merchant accept/reject/progress, D-006 expiry (delayed job + sweep), accept vs expiry race | order-state.spec.ts (26), order-lifecycle.int-spec.ts (6) |
 | OpenAPI lint plus typed TypeScript client (`@dp/api-client`) | `pnpm openapi:lint` valid; client builds and contract check compiles |
 
-**Tests (2026-11-25, end of session 11):** API unit 66/66, e2e 13/13, integration 80/80; admin-web unit 10/10 and Playwright 3/3; merchant-web unit 18/18 and Playwright 2/2, all against real PostgreSQL/PostGIS and Redis.
+**Tests (2026-11-25, end of session 12):** API unit 118/118, e2e 13/13, integration 108/108; admin-web unit 10/10 and Playwright 3/3; merchant-web unit 18/18 and Playwright 2/2, all against real PostgreSQL/PostGIS and Redis.
 
 ## Issues found this session
 
@@ -101,6 +108,7 @@ Session 10 approved the business policies for Phases 3–8 (see the approval log
 5. Providers: online payments (D-018a), SMS (D-019), maps (D-020), hosting (D-026).
 ## Next recommended tasks
 
-1. Phase 4: money rules (T-PRICING-001), versioned pricing (T-PRICING-003), public browse (T-CATALOG-004), cart and quotes, orders with reservations and the cash obligation (T-ORDER-*, T-PAY-CASH-001).
-2. Product images once S3-compatible storage is configured (T-CATALOG-003; dev: MinIO).
-3. Merchant live order board (T-WEB-002) once orders exist.
+1. Merchant live order board (T-WEB-002): merchant-web screen on the new order API, then live updates (T-RT-001).
+2. Support/admin order tools: search, detail, cancellation after acceptance with the release/write-off choice (T-ORDER-005 remainder, §21.2 #11).
+3. Phase 6 dispatch and delivery (T-DELIVERY-*): deliveries created at acceptance, offers, pickup commits stock, delivered completes the order and records cash collection.
+4. Product images once S3-compatible storage is configured (T-CATALOG-003; dev: MinIO).

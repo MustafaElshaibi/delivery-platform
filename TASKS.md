@@ -6,7 +6,7 @@ A task is `DONE` only when its acceptance criteria are verified; evidence must n
 
 ## Progress summary
 
-_Last updated: 2026-11-25 (end of session 11). Counts are computed from the rows below. Implemented: platform foundation, identity & access, addresses, ledger engine, geography and markets, merchants/branches/memberships, catalog and inventory APIs, admin-web (staff, users, geography, merchants), merchant-web (branches, hours, menu, stock, team). Next: Phase 4 (money rules, pricing, cart, orders)._
+_Last updated: 2026-11-25 (end of session 12). Counts are computed from the rows below. Implemented: platform foundation, identity & access, addresses, ledger engine, geography and markets, merchants/branches/memberships, catalog and inventory, admin-web, merchant-web, Phase 4 core (money rules, versioned pricing, browse, cart, cash quotes, cash orders, cancel/accept/reject/expiry). Next: merchant order board, support order tools, Phase 6 dispatch._
 
 | Phase | Total | Done | In review | In progress | Blocked | Todo |
 |---|---|---|---|---|---|---|
