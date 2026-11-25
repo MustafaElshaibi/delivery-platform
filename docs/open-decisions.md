@@ -14,6 +14,7 @@ This register tracks decisions that need the product owner's approval. A decisio
 |---|---|---|---|
 | 2026-11-24 | D-001, D-002 (Option A), D-003, D-013, D-014, D-016, D-017, D-018 | Product owner (session 2 brief) | Conditions recorded per decision below |
 | 2026-11-25 | D-017c (OPS_ADMIN gets `geo.manage`) | Product owner (session 8, "Yes, grant it") | Operations manages cities and service areas; Finance and Support do not |
+| 2026-11-26 | DC-001 (dynamic configuration), D-004 (Aden launch, GCC expansion), D-008 (radii 3/5/8 km, 10-min lead time), D-012 (market cash limit + courier override), D-011 (payout strategies, revenue model), D-021 (5 completed orders), D-022/T-AUTH-019 (existing-account invitations, 24 h), D-018a (cash + Stripe test mode), D-019 (Twilio, Vonage, httpSMS, WhatsApp OTP), D-020 (maps architecture), DC-002 (session application scopes), DC-003 (market isolation), DC-004 (change semantics) | Product owner (session 15 brief) | See "Decisions approved 2026-11-26 (session 15)". Commercial amounts, accounting classification, retention periods and hosting stay open |
 | 2026-11-25 | D-003a, D-004 (architecture), D-005 (with corrections), D-006, D-007, D-008, D-009, D-010, D-011 (model), D-012 (accounting conditions), D-015, D-020 (modified), D-021, D-022, D-023 (initial policy), D-025 (modified), D-002b, D-002c (updated defaults), D-017b, D-024 (targets); D-018a, D-019, D-026 provider selection deferred | Product owner (session 10 brief) | Conditions in "Decisions approved 2026-11-25 (session 10)". Launch city, commercial values, accounting/legal review and providers remain open |
 
 ---
@@ -256,24 +257,74 @@ Five independently owned domains: Ordering, Delivery, Payments, Inventory Reserv
 | **D-024** | **APPROVED as operational targets:** RPO 15 min, RTO 4 h. Automated full backups, PITR (WAL archiving or managed equivalent), encrypted off-site storage, object-storage backup, monitoring and alerts, documented restores, regular exercises, defined Redis/queue recovery, payment and payout reconciliation after restore. Targets are not claimed until a recovery test proves them; restores must not re-execute external operations or duplicate financial transactions. |
 | **D-026** | **Provider selection deferred.** Keep the approved architecture: Docker, separate API and worker, PostgreSQL, Redis, S3-compatible storage, reverse proxy and HTTPS, monitoring, secret management, separate staging and production, automated backups. No Kubernetes. No purchase or commitment without approval. The admin-web production runtime must be resolved before claiming production readiness. |
 
+## Decisions approved 2026-11-26 (session 15)
+
+These take precedence over earlier proposals where they conflict. Numbers below are **defaults** entered as configuration (editable in the Admin Dashboard within validated bounds), not invariants. Invariants (authorization, database guards, ledger balance, OTP security, one market and currency per order) are never configurable.
+
+### DC-001 Dynamic administration of business policies: **APPROVED**
+- Every operational and commercial policy is managed from the Admin Dashboard, stored in PostgreSQL (authoritative; Redis may only cache), effective without a restart.
+- Infrastructure settings and secrets stay in the environment or a secret manager. Provider credentials may be entered through authorized admin workflows, stored encrypted or as secret-manager references, and are never returned in plaintext.
+- Typed, domain-specific policies with units, defaults, ranges and cross-field validation; per-policy valid scopes (platform, country, market, city, service area/zone, merchant, store, courier); deterministic precedence (most specific wins); revisions with actor, reason, previous and new values; rollback as a new revision; optimistic concurrency.
+- Permissions: SUPER_ADMIN platform-wide and sensitive; OPS_ADMIN geography, dispatch and operations; FINANCE pricing, commissions, payouts, cash limits; SUPPORT read-only; merchant OWNER/MANAGER only explicitly permitted merchant or branch settings.
+- Architecture: [ADR-0012](adr/0012-policy-configuration.md).
+
+### DC-004 Configuration changes and existing operations: **APPROVED**
+A change applies to operations that start after it. Values read when an operation starts are stored on that operation (order deadlines, offer expiry, dispatch time, quote expiry, payouts, prices, commissions) and are never changed retroactively. Disabling a provider stops new attempts but keeps reconciliation and refunds of existing ones. Changing a cash limit can block new assignments but never erases custody obligations. Changing a radius never reassigns a courier.
+
+### D-004 Launch city and expansion: **APPROVED**
+- Initial production launch: **Aden, Yemen**, currency **YER**, under its own operating market and settlement regime.
+- The architecture must support other Yemeni cities and governorates and GCC countries (Saudi Arabia, UAE, Oman, Qatar, Kuwait, Bahrain) without a rewrite: country → administrative region → city → service area / zone; markets (settlement regimes) stay distinct from geography; currencies with 0, 2 or 3 minor digits from verified metadata; no mixing of currencies in balances; one order in one market and currency; no FX engine.
+- Only Aden is configured as the intended production market. Other countries and cities are never active without valid geographical, commercial, financial and operational configuration. Aden is entered through the dashboard (development and staging use seeds), never hardcoded in migrations.
+
+### D-008 Dispatch radius and timing: **APPROVED**
+- Default radii **3 km → 5 km → 8 km** (the maximum is a default, not a hard limit); metres internally; positive, increasing, bounded. The courier-to-store radius is separate from the customer delivery distance.
+- Preparation-aware dispatch: `dispatchAt = acceptedAt + max(0, preparationEstimate − leadTime)`, default lead time **10 min**; a planning estimate, not a road ETA. If the store marks the order ready earlier, dispatch starts at once. PostgreSQL deadlines are authoritative; jobs and the sweeper follow them; no duplicate searches.
+
+### D-012 Courier cash exposure limit: **APPROVED**
+- Market default limit, with an optional courier-specific override set by Finance; effective = courier override, else market default. Both shown in the dashboard.
+- Exposure = cash held and not handed over + expected cash of assigned cash deliveries + unresolved cash custody. Enforced atomically at offer acceptance and manual assignment.
+- No silent unlimited default: **without a configured limit, cash deliveries are not offered or assigned** (non-cash deliveries are unaffected). Daily remittance and reconciliation are configurable. Amounts are entered in the dashboard; none is hardcoded.
+
+### D-011 Courier earnings and platform revenue: **APPROVED**
+- Payout model: base + distance compensation + approved additions. Initial strategy: **fixed payout by delivery zone**. Supported strategies: fixed per delivery, fixed by zone, base + distance, waiting-time, failed-delivery compensation, bonuses, audited adjustments; market, zone and justified courier-specific rules (Finance).
+- The courier sees the payout before accepting; the accepted payout and rule version are snapshotted and never reduced retroactively. Payouts are independent of the customer delivery fee. Merchant couriers are paid by their merchant unless separately agreed; platform couriers never pre-finance merchants.
+- Revenue: merchant commission + delivery-fee margin with platform couriers. Percentage commission is primary, fixed allowed. Commission base = eligible product and option totals after merchant-funded discounts; platform-funded discounts do not reduce the merchant's entitlement or the base. Delivery fees belong to the platform for platform couriers and to the merchant for merchant couriers. Market, merchant and store commission overrides; versioned, zone-based delivery fees (road-distance later); merchant- and platform-funded promotions; minimum order values; service fees (disabled initially); taxes where legally required. STORE_FIRST_THEN_PLATFORM fallback never raises a confirmed total without approval and records the actual mode and financial responsibility.
+
+### D-021 Established customer: **APPROVED**
+- Default threshold **5 successfully completed orders** (configurable). Limits stay **1 active cash order** (new) and **2** (established), configurable.
+- Optional conditions: verified phone (always mandatory for real ordering), minimum account age, completed orders, no fraud restriction, no unresolved financial obligation, recent confirmed customer-caused no-shows. Only COMPLETED orders count. Limits are enforced atomically. No permanent suspension from an automated counter; review with audit history.
+
+### D-022 / T-AUTH-019 Existing-account merchant invitations: **APPROVED**
+One identity with several roles and memberships. A standalone acceptance page that needs no existing membership; acceptance requires authentication and verified ownership of the invited email. Tokens: secure random, hashed, expiring (default **24 h**, configurable), single use, revocable, bound to recipient, merchant, branch scope and role, audited. Never merge accounts on an unverified email; never grant membership because a link was opened; re-check inviter permission, merchant status, role and scope at acceptance; membership and consumption in one transaction.
+
+### D-018a Payment methods and providers: **APPROVED WITH CONDITIONS**
+- Initial methods: **cash on delivery** and **Stripe** (first electronic adapter, **test mode** first). Production needs verified account eligibility, supported markets and currencies, legal requirements and the settlement model (Stripe Connect or another arrangement to be reviewed); a Yemen-registered company may not be able to activate Stripe directly, and restrictions are never bypassed.
+- Provider registry with explicit capabilities (initiate, authorize, capture, status, webhook verification, void, full/partial refund, reconciliation, settlement info); methods distinct from providers; per country, market and currency; sandbox or production; admin management of implemented adapters (no uploaded code). Official Stripe SDK, hosted collection, no card data stored, verified webhooks, amount/currency/market/order checks, idempotency, no automatic switch after an uncertain outcome, no screenshot proof.
+- Future Yemeni banks and wallets (Al-Qutaibi, Al-Kuraimi, Aden Bank, Cash Pay, YemenPay, others) only after their official merchant integration documentation is verified; no fabricated APIs.
+
+### D-019 SMS, WhatsApp and OTP providers: **APPROVED**
+Twilio, Vonage, httpSMS (Android gateway; device, SIM and throughput limits accounted for) and WhatsApp Business authentication templates (official API only). Channels are distinct from providers; ordered primary/fallback chains per country, market, channel and operator; admin management with encrypted credentials, testing, health and statistics. One authoritative challenge per verification (expiry, attempt limits, replay protection, atomic consumption, purpose binding); delivery attempts are separate from verification attempts; a timeout is not a failure; no conflicting codes on fallback; no OTPs in logs or responses; development providers never in production. Real delivery tests on Yemeni networks before production activation.
+
+### D-020 Maps, geography and routing: **APPROVED**
+PostGIS for spatial data and queries; OSM-based data; Flutter Map or MapLibre on mobile; a production tile provider (no unrestricted public OSM tiles or Nominatim); provider-independent geocoding, reverse geocoding, routing and travel-time estimation (Google, Mapbox, MapTiler, OSRM or others later); licensing and attribution respected; straight-line distance never presented as road distance; zone-based fees first.
+
+### DC-002 Application-specific session scopes: **APPROVED** (supersedes the session-13 engineering choice)
+One identity; every session carries a server-enforced application context (CUSTOMER_APP, COURIER_APP, MERCHANT_WEB, ADMIN_WEB) bound at sign-in. Authorization combines account status, session scope, assurance (MFA, recent authentication), roles, permissions, memberships and ownership. A customer-app session never gets courier privileges because the account is a courier; refresh never widens a session; the same rules apply to REST, BFF sessions and future Socket.IO. No separate identity stores, no custom OAuth server.
+
+### DC-003 Geographic overlap and market isolation: **APPROVED** (supersedes the session-12 coverage choice)
+The country, market, city and service area of a delivery address are resolved deterministically. Cities sharing a currency are not assumed to share a settlement market. A store is shown only if it can really serve the address under its market rules (status, market compatibility, zones, branch coverage, delivery mode). Ambiguity across incompatible markets requires explicit resolution. The same eligibility applies at browse, cart, quote, checkout, order, dispatch, assignment, payment and settlement; confirmed orders keep their market, currency and address snapshots.
+
 ## Still open (owner decisions)
 
 | Item | Blocks |
 |---|---|
-| Production launch city (D-004) | Production data only; never blocks development |
-| Commercial values: commission rates, delivery fees, courier payout rates, cash limits, compensation policies (D-007, D-009, D-011, D-012) | Production activation of pricing and settlement (development uses marked fixtures) |
+| Commercial amounts: commission percentages, delivery prices, courier payout amounts, market cash limits, compensation rates (D-007, D-009, D-011, D-012). Entered through the dashboard; development uses marked fixtures | Production activation of pricing, payouts and cash deliveries |
 | Accounting review of the chart of accounts and posting policies (D-012, D-013) | Real-money production use |
 | Legal confirmation of retention periods (D-023) | Enabling irreversible purges in production |
-| Online payment provider (D-018a) | Production online payments |
-| SMS provider (D-019) | Production OTP, hence real customer ordering |
-| Maps provider (D-020) | Road-distance pricing (zone fees work without it) |
-| Hosting provider (D-026) | Deployment |
-| D-008 maximum dispatch radius (`DISPATCH_MAX_RADIUS_METERS`); unset = the search stops at 5 km | Couriers farther than 5 km are never offered |
-| D-008 courier arrival estimate (`COURIER_ARRIVAL_ESTIMATE_MINUTES`); unset = searching starts when the store accepts | Couriers may arrive before the food is ready |
-| D-012 courier cash exposure limit per market (`COURIER_CASH_EXPOSURE_LIMIT_MINOR`); unset = computed but not enforced | Limiting how much cash one courier holds |
-| D-011 courier payout rules (base + optional distance) | Courier earnings and settlements (T-DELIVERY-010) |
-| What makes a customer "established" for D-021 (2 active cash orders instead of 1): number of completed orders and any account-history condition. Configured by `CASH_ESTABLISHED_MIN_COMPLETED_ORDERS`; **unset by default, so every customer keeps the 1-order limit** | Raising the cash-order limit for regular customers |
-| How an existing account with no merchant membership (a customer, courier or staff email) accepts a merchant invitation (T-AUTH-019, D-022). It cannot sign in to merchant web today. Options: a verified-email acceptance flow, or accepting from another signed-in client | Onboarding people who already have an account; platform support handles it until decided |
+| Stripe production activation: account eligibility for the operating company, supported markets and currencies, and the marketplace settlement model (Stripe Connect or another arrangement) (D-018a) | Production card payments (test mode is not blocked) |
+| SMS/WhatsApp production activation after real delivery tests on Yemeni networks; provider accounts and sender registration (D-019) | Production OTP, hence real customer ordering |
+| Production tile, geocoding and routing provider accounts (D-020) | Production maps and road-distance pricing (zone fees work without them) |
+| Hosting provider and budget (D-026) | Deployment |
 
 ---
 
@@ -292,10 +343,11 @@ Five independently owned domains: Ordering, Delivery, Payments, Inventory Reserv
 | [ADR-0009](adr/0009-ledger.md) | Minimal double-entry ledger (implements D-013) |
 | [ADR-0010](adr/0010-postgis-and-geography.md) | PostGIS placement and spatial data access |
 | [ADR-0011](adr/0011-markets-and-merchants.md) | Markets (settlement regimes), merchants, branches and scoped memberships (implements D-004, D-022) |
+| [ADR-0012](adr/0012-policy-configuration.md) | Database-backed business policies: one append-only revisions table, typed registry, scope precedence, no cache (implements DC-001, DC-004) |
 | Session 13 | New permissions: `couriers.manage` (Operations, SUPER_ADMIN) for courier applications and status; `deliveries.manage` (Operations, Support, SUPER_ADMIN) for escalations and incidents; `courier.work` for the COURIER role. |
 | Session 13 | Delivery depends on ordering only through `OrderFulfilmentPort` (ordering implements it), so the modules never import each other in a cycle. Lock order everywhere: order row, then delivery row, then courier row. |
-| Session 13 | Permissions follow the account's roles, not the client the session came from (ADR-0006): an approved courier's customer-app session can also call courier routes. Tightening per client is possible later. |
-| Session 12 | Store coverage for browse and checkout: a customer point is served by the branches of every active city that has an active service area covering the point (no radius invented; road distance needs D-020). Reversible: one query in `ServiceAreaQueries`. |
+| ~~Session 13~~ | ~~Permissions follow the account's roles, not the client the session came from.~~ **SUPERSEDED by DC-002 (session 15):** sessions are scoped to their application. |
+| ~~Session 12~~ | ~~Store coverage: a customer point is served by the branches of every active city with an active service area covering it.~~ **SUPERSEDED by DC-003 (session 15):** market isolation and deterministic resolution. |
 | Session 12 | `409 QUOTE_CHANGED` names the fresh quote in the standard error envelope (`details: [{field: "quoteId", issue: <id>}, {field: "reason", issue: "changed"\|"expired"}]`) instead of embedding the quote, so the envelope (ADR-0004) stays unchanged; clients read it with `GET /checkout/quotes/:id`. |
 | Session 12 | Merchant reject reason codes (`OUT_OF_STOCK, TOO_BUSY, CLOSING, CANNOT_PREPARE, OTHER`) are UX categories for reporting, not compensation rules. |
 | Session 12 | New permission `pricing.manage` for delivery-fee and commission rules, granted to FINANCE and SUPER_ADMIN (least privilege; Operations does not get it). Reversible: change the role mapping in `permissions.ts`. |
