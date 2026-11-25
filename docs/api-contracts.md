@@ -187,7 +187,7 @@ All merchant routes are scoped by membership: `?storeId=` is required wherever t
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/merchant/orders?storeId&status` | **[Implemented]** `orders.handle` in the branch (404 outside it); newest 100; `itemCount` = units; `secondsToAccept` by the server clock (PLACED only) |
+| GET | `/merchant/orders?storeId&status` | **[Implemented]** `orders.handle` in the branch (404 outside it); newest 100; `itemCount` = units; `secondsToAccept` by the server clock (PLACED only); `deliveryStatus` and `deliveryIncident` `{cause, open, returnConfirmed}` (null without a failed delivery) |
 | GET | `/merchant/orders/:orderId` | **[Implemented]** Items with options, notes, missing-items choice, totals (incl. the cash rounding line), payment, history. No customer address or phone (D-023): platform couriers deliver |
 | POST | `/merchant/orders/:id/accept` **(I)**, `/reject` **(I)**, `/start-preparing` **(I)**, `/ready` **(I)** | **[Implemented]** Body `{expectedStatus?, note?}` (+ `reasonCode` for reject: `OUT_OF_STOCK, TOO_BUSY, CLOSING, CANNOT_PREPARE, OTHER`). 409 `ORDER_STATE_CONFLICT` on an invalid or stale state; 409 `ACCEPTANCE_DEADLINE_PASSED` after the D-006 deadline |
 | POST | `/merchant/orders/:id/unavailable-items` ➕ **(I)** | D-015 |
@@ -219,11 +219,12 @@ All merchant routes are scoped by membership: `?storeId=` is required wherever t
 |---|---|---|---|
 | GET | `/admin/couriers?status&cityId`, `/admin/couriers/:id` | `couriers.manage` | Operations, SUPER_ADMIN |
 | POST | `/admin/couriers/:id/approve` \| `reject` \| `suspend` \| `reinstate` | `couriers.manage` | `{reason}` (audited); approve grants COURIER, suspend/reject revoke it and end courier-app sessions; 409 `COURIER_STATE_CONFLICT`, `COURIER_HAS_ACTIVE_DELIVERY` |
-| GET | `/admin/deliveries/escalated` | `deliveries.manage` | Operations, Support |
+| GET | `/admin/deliveries/escalated` | `deliveries.manage` | Operations, Support; rows carry `storeName` |
+| GET | `/admin/deliveries/:deliveryId/assignable-couriers` | `deliveries.manage` | Couriers the delivery can be assigned to by hand: same market, approved, online, holding nothing; nearest first (no radius), 50. `{courierId, displayName, phone, vehicleType, distanceM?, locationAt?, pendingOffer}` |
 | POST | `/admin/deliveries/:deliveryId/assign` | `deliveries.manage` | `{courierId, reason}`: same eligibility as an acceptance (same market, approved, online, no active assignment, exposure); audited. 403 `COURIER_NOT_ELIGIBLE`, 409 `DELIVERY_ALREADY_ASSIGNED`, `COURIER_HAS_ACTIVE_DELIVERY` |
-| GET | `/admin/delivery-incidents?status` | `deliveries.manage` | |
+| GET | `/admin/delivery-incidents?status` | `deliveries.manage` | Rows carry `storeName` |
 | POST | `/admin/delivery-incidents/:id/resolve` | `deliveries.manage` | `{resolution: RETURNED_TO_STORE\|DISPOSED\|LOST, responsibleParty, note}`; 409 `RETURN_NOT_CONFIRMED`, `INCIDENT_ALREADY_RESOLVED` |
-| POST | `/merchant/orders/:orderId/confirm-return` | `orders.handle` in the branch | The goods of a failed delivery are back in the store |
+| POST | `/merchant/orders/:orderId/confirm-return` | `orders.handle` in the branch | The goods of a failed delivery are back in the store; repeating it keeps the first confirmation |
 
 ### Payments
 

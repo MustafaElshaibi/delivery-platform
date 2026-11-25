@@ -4,6 +4,16 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-11-26, session 14)
+
+- **admin-web:** Couriers screen (applications and decisions) and Deliveries screen (deliveries nobody accepted with manual assignment, failed deliveries with resolution).
+- **merchant-web:** order cards show the courier's progress; a "With the courier" column; "Goods returned" after a failed delivery.
+- **API:** `GET /admin/deliveries/:id/assignable-couriers`; `storeName` on escalated deliveries and incidents; `deliveryIncident` on merchant order views.
+
+### Changed (2026-11-26, session 14)
+
+- Confirming a return twice keeps the first confirmation (time and person) instead of overwriting it.
+
 ### Added (2026-11-26, session 13, Phase 6)
 
 - **Couriers:** `/me/courier-application`, `/courier/me` (availability, location), Operations `/admin/couriers` (approve, reject, suspend, reinstate).
