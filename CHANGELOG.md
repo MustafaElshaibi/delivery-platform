@@ -4,6 +4,12 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-11-25, session 11)
+
+- **merchant-web** (`apps/merchant-web`, port 3001): invitation acceptance, sign-in, memberships, branch status, busy mode, details, opening hours and closures in the branch time zone, menu management, availability, stock counts and the owner team page, on the real API through a BFF with the same security as admin-web.
+- **API:** store responses (`StoreDto`) now include `currency: {code, exponent}` from the merchant's market.
+- **CI:** merchant-web unit and Playwright tests run after admin-web's.
+
 ### Added / changed (2026-11-25, session 10)
 
 - **Decisions:** owner approvals for D-003a … D-025 recorded; lifecycle, money, custody and inventory designs corrected (see `docs/open-decisions.md`).

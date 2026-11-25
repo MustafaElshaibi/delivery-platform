@@ -6,22 +6,22 @@ A task is `DONE` only when its acceptance criteria are verified; evidence must n
 
 ## Progress summary
 
-_Last updated: 2026-11-25 (end of session 10). Counts are computed from the rows below. Implemented: platform foundation, identity & access, addresses, ledger engine, geography and markets, merchants/branches/memberships, catalog and inventory APIs, admin-web (staff, users, geography, merchants). Next: merchant-web, Phase 4 (money rules, pricing, cart, orders)._
+_Last updated: 2026-11-25 (end of session 11). Counts are computed from the rows below. Implemented: platform foundation, identity & access, addresses, ledger engine, geography and markets, merchants/branches/memberships, catalog and inventory APIs, admin-web (staff, users, geography, merchants), merchant-web (branches, hours, menu, stock, team). Next: Phase 4 (money rules, pricing, cart, orders)._
 
 | Phase | Total | Done | In review | In progress | Blocked | Todo |
 |---|---|---|---|---|---|---|
 | P0 Requirements & contracts | 11 | 3 | 2 | 1 | 2 | 3 |
 | P1 Foundation | 20 | 19 | 0 | 0 | 1 | 0 |
-| P2 Identity & access | 21 | 18 | 0 | 1 | 1 | 1 |
+| P2 Identity & access | 22 | 18 | 0 | 1 | 1 | 2 |
 | P3 Merchants & catalog | 13 | 10 | 0 | 0 | 2 | 1 |
 | P4 Cart, pricing, orders | 13 | 0 | 0 | 0 | 11 | 2 |
-| P5 Merchant ops | 7 | 0 | 0 | 1 | 5 | 1 |
+| P5 Merchant ops | 7 | 1 | 0 | 1 | 5 | 0 |
 | P6 Dispatch & delivery | 13 | 1 | 0 | 0 | 12 | 0 |
 | P7 Notifications | 6 | 0 | 0 | 0 | 6 | 0 |
 | P8 Payments & settlements | 10 | 0 | 0 | 0 | 10 | 0 |
-| P9 Applications | 18 | 1 | 0 | 2 | 14 | 1 |
+| P9 Applications | 19 | 2 | 0 | 2 | 13 | 2 |
 | P10 Perf, security, pilot | 10 | 0 | 0 | 0 | 9 | 1 |
-| **Total** | **142** | **52** | **2** | **5** | **73** | **10** |
+| **Total** | **144** | **54** | **2** | **5** | **72** | **11** |
 
 `BLOCKED` in P2–P10 means "waiting on an upstream phase and/or an open decision"; the specific blocker is listed per task.
 
@@ -237,6 +237,7 @@ _Last updated: 2026-11-25 (end of session 10). Counts are computed from the rows
 | T-AUTH-016 | Production SMS/email OTP providers | §17, D-019 | P0 | 003 | BLOCKED | Real provider behind OtpSender; evaluate ≥2 SMS providers across Yemeni operators (D-019 strategy approved, vendor deferred); disabled provider must not retry endlessly |
 | T-AUTH-017 | Session defaults per client (D-002c) | D-002c | P0 | T-AUTH-002 | DONE | DONE (session 10): SESSION_COURIER_MOBILE_* (30 d/7 d) separate from customer mobile (90 d/30 d); merchant web 7 d/12 h; admin 12 h/30 min; env.spec asserts the defaults |
 | T-AUTH-018 | Step-up authentication for sensitive operations | D-002c | P0 | T-AUTH-012 | TODO | Recent authentication + MFA required for privileged financial actions (refunds, payouts, manual ledger corrections) and merchant owners' member/payout actions; configurable freshness window |
+| T-AUTH-019 | Invitation acceptance for existing accounts without a membership | D-022 | P1 | T-WEB-001 | TODO | An account that already exists (customer, courier or staff email) but has no merchant membership gets INVITATION_REQUIRES_SIGN_IN and cannot sign in to merchant web (no MERCHANT role). Needs a decision: verified-email acceptance flow or sign-in with another client; until then platform support handles it |
 | T-SEC-005 | Bounded auth rate limiting when Redis is down | §20, TR-B10 | P0 | T-AUTH-008 | DONE | DONE (session 10): auth buckets fall back to a bounded in-process limiter when Redis is down (general traffic stays fail-open); per-identifier (hashed) auth bucket next to per-IP. Evidence: rate-limit.spec.ts (6 tests) incl. Redis-down guard tests; identity integration suite green |
 
 ## Phase 3 — Merchants, stores & catalog
@@ -283,7 +284,7 @@ _Last updated: 2026-11-25 (end of session 10). Counts are computed from the rows
 | T-ORDER-008 | Partial availability before accept | TR-A18 | P1 | T-ORDER-007 | BLOCKED | D-015: remove/ask/cancel preference; revisions + amendments with deadline; never raises the confirmed total |
 | T-RT-001 | Socket.IO gateway, auth, rooms | §12 | P0 | T-AUTH-010 | BLOCKED | Unauthorized room join rejected; single-use socket ticket for web BFF sessions (moved from T-AUTH-010); disconnect on identity.sessions_revoked |
 | T-RT-002 | Outbox-driven realtime events | §12.2 | P0 | 001, T-FOUND-009 | BLOCKED | Minimal payloads; REST resync documented |
-| T-WEB-001 | merchant-web scaffold (TanStack Start, BFF, client) | §18 | P0 | T-AUTH-010, T-FOUND-017 | TODO | Merchant login now possible (derived MERCHANT role, session 10). Scaffold like admin-web (sealed cookie BFF, CSRF, single-flight refresh); first slice: memberships, branch settings, hours, catalog |
+| T-WEB-001 | merchant-web scaffold (TanStack Start, BFF, client) | §18 | P0 | T-AUTH-010, T-FOUND-017 | DONE | DONE (session 11): `apps/merchant-web` built like admin-web: AES-GCM sealed HttpOnly SameSite=Strict cookie (own name; 7 d, D-002c), CSRF middleware, single-flight refresh, MERCHANT_WEB sign-in, MFA verify/enrol when the account has or needs it, password reset, public invitation acceptance (code typed or from the URL fragment, never a query string), signed-in acceptance for existing members, memberships home, team page (owners: members, scoped invitations with one-time code, removal). Controls follow API capabilities; the API enforces them. Evidence: Vitest 18 (session cookie, money, branch time zone, hours), Playwright 2 journeys (owner + staff, CSRF 403, removal ends access), 9 of 10 local runs green (one failure, output lost, not reproduced in 5 back-to-back reruns). Known gaps: an existing account with no merchant membership cannot accept an invitation through the portal (T-AUTH-019); Arabic/RTL (T-WEB-012); Node production adapter (T-OPS-003, as admin-web) |
 | T-WEB-002 | Merchant live order board | §18.2 | P0 | 001, T-ORDER-007 | BLOCKED | Playwright: accept → ready |
 | T-WEB-003 | admin-web scaffold + order monitor | §18.3 | P0 | T-AUTH-010 | IN_PROGRESS | Done: TanStack Start scaffold, login, MFA enrolment/verify, overview, user lookup + suspend/activate on the real API (Playwright journey green ×3). Remaining: order monitor (needs Phase 5 orders) |
 
@@ -342,7 +343,8 @@ _Last updated: 2026-11-25 (end of session 10). Counts are computed from the rows
 | T-MOBILE-005 | Courier app shell & availability | §19.2 | P0 | 001, T-DELIVERY-001 | BLOCKED | Account status checked |
 | T-MOBILE-006 | Courier offers & delivery flow, offline resync | §19.2 | P0 | 005, T-DELIVERY-005 | BLOCKED | §21.2 #10 |
 | T-MOBILE-007 | Courier background location | §16.3 | P1 | 006 | BLOCKED | Real-device test |
-| T-WEB-004 | Merchant catalog & inventory UI | §18.2 | P0 | T-WEB-001, Phase 3 | BLOCKED | API done (catalog, availability, stock). Needs the merchant-web app (T-WEB-001: TanStack Start + BFF like admin-web), not built yet |
+| T-WEB-004 | Merchant catalog & inventory UI | §18.2 | P0 | T-WEB-001, Phase 3 | DONE | DONE (session 11): branch page (open/pause, busy mode, details with exact minor-unit money entry using the market currency exponent from the API, full-week hours editor with midnight = 24:00, closures entered in the branch time zone), menu page (categories show/hide, products with variants and option groups, price edit, soft delete, sold out/available for products, variants and options), stock page for TRACKED branches (on hand / reserved / available, count with reason). Evidence: Playwright journey 1 (hours → open now, closure → temporarily closed, busy, 1500.505 refused, menu, stock 0 → 40 → 41), journey 2 (staff: read-only settings and stock, availability allowed). Product images wait for T-CATALOG-003 (storage) |
+| T-WEB-012 | Arabic/RTL localisation of merchant-web (ar default, en) | §19.4, NFR-13 | P1 | T-WEB-001 | TODO | Same criteria as T-WEB-010 for the merchant portal |
 | T-WEB-005 | Merchant settlements view | §18.2 | P1 | Phase 8 | BLOCKED | Matches ledger |
 | T-WEB-006 | Admin merchants/stores/couriers/customers | §18.3 | P0 | T-WEB-003 | IN_PROGRESS | Staff part DONE (session 6). Merchants part DONE (session 10): /merchants list/create, detail with status actions, branches, invitations (one-time code), members; Playwright journey 3. Remaining: couriers and customers directories (Phase 6 / list endpoints) |
 | T-WEB-007 | Admin dispatch & order intervention | §18.3 | P0 | Phase 6 | BLOCKED | Manual assign works |
@@ -352,7 +354,7 @@ _Last updated: 2026-11-25 (end of session 10). Counts are computed from the rows
 | T-WEB-011 | Admin geography screens (cities, service areas) | §18.3 (service-areas) | P0 | T-GEO-001 | DONE | DONE (session 9): /geo cities list + create + activate/deactivate; /geo/$cityId areas with GeoJSON paste (geometry, Feature or one-feature FeatureCollection), outline preview (no map provider, D-020), activate/deactivate, replace boundary; API errors shown in plain language incl. the PostGIS reason. Nav gated by geo.manage (API enforces). Evidence: 4 Vitest tests (geojson.test.ts), Playwright journey 3 (Operations: bad tz, duplicate code, invalid JSON, self-crossing polygon, FeatureCollection → active area ~30 km², deactivate, replace boundary with a 5 000-point outline ≈ 190 kB through the BFF), 3 consecutive green runs |
 | T-SUPPORT-001 | Support tickets & notes API | §8.11 | P1 | Phase 4 | BLOCKED | Support role limits |
 | T-REVIEW-001 | Reviews API | §8.11 | P2 | Phase 6 | BLOCKED | Only after DELIVERED; one per order |
-| T-E2E-001 | Playwright critical flows | §21.1 | P0 | T-WEB-002 | IN_PROGRESS | Playwright runs in CI config; first critical flow (staff sign-in + MFA + admin action + CSRF) green. Merchant/admin order flows follow their modules |
+| T-E2E-001 | Playwright critical flows | §21.1 | P0 | T-WEB-002 | IN_PROGRESS | Playwright runs in CI config; first critical flow (staff sign-in + MFA + admin action + CSRF) green. Merchant portal journeys (owner and staff) added in session 11 and wired into CI. Merchant/admin order flows follow their modules |
 
 ## Phase 10 — Performance, security & pilot
 

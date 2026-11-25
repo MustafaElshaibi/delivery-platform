@@ -2,7 +2,7 @@
 
 > **Status:**
 > - `apps/admin-web` **[Implemented]**: login, mandatory MFA (enrolment and verification), password reset, overview, user lookup with suspend/activate and role management, staff creation, and geography (cities and service areas with GeoJSON paste and an outline preview), all against the real API. Navigation shows features based on the permissions `GET /me` returns; the API enforces every action.
-> - `apps/merchant-web` **[Planned]**. It needs merchant memberships (T-AUTH-006, D-022).
+> - `apps/merchant-web` **[Implemented]** (session 11): invitation acceptance, sign-in (MFA when the account has it), memberships home, branch status/busy/details/hours/closures, menu (categories, products, variants, options, availability), stock counts for TRACKED branches, and the owner team page. Same BFF security as admin-web (below); its cookie has its own name (`dp_merchant_session`) and a 7-day max age (D-002c). Runs on port 3001.
 > - Flutter apps **[Blocked]**: the Flutter SDK is not installed (T-MOBILE-001).
 >
 > Sources: plan §18 and §19. Every screen calls the real API through `@dp/api-client`; mock dashboards do not count as done.
@@ -80,6 +80,21 @@ sequenceDiagram
 - `apps/admin-web/tests/unit` (Vitest): cookie sealing and tamper rejection, refresh timing, refresh de-duplication, MFA routing.
 - `tests/e2e/admin-console.spec.ts` (Playwright, real API and test DB): the complete staff journey.
 - Run with `pnpm --filter @dp/admin-web test:e2e`. It needs the infrastructure up and must not run at the same time as the API integration tests.
+
+## merchant-web (T-WEB-001, T-WEB-004, implemented)
+
+The server layer is a copy of admin-web's (sealed cookie, CSRF middleware, refresh coordinator, security headers); `src/server/call.ts` wraps each API call so every server function returns `{ok, value}` or the API's error code. Extracting a shared `packages/web-bff` is a later refactor; until then a security fix to either copy must be applied to both.
+
+| Concern | Rule |
+|---|---|
+| Authorization | Controls are shown from `GET /merchant/memberships` → `capabilities`. The API checks membership, branch scope (404 outside it) and the capability (403) on every call. |
+| Money | Amounts travel as minor-unit digit strings. `src/lib/money.ts` converts for display and entry with the exponent the API reports (`StoreDto.currency`), using strings and BigInt only; input with more decimals than the currency allows is refused. No rounding or pricing rules live in the client. |
+| Time | Hours and closures are in the branch's city time zone (`StoreDto.timezone`), not the browser's. `src/lib/zoned-time.ts` converts closure inputs to instants with Intl (DST-aware); labels name the zone. A closing time of 00:00 is sent as 24:00 (end of day). |
+| Invitation codes | Typed or read from the URL fragment (`#code=`), then removed from the address bar; never sent in a query string. |
+
+**Known gaps:** an existing account with no merchant membership cannot accept an invitation in the portal (T-AUTH-019); Arabic/RTL (T-WEB-012); product images (T-CATALOG-003); live order board (T-WEB-002, needs orders).
+
+**Tests:** `apps/merchant-web/tests/unit` (Vitest, 18: session cookie, money, branch time zone, hours) and `tests/e2e/merchant-portal.spec.ts` (Playwright, 2 journeys on the real API and test DB; seeding goes through the real admin API, never raw SQL). Run with `pnpm --filter @dp/merchant-web test:e2e`; not at the same time as the other database suites.
 
 ## Mobile apps: `apps/customer-mobile`, `apps/courier-mobile` (Flutter)
 

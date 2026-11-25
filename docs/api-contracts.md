@@ -101,7 +101,7 @@ Merchant portal (`merchant.portal` + membership, branch scope and capability; ou
 | Method | Path | Capability |
 |---|---|---|
 | GET | `/merchant/memberships` | – (own memberships, capabilities, visible branches) |
-| GET / PATCH | `/merchant/stores/:storeId` | `merchant.view` / `store.settings` (`name, nameAr, phone, prepTimeMinutes, minimumOrderMinor`) |
+| GET / PATCH | `/merchant/stores/:storeId` | `merchant.view` / `store.settings` (`name, nameAr, phone, prepTimeMinutes, minimumOrderMinor`). Every store response carries `timezone` (city) and `currency: {code, exponent}` (merchant market, D-004) so clients can show hours and amounts without assumptions. |
 | POST | `/merchant/stores/:storeId/status` | `store.settings` (`ACTIVE` / `PAUSED`; never lifts a suspension) |
 | PUT | `/merchant/stores/:storeId/hours` | `store.hours` (`{intervals: [{dayOfWeek, opens: "HH:MM", closes: "HH:MM"}]}`; 400 `INVALID_HOURS`) |
 | POST / DELETE | `/merchant/stores/:storeId/closures[/:closureId]` | `store.hours` |

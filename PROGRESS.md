@@ -1,6 +1,6 @@
 # Progress
 
-_Last updated: 2026-11-25, end of session 10. Latest handover: [`docs/sessions/2026-11-25-session-10.md`](docs/sessions/2026-11-25-session-10.md)_
+_Last updated: 2026-11-25, end of session 11. Latest handover: [`docs/sessions/2026-11-25-session-11.md`](docs/sessions/2026-11-25-session-11.md)_
 
 ## Current phase
 
@@ -9,12 +9,12 @@ _Last updated: 2026-11-25, end of session 10. Latest handover: [`docs/sessions/2
 | 0 Requirements & contracts | 3 of 11 tasks done. Approvals recorded (D-001, 002, 003, 013, 014, 016, 017, 018). The state-machine and finance proposals (D-003a, D-005 to D-012) are waiting for you. |
 | 1 Foundation | 17 of 20 done. Still open: T-FOUND-018 (Dart client, Flutter not installed). The runtime image is 448 MB, down from 908 MB (T-FOUND-012). **CI is green** on GitHub (T-FOUND-013, [first run](https://github.com/MustafaElshaibi/delivery-platform/actions/runs/45509529941)). |
 | **2 Identity & access** | **15 of 18 done.** The API is complete per D-002 and D-017. Customer addresses (T-USER-001) and browser sessions (T-AUTH-010) are done. |
-| 9 Applications | **admin-web on the real API:** staff sign-in, mandatory MFA, overview, user lookup with suspend/activate and role management, staff creation, a public password-reset page, and geography screens for cities and service areas (T-WEB-003, T-AUTH-010, staff part of T-WEB-006, T-WEB-011). Flutter is still blocked by the missing SDK. |
+| 9 Applications | **admin-web on the real API:** staff sign-in, mandatory MFA, overview, user lookup with suspend/activate and role management, staff creation, a public password-reset page, and geography screens for cities and service areas (T-WEB-003, T-AUTH-010, staff part of T-WEB-006, T-WEB-011). **merchant-web on the real API (session 11):** invitation acceptance, sign-in, branch status/busy/details/hours/closures, menu and availability, stock counts, owner team page (T-WEB-001, T-WEB-004). Flutter is still blocked by the missing SDK. |
 | 6 Dispatch & delivery | **Ledger engine done** (T-LEDGER-001): balanced, immutable, idempotent postings and reversals, enforced by PostgreSQL. No business postings yet: they need D-011 and D-012. |
-| **3 Merchants & catalog** | **Mostly done (session 10):** geography and markets, merchants and branches (hours, closures, busy mode, open-now), scoped memberships and invitations, catalog (variants, options, availability), tracked inventory with safe reservations; admin-web merchant onboarding. Remaining: public browse (T-CATALOG-004), product images (storage), merchant-web app. |
+| **3 Merchants & catalog** | **Mostly done (session 10):** geography and markets, merchants and branches (hours, closures, busy mode, open-now), scoped memberships and invitations, catalog (variants, options, availability), tracked inventory with safe reservations; admin-web merchant onboarding. Merchant-web screens done (session 11). Remaining: public browse (T-CATALOG-004), product images (storage). |
 | 4, 5, 7, 8, 10 | Not started. |
 
-Counts are computed from [`TASKS.md`](TASKS.md): 142 tasks in total; 52 done, 2 in review, 5 in progress, 73 blocked and 10 todo.
+Counts are computed from [`TASKS.md`](TASKS.md): 144 tasks in total; 54 done, 2 in review, 5 in progress, 72 blocked and 11 todo.
 
 ## Implemented and verified
 
@@ -37,9 +37,10 @@ Counts are computed from [`TASKS.md`](TASKS.md): 142 tasks in total; 52 done, 2 
 | admin-web geography: cities (create, activate/deactivate) and service areas (paste GeoJSON incl. geojson.io exports, outline preview, activate/deactivate, replace boundary); API errors shown with the PostGIS reason | Vitest `geojson.test.ts` (4); Playwright journey 3 as Operations; 3 runs green |
 | admin-web staff management: create staff (permission-gated), grant/revoke roles, password reset with emailed code; `/me` returns server-computed permissions | Playwright journey 2: create OPS_ADMIN → code via the real worker → set password → MFA → least privilege; 3 runs green |
 | admin-web BFF: sealed HttpOnly SameSite=Strict session cookie, CSRF middleware, server-side token refresh with de-duplication; no tokens or secrets in the browser bundle | 6 Vitest unit tests; Playwright journey (real API and test DB) passed 3 times in a row; build output checked |
+| merchant-web: invitation (code from URL fragment, single use), owner and staff journeys with capability-gated controls, hours in the branch time zone with midnight = 24:00, exact money entry from the market currency exponent, stock counts, CSRF refusal, member removal ends portal access | Vitest 18 (money, time zone, hours, session cookie); Playwright 2 journeys; 9 of 10 local runs green (one unexplained failure, see the session-11 note) |
 | OpenAPI lint plus typed TypeScript client (`@dp/api-client`) | `pnpm openapi:lint` valid; client builds and contract check compiles |
 
-**Tests (2026-11-25, end of session 10):** API unit 66/66, e2e 13/13, integration 80/80; admin-web unit 10/10 and Playwright 3/3, all against real PostgreSQL/PostGIS and Redis.
+**Tests (2026-11-25, end of session 11):** API unit 66/66, e2e 13/13, integration 80/80; admin-web unit 10/10 and Playwright 3/3; merchant-web unit 18/18 and Playwright 2/2, all against real PostgreSQL/PostGIS and Redis.
 
 ## Issues found this session
 
@@ -84,7 +85,8 @@ Counts are computed from [`TASKS.md`](TASKS.md): 142 tasks in total; 52 done, 2 
 - The dependency audit's one finding (`effect` ≤3.22.0 via `@prisma/config`, GHSA-7589-6fvf-x4pw) is fixed with a scoped override to 3.22.5 (ADR-0002). `pnpm audit --prod` now reports no known vulnerabilities. Remove the override once Prisma ships a patched `effect`.
 - admin-web has no production Node runtime yet: Start needs the Nitro adapter, which its docs point to as a nightly build. It is decided with deployment (T-OPS-003). Development and tests run on the Vite server.
 - admin-web is English-only for now (Arabic/RTL is T-WEB-010). Token-refresh de-duplication is per process, so several BFF instances need sticky sessions or a shared store.
-- Merchant memberships and branch scoping (T-AUTH-006) need Phase 3 merchants.
+- merchant-web shares admin-web's limits: no production Node runtime yet (T-OPS-003), English only (T-WEB-012), per-process refresh de-duplication. Its BFF code is a copy of admin-web's, so security fixes must be applied to both until a shared package exists.
+- An existing account with no merchant membership cannot accept an invitation in the portal (T-AUTH-019, needs a decision on the flow).
 - The Socket.IO auth consumer (T-RT-001) is not built.
 - No real SMS or email provider (D-019): production OTP is impossible by design until then.
 
@@ -99,6 +101,6 @@ Session 10 approved the business policies for Phases 3–8 (see the approval log
 5. Providers: online payments (D-018a), SMS (D-019), maps (D-020), hosting (D-026).
 ## Next recommended tasks
 
-1. Merchant-web app (T-WEB-001) with the first slice: memberships, branch settings and hours, catalog and stock (T-WEB-004).
-2. Phase 4: money rules (T-PRICING-001), versioned pricing (T-PRICING-003), public browse (T-CATALOG-004), cart and quotes, orders with reservations and the cash obligation (T-ORDER-*, T-PAY-CASH-001).
-3. Product images once S3-compatible storage is configured (T-CATALOG-003; dev: MinIO).
+1. Phase 4: money rules (T-PRICING-001), versioned pricing (T-PRICING-003), public browse (T-CATALOG-004), cart and quotes, orders with reservations and the cash obligation (T-ORDER-*, T-PAY-CASH-001).
+2. Product images once S3-compatible storage is configured (T-CATALOG-003; dev: MinIO).
+3. Merchant live order board (T-WEB-002) once orders exist.
