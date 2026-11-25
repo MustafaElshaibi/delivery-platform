@@ -4,7 +4,7 @@ import { AuditLogService } from '../../../platform/audit/audit-log.service.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { OutboxWriter } from '../../../platform/messaging/outbox.writer.js';
 import type { Principal, RequestContext } from '../../identity/identity.public.js';
-import { MembershipAccess } from '../../merchants/merchants.public.js';
+import { MembershipAccess, MerchantQueries } from '../../merchants/merchants.public.js';
 import { PaymentsService } from '../../payments/payments.public.js';
 import { FulfilmentRegistry } from './fulfilment-port.js';
 
@@ -17,6 +17,7 @@ export interface IncidentView {
   deliveryId: string;
   orderId: string;
   storeId: string;
+  storeName: string;
   courierId: string | null;
   cause: string;
   status: string;
@@ -34,6 +35,7 @@ export interface EscalatedDeliveryView {
   deliveryId: string;
   orderId: string;
   storeId: string;
+  storeName: string;
   status: string;
   offersMade: number;
   escalationReason: string | null;
@@ -60,6 +62,7 @@ export class IncidentService {
     private readonly outbox: OutboxWriter,
     private readonly audit: AuditLogService,
     private readonly access: MembershipAccess,
+    private readonly merchants: MerchantQueries,
   ) {}
 
   async list(status?: 'OPEN' | 'RESOLVED'): Promise<IncidentView[]> {
@@ -69,7 +72,8 @@ export class IncidentService {
       take: 200,
       include: { delivery: { select: { orderId: true, storeId: true, courierId: true } } },
     });
-    return rows.map(view);
+    const names = await this.merchants.storeNames(rows.map((r) => r.delivery.storeId));
+    return rows.map((r) => view(r, names));
   }
 
   async escalated(): Promise<EscalatedDeliveryView[]> {
@@ -78,10 +82,12 @@ export class IncidentService {
       orderBy: { escalatedAt: 'asc' },
       take: 200,
     });
+    const names = await this.merchants.storeNames(rows.map((d) => d.storeId));
     return rows.map((d) => ({
       deliveryId: d.id,
       orderId: d.orderId,
       storeId: d.storeId,
+      storeName: names.get(d.storeId) ?? '',
       status: d.status,
       offersMade: d.offersMade,
       escalationReason: d.escalationReason,
@@ -90,7 +96,10 @@ export class IncidentService {
     }));
   }
 
-  /** The branch received the goods back (orders.handle in the order's branch). */
+  /**
+   * The branch received the goods back (orders.handle in the order's branch). A repeated
+   * confirmation changes nothing: the first confirmation (time and person) is kept.
+   */
   async confirmReturn(principal: Principal, orderId: string): Promise<IncidentView> {
     const incident = await this.prisma.deliveryIncident.findFirst({
       where: { delivery: { orderId }, status: 'OPEN' },
@@ -100,12 +109,11 @@ export class IncidentService {
     await this.access.forStore(principal.userId, incident.delivery.storeId, 'orders.handle', {
       write: true,
     });
-    const updated = await this.prisma.deliveryIncident.update({
-      where: { id: incident.id },
+    await this.prisma.deliveryIncident.updateMany({
+      where: { id: incident.id, storeConfirmedAt: null },
       data: { storeConfirmedAt: new Date(), storeConfirmedBy: principal.userId },
-      include: { delivery: { select: { orderId: true, storeId: true, courierId: true } } },
     });
-    return view(updated);
+    return this.viewOne(incident.id);
   }
 
   async resolve(
@@ -207,34 +215,42 @@ export class IncidentService {
         payload: { deliveryId: incident.deliveryId, incidentId, resolution: input.resolution },
       });
     });
-    const done = await this.prisma.deliveryIncident.findUniqueOrThrow({
+    return this.viewOne(incidentId);
+  }
+
+  private async viewOne(incidentId: string): Promise<IncidentView> {
+    const row = await this.prisma.deliveryIncident.findUniqueOrThrow({
       where: { id: incidentId },
       include: { delivery: { select: { orderId: true, storeId: true, courierId: true } } },
     });
-    return view(done);
+    return view(row, await this.merchants.storeNames([row.delivery.storeId]));
   }
 }
 
-function view(i: {
-  id: string;
-  deliveryId: string;
-  cause: string;
-  status: string;
-  contactAttempts: number;
-  note: string | null;
-  storeConfirmedAt: Date | null;
-  resolution: string | null;
-  responsibleParty: string | null;
-  resolutionNote: string | null;
-  resolvedAt: Date | null;
-  createdAt: Date;
-  delivery: { orderId: string; storeId: string; courierId: string | null };
-}): IncidentView {
+function view(
+  i: {
+    id: string;
+    deliveryId: string;
+    cause: string;
+    status: string;
+    contactAttempts: number;
+    note: string | null;
+    storeConfirmedAt: Date | null;
+    resolution: string | null;
+    responsibleParty: string | null;
+    resolutionNote: string | null;
+    resolvedAt: Date | null;
+    createdAt: Date;
+    delivery: { orderId: string; storeId: string; courierId: string | null };
+  },
+  storeNames: Map<string, string>,
+): IncidentView {
   return {
     id: i.id,
     deliveryId: i.deliveryId,
     orderId: i.delivery.orderId,
     storeId: i.delivery.storeId,
+    storeName: storeNames.get(i.delivery.storeId) ?? '',
     courierId: i.delivery.courierId,
     cause: i.cause,
     status: i.status,

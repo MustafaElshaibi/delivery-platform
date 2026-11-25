@@ -6,7 +6,7 @@ import {
 import { IdempotencyService } from '../../../platform/idempotency/idempotency.service.js';
 import { hashRequest } from '../../../platform/idempotency/request-hash.js';
 import type { Principal, RequestContext } from '../../identity/identity.public.js';
-import { DeliveryService } from '../../delivery/delivery.public.js';
+import { type DeliveryIncidentSummary, DeliveryService } from '../../delivery/delivery.public.js';
 import { MembershipAccess } from '../../merchants/merchants.public.js';
 import { customerStatusOf, type DeliveryStatus, type OrderStatus } from '../domain/order-state.js';
 import { OrderLifecycle, type TransitionResult } from './order-lifecycle.js';
@@ -35,6 +35,8 @@ export interface MerchantOrderSummary {
   acceptanceDeadline: Date | null;
   /** Delivery status once the order is accepted (PENDING … DELIVERED), else null. */
   deliveryStatus: string | null;
+  /** The failed-delivery incident, if any: the branch confirms when the goods are back (D-009). */
+  deliveryIncident: { cause: string; open: boolean; returnConfirmed: boolean } | null;
   /** Seconds left to accept, by the database clock (PLACED only; never negative). */
   secondsToAccept: number | null;
   notes: string | null;
@@ -166,8 +168,12 @@ export class OrderActions {
       include: { items: { select: { quantity: true } } },
     });
     const now = await this.dbNow();
-    const delivery = await this.deliveries.statusByOrder(rows.map((o) => o.id));
-    return rows.map((o) => summary(o, units(o.items), now, delivery.get(o.id)));
+    const ids = rows.map((o) => o.id);
+    const delivery = await this.deliveries.statusByOrder(ids);
+    const incidents = await this.deliveries.incidentsByOrder(ids);
+    return rows.map((o) =>
+      summary(o, units(o.items), now, delivery.get(o.id), incidents.get(o.id)),
+    );
   }
 
   /** One order of a branch the member works in (404 for any other order). */
@@ -189,6 +195,7 @@ export class OrderActions {
         units(o.items),
         await this.dbNow(),
         (await this.deliveries.statusByOrder([o.id])).get(o.id),
+        (await this.deliveries.incidentsByOrder([o.id])).get(o.id),
       ),
       storeId: o.storeId,
       deliveryMode: o.deliveryMode,
@@ -263,12 +270,16 @@ function summary(
   itemCount: number,
   now: Date,
   delivery: DeliveryStatus | undefined,
+  incident?: DeliveryIncidentSummary,
 ): MerchantOrderSummary {
   return {
     id: o.id,
     status: o.status,
     customerStatus: customerStatusOf({ order: o.status, delivery }).customerStatus,
     deliveryStatus: delivery ?? null,
+    deliveryIncident: incident
+      ? { cause: incident.cause, open: incident.open, returnConfirmed: incident.returnConfirmed }
+      : null,
     version: o.version,
     currency: o.currency,
     payableMinor: o.payableMinor.toString(),

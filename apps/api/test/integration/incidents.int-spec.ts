@@ -172,6 +172,15 @@ describe('Failed deliveries and incidents (real API + PostgreSQL)', () => {
       (i: { deliveryId: string }) => i.deliveryId === t.deliveryId,
     );
     expect(incident).toMatchObject({ cause: 'INCORRECT_ADDRESS', orderId: t.orderId });
+    expect(typeof incident.storeName).toBe('string');
+    expect(incident.storeName.length).toBeGreaterThan(0);
+    // The branch board shows the problem and that a return confirmation is still missing.
+    const board = () =>
+      http().get(`/api/v1/merchant/orders/${t.orderId}`).set(t.shop.owner).expect(200);
+    expect((await board()).body.data).toMatchObject({
+      deliveryStatus: 'FAILED',
+      deliveryIncident: { cause: 'INCORRECT_ADDRESS', open: true, returnConfirmed: false },
+    });
     const resolve = (auth: Auth, body: object) =>
       http().post(`/api/v1/admin/delivery-incidents/${incident.id}/resolve`).set(auth).send(body);
 
@@ -195,10 +204,20 @@ describe('Failed deliveries and incidents (real API + PostgreSQL)', () => {
       .post(`/api/v1/merchant/orders/${t.orderId}/confirm-return`)
       .set(stranger.owner)
       .expect(404);
-    await http()
+    const confirmed = await http()
       .post(`/api/v1/merchant/orders/${t.orderId}/confirm-return`)
       .set(t.shop.owner)
       .expect(200);
+    // A second click keeps the first confirmation.
+    const repeated = await http()
+      .post(`/api/v1/merchant/orders/${t.orderId}/confirm-return`)
+      .set(t.shop.owner)
+      .expect(200);
+    expect(repeated.body.data.storeConfirmedAt).toBe(confirmed.body.data.storeConfirmedAt);
+    expect((await board()).body.data.deliveryIncident).toMatchObject({
+      open: true,
+      returnConfirmed: true,
+    });
 
     const done = await resolve(support, {
       resolution: 'RETURNED_TO_STORE',
@@ -212,6 +231,7 @@ describe('Failed deliveries and incidents (real API + PostgreSQL)', () => {
       note: 'again',
     });
     expect(again.body.error.code).toBe('INCIDENT_ALREADY_RESOLVED');
+    expect((await board()).body.data.deliveryIncident).toMatchObject({ open: false });
 
     const d = await prisma.delivery.findUniqueOrThrow({ where: { id: t.deliveryId } });
     expect(d.status).toBe('RETURNED');

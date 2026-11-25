@@ -332,6 +332,25 @@ describe('Dispatch (real API + PostgreSQL)', () => {
       escalated.body.data.some((x: { deliveryId: string }) => x.deliveryId === t.deliveryId),
     ).toBe(true);
 
+    const row = escalated.body.data.find(
+      (x: { deliveryId: string }) => x.deliveryId === t.deliveryId,
+    );
+    expect(row.storeName.length).toBeGreaterThan(0);
+
+    // The picker lists exactly the couriers the assignment accepts, nearest first.
+    const picker = async () =>
+      (
+        await http()
+          .get(`/api/v1/admin/deliveries/${t.deliveryId}/assignable-couriers`)
+          .set(ops)
+          .expect(200)
+      ).body.data.map((c: { courierId: string }) => c.courierId);
+    await http()
+      .get(`/api/v1/admin/deliveries/${t.deliveryId}/assignable-couriers`)
+      .set(busy.auth)
+      .expect(403);
+    expect(await picker()).toEqual([quiet.userId, busy.userId]);
+
     const assign = (courierId: string, auth: Auth = ops) =>
       http()
         .post(`/api/v1/admin/deliveries/${t.deliveryId}/assign`)
@@ -344,12 +363,14 @@ describe('Dispatch (real API + PostgreSQL)', () => {
       location: north(100),
     });
     expect((await assign(elsewhere.userId)).body.error.code).toBe('COURIER_NOT_ELIGIBLE');
+    expect(await picker()).not.toContain(elsewhere.userId);
     await http()
       .put('/api/v1/courier/me/availability')
       .set(busy.auth)
       .send({ available: false })
       .expect(200);
     expect((await assign(busy.userId)).body.error.code).toBe('COURIER_NOT_ELIGIBLE');
+    expect(await picker()).toEqual([quiet.userId]);
     await http()
       .put('/api/v1/courier/me/availability')
       .set(busy.auth)

@@ -12499,6 +12499,109 @@
         ]
       }
     },
+    "/api/v1/admin/deliveries/{deliveryId}/assignable-couriers": {
+      "get": {
+        "operationId": "AdminDeliveries_assignable",
+        "parameters": [
+          {
+            "name": "deliveryId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AssignableCourierDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Couriers this delivery can be assigned to by hand: same market, approved, online, holding nothing; nearest first (50)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/admin/deliveries/{deliveryId}/assign": {
       "post": {
         "operationId": "AdminDeliveries_assign",
@@ -12994,7 +13097,7 @@
             }
           }
         },
-        "summary": "Goods of a failed delivery are back in the store",
+        "summary": "Goods of a failed delivery are back in the store (repeating it keeps the first confirmation)",
         "tags": [
           "merchant"
         ]
@@ -16883,6 +16986,28 @@
           }
         }
       },
+      "MerchantDeliveryIncidentDto": {
+        "type": "object",
+        "properties": {
+          "cause": {
+            "type": "string",
+            "description": "D-009 cause reported by the courier"
+          },
+          "open": {
+            "type": "boolean",
+            "description": "false once support resolved it"
+          },
+          "returnConfirmed": {
+            "type": "boolean",
+            "description": "The branch already confirmed that the goods are back"
+          }
+        },
+        "required": [
+          "cause",
+          "open",
+          "returnConfirmed"
+        ]
+      },
       "MerchantOrderDto": {
         "type": "object",
         "properties": {
@@ -16912,6 +17037,16 @@
             "type": "string",
             "nullable": true,
             "example": "SEARCHING"
+          },
+          "deliveryIncident": {
+            "nullable": true,
+            "description": "Failed delivery after pickup (D-009), else null",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MerchantDeliveryIncidentDto"
+              }
+            ]
           },
           "version": {
             "type": "number"
@@ -16958,6 +17093,7 @@
           "status",
           "customerStatus",
           "deliveryStatus",
+          "deliveryIncident",
           "version",
           "currency",
           "payableMinor",
@@ -17136,6 +17272,16 @@
             "nullable": true,
             "example": "SEARCHING"
           },
+          "deliveryIncident": {
+            "nullable": true,
+            "description": "Failed delivery after pickup (D-009), else null",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MerchantDeliveryIncidentDto"
+              }
+            ]
+          },
           "version": {
             "type": "number"
           },
@@ -17220,6 +17366,7 @@
           "status",
           "customerStatus",
           "deliveryStatus",
+          "deliveryIncident",
           "version",
           "currency",
           "payableMinor",
@@ -17845,6 +17992,54 @@
           }
         }
       },
+      "AssignableCourierDto": {
+        "type": "object",
+        "properties": {
+          "courierId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "vehicleType": {
+            "type": "string",
+            "enum": [
+              "MOTORCYCLE",
+              "CAR",
+              "BICYCLE",
+              "ON_FOOT"
+            ]
+          },
+          "distanceM": {
+            "type": "number",
+            "nullable": true,
+            "description": "Metres from the store (null: no location reported yet)"
+          },
+          "locationAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "pendingOffer": {
+            "type": "boolean",
+            "description": "Holds an offer for another delivery (assigning withdraws it)"
+          }
+        },
+        "required": [
+          "courierId",
+          "displayName",
+          "phone",
+          "vehicleType",
+          "distanceM",
+          "locationAt",
+          "pendingOffer"
+        ]
+      },
       "AssignedDto": {
         "type": "object",
         "properties": {
@@ -17890,6 +18085,9 @@
             "type": "string",
             "format": "uuid"
           },
+          "storeName": {
+            "type": "string"
+          },
           "status": {
             "type": "string"
           },
@@ -17919,6 +18117,7 @@
           "deliveryId",
           "orderId",
           "storeId",
+          "storeName",
           "status",
           "offersMade",
           "escalationReason",
@@ -17944,6 +18143,9 @@
           "storeId": {
             "type": "string",
             "format": "uuid"
+          },
+          "storeName": {
+            "type": "string"
           },
           "courierId": {
             "type": "string",
@@ -18011,6 +18213,7 @@
           "deliveryId",
           "orderId",
           "storeId",
+          "storeName",
           "courierId",
           "cause",
           "status",

@@ -34,6 +34,18 @@ export interface CourierView {
   createdAt: Date;
 }
 
+export interface AssignableCourierView {
+  courierId: string;
+  displayName: string;
+  phone: string | null;
+  vehicleType: VehicleTypeValue;
+  /** Metres from the store; null when the courier has never reported a location. */
+  distanceM: number | null;
+  locationAt: Date | null;
+  /** Holds an offer for another delivery (a manual assignment withdraws it). */
+  pendingOffer: boolean;
+}
+
 export interface Actor {
   principal: Principal;
   ctx: RequestContext;
@@ -308,6 +320,59 @@ export class CourierService {
         : null,
       createdAt: p.createdAt,
     };
+  }
+
+  /**
+   * T-DELIVERY-008 picker: couriers a searching delivery can be assigned to by hand, nearest first.
+   * Same eligibility as the assignment itself (same market, approved, online, holding nothing);
+   * no radius and no location freshness rule, because staff may override the ranking, never
+   * eligibility. The assignment re-checks everything under locks.
+   */
+  async assignableFor(deliveryId: string): Promise<AssignableCourierView[]> {
+    const delivery = await this.prisma.delivery.findUnique({
+      where: { id: deliveryId },
+      select: { id: true },
+    });
+    if (!delivery) {
+      throw new DomainError('NOT_FOUND', 'DELIVERY_NOT_FOUND', 'This delivery does not exist.');
+    }
+    const rows = await this.prisma.$queryRaw<
+      {
+        courierId: string;
+        vehicleType: VehicleTypeValue;
+        distanceM: number | null;
+        locationAt: Date | null;
+        pendingOffer: boolean;
+      }[]
+    >`
+      SELECT cp.user_id AS "courierId", cp.vehicle_type::text AS "vehicleType",
+             CASE WHEN cl.courier_id IS NULL THEN NULL ELSE
+               round(extensions.ST_Distance(
+                 extensions.ST_SetSRID(extensions.ST_MakePoint(d.pickup_lng, d.pickup_lat), 4326)::extensions.geography,
+                 extensions.ST_SetSRID(extensions.ST_MakePoint(cl.longitude, cl.latitude), 4326)::extensions.geography))::int
+             END AS "distanceM",
+             cl.recorded_at AS "locationAt",
+             EXISTS (SELECT 1 FROM delivery_offers o WHERE o.courier_id = cp.user_id
+                      AND o.status = 'PENDING') AS "pendingOffer"
+        FROM deliveries d
+        JOIN courier_profiles cp ON cp.market_id = d.market_id
+        LEFT JOIN courier_locations cl ON cl.courier_id = cp.user_id
+       WHERE d.id = ${deliveryId}::uuid
+         AND cp.status = 'APPROVED' AND cp.availability = 'AVAILABLE'
+         AND NOT EXISTS (SELECT 1 FROM delivery_assignments a WHERE a.courier_id = cp.user_id
+                          AND a.status = 'ACTIVE')
+       ORDER BY "distanceM" ASC NULLS LAST, cp.user_id
+       LIMIT 50`;
+    return Promise.all(
+      rows.map(async (r) => {
+        const contact = await this.accounts.contact(r.courierId);
+        return {
+          ...r,
+          displayName: contact?.displayName ?? '',
+          phone: contact?.phone ?? null,
+        };
+      }),
+    );
   }
 
   protected hasActiveDelivery(db: TransactionClient, courierId: string): Promise<boolean> {

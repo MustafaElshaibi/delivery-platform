@@ -10,6 +10,7 @@ import {
   type RequestContext,
   RequirePermissions,
 } from '../../identity/identity.public.js';
+import { CourierService } from '../application/courier.service.js';
 import { DispatchService } from '../application/dispatch.service.js';
 import { IncidentService } from '../application/incident.service.js';
 
@@ -46,6 +47,7 @@ export class IncidentDto {
   @ApiProperty({ format: 'uuid' }) deliveryId!: string;
   @ApiProperty({ format: 'uuid' }) orderId!: string;
   @ApiProperty({ format: 'uuid' }) storeId!: string;
+  @ApiProperty() storeName!: string;
   @ApiProperty({ type: String, format: 'uuid', nullable: true }) courierId!: string | null;
   @ApiProperty() cause!: string;
   @ApiProperty({ enum: ['OPEN', 'RESOLVED'] }) status!: string;
@@ -63,12 +65,29 @@ export class EscalatedDeliveryDto {
   @ApiProperty({ format: 'uuid' }) deliveryId!: string;
   @ApiProperty({ format: 'uuid' }) orderId!: string;
   @ApiProperty({ format: 'uuid' }) storeId!: string;
+  @ApiProperty() storeName!: string;
   @ApiProperty() status!: string;
   @ApiProperty() offersMade!: number;
   @ApiProperty({ type: String, nullable: true, enum: ['OFFERS_EXHAUSTED', 'SEARCH_TIMEOUT'] })
   escalationReason!: string | null;
   @ApiProperty({ type: Date, nullable: true }) escalatedAt!: Date | null;
   @ApiProperty({ type: Date, nullable: true }) searchingSince!: Date | null;
+}
+
+export class AssignableCourierDto {
+  @ApiProperty({ format: 'uuid' }) courierId!: string;
+  @ApiProperty() displayName!: string;
+  @ApiProperty({ type: String, nullable: true }) phone!: string | null;
+  @ApiProperty({ enum: ['MOTORCYCLE', 'CAR', 'BICYCLE', 'ON_FOOT'] }) vehicleType!: string;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'Metres from the store (null: no location reported yet)',
+  })
+  distanceM!: number | null;
+  @ApiProperty({ type: Date, nullable: true }) locationAt!: Date | null;
+  @ApiProperty({ description: 'Holds an offer for another delivery (assigning withdraws it)' })
+  pendingOffer!: boolean;
 }
 
 /** Operations and support: escalated searches and failed-delivery incidents (deliveries.manage). */
@@ -80,7 +99,18 @@ export class AdminDeliveriesController {
   constructor(
     private readonly incidents: IncidentService,
     private readonly dispatch: DispatchService,
+    private readonly couriers: CourierService,
   ) {}
+
+  @Get('deliveries/:deliveryId/assignable-couriers')
+  @ApiOperation({
+    summary:
+      'Couriers this delivery can be assigned to by hand: same market, approved, online, holding nothing; nearest first (50)',
+  })
+  @ApiEnvelopedResponse(AssignableCourierDto, { isArray: true })
+  assignable(@Param('deliveryId', new ParseUUIDPipe()) deliveryId: string) {
+    return this.couriers.assignableFor(deliveryId);
+  }
 
   @Post('deliveries/:deliveryId/assign')
   @HttpCode(200)
@@ -143,7 +173,10 @@ export class MerchantReturnsController {
 
   @Post(':orderId/confirm-return')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Goods of a failed delivery are back in the store' })
+  @ApiOperation({
+    summary:
+      'Goods of a failed delivery are back in the store (repeating it keeps the first confirmation)',
+  })
   @ApiEnvelopedResponse(IncidentDto)
   confirm(
     @CurrentPrincipal() p: Principal,

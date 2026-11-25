@@ -63,12 +63,25 @@ export class TransitionResultDto {
   @ApiProperty() version!: number;
 }
 
+export class MerchantDeliveryIncidentDto {
+  @ApiProperty({ description: 'D-009 cause reported by the courier' }) cause!: string;
+  @ApiProperty({ description: 'false once support resolved it' }) open!: boolean;
+  @ApiProperty({ description: 'The branch already confirmed that the goods are back' })
+  returnConfirmed!: boolean;
+}
+
 export class MerchantOrderDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ enum: ORDER_STATUSES }) status!: string;
   @ApiProperty() customerStatus!: string;
   @ApiProperty({ type: String, nullable: true, example: 'SEARCHING' })
   deliveryStatus!: string | null;
+  @ApiProperty({
+    type: MerchantDeliveryIncidentDto,
+    nullable: true,
+    description: 'Failed delivery after pickup (D-009), else null',
+  })
+  deliveryIncident!: MerchantDeliveryIncidentDto | null;
   @ApiProperty() version!: number;
   @ApiProperty() currency!: string;
   @ApiProperty() payableMinor!: string;

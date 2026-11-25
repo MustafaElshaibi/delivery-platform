@@ -22,6 +22,15 @@ export interface NewDeliveryInput {
   currency: string;
 }
 
+/** What the branch needs to know about a failed delivery of one of its orders (D-009). */
+export interface DeliveryIncidentSummary {
+  cause: string;
+  open: boolean;
+  /** The branch already confirmed that the goods came back. */
+  returnConfirmed: boolean;
+  resolution: string | null;
+}
+
 /**
  * Deliveries (T-DELIVERY-003…007). Created in the order's acceptance transaction (row 7 of the
  * cross-domain matrix) with a dispatch time (D-008). Platform-courier deliveries are dispatched;
@@ -88,6 +97,39 @@ export class DeliveryService {
     });
     // The latest delivery of an order wins (an earlier one may have failed).
     return new Map(rows.map((r) => [r.orderId, r.status]));
+  }
+
+  /**
+   * The failed-delivery incident of each order, if any (the branch board shows whether it still
+   * has to confirm that the goods came back). The latest incident of an order wins.
+   */
+  async incidentsByOrder(
+    orderIds: readonly string[],
+    db: TransactionClient = this.prisma,
+  ): Promise<Map<string, DeliveryIncidentSummary>> {
+    if (orderIds.length === 0) return new Map();
+    const rows = await db.deliveryIncident.findMany({
+      where: { delivery: { orderId: { in: [...new Set(orderIds)] } } },
+      orderBy: { createdAt: 'asc' },
+      select: {
+        cause: true,
+        status: true,
+        storeConfirmedAt: true,
+        resolution: true,
+        delivery: { select: { orderId: true } },
+      },
+    });
+    return new Map(
+      rows.map((r) => [
+        r.delivery.orderId,
+        {
+          cause: r.cause,
+          open: r.status === 'OPEN',
+          returnConfirmed: r.storeConfirmedAt !== null,
+          resolution: r.resolution,
+        },
+      ]),
+    );
   }
 
   /**

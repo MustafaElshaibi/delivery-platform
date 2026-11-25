@@ -1,5 +1,9 @@
 /** Public contract of the delivery module (AGENTS.md §2). */
-export { DeliveryService, type NewDeliveryInput } from './application/delivery.service.js';
+export {
+  type DeliveryIncidentSummary,
+  DeliveryService,
+  type NewDeliveryInput,
+} from './application/delivery.service.js';
 export {
   FulfilmentRegistry,
   type HandoverDetails,
