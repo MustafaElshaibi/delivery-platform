@@ -109,6 +109,18 @@ Merchant portal (`merchant.portal` + membership, branch scope and capability; ou
 | POST | `/merchant/merchants/:merchantId/invitations` | `members.manage` (MANAGER/STAFF only) |
 | DELETE | `/merchant/merchants/:merchantId/members/:memberId` | `members.manage` |
 
+Catalog and stock (merchant portal, `/merchant/stores/:storeId/…`; T-CATALOG-001/002, T-INVENTORY-001):
+
+| Method | Path | Capability | Notes |
+|---|---|---|---|
+| GET | `catalog` | `merchant.view` | Categories → products → variants, option groups, options. Prices are minor-unit strings. |
+| POST / PATCH | `categories[/:categoryId]` | `catalog.manage` | 409 `CATEGORY_NAME_TAKEN` |
+| POST | `products` | `catalog.manage` | `{categoryId, name, nameAr?, description?, priceMinor, variants?, optionGroups?}`; 400 `INVALID_PRICE` / `INVALID_OPTION_RULES`; 404 `CATEGORY_NOT_FOUND` (other branch) |
+| PATCH / DELETE | `products/:productId` | `catalog.manage` | DELETE is a soft delete |
+| PUT | `products/:productId/availability` | `inventory.availability` | `{available, variantId?, optionId?}` |
+| GET | `inventory` | `merchant.view` | Stock per sellable unit (TRACKED branches) |
+| POST | `inventory/:itemId/adjust` | `inventory.manage` | `{onHand, reason}`; 422 `STOCK_BELOW_RESERVED` |
+
 Invitations: `POST /merchant-invitations/accept` (public, auth rate limit; `{token, password, displayName}`; 409 `INVITATION_REQUIRES_SIGN_IN` when the email has an account) and `POST /me/merchant-invitations/accept` (signed in; email must match). 422 `INVITATION_NOT_VALID` for used, expired or replaced tokens.
 
 ### Geography (admin) **[Implemented]** (T-GEO-001, T-MARKET-001, ADR-0010, ADR-0011)

@@ -9,6 +9,8 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - **Decisions:** owner approvals for D-003a … D-025 recorded; lifecycle, money, custody and inventory designs corrected (see `docs/open-decisions.md`).
 - **Markets** (D-004): `/admin/geo/markets`; cities require `marketId`; ledger postings require `marketId` and the database refuses mixing markets. Admin-web market management.
 - **Security:** auth routes keep a bounded rate limit when Redis is down and are limited per hashed identifier as well as per IP.
+- **Merchants** (D-022): admin API `/admin/merchants…`, merchant portal `/merchant/…`, invitation acceptance; derived MERCHANT role allows merchant-web sign-in; new setting `MERCHANT_INVITATION_TTL_HOURS` (default 72). Admin-web merchant onboarding screens.
+- **Catalog and inventory:** branch catalog (variants, options, availability, soft delete) and tracked stock (counts, reservations primitives) under `/merchant/stores/:storeId/…`.
 - **Configuration:** new `SESSION_COURIER_MOBILE_ABSOLUTE_MINUTES` / `SESSION_COURIER_MOBILE_IDLE_MINUTES` (30 d / 7 d); merchant web defaults now 7 d / 12 h; idempotency records kept 72 h.
 
 ### Added (2026-11-25, session 9)

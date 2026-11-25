@@ -42,6 +42,22 @@ Coordinates are stored as validated `latitude`/`longitude` (double precision, ro
 
 Nothing is deleted: cities and areas are deactivated.
 
+## Implemented: markets, merchants, catalog and inventory (session 10; ADR-0011)
+
+| Table | Owner | Key constraints |
+|---|---|---|
+| `currencies`, `markets` | geo | ISO code + exponent (seeded YER/SAR/USD); market: currency, `cash_rounding_minor` 1–10^6. `cities.market_id` required for new rows (NOT VALID CHECK). |
+| `merchants` | merchants | Market FK; status `PENDING_REVIEW/ACTIVE/SUSPENDED/REJECTED` |
+| `stores` | merchants | City in the merchant's market (trigger); location CHECKs + GiST expression index; prep time 1–240; minimum order 0–10^15 |
+| `store_hours`, `store_closures` | merchants | Minutes from local midnight, overnight when closes ≤ opens; closure ends after start |
+| `merchant_members`, `merchant_member_stores`, `merchant_invitations` | merchants | UNIQUE (merchant, user); OWNER ⇒ all branches (CHECK); invitation token stored as SHA-256 only |
+| `categories`, `products`, `product_variants`, `product_option_groups`, `product_options` | catalog | Composite FKs keep a product's category in its branch and a variant on its product; prices 0–10^15; selection rules CHECK; products soft-deleted |
+| `inventory_items` | inventory | One per sellable unit (partial unique indexes); CHECK `0 ≤ reserved ≤ on_hand` |
+| `inventory_movements` | inventory | Append-only (REVOKE + trigger) |
+| `inventory_reservations` | inventory | UNIQUE (order, item); quantity > 0; `expires_at` only while awaiting payment |
+
+Ledger accounts and transactions also carry `market_id` (triggers: account currency = market currency; no transaction mixes markets).
+
 ## Implemented: ledger (migrations `ledger_core`, `ledger_guards`; ADR-0009)
 
 | Table | Owner | Key constraints |

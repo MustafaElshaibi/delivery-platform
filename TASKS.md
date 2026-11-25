@@ -6,22 +6,22 @@ A task is `DONE` only when its acceptance criteria are verified; evidence must n
 
 ## Progress summary
 
-_Last updated: 2026-11-25 (session 10). Counts are computed from the rows below. Session 10 recorded the owner approvals (D-003a … D-025) and unblocked Phases 3–6 business rules; implemented: markets, auth rate-limit fallback, session defaults; merchants in progress._
+_Last updated: 2026-11-25 (end of session 10). Counts are computed from the rows below. Implemented: platform foundation, identity & access, addresses, ledger engine, geography and markets, merchants/branches/memberships, catalog and inventory APIs, admin-web (staff, users, geography, merchants). Next: merchant-web, Phase 4 (money rules, pricing, cart, orders)._
 
 | Phase | Total | Done | In review | In progress | Blocked | Todo |
 |---|---|---|---|---|---|---|
 | P0 Requirements & contracts | 11 | 3 | 2 | 1 | 2 | 3 |
 | P1 Foundation | 20 | 19 | 0 | 0 | 1 | 0 |
-| P2 Identity & access | 20 | 17 | 0 | 1 | 1 | 1 |
-| P3 Merchants & catalog | 13 | 2 | 0 | 0 | 2 | 9 |
+| P2 Identity & access | 20 | 18 | 0 | 1 | 1 | 0 |
+| P3 Merchants & catalog | 13 | 10 | 0 | 0 | 2 | 1 |
 | P4 Cart, pricing, orders | 13 | 0 | 0 | 0 | 11 | 2 |
-| P5 Merchant ops | 7 | 0 | 0 | 1 | 6 | 0 |
+| P5 Merchant ops | 7 | 0 | 0 | 1 | 5 | 1 |
 | P6 Dispatch & delivery | 13 | 1 | 0 | 0 | 12 | 0 |
 | P7 Notifications | 6 | 0 | 0 | 0 | 6 | 0 |
 | P8 Payments & settlements | 10 | 0 | 0 | 0 | 10 | 0 |
 | P9 Applications | 18 | 1 | 0 | 2 | 14 | 1 |
 | P10 Perf, security, pilot | 10 | 0 | 0 | 0 | 9 | 1 |
-| **Total** | **141** | **43** | **2** | **5** | **74** | **17** |
+| **Total** | **141** | **52** | **2** | **5** | **73** | **9** |
 
 `BLOCKED` in P2–P10 means "waiting on an upstream phase and/or an open decision"; the specific blocker is listed per task.
 
@@ -249,12 +249,12 @@ _Last updated: 2026-11-25 (session 10). Counts are computed from the rows below.
 | T-MERCHANT-003 | Store delivery settings & prep time | §2.3 | P0 | 001 | DONE | DONE (session 10): delivery mode + inventory mode admin-only; prep time, minimum order (minor-unit string) by merchant. Evidence: merchants.int-spec.ts (6 tests, real API + PG), merchant-rules.spec.ts (8 unit tests) |
 | T-MERCHANT-004 | Merchant invitations & member management | D-022 | P0 | 001, T-AUTH-006 | DONE | DONE (session 10): one-time hashed invitations (single use under concurrency, expiry, re-invite revokes, email-bound), owner/staff invites, member removal with last-owner rule; derived MERCHANT role revoked with merchant-web sessions when the last membership ends. Evidence: merchants.int-spec.ts (6 tests, real API + PG), merchant-rules.spec.ts (8 unit tests) |
 | T-MERCHANT-005 | Merchant verification documents (private object storage) | D-022 | P1 | 001 | BLOCKED | Needs S3-compatible storage configuration (D-026 deferred; dev: local MinIO) |
-| T-CATALOG-001 | Categories & products CRUD | §8.3 | P0 | T-AUTH-006, T-MERCHANT-001 | TODO | Ownership enforced; no hard delete when referenced |
-| T-CATALOG-002 | Variants & option groups | §8.3 | P0 | 001 | TODO | Min/max selection rules validated server-side |
+| T-CATALOG-001 | Categories & products CRUD | §8.3 | P0 | T-AUTH-006, T-MERCHANT-001 | DONE | DONE (session 10): categories and products per branch via merchant portal; membership/branch/capability enforced (cross-merchant 404, staff 403); soft delete; product category must be in the same branch (composite FK). Evidence: catalog-inventory.int-spec.ts (4 tests, real API + PG) |
+| T-CATALOG-002 | Variants & option groups | §8.3 | P0 | 001 | DONE | DONE (session 10): variants and option groups created with the product; minSelect/maxSelect and unique names validated on the server; availability switches for product/variant/option. Evidence: catalog-inventory.int-spec.ts (4 tests, real API + PG) |
 | T-CATALOG-003 | Product images (S3 presigned) | §20.3 | P1 | 001, object storage | BLOCKED | Type/size validated; private bucket; presigned upload. Needs S3-compatible storage (dev MinIO) |
 | T-CATALOG-004 | Public browse APIs | §11.3 | P0 | T-GEO-001, T-MERCHANT-002 | TODO | Only open, active stores in area; pagination |
-| T-INVENTORY-001 | Inventory items, movements, availability-only mode | §8.4 | P0 | 001 | TODO | AVAILABILITY_ONLY (no invented quantities) and TRACKED; every change = movement row; manual adjustments need reason + permission (D-010) |
-| T-INVENTORY-002 | Reservation primitives + concurrency | §14.3 | P0 | 001 | TODO | N parallel reservations of last unit → exactly 1 succeeds; deterministic lock order; reservation deadline follows order lifecycle (D-010) |
+| T-INVENTORY-001 | Inventory items, movements, availability-only mode | §8.4 | P0 | 001 | DONE | DONE (session 10): AVAILABILITY_ONLY (flags only, no stock rows) and TRACKED (one item per sellable unit); manual counts with reason, never below reserved; append-only movements (REVOKE + trigger). Evidence: catalog-inventory.int-spec.ts (4 tests, real API + PG) |
+| T-INVENTORY-002 | Reservation primitives + concurrency | §14.3 | P0 | 001 | DONE | DONE (session 10): reserve (deterministic order, conditional update), release, partial release (D-015), commit, write-off, clearDeadline (D-010); 8 concurrent reservations of the last unit → exactly 1. Evidence: catalog-inventory.int-spec.ts (4 tests, real API + PG). Expiry sweeper joins the order lifecycle and arrives with T-ORDER-006 |
 
 ## Phase 4 — Cart, pricing & orders
 
@@ -282,7 +282,7 @@ _Last updated: 2026-11-25 (session 10). Counts are computed from the rows below.
 | T-ORDER-008 | Partial availability before accept | TR-A18 | P1 | T-ORDER-007 | BLOCKED | D-015: remove/ask/cancel preference; revisions + amendments with deadline; never raises the confirmed total |
 | T-RT-001 | Socket.IO gateway, auth, rooms | §12 | P0 | T-AUTH-010 | BLOCKED | Unauthorized room join rejected; single-use socket ticket for web BFF sessions (moved from T-AUTH-010); disconnect on identity.sessions_revoked |
 | T-RT-002 | Outbox-driven realtime events | §12.2 | P0 | 001, T-FOUND-009 | BLOCKED | Minimal payloads; REST resync documented |
-| T-WEB-001 | merchant-web scaffold (TanStack Start, BFF, client) | §18 | P0 | T-AUTH-010, T-FOUND-017 | BLOCKED | Login against real API |
+| T-WEB-001 | merchant-web scaffold (TanStack Start, BFF, client) | §18 | P0 | T-AUTH-010, T-FOUND-017 | TODO | Merchant login now possible (derived MERCHANT role, session 10). Scaffold like admin-web (sealed cookie BFF, CSRF, single-flight refresh); first slice: memberships, branch settings, hours, catalog |
 | T-WEB-002 | Merchant live order board | §18.2 | P0 | 001, T-ORDER-007 | BLOCKED | Playwright: accept → ready |
 | T-WEB-003 | admin-web scaffold + order monitor | §18.3 | P0 | T-AUTH-010 | IN_PROGRESS | Done: TanStack Start scaffold, login, MFA enrolment/verify, overview, user lookup + suspend/activate on the real API (Playwright journey green ×3). Remaining: order monitor (needs Phase 5 orders) |
 
@@ -341,7 +341,7 @@ _Last updated: 2026-11-25 (session 10). Counts are computed from the rows below.
 | T-MOBILE-005 | Courier app shell & availability | §19.2 | P0 | 001, T-DELIVERY-001 | BLOCKED | Account status checked |
 | T-MOBILE-006 | Courier offers & delivery flow, offline resync | §19.2 | P0 | 005, T-DELIVERY-005 | BLOCKED | §21.2 #10 |
 | T-MOBILE-007 | Courier background location | §16.3 | P1 | 006 | BLOCKED | Real-device test |
-| T-WEB-004 | Merchant catalog & inventory UI | §18.2 | P0 | T-WEB-001, Phase 3 | BLOCKED | Playwright CRUD |
+| T-WEB-004 | Merchant catalog & inventory UI | §18.2 | P0 | T-WEB-001, Phase 3 | BLOCKED | API done (catalog, availability, stock). Needs the merchant-web app (T-WEB-001: TanStack Start + BFF like admin-web), not built yet |
 | T-WEB-005 | Merchant settlements view | §18.2 | P1 | Phase 8 | BLOCKED | Matches ledger |
 | T-WEB-006 | Admin merchants/stores/couriers/customers | §18.3 | P0 | T-WEB-003 | IN_PROGRESS | Staff part DONE (session 6). Merchants part DONE (session 10): /merchants list/create, detail with status actions, branches, invitations (one-time code), members; Playwright journey 3. Remaining: couriers and customers directories (Phase 6 / list endpoints) |
 | T-WEB-007 | Admin dispatch & order intervention | §18.3 | P0 | Phase 6 | BLOCKED | Manual assign works |

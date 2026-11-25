@@ -1,6 +1,6 @@
 # Progress
 
-_Last updated: 2026-11-25, session 10 (in progress). Latest handover: [`docs/sessions/2026-11-25-session-10.md`](docs/sessions/2026-11-25-session-10.md)_
+_Last updated: 2026-11-25, end of session 10. Latest handover: [`docs/sessions/2026-11-25-session-10.md`](docs/sessions/2026-11-25-session-10.md)_
 
 ## Current phase
 
@@ -11,10 +11,10 @@ _Last updated: 2026-11-25, session 10 (in progress). Latest handover: [`docs/ses
 | **2 Identity & access** | **15 of 18 done.** The API is complete per D-002 and D-017. Customer addresses (T-USER-001) and browser sessions (T-AUTH-010) are done. |
 | 9 Applications | **admin-web on the real API:** staff sign-in, mandatory MFA, overview, user lookup with suspend/activate and role management, staff creation, a public password-reset page, and geography screens for cities and service areas (T-WEB-003, T-AUTH-010, staff part of T-WEB-006, T-WEB-011). Flutter is still blocked by the missing SDK. |
 | 6 Dispatch & delivery | **Ledger engine done** (T-LEDGER-001): balanced, immutable, idempotent postings and reversals, enforced by PostgreSQL. No business postings yet: they need D-011 and D-012. |
-| 3 Merchants & catalog | **Geography done** (T-GEO-001): PostGIS, cities and service areas managed through the admin API (Operations and super admins, D-017c approved), point-in-area lookup for other modules. Merchants and catalog need D-022 (onboarding). |
+| **3 Merchants & catalog** | **Mostly done (session 10):** geography and markets, merchants and branches (hours, closures, busy mode, open-now), scoped memberships and invitations, catalog (variants, options, availability), tracked inventory with safe reservations; admin-web merchant onboarding. Remaining: public browse (T-CATALOG-004), product images (storage), merchant-web app. |
 | 4, 5, 7, 8, 10 | Not started. |
 
-Counts are computed from [`TASKS.md`](TASKS.md): 141 tasks in total; 43 done, 2 in review, 5 in progress, 74 blocked and 17 todo.
+Counts are computed from [`TASKS.md`](TASKS.md): 141 tasks in total; 52 done, 2 in review, 5 in progress, 73 blocked and 9 todo.
 
 ## Implemented and verified
 
@@ -28,6 +28,8 @@ Counts are computed from [`TASKS.md`](TASKS.md): 141 tasks in total; 43 done, 2 
 | RBAC with permissions; escalation rules; suspension takes effect on the next request | `identity.int-spec.ts` |
 | First-admin bootstrap CLI and secrets generator | Run against the dev DB: created, refused a second run, refused when the password is missing |
 | Rate limiting (Redis): general traffic fails open; **auth routes keep a bounded in-process limit when Redis is down**, and are limited per IP and per hashed identifier (session 10) | 429 and `Retry-After` integration test; `rate-limit.spec.ts` Redis-down tests |
+| Merchants: onboarding states, branches in the merchant market, hours/closures/busy/open-now, scoped memberships (404 outside scope), one-time invitations, last-owner rule, derived MERCHANT role for merchant web | `merchants.int-spec.ts` (6), `merchant-rules.spec.ts` (8), Playwright journey 3 |
+| Catalog and inventory: variants/options with server rules, availability, soft delete; tracked stock with conditional reservations (8 concurrent → 1 winner), append-only movements | `catalog-inventory.int-spec.ts` (4) |
 | Markets (settlement regimes, D-004): currencies, markets, cities in a market; ledger accounts and transactions carry the market and the database refuses mixing markets | `ledger.int-spec.ts`, `geo.int-spec.ts`; Playwright journey 3 |
 | Customer addresses: owner-only CRUD, soft delete, one default under concurrency, limit 20, pin and phone validation, snapshot contract for ordering | `addresses.int-spec.ts` (7 tests) |
 | Cities and service areas: PostGIS in its own schema, admin API (`geo.manage`, audited), validated GeoJSON boundaries, smallest-covering-area lookup | `geo-rules.spec.ts` (7 unit tests); `geo.int-spec.ts` (7 tests: point-in-polygon, swapped lat/lng, inactive areas and cities, overlaps, invalid shapes in app and DB, GiST index used) |
@@ -37,7 +39,7 @@ Counts are computed from [`TASKS.md`](TASKS.md): 141 tasks in total; 43 done, 2 
 | admin-web BFF: sealed HttpOnly SameSite=Strict session cookie, CSRF middleware, server-side token refresh with de-duplication; no tokens or secrets in the browser bundle | 6 Vitest unit tests; Playwright journey (real API and test DB) passed 3 times in a row; build output checked |
 | OpenAPI lint plus typed TypeScript client (`@dp/api-client`) | `pnpm openapi:lint` valid; client builds and contract check compiles |
 
-**Tests (2026-11-25, session 9):** API unit 51/51, e2e 13/13, integration 68/68; admin-web unit 10/10 and Playwright 3/3 (3 consecutive runs), all against real PostgreSQL/PostGIS and Redis.
+**Tests (2026-11-25, end of session 10):** API unit 66/66, e2e 13/13, integration 79/79; admin-web unit 10/10 and Playwright 3/3, all against real PostgreSQL/PostGIS and Redis.
 
 ## Issues found this session
 
@@ -97,5 +99,6 @@ Session 10 approved the business policies for Phases 3–8 (see the approval log
 5. Providers: online payments (D-018a), SMS (D-019), maps (D-020), hosting (D-026).
 ## Next recommended tasks
 
-1. Phase 3: merchants, branches, memberships and invitations (T-MERCHANT-001…004, T-AUTH-006), then catalog and inventory (T-CATALOG-*, T-INVENTORY-*), with admin-web and merchant-web screens.
-2. Phase 4: money rules (T-PRICING-001), pricing, cart, quotes, orders.
+1. Merchant-web app (T-WEB-001) with the first slice: memberships, branch settings and hours, catalog and stock (T-WEB-004).
+2. Phase 4: money rules (T-PRICING-001), versioned pricing (T-PRICING-003), public browse (T-CATALOG-004), cart and quotes, orders with reservations and the cash obligation (T-ORDER-*, T-PAY-CASH-001).
+3. Product images once S3-compatible storage is configured (T-CATALOG-003; dev: MinIO).
