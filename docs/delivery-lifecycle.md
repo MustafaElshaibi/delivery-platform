@@ -107,7 +107,7 @@ UPDATE deliveries SET status = 'ASSIGNED', courier_id = :me, assignment_id = :ne
 | Two couriers accept the same delivery | Conditional updates and partial unique indexes give exactly one winner; the other gets `409` |
 | One courier accepts two deliveries | Partial unique index on active deliveries per courier |
 | Expired offer | `409 OFFER_NOT_AVAILABLE` |
-| Order cancelled while searching or assigned | Delivery `CANCELLED` in the same tx; pending offers withdrawn; later courier actions → `409` |
+| Order cancelled while searching or assigned | **Not built yet** (no route cancels an order after acceptance; part of the T-ORDER-005 remainder). Planned: delivery `CANCELLED` in the same tx; pending offers withdrawn; later courier actions → `409` |
 | No courier available | Escalation after 5 offers or 5 min; manual assignment; customer ETA messaging |
 | Concurrent cash-exposure violation | Courier row lock in the acceptance tx |
 | `STORE_FIRST_THEN_PLATFORM` fallback | Store leg times out or is declined → platform leg. The confirmed customer total never changes; fee ownership switches to the platform with an audited adjustment (payments doc §4.4) |

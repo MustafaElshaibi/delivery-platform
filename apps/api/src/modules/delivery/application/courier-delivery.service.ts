@@ -340,7 +340,7 @@ export class CourierDeliveryService {
       );
     }
     const rows = await tx.$queryRaw<{ waited: number | null }[]>`
-      SELECT EXTRACT(EPOCH FROM now() - max(created_at)) / 60 AS waited
+      SELECT (EXTRACT(EPOCH FROM now() - max(created_at)) / 60)::float8 AS waited
         FROM delivery_status_history
        WHERE delivery_id = ${deliveryId}::uuid AND to_status = 'EN_ROUTE'`;
     const waited = status === 'EN_ROUTE' ? (rows[0]?.waited ?? 0) : 0;

@@ -96,7 +96,7 @@ export class DispatchService {
         SELECT d.status, d.market_id AS "marketId", d.pickup_lat AS "pickupLat",
                d.pickup_lng AS "pickupLng", d.offers_made AS "offersMade",
                d.escalated_at AS "escalatedAt",
-               EXTRACT(EPOCH FROM now() - d.searching_since) / 60 AS "searchingMinutes",
+               (EXTRACT(EPOCH FROM now() - d.searching_since) / 60)::float8 AS "searchingMinutes",
                (SELECT count(*)::int FROM delivery_offers o
                  WHERE o.delivery_id = d.id AND o.status = 'PENDING') AS pending
           FROM deliveries d WHERE d.id = ${deliveryId}::uuid FOR UPDATE`;
