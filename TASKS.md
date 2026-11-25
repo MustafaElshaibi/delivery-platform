@@ -14,14 +14,14 @@ _Last updated: 2026-11-25 (end of session 11). Counts are computed from the rows
 | P1 Foundation | 20 | 19 | 0 | 0 | 1 | 0 |
 | P2 Identity & access | 22 | 18 | 0 | 1 | 1 | 2 |
 | P3 Merchants & catalog | 13 | 11 | 0 | 0 | 2 | 0 |
-| P4 Cart, pricing, orders | 13 | 9 | 0 | 2 | 2 | 0 |
-| P5 Merchant ops | 7 | 1 | 0 | 1 | 5 | 0 |
+| P4 Cart, pricing, orders | 13 | 11 | 0 | 2 | 0 | 0 |
+| P5 Merchant ops | 7 | 1 | 0 | 2 | 4 | 0 |
 | P6 Dispatch & delivery | 13 | 1 | 0 | 0 | 12 | 0 |
 | P7 Notifications | 6 | 0 | 0 | 0 | 6 | 0 |
 | P8 Payments & settlements | 10 | 0 | 0 | 0 | 10 | 0 |
 | P9 Applications | 19 | 2 | 0 | 2 | 13 | 2 |
 | P10 Perf, security, pilot | 10 | 0 | 0 | 0 | 9 | 1 |
-| **Total** | **144** | **64** | **2** | **7** | **63** | **8** |
+| **Total** | **144** | **66** | **2** | **8** | **60** | **8** |
 
 `BLOCKED` in P2–P10 means "waiting on an upstream phase and/or an open decision"; the specific blocker is listed per task.
 
@@ -271,16 +271,16 @@ _Last updated: 2026-11-25 (end of session 11). Counts are computed from the rows
 | T-PAY-CASH-001 | Cash payment obligation created with each cash order | §10.4, §15.3 | P0 | T-PRICING-001 | DONE | `payments` row EXPECTED (amount = grand total, currency) in the order transaction; moved here from Phase 8 (session 2). DONE (session 12): `payments` module; EXPECTED obligation = rounded payable in the order transaction; state sets per method (CHECK), one live obligation per order (partial unique), cash states only move forward from EXPECTED (trigger), `voidCash` for terminal orders. Evidence: orders.int-spec.ts |
 | T-ORDER-003 | Customer order read APIs | §11.3 | P0 | 002 | DONE | Owner-only (§21.2 #6). DONE (session 12): `GET /orders`, `GET /orders/:id`, `GET /orders/:id/status-history`, `GET /checkout/quotes/:id` — own only (404 otherwise); server-computed `customerStatus`. Evidence: orders.int-spec.ts |
 | T-ORDER-004 | Status history (immutable) | §8.6 | P0 | 001 | DONE | Trigger blocks UPDATE/DELETE. DONE (session 12): `order_status_history` append-only (trigger + REVOKE); orders never deleted, snapshot columns immutable, only D-005 transitions, version +1 per transition, acceptance only before and expiry only after the deadline — all enforced by an `orders_guard` trigger. Evidence: orders.int-spec.ts (raw SQL attempts refused) |
-| T-ORDER-005 | Cancellation policy | §10.1 | P0 | 001 | BLOCKED | D-007 matrix tests incl. inventory release/write-off choice (§21.2 #11) |
-| T-ORDER-006 | Acceptance timeout & expiry | TR-A06 | P0 | 001 | BLOCKED | Deadline snapshotted at PLACED; delayed job + 30 s sweeper; accept vs expiry race test (D-006) |
+| T-ORDER-005 | Cancellation policy | §10.1 | P0 | 001 | IN_PROGRESS | D-007 matrix tests incl. inventory release/write-off choice (§21.2 #11). Session 12: customer cancel (`POST /orders/:id/cancel`, Idempotency-Key; free in AWAITING_PAYMENT/PLACED, 403 afterwards), merchant reject with a reason code, system expiry — each releases reservations and voids the cash obligation in the same transaction, records history and an outbox event. Remaining: support/admin cancellation after acceptance with the explicit release/write-off choice (needs the admin order tools, §21.2 #11). Evidence: order-lifecycle.int-spec.ts |
+| T-ORDER-006 | Acceptance timeout & expiry | TR-A06 | P0 | 001 | DONE | Deadline snapshotted at PLACED; delayed job + 30 s sweeper; accept vs expiry race test (D-006). DONE (session 12): deadlines snapshotted at PLACED (accept 8 min, reminder 3 min, configurable); `OrderLifecycle` locks the order row and compares with the database clock; `order.placed` schedules a delayed BullMQ job (jobId `expire-<order>`), the worker sweeper (ORDER_SWEEP_INTERVAL_SECONDS, 30 s) expires anything overdue; late accept → 409 ACCEPTANCE_DEADLINE_PASSED and the DB trigger refuses it too. Reminder *delivery* waits for notifications (T-NOTIFY-001). Evidence: order-lifecycle.int-spec.ts (expiry + idempotent re-run, deadline not reached, accept/expiry race over 8 timings with exactly one winner, scheduler jobId de-duplication); worker boots with the ordering module |
 | T-ORDER-009 | Cash-order abuse limits | D-021 | P0 | T-ORDER-002 | IN_PROGRESS | Verified phone required; 1/2 active cash orders (new/established), no-show review after 2 in 30 days; atomic under concurrency. Session 12: verified phone (403 PHONE_NOT_VERIFIED) and active cash orders new/established (1/2, configurable; "established" threshold CASH_ESTABLISHED_MIN_COMPLETED_ORDERS is configuration pending D-021 detail) enforced under a per-customer advisory lock, tested with parallel requests. Remaining: no-show review after 2 customer-caused no-shows in 30 days (needs Phase 6 delivery outcomes) |
-| T-SEC-002 | Concurrency test suite (inventory, idempotency) | §21.2 | P0 | 002 | IN_PROGRESS | Parallel tests against real PG. Session 12: parallel tests against real PostgreSQL for the last stock unit (exactly one order), duplicate order submissions (idempotency replay), concurrent cash orders (D-021 lock), concurrent pricing-rule versions, reservations (8 concurrent → 1). Remaining: accept vs expiry race (T-ORDER-006) |
+| T-SEC-002 | Concurrency test suite (inventory, idempotency) | §21.2 | P0 | 002 | DONE | Parallel tests against real PG. Session 12: parallel tests against real PostgreSQL for the last stock unit (exactly one order), duplicate order submissions (idempotency replay), concurrent cash orders (D-021 lock), concurrent pricing-rule versions, reservations (8 concurrent → 1). Remaining: accept vs expiry race (T-ORDER-006). DONE (session 12): accept vs expiry race added — exactly one transition out of PLACED with matching payment effects across 8 timings |
 
 ## Phase 5 — Merchant operations
 
 | ID | Title | § | Pri | Deps | Status | Acceptance (summary) |
 |---|---|---|---|---|---|---|
-| T-ORDER-007 | Merchant order queue & transitions | §11.3 | P0 | Phase 4 | BLOCKED | 409 on invalid transitions |
+| T-ORDER-007 | Merchant order queue & transitions | §11.3 | P0 | Phase 4 | IN_PROGRESS | 409 on invalid transitions. Session 12 (API): `GET /merchant/orders?storeId&status`, `POST /merchant/orders/:id/accept|reject|start-preparing|ready` (Idempotency-Key, `orders.handle` in the branch, 404 outside it, `expectedStatus` → 409 for stale screens, 409 on invalid transitions). Remaining: live updates (Socket.IO) and the merchant-web board (T-WEB-002). Evidence: order-lifecycle.int-spec.ts |
 | T-ORDER-008 | Partial availability before accept | TR-A18 | P1 | T-ORDER-007 | BLOCKED | D-015: remove/ask/cancel preference; revisions + amendments with deadline; never raises the confirmed total |
 | T-RT-001 | Socket.IO gateway, auth, rooms | §12 | P0 | T-AUTH-010 | BLOCKED | Unauthorized room join rejected; single-use socket ticket for web BFF sessions (moved from T-AUTH-010); disconnect on identity.sessions_revoked |
 | T-RT-002 | Outbox-driven realtime events | §12.2 | P0 | 001, T-FOUND-009 | BLOCKED | Minimal payloads; REST resync documented |

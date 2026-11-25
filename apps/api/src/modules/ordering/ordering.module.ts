@@ -8,8 +8,14 @@ import { PaymentsModule } from '../payments/payments.module.js';
 import { PricingModule } from '../pricing/pricing.module.js';
 import { CartService } from './application/cart.service.js';
 import { CheckoutService } from './application/checkout.service.js';
+import { OrderActions } from './application/order-actions.js';
+import { OrderLifecycle } from './application/order-lifecycle.js';
 import { OrderService } from './application/order.service.js';
 import { CartController } from './presentation/cart.controller.js';
+import {
+  CustomerOrderActionsController,
+  MerchantOrdersController,
+} from './presentation/order-actions.controller.js';
 import { OrdersController } from './presentation/orders.controller.js';
 
 /**
@@ -28,7 +34,13 @@ import { OrdersController } from './presentation/orders.controller.js';
     PricingModule,
     PaymentsModule,
   ],
-  controllers: [CartController, OrdersController],
-  providers: [CartService, CheckoutService, OrderService],
+  controllers: [
+    CartController,
+    OrdersController,
+    CustomerOrderActionsController,
+    MerchantOrdersController,
+  ],
+  providers: [CartService, CheckoutService, OrderService, OrderLifecycle, OrderActions],
+  exports: [OrderLifecycle],
 })
 export class OrderingModule {}

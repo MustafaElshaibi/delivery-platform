@@ -175,7 +175,7 @@ Cart and quote routes need `orders.own` (customer accounts). Quote errors (422 u
 | POST | `/orders` **(I)** | C | **[Implemented]** Body `{ quoteId, addressId, paymentMethod, notes?, missingItemsPolicy? }`; never accepts totals. 201 with the order (a retry with the same key replays it, header `Idempotent-Replayed: true`). 409 `QUOTE_CHANGED` with `details: [{field: "quoteId", issue: <fresh quote id>}, {field: "reason", issue: "changed"\|"expired"}]` — show the fresh quote (`GET /checkout/quotes/:id`) and retry (the same key is allowed). 403 `PHONE_NOT_VERIFIED`, 422 `CASH_ORDER_LIMIT` (D-021), 400 `MISSING_ITEMS_POLICY_REQUIRED` (grocery, D-015), 409 `QUOTE_ALREADY_USED`, plus the quote errors |
 | GET | `/checkout/quotes/:quoteId` | C (own) | **[Implemented]** A stored quote |
 | GET | `/orders`, `/orders/:orderId` | C (own) | **[Implemented]** Other customers' orders return 404; `customerStatus` computed on the server |
-| POST | `/orders/:orderId/cancel` **(I)** | C (own) | Allowed per the cancellation matrix |
+| POST | `/orders/:orderId/cancel` **(I)** | C (own) | **[Implemented]** `{expectedStatus?, note?}`; free in AWAITING_PAYMENT/PLACED (D-007); 403 `ORDER_ACTION_NOT_ALLOWED` after acceptance (ask support); 409 `ORDER_STATE_CONFLICT` for a stale view |
 | GET | `/orders/:orderId/status-history` | C (own) | **[Implemented]** |
 | GET | `/orders/:orderId/tracking` ➕ | C (own) | Delivery state; courier location only while active |
 | POST | `/orders/:orderId/review` ➕ | C (own) | After `DELIVERED` only |
@@ -187,8 +187,8 @@ All merchant routes are scoped by membership: `?storeId=` is required wherever t
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/merchant/orders?storeId&status` | |
-| POST | `/merchant/orders/:id/accept` **(I)**, `/reject` **(I)**, `/start-preparing` **(I)**, `/ready` **(I)** | 409 on an invalid state |
+| GET | `/merchant/orders?storeId&status` | **[Implemented]** `orders.handle` in the branch (404 outside it); newest 100 |
+| POST | `/merchant/orders/:id/accept` **(I)**, `/reject` **(I)**, `/start-preparing` **(I)**, `/ready` **(I)** | **[Implemented]** Body `{expectedStatus?, note?}` (+ `reasonCode` for reject: `OUT_OF_STOCK, TOO_BUSY, CLOSING, CANNOT_PREPARE, OTHER`). 409 `ORDER_STATE_CONFLICT` on an invalid or stale state; 409 `ACCEPTANCE_DEADLINE_PASSED` after the D-006 deadline |
 | POST | `/merchant/orders/:id/unavailable-items` ➕ **(I)** | D-015 |
 | CRUD | `/merchant/products`, `/merchant/categories` ➕, `/merchant/option-groups` ➕ | |
 | PATCH | `/merchant/inventory/:inventoryItemId` | Body `{ delta or setTo, reason }`; creates a movement |

@@ -1,0 +1,182 @@
+import { Injectable } from '@nestjs/common';
+import { DomainError } from '../../../common/errors/domain-error.js';
+import {
+  PrismaService,
+  type TransactionClient,
+} from '../../../platform/database/prisma.service.js';
+import { OutboxWriter } from '../../../platform/messaging/outbox.writer.js';
+import { InventoryService } from '../../inventory/inventory.public.js';
+import { PaymentsService } from '../../payments/payments.public.js';
+import {
+  assertTransition,
+  isTerminal,
+  type OrderActor,
+  orderStateConflict,
+  type OrderStatus,
+} from '../domain/order-state.js';
+
+export interface TransitionInput {
+  orderId: string;
+  to: OrderStatus;
+  actor: { type: OrderActor; id: string | null };
+  reasonCode?: string | null;
+  note?: string | null;
+  requestId?: string | null;
+  /** The state the caller's screen showed; a different current state is a 409 (stale view). */
+  expectedStatus?: OrderStatus;
+}
+
+export interface TransitionResult {
+  orderId: string;
+  storeId: string;
+  from: OrderStatus;
+  to: OrderStatus;
+  version: number;
+}
+
+/** Order states that end before handover: reservations are released and cash is voided. */
+const ENDED_BEFORE_HANDOVER: OrderStatus[] = ['REJECTED', 'EXPIRED', 'CANCELLED'];
+
+/**
+ * The only way an order changes state (D-005, D-006, D-007). One transaction: the order row is
+ * locked (`FOR UPDATE`), the transition and actor are validated, deadlines are compared with the
+ * database clock, then the conditional update, the history row, the cross-domain effects and the
+ * outbox event are written together. Accept and expiry lock the same row, so exactly one wins;
+ * the `orders_guard` trigger enforces the same edges and deadlines again.
+ */
+@Injectable()
+export class OrderLifecycle {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly inventory: InventoryService,
+    private readonly payments: PaymentsService,
+    private readonly outbox: OutboxWriter,
+  ) {}
+
+  async apply(tx: TransactionClient, input: TransitionInput): Promise<TransitionResult> {
+    const rows = await tx.$queryRaw<
+      {
+        status: OrderStatus;
+        version: number;
+        storeId: string;
+        deadlinePassed: boolean | null;
+      }[]
+    >`
+      SELECT status, version, store_id AS "storeId",
+             (acceptance_deadline <= now()) AS "deadlinePassed"
+        FROM orders WHERE id = ${input.orderId}::uuid FOR UPDATE`;
+    const current = rows[0];
+    if (!current) {
+      throw new DomainError('NOT_FOUND', 'ORDER_NOT_FOUND', 'This order does not exist.');
+    }
+    if (input.expectedStatus && input.expectedStatus !== current.status) {
+      throw orderStateConflict(current.status, input.to);
+    }
+    assertTransition(current.status, input.to, input.actor.type, input.reasonCode);
+    if (input.to === 'ACCEPTED' && current.deadlinePassed) {
+      throw new DomainError(
+        'CONFLICT',
+        'ACCEPTANCE_DEADLINE_PASSED',
+        'The time to accept this order has passed.',
+      );
+    }
+    if (input.to === 'EXPIRED' && !current.deadlinePassed) {
+      throw orderStateConflict(current.status, input.to);
+    }
+
+    const terminal = isTerminal(input.to);
+    const version = current.version + 1;
+    await tx.order.update({
+      where: { id: input.orderId },
+      data: {
+        status: input.to,
+        version,
+        ...(terminal ? { closedReason: input.reasonCode ?? input.to, closedAt: new Date() } : {}),
+      },
+    });
+    await tx.orderStatusHistory.create({
+      data: {
+        orderId: input.orderId,
+        fromStatus: current.status,
+        toStatus: input.to,
+        actorType: input.actor.type,
+        actorId: input.actor.id,
+        reasonCode: input.reasonCode ?? null,
+        note: input.note?.trim() || null,
+        requestId: input.requestId ?? null,
+      },
+    });
+
+    if (
+      ENDED_BEFORE_HANDOVER.includes(input.to) &&
+      ['PLACED', 'AWAITING_PAYMENT'].includes(current.status)
+    ) {
+      // Nothing was prepared yet: goods are usable (D-010) and no cash will be collected.
+      const reason = input.reasonCode ?? input.to;
+      await this.inventory.release(tx, input.orderId, reason);
+      await this.payments.voidCash(tx, input.orderId, reason);
+    }
+
+    await this.outbox.append(tx, {
+      eventType: `order.${input.to.toLowerCase()}`,
+      aggregateType: 'order',
+      aggregateId: input.orderId,
+      aggregateVersion: BigInt(version),
+      payload: {
+        orderId: input.orderId,
+        storeId: current.storeId,
+        from: current.status,
+        to: input.to,
+        reasonCode: input.reasonCode ?? null,
+      },
+      headers: input.requestId ? { requestId: input.requestId } : {},
+    });
+    return {
+      orderId: input.orderId,
+      storeId: current.storeId,
+      from: current.status,
+      to: input.to,
+      version,
+    };
+  }
+
+  /**
+   * D-006 expiry of one order whose acceptance deadline passed (job or sweeper). Idempotent:
+   * an order that was accepted, cancelled or already expired is left alone.
+   */
+  async expireOne(orderId: string): Promise<boolean> {
+    try {
+      await this.prisma.$transaction((tx) =>
+        this.apply(tx, {
+          orderId,
+          to: 'EXPIRED',
+          actor: { type: 'SYSTEM', id: null },
+          reasonCode: 'ACCEPTANCE_TIMEOUT',
+        }),
+      );
+      return true;
+    } catch (error) {
+      if (
+        error instanceof DomainError &&
+        ['ORDER_STATE_CONFLICT', 'ORDER_NOT_FOUND', 'ORDER_ACTION_NOT_ALLOWED'].includes(error.code)
+      ) {
+        return false;
+      }
+      throw error;
+    }
+  }
+
+  /** Sweeper (safety net, ~30 s): expires every overdue PLACED order, oldest first. */
+  async expireDue(limit = 100): Promise<number> {
+    const due = await this.prisma.$queryRaw<{ id: string }[]>`
+      SELECT id FROM orders
+       WHERE status = 'PLACED' AND acceptance_deadline <= now()
+       ORDER BY acceptance_deadline
+       LIMIT ${limit}`;
+    let expired = 0;
+    for (const { id } of due) {
+      if (await this.expireOne(id)) expired += 1;
+    }
+    return expired;
+  }
+}

@@ -1,0 +1,187 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+} from '@nestjs/common';
+import {
+  ApiHeader,
+  ApiOperation,
+  ApiProperty,
+  ApiPropertyOptional,
+  ApiQuery,
+  ApiTags,
+} from '@nestjs/swagger';
+import { IsIn, IsOptional, IsString, Length } from 'class-validator';
+import { ApiEnvelopedResponse, ApiErrorResponses } from '../../../platform/http/openapi.js';
+import {
+  CurrentPrincipal,
+  Permission,
+  type Principal,
+  ReqContext,
+  type RequestContext,
+  RequirePermissions,
+} from '../../identity/identity.public.js';
+import { OrderActions, REJECT_REASONS } from '../application/order-actions.js';
+import { ORDER_STATUSES, type OrderStatus } from '../domain/order-state.js';
+
+const IDEMPOTENCY = {
+  name: 'Idempotency-Key',
+  required: true,
+  description: '8–128 chars; a retry replays the first result',
+};
+
+export class OrderActionDto {
+  @ApiPropertyOptional({
+    enum: ORDER_STATUSES,
+    description: 'The status your screen showed; a different current status is a 409',
+  })
+  @IsOptional()
+  @IsIn(ORDER_STATUSES)
+  expectedStatus?: OrderStatus;
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsString()
+  @Length(1, 300)
+  note?: string | null;
+}
+
+export class RejectOrderDto extends OrderActionDto {
+  @ApiProperty({ enum: REJECT_REASONS }) @IsIn(REJECT_REASONS) reasonCode!: string;
+}
+
+export class TransitionResultDto {
+  @ApiProperty({ format: 'uuid' }) orderId!: string;
+  @ApiProperty({ format: 'uuid' }) storeId!: string;
+  @ApiProperty({ enum: ORDER_STATUSES }) from!: string;
+  @ApiProperty({ enum: ORDER_STATUSES }) to!: string;
+  @ApiProperty() version!: number;
+}
+
+export class MerchantOrderDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ enum: ORDER_STATUSES }) status!: string;
+  @ApiProperty() customerStatus!: string;
+  @ApiProperty() version!: number;
+  @ApiProperty() currency!: string;
+  @ApiProperty() payableMinor!: string;
+  @ApiProperty({ enum: ['CASH', 'ONLINE'] }) paymentMethod!: string;
+  @ApiProperty() itemCount!: number;
+  @ApiProperty({ type: Date, nullable: true }) placedAt!: Date | null;
+  @ApiProperty({ type: Date, nullable: true }) acceptanceDeadline!: Date | null;
+  @ApiProperty({ type: String, nullable: true }) notes!: string | null;
+}
+
+/** Customer cancellation (D-007): free while AWAITING_PAYMENT or PLACED. */
+@ApiTags('orders')
+@ApiErrorResponses(400, 401, 403, 404, 409, 422)
+@Controller('orders')
+@RequirePermissions(Permission.ORDERS_OWN)
+export class CustomerOrderActionsController {
+  constructor(private readonly actions: OrderActions) {}
+
+  @Post(':orderId/cancel')
+  @HttpCode(200)
+  @ApiHeader(IDEMPOTENCY)
+  @ApiOperation({ summary: 'Cancel my order (only before the store accepts it)' })
+  @ApiEnvelopedResponse(TransitionResultDto)
+  cancel(
+    @CurrentPrincipal() p: Principal,
+    @Param('orderId', new ParseUUIDPipe()) orderId: string,
+    @Body() body: OrderActionDto,
+    @Headers('idempotency-key') key: string | undefined,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.actions.cancelByCustomer(p.userId, orderId, body, key ?? '', ctx);
+  }
+}
+
+/** Branch order handling (orders.handle). The live order board UI is T-WEB-002 (Phase 5). */
+@ApiTags('merchant')
+@ApiErrorResponses(400, 401, 403, 404, 409, 422)
+@Controller('merchant/orders')
+@RequirePermissions(Permission.MERCHANT_PORTAL)
+export class MerchantOrdersController {
+  constructor(private readonly actions: OrderActions) {}
+
+  @Get()
+  @ApiOperation({ summary: "A branch's orders (newest first, 100)" })
+  @ApiQuery({ name: 'storeId', format: 'uuid' })
+  @ApiQuery({ name: 'status', enum: ORDER_STATUSES, required: false })
+  @ApiEnvelopedResponse(MerchantOrderDto, { isArray: true })
+  list(
+    @CurrentPrincipal() p: Principal,
+    @Query('storeId', new ParseUUIDPipe()) storeId: string,
+    @Query('status') status?: string,
+  ) {
+    const filter = ORDER_STATUSES.includes(status as OrderStatus)
+      ? (status as OrderStatus)
+      : undefined;
+    return this.actions.listForStore(p, storeId, filter);
+  }
+
+  @Post(':orderId/accept')
+  @HttpCode(200)
+  @ApiHeader(IDEMPOTENCY)
+  @ApiOperation({ summary: 'Accept a PLACED order before its deadline (409 after it)' })
+  @ApiEnvelopedResponse(TransitionResultDto)
+  accept(
+    @CurrentPrincipal() p: Principal,
+    @Param('orderId', new ParseUUIDPipe()) orderId: string,
+    @Body() body: OrderActionDto,
+    @Headers('idempotency-key') key: string | undefined,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.actions.merchant(p, orderId, 'accept', body, key ?? '', ctx);
+  }
+
+  @Post(':orderId/reject')
+  @HttpCode(200)
+  @ApiHeader(IDEMPOTENCY)
+  @ApiOperation({ summary: 'Reject a PLACED order with a reason (stock released, cash voided)' })
+  @ApiEnvelopedResponse(TransitionResultDto)
+  reject(
+    @CurrentPrincipal() p: Principal,
+    @Param('orderId', new ParseUUIDPipe()) orderId: string,
+    @Body() body: RejectOrderDto,
+    @Headers('idempotency-key') key: string | undefined,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.actions.merchant(p, orderId, 'reject', body, key ?? '', ctx);
+  }
+
+  @Post(':orderId/start-preparing')
+  @HttpCode(200)
+  @ApiHeader(IDEMPOTENCY)
+  @ApiOperation({ summary: 'ACCEPTED → PREPARING' })
+  @ApiEnvelopedResponse(TransitionResultDto)
+  startPreparing(
+    @CurrentPrincipal() p: Principal,
+    @Param('orderId', new ParseUUIDPipe()) orderId: string,
+    @Body() body: OrderActionDto,
+    @Headers('idempotency-key') key: string | undefined,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.actions.merchant(p, orderId, 'start-preparing', body, key ?? '', ctx);
+  }
+
+  @Post(':orderId/ready')
+  @HttpCode(200)
+  @ApiHeader(IDEMPOTENCY)
+  @ApiOperation({ summary: 'PREPARING → READY' })
+  @ApiEnvelopedResponse(TransitionResultDto)
+  ready(
+    @CurrentPrincipal() p: Principal,
+    @Param('orderId', new ParseUUIDPipe()) orderId: string,
+    @Body() body: OrderActionDto,
+    @Headers('idempotency-key') key: string | undefined,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.actions.merchant(p, orderId, 'ready', body, key ?? '', ctx);
+  }
+}
