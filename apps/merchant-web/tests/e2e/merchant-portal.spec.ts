@@ -2,12 +2,16 @@ import { expect, request, test } from '@playwright/test';
 import {
   adenDay,
   adenLocal,
+  adminAssign,
+  courierStep,
+  onlineCourier,
   passAcceptanceDeadline,
   placeOrder,
   seedMerchant,
   seedOrderingBranch,
   type SeededMerchant,
   signIn,
+  startSearch,
 } from './helpers';
 
 /**
@@ -354,5 +358,61 @@ test('the branch works customer orders on the board: accept, prepare, ready, rej
     await passAcceptanceDeadline(late);
     await expect(lateCard.getByTestId('countdown')).toHaveText('Time is up', { timeout: 15_000 });
     await expect(lateCard.getByRole('button', { name: 'Accept' })).toBeDisabled();
+  });
+});
+
+test('the board follows the courier; after a failed delivery the branch confirms the return', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const password = 'grill owner passphrase 2';
+  const branch = await seedOrderingBranch(password);
+  const orderId = await placeOrder(branch);
+  const courier = await onlineCourier(branch);
+  const card = page.getByTestId(`order-${orderId}`);
+  const deliveryStatus = card.getByTestId('delivery-status');
+  let deliveryId = '';
+
+  await test.step('after acceptance the card shows the courier search', async () => {
+    await signIn(page, branch.ownerEmail, password);
+    await page.getByRole('link', { name: branch.storeName }).click();
+    await page.getByRole('link', { name: 'Orders' }).click();
+    await card.getByRole('button', { name: 'Accept' }).click();
+    await expect(deliveryStatus).toHaveText('Courier search starts soon');
+    deliveryId = await startSearch(orderId);
+    await expect(deliveryStatus).toHaveText('Finding a courier', { timeout: 15_000 });
+  });
+
+  await test.step('the assigned courier comes, picks up and leaves', async () => {
+    await adminAssign(deliveryId, courier.userId);
+    await expect(deliveryStatus).toHaveText('Courier on the way to you', { timeout: 15_000 });
+    await card.getByRole('button', { name: 'Start preparing' }).click();
+    await card.getByRole('button', { name: 'Mark ready' }).click();
+    await expect(page.getByTestId('column-READY').getByTestId(`order-${orderId}`)).toBeVisible();
+    await courierStep(courier.token, deliveryId, 'arrived');
+    await expect(deliveryStatus).toHaveText('Courier is here', { timeout: 15_000 });
+    await courierStep(courier.token, deliveryId, 'picked-up');
+    await expect(
+      page.getByTestId('column-WITH_COURIER').getByTestId(`order-${orderId}`),
+    ).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('column-READY').getByTestId(`order-${orderId}`)).toHaveCount(0);
+    await courierStep(courier.token, deliveryId, 'departed');
+    await expect(deliveryStatus).toHaveText('On the way to the customer', { timeout: 15_000 });
+  });
+
+  await test.step('a refused delivery asks the branch to confirm the goods are back', async () => {
+    await courierStep(courier.token, deliveryId, 'failed', { cause: 'CUSTOMER_REFUSED' });
+    await expect(deliveryStatus).toHaveText('Delivery problem', { timeout: 15_000 });
+    await card.getByRole('button', { name: 'Confirm when the goods are back' }).click();
+    const box = page.getByTestId('order-panel').getByTestId('return-box');
+    await expect(box).toContainText('The delivery failed: the customer refused the order.');
+    page.once('dialog', (d) => void d.accept());
+    await box.getByRole('button', { name: 'Goods returned' }).click();
+    await expect(box.getByTestId('return-confirmed')).toHaveText(
+      'You confirmed the goods are back. Support will close the order.',
+    );
+    await expect(card.getByRole('button', { name: 'Confirm when the goods are back' })).toHaveCount(
+      0,
+    );
   });
 });

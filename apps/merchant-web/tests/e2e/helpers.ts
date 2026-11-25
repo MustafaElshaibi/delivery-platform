@@ -169,6 +169,7 @@ const CRATER = { lat: 12.7797, lng: 45.0367 };
 
 export interface OrderingBranch {
   storeId: string;
+  cityId: string;
   storeName: string;
   ownerEmail: string;
   productId: string;
@@ -297,7 +298,14 @@ export async function seedOrderingBranch(ownerPassword: string): Promise<Orderin
     { categoryId: category.id, name: productName, priceMinor: '150000' },
     ot,
   );
-  return { storeId: store.id, storeName, ownerEmail, productId: product.id, productName };
+  return {
+    storeId: store.id,
+    cityId: city.id,
+    storeName,
+    ownerEmail,
+    productId: product.id,
+    productName,
+  };
 }
 
 /**
@@ -369,4 +377,85 @@ async function withDb<T>(fn: (db: pg.Client) => Promise<T>): Promise<T> {
   } finally {
     await db.end();
   }
+}
+
+/**
+ * An approved courier of the branch's city, signed in to the courier app and online next to the
+ * branch (apply → Operations approves through the admin API → availability and location).
+ */
+export async function onlineCourier(
+  branch: OrderingBranch,
+): Promise<{ userId: string; token: string }> {
+  const phone = `+96777${String(randomInt(0, 10_000_000)).padStart(7, '0')}`;
+  const password = 'courier e2e passphrase';
+  const reg = await api<{ accessToken: string; userId: string }>('POST', '/auth/register', {
+    phone,
+    password,
+    displayName: 'Board Courier',
+  });
+  await withDb((db) =>
+    db.query('UPDATE users SET phone_verified_at = now() WHERE id = $1', [reg.userId]),
+  );
+  await api(
+    'POST',
+    '/me/courier-application',
+    { cityId: branch.cityId, vehicleType: 'MOTORCYCLE' },
+    reg.accessToken,
+  );
+  await api(
+    'POST',
+    `/admin/couriers/${reg.userId}/approve`,
+    { reason: 'Checked (e2e)' },
+    await adminToken(),
+  );
+  const login = await api<{ accessToken: string }>('POST', '/auth/login', {
+    identifier: phone,
+    password,
+    clientType: 'COURIER_APP',
+  });
+  const token = login.accessToken;
+  await api('PUT', '/courier/me/availability', { available: true }, token);
+  await api(
+    'POST',
+    '/courier/me/location',
+    { lat: CRATER.lat + 0.001, lng: CRATER.lng, recordedAt: new Date().toISOString() },
+    token,
+  );
+  return { userId: reg.userId, token };
+}
+
+/** Operations assigns the courier through the admin API (T-DELIVERY-008). */
+export async function adminAssign(deliveryId: string, courierId: string): Promise<void> {
+  await api(
+    'POST',
+    `/admin/deliveries/${deliveryId}/assign`,
+    { courierId, reason: 'Board e2e' },
+    await adminToken(),
+  );
+}
+
+/** PENDING → SEARCHING in the test database: this suite runs no worker, which does it for real. */
+export async function startSearch(orderId: string): Promise<string> {
+  return withDb(async (db) => {
+    const r = await db.query<{ id: string }>(
+      `UPDATE deliveries SET status = 'SEARCHING', version = version + 1,
+              searching_since = now(), updated_at = now()
+        WHERE order_id = $1 AND status = 'PENDING' RETURNING id`,
+      [orderId],
+    );
+    if (!r.rows[0]) throw new Error(`no pending delivery for ${orderId}`);
+    return r.rows[0].id;
+  });
+}
+
+/** One courier-app step on a delivery. */
+export async function courierStep(
+  token: string,
+  deliveryId: string,
+  action: 'arrived' | 'picked-up' | 'departed' | 'failed',
+  body: object = {},
+): Promise<void> {
+  await api('POST', `/courier/deliveries/${deliveryId}/${action}`, body, token, {
+    'Idempotency-Key': randomUUID(),
+  });
 }

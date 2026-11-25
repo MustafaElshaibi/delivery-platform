@@ -95,3 +95,14 @@ export const orderAction = createServerFn({ method: 'POST' })
       }
     }),
   );
+
+/** The goods of a failed delivery are back in the branch (D-009). Repeating it changes nothing. */
+export const confirmReturn = createServerFn({ method: 'POST' })
+  .validator(z.object({ orderId: z.uuid() }))
+  .handler(async ({ data }) =>
+    callApi((api) =>
+      api.POST('/api/v1/merchant/orders/{orderId}/confirm-return', {
+        params: { path: { orderId: data.orderId } },
+      }),
+    ),
+  );
