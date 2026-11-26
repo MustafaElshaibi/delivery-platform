@@ -200,3 +200,44 @@ jobs:
           for dir in packages/mobile-core apps/customer-mobile apps/courier-mobile; do
             (cd "$dir" && flutter test) || exit 1
           done
+
+  # Debug APKs for both apps on GitHub's Android SDK: proves the scaffolds, plugins and
+  # minSdk build (T-MOBILE-001). Not signed for release, not uploaded; iOS needs a macOS runner.
+  android:
+    name: Android debug build
+    runs-on: ubuntu-24.04
+    needs: mobile
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+
+      - name: Toolchain report
+        run: |
+          echo "ANDROID_HOME=${ANDROID_HOME:-unset}"
+          flutter doctor -v
+
+      - name: Resolve the Dart workspace (locked)
+        run: flutter pub get --enforce-lockfile
+
+      - name: Generate the Dart API client from openapi.json
+        working-directory: packages/api-client-dart
+        run: dart run swagger_parser
+
+      - name: Build debug APKs
+        run: |
+          for dir in apps/customer-mobile apps/courier-mobile; do
+            (cd "$dir" && flutter build apk --debug --dart-define=API_BASE_URL=http://10.0.2.2:3000) || exit 1
+            ls -l "$dir/build/app/outputs/flutter-apk/app-debug.apk"
+          done
