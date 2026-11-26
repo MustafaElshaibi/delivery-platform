@@ -145,3 +145,20 @@ Courier offline rule (plan §21.2 #10): before any state-changing action after a
 - **Digits:** Arabic-Indic and Persian digits are sent as ASCII. Phone and code fields stay left to right inside the RTL layout.
 - **Offline start:** a failed profile load shows a retry on splash; nothing retries automatically.
 - **Tests:** widget tests use `package:dp_mobile_core/testing.dart` (the scripted API) on the real Dio, session, router and screens.
+- **Verified on a real phone** (session 19, Android 14): registration, the development SMS code, phone confirmation, home, sign-out, sign-in and a wrong password, against the local API.
+
+**Running on a phone (Windows development machine):**
+
+1. Prerequisites:
+   - Android SDK Platform 36, NDK 28.2.13676358, and the SDK command-line tools with licenses accepted;
+   - `flutter config --android-sdk <path>` if the SDK is not in the default folder.
+2. Start the infrastructure, the API (`pnpm dev`) and the worker (`pnpm dev:worker`, which sends SMS codes).
+3. Enable USB debugging on the phone, then run `adb reverse tcp:3000 tcp:3000`, so the phone reaches the local API at `http://localhost:3000`.
+4. Build, install and launch:
+   - `flutter build apk --debug --target-platform android-arm64 --dart-define=API_BASE_URL=http://localhost:3000`
+   - `adb install -r build/app/outputs/flutter-apk/app-debug.apk`
+   - (or `flutter run`)
+5. **Development SMS codes** are not sent: the worker stores them in Redis under `dev:otp:<challengeId>` for 10 minutes.
+6. **If Gradle fails with "Unable to establish loopback connection":** this happens on Windows when the user folder has a space in its name. Set `JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=D:\gradle-tmp` (any short folder) for the build.
+7. **Plain HTTP:** debug builds allow it, through the debug manifest only, so the app can reach the local API. Release builds refuse a non-HTTPS `API_BASE_URL`.
+8. **Gradle:** the wrapper uses the `-bin` distribution pinned by SHA-256. On a slow connection, download the zip and place it in `~/.gradle/wrapper/dists/gradle-9.5.0-bin/<hash>/`.
