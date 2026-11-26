@@ -37,15 +37,23 @@ ProfileStatus profileStatusOf(AsyncValue<MeDto?> profile) {
   return me.phoneVerified ? ProfileStatus.ready : ProfileStatus.unverified;
 }
 
-/// The phone verification the server started at registration, so the verify screen does not
-/// ask for a second code (the server would refuse it as too soon).
-class PendingChallenge extends Notifier<String?> {
+/// The phone verification the server started (at registration or on "Send code"), so the verify
+/// screen does not ask for a second code (the server would refuse it as too soon).
+class PendingChallenge extends Notifier<PhoneChallenge?> {
   @override
-  String? build() => null;
+  PhoneChallenge? build() => null;
 
-  void set(String? challengeId) => state = challengeId;
+  void set(PhoneChallenge? challenge) => state = challenge;
 }
 
-final pendingChallengeProvider = NotifierProvider<PendingChallenge, String?>(
-  PendingChallenge.new,
-);
+final pendingChallengeProvider =
+    NotifierProvider<PendingChallenge, PhoneChallenge?>(PendingChallenge.new);
+
+/// The pending challenge only while its session is the signed-in one: after a sign-out or a
+/// session the server ended, the next account never inherits another account's code.
+final currentChallengeProvider = Provider<String?>((ref) {
+  final pending = ref.watch(pendingChallengeProvider);
+  final session = ref.watch(sessionStateProvider).value;
+  if (pending == null || session is! SignedIn) return null;
+  return session.sessionId == pending.sessionId ? pending.challengeId : null;
+});

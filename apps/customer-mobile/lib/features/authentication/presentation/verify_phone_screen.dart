@@ -57,10 +57,8 @@ class _VerifyPhoneScreenState extends ConsumerState<VerifyPhoneScreen> {
   Future<void> _sendCode() {
     final s = AppStrings.of(context);
     return _run(() async {
-      final challengeId = await ref
-          .read(authRepositoryProvider)
-          .sendPhoneCode();
-      ref.read(pendingChallengeProvider.notifier).set(challengeId);
+      final challenge = await ref.read(authRepositoryProvider).sendPhoneCode();
+      ref.read(pendingChallengeProvider.notifier).set(challenge);
       if (mounted) setState(() => _notice = s.codeSent);
     });
   }
@@ -80,7 +78,7 @@ class _VerifyPhoneScreenState extends ConsumerState<VerifyPhoneScreen> {
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
-    final challengeId = ref.watch(pendingChallengeProvider);
+    final challengeId = ref.watch(currentChallengeProvider);
     return FormPage(
       title: s.verifyTitle,
       actions: [

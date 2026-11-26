@@ -215,6 +215,49 @@ void main() {
     expect(find.text(ar.verifyTitle), findsOneWidget);
   });
 
+  testWidgets('a code sent to one account is never offered to the next', (
+    tester,
+  ) async {
+    final backend = FakeBackend(refreshDelay: Duration.zero);
+    backend.overrides
+      ..['/api/v1/auth/register'] = ((_) => reply(
+        201,
+        ok({
+          ...tokens(1),
+          'userId': me['id'],
+          'phoneVerificationId': challengeId,
+        }),
+      ))
+      // Account B: an existing account, also unverified, in another session.
+      ..['/api/v1/auth/login'] = ((_) => reply(
+        200,
+        ok({...tokens(1), 'sessionId': '0b7c8a52-4d5e-4f60-8a71-0000000000b2'}),
+      ))
+      ..['/api/v1/me'] = ((_) => reply(200, ok(profile(verified: false))));
+    await launch(tester, backend: backend);
+
+    await tapText(tester, ar.noAccount);
+    await tester.enterText(find.byKey(const Key('name')), 'Ahmed');
+    await tester.enterText(find.byKey(const Key('phone')), '771234567');
+    await tester.enterText(find.byKey(const Key('password')), 'secret-pass-1');
+    await tapText(tester, ar.register);
+    expect(find.byKey(const Key('code')), findsOneWidget);
+
+    // Wrong number: sign out from the verify screen, then sign in to account B.
+    await tapText(tester, ar.signOut);
+    await tester.enterText(find.byKey(const Key('phone')), '772222222');
+    await tester.enterText(find.byKey(const Key('password')), 'secret-pass-2');
+    await tapText(tester, ar.signIn);
+
+    expect(find.text(ar.verifyTitle), findsOneWidget);
+    expect(find.text(ar.verifyNoCodeYet), findsOneWidget);
+    expect(find.byKey(const Key('code')), findsNothing);
+    expect(
+      backend.requests.where((r) => r.path.contains(challengeId)),
+      isEmpty,
+    );
+  });
+
   testWidgets('an offline start offers a retry instead of looping', (
     tester,
   ) async {

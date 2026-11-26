@@ -40,7 +40,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       _error = null;
     });
     try {
-      final challengeId = await ref
+      final challenge = await ref
           .read(authRepositoryProvider)
           .register(
             name: _name.text,
@@ -48,7 +48,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             password: _password.text,
           );
       // The server already sent the SMS code; the router moves on to phone verification.
-      pending.set(challengeId);
+      pending.set(challenge);
     } catch (error) {
       if (mounted) setState(() => _error = failureMessage(error, s));
     } finally {

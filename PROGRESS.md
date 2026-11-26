@@ -49,7 +49,7 @@ Counts are computed from [`TASKS.md`](TASKS.md): 159 tasks in total; 82 done, 2 
 | OpenAPI lint plus typed TypeScript client (`@dp/api-client`) | `pnpm openapi:lint` valid; client builds and contract check compiles |
 | Dart client and mobile session layer: generated client analyses clean; one refresh for concurrent 401s, stored before retries; refused refresh ends the session without retry; no refresh for public routes; request IDs; typed failures; per-app secure storage | `pnpm mobile:analyze` (4 packages clean), `pnpm mobile:test`: mobile-core 28 (session_test 23, contract_test 5; the single-flight tests fail when the guard is removed), app shells 1 + 1 |
 
-**Tests (2026-11-26, end of session 18):** API unit 132/132, e2e 13/13, integration 152/152; admin-web unit 12/12 and Playwright 4/4; merchant-web unit 18/18 and Playwright 4/4, all against real PostgreSQL/PostGIS and Redis (integration and Playwright from session 17; session 18 changed only an OpenAPI decorator and reran API unit and e2e, typecheck and OpenAPI lint). Mobile (session 19): mobile-core 28/28, customer app 18/18, courier app 1/1.
+**Tests (2026-11-26, end of session 18):** API unit 132/132, e2e 13/13, integration 152/152; admin-web unit 12/12 and Playwright 4/4; merchant-web unit 18/18 and Playwright 4/4, all against real PostgreSQL/PostGIS and Redis (integration and Playwright from session 17; session 18 changed only an OpenAPI decorator and reran API unit and e2e, typecheck and OpenAPI lint). Mobile (session 19): mobile-core 28/28, customer app 19/19, courier app 1/1.
 
 ## Issues found this session
 

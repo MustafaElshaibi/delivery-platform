@@ -1,5 +1,6 @@
 import 'package:dp_api_client/dp_api_client.dart';
 import 'package:dp_mobile_core/dp_mobile_core.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../../core/l10n/digits.dart';
 
@@ -20,7 +21,7 @@ class AuthRepository {
 
   /// Creates the account and adopts its CUSTOMER_APP session. Returns the phone verification
   /// the server already sent a code for.
-  Future<String> register({
+  Future<PhoneChallenge> register({
     required String name,
     required String phone,
     required String password,
@@ -41,12 +42,22 @@ class AuthRepository {
       accessTokenExpiresIn: data.accessTokenExpiresIn,
       refreshToken: data.refreshToken,
     );
-    return data.phoneVerificationId;
+    return PhoneChallenge(
+      sessionId: data.sessionId,
+      challengeId: data.phoneVerificationId,
+    );
   }
 
   /// Sends a new code to the account's phone; returns the challenge to confirm.
-  Future<String> sendPhoneCode() async =>
-      (await callApi(() => _mobile.api.me.meVerifyPhone())).data.challengeId;
+  Future<PhoneChallenge> sendPhoneCode() async {
+    final session = _mobile.session.state;
+    if (session is! SignedIn) throw const SessionEnded();
+    final response = await callApi(() => _mobile.api.me.meVerifyPhone());
+    return PhoneChallenge(
+      sessionId: session.sessionId,
+      challengeId: response.data.challengeId,
+    );
+  }
 
   Future<void> confirmPhone({
     required String challengeId,
@@ -81,4 +92,13 @@ class AuthRepository {
   );
 
   Future<void> signOut() => _mobile.session.signOut();
+}
+
+/// A phone verification the server started for one session.
+@immutable
+class PhoneChallenge {
+  const PhoneChallenge({required this.sessionId, required this.challengeId});
+
+  final String sessionId;
+  final String challengeId;
 }
