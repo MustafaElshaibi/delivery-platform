@@ -28,6 +28,26 @@ async function api<T>(
   return json.data;
 }
 
+/** D-004 hierarchy: Yemen is seeded INACTIVE; activate it once and create a region for this run. */
+async function yemenRegion(token: string): Promise<string> {
+  const countries = await api<{ code: string; status: string }[]>(
+    'GET',
+    '/admin/geo/countries',
+    undefined,
+    token,
+  );
+  if (countries.find((c) => c.code === 'YE')?.status !== 'ACTIVE') {
+    await api('PATCH', '/admin/geo/countries/YE', { status: 'ACTIVE' }, token);
+  }
+  const region = await api<{ id: string }>(
+    'POST',
+    '/admin/geo/countries/YE/regions',
+    { code: `r-${randomInt(0, 1e9)}`, nameEn: 'Aden', nameAr: 'عدن', status: 'ACTIVE' },
+    token,
+  );
+  return region.id;
+}
+
 export interface SeededMerchant {
   merchantName: string;
   storeName: string;
@@ -76,7 +96,13 @@ export async function seedMerchant(): Promise<SeededMerchant> {
   const market = await api<{ id: string }>(
     'POST',
     '/admin/geo/markets',
-    { code, name: 'Aden (merchant e2e)', currencyCode: 'YER', cashRoundingMinor: '100' },
+    {
+      code,
+      name: 'Aden (merchant e2e)',
+      currencyCode: 'YER',
+      countryCode: 'YE',
+      cashRoundingMinor: '100',
+    },
     token,
   );
   await api('PATCH', `/admin/geo/markets/${market.id}`, { status: 'ACTIVE' }, token);
@@ -89,6 +115,7 @@ export async function seedMerchant(): Promise<SeededMerchant> {
       nameEn: 'Aden',
       timezone: 'Asia/Aden',
       marketId: market.id,
+      regionId: await yemenRegion(token),
       status: 'ACTIVE',
     },
     token,
@@ -187,7 +214,13 @@ export async function seedOrderingBranch(ownerPassword: string): Promise<Orderin
   const market = await api<{ id: string }>(
     'POST',
     '/admin/geo/markets',
-    { code, name: 'Aden (orders e2e)', currencyCode: 'YER', cashRoundingMinor: '100' },
+    {
+      code,
+      name: 'Aden (orders e2e)',
+      currencyCode: 'YER',
+      countryCode: 'YE',
+      cashRoundingMinor: '100',
+    },
     token,
   );
   await api('PATCH', `/admin/geo/markets/${market.id}`, { status: 'ACTIVE' }, token);
@@ -211,6 +244,7 @@ export async function seedOrderingBranch(ownerPassword: string): Promise<Orderin
       nameEn: 'Aden',
       timezone: 'Asia/Aden',
       marketId: market.id,
+      regionId: await yemenRegion(token),
       status: 'ACTIVE',
     },
     token,

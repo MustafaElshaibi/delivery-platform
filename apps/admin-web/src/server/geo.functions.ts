@@ -54,6 +54,7 @@ export const createCity = createServerFn({ method: 'POST' })
       nameEn: z.string().trim().min(1).max(100),
       timezone: z.string().trim().min(1).max(64),
       marketId: z.uuid(),
+      regionId: z.uuid(),
     }),
   )
   .handler(async ({ data }): Promise<Result<{ cityId: string }>> =>
@@ -180,6 +181,10 @@ export const createMarket = createServerFn({ method: 'POST' })
         .string()
         .trim()
         .regex(/^[A-Za-z]{3}$/),
+      countryCode: z
+        .string()
+        .trim()
+        .regex(/^[A-Za-z]{2}$/),
       cashRoundingMinor: z
         .string()
         .trim()
@@ -208,6 +213,99 @@ export const setMarketStatus = createServerFn({ method: 'POST' })
       withApi(async (api) => {
         const res = await api.PATCH('/api/v1/admin/geo/markets/{marketId}', {
           params: { path: { marketId: data.marketId } },
+          body: { status: data.status },
+        });
+        if (!res.data) {
+          handleUnauthorized(res.response.status);
+          return { ok: false, error: failureFrom(res.error) };
+        }
+        return { ok: true };
+      }),
+    ),
+  );
+
+/** Countries (ISO reference data) and their regions (D-004 hierarchy). */
+export const listCountries = createServerFn({ method: 'GET' }).handler(async () =>
+  authenticated(() =>
+    withApi(async (api) => {
+      const res = await api.GET('/api/v1/admin/geo/countries');
+      if (!res.data) {
+        handleUnauthorized(res.response.status);
+        return { ok: false as const, error: failureFrom(res.error) };
+      }
+      return { ok: true as const, countries: res.data.data };
+    }),
+  ),
+);
+
+export const setCountryStatus = createServerFn({ method: 'POST' })
+  .validator(z.object({ code: z.string().regex(/^[A-Z]{2}$/), status }))
+  .handler(async ({ data }): Promise<Result<object>> =>
+    authenticated(() =>
+      withApi(async (api) => {
+        const res = await api.PATCH('/api/v1/admin/geo/countries/{code}', {
+          params: { path: { code: data.code } },
+          body: { status: data.status },
+        });
+        if (!res.data) {
+          handleUnauthorized(res.response.status);
+          return { ok: false, error: failureFrom(res.error) };
+        }
+        return { ok: true };
+      }),
+    ),
+  );
+
+export const listRegions = createServerFn({ method: 'GET' })
+  .validator(z.object({ code: z.string().regex(/^[A-Z]{2}$/) }))
+  .handler(async ({ data }) =>
+    authenticated(() =>
+      withApi(async (api) => {
+        const res = await api.GET('/api/v1/admin/geo/countries/{code}/regions', {
+          params: { path: { code: data.code } },
+        });
+        if (!res.data) {
+          handleUnauthorized(res.response.status);
+          return { ok: false as const, error: failureFrom(res.error) };
+        }
+        return { ok: true as const, regions: res.data.data };
+      }),
+    ),
+  );
+
+export const createRegion = createServerFn({ method: 'POST' })
+  .validator(
+    z.object({
+      countryCode: z.string().regex(/^[A-Z]{2}$/),
+      code: z.string().trim().min(2).max(50),
+      nameEn: z.string().trim().min(1).max(100),
+      nameAr: z.string().trim().min(1).max(100),
+    }),
+  )
+  .handler(async ({ data }): Promise<Result<object>> =>
+    authenticated(() =>
+      withApi(async (api) => {
+        // New regions start inactive, like every other level.
+        const res = await api.POST('/api/v1/admin/geo/countries/{code}/regions', {
+          params: { path: { code: data.countryCode } },
+          body: { code: data.code, nameEn: data.nameEn, nameAr: data.nameAr, status: 'INACTIVE' },
+        });
+        if (!res.data) {
+          handleUnauthorized(res.response.status);
+          return { ok: false, error: failureFrom(res.error) };
+        }
+        return { ok: true };
+      }),
+    ),
+  );
+
+export const setRegionStatus = createServerFn({ method: 'POST' })
+  .validator(z.object({ regionId: z.uuid(), status }))
+  .handler(async ({ data }): Promise<Result<object>> =>
+    authenticated(() =>
+      withApi(async (api) => {
+        const res = await api.PATCH('/api/v1/admin/geo/regions/{regionId}', {
+          params: { path: { regionId: data.regionId } },
           body: { status: data.status },
         });
         if (!res.data) {

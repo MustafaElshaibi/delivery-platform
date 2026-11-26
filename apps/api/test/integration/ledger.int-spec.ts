@@ -41,6 +41,8 @@ describe('Ledger (real PostgreSQL, runtime role)', () => {
           code: `ledger-${key.toLowerCase().replace('_', '-')}-${run}`,
           name: `Ledger test ${key}`,
           currencyCode,
+          // Markets need a country (D-004 hierarchy); seeded reference data, inactive is fine.
+          countryCode: 'YE',
           cashRoundingMinor: 100n,
         },
       });

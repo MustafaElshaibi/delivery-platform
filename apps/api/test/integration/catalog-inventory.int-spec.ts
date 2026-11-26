@@ -8,6 +8,7 @@ import { PasswordHasher } from '../../src/modules/identity/infrastructure/passwo
 import { PrismaService } from '../../src/platform/database/prisma.service.js';
 import { RedisService } from '../../src/platform/redis/redis.service.js';
 import { createTestApp } from '../helpers/create-test-app.js';
+import { newRegion } from '../helpers/hierarchy.js';
 
 const PASSWORD = 'merchant long passphrase';
 const rand = () => randomInt(0, 1e9);
@@ -142,6 +143,7 @@ describe('Catalog and inventory (real API + PostgreSQL)', () => {
           code: `ci-${rand()}`,
           name: 'Catalog test',
           currencyCode: 'YER',
+          countryCode: 'YE',
           cashRoundingMinor: '100',
         })
         .expect(201)
@@ -156,6 +158,7 @@ describe('Catalog and inventory (real API + PostgreSQL)', () => {
           nameEn: 'Aden',
           timezone: 'Asia/Aden',
           marketId,
+          regionId: await newRegion(http, ops),
         })
         .expect(201)
     ).body.data.id as string;

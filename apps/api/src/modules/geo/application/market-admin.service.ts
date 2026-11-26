@@ -18,6 +18,8 @@ export interface MarketView {
   name: string;
   currencyCode: string;
   currencyExponent: number;
+  /** Country of the settlement regime (D-004); null only for markets created before countries. */
+  countryCode: string | null;
   /** Decimal string of minor units (API money convention). */
   cashRoundingMinor: string;
   status: GeoStatusValue;
@@ -29,11 +31,13 @@ export interface CreateMarketInput {
   code: string;
   name: string;
   currencyCode: string;
+  countryCode: string;
   cashRoundingMinor: string;
   status?: GeoStatusValue;
 }
+/** The country can be set once, for markets created before countries existed. */
 export type UpdateMarketInput = Partial<
-  Pick<CreateMarketInput, 'name' | 'cashRoundingMinor' | 'status'>
+  Pick<CreateMarketInput, 'name' | 'cashRoundingMinor' | 'status' | 'countryCode'>
 >;
 
 const MAX_CASH_ROUNDING_MINOR = 1_000_000n;
@@ -54,6 +58,7 @@ type MarketRow = {
   code: string;
   name: string;
   currencyCode: string;
+  countryCode: string | null;
   cashRoundingMinor: bigint;
   status: GeoStatusValue;
   createdAt: Date;
@@ -67,6 +72,7 @@ const toView = (m: MarketRow): MarketView => ({
   name: m.name,
   currencyCode: m.currencyCode,
   currencyExponent: m.currency.exponent,
+  countryCode: m.countryCode,
   cashRoundingMinor: m.cashRoundingMinor.toString(),
   status: m.status,
   createdAt: m.createdAt,
@@ -79,6 +85,19 @@ export class MarketAdminService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditLogService,
   ) {}
+
+  private async knownCountry(value: string): Promise<string> {
+    const code = value.trim().toUpperCase();
+    const country = /^[A-Z]{2}$/.test(code)
+      ? await this.prisma.country.findUnique({ where: { code } })
+      : null;
+    if (!country) {
+      throw new DomainError('NOT_FOUND', 'COUNTRY_NOT_FOUND', 'This country does not exist.', [
+        { field: 'countryCode', issue: 'ISO 3166-1 code of a configured country' },
+      ]);
+    }
+    return code;
+  }
 
   async list(): Promise<MarketView[]> {
     const rows = await this.prisma.market.findMany({
@@ -106,13 +125,21 @@ export class MarketAdminService {
         [{ field: 'currencyCode', issue: 'unknown ISO 4217 code' }],
       );
     }
+    const countryCode = await this.knownCountry(input.countryCode);
+    if ((input.status ?? 'INACTIVE') === 'ACTIVE') {
+      throw new DomainError(
+        'CONFLICT',
+        'MARKET_NOT_READY',
+        'Create the market inactive, configure it, then activate it.',
+      );
+    }
     const taken = () =>
       new DomainError('CONFLICT', 'MARKET_CODE_TAKEN', 'A market with this code already exists.');
     if (await this.prisma.market.findUnique({ where: { code } })) throw taken();
     const row = await this.prisma
       .$transaction(async (tx) => {
         const market = await tx.market.create({
-          data: { code, name, currencyCode, cashRoundingMinor, status: input.status ?? 'INACTIVE' },
+          data: { code, name, currencyCode, countryCode, cashRoundingMinor, status: 'INACTIVE' },
           include: { currency: { select: { exponent: true } } },
         });
         await this.audit.record(
@@ -123,7 +150,12 @@ export class MarketAdminService {
             resourceType: 'market',
             resourceId: market.id,
             requestId: ctx.requestId ?? null,
-            metadata: { code, currencyCode, cashRoundingMinor: cashRoundingMinor.toString() },
+            metadata: {
+              code,
+              currencyCode,
+              countryCode,
+              cashRoundingMinor: cashRoundingMinor.toString(),
+            },
           },
           tx,
         );
@@ -142,7 +174,14 @@ export class MarketAdminService {
     input: UpdateMarketInput,
     ctx: RequestContext,
   ): Promise<MarketView> {
-    const data: { name?: string; cashRoundingMinor?: bigint; status?: GeoStatusValue } = {};
+    const data: {
+      name?: string;
+      cashRoundingMinor?: bigint;
+      status?: GeoStatusValue;
+      countryCode?: string;
+    } = {};
+    if (input.countryCode !== undefined)
+      data.countryCode = await this.knownCountry(input.countryCode);
     if (input.name !== undefined) data.name = cleanName(input.name, 'name');
     if (input.cashRoundingMinor !== undefined)
       data.cashRoundingMinor = parseRounding(input.cashRoundingMinor);
@@ -155,6 +194,26 @@ export class MarketAdminService {
     const row = await this.prisma.$transaction(async (tx) => {
       const existing = await tx.market.findUnique({ where: { id: marketId } });
       if (!existing) throw new DomainError('NOT_FOUND', 'MARKET_NOT_FOUND', 'Market not found.');
+      if (data.countryCode && existing.countryCode && data.countryCode !== existing.countryCode) {
+        throw new DomainError('CONFLICT', 'COUNTRY_FIXED', 'A market cannot change its country.');
+      }
+      const country = data.countryCode ?? existing.countryCode;
+      if (!country) {
+        // Rows created before countries: every edit must set the country (NOT VALID CHECK).
+        throw new DomainError('INVALID_INPUT', 'COUNTRY_REQUIRED', 'Choose the market’s country.', [
+          { field: 'countryCode', issue: 'required' },
+        ]);
+      }
+      if (data.status === 'ACTIVE') {
+        const c = await tx.country.findUniqueOrThrow({ where: { code: country } });
+        if (c.status !== 'ACTIVE') {
+          throw new DomainError(
+            'CONFLICT',
+            'PARENT_INACTIVE',
+            'Activate the country first: nothing becomes active below an inactive level.',
+          );
+        }
+      }
       const market = await tx.market.update({
         where: { id: marketId },
         data,

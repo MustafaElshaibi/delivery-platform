@@ -400,6 +400,44 @@ enum GeoStatus {
   INACTIVE
 }
 
+/// Owner: geo. ISO 3166-1 country (D-004 hierarchy): reference data, seeded INACTIVE. The dial
+/// code and default language are stored for clients and admin screens; phone parsing still uses
+/// DEFAULT_PHONE_REGION until per-country identity rules exist.
+model Country {
+  code            String    @id @db.Char(2)
+  nameEn          String    @map("name_en")
+  nameAr          String    @map("name_ar")
+  /// International dialling code without "+", e.g. 967.
+  dialCode        String    @map("dial_code")
+  /// ISO 639-1 default language, e.g. ar.
+  defaultLanguage String    @map("default_language") @db.Char(2)
+  status          GeoStatus @default(INACTIVE)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  regions         Region[]
+  markets         Market[]
+
+  @@map("countries")
+}
+
+/// Owner: geo. Administrative region (governorate) of a country. Cities belong to one region.
+model Region {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  countryCode String    @map("country_code") @db.Char(2)
+  country     Country   @relation(fields: [countryCode], references: [code], onDelete: Restrict)
+  /// Slug unique within the country, e.g. `aden`.
+  code        String
+  nameEn      String    @map("name_en")
+  nameAr      String    @map("name_ar")
+  status      GeoStatus @default(INACTIVE)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  cities      City[]
+
+  @@unique([countryCode, code])
+  @@map("regions")
+}
+
 /// Owner: geo. A city the platform operates in. Launch city and currency regime: D-004 (data only).
 model City {
   id              String           @id @default(uuid(7)) @db.Uuid
@@ -413,6 +451,10 @@ model City {
   /// Settlement market (D-004). Required for new and updated rows (NOT VALID CHECK).
   marketId        String?          @map("market_id") @db.Uuid
   market          Market?          @relation(fields: [marketId], references: [id], onDelete: Restrict)
+  /// Administrative region (D-004 hierarchy). Required for new and updated rows (NOT VALID CHECK);
+  /// its country must be the market's country (trigger).
+  regionId        String?          @map("region_id") @db.Uuid
+  region          Region?          @relation(fields: [regionId], references: [id], onDelete: Restrict)
   createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
   serviceAreas    ServiceArea[]
@@ -421,6 +463,7 @@ model City {
   policyRevisions PolicyRevision[]
 
   @@index([marketId])
+  @@index([regionId])
   @@map("cities")
 }
 
@@ -443,6 +486,10 @@ model Market {
   name               String
   currencyCode       String                @map("currency_code") @db.Char(3)
   currency           Currency              @relation(fields: [currencyCode], references: [code], onDelete: Restrict)
+  /// Country of the settlement regime (D-004). Required for new and updated rows (NOT VALID
+  /// CHECK); set once, then fixed.
+  countryCode        String?               @map("country_code") @db.Char(2)
+  country            Country?              @relation(fields: [countryCode], references: [code], onDelete: Restrict)
   /// Cash payable rounding increment in minor units (D-003a; e.g. 100 = whole rials).
   cashRoundingMinor  BigInt                @map("cash_rounding_minor")
   status             GeoStatus             @default(INACTIVE)

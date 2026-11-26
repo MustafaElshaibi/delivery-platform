@@ -27,6 +27,8 @@ export interface CityView {
   status: GeoStatusValue;
   /** Settlement market (D-004). Null only for cities created before markets existed. */
   marketId: string | null;
+  /** Administrative region (D-004 hierarchy). Null only for cities created before regions. */
+  regionId: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -61,9 +63,14 @@ export interface CreateCityInput {
   nameEn: string;
   timezone: string;
   marketId: string;
+  /** Region in the market's country. */
+  regionId: string;
   status?: GeoStatusValue;
 }
-/** A city's market is fixed once created (orders and settlements depend on it). */
+/**
+ * A city's market is fixed once created (orders and settlements depend on it). Its region can be
+ * set once, for cities created before regions existed.
+ */
 export type UpdateCityInput = Partial<Omit<CreateCityInput, 'code' | 'marketId'>>;
 
 export interface CreateAreaInput {
@@ -133,15 +140,17 @@ export class GeoAdminService {
       nameEn: cleanName(input.nameEn, 'nameEn'),
       timezone: validateTimezone(input.timezone),
       marketId: input.marketId,
+      regionId: input.regionId,
       status: input.status ?? 'INACTIVE',
     };
     try {
       return await this.prisma.$transaction(async (tx) => {
         const market = await tx.market.findUnique({
           where: { id: data.marketId },
-          select: { id: true },
+          select: { id: true, countryCode: true },
         });
         if (!market) throw new DomainError('NOT_FOUND', 'MARKET_NOT_FOUND', 'Market not found.');
+        await assertRegionFits(tx, data.regionId, market.countryCode, data.status);
         await assertKnownTimezone(tx, data.timezone);
         const city = await tx.city.create({ data });
         await this.record(tx, actor, ctx, 'geo.city_created', 'city', city.id, {
@@ -174,11 +183,31 @@ export class GeoAdminService {
     if (input.nameEn !== undefined) data.nameEn = cleanName(input.nameEn, 'nameEn');
     if (input.timezone !== undefined) data.timezone = validateTimezone(input.timezone);
     if (input.status !== undefined) data.status = input.status;
+    if (input.regionId !== undefined) data.regionId = input.regionId;
     if (Object.keys(data).length === 0) throw nothingToUpdate();
 
     return this.prisma.$transaction(async (tx) => {
-      const existing = await tx.city.findUnique({ where: { id: cityId } });
+      const existing = await tx.city.findUnique({
+        where: { id: cityId },
+        include: { market: { select: { countryCode: true } } },
+      });
       if (!existing) throw cityNotFound();
+      if (data.regionId !== undefined && existing.regionId && data.regionId !== existing.regionId) {
+        throw new DomainError('CONFLICT', 'REGION_FIXED', 'A city cannot move to another region.');
+      }
+      const regionId = data.regionId ?? existing.regionId;
+      if (!regionId) {
+        // Rows created before regions: every edit must set the region (NOT VALID CHECK).
+        throw new DomainError('INVALID_INPUT', 'REGION_REQUIRED', 'Choose the city’s region.', [
+          { field: 'regionId', issue: 'required' },
+        ]);
+      }
+      await assertRegionFits(
+        tx,
+        regionId,
+        existing.market?.countryCode ?? null,
+        data.status ?? existing.status,
+      );
       if (data.timezone !== undefined) await assertKnownTimezone(tx, data.timezone);
       const city = await tx.city.update({ where: { id: cityId }, data });
       await this.record(tx, actor, ctx, 'geo.city_updated', 'city', cityId, {
@@ -351,6 +380,43 @@ export class GeoAdminService {
         metadata,
       },
       tx,
+    );
+  }
+}
+
+/**
+ * The region exists, is in the market's country, and is active when the city is to be active
+ * (the database trigger checks the country too).
+ */
+async function assertRegionFits(
+  tx: TransactionClient,
+  regionId: string,
+  marketCountry: string | null,
+  cityStatus: GeoStatusValue,
+): Promise<void> {
+  const region = await tx.region.findUnique({ where: { id: regionId } });
+  if (!region)
+    throw new DomainError('NOT_FOUND', 'REGION_NOT_FOUND', 'This region does not exist.');
+  if (!marketCountry) {
+    throw new DomainError(
+      'CONFLICT',
+      'MARKET_COUNTRY_REQUIRED',
+      'Set the market’s country before adding cities to it.',
+    );
+  }
+  if (region.countryCode !== marketCountry) {
+    throw new DomainError(
+      'INVALID_INPUT',
+      'REGION_NOT_IN_MARKET_COUNTRY',
+      'The region is not in the market’s country.',
+      [{ field: 'regionId', issue: `region in ${region.countryCode}, market in ${marketCountry}` }],
+    );
+  }
+  if (cityStatus === 'ACTIVE' && region.status !== 'ACTIVE') {
+    throw new DomainError(
+      'CONFLICT',
+      'PARENT_INACTIVE',
+      'Activate the region first: nothing becomes active below an inactive level.',
     );
   }
 }

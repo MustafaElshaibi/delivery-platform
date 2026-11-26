@@ -1,3 +1,4 @@
+import { newRegion } from './hierarchy.js';
 import type { INestApplication } from '@nestjs/common';
 import { randomInt } from 'node:crypto';
 import * as OTPAuth from 'otpauth';
@@ -56,9 +57,10 @@ export function marketplace(app: INestApplication) {
     const market = await http()
       .post('/api/v1/admin/geo/markets')
       .set(ops)
-      .send({ code, name: code, currencyCode: 'YER', cashRoundingMinor: '100' })
+      .send({ code, name: code, currencyCode: 'YER', countryCode: 'YE', cashRoundingMinor: '100' })
       .expect(201);
     const marketId = market.body.data.id as string;
+    const regionId = await newRegion(http, ops);
     await http()
       .patch(`/api/v1/admin/geo/markets/${marketId}`)
       .set(ops)
@@ -73,6 +75,7 @@ export function marketplace(app: INestApplication) {
         nameEn: 'Aden',
         timezone: 'Asia/Aden',
         marketId,
+        regionId,
         status: 'ACTIVE',
       })
       .expect(201);

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { GeoAdminService } from './application/geo-admin.service.js';
+import { HierarchyAdminService } from './application/hierarchy-admin.service.js';
 import { MarketAdminService } from './application/market-admin.service.js';
 import { CityQueries, MarketQueries, ServiceAreaQueries } from './geo.public.js';
 import { AdminGeoController } from './presentation/admin-geo.controller.js';
@@ -11,7 +12,14 @@ import { PublicCoverageController } from './presentation/public-coverage.control
  */
 @Module({
   controllers: [AdminGeoController, PublicCoverageController],
-  providers: [GeoAdminService, MarketAdminService, ServiceAreaQueries, MarketQueries, CityQueries],
+  providers: [
+    GeoAdminService,
+    MarketAdminService,
+    HierarchyAdminService,
+    ServiceAreaQueries,
+    MarketQueries,
+    CityQueries,
+  ],
   exports: [ServiceAreaQueries, MarketQueries, CityQueries],
 })
 export class GeoModule {}

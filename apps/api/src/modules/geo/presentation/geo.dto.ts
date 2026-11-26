@@ -46,6 +46,10 @@ export class CreateCityDto {
   @IsUUID()
   marketId!: string;
 
+  @ApiProperty({ format: 'uuid', description: 'Region in the market’s country (D-004 hierarchy)' })
+  @IsUUID()
+  regionId!: string;
+
   @ApiPropertyOptional({ enum: GEO_STATUSES, default: 'INACTIVE' })
   @IsOptional()
   @IsIn(GEO_STATUSES)
@@ -71,6 +75,14 @@ export class UpdateCityDto {
   @Length(1, 64)
   timezone?: string;
 
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Set once for cities created before regions; required by any edit of such a city',
+  })
+  @IsOptional()
+  @IsUUID()
+  regionId?: string;
+
   @ApiPropertyOptional({ enum: GEO_STATUSES })
   @IsOptional()
   @IsIn(GEO_STATUSES)
@@ -85,6 +97,7 @@ export class CityDto {
   @ApiProperty() timezone!: string;
   @ApiProperty({ enum: GEO_STATUSES }) status!: GeoStatusValue;
   @ApiProperty({ type: String, format: 'uuid', nullable: true }) marketId!: string | null;
+  @ApiProperty({ type: String, format: 'uuid', nullable: true }) regionId!: string | null;
   @ApiProperty() createdAt!: Date;
   @ApiProperty() updatedAt!: Date;
 }
@@ -103,6 +116,10 @@ export class CreateMarketDto {
   @ApiProperty({ example: 'YER', description: 'ISO 4217 code' })
   @Matches(/^[A-Za-z]{3}$/)
   currencyCode!: string;
+
+  @ApiProperty({ example: 'YE', description: 'ISO 3166-1 country of the settlement regime' })
+  @Matches(/^[A-Za-z]{2}$/)
+  countryCode!: string;
 
   @ApiProperty({ example: '100', description: 'Cash rounding increment in minor units (D-003a)' })
   @Matches(/^[0-9]{1,7}$/)
@@ -126,6 +143,15 @@ export class UpdateMarketDto {
   @Matches(/^[0-9]{1,7}$/)
   cashRoundingMinor?: string;
 
+  @ApiPropertyOptional({
+    example: 'YE',
+    description:
+      'Set once for markets created before countries; required by any edit of such a market',
+  })
+  @IsOptional()
+  @Matches(/^[A-Za-z]{2}$/)
+  countryCode?: string;
+
   @ApiPropertyOptional({ enum: GEO_STATUSES })
   @IsOptional()
   @IsIn(GEO_STATUSES)
@@ -138,6 +164,7 @@ export class MarketDto {
   @ApiProperty() name!: string;
   @ApiProperty() currencyCode!: string;
   @ApiProperty() currencyExponent!: number;
+  @ApiProperty({ type: String, nullable: true, example: 'YE' }) countryCode!: string | null;
   @ApiProperty({ description: 'Minor units, decimal string' }) cashRoundingMinor!: string;
   @ApiProperty({ enum: GEO_STATUSES }) status!: GeoStatusValue;
   @ApiProperty() createdAt!: Date;
@@ -205,4 +232,73 @@ export class ServiceAreaDto {
   crossMarketOverlaps!: AreaOverlapDto[];
   @ApiProperty() createdAt!: Date;
   @ApiProperty() updatedAt!: Date;
+}
+
+export class CountryDto {
+  @ApiProperty({ example: 'YE' }) code!: string;
+  @ApiProperty() nameEn!: string;
+  @ApiProperty() nameAr!: string;
+  @ApiProperty({ example: '967', description: 'International dialling code (stored data)' })
+  dialCode!: string;
+  @ApiProperty({ example: 'ar' }) defaultLanguage!: string;
+  @ApiProperty({ enum: GEO_STATUSES }) status!: GeoStatusValue;
+  @ApiProperty() regionCount!: number;
+  @ApiProperty() createdAt!: Date;
+  @ApiProperty() updatedAt!: Date;
+}
+
+export class CreateCountryDto {
+  @ApiProperty({ example: 'YE', description: 'ISO 3166-1 alpha-2' })
+  @Matches(/^[A-Za-z]{2}$/)
+  code!: string;
+  @ApiProperty() @IsString() @Length(1, 100) nameEn!: string;
+  @ApiProperty() @IsString() @Length(1, 100) nameAr!: string;
+  @ApiProperty({ example: '967' }) @Matches(/^\+?[1-9][0-9]{0,3}$/) dialCode!: string;
+  @ApiProperty({ example: 'ar', description: 'ISO 639-1' })
+  @Matches(/^[A-Za-z]{2}$/)
+  defaultLanguage!: string;
+}
+
+export class UpdateCountryDto {
+  @ApiPropertyOptional() @IsOptional() @IsString() @Length(1, 100) nameEn?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @Length(1, 100) nameAr?: string;
+  @ApiPropertyOptional() @IsOptional() @Matches(/^\+?[1-9][0-9]{0,3}$/) dialCode?: string;
+  @ApiPropertyOptional() @IsOptional() @Matches(/^[A-Za-z]{2}$/) defaultLanguage?: string;
+  @ApiPropertyOptional({ enum: GEO_STATUSES })
+  @IsOptional()
+  @IsIn(GEO_STATUSES)
+  status?: GeoStatusValue;
+}
+
+export class RegionDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() countryCode!: string;
+  @ApiProperty({ example: 'aden' }) code!: string;
+  @ApiProperty() nameEn!: string;
+  @ApiProperty() nameAr!: string;
+  @ApiProperty({ enum: GEO_STATUSES }) status!: GeoStatusValue;
+  @ApiProperty() createdAt!: Date;
+  @ApiProperty() updatedAt!: Date;
+}
+
+export class CreateRegionDto {
+  @ApiProperty({ example: 'aden', description: 'Slug unique within the country' })
+  @IsString()
+  @Length(2, 50)
+  code!: string;
+  @ApiProperty({ example: 'Aden' }) @IsString() @Length(1, 100) nameEn!: string;
+  @ApiProperty({ example: 'عدن' }) @IsString() @Length(1, 100) nameAr!: string;
+  @ApiPropertyOptional({ enum: GEO_STATUSES, default: 'INACTIVE' })
+  @IsOptional()
+  @IsIn(GEO_STATUSES)
+  status?: GeoStatusValue;
+}
+
+export class UpdateRegionDto {
+  @ApiPropertyOptional() @IsOptional() @IsString() @Length(1, 100) nameEn?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @Length(1, 100) nameAr?: string;
+  @ApiPropertyOptional({ enum: GEO_STATUSES })
+  @IsOptional()
+  @IsIn(GEO_STATUSES)
+  status?: GeoStatusValue;
 }

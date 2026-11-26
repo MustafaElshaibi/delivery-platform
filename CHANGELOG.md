@@ -4,6 +4,16 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-11-26, session 17) — country and region hierarchy (D-004)
+
+- `/admin/geo/countries` (ISO reference data, seeded inactive: YE, SA, AE, OM, QA, KW, BH) and `/admin/geo/countries/:code/regions`, `/admin/geo/regions/:id`; admin Geography page manages them.
+- Currencies AED, OMR (3 decimals), QAR, KWD (3), BHD (3).
+
+### Changed (2026-11-26, session 17)
+
+- **Breaking (admin API):** creating a market requires `countryCode` and always creates it inactive; creating a city requires `regionId` in the market's country. Older markets and cities must be given a country or region by their next edit.
+- Activation is top-down: a region needs an active country, a city an active region, a market an active country.
+
 ### Changed (2026-11-26, session 16) — market isolation (DC-003)
 
 - **Breaking (no client yet):** `GET /stores` lists the branches of one market only and returns **409 `MARKET_AMBIGUOUS`** where markets overlap unless `?marketId` is given. Branches of inactive markets and branches that cannot deliver (merchant-courier modes) are no longer listed.

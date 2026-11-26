@@ -6,6 +6,7 @@ import { PasswordHasher } from '../../src/modules/identity/infrastructure/passwo
 import { PrismaService } from '../../src/platform/database/prisma.service.js';
 import { RedisService } from '../../src/platform/redis/redis.service.js';
 import { createTestApp } from '../helpers/create-test-app.js';
+import { newRegion } from '../helpers/hierarchy.js';
 
 const PASSWORD = 'merchant long passphrase';
 const rand = () => randomInt(0, 1e9);
@@ -64,7 +65,7 @@ describe('Merchants, branches and memberships (real API + PostgreSQL)', () => {
     const res = await http()
       .post('/api/v1/admin/geo/markets')
       .set(ops)
-      .send({ code, name: code, currencyCode: 'YER', cashRoundingMinor: '100' })
+      .send({ code, name: code, currencyCode: 'YER', countryCode: 'YE', cashRoundingMinor: '100' })
       .expect(201);
     return res.body.data.id as string;
   }
@@ -79,6 +80,7 @@ describe('Merchants, branches and memberships (real API + PostgreSQL)', () => {
         nameEn: 'Aden',
         timezone: 'Asia/Aden',
         marketId,
+        regionId: await newRegion(http, ops),
         status: 'ACTIVE',
       })
       .expect(201);

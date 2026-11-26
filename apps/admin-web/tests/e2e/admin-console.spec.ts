@@ -252,9 +252,31 @@ test('Operations manages geography and onboards a merchant', async ({ page }) =>
     await expect(page.getByRole('button', { name: 'Create city' })).toBeEnabled();
   });
 
+  await test.step('activates Yemen and adds a region (D-004 hierarchy)', async () => {
+    const yemen = page.getByTestId('country-YE');
+    await expect(yemen).toContainText('+967');
+    // Countries are seeded inactive; an earlier run may already have activated Yemen.
+    if ((await yemen.getByTestId('country-status').textContent()) === 'INACTIVE') {
+      await yemen.getByRole('button', { name: 'Activate' }).click();
+    }
+    await expect(yemen.getByTestId('country-status')).toHaveText('ACTIVE');
+    await yemen.getByRole('button', { name: 'Regions' }).click();
+    const panel = page.getByTestId('regions-YE');
+    await panel.getByLabel('Region code').fill(code);
+    await panel.getByLabel('Region name (English)').fill('Aden');
+    await panel.getByLabel('Region name (Arabic)').fill('عدن');
+    await panel.getByRole('button', { name: 'Add region' }).click();
+    await expect(panel.getByRole('status')).toHaveText(`Region ${code} created (inactive).`);
+    const region = panel.getByTestId(`region-${code}`);
+    await region.getByRole('button', { name: 'Activate' }).click();
+    await expect(region.getByTestId('region-status')).toHaveText('ACTIVE');
+    await yemen.getByRole('button', { name: 'Hide regions' }).click();
+  });
+
   await test.step('creates a market (D-004) for the city', async () => {
     await page.getByLabel('Market code').fill(`${code}-yer`);
     await page.getByLabel('Market name').fill('Aden (E2E)');
+    await page.getByLabel('Country', { exact: true }).selectOption('YE');
     await page.getByRole('button', { name: 'Create market' }).click();
     await expect(page.getByRole('status')).toHaveText(`Market ${code}-yer created (inactive).`);
     const market = page.getByTestId(`market-${code}-yer`);
@@ -265,6 +287,7 @@ test('Operations manages geography and onboards a merchant', async ({ page }) =>
 
   await test.step('creates a city; bad time zone and duplicate code are explained', async () => {
     await page.getByLabel('Market', { exact: true }).selectOption({ label: `${code}-yer (YER)` });
+    await page.getByLabel('Region', { exact: true }).selectOption({ label: `Aden (${code})` });
     await page.getByLabel('City code').fill(code);
     await page.getByLabel('English name').fill('Aden');
     await page.getByLabel('Arabic name').fill('عدن');
@@ -283,6 +306,7 @@ test('Operations manages geography and onboards a merchant', async ({ page }) =>
     await expect(row.getByTestId('city-status')).toHaveText('INACTIVE');
 
     await page.getByLabel('Market', { exact: true }).selectOption({ label: `${code}-yer (YER)` });
+    await page.getByLabel('Region', { exact: true }).selectOption({ label: `Aden (${code})` });
     await page.getByLabel('City code').fill(code);
     await page.getByLabel('English name').fill('Duplicate');
     await page.getByLabel('Arabic name').fill('مكرر');

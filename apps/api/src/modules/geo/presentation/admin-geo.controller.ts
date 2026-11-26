@@ -10,8 +10,15 @@ import {
   RequirePermissions,
 } from '../../identity/identity.public.js';
 import { GeoAdminService } from '../application/geo-admin.service.js';
+import { HierarchyAdminService } from '../application/hierarchy-admin.service.js';
 import { MarketAdminService } from '../application/market-admin.service.js';
 import {
+  CountryDto,
+  CreateCountryDto,
+  CreateRegionDto,
+  RegionDto,
+  UpdateCountryDto,
+  UpdateRegionDto,
   CityDto,
   CreateCityDto,
   CreateMarketDto,
@@ -36,7 +43,69 @@ export class AdminGeoController {
   constructor(
     private readonly geo: GeoAdminService,
     private readonly markets: MarketAdminService,
+    private readonly hierarchy: HierarchyAdminService,
   ) {}
+
+  @Get('countries')
+  @ApiOperation({ summary: 'Countries (ISO reference data, inactive until configured; D-004)' })
+  @ApiEnvelopedResponse(CountryDto, { isArray: true })
+  listCountries() {
+    return this.hierarchy.listCountries();
+  }
+
+  @Post('countries')
+  @ApiOperation({ summary: 'Add a country (inactive)' })
+  @ApiEnvelopedResponse(CountryDto, { status: 201 })
+  createCountry(
+    @CurrentPrincipal() actor: Principal,
+    @Body() body: CreateCountryDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.hierarchy.createCountry(actor, body, ctx);
+  }
+
+  @Patch('countries/:code')
+  @ApiOperation({ summary: 'Rename, set dialling code or language, activate or deactivate' })
+  @ApiEnvelopedResponse(CountryDto)
+  updateCountry(
+    @CurrentPrincipal() actor: Principal,
+    @Param('code') code: string,
+    @Body() body: UpdateCountryDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.hierarchy.updateCountry(actor, code, body, ctx);
+  }
+
+  @Get('countries/:code/regions')
+  @ApiOperation({ summary: 'Administrative regions (governorates) of a country' })
+  @ApiEnvelopedResponse(RegionDto, { isArray: true })
+  listRegions(@Param('code') code: string) {
+    return this.hierarchy.listRegions(code);
+  }
+
+  @Post('countries/:code/regions')
+  @ApiOperation({ summary: 'Add a region (inactive by default; active needs an active country)' })
+  @ApiEnvelopedResponse(RegionDto, { status: 201 })
+  createRegion(
+    @CurrentPrincipal() actor: Principal,
+    @Param('code') code: string,
+    @Body() body: CreateRegionDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.hierarchy.createRegion(actor, code, body, ctx);
+  }
+
+  @Patch('regions/:regionId')
+  @ApiOperation({ summary: 'Rename, activate or deactivate a region' })
+  @ApiEnvelopedResponse(RegionDto)
+  updateRegion(
+    @CurrentPrincipal() actor: Principal,
+    @Param('regionId', new ParseUUIDPipe()) regionId: string,
+    @Body() body: UpdateRegionDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.hierarchy.updateRegion(actor, regionId, body, ctx);
+  }
 
   @Get('markets')
   @ApiOperation({ summary: 'List markets (settlement regimes, D-004)' })
@@ -46,7 +115,7 @@ export class AdminGeoController {
   }
 
   @Post('markets')
-  @ApiOperation({ summary: 'Create a market (inactive by default)' })
+  @ApiOperation({ summary: 'Create a market in a country (always inactive until configured)' })
   @ApiEnvelopedResponse(MarketDto, { status: 201 })
   createMarket(
     @CurrentPrincipal() actor: Principal,

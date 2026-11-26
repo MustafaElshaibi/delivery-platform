@@ -17,10 +17,15 @@ import { useHydrated } from '../../lib/use-hydrated';
 import {
   createCity,
   createMarket,
+  createRegion,
   listCities,
+  listCountries,
   listMarkets,
+  listRegions,
   setCityStatus,
+  setCountryStatus,
   setMarketStatus,
+  setRegionStatus,
 } from '../../server/geo.functions';
 
 export const Route = createFileRoute('/_authed/geo/')({
@@ -33,6 +38,17 @@ export const Route = createFileRoute('/_authed/geo/')({
 
 const CITIES_KEY = ['admin-geo-cities'];
 const MARKETS_KEY = ['admin-geo-markets'];
+const COUNTRIES_KEY = ['admin-geo-countries'];
+const regionsKey = (code: string) => ['admin-geo-regions', code];
+
+const regionSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .regex(/^[a-z][a-z0-9-]{1,49}$/, 'Lowercase letters, digits or dashes, e.g. aden'),
+  nameEn: z.string().trim().min(1, 'Enter the English name').max(100),
+  nameAr: z.string().trim().min(1, 'Enter the Arabic name').max(100),
+});
 
 const marketSchema = z.object({
   code: z
@@ -44,6 +60,7 @@ const marketSchema = z.object({
     .string()
     .trim()
     .regex(/^[A-Za-z]{3}$/, 'Three-letter ISO code, e.g. YER'),
+  countryCode: z.string().regex(/^[A-Z]{2}$/, 'Choose a country'),
   cashRoundingMinor: z
     .string()
     .trim()
@@ -59,6 +76,7 @@ const citySchema = z.object({
   nameEn: z.string().trim().min(1, 'Enter the English name').max(100),
   timezone: z.string().trim().min(1, 'Enter a time zone').max(64),
   marketId: z.uuid('Choose a market'),
+  regionId: z.uuid('Choose a region'),
 });
 
 function GeographyPage() {
@@ -82,10 +100,13 @@ function GeographyPage() {
     <div className="space-y-6">
       <h1 className="text-2xl font-semibold">Geography</h1>
       <p className="text-sm text-slate-600">
-        Markets decide currency, cash rounding and settlement; cities belong to a market, and
-        service areas inside a city decide where customers can order. Everything starts{' '}
-        <strong>inactive</strong>; activate it when it is ready.
+        Countries contain regions (governorates), regions contain cities, and service areas inside a
+        city decide where customers can order. Markets decide currency, cash rounding and
+        settlement; each market belongs to one country and each city to one market. Everything
+        starts <strong>inactive</strong>, and a level can be activated only when the level above it
+        is active.
       </p>
+      <CountriesCard />
       <MarketsCard
         markets={marketList}
         loading={markets.isPending}
@@ -162,10 +183,216 @@ function GeographyPage() {
   );
 }
 
+interface CountryRow {
+  code: string;
+  nameEn: string;
+  nameAr: string;
+  dialCode: string;
+  status: 'ACTIVE' | 'INACTIVE';
+  regionCount: number;
+}
+
+function useCountries() {
+  const listFn = useServerFn(listCountries);
+  const q = useQuery({ queryKey: COUNTRIES_KEY, queryFn: () => listFn() });
+  return { query: q, list: (q.data?.ok ? q.data.countries : []) as CountryRow[] };
+}
+
+/** Countries (ISO reference data) and the regions of the one being edited. */
+function CountriesCard() {
+  const queryClient = useQueryClient();
+  const { query, list } = useCountries();
+  const statusFn = useServerFn(setCountryStatus);
+  const [open, setOpen] = useState<string | null>(null);
+  const toggle = useMutation({
+    mutationFn: (input: { code: string; status: 'ACTIVE' | 'INACTIVE' }) =>
+      statusFn({ data: input }),
+    onSuccess: async (result) => {
+      if (result.ok) await queryClient.invalidateQueries({ queryKey: COUNTRIES_KEY });
+    },
+  });
+  return (
+    <Card title="Countries and regions">
+      {query.isPending && <p className="text-sm text-slate-500">Loading…</p>}
+      {query.data && !query.data.ok && <Alert>{describeFailure(query.data.error)}</Alert>}
+      {toggle.data && !toggle.data.ok && <Alert>{describeFailure(toggle.data.error)}</Alert>}
+      {list.length > 0 && (
+        <table className="w-full text-left text-sm" data-testid="countries">
+          <thead className="text-slate-500">
+            <tr>
+              <th className="py-2">Code</th>
+              <th>Name</th>
+              <th>Dialling code</th>
+              <th>Regions</th>
+              <th>Status</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {list.map((c) => (
+              <tr
+                key={c.code}
+                className="border-t border-slate-100"
+                data-testid={`country-${c.code}`}
+              >
+                <td className="py-2 font-mono">{c.code}</td>
+                <td>
+                  {c.nameEn} · <span dir="rtl">{c.nameAr}</span>
+                </td>
+                <td>+{c.dialCode}</td>
+                <td>{c.regionCount}</td>
+                <td data-testid="country-status">{c.status}</td>
+                <td className="space-x-1 text-right">
+                  <Button variant="ghost" onClick={() => setOpen(open === c.code ? null : c.code)}>
+                    {open === c.code ? 'Hide regions' : 'Regions'}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    disabled={toggle.isPending}
+                    onClick={() =>
+                      toggle.mutate({
+                        code: c.code,
+                        status: c.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE',
+                      })
+                    }
+                  >
+                    {c.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
+                  </Button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {open && <RegionsPanel countryCode={open} />}
+    </Card>
+  );
+}
+
+function RegionsPanel({ countryCode }: { countryCode: string }) {
+  const queryClient = useQueryClient();
+  const hydrated = useHydrated();
+  const listFn = useServerFn(listRegions);
+  const createFn = useServerFn(createRegion);
+  const statusFn = useServerFn(setRegionStatus);
+  const regions = useQuery({
+    queryKey: regionsKey(countryCode),
+    queryFn: () => listFn({ data: { code: countryCode } }),
+  });
+  const refresh = async () => {
+    await queryClient.invalidateQueries({ queryKey: regionsKey(countryCode) });
+    await queryClient.invalidateQueries({ queryKey: COUNTRIES_KEY });
+  };
+  const toggle = useMutation({
+    mutationFn: (input: { regionId: string; status: 'ACTIVE' | 'INACTIVE' }) =>
+      statusFn({ data: input }),
+    onSuccess: async (result) => {
+      if (result.ok) await refresh();
+    },
+  });
+  const [error, setError] = useState<string | null>(null);
+  const [created, setCreated] = useState<string | null>(null);
+  const form = useForm({
+    defaultValues: { code: '', nameEn: '', nameAr: '' },
+    validators: { onSubmit: regionSchema },
+    onSubmit: async ({ value, formApi }) => {
+      setError(null);
+      setCreated(null);
+      const result = await createFn({ data: { countryCode, ...value } });
+      if (!result.ok) return setError(describeFailure(result.error));
+      setCreated(value.code);
+      formApi.reset();
+      await refresh();
+    },
+  });
+  const list = regions.data?.ok ? regions.data.regions : [];
+  return (
+    <section
+      className="mt-4 space-y-3 rounded-lg bg-slate-50 p-4"
+      data-testid={`regions-${countryCode}`}
+    >
+      <h3 className="font-semibold">Regions of {countryCode}</h3>
+      {toggle.data && !toggle.data.ok && <Alert>{describeFailure(toggle.data.error)}</Alert>}
+      {list.length === 0 && <p className="text-sm text-slate-500">No regions yet.</p>}
+      <ul className="divide-y divide-slate-200 text-sm">
+        {list.map((r) => (
+          <li key={r.id} className="flex items-center gap-3 py-2" data-testid={`region-${r.code}`}>
+            <span className="font-mono">{r.code}</span>
+            <span>
+              {r.nameEn} · <span dir="rtl">{r.nameAr}</span>
+            </span>
+            <span className="ml-auto text-xs" data-testid="region-status">
+              {r.status}
+            </span>
+            <Button
+              variant="ghost"
+              disabled={toggle.isPending}
+              onClick={() =>
+                toggle.mutate({
+                  regionId: r.id,
+                  status: r.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE',
+                })
+              }
+            >
+              {r.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
+            </Button>
+          </li>
+        ))}
+      </ul>
+      <form
+        className="grid grid-cols-3 items-end gap-3"
+        noValidate
+        method="post"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void form.handleSubmit();
+        }}
+      >
+        <div className="col-span-3 space-y-2">
+          {error && <Alert>{error}</Alert>}
+          {created && (
+            <p role="status" className="text-sm text-green-700">
+              Region {created} created (inactive).
+            </p>
+          )}
+        </div>
+        {(['code', 'nameEn', 'nameAr'] as const).map((name) => (
+          <form.Field key={name} name={name}>
+            {(f) => (
+              <TextField
+                label={
+                  {
+                    code: 'Region code',
+                    nameEn: 'Region name (English)',
+                    nameAr: 'Region name (Arabic)',
+                  }[name]
+                }
+                name={f.name}
+                dir={name === 'nameAr' ? 'rtl' : undefined}
+                value={f.state.value}
+                onChange={(e) => f.handleChange(e.target.value)}
+                errors={errorMessages(f.state.meta.errors)}
+              />
+            )}
+          </form.Field>
+        ))}
+        <form.Subscribe selector={(st) => st.isSubmitting}>
+          {(submitting) => (
+            <Button type="submit" disabled={!hydrated || submitting} className="justify-self-start">
+              Add region
+            </Button>
+          )}
+        </form.Subscribe>
+      </form>
+    </section>
+  );
+}
+
 interface MarketRow {
   id: string;
   code: string;
   name: string;
+  countryCode: string | null;
   currencyCode: string;
   cashRoundingMinor: string;
   status: 'ACTIVE' | 'INACTIVE';
@@ -184,6 +411,7 @@ function MarketsCard({
 }) {
   const createFn = useServerFn(createMarket);
   const statusFn = useServerFn(setMarketStatus);
+  const countries = useCountries().list;
   const hydrated = useHydrated();
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<string | null>(null);
@@ -195,7 +423,13 @@ function MarketsCard({
     },
   });
   const form = useForm({
-    defaultValues: { code: '', name: '', currencyCode: 'YER', cashRoundingMinor: '100' },
+    defaultValues: {
+      code: '',
+      name: '',
+      currencyCode: 'YER',
+      countryCode: '',
+      cashRoundingMinor: '100',
+    },
     validators: { onSubmit: marketSchema },
     onSubmit: async ({ value, formApi }) => {
       setError(null);
@@ -232,6 +466,7 @@ function MarketsCard({
             <tr>
               <th className="py-2">Code</th>
               <th>Name</th>
+              <th>Country</th>
               <th>Currency</th>
               <th>Cash rounding</th>
               <th>Status</th>
@@ -243,6 +478,7 @@ function MarketsCard({
               <tr key={m.id} className="border-t border-slate-100" data-testid={`market-${m.code}`}>
                 <td className="py-2 font-mono">{m.code}</td>
                 <td>{m.name}</td>
+                <td className="font-mono">{m.countryCode ?? '—'}</td>
                 <td>{m.currencyCode}</td>
                 <td>{m.cashRoundingMinor} minor units</td>
                 <td data-testid="market-status">{m.status}</td>
@@ -286,6 +522,34 @@ function MarketsCard({
         {field('name', 'Market name')}
         {field('currencyCode', 'Currency')}
         {field('cashRoundingMinor', 'Cash rounding (minor units)')}
+        <form.Field name="countryCode">
+          {(f) => (
+            <div className="col-span-2 block text-sm">
+              <label htmlFor="market-country" className="mb-1 block font-medium text-slate-700">
+                Country
+              </label>
+              <select
+                id="market-country"
+                name={f.name}
+                value={f.state.value}
+                onChange={(e) => f.handleChange(e.target.value)}
+                className="w-full rounded-md border border-slate-300 px-3 py-2"
+              >
+                <option value="">Choose a country…</option>
+                {countries.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.code} · {c.nameEn}
+                  </option>
+                ))}
+              </select>
+              {errorMessages(f.state.meta.errors).map((message) => (
+                <span key={message} className="mt-1 block text-xs text-red-600">
+                  {message}
+                </span>
+              ))}
+            </div>
+          )}
+        </form.Field>
         <form.Subscribe selector={(st) => st.isSubmitting}>
           {(submitting) => (
             <Button
@@ -314,7 +578,14 @@ function CreateCityCard({
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<string | null>(null);
   const form = useForm({
-    defaultValues: { code: '', nameAr: '', nameEn: '', timezone: 'Asia/Aden', marketId: '' },
+    defaultValues: {
+      code: '',
+      nameAr: '',
+      nameEn: '',
+      timezone: 'Asia/Aden',
+      marketId: '',
+      regionId: '',
+    },
     validators: { onSubmit: citySchema },
     onSubmit: async ({ value, formApi }) => {
       setError(null);
@@ -393,6 +664,20 @@ function CreateCityCard({
             </div>
           )}
         </form.Field>
+        <form.Subscribe selector={(st) => st.values.marketId}>
+          {(marketId) => (
+            <form.Field name="regionId">
+              {(f) => (
+                <RegionSelect
+                  countryCode={markets.find((m) => m.id === marketId)?.countryCode ?? null}
+                  value={f.state.value}
+                  onChange={(v) => f.handleChange(v)}
+                  errors={errorMessages(f.state.meta.errors)}
+                />
+              )}
+            </form.Field>
+          )}
+        </form.Subscribe>
         <form.Subscribe selector={(s) => s.isSubmitting}>
           {(submitting) => (
             <Button
@@ -406,5 +691,52 @@ function CreateCityCard({
         </form.Subscribe>
       </form>
     </Card>
+  );
+}
+
+/** Regions of the chosen market's country (a city's region must be in its market's country). */
+function RegionSelect({
+  countryCode,
+  value,
+  onChange,
+  errors,
+}: {
+  countryCode: string | null;
+  value: string;
+  onChange: (v: string) => void;
+  errors: string[];
+}) {
+  const listFn = useServerFn(listRegions);
+  const regions = useQuery({
+    queryKey: regionsKey(countryCode ?? 'none'),
+    queryFn: () => listFn({ data: { code: countryCode! } }),
+    enabled: !!countryCode,
+  });
+  const list = regions.data?.ok ? regions.data.regions : [];
+  return (
+    <div className="col-span-2 block text-sm">
+      <label htmlFor="city-region" className="mb-1 block font-medium text-slate-700">
+        Region
+      </label>
+      <select
+        id="city-region"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        disabled={!countryCode}
+        className="w-full rounded-md border border-slate-300 px-3 py-2"
+      >
+        <option value="">{countryCode ? 'Choose a region…' : 'Choose a market first'}</option>
+        {list.map((r) => (
+          <option key={r.id} value={r.id}>
+            {r.nameEn} ({r.code}){r.status === 'ACTIVE' ? '' : ' — inactive'}
+          </option>
+        ))}
+      </select>
+      {errors.map((message) => (
+        <span key={message} className="mt-1 block text-xs text-red-600">
+          {message}
+        </span>
+      ))}
+    </div>
   );
 }

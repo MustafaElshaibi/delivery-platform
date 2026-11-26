@@ -128,10 +128,13 @@ Invitations: `POST /merchant-invitations/accept` (public, auth rate limit; `{tok
 
 | Method | Path | Permission | Notes |
 |---|---|---|---|
-| GET / POST | `/admin/geo/markets` | `geo.manage` | Create: `{code, name, currencyCode, cashRoundingMinor (string), status?}`. 409 `MARKET_CODE_TAKEN`, 400 `UNSUPPORTED_CURRENCY` / `INVALID_CASH_ROUNDING`. |
-| PATCH | `/admin/geo/markets/:marketId` | `geo.manage` | Any of `name, cashRoundingMinor, status` (rounding affects future orders only) |
-| GET / POST | `/admin/geo/cities` | `geo.manage` | Create: `{code, nameAr, nameEn, timezone, marketId, status?}` (market fixed once created; 404 `MARKET_NOT_FOUND`); inactive by default. 409 `CITY_CODE_TAKEN`, 400 `INVALID_CITY` / `INVALID_TIMEZONE`. |
-| PATCH | `/admin/geo/cities/:cityId` | `geo.manage` | Any of `nameAr, nameEn, timezone, status` |
+| GET / PATCH / POST | `/admin/geo/countries`, `/admin/geo/countries/:code` | `geo.manage` | **Session 17 (D-004 hierarchy).** ISO 3166-1 countries seeded INACTIVE (YE, SA, AE, OM, QA, KW, BH): `{code, nameEn, nameAr, dialCode, defaultLanguage, status, regionCount}`. PATCH any of names, `dialCode`, `defaultLanguage`, `status`; deactivating a country with active regions: 409 `CHILDREN_ACTIVE` |
+| GET / POST | `/admin/geo/countries/:code/regions` | `geo.manage` | Regions (governorates): `{code (slug, unique in the country), nameEn, nameAr, status?}`; ACTIVE needs an active country (409 `PARENT_INACTIVE`); 409 `REGION_CODE_TAKEN` |
+| PATCH | `/admin/geo/regions/:regionId` | `geo.manage` | Names or status; deactivating with active cities: 409 `CHILDREN_ACTIVE`. A region never changes country |
+| GET / POST | `/admin/geo/markets` | `geo.manage` | Create: `{code, name, currencyCode, cashRoundingMinor (string), status?}`. 409 `MARKET_CODE_TAKEN`, 400 `UNSUPPORTED_CURRENCY` / `INVALID_CASH_ROUNDING`. | **Session 17:** `countryCode` required (404 `COUNTRY_NOT_FOUND`); markets are always created INACTIVE (409 `MARKET_NOT_READY` for `status: ACTIVE`) |
+| PATCH | `/admin/geo/markets/:marketId` | `geo.manage` | Any of `name, cashRoundingMinor, status` (rounding affects future orders only) | **Session 17:** `countryCode` can be set once for older markets (and must be, by any edit of them: 400 `COUNTRY_REQUIRED`); changing it: 409 `COUNTRY_FIXED`; ACTIVE needs an active country (409 `PARENT_INACTIVE`) |
+| GET / POST | `/admin/geo/cities` | `geo.manage` | Create: `{code, nameAr, nameEn, timezone, marketId, status?}` (market fixed once created; 404 `MARKET_NOT_FOUND`); inactive by default. 409 `CITY_CODE_TAKEN`, 400 `INVALID_CITY` / `INVALID_TIMEZONE`. | **Session 17:** `regionId` required, in the market's country (400 `REGION_NOT_IN_MARKET_COUNTRY`; database trigger too); a market without a country: 409 `MARKET_COUNTRY_REQUIRED` |
+| PATCH | `/admin/geo/cities/:cityId` | `geo.manage` | Any of `nameAr, nameEn, timezone, status` | **Session 17:** `regionId` can be set once for older cities (and must be, by any edit of them: 400 `REGION_REQUIRED`); changing it: 409 `REGION_FIXED`; ACTIVE needs an active region (409 `PARENT_INACTIVE`) |
 | GET / POST | `/admin/geo/cities/:cityId/service-areas` | `geo.manage` | Create: `{name, boundary, status?}`. `boundary` is a GeoJSON Polygon or MultiPolygon with **[lng, lat]** positions; returned as MultiPolygon with `areaKm2`. 400 `INVALID_BOUNDARY` (with the PostGIS reason), 409 `SERVICE_AREA_NAME_TAKEN`. |
 | PATCH | `/admin/geo/service-areas/:areaId` | `geo.manage` | Any of `name, boundary, status` |
 

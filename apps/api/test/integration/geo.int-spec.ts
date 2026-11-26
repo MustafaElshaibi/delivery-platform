@@ -7,6 +7,7 @@ import { PasswordHasher } from '../../src/modules/identity/infrastructure/passwo
 import { PrismaService } from '../../src/platform/database/prisma.service.js';
 import { RedisService } from '../../src/platform/redis/redis.service.js';
 import { createTestApp } from '../helpers/create-test-app.js';
+import { newRegion } from '../helpers/hierarchy.js';
 
 const PASSWORD = 'correct horse battery staple';
 const randomEmail = (prefix: string) => `${prefix}-${randomInt(0, 1e9)}@example.test`;
@@ -35,6 +36,7 @@ describe('Geography: cities and service areas (real API + PostGIS)', () => {
   let areas: ServiceAreaQueries;
   let admin: { Authorization: string };
   let marketId: string;
+  let regionId: string;
   const http = () => request(app.getHttpServer());
 
   async function staffSession(role: 'SUPER_ADMIN' | 'OPS_ADMIN' | 'FINANCE' | 'SUPPORT') {
@@ -86,10 +88,12 @@ describe('Geography: cities and service areas (real API + PostGIS)', () => {
         code: `aden-${randomInt(0, 1e9)}`,
         name: 'Aden (test)',
         currencyCode: 'YER',
+        countryCode: 'YE',
         cashRoundingMinor: '100',
       })
       .expect(201);
     marketId = market.body.data.id as string;
+    regionId = await newRegion(http, admin);
   });
 
   afterAll(async () => {
@@ -106,6 +110,7 @@ describe('Geography: cities and service areas (real API + PostGIS)', () => {
         nameEn: "Sana'a",
         timezone: 'Asia/Aden',
         marketId,
+        regionId,
         ...overrides,
       })
       .expect(201);
@@ -131,11 +136,18 @@ describe('Geography: cities and service areas (real API + PostGIS)', () => {
     const created = await http()
       .post('/api/v1/admin/geo/markets')
       .set(admin)
-      .send({ code, name: "Sana'a (test)", currencyCode: 'yer', cashRoundingMinor: '100' })
+      .send({
+        code,
+        name: "Sana'a (test)",
+        currencyCode: 'yer',
+        countryCode: 'ye',
+        cashRoundingMinor: '100',
+      })
       .expect(201);
     expect(created.body.data).toMatchObject({
       code,
       currencyCode: 'YER',
+      countryCode: 'YE',
       currencyExponent: 2,
       cashRoundingMinor: '100',
       status: 'INACTIVE',
@@ -143,7 +155,7 @@ describe('Geography: cities and service areas (real API + PostGIS)', () => {
     const dup = await http()
       .post('/api/v1/admin/geo/markets')
       .set(admin)
-      .send({ code, name: 'Dup', currencyCode: 'YER', cashRoundingMinor: '100' })
+      .send({ code, name: 'Dup', currencyCode: 'YER', countryCode: 'YE', cashRoundingMinor: '100' })
       .expect(409);
     expect(dup.body.error.code).toBe('MARKET_CODE_TAKEN');
     for (const [body, errorCode] of [
@@ -153,7 +165,7 @@ describe('Geography: cities and service areas (real API + PostGIS)', () => {
       const res = await http()
         .post('/api/v1/admin/geo/markets')
         .set(admin)
-        .send({ code: `m-${randomInt(0, 1e9)}`, name: 'Bad', ...body })
+        .send({ code: `m-${randomInt(0, 1e9)}`, name: 'Bad', countryCode: 'YE', ...body })
         .expect(400);
       expect(res.body.error.code).toBe(errorCode);
     }
@@ -179,6 +191,7 @@ describe('Geography: cities and service areas (real API + PostGIS)', () => {
         nameEn: 'x',
         timezone: 'Asia/Aden',
         marketId: '0190a1b2-0000-7000-8000-000000000099',
+        regionId,
       })
       .expect(404);
     expect(missing.body.error.code).toBe('MARKET_NOT_FOUND');
@@ -186,7 +199,125 @@ describe('Geography: cities and service areas (real API + PostGIS)', () => {
     await expect(
       prisma.$executeRaw`INSERT INTO cities (id, code, name_ar, name_en, timezone, updated_at)
         VALUES (gen_random_uuid(), ${`raw-${randomInt(0, 1e9)}`}, 'x', 'x', 'Asia/Aden', now())`,
-    ).rejects.toThrow(/cities_market_required/);
+    ).rejects.toThrow(/cities_(market|region)_required/);
+  });
+
+  it('country → region → city: seeded countries, top-down activation, consistent countries (D-004)', async () => {
+    const countries = await http().get('/api/v1/admin/geo/countries').set(admin).expect(200);
+    const codes = countries.body.data.map((c: { code: string }) => c.code);
+    expect(codes).toEqual(expect.arrayContaining(['YE', 'SA', 'AE', 'OM', 'QA', 'KW', 'BH']));
+    expect(countries.body.data.find((c: { code: string }) => c.code === 'BH')).toMatchObject({
+      dialCode: '973',
+      defaultLanguage: 'ar',
+    });
+
+    // Bahrain stays inactive in these tests: nothing below it can be activated.
+    const bh = await http()
+      .patch('/api/v1/admin/geo/countries/BH')
+      .set(admin)
+      .send({ status: 'INACTIVE' })
+      .expect(200);
+    expect(bh.body.data.status).toBe('INACTIVE');
+    const activeRegion = await http()
+      .post('/api/v1/admin/geo/countries/BH/regions')
+      .set(admin)
+      .send({
+        code: `cap-${randomInt(0, 1e9)}`,
+        nameEn: 'Capital',
+        nameAr: 'العاصمة',
+        status: 'ACTIVE',
+      });
+    expect([activeRegion.status, activeRegion.body.error.code]).toEqual([409, 'PARENT_INACTIVE']);
+    const bhRegion = (
+      await http()
+        .post('/api/v1/admin/geo/countries/BH/regions')
+        .set(admin)
+        .send({ code: `cap-${randomInt(0, 1e9)}`, nameEn: 'Capital', nameAr: 'العاصمة' })
+        .expect(201)
+    ).body.data.id as string;
+    const dupCode = `dup-${randomInt(0, 1e9)}`;
+    await http()
+      .post('/api/v1/admin/geo/countries/BH/regions')
+      .set(admin)
+      .send({ code: dupCode, nameEn: 'A', nameAr: 'أ' })
+      .expect(201);
+    const dup = await http()
+      .post('/api/v1/admin/geo/countries/BH/regions')
+      .set(admin)
+      .send({ code: dupCode, nameEn: 'B', nameAr: 'ب' });
+    expect([dup.status, dup.body.error.code]).toEqual([409, 'REGION_CODE_TAKEN']);
+
+    // A Bahraini market (3-decimal currency, ISO 4217) cannot be activated in an inactive country.
+    const bhd = await http()
+      .post('/api/v1/admin/geo/markets')
+      .set(admin)
+      .send({
+        code: `bh-${randomInt(0, 1e9)}`,
+        name: 'Bahrain (test)',
+        currencyCode: 'BHD',
+        countryCode: 'BH',
+        cashRoundingMinor: '5',
+      })
+      .expect(201);
+    expect(bhd.body.data).toMatchObject({ currencyExponent: 3, countryCode: 'BH' });
+    const early = await http()
+      .patch(`/api/v1/admin/geo/markets/${bhd.body.data.id as string}`)
+      .set(admin)
+      .send({ status: 'ACTIVE' });
+    expect([early.status, early.body.error.code]).toEqual([409, 'PARENT_INACTIVE']);
+    const moved = await http()
+      .patch(`/api/v1/admin/geo/markets/${bhd.body.data.id as string}`)
+      .set(admin)
+      .send({ countryCode: 'SA' });
+    expect([moved.status, moved.body.error.code]).toEqual([409, 'COUNTRY_FIXED']);
+
+    // A Yemeni market's city cannot sit in a Bahraini region (app check and database trigger).
+    const mismatch = await http()
+      .post('/api/v1/admin/geo/cities')
+      .set(admin)
+      .send({
+        code: `x-${randomInt(0, 1e9)}`,
+        nameAr: 'x',
+        nameEn: 'x',
+        timezone: 'Asia/Aden',
+        marketId,
+        regionId: bhRegion,
+      });
+    expect([mismatch.status, mismatch.body.error.code]).toEqual([
+      400,
+      'REGION_NOT_IN_MARKET_COUNTRY',
+    ]);
+    const city = await createCity();
+    await expect(
+      prisma.$executeRaw`UPDATE cities SET region_id = ${bhRegion}::uuid WHERE id = ${city.id}::uuid`,
+    ).rejects.toThrow(/not in the market country/);
+    const refused = await http()
+      .patch(`/api/v1/admin/geo/cities/${city.id}`)
+      .set(admin)
+      .send({ regionId: bhRegion });
+    expect([refused.status, refused.body.error.code]).toEqual([409, 'REGION_FIXED']);
+
+    // An inactive region keeps its cities inactive; deactivating a region with active cities is refused.
+    const quiet = await newRegion(http, admin, { status: 'INACTIVE' });
+    const sleepy = await createCity({ regionId: quiet });
+    const wake = await http()
+      .patch(`/api/v1/admin/geo/cities/${sleepy.id}`)
+      .set(admin)
+      .send({ status: 'ACTIVE' });
+    expect([wake.status, wake.body.error.code]).toEqual([409, 'PARENT_INACTIVE']);
+    await http()
+      .patch(`/api/v1/admin/geo/cities/${city.id}`)
+      .set(admin)
+      .send({ status: 'ACTIVE' })
+      .expect(200);
+    const busy = await http()
+      .patch(`/api/v1/admin/geo/regions/${regionId}`)
+      .set(admin)
+      .send({ status: 'INACTIVE' });
+    expect([busy.status, busy.body.error.code]).toEqual([409, 'CHILDREN_ACTIVE']);
+    expect(
+      await prisma.auditLog.count({ where: { action: 'geo.region_created' } }),
+    ).toBeGreaterThan(0);
   });
 
   it('only geo.manage holders can manage geography', async () => {
@@ -216,6 +347,7 @@ describe('Geography: cities and service areas (real API + PostGIS)', () => {
         nameEn: 'Aden',
         timezone: 'Asia/Aden',
         marketId,
+        regionId,
       })
       .expect(201);
     await http()
@@ -232,7 +364,14 @@ describe('Geography: cities and service areas (real API + PostGIS)', () => {
     const dup = await http()
       .post('/api/v1/admin/geo/cities')
       .set(admin)
-      .send({ code: city.code, nameAr: 'x', nameEn: 'x', timezone: 'Asia/Aden', marketId })
+      .send({
+        code: city.code,
+        nameAr: 'x',
+        nameEn: 'x',
+        timezone: 'Asia/Aden',
+        marketId,
+        regionId,
+      })
       .expect(409);
     expect(dup.body.error.code).toBe('CITY_CODE_TAKEN');
 
@@ -251,6 +390,7 @@ describe('Geography: cities and service areas (real API + PostGIS)', () => {
           nameEn: 'x',
           timezone: 'Asia/Aden',
           marketId,
+          regionId,
           ...body,
         })
         .expect(400);
