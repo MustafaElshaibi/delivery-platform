@@ -23,7 +23,8 @@
     "test:e2e": "pnpm prisma:generate && node --experimental-vm-modules node_modules/jest/bin/jest.js -c jest.e2e.config.js",
     "test:integration": "pnpm prisma:generate && node -e \"require('fs').mkdirSync('test-results',{recursive:true})\" && node --experimental-vm-modules node_modules/jest/bin/jest.js -c jest.integration.config.js --runInBand --json --outputFile=test-results/integration.json",
     "admin:bootstrap": "node --enable-source-maps dist/cli/bootstrap-admin.js",
-    "secrets:generate": "node dist/cli/generate-secrets.js"
+    "secrets:generate": "node dist/cli/generate-secrets.js",
+    "demo:store": "node --enable-source-maps dist/cli/seed-demo-store.js"
   },
   "dependencies": {
     "@nestjs/common": "12.6.0",
