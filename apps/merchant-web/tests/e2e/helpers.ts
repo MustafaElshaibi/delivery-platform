@@ -191,6 +191,17 @@ export async function seedOrderingBranch(ownerPassword: string): Promise<Orderin
     token,
   );
   await api('PATCH', `/admin/geo/markets/${market.id}`, { status: 'ACTIVE' }, token);
+  // Cash deliveries need a courier cash limit for the market (D-012; fixture value, test only).
+  await api(
+    'PUT',
+    `/admin/policies/courier.cash_limit/scopes/MARKET?subjectId=${market.id}`,
+    {
+      value: { limit: { amountMinor: '100000000', currency: 'YER' } },
+      reason: 'E2E fixture limit',
+      expectedRevision: 0,
+    },
+    token,
+  );
   const city = await api<{ id: string }>(
     'POST',
     '/admin/geo/cities',

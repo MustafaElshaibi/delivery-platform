@@ -113,6 +113,17 @@ export function describeError(code: string, fallback: string): string {
     INCIDENT_ALREADY_RESOLVED: 'Someone already resolved this incident.',
     RETURN_NOT_CONFIRMED: 'The branch has not confirmed that the goods are back.',
     REASON_REQUIRED: 'Enter a reason (at least 3 characters).',
+    POLICY_REVISION_CONFLICT:
+      'Someone changed this policy meanwhile. It was reloaded; check and try again.',
+    POLICY_VALUE_INVALID: 'Some values are outside the allowed range.',
+    POLICY_SCOPE_NOT_ALLOWED: 'This policy cannot be set at this level.',
+    POLICY_CURRENCY_MISMATCH: 'Use the currency of this market.',
+    POLICY_SUBJECT_NOT_FOUND: 'This market, city, branch or courier does not exist.',
+    POLICY_NOT_FOUND: 'There is no such policy.',
+    HANDOVER_EXCEEDS_HELD_CASH: 'This is more than the courier holds.',
+    INVALID_AMOUNT: 'Enter a positive amount.',
+    CASH_LIMIT_NOT_CONFIGURED:
+      'No courier cash limit is configured for this market, so cash deliveries cannot be assigned.',
     PAYLOAD_TOO_LARGE:
       'This is too large to send. For a boundary, simplify it (fewer points) and try again.',
   };
@@ -126,7 +137,8 @@ export function describeFailure(error: {
   details?: { issue: string }[];
 }): string {
   const base = describeError(error.code, error.message);
-  return error.code === 'INVALID_BOUNDARY' && error.details?.length
+  return (error.code === 'INVALID_BOUNDARY' || error.code === 'POLICY_VALUE_INVALID') &&
+    error.details?.length
     ? `${base} ${error.details.map((d) => d.issue).join('; ')}`
     : base;
 }

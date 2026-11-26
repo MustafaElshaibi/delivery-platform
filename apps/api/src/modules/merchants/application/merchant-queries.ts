@@ -62,6 +62,29 @@ export class MerchantQueries {
     return m?.marketId ?? null;
   }
 
+  /** Branches for staff pickers (policy scopes): name, merchant, city and market. */
+  async storeDirectory(): Promise<
+    { id: string; name: string; merchantName: string; cityId: string; marketId: string }[]
+  > {
+    const rows = await this.prisma.store.findMany({
+      orderBy: [{ merchant: { name: 'asc' } }, { name: 'asc' }],
+      take: 1000,
+      select: {
+        id: true,
+        name: true,
+        cityId: true,
+        merchant: { select: { name: true, marketId: true } },
+      },
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      merchantName: r.merchant.name,
+      cityId: r.cityId,
+      marketId: r.merchant.marketId,
+    }));
+  }
+
   /** Branch names for lists (orders, receipts). */
   async storeNames(
     storeIds: readonly string[],

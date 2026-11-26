@@ -78,6 +78,7 @@ export const STORE_AT = { lat: 12.7797, lng: 45.0367 };
 const CUSTOMER_AT = { lat: 12.7824, lng: 45.0367 };
 
 export interface DeliveryBranch {
+  marketLabel: string;
   storeId: string;
   storeName: string;
   cityId: string;
@@ -100,6 +101,17 @@ export async function seedDeliveryBranch(): Promise<DeliveryBranch> {
     token,
   );
   await api('PATCH', `/admin/geo/markets/${market.id}`, { status: 'ACTIVE' }, token);
+  // Cash deliveries need a courier cash limit for the market (D-012; fixture value, test only).
+  await api(
+    'PUT',
+    `/admin/policies/courier.cash_limit/scopes/MARKET?subjectId=${market.id}`,
+    {
+      value: { limit: { amountMinor: '100000000', currency: 'YER' } },
+      reason: 'E2E fixture limit',
+      expectedRevision: 0,
+    },
+    token,
+  );
   const city = await api<{ id: string }>(
     'POST',
     '/admin/geo/cities',
@@ -207,7 +219,14 @@ export async function seedDeliveryBranch(): Promise<DeliveryBranch> {
     { categoryId: category.id, name: 'Falafel wrap', priceMinor: '150000' },
     ot,
   );
-  return { storeId: store.id, storeName, cityId: city.id, ownerToken: ot, productId: product.id };
+  return {
+    marketLabel: `Aden (delivery e2e) (${code}, YER)`,
+    storeId: store.id,
+    storeName,
+    cityId: city.id,
+    ownerToken: ot,
+    productId: product.id,
+  };
 }
 
 /** A new customer (phone verified in the test database) places one cash order. */

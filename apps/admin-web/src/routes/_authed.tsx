@@ -26,7 +26,7 @@ function AuthedLayout() {
   return (
     <div className="min-h-screen">
       <header className="border-b border-slate-200 bg-white">
-        <nav className="mx-auto flex max-w-5xl items-center gap-6 px-4 py-3 text-sm">
+        <nav className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 text-sm">
           <span className="font-semibold">Delivery Platform · Admin</span>
           <Link to="/" activeProps={{ className: 'font-semibold' }} activeOptions={{ exact: true }}>
             Overview
@@ -47,6 +47,16 @@ function AuthedLayout() {
           {hasPermission(profile, 'deliveries.manage') && (
             <Link to="/deliveries" activeProps={{ className: 'font-semibold' }}>
               Deliveries
+            </Link>
+          )}
+          {hasPermission(profile, 'courier_cash.read') && (
+            <Link to="/courier-cash" activeProps={{ className: 'font-semibold' }}>
+              Courier cash
+            </Link>
+          )}
+          {hasPermission(profile, 'policies.read') && (
+            <Link to="/policies" activeProps={{ className: 'font-semibold' }}>
+              Policies
             </Link>
           )}
           {hasPermission(profile, 'geo.manage') && (

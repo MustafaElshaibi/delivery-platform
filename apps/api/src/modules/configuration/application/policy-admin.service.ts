@@ -46,6 +46,8 @@ export interface PolicyScopeView {
   effective: unknown;
   /** Currency of the subject's market, for money fields (null at platform scope). */
   currency: string | null;
+  /** Minor-unit digits of that currency (D-003a; 0, 2 or 3). */
+  currencyExponent: number | null;
   canEdit: boolean;
 }
 
@@ -63,6 +65,7 @@ interface Subject {
   subjectId: string;
   ctx: PolicyContext;
   currency: string | null;
+  exponent: number | null;
   column: 'market_id' | 'city_id' | 'store_id' | 'courier_id' | null;
 }
 
@@ -276,11 +279,20 @@ export class PolicyAdminService {
   ): Promise<Subject> {
     if (!def.scopes.includes(scope)) throw scopeNotAllowed(def.key, scope);
     if (scope === 'PLATFORM') {
-      return { scope, subjectId: PLATFORM_SUBJECT, ctx: {}, currency: null, column: null };
+      return {
+        scope,
+        subjectId: PLATFORM_SUBJECT,
+        ctx: {},
+        currency: null,
+        exponent: null,
+        column: null,
+      };
     }
     if (!subjectId || !/^[0-9a-f-]{36}$/i.test(subjectId)) throw subjectNotFound(scope);
-    const currencyOf = async (marketId: string | null) =>
-      marketId ? ((await this.markets.get(marketId))?.currencyCode ?? null) : null;
+    const money = async (marketId: string | null) => {
+      const m = marketId ? await this.markets.get(marketId) : null;
+      return { currency: m?.currencyCode ?? null, exponent: m?.currencyExponent ?? null };
+    };
     switch (scope) {
       case 'MARKET': {
         const m = await this.markets.get(subjectId);
@@ -290,6 +302,7 @@ export class PolicyAdminService {
           subjectId,
           ctx: { marketId: m.id },
           currency: m.currencyCode,
+          exponent: m.currencyExponent,
           column: 'market_id',
         };
       }
@@ -300,18 +313,18 @@ export class PolicyAdminService {
           scope,
           subjectId,
           ctx: { cityId: c.id, marketId: c.marketId },
-          currency: await currencyOf(c.marketId),
+          ...(await money(c.marketId)),
           column: 'city_id',
         };
       }
       case 'STORE': {
-        const s = await this.merchants.storeContext(subjectId);
-        if (!s) throw subjectNotFound(scope);
+        const st = await this.merchants.storeContext(subjectId);
+        if (!st) throw subjectNotFound(scope);
         return {
           scope,
           subjectId,
-          ctx: { storeId: s.storeId, cityId: s.cityId, marketId: s.marketId },
-          currency: await currencyOf(s.marketId),
+          ctx: { storeId: st.storeId, cityId: st.cityId, marketId: st.marketId },
+          ...(await money(st.marketId)),
           column: 'store_id',
         };
       }
@@ -322,10 +335,38 @@ export class PolicyAdminService {
           scope,
           subjectId,
           ctx: { courierId: subjectId, marketId },
-          currency: await currencyOf(marketId),
+          ...(await money(marketId)),
           column: 'courier_id',
         };
       }
+    }
+  }
+
+  /** Subjects staff can pick for a scope (couriers are chosen by id from the courier screens). */
+  async subjects(
+    scope: PolicyScope,
+  ): Promise<{ id: string; label: string; marketId: string | null }[]> {
+    switch (scope) {
+      case 'MARKET':
+        return (await this.markets.list()).map((m) => ({
+          id: m.id,
+          label: `${m.name} (${m.code}, ${m.currencyCode})`,
+          marketId: m.id,
+        }));
+      case 'CITY':
+        return (await this.cities.list()).map((c) => ({
+          id: c.id,
+          label: `${c.nameEn} (${c.code})`,
+          marketId: c.marketId,
+        }));
+      case 'STORE':
+        return (await this.merchants.storeDirectory()).map((st) => ({
+          id: st.id,
+          label: `${st.merchantName} · ${st.name}`,
+          marketId: st.marketId,
+        }));
+      default:
+        return [];
     }
   }
 
@@ -365,6 +406,7 @@ export class PolicyAdminService {
       },
       effective: override ?? inheritedValue,
       currency: subject.currency,
+      currencyExponent: subject.exponent,
       canEdit: principal.permissions.has(def.permission as never),
     };
   }

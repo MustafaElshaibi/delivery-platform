@@ -109,6 +109,14 @@ export class ServiceAreaQueries {
 export class MarketQueries {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** All markets, for pickers in other modules' admin screens. */
+  async list(): Promise<{ id: string; code: string; name: string; currencyCode: string }[]> {
+    return this.prisma.market.findMany({
+      orderBy: { code: 'asc' },
+      select: { id: true, code: true, name: true, currencyCode: true },
+    });
+  }
+
   async get(marketId: string, db: TransactionClient = this.prisma): Promise<MarketInfo | null> {
     const m = await db.market.findUnique({
       where: { id: marketId },
@@ -138,6 +146,14 @@ export interface CityInfo {
 @Injectable()
 export class CityQueries {
   constructor(private readonly prisma: PrismaService) {}
+
+  /** All cities, for pickers in other modules' admin screens. */
+  async list(): Promise<{ id: string; code: string; nameEn: string; marketId: string | null }[]> {
+    return this.prisma.city.findMany({
+      orderBy: { code: 'asc' },
+      select: { id: true, code: true, nameEn: true, marketId: true },
+    });
+  }
 
   async get(cityId: string, db: TransactionClient = this.prisma): Promise<CityInfo | null> {
     const c = await db.city.findUnique({ where: { id: cityId } });

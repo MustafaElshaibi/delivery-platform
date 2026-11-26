@@ -13,8 +13,10 @@ import { Route as AuthedRouteImport } from './routes/_authed'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthedIndexRouteImport } from './routes/_authed/index'
+import { Route as AuthedCourierCashRouteImport } from './routes/_authed/courier-cash'
 import { Route as AuthedCouriersRouteImport } from './routes/_authed/couriers'
 import { Route as AuthedDeliveriesRouteImport } from './routes/_authed/deliveries'
+import { Route as AuthedPoliciesRouteImport } from './routes/_authed/policies'
 import { Route as AuthedStaffRouteImport } from './routes/_authed/staff'
 import { Route as AuthedUsersRouteImport } from './routes/_authed/users'
 import { Route as MfaSetupRouteImport } from './routes/mfa.setup'
@@ -43,6 +45,11 @@ const AuthedIndexRoute = AuthedIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedCourierCashRoute = AuthedCourierCashRouteImport.update({
+  id: '/courier-cash',
+  path: '/courier-cash',
+  getParentRoute: () => AuthedRoute,
+} as any)
 const AuthedCouriersRoute = AuthedCouriersRouteImport.update({
   id: '/couriers',
   path: '/couriers',
@@ -51,6 +58,11 @@ const AuthedCouriersRoute = AuthedCouriersRouteImport.update({
 const AuthedDeliveriesRoute = AuthedDeliveriesRouteImport.update({
   id: '/deliveries',
   path: '/deliveries',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedPoliciesRoute = AuthedPoliciesRouteImport.update({
+  id: '/policies',
+  path: '/policies',
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedStaffRoute = AuthedStaffRouteImport.update({
@@ -99,8 +111,10 @@ export interface FileRoutesByFullPath {
   '/': typeof AuthedIndexRoute
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/courier-cash': typeof AuthedCourierCashRoute
   '/couriers': typeof AuthedCouriersRoute
   '/deliveries': typeof AuthedDeliveriesRoute
+  '/policies': typeof AuthedPoliciesRoute
   '/staff': typeof AuthedStaffRoute
   '/users': typeof AuthedUsersRoute
   '/mfa/setup': typeof MfaSetupRoute
@@ -113,8 +127,10 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/courier-cash': typeof AuthedCourierCashRoute
   '/couriers': typeof AuthedCouriersRoute
   '/deliveries': typeof AuthedDeliveriesRoute
+  '/policies': typeof AuthedPoliciesRoute
   '/staff': typeof AuthedStaffRoute
   '/users': typeof AuthedUsersRoute
   '/mfa/setup': typeof MfaSetupRoute
@@ -130,8 +146,10 @@ export interface FileRoutesById {
   '/_authed': typeof AuthedRouteWithChildren
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/_authed/courier-cash': typeof AuthedCourierCashRoute
   '/_authed/couriers': typeof AuthedCouriersRoute
   '/_authed/deliveries': typeof AuthedDeliveriesRoute
+  '/_authed/policies': typeof AuthedPoliciesRoute
   '/_authed/staff': typeof AuthedStaffRoute
   '/_authed/users': typeof AuthedUsersRoute
   '/mfa/setup': typeof MfaSetupRoute
@@ -148,8 +166,10 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/reset-password'
+    | '/courier-cash'
     | '/couriers'
     | '/deliveries'
+    | '/policies'
     | '/staff'
     | '/users'
     | '/mfa/setup'
@@ -162,8 +182,10 @@ export interface FileRouteTypes {
   to:
     | '/login'
     | '/reset-password'
+    | '/courier-cash'
     | '/couriers'
     | '/deliveries'
+    | '/policies'
     | '/staff'
     | '/users'
     | '/mfa/setup'
@@ -178,8 +200,10 @@ export interface FileRouteTypes {
     | '/_authed'
     | '/login'
     | '/reset-password'
+    | '/_authed/courier-cash'
     | '/_authed/couriers'
     | '/_authed/deliveries'
+    | '/_authed/policies'
     | '/_authed/staff'
     | '/_authed/users'
     | '/mfa/setup'
@@ -229,6 +253,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedIndexRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/courier-cash': {
+      id: '/_authed/courier-cash'
+      path: '/courier-cash'
+      fullPath: '/courier-cash'
+      preLoaderRoute: typeof AuthedCourierCashRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/couriers': {
       id: '/_authed/couriers'
       path: '/couriers'
@@ -241,6 +272,13 @@ declare module '@tanstack/react-router' {
       path: '/deliveries'
       fullPath: '/deliveries'
       preLoaderRoute: typeof AuthedDeliveriesRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/policies': {
+      id: '/_authed/policies'
+      path: '/policies'
+      fullPath: '/policies'
+      preLoaderRoute: typeof AuthedPoliciesRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/staff': {
@@ -303,8 +341,10 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthedRouteChildren {
+  AuthedCourierCashRoute: typeof AuthedCourierCashRoute
   AuthedCouriersRoute: typeof AuthedCouriersRoute
   AuthedDeliveriesRoute: typeof AuthedDeliveriesRoute
+  AuthedPoliciesRoute: typeof AuthedPoliciesRoute
   AuthedStaffRoute: typeof AuthedStaffRoute
   AuthedUsersRoute: typeof AuthedUsersRoute
   AuthedIndexRoute: typeof AuthedIndexRoute
@@ -315,8 +355,10 @@ interface AuthedRouteChildren {
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
+  AuthedCourierCashRoute: AuthedCourierCashRoute,
   AuthedCouriersRoute: AuthedCouriersRoute,
   AuthedDeliveriesRoute: AuthedDeliveriesRoute,
+  AuthedPoliciesRoute: AuthedPoliciesRoute,
   AuthedStaffRoute: AuthedStaffRoute,
   AuthedUsersRoute: AuthedUsersRoute,
   AuthedIndexRoute: AuthedIndexRoute,

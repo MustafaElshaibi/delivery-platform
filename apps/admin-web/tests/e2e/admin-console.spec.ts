@@ -487,6 +487,41 @@ test('Operations approves couriers, assigns stuck deliveries and resolves failed
     await expect(row.getByTestId('courier-status')).toHaveText('APPLIED');
   });
 
+  await test.step('Operations overrides the search radii for the market; the cash limit stays read-only', async () => {
+    await page.getByRole('link', { name: 'Policies' }).click();
+    await page.getByRole('tab', { name: 'Market' }).click();
+    await page.getByLabel('Market', { exact: true }).selectOption({ label: branch.marketLabel });
+    const radii = page.getByTestId('policy-dispatch.radii');
+    await expect(radii.getByTestId('policy-effective')).toContainText('3,000 → 5,000 → 8,000 m');
+    await expect(radii.getByTestId('policy-source')).toContainText(
+      'Inherited from the platform default',
+    );
+    await radii.getByRole('button', { name: 'Override here' }).click();
+    await radii.getByLabel('Radii, smallest first (m)').fill('2000, 4000, 6000');
+    await radii.getByLabel('Reason for the change (kept in the history)').fill('Dense city centre');
+    await radii.getByRole('button', { name: 'Save' }).click();
+    await expect(radii.getByTestId('policy-effective')).toContainText('2,000 → 4,000 → 6,000 m');
+    await expect(radii.getByTestId('policy-source')).toContainText(
+      'Set at this market (revision 1)',
+    );
+    await radii.getByRole('button', { name: 'History' }).click();
+    await expect(radii.getByTestId('policy-revision-1')).toContainText('2,000 → 4,000 → 6,000 m');
+
+    // Invalid values are explained, and nothing is saved.
+    const timing = page.getByTestId('policy-dispatch.timing');
+    await timing.getByRole('button', { name: 'Override here' }).click();
+    await timing.getByLabel('Offer expires after (s)').fill('5');
+    await timing.getByLabel('Reason for the change (kept in the history)').fill('Too short');
+    await timing.getByRole('button', { name: 'Save' }).click();
+    await expect(timing.getByRole('alert')).toContainText('outside the allowed range');
+
+    const cash = page.getByTestId('policy-courier.cash_limit');
+    await expect(cash.getByTestId('policy-effective')).toContainText('1,000,000.00 YER');
+    await expect(cash).toContainText('Read only (Finance can change it).');
+    await expect(cash.getByRole('button', { name: /Override here|Change/ })).toHaveCount(0);
+    await page.getByRole('link', { name: 'Couriers' }).click();
+  });
+
   await test.step('approving needs a reason; the courier then appears as approved', async () => {
     await expect(row.getByRole('button', { name: 'Approve' })).toBeDisabled();
     await row.getByLabel('Reason (recorded in the audit log)').fill('Licence and ID checked');

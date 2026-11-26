@@ -1,6 +1,6 @@
 import type { components } from '@dp/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createFileRoute, redirect } from '@tanstack/react-router';
+import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { Alert, Button, Card, describeFailure, TextField } from '../../components/ui';
@@ -124,6 +124,8 @@ function CourierRow({ courier, city }: { courier: Courier; city: string }) {
   });
   const choices = DECISIONS[courier.status as Status] ?? [];
   const online = courier.status === 'APPROVED' && courier.availability === 'AVAILABLE';
+  const { profile } = Route.useRouteContext();
+  const canSeeCash = hasPermission(profile, 'courier_cash.read');
 
   return (
     <li className="space-y-3 py-4 text-sm" data-testid={`courier-${courier.userId}`}>
@@ -149,6 +151,14 @@ function CourierRow({ courier, city }: { courier: Courier; city: string }) {
         {courier.location &&
           ` · last location ${formatAge(String(courier.location.recordedAt))} ago`}
         {courier.statusReason && ` · reason: ${courier.statusReason}`}
+        {canSeeCash && courier.status !== 'APPLIED' && (
+          <>
+            {' · '}
+            <Link to="/courier-cash" search={{ id: courier.userId }} className="underline">
+              Cash and limit
+            </Link>
+          </>
+        )}
       </p>
       {choices.length > 0 && (
         <form

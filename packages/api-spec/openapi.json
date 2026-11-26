@@ -13407,6 +13407,109 @@
         ]
       }
     },
+    "/api/v1/admin/policies/subjects/{scope}": {
+      "get": {
+        "operationId": "AdminPolicies_subjects",
+        "parameters": [
+          {
+            "name": "scope",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PolicySubjectDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Markets, cities or branches to choose a policy scope from",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/admin/policies/{key}/scopes/{scope}": {
       "get": {
         "operationId": "AdminPolicies_view",
@@ -19152,6 +19255,28 @@
           "appliesTo"
         ]
       },
+      "PolicySubjectDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "label": {
+            "type": "string"
+          },
+          "marketId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "marketId"
+        ]
+      },
       "InheritedDto": {
         "type": "object",
         "properties": {
@@ -19226,6 +19351,11 @@
             "nullable": true,
             "description": "Market currency for money fields"
           },
+          "currencyExponent": {
+            "type": "number",
+            "nullable": true,
+            "description": "Minor-unit digits of the currency"
+          },
           "canEdit": {
             "type": "boolean"
           }
@@ -19239,6 +19369,7 @@
           "inherited",
           "effective",
           "currency",
+          "currencyExponent",
           "canEdit"
         ]
       },

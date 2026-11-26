@@ -69,6 +69,8 @@ export class PolicyScopeViewDto {
   @ApiProperty({ ...FREE_OBJECT, nullable: true }) effective!: Record<string, unknown> | null;
   @ApiProperty({ type: String, nullable: true, description: 'Market currency for money fields' })
   currency!: string | null;
+  @ApiProperty({ type: Number, nullable: true, description: 'Minor-unit digits of the currency' })
+  currencyExponent!: number | null;
   @ApiProperty() canEdit!: boolean;
 }
 
@@ -104,6 +106,12 @@ class SubjectQuery {
   @IsOptional() @IsString() subjectId?: string;
 }
 
+export class PolicySubjectDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() label!: string;
+  @ApiProperty({ type: String, format: 'uuid', nullable: true }) marketId!: string | null;
+}
+
 /**
  * Business policies (DC-001, ADR-0012). Reading needs `policies.read`; each policy names the
  * permission needed to change it (operations or finance). Every change is a new, audited revision.
@@ -120,6 +128,13 @@ export class AdminPoliciesController {
   @ApiEnvelopedResponse(PolicyDefinitionDto, { isArray: true })
   catalogue() {
     return this.policies.catalogue();
+  }
+
+  @Get('subjects/:scope')
+  @ApiOperation({ summary: 'Markets, cities or branches to choose a policy scope from' })
+  @ApiEnvelopedResponse(PolicySubjectDto, { isArray: true })
+  subjects(@Param('scope', new ParseEnumPipe(POLICY_SCOPES)) scope: PolicyScope) {
+    return this.policies.subjects(scope);
   }
 
   @Get(':key/scopes/:scope')
