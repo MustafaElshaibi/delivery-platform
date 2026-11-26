@@ -177,8 +177,8 @@ try {
     [market.id, JSON.stringify({ environment, created: done })],
   );
   await db.query('COMMIT');
-  console.log(
-    `[seed] Aden market ready (aden-yer, city aden).${done.length ? ` Added: ${done.join(', ')}.` : ' Nothing to add.'}`,
+  process.stdout.write(
+    `[seed] Aden market ready (aden-yer, city aden).${done.length ? ` Added: ${done.join(', ')}.` : ' Nothing to add.'}\n`,
   );
 } catch (error) {
   await db.query('ROLLBACK');
