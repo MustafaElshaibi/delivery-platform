@@ -75,6 +75,21 @@ describe('Couriers (real API + PostgreSQL)', () => {
     expect([again.status, again.body.error.code]).toEqual([409, 'COURIER_STATE_CONFLICT']);
     // Customers and couriers cannot manage couriers.
     await http().get('/api/v1/admin/couriers').set(auth).expect(403);
+
+    // DC-002: sessions are scoped to their application. The same account's customer-app session
+    // does no courier work, and its courier-app session does no customer ordering.
+    await http().get('/api/v1/courier/me').set(applicant.auth).expect(403);
+    await http()
+      .put('/api/v1/courier/me/availability')
+      .set(applicant.auth)
+      .send({ available: true })
+      .expect(403);
+    await http().get('/api/v1/cart').set(auth).expect(403);
+    const scoped = await http().get('/api/v1/me').set(auth).expect(200);
+    expect(scoped.body.data.permissions).toEqual(['courier.work']);
+    const asCustomer = await http().get('/api/v1/me').set(applicant.auth).expect(200);
+    expect(asCustomer.body.data.permissions).toEqual(['addresses.own', 'orders.own']);
+    expect(asCustomer.body.data.roles).toEqual(expect.arrayContaining(['CUSTOMER', 'COURIER']));
   });
 
   it('suspension ends courier-app access immediately; reinstating restores it', async () => {

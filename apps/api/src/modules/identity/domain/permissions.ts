@@ -105,6 +105,29 @@ export function permissionsFor(roles: readonly Role[]): Set<PermissionValue> {
   return new Set(roles.flatMap((role) => ROLE_PERMISSIONS[role]));
 }
 
+export type SessionClient = 'CUSTOMER_APP' | 'COURIER_APP' | 'MERCHANT_WEB' | 'ADMIN_WEB';
+
+/**
+ * DC-002: what each application may do, whatever else the account can do elsewhere. A
+ * customer-app session never gets courier work because the account is also a courier; an admin
+ * session never gets customer or courier self-service. The client is bound to the session at
+ * sign-in (after mayUseClient) and kept by refresh, so a session can never widen.
+ */
+const CLIENT_PERMISSIONS: Record<SessionClient, (p: PermissionValue) => boolean> = {
+  CUSTOMER_APP: (p) => p === Permission.ADDRESSES_OWN || p === Permission.ORDERS_OWN,
+  COURIER_APP: (p) => p === Permission.COURIER_WORK,
+  MERCHANT_WEB: (p) => p === Permission.MERCHANT_PORTAL,
+  ADMIN_WEB: (p) => !ACCOUNT_PERMISSIONS.includes(p),
+};
+
+/** The permissions of one session: the account's roles, limited to the session's application. */
+export function permissionsForSession(
+  roles: readonly Role[],
+  client: SessionClient,
+): Set<PermissionValue> {
+  return new Set([...permissionsFor(roles)].filter(CLIENT_PERMISSIONS[client]));
+}
+
 export function isPlatformRole(role: Role): role is PlatformRole {
   return (PLATFORM_ROLES as readonly string[]).includes(role);
 }

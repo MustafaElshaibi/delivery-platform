@@ -3,7 +3,12 @@ import { decryptSecret, encryptSecret, hmacCode } from '../infrastructure/securi
 import { lockMinutesAfter, mayUseClient } from './client-policy.js';
 import { normalizeEmail, normalizePhone } from './identifiers.js';
 import { assertAcceptablePassword } from './password-policy.js';
-import { Permission, permissionsFor, permissionToManageRole } from './permissions.js';
+import {
+  Permission,
+  permissionsFor,
+  permissionsForSession,
+  permissionToManageRole,
+} from './permissions.js';
 
 describe('identifier normalization', () => {
   it('normalizes Yemeni national and international formats to E.164', () => {
@@ -82,5 +87,25 @@ describe('secret handling', () => {
     expect(hmacCode('s'.repeat(32), 'challenge-1', '123456')).not.toBe(
       hmacCode('s'.repeat(32), 'challenge-2', '123456'),
     );
+  });
+});
+
+describe('application-scoped sessions (DC-002)', () => {
+  it('limits a session to what its application may do', () => {
+    const courierCustomer = ['CUSTOMER', 'COURIER'] as const;
+    expect([...permissionsForSession(courierCustomer, 'CUSTOMER_APP')].sort()).toEqual([
+      Permission.ADDRESSES_OWN,
+      Permission.ORDERS_OWN,
+    ]);
+    expect([...permissionsForSession(courierCustomer, 'COURIER_APP')]).toEqual([
+      Permission.COURIER_WORK,
+    ]);
+    const staffCourier = permissionsForSession(['OPS_ADMIN', 'COURIER'], 'ADMIN_WEB');
+    expect(staffCourier.has(Permission.COURIERS_MANAGE)).toBe(true);
+    expect(staffCourier.has(Permission.COURIER_WORK)).toBe(false);
+    expect([...permissionsForSession(['MERCHANT', 'CUSTOMER'], 'MERCHANT_WEB')]).toEqual([
+      Permission.MERCHANT_PORTAL,
+    ]);
+    expect(permissionsForSession(['OPS_ADMIN'], 'CUSTOMER_APP').size).toBe(0);
   });
 });

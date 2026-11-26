@@ -9,7 +9,7 @@ import {
 } from '../../../platform/database/prisma.service.js';
 import { OutboxWriter } from '../../../platform/messaging/outbox.writer.js';
 import type { ClientTypeValue } from '../domain/client-policy.js';
-import { hasPlatformRole, permissionsFor, type Role } from '../domain/permissions.js';
+import { hasPlatformRole, permissionsForSession, type Role } from '../domain/permissions.js';
 import { AccessTokenService } from '../infrastructure/access-token.service.js';
 import { generateOpaqueToken, sha256 } from '../infrastructure/security-crypto.js';
 import type { MfaState, Principal, RequestContext } from './principal.js';
@@ -148,7 +148,8 @@ export class SessionService {
       sessionId,
       clientType: session.clientType,
       roles,
-      permissions: permissionsFor(roles),
+      // DC-002: limited to what the session's application may do.
+      permissions: permissionsForSession(roles, session.clientType),
       mfa: this.mfaState(session),
     };
   }

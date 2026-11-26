@@ -7,7 +7,7 @@ import { AuditLogService } from '../../../platform/audit/audit-log.service.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { maskEmail, maskPhone, normalizeEmail, normalizePhone } from '../domain/identifiers.js';
 import { assertAcceptablePassword } from '../domain/password-policy.js';
-import { permissionsFor, type Role } from '../domain/permissions.js';
+import { permissionsForSession, type Role, type SessionClient } from '../domain/permissions.js';
 import { PasswordHasher } from '../infrastructure/password-hasher.js';
 import { isUniqueViolation } from './auth.service.js';
 import type { Principal, RequestContext } from './principal.js';
@@ -40,7 +40,8 @@ export class AccountService {
     @Inject(APP_ENV) private readonly env: AppEnv,
   ) {}
 
-  async getProfile(userId: string) {
+  /** The account as seen by one session: permissions are those of the session's application. */
+  async getProfile(userId: string, client: SessionClient) {
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
       include: { roles: true },
@@ -53,17 +54,22 @@ export class AccountService {
       email: user.email,
       emailVerified: user.emailVerifiedAt !== null,
       roles: user.roles.map((r) => r.role),
-      permissions: [...permissionsFor(user.roles.map((r) => r.role as Role))].sort(),
+      permissions: [
+        ...permissionsForSession(
+          user.roles.map((r) => r.role as Role),
+          client,
+        ),
+      ].sort(),
       mfaEnabled: user.mfaEnabledAt !== null,
     };
   }
 
-  async updateDisplayName(userId: string, displayName: string) {
+  async updateDisplayName(userId: string, displayName: string, client: SessionClient) {
     await this.prisma.user.update({
       where: { id: userId },
       data: { displayName: displayName.trim() },
     });
-    return this.getProfile(userId);
+    return this.getProfile(userId, client);
   }
 
   /** Changes the password and signs out every other session. */

@@ -44,14 +44,14 @@ export class MeController {
   @ApiOperation({ summary: 'Current account' })
   @ApiEnvelopedResponse(MeDto)
   profile(@CurrentPrincipal() principal: Principal) {
-    return this.account.getProfile(principal.userId);
+    return this.account.getProfile(principal.userId, principal.clientType);
   }
 
   @Patch()
   @ApiOperation({ summary: 'Update display name' })
   @ApiEnvelopedResponse(MeDto)
   update(@CurrentPrincipal() principal: Principal, @Body() body: UpdateProfileDto) {
-    return this.account.updateDisplayName(principal.userId, body.displayName);
+    return this.account.updateDisplayName(principal.userId, body.displayName, principal.clientType);
   }
 
   @Get('sessions')
