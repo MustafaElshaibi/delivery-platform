@@ -11,7 +11,7 @@
 | Integration | Jest + real PostgreSQL + Redis | `apps/api/test/integration` | `infra:up`, `db:migrate:test` | **[Implemented]** 19 tests |
 | Contract | OpenAPI drift check in CI; Dart client regenerated and analysed in CI | `packages/api-spec`, `packages/mobile-core/test/contract_test.dart` | none | **[Implemented]** (Dart client session 18) |
 | Web UI E2E | Playwright | `apps/*-web/tests` | full stack | [Planned] |
-| Flutter | `flutter_test` (unit and widget, Dart VM); `integration_test` later | `packages/mobile-core/test`, `apps/*-mobile/test` | none (devices for integration) | **[Implemented]** session layer (28) and app shells (1 each); device tests need an Android SDK or devices |
+| Flutter | `flutter_test` (unit and widget, Dart VM); `integration_test` later | `packages/mobile-core/test`, `apps/*-mobile/test` | none (devices for integration) | **[Implemented]** session layer (28), customer app 18 (redirect gate table, digits, 10 widget flows), courier shell 1; CI builds Android debug APKs; device tests need an Android SDK or devices |
 | Load | k6 | `tests/performance` | staging | [Planned] |
 | Security | Authorization suite and manual review | `test/integration/authz` | full API | [Planned] |
 

@@ -6,7 +6,7 @@ import 'package:dp_api_client/dp_api_client.dart';
 import 'package:dp_mobile_core/dp_mobile_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'support/fake_backend.dart';
+import 'package:dp_mobile_core/testing.dart';
 
 void main() {
   final now = DateTime.utc(2026, 11, 26, 12);

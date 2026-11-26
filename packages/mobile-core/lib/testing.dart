@@ -1,0 +1,5 @@
+/// Test support for apps built on dp_mobile_core: a scripted API behind Dio's adapter seam and
+/// a recording token store. Import only from tests; it is not exported by `dp_mobile_core.dart`.
+library;
+
+export 'src/testing/fake_backend.dart';

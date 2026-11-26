@@ -6,7 +6,7 @@ A task is `DONE` only when its acceptance criteria are verified; evidence must n
 
 ## Progress summary
 
-_Last updated: 2026-11-26 (end of session 18: mobile foundation and Dart client). Counts are computed from the rows below (per section). Implemented: platform foundation, identity & access with application-scoped sessions, addresses, ledger engine, geography and markets, merchants/branches/memberships, catalog and inventory, admin-web (incl. couriers, deliveries, policies, courier cash), merchant-web with the order board and delivery status, Phase 4 core, Phase 6 for platform couriers, database-backed business policies (DC-001). Mobile foundation: Dart client, pub workspace, shared session layer and both app shells (session 18). Next: customer app sign-in shell (T-MOBILE-002), existing-account invitations (T-AUTH-019), payout rules (T-DELIVERY-010)._
+_Last updated: 2026-11-26 (end of session 19: customer app sign-in shell, Android CI build). Counts are computed from the rows below (per section). Implemented: platform foundation, identity & access with application-scoped sessions, addresses, ledger engine, geography and markets, merchants/branches/memberships, catalog and inventory, admin-web (incl. couriers, deliveries, policies, courier cash), merchant-web with the order board and delivery status, Phase 4 core, Phase 6 for platform couriers, database-backed business policies (DC-001). Mobile foundation: Dart client, pub workspace, shared session layer and both app shells (session 18). Customer app sign-in, registration, phone verification and password reset in Arabic/RTL (session 19). Next: customer browse, cart and checkout (T-MOBILE-003), courier shell (T-MOBILE-005), existing-account invitations (T-AUTH-019)._
 
 | Phase | Total | Done | In review | In progress | Blocked | Todo |
 |---|---|---|---|---|---|---|
@@ -20,9 +20,9 @@ _Last updated: 2026-11-26 (end of session 18: mobile foundation and Dart client)
 | P6 Dispatch & delivery | 15 | 10 | 0 | 2 | 0 | 3 |
 | P7 Notifications | 8 | 0 | 0 | 0 | 5 | 3 |
 | P8 Payments & settlements | 12 | 0 | 0 | 1 | 8 | 3 |
-| P9 Applications | 18 | 2 | 0 | 2 | 7 | 7 |
+| P9 Applications | 18 | 2 | 0 | 3 | 7 | 6 |
 | P10 Perf, security, pilot | 10 | 0 | 0 | 0 | 9 | 1 |
-| **Total** | **159** | **82** | **2** | **11** | **36** | **28** |
+| **Total** | **159** | **82** | **2** | **12** | **36** | **27** |
 
 `BLOCKED` in P2–P10 means "waiting on an upstream phase and/or an open decision"; the specific blocker is listed per task.
 
@@ -364,8 +364,8 @@ _Last updated: 2026-11-26 (end of session 18: mobile foundation and Dart client)
 
 | ID | Title | § | Pri | Deps | Status | Acceptance (summary) |
 |---|---|---|---|---|---|---|
-| T-MOBILE-001 | Flutter toolchain, Melos decision, Dart client | §19 | P0 | Flutter SDK | IN_PROGRESS | Session 18: Flutter 3.50.1 / Dart 3.14 installed; pub workspace (root pubspec.yaml, one committed pubspec.lock; Melos not needed, ADR-0013); `apps/customer-mobile` and `apps/courier-mobile` (Android + iOS, placeholder identifiers pending the owner) with Riverpod wiring and a session-state shell; Dart client (T-FOUND-018); `packages/mobile-core`: secure token storage per app, single-flight refresh stored before retries, no refresh loop, public operations never refreshed, request IDs, sealed ApiFailure; an unreadable keystore signs out instead of hanging; a lossless session-state stream (28 tests, mutation-checked); CI `mobile` job (format, analyze --fatal-infos, test). Open: no Android or iOS build verified (no Android SDK on the dev machine, none in CI) |
-| T-MOBILE-002 | Customer app shell (auth, routing, RTL, secure storage) | §19.1 | P0 | 001, T-AUTH-002 | TODO | Unblocked (session 18): sign-in, registration and phone verification screens, go_router redirects on SessionState, Arabic/RTL on the mobile-core session layer |
+| T-MOBILE-001 | Flutter toolchain, Melos decision, Dart client | §19 | P0 | Flutter SDK | IN_PROGRESS | Session 18: Flutter 3.50.1 / Dart 3.14 installed; pub workspace (root pubspec.yaml, one committed pubspec.lock; Melos not needed, ADR-0013); `apps/customer-mobile` and `apps/courier-mobile` (Android + iOS, placeholder identifiers pending the owner) with Riverpod wiring and a session-state shell; Dart client (T-FOUND-018); `packages/mobile-core`: secure token storage per app, single-flight refresh stored before retries, no refresh loop, public operations never refreshed, request IDs, sealed ApiFailure; an unreadable keystore signs out instead of hanging; a lossless session-state stream (28 tests, mutation-checked); CI `mobile` job (format, analyze --fatal-infos, test). Session 19: CI `android` job builds debug APKs of both apps on GitHub's Android SDK; DONE once it passes. iOS not built (needs a macOS runner) |
+| T-MOBILE-002 | Customer app shell (auth, routing, RTL, secure storage) | §19.1 | P0 | 001, T-AUTH-002 | IN_PROGRESS | Session 19: sign-in, registration (adopts the CUSTOMER_APP session the API issues), phone verification (uses the code sent at registration; "Send code" after a restart; ALREADY_VERIFIED reloads), password reset by SMS code, sign-out; one go_router with refreshListenable and a pure redirect gate (splash / public / verify / home, no loops); Arabic default and RTL, English when the device asks; every auth error code mapped to Arabic and English, request ID in the fallback; Arabic-Indic digits sent as ASCII; phone and code fields left to right; offline profile load offers a retry, no automatic retries. Evidence: 18 tests (gate table 6, digits 2, widget flows 10 on the real Dio/session/router stack against the fake API). Open: not run on an emulator or device; the whole app waits for a verified phone (D-021 needs it only for ordering, see open-decisions); store identifiers pending |
 | T-MOBILE-003 | Customer browse, cart, checkout | §19.1 | P0 | 002, Phase 4 | TODO | Unblocked (session 18); uses the generated client and the server quote |
 | T-MOBILE-004 | Customer order tracking & notifications | §19.1 | P0 | 003, T-RT-002 | TODO | Unblocked (session 18); REST resync on reconnect; live updates wait for T-RT-002 |
 | T-MOBILE-005 | Courier app shell & availability | §19.2 | P0 | 001, T-DELIVERY-001 | TODO | Unblocked (session 18): COURIER_APP sign-in exists in mobile-core; account status checked |

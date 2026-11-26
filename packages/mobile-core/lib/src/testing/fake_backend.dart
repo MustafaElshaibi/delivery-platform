@@ -3,7 +3,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
-import 'package:dp_mobile_core/dp_mobile_core.dart';
+
+import '../auth/token_store.dart';
 
 /// A scripted API behind Dio's adapter seam: no network, real Dio pipeline and generated codecs.
 ///

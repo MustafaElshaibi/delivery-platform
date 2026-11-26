@@ -4,6 +4,12 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-11-26, session 19): customer app sign-in shell (T-MOBILE-002)
+
+- **Customer app:** sign-in, registration, phone verification, password reset by SMS code and sign-out, in Arabic (right to left) with English. Routing waits on the session and a verified phone.
+- **CI:** an `android` job builds debug APKs of both apps.
+- **`package:dp_mobile_core/testing.dart`:** the scripted API for app tests.
+
 ### Added (2026-11-26, session 18): mobile foundation (T-MOBILE-001, T-FOUND-018)
 
 - **Flutter apps:** `apps/customer-mobile` and `apps/courier-mobile` (Android and iOS shells) in a Dart pub workspace.
