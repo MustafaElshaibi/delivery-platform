@@ -1,6 +1,6 @@
 # Progress
 
-_Last updated: 2026-11-26, end of session 14. Latest handover: [`docs/sessions/2026-11-26-session-14.md`](docs/sessions/2026-11-26-session-14.md)_
+_Last updated: 2026-11-26, end of session 15. Latest handover: [`docs/sessions/2026-11-26-session-15.md`](docs/sessions/2026-11-26-session-15.md)_
 
 ## Current phase
 
@@ -14,9 +14,10 @@ _Last updated: 2026-11-26, end of session 14. Latest handover: [`docs/sessions/2
 | **3 Merchants & catalog** | **Mostly done (session 10):** geography and markets, merchants and branches (hours, closures, busy mode, open-now), scoped memberships and invitations, catalog (variants, options, availability), tracked inventory with safe reservations; admin-web merchant onboarding. Merchant-web screens done (session 11). Public browse done (session 12). Remaining: product images (storage). |
 | **4 Cart, pricing, orders** | **Mostly done (session 12):** money rules (D-003a), versioned delivery-fee and commission rules, one-store cart, server-computed cash quotes, idempotent cash orders with immutable snapshots, reservations, cash obligation, history and outbox events; customer cancel; acceptance deadline (job + sweep); D-021 verified phone and active-order limit. Remaining: support cancellation with release/write-off choice, no-show review (needs delivery), online payments (D-018a). |
 | 5 Merchant ops | **Started (sessions 12–13):** order list, detail and accept/reject/prepare/ready API; merchant-web order board (5 s refresh). Remaining: live push updates (T-RT-001), partial availability (D-015). |
-| 7, 8, 10 | Not started. |
+| **Business policies (session 15)** | **Database-backed and dashboard-managed (DC-001, ADR-0012):** dispatch radii (3/5/8 km), timing (10-min lead time), escalation, order acceptance, quote validity, D-021 limits (5 completed orders), invitation validity (24 h), unreachable-customer rule and the courier cash limit (market default, courier override) live in `policy_revisions`; admin-web Policies and Courier cash pages; Finance records cash handovers. Sessions are scoped to their application (DC-002). |
+| 7, 8, 10 | Not started. Provider work is unblocked (D-018a Stripe test mode, D-019 SMS/WhatsApp, D-020 maps). |
 
-Counts are computed from [`TASKS.md`](TASKS.md): 148 tasks in total; 75 done, 2 in review, 10 in progress, 47 blocked and 14 todo.
+Counts are computed from [`TASKS.md`](TASKS.md): 157 tasks in total; 78 done, 2 in review, 10 in progress, 43 blocked and 24 todo.
 
 ## Implemented and verified
 
@@ -47,7 +48,7 @@ Counts are computed from [`TASKS.md`](TASKS.md): 148 tasks in total; 75 done, 2 
 | Order lifecycle: cancel, merchant accept/reject/progress, D-006 expiry (delayed job + sweep), accept vs expiry race | order-state.spec.ts (26), order-lifecycle.int-spec.ts (6) |
 | OpenAPI lint plus typed TypeScript client (`@dp/api-client`) | `pnpm openapi:lint` valid; client builds and contract check compiles |
 
-**Tests (2026-11-26, end of session 14):** API unit 128/128, e2e 13/13, integration 133/133; admin-web unit 10/10 and Playwright 4/4; merchant-web unit 18/18 and Playwright 4/4, all against real PostgreSQL/PostGIS and Redis.
+**Tests (2026-11-26, end of session 15):** API unit 132/132, e2e 13/13, integration 142/142; admin-web unit 12/12 and Playwright 4/4; merchant-web unit 18/18 and Playwright 4/4, all against real PostgreSQL/PostGIS and Redis.
 
 ## Issues found this session
 
@@ -93,7 +94,10 @@ Counts are computed from [`TASKS.md`](TASKS.md): 148 tasks in total; 75 done, 2 
 - admin-web has no production Node runtime yet: Start needs the Nitro adapter, which its docs point to as a nightly build. It is decided with deployment (T-OPS-003). Development and tests run on the Vite server.
 - admin-web is English-only for now (Arabic/RTL is T-WEB-010). Token-refresh de-duplication is per process, so several BFF instances need sticky sessions or a shared store.
 - merchant-web shares admin-web's limits: no production Node runtime yet (T-OPS-003), English only (T-WEB-012), per-process refresh de-duplication. Its BFF code is a copy of admin-web's, so security fixes must be applied to both until a shared package exists.
-- An existing account with no merchant membership cannot accept an invitation in the portal (T-AUTH-019, needs a decision on the flow).
+- An existing account with no merchant membership cannot accept an invitation in the portal yet (T-AUTH-019; the flow is approved, not built).
+- Branch coverage still lists every city covering a point; market isolation (DC-003, T-GEO-006) is not built. There is no country or region level yet (T-GEO-005).
+- Recent authentication (step-up) for sensitive admin changes is not built (T-AUTH-020). The admin pages are English only (T-WEB-010).
+- Policies not yet moved: payment methods per market, cancellation and compensation, PIN enforcement, no-show thresholds, settlement and remittance schedules, payouts (T-CONFIG-003). Session lifetimes stay environment settings (security floors).
 - The Socket.IO auth consumer (T-RT-001) is not built.
 - No real SMS or email provider (D-019): production OTP is impossible by design until then.
 
@@ -101,15 +105,15 @@ Counts are computed from [`TASKS.md`](TASKS.md): 148 tasks in total; 75 done, 2 
 
 Session 10 approved the business policies for Phases 3–8 (see the approval log in [`docs/open-decisions.md`](docs/open-decisions.md)). What remains open does **not** block development:
 
-1. Production launch city (D-004).
-2. Commercial values: commission rates, delivery fees, courier payout rates, cash limits, compensation policies.
-3. Accounting review of the chart of accounts and posting rules before real money (D-012, D-013).
-4. Legal confirmation of retention periods (D-023).
-5. Providers: online payments (D-018a), SMS (D-019), maps (D-020), hosting (D-026).
+1. Commercial amounts, entered in the dashboard: commission percentages, delivery prices, courier payouts, market cash limits, compensation rates. Until a market has a cash limit, its cash deliveries are not dispatched.
+2. Accounting review of the chart of accounts and posting rules before real money (D-012, D-013).
+3. Legal confirmation of retention periods (D-023).
+4. Provider activation: Stripe account eligibility and the marketplace settlement model (D-018a); SMS/WhatsApp delivery tests on Yemeni networks (D-019); map provider accounts (D-020); hosting (D-026).
 ## Next recommended tasks
 
-1. Support order tools with cancellation after acceptance (T-ORDER-005 remainder; it must also cancel the delivery).
-2. D-021 no-show review (T-ORDER-009) now that incidents record the responsible party.
-3. Live updates (T-RT-001) for the merchant board, customers and couriers.
-4. Custody ledger postings on delivery (T-PAY-CASH-003; accounting review before real money).
-5. Product images once S3-compatible storage is configured (T-CATALOG-003).
+1. Market isolation and deterministic market resolution for addresses (T-GEO-006, DC-003), then the country and region hierarchy and the Aden development seed (T-GEO-005, T-GEO-007).
+2. Existing-account merchant invitations with a standalone acceptance page (T-AUTH-019).
+3. Courier payout rules: zone-based fixed payout first, shown before acceptance and snapshotted (T-DELIVERY-010).
+4. Payment provider registry and Stripe test mode (T-PAYMENT-006/007); communication provider registry with fallback chains (T-NOTIFY-007).
+5. Remaining policies (T-CONFIG-003) and step-up authentication for sensitive changes (T-AUTH-020).
+6. Support order tools with cancellation after acceptance (T-ORDER-005 remainder; it must also cancel the delivery); live updates (T-RT-001).

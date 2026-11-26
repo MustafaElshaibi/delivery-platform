@@ -38,6 +38,19 @@ sequenceDiagram
 
 ## Part B: Authorization
 
+### Application-scoped sessions (DC-002, session 15)
+
+One identity, several roles, but every session belongs to one application, bound at sign-in (after `mayUseClient`) and kept by refresh, so a session can never widen. A session's permissions are the account's role permissions limited to its application (`permissionsForSession`):
+
+| Session | Permissions it can carry |
+|---|---|
+| CUSTOMER_APP | `addresses.own`, `orders.own` |
+| COURIER_APP | `courier.work` |
+| MERCHANT_WEB | `merchant.portal` (every merchant call still checks membership, branch scope and capability) |
+| ADMIN_WEB | staff permissions only (never customer or courier self-service) |
+
+Endpoints without a permission (for example `/me`, `/me/courier-application`) stay shared by all applications. `GET /me` returns the session's permissions. The client identifier sent at sign-in is not trusted on its own: the server checks the account may use that application before binding it. Future Socket.IO connections reuse the same principal. Recent authentication (step-up) for sensitive changes is not implemented yet (T-AUTH-020).
+
 ### Model
 
 Roles combined with ownership and context checks (plan §5.2):

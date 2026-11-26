@@ -6,6 +6,9 @@
 > - **Radius:** the search widens from 3 km to 5 km only when nobody eligible is found at the smaller radius; the "configured maximum" is unset until approved.
 > - **Dispatch time:** no courier-arrival estimate is approved, so searching starts at acceptance.
 > - **Cash exposure:** computed under the courier lock (collected cash counts until remittance exists in Phase 8); nothing is blocked until a limit is configured.
+> - **Policies (session 15, ADR-0012):** radii (default 3 → 5 → **8 km**), offer expiry, location freshness and escalation are read from `dispatch.*` policies for the delivery's market, city and branch at each search step; the offer's expiry and the delivery's `dispatch_at` are stored when created and never move with later edits.
+> - **Preparation-aware start (D-008):** `dispatch_at = acceptance + max(0, preparation − lead time)`, default lead time **10 min** (planning estimate). When the branch marks the order READY earlier, `dispatch_at` moves to now in the same transaction and `delivery.dispatch_due` starts the search at once (job `dispatch-now-<id>`; the sweep is the fallback).
+> - **Cash limit (D-012):** for cash deliveries the courier's exposure (cash in hand = collected − handed in, plus cash of active deliveries, plus this one) must stay within `courier.cash_limit` (courier override, else market default). Without a limit, cash deliveries are not offered or assigned (`CASH_LIMIT_NOT_CONFIGURED`); couriers over it are skipped. Finance records handovers.
 > - **Escalation** is recorded once and the search continues; Operations can assign manually (`/admin/deliveries/:id/assign`, same eligibility checks).
 > - **Re-offers:** when nobody fresh is eligible, couriers whose earlier offer for the delivery merely expired are asked again; couriers who declined or released it are not.
 > - **Withdrawal:** going offline or being suspended withdraws the courier's pending offer at once (status WITHDRAWN) and the next courier is asked.

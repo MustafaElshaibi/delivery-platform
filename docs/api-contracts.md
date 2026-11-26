@@ -226,6 +226,22 @@ All merchant routes are scoped by membership: `?storeId=` is required wherever t
 | POST | `/admin/delivery-incidents/:id/resolve` | `deliveries.manage` | `{resolution: RETURNED_TO_STORE\|DISPOSED\|LOST, responsibleParty, note}`; 409 `RETURN_NOT_CONFIRMED`, `INCIDENT_ALREADY_RESOLVED` |
 | POST | `/merchant/orders/:orderId/confirm-return` | `orders.handle` in the branch | The goods of a failed delivery are back in the store; repeating it keeps the first confirmation |
 
+### Business policies and courier cash (admin) **[Implemented, session 15]** (DC-001, ADR-0012, D-012)
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | `/admin/policies` | `policies.read` | Catalogue: key, family, title, description, scopes, the permission that changes it, field specs (unit, range), default, what a change affects |
+| GET | `/admin/policies/subjects/:scope` | `policies.read` | Markets, cities or branches to pick a scope from (couriers by id) |
+| GET | `/admin/policies/:key/scopes/:scope?subjectId` | `policies.read` | `{revision, override, inherited {value, scope, subjectId}, effective, currency, currencyExponent, canEdit}` |
+| PUT | `/admin/policies/:key/scopes/:scope?subjectId` | the policy's permission (`policies.operations.manage` or `policies.finance.manage`) | `{value \| null, reason, expectedRevision}`; null removes the override; rollback = an older value. 400 `POLICY_VALUE_INVALID` (details per field), `POLICY_SCOPE_NOT_ALLOWED`, `POLICY_CURRENCY_MISMATCH`, `REASON_REQUIRED`; 404 `POLICY_NOT_FOUND`, `POLICY_SUBJECT_NOT_FOUND`; 409 `POLICY_REVISION_CONFLICT`. Audited |
+| GET | `/admin/policies/:key/scopes/:scope/history?subjectId` | `policies.read` | Revisions newest first with the previous value, reason, actor, time |
+| GET | `/admin/couriers/:courierId/cash` | `courier_cash.read` | Cash in hand, deliveries in progress, exposure, effective limit and its source, handovers |
+| POST | `/admin/couriers/:courierId/cash/handovers` | `courier_cash.record` | `{amountMinor, note?}`; never more than held (422 `HANDOVER_EXCEEDS_HELD_CASH`); append-only; audited |
+
+Policy keys (session 15): `dispatch.radii`, `dispatch.timing`, `dispatch.escalation`, `order.acceptance`, `checkout.quote`, `customer.cash_orders`, `delivery.unreachable`, `courier.cash_limit`, `merchant.invitation`. Cash acceptance and manual assignment now refuse with 422 `CASH_LIMIT_NOT_CONFIGURED` when the market has no courier cash limit.
+
+**Sessions (DC-002):** a session's permissions are limited to its application; `GET /me` returns those. A customer-app session of a courier gets 403 on `/courier/*`.
+
 ### Payments
 
 | Method | Path | Auth | Notes |

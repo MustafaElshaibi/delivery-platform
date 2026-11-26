@@ -41,6 +41,7 @@ flowchart LR
 | **Session 2:** Phase 4 gets the cash payment obligation (T-PAY-CASH-001), the money rules (T-PRICING-001, D-003a) and immutable price and settlement-input snapshots | A cash order must create its financial obligation atomically. Financial integrity must not wait for Phase 8. |
 | **Session 2:** the minimal ledger (T-LEDGER-001), cash collection (T-PAY-CASH-002) and custody postings per delivery mode (T-PAY-CASH-003) move to Phase 6 | Completing a cash delivery creates a liability (courier custody, or a merchant receivable for commission). It must be posted at that moment. D-013 approved the structure. |
 | **Session 2:** Phase 8 keeps settlements, remittance verification, refunds, online provider sandbox and reconciliation | These build on balances that already exist |
+| **Session 15:** business policies become database-backed and dashboard-managed (DC-001, ADR-0012) as a cross-cutting track; owner decisions D-004 (Aden launch, GCC-ready hierarchy), D-008, D-011, D-012, D-018a (cash + Stripe test mode), D-019 (Twilio, Vonage, httpSMS, WhatsApp), D-020, D-021, D-022 and DC-002/DC-003 unblock Phase 7 and 8 provider work (T-PAYMENT-006/007, T-NOTIFY-007, T-MAPS-001) and add market isolation (T-GEO-006) and the country hierarchy (T-GEO-005) | Owner brief of session 15 |
 | **Session 3:** MinIO and Mailpit containers move from T-FOUND-011 to T-CATALOG-003 and T-NOTIFY-004 | They are added when the first feature needs them |
 
 ---

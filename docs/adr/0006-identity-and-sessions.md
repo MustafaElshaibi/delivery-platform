@@ -50,3 +50,8 @@ Access tokens are standard JWTs and authorization reads the database. Moving to 
   - merchant memberships (T-AUTH-006);
   - mobile secure storage (Flutter is blocked);
   - a real OTP provider (D-019).
+
+
+## Amendment (session 15, DC-002)
+
+Permissions are no longer the account's roles alone: a session carries only the permissions its application may use (`permissionsForSession`). The client type stored on the session at sign-in decides this, and refresh keeps it. See `docs/identity-and-access.md`, "Application-scoped sessions".

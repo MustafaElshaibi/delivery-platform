@@ -19,6 +19,16 @@
 | Database and Redis bound to 127.0.0.1 locally; Redis has a password, AOF and `noeviction` | `compose.yaml` | Manual |
 | Secrets excluded from git: `.env*` ignored except the examples | `.gitignore` | Manual |
 
+## Session 15 controls
+
+- **Application-scoped sessions (DC-002):** a session's permissions are the account's role permissions limited to its application (customer app, courier app, merchant web, admin web). The application is bound at sign-in after the server checks eligibility, and refresh keeps it, so a session never widens. Tested: a courier's customer-app session gets 403 on courier routes.
+- **Business policies (DC-001, ADR-0012):**
+  - every change needs the policy's permission (operations or finance) and a reason, carries the expected revision, and is audited with the previous and new value;
+  - revisions are append-only (REVOKE + trigger);
+  - values are validated against typed schemas with ranges;
+  - invariants (authorization, database guards, ledger balance, OTP security) are not policies and cannot be switched off.
+- **Gap:** step-up (recent) authentication for sensitive changes is not implemented (T-AUTH-020).
+
 ## Threat model (STRIDE summary for the MVP)
 
 | Threat | Example | Mitigation | Phase |
