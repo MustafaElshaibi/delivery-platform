@@ -7,9 +7,18 @@ abstract final class Routes {
   static const resetPassword = '/reset-password';
   static const verifyPhone = '/verify-phone';
   static const home = '/home';
+  static const checkout = '/checkout';
 
   /// Reachable while signed out.
   static const public = {signIn, register, resetPassword};
+
+  /// Where verification may return to (`/verify-phone?next=...`); anything else goes home, so a
+  /// link can never send a user to an arbitrary place.
+  static const afterVerify = {home, checkout};
+
+  /// The verify screen, returning to [next] once the phone is confirmed.
+  static String verifyThen(String next) =>
+      '$verifyPhone?next=${Uri.encodeQueryComponent(next)}';
 }
 
 /// What the app knows about the signed-in account.
@@ -29,14 +38,23 @@ enum ProfileStatus {
 /// Where the router sends the user, or null to stay. A pure function, so every combination is
 /// tested as a table. Every target returns null for itself, so a redirect never loops.
 ///
-/// The whole app waits for a verified phone. D-021 requires it only for ordering; this shell
-/// gates everything until browsing (T-MOBILE-003) decides whether to relax it.
+/// A signed-in customer may browse and fill a cart before confirming the phone (owner decision,
+/// session 20). D-021 requires a verified phone only to place an order: checkout sends the user
+/// to verification and the server refuses an order with `PHONE_NOT_VERIFIED`.
+///
+/// - [codePending]: a code was just sent for this session (registration), so the user sees the
+///   verify screen first and may choose "Later".
+/// - [next]: where a confirmed phone returns to (only [Routes.afterVerify]).
 String? gate({
   required SessionState session,
   required ProfileStatus profile,
   required String location,
+  bool codePending = false,
+  String? next,
 }) {
   String? go(String target) => location == target ? null : target;
+  final entering =
+      Routes.public.contains(location) || location == Routes.splash;
 
   switch (session) {
     case SessionRestoring():
@@ -50,13 +68,13 @@ String? gate({
         case ProfileStatus.failed:
           return go(Routes.splash);
         case ProfileStatus.unverified:
-          return go(Routes.verifyPhone);
+          if (!entering) return null;
+          return codePending ? Routes.verifyPhone : Routes.home;
         case ProfileStatus.ready:
-          final waiting =
-              Routes.public.contains(location) ||
-              location == Routes.splash ||
-              location == Routes.verifyPhone;
-          return waiting ? Routes.home : null;
+          if (location == Routes.verifyPhone) {
+            return Routes.afterVerify.contains(next) ? next : Routes.home;
+          }
+          return entering ? Routes.home : null;
       }
   }
 }

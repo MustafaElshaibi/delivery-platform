@@ -189,7 +189,9 @@ void main() {
     },
   );
 
-  testWidgets('a wrong code says so and stays on verification', (tester) async {
+  testWidgets('an unverified customer browses, then a wrong code says so', (
+    tester,
+  ) async {
     final backend = FakeBackend(refreshDelay: Duration.zero);
     backend.overrides
       ..['/api/v1/me'] = ((_) => reply(200, ok(profile(verified: false))))
@@ -204,6 +206,9 @@ void main() {
       store: MemoryTokenStore(heldSession(1, expiresAt: DateTime.utc(2100))),
     );
 
+    // Verification is optional until checkout: home, with a reminder.
+    expect(find.text(ar.verifyBanner), findsOneWidget);
+    await tapText(tester, ar.verifyNow);
     expect(find.text(ar.verifyNoCodeYet), findsOneWidget);
     await tapText(tester, ar.sendCode);
     expect(find.text(ar.codeSent), findsOneWidget);
@@ -243,12 +248,17 @@ void main() {
     await tapText(tester, ar.register);
     expect(find.byKey(const Key('code')), findsOneWidget);
 
-    // Wrong number: sign out from the verify screen, then sign in to account B.
+    // Wrong number: later, sign out from home, then sign in to account B.
+    await tapText(tester, ar.later);
+    expect(find.text(ar.verifyBanner), findsOneWidget);
     await tapText(tester, ar.signOut);
     await tester.enterText(find.byKey(const Key('phone')), '772222222');
     await tester.enterText(find.byKey(const Key('password')), 'secret-pass-2');
     await tapText(tester, ar.signIn);
 
+    // Account B lands on home (no code pending for its session) and opens verification itself.
+    expect(find.text(ar.verifyBanner), findsOneWidget);
+    await tapText(tester, ar.verifyNow);
     expect(find.text(ar.verifyTitle), findsOneWidget);
     expect(find.text(ar.verifyNoCodeYet), findsOneWidget);
     expect(find.byKey(const Key('code')), findsNothing);

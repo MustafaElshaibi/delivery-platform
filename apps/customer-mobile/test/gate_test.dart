@@ -11,10 +11,23 @@ void main() {
     Routes.resetPassword,
     Routes.verifyPhone,
     Routes.home,
+    Routes.checkout,
   ];
+  final entering = [...Routes.public, Routes.splash];
 
-  String? at(SessionState s, ProfileStatus p, String location) =>
-      gate(session: s, profile: p, location: location);
+  String? at(
+    SessionState s,
+    ProfileStatus p,
+    String location, {
+    bool codePending = false,
+    String? next,
+  }) => gate(
+    session: s,
+    profile: p,
+    location: location,
+    codePending: codePending,
+    next: next,
+  );
 
   test('restoring: everything waits on splash', () {
     for (final l in everywhere) {
@@ -48,38 +61,90 @@ void main() {
     }
   });
 
-  test('signed in with an unverified phone: verification', () {
-    for (final l in everywhere) {
+  test('unverified: browses freely; entering goes home (owner decision, session 20)', () {
+    for (final l in entering) {
+      expect(at(signedIn, ProfileStatus.unverified, l), Routes.home, reason: l);
+    }
+    for (final l in [Routes.home, Routes.checkout, Routes.verifyPhone]) {
+      expect(at(signedIn, ProfileStatus.unverified, l), isNull, reason: l);
+    }
+  });
+
+  test('unverified right after registration: the verify screen first, then "Later" is allowed', () {
+    for (final l in entering) {
       expect(
-        at(signedIn, ProfileStatus.unverified, l),
-        l == Routes.verifyPhone ? null : Routes.verifyPhone,
+        at(signedIn, ProfileStatus.unverified, l, codePending: true),
+        Routes.verifyPhone,
+        reason: l,
+      );
+    }
+    expect(
+      at(signedIn, ProfileStatus.unverified, Routes.home, codePending: true),
+      isNull,
+    );
+  });
+
+  test('verified: entering and verification go home, or back to the checkout that sent them', () {
+    for (final l in [...entering, Routes.verifyPhone]) {
+      expect(at(signedIn, ProfileStatus.ready, l), Routes.home, reason: l);
+    }
+    expect(
+      at(
+        signedIn,
+        ProfileStatus.ready,
+        Routes.verifyPhone,
+        next: Routes.checkout,
+      ),
+      Routes.checkout,
+    );
+    expect(at(signedIn, ProfileStatus.ready, Routes.home), isNull);
+    expect(at(signedIn, ProfileStatus.ready, Routes.checkout), isNull);
+  });
+
+  test('next only returns to known in-app places', () {
+    for (final bad in [
+      'https://evil.example',
+      '/sign-in',
+      '//evil',
+      '/home/../admin',
+      '',
+    ]) {
+      expect(
+        at(signedIn, ProfileStatus.ready, Routes.verifyPhone, next: bad),
+        Routes.home,
+        reason: bad,
       );
     }
   });
 
-  test('signed in and verified: home, and app screens stay', () {
-    expect(at(signedIn, ProfileStatus.ready, Routes.home), isNull);
-    for (final l in [...Routes.public, Routes.splash, Routes.verifyPhone]) {
-      expect(at(signedIn, ProfileStatus.ready, l), Routes.home, reason: l);
-    }
-  });
-
-  test('no combination redirects to where it already is', () {
+  test('no combination redirects to where it already is, and one hop settles', () {
     final sessions = [const SessionRestoring(), const SignedOut(), signedIn];
     for (final s in sessions) {
       for (final p in ProfileStatus.values) {
-        for (final l in everywhere) {
-          final target = at(s, p, l);
-          if (target != null) {
-            expect(target, isNot(l));
-            expect(
-              at(s, p, target),
-              isNull,
-              reason: 'one hop: $s $p $l -> $target',
-            );
+        for (final pending in [false, true]) {
+          for (final next in [null, Routes.checkout]) {
+            for (final l in everywhere) {
+              final target = at(s, p, l, codePending: pending, next: next);
+              if (target != null) {
+                expect(target, isNot(l));
+                expect(
+                  at(s, p, target, codePending: pending, next: next),
+                  isNull,
+                  reason:
+                      'one hop: $s $p pending=$pending next=$next $l -> $target',
+                );
+              }
+            }
           }
         }
       }
     }
+  });
+
+  test('verifyThen encodes the return place', () {
+    expect(
+      Routes.verifyThen(Routes.checkout),
+      '/verify-phone?next=%2Fcheckout',
+    );
   });
 }

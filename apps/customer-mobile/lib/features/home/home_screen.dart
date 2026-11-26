@@ -1,17 +1,19 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/providers.dart';
+import '../../core/routing/gate.dart';
 
-/// Placeholder home for a verified customer; browsing stores comes with T-MOBILE-003.
+/// Home for a signed-in customer; browsing stores comes with the rest of T-MOBILE-003.
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = AppStrings.of(context);
-    final name = ref.watch(profileProvider).value?.displayName ?? '';
+    final me = ref.watch(profileProvider).value;
     return Scaffold(
       appBar: AppBar(
         title: Text(s.appTitle),
@@ -22,22 +24,48 @@ class HomeScreen extends ConsumerWidget {
           ),
         ],
       ),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                s.welcome(name),
-                style: Theme.of(context).textTheme.headlineSmall,
+      body: Column(
+        children: [
+          if (me != null && !me.phoneVerified) const VerifyPhoneBanner(),
+          Expanded(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      s.welcome(me?.displayName ?? ''),
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                    const SizedBox(height: 12),
+                    Text(s.homeComingSoon, textAlign: TextAlign.center),
+                  ],
+                ),
               ),
-              const SizedBox(height: 12),
-              Text(s.homeComingSoon, textAlign: TextAlign.center),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
+    );
+  }
+}
+
+/// Reminds an unverified customer that ordering needs a confirmed phone (D-021).
+class VerifyPhoneBanner extends StatelessWidget {
+  const VerifyPhoneBanner({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    return MaterialBanner(
+      content: Text(s.verifyBanner),
+      actions: [
+        TextButton(
+          onPressed: () => context.go(Routes.verifyPhone),
+          child: Text(s.verifyNow),
+        ),
+      ],
     );
   }
 }

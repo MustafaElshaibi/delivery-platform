@@ -59,6 +59,10 @@ class AppStrings {
   String get mfaNotSupported => _t(_K.mfaNotSupported);
   String welcome(String name) => _t(_K.welcome).replaceAll('{name}', name);
 
+  String get later => _t(_K.later);
+  String get verifyBanner => _t(_K.verifyBanner);
+  String get verifyNow => _t(_K.verifyNow);
+
   /// Message for a stable API error code, or null when the app has none for it.
   String? forCode(String code) => switch (code) {
     'INVALID_CREDENTIALS' => _t(_K.errInvalidCredentials),
@@ -131,6 +135,9 @@ enum _K {
   errOffline,
   errSessionEnded,
   errGeneric,
+  later,
+  verifyBanner,
+  verifyNow,
   reference,
 }
 
@@ -185,6 +192,9 @@ const _ar = <_K, String>{
   _K.errOffline: 'لا يوجد اتصال بالإنترنت. تحقق من اتصالك ثم حاول مجددًا.',
   _K.errSessionEnded: 'انتهت الجلسة. سجّل الدخول مجددًا.',
   _K.errGeneric: 'حدث خطأ غير متوقع.',
+  _K.later: 'لاحقًا',
+  _K.verifyBanner: 'أكّد رقم جوالك لتتمكن من الطلب.',
+  _K.verifyNow: 'تأكيد الرقم',
   _K.reference: 'المرجع',
 };
 
@@ -240,6 +250,9 @@ const _en = <_K, String>{
   _K.errOffline: 'No internet connection. Check it and try again.',
   _K.errSessionEnded: 'Your session ended. Sign in again.',
   _K.errGeneric: 'Something went wrong.',
+  _K.later: 'Later',
+  _K.verifyBanner: 'Confirm your number to place orders.',
+  _K.verifyNow: 'Confirm number',
   _K.reference: 'reference',
 };
 

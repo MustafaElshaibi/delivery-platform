@@ -18,6 +18,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   final refresh = ValueNotifier<int>(0);
   ref.listen(sessionStateProvider, (_, _) => refresh.value++);
   ref.listen(profileProvider, (_, _) => refresh.value++);
+  ref.listen(currentChallengeProvider, (_, _) => refresh.value++);
 
   final router = GoRouter(
     initialLocation: Routes.splash,
@@ -26,6 +27,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       session: ref.read(sessionStateProvider).value ?? const SessionRestoring(),
       profile: profileStatusOf(ref.read(profileProvider)),
       location: state.matchedLocation,
+      codePending: ref.read(currentChallengeProvider) != null,
+      next: state.uri.queryParameters['next'],
     ),
     routes: [
       GoRoute(path: Routes.splash, builder: (_, _) => const SplashScreen()),

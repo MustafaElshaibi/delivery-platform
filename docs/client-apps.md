@@ -135,11 +135,11 @@ Courier offline rule (plan §21.2 #10): before any state-changing action after a
 
 - **Screens:** sign-in, registration, phone verification, password reset by SMS code, a placeholder home and sign-out.
 - **Registration** keeps the `CUSTOMER_APP` session the API issues. The verify screen then uses the code already sent and never asks for a second one by itself; the server would refuse it as too soon. After an app restart the user taps "Send code".
-- **Routing:** one `GoRouter` for the app's lifetime, refreshed by the session stream and the profile. The redirect is a pure function (`core/routing/gate.dart`, tested as a table):
+- **Routing:** one `GoRouter` for the app's lifetime, refreshed by the session stream, the profile and the pending phone code. The redirect is a pure function (`core/routing/gate.dart`, tested as a table, including a check that no redirect loops):
   - restoring goes to splash;
   - signed out allows only the public screens;
-  - signed in shows splash until the profile loads, verification until the phone is confirmed, then home.
-- **Verified-phone gate:** the whole app waits for a verified phone. D-021 requires it only for ordering, so browsing (T-MOBILE-003) may relax this.
+  - signed in shows splash until the profile loads, then home.
+- **Phone verification (owner decision, session 20):** an unverified customer browses freely, and home shows a "Confirm your number" banner. Right after registration the verify screen shows first, with "Later". Checkout sends an unverified customer to `/verify-phone?next=/checkout` and returns there once confirmed; only known in-app places are accepted as `next`.
 - **Language:** Arabic and right to left by default; English when the device's language is English. Strings live in `core/l10n/app_strings.dart` (hand-written; switch to `gen-l10n` when translators need files).
 - **Error messages:** each auth error code has an Arabic and an English message. Anything else shows a generic message with the request ID.
 - **Digits:** Arabic-Indic and Persian digits are sent as ASCII. Phone and code fields stay left to right inside the RTL layout.
