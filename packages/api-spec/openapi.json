@@ -3383,6 +3383,77 @@
         ]
       }
     },
+    "/api/v1/coverage": {
+      "get": {
+        "operationId": "PublicCoverage_at",
+        "parameters": [
+          {
+            "name": "lat",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": 12.7797,
+              "type": "number"
+            }
+          },
+          {
+            "name": "lng",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": 45.0367,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CoverageDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Active markets that deliver to a point",
+        "tags": [
+          "stores"
+        ],
+        "security": []
+      }
+    },
     "/api/v1/admin/merchants": {
       "get": {
         "operationId": "AdminMerchants_list",
@@ -5965,6 +6036,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "marketId",
+            "required": false,
+            "in": "query",
+            "description": "Required where markets overlap (409 MARKET_AMBIGUOUS lists them; see GET /coverage)",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -6019,9 +6100,19 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
           }
         },
-        "summary": "Open-for-business branches serving a point (its service area city), with open-now",
+        "summary": "Branches of the one market serving a point (DC-003), with open-now; 409 MARKET_AMBIGUOUS where markets overlap and no marketId is given",
         "tags": [
           "stores"
         ],
@@ -6082,6 +6173,16 @@
             }
           },
           "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
             "description": "Error",
             "content": {
               "application/json": {
@@ -14970,6 +15071,30 @@
           }
         }
       },
+      "AreaOverlapDto": {
+        "type": "object",
+        "properties": {
+          "areaId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "areaName": {
+            "type": "string"
+          },
+          "cityCode": {
+            "type": "string"
+          },
+          "marketCode": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "areaId",
+          "areaName",
+          "cityCode",
+          "marketCode"
+        ]
+      },
       "ServiceAreaDto": {
         "type": "object",
         "properties": {
@@ -15000,6 +15125,13 @@
             "type": "number",
             "description": "Geodesic area in km²"
           },
+          "crossMarketOverlaps": {
+            "description": "Active areas of other markets overlapping this one (DC-003)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AreaOverlapDto"
+            }
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -15016,6 +15148,7 @@
           "status",
           "boundary",
           "areaKm2",
+          "crossMarketOverlaps",
           "createdAt",
           "updatedAt"
         ]
@@ -15121,6 +15254,54 @@
             ]
           }
         }
+      },
+      "ServingMarketDto": {
+        "type": "object",
+        "properties": {
+          "marketId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "marketCode": {
+            "type": "string"
+          },
+          "marketName": {
+            "type": "string"
+          },
+          "currencyCode": {
+            "type": "string",
+            "example": "YER"
+          }
+        },
+        "required": [
+          "marketId",
+          "marketCode",
+          "marketName",
+          "currencyCode"
+        ]
+      },
+      "CoverageDto": {
+        "type": "object",
+        "properties": {
+          "covered": {
+            "type": "boolean"
+          },
+          "ambiguous": {
+            "type": "boolean",
+            "description": "More than one: areas of different markets overlap here; browse needs ?marketId (DC-003)"
+          },
+          "markets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServingMarketDto"
+            }
+          }
+        },
+        "required": [
+          "covered",
+          "ambiguous",
+          "markets"
+        ]
       },
       "MerchantSummaryDto": {
         "type": "object",

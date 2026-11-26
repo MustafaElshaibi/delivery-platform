@@ -24,10 +24,11 @@ export const storeNotVisible = () =>
   new DomainError('NOT_FOUND', 'STORE_NOT_FOUND', 'This store is not available.');
 
 /**
- * Public browse (T-CATALOG-004). Visible branches: merchant ACTIVE and branch ACTIVE (a paused,
- * closed or suspended branch is hidden). Coverage (engineering rule, recorded in
- * docs/open-decisions.md): a customer point sees the branches of every city with an active
- * service area covering it. No radius is invented; distance pricing needs D-020.
+ * Public browse (T-CATALOG-004). Visible branches: merchant ACTIVE, branch ACTIVE and market
+ * ACTIVE (a paused, closed or suspended branch is hidden). Coverage (DC-003): the point resolves
+ * to the active markets whose active areas cover it; a customer sees only the branches of ONE
+ * market, in that market's covering cities. When markets overlap at the point, the caller must
+ * name the market (`marketId`, from GET /coverage) — never guessed, never mixed.
  */
 @Injectable()
 export class PublicStores {
@@ -39,16 +40,29 @@ export class PublicStores {
 
   async near(
     point: { lat: number; lng: number },
-    filter: { kind?: 'RESTAURANT' | 'GROCERY'; q?: string } = {},
+    filter: { kind?: 'RESTAURANT' | 'GROCERY'; q?: string; marketId?: string } = {},
   ): Promise<PublicStoreView[]> {
-    const cityIds = await this.areas.citiesCovering(point);
-    if (cityIds.length === 0) return [];
+    const markets = await this.areas.marketsAt(point);
+    if (markets.length === 0) return [];
+    let market = markets[0]!;
+    if (filter.marketId) {
+      const chosen = markets.find((m) => m.marketId === filter.marketId);
+      if (!chosen) return []; // that market does not deliver here
+      market = chosen;
+    } else if (markets.length > 1) {
+      throw new DomainError(
+        'CONFLICT',
+        'MARKET_AMBIGUOUS',
+        'Several service regions deliver here. Choose one.',
+        markets.map((m) => ({ field: 'marketId', issue: `${m.marketId} ${m.marketName}` })),
+      );
+    }
     const q = filter.q?.trim();
     const rows = await this.prisma.store.findMany({
       where: {
-        cityId: { in: cityIds },
+        cityId: { in: market.cityIds },
         status: 'ACTIVE',
-        merchant: { status: 'ACTIVE' },
+        merchant: { status: 'ACTIVE', marketId: market.marketId },
         ...(filter.kind ? { kind: filter.kind } : {}),
         ...(q
           ? {
@@ -69,7 +83,11 @@ export class PublicStores {
 
   async get(storeId: string): Promise<PublicStoreView> {
     const visible = await this.prisma.store.findFirst({
-      where: { id: storeId, status: 'ACTIVE', merchant: { status: 'ACTIVE' } },
+      where: {
+        id: storeId,
+        status: 'ACTIVE',
+        merchant: { status: 'ACTIVE', market: { status: 'ACTIVE' } },
+      },
       select: { id: true },
     });
     if (!visible) throw storeNotVisible();
@@ -78,7 +96,11 @@ export class PublicStores {
 
   async isVisible(storeId: string): Promise<boolean> {
     const n = await this.prisma.store.count({
-      where: { id: storeId, status: 'ACTIVE', merchant: { status: 'ACTIVE' } },
+      where: {
+        id: storeId,
+        status: 'ACTIVE',
+        merchant: { status: 'ACTIVE', market: { status: 'ACTIVE' } },
+      },
     });
     return n === 1;
   }

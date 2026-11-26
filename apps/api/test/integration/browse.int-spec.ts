@@ -118,7 +118,10 @@ describe('Public browse and line pricing (real API + PostgreSQL)', () => {
   });
 
   it('lists active branches serving a point, with open-now; nothing outside coverage', async () => {
-    const near = await http().get(`/api/v1/stores?lat=${CRATER.lat}&lng=${CRATER.lng}`).expect(200);
+    // Test markets all cover Crater (DC-003): the market is named explicitly.
+    const near = await http()
+      .get(`/api/v1/stores?lat=${CRATER.lat}&lng=${CRATER.lng}&marketId=${geo.marketId}`)
+      .expect(200);
     const mine = near.body.data.find((s: { id: string }) => s.id === shop.storeId);
     expect(mine).toMatchObject({
       currency: { code: 'YER', exponent: 2 },

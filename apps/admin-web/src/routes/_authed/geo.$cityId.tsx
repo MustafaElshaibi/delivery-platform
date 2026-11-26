@@ -70,6 +70,8 @@ interface AreaView {
   status: 'ACTIVE' | 'INACTIVE';
   areaKm2: number;
   boundaryJson: string;
+  /** Active areas of other markets overlapping this one (DC-003). */
+  crossMarketOverlaps: { areaId: string; areaName: string; cityCode: string; marketCode: string }[];
 }
 
 function AreaItem({ area, cityId }: { area: AreaView; cityId: string }) {
@@ -98,6 +100,18 @@ function AreaItem({ area, cityId }: { area: AreaView; cityId: string }) {
             Status: <span data-testid="area-status">{area.status}</span>
           </p>
           <p>Area: {area.areaKm2.toLocaleString('en', { maximumFractionDigits: 2 })} km²</p>
+          {area.crossMarketOverlaps.length > 0 && (
+            <p
+              className="rounded bg-amber-50 px-2 py-1 text-amber-800"
+              data-testid="area-overlap-warning"
+            >
+              Overlaps areas of other markets:{' '}
+              {area.crossMarketOverlaps
+                .map((o) => `${o.areaName} (${o.cityCode}, market ${o.marketCode})`)
+                .join('; ')}
+              . Customers there must choose a market; checkout follows the chosen branch.
+            </p>
+          )}
           {update.data && !update.data.ok && <Alert>{describeFailure(update.data.error)}</Alert>}
           <div className="flex gap-2 pt-2">
             <Button

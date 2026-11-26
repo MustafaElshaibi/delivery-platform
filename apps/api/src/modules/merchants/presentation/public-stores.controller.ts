@@ -1,7 +1,7 @@
 import { Controller, Get, Param, ParseUUIDPipe, Query } from '@nestjs/common';
 import { ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsIn, IsNumber, IsOptional, IsString, Length, Max, Min } from 'class-validator';
+import { IsIn, IsNumber, IsOptional, IsString, IsUUID, Length, Max, Min } from 'class-validator';
 import { ApiEnvelopedResponse, ApiErrorResponses } from '../../../platform/http/openapi.js';
 import { Public } from '../../../platform/http/public.decorator.js';
 import { PublicStores } from '../application/public-stores.js';
@@ -29,6 +29,14 @@ export class StoresNearQueryDto {
   @IsString()
   @Length(1, 80)
   q?: string;
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'Required where markets overlap (409 MARKET_AMBIGUOUS lists them; see GET /coverage)',
+  })
+  @IsOptional()
+  @IsUUID()
+  marketId?: string;
 }
 
 export class PublicStoreDto {
@@ -49,7 +57,7 @@ export class PublicStoreDto {
 
 /** Customer browse (T-CATALOG-004). Public: no session needed; general rate limits apply. */
 @ApiTags('stores')
-@ApiErrorResponses(400, 404)
+@ApiErrorResponses(400, 404, 409)
 @Controller('stores')
 @Public()
 export class PublicStoresController {
@@ -57,11 +65,15 @@ export class PublicStoresController {
 
   @Get()
   @ApiOperation({
-    summary: 'Open-for-business branches serving a point (its service area city), with open-now',
+    summary:
+      'Branches of the one market serving a point (DC-003), with open-now; 409 MARKET_AMBIGUOUS where markets overlap and no marketId is given',
   })
   @ApiEnvelopedResponse(PublicStoreDto, { isArray: true })
   near(@Query() query: StoresNearQueryDto) {
-    return this.stores.near({ lat: query.lat, lng: query.lng }, { kind: query.type, q: query.q });
+    return this.stores.near(
+      { lat: query.lat, lng: query.lng },
+      { kind: query.type, q: query.q, marketId: query.marketId },
+    );
   }
 
   @Get(':storeId')

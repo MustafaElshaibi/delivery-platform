@@ -178,6 +178,13 @@ export class UpdateServiceAreaDto {
   status?: GeoStatusValue;
 }
 
+export class AreaOverlapDto {
+  @ApiProperty({ format: 'uuid' }) areaId!: string;
+  @ApiProperty() areaName!: string;
+  @ApiProperty() cityCode!: string;
+  @ApiProperty() marketCode!: string;
+}
+
 export class ServiceAreaDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ format: 'uuid' }) cityId!: string;
@@ -190,6 +197,12 @@ export class ServiceAreaDto {
   })
   boundary!: Record<string, unknown>;
   @ApiProperty({ description: 'Geodesic area in km²' }) areaKm2!: number;
+  @ApiProperty({
+    type: AreaOverlapDto,
+    isArray: true,
+    description: 'Active areas of other markets overlapping this one (DC-003)',
+  })
+  crossMarketOverlaps!: AreaOverlapDto[];
   @ApiProperty() createdAt!: Date;
   @ApiProperty() updatedAt!: Date;
 }

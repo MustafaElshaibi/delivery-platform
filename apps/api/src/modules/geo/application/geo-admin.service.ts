@@ -39,8 +39,20 @@ export interface ServiceAreaView {
   boundary: MultiPolygonGeoJson;
   /** Geodesic area in km², rounded to 3 decimals. */
   areaKm2: number;
+  /**
+   * DC-003: active areas of cities in OTHER markets that overlap this one. Allowed when
+   * intentional; customers there must pick a market when browsing.
+   */
+  crossMarketOverlaps: AreaOverlap[];
   createdAt: Date;
   updatedAt: Date;
+}
+
+export interface AreaOverlap {
+  areaId: string;
+  areaName: string;
+  cityCode: string;
+  marketCode: string;
 }
 
 export interface CreateCityInput {
@@ -188,7 +200,37 @@ export class GeoAdminService {
         FROM service_areas
        WHERE city_id = ${cityId}::uuid
        ORDER BY name`;
-    return rows.map(toView);
+    const overlaps = await this.overlapsOf(
+      this.prisma,
+      rows.map((r) => r.id),
+    );
+    return rows.map((r) => toView(r, overlaps.get(r.id) ?? []));
+  }
+
+  /** Overlaps with active areas of other markets (shared edges do not count). */
+  private async overlapsOf(
+    db: TransactionClient,
+    areaIds: string[],
+  ): Promise<Map<string, AreaOverlap[]>> {
+    if (areaIds.length === 0) return new Map();
+    const rows = await db.$queryRaw<(AreaOverlap & { ofId: string })[]>`
+      SELECT a.id AS "ofId", o.id AS "areaId", o.name AS "areaName",
+             co.code AS "cityCode", mo.code AS "marketCode"
+        FROM service_areas a
+        JOIN cities ca ON ca.id = a.city_id
+        JOIN service_areas o ON o.id <> a.id AND o.status = 'ACTIVE'
+        JOIN cities co ON co.id = o.city_id AND co.status = 'ACTIVE'
+        JOIN markets mo ON mo.id = co.market_id
+       WHERE a.id = ANY(${areaIds}::uuid[])
+         AND co.market_id IS DISTINCT FROM ca.market_id
+         AND extensions.ST_Intersects(a.boundary, o.boundary)
+         AND extensions.ST_Area(extensions.ST_Intersection(a.boundary, o.boundary)) > 0
+       ORDER BY mo.code, co.code, o.name`;
+    const byArea = new Map<string, AreaOverlap[]>();
+    for (const { ofId, ...overlap } of rows) {
+      byArea.set(ofId, [...(byArea.get(ofId) ?? []), overlap]);
+    }
+    return byArea;
   }
 
   async createArea(
@@ -280,7 +322,7 @@ export class GeoAdminService {
        WHERE id = ${id}::uuid`;
     const row = rows[0];
     if (!row) throw areaNotFound();
-    return toView(row);
+    return toView(row, (await this.overlapsOf(tx, [id])).get(id) ?? []);
   }
 
   private record(
@@ -307,8 +349,8 @@ export class GeoAdminService {
   }
 }
 
-function toView(row: AreaRow): ServiceAreaView {
-  return { ...row, areaKm2: Math.round(Number(row.areaKm2) * 1000) / 1000 };
+function toView(row: AreaRow, crossMarketOverlaps: AreaOverlap[]): ServiceAreaView {
+  return { ...row, areaKm2: Math.round(Number(row.areaKm2) * 1000) / 1000, crossMarketOverlaps };
 }
 
 /**

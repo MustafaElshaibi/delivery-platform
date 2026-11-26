@@ -16,6 +16,18 @@ export interface CoveringArea {
   marketId: string | null;
 }
 
+/**
+ * An active settlement market serving a point: the market and its cities whose active service
+ * areas cover it (DC-003). Only ACTIVE markets, cities and areas count.
+ */
+export interface MarketAtPoint {
+  marketId: string;
+  marketCode: string;
+  marketName: string;
+  currencyCode: string;
+  cityIds: string[];
+}
+
 /** Market facts other modules snapshot onto orders and financial rows (D-003a, D-004). */
 export interface MarketInfo {
   id: string;
@@ -66,18 +78,25 @@ export class ServiceAreaQueries {
     return rows[0] ?? null;
   }
 
-  /** Every active city with an active service area covering the point (usually one). */
-  async citiesCovering(point: LatLng, db: TransactionClient = this.prisma): Promise<string[]> {
+  /**
+   * DC-003: the active markets serving a point, each with its covering cities. Usually one. Two
+   * or more means service areas of different settlement markets overlap there: callers must not
+   * guess (browse asks for an explicit market; choosing a branch fixes its market for checkout).
+   */
+  async marketsAt(point: LatLng, db: TransactionClient = this.prisma): Promise<MarketAtPoint[]> {
     const { lat, lng } = validatePoint(point);
-    const rows = await db.$queryRaw<{ cityId: string }[]>`
-      SELECT DISTINCT c.id AS "cityId"
+    return db.$queryRaw<MarketAtPoint[]>`
+      SELECT m.id AS "marketId", m.code AS "marketCode", m.name AS "marketName",
+             m.currency_code AS "currencyCode", array_agg(DISTINCT c.id) AS "cityIds"
         FROM service_areas sa
         JOIN cities c ON c.id = sa.city_id
-       WHERE sa.status = 'ACTIVE' AND c.status = 'ACTIVE'
+        JOIN markets m ON m.id = c.market_id
+       WHERE sa.status = 'ACTIVE' AND c.status = 'ACTIVE' AND m.status = 'ACTIVE'
          AND extensions.ST_Covers(
                sa.boundary,
-               extensions.ST_SetSRID(extensions.ST_MakePoint(${lng}::float8, ${lat}::float8), 4326)::extensions.geography)`;
-    return rows.map((r) => r.cityId);
+               extensions.ST_SetSRID(extensions.ST_MakePoint(${lng}::float8, ${lat}::float8), 4326)::extensions.geography)
+       GROUP BY m.id
+       ORDER BY m.code`;
   }
 
   /** Whether an active area of this city covers the point (delivery coverage for a branch). */
