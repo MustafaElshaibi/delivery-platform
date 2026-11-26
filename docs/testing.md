@@ -9,9 +9,9 @@
 | Unit | Jest 30 (ESM, ts-jest) | `apps/api/src/**/*.spec.ts` | none | **[Implemented]** 20 tests |
 | API / E2E (HTTP pipeline) | Jest + Supertest | `apps/api/test/e2e` | none | **[Implemented]** 12 tests |
 | Integration | Jest + real PostgreSQL + Redis | `apps/api/test/integration` | `infra:up`, `db:migrate:test` | **[Implemented]** 19 tests |
-| Contract | OpenAPI drift check in CI | `packages/api-spec` | none | **[Implemented]**. Client generation is planned. |
+| Contract | OpenAPI drift check in CI; Dart client regenerated and analysed in CI | `packages/api-spec`, `packages/mobile-core/test/contract_test.dart` | none | **[Implemented]** (Dart client session 18) |
 | Web UI E2E | Playwright | `apps/*-web/tests` | full stack | [Planned] |
-| Flutter | `flutter_test`, `integration_test` | `apps/*-mobile` | device or emulator | [Blocked: Flutter SDK] |
+| Flutter | `flutter_test` (unit and widget, Dart VM); `integration_test` later | `packages/mobile-core/test`, `apps/*-mobile/test` | none (devices for integration) | **[Implemented]** session layer (25) and app shells (1 each); device tests need an Android SDK or devices |
 | Load | k6 | `tests/performance` | staging | [Planned] |
 | Security | Authorization suite and manual review | `test/integration/authz` | full API | [Planned] |
 

@@ -152,3 +152,51 @@ jobs:
           target: runtime
           push: false
           tags: delivery-platform/api:ci
+
+  # Flutter apps and their shared packages (ADR-0013). No Android or iOS build yet: the
+  # mobile toolchains are not set up (T-MOBILE-001); analysis and tests run on the Dart VM.
+  mobile:
+    name: Mobile (Dart client, analyze, test)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+
+      - name: Resolve the Dart workspace (locked)
+        run: flutter pub get --enforce-lockfile
+
+      # Generated from the committed contract; the backend job fails when that contract is
+      # stale, and analysis below fails when the apps no longer match it.
+      - name: Generate the Dart API client from openapi.json
+        working-directory: packages/api-client-dart
+        run: dart run swagger_parser
+
+      - name: Format check
+        run: >-
+          dart format --output=none --set-exit-if-changed
+          apps/customer-mobile/lib apps/customer-mobile/test
+          apps/courier-mobile/lib apps/courier-mobile/test
+          packages/mobile-core/lib packages/mobile-core/test
+          packages/api-client-dart/lib/dp_api_client.dart
+
+      - name: Analyze the generated client
+        working-directory: packages/api-client-dart
+        run: dart analyze --fatal-infos
+
+      - name: Analyze mobile-core and the apps
+        run: |
+          for dir in packages/mobile-core apps/customer-mobile apps/courier-mobile; do
+            (cd "$dir" && flutter analyze --fatal-infos) || exit 1
+          done
+
+      - name: Tests
+        run: |
+          for dir in packages/mobile-core apps/customer-mobile apps/courier-mobile; do
+            (cd "$dir" && flutter test) || exit 1
+          done

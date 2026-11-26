@@ -1,0 +1,13 @@
+# Generates lib/src/generated from the OpenAPI contract (ADR-0013). The output is not committed:
+# run `dart run swagger_parser` here (or `pnpm mobile:generate` at the root) after `dart pub get`.
+swagger_parser:
+  schema_path: ../api-spec/openapi.json
+  output_directory: lib/src/generated
+  generation:
+    root_api_class_name: DpApi
+    # Concrete Dio methods and plain codecs: no build_runner step.
+    http_client: dio
+    serializer: plain
+    # Apps in the field outlive API releases: an enum value added later decodes as Unknown
+    # instead of failing the whole response.
+    unknown_enum_values: preserve

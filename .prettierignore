@@ -11,5 +11,13 @@ apps/merchant-web/src/routeTree.gen.ts
 **/test-results
 delivery_platform_final_technical_plan.md
 
+# Dart and Flutter files are formatted by Dart tooling (dart format); platform files by Flutter.
+pubspec.yaml
+pubspec.lock
+apps/customer-mobile
+apps/courier-mobile
+packages/api-client-dart
+packages/mobile-core
+
 # Documentation is formatted by hand; the original plan must never be modified.
 *.md

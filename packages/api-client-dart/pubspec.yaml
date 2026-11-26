@@ -1,0 +1,14 @@
+name: dp_api_client
+description: Dart client for the Delivery Platform API, generated from packages/api-spec/openapi.json (ADR-0013).
+version: 0.1.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  dio: 5.11.1
+
+dev_dependencies:
+  swagger_parser: 2.3.0

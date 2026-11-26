@@ -1,0 +1,22 @@
+name: dp_mobile_core
+description: Shared networking and session layer for the customer and courier apps (ADR-0013).
+version: 0.1.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.14.0
+  flutter: '>=3.50.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  dio: 5.11.1
+  flutter_secure_storage: 11.2.0
+  dp_api_client:
+    path: ../api-client-dart
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: 6.0.0

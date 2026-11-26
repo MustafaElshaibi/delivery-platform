@@ -1,15 +1,15 @@
 # Progress
 
-_Last updated: 2026-11-26, end of session 17. Latest handover: [`docs/sessions/2026-11-26-session-17.md`](docs/sessions/2026-11-26-session-17.md)_
+_Last updated: 2026-11-26, end of session 18. Latest handover: [`docs/sessions/2026-11-26-session-18.md`](docs/sessions/2026-11-26-session-18.md)_
 
 ## Current phase
 
 | Phase | Status |
 |---|---|
 | 0 Requirements & contracts | 3 of 11 tasks done. Approvals recorded (D-001, 002, 003, 013, 014, 016, 017, 018). The state-machine and finance proposals (D-003a, D-005 to D-012) are waiting for you. |
-| 1 Foundation | 17 of 20 done. Still open: T-FOUND-018 (Dart client, Flutter not installed). The runtime image is 448 MB, down from 908 MB (T-FOUND-012). **CI is green** on GitHub (T-FOUND-013, [first run](https://github.com/MustafaElshaibi/delivery-platform/actions/runs/45509529941)). |
+| 1 Foundation | 20 of 20 done. The Dart client (T-FOUND-018) arrived in session 18. The runtime image is 448 MB, down from 908 MB (T-FOUND-012). **CI is green** on GitHub (T-FOUND-013, [first run](https://github.com/MustafaElshaibi/delivery-platform/actions/runs/45509529941)). |
 | **2 Identity & access** | **15 of 18 done.** The API is complete per D-002 and D-017. Customer addresses (T-USER-001) and browser sessions (T-AUTH-010) are done. |
-| 9 Applications | **admin-web on the real API:** staff sign-in, mandatory MFA, overview, user lookup with suspend/activate and role management, staff creation, a public password-reset page, and geography screens for cities and service areas (T-WEB-003, T-AUTH-010, staff part of T-WEB-006, T-WEB-011). **merchant-web on the real API (session 11):** invitation acceptance, sign-in, branch status/busy/details/hours/closures, menu and availability, stock counts, owner team page (T-WEB-001, T-WEB-004), order board (T-WEB-002). **Delivery screens (session 14):** admin-web Couriers and Deliveries (T-WEB-013); merchant board courier progress and return confirmation (T-WEB-014). Flutter is still blocked by the missing SDK. |
+| 9 Applications | **admin-web on the real API:** staff sign-in, mandatory MFA, overview, user lookup with suspend/activate and role management, staff creation, a public password-reset page, and geography screens for cities and service areas (T-WEB-003, T-AUTH-010, staff part of T-WEB-006, T-WEB-011). **merchant-web on the real API (session 11):** invitation acceptance, sign-in, branch status/busy/details/hours/closures, menu and availability, stock counts, owner team page (T-WEB-001, T-WEB-004), order board (T-WEB-002). **Delivery screens (session 14):** admin-web Couriers and Deliveries (T-WEB-013); merchant board courier progress and return confirmation (T-WEB-014). **Mobile foundation (session 18, ADR-0013):** Dart pub workspace, generated Dart client, shared session layer (secure storage, single-flight refresh, typed failures) and shells for both apps; CI `mobile` job. Screens start with T-MOBILE-002 and T-MOBILE-005. No Android or iOS build has been verified (no Android SDK). |
 | **6 Dispatch & delivery** | **Mostly done for platform couriers (session 13):** courier onboarding, availability and location; deliveries at acceptance; dispatch with sequential offers, expiry and escalation; atomic acceptance; pickup, handover with cash collection and discrepancies; failed deliveries with incidents and resolution. Ledger engine done earlier. Operations can assign escalated deliveries manually. Remaining: courier payout rules (T-DELIVERY-010), merchant couriers (T-DELIVERY-011; such branches refuse quotes until then), PIN, custody postings (T-PAY-CASH-003). |
 | **3 Merchants & catalog** | **Mostly done (session 10):** geography and markets, merchants and branches (hours, closures, busy mode, open-now), scoped memberships and invitations, catalog (variants, options, availability), tracked inventory with safe reservations; admin-web merchant onboarding. Merchant-web screens done (session 11). Public browse done (session 12). Remaining: product images (storage). |
 | **4 Cart, pricing, orders** | **Mostly done (session 12):** money rules (D-003a), versioned delivery-fee and commission rules, one-store cart, server-computed cash quotes, idempotent cash orders with immutable snapshots, reservations, cash obligation, history and outbox events; customer cancel; acceptance deadline (job + sweep); D-021 verified phone and active-order limit. Remaining: support cancellation with release/write-off choice, no-show review (needs delivery), online payments (D-018a). |
@@ -17,7 +17,7 @@ _Last updated: 2026-11-26, end of session 17. Latest handover: [`docs/sessions/2
 | **Business policies (session 15)** | **Database-backed and dashboard-managed (DC-001, ADR-0012):** dispatch radii (3/5/8 km), timing (10-min lead time), escalation, order acceptance, quote validity, D-021 limits (5 completed orders), invitation validity (24 h), unreachable-customer rule and the courier cash limit (market default, courier override) live in `policy_revisions`; admin-web Policies and Courier cash pages; Finance records cash handovers. Sessions are scoped to their application (DC-002). |
 | 7, 8, 10 | Not started. Provider work is unblocked (D-018a Stripe test mode, D-019 SMS/WhatsApp, D-020 maps). |
 
-Counts are computed from [`TASKS.md`](TASKS.md): 159 tasks in total; 81 done, 2 in review, 10 in progress, 43 blocked and 23 todo.
+Counts are computed from [`TASKS.md`](TASKS.md): 159 tasks in total; 82 done, 2 in review, 11 in progress, 36 blocked and 28 todo.
 
 ## Implemented and verified
 
@@ -47,8 +47,9 @@ Counts are computed from [`TASKS.md`](TASKS.md): 159 tasks in total; 81 done, 2 
 | Cash orders: idempotent placement, snapshot, reservation, cash obligation, history, outbox event; D-021; DB guards on transitions and snapshots | orders.int-spec.ts (6, incl. parallel cash orders and the last grocery unit) |
 | Order lifecycle: cancel, merchant accept/reject/progress, D-006 expiry (delayed job + sweep), accept vs expiry race | order-state.spec.ts (26), order-lifecycle.int-spec.ts (6) |
 | OpenAPI lint plus typed TypeScript client (`@dp/api-client`) | `pnpm openapi:lint` valid; client builds and contract check compiles |
+| Dart client and mobile session layer: generated client analyses clean; one refresh for concurrent 401s, stored before retries; refused refresh ends the session without retry; no refresh for public routes; request IDs; typed failures; per-app secure storage | `pnpm mobile:analyze` (4 packages clean), `pnpm mobile:test`: mobile-core 25 (session_test 20, contract_test 5; the single-flight tests fail when the guard is removed), app shells 1 + 1 |
 
-**Tests (2026-11-26, end of session 17):** API unit 132/132, e2e 13/13, integration 152/152; admin-web unit 12/12 and Playwright 4/4; merchant-web unit 18/18 and Playwright 4/4, all against real PostgreSQL/PostGIS and Redis.
+**Tests (2026-11-26, end of session 18):** API unit 132/132, e2e 13/13, integration 152/152; admin-web unit 12/12 and Playwright 4/4; merchant-web unit 18/18 and Playwright 4/4, all against real PostgreSQL/PostGIS and Redis (session 17 runs; session 18 changed only an OpenAPI decorator, checked with typecheck and OpenAPI lint). Mobile: mobile-core 25/25, customer app 1/1, courier app 1/1.
 
 ## Issues found this session
 
@@ -111,8 +112,9 @@ Session 10 approved the business policies for Phases 3–8 (see the approval log
 4. Provider activation: Stripe account eligibility and the marketplace settlement model (D-018a); SMS/WhatsApp delivery tests on Yemeni networks (D-019); map provider accounts (D-020); hosting (D-026).
 ## Next recommended tasks
 
-1. Existing-account merchant invitations with a standalone acceptance page (T-AUTH-019).
-2. Courier payout rules: zone-based fixed payout first, shown before acceptance and snapshotted (T-DELIVERY-010).
-3. Payment provider registry and Stripe test mode (T-PAYMENT-006/007); communication provider registry with fallback chains (T-NOTIFY-007).
-4. Remaining policies (T-CONFIG-003) and step-up authentication for sensitive changes (T-AUTH-020).
-5. Support order tools with cancellation after acceptance (T-ORDER-005 remainder; it must also cancel the delivery); live updates (T-RT-001).
+1. Customer app shell: sign-in, registration with phone verification, go_router redirects on the session state, Arabic and RTL (T-MOBILE-002); the courier shell after it (T-MOBILE-005). Install the Android SDK to run them on an emulator.
+2. Existing-account merchant invitations with a standalone acceptance page (T-AUTH-019).
+3. Courier payout rules: zone-based fixed payout first, shown before acceptance and snapshotted (T-DELIVERY-010).
+4. Payment provider registry and Stripe test mode (T-PAYMENT-006/007); communication provider registry with fallback chains (T-NOTIFY-007).
+5. Remaining policies (T-CONFIG-003) and step-up authentication for sensitive changes (T-AUTH-020).
+6. Support order tools with cancellation after acceptance (T-ORDER-005 remainder; it must also cancel the delivery); live updates (T-RT-001).

@@ -235,7 +235,7 @@ The core outbox and BullMQ work was moved to Phase 1 under D-001.
 - **Web:** T-WEB-001 to T-WEB-009.
 - **Flutter:** T-MOBILE-001 to T-MOBILE-007.
 - **Other:** T-SUPPORT-001, T-REVIEW-001, T-E2E-001.
-- **Blocker:** The Flutter SDK is not installed on the development machine, so T-MOBILE-001 is `BLOCKED`.
+- **Mobile foundation (session 18):** Flutter 3.50.1 is installed. The Dart client, pub workspace, session layer and both app shells exist (ADR-0013). There is no Android SDK yet, so device builds and real-device tests (T-MOBILE-007) wait for one.
 - **Rule:** No screen counts as done until it uses the generated client against the real API.
 
 ## Phase 10: Performance, security, and pilot (P0 before production)

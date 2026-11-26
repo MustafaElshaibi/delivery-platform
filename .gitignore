@@ -37,6 +37,8 @@ Thumbs.db
 
 # Flutter / Dart
 .dart_tool/
+# Generated Dart client (regenerated from packages/api-spec/openapi.json, ADR-0013)
+packages/api-client-dart/lib/src/generated/
 .flutter-plugins
 .flutter-plugins-dependencies
 **/android/.gradle/

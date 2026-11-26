@@ -4,6 +4,22 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-11-26, session 18): mobile foundation (T-MOBILE-001, T-FOUND-018)
+
+- **Flutter apps:** `apps/customer-mobile` and `apps/courier-mobile` (Android and iOS shells) in a Dart pub workspace.
+- **`packages/api-client-dart`:** the generated Dart API client.
+- **`packages/mobile-core`:**
+  - secure token storage;
+  - single-flight refresh;
+  - request IDs;
+  - typed failures.
+- **Root scripts:** `pnpm mobile:get`, `mobile:generate`, `mobile:format:check`, `mobile:analyze`, `mobile:test`.
+- **CI:** a `mobile` job.
+
+### Fixed (2026-11-26, session 18)
+
+- **OpenAPI:** the `subjectId` query parameter of the admin policy routes now declares `type: string`. It had no schema type, so Dart client generation skipped those operations.
+
 ### Added (2026-11-26, session 17) — country and region hierarchy (D-004)
 
 - `/admin/geo/countries` (ISO reference data, seeded inactive: YE, SA, AE, OM, QA, KW, BH) and `/admin/geo/countries/:code/regions`, `/admin/geo/regions/:id`; admin Geography page manages them.

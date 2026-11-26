@@ -25,7 +25,7 @@ docs/                  architecture, contracts, lifecycles, ADRs, runbooks, sess
 compose.yaml           local PostgreSQL/PostGIS + Redis
 ```
 
-`apps/admin-web` (TanStack Start admin console, `pnpm --filter @dp/admin-web dev` → http://localhost:3002; e2e: `pnpm --filter @dp/admin-web test:e2e`) and `packages/api-client-ts` exist. Planned additions are `apps/merchant-web`, `apps/customer-mobile`, `apps/courier-mobile` and `packages/api-client-ts` (see `IMPLEMENTATION_PLAN.md`).
+`apps/admin-web` (TanStack Start admin console, `pnpm --filter @dp/admin-web dev` → http://localhost:3002; e2e: `pnpm --filter @dp/admin-web test:e2e`) and `packages/api-client-ts` exist. `apps/merchant-web`, the Flutter apps `apps/customer-mobile` and `apps/courier-mobile` (shells, ADR-0013), `packages/api-client-dart` and `packages/mobile-core` exist too (see `IMPLEMENTATION_PLAN.md`).
 
 ## Prerequisites
 
@@ -34,7 +34,7 @@ compose.yaml           local PostgreSQL/PostGIS + Redis
 | Node.js | 24 LTS (`.node-version` = 24.22.3; ≥ 24.13 works) | CI and Docker use 24.22.3 |
 | pnpm | 12.4.2 (pinned in `package.json` → `packageManager`) | `npm i -g pnpm@12.4.2` or Corepack |
 | Docker | Docker Engine with Compose v2 | Runs PostgreSQL 18 + PostGIS 3.6 and Redis 8.10 |
-| Flutter | not yet required | Needed from Phase 9 (mobile apps) |
+| Flutter | 3.50.1 stable (Dart 3.14) | Mobile apps; `pnpm mobile:get` then `pnpm mobile:generate`. An Android SDK is needed only for device builds |
 
 ## First-time setup
 

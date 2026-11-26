@@ -50,3 +50,16 @@ Plan §3.1 asks for pinned, stable and mutually compatible versions. The version
 | `effect` (via `@prisma/config`) | **3.22.5** (override; Prisma 7.10.1 pins 3.20.0) | The first CI audit flagged GHSA-7589-6fvf-x4pw (ReDoS in `Schema.TemplateLiteral`, fixed in 3.22.1). Low exposure: only Prisma's config loader uses it, on our own `prisma.config.ts`. The override is scoped (`'@prisma/config>effect'` in `pnpm-workspace.yaml`) and stays within major version 3. 3.22.5 is older than the release-age minimum, so no policy exception was needed. Verified: `prisma validate`, `migrate status`, `migrate deploy`, `migrate diff` (empty), and every test suite. `pnpm audit --prod`: no known vulnerabilities. **Remove the override** when a Prisma release depends on effect ≥3.22.1. |
 
 Testing note: Prisma 7 loads its WASM query compiler with a dynamic `import()` on the first query. Jest forbids dynamic imports *between* tests, so suites that start background loops (relay, consumers) must issue one query in `beforeAll` first.
+
+## Addendum: session 18 (2026-11-26), Flutter
+
+| Package | Version | Finding |
+|---|---|---|
+| Flutter / Dart | 3.50.1 / 3.14.0 (stable) | `flutter doctor`: Flutter and Chrome OK; no Android SDK; Visual Studio incomplete (Windows desktop builds are not needed). Material is the separate `material_ui` package (1.11.1). |
+| `swagger_parser` | 2.3.0 | Dart client generator (ADR-0013). 2.4.0 was two days old and skipped. |
+| `dio` | 5.11.1 | HTTP for the generated client and mobile-core |
+| `flutter_secure_storage` | 11.2.0 | Token storage |
+| `flutter_riverpod` | 3.5.0 | App dependency injection |
+| `flutter_lints` | 6.0.0 | Lints, plus strict casts and raw types |
+
+`flutter pub get` reports four transitive packages with newer versions that the constraints exclude; none is a direct dependency.

@@ -1,0 +1,13 @@
+# Dart pub workspace for the Flutter apps and their shared packages (ADR-0013).
+# pnpm manages TypeScript only; Dart tooling manages these. One pubspec.lock at the root.
+name: dp_workspace
+publish_to: none
+
+environment:
+  sdk: ^3.14.0
+
+workspace:
+  - packages/api-client-dart
+  - packages/mobile-core
+  - apps/customer-mobile
+  - apps/courier-mobile

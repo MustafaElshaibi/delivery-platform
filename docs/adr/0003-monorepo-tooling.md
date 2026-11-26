@@ -12,7 +12,7 @@ The repository tree in plan §7 shows a `turbo.json`, but Turborepo does not app
 
 - Use plain pnpm workspaces. Root scripts call `pnpm -r <script>` or `pnpm --filter <pkg> <script>`.
 - Add Turborepo when there are at least three TypeScript apps (the API plus the two web apps) and CI build time justifies remote caching.
-- Flutter apps use Dart tooling (`flutter`/`dart`, with Melos optional, per plan §7). pnpm does not manage them.
+- Flutter apps use Dart tooling (`flutter`/`dart`, with Melos optional, per plan §7). pnpm does not manage them. **Session 18:** a Dart pub workspace, without Melos ([ADR-0013](0013-mobile-workspace-and-dart-client.md)).
 
 ## Consequences
 
