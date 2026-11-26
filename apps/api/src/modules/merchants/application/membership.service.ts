@@ -1,8 +1,7 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { PolicyResolver } from '../../configuration/configuration.public.js';
 import { createHash, randomBytes } from 'node:crypto';
 import { DomainError } from '../../../common/errors/domain-error.js';
-import { APP_ENV } from '../../../config/config.module.js';
-import type { AppEnv } from '../../../config/env.js';
 import { AuditLogService } from '../../../platform/audit/audit-log.service.js';
 import {
   PrismaService,
@@ -77,7 +76,7 @@ export class MembershipService {
     private readonly prisma: PrismaService,
     private readonly accounts: MerchantAccountCommands,
     private readonly audit: AuditLogService,
-    @Inject(APP_ENV) private readonly env: AppEnv,
+    private readonly policies: PolicyResolver,
   ) {}
 
   async invite(
@@ -97,7 +96,8 @@ export class MembershipService {
       ]);
     }
     const token = randomBytes(32).toString('base64url');
-    const expiresAt = new Date(Date.now() + this.env.MERCHANT_INVITATION_TTL_HOURS * 3600_000);
+    const { validityHours } = await this.policies.require('merchant.invitation', {});
+    const expiresAt = new Date(Date.now() + validityHours * 3600_000);
 
     return this.prisma.$transaction(async (tx) => {
       const merchant = await tx.merchant.findUnique({

@@ -1,3 +1,4 @@
+import { ConfigurationCoreModule } from '../configuration/configuration-core.module.js';
 import { Module } from '@nestjs/common';
 import { CatalogModule } from '../catalog/catalog.module.js';
 import { GeoModule } from '../geo/geo.module.js';
@@ -13,7 +14,14 @@ import { AdminPricingController } from './presentation/admin-pricing.controller.
  * Public contract: pricing.public.ts (money rules, rule resolution).
  */
 @Module({
-  imports: [IdentityModule, GeoModule, MerchantsModule, CatalogModule, InventoryModule],
+  imports: [
+    ConfigurationCoreModule,
+    IdentityModule,
+    GeoModule,
+    MerchantsModule,
+    CatalogModule,
+    InventoryModule,
+  ],
   controllers: [AdminPricingController],
   providers: [PricingRulesService, QuoteService],
   exports: [PricingRulesService, QuoteService],

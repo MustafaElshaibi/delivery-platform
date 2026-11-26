@@ -13102,6 +13102,664 @@
           "merchant"
         ]
       }
+    },
+    "/api/v1/admin/couriers/{courierId}/cash": {
+      "get": {
+        "operationId": "AdminCourierCash_view",
+        "parameters": [
+          {
+            "name": "courierId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CourierCashDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Cash in hand, deliveries in progress, effective limit, handovers",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/couriers/{courierId}/cash/handovers": {
+      "post": {
+        "operationId": "AdminCourierCash_handover",
+        "parameters": [
+          {
+            "name": "courierId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CashHandoverDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CourierCashDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Record cash the courier handed in (never more than held; audited, append-only)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/policies": {
+      "get": {
+        "operationId": "AdminPolicies_catalogue",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PolicyDefinitionDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "All business policies: fields, units, ranges, scopes, defaults",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/policies/{key}/scopes/{scope}": {
+      "get": {
+        "operationId": "AdminPolicies_view",
+        "parameters": [
+          {
+            "name": "key",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scope",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subjectId",
+            "required": false,
+            "in": "query",
+            "description": "Market, city, store or courier id",
+            "schema": {}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/PolicyScopeViewDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "A policy at one scope: inherited value, own override, effective value",
+        "tags": [
+          "admin"
+        ]
+      },
+      "put": {
+        "operationId": "AdminPolicies_change",
+        "parameters": [
+          {
+            "name": "key",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scope",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subjectId",
+            "required": false,
+            "in": "query",
+            "schema": {}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePolicyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/PolicyScopeViewDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Set (or with value null remove) the override at one scope; rollback = set an older value",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/policies/{key}/scopes/{scope}/history": {
+      "get": {
+        "operationId": "AdminPolicies_history",
+        "parameters": [
+          {
+            "name": "key",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scope",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subjectId",
+            "required": false,
+            "in": "query",
+            "schema": {}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PolicyRevisionDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Revisions at one scope, newest first, with the previous value",
+        "tags": [
+          "admin"
+        ]
+      }
     }
   },
   "info": {
@@ -18258,6 +18916,392 @@
           "resolution",
           "responsibleParty",
           "note"
+        ]
+      },
+      "CashHandoverRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amountMinor": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "receivedBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "amountMinor",
+          "note",
+          "receivedBy",
+          "createdAt"
+        ]
+      },
+      "CourierCashDto": {
+        "type": "object",
+        "properties": {
+          "courierId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "marketId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "collectedMinor": {
+            "type": "string",
+            "description": "Collected on delivery, ever (minor units)"
+          },
+          "handedInMinor": {
+            "type": "string",
+            "description": "Handed in, ever"
+          },
+          "heldMinor": {
+            "type": "string",
+            "description": "Cash in hand"
+          },
+          "activeExpectedMinor": {
+            "type": "string",
+            "description": "Expected cash of deliveries in progress"
+          },
+          "exposureMinor": {
+            "type": "string",
+            "description": "held + in progress"
+          },
+          "limitMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Effective limit; null = none configured, so no cash deliveries"
+          },
+          "limitSource": {
+            "type": "string",
+            "enum": [
+              "COURIER",
+              "MARKET"
+            ],
+            "nullable": true
+          },
+          "handovers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CashHandoverRowDto"
+            }
+          }
+        },
+        "required": [
+          "courierId",
+          "marketId",
+          "currency",
+          "collectedMinor",
+          "handedInMinor",
+          "heldMinor",
+          "activeExpectedMinor",
+          "exposureMinor",
+          "limitMinor",
+          "limitSource",
+          "handovers"
+        ]
+      },
+      "CashHandoverDto": {
+        "type": "object",
+        "properties": {
+          "amountMinor": {
+            "type": "string",
+            "example": "500000",
+            "description": "Minor units of the market currency"
+          },
+          "note": {
+            "type": "string",
+            "description": "Receipt number or remark"
+          }
+        },
+        "required": [
+          "amountMinor"
+        ]
+      },
+      "FieldSpecDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "meters",
+              "seconds",
+              "minutes",
+              "hours",
+              "days",
+              "count",
+              "minor_units"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "int",
+              "int_list",
+              "money"
+            ]
+          },
+          "min": {
+            "type": "number"
+          },
+          "max": {
+            "type": "number"
+          },
+          "minItems": {
+            "type": "number"
+          },
+          "maxItems": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "label",
+          "unit",
+          "kind"
+        ]
+      },
+      "PolicyDefinitionDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "example": "dispatch.radii"
+          },
+          "family": {
+            "type": "string",
+            "enum": [
+              "dispatch",
+              "orders",
+              "customers",
+              "couriers",
+              "merchants"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "PLATFORM",
+                "MARKET",
+                "CITY",
+                "STORE",
+                "COURIER"
+              ]
+            }
+          },
+          "permission": {
+            "type": "string",
+            "description": "Permission needed to change it"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FieldSpecDto"
+            }
+          },
+          "defaultValue": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true,
+            "description": "null: no approved default"
+          },
+          "appliesTo": {
+            "type": "string",
+            "description": "What a change affects (DC-004)"
+          }
+        },
+        "required": [
+          "key",
+          "family",
+          "title",
+          "description",
+          "scopes",
+          "permission",
+          "fields",
+          "defaultValue",
+          "appliesTo"
+        ]
+      },
+      "InheritedDto": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "PLATFORM",
+              "MARKET",
+              "CITY",
+              "STORE",
+              "COURIER"
+            ],
+            "nullable": true,
+            "description": "null: default"
+          },
+          "subjectId": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "value",
+          "scope",
+          "subjectId"
+        ]
+      },
+      "PolicyScopeViewDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "PLATFORM",
+              "MARKET",
+              "CITY",
+              "STORE",
+              "COURIER"
+            ]
+          },
+          "subjectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "number",
+            "description": "Latest revision here (0 = never set); send as expectedRevision"
+          },
+          "override": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true,
+            "description": "This scope’s own value"
+          },
+          "inherited": {
+            "$ref": "#/components/schemas/InheritedDto"
+          },
+          "effective": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true
+          },
+          "currency": {
+            "type": "string",
+            "nullable": true,
+            "description": "Market currency for money fields"
+          },
+          "canEdit": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "scope",
+          "subjectId",
+          "revision",
+          "override",
+          "inherited",
+          "effective",
+          "currency",
+          "canEdit"
+        ]
+      },
+      "PolicyRevisionDto": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "number"
+          },
+          "value": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true
+          },
+          "previousValue": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true
+          },
+          "reason": {
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "value",
+          "previousValue",
+          "reason",
+          "createdBy",
+          "createdAt"
+        ]
+      },
+      "ChangePolicyDto": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true,
+            "description": "The whole value (see the catalogue fields); null removes this scope’s override"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Recorded with the revision and in the audit log"
+          },
+          "expectedRevision": {
+            "type": "number",
+            "description": "The revision you saw (optimistic concurrency)"
+          }
+        },
+        "required": [
+          "value",
+          "reason",
+          "expectedRevision"
         ]
       }
     }

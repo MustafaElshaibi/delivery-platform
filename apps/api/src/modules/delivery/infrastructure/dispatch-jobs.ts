@@ -82,8 +82,24 @@ export class DispatchScheduler implements OnModuleInit, BeforeApplicationShutdow
         );
       },
     };
+    // The branch marked the order ready early: start now (a separate job id, because the
+    // delayed start job of the same delivery may still be waiting).
+    const due: ExternalEventHandler = {
+      kind: 'external',
+      consumer: 'delivery.dispatch-now',
+      eventType: 'delivery.dispatch_due',
+      handle: async (event: IntegrationEventJob) => {
+        const deliveryId = String(event.payload.deliveryId);
+        await this.queue.add(
+          'start',
+          { kind: 'start', deliveryId },
+          { jobId: `dispatch-now-${deliveryId}` },
+        );
+      },
+    };
     this.registry.register(created);
     this.registry.register(offered);
+    this.registry.register(due);
   }
 
   async beforeApplicationShutdown(): Promise<void> {

@@ -402,22 +402,23 @@ enum GeoStatus {
 
 /// Owner: geo. A city the platform operates in. Launch city and currency regime: D-004 (data only).
 model City {
-  id           String           @id @default(uuid(7)) @db.Uuid
+  id              String           @id @default(uuid(7)) @db.Uuid
   /// Stable slug, e.g. `sanaa`.
-  code         String           @unique
-  nameAr       String           @map("name_ar")
-  nameEn       String           @map("name_en")
+  code            String           @unique
+  nameAr          String           @map("name_ar")
+  nameEn          String           @map("name_en")
   /// IANA zone for business hours and reports, e.g. `Asia/Aden`.
-  timezone     String
-  status       GeoStatus        @default(INACTIVE)
+  timezone        String
+  status          GeoStatus        @default(INACTIVE)
   /// Settlement market (D-004). Required for new and updated rows (NOT VALID CHECK).
-  marketId     String?          @map("market_id") @db.Uuid
-  market       Market?          @relation(fields: [marketId], references: [id], onDelete: Restrict)
-  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
-  serviceAreas ServiceArea[]
-  stores       Store[]
-  couriers     CourierProfile[]
+  marketId        String?          @map("market_id") @db.Uuid
+  market          Market?          @relation(fields: [marketId], references: [id], onDelete: Restrict)
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+  serviceAreas    ServiceArea[]
+  stores          Store[]
+  couriers        CourierProfile[]
+  policyRevisions PolicyRevision[]
 
   @@index([marketId])
   @@map("cities")
@@ -436,17 +437,17 @@ model Currency {
 /// Owner: geo. An operating market / settlement regime (D-004). Two markets may share a currency
 /// code (e.g. YER) and are still settled separately; financial rows carry the market.
 model Market {
-  id                 String              @id @default(uuid(7)) @db.Uuid
+  id                 String                @id @default(uuid(7)) @db.Uuid
   /// Stable slug, e.g. `aden-yer`.
-  code               String              @unique
+  code               String                @unique
   name               String
-  currencyCode       String              @map("currency_code") @db.Char(3)
-  currency           Currency            @relation(fields: [currencyCode], references: [code], onDelete: Restrict)
+  currencyCode       String                @map("currency_code") @db.Char(3)
+  currency           Currency              @relation(fields: [currencyCode], references: [code], onDelete: Restrict)
   /// Cash payable rounding increment in minor units (D-003a; e.g. 100 = whole rials).
-  cashRoundingMinor  BigInt              @map("cash_rounding_minor")
-  status             GeoStatus           @default(INACTIVE)
-  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt          DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+  cashRoundingMinor  BigInt                @map("cash_rounding_minor")
+  status             GeoStatus             @default(INACTIVE)
+  createdAt          DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
   cities             City[]
   merchants          Merchant[]
   ledgerAccounts     LedgerAccount[]
@@ -455,6 +456,8 @@ model Market {
   priceQuotes        PriceQuote[]
   orders             Order[]
   commissionRules    CommissionRule[]
+  policyRevisions    PolicyRevision[]
+  cashHandovers      CourierCashHandover[]
 
   @@map("markets")
 }
@@ -582,6 +585,7 @@ model Store {
   inventoryItems    InventoryItem[]
   carts             Cart[]
   orders            Order[]
+  policyRevisions   PolicyRevision[]
 
   @@index([merchantId])
   @@index([cityId])
@@ -1215,28 +1219,29 @@ enum VehicleType {
 /// Owner: delivery. A platform courier's profile (merchant couriers, D-014, come later). Only an
 /// APPROVED courier holds the COURIER role and can go AVAILABLE.
 model CourierProfile {
-  userId         String               @id @map("user_id") @db.Uuid
-  user           User                 @relation(fields: [userId], references: [id], onDelete: Restrict)
+  userId          String               @id @map("user_id") @db.Uuid
+  user            User                 @relation(fields: [userId], references: [id], onDelete: Restrict)
   /// Operating city (and so market, for cash and payouts).
-  cityId         String               @map("city_id") @db.Uuid
-  city           City                 @relation(fields: [cityId], references: [id], onDelete: Restrict)
+  cityId          String               @map("city_id") @db.Uuid
+  city            City                 @relation(fields: [cityId], references: [id], onDelete: Restrict)
   /// Market of the operating city (D-004): couriers only serve deliveries of this market.
-  marketId       String               @map("market_id") @db.Uuid
-  status         CourierStatus        @default(APPLIED)
-  availability   CourierAvailability  @default(OFFLINE)
-  vehicleType    VehicleType          @map("vehicle_type")
-  statusReason   String?              @map("status_reason")
-  decidedBy      String?              @map("decided_by") @db.Uuid
-  decidedAt      DateTime?            @map("decided_at") @db.Timestamptz(3)
+  marketId        String               @map("market_id") @db.Uuid
+  status          CourierStatus        @default(APPLIED)
+  availability    CourierAvailability  @default(OFFLINE)
+  vehicleType     VehicleType          @map("vehicle_type")
+  statusReason    String?              @map("status_reason")
+  decidedBy       String?              @map("decided_by") @db.Uuid
+  decidedAt       DateTime?            @map("decided_at") @db.Timestamptz(3)
   /// When the courier last became AVAILABLE (fairness: longest idle first).
-  availableSince DateTime?            @map("available_since") @db.Timestamptz(3)
-  version        Int                  @default(0)
-  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
-  location       CourierLocation?
-  deliveries     Delivery[]
-  assignments    DeliveryAssignment[]
-  offers         DeliveryOffer[]
+  availableSince  DateTime?            @map("available_since") @db.Timestamptz(3)
+  version         Int                  @default(0)
+  createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+  location        CourierLocation?
+  deliveries      Delivery[]
+  assignments     DeliveryAssignment[]
+  offers          DeliveryOffer[]
+  policyRevisions PolicyRevision[]
 
   @@index([cityId, status, availability])
   @@index([marketId, status, availability], map: "courier_profiles_dispatch_idx")
@@ -1447,6 +1452,24 @@ model CashDiscrepancy {
   @@map("cash_discrepancies")
 }
 
+/// Owner: payments. Cash a courier handed in to the platform, recorded by Finance (D-012). Lowers the
+/// courier's cash in hand for the exposure limit. Append-only; a mistake is corrected by Finance
+/// review, never by editing. Ledger postings for custody are T-PAY-CASH-003 (accounting review).
+model CourierCashHandover {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  courierId   String   @map("courier_id") @db.Uuid
+  marketId    String   @map("market_id") @db.Uuid
+  market      Market   @relation(fields: [marketId], references: [id], onDelete: Restrict)
+  currency    String   @db.Char(3)
+  amountMinor BigInt   @map("amount_minor")
+  receivedBy  String   @map("received_by") @db.Uuid
+  note        String?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([courierId, marketId])
+  @@map("courier_cash_handovers")
+}
+
 // ── Delivery incidents (T-DELIVERY-007; D-009) ──────────────────────────────────
 
 enum IncidentCause {
@@ -1504,4 +1527,41 @@ model DeliveryIncident {
 
   @@index([status, createdAt])
   @@map("delivery_incidents")
+}
+
+// ── Business policies (session 15; DC-001, ADR-0012) ────────────────────────
+
+enum PolicyScope {
+  PLATFORM
+  MARKET
+  CITY
+  STORE
+  COURIER
+}
+
+/// Owner: configuration. Append-only revisions of business policies (DC-001). The latest revision
+/// per (key, scope, subject) is the subject's override; a null value removes it (inherit). The
+/// most specific scope wins (COURIER > STORE > CITY > MARKET > PLATFORM). Never updated or
+/// deleted; a rollback is a new revision. subject_id is the nil UUID for PLATFORM.
+model PolicyRevision {
+  id        String          @id @default(uuid(7)) @db.Uuid
+  key       String
+  scope     PolicyScope
+  subjectId String          @map("subject_id") @db.Uuid
+  marketId  String?         @map("market_id") @db.Uuid
+  market    Market?         @relation(fields: [marketId], references: [id], onDelete: Restrict)
+  cityId    String?         @map("city_id") @db.Uuid
+  city      City?           @relation(fields: [cityId], references: [id], onDelete: Restrict)
+  storeId   String?         @map("store_id") @db.Uuid
+  store     Store?          @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  courierId String?         @map("courier_id") @db.Uuid
+  courier   CourierProfile? @relation(fields: [courierId], references: [userId], onDelete: Restrict)
+  revision  Int
+  value     Json?
+  reason    String
+  createdBy String?         @map("created_by") @db.Uuid
+  createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([key, scope, subjectId, revision])
+  @@map("policy_revisions")
 }

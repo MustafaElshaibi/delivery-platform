@@ -73,10 +73,10 @@ describe('Geography: cities and service areas (real API + PostGIS)', () => {
     if (keys.length) await redis.client.del(...keys);
     // Geo rows are reference data with no history yet: tests start from an empty map.
     await prisma.$executeRawUnsafe('DELETE FROM service_areas');
-    // Cities that branches or couriers still reference (other suites) stay; they are not in this
+    // Cities that branches, couriers or policy history still reference (other suites) stay; they are not in this
     // suite's markets.
     await prisma.$executeRawUnsafe(
-      'DELETE FROM cities WHERE id NOT IN (SELECT city_id FROM stores UNION SELECT city_id FROM courier_profiles)',
+      'DELETE FROM cities WHERE id NOT IN (SELECT city_id FROM stores UNION SELECT city_id FROM courier_profiles UNION SELECT city_id FROM policy_revisions WHERE city_id IS NOT NULL)',
     );
     admin = await staffSession('SUPER_ADMIN');
     const market = await http()

@@ -50,10 +50,12 @@ describe('Delivery state machine (D-005)', () => {
     }
   });
 
-  it('computes the dispatch time, never before acceptance', () => {
+  it('starts the search a lead time before preparation ends, never before acceptance', () => {
     const accepted = new Date('2026-11-25T12:00:00Z');
-    expect(dispatchAt(accepted, 20, undefined)).toEqual(accepted); // no approved estimate
+    // 25 min preparation, default lead time 10 min (D-008): search after 15 min.
+    expect(dispatchAt(accepted, 25, 10)).toEqual(new Date('2026-11-25T12:15:00Z'));
     expect(dispatchAt(accepted, 20, 8)).toEqual(new Date('2026-11-25T12:12:00Z'));
-    expect(dispatchAt(accepted, 5, 8)).toEqual(accepted);
+    expect(dispatchAt(accepted, 5, 10)).toEqual(accepted); // quick preparation: at once
+    expect(dispatchAt(accepted, 10, 0)).toEqual(new Date('2026-11-25T12:10:00Z'));
   });
 });

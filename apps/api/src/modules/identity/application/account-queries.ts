@@ -12,16 +12,22 @@ export class AccountQueries {
   async contact(
     userId: string,
     db: TransactionClient = this.prisma,
-  ): Promise<{ phone: string | null; phoneVerified: boolean; displayName: string } | null> {
+  ): Promise<{
+    phone: string | null;
+    phoneVerified: boolean;
+    displayName: string;
+    createdAt: Date;
+  } | null> {
     const user = await db.user.findUnique({
       where: { id: userId },
-      select: { phone: true, phoneVerifiedAt: true, displayName: true },
+      select: { phone: true, phoneVerifiedAt: true, displayName: true, createdAt: true },
     });
     return user
       ? {
           phone: user.phone,
           phoneVerified: user.phoneVerifiedAt !== null,
           displayName: user.displayName,
+          createdAt: user.createdAt,
         }
       : null;
   }

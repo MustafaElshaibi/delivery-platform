@@ -1,14 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { APP_ENV } from '../../src/config/config.module.js';
-import type { AppEnv } from '../../src/config/env.js';
 import { DispatchService } from '../../src/modules/delivery/application/dispatch.service.js';
-import { FulfilmentRegistry } from '../../src/modules/delivery/delivery.public.js';
-import { PaymentsService } from '../../src/modules/payments/payments.public.js';
-import { PinoLogger } from 'nestjs-pino';
-import { AuditLogService } from '../../src/platform/audit/audit-log.service.js';
 import { PrismaService } from '../../src/platform/database/prisma.service.js';
-import { OutboxWriter } from '../../src/platform/messaging/outbox.writer.js';
 import { RedisService } from '../../src/platform/redis/redis.service.js';
 import { createTestApp } from '../helpers/create-test-app.js';
 import { type Auth, CRATER, marketplace } from '../helpers/marketplace.js';
@@ -131,16 +124,20 @@ describe('Dispatch (real API + PostgreSQL)', () => {
     expect([d.status, d.offersMade]).toEqual(['SEARCHING', 3]);
   });
 
-  it('widens 3 km → 5 km only when nobody is closer, and escalates after 5 minutes', async () => {
+  it('widens 3 → 5 → 8 km (policy defaults) only when nobody is closer, and escalates after 5 minutes', async () => {
     // Its own market, so couriers from other tests cannot be closer.
     const local = await orders.pricedShop(ops);
     const outer = await world.courier(ops, local.geo.cityId, {
       online: true,
       location: north(4000),
     });
-    const tooFar = await world.courier(ops, local.geo.cityId, {
+    const far = await world.courier(ops, local.geo.cityId, {
       online: true,
       location: north(7000),
+    });
+    const tooFar = await world.courier(ops, local.geo.cityId, {
+      online: true,
+      location: north(9000),
     });
     const { deliveryId } = await searchingDelivery({
       shop: local.shop,
@@ -150,7 +147,10 @@ describe('Dispatch (real API + PostgreSQL)', () => {
     const offer = await offerOf(deliveryId);
     expect(offer?.courierId).toBe(outer.userId); // inside 5 km, nobody inside 3 km
     await http().post(`/api/v1/courier/offers/${offer!.id}/decline`).set(outer.auth).expect(200);
-    expect(await offerOf(deliveryId)).toBeNull(); // 7 km is beyond 5 km (no maximum configured)
+    const third = await offerOf(deliveryId);
+    expect(third?.courierId).toBe(far.userId); // 7 km: inside the 8 km maximum (D-008 default)
+    await http().post(`/api/v1/courier/offers/${third!.id}/decline`).set(far.auth).expect(200);
+    expect(await offerOf(deliveryId)).toBeNull(); // 9 km is beyond the maximum
     void tooFar;
 
     await prisma.$executeRaw`UPDATE deliveries SET searching_since = now() - interval '6 minutes' WHERE id = ${deliveryId}::uuid`;
@@ -226,18 +226,13 @@ describe('Dispatch (real API + PostgreSQL)', () => {
     expect([offline.status, offline.body.error.code]).toEqual([403, 'COURIER_NOT_ELIGIBLE']);
     await prisma.$executeRaw`UPDATE courier_profiles SET availability = 'AVAILABLE' WHERE user_id = ${courier.userId}::uuid`;
 
-    const limited = new DispatchService(
-      prisma,
-      app.get(OutboxWriter),
-      app.get(PaymentsService),
-      app.get(FulfilmentRegistry),
-      { ...app.get<AppEnv>(APP_ENV), COURIER_CASH_EXPOSURE_LIMIT_MINOR: 100000n },
-      app.get(AuditLogService),
-      await app.resolve(PinoLogger),
-    );
-    await expect(limited.accept(courier.userId, offer.id)).rejects.toMatchObject({
-      code: 'CASH_EXPOSURE_LIMIT',
+    // A courier-specific limit (Finance) below this delivery's cash refuses the acceptance.
+    const finance = await world.staff('FINANCE');
+    await orders.setPolicy(finance, 'courier.cash_limit', 'COURIER', courier.userId, {
+      limit: { amountMinor: '100000', currency: 'YER' },
     });
+    const limited = await acceptOffer(courier.auth, offer.id);
+    expect([limited.status, limited.body.error.code]).toEqual([422, 'CASH_EXPOSURE_LIMIT']);
     const d = await prisma.delivery.findUniqueOrThrow({ where: { id: deliveryId } });
     expect(d.status).toBe('SEARCHING'); // the refused acceptance changed nothing
     expect((await prisma.deliveryOffer.findUniqueOrThrow({ where: { id: offer.id } })).status).toBe(

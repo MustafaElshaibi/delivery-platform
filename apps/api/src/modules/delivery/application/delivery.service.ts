@@ -1,17 +1,18 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { APP_ENV } from '../../../config/config.module.js';
-import type { AppEnv } from '../../../config/env.js';
+import { Injectable } from '@nestjs/common';
 import {
   PrismaService,
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
 import { OutboxWriter } from '../../../platform/messaging/outbox.writer.js';
+import { PolicyResolver } from '../../configuration/configuration.public.js';
 import { type DeliveryStatus, dispatchAt } from '../domain/delivery-state.js';
 
 export interface NewDeliveryInput {
   orderId: string;
   storeId: string;
   marketId: string;
+  /** The branch's city (policy scope). */
+  cityId: string;
   mode: 'PLATFORM_ONLY' | 'STORE_ONLY' | 'STORE_FIRST_THEN_PLATFORM';
   acceptedAt: Date;
   prepTimeMinutes: number;
@@ -42,15 +43,17 @@ export class DeliveryService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly outbox: OutboxWriter,
-    @Inject(APP_ENV) private readonly env: AppEnv,
+    private readonly policies: PolicyResolver,
   ) {}
 
+  /** The dispatch time is computed once, here, and stored (DC-004: later policy edits keep it). */
   async createForOrder(tx: TransactionClient, input: NewDeliveryInput): Promise<string> {
-    const at = dispatchAt(
-      input.acceptedAt,
-      input.prepTimeMinutes,
-      this.env.COURIER_ARRIVAL_ESTIMATE_MINUTES,
+    const timing = await this.policies.require(
+      'dispatch.timing',
+      { marketId: input.marketId, cityId: input.cityId, storeId: input.storeId },
+      tx,
     );
+    const at = dispatchAt(input.acceptedAt, input.prepTimeMinutes, timing.leadTimeMinutes);
     const delivery = await tx.delivery.create({
       data: {
         orderId: input.orderId,
@@ -130,6 +133,39 @@ export class DeliveryService {
         },
       ]),
     );
+  }
+
+  /**
+   * The branch marked the order ready before the planned dispatch time: start the search now
+   * (D-008). Moves dispatch_at to now only if it was later, and emits `delivery.dispatch_due` so
+   * the worker starts at once (the sweep is the fallback). Same transaction as the READY change.
+   */
+  async readyForPickup(tx: TransactionClient, orderId: string): Promise<void> {
+    const rows = await tx.$queryRaw<{ id: string }[]>`
+      UPDATE deliveries SET dispatch_at = now(), updated_at = now()
+       WHERE order_id = ${orderId}::uuid AND status = 'PENDING' AND mode = 'PLATFORM_ONLY'
+         AND dispatch_at > now()
+       RETURNING id`;
+    for (const r of rows) {
+      await this.outbox.append(tx, {
+        eventType: 'delivery.dispatch_due',
+        aggregateType: 'delivery',
+        aggregateId: r.id,
+        payload: { deliveryId: r.id, orderId, reason: 'ORDER_READY' },
+      });
+    }
+  }
+
+  /** Settlement market a courier works in (policy scopes, cash limits), or null if unknown. */
+  async courierMarket(
+    courierId: string,
+    db: TransactionClient = this.prisma,
+  ): Promise<string | null> {
+    const p = await db.courierProfile.findUnique({
+      where: { userId: courierId },
+      select: { marketId: true },
+    });
+    return p?.marketId ?? null;
   }
 
   /**

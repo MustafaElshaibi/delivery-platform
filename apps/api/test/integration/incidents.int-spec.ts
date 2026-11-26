@@ -1,16 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { APP_ENV } from '../../src/config/config.module.js';
-import type { AppEnv } from '../../src/config/env.js';
-import { CourierDeliveryService } from '../../src/modules/delivery/application/courier-delivery.service.js';
 import { DispatchService } from '../../src/modules/delivery/application/dispatch.service.js';
-import { FulfilmentRegistry } from '../../src/modules/delivery/delivery.public.js';
-import { InventoryService } from '../../src/modules/inventory/inventory.public.js';
-import { MerchantQueries } from '../../src/modules/merchants/merchants.public.js';
-import { PaymentsService } from '../../src/modules/payments/payments.public.js';
 import { PrismaService } from '../../src/platform/database/prisma.service.js';
-import { IdempotencyService } from '../../src/platform/idempotency/idempotency.service.js';
-import { OutboxWriter } from '../../src/platform/messaging/outbox.writer.js';
 import { RedisService } from '../../src/platform/redis/redis.service.js';
 import { createTestApp } from '../helpers/create-test-app.js';
 import { type Auth, CRATER, marketplace } from '../helpers/marketplace.js';
@@ -61,21 +52,6 @@ describe('Failed deliveries and incidents (real API + PostgreSQL)', () => {
     return { ...priced, ...placed, courier, deliveryId: d.id };
   }
 
-  /** The courier service with the D-009 wait set to 0 (the wait itself is tested separately). */
-  function withoutWait(): CourierDeliveryService {
-    return new CourierDeliveryService(
-      prisma,
-      app.get(IdempotencyService),
-      app.get(OutboxWriter),
-      app.get(FulfilmentRegistry),
-      app.get(InventoryService),
-      app.get(PaymentsService),
-      dispatch,
-      app.get(MerchantQueries),
-      { ...app.get<AppEnv>(APP_ENV), DELIVERY_UNREACHABLE_WAIT_MINUTES: 0 },
-    );
-  }
-
   beforeAll(async () => {
     app = await createTestApp();
     prisma = app.get(PrismaService);
@@ -108,13 +84,16 @@ describe('Failed deliveries and incidents (real API + PostgreSQL)', () => {
     expect([noWait.status, noWait.body.error.code]).toEqual([422, 'WAIT_REQUIRED']);
     expect((await act(t.courier.auth, t.deliveryId, 'failed', {})).status).toBe(400);
 
-    await withoutWait().act(
-      t.courier.userId,
-      t.deliveryId,
-      'failed',
-      { cause: 'CUSTOMER_UNREACHABLE', contactAttempts: 2, note: 'No answer at the door' },
-      key(),
-    );
+    // Operations lowers the wait for this market (policy delivery.unreachable): effective at once.
+    await orders.setPolicy(ops, 'delivery.unreachable', 'MARKET', t.geo.marketId, {
+      minContactAttempts: 2,
+      waitMinutes: 0,
+    });
+    await act(t.courier.auth, t.deliveryId, 'failed', {
+      cause: 'CUSTOMER_UNREACHABLE',
+      contactAttempts: 2,
+      note: 'No answer at the door',
+    }).expect(200);
     const incident = await prisma.deliveryIncident.findUniqueOrThrow({
       where: { deliveryId: t.deliveryId },
     });

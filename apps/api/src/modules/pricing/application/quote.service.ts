@@ -1,8 +1,7 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { PolicyResolver } from '../../configuration/configuration.public.js';
 import { createHash } from 'node:crypto';
 import { DomainError } from '../../../common/errors/domain-error.js';
-import { APP_ENV } from '../../../config/config.module.js';
-import type { AppEnv } from '../../../config/env.js';
 import {
   PrismaService,
   type TransactionClient,
@@ -92,7 +91,7 @@ const rule = (code: string, message: string, issue?: string) =>
 /**
  * Server-side quotes (T-PRICING-002, D-016, D-006). `price` re-validates everything against live
  * data (branch open, coverage, catalog, stock, rules) and is reused by order creation inside its
- * transaction; `create` persists a quote valid for QUOTE_TTL_MINUTES.
+ * transaction; `create` persists a quote valid for the `checkout.quote` policy.
  */
 @Injectable()
 export class QuoteService {
@@ -105,7 +104,7 @@ export class QuoteService {
     private readonly catalog: CatalogQueries,
     private readonly inventory: InventoryService,
     private readonly rules: PricingRulesService,
-    @Inject(APP_ENV) private readonly env: AppEnv,
+    private readonly policies: PolicyResolver,
   ) {}
 
   async price(db: TransactionClient, request: QuoteRequest, at = new Date()): Promise<PricedQuote> {
@@ -235,9 +234,14 @@ export class QuoteService {
 
   async persist(tx: TransactionClient, request: QuoteRequest, priced: PricedQuote) {
     const c = priced.components;
-    // Database clock: expiry is compared with now() in SQL at order time.
+    // Database clock: expiry is compared with now() in SQL at order time. Stored on the quote.
+    const { validityMinutes } = await this.policies.require(
+      'checkout.quote',
+      { marketId: priced.marketId },
+      tx,
+    );
     const ttl = await tx.$queryRaw<{ expiresAt: Date }[]>`
-      SELECT now() + make_interval(mins => ${this.env.QUOTE_TTL_MINUTES}) AS "expiresAt"`;
+      SELECT now() + make_interval(mins => ${validityMinutes}) AS "expiresAt"`;
     const expiresAt = ttl[0]!.expiresAt;
     return tx.priceQuote.create({
       data: {

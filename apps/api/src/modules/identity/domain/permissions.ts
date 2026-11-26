@@ -35,6 +35,16 @@ export const Permission = {
   COURIER_WORK: 'courier.work',
   /** Delivery oversight: escalations and failed-delivery incidents (D-009). Operations, Support. */
   DELIVERIES_MANAGE: 'deliveries.manage',
+  /** Read business policies and their history (DC-001, ADR-0012). Staff. */
+  POLICIES_READ: 'policies.read',
+  /** Operational policies: dispatch, orders, customers, invitations. Operations and SUPER_ADMIN. */
+  POLICIES_OPERATIONS_MANAGE: 'policies.operations.manage',
+  /** Financial policies: cash limits, payouts, compensation. Finance and SUPER_ADMIN. */
+  POLICIES_FINANCE_MANAGE: 'policies.finance.manage',
+  /** A courier's cash in hand, handovers and limit (D-012). Operations, Finance, Support. */
+  COURIER_CASH_READ: 'courier_cash.read',
+  /** Record cash a courier handed in (D-012). Finance and SUPER_ADMIN. */
+  COURIER_CASH_RECORD: 'courier_cash.record',
 } as const;
 
 export type PermissionValue = (typeof Permission)[keyof typeof Permission];
@@ -67,9 +77,25 @@ const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
     Permission.MERCHANTS_MANAGE,
     Permission.COURIERS_MANAGE,
     Permission.DELIVERIES_MANAGE,
+    Permission.POLICIES_READ,
+    Permission.POLICIES_OPERATIONS_MANAGE,
+    Permission.COURIER_CASH_READ,
   ],
-  FINANCE: [Permission.USERS_READ, Permission.AUDIT_READ, Permission.PRICING_MANAGE],
-  SUPPORT: [Permission.USERS_READ, Permission.DELIVERIES_MANAGE],
+  FINANCE: [
+    Permission.USERS_READ,
+    Permission.AUDIT_READ,
+    Permission.PRICING_MANAGE,
+    Permission.POLICIES_READ,
+    Permission.POLICIES_FINANCE_MANAGE,
+    Permission.COURIER_CASH_READ,
+    Permission.COURIER_CASH_RECORD,
+  ],
+  SUPPORT: [
+    Permission.USERS_READ,
+    Permission.DELIVERIES_MANAGE,
+    Permission.POLICIES_READ,
+    Permission.COURIER_CASH_READ,
+  ],
   CUSTOMER: [Permission.ADDRESSES_OWN, Permission.ORDERS_OWN],
   COURIER: [Permission.COURIER_WORK],
   MERCHANT: [Permission.MERCHANT_PORTAL],

@@ -1,0 +1,519 @@
+import type { INestApplication } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { DispatchService } from '../../src/modules/delivery/application/dispatch.service.js';
+import { PrismaService } from '../../src/platform/database/prisma.service.js';
+import { RedisService } from '../../src/platform/redis/redis.service.js';
+import { createTestApp } from '../helpers/create-test-app.js';
+import { type Auth, CRATER, marketplace } from '../helpers/marketplace.js';
+import { ordering } from '../helpers/ordering.js';
+
+const north = (metres: number) => ({ lat: CRATER.lat + (metres / 500) * 0.0045, lng: CRATER.lng });
+
+/**
+ * Business policies (DC-001, ADR-0012) through the real admin API and PostgreSQL: permissions,
+ * validation, concurrency, inheritance, history, append-only storage, live effect, snapshots
+ * (DC-004), the fail-closed courier cash limit and cash handovers (D-012).
+ */
+describe('Business policies (real API + PostgreSQL)', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let dispatch: DispatchService;
+  let world: ReturnType<typeof marketplace>;
+  let orders: ReturnType<typeof ordering>;
+  let ops: Auth;
+  let finance: Auth;
+  let support: Auth;
+  const http = () => world.http();
+  const path = (key: string, scope: string, subjectId?: string) =>
+    `/api/v1/admin/policies/${key}/scopes/${scope}${subjectId ? `?subjectId=${subjectId}` : ''}`;
+  const view = async (auth: Auth, key: string, scope: string, subjectId?: string) =>
+    (
+      await http()
+        .get(path(key, scope, subjectId))
+        .set(auth)
+        .expect(200)
+    ).body.data;
+  const put = (
+    auth: Auth,
+    key: string,
+    scope: string,
+    subjectId: string | undefined,
+    value: object | null,
+    expectedRevision: number,
+    reason = 'Policy test change',
+  ) =>
+    http()
+      .put(path(key, scope, subjectId))
+      .set(auth)
+      .send({ value, reason, expectedRevision });
+
+  beforeAll(async () => {
+    app = await createTestApp();
+    prisma = app.get(PrismaService);
+    dispatch = app.get(DispatchService);
+    const redis = app.get(RedisService);
+    await redis.ping();
+    const keys = await redis.client.keys('rl:*');
+    if (keys.length) await redis.client.del(...keys);
+    world = marketplace(app);
+    orders = ordering(world);
+    ops = await world.staff('OPS_ADMIN');
+    finance = await world.staff('FINANCE');
+    support = await world.staff('SUPPORT');
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('staff read the catalogue; only the owning permission changes a policy', async () => {
+    const catalogue = await http().get('/api/v1/admin/policies').set(support).expect(200);
+    const keys = catalogue.body.data.map((p: { key: string }) => p.key);
+    expect(keys).toEqual(
+      expect.arrayContaining(['dispatch.radii', 'courier.cash_limit', 'customer.cash_orders']),
+    );
+    const customer = await world.customer();
+    await http().get('/api/v1/admin/policies').set(customer.auth).expect(403);
+
+    const geo = await world.geography(ops);
+    const radii = await view(support, 'dispatch.radii', 'MARKET', geo.marketId);
+    expect(radii).toMatchObject({
+      revision: 0,
+      override: null,
+      effective: { stepsMeters: [3000, 5000, 8000] },
+      canEdit: false,
+    });
+    const value = { stepsMeters: [2000, 4000] };
+    expect((await put(support, 'dispatch.radii', 'MARKET', geo.marketId, value, 0)).status).toBe(
+      403,
+    );
+    expect((await put(finance, 'dispatch.radii', 'MARKET', geo.marketId, value, 0)).status).toBe(
+      403,
+    );
+    const limit = { limit: { amountMinor: '5000000', currency: 'YER' } };
+    expect((await put(ops, 'courier.cash_limit', 'MARKET', geo.marketId, limit, 0)).status).toBe(
+      403,
+    );
+    await put(ops, 'dispatch.radii', 'MARKET', geo.marketId, value, 0).expect(200);
+    await put(finance, 'courier.cash_limit', 'MARKET', geo.marketId, limit, 0).expect(200);
+    expect(
+      await prisma.auditLog.count({
+        where: {
+          action: 'policy.changed',
+          metadata: { path: ['subjectId'], equals: geo.marketId },
+        },
+      }),
+    ).toBe(2);
+  });
+
+  it('rejects invalid values, wrong scopes, wrong currencies and unknown subjects', async () => {
+    const geo = await world.geography(ops);
+    const code = async (res: Promise<{ status: number; body: { error?: { code: string } } }>) => {
+      const r = await res;
+      return [r.status, r.body.error?.code];
+    };
+    expect(
+      await code(
+        put(ops, 'dispatch.radii', 'MARKET', geo.marketId, { stepsMeters: [5000, 3000] }, 0),
+      ),
+    ).toEqual([400, 'POLICY_VALUE_INVALID']);
+    expect(
+      await code(
+        put(
+          ops,
+          'order.acceptance',
+          'MARKET',
+          geo.marketId,
+          { timeoutMinutes: 5, reminderMinutes: 6 },
+          0,
+        ),
+      ),
+    ).toEqual([400, 'POLICY_VALUE_INVALID']);
+    expect(
+      await code(
+        put(
+          finance,
+          'courier.cash_limit',
+          'PLATFORM',
+          undefined,
+          {
+            limit: { amountMinor: '1', currency: 'YER' },
+          },
+          0,
+        ),
+      ),
+    ).toEqual([400, 'POLICY_SCOPE_NOT_ALLOWED']);
+    expect(
+      await code(
+        put(
+          finance,
+          'courier.cash_limit',
+          'MARKET',
+          geo.marketId,
+          {
+            limit: { amountMinor: '100', currency: 'SAR' },
+          },
+          0,
+        ),
+      ),
+    ).toEqual([400, 'POLICY_CURRENCY_MISMATCH']);
+    expect(
+      await code(put(ops, 'dispatch.radii', 'MARKET', randomUUID(), { stepsMeters: [3000] }, 0)),
+    ).toEqual([404, 'POLICY_SUBJECT_NOT_FOUND']);
+    expect((await http().get(path('nope.policy', 'PLATFORM')).set(ops)).status).toBe(404);
+    expect(
+      (await put(ops, 'dispatch.radii', 'MARKET', geo.marketId, { stepsMeters: [3000] }, 0, 'x'))
+        .status,
+    ).toBe(400); // reason too short
+  });
+
+  it('parallel edits with the same revision: one wins, the other gets 409', async () => {
+    const geo = await world.geography(ops);
+    const results = await Promise.all(
+      [[2500], [3500], [4500]].map((steps) =>
+        put(ops, 'dispatch.radii', 'CITY', geo.cityId, { stepsMeters: steps }, 0),
+      ),
+    );
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409, 409]);
+    expect(results.filter((r) => r.status === 409)[0]!.body.error.code).toBe(
+      'POLICY_REVISION_CONFLICT',
+    );
+    expect(
+      await prisma.policyRevision.count({
+        where: { key: 'dispatch.radii', subjectId: geo.cityId },
+      }),
+    ).toBe(1);
+  });
+
+  it('inherits along market → city → store; removing an override inherits again; history and rollback', async () => {
+    const priced = await orders.pricedShop(ops);
+    const { marketId, cityId } = priced.geo;
+    const storeId = priced.shop.storeId;
+    await put(
+      ops,
+      'order.acceptance',
+      'MARKET',
+      marketId,
+      { timeoutMinutes: 10, reminderMinutes: 4 },
+      0,
+    ).expect(200);
+    const atStore = await view(ops, 'order.acceptance', 'STORE', storeId);
+    expect(atStore).toMatchObject({
+      override: null,
+      inherited: {
+        value: { timeoutMinutes: 10, reminderMinutes: 4 },
+        scope: 'MARKET',
+        subjectId: marketId,
+      },
+      effective: { timeoutMinutes: 10, reminderMinutes: 4 },
+      currency: 'YER',
+    });
+    await put(
+      ops,
+      'order.acceptance',
+      'CITY',
+      cityId,
+      { timeoutMinutes: 12, reminderMinutes: 5 },
+      0,
+    ).expect(200);
+    await put(
+      ops,
+      'order.acceptance',
+      'STORE',
+      storeId,
+      { timeoutMinutes: 20, reminderMinutes: 6 },
+      0,
+    ).expect(200);
+    const own = await view(ops, 'order.acceptance', 'STORE', storeId);
+    expect(own).toMatchObject({
+      revision: 1,
+      override: { timeoutMinutes: 20, reminderMinutes: 6 },
+      inherited: { scope: 'CITY', value: { timeoutMinutes: 12, reminderMinutes: 5 } },
+      effective: { timeoutMinutes: 20, reminderMinutes: 6 },
+    });
+
+    // The order placed now snapshots 20 minutes; a later change never moves its deadline (DC-004).
+    const placed = await orders.placeOrder(priced.shop, priced.productId);
+    const before = await prisma.order.findUniqueOrThrow({ where: { id: placed.orderId } });
+    const minutes = (before.acceptanceDeadline!.getTime() - before.placedAt!.getTime()) / 60_000;
+    expect(minutes).toBe(20);
+    await put(ops, 'order.acceptance', 'STORE', storeId, null, 1).expect(200); // back to the city's
+    const after = await prisma.order.findUniqueOrThrow({ where: { id: placed.orderId } });
+    expect(after.acceptanceDeadline).toEqual(before.acceptanceDeadline);
+    expect((await view(ops, 'order.acceptance', 'STORE', storeId)).effective).toEqual({
+      timeoutMinutes: 12,
+      reminderMinutes: 5,
+    });
+
+    const hist = await http()
+      .get(`/api/v1/admin/policies/order.acceptance/scopes/STORE/history?subjectId=${storeId}`)
+      .set(support)
+      .expect(200);
+    expect(
+      hist.body.data.map((r: { revision: number; value: unknown; previousValue: unknown }) => [
+        r.revision,
+        r.value,
+        r.previousValue,
+      ]),
+    ).toEqual([
+      [2, null, { timeoutMinutes: 20, reminderMinutes: 6 }],
+      [1, { timeoutMinutes: 20, reminderMinutes: 6 }, null],
+    ]);
+    // Rollback = a new revision carrying the old value.
+    await put(
+      ops,
+      'order.acceptance',
+      'STORE',
+      storeId,
+      hist.body.data[1].value,
+      2,
+      'Restore revision 1',
+    ).expect(200);
+    expect((await view(ops, 'order.acceptance', 'STORE', storeId)).effective).toEqual({
+      timeoutMinutes: 20,
+      reminderMinutes: 6,
+    });
+
+    // Revisions are append-only in the database itself (REVOKE for the runtime role + trigger).
+    await expect(
+      prisma.$executeRaw`UPDATE policy_revisions SET reason = 'tampered' WHERE subject_id = ${storeId}::uuid`,
+    ).rejects.toThrow(/permission denied/); // runtime role: no UPDATE/DELETE (the trigger backs it up)
+  });
+
+  it('dispatch reads the radii live; the order snapshot keeps its quote and deadline', async () => {
+    const priced = await orders.pricedShop(ops);
+    const courier = await world.courier(ops, priced.geo.cityId, {
+      online: true,
+      location: north(4000),
+    });
+    // This branch searches only within 2 km: the courier 4 km away is not offered.
+    await put(
+      ops,
+      'dispatch.radii',
+      'STORE',
+      priced.shop.storeId,
+      { stepsMeters: [2000] },
+      0,
+    ).expect(200);
+    const placed = await orders.placeOrder(priced.shop, priced.productId);
+    await orders.merchant(priced.shop.owner, placed.orderId, 'accept').expect(200);
+    const d = await prisma.delivery.findFirstOrThrow({ where: { orderId: placed.orderId } });
+    await dispatch.startDue(d.id);
+    expect(await prisma.deliveryOffer.count({ where: { deliveryId: d.id } })).toBe(0);
+    // Widened by Operations: the next search step offers the courier, without a restart.
+    await put(
+      ops,
+      'dispatch.radii',
+      'STORE',
+      priced.shop.storeId,
+      { stepsMeters: [2000, 5000] },
+      1,
+    ).expect(200);
+    await dispatch.offerNext(d.id);
+    const offer = await prisma.deliveryOffer.findFirstOrThrow({ where: { deliveryId: d.id } });
+    expect(offer.courierId).toBe(courier.userId);
+  });
+
+  it('preparation-aware dispatch: lead time from policy, and a ready order starts the search at once', async () => {
+    const priced = await orders.pricedShop(ops); // market lead time 15 min = preparation
+    await put(
+      ops,
+      'dispatch.timing',
+      'STORE',
+      priced.shop.storeId,
+      {
+        leadTimeMinutes: 5,
+        offerTtlSeconds: 45,
+        locationMaxAgeSeconds: 120,
+      },
+      0,
+    ).expect(200);
+    const placed = await orders.placeOrder(priced.shop, priced.productId);
+    await orders.merchant(priced.shop.owner, placed.orderId, 'accept').expect(200);
+    const d = await prisma.delivery.findFirstOrThrow({ where: { orderId: placed.orderId } });
+    const accepted = (await prisma.order.findUniqueOrThrow({ where: { id: placed.orderId } }))
+      .updatedAt;
+    // 15 min preparation − 5 min lead time = search after about 10 minutes.
+    const delay = (d.dispatchAt.getTime() - accepted.getTime()) / 60_000;
+    expect(delay).toBeGreaterThan(9.9);
+    expect(delay).toBeLessThan(10.1);
+    expect(await dispatch.startDue(d.id)).toBe(false); // not due yet
+
+    await orders.merchant(priced.shop.owner, placed.orderId, 'start-preparing').expect(200);
+    await orders.merchant(priced.shop.owner, placed.orderId, 'ready').expect(200);
+    const ready = await prisma.delivery.findUniqueOrThrow({ where: { id: d.id } });
+    expect(ready.dispatchAt.getTime()).toBeLessThanOrEqual(Date.now() + 1000);
+    expect(
+      await prisma.outboxMessage.count({
+        where: { aggregateId: d.id, eventType: 'delivery.dispatch_due' },
+      }),
+    ).toBe(1);
+    expect(await dispatch.startDue(d.id)).toBe(true);
+  });
+
+  it('cash limit (D-012): no limit means no cash deliveries; courier override; handovers lower the cash in hand', async () => {
+    const priced = await orders.pricedShop(ops);
+    const marketId = priced.geo.marketId;
+    const courier = await world.courier(ops, priced.geo.cityId, {
+      online: true,
+      location: north(300),
+    });
+
+    // Remove the market limit: the cash delivery is not offered, and cannot be assigned by hand.
+    const market = await view(finance, 'courier.cash_limit', 'MARKET', marketId);
+    await put(finance, 'courier.cash_limit', 'MARKET', marketId, null, market.revision).expect(200);
+    const first = await orders.placeOrder(priced.shop, priced.productId);
+    await orders.merchant(priced.shop.owner, first.orderId, 'accept').expect(200);
+    const d = await prisma.delivery.findFirstOrThrow({ where: { orderId: first.orderId } });
+    await dispatch.startDue(d.id);
+    expect(await prisma.deliveryOffer.count({ where: { deliveryId: d.id } })).toBe(0);
+    const manual = await http()
+      .post(`/api/v1/admin/deliveries/${d.id}/assign`)
+      .set(ops)
+      .send({ courierId: courier.userId, reason: 'Testing the limit' });
+    expect([manual.status, manual.body.error.code]).toEqual([422, 'CASH_LIMIT_NOT_CONFIGURED']);
+
+    // A courier-specific limit applies (inherited market value is null; the override wins).
+    await put(
+      finance,
+      'courier.cash_limit',
+      'COURIER',
+      courier.userId,
+      {
+        limit: { amountMinor: '200000', currency: 'YER' },
+      },
+      0,
+    ).expect(200);
+    const cash = await http()
+      .get(`/api/v1/admin/couriers/${courier.userId}/cash`)
+      .set(support)
+      .expect(200);
+    expect(cash.body.data).toMatchObject({
+      limitMinor: '200000',
+      limitSource: 'COURIER',
+      heldMinor: '0',
+    });
+    await dispatch.offerNext(d.id);
+    const offer = await prisma.deliveryOffer.findFirstOrThrow({
+      where: { deliveryId: d.id, status: 'PENDING' },
+    });
+    const step = (action: string, body: object = {}) =>
+      http()
+        .post(
+          `/api/v1/courier/${action.startsWith('offers') ? '' : `deliveries/${d.id}/`}${action}`,
+        )
+        .set(courier.auth)
+        .set('Idempotency-Key', `k-${randomUUID()}`)
+        .send(body);
+    await step(`offers/${offer.id}/accept`).expect(200);
+    await orders.merchant(priced.shop.owner, first.orderId, 'start-preparing').expect(200);
+    await orders.merchant(priced.shop.owner, first.orderId, 'ready').expect(200);
+    for (const a of ['arrived', 'picked-up', 'departed']) await step(a).expect(200);
+    await step('delivered', { collectedMinor: '170000' }).expect(200);
+
+    // 170,000 held: a second 170,000 delivery would pass the 200,000 limit, so it is not offered.
+    const second = await orders.placeOrder(priced.shop, priced.productId);
+    await orders.merchant(priced.shop.owner, second.orderId, 'accept').expect(200);
+    const d2 = await prisma.delivery.findFirstOrThrow({ where: { orderId: second.orderId } });
+    await dispatch.startDue(d2.id);
+    expect(await prisma.deliveryOffer.count({ where: { deliveryId: d2.id } })).toBe(0);
+
+    // Finance records the handover (never more than held; Operations cannot record it).
+    const handover = (auth: Auth, amountMinor: string) =>
+      http()
+        .post(`/api/v1/admin/couriers/${courier.userId}/cash/handovers`)
+        .set(auth)
+        .send({ amountMinor, note: 'Receipt 42' });
+    expect((await handover(ops, '170000')).status).toBe(403);
+    const tooMuch = await handover(finance, '170001');
+    expect([tooMuch.status, tooMuch.body.error.code]).toEqual([422, 'HANDOVER_EXCEEDS_HELD_CASH']);
+    const done = await handover(finance, '170000').expect(200);
+    expect(done.body.data).toMatchObject({ heldMinor: '0', handedInMinor: '170000' });
+    expect(
+      await prisma.auditLog.count({
+        where: { action: 'courier.cash_handed_in', resourceId: courier.userId },
+      }),
+    ).toBe(1);
+    await expect(
+      prisma.$executeRaw`DELETE FROM courier_cash_handovers WHERE courier_id = ${courier.userId}::uuid`,
+    ).rejects.toThrow(/permission denied/); // runtime role: no UPDATE/DELETE (the trigger backs it up)
+
+    // Exposure is back under the limit: the waiting delivery is offered on the next step.
+    await dispatch.offerNext(d2.id);
+    expect(
+      (await prisma.deliveryOffer.findFirstOrThrow({ where: { deliveryId: d2.id } })).courierId,
+    ).toBe(courier.userId);
+  });
+
+  it('customer cash-order limits come from the market policy (D-021)', async () => {
+    const priced = await orders.pricedShop(ops);
+    const c = await world.customer();
+    const placeAs = async () => {
+      await http()
+        .post('/api/v1/cart/items')
+        .set(c.auth)
+        .send({ storeId: priced.shop.storeId, productId: priced.productId, quantity: 1 })
+        .expect(201);
+      const addressId = (
+        await http()
+          .post('/api/v1/me/addresses')
+          .set(c.auth)
+          .send({
+            label: `Home ${randomUUID().slice(0, 4)}`,
+            details: 'Crater, near the old market',
+            location: CRATER,
+          })
+          .expect(201)
+      ).body.data.id as string;
+      const quote = await http()
+        .post('/api/v1/checkout/quote')
+        .set(c.auth)
+        .send({ addressId, paymentMethod: 'CASH' })
+        .expect(201);
+      return http()
+        .post('/api/v1/orders')
+        .set(c.auth)
+        .set('Idempotency-Key', `k-${randomUUID()}`)
+        .send({ quoteId: quote.body.data.quoteId, addressId, paymentMethod: 'CASH' });
+    };
+    await placeAs().then((r) => expect(r.status).toBe(201));
+    const blocked = await placeAs();
+    expect([blocked.status, blocked.body.error.code]).toEqual([422, 'CASH_ORDER_LIMIT']);
+    // Operations allows new customers 2 active cash orders in this market: effective at once.
+    await put(
+      ops,
+      'customer.cash_orders',
+      'MARKET',
+      priced.geo.marketId,
+      {
+        newActiveOrders: 2,
+        establishedActiveOrders: 3,
+        establishedAfterCompletedOrders: 5,
+        minAccountAgeDays: 0,
+      },
+      0,
+    ).expect(200);
+    await placeAs().then((r) => expect(r.status).toBe(201));
+  });
+
+  it('merchant invitations last 24 hours by default (D-022)', async () => {
+    const geo = await world.geography(ops);
+    const merchant = await http()
+      .post('/api/v1/admin/merchants')
+      .set(ops)
+      .send({ name: `Policy Grill ${randomUUID().slice(0, 6)}`, marketId: geo.marketId })
+      .expect(201);
+    const invite = await http()
+      .post(`/api/v1/admin/merchants/${merchant.body.data.id}/invitations`)
+      .set(ops)
+      .send({
+        email: `owner-${randomUUID().slice(0, 8)}@example.test`,
+        role: 'OWNER',
+        allBranches: true,
+      })
+      .expect(201);
+    const hours = (Date.parse(invite.body.data.expiresAt) - Date.now()) / 3_600_000;
+    expect(hours).toBeGreaterThan(23.9);
+    expect(hours).toBeLessThanOrEqual(24);
+  });
+});

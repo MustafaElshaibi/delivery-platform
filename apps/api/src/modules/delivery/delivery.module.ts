@@ -4,16 +4,19 @@ import { IdentityModule } from '../identity/identity.module.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
 import { MerchantsModule } from '../merchants/merchants.module.js';
 import { PaymentsModule } from '../payments/payments.module.js';
+import { CourierCashService } from './application/courier-cash.service.js';
 import { CourierDeliveryService } from './application/courier-delivery.service.js';
 import { CourierWorkService } from './application/courier-work.service.js';
 import { CourierService } from './application/courier.service.js';
 import { IncidentService } from './application/incident.service.js';
 import { DeliveryCoreModule } from './delivery-core.module.js';
+import { ConfigurationCoreModule } from '../configuration/configuration-core.module.js';
 import {
   AdminCouriersController,
   CourierApplicationController,
   CourierSelfController,
 } from './presentation/courier.controllers.js';
+import { AdminCourierCashController } from './presentation/courier-cash.controller.js';
 import { CourierDeliveriesController } from './presentation/courier-deliveries.controller.js';
 import { CourierOffersController } from './presentation/courier-offers.controller.js';
 import {
@@ -34,6 +37,7 @@ import {
     InventoryModule,
     PaymentsModule,
     DeliveryCoreModule,
+    ConfigurationCoreModule,
   ],
   controllers: [
     CourierApplicationController,
@@ -43,8 +47,15 @@ import {
     CourierDeliveriesController,
     AdminDeliveriesController,
     MerchantReturnsController,
+    AdminCourierCashController,
   ],
-  providers: [CourierService, CourierWorkService, CourierDeliveryService, IncidentService],
+  providers: [
+    CourierService,
+    CourierWorkService,
+    CourierDeliveryService,
+    IncidentService,
+    CourierCashService,
+  ],
   exports: [CourierService],
 })
 export class DeliveryModule {}

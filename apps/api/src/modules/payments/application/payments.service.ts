@@ -145,14 +145,82 @@ export class PaymentsService {
     });
   }
 
-  /** Cash collected for these orders (courier cash in hand, D-012), in minor units. */
-  async collectedCash(db: TransactionClient, orderIds: readonly string[]): Promise<bigint> {
-    if (orderIds.length === 0) return 0n;
-    const agg = await db.payment.aggregate({
-      where: { orderId: { in: [...orderIds] }, method: 'CASH', status: 'COLLECTED' },
+  /**
+   * Cash a courier holds in one market (D-012): what they collected on delivery minus what they
+   * handed in. Exact, short and over collections all count as collected.
+   */
+  async cashHeldBy(db: TransactionClient, courierId: string, marketId: string): Promise<bigint> {
+    const s = await this.cashSummary(db, courierId, marketId);
+    return s.heldMinor;
+  }
+
+  async cashSummary(
+    db: TransactionClient,
+    courierId: string,
+    marketId: string,
+  ): Promise<{ collectedMinor: bigint; handedInMinor: bigint; heldMinor: bigint }> {
+    const collected = await db.payment.aggregate({
+      where: { collectedBy: courierId, marketId, method: 'CASH', status: 'COLLECTED' },
       _sum: { collectedMinor: true },
     });
-    return agg._sum.collectedMinor ?? 0n;
+    const handed = await db.courierCashHandover.aggregate({
+      where: { courierId, marketId },
+      _sum: { amountMinor: true },
+    });
+    const collectedMinor = collected._sum.collectedMinor ?? 0n;
+    const handedInMinor = handed._sum.amountMinor ?? 0n;
+    return { collectedMinor, handedInMinor, heldMinor: collectedMinor - handedInMinor };
+  }
+
+  /** Markets in which a courier collected cash (for the cash overview). */
+  async cashMarketsOf(db: TransactionClient, courierId: string): Promise<string[]> {
+    const rows = await db.payment.findMany({
+      where: { collectedBy: courierId, method: 'CASH', status: 'COLLECTED' },
+      distinct: ['marketId'],
+      select: { marketId: true },
+    });
+    return rows.map((r) => r.marketId);
+  }
+
+  /**
+   * Finance records cash a courier handed in (D-012). Never more than the courier holds in that
+   * market; serialized per courier so two parallel records cannot exceed it. Append-only.
+   */
+  async recordHandover(
+    input: {
+      courierId: string;
+      marketId: string;
+      currency: string;
+      amountMinor: bigint;
+      note: string | null;
+      receivedBy: string;
+    },
+    tx: TransactionClient,
+  ): Promise<{ id: string; heldMinor: bigint }> {
+    if (input.amountMinor <= 0n || input.amountMinor > 10n ** 15n) {
+      throw new DomainError('INVALID_INPUT', 'INVALID_AMOUNT', 'Enter a positive amount.');
+    }
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('courier-cash:' || ${input.courierId}))`;
+    const before = await this.cashSummary(tx, input.courierId, input.marketId);
+    if (input.amountMinor > before.heldMinor) {
+      throw new DomainError(
+        'RULE_VIOLATION',
+        'HANDOVER_EXCEEDS_HELD_CASH',
+        'This is more than the courier holds in this market.',
+        [{ field: 'amountMinor', issue: `held ${before.heldMinor}` }],
+      );
+    }
+    const row = await tx.courierCashHandover.create({
+      data: {
+        courierId: input.courierId,
+        marketId: input.marketId,
+        currency: input.currency,
+        amountMinor: input.amountMinor,
+        receivedBy: input.receivedBy,
+        note: input.note,
+      },
+    });
+    return { id: row.id, heldMinor: before.heldMinor - input.amountMinor };
   }
 
   async forOrder(

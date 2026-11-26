@@ -122,6 +122,7 @@ export class OrderLifecycle {
     }
 
     if (input.to === 'ACCEPTED') await this.createDelivery(tx, input.orderId);
+    if (input.to === 'READY') await this.deliveries.readyForPickup(tx, input.orderId);
 
     await this.outbox.append(tx, {
       eventType: `order.${input.to.toLowerCase()}`,
@@ -156,6 +157,7 @@ export class OrderLifecycle {
       orderId,
       storeId: o.storeId,
       marketId: o.marketId,
+      cityId: store.cityId,
       mode: o.deliveryMode,
       acceptedAt: clock[0]!.now,
       prepTimeMinutes: o.prepTimeMinutes,

@@ -1,14 +1,14 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { DomainError } from '../../../common/errors/domain-error.js';
-import { APP_ENV } from '../../../config/config.module.js';
-import type { AppEnv } from '../../../config/env.js';
 import {
   PrismaService,
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
 import { AuditLogService } from '../../../platform/audit/audit-log.service.js';
 import { OutboxWriter } from '../../../platform/messaging/outbox.writer.js';
+import { PolicyResolver, type PolicyContext } from '../../configuration/configuration.public.js';
+import { MerchantQueries } from '../../merchants/merchants.public.js';
 import { PaymentsService } from '../../payments/payments.public.js';
 import { ACTIVE_STATUSES } from '../domain/delivery-state.js';
 import { FulfilmentRegistry } from './fulfilment-port.js';
@@ -26,9 +26,10 @@ export const offerNotAvailable = () =>
 
 /**
  * Dispatch (T-DELIVERY-003/004, D-008): sequential offers, one at a time per delivery and per
- * courier, 45 s TTL on the database clock, radius 3 km → 5 km (→ configured maximum), fresh
- * locations only, escalation after N offers or M minutes. Acceptance is one transaction that
- * locks the order, the delivery and the courier, and re-checks eligibility and cash exposure.
+ * courier, on the database clock. Radii, offer expiry, location freshness and escalation are
+ * business policies (`dispatch.*`, ADR-0012) resolved for the delivery's market, city and branch
+ * at each step. Acceptance is one transaction that locks the order, the delivery and the courier,
+ * and re-checks eligibility and the cash exposure limit (D-012).
  *
  * Platform-courier deliveries only for now: merchant-courier modes wait for merchant couriers
  * (D-014) and are never switched to platform couriers silently (fee ownership, payments §4.4).
@@ -40,18 +41,21 @@ export class DispatchService {
     private readonly outbox: OutboxWriter,
     private readonly payments: PaymentsService,
     private readonly fulfilment: FulfilmentRegistry,
-    @Inject(APP_ENV) private readonly env: AppEnv,
+    private readonly policies: PolicyResolver,
+    private readonly merchants: MerchantQueries,
     private readonly audit: AuditLogService,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(DispatchService.name);
   }
 
-  private get radii(): number[] {
-    const steps = [...this.env.DISPATCH_RADII_METERS];
-    const max = this.env.DISPATCH_MAX_RADIUS_METERS;
-    if (max !== undefined && max > steps[steps.length - 1]!) steps.push(max);
-    return steps;
+  /** Policy context of a delivery: its market, its branch and the branch's city. */
+  private async contextOf(
+    tx: TransactionClient,
+    d: { marketId: string; storeId: string },
+  ): Promise<PolicyContext> {
+    const store = await this.merchants.storeContext(d.storeId, tx);
+    return { marketId: d.marketId, storeId: d.storeId, cityId: store?.cityId ?? null };
   }
 
   /** PENDING → SEARCHING once dispatch_at has passed, then the first offer. Idempotent. */
@@ -85,6 +89,8 @@ export class DispatchService {
         {
           status: string;
           marketId: string;
+          storeId: string;
+          expectedCashMinor: bigint;
           pickupLat: number;
           pickupLng: number;
           offersMade: number;
@@ -93,7 +99,8 @@ export class DispatchService {
           pending: number;
         }[]
       >`
-        SELECT d.status, d.market_id AS "marketId", d.pickup_lat AS "pickupLat",
+        SELECT d.status, d.market_id AS "marketId", d.store_id AS "storeId",
+               d.expected_cash_minor AS "expectedCashMinor", d.pickup_lat AS "pickupLat",
                d.pickup_lng AS "pickupLng", d.offers_made AS "offersMade",
                d.escalated_at AS "escalatedAt",
                (EXTRACT(EPOCH FROM now() - d.searching_since) / 60)::float8 AS "searchingMinutes",
@@ -102,16 +109,18 @@ export class DispatchService {
           FROM deliveries d WHERE d.id = ${deliveryId}::uuid FOR UPDATE`;
       const d = rows[0];
       if (!d || d.status !== 'SEARCHING' || d.pending > 0) return null;
+      const ctx = await this.contextOf(tx, d);
+      const escalation = await this.policies.require('dispatch.escalation', ctx, tx);
+      const timing = await this.policies.require('dispatch.timing', ctx, tx);
+      const radii = (await this.policies.require('dispatch.radii', ctx, tx)).stepsMeters;
 
       if (
         !d.escalatedAt &&
-        (d.offersMade >= this.env.DISPATCH_ESCALATE_AFTER_OFFERS ||
-          (d.searchingMinutes ?? 0) >= this.env.DISPATCH_ESCALATE_AFTER_MINUTES)
+        (d.offersMade >= escalation.afterOffers ||
+          (d.searchingMinutes ?? 0) >= escalation.afterMinutes)
       ) {
         const reason =
-          d.offersMade >= this.env.DISPATCH_ESCALATE_AFTER_OFFERS
-            ? 'OFFERS_EXHAUSTED'
-            : 'SEARCH_TIMEOUT';
+          d.offersMade >= escalation.afterOffers ? 'OFFERS_EXHAUSTED' : 'SEARCH_TIMEOUT';
         await tx.delivery.update({
           where: { id: deliveryId },
           data: { escalatedAt: new Date(), escalationReason: reason },
@@ -124,13 +133,22 @@ export class DispatchService {
         });
       }
 
-      // Another delivery may offer the same courier at the same moment: the partial unique index
-      // (one PENDING offer per courier) refuses the second insert, so skip that courier.
+      // Skipped: couriers another delivery offered at the same moment (the partial unique index
+      // allows one PENDING offer per courier) and, for cash deliveries, couriers whose cash
+      // exposure would pass their limit (D-012), so offers are not wasted on them.
       const skipped: string[] = [];
-      for (let attempt = 0; attempt < 3; attempt += 1) {
-        const candidate = await this.findCandidate(tx, deliveryId, d, skipped);
+      const search = { ...d, radii, locationMaxAgeSeconds: timing.locationMaxAgeSeconds };
+      for (let attempt = 0; attempt < 10; attempt += 1) {
+        const candidate = await this.findCandidate(tx, deliveryId, search, skipped);
         if (!candidate) return null;
-        const ttl = this.env.DISPATCH_OFFER_TTL_SECONDS;
+        if (
+          d.expectedCashMinor > 0n &&
+          (await this.exposureProblem(tx, candidate.courierId, deliveryId, d.marketId)) !== null
+        ) {
+          skipped.push(candidate.courierId);
+          continue;
+        }
+        const ttl = timing.offerTtlSeconds;
         const created = await tx.$queryRaw<{ id: string; expiresAt: Date }[]>`
           INSERT INTO delivery_offers (id, delivery_id, courier_id, distance_m, expires_at)
           VALUES (gen_random_uuid(), ${deliveryId}::uuid, ${candidate.courierId}::uuid,
@@ -182,11 +200,11 @@ export class DispatchService {
   private async findCandidate(
     tx: TransactionClient,
     deliveryId: string,
-    d: { marketId: string; pickupLat: number; pickupLng: number },
+    d: SearchArea,
     skip: readonly string[],
   ): Promise<Candidate | null> {
     for (const allowExpired of [false, true]) {
-      for (const radius of this.radii) {
+      for (const radius of d.radii) {
         const found = await this.candidateWithin(tx, deliveryId, d, radius, skip, allowExpired);
         if (found) return found;
       }
@@ -197,12 +215,12 @@ export class DispatchService {
   private async candidateWithin(
     tx: TransactionClient,
     deliveryId: string,
-    d: { marketId: string; pickupLat: number; pickupLng: number },
+    d: SearchArea,
     radius: number,
     skip: readonly string[],
     allowExpired: boolean,
   ): Promise<Candidate | null> {
-    const maxAge = this.env.DISPATCH_LOCATION_MAX_AGE_SECONDS;
+    const maxAge = d.locationMaxAgeSeconds;
     const rows = await tx.$queryRaw<Candidate[]>`
       WITH store AS (
         SELECT extensions.ST_SetSRID(extensions.ST_MakePoint(${d.pickupLng}::float8, ${d.pickupLat}::float8), 4326)::extensions.geography AS g
@@ -347,7 +365,7 @@ export class DispatchService {
     if (!ORDER_OPEN_FOR_DELIVERY.includes(orderStatus)) throw offerNotAvailable();
     const market = await tx.delivery.findUniqueOrThrow({
       where: { id: deliveryId },
-      select: { marketId: true },
+      select: { marketId: true, expectedCashMinor: true },
     });
     if (
       courier[0]?.status !== 'APPROVED' ||
@@ -368,7 +386,10 @@ export class DispatchService {
         'Finish (or hand back) the current delivery first.',
       );
     }
-    await this.assertExposure(tx, courierId, deliveryId);
+    if (market.expectedCashMinor > 0n) {
+      const problem = await this.exposureProblem(tx, courierId, deliveryId, market.marketId);
+      if (problem) throw problem;
+    }
 
     if (!offerId) {
       // Manual assignment: nobody else keeps an offer for this delivery, and the courier's own
@@ -486,42 +507,52 @@ export class DispatchService {
   }
 
   /**
-   * D-012 cash exposure: cash the courier holds (collected, not yet remitted — remittance is
-   * Phase 8, so all collected cash counts) + expected cash of their active deliveries + this
-   * delivery's. Blocks only when COURIER_CASH_EXPOSURE_LIMIT_MINOR is configured (no value
-   * approved). Runs with the courier row locked, so parallel acceptances cannot bypass it.
+   * D-012 cash exposure, for cash deliveries only: cash the courier collected and has not handed in
+   * yet, plus the expected cash of their active deliveries, plus this delivery's, against the
+   * effective limit (courier override, else the market default; policy `courier.cash_limit`).
+   * Without a configured limit, cash deliveries are refused (no silent unlimited default). Read in
+   * the caller's transaction, with the courier row locked at acceptance, so parallel acceptances
+   * cannot pass the limit. Returns the refusal, or null when the courier may take it.
    */
-  private async assertExposure(
+  async exposureProblem(
     tx: TransactionClient,
     courierId: string,
     deliveryId: string,
-  ): Promise<void> {
-    const limit = this.env.COURIER_CASH_EXPOSURE_LIMIT_MINOR;
-    if (limit === undefined) return;
+    marketId: string,
+  ): Promise<DomainError | null> {
+    const policy = await this.policies.get('courier.cash_limit', { marketId, courierId }, tx);
+    if (!policy) {
+      return new DomainError(
+        'RULE_VIOLATION',
+        'CASH_LIMIT_NOT_CONFIGURED',
+        'Cash deliveries are not available: no courier cash limit is configured for this market.',
+      );
+    }
+    const limit = BigInt(policy.limit.amountMinor);
     const active = await tx.delivery.aggregate({
       where: { courierId, status: { in: [...ACTIVE_STATUSES] } },
       _sum: { expectedCashMinor: true },
     });
-    const delivered = await tx.delivery.findMany({
-      where: { courierId, status: 'DELIVERED' },
-      select: { orderId: true },
-    });
-    const held = await this.payments.collectedCash(
-      tx,
-      delivered.map((x) => x.orderId),
-    );
+    const held = await this.payments.cashHeldBy(tx, courierId, marketId);
     const thisOne = await tx.delivery.findUniqueOrThrow({
       where: { id: deliveryId },
       select: { expectedCashMinor: true },
     });
     const exposure = held + (active._sum.expectedCashMinor ?? 0n) + thisOne.expectedCashMinor;
-    if (exposure > limit) {
-      throw new DomainError(
-        'RULE_VIOLATION',
-        'CASH_EXPOSURE_LIMIT',
-        'You are holding too much cash. Hand it over before taking new cash deliveries.',
-        [{ issue: `exposure ${exposure} > limit ${limit}` }],
-      );
-    }
+    if (exposure <= limit) return null;
+    return new DomainError(
+      'RULE_VIOLATION',
+      'CASH_EXPOSURE_LIMIT',
+      'You are holding too much cash. Hand it over before taking new cash deliveries.',
+      [{ issue: `exposure ${exposure} > limit ${limit}` }],
+    );
   }
+}
+
+interface SearchArea {
+  marketId: string;
+  pickupLat: number;
+  pickupLng: number;
+  radii: readonly number[];
+  locationMaxAgeSeconds: number;
 }

@@ -1,0 +1,425 @@
+import { z } from 'zod';
+
+/**
+ * Business policies managed from the Admin Dashboard (DC-001, ADR-0012). Each key is defined once
+ * here: its schema (units and cross-field rules), the scopes it may be overridden at, the
+ * permission needed to change it, its default and when a change applies (DC-004). Values that
+ * must agree with each other live in one key, so an override always replaces a consistent whole.
+ * Pure: no NestJS, Prisma or I/O.
+ */
+
+export const POLICY_SCOPES = ['PLATFORM', 'MARKET', 'CITY', 'STORE', 'COURIER'] as const;
+export type PolicyScope = (typeof POLICY_SCOPES)[number];
+
+/** Most specific first: a courier override beats a store one, and so on down to the platform. */
+export const SCOPE_PRECEDENCE: readonly PolicyScope[] = [
+  'COURIER',
+  'STORE',
+  'CITY',
+  'MARKET',
+  'PLATFORM',
+];
+
+/** subject_id of PLATFORM rows. */
+export const PLATFORM_SUBJECT = '00000000-0000-0000-0000-000000000000';
+
+export type PolicyFamily = 'dispatch' | 'orders' | 'customers' | 'couriers' | 'merchants';
+export type PolicyPermission = 'policies.operations.manage' | 'policies.finance.manage';
+export type FieldUnit =
+  'meters' | 'seconds' | 'minutes' | 'hours' | 'days' | 'count' | 'minor_units';
+
+/** How the dashboard renders one field (the schema stays the authority). */
+export interface FieldSpec {
+  name: string;
+  label: string;
+  unit: FieldUnit;
+  kind: 'int' | 'int_list' | 'money';
+  min?: number;
+  max?: number;
+  /** int_list only: number of entries. */
+  minItems?: number;
+  maxItems?: number;
+}
+
+export interface PolicyDefinition<T> {
+  key: string;
+  family: PolicyFamily;
+  title: string;
+  description: string;
+  scopes: readonly PolicyScope[];
+  permission: PolicyPermission;
+  schema: z.ZodType<T>;
+  fields: readonly FieldSpec[];
+  /** Used only when no revision exists at all; null = no approved default. */
+  defaultValue: T | null;
+  /** What a change affects (DC-004). */
+  appliesTo: string;
+}
+
+const int = (min: number, max: number) => z.number().int().min(min).max(max);
+
+/** Money in minor units of the subject market's currency (digit string: BIGINT-safe). */
+const money = z
+  .object({
+    amountMinor: z.string().regex(/^(0|[1-9][0-9]{0,15})$/, 'whole minor units, at most 16 digits'),
+    currency: z.string().regex(/^[A-Z]{3}$/, 'ISO 4217 code'),
+  })
+  .strict()
+  // Only meaningful (and only safe for BigInt) once the digits check passed.
+  .refine(
+    (m) => !/^[0-9]+$/.test(m.amountMinor) || BigInt(m.amountMinor) <= 10n ** 15n,
+    'at most 10^15 minor units',
+  );
+
+const dispatchRadii = z
+  .object({ stepsMeters: z.array(int(100, 50_000)).min(1).max(5) })
+  .strict()
+  .refine(
+    (v) => v.stepsMeters.every((m, i) => i === 0 || m > v.stepsMeters[i - 1]!),
+    'each radius must be larger than the previous one',
+  );
+
+const dispatchTiming = z
+  .object({
+    leadTimeMinutes: int(0, 120),
+    offerTtlSeconds: int(15, 300),
+    locationMaxAgeSeconds: int(15, 1800),
+  })
+  .strict();
+
+const dispatchEscalation = z
+  .object({ afterOffers: int(1, 50), afterMinutes: int(1, 120) })
+  .strict();
+
+const customerCashOrders = z
+  .object({
+    newActiveOrders: int(1, 10),
+    establishedActiveOrders: int(1, 10),
+    establishedAfterCompletedOrders: int(1, 1000),
+    minAccountAgeDays: int(0, 3650),
+  })
+  .strict()
+  .refine(
+    (v) => v.establishedActiveOrders >= v.newActiveOrders,
+    'established customers cannot get fewer active orders than new ones',
+  );
+
+const orderAcceptance = z
+  .object({ timeoutMinutes: int(2, 120), reminderMinutes: int(1, 60) })
+  .strict()
+  .refine((v) => v.reminderMinutes < v.timeoutMinutes, 'the reminder must come before the timeout');
+
+const checkoutQuote = z.object({ validityMinutes: int(1, 60) }).strict();
+const merchantInvitation = z.object({ validityHours: int(1, 168) }).strict();
+const deliveryUnreachable = z
+  .object({ minContactAttempts: int(0, 10), waitMinutes: int(0, 60) })
+  .strict();
+const courierCashLimit = z.object({ limit: money }).strict();
+
+function define<T>(d: PolicyDefinition<T>): PolicyDefinition<T> {
+  return d;
+}
+
+export const POLICIES = {
+  'dispatch.radii': define({
+    key: 'dispatch.radii',
+    family: 'dispatch',
+    title: 'Courier search radii',
+    description:
+      'Distances from the branch searched in turn for an online courier (straight line). The last one is the maximum.',
+    scopes: ['PLATFORM', 'MARKET', 'CITY', 'STORE'],
+    permission: 'policies.operations.manage',
+    schema: dispatchRadii,
+    fields: [
+      {
+        name: 'stepsMeters',
+        label: 'Radii, smallest first',
+        unit: 'meters',
+        kind: 'int_list',
+        min: 100,
+        max: 50_000,
+        minItems: 1,
+        maxItems: 5,
+      },
+    ],
+    defaultValue: { stepsMeters: [3000, 5000, 8000] },
+    appliesTo:
+      'The next search step of every searching delivery. An assigned courier is never changed.',
+  }),
+  'dispatch.timing': define({
+    key: 'dispatch.timing',
+    family: 'dispatch',
+    title: 'Dispatch timing',
+    description:
+      'Search starts this long before the preparation estimate ends (a planning estimate, not a road ETA); how long a courier has to answer an offer; how fresh a location must be.',
+    scopes: ['PLATFORM', 'MARKET', 'CITY', 'STORE'],
+    permission: 'policies.operations.manage',
+    schema: dispatchTiming,
+    fields: [
+      {
+        name: 'leadTimeMinutes',
+        label: 'Lead time before ready',
+        unit: 'minutes',
+        kind: 'int',
+        min: 0,
+        max: 120,
+      },
+      {
+        name: 'offerTtlSeconds',
+        label: 'Offer expires after',
+        unit: 'seconds',
+        kind: 'int',
+        min: 15,
+        max: 300,
+      },
+      {
+        name: 'locationMaxAgeSeconds',
+        label: 'Location must be newer than',
+        unit: 'seconds',
+        kind: 'int',
+        min: 15,
+        max: 1800,
+      },
+    ],
+    defaultValue: { leadTimeMinutes: 10, offerTtlSeconds: 45, locationMaxAgeSeconds: 120 },
+    appliesTo:
+      'Deliveries and offers created after the change. Existing dispatch times and offer expiries stay.',
+  }),
+  'dispatch.escalation': define({
+    key: 'dispatch.escalation',
+    family: 'dispatch',
+    title: 'Escalation to Operations',
+    description:
+      'A searching delivery is flagged for manual assignment after this many offers or minutes.',
+    scopes: ['PLATFORM', 'MARKET', 'CITY'],
+    permission: 'policies.operations.manage',
+    schema: dispatchEscalation,
+    fields: [
+      { name: 'afterOffers', label: 'After offers', unit: 'count', kind: 'int', min: 1, max: 50 },
+      {
+        name: 'afterMinutes',
+        label: 'Or after searching for',
+        unit: 'minutes',
+        kind: 'int',
+        min: 1,
+        max: 120,
+      },
+    ],
+    defaultValue: { afterOffers: 5, afterMinutes: 5 },
+    appliesTo: 'The next search step of every searching delivery.',
+  }),
+  'order.acceptance': define({
+    key: 'order.acceptance',
+    family: 'orders',
+    title: 'Merchant acceptance',
+    description: 'Time the branch has to accept a new order, and when it is reminded.',
+    scopes: ['PLATFORM', 'MARKET', 'CITY', 'STORE'],
+    permission: 'policies.operations.manage',
+    schema: orderAcceptance,
+    fields: [
+      {
+        name: 'timeoutMinutes',
+        label: 'Order expires after',
+        unit: 'minutes',
+        kind: 'int',
+        min: 2,
+        max: 120,
+      },
+      {
+        name: 'reminderMinutes',
+        label: 'Remind the branch after',
+        unit: 'minutes',
+        kind: 'int',
+        min: 1,
+        max: 60,
+      },
+    ],
+    defaultValue: { timeoutMinutes: 8, reminderMinutes: 3 },
+    appliesTo: 'Orders placed after the change. Existing deadlines are stored on each order.',
+  }),
+  'checkout.quote': define({
+    key: 'checkout.quote',
+    family: 'orders',
+    title: 'Quote validity',
+    description: 'How long a checkout price quote can be confirmed.',
+    scopes: ['PLATFORM', 'MARKET'],
+    permission: 'policies.operations.manage',
+    schema: checkoutQuote,
+    fields: [
+      {
+        name: 'validityMinutes',
+        label: 'Valid for',
+        unit: 'minutes',
+        kind: 'int',
+        min: 1,
+        max: 60,
+      },
+    ],
+    defaultValue: { validityMinutes: 5 },
+    appliesTo: 'Quotes created after the change.',
+  }),
+  'customer.cash_orders': define({
+    key: 'customer.cash_orders',
+    family: 'customers',
+    title: 'Active cash orders per customer',
+    description:
+      'Customers with at least the given number of completed orders (and account age) are established and may have more cash orders in progress at once (D-021). Only completed orders count.',
+    scopes: ['PLATFORM', 'MARKET'],
+    permission: 'policies.operations.manage',
+    schema: customerCashOrders,
+    fields: [
+      {
+        name: 'newActiveOrders',
+        label: 'New customers: active cash orders',
+        unit: 'count',
+        kind: 'int',
+        min: 1,
+        max: 10,
+      },
+      {
+        name: 'establishedActiveOrders',
+        label: 'Established customers: active cash orders',
+        unit: 'count',
+        kind: 'int',
+        min: 1,
+        max: 10,
+      },
+      {
+        name: 'establishedAfterCompletedOrders',
+        label: 'Established after completed orders',
+        unit: 'count',
+        kind: 'int',
+        min: 1,
+        max: 1000,
+      },
+      {
+        name: 'minAccountAgeDays',
+        label: 'And account at least',
+        unit: 'days',
+        kind: 'int',
+        min: 0,
+        max: 3650,
+      },
+    ],
+    defaultValue: {
+      newActiveOrders: 1,
+      establishedActiveOrders: 2,
+      establishedAfterCompletedOrders: 5,
+      minAccountAgeDays: 0,
+    },
+    appliesTo: 'The next order placement. Existing orders are not affected.',
+  }),
+  'delivery.unreachable': define({
+    key: 'delivery.unreachable',
+    family: 'couriers',
+    title: 'Unreachable customer',
+    description:
+      'Before reporting "customer unreachable" the courier must log this many contact attempts and wait this long after setting off (D-009).',
+    scopes: ['PLATFORM', 'MARKET'],
+    permission: 'policies.operations.manage',
+    schema: deliveryUnreachable,
+    fields: [
+      {
+        name: 'minContactAttempts',
+        label: 'Contact attempts',
+        unit: 'count',
+        kind: 'int',
+        min: 0,
+        max: 10,
+      },
+      {
+        name: 'waitMinutes',
+        label: 'Wait at least',
+        unit: 'minutes',
+        kind: 'int',
+        min: 0,
+        max: 60,
+      },
+    ],
+    defaultValue: { minContactAttempts: 2, waitMinutes: 10 },
+    appliesTo: 'The next failure report.',
+  }),
+  'courier.cash_limit': define({
+    key: 'courier.cash_limit',
+    family: 'couriers',
+    title: 'Courier cash exposure limit',
+    description:
+      'Most cash a courier may hold: cash collected and not yet handed in, plus the cash of deliveries in progress, plus the new delivery. Without a limit, cash deliveries are not offered or assigned (D-012).',
+    scopes: ['MARKET', 'COURIER'],
+    permission: 'policies.finance.manage',
+    schema: courierCashLimit,
+    fields: [{ name: 'limit', label: 'Limit', unit: 'minor_units', kind: 'money' }],
+    defaultValue: null,
+    appliesTo: 'The next offer acceptance or assignment. Cash already held is never erased.',
+  }),
+  'merchant.invitation': define({
+    key: 'merchant.invitation',
+    family: 'merchants',
+    title: 'Merchant invitation validity',
+    description: 'How long an invitation to join a merchant can be accepted (D-022).',
+    scopes: ['PLATFORM'],
+    permission: 'policies.operations.manage',
+    schema: merchantInvitation,
+    fields: [
+      { name: 'validityHours', label: 'Valid for', unit: 'hours', kind: 'int', min: 1, max: 168 },
+    ],
+    defaultValue: { validityHours: 24 },
+    appliesTo: 'Invitations created after the change.',
+  }),
+} as const;
+
+export type PolicyKey = keyof typeof POLICIES;
+export type PolicyValue<K extends PolicyKey> =
+  (typeof POLICIES)[K] extends PolicyDefinition<infer T> ? T : never;
+
+export const POLICY_KEYS = Object.keys(POLICIES) as PolicyKey[];
+
+export function isPolicyKey(key: string): key is PolicyKey {
+  return Object.hasOwn(POLICIES, key);
+}
+
+/** The context a decision knows; parents must be filled by the caller (market of a store, …). */
+export interface PolicyContext {
+  marketId?: string | null;
+  cityId?: string | null;
+  storeId?: string | null;
+  courierId?: string | null;
+}
+
+/** Subject id of a scope in a context, or undefined when the context does not name it. */
+export function subjectIn(scope: PolicyScope, ctx: PolicyContext): string | undefined {
+  switch (scope) {
+    case 'PLATFORM':
+      return PLATFORM_SUBJECT;
+    case 'MARKET':
+      return ctx.marketId ?? undefined;
+    case 'CITY':
+      return ctx.cityId ?? undefined;
+    case 'STORE':
+      return ctx.storeId ?? undefined;
+    case 'COURIER':
+      return ctx.courierId ?? undefined;
+  }
+}
+
+export interface ScopedValue {
+  scope: PolicyScope;
+  subjectId: string;
+  value: unknown;
+}
+
+/**
+ * Picks the effective value: the most specific allowed scope whose latest revision has a value.
+ * `latest` holds the latest revision per subject (null value = override removed).
+ */
+export function pickEffective(
+  allowed: readonly PolicyScope[],
+  latest: readonly ScopedValue[],
+): ScopedValue | null {
+  for (const scope of SCOPE_PRECEDENCE) {
+    if (!allowed.includes(scope)) continue;
+    const hit = latest.find((r) => r.scope === scope && r.value !== null);
+    if (hit) return hit;
+  }
+  return null;
+}

@@ -1,3 +1,4 @@
+import { ConfigurationCoreModule } from '../configuration/configuration-core.module.js';
 import { Module } from '@nestjs/common';
 import { GeoModule } from '../geo/geo.module.js';
 import { IdentityModule } from '../identity/identity.module.js';
@@ -19,7 +20,7 @@ import { PublicStoresController } from './presentation/public-stores.controller.
  * merchant_invitations. Public contract: MembershipAccess and StoreService (merchants.public.ts).
  */
 @Module({
-  imports: [IdentityModule, GeoModule],
+  imports: [ConfigurationCoreModule, IdentityModule, GeoModule],
   controllers: [
     AdminMerchantsController,
     MerchantPortalController,

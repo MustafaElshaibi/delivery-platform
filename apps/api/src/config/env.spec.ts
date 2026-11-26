@@ -56,39 +56,18 @@ describe('parseEnv', () => {
     expect(env.ACCESS_TOKEN_TTL_SECONDS).toBe(600);
   });
 
-  it('uses the approved D-006 and D-021 order defaults', () => {
+  it('keeps only infrastructure timings; business policies live in the database (ADR-0012)', () => {
     const env = parseEnv(valid);
-    expect([
-      env.QUOTE_TTL_MINUTES,
-      env.ORDER_ACCEPT_REMINDER_MINUTES,
-      env.ORDER_ACCEPT_TIMEOUT_MINUTES,
-      env.ORDER_SWEEP_INTERVAL_SECONDS,
-    ]).toEqual([5, 3, 8, 30]);
-    expect([env.CASH_ACTIVE_ORDERS_NEW, env.CASH_ACTIVE_ORDERS_ESTABLISHED]).toEqual([1, 2]);
-    expect(env.CASH_ESTABLISHED_MIN_COMPLETED_ORDERS).toBeUndefined(); // not approved yet
-    expect(() => parseEnv({ ...valid, ORDER_ACCEPT_TIMEOUT_MINUTES: '1' })).toThrow(
-      ConfigValidationError,
-    );
-  });
-
-  it('uses the approved D-008 dispatch defaults and leaves unapproved values unset', () => {
-    const env = parseEnv(valid);
-    expect(env.DISPATCH_OFFER_TTL_SECONDS).toBe(45);
-    expect(env.DISPATCH_RADII_METERS).toEqual([3000, 5000]);
-    expect(env.DISPATCH_LOCATION_MAX_AGE_SECONDS).toBe(120);
-    expect([env.DISPATCH_ESCALATE_AFTER_OFFERS, env.DISPATCH_ESCALATE_AFTER_MINUTES]).toEqual([
-      5, 5,
+    expect([env.ORDER_SWEEP_INTERVAL_SECONDS, env.DISPATCH_SWEEP_INTERVAL_SECONDS]).toEqual([
+      30, 30,
     ]);
-    expect(env.DISPATCH_MAX_RADIUS_METERS).toBeUndefined();
-    expect(env.COURIER_ARRIVAL_ESTIMATE_MINUTES).toBeUndefined();
-    expect(env.COURIER_CASH_EXPOSURE_LIMIT_MINOR).toBeUndefined();
-    expect(
-      parseEnv({ ...valid, COURIER_CASH_EXPOSURE_LIMIT_MINOR: '5000000' })
-        .COURIER_CASH_EXPOSURE_LIMIT_MINOR,
-    ).toBe(5000000n);
-    expect(() => parseEnv({ ...valid, DISPATCH_RADII_METERS: '5000,3000' })).toThrow(
-      ConfigValidationError,
-    );
+    for (const gone of [
+      'DISPATCH_RADII_METERS',
+      'COURIER_CASH_EXPOSURE_LIMIT_MINOR',
+      'QUOTE_TTL_MINUTES',
+    ]) {
+      expect(gone in env).toBe(false);
+    }
   });
 
   it('rejects invalid CORS origins', () => {

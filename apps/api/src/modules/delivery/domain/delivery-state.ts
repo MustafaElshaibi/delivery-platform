@@ -66,15 +66,15 @@ export function assertMove(from: DeliveryStatus, to: DeliveryStatus): void {
 }
 
 /**
- * D-008 dispatch time: accepted + preparation − courier arrival estimate, never before acceptance.
- * Without an approved arrival estimate the search starts at acceptance.
+ * D-008 preparation-aware dispatch: the search starts `leadTimeMinutes` before the preparation
+ * estimate ends, never before acceptance: accepted + max(0, preparation − lead time). A planning
+ * estimate, not a road ETA (policy `dispatch.timing`).
  */
 export function dispatchAt(
   acceptedAt: Date,
   prepTimeMinutes: number,
-  arrivalEstimateMinutes: number | undefined,
+  leadTimeMinutes: number,
 ): Date {
-  if (arrivalEstimateMinutes === undefined) return acceptedAt;
-  const leadMinutes = Math.max(0, prepTimeMinutes - arrivalEstimateMinutes);
-  return new Date(acceptedAt.getTime() + leadMinutes * 60_000);
+  const delayMinutes = Math.max(0, prepTimeMinutes - leadTimeMinutes);
+  return new Date(acceptedAt.getTime() + delayMinutes * 60_000);
 }

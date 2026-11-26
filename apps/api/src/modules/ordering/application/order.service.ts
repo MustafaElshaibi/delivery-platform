@@ -1,7 +1,6 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { PolicyResolver } from '../../configuration/configuration.public.js';
 import { DomainError } from '../../../common/errors/domain-error.js';
-import { APP_ENV } from '../../../config/config.module.js';
-import type { AppEnv } from '../../../config/env.js';
 import {
   PrismaService,
   type TransactionClient,
@@ -117,8 +116,41 @@ export class OrderService {
     private readonly payments: PaymentsService,
     private readonly merchants: MerchantQueries,
     private readonly deliveries: DeliveryService,
-    @Inject(APP_ENV) private readonly env: AppEnv,
+    private readonly policies: PolicyResolver,
   ) {}
+
+  /**
+   * D-021 (policy `customer.cash_orders`): new customers may have N active cash orders, established
+   * customers M. Established = enough COMPLETED orders (rejected, cancelled, expired and failed
+   * orders never count) and an old-enough account. Runs under the per-customer advisory lock.
+   */
+  private async assertCashOrderLimit(
+    tx: TransactionClient,
+    customerId: string,
+    accountCreatedAt: Date,
+    marketId: string,
+  ): Promise<void> {
+    const policy = await this.policies.require('customer.cash_orders', { marketId }, tx);
+    const [active, completed, clock] = await Promise.all([
+      tx.order.count({
+        where: { customerId, paymentMethod: 'CASH', status: { in: ACTIVE_CASH_STATUSES } },
+      }),
+      tx.order.count({ where: { customerId, status: 'COMPLETED' } }),
+      tx.$queryRaw<{ now: Date }[]>`SELECT now() AS now`,
+    ]);
+    const ageDays = (clock[0]!.now.getTime() - accountCreatedAt.getTime()) / 86_400_000;
+    const established =
+      completed >= policy.establishedAfterCompletedOrders && ageDays >= policy.minAccountAgeDays;
+    const limit = established ? policy.establishedActiveOrders : policy.newActiveOrders;
+    if (active >= limit) {
+      throw new DomainError(
+        'RULE_VIOLATION',
+        'CASH_ORDER_LIMIT',
+        'You already have an active cash order. Wait until it is delivered.',
+        [{ issue: `at most ${limit} active cash order(s)` }],
+      );
+    }
+  }
 
   async place(
     customerId: string,
@@ -184,30 +216,12 @@ export class OrderService {
 
     // D-021: active cash orders per customer, enforced atomically under a per-customer lock.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`cash-orders:${customerId}`}))`;
-    if (input.paymentMethod === 'CASH') {
-      const [active, completed] = await Promise.all([
-        tx.order.count({
-          where: { customerId, paymentMethod: 'CASH', status: { in: ACTIVE_CASH_STATUSES } },
-        }),
-        tx.order.count({ where: { customerId, status: 'COMPLETED' } }),
-      ]);
-      const limit =
-        this.env.CASH_ESTABLISHED_MIN_COMPLETED_ORDERS !== undefined &&
-        completed >= this.env.CASH_ESTABLISHED_MIN_COMPLETED_ORDERS
-          ? this.env.CASH_ACTIVE_ORDERS_ESTABLISHED
-          : this.env.CASH_ACTIVE_ORDERS_NEW;
-      if (active >= limit) {
-        throw new DomainError(
-          'RULE_VIOLATION',
-          'CASH_ORDER_LIMIT',
-          'You already have an active cash order. Wait until it is delivered.',
-          [{ issue: `at most ${limit} active cash order(s)` }],
-        );
-      }
-    }
 
     const request = await this.checkout.request(tx, customerId, input);
     const { quoteId, priced } = await this.quotes.confirm(tx, input.quoteId, request);
+    if (priced.paymentMethod === 'CASH') {
+      await this.assertCashOrderLimit(tx, customerId, contact.createdAt, priced.marketId);
+    }
 
     const grocery = priced.storeKind === 'GROCERY';
     if (grocery && !input.missingItemsPolicy) {
@@ -225,6 +239,11 @@ export class OrderService {
     const now = clock[0]!.now;
     const minutes = (m: number) => new Date(now.getTime() + m * 60_000);
     const c = priced.components;
+    const acceptance = await this.policies.require(
+      'order.acceptance',
+      { marketId: priced.marketId, cityId: priced.cityId, storeId: priced.storeId },
+      tx,
+    );
 
     const order = await tx.order.create({
       data: {
@@ -270,8 +289,9 @@ export class OrderService {
         commissionRateBps: priced.commissionRule.rateBps,
         commissionFixedMinor: priced.commissionRule.fixedMinor,
         placedAt: now,
-        acceptanceDeadline: minutes(this.env.ORDER_ACCEPT_TIMEOUT_MINUTES),
-        reminderAt: minutes(this.env.ORDER_ACCEPT_REMINDER_MINUTES),
+        // Stored on the order (DC-004): later policy edits never move these deadlines.
+        acceptanceDeadline: minutes(acceptance.timeoutMinutes),
+        reminderAt: minutes(acceptance.reminderMinutes),
       },
     });
 

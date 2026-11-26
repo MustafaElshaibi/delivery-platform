@@ -11,6 +11,27 @@ export function ordering(world: World) {
   const http = () => world.http();
   const key = () => `k-${randomUUID()}`;
 
+  /** Sets a policy override at one scope through the admin API (reads the revision first). */
+  async function setPolicy(
+    auth: Auth,
+    key: string,
+    scope: 'PLATFORM' | 'MARKET' | 'CITY' | 'STORE' | 'COURIER',
+    subjectId: string | null,
+    value: object | null,
+  ) {
+    const path = `/api/v1/admin/policies/${key}/scopes/${scope}${subjectId ? `?subjectId=${subjectId}` : ''}`;
+    const current = await http().get(path).set(auth).expect(200);
+    return http()
+      .put(path)
+      .set(auth)
+      .send({
+        value,
+        reason: 'Integration test setting',
+        expectedRevision: current.body.data.revision,
+      })
+      .expect(200);
+  }
+
   async function pricedShop(ops: Auth) {
     const finance = await world.staff('FINANCE');
     const geo = await world.geography(ops);
@@ -30,6 +51,16 @@ export function ordering(world: World) {
         fixture: true,
       })
       .expect(201);
+    // Policies of this test market (ADR-0012): a fixture cash limit (cash deliveries need one,
+    // D-012) and a lead time equal to the 15-min preparation, so the search starts at acceptance.
+    await setPolicy(finance, 'courier.cash_limit', 'MARKET', geo.marketId, {
+      limit: { amountMinor: '100000000', currency: 'YER' },
+    });
+    await setPolicy(ops, 'dispatch.timing', 'MARKET', geo.marketId, {
+      leadTimeMinutes: 15,
+      offerTtlSeconds: 45,
+      locationMaxAgeSeconds: 120,
+    });
     const shop = await world.merchantWithStore(ops, geo);
     const cat = await http()
       .post(`/api/v1/merchant/stores/${shop.storeId}/categories`)
@@ -94,5 +125,5 @@ export function ordering(world: World) {
       .set('Idempotency-Key', key())
       .send(body);
 
-  return { pricedShop, placeOrder, merchant, key };
+  return { setPolicy, pricedShop, placeOrder, merchant, key };
 }

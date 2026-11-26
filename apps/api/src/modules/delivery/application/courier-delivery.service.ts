@@ -1,6 +1,5 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { APP_ENV } from '../../../config/config.module.js';
-import type { AppEnv } from '../../../config/env.js';
+import { Injectable } from '@nestjs/common';
+import { PolicyResolver } from '../../configuration/configuration.public.js';
 import { DomainError } from '../../../common/errors/domain-error.js';
 import {
   PrismaService,
@@ -111,7 +110,7 @@ export class CourierDeliveryService {
     private readonly payments: PaymentsService,
     private readonly dispatch: DispatchService,
     private readonly merchants: MerchantQueries,
-    @Inject(APP_ENV) private readonly env: AppEnv,
+    private readonly policies: PolicyResolver,
   ) {}
 
   async current(courierId: string): Promise<CurrentDeliveryView | null> {
@@ -325,8 +324,17 @@ export class CourierDeliveryService {
       ]);
     }
     if (body.cause !== 'CUSTOMER_UNREACHABLE') return;
+    const where = await tx.delivery.findUniqueOrThrow({
+      where: { id: deliveryId },
+      select: { marketId: true },
+    });
+    const rule = await this.policies.require(
+      'delivery.unreachable',
+      { marketId: where.marketId },
+      tx,
+    );
     const attempts = body.contactAttempts ?? 0;
-    if (attempts < this.env.DELIVERY_UNREACHABLE_MIN_CONTACT_ATTEMPTS) {
+    if (attempts < rule.minContactAttempts) {
       throw new DomainError(
         'RULE_VIOLATION',
         'CONTACT_ATTEMPTS_REQUIRED',
@@ -334,7 +342,7 @@ export class CourierDeliveryService {
         [
           {
             field: 'contactAttempts',
-            issue: `at least ${this.env.DELIVERY_UNREACHABLE_MIN_CONTACT_ATTEMPTS}`,
+            issue: `at least ${rule.minContactAttempts}`,
           },
         ],
       );
@@ -344,11 +352,11 @@ export class CourierDeliveryService {
         FROM delivery_status_history
        WHERE delivery_id = ${deliveryId}::uuid AND to_status = 'EN_ROUTE'`;
     const waited = status === 'EN_ROUTE' ? (rows[0]?.waited ?? 0) : 0;
-    if (waited < this.env.DELIVERY_UNREACHABLE_WAIT_MINUTES) {
+    if (waited < rule.waitMinutes) {
       throw new DomainError(
         'RULE_VIOLATION',
         'WAIT_REQUIRED',
-        `Wait at least ${this.env.DELIVERY_UNREACHABLE_WAIT_MINUTES} minutes for the customer.`,
+        `Wait at least ${rule.waitMinutes} minutes for the customer.`,
         [{ field: 'waitedMinutes', issue: String(Math.floor(waited)) }],
       );
     }

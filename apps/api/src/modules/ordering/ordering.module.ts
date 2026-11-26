@@ -1,3 +1,4 @@
+import { ConfigurationCoreModule } from '../configuration/configuration-core.module.js';
 import { Module } from '@nestjs/common';
 import { CatalogModule } from '../catalog/catalog.module.js';
 import { CustomersModule } from '../customers/customers.module.js';
@@ -28,6 +29,7 @@ import { OrdersController } from './presentation/orders.controller.js';
  */
 @Module({
   imports: [
+    ConfigurationCoreModule,
     IdentityModule,
     CustomersModule,
     CatalogModule,
