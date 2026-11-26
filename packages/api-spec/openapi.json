@@ -14360,7 +14360,9 @@
             "required": false,
             "in": "query",
             "description": "Market, city, store or courier id",
-            "schema": {}
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -14472,7 +14474,9 @@
             "name": "subjectId",
             "required": false,
             "in": "query",
-            "schema": {}
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -14596,7 +14600,9 @@
             "name": "subjectId",
             "required": false,
             "in": "query",
-            "schema": {}
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {

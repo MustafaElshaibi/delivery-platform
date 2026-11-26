@@ -145,6 +145,7 @@ export class AdminPoliciesController {
   })
   @ApiQuery({
     name: 'subjectId',
+    type: String,
     required: false,
     description: 'Market, city, store or courier id',
   })
@@ -160,7 +161,7 @@ export class AdminPoliciesController {
 
   @Get(':key/scopes/:scope/history')
   @ApiOperation({ summary: 'Revisions at one scope, newest first, with the previous value' })
-  @ApiQuery({ name: 'subjectId', required: false })
+  @ApiQuery({ name: 'subjectId', type: String, required: false })
   @ApiEnvelopedResponse(PolicyRevisionDto, { isArray: true })
   history(
     @Param('key') key: string,
@@ -175,7 +176,7 @@ export class AdminPoliciesController {
     summary:
       'Set (or with value null remove) the override at one scope; rollback = set an older value',
   })
-  @ApiQuery({ name: 'subjectId', required: false })
+  @ApiQuery({ name: 'subjectId', type: String, required: false })
   @ApiEnvelopedResponse(PolicyScopeViewDto)
   change(
     @CurrentPrincipal() principal: Principal,
