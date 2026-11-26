@@ -207,25 +207,31 @@ export class GeoAdminService {
     return rows.map((r) => toView(r, overlaps.get(r.id) ?? []));
   }
 
-  /** Overlaps with active areas of other markets (shared edges do not count). */
+  /**
+   * Overlaps with active areas of other markets (shared edges do not count), at most 10 per area.
+   * ST_Intersects uses the GiST index; the touch test only runs on its hits.
+   */
   private async overlapsOf(
     db: TransactionClient,
     areaIds: string[],
   ): Promise<Map<string, AreaOverlap[]>> {
     if (areaIds.length === 0) return new Map();
     const rows = await db.$queryRaw<(AreaOverlap & { ofId: string })[]>`
-      SELECT a.id AS "ofId", o.id AS "areaId", o.name AS "areaName",
-             co.code AS "cityCode", mo.code AS "marketCode"
-        FROM service_areas a
-        JOIN cities ca ON ca.id = a.city_id
-        JOIN service_areas o ON o.id <> a.id AND o.status = 'ACTIVE'
-        JOIN cities co ON co.id = o.city_id AND co.status = 'ACTIVE'
-        JOIN markets mo ON mo.id = co.market_id
-       WHERE a.id = ANY(${areaIds}::uuid[])
-         AND co.market_id IS DISTINCT FROM ca.market_id
-         AND extensions.ST_Intersects(a.boundary, o.boundary)
-         AND extensions.ST_Area(extensions.ST_Intersection(a.boundary, o.boundary)) > 0
-       ORDER BY mo.code, co.code, o.name`;
+      SELECT "ofId", "areaId", "areaName", "cityCode", "marketCode" FROM (
+        SELECT a.id AS "ofId", o.id AS "areaId", o.name AS "areaName",
+               co.code AS "cityCode", mo.code AS "marketCode",
+               row_number() OVER (PARTITION BY a.id ORDER BY mo.code, co.code, o.name) AS n
+          FROM service_areas a
+          JOIN cities ca ON ca.id = a.city_id
+          JOIN service_areas o ON o.id <> a.id AND o.status = 'ACTIVE'
+               AND extensions.ST_Intersects(a.boundary, o.boundary)
+          JOIN cities co ON co.id = o.city_id AND co.status = 'ACTIVE'
+          JOIN markets mo ON mo.id = co.market_id
+         WHERE a.id = ANY(${areaIds}::uuid[])
+           AND co.market_id IS DISTINCT FROM ca.market_id
+           AND NOT extensions.ST_Touches(a.boundary::extensions.geometry, o.boundary::extensions.geometry)
+      ) ranked
+       WHERE n <= 10`;
     const byArea = new Map<string, AreaOverlap[]>();
     for (const { ofId, ...overlap } of rows) {
       byArea.set(ofId, [...(byArea.get(ofId) ?? []), overlap]);

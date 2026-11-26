@@ -62,6 +62,9 @@ export class PublicStores {
       where: {
         cityId: { in: market.cityIds },
         status: 'ACTIVE',
+        // Only branches that can deliver here: merchant-courier modes refuse every quote until
+        // merchant couriers exist (T-DELIVERY-011, which lifts this filter).
+        deliveryMode: 'PLATFORM_ONLY',
         merchant: { status: 'ACTIVE', marketId: market.marketId },
         ...(filter.kind ? { kind: filter.kind } : {}),
         ...(q

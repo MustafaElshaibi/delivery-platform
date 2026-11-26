@@ -136,6 +136,19 @@ describe('Market isolation (real API + PostGIS)', () => {
     expect(ids(await browse(ONLY_WEST, east.geo.marketId).expect(200))).toEqual([]);
   });
 
+  it('branches that cannot deliver (merchant-courier modes) are not listed', async () => {
+    const storeOnly = await world.merchantWithStore(ops, west.geo);
+    expect(ids(await browse(ONLY_WEST).expect(200)).sort()).toEqual(
+      [west.shop.storeId, storeOnly.storeId].sort(),
+    );
+    await http()
+      .patch(`/api/v1/admin/stores/${storeOnly.storeId}/admin-settings`)
+      .set(ops)
+      .send({ deliveryMode: 'STORE_ONLY' })
+      .expect(200);
+    expect(ids(await browse(ONLY_WEST).expect(200))).toEqual([west.shop.storeId]);
+  });
+
   it('an inactive market is invisible: no coverage, no branches, no checkout', async () => {
     await http()
       .patch(`/api/v1/admin/geo/markets/${east.geo.marketId}`)
