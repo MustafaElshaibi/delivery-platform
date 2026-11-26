@@ -15498,17 +15498,17 @@
             "maxLength": 500
           },
           "courierNotes": {
-            "type": "object",
+            "type": "string",
             "maxLength": 300,
             "nullable": true
           },
           "contactName": {
-            "type": "object",
+            "type": "string",
             "maxLength": 80,
             "nullable": true
           },
           "contactPhone": {
-            "type": "object",
+            "type": "string",
             "example": "+967771234567",
             "nullable": true,
             "description": "Phone to call on arrival; omitted → the account phone"
@@ -15540,17 +15540,17 @@
             "maxLength": 500
           },
           "courierNotes": {
-            "type": "object",
+            "type": "string",
             "maxLength": 300,
             "nullable": true
           },
           "contactName": {
-            "type": "object",
+            "type": "string",
             "maxLength": 80,
             "nullable": true
           },
           "contactPhone": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "location": {

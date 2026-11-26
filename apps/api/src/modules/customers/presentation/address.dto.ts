@@ -45,19 +45,20 @@ export class CreateAddressDto {
   @Length(5, 500)
   details!: string;
 
-  @ApiPropertyOptional({ maxLength: 300, nullable: true })
+  @ApiPropertyOptional({ type: String, maxLength: 300, nullable: true })
   @IsOptional()
   @IsString()
   @MaxLength(300)
   courierNotes?: string | null;
 
-  @ApiPropertyOptional({ maxLength: 80, nullable: true })
+  @ApiPropertyOptional({ type: String, maxLength: 80, nullable: true })
   @IsOptional()
   @IsString()
   @MaxLength(80)
   contactName?: string | null;
 
   @ApiPropertyOptional({
+    type: String,
     example: '+967771234567',
     nullable: true,
     description: 'Phone to call on arrival; omitted → the account phone',
@@ -93,19 +94,19 @@ export class UpdateAddressDto {
   @Length(5, 500)
   details?: string;
 
-  @ApiPropertyOptional({ maxLength: 300, nullable: true })
+  @ApiPropertyOptional({ type: String, maxLength: 300, nullable: true })
   @ValidateIf((_, v) => v !== null && v !== undefined)
   @IsString()
   @MaxLength(300)
   courierNotes?: string | null;
 
-  @ApiPropertyOptional({ maxLength: 80, nullable: true })
+  @ApiPropertyOptional({ type: String, maxLength: 80, nullable: true })
   @ValidateIf((_, v) => v !== null && v !== undefined)
   @IsString()
   @MaxLength(80)
   contactName?: string | null;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true })
   @ValidateIf((_, v) => v !== null && v !== undefined)
   @IsString()
   @Length(5, 32)
