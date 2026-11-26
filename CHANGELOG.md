@@ -4,6 +4,18 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-11-27, session 20): customer browse, cart and cash checkout (T-MOBILE-003)
+
+- **Customer app:**
+  - delivery address from the device location, stores for that address, the store menu with options, the cart, checkout on the server quote with cash on delivery, the order screen and my orders;
+  - customers can browse before confirming their phone; checkout asks for confirmation (owner decision).
+- **`pnpm --filter @dp/api demo:store`:** a development demo restaurant in the Aden market for trying the app.
+
+### Fixed (2026-11-27, session 20)
+
+- **OpenAPI:** the address fields `courierNotes`, `contactName` and `contactPhone` are typed as nullable strings. They were untyped objects, so the Dart client decoded them as maps.
+- **Android builds:** Gradle memory capped at 3 GB; Kotlin incremental compilation off (cross-drive pub cache on Windows).
+
 ### Added (2026-11-26, session 19): customer app sign-in shell (T-MOBILE-002)
 
 - **Customer app:** sign-in, registration, phone verification, password reset by SMS code and sign-out, in Arabic (right to left) with English. Routing waits on the session and a verified phone.

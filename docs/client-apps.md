@@ -162,3 +162,22 @@ Courier offline rule (plan §21.2 #10): before any state-changing action after a
 6. **If Gradle fails with "Unable to establish loopback connection":** this happens on Windows when the user folder has a space in its name. Set `JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=D:\gradle-tmp` (any short folder) for the build.
 7. **Plain HTTP:** debug builds allow it, through the debug manifest only, so the app can reach the local API. Release builds refuse a non-HTTPS `API_BASE_URL`.
 8. **Gradle:** the wrapper uses the `-bin` distribution pinned by SHA-256. On a slow connection, download the zip and place it in `~/.gradle/wrapper/dists/gradle-9.5.0-bin/<hash>/`.
+9. **Gradle memory** is capped at 3 GB (the template's 8 GB got the daemon killed on 8 GB machines). **Kotlin incremental compilation is off**, because it fails with "Could not close incremental caches" when the plugins in the pub cache (C:) and the project are on different drives.
+10. **Something to order:** `pnpm db:seed` (the Aden market), then `pnpm --filter @dp/api build` and `pnpm --filter @dp/api demo:store` (a demo restaurant with three fixture dishes, open all day; development only, idempotent). In the app, add an address with **Development location (Aden, Crater)** (debug builds only).
+
+**Customer browse, cart and checkout (session 20, T-MOBILE-003):**
+
+- **Delivery address:** the device location (`geolocator`, when-in-use permission) plus a label and a landmark description. There is no map: D-020 has no tile provider yet and forbids public OSM tiles. Browsing and the quote use the same address, so a store shown can deliver there.
+- **Stores:** the branches of one market at the delivery address. Where markets overlap (409 `MARKET_AMBIGUOUS`) the customer picks one. "We don't deliver here" comes from `GET /coverage`. The open state and its reason come from the server.
+- **Menu:** categories, products, and a sheet for variants, option groups (min/max) and quantity. The app only enables the button; the server validates the selection.
+- **Cart:** the server cart, shown as the server returns it, with no totals. Adding from another store asks first, then sends `replaceCart`.
+- **Checkout:** the server quote with every component shown (zero lines hidden), cash on delivery (D-018a).
+  - **One Idempotency-Key per quote,** kept across retries, so a lost response never orders twice.
+  - **`QUOTE_CHANGED`:** the app loads the fresh quote the refusal names, shows it, and the customer confirms again with a new key.
+  - **`QUOTE_ALREADY_USED`:** opens my orders.
+  - **Unverified phone:** goes to `/verify-phone?next=/checkout`.
+  - **Grocery stores** ask what to do with missing items (D-015).
+- **Orders:** an order screen and my orders, with pull-to-refresh. Live tracking is T-MOBILE-004.
+- **Money:** formatted from minor-unit strings with `BigInt` and the store currency's exponent (0, 2 or 3 digits), never a floating-point number. ASCII digits inside a left-to-right isolate, so amounts read correctly in Arabic text.
+- **States:** loading, error with retry, empty and offline are explicit on every screen. Providers do not retry by themselves.
+- **Verified on a phone:** a real cash order placed against the local API.
