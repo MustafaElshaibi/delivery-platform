@@ -26,3 +26,7 @@ The plan asks for cities and service areas as manageable data (never hard-coded)
 - Managed PostgreSQL must allow `CREATE EXTENSION postgis` for the migration role (most providers do; check in T-OPS-003).
 - `prisma migrate dev` may wait on an interactive prompt when it detects drift. Run drift probes with stdin closed (`< /dev/null`) and a timeout, or use `prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script`.
 - Addresses keep plain `latitude`/`longitude`; coverage checks build the point at query time. A generated geography column on `addresses` is only worth adding if a query needs "all addresses in an area".
+
+## Amendment (session 16, DC-003)
+
+`ServiceAreaQueries.citiesCovering` (every active city whose area covers a point) is replaced by `marketsAt`: the ACTIVE markets whose active cities' active areas cover the point, each with its cities. Browse shows one market only and asks (409 `MARKET_AMBIGUOUS`) where markets overlap; checkout keeps using the chosen branch's own city coverage (`coversInCity`). Service areas report `crossMarketOverlaps` (index-assisted `ST_Intersects`, shared edges excluded with `ST_Touches`, at most 10 per area).

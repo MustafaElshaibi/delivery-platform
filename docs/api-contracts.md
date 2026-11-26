@@ -154,8 +154,9 @@ Scopes: `STORE > MERCHANT > SERVICE_AREA > CITY > MARKET` (most specific wins; w
 
 | Method | Path | Auth | Notes |
 |---|---|---|---|
-| GET | `/stores?lat&lng&type&q` | public | Branches (merchant and branch ACTIVE) of every active city with an active service area covering the point; `openNow {open, reason}`, `currency`, `timezone`, hours. First 100 by name (cursor paging planned) |
-| GET | `/stores/:storeId` | public | 404 `STORE_NOT_FOUND` when paused, closed, suspended or the merchant is not active |
+| GET | `/stores?lat&lng&type&q&marketId` | public | **DC-003 (session 16):** branches of **one** market whose active cities' active areas cover the point; merchant, branch and market ACTIVE; only branches that can deliver (PLATFORM_ONLY until merchant couriers, T-DELIVERY-011). Where markets overlap and no `marketId` is given: **409 `MARKET_AMBIGUOUS`** (details list `"<marketId> <name>"`); a `marketId` that does not deliver to the point returns `[]`. `openNow {open, reason}`, `currency`, `timezone`, hours |
+| GET | `/coverage?lat&lng` | public | `{covered, ambiguous, markets: [{marketId, marketCode, marketName, currencyCode}]}`: the active markets delivering to the point (session 16) |
+| GET | `/stores/:storeId` | public | 404 `STORE_NOT_FOUND` when paused, closed, suspended, or the merchant or its market is not active |
 | GET | `/stores/:storeId/products?categoryId&q` | public | Only active, available products in active categories; variants and options carry `isAvailable` |
 | GET | `/products/:productId` | public | Includes option groups; 404 `PRODUCT_NOT_FOUND` when hidden |
 | GET | `/categories?storeId` | public | Active categories only |

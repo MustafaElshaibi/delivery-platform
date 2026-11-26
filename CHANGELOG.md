@@ -4,6 +4,11 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Changed (2026-11-26, session 16) — market isolation (DC-003)
+
+- **Breaking (no client yet):** `GET /stores` lists the branches of one market only and returns **409 `MARKET_AMBIGUOUS`** where markets overlap unless `?marketId` is given. Branches of inactive markets and branches that cannot deliver (merchant-courier modes) are no longer listed.
+- **Added:** public `GET /coverage?lat&lng` (markets delivering to a point); service areas report `crossMarketOverlaps`, shown as a warning on the admin Geography page.
+
 ### Added (2026-11-26, session 15)
 
 - **Business policies (DC-001, ADR-0012):** `/admin/policies` (catalogue, scoped views, changes with reason and revision, history) backed by the append-only `policy_revisions` table; admin-web **Policies** page.

@@ -6,7 +6,7 @@ A task is `DONE` only when its acceptance criteria are verified; evidence must n
 
 ## Progress summary
 
-_Last updated: 2026-11-26 (end of session 15). Counts are computed from the rows below (per section). Implemented: platform foundation, identity & access with application-scoped sessions, addresses, ledger engine, geography and markets, merchants/branches/memberships, catalog and inventory, admin-web (incl. couriers, deliveries, policies, courier cash), merchant-web with the order board and delivery status, Phase 4 core, Phase 6 for platform couriers, database-backed business policies (DC-001). Next: market isolation (T-GEO-006), existing-account invitations (T-AUTH-019), payout rules (T-DELIVERY-010), provider registries (T-PAYMENT-006/007, T-NOTIFY-007)._
+_Last updated: 2026-11-26 (end of session 16: market isolation, T-GEO-006). Counts are computed from the rows below (per section). Implemented: platform foundation, identity & access with application-scoped sessions, addresses, ledger engine, geography and markets, merchants/branches/memberships, catalog and inventory, admin-web (incl. couriers, deliveries, policies, courier cash), merchant-web with the order board and delivery status, Phase 4 core, Phase 6 for platform couriers, database-backed business policies (DC-001). Next: country hierarchy and Aden seed (T-GEO-005/007), existing-account invitations (T-AUTH-019), payout rules (T-DELIVERY-010), provider registries (T-PAYMENT-006/007, T-NOTIFY-007)._
 
 | Phase | Total | Done | In review | In progress | Blocked | Todo |
 |---|---|---|---|---|---|---|
@@ -14,7 +14,7 @@ _Last updated: 2026-11-26 (end of session 15). Counts are computed from the rows
 | P0 Requirements & contracts | 11 | 3 | 2 | 1 | 2 | 3 |
 | P1 Foundation | 20 | 19 | 0 | 0 | 1 | 0 |
 | P2 Identity & access | 24 | 19 | 0 | 1 | 0 | 4 |
-| P3 Merchants & catalog | 16 | 11 | 0 | 0 | 2 | 3 |
+| P3 Merchants & catalog | 17 | 12 | 0 | 0 | 2 | 3 |
 | P4 Cart, pricing, orders | 12 | 10 | 0 | 2 | 0 | 0 |
 | P5 Merchant ops | 7 | 2 | 0 | 2 | 3 | 0 |
 | P6 Dispatch & delivery | 15 | 10 | 0 | 2 | 0 | 3 |
@@ -22,7 +22,7 @@ _Last updated: 2026-11-26 (end of session 15). Counts are computed from the rows
 | P8 Payments & settlements | 12 | 0 | 0 | 1 | 8 | 3 |
 | P9 Applications | 18 | 2 | 0 | 1 | 13 | 2 |
 | P10 Perf, security, pilot | 10 | 0 | 0 | 0 | 9 | 1 |
-| **Total** | **157** | **78** | **2** | **10** | **43** | **24** |
+| **Total** | **158** | **79** | **2** | **10** | **43** | **24** |
 
 `BLOCKED` in P2–P10 means "waiting on an upstream phase and/or an open decision"; the specific blocker is listed per task.
 
@@ -258,8 +258,9 @@ _Last updated: 2026-11-26 (end of session 15). Counts are computed from the rows
 |---|---|---|---|---|---|---|
 | T-GEO-001 | Cities & service areas (PostGIS) | §8.2, §9.3 | P0 | Phase 2, D-004 | DONE | DONE (session 8, ADR-0010): PostGIS in `extensions` schema; cities (IANA tz, DB-checked) and service areas (geography MultiPolygon, GiST, validity CHECK); admin API /admin/geo/* (geo.manage, audited); ServiceAreaQueries.findAreaFor (smallest active area in active city). Evidence: 7 unit tests (geo-rules.spec.ts), 7 integration tests (geo.int-spec.ts): point-in-polygon, swapped lat/lng not covered, inactive area/city excluded, overlap → smallest, bowtie 400 + DB CHECK, GiST used. Launch city data is entered through the API once D-004 is decided (no seed) |
 | T-GEO-005 | Country and administrative-region hierarchy | D-004 | P1 | T-GEO-001 | TODO | country → region → city → service area/zone; country metadata (ISO codes, phone prefix, address rules, languages); markets stay separate; nothing active without valid configuration |
-| T-GEO-006 | Deterministic market resolution and market isolation | DC-003 | P0 | T-GEO-001 | TODO | Replaces "every city covering the point": resolve country, market, city and zone; ambiguity across incompatible markets needs explicit resolution; same eligibility at browse, cart, quote, order, dispatch, assignment, payment, settlement |
+| T-GEO-006 | Deterministic market resolution and market isolation | DC-003 | P0 | T-GEO-001 | DONE | Replaces "every city covering the point": resolve country, market, city and zone; ambiguity across incompatible markets needs explicit resolution; same eligibility at browse, cart, quote, order, dispatch, assignment, payment, settlement. DONE (session 16): `ServiceAreaQueries.marketsAt` (active markets only); `GET /stores` shows one market's branches that can deliver, 409 `MARKET_AMBIGUOUS` without `marketId` where markets overlap; public `GET /coverage`; inactive markets hidden in browse and store pages; checkout keeps the branch's own coverage and market (order, payment and delivery snapshots); admin `crossMarketOverlaps` warning. Dispatch and assignment were already same-market. Evidence: market-isolation.int-spec.ts (6), browse.int-spec.ts |
 | T-GEO-007 | Aden launch configuration | D-004 | P1 | T-GEO-005 | TODO | Development/staging seed for Aden (YER market, city, zones, fixture policies); production values entered by Operations and Finance in the dashboard, never in migrations |
+| T-GEO-008 | Branch delivery zones | DC-003, D-020 | P2 | T-GEO-006 | TODO | A branch may serve only part of its city (zones or a maximum distance); today it serves every active area of its city. Zone-based fees and payouts may reuse the zones |
 | T-MARKET-001 | Markets (settlement regimes) and market identity on financial rows | D-004 | P0 | T-GEO-001, T-LEDGER-001 | DONE | DONE (session 10, ADR-0011): currencies + markets (cash rounding), cities.market_id, ledger accounts/transactions carry market; DB triggers: account currency = market currency, no transaction mixes markets; NOT VALID required-market checks. Admin API + admin-web market management. Evidence: ledger.int-spec (17) and geo.int-spec (9) incl. raw-SQL bypass; Playwright journey 3 creates a market |
 | T-MERCHANT-001 | Merchant organisations & branches (admin) | §8.2 | P0 | T-AUTH-004, T-MARKET-001 | DONE | DONE (session 10, ADR-0011): admin API for merchant orgs (PENDING_REVIEW/ACTIVE/SUSPENDED/REJECTED transitions, audited) and branches (city must be in merchant market: service + DB trigger; D-010 inventory defaults). Evidence: merchants.int-spec.ts (6 tests, real API + PG), merchant-rules.spec.ts (8 unit tests). Admin-web screens: T-WEB-006 |
 | T-MERCHANT-002 | Store hours, closures, busy mode, open-status | §8.2 | P0 | 001 | DONE | DONE (session 10): weekly hours (overnight, overlap validation), temporary closures, busy mode, merchant pause/open, admin suspension; openNow computed in the city time zone (Asia/Aden unit tests). Evidence: merchants.int-spec.ts (6 tests, real API + PG), merchant-rules.spec.ts (8 unit tests) |
