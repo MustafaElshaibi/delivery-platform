@@ -8,6 +8,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 - `/admin/geo/countries` (ISO reference data, seeded inactive: YE, SA, AE, OM, QA, KW, BH) and `/admin/geo/countries/:code/regions`, `/admin/geo/regions/:id`; admin Geography page manages them.
 - Currencies AED, OMR (3 decimals), QAR, KWD (3), BHD (3).
+- **Aden development seed:** `pnpm db:seed` prepares the Aden market (YER) with marked fixture pricing and cash limit, the Aden city and a development zone (development and test only).
 
 ### Changed (2026-11-26, session 17)
 

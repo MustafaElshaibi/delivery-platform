@@ -178,7 +178,13 @@ These rules become constraints or tests in the listed tasks.
 
 ## Seeds
 
-Seeds are idempotent upserts containing development reference data only. Business values (cities, fees, commission) are seeded only after approval (D-003, D-004, D-011). The Phase 1 seed is empty.
+Seeds are idempotent and contain development reference data only. **Session 17:** `pnpm db:seed` (`apps/api/prisma/seed.ts`, plain `pg`, runtime role) prepares the Aden launch market for development and test (D-004, T-GEO-007):
+- Yemen active, the Aden region, the `aden-yer` market (YER, cash rounding 100);
+- fixture delivery fee 500.00 YER and 10 % commission, both `fixture = true`;
+- a fixture courier cash limit of 200,000.00 YER (a new policy revision only when the value differs);
+- the `aden` city (Asia/Aden) with a development zone covering Crater, Khormaksar and Al-Mualla.
+
+It refuses production, and staging needs `SEED_ALLOW_STAGING=true`. It creates no accounts. Production values are entered by Operations and Finance in the dashboard, never seeded.
 
 ## Retention
 

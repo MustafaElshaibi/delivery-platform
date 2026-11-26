@@ -1,6 +1,6 @@
 # Progress
 
-_Last updated: 2026-11-26, end of session 16. Latest handover: [`docs/sessions/2026-11-26-session-16.md`](docs/sessions/2026-11-26-session-16.md)_
+_Last updated: 2026-11-26, end of session 17. Latest handover: [`docs/sessions/2026-11-26-session-17.md`](docs/sessions/2026-11-26-session-17.md)_
 
 ## Current phase
 
@@ -17,7 +17,7 @@ _Last updated: 2026-11-26, end of session 16. Latest handover: [`docs/sessions/2
 | **Business policies (session 15)** | **Database-backed and dashboard-managed (DC-001, ADR-0012):** dispatch radii (3/5/8 km), timing (10-min lead time), escalation, order acceptance, quote validity, D-021 limits (5 completed orders), invitation validity (24 h), unreachable-customer rule and the courier cash limit (market default, courier override) live in `policy_revisions`; admin-web Policies and Courier cash pages; Finance records cash handovers. Sessions are scoped to their application (DC-002). |
 | 7, 8, 10 | Not started. Provider work is unblocked (D-018a Stripe test mode, D-019 SMS/WhatsApp, D-020 maps). |
 
-Counts are computed from [`TASKS.md`](TASKS.md): 158 tasks in total; 79 done, 2 in review, 10 in progress, 43 blocked and 24 todo.
+Counts are computed from [`TASKS.md`](TASKS.md): 159 tasks in total; 81 done, 2 in review, 10 in progress, 43 blocked and 23 todo.
 
 ## Implemented and verified
 
@@ -48,7 +48,7 @@ Counts are computed from [`TASKS.md`](TASKS.md): 158 tasks in total; 79 done, 2 
 | Order lifecycle: cancel, merchant accept/reject/progress, D-006 expiry (delayed job + sweep), accept vs expiry race | order-state.spec.ts (26), order-lifecycle.int-spec.ts (6) |
 | OpenAPI lint plus typed TypeScript client (`@dp/api-client`) | `pnpm openapi:lint` valid; client builds and contract check compiles |
 
-**Tests (2026-11-26, end of session 16):** API unit 132/132, e2e 13/13, integration 148/148; admin-web unit 12/12 and Playwright 4/4; merchant-web unit 18/18 and Playwright 4/4, all against real PostgreSQL/PostGIS and Redis.
+**Tests (2026-11-26, end of session 17):** API unit 132/132, e2e 13/13, integration 152/152; admin-web unit 12/12 and Playwright 4/4; merchant-web unit 18/18 and Playwright 4/4, all against real PostgreSQL/PostGIS and Redis.
 
 ## Issues found this session
 
@@ -95,7 +95,7 @@ Counts are computed from [`TASKS.md`](TASKS.md): 158 tasks in total; 79 done, 2 
 - admin-web is English-only for now (Arabic/RTL is T-WEB-010). Token-refresh de-duplication is per process, so several BFF instances need sticky sessions or a shared store.
 - merchant-web shares admin-web's limits: no production Node runtime yet (T-OPS-003), English only (T-WEB-012), per-process refresh de-duplication. Its BFF code is a copy of admin-web's, so security fixes must be applied to both until a shared package exists.
 - An existing account with no merchant membership cannot accept an invitation in the portal yet (T-AUTH-019; the flow is approved, not built).
-- Market isolation is built (session 16), API only: no customer app exists yet to show the market chooser. A branch serves every active area of its city (branch zones: T-GEO-008). There is no country or region level yet (T-GEO-005).
+- Market isolation is built (session 16), API only: no customer app exists yet to show the market chooser. A branch serves every active area of its city (branch zones: T-GEO-008). Countries, regions and market activation readiness exist (session 17); per-country phone and address rules are T-GEO-009. `pnpm db:seed` prepares the Aden market for development.
 - Recent authentication (step-up) for sensitive admin changes is not built (T-AUTH-020). The admin pages are English only (T-WEB-010).
 - Policies not yet moved: payment methods per market, cancellation and compensation, PIN enforcement, no-show thresholds, settlement and remittance schedules, payouts (T-CONFIG-003). Session lifetimes stay environment settings (security floors).
 - The Socket.IO auth consumer (T-RT-001) is not built.
@@ -111,9 +111,8 @@ Session 10 approved the business policies for Phases 3–8 (see the approval log
 4. Provider activation: Stripe account eligibility and the marketplace settlement model (D-018a); SMS/WhatsApp delivery tests on Yemeni networks (D-019); map provider accounts (D-020); hosting (D-026).
 ## Next recommended tasks
 
-1. The country and region hierarchy and the Aden development seed (T-GEO-005, T-GEO-007).
-2. Existing-account merchant invitations with a standalone acceptance page (T-AUTH-019).
-3. Courier payout rules: zone-based fixed payout first, shown before acceptance and snapshotted (T-DELIVERY-010).
-4. Payment provider registry and Stripe test mode (T-PAYMENT-006/007); communication provider registry with fallback chains (T-NOTIFY-007).
-5. Remaining policies (T-CONFIG-003) and step-up authentication for sensitive changes (T-AUTH-020).
-6. Support order tools with cancellation after acceptance (T-ORDER-005 remainder; it must also cancel the delivery); live updates (T-RT-001).
+1. Existing-account merchant invitations with a standalone acceptance page (T-AUTH-019).
+2. Courier payout rules: zone-based fixed payout first, shown before acceptance and snapshotted (T-DELIVERY-010).
+3. Payment provider registry and Stripe test mode (T-PAYMENT-006/007); communication provider registry with fallback chains (T-NOTIFY-007).
+4. Remaining policies (T-CONFIG-003) and step-up authentication for sensitive changes (T-AUTH-020).
+5. Support order tools with cancellation after acceptance (T-ORDER-005 remainder; it must also cancel the delivery); live updates (T-RT-001).
