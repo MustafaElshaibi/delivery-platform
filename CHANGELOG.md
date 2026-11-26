@@ -14,7 +14,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 ### Changed (2026-11-26, session 15)
 
 - **Sessions are scoped to their application (DC-002):** a customer-app session no longer gets courier permissions because the account is a courier (and the reverse); `GET /me` returns the session's permissions.
-- **Cash deliveries need a configured courier cash limit:** without one they are not offered or assigned (`CASH_LIMIT_NOT_CONFIGURED`).
+- **Cash orders need a configured courier cash limit (D-012):** a market without one refuses cash quotes (`PAYMENT_METHOD_UNAVAILABLE`); if the limit is removed later, its cash deliveries are not offered or assigned (`CASH_LIMIT_NOT_CONFIGURED`) and escalate to Operations.
 - **D-021:** customers are established after 5 completed orders (was: nobody); the limit is per market.
 - **Invitations** are valid 24 hours by default (was 72).
 - **Removed environment variables** (now policies): `DISPATCH_RADII_METERS`, `DISPATCH_MAX_RADIUS_METERS`, `DISPATCH_OFFER_TTL_SECONDS`, `DISPATCH_LOCATION_MAX_AGE_SECONDS`, `DISPATCH_ESCALATE_AFTER_OFFERS`, `DISPATCH_ESCALATE_AFTER_MINUTES`, `COURIER_ARRIVAL_ESTIMATE_MINUTES`, `COURIER_CASH_EXPOSURE_LIMIT_MINOR`, `CASH_ACTIVE_ORDERS_NEW`, `CASH_ACTIVE_ORDERS_ESTABLISHED`, `CASH_ESTABLISHED_MIN_COMPLETED_ORDERS`, `ORDER_ACCEPT_TIMEOUT_MINUTES`, `ORDER_ACCEPT_REMINDER_MINUTES`, `QUOTE_TTL_MINUTES`, `MERCHANT_INVITATION_TTL_HOURS`, `DELIVERY_UNREACHABLE_MIN_CONTACT_ATTEMPTS`, `DELIVERY_UNREACHABLE_WAIT_MINUTES`.

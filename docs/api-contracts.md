@@ -238,7 +238,7 @@ All merchant routes are scoped by membership: `?storeId=` is required wherever t
 | GET | `/admin/couriers/:courierId/cash` | `courier_cash.read` | Cash in hand, deliveries in progress, exposure, effective limit and its source, handovers |
 | POST | `/admin/couriers/:courierId/cash/handovers` | `courier_cash.record` | `{amountMinor, note?}`; never more than held (422 `HANDOVER_EXCEEDS_HELD_CASH`); append-only; audited |
 
-Policy keys (session 15): `dispatch.radii`, `dispatch.timing`, `dispatch.escalation`, `order.acceptance`, `checkout.quote`, `customer.cash_orders`, `delivery.unreachable`, `courier.cash_limit`, `merchant.invitation`. Cash acceptance and manual assignment now refuse with 422 `CASH_LIMIT_NOT_CONFIGURED` when the market has no courier cash limit.
+Policy keys (session 15): `dispatch.radii`, `dispatch.timing`, `dispatch.escalation`, `order.acceptance`, `checkout.quote`, `customer.cash_orders`, `delivery.unreachable`, `courier.cash_limit`, `merchant.invitation`. A market without a courier cash limit takes no cash orders: quotes are refused with 422 `PAYMENT_METHOD_UNAVAILABLE` (detail "no courier cash limit is configured for this market"); if the limit is removed after an order was taken, acceptance and manual assignment refuse with 422 `CASH_LIMIT_NOT_CONFIGURED` and the delivery escalates to Operations. History rows carry `createdByName`.
 
 **Sessions (DC-002):** a session's permissions are limited to its application; `GET /me` returns those. A customer-app session of a courier gets 403 on `/courier/*`.
 
