@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:dp_mobile_core/formatting.dart';
 
 import '../../core/l10n/app_strings.dart';
-import '../../core/l10n/digits.dart';
 
 /// Page frame for the account screens: scrolls with the keyboard open, readable width on tablets.
 class FormPage extends StatelessWidget {

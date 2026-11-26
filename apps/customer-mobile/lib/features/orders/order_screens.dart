@@ -2,10 +2,10 @@ import 'package:dp_api_client/dp_api_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:dp_mobile_core/formatting.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/l10n/localized.dart';
-import '../../core/money.dart';
 import '../../core/routing/gate.dart';
 import '../../shared/widgets/async_view.dart';
 import '../shop_providers.dart';

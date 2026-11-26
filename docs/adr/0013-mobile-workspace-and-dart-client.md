@@ -57,6 +57,8 @@ The access token lives 10 minutes. The refresh token is single use, and presenti
 - **Storage:** tokens go in `flutter_secure_storage`, under one key per app. On iOS the accessibility is `first_unlock_this_device`, so tokens are never restored to another device.
 - **Configuration:** the API origin comes from `--dart-define=API_BASE_URL`. Release builds refuse to start without an HTTPS origin.
 
+**Shared formatting (session 21):** `package:dp_mobile_core/formatting.dart` holds the helpers with no user-facing text: Arabic-Indic digits to ASCII, phone input normalisation, and money from minor-unit strings (`BigInt`, 0/2/3 digits). Screens, strings and form widgets stay in each app, because their wording differs (the courier app has no registration).
+
 ### 4. Platforms and identifiers
 
 - Android and iOS are scaffolded. The main Android manifest declares INTERNET, which the template only adds for debug builds.

@@ -1,0 +1,5 @@
+/// Text helpers shared by the apps: digits typed on Arabic keyboards, and money from minor units.
+library;
+
+export 'src/formatting/digits.dart';
+export 'src/formatting/money.dart';

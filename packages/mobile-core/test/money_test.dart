@@ -1,5 +1,5 @@
-import 'package:dp_customer/core/money.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:dp_mobile_core/formatting.dart';
 
 /// Strips the left-to-right isolate the formatter wraps around amounts for RTL text.
 String plain(String s) => s.replaceAll('\u2066', '').replaceAll('\u2069', '');

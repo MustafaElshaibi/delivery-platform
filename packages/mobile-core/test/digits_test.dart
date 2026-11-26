@@ -1,5 +1,5 @@
-import 'package:dp_customer/core/l10n/digits.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:dp_mobile_core/formatting.dart';
 
 void main() {
   test('Arabic-Indic and Persian digits become ASCII', () {

@@ -1,8 +1,7 @@
 import 'package:dp_api_client/dp_api_client.dart';
 import 'package:dp_mobile_core/dp_mobile_core.dart';
 import 'package:flutter/foundation.dart';
-
-import '../../../core/l10n/digits.dart';
+import 'package:dp_mobile_core/formatting.dart';
 
 /// Account calls of the customer app. Failures are thrown as [ApiFailure]; the server validates
 /// every field (phone format, password policy, codes), the app only normalises digits.
