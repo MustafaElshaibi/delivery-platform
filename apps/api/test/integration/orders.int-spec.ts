@@ -107,6 +107,7 @@ describe('Orders (real API + PostgreSQL)', () => {
         fixture: true,
       })
       .expect(201);
+    await world.marketCashLimit(finance, geo.marketId);
     shop = await world.merchantWithStore(ops, geo);
     grocery = await world.merchantWithStore(ops, geo, { kind: 'GROCERY' });
     const milk = await product(grocery.owner, grocery.storeId, 'Milk 1 L', '80000');

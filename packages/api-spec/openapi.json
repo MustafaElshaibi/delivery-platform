@@ -19397,6 +19397,11 @@
             "format": "uuid",
             "nullable": true
           },
+          "createdByName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Who made the change"
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -19408,6 +19413,7 @@
           "previousValue",
           "reason",
           "createdBy",
+          "createdByName",
           "createdAt"
         ]
       },

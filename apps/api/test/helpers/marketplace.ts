@@ -233,5 +233,21 @@ export function marketplace(app: INestApplication) {
     return { userId: applicant.userId, phone: applicant.phone, auth };
   }
 
-  return { http, prisma, staff, geography, merchantWithStore, customer, courier };
+  /**
+   * A fixture courier cash limit for a market (D-012): without one the market takes no cash
+   * orders. Test value only; production limits are entered by Finance.
+   */
+  async function marketCashLimit(finance: Auth, marketId: string) {
+    await http()
+      .put(`/api/v1/admin/policies/courier.cash_limit/scopes/MARKET?subjectId=${marketId}`)
+      .set(finance)
+      .send({
+        value: { limit: { amountMinor: '100000000', currency: 'YER' } },
+        reason: 'Integration test limit',
+        expectedRevision: 0,
+      })
+      .expect(200);
+  }
+
+  return { http, prisma, staff, geography, merchantWithStore, customer, courier, marketCashLimit };
 }

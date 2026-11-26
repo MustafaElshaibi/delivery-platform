@@ -521,6 +521,9 @@ function PolicyHistory({
             <div className="mb-1 flex flex-wrap items-center gap-3 text-xs text-slate-500">
               <span className="font-semibold text-slate-700">Revision {r.revision}</span>
               <span>{new Date(r.createdAt).toLocaleString()}</span>
+              <span data-testid="revision-author">
+                by {r.createdByName || (r.createdBy ? 'unknown' : 'initial setup')}
+              </span>
               <span>“{r.reason}”</span>
               {view.canEdit && r.revision !== view.revision && (
                 <Button
@@ -538,12 +541,26 @@ function PolicyHistory({
                 </Button>
               )}
             </div>
-            <ValueList
-              definition={definition}
-              value={r.value as Value | null}
-              view={view}
-              testId={`policy-revision-${r.revision}`}
-            />
+            <div className="grid gap-3 md:grid-cols-2">
+              <div>
+                <p className="mb-1 text-xs text-slate-500">New value</p>
+                <ValueList
+                  definition={definition}
+                  value={r.value as Value | null}
+                  view={view}
+                  testId={`policy-revision-${r.revision}`}
+                />
+              </div>
+              <div>
+                <p className="mb-1 text-xs text-slate-500">Previous value</p>
+                <ValueList
+                  definition={definition}
+                  value={r.previousValue as Value | null}
+                  view={view}
+                  testId={`policy-previous-${r.revision}`}
+                />
+              </div>
+            </div>
           </li>
         ))}
       </ol>

@@ -80,6 +80,8 @@ export class PolicyRevisionDto {
   @ApiProperty({ ...FREE_OBJECT, nullable: true }) previousValue!: Record<string, unknown> | null;
   @ApiProperty() reason!: string;
   @ApiProperty({ type: String, format: 'uuid', nullable: true }) createdBy!: string | null;
+  @ApiProperty({ type: String, nullable: true, description: 'Who made the change' })
+  createdByName!: string | null;
   @ApiProperty() createdAt!: Date;
 }
 

@@ -131,6 +131,20 @@ export class QuoteService {
         store.deliveryMode,
       );
     }
+    // D-012: a market takes cash orders for platform couriers only once it has a courier cash
+    // limit; otherwise the order could never be dispatched (no silent unlimited exposure).
+    const cashLimit = await this.policies.get(
+      'courier.cash_limit',
+      { marketId: store.marketId },
+      db,
+    );
+    if (!cashLimit) {
+      throw rule(
+        'PAYMENT_METHOD_UNAVAILABLE',
+        'Cash on delivery is not available in this area yet.',
+        'no courier cash limit is configured for this market',
+      );
+    }
     const view = await this.stores.view(request.storeId, db, at);
     if (!view.openNow.open) {
       throw view.openNow.reason === 'BUSY'

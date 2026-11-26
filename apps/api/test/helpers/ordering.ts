@@ -53,9 +53,7 @@ export function ordering(world: World) {
       .expect(201);
     // Policies of this test market (ADR-0012): a fixture cash limit (cash deliveries need one,
     // D-012) and a lead time equal to the 15-min preparation, so the search starts at acceptance.
-    await setPolicy(finance, 'courier.cash_limit', 'MARKET', geo.marketId, {
-      limit: { amountMinor: '100000000', currency: 'YER' },
-    });
+    await world.marketCashLimit(finance, geo.marketId);
     await setPolicy(ops, 'dispatch.timing', 'MARKET', geo.marketId, {
       leadTimeMinutes: 15,
       offerTtlSeconds: 45,

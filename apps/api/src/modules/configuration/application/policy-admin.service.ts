@@ -7,7 +7,11 @@ import {
 } from '../../../platform/database/prisma.service.js';
 import { DeliveryService } from '../../delivery/delivery.public.js';
 import { CityQueries, MarketQueries } from '../../geo/geo.public.js';
-import type { Principal, RequestContext } from '../../identity/identity.public.js';
+import {
+  AccountQueries,
+  type Principal,
+  type RequestContext,
+} from '../../identity/identity.public.js';
 import { MerchantQueries } from '../../merchants/merchants.public.js';
 import {
   isPolicyKey,
@@ -57,6 +61,8 @@ export interface PolicyRevisionView {
   previousValue: unknown;
   reason: string;
   createdBy: string | null;
+  /** Display name of who made the change (null for seeded defaults). */
+  createdByName: string | null;
   createdAt: Date;
 }
 
@@ -103,6 +109,7 @@ export class PolicyAdminService {
     private readonly cities: CityQueries,
     private readonly merchants: MerchantQueries,
     private readonly deliveries: DeliveryService,
+    private readonly accounts: AccountQueries,
   ) {}
 
   catalogue(): PolicyCatalogueEntry[] {
@@ -140,12 +147,17 @@ export class PolicyAdminService {
       where: { key: def.key, scope: subject.scope, subjectId: subject.subjectId },
       orderBy: { revision: 'asc' },
     });
+    const names = new Map<string, string>();
+    for (const id of new Set(rows.map((r) => r.createdBy).filter((x): x is string => !!x))) {
+      names.set(id, (await this.accounts.contact(id))?.displayName ?? '');
+    }
     const views: PolicyRevisionView[] = rows.map((r, i) => ({
       revision: r.revision,
       value: r.value,
       previousValue: i > 0 ? rows[i - 1]!.value : null,
       reason: r.reason,
       createdBy: r.createdBy,
+      createdByName: r.createdBy ? (names.get(r.createdBy) ?? null) : null,
       createdAt: r.createdAt,
     }));
     return views.reverse();

@@ -359,11 +359,12 @@ describe('Business policies (real API + PostgreSQL)', () => {
       location: north(300),
     });
 
-    // Remove the market limit: the cash delivery is not offered, and cannot be assigned by hand.
-    const market = await view(finance, 'courier.cash_limit', 'MARKET', marketId);
-    await put(finance, 'courier.cash_limit', 'MARKET', marketId, null, market.revision).expect(200);
+    // The order is taken while the market has a limit; then Finance removes the limit: the cash
+    // delivery is not offered, cannot be assigned by hand, and new cash quotes are refused.
     const first = await orders.placeOrder(priced.shop, priced.productId);
     await orders.merchant(priced.shop.owner, first.orderId, 'accept').expect(200);
+    const market = await view(finance, 'courier.cash_limit', 'MARKET', marketId);
+    await put(finance, 'courier.cash_limit', 'MARKET', marketId, null, market.revision).expect(200);
     const d = await prisma.delivery.findFirstOrThrow({ where: { orderId: first.orderId } });
     await dispatch.startDue(d.id);
     expect(await prisma.deliveryOffer.count({ where: { deliveryId: d.id } })).toBe(0);
@@ -372,6 +373,31 @@ describe('Business policies (real API + PostgreSQL)', () => {
       .set(ops)
       .send({ courierId: courier.userId, reason: 'Testing the limit' });
     expect([manual.status, manual.body.error.code]).toEqual([422, 'CASH_LIMIT_NOT_CONFIGURED']);
+    const buyer = await world.customer();
+    await http()
+      .post('/api/v1/cart/items')
+      .set(buyer.auth)
+      .send({ storeId: priced.shop.storeId, productId: priced.productId, quantity: 1 })
+      .expect(201);
+    const home = await http()
+      .post('/api/v1/me/addresses')
+      .set(buyer.auth)
+      .send({ label: 'Home', details: 'Crater, near the old market', location: CRATER })
+      .expect(201);
+    const refused = await http()
+      .post('/api/v1/checkout/quote')
+      .set(buyer.auth)
+      .send({ addressId: home.body.data.id, paymentMethod: 'CASH' });
+    expect([refused.status, refused.body.error.code]).toEqual([422, 'PAYMENT_METHOD_UNAVAILABLE']);
+    // Restore the market default for the rest of the test.
+    await put(
+      finance,
+      'courier.cash_limit',
+      'MARKET',
+      marketId,
+      market.override,
+      market.revision + 1,
+    ).expect(200);
 
     // A courier-specific limit applies (inherited market value is null; the override wins).
     await put(

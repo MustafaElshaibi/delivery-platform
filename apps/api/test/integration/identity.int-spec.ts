@@ -23,7 +23,7 @@ async function clearIdentityData(prisma: PrismaService): Promise<void> {
   // Couriers without delivery history (location rows cascade); delivery records keep theirs.
   await prisma.courierLocationPing.deleteMany();
   await prisma.$executeRawUnsafe(
-    'DELETE FROM courier_profiles WHERE user_id NOT IN (SELECT courier_id FROM delivery_offers UNION SELECT courier_id FROM delivery_assignments)',
+    'DELETE FROM courier_profiles WHERE user_id NOT IN (SELECT courier_id FROM delivery_offers UNION SELECT courier_id FROM delivery_assignments UNION SELECT courier_id FROM policy_revisions WHERE courier_id IS NOT NULL)',
   );
   await prisma.mfaRecoveryCode.deleteMany();
   await prisma.verificationChallenge.deleteMany();

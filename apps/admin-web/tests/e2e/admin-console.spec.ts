@@ -506,6 +506,8 @@ test('Operations approves couriers, assigns stuck deliveries and resolves failed
     );
     await radii.getByRole('button', { name: 'History' }).click();
     await expect(radii.getByTestId('policy-revision-1')).toContainText('2,000 → 4,000 → 6,000 m');
+    await expect(radii.getByTestId('policy-previous-1')).toHaveText('Not set');
+    await expect(radii.getByTestId('revision-author')).toHaveText('by Ops Person');
 
     // Invalid values are explained, and nothing is saved.
     const timing = page.getByTestId('policy-dispatch.timing');

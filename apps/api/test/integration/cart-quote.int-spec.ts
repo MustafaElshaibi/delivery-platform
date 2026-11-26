@@ -77,6 +77,7 @@ describe('Cart and quotes (real API + PostgreSQL)', () => {
     finance = await world.staff('FINANCE');
     geo = await world.geography(ops);
     await rulesFor(geo.marketId);
+    await world.marketCashLimit(finance, geo.marketId);
     shop = await world.merchantWithStore(ops, geo);
     other = await world.merchantWithStore(ops, geo);
     ids = {
@@ -256,7 +257,7 @@ describe('Cart and quotes (real API + PostgreSQL)', () => {
     await quote({ addressId, paymentMethod: 'CASH' }).expect(201);
   });
 
-  it('needs pricing rules and stock; never invents a fee or quantity', async () => {
+  it('needs a cash limit, pricing rules and stock; never invents a fee or quantity', async () => {
     const bare = await world.geography(ops); // market without any rule
     const store = await world.merchantWithStore(ops, bare, { kind: 'GROCERY' });
     const rice = await product(store.owner, store.storeId, 'Rice 5 kg', '450000');
@@ -269,6 +270,9 @@ describe('Cart and quotes (real API + PostgreSQL)', () => {
     const addressId = await address(c.auth);
     const quote = () =>
       http().post('/api/v1/checkout/quote').set(c.auth).send({ addressId, paymentMethod: 'CASH' });
+    // D-012: no courier cash limit in this market, so no cash orders at all.
+    expect((await quote()).body.error.code).toBe('PAYMENT_METHOD_UNAVAILABLE');
+    await world.marketCashLimit(finance, bare.marketId);
     expect((await quote()).body.error.code).toBe('INSUFFICIENT_STOCK'); // tracked, 0 on hand
     const stock = await http()
       .get(`/api/v1/merchant/stores/${store.storeId}/inventory`)
