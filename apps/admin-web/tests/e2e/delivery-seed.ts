@@ -32,6 +32,37 @@ export async function api<T>(
 }
 
 /** D-004 hierarchy: Yemen is seeded INACTIVE; activate it once and create a region for this run. */
+/**
+ * D-004 readiness: a market is activated only once configured. Development fixture pricing
+ * (never production) and a fixture courier cash limit, then activation. Seeds that need other
+ * fees add newer rule versions, which win.
+ */
+async function activateConfigured(marketId: string, token: string): Promise<void> {
+  await api(
+    'POST',
+    '/admin/pricing/delivery-fee-rules',
+    { scope: 'MARKET', scopeId: marketId, deliveryFeeMinor: '50000', fixture: true },
+    token,
+  );
+  await api(
+    'POST',
+    '/admin/pricing/commission-rules',
+    { scope: 'MARKET', scopeId: marketId, strategy: 'PERCENTAGE', rateBps: 1000, fixture: true },
+    token,
+  );
+  await api(
+    'PUT',
+    `/admin/policies/courier.cash_limit/scopes/MARKET?subjectId=${marketId}`,
+    {
+      value: { limit: { amountMinor: '100000000', currency: 'YER' } },
+      reason: 'E2E fixture limit',
+      expectedRevision: 0,
+    },
+    token,
+  );
+  await api('PATCH', `/admin/geo/markets/${marketId}`, { status: 'ACTIVE' }, token);
+}
+
 async function yemenRegion(token: string): Promise<string> {
   const countries = await api<{ code: string; status: string }[]>(
     'GET',
@@ -126,18 +157,7 @@ export async function seedDeliveryBranch(): Promise<DeliveryBranch> {
     },
     token,
   );
-  await api('PATCH', `/admin/geo/markets/${market.id}`, { status: 'ACTIVE' }, token);
-  // Cash deliveries need a courier cash limit for the market (D-012; fixture value, test only).
-  await api(
-    'PUT',
-    `/admin/policies/courier.cash_limit/scopes/MARKET?subjectId=${market.id}`,
-    {
-      value: { limit: { amountMinor: '100000000', currency: 'YER' } },
-      reason: 'E2E fixture limit',
-      expectedRevision: 0,
-    },
-    token,
-  );
+  await activateConfigured(market.id, token);
   const city = await api<{ id: string }>(
     'POST',
     '/admin/geo/cities',

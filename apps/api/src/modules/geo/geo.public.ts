@@ -198,3 +198,9 @@ export class CityQueries {
     return new Map(rows.map((r) => [r.id, r.timezone]));
   }
 }
+
+export {
+  MarketReadiness,
+  type MarketReadinessCheck,
+  type ReadinessItem,
+} from './application/market-readiness.js';

@@ -33,8 +33,9 @@ test('staff sign in with MFA, suspend a customer, and sign out', async ({ page, 
   await test.step('anonymous visitors are sent to the login page', async () => {
     await page.goto('/users');
     await expect(page).toHaveURL(/\/login$/);
-    // The submit button is disabled until React has hydrated (no native form submission).
-    await expect(page.getByRole('button', { name: 'Sign in' })).toBeEnabled();
+    // The submit button is disabled until React has hydrated (no native form submission). The
+    // first page of the run waits for the dev server to compile the app on demand: allow longer.
+    await expect(page.getByRole('button', { name: 'Sign in' })).toBeEnabled({ timeout: 30_000 });
   });
 
   await test.step('a wrong password shows a generic error', async () => {
@@ -234,6 +235,7 @@ test('super admin creates staff who sets a password and gets least privilege', a
  * GeoJSON, see API validation errors in plain language, and activate/deactivate coverage.
  */
 test('Operations manages geography and onboards a merchant', async ({ page }) => {
+  test.setTimeout(120_000); // long journey: country, region, market, city, areas, merchant
   expect(opsAccount, 'runs after the second test created the Operations account').toBeDefined();
   const ops = opsAccount!;
   const code = `e2e-${randomInt(0, 1e9)}`;
@@ -281,8 +283,14 @@ test('Operations manages geography and onboards a merchant', async ({ page }) =>
     await expect(page.getByRole('status')).toHaveText(`Market ${code}-yer created (inactive).`);
     const market = page.getByTestId(`market-${code}-yer`);
     await expect(market).toContainText('100 minor units');
+    // D-004 readiness: Operations cannot activate a market Finance has not configured yet
+    // (cash limit, default delivery fee and commission). Onboarding continues while it is inactive.
     await market.getByRole('button', { name: 'Activate' }).click();
-    await expect(market.getByTestId('market-status')).toHaveText('ACTIVE');
+    await expect(page.getByRole('alert')).toContainText('The market is not ready to be activated');
+    await expect(page.getByRole('alert')).toContainText('courier cash limit');
+    await expect(market.getByTestId('market-status')).toHaveText('INACTIVE');
+    await page.reload(); // clear the refusal before the next form's alerts
+    await expect(page.getByRole('button', { name: 'Create city' })).toBeEnabled();
   });
 
   await test.step('creates a city; bad time zone and duplicate code are explained', async () => {

@@ -113,6 +113,17 @@ export function describeError(code: string, fallback: string): string {
     INCIDENT_ALREADY_RESOLVED: 'Someone already resolved this incident.',
     RETURN_NOT_CONFIRMED: 'The branch has not confirmed that the goods are back.',
     REASON_REQUIRED: 'Enter a reason (at least 3 characters).',
+    MARKET_NOT_READY: 'The market is not ready to be activated:',
+    PARENT_INACTIVE: 'Activate the level above first (country, then region).',
+    CHILDREN_ACTIVE: 'Deactivate what is below it first.',
+    REGION_CODE_TAKEN: 'A region with this code already exists in this country.',
+    REGION_NOT_IN_MARKET_COUNTRY: "The region is not in the market's country.",
+    REGION_FIXED: 'A city cannot move to another region.',
+    REGION_REQUIRED: "Choose the city's region.",
+    COUNTRY_FIXED: 'A market cannot change its country.',
+    COUNTRY_REQUIRED: "Choose the market's country.",
+    COUNTRY_NOT_FOUND: 'This country is not configured.',
+    MARKET_COUNTRY_REQUIRED: "Set the market's country before adding cities to it.",
     POLICY_REVISION_CONFLICT:
       'Someone changed this policy meanwhile. It was reloaded; check and try again.',
     POLICY_VALUE_INVALID: 'Some values are outside the allowed range.',
@@ -137,7 +148,9 @@ export function describeFailure(error: {
   details?: { issue: string }[];
 }): string {
   const base = describeError(error.code, error.message);
-  return (error.code === 'INVALID_BOUNDARY' || error.code === 'POLICY_VALUE_INVALID') &&
+  return (error.code === 'INVALID_BOUNDARY' ||
+    error.code === 'POLICY_VALUE_INVALID' ||
+    error.code === 'MARKET_NOT_READY') &&
     error.details?.length
     ? `${base} ${error.details.map((d) => d.issue).join('; ')}`
     : base;

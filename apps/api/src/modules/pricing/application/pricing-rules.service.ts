@@ -219,6 +219,30 @@ export class PricingRulesService {
 
   // ── Resolution (used by quotes and orders) ─────────────────────────────────
 
+  /**
+   * Market activation readiness: a current MARKET-scope delivery-fee rule and commission rule
+   * (fixtures count only outside production, as in quotes).
+   */
+  async marketDefaults(
+    marketId: string,
+    db: TransactionClient = this.prisma,
+  ): Promise<{ deliveryFee: boolean; commission: boolean }> {
+    const now = new Date();
+    const where = {
+      marketId,
+      scope: 'MARKET' as const,
+      scopeId: marketId,
+      validFrom: { lte: now },
+      OR: [{ validUntil: null }, { validUntil: { gt: now } }],
+      ...(this.allowFixtures ? {} : { fixture: false }),
+    };
+    const [fees, commissions] = await Promise.all([
+      db.pricingRule.count({ where }),
+      db.commissionRule.count({ where }),
+    ]);
+    return { deliveryFee: fees > 0, commission: commissions > 0 };
+  }
+
   async resolveDeliveryFee(
     context: PricingContext,
     currency: string,

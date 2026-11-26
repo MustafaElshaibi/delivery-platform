@@ -302,3 +302,14 @@ export class UpdateRegionDto {
   @IsIn(GEO_STATUSES)
   status?: GeoStatusValue;
 }
+
+export class ReadinessItemDto {
+  @ApiProperty({ example: 'cashLimit' }) key!: string;
+  @ApiProperty() ok!: boolean;
+  @ApiProperty() message!: string;
+}
+
+export class MarketReadinessDto {
+  @ApiProperty() ready!: boolean;
+  @ApiProperty({ type: ReadinessItemDto, isArray: true }) items!: ReadinessItemDto[];
+}

@@ -13,6 +13,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 - **Breaking (admin API):** creating a market requires `countryCode` and always creates it inactive; creating a city requires `regionId` in the market's country. Older markets and cities must be given a country or region by their next edit.
 - Activation is top-down: a region needs an active country, a city an active region, a market an active country.
+- **Market activation readiness (D-004):** a market becomes ACTIVE only with a courier cash limit and current default delivery-fee and commission rules (409 `MARKET_NOT_READY`); `GET /admin/geo/markets/:id/readiness` lists what is missing.
 
 ### Changed (2026-11-26, session 16) — market isolation (DC-003)
 

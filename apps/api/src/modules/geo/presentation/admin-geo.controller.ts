@@ -20,6 +20,7 @@ import {
   UpdateCountryDto,
   UpdateRegionDto,
   CityDto,
+  MarketReadinessDto,
   CreateCityDto,
   CreateMarketDto,
   MarketDto,
@@ -123,6 +124,15 @@ export class AdminGeoController {
     @ReqContext() ctx: RequestContext,
   ) {
     return this.markets.create(actor, body, ctx);
+  }
+
+  @Get('markets/:marketId/readiness')
+  @ApiOperation({
+    summary: 'What a market still needs before activation (country, cash limit, default pricing)',
+  })
+  @ApiEnvelopedResponse(MarketReadinessDto)
+  readiness(@Param('marketId', new ParseUUIDPipe()) marketId: string) {
+    return this.markets.readinessOf(marketId);
   }
 
   @Patch('markets/:marketId')

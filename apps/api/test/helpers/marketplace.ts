@@ -51,7 +51,40 @@ export function marketplace(app: INestApplication) {
     return auth;
   }
 
-  /** Active market (YER, cash rounding 100), active city and an active service area. */
+  /** One Finance session per world, for market configuration (pricing, cash limit). */
+  let financeSession: Promise<Auth> | undefined;
+  const finance = () => (financeSession ??= staff('FINANCE'));
+
+  /**
+   * Configures a market the way activation requires (D-004 readiness): fixture default pricing
+   * (fee 500.00 YER, commission 10 %; development values, never production) and a fixture courier
+   * cash limit. Suites that need other fees add newer rule versions, which win.
+   */
+  async function configureMarket(marketId: string) {
+    const auth = await finance();
+    await http()
+      .post('/api/v1/admin/pricing/delivery-fee-rules')
+      .set(auth)
+      .send({ scope: 'MARKET', scopeId: marketId, deliveryFeeMinor: '50000', fixture: true })
+      .expect(201);
+    await http()
+      .post('/api/v1/admin/pricing/commission-rules')
+      .set(auth)
+      .send({
+        scope: 'MARKET',
+        scopeId: marketId,
+        strategy: 'PERCENTAGE',
+        rateBps: 1000,
+        fixture: true,
+      })
+      .expect(201);
+    await marketCashLimit(auth, marketId);
+  }
+
+  /**
+   * Active market (YER, cash rounding 100) configured for activation, active city and an active
+   * service area.
+   */
   async function geography(ops: Auth) {
     const code = `t-${rand()}`;
     const market = await http()
@@ -61,6 +94,7 @@ export function marketplace(app: INestApplication) {
       .expect(201);
     const marketId = market.body.data.id as string;
     const regionId = await newRegion(http, ops);
+    await configureMarket(marketId);
     await http()
       .patch(`/api/v1/admin/geo/markets/${marketId}`)
       .set(ops)
@@ -240,17 +274,29 @@ export function marketplace(app: INestApplication) {
    * A fixture courier cash limit for a market (D-012): without one the market takes no cash
    * orders. Test value only; production limits are entered by Finance.
    */
-  async function marketCashLimit(finance: Auth, marketId: string) {
+  async function marketCashLimit(financeAuth: Auth, marketId: string) {
+    const path = `/api/v1/admin/policies/courier.cash_limit/scopes/MARKET?subjectId=${marketId}`;
+    const current = await http().get(path).set(financeAuth).expect(200);
     await http()
-      .put(`/api/v1/admin/policies/courier.cash_limit/scopes/MARKET?subjectId=${marketId}`)
-      .set(finance)
+      .put(path)
+      .set(financeAuth)
       .send({
         value: { limit: { amountMinor: '100000000', currency: 'YER' } },
         reason: 'Integration test limit',
-        expectedRevision: 0,
+        expectedRevision: current.body.data.revision,
       })
       .expect(200);
   }
 
-  return { http, prisma, staff, geography, merchantWithStore, customer, courier, marketCashLimit };
+  return {
+    http,
+    prisma,
+    staff,
+    geography,
+    configureMarket,
+    merchantWithStore,
+    customer,
+    courier,
+    marketCashLimit,
+  };
 }

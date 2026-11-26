@@ -5,6 +5,7 @@ import { PrismaService } from '../../../platform/database/prisma.service.js';
 import type { Principal, RequestContext } from '../../identity/identity.public.js';
 import { cleanName, validateCityCode } from '../domain/geo-rules.js';
 import type { GeoStatusValue } from './geo-admin.service.js';
+import { MarketReadiness, type ReadinessItem } from './market-readiness.js';
 
 /**
  * Markets = operating markets / settlement regimes (D-004). Two markets may use the same ISO
@@ -84,7 +85,17 @@ export class MarketAdminService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditLogService,
+    private readonly readiness: MarketReadiness,
   ) {}
+
+  /** What the market still needs before it can be activated (empty `missing` = ready). */
+  async readinessOf(marketId: string): Promise<{ ready: boolean; items: ReadinessItem[] }> {
+    if (!(await this.prisma.market.findUnique({ where: { id: marketId } }))) {
+      throw new DomainError('NOT_FOUND', 'MARKET_NOT_FOUND', 'Market not found.');
+    }
+    const items = await this.readiness.assess(marketId, this.prisma);
+    return { ready: items.every((i) => i.ok), items };
+  }
 
   private async knownCountry(value: string): Promise<string> {
     const code = value.trim().toUpperCase();
@@ -204,13 +215,23 @@ export class MarketAdminService {
           { field: 'countryCode', issue: 'required' },
         ]);
       }
-      if (data.status === 'ACTIVE') {
+      if (data.status === 'ACTIVE' && existing.status !== 'ACTIVE') {
         const c = await tx.country.findUniqueOrThrow({ where: { code: country } });
         if (c.status !== 'ACTIVE') {
           throw new DomainError(
             'CONFLICT',
             'PARENT_INACTIVE',
             'Activate the country first: nothing becomes active below an inactive level.',
+          );
+        }
+        // D-004: commercial, financial and operational configuration before activation.
+        const missing = (await this.readiness.assess(marketId, tx)).filter((i) => !i.ok);
+        if (missing.length > 0) {
+          throw new DomainError(
+            'CONFLICT',
+            'MARKET_NOT_READY',
+            'The market is not ready to be activated.',
+            missing.map((i) => ({ field: i.key, issue: i.message })),
           );
         }
       }

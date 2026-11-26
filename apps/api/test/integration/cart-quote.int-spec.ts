@@ -199,7 +199,7 @@ describe('Cart and quotes (real API + PostgreSQL)', () => {
       commissionMinor: 36743n,
       commissionStrategy: 'PERCENTAGE',
       commissionRateBps: 1500,
-      deliveryFeeRuleVersion: 1,
+      deliveryFeeRuleVersion: 2, // v1 is the default the market was activated with
     });
     await expect(
       prisma.$executeRaw`UPDATE price_quotes SET payable_minor = 1 WHERE id = ${row.id}::uuid`,
@@ -258,7 +258,28 @@ describe('Cart and quotes (real API + PostgreSQL)', () => {
   });
 
   it('needs a cash limit, pricing rules and stock; never invents a fee or quantity', async () => {
-    const bare = await world.geography(ops); // market without any rule
+    // An active market whose limit and rules were removed after activation (activation itself
+    // requires them, D-004): quotes must refuse rather than invent values.
+    const bare = await world.geography(ops);
+    const limitPath = `/api/v1/admin/policies/courier.cash_limit/scopes/MARKET?subjectId=${bare.marketId}`;
+    const limit = await http().get(limitPath).set(finance).expect(200);
+    await http()
+      .put(limitPath)
+      .set(finance)
+      .send({
+        value: null,
+        reason: 'Test: remove the limit',
+        expectedRevision: limit.body.data.revision,
+      })
+      .expect(200);
+    const rules = await http()
+      .get(`/api/v1/admin/pricing/rules?marketId=${bare.marketId}`)
+      .set(finance)
+      .expect(200);
+    for (const r of rules.body.data as { id: string; kind: string }[]) {
+      const kind = r.kind === 'DELIVERY_FEE' ? 'delivery-fee-rules' : 'commission-rules';
+      await http().post(`/api/v1/admin/pricing/${kind}/${r.id}/retire`).set(finance).expect(200);
+    }
     const store = await world.merchantWithStore(ops, bare, { kind: 'GROCERY' });
     const rice = await product(store.owner, store.storeId, 'Rice 5 kg', '450000');
     const c = await world.customer();

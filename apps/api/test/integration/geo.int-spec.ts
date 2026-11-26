@@ -8,6 +8,7 @@ import { PrismaService } from '../../src/platform/database/prisma.service.js';
 import { RedisService } from '../../src/platform/redis/redis.service.js';
 import { createTestApp } from '../helpers/create-test-app.js';
 import { newRegion } from '../helpers/hierarchy.js';
+import { marketplace } from '../helpers/marketplace.js';
 
 const PASSWORD = 'correct horse battery staple';
 const randomEmail = (prefix: string) => `${prefix}-${randomInt(0, 1e9)}@example.test`;
@@ -169,8 +170,33 @@ describe('Geography: cities and service areas (real API + PostGIS)', () => {
         .expect(400);
       expect(res.body.error.code).toBe(errorCode);
     }
+    // D-004 readiness: a market is activated only once it is configured.
+    const newMarket = created.body.data.id as string;
+    const notReady = await http()
+      .patch(`/api/v1/admin/geo/markets/${newMarket}`)
+      .set(admin)
+      .send({ status: 'ACTIVE' });
+    expect([notReady.status, notReady.body.error.code]).toEqual([409, 'MARKET_NOT_READY']);
+    expect(notReady.body.error.details.map((d: { field: string }) => d.field).sort()).toEqual([
+      'cashLimit',
+      'commission',
+      'deliveryFee',
+    ]);
+    const checklist = await http()
+      .get(`/api/v1/admin/geo/markets/${newMarket}/readiness`)
+      .set(admin)
+      .expect(200);
+    expect(checklist.body.data.ready).toBe(false);
+    expect(checklist.body.data.items).toContainEqual(
+      expect.objectContaining({ key: 'country', ok: true }),
+    );
+    await marketplace(app).configureMarket(newMarket);
+    expect(
+      (await http().get(`/api/v1/admin/geo/markets/${newMarket}/readiness`).set(admin).expect(200))
+        .body.data,
+    ).toMatchObject({ ready: true });
     const updated = await http()
-      .patch(`/api/v1/admin/geo/markets/${created.body.data.id as string}`)
+      .patch(`/api/v1/admin/geo/markets/${newMarket}`)
       .set(admin)
       .send({ status: 'ACTIVE', cashRoundingMinor: '1000' })
       .expect(200);

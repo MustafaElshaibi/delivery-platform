@@ -94,8 +94,24 @@ describe('Business policies (real API + PostgreSQL)', () => {
     expect((await put(ops, 'courier.cash_limit', 'MARKET', geo.marketId, limit, 0)).status).toBe(
       403,
     );
+    const audited = () =>
+      prisma.auditLog.count({
+        where: {
+          action: 'policy.changed',
+          metadata: { path: ['subjectId'], equals: geo.marketId },
+        },
+      });
+    const before = await audited(); // the market was configured for activation (cash limit)
     await put(ops, 'dispatch.radii', 'MARKET', geo.marketId, value, 0).expect(200);
-    await put(finance, 'courier.cash_limit', 'MARKET', geo.marketId, limit, 0).expect(200);
+    const current = await view(finance, 'courier.cash_limit', 'MARKET', geo.marketId);
+    await put(
+      finance,
+      'courier.cash_limit',
+      'MARKET',
+      geo.marketId,
+      limit,
+      current.revision,
+    ).expect(200);
     expect(
       await prisma.auditLog.count({
         where: {
@@ -103,7 +119,7 @@ describe('Business policies (real API + PostgreSQL)', () => {
           metadata: { path: ['subjectId'], equals: geo.marketId },
         },
       }),
-    ).toBe(2);
+    ).toBe(before + 2);
   });
 
   it('rejects invalid values, wrong scopes, wrong currencies and unknown subjects', async () => {
