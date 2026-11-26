@@ -209,6 +209,17 @@ jobs:
     needs: mobile
     timeout-minutes: 30
     steps:
+      # The first run died with "No space left on device" during Gradle (NDK, Gradle caches).
+      # Remove preinstalled toolchains this job never uses; the Android SDK stays.
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/powershell /usr/share/swift \
+            /usr/local/julia* /opt/microsoft /opt/google/chrome /usr/lib/jvm/temurin-8* || true
+          docker image prune --all --force > /dev/null || true
+          df -h /
+
       - uses: actions/checkout@v7
 
       - uses: actions/setup-java@v6
@@ -235,9 +246,12 @@ jobs:
         working-directory: packages/api-client-dart
         run: dart run swagger_parser
 
-      - name: Build debug APKs
+      - name: Build debug APKs (arm64)
         run: |
           for dir in apps/customer-mobile apps/courier-mobile; do
-            (cd "$dir" && flutter build apk --debug --dart-define=API_BASE_URL=http://10.0.2.2:3000) || exit 1
+            # arm64 only (what phones run): a third of the native work and disk of all ABIs.
+            (cd "$dir" && flutter build apk --debug --target-platform android-arm64 \
+              --dart-define=API_BASE_URL=http://10.0.2.2:3000) || exit 1
+            df -h /
             ls -l "$dir/build/app/outputs/flutter-apk/app-debug.apk"
           done
