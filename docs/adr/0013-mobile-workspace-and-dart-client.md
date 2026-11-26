@@ -43,6 +43,8 @@ The access token lives 10 minutes. The refresh token is single use, and presenti
   - **Refusals:** a refused refresh (401) ends the session and is never retried. An offline refresh keeps the session for a later try.
   - **Early refresh:** the token is refreshed 30 seconds before it expires.
   - **Sign-out** clears the device first, then revokes on the server as a best effort.
+  - **Restore never hangs:** a keystore that no longer opens (after an Android backup restore or an OS upgrade) means signed out, not stuck restoring.
+  - **`watch()`** gives the current state and then every change. It subscribes first, so a change in between is never lost. The apps and, later, the router use it.
 - **`AuthInterceptor`:**
   - **Public operations:** the generated client marks them with an empty `openapi.security`. They never get a bearer token and never trigger a refresh, so a wrong password stays a plain 401.
   - **One retry:** an authenticated 401 refreshes and retries once. A second 401 ends the session.

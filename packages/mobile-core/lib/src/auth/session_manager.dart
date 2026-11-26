@@ -105,12 +105,36 @@ class SessionManager {
   SessionState get state => _state;
   Stream<SessionState> get changes => _changes.stream;
 
+  /// The current state, then every change. It subscribes before reading the current state,
+  /// so a change in between (for example [restore] finishing) is never lost. Routing and the
+  /// app shells use this.
+  Stream<SessionState> watch() {
+    StreamSubscription<SessionState>? subscription;
+    late final StreamController<SessionState> controller;
+    controller = StreamController<SessionState>(
+      onListen: () {
+        subscription = _changes.stream.listen(
+          controller.add,
+          onError: controller.addError,
+        );
+        controller.add(_state);
+      },
+      onCancel: () => subscription?.cancel(),
+    );
+    return controller.stream;
+  }
+
   /// The access token currently held, without refreshing.
   String? get currentAccessToken => _session?.accessToken;
 
   /// Reads stored credentials at app start.
+  /// Never throws: a store that cannot be read leaves the app signed out, not stuck restoring.
   Future<void> restore() async {
-    _session = await _store.read();
+    try {
+      _session = await _store.read();
+    } on Object {
+      _session = null;
+    }
     _set(_session == null ? const SignedOut() : SignedIn(_session!.sessionId));
   }
 

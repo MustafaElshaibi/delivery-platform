@@ -8,8 +8,6 @@ final mobileApiProvider = Provider<MobileApi>(
 );
 
 /// The current session state, then every change. Routing redirects on it (T-MOBILE-002).
-final sessionStateProvider = StreamProvider<SessionState>((ref) async* {
-  final session = ref.watch(mobileApiProvider).session;
-  yield session.state;
-  yield* session.changes;
-});
+final sessionStateProvider = StreamProvider<SessionState>(
+  (ref) => ref.watch(mobileApiProvider).session.watch(),
+);

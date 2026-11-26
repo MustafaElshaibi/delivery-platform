@@ -66,13 +66,18 @@ class SecureTokenStore implements TokenStore {
 
   @override
   Future<StoredSession?> read() async {
-    final raw = await _storage.read(key: _key);
-    if (raw == null) return null;
     try {
+      final raw = await _storage.read(key: _key);
+      if (raw == null) return null;
       return StoredSession.fromJson(jsonDecode(raw) as Map<String, Object?>);
     } on Object {
-      // Unreadable (older format or corrupted): treat as signed out.
-      await clear();
+      // Unreadable: an older format, corrupted data, or a keystore that no longer opens (after
+      // a backup restore or an OS upgrade on Android). Treat as signed out.
+      try {
+        await clear();
+      } on Object {
+        // Nothing more to do; the next sign-in overwrites the entry.
+      }
       return null;
     }
   }

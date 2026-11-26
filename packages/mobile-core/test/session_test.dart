@@ -373,6 +373,60 @@ void main() {
     });
   });
 
+  group('session state', () {
+    test(
+      'a store that cannot be read leaves the app signed out, not restoring',
+      () async {
+        final api = MobileApi.create(
+          config,
+          store: _BrokenStore(),
+          adapter: backend,
+        );
+
+        await api.session.restore();
+
+        expect(api.session.state, const SignedOut());
+      },
+    );
+
+    test(
+      'watch() gives the current state, then the restore that finishes later',
+      () async {
+        final api = MobileApi.create(
+          config,
+          store: MemoryTokenStore(heldSession(1, expiresAt: later)),
+          adapter: backend,
+          now: () => now,
+        );
+        final seen = <SessionState>[];
+        final subscription = api.session.watch().listen(seen.add);
+
+        await api.session.restore();
+        await Future<void>.delayed(Duration.zero);
+        await api.session.signOut();
+        await Future<void>.delayed(Duration.zero);
+
+        expect(seen, [
+          const SessionRestoring(),
+          isA<SignedIn>(),
+          const SignedOut(SignOutReason.userSignedOut),
+        ]);
+        await subscription.cancel();
+      },
+    );
+
+    test('a late watcher starts from the current state', () async {
+      final api = MobileApi.create(
+        config,
+        store: MemoryTokenStore(),
+        adapter: backend,
+      );
+      await api.session.restore();
+
+      expect(await api.session.watch().first, const SignedOut());
+    });
+  });
+
   group('secure token store', () {
     test('keeps each app\'s session apart and survives a round trip', () async {
       FlutterSecureStorage.setMockInitialValues({});
@@ -418,4 +472,17 @@ void main() {
       );
     });
   });
+}
+
+/// A keystore that no longer opens (backup restore or OS upgrade on Android).
+class _BrokenStore implements TokenStore {
+  @override
+  Future<StoredSession?> read() =>
+      Future.error(StateError('keystore unavailable'));
+
+  @override
+  Future<void> write(StoredSession session) async {}
+
+  @override
+  Future<void> clear() async {}
 }
