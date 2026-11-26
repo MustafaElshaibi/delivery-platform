@@ -1,0 +1,142 @@
+import 'package:dp_api_client/dp_api_client.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/l10n/app_strings.dart';
+import '../../core/l10n/localized.dart';
+import '../../core/money.dart';
+import '../../core/routing/gate.dart';
+import '../../shared/widgets/async_view.dart';
+import '../shop_providers.dart';
+
+final orderProvider = FutureProvider.family<OrderDto, String>(
+  (ref, orderId) => ref.watch(orderRepositoryProvider).order(orderId),
+  retry: noRetry,
+);
+
+final ordersProvider = FutureProvider<List<OrderSummaryDto>>(
+  (ref) => ref.watch(orderRepositoryProvider).orders(),
+  retry: noRetry,
+);
+
+/// One order as the server reports it. Live tracking is T-MOBILE-004; this shows the status at
+/// the time it was loaded, with pull-to-refresh.
+class OrderScreen extends ConsumerWidget {
+  const OrderScreen({super.key, required this.orderId});
+
+  final String orderId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = AppStrings.of(context);
+    return Scaffold(
+      appBar: AppBar(title: Text(s.orderTitle)),
+      body: AsyncView(
+        value: ref.watch(orderProvider(orderId)),
+        onRetry: () => ref.invalidate(orderProvider(orderId)),
+        data: (order) {
+          final store = ref.watch(storeProvider(order.storeId)).value;
+          String money(String minor) => store == null
+              ? ''
+              : formatMoney(
+                  minor,
+                  exponent: store.currency.exponent.toInt(),
+                  currency: order.currency,
+                );
+          final theme = Theme.of(context);
+          return RefreshIndicator(
+            onRefresh: () => ref.refresh(orderProvider(orderId).future),
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                if (order.status == OrderDtoStatus.placed)
+                  Text(
+                    s.orderPlacedTitle,
+                    style: theme.textTheme.headlineSmall,
+                  ),
+                const SizedBox(height: 4),
+                Text(
+                  s.orderStatus(order.customerStatus),
+                  style: theme.textTheme.titleMedium,
+                ),
+                const SizedBox(height: 4),
+                Text(order.storeName),
+                Text('${s.deliverTo}: ${order.address.label}'),
+                const Divider(height: 24),
+                for (final item in order.items)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      '${item.quantity.toInt()} × ${localizedName(s, item.productName, item.productNameAr)}',
+                    ),
+                    subtitle: item.options.isEmpty && item.variantName == null
+                        ? null
+                        : Text(
+                            [
+                              if (item.variantName != null) item.variantName!,
+                              ...item.options.map((o) => o.name),
+                            ].join(' · '),
+                          ),
+                    trailing: Text(money(item.lineTotalMinor)),
+                  ),
+                const Divider(height: 24),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(s.total, style: theme.textTheme.titleMedium),
+                    ),
+                    Text(
+                      money(order.totals.payableMinor),
+                      style: theme.textTheme.titleMedium,
+                    ),
+                  ],
+                ),
+                Text(s.payCash),
+                const SizedBox(height: 24),
+                OutlinedButton(
+                  onPressed: () => context.go(Routes.home),
+                  child: Text(s.backHome),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class OrdersScreen extends ConsumerWidget {
+  const OrdersScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = AppStrings.of(context);
+    return Scaffold(
+      appBar: AppBar(title: Text(s.myOrders)),
+      body: AsyncView(
+        value: ref.watch(ordersProvider),
+        onRetry: () => ref.invalidate(ordersProvider),
+        data: (orders) => orders.isEmpty
+            ? EmptyPanel(message: s.noOrders)
+            : RefreshIndicator(
+                onRefresh: () => ref.refresh(ordersProvider.future),
+                child: ListView.separated(
+                  itemCount: orders.length,
+                  separatorBuilder: (_, _) => const Divider(height: 1),
+                  itemBuilder: (_, i) {
+                    final o = orders[i];
+                    return ListTile(
+                      title: Text(o.storeName),
+                      subtitle: Text(s.orderStatus(o.customerStatus)),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => context.push(Routes.order(o.id)),
+                    );
+                  },
+                ),
+              ),
+      ),
+    );
+  }
+}

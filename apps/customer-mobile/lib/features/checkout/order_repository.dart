@@ -1,0 +1,52 @@
+import 'package:dp_api_client/dp_api_client.dart';
+import 'package:dp_mobile_core/dp_mobile_core.dart';
+
+/// Quotes and cash orders. Prices, fees, rounding and totals all come from the server
+/// (plan §19.4); the app never adds anything up.
+class OrderRepository {
+  OrderRepository(this._mobile);
+
+  final MobileApi _mobile;
+
+  /// A fresh, server-computed price for the current cart delivered to [addressId].
+  Future<QuoteDto> quote(String addressId) async => (await callApi(
+    () => _mobile.api.orders.cartQuote(
+      body: QuoteRequestDto(
+        addressId: addressId,
+        // D-018a: cash only until online payments exist.
+        paymentMethod: QuoteRequestDtoPaymentMethod.cash,
+      ),
+    ),
+  )).data;
+
+  /// A stored quote, for example the fresh one a `QUOTE_CHANGED` refusal names.
+  Future<QuoteDto> storedQuote(String quoteId) async =>
+      (await callApi(() => _mobile.api.orders.ordersQuote(quoteId: quoteId)))
+          .data;
+
+  /// Places a cash order for [quoteId]. The same [idempotencyKey] with the same body replays the
+  /// first result, so a retry after a lost response never creates a second order.
+  Future<OrderDto> place({
+    required String quoteId,
+    required String addressId,
+    required String idempotencyKey,
+    PlaceOrderDtoMissingItemsPolicy? missingItemsPolicy,
+  }) async => (await callApi(
+    () => _mobile.api.orders.ordersPlace(
+      idempotencyKey: idempotencyKey,
+      body: PlaceOrderDto(
+        quoteId: quoteId,
+        addressId: addressId,
+        paymentMethod: PlaceOrderDtoPaymentMethod.cash,
+        missingItemsPolicy: missingItemsPolicy,
+      ),
+    ),
+  )).data;
+
+  Future<OrderDto> order(String orderId) async =>
+      (await callApi(() => _mobile.api.orders.ordersGet(orderId: orderId)))
+          .data;
+
+  Future<List<OrderSummaryDto>> orders() async =>
+      (await callApi(() => _mobile.api.orders.ordersList())).data;
+}

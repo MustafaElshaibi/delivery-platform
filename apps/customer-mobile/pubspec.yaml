@@ -16,6 +16,7 @@ dependencies:
   material_ui: 1.11.1
   cupertino_ui: 1.1.7
   go_router: 18.1.4
+  geolocator: 14.1.2
   dp_api_client:
     path: ../../packages/api-client-dart
   flutter_riverpod: 3.5.0

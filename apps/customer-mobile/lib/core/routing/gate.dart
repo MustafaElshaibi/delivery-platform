@@ -7,7 +7,14 @@ abstract final class Routes {
   static const resetPassword = '/reset-password';
   static const verifyPhone = '/verify-phone';
   static const home = '/home';
+  static const addresses = '/addresses';
+  static const newAddress = '/addresses/new';
+  static const cart = '/cart';
   static const checkout = '/checkout';
+  static const orders = '/orders';
+
+  static String store(String storeId) => '/stores/$storeId';
+  static String order(String orderId) => '/orders/$orderId';
 
   /// Reachable while signed out.
   static const public = {signIn, register, resetPassword};

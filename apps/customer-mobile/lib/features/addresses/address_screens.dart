@@ -1,0 +1,223 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/errors/failure_message.dart';
+import '../../core/l10n/app_strings.dart';
+import '../../core/location/location_source.dart';
+import '../../core/routing/gate.dart';
+import '../../shared/widgets/async_view.dart';
+import '../../shared/widgets/form_parts.dart';
+import '../shop_providers.dart';
+
+/// Choose where to deliver; browsing and checkout follow the choice.
+class AddressesScreen extends ConsumerWidget {
+  const AddressesScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = AppStrings.of(context);
+    final current = ref.watch(deliveryAddressProvider).value?.id;
+    return Scaffold(
+      appBar: AppBar(title: Text(s.addressesTitle)),
+      floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'add-address',
+        onPressed: () => context.push(Routes.newAddress),
+        icon: const Icon(Icons.add_location_alt_outlined),
+        label: Text(s.addAddress),
+      ),
+      body: AsyncView(
+        value: ref.watch(addressesProvider),
+        onRetry: () => ref.invalidate(addressesProvider),
+        data: (addresses) => addresses.isEmpty
+            ? EmptyPanel(message: s.noAddressBody)
+            : ListView(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 88),
+                children: [
+                  for (final a in addresses)
+                    Card(
+                      child: ListTile(
+                        leading: Icon(
+                          a.id == current
+                              ? Icons.radio_button_checked
+                              : Icons.radio_button_unchecked,
+                        ),
+                        title: Text(
+                          a.isDefault
+                              ? '${a.label} · ${s.defaultAddress}'
+                              : a.label,
+                        ),
+                        subtitle: Text(a.details),
+                        onTap: () {
+                          ref
+                              .read(selectedAddressProvider.notifier)
+                              .select(a.id);
+                          context.pop();
+                        },
+                      ),
+                    ),
+                ],
+              ),
+      ),
+    );
+  }
+}
+
+/// A new delivery address: the device location plus a landmark description (no map, D-020).
+class NewAddressScreen extends ConsumerStatefulWidget {
+  const NewAddressScreen({super.key});
+
+  @override
+  ConsumerState<NewAddressScreen> createState() => _NewAddressScreenState();
+}
+
+class _NewAddressScreenState extends ConsumerState<NewAddressScreen> {
+  final _form = GlobalKey<FormState>();
+  final _label = TextEditingController();
+  final _details = TextEditingController();
+  final _notes = TextEditingController();
+  GeoPoint? _point;
+  bool _locating = false;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _label.dispose();
+    _details.dispose();
+    _notes.dispose();
+    super.dispose();
+  }
+
+  Future<void> _locate() async {
+    final s = AppStrings.of(context);
+    setState(() {
+      _locating = true;
+      _error = null;
+    });
+    try {
+      final point = await ref.read(locationSourceProvider).current();
+      if (mounted) setState(() => _point = point);
+    } on LocationUnavailable catch (e) {
+      if (mounted) {
+        setState(
+          () => _error = switch (e.problem) {
+            LocationProblem.servicesOff => s.locServicesOff,
+            LocationProblem.denied => s.locDenied,
+            LocationProblem.deniedForever => s.locDeniedForever,
+            LocationProblem.unavailable => s.locUnavailable,
+          },
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
+  }
+
+  Future<void> _save() async {
+    final s = AppStrings.of(context);
+    final point = _point;
+    if (!_form.currentState!.validate()) return;
+    if (point == null) {
+      setState(() => _error = s.locationNeeded);
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final created = await ref
+          .read(addressRepositoryProvider)
+          .create(
+            label: _label.text,
+            details: _details.text,
+            courierNotes: _notes.text,
+            location: point,
+          );
+      ref.read(selectedAddressProvider.notifier).select(created.id);
+      ref.invalidate(addressesProvider);
+      if (mounted) context.go(Routes.home);
+    } catch (error) {
+      if (mounted) setState(() => _error = failureMessage(error, s));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    final point = _point;
+    return FormPage(
+      title: s.newAddressTitle,
+      children: [
+        OutlinedButton.icon(
+          key: const Key('locate'),
+          onPressed: _locating || _busy ? null : _locate,
+          icon: _locating
+              ? const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.my_location),
+          label: Text(s.useMyLocation),
+        ),
+        if (kDebugMode)
+          TextButton(
+            key: const Key('dev-location'),
+            onPressed: _busy
+                ? null
+                : () => setState(() => _point = developmentLocation),
+            child: Text(s.useDevLocation),
+          ),
+        if (point != null)
+          ListTile(
+            leading: const Icon(Icons.check_circle_outline),
+            title: Text(s.locationCaptured),
+            subtitle: Text(
+              '${point.lat.toStringAsFixed(5)}, ${point.lng.toStringAsFixed(5)}',
+              textDirection: TextDirection.ltr,
+            ),
+          ),
+        const SizedBox(height: 8),
+        Form(
+          key: _form,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextFormField(
+                key: const Key('label'),
+                controller: _label,
+                maxLength: 40,
+                decoration: InputDecoration(labelText: s.addressLabel),
+                validator: (v) =>
+                    (v == null || v.trim().isEmpty) ? s.required : null,
+              ),
+              TextFormField(
+                key: const Key('details'),
+                controller: _details,
+                maxLength: 500,
+                maxLines: 3,
+                minLines: 2,
+                decoration: InputDecoration(labelText: s.addressDetails),
+                validator: (v) =>
+                    (v == null || v.trim().length < 5) ? s.detailsRule : null,
+              ),
+              TextFormField(
+                key: const Key('notes'),
+                controller: _notes,
+                maxLength: 300,
+                decoration: InputDecoration(labelText: s.courierNotes),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        ErrorText(_error),
+        BusyButton(label: s.saveAddress, busy: _busy, onPressed: _save),
+      ],
+    );
+  }
+}

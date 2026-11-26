@@ -1,64 +1,15 @@
-import 'dart:convert';
-
 import 'package:dio/dio.dart';
-import 'package:dp_customer/app.dart';
-import 'package:dp_customer/core/l10n/app_strings.dart';
-import 'package:dp_customer/core/providers.dart';
 import 'package:dp_customer/features/authentication/presentation/sign_in_screen.dart';
 import 'package:dp_mobile_core/dp_mobile_core.dart';
 import 'package:dp_mobile_core/testing.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'support/harness.dart';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-final ar = AppStrings.forLocale(const Locale('ar'));
-final en = AppStrings.forLocale(const Locale('en'));
-
 const challengeId = '3c1f0d6e-7a2b-4c5d-8e9f-000000000001';
 const resetRequestId = '3c1f0d6e-7a2b-4c5d-8e9f-000000000002';
-
-/// Builds the app on a fake API; real Dio, codecs, session layer, router and screens.
-Future<FakeBackend> launch(
-  WidgetTester tester, {
-  FakeBackend? backend,
-  TokenStore? store,
-  Locale? locale = const Locale('ar'),
-}) async {
-  final fake = backend ?? FakeBackend(refreshDelay: Duration.zero);
-  final api = MobileApi.create(
-    ApiConfig(baseUrl: Uri.parse('http://api.test'), app: ClientApp.customer),
-    store: store ?? MemoryTokenStore(),
-    adapter: fake,
-  );
-  await tester.pumpWidget(
-    ProviderScope(
-      overrides: [mobileApiProvider.overrideWithValue(api)],
-      child: CustomerApp(locale: locale),
-    ),
-  );
-  await tester.runAsync(api.session.restore);
-  await settle(tester);
-  return fake;
-}
-
-/// Lets real asynchronous work (Dio, streams) finish, then draws the frames it caused.
-/// pumpAndSettle cannot be used: progress indicators animate forever.
-Future<void> settle(WidgetTester tester) async {
-  for (var i = 0; i < 8; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 5)),
-    );
-    await tester.pump(const Duration(milliseconds: 150));
-  }
-}
-
-Future<void> tapText(WidgetTester tester, String text) async {
-  await tester.tap(find.text(text));
-  await settle(tester);
-}
-
-Map<String, Object?> body(RequestOptions r) =>
-    jsonDecode(r.data as String) as Map<String, Object?>;
 
 Map<String, Object?> profile({required bool verified}) => {
   ...me,
@@ -114,7 +65,7 @@ void main() {
     );
     expect(body(login), containsPair('identifier', '771234567'));
     expect(body(login), containsPair('clientType', 'CUSTOMER_APP'));
-    expect(find.text(ar.welcome('Ahmed')), findsOneWidget);
+    expect(find.text(ar.noAddressTitle), findsOneWidget); // home
 
     await tapText(tester, ar.signOut);
     expect(find.text(ar.signInTitle), findsOneWidget);
@@ -181,7 +132,7 @@ void main() {
       await tester.enterText(find.byKey(const Key('code')), '١٢٣٤٥٦');
       await tapText(tester, ar.confirm);
 
-      expect(find.text(ar.welcome('Ahmed')), findsOneWidget);
+      expect(find.text(ar.noAddressTitle), findsOneWidget); // home
       final register = backend.requests.firstWhere(
         (r) => r.path == '/api/v1/auth/register',
       );
@@ -299,7 +250,7 @@ void main() {
 
     online = true;
     await tapText(tester, ar.retry);
-    expect(find.text(ar.welcome('Ahmed')), findsOneWidget);
+    expect(find.text(ar.noAddressTitle), findsOneWidget); // home
   });
 
   testWidgets('resets the password by SMS code, then back to sign-in', (

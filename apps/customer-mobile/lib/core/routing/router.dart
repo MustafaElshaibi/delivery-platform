@@ -7,7 +7,12 @@ import '../../features/authentication/presentation/register_screen.dart';
 import '../../features/authentication/presentation/reset_password_screen.dart';
 import '../../features/authentication/presentation/sign_in_screen.dart';
 import '../../features/authentication/presentation/verify_phone_screen.dart';
+import '../../features/addresses/address_screens.dart';
+import '../../features/cart/cart_screen.dart';
+import '../../features/checkout/checkout_screen.dart';
 import '../../features/home/home_screen.dart';
+import '../../features/orders/order_screens.dart';
+import '../../features/stores/store_screen.dart';
 import '../../shared/widgets/splash_screen.dart';
 import '../providers.dart';
 import 'gate.dart';
@@ -43,6 +48,27 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const VerifyPhoneScreen(),
       ),
       GoRoute(path: Routes.home, builder: (_, _) => const HomeScreen()),
+      GoRoute(
+        path: Routes.addresses,
+        builder: (_, _) => const AddressesScreen(),
+      ),
+      GoRoute(
+        path: Routes.newAddress,
+        builder: (_, _) => const NewAddressScreen(),
+      ),
+      GoRoute(
+        path: '/stores/:storeId',
+        builder: (_, state) =>
+            StoreScreen(storeId: state.pathParameters['storeId']!),
+      ),
+      GoRoute(path: Routes.cart, builder: (_, _) => const CartScreen()),
+      GoRoute(path: Routes.checkout, builder: (_, _) => const CheckoutScreen()),
+      GoRoute(path: Routes.orders, builder: (_, _) => const OrdersScreen()),
+      GoRoute(
+        path: '/orders/:orderId',
+        builder: (_, state) =>
+            OrderScreen(orderId: state.pathParameters['orderId']!),
+      ),
     ],
   );
   ref.onDispose(() {

@@ -29,9 +29,11 @@ final profileProvider = FutureProvider<MeDto?>((ref) async {
   return (await callApi(() => api.api.me.meProfile())).data;
 }, retry: (_, _) => null);
 
+/// While the profile reloads (after a confirmation or a refusal) the last known profile stands,
+/// so a reload never sends the user through splash and loses where they were.
 ProfileStatus profileStatusOf(AsyncValue<MeDto?> profile) {
-  if (profile.isLoading) return ProfileStatus.loading;
   if (profile.hasError) return ProfileStatus.failed;
+  if (!profile.hasValue) return ProfileStatus.loading;
   final me = profile.value;
   if (me == null) return ProfileStatus.none;
   return me.phoneVerified ? ProfileStatus.ready : ProfileStatus.unverified;

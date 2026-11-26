@@ -63,6 +63,106 @@ class AppStrings {
   String get verifyBanner => _t(_K.verifyBanner);
   String get verifyNow => _t(_K.verifyNow);
 
+  String get deliverTo => _t(_K.deliverTo);
+  String get changeAddress => _t(_K.changeAddress);
+  String get noAddressTitle => _t(_K.noAddressTitle);
+  String get noAddressBody => _t(_K.noAddressBody);
+  String get addAddress => _t(_K.addAddress);
+  String get notCovered => _t(_K.notCovered);
+  String get noStores => _t(_K.noStores);
+  String get chooseMarket => _t(_K.chooseMarket);
+  String get storeOpen => _t(_K.storeOpen);
+  String get storeBusy => _t(_K.storeBusy);
+  String get storeClosedNow => _t(_K.storeClosedNow);
+  String get storeTemporarilyClosed => _t(_K.storeTemporarilyClosed);
+  String get storeUnavailableShort => _t(_K.storeUnavailableShort);
+  String get restaurant => _t(_K.restaurant);
+  String get grocery => _t(_K.grocery);
+  String get myOrders => _t(_K.myOrders);
+  String get addressesTitle => _t(_K.addressesTitle);
+  String get defaultAddress => _t(_K.defaultAddress);
+  String get newAddressTitle => _t(_K.newAddressTitle);
+  String get addressLabel => _t(_K.addressLabel);
+  String get addressDetails => _t(_K.addressDetails);
+  String get courierNotes => _t(_K.courierNotes);
+  String get useMyLocation => _t(_K.useMyLocation);
+  String get useDevLocation => _t(_K.useDevLocation);
+  String get locationCaptured => _t(_K.locationCaptured);
+  String get locationNeeded => _t(_K.locationNeeded);
+  String get saveAddress => _t(_K.saveAddress);
+  String get detailsRule => _t(_K.detailsRule);
+  String get locServicesOff => _t(_K.locServicesOff);
+  String get locDenied => _t(_K.locDenied);
+  String get locDeniedForever => _t(_K.locDeniedForever);
+  String get locUnavailable => _t(_K.locUnavailable);
+  String get allCategories => _t(_K.allCategories);
+  String get noProducts => _t(_K.noProducts);
+  String get storeNotTakingOrders => _t(_K.storeNotTakingOrders);
+  String get addToCart => _t(_K.addToCart);
+  String get chooseOne => _t(_K.chooseOne);
+  String get unavailable => _t(_K.unavailable);
+  String get quantity => _t(_K.quantity);
+  String get replaceCartTitle => _t(_K.replaceCartTitle);
+  String get replaceCartBody => _t(_K.replaceCartBody);
+  String get replaceCartConfirm => _t(_K.replaceCartConfirm);
+  String get cancel => _t(_K.cancel);
+  String get addedToCart => _t(_K.addedToCart);
+  String get cartTitle => _t(_K.cartTitle);
+  String get cartEmpty => _t(_K.cartEmpty);
+  String get browseStores => _t(_K.browseStores);
+  String get remove => _t(_K.remove);
+  String get itemUnavailable => _t(_K.itemUnavailable);
+  String get clearCart => _t(_K.clearCart);
+  String get goToCheckout => _t(_K.goToCheckout);
+  String get pricesAtCheckout => _t(_K.pricesAtCheckout);
+  String get checkoutTitle => _t(_K.checkoutTitle);
+  String get payCash => _t(_K.payCash);
+  String get subtotal => _t(_K.subtotal);
+  String get discount => _t(_K.discount);
+  String get deliveryFee => _t(_K.deliveryFee);
+  String get serviceFee => _t(_K.serviceFee);
+  String get tax => _t(_K.tax);
+  String get cashRounding => _t(_K.cashRounding);
+  String get total => _t(_K.total);
+  String get placeOrder => _t(_K.placeOrder);
+  String get quoteChanged => _t(_K.quoteChanged);
+  String get missingItemsTitle => _t(_K.missingItemsTitle);
+  String get missingRemove => _t(_K.missingRemove);
+  String get missingAsk => _t(_K.missingAsk);
+  String get missingCancel => _t(_K.missingCancel);
+  String get verifyToOrder => _t(_K.verifyToOrder);
+  String get orderPlacedTitle => _t(_K.orderPlacedTitle);
+  String get orderTitle => _t(_K.orderTitle);
+  String get noOrders => _t(_K.noOrders);
+  String get backHome => _t(_K.backHome);
+  String get stWaitingForStore => _t(_K.stWaitingForStore);
+  String get stBeingPrepared => _t(_K.stBeingPrepared);
+  String get stOnTheWay => _t(_K.stOnTheWay);
+  String get stDelivered => _t(_K.stDelivered);
+  String get stCancelled => _t(_K.stCancelled);
+  String get stRejected => _t(_K.stRejected);
+  String get stNoResponse => _t(_K.stNoResponse);
+  String get stDeliveryFailed => _t(_K.stDeliveryFailed);
+  String get stDeliveryProblem => _t(_K.stDeliveryProblem);
+  String get stActionRequired => _t(_K.stActionRequired);
+  String get stCompletingPayment => _t(_K.stCompletingPayment);
+  String get errCartFull => _t(_K.errCartFull);
+  String get errInvalidSelection => _t(_K.errInvalidSelection);
+  String get errItemUnavailable => _t(_K.errItemUnavailable);
+  String get errInsufficientStock => _t(_K.errInsufficientStock);
+  String get errStoreClosed => _t(_K.errStoreClosed);
+  String get errStoreBusy => _t(_K.errStoreBusy);
+  String get errStoreUnavailable => _t(_K.errStoreUnavailable);
+  String get errOutsideArea => _t(_K.errOutsideArea);
+  String get errPaymentUnavailable => _t(_K.errPaymentUnavailable);
+  String get errMinimumOrder => _t(_K.errMinimumOrder);
+  String get errCashLimit => _t(_K.errCashLimit);
+  String get errMissingPolicy => _t(_K.errMissingPolicy);
+  String get errAddressLimit => _t(_K.errAddressLimit);
+  String get errInvalidLocation => _t(_K.errInvalidLocation);
+  String get errGone => _t(_K.errGone);
+  String get errDeliveryNotReady => _t(_K.errDeliveryNotReady);
+
   /// Message for a stable API error code, or null when the app has none for it.
   String? forCode(String code) => switch (code) {
     'INVALID_CREDENTIALS' => _t(_K.errInvalidCredentials),
@@ -76,7 +176,57 @@ class AppStrings {
     'OTP_RESEND_TOO_SOON' => _t(_K.errResendTooSoon),
     'OTP_LIMIT_REACHED' => _t(_K.errOtpLimit),
     'VERIFICATION_FAILED' => _t(_K.errVerificationFailed),
+    // Cart, quote and order refusals (ordering, pricing).
+    'CART_EMPTY' => _t(_K.cartEmpty),
+    'CART_FULL' => _t(_K.errCartFull),
+    'INVALID_SELECTION' => _t(_K.errInvalidSelection),
+    'ITEM_UNAVAILABLE' => _t(_K.errItemUnavailable),
+    'INSUFFICIENT_STOCK' => _t(_K.errInsufficientStock),
+    'STORE_CLOSED' => _t(_K.errStoreClosed),
+    'STORE_BUSY' => _t(_K.errStoreBusy),
+    'STORE_UNAVAILABLE' => _t(_K.errStoreUnavailable),
+    'OUTSIDE_SERVICE_AREA' => _t(_K.errOutsideArea),
+    'PAYMENT_METHOD_UNAVAILABLE' => _t(_K.errPaymentUnavailable),
+    'MINIMUM_ORDER_NOT_MET' => _t(_K.errMinimumOrder),
+    'CASH_ORDER_LIMIT' => _t(_K.errCashLimit),
+    'PHONE_NOT_VERIFIED' => _t(_K.verifyToOrder),
+    'MISSING_ITEMS_POLICY_REQUIRED' => _t(_K.errMissingPolicy),
+    'QUOTE_CHANGED' => _t(_K.quoteChanged),
+    'ADDRESS_LIMIT_REACHED' => _t(_K.errAddressLimit),
+    'INVALID_LOCATION' => _t(_K.errInvalidLocation),
+    'STORE_NOT_FOUND' ||
+    'PRODUCT_NOT_FOUND' ||
+    'CART_ITEM_NOT_FOUND' => _t(_K.errGone),
+    'PRICING_NOT_CONFIGURED' => _t(_K.errDeliveryNotReady),
     _ => null,
+  };
+
+  String prepTime(int minutes) =>
+      _t(_K.prepTimeTpl).replaceAll('{n}', '$minutes');
+  String minimumOrder(String amount) =>
+      _t(_K.minimumOrderTpl).replaceAll('{amount}', amount);
+  String viewCart(int count) => _t(_K.viewCartTpl).replaceAll('{n}', '$count');
+  String chooseRange(int min, int max) =>
+      _t(_K.chooseRangeTpl)
+          .replaceAll('{min}', '$min')
+          .replaceAll('{max}', '$max');
+  String chooseUpTo(int max) =>
+      _t(_K.chooseUpToTpl).replaceAll('{max}', '$max');
+
+  /// The customer-facing order status the API computes (never derived on the device).
+  String orderStatus(String customerStatus) => switch (customerStatus) {
+    'WAITING_FOR_STORE' => _t(_K.stWaitingForStore),
+    'BEING_PREPARED' => _t(_K.stBeingPrepared),
+    'ON_THE_WAY' => _t(_K.stOnTheWay),
+    'DELIVERED' => _t(_K.stDelivered),
+    'CANCELLED' => _t(_K.stCancelled),
+    'REJECTED_BY_STORE' => _t(_K.stRejected),
+    'STORE_DID_NOT_RESPOND' => _t(_K.stNoResponse),
+    'DELIVERY_FAILED' => _t(_K.stDeliveryFailed),
+    'DELIVERY_PROBLEM' => _t(_K.stDeliveryProblem),
+    'ACTION_REQUIRED' => _t(_K.stActionRequired),
+    'COMPLETING_PAYMENT' => _t(_K.stCompletingPayment),
+    _ => customerStatus,
   };
 
   String get errOffline => _t(_K.errOffline);
@@ -138,6 +288,110 @@ enum _K {
   later,
   verifyBanner,
   verifyNow,
+  deliverTo,
+  changeAddress,
+  noAddressTitle,
+  noAddressBody,
+  addAddress,
+  notCovered,
+  noStores,
+  chooseMarket,
+  storeOpen,
+  storeBusy,
+  storeClosedNow,
+  storeTemporarilyClosed,
+  storeUnavailableShort,
+  restaurant,
+  grocery,
+  prepTimeTpl,
+  minimumOrderTpl,
+  viewCartTpl,
+  myOrders,
+  addressesTitle,
+  defaultAddress,
+  newAddressTitle,
+  addressLabel,
+  addressDetails,
+  courierNotes,
+  useMyLocation,
+  useDevLocation,
+  locationCaptured,
+  locationNeeded,
+  saveAddress,
+  detailsRule,
+  locServicesOff,
+  locDenied,
+  locDeniedForever,
+  locUnavailable,
+  allCategories,
+  noProducts,
+  storeNotTakingOrders,
+  addToCart,
+  chooseOne,
+  chooseRangeTpl,
+  chooseUpToTpl,
+  unavailable,
+  quantity,
+  replaceCartTitle,
+  replaceCartBody,
+  replaceCartConfirm,
+  cancel,
+  addedToCart,
+  cartTitle,
+  cartEmpty,
+  browseStores,
+  remove,
+  itemUnavailable,
+  clearCart,
+  goToCheckout,
+  pricesAtCheckout,
+  checkoutTitle,
+  payCash,
+  subtotal,
+  discount,
+  deliveryFee,
+  serviceFee,
+  tax,
+  cashRounding,
+  total,
+  placeOrder,
+  quoteChanged,
+  missingItemsTitle,
+  missingRemove,
+  missingAsk,
+  missingCancel,
+  verifyToOrder,
+  orderPlacedTitle,
+  orderTitle,
+  noOrders,
+  backHome,
+  stWaitingForStore,
+  stBeingPrepared,
+  stOnTheWay,
+  stDelivered,
+  stCancelled,
+  stRejected,
+  stNoResponse,
+  stDeliveryFailed,
+  stDeliveryProblem,
+  stActionRequired,
+  stCompletingPayment,
+  errCartFull,
+  errInvalidSelection,
+  errItemUnavailable,
+  errInsufficientStock,
+  errStoreClosed,
+  errStoreBusy,
+  errStoreUnavailable,
+  errOutsideArea,
+  errPaymentUnavailable,
+  errMinimumOrder,
+  errCashLimit,
+  errMissingPolicy,
+  errAddressLimit,
+  errInvalidLocation,
+  errGone,
+  errDeliveryNotReady,
   reference,
 }
 
@@ -195,6 +449,111 @@ const _ar = <_K, String>{
   _K.later: 'لاحقًا',
   _K.verifyBanner: 'أكّد رقم جوالك لتتمكن من الطلب.',
   _K.verifyNow: 'تأكيد الرقم',
+  _K.deliverTo: 'التوصيل إلى',
+  _K.changeAddress: 'تغيير',
+  _K.noAddressTitle: 'أين نوصل طلبك؟',
+  _K.noAddressBody: 'أضف عنوان التوصيل لعرض المتاجر القريبة.',
+  _K.addAddress: 'إضافة عنوان',
+  _K.notCovered: 'لا نوصل إلى هذا العنوان حاليًا.',
+  _K.noStores: 'لا توجد متاجر تقدم الخدمة هنا الآن.',
+  _K.chooseMarket: 'أكثر من منطقة خدمة تغطي هذا العنوان. اختر واحدة:',
+  _K.storeOpen: 'مفتوح',
+  _K.storeBusy: 'مشغول الآن',
+  _K.storeClosedNow: 'مغلق الآن',
+  _K.storeTemporarilyClosed: 'مغلق مؤقتًا',
+  _K.storeUnavailableShort: 'غير متاح',
+  _K.restaurant: 'مطعم',
+  _K.grocery: 'بقالة',
+  _K.prepTimeTpl: '{n} دقيقة',
+  _K.minimumOrderTpl: 'الحد الأدنى للطلب {amount}',
+  _K.viewCartTpl: 'السلة ({n})',
+  _K.myOrders: 'طلباتي',
+  _K.addressesTitle: 'عناوين التوصيل',
+  _K.defaultAddress: 'الافتراضي',
+  _K.newAddressTitle: 'عنوان جديد',
+  _K.addressLabel: 'اسم العنوان (مثل: المنزل)',
+  _K.addressDetails: 'وصف المكان وأقرب معلم',
+  _K.courierNotes: 'ملاحظات للمندوب (اختياري)',
+  _K.useMyLocation: 'استخدام موقعي الحالي',
+  _K.useDevLocation: 'موقع تجريبي (عدن - كريتر)',
+  _K.locationCaptured: 'تم تحديد الموقع',
+  _K.locationNeeded: 'حدد الموقع أولًا',
+  _K.saveAddress: 'حفظ العنوان',
+  _K.detailsRule: '5 أحرف على الأقل',
+  _K.locServicesOff: 'خدمة الموقع متوقفة. فعّلها ثم حاول مجددًا.',
+  _K.locDenied: 'لم يُسمح بالوصول إلى الموقع.',
+  _K.locDeniedForever: 'الوصول إلى الموقع مرفوض. فعّله من إعدادات التطبيق.',
+  _K.locUnavailable: 'تعذّر تحديد موقعك. حاول مجددًا.',
+  _K.allCategories: 'الكل',
+  _K.noProducts: 'لا توجد منتجات متاحة.',
+  _K.storeNotTakingOrders: 'المتجر لا يستقبل الطلبات الآن، يمكنك التصفح.',
+  _K.addToCart: 'إضافة إلى السلة',
+  _K.chooseOne: 'اختر واحدًا',
+  _K.chooseRangeTpl: 'اختر من {min} إلى {max}',
+  _K.chooseUpToTpl: 'اختياري، حتى {max}',
+  _K.unavailable: 'غير متوفر',
+  _K.quantity: 'الكمية',
+  _K.replaceCartTitle: 'بدء سلة جديدة؟',
+  _K.replaceCartBody:
+      'سلتك فيها منتجات من متجر آخر. هل تريد حذفها وإضافة هذا المنتج؟',
+  _K.replaceCartConfirm: 'سلة جديدة',
+  _K.cancel: 'إلغاء',
+  _K.addedToCart: 'أُضيف إلى السلة',
+  _K.cartTitle: 'السلة',
+  _K.cartEmpty: 'سلتك فارغة.',
+  _K.browseStores: 'تصفّح المتاجر',
+  _K.remove: 'حذف',
+  _K.itemUnavailable: 'غير متوفر حاليًا، احذفه للمتابعة',
+  _K.clearCart: 'إفراغ السلة',
+  _K.goToCheckout: 'متابعة الطلب',
+  _K.pricesAtCheckout: 'تُحسب الرسوم والإجمالي عند المتابعة.',
+  _K.checkoutTitle: 'مراجعة الطلب',
+  _K.payCash: 'الدفع نقدًا عند الاستلام',
+  _K.subtotal: 'المجموع الفرعي',
+  _K.discount: 'الخصم',
+  _K.deliveryFee: 'رسوم التوصيل',
+  _K.serviceFee: 'رسوم الخدمة',
+  _K.tax: 'الضريبة',
+  _K.cashRounding: 'تقريب النقد',
+  _K.total: 'الإجمالي',
+  _K.placeOrder: 'تأكيد الطلب',
+  _K.quoteChanged: 'تغيّرت الأسعار أو التوفر. راجع الإجمالي الجديد ثم أكّد.',
+  _K.missingItemsTitle: 'إذا نفد منتج',
+  _K.missingRemove: 'احذفه وأكمل الطلب',
+  _K.missingAsk: 'اسألني أولًا',
+  _K.missingCancel: 'ألغِ الطلب',
+  _K.verifyToOrder: 'أكّد رقم جوالك لإتمام الطلب.',
+  _K.orderPlacedTitle: 'تم إرسال طلبك',
+  _K.orderTitle: 'تفاصيل الطلب',
+  _K.noOrders: 'لا توجد طلبات بعد.',
+  _K.backHome: 'العودة للرئيسية',
+  _K.stWaitingForStore: 'بانتظار قبول المتجر',
+  _K.stBeingPrepared: 'قيد التحضير',
+  _K.stOnTheWay: 'في الطريق إليك',
+  _K.stDelivered: 'تم التوصيل',
+  _K.stCancelled: 'ملغي',
+  _K.stRejected: 'اعتذر المتجر عن الطلب',
+  _K.stNoResponse: 'لم يرد المتجر في الوقت المحدد',
+  _K.stDeliveryFailed: 'تعذّر التوصيل',
+  _K.stDeliveryProblem: 'مشكلة في التوصيل',
+  _K.stActionRequired: 'مطلوب إجراء منك',
+  _K.stCompletingPayment: 'جارٍ إتمام الدفع',
+  _K.errCartFull: 'وصلت سلتك إلى الحد الأقصى من المنتجات.',
+  _K.errInvalidSelection: 'اختر الخيارات المطلوبة.',
+  _K.errItemUnavailable: 'أحد المنتجات لم يعد متوفرًا.',
+  _K.errInsufficientStock: 'الكمية المطلوبة غير متوفرة.',
+  _K.errStoreClosed: 'المتجر مغلق الآن.',
+  _K.errStoreBusy: 'المتجر مشغول الآن. حاول بعد قليل.',
+  _K.errStoreUnavailable: 'المتجر لا يستقبل الطلبات الآن.',
+  _K.errOutsideArea: 'هذا العنوان خارج منطقة توصيل المتجر.',
+  _K.errPaymentUnavailable: 'الدفع نقدًا غير متاح لهذا الطلب الآن.',
+  _K.errMinimumOrder: 'لم يصل طلبك إلى الحد الأدنى للمتجر.',
+  _K.errCashLimit: 'لديك طلب نقدي قيد التنفيذ. انتظر حتى يُسلَّم.',
+  _K.errMissingPolicy: 'اختر ما نفعله إذا نفد منتج.',
+  _K.errAddressLimit: 'وصلت إلى الحد الأقصى للعناوين.',
+  _K.errInvalidLocation: 'الموقع غير صالح.',
+  _K.errGone: 'لم يعد هذا متاحًا.',
+  _K.errDeliveryNotReady: 'التوصيل غير متاح هنا بعد.',
   _K.reference: 'المرجع',
 };
 
@@ -253,6 +612,116 @@ const _en = <_K, String>{
   _K.later: 'Later',
   _K.verifyBanner: 'Confirm your number to place orders.',
   _K.verifyNow: 'Confirm number',
+  _K.deliverTo: 'Deliver to',
+  _K.changeAddress: 'Change',
+  _K.noAddressTitle: 'Where should we deliver?',
+  _K.noAddressBody: 'Add a delivery address to see stores near you.',
+  _K.addAddress: 'Add address',
+  _K.notCovered: 'We don\'t deliver to this address yet.',
+  _K.noStores: 'No stores deliver here right now.',
+  _K.chooseMarket:
+      'More than one service area covers this address. Choose one:',
+  _K.storeOpen: 'Open',
+  _K.storeBusy: 'Busy now',
+  _K.storeClosedNow: 'Closed now',
+  _K.storeTemporarilyClosed: 'Temporarily closed',
+  _K.storeUnavailableShort: 'Unavailable',
+  _K.restaurant: 'Restaurant',
+  _K.grocery: 'Grocery',
+  _K.prepTimeTpl: '{n} min',
+  _K.minimumOrderTpl: 'Minimum order {amount}',
+  _K.viewCartTpl: 'Cart ({n})',
+  _K.myOrders: 'My orders',
+  _K.addressesTitle: 'Delivery addresses',
+  _K.defaultAddress: 'Default',
+  _K.newAddressTitle: 'New address',
+  _K.addressLabel: 'Label (for example: Home)',
+  _K.addressDetails: 'Directions and the nearest landmark',
+  _K.courierNotes: 'Notes for the courier (optional)',
+  _K.useMyLocation: 'Use my current location',
+  _K.useDevLocation: 'Development location (Aden, Crater)',
+  _K.locationCaptured: 'Location set',
+  _K.locationNeeded: 'Set the location first',
+  _K.saveAddress: 'Save address',
+  _K.detailsRule: 'At least 5 characters',
+  _K.locServicesOff: 'Location is turned off. Turn it on and try again.',
+  _K.locDenied: 'Location permission was not granted.',
+  _K.locDeniedForever:
+      'Location access is blocked. Allow it in the app settings.',
+  _K.locUnavailable: 'Your location could not be found. Try again.',
+  _K.allCategories: 'All',
+  _K.noProducts: 'No products available.',
+  _K.storeNotTakingOrders:
+      'This store is not taking orders now; you can still browse.',
+  _K.addToCart: 'Add to cart',
+  _K.chooseOne: 'Choose one',
+  _K.chooseRangeTpl: 'Choose {min} to {max}',
+  _K.chooseUpToTpl: 'Optional, up to {max}',
+  _K.unavailable: 'Unavailable',
+  _K.quantity: 'Quantity',
+  _K.replaceCartTitle: 'Start a new cart?',
+  _K.replaceCartBody:
+      'Your cart has items from another store. Remove them and add this item?',
+  _K.replaceCartConfirm: 'New cart',
+  _K.cancel: 'Cancel',
+  _K.addedToCart: 'Added to your cart',
+  _K.cartTitle: 'Your cart',
+  _K.cartEmpty: 'Your cart is empty.',
+  _K.browseStores: 'Browse stores',
+  _K.remove: 'Remove',
+  _K.itemUnavailable: 'Not available now; remove it to continue',
+  _K.clearCart: 'Empty the cart',
+  _K.goToCheckout: 'Checkout',
+  _K.pricesAtCheckout: 'Fees and the total are calculated at checkout.',
+  _K.checkoutTitle: 'Review your order',
+  _K.payCash: 'Cash on delivery',
+  _K.subtotal: 'Subtotal',
+  _K.discount: 'Discount',
+  _K.deliveryFee: 'Delivery fee',
+  _K.serviceFee: 'Service fee',
+  _K.tax: 'Tax',
+  _K.cashRounding: 'Cash rounding',
+  _K.total: 'Total to pay',
+  _K.placeOrder: 'Place order',
+  _K.quoteChanged:
+      'Prices or availability changed. Check the new total, then confirm.',
+  _K.missingItemsTitle: 'If an item is out of stock',
+  _K.missingRemove: 'Remove it and continue',
+  _K.missingAsk: 'Ask me first',
+  _K.missingCancel: 'Cancel the order',
+  _K.verifyToOrder: 'Confirm your number to place the order.',
+  _K.orderPlacedTitle: 'Order placed',
+  _K.orderTitle: 'Order details',
+  _K.noOrders: 'No orders yet.',
+  _K.backHome: 'Back to home',
+  _K.stWaitingForStore: 'Waiting for the store',
+  _K.stBeingPrepared: 'Being prepared',
+  _K.stOnTheWay: 'On the way',
+  _K.stDelivered: 'Delivered',
+  _K.stCancelled: 'Cancelled',
+  _K.stRejected: 'Declined by the store',
+  _K.stNoResponse: 'The store did not respond in time',
+  _K.stDeliveryFailed: 'Delivery failed',
+  _K.stDeliveryProblem: 'Delivery problem',
+  _K.stActionRequired: 'Action needed',
+  _K.stCompletingPayment: 'Completing payment',
+  _K.errCartFull: 'Your cart is full.',
+  _K.errInvalidSelection: 'Choose the required options.',
+  _K.errItemUnavailable: 'An item is no longer available.',
+  _K.errInsufficientStock: 'Not enough in stock.',
+  _K.errStoreClosed: 'The store is closed now.',
+  _K.errStoreBusy: 'The store is busy now. Try again shortly.',
+  _K.errStoreUnavailable: 'The store is not taking orders now.',
+  _K.errOutsideArea: 'This address is outside the store\'s delivery area.',
+  _K.errPaymentUnavailable: 'Cash payment is not available for this order now.',
+  _K.errMinimumOrder: 'Your order is below the store\'s minimum.',
+  _K.errCashLimit:
+      'You already have an active cash order. Wait until it is delivered.',
+  _K.errMissingPolicy: 'Choose what to do if an item is out of stock.',
+  _K.errAddressLimit: 'You have reached the address limit.',
+  _K.errInvalidLocation: 'The location is not valid.',
+  _K.errGone: 'This is no longer available.',
+  _K.errDeliveryNotReady: 'Delivery is not available here yet.',
   _K.reference: 'reference',
 };
 
