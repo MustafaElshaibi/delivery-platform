@@ -97,6 +97,7 @@ class JobController extends AsyncNotifier<JobState> {
   bool _resync = false;
   bool _refreshing = false;
   bool _refreshAgain = false;
+
   /// Poll ticks since the last successful load (counts timer ticks, so tests drive it).
   int _ticksSinceRefresh = 0;
   final _acceptKeys = <String, String>{};
