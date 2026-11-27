@@ -113,5 +113,30 @@ export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
       }
     }
   }
+  allowNullInNullableEnums(document);
   return document;
+}
+
+/**
+ * In OpenAPI 3.0 `nullable: true` does not widen an `enum`: a value must still be one of the
+ * listed values, so `{ enum: ['A','B'], nullable: true }` forbids null. Nest writes nullable
+ * enums that way, and the API does return null for them (for example `flag` on an accepted
+ * courier position), so strict clients refused valid responses. Every nullable enum in the
+ * document gets `null` in its value list.
+ */
+export function allowNullInNullableEnums(node: unknown): void {
+  if (Array.isArray(node)) {
+    for (const item of node) allowNullInNullableEnums(item);
+    return;
+  }
+  if (!node || typeof node !== 'object') return;
+  const schema = node as Record<string, unknown>;
+  if (
+    schema['nullable'] === true &&
+    Array.isArray(schema['enum']) &&
+    !schema['enum'].includes(null)
+  ) {
+    schema['enum'] = [...(schema['enum'] as unknown[]), null];
+  }
+  for (const value of Object.values(schema)) allowNullInNullableEnums(value);
 }

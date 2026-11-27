@@ -18811,7 +18811,8 @@
               "REJECTED",
               "EXPIRED",
               "CANCELLED",
-              "FULFILLMENT_FAILED"
+              "FULFILLMENT_FAILED",
+              null
             ],
             "nullable": true
           },
@@ -19508,7 +19509,8 @@
             "nullable": true,
             "enum": [
               "STALE",
-              "IMPLAUSIBLE_SPEED"
+              "IMPLAUSIBLE_SPEED",
+              null
             ]
           }
         },
@@ -20048,7 +20050,8 @@
             "nullable": true,
             "enum": [
               "OFFERS_EXHAUSTED",
-              "SEARCH_TIMEOUT"
+              "SEARCH_TIMEOUT",
+              null
             ]
           },
           "escalatedAt": {
@@ -20129,7 +20132,8 @@
             "enum": [
               "RETURNED_TO_STORE",
               "DISPOSED",
-              "LOST"
+              "LOST",
+              null
             ]
           },
           "responsibleParty": {
@@ -20140,7 +20144,8 @@
               "COURIER",
               "MERCHANT",
               "PLATFORM",
-              "UNDETERMINED"
+              "UNDETERMINED",
+              null
             ]
           },
           "resolutionNote": {
@@ -20283,7 +20288,8 @@
             "type": "string",
             "enum": [
               "COURIER",
-              "MARKET"
+              "MARKET",
+              null
             ],
             "nullable": true
           },
@@ -20480,7 +20486,8 @@
               "MARKET",
               "CITY",
               "STORE",
-              "COURIER"
+              "COURIER",
+              null
             ],
             "nullable": true,
             "description": "null: default"
