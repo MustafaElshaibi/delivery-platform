@@ -31,7 +31,11 @@ describe('sealed session cookie', () => {
   it('rejects tampering, a different key and garbage', () => {
     const sealed = sealSession(session, key);
     const parts = sealed.split('.');
-    parts[3] = `${parts[3]!.slice(0, -2)}AA`;
+    // Flip one bit of the encrypted body: a real change whatever the random IV and key produced
+    // (overwriting the last characters can leave them unchanged, or touch only padding bits).
+    const body = Buffer.from(parts[3]!, 'base64url');
+    body[0] = body[0]! ^ 0x01;
+    parts[3] = body.toString('base64url');
     expect(unsealSession(parts.join('.'), key)).toBeNull();
     expect(unsealSession(sealed, randomBytes(32).toString('base64'))).toBeNull();
     expect(unsealSession('not-a-cookie', key)).toBeNull();
