@@ -1,0 +1,207 @@
+/**
+ * Realtime routing (T-RT-002, docs/realtime-events.md). Pure: which socket event goes to which
+ * rooms for an outbox event. Payloads are minimal and carry no personal data; clients refetch
+ * details over REST, and use `version` (orders) to ignore stale updates.
+ */
+
+export const rooms = {
+  user: (userId: string) => `user:${userId}`,
+  session: (sessionId: string) => `session:${sessionId}`,
+  store: (storeId: string) => `store:${storeId}`,
+} as const;
+
+/** Server-to-client event names (stable contract). */
+export const RealtimeEvent = {
+  orderCreated: 'order.created',
+  orderStatusChanged: 'order.status_changed',
+  offerCreated: 'delivery.offer_created',
+  deliveryAssigned: 'delivery.assigned',
+  deliveryStatusChanged: 'delivery.status_changed',
+} as const;
+
+/** The outbox event, as the worker receives it. */
+export interface SourceEvent {
+  eventType: string;
+  aggregateVersion: string | null;
+  payload: Record<string, unknown>;
+  occurredAt: string;
+}
+
+/** Who an order concerns, looked up when the event does not name them. */
+export interface OrderParties {
+  customerId: string;
+  storeId: string;
+}
+
+export type RealtimeAction =
+  | { kind: 'emit'; rooms: string[]; event: string; payload: Record<string, unknown> }
+  | { kind: 'disconnect'; rooms: string[] };
+
+/** Order statuses whose changes the outbox reports as `order.<status>`. */
+export const ORDER_STATUS_EVENTS = [
+  'accepted',
+  'rejected',
+  'cancelled',
+  'expired',
+  'preparing',
+  'ready',
+  'completed',
+  'fulfillment_failed',
+] as const;
+
+/** Delivery transitions the outbox reports as `delivery.<status>` with `from`/`to`. */
+export const DELIVERY_STATUS_EVENTS = [
+  'at_store',
+  'picked_up',
+  'en_route',
+  'delivered',
+  'failed',
+  'searching',
+] as const;
+
+/** Every outbox event type the realtime fan-out listens to. */
+export const REALTIME_SOURCE_EVENTS = [
+  'order.placed',
+  ...ORDER_STATUS_EVENTS.map((s) => `order.${s}`),
+  'delivery.offered',
+  'delivery.assigned',
+  ...DELIVERY_STATUS_EVENTS.map((s) => `delivery.${s}`),
+  'identity.sessions_revoked',
+  'identity.user_suspended',
+] as const;
+
+/** The order an event concerns, when its routing needs the order's customer. */
+export function orderIdOf(e: SourceEvent): string | null {
+  if (e.eventType.startsWith('order.') || e.eventType.startsWith('delivery.')) {
+    const id = e.payload['orderId'];
+    return typeof id === 'string' && e.eventType !== 'delivery.offered' ? id : null;
+  }
+  return null;
+}
+
+function text(e: SourceEvent, key: string): string | null {
+  const v = e.payload[key];
+  return typeof v === 'string' ? v : null;
+}
+
+/**
+ * What to do for one outbox event. [parties] is the order's customer and store when the event
+ * concerns an order (null when unknown: the event then reaches whoever it names directly).
+ */
+export function route(e: SourceEvent, parties: OrderParties | null): RealtimeAction[] {
+  const at = e.occurredAt;
+  /** The order's store room and customer room, as far as they are known. */
+  const orderParties = (named: string | null): string[] => {
+    const storeId = named ?? parties?.storeId ?? null;
+    return [
+      ...(storeId ? [rooms.store(storeId)] : []),
+      ...(parties ? [rooms.user(parties.customerId)] : []),
+    ];
+  };
+
+  if (e.eventType === 'order.placed') {
+    const orderId = text(e, 'orderId');
+    const storeId = text(e, 'storeId') ?? parties?.storeId ?? null;
+    if (!orderId || !storeId) return [];
+    return [
+      {
+        kind: 'emit',
+        rooms: [rooms.store(storeId)],
+        event: RealtimeEvent.orderCreated,
+        payload: { orderId, storeId, occurredAt: at },
+      },
+      ...(parties
+        ? [
+            {
+              kind: 'emit' as const,
+              rooms: [rooms.user(parties.customerId)],
+              event: RealtimeEvent.orderStatusChanged,
+              payload: { orderId, status: 'PLACED', version: e.aggregateVersion, occurredAt: at },
+            },
+          ]
+        : []),
+    ];
+  }
+
+  if (e.eventType.startsWith('order.')) {
+    const orderId = text(e, 'orderId');
+    const status = text(e, 'to');
+    const target = orderParties(text(e, 'storeId'));
+    if (!orderId || !status || !target.length) return [];
+    return [
+      {
+        kind: 'emit',
+        rooms: target,
+        event: RealtimeEvent.orderStatusChanged,
+        payload: {
+          orderId,
+          status,
+          version: e.aggregateVersion,
+          reasonCode: text(e, 'reasonCode'),
+          occurredAt: at,
+        },
+      },
+    ];
+  }
+
+  if (e.eventType === 'delivery.offered') {
+    const courierId = text(e, 'courierId');
+    const offerId = text(e, 'offerId');
+    const deliveryId = text(e, 'deliveryId');
+    if (!courierId || !offerId || !deliveryId) return [];
+    return [
+      {
+        kind: 'emit',
+        rooms: [rooms.user(courierId)],
+        event: RealtimeEvent.offerCreated,
+        payload: { offerId, deliveryId, expiresAt: text(e, 'expiresAt'), occurredAt: at },
+      },
+    ];
+  }
+
+  if (e.eventType.startsWith('delivery.')) {
+    const deliveryId = text(e, 'deliveryId');
+    const orderId = text(e, 'orderId');
+    const courierId = text(e, 'courierId');
+    const status = e.eventType === 'delivery.assigned' ? 'ASSIGNED' : text(e, 'to');
+    if (!deliveryId || !status) return [];
+    const actions: RealtimeAction[] = [];
+    if (e.eventType === 'delivery.assigned' && courierId) {
+      actions.push({
+        kind: 'emit',
+        rooms: [rooms.user(courierId)],
+        event: RealtimeEvent.deliveryAssigned,
+        payload: { deliveryId, occurredAt: at },
+      });
+    }
+    const target = [
+      ...orderParties(null),
+      // The courier's other devices follow their own delivery's progress.
+      ...(courierId && e.eventType !== 'delivery.assigned' ? [rooms.user(courierId)] : []),
+    ];
+    if (target.length) {
+      actions.push({
+        kind: 'emit',
+        rooms: target,
+        event: RealtimeEvent.deliveryStatusChanged,
+        payload: { deliveryId, orderId, status, occurredAt: at },
+      });
+    }
+    return actions;
+  }
+
+  if (e.eventType === 'identity.sessions_revoked') {
+    const ids = e.payload['sessionIds'];
+    const sessions = Array.isArray(ids)
+      ? ids.filter((s): s is string => typeof s === 'string')
+      : [];
+    return sessions.length ? [{ kind: 'disconnect', rooms: sessions.map(rooms.session) }] : [];
+  }
+
+  if (e.eventType === 'identity.user_suspended') {
+    const userId = text(e, 'userId');
+    return userId ? [{ kind: 'disconnect', rooms: [rooms.user(userId)] }] : [];
+  }
+
+  return [];
+}

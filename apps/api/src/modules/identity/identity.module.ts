@@ -12,6 +12,7 @@ import { AccessTokenService } from './infrastructure/access-token.service.js';
 import { PasswordHasher } from './infrastructure/password-hasher.js';
 import { AdminUsersController } from './presentation/admin-users.controller.js';
 import { AuthController } from './presentation/auth.controller.js';
+import { PrincipalResolver } from './application/principal-resolver.js';
 import { AuthGuard, PermissionsGuard } from './presentation/auth.guards.js';
 import { MeController } from './presentation/me.controller.js';
 
@@ -27,6 +28,7 @@ const CORE_PROVIDERS: Provider[] = [
   MerchantAccountCommands,
   AccountQueries,
   CourierAccountCommands,
+  PrincipalResolver,
 ];
 
 /**
@@ -45,6 +47,7 @@ const CORE_PROVIDERS: Provider[] = [
     MerchantAccountCommands,
     AccountQueries,
     CourierAccountCommands,
+    PrincipalResolver,
   ],
 })
 export class IdentityModule {}

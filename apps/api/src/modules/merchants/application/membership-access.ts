@@ -71,6 +71,22 @@ export class MembershipAccess {
   }
 
   /** Every active membership of a user (for the portal's merchant/branch picker). */
+  /**
+   * Every store the account works at through an active membership: the listed branches, or all
+   * of the merchant's stores for an all-branches member. Used to join realtime store rooms.
+   */
+  async storeIdsFor(userId: string): Promise<string[]> {
+    const members = await this.listFor(userId);
+    const everyBranch = members.filter((m) => m.allBranches).map((m) => m.merchantId);
+    const all = everyBranch.length
+      ? await this.prisma.store.findMany({
+          where: { merchantId: { in: everyBranch } },
+          select: { id: true },
+        })
+      : [];
+    return [...new Set([...members.flatMap((m) => m.storeIds), ...all.map((s) => s.id)])];
+  }
+
   async listFor(userId: string): Promise<MemberContext[]> {
     const rows = await this.prisma.merchantMember.findMany({
       where: { userId, status: 'ACTIVE', merchant: { status: { not: 'REJECTED' } } },

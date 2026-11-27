@@ -423,11 +423,15 @@ export class DispatchService {
         reasonCode: offerId ? null : 'MANUAL_ASSIGNMENT',
       },
     });
+    const { orderId } = await tx.delivery.findUniqueOrThrow({
+      where: { id: deliveryId },
+      select: { orderId: true },
+    });
     await this.outbox.append(tx, {
       eventType: 'delivery.assigned',
       aggregateType: 'delivery',
       aggregateId: deliveryId,
-      payload: { deliveryId, courierId, assignmentId: assignment.id, manual: !offerId },
+      payload: { deliveryId, orderId, courierId, assignmentId: assignment.id, manual: !offerId },
     });
     return { deliveryId };
   }

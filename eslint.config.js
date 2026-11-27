@@ -18,6 +18,9 @@ export default tseslint.config(
       'apps/merchant-web/src/routeTree.gen.ts',
       'apps/*/test-results/**',
       'apps/*/playwright-report/**',
+      // Flutter build output (flutter test copies plugins' web assets here); the Dart apps have no
+      // JavaScript of their own.
+      'apps/*-mobile/build/**',
     ],
   },
   js.configs.recommended,

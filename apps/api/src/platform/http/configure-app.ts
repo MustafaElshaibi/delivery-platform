@@ -5,6 +5,7 @@ import { SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import type { AppEnv } from '../../config/env.js';
 import { buildOpenApiDocument } from './openapi.js';
+import { RedisIoAdapter } from '../realtime/redis-io.adapter.js';
 import { requestIdMiddleware } from './request-id.js';
 import { createValidationPipe } from './validation.js';
 
@@ -48,6 +49,8 @@ export function configureApp(app: INestApplication, env: AppEnv): void {
   });
 
   app.setGlobalPrefix(API_PREFIX);
+  // Realtime (T-RT-001): Socket.IO under the API prefix, events from the worker via Redis.
+  app.useWebSocketAdapter(new RedisIoAdapter(app, env.REDIS_URL, env.CORS_ORIGINS));
   app.useGlobalPipes(createValidationPipe());
   app.enableShutdownHooks();
 

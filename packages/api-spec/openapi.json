@@ -14694,6 +14694,67 @@
           "admin"
         ]
       }
+    },
+    "/api/v1/realtime/tickets": {
+      "post": {
+        "operationId": "RealtimeTicket_issue",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/RealtimeTicketDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "A one-time ticket (30 s) to open a realtime connection",
+        "tags": [
+          "realtime"
+        ]
+      }
     }
   },
   "info": {
@@ -20646,6 +20707,30 @@
           "value",
           "reason",
           "expectedRevision"
+        ]
+      },
+      "RealtimeTicketDto": {
+        "type": "object",
+        "properties": {
+          "ticket": {
+            "type": "string",
+            "description": "Pass as `auth.ticket` when connecting; single use"
+          },
+          "expiresIn": {
+            "type": "number",
+            "example": 30,
+            "description": "Seconds until it expires"
+          },
+          "path": {
+            "type": "string",
+            "example": "/api/v1/socket",
+            "description": "Socket.IO path on the API origin"
+          }
+        },
+        "required": [
+          "ticket",
+          "expiresIn",
+          "path"
         ]
       }
     }
