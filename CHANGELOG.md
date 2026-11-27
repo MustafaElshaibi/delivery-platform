@@ -4,6 +4,15 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-11-27, session 21): courier sign-in and availability (T-MOBILE-005)
+
+- **Courier app:** sign-in, password reset, sign-out, and a work screen with status and vehicle. Going online takes a location fix first; while online the app shares the position every 15 s in the foreground.
+- **`demo:courier`** (development only): makes an existing phone-verified account an approved courier in Aden.
+
+### Fixed (2026-11-27, session 21)
+
+- **OpenAPI:** nullable enums now list `null` among their values. Without it, strict clients refused valid responses, for example the Dart client on `flag: null` for every accepted courier position.
+
 ### Added (2026-11-27, session 20): customer browse, cart and cash checkout (T-MOBILE-003)
 
 - **Customer app:**

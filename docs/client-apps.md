@@ -165,6 +165,18 @@ Courier offline rule (plan §21.2 #10): before any state-changing action after a
 9. **Gradle memory** is capped at 3 GB (the template's 8 GB got the daemon killed on 8 GB machines). **Kotlin incremental compilation is off**, because it fails with "Could not close incremental caches" when the plugins in the pub cache (C:) and the project are on different drives.
 10. **Something to order:** `pnpm db:seed` (the Aden market), then `pnpm --filter @dp/api build` and `pnpm --filter @dp/api demo:store` (a demo restaurant with three fixture dishes, open all day; development only, idempotent). In the app, add an address with **Development location (Aden, Crater)** (debug builds only).
 
+11. **A courier to sign in with:** register in the customer app and confirm the phone, then `pnpm --filter @dp/api demo:courier -- --phone <that number>`. It applies the account as a courier in Aden (motorcycle) and approves it as the first super administrator, through `CourierService`; it creates no accounts and never touches passwords (development only, idempotent).
+
+**Courier app (session 21, T-MOBILE-005):**
+
+- **Screens:** sign-in (COURIER_APP), password reset and a work screen with name, status, vehicle and the online/offline switch. Accounts that are not approved couriers are told why.
+- **Going online** takes a location fix first (permission, GPS), then sets AVAILABLE and sends that fix at once. Without a location the courier stays offline: online but invisible to dispatch would be worse.
+- **While online and in the foreground** a position goes every 15 s; dispatch ignores positions older than 2 minutes (D-008). Sharing stops when the courier goes offline, signs out or leaves the app. On return the profile is fetched again (Operations may have changed it) and sharing restarts if still online.
+- **`COURIER_NOT_ON_DUTY`** on a send means the server no longer sees the courier online: the profile is reloaded and sharing stops.
+- **Signing out** goes offline first (best effort), then ends the session.
+- **Background sharing** (screen off, other app in front) is T-MOBILE-007.
+- **Verified on an Android 14 phone:** sign-in, online, 5 positions in about a minute, offline, sign-out.
+
 **Customer browse, cart and checkout (session 20, T-MOBILE-003):**
 
 - **Delivery address:** the device location (`geolocator`, when-in-use permission) plus a label and a landmark description. There is no map: D-020 has no tile provider yet and forbids public OSM tiles. Browsing and the quote use the same address, so a store shown can deliver there.
