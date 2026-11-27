@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../features/authentication/presentation/reset_password_screen.dart';
 import '../../features/authentication/presentation/sign_in_screen.dart';
+import '../../features/earnings/earnings_screen.dart';
 import '../../features/work/duty_controller.dart';
 import '../../features/work/work_screen.dart';
 import '../../shared/widgets/splash_screen.dart';
@@ -34,6 +35,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const ResetPasswordScreen(),
       ),
       GoRoute(path: Routes.work, builder: (_, _) => const WorkScreen()),
+      GoRoute(path: Routes.earnings, builder: (_, _) => const EarningsScreen()),
     ],
   );
   ref.onDispose(() {

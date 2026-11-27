@@ -80,6 +80,13 @@ class CourierApi {
   bool offerGone = false;
   int offerSecondsLeft = 40;
 
+  /// Courier pay on the offer and the delivery (D-011); null for deliveries from before payout rules.
+  String? payoutMinor = '60000';
+
+  /// Delivered deliveries the earnings route returns, and the `since` of each request.
+  final earned = <Map<String, Object?>>[];
+  final earningsSince = <String>[];
+
   /// The active delivery's status, or null when there is none.
   String? deliveryStatus;
   String orderStatus = 'PREPARING';
@@ -107,6 +114,7 @@ class CourierApi {
     'cashToCollectMinor': '170000',
     'currency': 'YER',
     'currencyExponent': 2,
+    'payoutMinor': payoutMinor,
     'expiresAt': '2026-11-27T10:00:45.000Z',
     'secondsLeft': offerSecondsLeft,
   };
@@ -132,6 +140,7 @@ class CourierApi {
     'cashToCollectMinor': '170000',
     'currency': 'YER',
     'currencyExponent': 2,
+    'payoutMinor': payoutMinor,
   };
 
   static const _moves = {
@@ -163,6 +172,24 @@ class CourierApi {
     o['/api/v1/courier/deliveries/current'] = (_) {
       jobLog.add('GET delivery');
       return reply(200, ok(deliveryStatus == null ? null : delivery()));
+    };
+    o['/api/v1/courier/earnings'] = (r) {
+      earningsSince.add(r.queryParameters['since'] as String);
+      var total = 0;
+      for (final e in earned) {
+        total += int.parse((e['payoutMinor'] as String?) ?? '0');
+      }
+      return reply(
+        200,
+        ok({
+          'since': r.queryParameters['since'],
+          'currency': 'YER',
+          'currencyExponent': 2,
+          'totalMinor': '$total',
+          'count': earned.length,
+          'deliveries': earned,
+        }),
+      );
     };
     for (final action in [..._moves.keys, 'failed', 'release']) {
       o['/api/v1/courier/deliveries/$deliveryId/$action'] = (r) =>

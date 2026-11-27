@@ -128,6 +128,11 @@ class DeliveryCard extends ConsumerWidget {
               key: const Key('delivery-cash'),
               style: theme.textTheme.titleMedium,
             ),
+            if (d.payoutMinor != null)
+              Text(
+                '${s.yourPay}: ${formatMoney(d.payoutMinor!, exponent: d.currencyExponent, currency: d.currency)}',
+                key: const Key('delivery-pay'),
+              ),
             const SizedBox(height: 16),
             if (waitingForStore)
               Padding(

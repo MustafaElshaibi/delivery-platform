@@ -22,6 +22,8 @@ test.describe.configure({ mode: 'serial' });
 let adminTotp: OTPAuth.TOTP | undefined;
 // The Operations account created by the second test, reused by the geography journey.
 let opsAccount: { email: string; password: string; totp: OTPAuth.TOTP } | undefined;
+// The delivery market seeded by the courier journey, reused by the courier pay journey.
+let deliveryMarket: { label: string; code: string } | undefined;
 
 /**
  * One continuous staff journey through the real stack (browser → BFF → API → PostgreSQL).
@@ -507,6 +509,10 @@ test('Operations approves couriers, assigns stuck deliveries and resolves failed
     await adminApiToken(ADMIN_EMAIL, ADMIN_PASSWORD, await nextTotpCode(ADMIN_EMAIL, adminTotp!)),
   );
   const branch = await seedDeliveryBranch();
+  deliveryMarket = {
+    label: branch.marketLabel,
+    code: /\((dl-\d+), YER\)/.exec(branch.marketLabel)![1]!,
+  };
   const applicant = await courierApplicant(branch.cityId);
   const row = page.getByTestId(`courier-${applicant.userId}`);
 
@@ -556,6 +562,17 @@ test('Operations approves couriers, assigns stuck deliveries and resolves failed
     await expect(cash.getByTestId('policy-effective')).toContainText('1,000,000.00 YER');
     await expect(cash).toContainText('Read only (Finance can change it).');
     await expect(cash.getByRole('button', { name: /Override here|Change/ })).toHaveCount(0);
+
+    // Courier pay (T-DELIVERY-010): Operations sees it, Finance changes it.
+    await page.getByRole('link', { name: 'Courier pay' }).click();
+    await expect(page.getByRole('heading', { name: 'Courier pay', level: 1 })).toBeVisible();
+    await page.getByLabel('Market', { exact: true }).selectOption({ label: branch.marketLabel });
+    const rules = page.getByTestId('pay-rules');
+    await expect(rules).toContainText('Whole market: Aden (delivery e2e)');
+    await expect(rules).toContainText('600.00 YER');
+    await expect(rules.locator('[data-status="CURRENT"]')).toHaveCount(1);
+    await expect(page.getByTestId('pay-read-only')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'End now' })).toHaveCount(0);
     await page.getByRole('link', { name: 'Couriers' }).click();
   });
 
@@ -709,4 +726,46 @@ test('the console is Arabic and right to left by default; English is one click a
   });
 
   await page.close();
+});
+
+test('Finance sets courier pay for a delivery zone, then ends it', async ({ page }) => {
+  expect(adminTotp, 'runs after the first test enrolled MFA').toBeDefined();
+  expect(deliveryMarket, 'runs after the courier journey seeded a market').toBeDefined();
+  const market = deliveryMarket!;
+
+  await test.step('the super administrator opens Courier pay for the delivery market', async () => {
+    await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
+    await expect(page).toHaveURL(/\/mfa\/verify$/);
+    await page.getByLabel('6-digit code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+    await page.getByRole('button', { name: 'Verify' }).click();
+    await page.getByRole('link', { name: 'Courier pay' }).click();
+    await expect(page.getByRole('heading', { name: 'Courier pay', level: 1 })).toBeVisible();
+    await page.getByLabel('Market', { exact: true }).selectOption({ label: market.label });
+    await expect(page.getByTestId('pay-rules')).toContainText('development value');
+  });
+
+  await test.step('an amount is required; a zone gets base pay plus pay per km', async () => {
+    await page.getByLabel('Applies to').selectOption({ label: `Crater ${market.code} · Aden` });
+    await page.getByLabel('Method').selectOption('BASE_PLUS_DISTANCE');
+    await page.getByRole('button', { name: 'Save as new version' }).click();
+    await expect(page.getByRole('alert')).toHaveText('Enter a valid amount (zero or more).');
+    await page.getByLabel('Base pay (YER)').fill('400');
+    await page.getByLabel('Per km (YER)').fill('100');
+    await page.getByLabel('Note (optional)').fill('Crater pilot');
+    await page.getByRole('button', { name: 'Save as new version' }).click();
+    await expect(page.getByTestId('pay-added')).toHaveText(
+      'Saved as version 1. It applies to offers made from now on.',
+    );
+    const zone = page.getByRole('row', { name: new RegExp(`Zone: Crater ${market.code}`) });
+    await expect(zone).toContainText('400.00 YER + 100.00 YER per km');
+    await expect(zone.locator('[data-status]')).toHaveAttribute('data-status', 'CURRENT');
+  });
+
+  await test.step('ending the zone rule leaves the market rule in force', async () => {
+    const zone = page.getByRole('row', { name: new RegExp(`Zone: Crater ${market.code}`) });
+    await zone.getByRole('button', { name: 'End now' }).click();
+    await expect(zone.locator('[data-status]')).toHaveAttribute('data-status', 'ENDED');
+    const whole = page.getByRole('row', { name: /Whole market/ });
+    await expect(whole.locator('[data-status]')).toHaveAttribute('data-status', 'CURRENT');
+  });
 });

@@ -7,8 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/l10n/app_strings.dart';
 import 'job_controller.dart';
 
-/// The pending offer: store, straight-line distances, cash to collect and a countdown by the
-/// server's clock. No customer details before acceptance (D-023).
+/// The pending offer: store, straight-line distances, the courier's pay (D-011), cash to collect
+/// and a countdown by the server's clock. No customer details before acceptance (D-023).
 class OfferCard extends ConsumerStatefulWidget {
   const OfferCard({super.key, required this.state});
 
@@ -88,6 +88,14 @@ class _OfferCardState extends ConsumerState<OfferCard> {
               '${s.trip}: ${s.km(_km(offer.tripDistanceM))}',
             ),
             Text(s.straightLine, style: theme.textTheme.bodySmall),
+            if (offer.payoutMinor != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                '${s.yourPay}: ${formatMoney(offer.payoutMinor!, exponent: offer.currencyExponent, currency: offer.currency)}',
+                key: const Key('offer-pay'),
+                style: theme.textTheme.titleLarge,
+              ),
+            ],
             const SizedBox(height: 8),
             Text(
               '${s.cashToCollect}: ${formatMoney(offer.cashToCollectMinor, exponent: offer.currencyExponent, currency: offer.currency)}',

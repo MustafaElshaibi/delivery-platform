@@ -58,6 +58,11 @@ function AuthedLayout() {
             </Link>
           )}
           {hasPermission(profile, 'policies.read') && (
+            <Link to="/courier-pay" activeProps={active}>
+              {t.nav.courierPay}
+            </Link>
+          )}
+          {hasPermission(profile, 'policies.read') && (
             <Link to="/policies" activeProps={active}>
               {t.nav.policies}
             </Link>

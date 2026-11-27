@@ -1,11 +1,13 @@
 import 'package:dp_api_client/dp_api_client.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/errors/failure_message.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/location/location_source.dart';
+import '../../core/routing/gate.dart';
 import '../../shared/widgets/async_view.dart';
 import '../jobs/job_controller.dart';
 import '../jobs/job_section.dart';
@@ -53,6 +55,12 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
       appBar: AppBar(
         title: Text(s.appTitle),
         actions: [
+          IconButton(
+            key: const Key('open-earnings'),
+            tooltip: s.job.openEarnings,
+            icon: const Icon(Icons.payments_outlined),
+            onPressed: () => context.push(Routes.earnings),
+          ),
           TextButton(
             onPressed: duty.value?.busy ?? false ? null : controller.signOut,
             child: Text(s.signOut),

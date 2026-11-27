@@ -14,6 +14,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthedIndexRouteImport } from './routes/_authed/index'
 import { Route as AuthedCourierCashRouteImport } from './routes/_authed/courier-cash'
+import { Route as AuthedCourierPayRouteImport } from './routes/_authed/courier-pay'
 import { Route as AuthedCouriersRouteImport } from './routes/_authed/couriers'
 import { Route as AuthedDeliveriesRouteImport } from './routes/_authed/deliveries'
 import { Route as AuthedPoliciesRouteImport } from './routes/_authed/policies'
@@ -48,6 +49,11 @@ const AuthedIndexRoute = AuthedIndexRouteImport.update({
 const AuthedCourierCashRoute = AuthedCourierCashRouteImport.update({
   id: '/courier-cash',
   path: '/courier-cash',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedCourierPayRoute = AuthedCourierPayRouteImport.update({
+  id: '/courier-pay',
+  path: '/courier-pay',
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedCouriersRoute = AuthedCouriersRouteImport.update({
@@ -112,6 +118,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/courier-cash': typeof AuthedCourierCashRoute
+  '/courier-pay': typeof AuthedCourierPayRoute
   '/couriers': typeof AuthedCouriersRoute
   '/deliveries': typeof AuthedDeliveriesRoute
   '/policies': typeof AuthedPoliciesRoute
@@ -128,6 +135,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/courier-cash': typeof AuthedCourierCashRoute
+  '/courier-pay': typeof AuthedCourierPayRoute
   '/couriers': typeof AuthedCouriersRoute
   '/deliveries': typeof AuthedDeliveriesRoute
   '/policies': typeof AuthedPoliciesRoute
@@ -147,6 +155,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/_authed/courier-cash': typeof AuthedCourierCashRoute
+  '/_authed/courier-pay': typeof AuthedCourierPayRoute
   '/_authed/couriers': typeof AuthedCouriersRoute
   '/_authed/deliveries': typeof AuthedDeliveriesRoute
   '/_authed/policies': typeof AuthedPoliciesRoute
@@ -167,6 +176,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/reset-password'
     | '/courier-cash'
+    | '/courier-pay'
     | '/couriers'
     | '/deliveries'
     | '/policies'
@@ -183,6 +193,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/reset-password'
     | '/courier-cash'
+    | '/courier-pay'
     | '/couriers'
     | '/deliveries'
     | '/policies'
@@ -201,6 +212,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/reset-password'
     | '/_authed/courier-cash'
+    | '/_authed/courier-pay'
     | '/_authed/couriers'
     | '/_authed/deliveries'
     | '/_authed/policies'
@@ -258,6 +270,13 @@ declare module '@tanstack/react-router' {
       path: '/courier-cash'
       fullPath: '/courier-cash'
       preLoaderRoute: typeof AuthedCourierCashRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/courier-pay': {
+      id: '/_authed/courier-pay'
+      path: '/courier-pay'
+      fullPath: '/courier-pay'
+      preLoaderRoute: typeof AuthedCourierPayRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/couriers': {
@@ -342,6 +361,7 @@ declare module '@tanstack/react-router' {
 
 interface AuthedRouteChildren {
   AuthedCourierCashRoute: typeof AuthedCourierCashRoute
+  AuthedCourierPayRoute: typeof AuthedCourierPayRoute
   AuthedCouriersRoute: typeof AuthedCouriersRoute
   AuthedDeliveriesRoute: typeof AuthedDeliveriesRoute
   AuthedPoliciesRoute: typeof AuthedPoliciesRoute
@@ -356,6 +376,7 @@ interface AuthedRouteChildren {
 
 const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedCourierCashRoute: AuthedCourierCashRoute,
+  AuthedCourierPayRoute: AuthedCourierPayRoute,
   AuthedCouriersRoute: AuthedCouriersRoute,
   AuthedDeliveriesRoute: AuthedDeliveriesRoute,
   AuthedPoliciesRoute: AuthedPoliciesRoute,

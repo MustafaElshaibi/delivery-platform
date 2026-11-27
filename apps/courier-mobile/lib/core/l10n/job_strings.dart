@@ -85,6 +85,28 @@ class JobStrings {
           .replaceAll('{cash}', cash);
   String get devLocationOn => _t(_J.devLocationOn);
 
+  // Pay (T-DELIVERY-010, D-011).
+  String get yourPay => _t(_J.yourPay);
+  String get earningsTitle => _t(_J.earningsTitle);
+  String get openEarnings => _t(_J.earningsTitle);
+  String get today => _t(_J.today);
+  String get last7Days => _t(_J.last7Days);
+  String get earningsTotal => _t(_J.earningsTotal);
+  String get earningsNone => _t(_J.earningsNone);
+  String get earningsNote => _t(_J.earningsNote);
+  String get payNotSet => _t(_J.payNotSet);
+
+  /// "n deliveries" with Arabic number agreement (1, 2, 3–10, 11+; 0 as none).
+  String deliveries(int n) {
+    if (_v == _en) return n == 1 ? '1 delivery' : '$n deliveries';
+    if (n == 0) return 'لا توصيلات';
+    if (n == 1) return 'توصيلة واحدة';
+    if (n == 2) return 'توصيلتان';
+    final mod = n % 100;
+    if (mod >= 3 && mod <= 10) return '$n توصيلات';
+    return '$n توصيلة';
+  }
+
   String cause(String code) => switch (code) {
     'CUSTOMER_UNREACHABLE' => _t(_J.causeUnreachable),
     'INCORRECT_ADDRESS' => _t(_J.causeAddress),
@@ -190,9 +212,25 @@ enum _J {
   errContactAttempts,
   errWaitRequired,
   errNotEligible,
+  yourPay,
+  earningsTitle,
+  today,
+  last7Days,
+  earningsTotal,
+  earningsNone,
+  earningsNote,
+  payNotSet,
 }
 
 const _ar = <_J, String>{
+  _J.yourPay: 'أجرك',
+  _J.earningsTitle: 'أرباحي',
+  _J.today: 'اليوم',
+  _J.last7Days: 'آخر 7 أيام',
+  _J.earningsTotal: 'المجموع',
+  _J.earningsNone: 'لا توجد توصيلات مكتملة في هذه الفترة.',
+  _J.earningsNote: 'يُحتسب الأجر للطلبات التي سُلّمت للعميل فقط.',
+  _J.payNotSet: 'غير محدد',
   _J.waitingForOffers: 'بانتظار طلبات التوصيل القريبة منك…',
   _J.newOffer: 'طلب توصيل جديد',
   _J.accept: 'قبول',
@@ -274,6 +312,14 @@ const _ar = <_J, String>{
 };
 
 const _en = <_J, String>{
+  _J.yourPay: 'Your pay',
+  _J.earningsTitle: 'My earnings',
+  _J.today: 'Today',
+  _J.last7Days: 'Last 7 days',
+  _J.earningsTotal: 'Total',
+  _J.earningsNone: 'No completed deliveries in this period.',
+  _J.earningsNote: 'Pay counts only for orders handed to the customer.',
+  _J.payNotSet: 'Not set',
   _J.waitingForOffers: 'Waiting for delivery offers near you…',
   _J.newOffer: 'New delivery offer',
   _J.accept: 'Accept',

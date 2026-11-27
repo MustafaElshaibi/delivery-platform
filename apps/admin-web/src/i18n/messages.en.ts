@@ -106,6 +106,11 @@ export const en = {
     POLICY_NOT_FOUND: 'There is no such policy.',
     HANDOVER_EXCEEDS_HELD_CASH: 'This is more than the courier holds.',
     INVALID_AMOUNT: 'Enter a positive amount.',
+    PAYOUT_NOT_CONFIGURED:
+      'No courier pay rule applies here. Finance must add one before a courier can take this delivery.',
+    PAYOUT_SCOPE_NOT_FOUND: 'This market, city or zone does not exist.',
+    PAYOUT_RULE_NOT_FOUND: 'This pay rule does not exist.',
+    PAYOUT_FIXTURE_NOT_ALLOWED: 'Development values cannot be created in production.',
     CASH_LIMIT_NOT_CONFIGURED:
       'No courier cash limit is configured for this market, so cash deliveries cannot be assigned.',
     PAYLOAD_TOO_LARGE:
@@ -176,6 +181,7 @@ export const en = {
     couriers: 'Couriers',
     deliveries: 'Deliveries',
     courierCash: 'Courier cash',
+    courierPay: 'Courier pay',
     policies: 'Policies',
     geography: 'Geography',
     staff: 'Staff',
@@ -394,6 +400,57 @@ export const en = {
     noneRecorded: 'None recorded.',
   },
 
+  pay: {
+    title: 'Courier pay',
+    intro:
+      'What a courier earns for one delivery, set for a delivery zone, a city or the whole market; the most specific rule wins. The courier sees the pay on the offer before accepting, and a later change never alters pay already offered or accepted. Where no rule applies, deliveries are not offered and go to Operations.',
+    market: 'Market',
+    chooseMarket: 'Choose a market…',
+    rules: 'Pay rules',
+    none: 'No pay rules for this market yet.',
+    noMarketRule:
+      'No current market-wide rule: deliveries outside the cities and zones listed here are not offered to couriers, and the market cannot be activated.',
+    appliesTo: 'Applies to',
+    version: 'Version',
+    method: 'Method',
+    amount: 'Pay',
+    from: 'From',
+    until: 'Until',
+    state: 'State',
+    fixture: 'development value',
+    methodLabel: {
+      FIXED: 'Fixed per delivery',
+      BASE_PLUS_DISTANCE: 'Base + per km',
+    } as Record<string, string>,
+    perKm: 'per km',
+    stateLabel: {
+      CURRENT: 'In force',
+      SUPERSEDED: 'Replaced by a newer version',
+      ENDED: 'Ended',
+      SCHEDULED: 'Starts later',
+    } as Record<string, string>,
+    wholeMarket: (name: string) => `Whole market: ${name}`,
+    cityLabel: (name: string) => `City: ${name}`,
+    zoneLabel: (zone: string, city: string) => `Zone: ${zone} (${city})`,
+    citiesGroup: 'Cities',
+    zonesGroup: 'Delivery zones',
+    unknownScope: 'Unknown',
+    addTitle: 'Set pay',
+    chooseScope: 'Choose where it applies…',
+    baseFixed: (currency: string) => `Pay per delivery (${currency})`,
+    base: (currency: string) => `Base pay (${currency})`,
+    perKmField: (currency: string) => `Per km (${currency})`,
+    distanceHint:
+      'Straight-line distance from the branch to the customer; the distance part is rounded to the nearest minor unit.',
+    note: 'Note (optional)',
+    add: 'Save as new version',
+    added: (version: number) =>
+      `Saved as version ${version}. It applies to offers made from now on.`,
+    retire: 'End now',
+    enterAmount: 'Enter a valid amount (zero or more).',
+    readOnly: 'View only: Finance changes courier pay.',
+  },
+
   deliveries: {
     title: 'Deliveries',
     waiting: 'Waiting for a courier',
@@ -406,6 +463,7 @@ export const en = {
     escalation: {
       OFFERS_EXHAUSTED: 'Offered to several couriers, nobody accepted',
       SEARCH_TIMEOUT: 'Searching for too long',
+      PAYOUT_NOT_CONFIGURED: 'No courier pay rule applies; Finance must add one',
     } as Record<string, string>,
     assignCourier: 'Assign a courier',
     theCourier: 'the courier',
