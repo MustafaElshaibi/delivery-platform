@@ -48,12 +48,12 @@ Payloads are minimal and contain no personal data. Clients refetch over REST for
 | `order.status_changed` | `store:{storeId}`, `user:{customerId}` | `{ orderId, status, version, reasonCode, occurredAt }` | `order.placed` (customer only, status `PLACED`) and every `order.<status>` (`accepted`, `rejected`, `cancelled`, `expired`, `preparing`, `ready`, …) |
 | `delivery.offer_created` | `user:{courierId}` | `{ offerId, deliveryId, expiresAt, occurredAt }` | `delivery.offered` |
 | `delivery.assigned` | `user:{courierId}` | `{ deliveryId, occurredAt }` | `delivery.assigned` |
+| `notification.created` | `user:{userId}` | `{ notificationId, app, type, occurredAt }` | `notification.created` (written with the notification record, ADR-0015). Each app keeps only its own `app` and refetches `GET /me/notifications` |
 | `delivery.status_changed` | `store:{storeId}`, `user:{customerId}`, `user:{courierId}` | `{ deliveryId, orderId, status, occurredAt }` | `delivery.assigned` (store and customer, status `ASSIGNED`), `delivery.at_store`, `picked_up`, `en_route`, `delivered`, `failed`, `searching` |
 
 - **Cancellations.** A cancellation is an `order.status_changed` with `status: 'CANCELLED'` and its `reasonCode`. There is no separate `order.cancelled` socket event.
 - **Producer.** The worker's `RealtimeFanout` handles each outbox event once (BullMQ, at least once). It looks up the order's store and customer through ordering's public `OrderParties`. Then it emits through the Socket.IO Redis emitter, and the API's Redis adapter delivers to the sockets (plan §12.5).
 - **Ordering.** `order.status_changed` carries the order `version`. Clients refetch anyway, so they need no ordering logic.
-- **Not built yet:** `notification.created` (comes with in-app notifications, T-NOTIFY-*).
 
 ## Reconnection contract
 

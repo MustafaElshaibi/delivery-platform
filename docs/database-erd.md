@@ -114,6 +114,12 @@ Ledger accounts and transactions also carry `market_id` (triggers: account curre
 
 All three are immutable: the runtime role has SELECT and INSERT only, and triggers reject UPDATE, DELETE and TRUNCATE for every role. Only DDL by the table owner or a superuser (in practice, a migration) can disable the triggers; the runtime role cannot (tested). Rows are never deleted, including in the test database.
 
+## Implemented: in-app notifications (session 24; migration `notifications`; ADR-0015)
+
+| Table | Owner | Key constraints |
+|---|---|---|
+| `notifications` | notifications | FK `user_id → users` (RESTRICT); `app` is the `ClientType` the row belongs to (DC-002). UNIQUE `(source_message_id, user_id, app, type)`. CHECKs: `type` `^[A-Z][A-Z0-9_]{2,63}$`, `data` a JSON object of at most 2 KB, `read_at >= created_at`. Index `(user_id, app, created_at DESC, id DESC)` for pages and a partial index on unread rows. A trigger allows only setting `read_at`, once; the runtime role cannot TRUNCATE |
+
 ## Planned ERD (core MVP flow)
 
 ```mermaid

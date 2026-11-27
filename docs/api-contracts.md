@@ -79,6 +79,10 @@ Legend: **Auth** column values are `public`, `C` (customer), `M` (merchant membe
 | GET / PATCH / DELETE | `/me/addresses/:addressId` | `addresses.own` | **[Implemented]** PATCH: omitted fields are unchanged and `null` clears optional fields. DELETE is a soft delete. Another customer's address gives 404 `ADDRESS_NOT_FOUND`. |
 | POST | `/me/addresses/:addressId/default` | `addresses.own` | **[Implemented]** Exactly one default per customer |
 | POST | `/realtime/tickets` | any session | **[Implemented, session 24]** `{ticket, expiresIn: 30, path: "/api/v1/socket"}`: a single-use ticket for one Socket.IO connection of this session (web BFFs; mobile apps send their access token instead). See [realtime-events.md](realtime-events.md) |
+| GET | `/me/notifications?before&limit` | any session | **[Implemented, session 24]** In-app notifications of this account **in this application** (DC-002), newest first: `{items: [{id, type, data, createdAt, readAt}], nextCursor, unreadCount}`. `limit` 1–50 (default 20); `before` is the previous page's `nextCursor` (400 `INVALID_CURSOR` if it is not one of yours). `type` is a code (clients render the text and skip unknown types); `data` holds ids and codes only. See ADR-0015 |
+| GET | `/me/notifications/unread-count` | any session | **[Implemented]** `{count}` |
+| POST | `/me/notifications/:notificationId/read` | any session | **[Implemented]** Idempotent (keeps the first read time). Another account's or another application's notification: 404 `NOTIFICATION_NOT_FOUND` |
+| POST | `/me/notifications/read-all` | any session | **[Implemented]** `{updated}` |
 | – | `/me/devices` | – | **[Planned]** T-NOTIFY-003 |
 
 ### Merchants and branches **[Implemented]** (T-MERCHANT-001…004, T-AUTH-006, ADR-0011)

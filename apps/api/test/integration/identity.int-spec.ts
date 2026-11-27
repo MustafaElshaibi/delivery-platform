@@ -30,6 +30,10 @@ async function clearIdentityData(prisma: PrismaService): Promise<void> {
   await prisma.refreshToken.deleteMany();
   await prisma.userSession.deleteMany();
   await prisma.userRoleGrant.deleteMany();
+  // Notifications of accounts this cleanup removes (the rest are kept with their account).
+  await prisma.$executeRawUnsafe(
+    'DELETE FROM notifications WHERE user_id NOT IN (SELECT customer_id FROM orders UNION SELECT user_id FROM courier_profiles)',
+  );
   // Orders keep their customer and deliveries their courier forever (never cascade-deleted).
   await prisma.$executeRawUnsafe(
     'DELETE FROM users WHERE id NOT IN (SELECT customer_id FROM orders UNION SELECT user_id FROM courier_profiles)',

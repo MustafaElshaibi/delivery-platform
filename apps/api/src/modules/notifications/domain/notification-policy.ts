@@ -1,0 +1,123 @@
+/**
+ * Which business events become in-app notifications, for whom (T-NOTIFY-001, ADR-0015).
+ *
+ * A reversible product choice, not an approved business rule: kept in this one pure function so
+ * it can change cheaply. Notifications carry a type and minimal ids and statuses; clients render
+ * the text in the user's language. Nothing here may contain an address, phone number or amount
+ * (plan §17.3).
+ */
+
+/** The application a notification belongs to (the session's client type, DC-002). */
+export type NotificationApp = 'CUSTOMER_APP' | 'COURIER_APP' | 'MERCHANT_WEB' | 'ADMIN_WEB';
+
+export const NotificationType = {
+  orderAccepted: 'ORDER_ACCEPTED',
+  orderRejected: 'ORDER_REJECTED',
+  orderExpired: 'ORDER_EXPIRED',
+  orderCancelled: 'ORDER_CANCELLED',
+  orderOnTheWay: 'ORDER_ON_THE_WAY',
+  orderDelivered: 'ORDER_DELIVERED',
+  orderNotDelivered: 'ORDER_NOT_DELIVERED',
+  deliveryAssigned: 'DELIVERY_ASSIGNED',
+} as const;
+export type NotificationTypeValue = (typeof NotificationType)[keyof typeof NotificationType];
+
+/** Outbox events the policy reads (the worker registers one handler per type). */
+export const NOTIFICATION_SOURCE_EVENTS = [
+  'order.accepted',
+  'order.rejected',
+  'order.expired',
+  'order.cancelled',
+  'order.completed',
+  'order.fulfillment_failed',
+  'delivery.picked_up',
+  'delivery.assigned',
+] as const;
+
+/** The outbox event as the policy sees it. */
+export interface NotificationSource {
+  eventType: string;
+  payload: Record<string, unknown>;
+}
+
+/** The order's customer, when the event concerns an order (looked up by the caller). */
+export interface NotificationParties {
+  customerId: string;
+}
+
+export interface PlannedNotification {
+  userId: string;
+  app: NotificationApp;
+  type: NotificationTypeValue;
+  data: Record<string, string>;
+}
+
+const text = (payload: Record<string, unknown>, key: string): string | null => {
+  const v = payload[key];
+  return typeof v === 'string' && v.length > 0 ? v : null;
+};
+
+/** Order statuses that notify the customer, and how. */
+const ORDER_EVENTS: Record<string, NotificationTypeValue> = {
+  'order.accepted': NotificationType.orderAccepted,
+  'order.rejected': NotificationType.orderRejected,
+  'order.expired': NotificationType.orderExpired,
+  'order.cancelled': NotificationType.orderCancelled,
+  'order.completed': NotificationType.orderDelivered,
+  'order.fulfillment_failed': NotificationType.orderNotDelivered,
+};
+
+/** Reasons that need no notification: the customer did it themself. */
+const SELF_INFLICTED = new Set(['CUSTOMER_REQUEST']);
+
+export function plan(
+  source: NotificationSource,
+  parties: NotificationParties | null,
+): PlannedNotification[] {
+  const { eventType, payload } = source;
+  const orderId = text(payload, 'orderId');
+
+  const orderType = ORDER_EVENTS[eventType];
+  if (orderType) {
+    if (!orderId || !parties) return [];
+    const reasonCode = text(payload, 'reasonCode');
+    if (reasonCode && SELF_INFLICTED.has(reasonCode)) return [];
+    return [
+      {
+        userId: parties.customerId,
+        app: 'CUSTOMER_APP',
+        type: orderType,
+        data: { orderId, ...(reasonCode ? { reasonCode } : {}) },
+      },
+    ];
+  }
+
+  if (eventType === 'delivery.picked_up') {
+    if (!orderId || !parties) return [];
+    return [
+      {
+        userId: parties.customerId,
+        app: 'CUSTOMER_APP',
+        type: NotificationType.orderOnTheWay,
+        data: { orderId },
+      },
+    ];
+  }
+
+  // A courier who accepted an offer knows already; one assigned by Operations does not.
+  if (eventType === 'delivery.assigned') {
+    const courierId = text(payload, 'courierId');
+    const deliveryId = text(payload, 'deliveryId');
+    if (payload['manual'] !== true || !courierId || !deliveryId) return [];
+    return [
+      {
+        userId: courierId,
+        app: 'COURIER_APP',
+        type: NotificationType.deliveryAssigned,
+        data: { deliveryId },
+      },
+    ];
+  }
+
+  return [];
+}

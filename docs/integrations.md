@@ -27,7 +27,7 @@ Nothing below is verified for production. Research tasks are T-INT-001 to T-INT-
 
 Research sources consulted on 2026-11-24 are cited in [`technical-review.md`](technical-review.md) (TR-B01 to TR-B03).
 
-## Notification pipeline (planned, Phase 7)
+## Notification pipeline (Phase 7; in-app records implemented in session 24, ADR-0015)
 
 ```text
 Business event (outbox) → worker consumer → Notification policy (who, which channels, user prefs, quiet rules)

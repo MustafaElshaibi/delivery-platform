@@ -14,6 +14,7 @@ import { InventoryModule } from './modules/inventory/inventory.module.js';
 import { OrderingModule } from './modules/ordering/ordering.module.js';
 import { PaymentsModule } from './modules/payments/payments.module.js';
 import { PricingModule } from './modules/pricing/pricing.module.js';
+import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { RealtimeModule } from './modules/realtime/realtime.module.js';
 import { HealthController } from './platform/health/health.controller.js';
 import { ResponseEnvelopeInterceptor } from './platform/http/envelope.js';
@@ -45,6 +46,7 @@ import { RateLimitGuard, RateLimitModule } from './platform/rate-limit/rate-limi
     DeliveryModule,
     ConfigurationModule,
     RealtimeModule,
+    NotificationsModule,
   ],
   controllers: [HealthController],
   providers: [

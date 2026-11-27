@@ -4,6 +4,12 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-11-27, session 24): in-app notifications (T-NOTIFY-001)
+
+- **API:** `GET /me/notifications` (newest first, paged, with the unread count), `GET /me/notifications/unread-count`, `POST /me/notifications/:id/read` and `POST /me/notifications/read-all`. Each app of an account sees only its own notifications.
+- **Worker:** customers are notified when their order is accepted, rejected, expired, cancelled (not by themselves), on the way, delivered or not delivered; couriers when Operations assigns them a delivery. Each notification is recorded once, then announced live as `notification.created`.
+- **Database:** new `notifications` table (migration `notifications`). Only the read time can change.
+
 ### Added (2026-11-27, session 24): live updates (T-RT-001, T-RT-002)
 
 - **API:** a Socket.IO gateway at `/api/v1/socket` (Redis adapter). Mobile apps connect with their access token, web apps with a single-use ticket from the new `POST /api/v1/realtime/tickets`. The server picks the rooms; a revoked session or a suspended account is disconnected.

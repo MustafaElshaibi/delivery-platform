@@ -6,7 +6,7 @@ A task is `DONE` only when its acceptance criteria are verified; evidence must n
 
 ## Progress summary
 
-_Last updated: 2026-11-27 (end of session 24: live updates over Socket.IO for the merchant board, the courier app and the customer app). Counts are computed from the rows below (per section). Implemented: platform foundation, identity & access with application-scoped sessions, addresses, ledger engine, geography and markets, merchants/branches/memberships, catalog and inventory, admin-web (incl. couriers, deliveries, policies, courier cash), merchant-web with the order board and delivery status, Phase 4 core, Phase 6 for platform couriers, database-backed business policies (DC-001). Mobile foundation: Dart client, pub workspace, shared session layer and both app shells (session 18). Customer app sign-in, registration, phone verification and password reset in Arabic/RTL (session 19). Customer browse, cart and cash checkout (session 20). Courier sign-in, availability and foreground location (session 21). Courier offers and delivery flow; first end-to-end order delivered on a phone (session 22). Courier on duty in the background with offer alerts (session 23). Live updates (T-RT-001/002) with the merchant chime and live order status in both apps (session 24). Next: in-app notification records (T-NOTIFY-001), push when the app is closed (T-NOTIFY-003, needs a Firebase project), merchant-web Arabic (T-WEB-012)._
+_Last updated: 2026-11-27 (end of session 24: live updates over Socket.IO for the merchant board, the courier app and the customer app). Counts are computed from the rows below (per section). Implemented: platform foundation, identity & access with application-scoped sessions, addresses, ledger engine, geography and markets, merchants/branches/memberships, catalog and inventory, admin-web (incl. couriers, deliveries, policies, courier cash), merchant-web with the order board and delivery status, Phase 4 core, Phase 6 for platform couriers, database-backed business policies (DC-001). Mobile foundation: Dart client, pub workspace, shared session layer and both app shells (session 18). Customer app sign-in, registration, phone verification and password reset in Arabic/RTL (session 19). Customer browse, cart and cash checkout (session 20). Courier sign-in, availability and foreground location (session 21). Courier offers and delivery flow; first end-to-end order delivered on a phone (session 22). Courier on duty in the background with offer alerts (session 23). Live updates (T-RT-001/002) with the merchant chime and live order status in both apps (session 24). In-app notification records (T-NOTIFY-001, session 24). Next: notifications screen in the customer app, push when the app is closed (T-NOTIFY-003, needs a Firebase project), merchant-web Arabic (T-WEB-012)._
 
 | Phase | Total | Done | In review | In progress | Blocked | Todo |
 |---|---|---|---|---|---|---|
@@ -18,11 +18,11 @@ _Last updated: 2026-11-27 (end of session 24: live updates over Socket.IO for th
 | P4 Cart, pricing, orders | 12 | 10 | 0 | 2 | 0 | 0 |
 | P5 Merchant ops | 7 | 5 | 0 | 1 | 1 | 0 |
 | P6 Dispatch & delivery | 15 | 10 | 0 | 2 | 0 | 3 |
-| P7 Notifications | 8 | 0 | 0 | 0 | 5 | 3 |
+| P7 Notifications | 8 | 1 | 0 | 0 | 4 | 3 |
 | P8 Payments & settlements | 12 | 0 | 0 | 1 | 8 | 3 |
 | P9 Applications | 19 | 8 | 0 | 3 | 6 | 2 |
 | P10 Perf, security, pilot | 10 | 0 | 0 | 0 | 9 | 1 |
-| **Total** | **160** | **91** | **2** | **11** | **33** | **23** |
+| **Total** | **160** | **92** | **2** | **11** | **32** | **23** |
 
 `BLOCKED` in P2–P10 means "waiting on an upstream phase and/or an open decision"; the specific blocker is listed per task.
 
@@ -334,7 +334,7 @@ _Last updated: 2026-11-27 (end of session 24: live updates over Socket.IO for th
 
 | ID | Title | § | Pri | Deps | Status | Acceptance (summary) |
 |---|---|---|---|---|---|---|
-| T-NOTIFY-001 | Notification records & in-app API | §17 | P1 | Phase 2 | BLOCKED | Persisted before external send |
+| T-NOTIFY-001 | Notification records & in-app API | §17 | P1 | Phase 2 | DONE | DONE (session 24, ADR-0015; unblocked: users, sessions and the outbox exist): `notifications` table owned by a new notifications module, written by transactional outbox handlers (rows and processed marker commit together; unique source key as a second guard) with `notification.created` appended in the same transaction and sent to `user:{id}` over Socket.IO; one row per recipient and application (DC-002); type plus minimal ids, no personal data; only `read_at` changes (trigger). API: `GET /me/notifications` (keyset pages, unread count), `GET /me/notifications/unread-count`, `POST /me/notifications/:id/read` (idempotent), `POST /me/notifications/read-all`. Who is notified is a reversible product choice in one pure function: customer on accepted, rejected, expired, cancelled (not their own), on the way, delivered, not delivered; courier on a manual assignment. Evidence: notifications.int-spec.ts (6: one row under redelivery, outbox announcement, reason codes and no notice for the customer's own cancellation, app and account scoping incl. 404s, pagination without gaps, read idempotency and read-all, database trigger and CHECK; app scoping mutation-checked), notification-policy.spec.ts (12), routing.spec.ts. Customer app: bell with the unread count, notifications screen (ar/en text per type, unknown types skipped), open marks read and shows the order, mark all read, live refresh on `notification.created` for this app only; notifications_test.dart (5, app filter mutation-checked). Not built: courier app screen, merchant/admin notifications incl. the 3-minute acceptance reminder, retention, preferences, older pages in the app. Not seen on a phone |
 | T-NOTIFY-002 | Versioned templates, ar/en | §17.3 | P1 | 001 | BLOCKED | No PII on lock-screen text |
 | T-NOTIFY-003 | Push (FCM) adapter + device tokens | §17 | P1 | 001 | BLOCKED | Failure doesn't affect order (§21.2 #8) |
 | T-NOTIFY-004 | Email adapter (Nodemailer; Mailpit dev) | §3 | P2 | 001 | BLOCKED | Retries with backoff |

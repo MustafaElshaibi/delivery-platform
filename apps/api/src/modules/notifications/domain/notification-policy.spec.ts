@@ -1,0 +1,65 @@
+import { NOTIFICATION_SOURCE_EVENTS, plan } from './notification-policy.js';
+
+const parties = { customerId: 'cust-1' };
+const ev = (eventType: string, payload: Record<string, unknown>) => ({ eventType, payload });
+
+describe('notification policy', () => {
+  it.each([
+    ['order.accepted', 'ORDER_ACCEPTED'],
+    ['order.rejected', 'ORDER_REJECTED'],
+    ['order.expired', 'ORDER_EXPIRED'],
+    ['order.cancelled', 'ORDER_CANCELLED'],
+    ['order.completed', 'ORDER_DELIVERED'],
+    ['order.fulfillment_failed', 'ORDER_NOT_DELIVERED'],
+    ['delivery.picked_up', 'ORDER_ON_THE_WAY'],
+  ])('%s tells the customer in the customer app (%s)', (eventType, type) => {
+    const planned = plan(ev(eventType, { orderId: 'o1', storeId: 's1', to: 'X' }), parties);
+    expect(planned).toEqual([
+      { userId: 'cust-1', app: 'CUSTOMER_APP', type, data: { orderId: 'o1' } },
+    ]);
+  });
+
+  it('carries the reason code, and nothing else from the payload', () => {
+    const [n] = plan(
+      ev('order.rejected', {
+        orderId: 'o1',
+        storeId: 's1',
+        reasonCode: 'OUT_OF_STOCK',
+        courierPhone: '+967770000000',
+      }),
+      parties,
+    );
+    expect(n?.data).toEqual({ orderId: 'o1', reasonCode: 'OUT_OF_STOCK' });
+  });
+
+  it("the customer's own cancellation notifies nobody", () => {
+    expect(
+      plan(ev('order.cancelled', { orderId: 'o1', reasonCode: 'CUSTOMER_REQUEST' }), parties),
+    ).toEqual([]);
+  });
+
+  it('nothing without the order or its customer', () => {
+    expect(plan(ev('order.accepted', { orderId: 'o1' }), null)).toEqual([]);
+    expect(plan(ev('order.accepted', {}), parties)).toEqual([]);
+    expect(plan(ev('delivery.picked_up', { deliveryId: 'd1' }), parties)).toEqual([]);
+  });
+
+  it('a courier hears of an assignment made by Operations, not of an offer they accepted', () => {
+    const manual = { deliveryId: 'd1', orderId: 'o1', courierId: 'cour-1', manual: true };
+    expect(plan(ev('delivery.assigned', manual), parties)).toEqual([
+      {
+        userId: 'cour-1',
+        app: 'COURIER_APP',
+        type: 'DELIVERY_ASSIGNED',
+        data: { deliveryId: 'd1' },
+      },
+    ]);
+    expect(plan(ev('delivery.assigned', { ...manual, manual: false }), parties)).toEqual([]);
+  });
+
+  it('other events notify nobody; every source event is listed once', () => {
+    expect(plan(ev('order.preparing', { orderId: 'o1' }), parties)).toEqual([]);
+    expect(plan(ev('delivery.en_route', { orderId: 'o1' }), parties)).toEqual([]);
+    expect(new Set(NOTIFICATION_SOURCE_EVENTS).size).toBe(NOTIFICATION_SOURCE_EVENTS.length);
+  });
+});

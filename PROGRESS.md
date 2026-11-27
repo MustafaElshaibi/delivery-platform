@@ -15,9 +15,10 @@ _Last updated: 2026-11-27, end of session 24. Latest handover: [`docs/sessions/2
 | **4 Cart, pricing, orders** | **Mostly done (session 12):** money rules (D-003a), versioned delivery-fee and commission rules, one-store cart, server-computed cash quotes, idempotent cash orders with immutable snapshots, reservations, cash obligation, history and outbox events; customer cancel; acceptance deadline (job + sweep); D-021 verified phone and active-order limit. Remaining: support cancellation with release/write-off choice, no-show review (needs delivery), online payments (D-018a). |
 | **5 Merchant ops** | **Mostly done (sessions 12–13, 24):** order list, detail and accept/reject/prepare/ready API; merchant-web order board. **Live updates (session 24, ADR-0014):** Socket.IO gateway with server-assigned rooms and single-use web tickets, outbox-driven events from the worker through Redis, a new-order chime on the board (T-RT-001, T-RT-002, T-WEB-002). Remaining: partial availability (D-015), admin order monitor. |
 | **Business policies (session 15)** | **Database-backed and dashboard-managed (DC-001, ADR-0012):** dispatch radii (3/5/8 km), timing (10-min lead time), escalation, order acceptance, quote validity, D-021 limits (5 completed orders), invitation validity (24 h), unreachable-customer rule and the courier cash limit (market default, courier override) live in `policy_revisions`; admin-web Policies and Courier cash pages; Finance records cash handovers. Sessions are scoped to their application (DC-002). |
-| 7, 8, 10 | Not started. Provider work is unblocked (D-018a Stripe test mode, D-019 SMS/WhatsApp, D-020 maps). |
+| **7 Notifications** | **In-app records (session 24, ADR-0015, T-NOTIFY-001):** written from outbox events exactly once, per application, with `/me/notifications` and a live `notification.created`. Remaining: push (T-NOTIFY-003, needs a Firebase project), templates, SMS/WhatsApp providers, failed-job tooling. |
+| 8, 10 | Not started. Provider work is unblocked (D-018a Stripe test mode, D-019 SMS/WhatsApp, D-020 maps). |
 
-Counts are computed from [`TASKS.md`](TASKS.md): 160 tasks in total; 91 done, 2 in review, 11 in progress, 33 blocked and 23 todo. (Phase 9 had been counted as 18; it has 19 rows.)
+Counts are computed from [`TASKS.md`](TASKS.md): 160 tasks in total; 92 done, 2 in review, 11 in progress, 32 blocked and 23 todo. (Phase 9 had been counted as 18; it has 19 rows.)
 
 ## Implemented and verified
 

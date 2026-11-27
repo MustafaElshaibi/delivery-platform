@@ -6,6 +6,7 @@ import { PlatformModule } from './platform/platform.module.js';
 import { IdentityWorkerModule } from './modules/identity/identity-worker.module.js';
 import { DeliveryWorkerModule } from './modules/delivery/delivery-worker.module.js';
 import { OrderingWorkerModule } from './modules/ordering/ordering-worker.module.js';
+import { NotificationsWorkerModule } from './modules/notifications/notifications.module.js';
 import { RealtimeWorkerModule } from './modules/realtime/realtime-worker.module.js';
 
 /**
@@ -22,6 +23,7 @@ import { RealtimeWorkerModule } from './modules/realtime/realtime-worker.module.
     OrderingWorkerModule,
     DeliveryWorkerModule,
     RealtimeWorkerModule,
+    NotificationsWorkerModule,
   ],
 })
 export class WorkerModule {}

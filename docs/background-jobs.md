@@ -32,7 +32,7 @@ Verified by `test/integration/outbox.int-spec.ts` and `platform-data.int-spec.ts
 | `OrderDeadlineConsumer` | same | BullMQ worker (concurrency 5) running `OrderLifecycle.expireOne` (conditional, idempotent) |
 | `OrderDeadlineSweeper` | same | Every `ORDER_SWEEP_INTERVAL_SECONDS` (30 s): expires every `PLACED` order past its deadline, whatever happened to its job. Sweeps never overlap |
 
-PostgreSQL deadlines are the source of truth: a merchant accept after the deadline is refused by the API (409 `ACCEPTANCE_DEADLINE_PASSED`) and by the `orders_guard` trigger, even if no job has run yet. The 3-minute reminder time is stored (`reminder_at`); sending it waits for notifications (T-NOTIFY-001).
+PostgreSQL deadlines are the source of truth: a merchant accept after the deadline is refused by the API (409 `ACCEPTANCE_DEADLINE_PASSED`) and by the `orders_guard` trigger, even if no job has run yet. The 3-minute reminder time is stored (`reminder_at`); sending it waits for merchant notifications, which in-app notifications (T-NOTIFY-001, ADR-0015) do not cover yet: they reach customers and couriers only.
 
 ## Implemented: dispatch (session 13, T-DELIVERY-004, D-008)
 

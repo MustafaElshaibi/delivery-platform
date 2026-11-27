@@ -17,6 +17,7 @@ export const RealtimeEvent = {
   offerCreated: 'delivery.offer_created',
   deliveryAssigned: 'delivery.assigned',
   deliveryStatusChanged: 'delivery.status_changed',
+  notificationCreated: 'notification.created',
 } as const;
 
 /** The outbox event, as the worker receives it. */
@@ -68,6 +69,7 @@ export const REALTIME_SOURCE_EVENTS = [
   ...DELIVERY_STATUS_EVENTS.map((s) => `delivery.${s}`),
   'identity.sessions_revoked',
   'identity.user_suspended',
+  'notification.created',
 ] as const;
 
 /** The order an event concerns, when its routing needs the order's customer. */
@@ -196,6 +198,23 @@ export function route(e: SourceEvent, parties: OrderParties | null): RealtimeAct
       ? ids.filter((s): s is string => typeof s === 'string')
       : [];
     return sessions.length ? [{ kind: 'disconnect', rooms: sessions.map(rooms.session) }] : [];
+  }
+
+  // A new in-app notification (T-NOTIFY-001): the account's sockets learn of it; each app keeps
+  // the ones for its own application (`app`) and refetches its list.
+  if (e.eventType === 'notification.created') {
+    const userId = text(e, 'userId');
+    const notificationId = text(e, 'notificationId');
+    const app = text(e, 'app');
+    if (!userId || !notificationId || !app) return [];
+    return [
+      {
+        kind: 'emit',
+        rooms: [rooms.user(userId)],
+        event: RealtimeEvent.notificationCreated,
+        payload: { notificationId, app, type: text(e, 'type'), occurredAt: at },
+      },
+    ];
   }
 
   if (e.eventType === 'identity.user_suspended') {

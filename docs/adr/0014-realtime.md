@@ -73,7 +73,7 @@ The worker turns outbox events into socket events. A `RealtimeFanout` registers 
 
 - **Lost events:** if Redis is down, events published meanwhile are lost. Clients notice nothing until their next poll or reconnect. That is acceptable because REST is the truth.
 - **Ticket endpoint:** any signed-in session may ask for a ticket. It gives no more than that session's own rooms.
-- **Not built:** `delivery:{id}` rooms (live courier position for the customer), `admin:operations`, `notification.created` and `order.cancelled` as a separate event (a cancellation is an `order.status_changed`). Push for closed apps is T-NOTIFY-003.
+- **Not built:** `delivery:{id}` rooms (live courier position for the customer), `admin:operations` and `order.cancelled` as a separate event (a cancellation is an `order.status_changed`). Push for closed apps is T-NOTIFY-003.
 - **Naming:** the Dart client generated from the `realtime` tag has its own `RealtimeClient`, so the mobile-core class is named `LiveConnection`.
 - **New dependencies:**
   - API: `@nestjs/websockets` and `@nestjs/platform-socket.io` 12.6.0, `socket.io` 4.8.4, `@socket.io/redis-adapter` 8.3.0, `@socket.io/redis-emitter` 5.1.0 (dev: `socket.io-client` 4.8.4);

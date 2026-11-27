@@ -135,4 +135,31 @@ describe('realtime routing', () => {
     );
     expect(new Set(REALTIME_SOURCE_EVENTS).size).toBe(REALTIME_SOURCE_EVENTS.length);
   });
+  it('a new notification reaches the account only, with its app and no content', () => {
+    const actions = route(
+      ev('notification.created', {
+        notificationId: 'n1',
+        userId: 'u1',
+        app: 'CUSTOMER_APP',
+        type: 'ORDER_ACCEPTED',
+      }),
+      null,
+    );
+    expect(actions).toEqual([
+      {
+        kind: 'emit',
+        rooms: ['user:u1'],
+        event: 'notification.created',
+        payload: {
+          notificationId: 'n1',
+          app: 'CUSTOMER_APP',
+          type: 'ORDER_ACCEPTED',
+          occurredAt: at,
+        },
+      },
+    ]);
+    expect(
+      route(ev('notification.created', { notificationId: 'n1', app: 'CUSTOMER_APP' }), null),
+    ).toEqual([]);
+  });
 });
