@@ -6,7 +6,9 @@ plugins {
 
 android {
     namespace = "com.deliveryplatform.placeholder.dp_courier"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications 23 and androidx.core 1.19 need API 37 to compile against.
+    // Only the compile SDK changes; targetSdk (runtime behaviour) and minSdk stay Flutter's.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
