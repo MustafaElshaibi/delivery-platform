@@ -3,7 +3,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useEffect, useState } from 'react';
-import { Alert, Badge, Button, Card, describeFailure, SelectField } from '../../components/ui';
+import { Alert, Badge, Button, Card, SelectField } from '../../components/ui';
+import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
+import { intlLocale } from '../../i18n/locale';
+import type { Messages } from '../../i18n/messages.en';
 import { orderKey, ordersKey, type StoreView, useBranch } from '../../lib/branch';
 import { formatMoney } from '../../lib/money';
 import { playChime, setSoundEnabled, soundEnabled } from '../../lib/chime';
@@ -43,69 +46,51 @@ const LIVE_REFRESH_MS = 10_000;
 const withCourier = (o: Order) =>
   o.status === 'READY' && ['PICKED_UP', 'EN_ROUTE', 'FAILED'].includes(o.deliveryStatus ?? '');
 
-const COLUMNS: { key: string; title: string; holds: (o: Order) => boolean }[] = [
-  { key: 'PLACED', title: 'New', holds: (o) => o.status === 'PLACED' },
-  { key: 'ACCEPTED', title: 'Accepted', holds: (o) => o.status === 'ACCEPTED' },
-  { key: 'PREPARING', title: 'Preparing', holds: (o) => o.status === 'PREPARING' },
-  {
-    key: 'READY',
-    title: 'Ready for pickup',
-    holds: (o) => o.status === 'READY' && !withCourier(o),
-  },
-  { key: 'WITH_COURIER', title: 'With the courier', holds: withCourier },
+const COLUMNS: { key: string; holds: (o: Order) => boolean }[] = [
+  { key: 'PLACED', holds: (o) => o.status === 'PLACED' },
+  { key: 'ACCEPTED', holds: (o) => o.status === 'ACCEPTED' },
+  { key: 'PREPARING', holds: (o) => o.status === 'PREPARING' },
+  { key: 'READY', holds: (o) => o.status === 'READY' && !withCourier(o) },
+  { key: 'WITH_COURIER', holds: withCourier },
 ];
 
 type Tone = 'green' | 'amber' | 'slate' | 'red';
 
-/** Where the platform courier is, in the branch's words (no delivery before acceptance). */
-const DELIVERY_LABEL: Record<string, { text: string; tone: Tone }> = {
-  PENDING: { text: 'Courier search starts soon', tone: 'slate' },
-  SEARCHING: { text: 'Finding a courier', tone: 'amber' },
-  ASSIGNED: { text: 'Courier on the way to you', tone: 'green' },
-  AT_STORE: { text: 'Courier is here', tone: 'green' },
-  PICKED_UP: { text: 'Picked up', tone: 'slate' },
-  EN_ROUTE: { text: 'On the way to the customer', tone: 'slate' },
-  DELIVERED: { text: 'Delivered', tone: 'green' },
-  FAILED: { text: 'Delivery problem', tone: 'red' },
-  RETURNED: { text: 'Returned to the branch', tone: 'slate' },
-  CANCELLED: { text: 'Delivery cancelled', tone: 'slate' },
+/** How each courier state looks on the board (no delivery before acceptance). */
+const DELIVERY_TONE: Record<string, Tone> = {
+  PENDING: 'slate',
+  SEARCHING: 'amber',
+  ASSIGNED: 'green',
+  AT_STORE: 'green',
+  PICKED_UP: 'slate',
+  EN_ROUTE: 'slate',
+  DELIVERED: 'green',
+  FAILED: 'red',
+  RETURNED: 'slate',
+  CANCELLED: 'slate',
 };
 
 function DeliveryBadge({ order }: { order: Order }) {
-  const label = order.deliveryStatus ? DELIVERY_LABEL[order.deliveryStatus] : undefined;
-  if (!label) return null;
+  const t = useT();
+  const status = order.deliveryStatus;
+  const text = status ? t.orders.delivery[status] : undefined;
+  if (!status || !text) return null;
   return (
-    <Badge tone={label.tone}>
-      <span data-testid="delivery-status">{label.text}</span>
+    <Badge tone={DELIVERY_TONE[status] ?? 'slate'}>
+      <span data-testid="delivery-status" data-status={status}>
+        {text}
+      </span>
     </Badge>
   );
 }
 
-const NEXT: Record<string, { action: Action; label: string } | undefined> = {
-  PLACED: { action: 'accept', label: 'Accept' },
-  ACCEPTED: { action: 'start-preparing', label: 'Start preparing' },
-  PREPARING: { action: 'ready', label: 'Mark ready' },
+const NEXT: Record<string, Action | undefined> = {
+  PLACED: 'accept',
+  ACCEPTED: 'start-preparing',
+  PREPARING: 'ready',
 };
 
-const REJECT_LABEL: Record<string, string> = {
-  OUT_OF_STOCK: 'Items out of stock',
-  TOO_BUSY: 'Too busy',
-  CLOSING: 'Closing soon',
-  CANNOT_PREPARE: 'Cannot prepare this order',
-  OTHER: 'Other reason',
-};
-
-const STATUS_LABEL: Record<string, string> = {
-  PLACED: 'New',
-  ACCEPTED: 'Accepted',
-  PREPARING: 'Preparing',
-  READY: 'Ready',
-  COMPLETED: 'Delivered',
-  REJECTED: 'Rejected',
-  EXPIRED: 'Expired (not accepted in time)',
-  CANCELLED: 'Cancelled',
-  FULFILLMENT_FAILED: 'Delivery failed',
-};
+const statusText = (t: Messages, status: string) => t.orders.status[status] ?? status;
 
 /** Short, readable reference staff can say aloud (last 6 characters of the id). */
 export const shortRef = (id: string) => `#${id.replace(/-/g, '').slice(-6).toUpperCase()}`;
@@ -120,7 +105,14 @@ function useNow(): number {
   return now;
 }
 
+/** An amount, isolated so it reads left to right inside Arabic text. */
+function Money({ minor, currency }: { minor: string; currency: Currency }) {
+  return <bdi dir="ltr">{formatMoney(minor, currency)}</bdi>;
+}
+
 function OrdersPage() {
+  const t = useT();
+  const describe = useDescribeError();
   const { storeId } = Route.useParams();
   const { store, can } = useBranch(storeId);
   const listFn = useServerFn(listOrders);
@@ -147,20 +139,18 @@ function OrdersPage() {
   const list = orders.data?.ok ? orders.data.value : [];
   const newCount = list.filter((o) => o.status === 'PLACED').length;
   useEffect(() => {
-    const base = 'Delivery Platform · Merchant';
-    document.title = newCount > 0 ? `(${newCount}) New orders · ${base}` : base;
+    const base = t.common.appName;
+    document.title = newCount > 0 ? t.orders.tabTitle(newCount, base) : base;
     return () => {
       document.title = base;
     };
-  }, [newCount]);
+  }, [newCount, t]);
 
   if (!store.data?.ok) return null;
-  if (!can('orders.handle')) {
-    return <Alert>Your role in this merchant does not include handling orders.</Alert>;
-  }
-  if (orders.isPending) return <p className="text-sm text-slate-500">Loading orders…</p>;
-  if (orders.isError) return <Alert>Could not load orders. Retrying…</Alert>;
-  if (!orders.data.ok) return <Alert>{describeFailure(orders.data.error)}</Alert>;
+  if (!can('orders.handle')) return <Alert>{t.orders.noHandling}</Alert>;
+  if (orders.isPending) return <p className="text-sm text-slate-500">{t.orders.loading}</p>;
+  if (orders.isError) return <Alert>{t.orders.loadFailed}</Alert>;
+  if (!orders.data.ok) return <Alert>{describe(orders.data.error)}</Alert>;
 
   const s = store.data.value;
   const fetchedAt = orders.dataUpdatedAt;
@@ -170,9 +160,7 @@ function OrdersPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-slate-500" role="status" aria-live="polite">
-          {newCount === 0
-            ? 'No new orders.'
-            : `${newCount} new order${newCount === 1 ? '' : 's'} waiting for you.`}
+          {newCount === 0 ? t.orders.noNew : t.orders.newWaiting(newCount)}
         </p>
         <div className="flex items-center gap-3 text-sm">
           <LiveBadge status={live} />
@@ -186,12 +174,12 @@ function OrdersPage() {
                 if (e.target.checked) playChime();
               }}
             />
-            Sound for new orders
+            {t.orders.sound}
           </label>
         </div>
       </div>
       {s.status !== 'ACTIVE' && (
-        <Alert>The branch is {s.status.toLowerCase()}: customers cannot place new orders.</Alert>
+        <Alert>{t.orders.branchNotActive(t.storeStatus[s.status] ?? s.status)}</Alert>
       )}
       {selected && (
         <OrderPanel
@@ -206,21 +194,24 @@ function OrdersPage() {
       <div className="grid gap-4 md:grid-cols-3 lg:grid-cols-5">
         {COLUMNS.map((col) => {
           const items = list.filter(col.holds);
+          const title = t.orders.columns[col.key] ?? col.key;
           return (
             <section
               key={col.key}
               className="rounded-xl border border-slate-200 bg-slate-100/60 p-3"
               data-testid={`column-${col.key}`}
-              aria-label={col.title}
+              aria-label={title}
             >
               <h2 className="mb-3 flex items-center justify-between text-sm font-semibold">
-                {col.title}
+                {title}
                 <Badge tone={col.key === 'PLACED' && items.length > 0 ? 'amber' : 'slate'}>
                   {items.length}
                 </Badge>
               </h2>
               <div className="space-y-3">
-                {items.length === 0 && <p className="text-xs text-slate-400">Nothing here.</p>}
+                {items.length === 0 && (
+                  <p className="text-xs text-slate-400">{t.orders.nothingHere}</p>
+                )}
                 {items.map((o) => (
                   <OrderCard
                     key={o.id}
@@ -238,7 +229,7 @@ function OrdersPage() {
         })}
       </div>
       {finished.length > 0 && (
-        <Card title="Recently finished">
+        <Card title={t.orders.recentlyFinished}>
           <ul className="divide-y divide-slate-100 text-sm" data-testid="finished-orders">
             {finished.map((o) => (
               <li
@@ -248,13 +239,16 @@ function OrdersPage() {
               >
                 <button
                   type="button"
+                  dir="ltr"
                   className="font-mono underline"
                   onClick={() => setSelected(o.id)}
                 >
                   {shortRef(o.id)}
                 </button>
-                <span>{STATUS_LABEL[o.status] ?? o.status}</span>
-                <span className="ml-auto">{formatMoney(o.payableMinor, s.currency)}</span>
+                <span>{statusText(t, o.status)}</span>
+                <span className="ms-auto">
+                  <Money minor={o.payableMinor} currency={s.currency} />
+                </span>
               </li>
             ))}
           </ul>
@@ -270,15 +264,16 @@ function secondsLeft(order: Order, now: number, fetchedAt: number): number | nul
 }
 
 function Countdown({ seconds }: { seconds: number }) {
+  const t = useT();
   const mm = Math.floor(seconds / 60);
   const ss = String(seconds % 60).padStart(2, '0');
   const urgent = seconds <= 60;
   return (
     <span
       data-testid="countdown"
-      className={`font-mono text-xs ${urgent ? 'font-semibold text-red-600' : 'text-slate-600'}`}
+      className={`text-xs ${urgent ? 'font-semibold text-red-600' : 'text-slate-600'}`}
     >
-      {seconds === 0 ? 'Time is up' : `${mm}:${ss} left to accept`}
+      {seconds === 0 ? t.orders.timeUp : t.orders.leftToAccept(`${mm}:${ss}`)}
     </span>
   );
 }
@@ -326,6 +321,8 @@ function OrderCard({
   fetchedAt: number;
   onOpen: () => void;
 }) {
+  const t = useT();
+  const describe = useDescribeError();
   const hydrated = useHydrated();
   const act = useOrderAction(storeId);
   const next = NEXT[order.status];
@@ -336,38 +333,43 @@ function OrderCard({
       data-testid={`order-${order.id}`}
     >
       <div className="flex items-center gap-2">
-        <button type="button" className="font-mono font-semibold underline" onClick={onOpen}>
+        <button
+          type="button"
+          dir="ltr"
+          className="font-mono font-semibold underline"
+          onClick={onOpen}
+        >
           {shortRef(order.id)}
         </button>
-        <span className="text-slate-500">
-          {order.itemCount} item{order.itemCount === 1 ? '' : 's'}
+        <span className="text-slate-500">{t.orders.items(order.itemCount)}</span>
+        <span className="ms-auto font-medium">
+          <Money minor={order.payableMinor} currency={currency} />
         </span>
-        <span className="ml-auto font-medium">{formatMoney(order.payableMinor, currency)}</span>
       </div>
       {order.notes && <p className="rounded bg-amber-50 px-2 py-1 text-xs">“{order.notes}”</p>}
       {left !== null && <Countdown seconds={left} />}
       <DeliveryBadge order={order} />
       {order.deliveryIncident?.open && !order.deliveryIncident.returnConfirmed && (
         <button type="button" className="block text-xs text-red-700 underline" onClick={onOpen}>
-          Confirm when the goods are back
+          {t.orders.confirmReturnLink}
         </button>
       )}
-      {act.data && !act.data.ok && <Alert>{describeFailure(act.data.error)}</Alert>}
+      {act.data && !act.data.ok && <Alert>{describe(act.data.error)}</Alert>}
       <div className="flex gap-2">
         {next && (
           <Button
             className="flex-1"
             disabled={!hydrated || act.isPending || (order.status === 'PLACED' && left === 0)}
             onClick={() =>
-              act.mutate({ action: next.action, orderId: order.id, expectedStatus: order.status })
+              act.mutate({ action: next, orderId: order.id, expectedStatus: order.status })
             }
           >
-            {next.label}
+            {t.orders.next[next]}
           </Button>
         )}
         {order.status === 'PLACED' && (
           <Button variant="ghost" onClick={onOpen}>
-            Details / reject
+            {t.orders.detailsReject}
           </Button>
         )}
       </div>
@@ -390,6 +392,9 @@ function OrderPanel({
   now: number;
   onClose: () => void;
 }) {
+  const t = useT();
+  const locale = intlLocale(useLocale());
+  const describe = useDescribeError();
   const getFn = useServerFn(getOrder);
   const detail = useQuery({
     queryKey: orderKey(orderId),
@@ -400,9 +405,9 @@ function OrderPanel({
   const act = useOrderAction(storeId);
   const [reason, setReason] = useState<string>('OUT_OF_STOCK');
 
-  if (detail.isPending) return <Card title={shortRef(orderId)}>Loading…</Card>;
-  if (detail.isError) return <Alert>Could not load the order.</Alert>;
-  if (!detail.data.ok) return <Alert>{describeFailure(detail.data.error)}</Alert>;
+  if (detail.isPending) return <Card title={shortRef(orderId)}>{t.common.loading}</Card>;
+  if (detail.isError) return <Alert>{t.orders.loadOrderFailed}</Alert>;
+  if (!detail.data.ok) return <Alert>{describe(detail.data.error)}</Alert>;
   const o: OrderDetail = detail.data.value;
   const left = secondsLeft(o, now, detail.dataUpdatedAt);
   const next = NEXT[o.status];
@@ -411,17 +416,21 @@ function OrderPanel({
     <section
       className="rounded-xl border-2 border-slate-900 bg-white p-6 shadow-sm"
       data-testid="order-panel"
-      aria-label={`Order ${shortRef(o.id)}`}
+      aria-label={t.orders.orderLabel(shortRef(o.id))}
     >
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <h2 className="font-mono text-lg font-semibold">{shortRef(o.id)}</h2>
+        <h2 dir="ltr" className="font-mono text-lg font-semibold">
+          {shortRef(o.id)}
+        </h2>
         <Badge tone={o.status === 'PLACED' ? 'amber' : 'slate'}>
-          <span data-testid="panel-status">{STATUS_LABEL[o.status] ?? o.status}</span>
+          <span data-testid="panel-status" data-status={o.status}>
+            {statusText(t, o.status)}
+          </span>
         </Badge>
         {left !== null && <Countdown seconds={left} />}
         <DeliveryBadge order={o} />
-        <Button variant="ghost" className="ml-auto" onClick={onClose}>
-          Close
+        <Button variant="ghost" className="ms-auto" onClick={onClose}>
+          {t.common.close}
         </Button>
       </div>
       <div className="grid gap-6 md:grid-cols-2">
@@ -432,18 +441,23 @@ function OrderPanel({
                 <div className="flex gap-2">
                   <span className="font-semibold">{item.quantity}×</span>
                   <span>
-                    {item.productName}
+                    <bdi>{item.productName}</bdi>
                     {item.variantName && (
-                      <span className="text-slate-500"> · {item.variantName}</span>
+                      <span className="text-slate-500">
+                        {' '}
+                        · <bdi>{item.variantName}</bdi>
+                      </span>
                     )}
                   </span>
-                  <span className="ml-auto">{formatMoney(item.lineTotalMinor, currency)}</span>
+                  <span className="ms-auto">
+                    <Money minor={item.lineTotalMinor} currency={currency} />
+                  </span>
                 </div>
                 {item.options.length > 0 && (
-                  <ul className="ml-7 text-xs text-slate-600">
+                  <ul className="ms-7 text-xs text-slate-600">
                     {item.options.map((op, j) => (
                       <li key={j}>
-                        {op.groupName}: {op.name}
+                        <bdi>{op.groupName}</bdi>: <bdi>{op.name}</bdi>
                       </li>
                     ))}
                   </ul>
@@ -452,47 +466,51 @@ function OrderPanel({
             ))}
           </ul>
           {o.notes && (
-            <p className="mt-3 rounded bg-amber-50 px-3 py-2 text-sm">Customer note: “{o.notes}”</p>
+            <p className="mt-3 rounded bg-amber-50 px-3 py-2 text-sm">
+              {t.orders.customerNote(o.notes)}
+            </p>
           )}
           {o.missingItemsPolicy && (
             <p className="mt-2 text-xs text-slate-600">
-              If an item is unavailable:{' '}
-              {
-                {
-                  REMOVE_AND_CONTINUE: 'remove it and continue',
-                  ASK_ME: 'ask the customer first',
-                  CANCEL_ORDER: 'cancel the order',
-                }[o.missingItemsPolicy]
-              }
+              {t.orders.ifUnavailable}{' '}
+              {t.orders.missingItems[o.missingItemsPolicy] ?? o.missingItemsPolicy}
             </p>
           )}
         </div>
         <dl className="grid grid-cols-2 gap-1 text-sm">
-          <dt className="text-slate-500">Items</dt>
-          <dd className="text-right">{formatMoney(o.totals.itemsSubtotalMinor, currency)}</dd>
-          <dt className="text-slate-500">Delivery fee</dt>
-          <dd className="text-right">{formatMoney(o.totals.deliveryFeeMinor, currency)}</dd>
+          <dt className="text-slate-500">{t.orders.itemsTotal}</dt>
+          <dd className="text-end">
+            <Money minor={o.totals.itemsSubtotalMinor} currency={currency} />
+          </dd>
+          <dt className="text-slate-500">{t.orders.deliveryFee}</dt>
+          <dd className="text-end">
+            <Money minor={o.totals.deliveryFeeMinor} currency={currency} />
+          </dd>
           {o.totals.cashRoundingMinor !== '0' && (
             <>
-              <dt className="text-slate-500">Cash rounding</dt>
-              <dd className="text-right">
-                {o.totals.cashRoundingMinor.startsWith('-') ? '−' : '+'}
-                {formatMoney(o.totals.cashRoundingMinor.replace('-', ''), currency)}
+              <dt className="text-slate-500">{t.orders.cashRounding}</dt>
+              <dd className="text-end">
+                <bdi dir="ltr">
+                  {o.totals.cashRoundingMinor.startsWith('-') ? '−' : '+'}
+                  {formatMoney(o.totals.cashRoundingMinor.replace('-', ''), currency)}
+                </bdi>
               </dd>
             </>
           )}
-          <dt className="font-semibold">Customer pays</dt>
-          <dd className="text-right font-semibold" data-testid="panel-total">
-            {formatMoney(o.totals.payableMinor, currency)}
+          <dt className="font-semibold">{t.orders.customerPays}</dt>
+          <dd className="text-end font-semibold" data-testid="panel-total">
+            <Money minor={o.totals.payableMinor} currency={currency} />
           </dd>
-          <dt className="text-slate-500">Payment</dt>
-          <dd className="text-right">
-            {o.paymentMethod === 'CASH' ? 'Cash on delivery' : o.paymentMethod}
-            {o.payment && o.payment.status !== 'EXPECTED' && ` (${o.payment.status.toLowerCase()})`}
+          <dt className="text-slate-500">{t.orders.payment}</dt>
+          <dd className="text-end">
+            {o.paymentMethod === 'CASH' ? t.orders.cashOnDelivery : o.paymentMethod}
+            {o.payment &&
+              o.payment.status !== 'EXPECTED' &&
+              ` (${t.orders.paymentStatus[o.payment.status] ?? o.payment.status})`}
           </dd>
-          <dt className="text-slate-500">Delivery</dt>
-          <dd className="text-right">
-            {o.deliveryMode === 'STORE_ONLY' ? 'Your courier' : 'Platform courier'}
+          <dt className="text-slate-500">{t.orders.deliveryRow}</dt>
+          <dd className="text-end">
+            {o.deliveryMode === 'STORE_ONLY' ? t.orders.yourCourier : t.orders.platformCourier}
           </dd>
         </dl>
       </div>
@@ -500,8 +518,8 @@ function OrderPanel({
       <ol className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
         {o.history.map((h, i) => (
           <li key={i}>
-            {formatInZone(String(h.createdAt), timezone)} · {STATUS_LABEL[h.toStatus] ?? h.toStatus}
-            {h.reasonCode && ` (${REJECT_LABEL[h.reasonCode] ?? h.reasonCode})`}
+            {formatInZone(String(h.createdAt), timezone, locale)} · {statusText(t, h.toStatus)}
+            {h.reasonCode && ` (${t.orders.rejectReasons[h.reasonCode] ?? h.reasonCode})`}
           </li>
         ))}
       </ol>
@@ -509,29 +527,27 @@ function OrderPanel({
       {o.deliveryIncident && <ReturnBox storeId={storeId} order={o} />}
 
       <div className="mt-4 space-y-3">
-        {act.data && !act.data.ok && <Alert>{describeFailure(act.data.error)}</Alert>}
+        {act.data && !act.data.ok && <Alert>{describe(act.data.error)}</Alert>}
         <div className="flex flex-wrap items-end gap-3">
           {next && (
             <Button
               disabled={!hydrated || act.isPending || (o.status === 'PLACED' && left === 0)}
-              onClick={() =>
-                act.mutate({ action: next.action, orderId: o.id, expectedStatus: o.status })
-              }
+              onClick={() => act.mutate({ action: next, orderId: o.id, expectedStatus: o.status })}
             >
-              {next.label}
+              {t.orders.next[next]}
             </Button>
           )}
           {o.status === 'PLACED' && (
             <>
               <div className="w-56">
                 <SelectField
-                  label="Reject reason"
+                  label={t.orders.rejectReason}
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                 >
                   {REJECT_REASONS.map((r) => (
                     <option key={r} value={r}>
-                      {REJECT_LABEL[r]}
+                      {t.orders.rejectReasons[r] ?? r}
                     </option>
                   ))}
                 </SelectField>
@@ -540,7 +556,7 @@ function OrderPanel({
                 variant="danger"
                 disabled={!hydrated || act.isPending}
                 onClick={() => {
-                  if (window.confirm(`Reject order ${shortRef(o.id)}? The customer is told why.`)) {
+                  if (window.confirm(t.orders.confirmReject(shortRef(o.id)))) {
                     act.mutate({
                       action: 'reject',
                       orderId: o.id,
@@ -550,7 +566,7 @@ function OrderPanel({
                   }
                 }}
               >
-                Reject order
+                {t.orders.rejectOrder}
               </Button>
             </>
           )}
@@ -560,22 +576,13 @@ function OrderPanel({
   );
 }
 
-const INCIDENT_CAUSE: Record<string, string> = {
-  CUSTOMER_UNREACHABLE: 'the customer could not be reached',
-  INCORRECT_ADDRESS: 'the address was wrong',
-  CUSTOMER_REFUSED: 'the customer refused the order',
-  COURIER_PROBLEM: 'a courier problem',
-  MERCHANT_ERROR: 'a problem with the order',
-  GOODS_DAMAGED_OR_MISSING: 'goods damaged or missing',
-  PLATFORM_FAILURE: 'a platform problem',
-  SAFETY_INCIDENT: 'a safety incident',
-};
-
 /**
  * After a failed delivery the courier brings the goods back; the branch confirms it here so
  * support can close the order (D-009). Nothing goes back into stock automatically.
  */
 function ReturnBox({ storeId, order }: { storeId: string; order: OrderDetail }) {
+  const t = useT();
+  const describe = useDescribeError();
   const hydrated = useHydrated();
   const queryClient = useQueryClient();
   const confirmFn = useServerFn(confirmReturn);
@@ -588,37 +595,30 @@ function ReturnBox({ storeId, order }: { storeId: string; order: OrderDetail }) 
   });
   const incident = order.deliveryIncident;
   if (!incident) return null;
-  const cause = INCIDENT_CAUSE[incident.cause] ?? incident.cause;
+  const cause = t.orders.incidentCause[incident.cause] ?? incident.cause;
   return (
     <div
       className="mt-4 space-y-2 rounded-lg border border-red-200 bg-red-50 p-4 text-sm"
       data-testid="return-box"
     >
-      <p className="font-medium text-red-800">The delivery failed: {cause}.</p>
+      <p className="font-medium text-red-800">{t.orders.failed(cause)}</p>
       {!incident.open ? (
-        <p>Support has closed this delivery.</p>
+        <p>{t.orders.supportClosed}</p>
       ) : incident.returnConfirmed ? (
-        <p data-testid="return-confirmed">
-          You confirmed the goods are back. Support will close the order.
-        </p>
+        <p data-testid="return-confirmed">{t.orders.returnConfirmed}</p>
       ) : (
         <>
-          <p>
-            The courier is bringing the goods back. When they are in your hands, confirm it here.
-            Put items back on sale yourself only if they are still fit to sell.
-          </p>
-          {confirm.data && !confirm.data.ok && <Alert>{describeFailure(confirm.data.error)}</Alert>}
+          <p>{t.orders.bringingBack}</p>
+          {confirm.data && !confirm.data.ok && <Alert>{describe(confirm.data.error)}</Alert>}
           <Button
             disabled={!hydrated || confirm.isPending}
             onClick={() => {
-              if (
-                window.confirm(`Confirm that the goods of order ${shortRef(order.id)} are back?`)
-              ) {
+              if (window.confirm(t.orders.confirmGoodsBack(shortRef(order.id)))) {
                 confirm.mutate();
               }
             }}
           >
-            Goods returned
+            {t.orders.goodsReturned}
           </Button>
         </>
       )}
@@ -628,14 +628,19 @@ function ReturnBox({ storeId, order }: { storeId: string; order: OrderDetail }) 
 
 /** Whether the board is receiving live updates (it keeps refreshing either way). */
 function LiveBadge({ status }: { status: LiveStatus }) {
+  const t = useT();
   const [label, tone] =
     status === 'live'
-      ? ['Live', 'bg-emerald-500']
+      ? [t.orders.live, 'bg-emerald-500']
       : status === 'connecting'
-        ? ['Connecting…', 'bg-amber-400']
-        : ['Refreshing every few seconds', 'bg-slate-400'];
+        ? [t.orders.connecting, 'bg-amber-400']
+        : [t.orders.polling, 'bg-slate-400'];
   return (
-    <span className="flex items-center gap-1 text-slate-600" data-testid="live-status">
+    <span
+      className="flex items-center gap-1 text-slate-600"
+      data-testid="live-status"
+      data-status={status}
+    >
       <span aria-hidden className={`inline-block h-2 w-2 rounded-full ${tone}`} />
       {label}
     </span>

@@ -59,9 +59,12 @@ export function isoToZonedLocal(iso: string, timeZone: string): string {
   return `${p.year}-${two(p.month)}-${two(p.day)}T${two(p.hour)}:${two(p.minute)}`;
 }
 
-/** Human-readable time in the branch's zone, e.g. "Wed 25 Nov, 14:00". */
-export function formatInZone(iso: string, timeZone: string): string {
-  return new Intl.DateTimeFormat('en-GB', {
+/**
+ * Human-readable time in the branch's zone, e.g. "Wed 25 Nov, 14:00", in `locale` (an Intl
+ * locale, see `intlLocale`).
+ */
+export function formatInZone(iso: string, timeZone: string, locale = 'en-GB'): string {
+  return new Intl.DateTimeFormat(locale, {
     timeZone,
     weekday: 'short',
     day: 'numeric',

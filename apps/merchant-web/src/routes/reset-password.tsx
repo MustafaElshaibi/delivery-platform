@@ -3,7 +3,8 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { z } from 'zod';
-import { Alert, Button, Card, describeError, errorMessages, TextField } from '../components/ui';
+import { Alert, Button, Card, errorMessages, TextField } from '../components/ui';
+import { LanguageSwitch, useDescribeError, useT } from '../i18n/i18n';
 import { useHydrated } from '../lib/use-hydrated';
 import { confirmPasswordReset, requestPasswordReset } from '../server/password-reset.functions';
 
@@ -13,20 +14,22 @@ export const Route = createFileRoute('/reset-password')({
 
 /** Forgot password (code sent by email). New members create their password when accepting an invitation. */
 function ResetPasswordPage() {
+  const t = useT();
   const [requestId, setRequestId] = useState<string | null>(null);
   const [done, setDone] = useState(false);
 
   return (
     <main className="mx-auto mt-24 max-w-sm px-4">
-      <h1 className="mb-6 text-2xl font-semibold">Reset password</h1>
+      <div className="mb-6 flex items-center justify-between">
+        <h1 className="text-2xl font-semibold">{t.reset.title}</h1>
+        <LanguageSwitch />
+      </div>
       <Card>
         {done ? (
           <div className="space-y-4 text-sm">
-            <p role="status">
-              Your password has been set. All your previous sessions were signed out.
-            </p>
+            <p role="status">{t.reset.done}</p>
             <Link to="/login" className="font-medium underline">
-              Sign in
+              {t.common.signIn}
             </Link>
           </div>
         ) : requestId ? (
@@ -37,7 +40,7 @@ function ResetPasswordPage() {
       </Card>
       <p className="mt-4 text-center text-sm">
         <Link to="/login" className="underline">
-          Back to sign in
+          {t.common.backToSignIn}
         </Link>
       </p>
     </main>
@@ -45,16 +48,18 @@ function ResetPasswordPage() {
 }
 
 function RequestStep({ onRequested }: { onRequested: (requestId: string) => void }) {
+  const t = useT();
+  const describe = useDescribeError();
   const requestFn = useServerFn(requestPasswordReset);
   const hydrated = useHydrated();
   const [error, setError] = useState<string | null>(null);
   const form = useForm({
     defaultValues: { email: '' },
-    validators: { onSubmit: z.object({ email: z.email('Enter a valid email address') }) },
+    validators: { onSubmit: z.object({ email: z.email(t.common.enterValidEmail) }) },
     onSubmit: async ({ value }) => {
       setError(null);
       const result = await requestFn({ data: value });
-      if (!result.ok) return setError(describeError(result.error.code, result.error.message));
+      if (!result.ok) return setError(describe(result.error));
       onRequested(result.requestId);
     },
   });
@@ -68,15 +73,14 @@ function RequestStep({ onRequested }: { onRequested: (requestId: string) => void
         void form.handleSubmit();
       }}
     >
-      <p className="text-sm text-slate-600">
-        Enter your account email. If an account exists, we send a 6-digit code to it.
-      </p>
+      <p className="text-sm text-slate-600">{t.reset.requestIntro}</p>
       {error && <Alert>{error}</Alert>}
       <form.Field name="email">
         {(field) => (
           <TextField
-            label="Email"
+            label={t.common.email}
             type="email"
+            dir="ltr"
             autoComplete="username"
             name={field.name}
             value={field.state.value}
@@ -88,7 +92,7 @@ function RequestStep({ onRequested }: { onRequested: (requestId: string) => void
       <form.Subscribe selector={(s) => s.isSubmitting}>
         {(submitting) => (
           <Button type="submit" className="w-full" disabled={!hydrated || submitting}>
-            Send code
+            {t.reset.sendCode}
           </Button>
         )}
       </form.Subscribe>
@@ -96,30 +100,32 @@ function RequestStep({ onRequested }: { onRequested: (requestId: string) => void
   );
 }
 
-const confirmSchema = z
-  .object({
-    code: z.string().regex(/^\d{6}$/, 'Enter the 6-digit code'),
-    newPassword: z.string().min(10, 'At least 10 characters'),
-    confirm: z.string(),
-  })
-  .refine((v) => v.newPassword === v.confirm, {
-    message: 'The passwords do not match',
-    path: ['confirm'],
-  });
-
 function ConfirmStep({ requestId, onDone }: { requestId: string; onDone: () => void }) {
+  const t = useT();
+  const describe = useDescribeError();
   const confirmFn = useServerFn(confirmPasswordReset);
   const hydrated = useHydrated();
   const [error, setError] = useState<string | null>(null);
   const form = useForm({
     defaultValues: { code: '', newPassword: '', confirm: '' },
-    validators: { onSubmit: confirmSchema },
+    validators: {
+      onSubmit: z
+        .object({
+          code: z.string().regex(/^\d{6}$/, t.common.enterSixDigitCode),
+          newPassword: z.string().min(10, t.common.atLeast10),
+          confirm: z.string(),
+        })
+        .refine((v) => v.newPassword === v.confirm, {
+          message: t.common.passwordsDiffer,
+          path: ['confirm'],
+        }),
+    },
     onSubmit: async ({ value }) => {
       setError(null);
       const result = await confirmFn({
         data: { requestId, code: value.code, newPassword: value.newPassword },
       });
-      if (!result.ok) return setError(describeError(result.error.code, result.error.message));
+      if (!result.ok) return setError(describe(result.error));
       onDone();
     },
   });
@@ -133,15 +139,14 @@ function ConfirmStep({ requestId, onDone }: { requestId: string; onDone: () => v
         void form.handleSubmit();
       }}
     >
-      <p className="text-sm text-slate-600">
-        If an account exists for that email, a code is on its way. It expires in 10 minutes.
-      </p>
+      <p className="text-sm text-slate-600">{t.reset.confirmIntro}</p>
       {error && <Alert>{error}</Alert>}
       <form.Field name="code">
         {(field) => (
           <TextField
-            label="6-digit code"
+            label={t.common.sixDigitCode}
             inputMode="numeric"
+            dir="ltr"
             autoComplete="one-time-code"
             name={field.name}
             value={field.state.value}
@@ -153,8 +158,9 @@ function ConfirmStep({ requestId, onDone }: { requestId: string; onDone: () => v
       <form.Field name="newPassword">
         {(field) => (
           <TextField
-            label="New password"
+            label={t.common.newPassword}
             type="password"
+            dir="ltr"
             autoComplete="new-password"
             name={field.name}
             value={field.state.value}
@@ -166,8 +172,9 @@ function ConfirmStep({ requestId, onDone }: { requestId: string; onDone: () => v
       <form.Field name="confirm">
         {(field) => (
           <TextField
-            label="Repeat new password"
+            label={t.reset.repeatPassword}
             type="password"
+            dir="ltr"
             autoComplete="new-password"
             name={field.name}
             value={field.state.value}
@@ -176,13 +183,11 @@ function ConfirmStep({ requestId, onDone }: { requestId: string; onDone: () => v
           />
         )}
       </form.Field>
-      <p className="text-xs text-slate-500">
-        At least 10 characters. A long passphrase is best; common passwords are refused.
-      </p>
+      <p className="text-xs text-slate-500">{t.reset.passwordHint}</p>
       <form.Subscribe selector={(s) => s.isSubmitting}>
         {(submitting) => (
           <Button type="submit" className="w-full" disabled={!hydrated || submitting}>
-            Set password
+            {t.reset.setPassword}
           </Button>
         )}
       </form.Subscribe>

@@ -87,10 +87,11 @@ describe('opening hours display', () => {
     expect(endsNextDay({ opens: '18:00', closes: '02:00' })).toBe(true);
     expect(endsNextDay({ opens: '10:00', closes: '10:00' })).toBe(true); // 24 hours
     expect(endsNextDay({ opens: '10:00', closes: '23:00' })).toBe(false);
-    expect(describeInterval({ opens: '18:00', closes: '02:00' })).toBe(
+    const past = ' (past midnight)';
+    expect(describeInterval({ opens: '18:00', closes: '02:00' }, past)).toBe(
       '18:00–02:00 (past midnight)',
     );
-    expect(describeInterval({ opens: '00:00', closes: '24:00' })).toBe('00:00–24:00');
+    expect(describeInterval({ opens: '00:00', closes: '24:00' }, past)).toBe('00:00–24:00');
   });
 
   it('sorts by day then opening time', () => {

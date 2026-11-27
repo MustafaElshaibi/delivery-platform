@@ -110,62 +110,6 @@ export function errorMessages(errors: readonly unknown[]): string[] {
     .filter((m): m is string => Boolean(m));
 }
 
-/** User-facing text for API error codes (codes are stable; messages may be localised later). */
-export function describeError(code: string, fallback: string): string {
-  const messages: Record<string, string> = {
-    INVALID_CREDENTIALS: 'Email or password is incorrect.',
-    CLIENT_NOT_ALLOWED:
-      'This account has no active merchant membership. Ask the merchant owner for an invitation.',
-    ACCOUNT_SUSPENDED: 'This account is suspended.',
-    RATE_LIMITED: 'Too many attempts. Please wait a few minutes and try again.',
-    MFA_CODE_INVALID: 'The authentication code is not valid.',
-    MFA_REQUIRED: 'Complete two-factor authentication first.',
-    FORBIDDEN: 'Your role in this merchant does not allow this.',
-    VERIFICATION_FAILED: 'The code is wrong or has expired. Request a new one.',
-    WEAK_PASSWORD: 'Choose a longer, less common password (at least 10 characters).',
-    VALIDATION_FAILED: 'Some fields are not valid.',
-    INVALID_INPUT: 'Some fields are not valid.',
-    // Existing accounts accept from the portal home page once signed in. Accounts without any
-    // merchant membership cannot sign in to the portal yet (known gap, TASKS.md T-WEB-001).
-    INVITATION_REQUIRES_SIGN_IN:
-      'An account with this email already exists. If you already work with another merchant, sign in and enter the code on your home page. Otherwise, contact platform support.',
-    INVITATION_NOT_VALID:
-      'This invitation code is not valid, was already used or has expired. Ask for a new one.',
-    ALREADY_MEMBER: 'This person is already a member of the merchant.',
-    LAST_OWNER: 'A merchant must keep at least one owner.',
-    MEMBER_NOT_FOUND: 'This member no longer exists.',
-    MERCHANT_NOT_FOUND: 'This merchant is not available to your account.',
-    MERCHANT_NOT_ACTIVE: 'The merchant is not active yet. The platform must approve it first.',
-    STORE_NOT_FOUND: 'This branch is not available to your account.',
-    STORE_STATE_CONFLICT: 'The branch is not in a state that allows this.',
-    INVALID_HOURS: 'The opening hours overlap or are not valid.',
-    INVALID_CLOSURE: 'The closure must end after it starts.',
-    CLOSURE_NOT_FOUND: 'This closure no longer exists.',
-    INVALID_PRICE: 'The price is not valid.',
-    CATEGORY_NAME_TAKEN: 'Another category in this branch already has that name.',
-    CATEGORY_NOT_FOUND: 'This category no longer exists.',
-    PRODUCT_NOT_FOUND: 'This product no longer exists.',
-    INVALID_OPTION_RULES:
-      'Check the choice limits: the minimum cannot exceed the maximum or the number of choices.',
-    INVENTORY_ITEM_NOT_FOUND: 'This stock item no longer exists.',
-    STOCK_BELOW_RESERVED:
-      'The count cannot be below the quantity already reserved for open orders.',
-    INSUFFICIENT_STOCK: 'There is not enough stock.',
-    INVENTORY_MODE_LOCKED: 'Stock is reserved for open orders; try again once they finish.',
-    ORDER_NOT_FOUND: 'This order is not available to your account.',
-    ORDER_STATE_CONFLICT: 'This order changed in the meantime. The list has been refreshed.',
-    ACCEPTANCE_DEADLINE_PASSED: 'Too late: the time to accept this order has passed.',
-    ORDER_ACTION_NOT_ALLOWED: 'Your role cannot make this change to the order.',
-    REASON_REQUIRED: 'Choose a reason.',
-    IDEMPOTENCY_IN_PROGRESS: 'This action is still being processed. Wait a moment.',
-  };
-  return messages[code] ?? fallback;
-}
-
-export function describeFailure(error: { code: string; message: string }): string {
-  return describeError(error.code, error.message);
-}
-
 /** Small state badge. */
 export function Badge({
   tone,

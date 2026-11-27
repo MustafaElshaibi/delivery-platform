@@ -2,17 +2,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
-import {
-  Alert,
-  Badge,
-  Button,
-  Card,
-  describeFailure,
-  Notice,
-  SelectField,
-  TextField,
-} from '../../components/ui';
-import { ROLE_LABEL, useMemberships } from '../../lib/branch';
+import { Alert, Badge, Button, Card, Notice, SelectField, TextField } from '../../components/ui';
+import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
+import { intlLocale } from '../../i18n/locale';
+import { useMemberships } from '../../lib/branch';
 import { useHydrated } from '../../lib/use-hydrated';
 import { inviteMember, listMembers, removeMember } from '../../server/portal.functions';
 
@@ -20,14 +13,11 @@ import { inviteMember, listMembers, removeMember } from '../../server/portal.fun
 export const Route = createFileRoute('/_authed/team/$merchantId')({ component: TeamPage });
 
 type Role = 'OWNER' | 'MANAGER' | 'STAFF';
-
-const ROLE_HELP: Record<Role, string> = {
-  OWNER: 'Owner: everything, including the team (all branches)',
-  MANAGER: 'Manager: branches, hours, menu and stock',
-  STAFF: 'Staff: availability and orders',
-};
+const ROLES: Role[] = ['OWNER', 'MANAGER', 'STAFF'];
 
 function TeamPage() {
+  const t = useT();
+  const describe = useDescribeError();
   const { merchantId } = Route.useParams();
   const { profile } = Route.useRouteContext();
   const queryClient = useQueryClient();
@@ -47,26 +37,26 @@ function TeamPage() {
     ? memberships.data.value.find((m) => m.merchantId === merchantId)
     : undefined;
 
-  if (members.isPending) return <p className="text-sm text-slate-500">Loading…</p>;
-  if (members.isError) return <Alert>Could not load the team. Try again.</Alert>;
-  if (!members.data.ok) return <Alert>{describeFailure(members.data.error)}</Alert>;
+  if (members.isPending) return <p className="text-sm text-slate-500">{t.common.loading}</p>;
+  if (members.isError) return <Alert>{t.team.loadFailed}</Alert>;
+  if (!members.data.ok) return <Alert>{describe(members.data.error)}</Alert>;
   const storeName = new Map((membership?.stores ?? []).map((s) => [s.id, s.name]));
 
   return (
     <div className="space-y-6">
       <Link to="/" className="text-sm underline">
-        ← My branches
+        {t.branch.back}
       </Link>
-      <h1 className="text-2xl font-semibold">Team · {membership?.merchantName}</h1>
-      <Card title="Members">
-        {remove.data && !remove.data.ok && <Alert>{describeFailure(remove.data.error)}</Alert>}
-        <table className="w-full text-left text-sm" data-testid="members">
+      <h1 className="text-2xl font-semibold">{t.team.title(membership?.merchantName ?? '')}</h1>
+      <Card title={t.team.members}>
+        {remove.data && !remove.data.ok && <Alert>{describe(remove.data.error)}</Alert>}
+        <table className="w-full text-start text-sm" data-testid="members">
           <thead className="text-slate-500">
             <tr>
-              <th className="py-2">Name</th>
-              <th>Email</th>
-              <th>Role</th>
-              <th>Branches</th>
+              <th className="py-2 text-start">{t.team.name}</th>
+              <th className="text-start">{t.common.email}</th>
+              <th className="text-start">{t.team.role}</th>
+              <th className="text-start">{t.team.branches}</th>
               <th />
             </tr>
           </thead>
@@ -74,26 +64,28 @@ function TeamPage() {
             {members.data.value.map((m) => (
               <tr key={m.id} data-testid={`member-${m.email ?? m.id}`}>
                 <td className="py-2">{m.displayName}</td>
-                <td>{m.email}</td>
                 <td>
-                  <Badge tone="slate">{ROLE_LABEL[m.role] ?? m.role}</Badge>
+                  <bdi>{m.email}</bdi>
+                </td>
+                <td>
+                  <Badge tone="slate">{t.roles[m.role] ?? m.role}</Badge>
                 </td>
                 <td>
                   {m.allBranches
-                    ? 'All branches'
-                    : m.storeIds.map((id) => storeName.get(id) ?? 'Branch').join(', ')}
+                    ? t.team.allBranches
+                    : m.storeIds.map((id) => storeName.get(id) ?? t.team.branch).join('، ')}
                 </td>
-                <td className="text-right">
+                <td className="text-end">
                   {m.email !== profile.email && (
                     <Button
                       variant="ghost"
                       disabled={!hydrated || remove.isPending}
                       onClick={() => {
-                        if (window.confirm(`Remove ${m.displayName} from the team?`))
+                        if (window.confirm(t.team.confirmRemove(m.displayName)))
                           remove.mutate(m.id);
                       }}
                     >
-                      Remove
+                      {t.common.remove}
                     </Button>
                   )}
                 </td>
@@ -120,6 +112,9 @@ function InviteCard({
   stores: { id: string; name: string }[];
   onInvited: () => void;
 }) {
+  const t = useT();
+  const locale = useLocale();
+  const describe = useDescribeError();
   const inviteFn = useServerFn(inviteMember);
   const hydrated = useHydrated();
   const [email, setEmail] = useState('');
@@ -142,7 +137,7 @@ function InviteCard({
   const issued = invite.data?.ok ? invite.data.value : null;
 
   return (
-    <Card title="Invite a team member">
+    <Card title={t.team.inviteTitle}>
       <form
         className="space-y-4"
         onSubmit={(e) => {
@@ -152,15 +147,20 @@ function InviteCard({
       >
         <div className="grid grid-cols-2 gap-4">
           <TextField
-            label="Member email"
+            label={t.team.memberEmail}
             type="email"
+            dir="ltr"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
-          <SelectField label="Role" value={role} onChange={(e) => setRole(e.target.value as Role)}>
-            {(Object.keys(ROLE_HELP) as Role[]).map((r) => (
+          <SelectField
+            label={t.team.role}
+            value={role}
+            onChange={(e) => setRole(e.target.value as Role)}
+          >
+            {ROLES.map((r) => (
               <option key={r} value={r}>
-                {ROLE_HELP[r]}
+                {t.team.roleHelp[r]}
               </option>
             ))}
           </SelectField>
@@ -173,11 +173,11 @@ function InviteCard({
                 checked={allBranches}
                 onChange={(e) => setAllBranches(e.target.checked)}
               />
-              All branches, including future ones
+              {t.team.allBranchesFuture}
             </label>
             {scoped &&
               stores.map((s) => (
-                <label key={s.id} className="ml-6 flex items-center gap-2">
+                <label key={s.id} className="ms-6 flex items-center gap-2">
                   <input
                     type="checkbox"
                     checked={storeIds.includes(s.id)}
@@ -194,7 +194,7 @@ function InviteCard({
               ))}
           </fieldset>
         )}
-        {invite.data && !invite.data.ok && <Alert>{describeFailure(invite.data.error)}</Alert>}
+        {invite.data && !invite.data.ok && <Alert>{describe(invite.data.error)}</Alert>}
         <Button
           type="submit"
           disabled={
@@ -204,25 +204,28 @@ function InviteCard({
             (scoped && storeIds.length === 0)
           }
         >
-          Create invitation
+          {t.team.createInvitation}
         </Button>
       </form>
       {issued && (
         <div className="mt-4 space-y-2">
           <Notice>
-            Invitation for {issued.email} created. Give them this code; it is shown only once and
-            expires {new Date(String(issued.expiresAt)).toLocaleString()}.
+            {t.team.issued(
+              issued.email,
+              new Intl.DateTimeFormat(intlLocale(locale), {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+              }).format(new Date(String(issued.expiresAt))),
+            )}
           </Notice>
           <code
+            dir="ltr"
             className="block break-all rounded-md bg-slate-100 px-3 py-2 text-sm"
             data-testid="invitation-token"
           >
             {issued.token}
           </code>
-          <p className="text-xs text-slate-500">
-            They enter it on the “Create your account” page of this portal, or on their home page if
-            they already work with another merchant.
-          </p>
+          <p className="text-xs text-slate-500">{t.team.whereToEnter}</p>
         </div>
       )}
     </Card>

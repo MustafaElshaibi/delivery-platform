@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
-import { API_PORT, apiTestEnv, WEB_PORT } from './tests/e2e/env';
+import { API_PORT, apiTestEnv, ENGLISH, WEB_PORT } from './tests/e2e/env';
 
 /**
  * End-to-end tests: real browser → merchant-web BFF (vite dev) → real NestJS API → real PostgreSQL
@@ -18,6 +18,7 @@ export default defineConfig({
   globalSetup: './tests/e2e/global-setup.ts',
   use: {
     baseURL: `http://localhost:${WEB_PORT}`,
+    storageState: ENGLISH,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },

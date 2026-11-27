@@ -6,6 +6,8 @@
  * It holds no business rules (no rounding increments, taxes or fees).
  */
 
+import { toAsciiDigits } from './digits';
+
 const MAX_MINOR_DIGITS = 16;
 
 function groupThousands(digits: string): string {
@@ -34,7 +36,7 @@ export function formatMoney(minor: string, currency: { code: string; exponent: n
  * separators (",") are accepted and ignored.
  */
 export function parseMajor(input: string, exponent: number): string | null {
-  const text = input.trim().split(',').join('');
+  const text = toAsciiDigits(input.trim()).split(',').join('');
   const pattern = exponent === 0 ? /^(\d+)$/ : new RegExp(`^(\\d+)(?:\\.(\\d{1,${exponent}}))?$`);
   const match = pattern.exec(text);
   if (!match) return null;

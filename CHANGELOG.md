@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-11-27, session 24): merchant portal in Arabic (T-WEB-012)
+
+- **Merchant portal:** Arabic and right to left by default; English from a switch in the header (and on the sign-in pages), remembered in the browser. Every screen, message and error is translated. Amounts, emails and codes stay left to right, and numbers typed with Arabic digits are accepted.
+
 ### Added (2026-11-27, session 24): in-app notifications (T-NOTIFY-001)
 
 - **API:** `GET /me/notifications` (newest first, paged, with the unread count), `GET /me/notifications/unread-count`, `POST /me/notifications/:id/read` and `POST /me/notifications/read-all`. Each app of an account sees only its own notifications.

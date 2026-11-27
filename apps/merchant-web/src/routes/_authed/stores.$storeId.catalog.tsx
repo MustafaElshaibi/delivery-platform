@@ -3,17 +3,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
-import {
-  Alert,
-  Badge,
-  Button,
-  Card,
-  describeFailure,
-  Notice,
-  SelectField,
-  TextField,
-} from '../../components/ui';
+import { Alert, Badge, Button, Card, Notice, SelectField, TextField } from '../../components/ui';
+import { useDescribeError, useT } from '../../i18n/i18n';
 import { catalogKey, stockKey, type StoreView, useBranch } from '../../lib/branch';
+import { toAsciiDigits } from '../../lib/digits';
 import { formatMoney, minorToInput, parseMajor } from '../../lib/money';
 import { useHydrated } from '../../lib/use-hydrated';
 import type { Result } from '../../server/call';
@@ -50,10 +43,13 @@ function useCatalogMutation<I, T>(storeId: string, fn: (input: I) => Promise<Res
 }
 
 function Failure({ result }: { result: Result<unknown> | undefined }) {
-  return result && !result.ok ? <Alert>{describeFailure(result.error)}</Alert> : null;
+  const describe = useDescribeError();
+  return result && !result.ok ? <Alert>{describe(result.error)}</Alert> : null;
 }
 
 function CatalogPage() {
+  const t = useT();
+  const describe = useDescribeError();
   const { storeId } = Route.useParams();
   const { store, can } = useBranch(storeId);
   const catalogFn = useServerFn(getCatalog);
@@ -63,9 +59,9 @@ function CatalogPage() {
   });
 
   if (!store.data?.ok) return null;
-  if (catalog.isPending) return <p className="text-sm text-slate-500">Loading the menu…</p>;
-  if (catalog.isError) return <Alert>Could not load the menu. Try again.</Alert>;
-  if (!catalog.data.ok) return <Alert>{describeFailure(catalog.data.error)}</Alert>;
+  if (catalog.isPending) return <p className="text-sm text-slate-500">{t.catalog.loading}</p>;
+  if (catalog.isError) return <Alert>{t.catalog.loadFailed}</Alert>;
+  if (!catalog.data.ok) return <Alert>{describe(catalog.data.error)}</Alert>;
   const categories = catalog.data.value;
   const currency = store.data.value.currency;
   const manage = can('catalog.manage');
@@ -76,7 +72,7 @@ function CatalogPage() {
       {manage && <NewCategory storeId={storeId} />}
       {categories.length === 0 && (
         <p className="text-sm text-slate-500">
-          No categories yet{manage ? ': add one above.' : '.'}
+          {manage ? t.catalog.noCategoriesAddAbove : t.catalog.noCategories}
         </p>
       )}
       {categories.map((c) => (
@@ -97,6 +93,7 @@ function CatalogPage() {
 }
 
 function NewCategory({ storeId }: { storeId: string }) {
+  const t = useT();
   const fn = useServerFn(createCategory);
   const hydrated = useHydrated();
   const [name, setName] = useState('');
@@ -105,7 +102,7 @@ function NewCategory({ storeId }: { storeId: string }) {
     fn({ data: { storeId, name, ...(nameAr.trim() ? { nameAr } : {}) } }),
   );
   return (
-    <Card title="New category">
+    <Card title={t.catalog.newCategory}>
       <form
         className="flex items-end gap-3"
         onSubmit={(e) => {
@@ -120,15 +117,19 @@ function NewCategory({ storeId }: { storeId: string }) {
           });
         }}
       >
-        <TextField label="Category name" value={name} onChange={(e) => setName(e.target.value)} />
         <TextField
-          label="Arabic category name"
+          label={t.catalog.categoryName}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+        <TextField
+          label={t.catalog.arabicCategoryName}
           dir="rtl"
           value={nameAr}
           onChange={(e) => setNameAr(e.target.value)}
         />
         <Button type="submit" disabled={!hydrated || create.isPending || !name.trim()}>
-          Add category
+          {t.catalog.addCategory}
         </Button>
       </form>
       <div className="mt-3">
@@ -151,6 +152,7 @@ function CategoryCard({
   manage: boolean;
   availability: boolean;
 }) {
+  const t = useT();
   const fn = useServerFn(updateCategory);
   const hydrated = useHydrated();
   const toggle = useCatalogMutation(storeId, () =>
@@ -162,27 +164,29 @@ function CategoryCard({
       data-testid={`category-${category.name}`}
     >
       <div className="mb-4 flex items-center gap-3">
-        <h2 className="text-lg font-semibold">{category.name}</h2>
+        <h2 className="text-lg font-semibold">
+          <bdi>{category.name}</bdi>
+        </h2>
         {category.nameAr && (
-          <span dir="rtl" className="text-slate-500">
+          <bdi dir="rtl" className="text-slate-500">
             {category.nameAr}
-          </span>
+          </bdi>
         )}
-        {!category.isActive && <Badge tone="slate">Hidden from customers</Badge>}
+        {!category.isActive && <Badge tone="slate">{t.catalog.hiddenFromCustomers}</Badge>}
         {manage && (
           <Button
             variant="ghost"
-            className="ml-auto"
+            className="ms-auto"
             disabled={!hydrated || toggle.isPending}
             onClick={() => toggle.mutate(undefined)}
           >
-            {category.isActive ? 'Hide category' : 'Show category'}
+            {category.isActive ? t.catalog.hideCategory : t.catalog.showCategory}
           </Button>
         )}
       </div>
       <Failure result={toggle.data} />
       {category.products.length === 0 ? (
-        <p className="text-sm text-slate-500">No products in this category.</p>
+        <p className="text-sm text-slate-500">{t.catalog.noProducts}</p>
       ) : (
         <ul className="divide-y divide-slate-100">
           {category.products.map((p) => (
@@ -214,6 +218,7 @@ function ProductRow({
   manage: boolean;
   availability: boolean;
 }) {
+  const t = useT();
   const availabilityFn = useServerFn(setAvailability);
   const updateFn = useServerFn(updateProduct);
   const deleteFn = useServerFn(deleteProduct);
@@ -238,29 +243,29 @@ function ProductRow({
   return (
     <li className="space-y-2 py-4 text-sm" data-testid={`product-${product.name}`}>
       <div className="flex flex-wrap items-center gap-3">
-        <span className="font-medium">{product.name}</span>
+        <bdi className="font-medium">{product.name}</bdi>
         {product.variants.length === 0 && (
-          <span data-testid="product-price">{formatMoney(product.priceMinor, currency)}</span>
+          <bdi data-testid="product-price">{formatMoney(product.priceMinor, currency)}</bdi>
         )}
         <Badge tone={product.isAvailable ? 'green' : 'red'}>
-          <span data-testid="product-availability">
-            {product.isAvailable ? 'Available' : 'Sold out'}
+          <span data-testid="product-availability" data-available={String(product.isAvailable)}>
+            {product.isAvailable ? t.catalog.available : t.catalog.soldOut}
           </span>
         </Badge>
-        {!product.isActive && <Badge tone="slate">Inactive</Badge>}
-        <div className="ml-auto flex gap-2">
+        {!product.isActive && <Badge tone="slate">{t.catalog.inactive}</Badge>}
+        <div className="ms-auto flex gap-2">
           {availability && (
             <Button
               variant="ghost"
               disabled={busy}
               onClick={() => setAvailable.mutate({ available: !product.isAvailable })}
             >
-              {product.isAvailable ? 'Mark sold out' : 'Mark available'}
+              {product.isAvailable ? t.catalog.markSoldOut : t.catalog.markAvailable}
             </Button>
           )}
           {manage && product.variants.length === 0 && (
             <Button variant="ghost" onClick={() => setEditing(!editing)}>
-              Edit price
+              {t.catalog.editPrice}
             </Button>
           )}
           {manage && (
@@ -268,12 +273,12 @@ function ProductRow({
               variant="ghost"
               disabled={!hydrated || remove.isPending}
               onClick={() => {
-                if (window.confirm(`Remove ${product.name}? Past orders keep their copy.`)) {
+                if (window.confirm(t.catalog.confirmRemove(product.name))) {
                   remove.mutate(undefined);
                 }
               }}
             >
-              Remove
+              {t.common.remove}
             </Button>
           )}
         </div>
@@ -288,24 +293,25 @@ function ProductRow({
           }}
         >
           <TextField
-            label={`New price (${currency.code})`}
+            label={t.catalog.newPrice(currency.code)}
             inputMode="decimal"
+            dir="ltr"
             value={price}
             onChange={(e) => setPrice(e.target.value)}
-            errors={priceMinor === null ? [`Use at most ${currency.exponent} decimals`] : []}
+            errors={priceMinor === null ? [t.catalog.maxDecimals(currency.exponent)] : []}
           />
           <Button type="submit" disabled={!hydrated || priceMinor === null || savePrice.isPending}>
-            Save price
+            {t.catalog.savePrice}
           </Button>
         </form>
       )}
       {product.variants.length > 0 && (
-        <ul className="ml-4 space-y-1">
+        <ul className="ms-4 space-y-1">
           {product.variants.map((v) => (
             <li key={v.id} className="flex items-center gap-3" data-testid={`variant-${v.name}`}>
-              <span>{v.name}</span>
-              <span>{formatMoney(v.priceMinor, currency)}</span>
-              {!v.isAvailable && <Badge tone="red">Sold out</Badge>}
+              <bdi>{v.name}</bdi>
+              <bdi>{formatMoney(v.priceMinor, currency)}</bdi>
+              {!v.isAvailable && <Badge tone="red">{t.catalog.soldOut}</Badge>}
               {availability && (
                 <Button
                   variant="ghost"
@@ -314,7 +320,7 @@ function ProductRow({
                     setAvailable.mutate({ available: !v.isAvailable, variantId: v.id })
                   }
                 >
-                  {v.isAvailable ? 'Sold out' : 'Available'}
+                  {v.isAvailable ? t.catalog.soldOut : t.catalog.available}
                 </Button>
               )}
             </li>
@@ -322,19 +328,21 @@ function ProductRow({
         </ul>
       )}
       {product.optionGroups.map((g) => (
-        <div key={g.id} className="ml-4">
+        <div key={g.id} className="ms-4">
           <p className="text-slate-600">
-            {g.name}{' '}
+            <bdi>{g.name}</bdi>{' '}
             <span className="text-xs text-slate-400">
-              (choose {g.minSelect === g.maxSelect ? g.minSelect : `${g.minSelect}–${g.maxSelect}`})
+              {t.catalog.choose(
+                g.minSelect === g.maxSelect ? String(g.minSelect) : `${g.minSelect}–${g.maxSelect}`,
+              )}
             </span>
           </p>
-          <ul className="ml-4 space-y-1">
+          <ul className="ms-4 space-y-1">
             {g.options.map((o) => (
               <li key={o.id} className="flex items-center gap-3">
-                <span>{o.name}</span>
-                <span>+{formatMoney(o.priceMinor, currency)}</span>
-                {!o.isAvailable && <Badge tone="red">Sold out</Badge>}
+                <bdi>{o.name}</bdi>
+                <bdi>+{formatMoney(o.priceMinor, currency)}</bdi>
+                {!o.isAvailable && <Badge tone="red">{t.catalog.soldOut}</Badge>}
                 {availability && (
                   <Button
                     variant="ghost"
@@ -343,7 +351,7 @@ function ProductRow({
                       setAvailable.mutate({ available: !o.isAvailable, optionId: o.id })
                     }
                   >
-                    {o.isAvailable ? 'Sold out' : 'Available'}
+                    {o.isAvailable ? t.catalog.soldOut : t.catalog.available}
                   </Button>
                 )}
               </li>
@@ -381,6 +389,12 @@ function toMinorLines(lines: PricedLine[], exponent: number) {
   return out;
 }
 
+/** A whole number typed with any digits ("٢" is 2); NaN otherwise. */
+const wholeNumber = (text: string) => {
+  const ascii = toAsciiDigits(text.trim());
+  return /^\d{1,3}$/.test(ascii) ? Number(ascii) : NaN;
+};
+
 function NewProduct({
   storeId,
   categories,
@@ -390,6 +404,7 @@ function NewProduct({
   categories: Category[];
   currency: Currency;
 }) {
+  const t = useT();
   const fn = useServerFn(createProduct);
   const hydrated = useHydrated();
   const exp = currency.exponent;
@@ -405,8 +420,8 @@ function NewProduct({
   const basePrice = parseMajor(price, exp);
   const groupLines = groups.map((g) => ({
     name: g.name.trim(),
-    minSelect: Number(g.minSelect),
-    maxSelect: Number(g.maxSelect),
+    minSelect: wholeNumber(g.minSelect),
+    maxSelect: wholeNumber(g.maxSelect),
     options: toMinorLines(g.options, exp),
   }));
   const groupsValid = groupLines.every(
@@ -449,7 +464,7 @@ function NewProduct({
   };
 
   return (
-    <Card title="New product">
+    <Card title={t.catalog.newProduct}>
       <form
         className="space-y-4"
         onSubmit={(e) => {
@@ -459,7 +474,7 @@ function NewProduct({
       >
         <div className="grid grid-cols-2 gap-4">
           <SelectField
-            label="Category"
+            label={t.catalog.category}
             value={categoryId}
             onChange={(e) => setCategoryId(e.target.value)}
           >
@@ -469,26 +484,29 @@ function NewProduct({
               </option>
             ))}
           </SelectField>
-          <TextField label="Product name" value={name} onChange={(e) => setName(e.target.value)} />
           <TextField
-            label="Arabic product name"
+            label={t.catalog.productName}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <TextField
+            label={t.catalog.arabicProductName}
             dir="rtl"
             value={nameAr}
             onChange={(e) => setNameAr(e.target.value)}
           />
           <TextField
-            label={`Price (${currency.code})`}
+            label={t.catalog.price(currency.code)}
             inputMode="decimal"
+            dir="ltr"
             value={price}
-            hint={
-              variants.length > 0 ? 'With variants, each variant has its own price.' : undefined
-            }
+            hint={variants.length > 0 ? t.catalog.variantsOwnPrice : undefined}
             onChange={(e) => setPrice(e.target.value)}
-            errors={price !== '' && basePrice === null ? [`Use at most ${exp} decimals`] : []}
+            errors={price !== '' && basePrice === null ? [t.catalog.maxDecimals(exp)] : []}
           />
           <div className="col-span-2">
             <TextField
-              label="Description"
+              label={t.catalog.description}
               value={description}
               maxLength={1000}
               onChange={(e) => setDescription(e.target.value)}
@@ -497,13 +515,11 @@ function NewProduct({
         </div>
 
         <fieldset className="space-y-2">
-          <legend className="text-sm font-medium text-slate-700">
-            Sizes or variants (optional)
-          </legend>
+          <legend className="text-sm font-medium text-slate-700">{t.catalog.variants}</legend>
           {variants.map((v, i) => (
             <div key={i} className="flex items-end gap-3">
               <TextField
-                label={`Variant ${i + 1} name`}
+                label={t.catalog.variantName(i + 1)}
                 value={v.name}
                 onChange={(e) =>
                   setVariants(
@@ -512,8 +528,9 @@ function NewProduct({
                 }
               />
               <TextField
-                label={`Variant ${i + 1} price (${currency.code})`}
+                label={t.catalog.variantPrice(i + 1, currency.code)}
                 inputMode="decimal"
+                dir="ltr"
                 value={v.price}
                 onChange={(e) =>
                   setVariants(
@@ -525,7 +542,7 @@ function NewProduct({
                 variant="ghost"
                 onClick={() => setVariants(variants.filter((_, j) => j !== i))}
               >
-                Remove
+                {t.common.remove}
               </Button>
             </div>
           ))}
@@ -533,14 +550,12 @@ function NewProduct({
             variant="ghost"
             onClick={() => setVariants([...variants, { name: '', price: '' }])}
           >
-            Add variant
+            {t.catalog.addVariant}
           </Button>
         </fieldset>
 
         <fieldset className="space-y-3">
-          <legend className="text-sm font-medium text-slate-700">
-            Choices and extras (optional)
-          </legend>
+          <legend className="text-sm font-medium text-slate-700">{t.catalog.choices}</legend>
           {groups.map((g, gi) => {
             const setGroup = (patch: Partial<GroupDraft>) =>
               setGroups(groups.map((x, j) => (j === gi ? { ...x, ...patch } : x)));
@@ -548,19 +563,21 @@ function NewProduct({
               <div key={gi} className="space-y-2 rounded-md border border-slate-200 p-3">
                 <div className="flex items-end gap-3">
                   <TextField
-                    label={`Group ${gi + 1} name`}
+                    label={t.catalog.groupName(gi + 1)}
                     value={g.name}
                     onChange={(e) => setGroup({ name: e.target.value })}
                   />
                   <TextField
-                    label="Choose at least"
+                    label={t.catalog.chooseAtLeast}
                     inputMode="numeric"
+                    dir="ltr"
                     value={g.minSelect}
                     onChange={(e) => setGroup({ minSelect: e.target.value })}
                   />
                   <TextField
-                    label="Choose at most"
+                    label={t.catalog.chooseAtMost}
                     inputMode="numeric"
+                    dir="ltr"
                     value={g.maxSelect}
                     onChange={(e) => setGroup({ maxSelect: e.target.value })}
                   />
@@ -568,13 +585,13 @@ function NewProduct({
                     variant="ghost"
                     onClick={() => setGroups(groups.filter((_, j) => j !== gi))}
                   >
-                    Remove group
+                    {t.catalog.removeGroup}
                   </Button>
                 </div>
                 {g.options.map((o, oi) => (
-                  <div key={oi} className="ml-4 flex items-end gap-3">
+                  <div key={oi} className="ms-4 flex items-end gap-3">
                     <TextField
-                      label={`Choice ${oi + 1}`}
+                      label={t.catalog.choice(oi + 1)}
                       value={o.name}
                       onChange={(e) =>
                         setGroup({
@@ -585,8 +602,9 @@ function NewProduct({
                       }
                     />
                     <TextField
-                      label={`Extra price (${currency.code})`}
+                      label={t.catalog.extraPrice(currency.code)}
                       inputMode="decimal"
+                      dir="ltr"
                       value={o.price}
                       onChange={(e) =>
                         setGroup({
@@ -602,7 +620,7 @@ function NewProduct({
                   variant="ghost"
                   onClick={() => setGroup({ options: [...g.options, { name: '', price: '' }] })}
                 >
-                  Add choice
+                  {t.catalog.addChoice}
                 </Button>
               </div>
             );
@@ -616,14 +634,14 @@ function NewProduct({
               ])
             }
           >
-            Add choice group
+            {t.catalog.addChoiceGroup}
           </Button>
         </fieldset>
 
         <Failure result={create.data} />
-        {create.data?.ok && <Notice>Product added.</Notice>}
+        {create.data?.ok && <Notice>{t.catalog.productAdded}</Notice>}
         <Button type="submit" disabled={!hydrated || !valid || create.isPending}>
-          Add product
+          {t.catalog.addProduct}
         </Button>
       </form>
     </Card>

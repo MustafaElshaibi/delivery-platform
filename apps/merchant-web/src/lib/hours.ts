@@ -1,16 +1,5 @@
 /** Weekly opening-hours display helpers. The API validates schedules (INVALID_HOURS). */
 
-/** 0 = Sunday, as the API defines dayOfWeek. */
-export const DAY_NAMES = [
-  'Sunday',
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-] as const;
-
 export interface Interval {
   dayOfWeek: number;
   opens: string;
@@ -41,8 +30,12 @@ export function intervalsForApi(intervals: Interval[]): Interval[] {
   return sortIntervals(intervals).map((i) => ({ ...i, closes: closingForApi(i.closes) }));
 }
 
-export function describeInterval(i: Pick<Interval, 'opens' | 'closes'>): string {
-  return `${i.opens}–${i.closes}${endsNextDay(i) ? ' (past midnight)' : ''}`;
+/** "18:00–02:00" plus [pastMidnight] (localised, e.g. " (past midnight)") when it ends the next day. */
+export function describeInterval(
+  i: Pick<Interval, 'opens' | 'closes'>,
+  pastMidnight: string,
+): string {
+  return `${i.opens}–${i.closes}${endsNextDay(i) ? pastMidnight : ''}`;
 }
 
 /** Stable order for display and for the full-week PUT: by day, then opening time. */

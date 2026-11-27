@@ -57,18 +57,3 @@ export function useStoreCache(storeId: string) {
     },
   };
 }
-
-export const OPEN_REASON: Record<string, string> = {
-  OPEN: 'Open now',
-  MERCHANT_NOT_ACTIVE: 'Merchant not approved yet',
-  STORE_NOT_ACTIVE: 'Branch paused',
-  TEMPORARILY_CLOSED: 'Temporarily closed',
-  BUSY: 'Busy: not taking new orders',
-  OUTSIDE_HOURS: 'Outside opening hours',
-};
-
-export const ROLE_LABEL: Record<string, string> = {
-  OWNER: 'Owner',
-  MANAGER: 'Manager',
-  STAFF: 'Staff',
-};

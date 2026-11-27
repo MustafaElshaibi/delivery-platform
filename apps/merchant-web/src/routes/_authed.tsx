@@ -1,6 +1,7 @@
 import { createFileRoute, Link, Outlet, redirect, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { Button } from '../components/ui';
+import { LanguageSwitch, useT } from '../i18n/i18n';
 import { nextStepFor } from '../lib/auth-flow';
 import { getAuthState, logout } from '../server/auth.functions';
 
@@ -20,6 +21,7 @@ export const Route = createFileRoute('/_authed')({
 });
 
 function AuthedLayout() {
+  const t = useT();
   const { profile } = Route.useRouteContext();
   const navigate = useNavigate();
   const logoutFn = useServerFn(logout);
@@ -27,13 +29,14 @@ function AuthedLayout() {
     <div className="min-h-screen">
       <header className="border-b border-slate-200 bg-white">
         <nav className="mx-auto flex max-w-5xl items-center gap-6 px-4 py-3 text-sm">
-          <span className="font-semibold">Delivery Platform · Merchant</span>
+          <span className="font-semibold">{t.common.appName}</span>
           <Link to="/" activeProps={{ className: 'font-semibold' }} activeOptions={{ exact: true }}>
-            My branches
+            {t.shell.myBranches}
           </Link>
-          <span className="ml-auto text-slate-500" data-testid="signed-in-as">
-            {profile.displayName} ({profile.email})
+          <span className="ms-auto text-slate-500" data-testid="signed-in-as">
+            {profile.displayName} (<bdi>{profile.email}</bdi>)
           </span>
+          <LanguageSwitch />
           <Button
             variant="ghost"
             onClick={async () => {
@@ -41,7 +44,7 @@ function AuthedLayout() {
               await navigate({ to: '/login' });
             }}
           >
-            Sign out
+            {t.common.signOut}
           </Button>
         </nav>
       </header>

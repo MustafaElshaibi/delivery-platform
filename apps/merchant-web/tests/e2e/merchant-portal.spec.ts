@@ -13,6 +13,7 @@ import {
   signIn,
   startSearch,
 } from './helpers';
+import { ENGLISH } from './env';
 
 /**
  * Merchant portal through the real stack (browser → merchant-web BFF → API → PostgreSQL):
@@ -74,7 +75,7 @@ test('an invited owner runs a branch, its menu and its stock', async ({ page, co
 
   await test.step('opens the branch; without hours it is closed', async () => {
     await page.getByRole('button', { name: 'Open branch' }).click();
-    await expect(page.getByTestId('store-status')).toHaveText('ACTIVE');
+    await expect(page.getByTestId('store-status')).toHaveAttribute('data-status', 'ACTIVE');
     await expect(openNow).toHaveText('Outside opening hours');
   });
 
@@ -225,7 +226,7 @@ test('an invited owner runs a branch, its menu and its stock', async ({ page, co
 
 test('staff see only what their role allows; the owner can remove them', async ({ browser }) => {
   expect(staffCode, 'runs after the owner invited staff').not.toBe('');
-  const staff = await browser.newPage();
+  const staff = await browser.newPage({ storageState: ENGLISH });
 
   await test.step('staff accept the invitation and sign in', async () => {
     await staff.goto('/accept-invitation');
@@ -243,7 +244,7 @@ test('staff see only what their role allows; the owner can remove them', async (
 
   await test.step('branch settings, hours and stock counts are read-only', async () => {
     await staff.getByRole('link', { name: seeded.storeName }).click();
-    await expect(staff.getByTestId('store-status')).toHaveText('ACTIVE');
+    await expect(staff.getByTestId('store-status')).toHaveAttribute('data-status', 'ACTIVE');
     await expect(staff.getByRole('button', { name: 'Pause branch' })).toHaveCount(0);
     await expect(staff.getByRole('button', { name: 'Save details' })).toHaveCount(0);
     await expect(staff.getByRole('button', { name: 'Save opening hours' })).toHaveCount(0);
@@ -266,7 +267,7 @@ test('staff see only what their role allows; the owner can remove them', async (
   });
 
   await test.step('the owner removes the staff member, which ends their portal access', async () => {
-    const owner = await browser.newPage();
+    const owner = await browser.newPage({ storageState: ENGLISH });
     await signIn(owner, seeded.ownerEmail, OWNER_PASSWORD);
     await owner.getByRole('link', { name: 'Team' }).click();
     const row = owner.getByTestId(`member-${staffEmail}`);
@@ -417,4 +418,58 @@ test('the board follows the courier; after a failed delivery the branch confirms
       0,
     );
   });
+});
+
+test('the portal is Arabic and right to left by default; English is one click away', async ({
+  browser,
+}) => {
+  // A browser without the language cookie: what a new member sees (T-WEB-012). The config's
+  // English cookie would otherwise apply to this page too.
+  const page = await browser.newPage({ storageState: { cookies: [], origins: [] } });
+
+  await test.step('the login page is Arabic, right to left', async () => {
+    await page.goto('/login');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(page.getByRole('heading', { name: 'بوابة التاجر' })).toBeVisible();
+    await expect(page).toHaveTitle('منصة التوصيل · التاجر');
+  });
+
+  await test.step('a wrong password is explained in Arabic', async () => {
+    await expect(page.getByRole('button', { name: 'تسجيل الدخول' })).toBeEnabled();
+    await page.getByLabel('البريد الإلكتروني').fill(seeded.ownerEmail);
+    await page.getByLabel('كلمة المرور').fill('not the password');
+    await page.getByRole('button', { name: 'تسجيل الدخول' }).click();
+    await expect(page.getByRole('alert')).toHaveText('البريد الإلكتروني أو كلمة المرور غير صحيحة.');
+  });
+
+  await test.step('signed in, the branches and the board are Arabic too', async () => {
+    await page.getByLabel('كلمة المرور').fill(OWNER_PASSWORD);
+    await page.getByRole('button', { name: 'تسجيل الدخول' }).click();
+    await expect(page.getByRole('heading', { name: 'فروعي' })).toBeVisible();
+    await page
+      .getByTestId(`branches-${seeded.merchantName}`)
+      .getByRole('link', { name: seeded.storeName })
+      .click();
+    await expect(page.getByRole('link', { name: 'الطلبات' })).toBeVisible();
+    await page.getByRole('link', { name: 'الطلبات' }).click();
+    await expect(page.getByTestId('column-PLACED')).toContainText('جديد');
+    await expect(page.getByTestId('live-status')).toHaveText('مباشر', { timeout: 15_000 });
+    // The Arabic layout mirrors: the first board column sits on the right.
+    const first = await page.getByTestId('column-PLACED').boundingBox();
+    const last = await page.getByTestId('column-WITH_COURIER').boundingBox();
+    expect(first && last && first.x > last.x).toBe(true);
+  });
+
+  await test.step('switching to English keeps the member where they were', async () => {
+    const here = page.url();
+    await page.getByTestId('language-switch').click();
+    await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+    await expect(page.getByRole('link', { name: 'Orders' })).toBeVisible();
+    expect(page.url()).toBe(here);
+    await page.getByTestId('language-switch').click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
+  });
+
+  await page.close();
 });
