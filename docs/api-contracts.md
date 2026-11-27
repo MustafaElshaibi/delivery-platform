@@ -78,7 +78,8 @@ Legend: **Auth** column values are `public`, `C` (customer), `M` (merchant membe
 | GET / POST | `/me/addresses` | `addresses.own` (customers) | **[Implemented]** List (default first) and create. Body: `{label, details, courierNotes?, contactName?, contactPhone?, location:{lat,lng}, makeDefault?}`. The first address becomes the default. 422 `ADDRESS_LIMIT_REACHED` (20), 400 `INVALID_LOCATION` (out of range or 0,0) / `INVALID_PHONE`. |
 | GET / PATCH / DELETE | `/me/addresses/:addressId` | `addresses.own` | **[Implemented]** PATCH: omitted fields are unchanged and `null` clears optional fields. DELETE is a soft delete. Another customer's address gives 404 `ADDRESS_NOT_FOUND`. |
 | POST | `/me/addresses/:addressId/default` | `addresses.own` | **[Implemented]** Exactly one default per customer |
-| – | `/me/devices`, `/realtime/ticket` | – | **[Planned]** T-NOTIFY-003, T-RT-001 |
+| POST | `/realtime/tickets` | any session | **[Implemented, session 24]** `{ticket, expiresIn: 30, path: "/api/v1/socket"}`: a single-use ticket for one Socket.IO connection of this session (web BFFs; mobile apps send their access token instead). See [realtime-events.md](realtime-events.md) |
+| – | `/me/devices` | – | **[Planned]** T-NOTIFY-003 |
 
 ### Merchants and branches **[Implemented]** (T-MERCHANT-001…004, T-AUTH-006, ADR-0011)
 

@@ -4,6 +4,15 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-11-27, session 24): live updates (T-RT-001, T-RT-002)
+
+- **API:** a Socket.IO gateway at `/api/v1/socket` (Redis adapter). Mobile apps connect with their access token, web apps with a single-use ticket from the new `POST /api/v1/realtime/tickets`. The server picks the rooms; a revoked session or a suspended account is disconnected.
+- **Worker:** order and delivery events from the outbox become `order.created`, `order.status_changed`, `delivery.offer_created`, `delivery.assigned` and `delivery.status_changed`. Payloads carry ids and statuses only; clients refetch over REST.
+- **Merchant portal:** the order board updates live, shows Live / Connecting / Offline, and plays a chime for a new order (can be switched off). New optional setting `API_PUBLIC_URL` for when the browser reaches the API at a different address than the server.
+- **Courier app:** a new offer or a change to the delivery shows at once; polling drops to every 15 s while live.
+- **Customer app:** the order screen and my orders follow status changes live.
+- **Changed:** the `delivery.assigned` outbox event now carries `orderId`.
+
 ### Added (2026-11-27, session 23): courier on duty in the background (T-MOBILE-007)
 
 - **Courier app:** while online, an ongoing "on duty" notification keeps location sharing and offer checks running with the screen off or another app in front (Android foreground service; iOS background location, configured). A new offer rings with the store and the cash.

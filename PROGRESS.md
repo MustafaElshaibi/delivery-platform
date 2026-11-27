@@ -1,6 +1,6 @@
 # Progress
 
-_Last updated: 2026-11-27, end of session 23. Latest handover: [`docs/sessions/2026-11-27-session-23.md`](docs/sessions/2026-11-27-session-23.md)_
+_Last updated: 2026-11-27, end of session 24. Latest handover: [`docs/sessions/2026-11-27-session-24.md`](docs/sessions/2026-11-27-session-24.md)_
 
 ## Current phase
 
@@ -13,16 +13,17 @@ _Last updated: 2026-11-27, end of session 23. Latest handover: [`docs/sessions/2
 | **6 Dispatch & delivery** | **Mostly done for platform couriers (session 13):** courier onboarding, availability and location; deliveries at acceptance; dispatch with sequential offers, expiry and escalation; atomic acceptance; pickup, handover with cash collection and discrepancies; failed deliveries with incidents and resolution. Ledger engine done earlier. Operations can assign escalated deliveries manually. Remaining: courier payout rules (T-DELIVERY-010), merchant couriers (T-DELIVERY-011; such branches refuse quotes until then), PIN, custody postings (T-PAY-CASH-003). |
 | **3 Merchants & catalog** | **Mostly done (session 10):** geography and markets, merchants and branches (hours, closures, busy mode, open-now), scoped memberships and invitations, catalog (variants, options, availability), tracked inventory with safe reservations; admin-web merchant onboarding. Merchant-web screens done (session 11). Public browse done (session 12). Remaining: product images (storage). |
 | **4 Cart, pricing, orders** | **Mostly done (session 12):** money rules (D-003a), versioned delivery-fee and commission rules, one-store cart, server-computed cash quotes, idempotent cash orders with immutable snapshots, reservations, cash obligation, history and outbox events; customer cancel; acceptance deadline (job + sweep); D-021 verified phone and active-order limit. Remaining: support cancellation with release/write-off choice, no-show review (needs delivery), online payments (D-018a). |
-| 5 Merchant ops | **Started (sessions 12–13):** order list, detail and accept/reject/prepare/ready API; merchant-web order board (5 s refresh). Remaining: live push updates (T-RT-001), partial availability (D-015). |
+| **5 Merchant ops** | **Mostly done (sessions 12–13, 24):** order list, detail and accept/reject/prepare/ready API; merchant-web order board. **Live updates (session 24, ADR-0014):** Socket.IO gateway with server-assigned rooms and single-use web tickets, outbox-driven events from the worker through Redis, a new-order chime on the board (T-RT-001, T-RT-002, T-WEB-002). Remaining: partial availability (D-015), admin order monitor. |
 | **Business policies (session 15)** | **Database-backed and dashboard-managed (DC-001, ADR-0012):** dispatch radii (3/5/8 km), timing (10-min lead time), escalation, order acceptance, quote validity, D-021 limits (5 completed orders), invitation validity (24 h), unreachable-customer rule and the courier cash limit (market default, courier override) live in `policy_revisions`; admin-web Policies and Courier cash pages; Finance records cash handovers. Sessions are scoped to their application (DC-002). |
 | 7, 8, 10 | Not started. Provider work is unblocked (D-018a Stripe test mode, D-019 SMS/WhatsApp, D-020 maps). |
 
-Counts are computed from [`TASKS.md`](TASKS.md): 159 tasks in total; 88 done, 2 in review, 10 in progress, 35 blocked and 24 todo.
+Counts are computed from [`TASKS.md`](TASKS.md): 160 tasks in total; 91 done, 2 in review, 11 in progress, 33 blocked and 23 todo. (Phase 9 had been counted as 18; it has 19 rows.)
 
 ## Implemented and verified
 
 | Area | Evidence |
 |---|---|
+| Live updates (session 24): Socket.IO at `/api/v1/socket`, auth before accept (token or single-use ticket), rooms by the server, 5 sockets per user, disconnect on revocation; worker fan-out from the outbox; merchant board, courier app and customer app refetch on events and on reconnect | `realtime.int-spec.ts` (9), `routing.spec.ts` (9), merchant Playwright (badge reaches "Live"), `live_test.dart` (6), `live_order_test.dart` (3), mobile-core `realtime_test.dart` (5) |
 | Platform: HTTP pipeline, config, logging, health, outbox (at-least-once, fenced), idempotency (fenced, atomic with the business transaction), audit log (runtime role cannot tamper) | Unit, e2e and integration suites |
 | Restricted runtime DB role; migrations run as the owner | `platform-data.int-spec.ts` (all tests run as the runtime role) |
 | Identity: register, login, refresh rotation with reuse detection, logout, sessions, lockout | `identity.int-spec.ts` |

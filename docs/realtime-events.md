@@ -1,51 +1,68 @@
 # Realtime events (Socket.IO)
 
-> **Status:** [Planned]. Target tasks are T-RT-001 and T-RT-002 in Phase 5. Source: plan §12.
-> Realtime is a notification channel only. All state lives in PostgreSQL and is readable over REST (plan §12.1).
->
-> **Source events available now (session 12):** the outbox already carries `order.placed`, `order.accepted`, `order.rejected`, `order.cancelled`, `order.expired`, `order.preparing` and `order.ready` (see `background-jobs.md`). The Socket.IO gateway (T-RT-001) will map them to the server-to-client events below.
+> **Status:** [Implemented] in session 24 (T-RT-001, T-RT-002). Design and reasons: [ADR-0014](adr/0014-realtime.md). Source: plan §12.
+> Realtime is a notification channel only. All state lives in PostgreSQL and is readable over REST (plan §12.1). A missed or repeated event is harmless: clients refetch.
 
 ## Connection and authentication
 
+The gateway runs in the API process at path **`/api/v1/socket`** on the API origin, WebSocket transport.
+
 | Client | Handshake | Notes |
 |---|---|---|
-| Mobile | `io(url, { auth: { token: <access token> } })` | Never put the token in the query string (it gets logged) |
-| Web | `io(url, { auth: { ticket } })`, where the ticket comes from the BFF via `POST /realtime/ticket` | Single use, 30 s TTL (TR-A20) |
+| Mobile | `io(origin, { path: '/api/v1/socket', auth: { token: <access token> } })` | The token never goes in the query string (it gets logged). `LiveConnection` (mobile-core) asks the session for a valid token on every connect and reconnect |
+| Web | `io(origin, { path: '/api/v1/socket', auth: { ticket } })` | The BFF gets the ticket from `POST /api/v1/realtime/tickets` (server function `getRealtimeTicket`). Single use, 30 s TTL (TR-A20). Every reconnect fetches a new ticket |
 
-- The gateway validates the token or ticket and the session's status. It rejects the connection with `UNAUTHENTICATED` when either is invalid.
-- On `session.revoked` or `user.suspended`, the server disconnects all of that user's sockets (TR-A03).
-- When an access token expires mid-connection, the client refreshes it over REST and reconnects. The server re-checks the session every 5 minutes.
-- **Limits:** at most 5 concurrent connections per user, and at most 20 client messages per 10 seconds (plan §12.4).
+- **Checks at connect** (Socket.IO middleware, before the connection is accepted): the token or ticket, the session's status, the user's status and MFA (must be satisfied). The rules are the HTTP guard's (`PrincipalResolver`).
+- **Refusal:** the client gets `connect_error` whose `data.code` is `UNAUTHENTICATED`, `TOO_MANY_CONNECTIONS` or `UNAVAILABLE`.
+- **Ready signal:** after joining its rooms the server emits `ready` to the socket. Clients treat `ready`, not `connect`, as "live".
+- **Session changes:**
+  - `identity.sessions_revoked` disconnects that session's sockets;
+  - `identity.user_suspended` disconnects all of the user's sockets (TR-A03);
+  - every socket is also re-checked every 5 minutes and dropped if its session is no longer valid.
+- **Limits:**
+  - at most 5 concurrent sockets per user across all API instances;
+  - `maxHttpBufferSize` 16 KB;
+  - the server handles no client-to-server events.
+
+### `POST /api/v1/realtime/tickets`
+
+Authenticated, any session. Response `{ ticket, expiresIn: 30, path: '/api/v1/socket' }`. The ticket is 32 random bytes (base64url). Redis keeps only its SHA-256 hash (`rt:ticket:<hash>`) and the session it stands for, and `GETDEL` makes it single use.
 
 ## Rooms (server-assigned; clients never choose room names)
 
-| Room | Joined when | Authorization |
+| Room | Joined when | Who |
 |---|---|---|
-| `user:{userId}` | At connect | The authenticated principal |
-| `store:{storeId}` | At connect, for each store the user is a member of | Membership checked at connect and re-checked on membership change |
-| `delivery:{deliveryId}` | Client emits `delivery.subscribe {deliveryId}` | The order's customer, or the assigned courier, while the delivery is active |
-| `admin:operations` | At connect | Server-side role check only (plan §12.3) |
+| `user:{userId}` | At connect | Every socket of the account |
+| `session:{sessionId}` | At connect | Every socket of one session (used to disconnect a revoked session) |
+| `store:{storeId}` | At connect, merchant portal sessions only | Each branch of the user's active memberships; all branches of the merchant for an all-branches member |
+
+**Not built yet:** `delivery:{deliveryId}` (live courier position for the customer, with `delivery.location_updated`) and `admin:operations`. They come with live tracking and the admin operations board.
 
 ## Server-to-client events
 
 Payloads are minimal and contain no personal data. Clients refetch over REST for details.
 
-| Event | Rooms | Payload |
-|---|---|---|
-| `order.created` | `store:{id}` | `{ orderId, storeId, createdAt }` |
-| `order.status_changed` | `user:{customerId}`, `store:{id}` | `{ orderId, status, version, occurredAt }` |
-| `order.cancelled` | `user:*`, `store:*` | `{ orderId, reasonCode, occurredAt }` |
-| `delivery.offer_created` | `user:{courierId}` | `{ offerId, deliveryId, expiresAt, storeArea, dropoffArea, fee }` |
-| `delivery.assigned` | `user:{customerId}`, `store:{id}` | `{ deliveryId, orderId }` |
-| `delivery.status_changed` | `user:{customerId}`, `store:{id}`, `delivery:{id}` | `{ deliveryId, status, version }` |
-| `delivery.location_updated` | `delivery:{id}` | `{ deliveryId, lat, lng, recordedAt }`, throttled to 1 every 5 s |
-| `notification.created` | `user:{id}` | `{ notificationId }` |
+| Event | Rooms | Payload | Produced from outbox event |
+|---|---|---|---|
+| `order.created` | `store:{storeId}` | `{ orderId, storeId, occurredAt }` | `order.placed` |
+| `order.status_changed` | `store:{storeId}`, `user:{customerId}` | `{ orderId, status, version, reasonCode, occurredAt }` | `order.placed` (customer only, status `PLACED`) and every `order.<status>` (`accepted`, `rejected`, `cancelled`, `expired`, `preparing`, `ready`, …) |
+| `delivery.offer_created` | `user:{courierId}` | `{ offerId, deliveryId, expiresAt, occurredAt }` | `delivery.offered` |
+| `delivery.assigned` | `user:{courierId}` | `{ deliveryId, occurredAt }` | `delivery.assigned` |
+| `delivery.status_changed` | `store:{storeId}`, `user:{customerId}`, `user:{courierId}` | `{ deliveryId, orderId, status, occurredAt }` | `delivery.assigned` (store and customer, status `ASSIGNED`), `delivery.at_store`, `picked_up`, `en_route`, `delivered`, `failed`, `searching` |
 
-- **Producer.** Events are produced by outbox consumers in the worker. Emission from the worker goes through the Socket.IO Redis emitter, or through the adapter once there are several instances (plan §12.5).
-- **Ordering.** Clients use `version` to discard stale updates.
+- **Cancellations.** A cancellation is an `order.status_changed` with `status: 'CANCELLED'` and its `reasonCode`. There is no separate `order.cancelled` socket event.
+- **Producer.** The worker's `RealtimeFanout` handles each outbox event once (BullMQ, at least once). It looks up the order's store and customer through ordering's public `OrderParties`. Then it emits through the Socket.IO Redis emitter, and the API's Redis adapter delivers to the sockets (plan §12.5).
+- **Ordering.** `order.status_changed` carries the order `version`. Clients refetch anyway, so they need no ordering logic.
+- **Not built yet:** `notification.created` (comes with in-app notifications, T-NOTIFY-*).
 
 ## Reconnection contract
 
-- **On reconnect,** the client refetches the current state from REST. That means `GET /orders/:id`, `GET /courier/deliveries/active` and `GET /merchant/orders?status=…`.
+- **On every (re)connect,** the client refetches the current state from REST:
+  - merchant: `GET /merchant/orders`;
+  - customer: `GET /orders/{orderId}` for an open order, and `GET /orders`;
+  - courier: `GET /courier/offers/current` and `GET /courier/deliveries/current`.
 - **No server replay.** The server does not replay missed events.
+- **Polling stays as the safety net:**
+  - merchant board: 10 s while live, 5 s otherwise;
+  - courier app: 15 s while live, 5 s otherwise.
 - **Read receipts.** Receiving a socket event does not mean the user has read it (plan §12.4).

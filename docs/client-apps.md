@@ -222,3 +222,13 @@ Courier offline rule (plan §21.2 #10): before any state-changing action after a
 - **Money:** formatted from minor-unit strings with `BigInt` and the store currency's exponent (0, 2 or 3 digits), never a floating-point number. ASCII digits inside a left-to-right isolate, so amounts read correctly in Arabic text.
 - **States:** loading, error with retry, empty and offline are explicit on every screen. Providers do not retry by themselves.
 - **Verified on a phone:** a real cash order placed against the local API.
+
+## Live updates (T-RT-001/002, implemented in session 24)
+
+Contract and rooms: [realtime-events.md](realtime-events.md); reasons: [ADR-0014](adr/0014-realtime.md).
+
+- **merchant-web:** `src/lib/live.ts` (`useLive`) loads `socket.io-client` on demand and gets a fresh ticket from the `getRealtimeTicket` server function for every connect, so the browser never sees the session. The order board refetches on any order or delivery event and on reconnect, shows a Live / Connecting / Offline badge, and plays a chime (`src/lib/chime.ts`, Web Audio) for a new order in the open branch; the sound switch is remembered in `localStorage`. Set `API_PUBLIC_URL` when the browser must reach the API at another address than the server does.
+- **Mobile (both apps):** `LiveConnection` in mobile-core opens one Socket.IO connection per signed-in session (`realtimeProvider`) and sends the session's current access token on every connect, refreshing it first when it is about to expire. Tests replace the socket with `FakeRealtimeTransport` (`package:dp_mobile_core/testing.dart`).
+  - **Courier:** offer and delivery events refetch the job at once; a (re)connect resyncs; polling is 15 s while live, 5 s otherwise.
+  - **Customer:** the open order screen refetches on events for that order only; my orders on any order event; both on reconnect.
+- **Do not name a Dart class `RealtimeClient`:** the generated API client has one (from the `realtime` OpenAPI tag). Run `pnpm mobile:generate` before analysing whenever `openapi.json` changes.

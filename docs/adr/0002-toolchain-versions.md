@@ -70,3 +70,13 @@ Testing note: Prisma 7 loads its WASM query compiler with a dynamic `import()` o
 |---|---|---|
 | `url_launcher` | 6.3.3 | Dialler and maps from the courier app. Its Android implementation 6.3.35 was 10 days old. |
 | `flutter_local_notifications` | 23.0.3 | Offer alerts. Needs core library desugaring (`desugar_jdk_libs` 2.1.4) and `compileSdk` 37; together with `androidx.core` 1.19 it fails the AAR metadata check on 36. 23.0.4 was 4 days old and skipped. |
+
+## Addendum: session 24 (2026-11-27), realtime
+
+| Package | Version | Finding |
+|---|---|---|
+| `@nestjs/websockets`, `@nestjs/platform-socket.io` | 12.6.0 | Same release line as the other Nest packages. |
+| `socket.io` / `socket.io-client` | 4.8.4 | Server in the API; client in merchant-web and in the API's integration tests. |
+| `@socket.io/redis-adapter` | 8.3.0 | Lets the worker reach sockets in the API and spreads events across API instances. Uses the existing ioredis client. |
+| `@socket.io/redis-emitter` | 5.1.0 | Used by the worker to publish without running a Socket.IO server. |
+| `socket_io_client` (Dart) | 3.1.6 | Compatible with Socket.IO 4 servers. Used by mobile-core's `LiveConnection`. |
