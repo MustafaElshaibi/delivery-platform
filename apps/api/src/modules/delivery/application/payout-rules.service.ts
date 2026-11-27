@@ -164,6 +164,28 @@ export class PayoutRulesService implements OnModuleInit {
       }
       if (rule.validUntil) return view(rule);
       const now = new Date();
+      // An active market always keeps a market-wide rule (as for activation): ending the last one
+      // would stop every offer there. A new version replaces it instead.
+      if (rule.scope === 'MARKET' && (await this.markets.get(rule.marketId, tx))?.active) {
+        const others = await tx.courierPayoutRule.count({
+          where: {
+            id: { not: rule.id },
+            marketId: rule.marketId,
+            scope: 'MARKET',
+            scopeId: rule.marketId,
+            validFrom: { lte: now },
+            OR: [{ validUntil: null }, { validUntil: { gt: now } }],
+            ...(this.resolver.allowFixtures ? {} : { fixture: false }),
+          },
+        });
+        if (others === 0) {
+          throw new DomainError(
+            'CONFLICT',
+            'PAYOUT_MARKET_RULE_REQUIRED',
+            'An active market needs a market-wide pay rule. Save a new version instead of ending it.',
+          );
+        }
+      }
       const end = rule.validFrom > now ? new Date(rule.validFrom.getTime() + 1) : now;
       const row = await tx.courierPayoutRule.update({
         where: { id: ruleId },

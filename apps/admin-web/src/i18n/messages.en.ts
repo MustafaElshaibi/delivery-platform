@@ -110,6 +110,8 @@ export const en = {
       'No courier pay rule applies here. Finance must add one before a courier can take this delivery.',
     PAYOUT_SCOPE_NOT_FOUND: 'This market, city or zone does not exist.',
     PAYOUT_RULE_NOT_FOUND: 'This pay rule does not exist.',
+    PAYOUT_MARKET_RULE_REQUIRED:
+      'An active market needs a market-wide pay rule. Save a new version instead of ending this one.',
     PAYOUT_FIXTURE_NOT_ALLOWED: 'Development values cannot be created in production.',
     CASH_LIMIT_NOT_CONFIGURED:
       'No courier cash limit is configured for this market, so cash deliveries cannot be assigned.',

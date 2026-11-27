@@ -37,10 +37,14 @@ describe('Courier pay (real API + PostgreSQL)', () => {
       .send(body);
 
   /** Own market and shop (fixture market pay 600.00 YER), one online courier, an accepted order. */
-  async function searching() {
+  async function searching(dropoff?: { lat: number; lng: number }) {
     const priced = await orders.pricedShop(ops);
     const courier = await world.courier(ops, priced.geo.cityId, { online: true, location: near });
-    const placed = await orders.placeOrder(priced.shop, priced.productId);
+    const placed = await orders.placeOrder(
+      priced.shop,
+      priced.productId,
+      dropoff ? { location: dropoff } : {},
+    );
     await orders.merchant(priced.shop.owner, placed.orderId, 'accept').expect(200);
     const delivery = await prisma.delivery.findFirstOrThrow({ where: { orderId: placed.orderId } });
     return { ...priced, ...placed, courier, delivery };
@@ -65,7 +69,8 @@ describe('Courier pay (real API + PostgreSQL)', () => {
   });
 
   it('the offer shows the zone pay; acceptance keeps it after a rule change; earnings list it', async () => {
-    const t = await searching();
+    // The customer is about 1.5 km north of the branch, so the per-km part counts.
+    const t = await searching({ lat: CRATER.lat + 0.0135, lng: CRATER.lng });
     // The delivery carries the order's zone; the zone rule beats the market default.
     expect(t.delivery.serviceAreaId).toBe(t.geo.areaId);
     const zone = await addRule({
@@ -81,6 +86,8 @@ describe('Courier pay (real API + PostgreSQL)', () => {
       { lat: t.delivery.pickupLat, lng: t.delivery.pickupLng },
       { lat: t.delivery.dropoffLat, lng: t.delivery.dropoffLng },
     );
+    expect(trip).toBeGreaterThan(1400);
+    expect(trip).toBeLessThan(1600);
     const expected = payoutAmount(
       { strategy: 'BASE_PLUS_DISTANCE', baseMinor: 40000n, perKmMinor: 10000n },
       trip,
@@ -177,10 +184,13 @@ describe('Courier pay (real API + PostgreSQL)', () => {
       .set(ops)
       .expect(200);
     const marketRule = rules.body.data.find((r: { scope: string }) => r.scope === 'MARKET');
-    await http()
+    // An active market keeps a market-wide rule: Finance cannot end the last one.
+    const kept = await http()
       .post(`/api/v1/admin/courier-payout-rules/${marketRule.id}/retire`)
-      .set(finance)
-      .expect(200);
+      .set(finance);
+    expect([kept.status, kept.body.error.code]).toEqual([409, 'PAYOUT_MARKET_RULE_REQUIRED']);
+    // A rule that lapsed anyway (its end date set when the market was not active, say).
+    await prisma.$executeRaw`UPDATE courier_payout_rules SET valid_until = now() WHERE id = ${marketRule.id}::uuid`;
 
     expect(await dispatch.startDue(t.delivery.id)).toBe(true);
     expect(await prisma.deliveryOffer.count({ where: { deliveryId: t.delivery.id } })).toBe(0);

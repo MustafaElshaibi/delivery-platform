@@ -30,7 +30,7 @@ Couriers could take deliveries but no pay was attached to them: `delivery_assign
    - If no rule applies, nobody is offered the delivery. It is escalated once with the reason `PAYOUT_NOT_CONFIGURED`, so Operations sees why.
    - The 30-second sweep offers it as soon as Finance adds a rule.
    - A manual assignment resolves the pay at that moment. It is refused with `422 PAYOUT_NOT_CONFIGURED` when no rule applies: no courier is ever assigned unpaid work.
-6. **Market activation** also requires a current market-wide pay rule (readiness key `courierPayout`), registered by the delivery module with geo's `MarketReadiness`.
+6. **Market activation** also requires a current market-wide pay rule (readiness key `courierPayout`), registered by the delivery module with geo's `MarketReadiness`. For the same reason, ending the last current market-wide rule of an active market is refused (`409 PAYOUT_MARKET_RULE_REQUIRED`); a new version replaces it instead.
 7. **Permissions.**
    - Reading rules needs `policies.read` (staff).
    - Adding or ending rules needs `policies.finance.manage` (Finance and SUPER_ADMIN), which already covers "cash limits, payouts, compensation". Every change is audited.

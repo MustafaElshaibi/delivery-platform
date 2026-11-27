@@ -77,7 +77,12 @@ export function ordering(world: World) {
   async function placeOrder(
     shop: { storeId: string },
     productId: string,
-    extra: { quantity?: number; missingItemsPolicy?: string } = {},
+    extra: {
+      quantity?: number;
+      missingItemsPolicy?: string;
+      /** Drop-off point (default Crater, where the test branch is). */
+      location?: { lat: number; lng: number };
+    } = {},
   ) {
     const c = await world.customer();
     await http()
@@ -92,7 +97,7 @@ export function ordering(world: World) {
         .send({
           label: 'Home',
           details: 'Crater, near the old market, blue door',
-          location: CRATER,
+          location: extra.location ?? CRATER,
         })
         .expect(201)
     ).body.data.id as string;

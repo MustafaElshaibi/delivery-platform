@@ -116,7 +116,7 @@ export class PayoutScopeOptionsDto {
  * The pay already shown on an offer or fixed on an assignment never changes.
  */
 @ApiTags('admin')
-@ApiErrorResponses(400, 401, 403, 404, 422)
+@ApiErrorResponses(400, 401, 403, 404, 409, 422)
 @Controller('admin/courier-payout-rules')
 export class AdminPayoutRulesController {
   constructor(private readonly rules: PayoutRulesService) {}

@@ -68,7 +68,11 @@ export class EscalatedDeliveryDto {
   @ApiProperty() storeName!: string;
   @ApiProperty() status!: string;
   @ApiProperty() offersMade!: number;
-  @ApiProperty({ type: String, nullable: true, enum: ['OFFERS_EXHAUSTED', 'SEARCH_TIMEOUT'] })
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    enum: ['OFFERS_EXHAUSTED', 'SEARCH_TIMEOUT', 'PAYOUT_NOT_CONFIGURED'],
+  })
   escalationReason!: string | null;
   @ApiProperty({ type: Date, nullable: true }) escalatedAt!: Date | null;
   @ApiProperty({ type: Date, nullable: true }) searchingSince!: Date | null;

@@ -231,7 +231,7 @@ All merchant routes are scoped by membership: `?storeId=` is required wherever t
 | GET | `/admin/courier-payout-rules?marketId` | `policies.read` | Every version of the market's rules |
 | GET | `/admin/courier-payout-rules/scopes?marketId` | `policies.read` | The market, its cities and delivery zones by name (for choosing a scope without `geo.manage`) |
 | POST | `/admin/courier-payout-rules` | `policies.finance.manage` | `{scope: SERVICE_AREA\|CITY\|MARKET, scopeId, strategy: FIXED\|BASE_PLUS_DISTANCE, baseMinor, perKmMinor? (BASE_PLUS_DISTANCE only), validFrom?, fixture?, note?}` → new version. 404 `PAYOUT_SCOPE_NOT_FOUND`, 422 `PAYOUT_FIXTURE_NOT_ALLOWED` (production). Audited |
-| POST | `/admin/courier-payout-rules/:ruleId/retire` | `policies.finance.manage` | Ends the version now (idempotent). Audited |
+| POST | `/admin/courier-payout-rules/:ruleId/retire` | `policies.finance.manage` | Ends the version now (idempotent). 409 `PAYOUT_MARKET_RULE_REQUIRED` when it is the last current market-wide rule of an active market (save a new version instead). Audited |
 
 Dispatch: without an applicable rule a delivery is not offered and is escalated with `PAYOUT_NOT_CONFIGURED`; manual assignment is refused with 422 `PAYOUT_NOT_CONFIGURED`. Market activation needs a current market rule (readiness key `courierPayout`).
 

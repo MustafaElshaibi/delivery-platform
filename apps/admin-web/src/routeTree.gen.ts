@@ -8,169 +8,168 @@
 // You should NOT make any changes in this file as it will be overwritten.
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
-import { Route as rootRouteImport } from './routes/__root'
-import { Route as AuthedRouteImport } from './routes/_authed'
-import { Route as LoginRouteImport } from './routes/login'
-import { Route as ResetPasswordRouteImport } from './routes/reset-password'
-import { Route as AuthedIndexRouteImport } from './routes/_authed/index'
-import { Route as AuthedCourierCashRouteImport } from './routes/_authed/courier-cash'
-import { Route as AuthedCourierPayRouteImport } from './routes/_authed/courier-pay'
-import { Route as AuthedCouriersRouteImport } from './routes/_authed/couriers'
-import { Route as AuthedDeliveriesRouteImport } from './routes/_authed/deliveries'
-import { Route as AuthedPoliciesRouteImport } from './routes/_authed/policies'
-import { Route as AuthedStaffRouteImport } from './routes/_authed/staff'
-import { Route as AuthedUsersRouteImport } from './routes/_authed/users'
-import { Route as MfaSetupRouteImport } from './routes/mfa.setup'
-import { Route as MfaVerifyRouteImport } from './routes/mfa.verify'
-import { Route as AuthedGeoIndexRouteImport } from './routes/_authed/geo.index'
-import { Route as AuthedGeoCityIdRouteImport } from './routes/_authed/geo.$cityId'
-import { Route as AuthedMerchantsIndexRouteImport } from './routes/_authed/merchants.index'
-import { Route as AuthedMerchantsMerchantIdRouteImport } from './routes/_authed/merchants.$merchantId'
+import { Route as rootRouteImport } from './routes/__root';
+import { Route as AuthedRouteImport } from './routes/_authed';
+import { Route as LoginRouteImport } from './routes/login';
+import { Route as ResetPasswordRouteImport } from './routes/reset-password';
+import { Route as AuthedIndexRouteImport } from './routes/_authed/index';
+import { Route as AuthedCourierCashRouteImport } from './routes/_authed/courier-cash';
+import { Route as AuthedCourierPayRouteImport } from './routes/_authed/courier-pay';
+import { Route as AuthedCouriersRouteImport } from './routes/_authed/couriers';
+import { Route as AuthedDeliveriesRouteImport } from './routes/_authed/deliveries';
+import { Route as AuthedPoliciesRouteImport } from './routes/_authed/policies';
+import { Route as AuthedStaffRouteImport } from './routes/_authed/staff';
+import { Route as AuthedUsersRouteImport } from './routes/_authed/users';
+import { Route as MfaSetupRouteImport } from './routes/mfa.setup';
+import { Route as MfaVerifyRouteImport } from './routes/mfa.verify';
+import { Route as AuthedGeoIndexRouteImport } from './routes/_authed/geo.index';
+import { Route as AuthedGeoCityIdRouteImport } from './routes/_authed/geo.$cityId';
+import { Route as AuthedMerchantsIndexRouteImport } from './routes/_authed/merchants.index';
+import { Route as AuthedMerchantsMerchantIdRouteImport } from './routes/_authed/merchants.$merchantId';
 
 const AuthedRoute = AuthedRouteImport.update({
   id: '/_authed',
   getParentRoute: () => rootRouteImport,
-} as any)
+} as any);
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
   getParentRoute: () => rootRouteImport,
-} as any)
+} as any);
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
   getParentRoute: () => rootRouteImport,
-} as any)
+} as any);
 const AuthedIndexRoute = AuthedIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => AuthedRoute,
-} as any)
+} as any);
 const AuthedCourierCashRoute = AuthedCourierCashRouteImport.update({
   id: '/courier-cash',
   path: '/courier-cash',
   getParentRoute: () => AuthedRoute,
-} as any)
+} as any);
 const AuthedCourierPayRoute = AuthedCourierPayRouteImport.update({
   id: '/courier-pay',
   path: '/courier-pay',
   getParentRoute: () => AuthedRoute,
-} as any)
+} as any);
 const AuthedCouriersRoute = AuthedCouriersRouteImport.update({
   id: '/couriers',
   path: '/couriers',
   getParentRoute: () => AuthedRoute,
-} as any)
+} as any);
 const AuthedDeliveriesRoute = AuthedDeliveriesRouteImport.update({
   id: '/deliveries',
   path: '/deliveries',
   getParentRoute: () => AuthedRoute,
-} as any)
+} as any);
 const AuthedPoliciesRoute = AuthedPoliciesRouteImport.update({
   id: '/policies',
   path: '/policies',
   getParentRoute: () => AuthedRoute,
-} as any)
+} as any);
 const AuthedStaffRoute = AuthedStaffRouteImport.update({
   id: '/staff',
   path: '/staff',
   getParentRoute: () => AuthedRoute,
-} as any)
+} as any);
 const AuthedUsersRoute = AuthedUsersRouteImport.update({
   id: '/users',
   path: '/users',
   getParentRoute: () => AuthedRoute,
-} as any)
+} as any);
 const MfaSetupRoute = MfaSetupRouteImport.update({
   id: '/mfa/setup',
   path: '/mfa/setup',
   getParentRoute: () => rootRouteImport,
-} as any)
+} as any);
 const MfaVerifyRoute = MfaVerifyRouteImport.update({
   id: '/mfa/verify',
   path: '/mfa/verify',
   getParentRoute: () => rootRouteImport,
-} as any)
+} as any);
 const AuthedGeoIndexRoute = AuthedGeoIndexRouteImport.update({
   id: '/geo/',
   path: '/geo/',
   getParentRoute: () => AuthedRoute,
-} as any)
+} as any);
 const AuthedGeoCityIdRoute = AuthedGeoCityIdRouteImport.update({
   id: '/geo/$cityId',
   path: '/geo/$cityId',
   getParentRoute: () => AuthedRoute,
-} as any)
+} as any);
 const AuthedMerchantsIndexRoute = AuthedMerchantsIndexRouteImport.update({
   id: '/merchants/',
   path: '/merchants/',
   getParentRoute: () => AuthedRoute,
-} as any)
-const AuthedMerchantsMerchantIdRoute =
-  AuthedMerchantsMerchantIdRouteImport.update({
-    id: '/merchants/$merchantId',
-    path: '/merchants/$merchantId',
-    getParentRoute: () => AuthedRoute,
-  } as any)
+} as any);
+const AuthedMerchantsMerchantIdRoute = AuthedMerchantsMerchantIdRouteImport.update({
+  id: '/merchants/$merchantId',
+  path: '/merchants/$merchantId',
+  getParentRoute: () => AuthedRoute,
+} as any);
 
 export interface FileRoutesByFullPath {
-  '/': typeof AuthedIndexRoute
-  '/login': typeof LoginRoute
-  '/reset-password': typeof ResetPasswordRoute
-  '/courier-cash': typeof AuthedCourierCashRoute
-  '/courier-pay': typeof AuthedCourierPayRoute
-  '/couriers': typeof AuthedCouriersRoute
-  '/deliveries': typeof AuthedDeliveriesRoute
-  '/policies': typeof AuthedPoliciesRoute
-  '/staff': typeof AuthedStaffRoute
-  '/users': typeof AuthedUsersRoute
-  '/mfa/setup': typeof MfaSetupRoute
-  '/mfa/verify': typeof MfaVerifyRoute
-  '/geo/$cityId': typeof AuthedGeoCityIdRoute
-  '/merchants/$merchantId': typeof AuthedMerchantsMerchantIdRoute
-  '/geo/': typeof AuthedGeoIndexRoute
-  '/merchants/': typeof AuthedMerchantsIndexRoute
+  '/': typeof AuthedIndexRoute;
+  '/login': typeof LoginRoute;
+  '/reset-password': typeof ResetPasswordRoute;
+  '/courier-cash': typeof AuthedCourierCashRoute;
+  '/courier-pay': typeof AuthedCourierPayRoute;
+  '/couriers': typeof AuthedCouriersRoute;
+  '/deliveries': typeof AuthedDeliveriesRoute;
+  '/policies': typeof AuthedPoliciesRoute;
+  '/staff': typeof AuthedStaffRoute;
+  '/users': typeof AuthedUsersRoute;
+  '/mfa/setup': typeof MfaSetupRoute;
+  '/mfa/verify': typeof MfaVerifyRoute;
+  '/geo/$cityId': typeof AuthedGeoCityIdRoute;
+  '/merchants/$merchantId': typeof AuthedMerchantsMerchantIdRoute;
+  '/geo/': typeof AuthedGeoIndexRoute;
+  '/merchants/': typeof AuthedMerchantsIndexRoute;
 }
 export interface FileRoutesByTo {
-  '/login': typeof LoginRoute
-  '/reset-password': typeof ResetPasswordRoute
-  '/courier-cash': typeof AuthedCourierCashRoute
-  '/courier-pay': typeof AuthedCourierPayRoute
-  '/couriers': typeof AuthedCouriersRoute
-  '/deliveries': typeof AuthedDeliveriesRoute
-  '/policies': typeof AuthedPoliciesRoute
-  '/staff': typeof AuthedStaffRoute
-  '/users': typeof AuthedUsersRoute
-  '/mfa/setup': typeof MfaSetupRoute
-  '/mfa/verify': typeof MfaVerifyRoute
-  '/': typeof AuthedIndexRoute
-  '/geo/$cityId': typeof AuthedGeoCityIdRoute
-  '/merchants/$merchantId': typeof AuthedMerchantsMerchantIdRoute
-  '/geo': typeof AuthedGeoIndexRoute
-  '/merchants': typeof AuthedMerchantsIndexRoute
+  '/login': typeof LoginRoute;
+  '/reset-password': typeof ResetPasswordRoute;
+  '/courier-cash': typeof AuthedCourierCashRoute;
+  '/courier-pay': typeof AuthedCourierPayRoute;
+  '/couriers': typeof AuthedCouriersRoute;
+  '/deliveries': typeof AuthedDeliveriesRoute;
+  '/policies': typeof AuthedPoliciesRoute;
+  '/staff': typeof AuthedStaffRoute;
+  '/users': typeof AuthedUsersRoute;
+  '/mfa/setup': typeof MfaSetupRoute;
+  '/mfa/verify': typeof MfaVerifyRoute;
+  '/': typeof AuthedIndexRoute;
+  '/geo/$cityId': typeof AuthedGeoCityIdRoute;
+  '/merchants/$merchantId': typeof AuthedMerchantsMerchantIdRoute;
+  '/geo': typeof AuthedGeoIndexRoute;
+  '/merchants': typeof AuthedMerchantsIndexRoute;
 }
 export interface FileRoutesById {
-  __root__: typeof rootRouteImport
-  '/_authed': typeof AuthedRouteWithChildren
-  '/login': typeof LoginRoute
-  '/reset-password': typeof ResetPasswordRoute
-  '/_authed/courier-cash': typeof AuthedCourierCashRoute
-  '/_authed/courier-pay': typeof AuthedCourierPayRoute
-  '/_authed/couriers': typeof AuthedCouriersRoute
-  '/_authed/deliveries': typeof AuthedDeliveriesRoute
-  '/_authed/policies': typeof AuthedPoliciesRoute
-  '/_authed/staff': typeof AuthedStaffRoute
-  '/_authed/users': typeof AuthedUsersRoute
-  '/mfa/setup': typeof MfaSetupRoute
-  '/mfa/verify': typeof MfaVerifyRoute
-  '/_authed/': typeof AuthedIndexRoute
-  '/_authed/geo/$cityId': typeof AuthedGeoCityIdRoute
-  '/_authed/merchants/$merchantId': typeof AuthedMerchantsMerchantIdRoute
-  '/_authed/geo/': typeof AuthedGeoIndexRoute
-  '/_authed/merchants/': typeof AuthedMerchantsIndexRoute
+  __root__: typeof rootRouteImport;
+  '/_authed': typeof AuthedRouteWithChildren;
+  '/login': typeof LoginRoute;
+  '/reset-password': typeof ResetPasswordRoute;
+  '/_authed/courier-cash': typeof AuthedCourierCashRoute;
+  '/_authed/courier-pay': typeof AuthedCourierPayRoute;
+  '/_authed/couriers': typeof AuthedCouriersRoute;
+  '/_authed/deliveries': typeof AuthedDeliveriesRoute;
+  '/_authed/policies': typeof AuthedPoliciesRoute;
+  '/_authed/staff': typeof AuthedStaffRoute;
+  '/_authed/users': typeof AuthedUsersRoute;
+  '/mfa/setup': typeof MfaSetupRoute;
+  '/mfa/verify': typeof MfaVerifyRoute;
+  '/_authed/': typeof AuthedIndexRoute;
+  '/_authed/geo/$cityId': typeof AuthedGeoCityIdRoute;
+  '/_authed/merchants/$merchantId': typeof AuthedMerchantsMerchantIdRoute;
+  '/_authed/geo/': typeof AuthedGeoIndexRoute;
+  '/_authed/merchants/': typeof AuthedMerchantsIndexRoute;
 }
 export interface FileRouteTypes {
-  fileRoutesByFullPath: FileRoutesByFullPath
+  fileRoutesByFullPath: FileRoutesByFullPath;
   fullPaths:
     | '/'
     | '/login'
@@ -187,8 +186,8 @@ export interface FileRouteTypes {
     | '/geo/$cityId'
     | '/merchants/$merchantId'
     | '/geo/'
-    | '/merchants/'
-  fileRoutesByTo: FileRoutesByTo
+    | '/merchants/';
+  fileRoutesByTo: FileRoutesByTo;
   to:
     | '/login'
     | '/reset-password'
@@ -205,7 +204,7 @@ export interface FileRouteTypes {
     | '/geo/$cityId'
     | '/merchants/$merchantId'
     | '/geo'
-    | '/merchants'
+    | '/merchants';
   id:
     | '__root__'
     | '/_authed'
@@ -224,154 +223,154 @@ export interface FileRouteTypes {
     | '/_authed/geo/$cityId'
     | '/_authed/merchants/$merchantId'
     | '/_authed/geo/'
-    | '/_authed/merchants/'
-  fileRoutesById: FileRoutesById
+    | '/_authed/merchants/';
+  fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
-  AuthedRoute: typeof AuthedRouteWithChildren
-  LoginRoute: typeof LoginRoute
-  ResetPasswordRoute: typeof ResetPasswordRoute
-  MfaSetupRoute: typeof MfaSetupRoute
-  MfaVerifyRoute: typeof MfaVerifyRoute
+  AuthedRoute: typeof AuthedRouteWithChildren;
+  LoginRoute: typeof LoginRoute;
+  ResetPasswordRoute: typeof ResetPasswordRoute;
+  MfaSetupRoute: typeof MfaSetupRoute;
+  MfaVerifyRoute: typeof MfaVerifyRoute;
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
     '/_authed': {
-      id: '/_authed'
-      path: ''
-      fullPath: '/'
-      preLoaderRoute: typeof AuthedRouteImport
-      parentRoute: typeof rootRouteImport
-    }
+      id: '/_authed';
+      path: '';
+      fullPath: '/';
+      preLoaderRoute: typeof AuthedRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     '/login': {
-      id: '/login'
-      path: '/login'
-      fullPath: '/login'
-      preLoaderRoute: typeof LoginRouteImport
-      parentRoute: typeof rootRouteImport
-    }
+      id: '/login';
+      path: '/login';
+      fullPath: '/login';
+      preLoaderRoute: typeof LoginRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     '/reset-password': {
-      id: '/reset-password'
-      path: '/reset-password'
-      fullPath: '/reset-password'
-      preLoaderRoute: typeof ResetPasswordRouteImport
-      parentRoute: typeof rootRouteImport
-    }
+      id: '/reset-password';
+      path: '/reset-password';
+      fullPath: '/reset-password';
+      preLoaderRoute: typeof ResetPasswordRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     '/_authed/': {
-      id: '/_authed/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof AuthedIndexRouteImport
-      parentRoute: typeof AuthedRoute
-    }
+      id: '/_authed/';
+      path: '/';
+      fullPath: '/';
+      preLoaderRoute: typeof AuthedIndexRouteImport;
+      parentRoute: typeof AuthedRoute;
+    };
     '/_authed/courier-cash': {
-      id: '/_authed/courier-cash'
-      path: '/courier-cash'
-      fullPath: '/courier-cash'
-      preLoaderRoute: typeof AuthedCourierCashRouteImport
-      parentRoute: typeof AuthedRoute
-    }
+      id: '/_authed/courier-cash';
+      path: '/courier-cash';
+      fullPath: '/courier-cash';
+      preLoaderRoute: typeof AuthedCourierCashRouteImport;
+      parentRoute: typeof AuthedRoute;
+    };
     '/_authed/courier-pay': {
-      id: '/_authed/courier-pay'
-      path: '/courier-pay'
-      fullPath: '/courier-pay'
-      preLoaderRoute: typeof AuthedCourierPayRouteImport
-      parentRoute: typeof AuthedRoute
-    }
+      id: '/_authed/courier-pay';
+      path: '/courier-pay';
+      fullPath: '/courier-pay';
+      preLoaderRoute: typeof AuthedCourierPayRouteImport;
+      parentRoute: typeof AuthedRoute;
+    };
     '/_authed/couriers': {
-      id: '/_authed/couriers'
-      path: '/couriers'
-      fullPath: '/couriers'
-      preLoaderRoute: typeof AuthedCouriersRouteImport
-      parentRoute: typeof AuthedRoute
-    }
+      id: '/_authed/couriers';
+      path: '/couriers';
+      fullPath: '/couriers';
+      preLoaderRoute: typeof AuthedCouriersRouteImport;
+      parentRoute: typeof AuthedRoute;
+    };
     '/_authed/deliveries': {
-      id: '/_authed/deliveries'
-      path: '/deliveries'
-      fullPath: '/deliveries'
-      preLoaderRoute: typeof AuthedDeliveriesRouteImport
-      parentRoute: typeof AuthedRoute
-    }
+      id: '/_authed/deliveries';
+      path: '/deliveries';
+      fullPath: '/deliveries';
+      preLoaderRoute: typeof AuthedDeliveriesRouteImport;
+      parentRoute: typeof AuthedRoute;
+    };
     '/_authed/policies': {
-      id: '/_authed/policies'
-      path: '/policies'
-      fullPath: '/policies'
-      preLoaderRoute: typeof AuthedPoliciesRouteImport
-      parentRoute: typeof AuthedRoute
-    }
+      id: '/_authed/policies';
+      path: '/policies';
+      fullPath: '/policies';
+      preLoaderRoute: typeof AuthedPoliciesRouteImport;
+      parentRoute: typeof AuthedRoute;
+    };
     '/_authed/staff': {
-      id: '/_authed/staff'
-      path: '/staff'
-      fullPath: '/staff'
-      preLoaderRoute: typeof AuthedStaffRouteImport
-      parentRoute: typeof AuthedRoute
-    }
+      id: '/_authed/staff';
+      path: '/staff';
+      fullPath: '/staff';
+      preLoaderRoute: typeof AuthedStaffRouteImport;
+      parentRoute: typeof AuthedRoute;
+    };
     '/_authed/users': {
-      id: '/_authed/users'
-      path: '/users'
-      fullPath: '/users'
-      preLoaderRoute: typeof AuthedUsersRouteImport
-      parentRoute: typeof AuthedRoute
-    }
+      id: '/_authed/users';
+      path: '/users';
+      fullPath: '/users';
+      preLoaderRoute: typeof AuthedUsersRouteImport;
+      parentRoute: typeof AuthedRoute;
+    };
     '/mfa/setup': {
-      id: '/mfa/setup'
-      path: '/mfa/setup'
-      fullPath: '/mfa/setup'
-      preLoaderRoute: typeof MfaSetupRouteImport
-      parentRoute: typeof rootRouteImport
-    }
+      id: '/mfa/setup';
+      path: '/mfa/setup';
+      fullPath: '/mfa/setup';
+      preLoaderRoute: typeof MfaSetupRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     '/mfa/verify': {
-      id: '/mfa/verify'
-      path: '/mfa/verify'
-      fullPath: '/mfa/verify'
-      preLoaderRoute: typeof MfaVerifyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
+      id: '/mfa/verify';
+      path: '/mfa/verify';
+      fullPath: '/mfa/verify';
+      preLoaderRoute: typeof MfaVerifyRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     '/_authed/geo/': {
-      id: '/_authed/geo/'
-      path: '/geo'
-      fullPath: '/geo/'
-      preLoaderRoute: typeof AuthedGeoIndexRouteImport
-      parentRoute: typeof AuthedRoute
-    }
+      id: '/_authed/geo/';
+      path: '/geo';
+      fullPath: '/geo/';
+      preLoaderRoute: typeof AuthedGeoIndexRouteImport;
+      parentRoute: typeof AuthedRoute;
+    };
     '/_authed/geo/$cityId': {
-      id: '/_authed/geo/$cityId'
-      path: '/geo/$cityId'
-      fullPath: '/geo/$cityId'
-      preLoaderRoute: typeof AuthedGeoCityIdRouteImport
-      parentRoute: typeof AuthedRoute
-    }
+      id: '/_authed/geo/$cityId';
+      path: '/geo/$cityId';
+      fullPath: '/geo/$cityId';
+      preLoaderRoute: typeof AuthedGeoCityIdRouteImport;
+      parentRoute: typeof AuthedRoute;
+    };
     '/_authed/merchants/': {
-      id: '/_authed/merchants/'
-      path: '/merchants'
-      fullPath: '/merchants/'
-      preLoaderRoute: typeof AuthedMerchantsIndexRouteImport
-      parentRoute: typeof AuthedRoute
-    }
+      id: '/_authed/merchants/';
+      path: '/merchants';
+      fullPath: '/merchants/';
+      preLoaderRoute: typeof AuthedMerchantsIndexRouteImport;
+      parentRoute: typeof AuthedRoute;
+    };
     '/_authed/merchants/$merchantId': {
-      id: '/_authed/merchants/$merchantId'
-      path: '/merchants/$merchantId'
-      fullPath: '/merchants/$merchantId'
-      preLoaderRoute: typeof AuthedMerchantsMerchantIdRouteImport
-      parentRoute: typeof AuthedRoute
-    }
+      id: '/_authed/merchants/$merchantId';
+      path: '/merchants/$merchantId';
+      fullPath: '/merchants/$merchantId';
+      preLoaderRoute: typeof AuthedMerchantsMerchantIdRouteImport;
+      parentRoute: typeof AuthedRoute;
+    };
   }
 }
 
 interface AuthedRouteChildren {
-  AuthedCourierCashRoute: typeof AuthedCourierCashRoute
-  AuthedCourierPayRoute: typeof AuthedCourierPayRoute
-  AuthedCouriersRoute: typeof AuthedCouriersRoute
-  AuthedDeliveriesRoute: typeof AuthedDeliveriesRoute
-  AuthedPoliciesRoute: typeof AuthedPoliciesRoute
-  AuthedStaffRoute: typeof AuthedStaffRoute
-  AuthedUsersRoute: typeof AuthedUsersRoute
-  AuthedIndexRoute: typeof AuthedIndexRoute
-  AuthedGeoCityIdRoute: typeof AuthedGeoCityIdRoute
-  AuthedMerchantsMerchantIdRoute: typeof AuthedMerchantsMerchantIdRoute
-  AuthedGeoIndexRoute: typeof AuthedGeoIndexRoute
-  AuthedMerchantsIndexRoute: typeof AuthedMerchantsIndexRoute
+  AuthedCourierCashRoute: typeof AuthedCourierCashRoute;
+  AuthedCourierPayRoute: typeof AuthedCourierPayRoute;
+  AuthedCouriersRoute: typeof AuthedCouriersRoute;
+  AuthedDeliveriesRoute: typeof AuthedDeliveriesRoute;
+  AuthedPoliciesRoute: typeof AuthedPoliciesRoute;
+  AuthedStaffRoute: typeof AuthedStaffRoute;
+  AuthedUsersRoute: typeof AuthedUsersRoute;
+  AuthedIndexRoute: typeof AuthedIndexRoute;
+  AuthedGeoCityIdRoute: typeof AuthedGeoCityIdRoute;
+  AuthedMerchantsMerchantIdRoute: typeof AuthedMerchantsMerchantIdRoute;
+  AuthedGeoIndexRoute: typeof AuthedGeoIndexRoute;
+  AuthedMerchantsIndexRoute: typeof AuthedMerchantsIndexRoute;
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
@@ -387,10 +386,9 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedMerchantsMerchantIdRoute: AuthedMerchantsMerchantIdRoute,
   AuthedGeoIndexRoute: AuthedGeoIndexRoute,
   AuthedMerchantsIndexRoute: AuthedMerchantsIndexRoute,
-}
+};
 
-const AuthedRouteWithChildren =
-  AuthedRoute._addFileChildren(AuthedRouteChildren)
+const AuthedRouteWithChildren = AuthedRoute._addFileChildren(AuthedRouteChildren);
 
 const rootRouteChildren: RootRouteChildren = {
   AuthedRoute: AuthedRouteWithChildren,
@@ -398,17 +396,17 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   MfaSetupRoute: MfaSetupRoute,
   MfaVerifyRoute: MfaVerifyRoute,
-}
+};
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
-  ._addFileTypes<FileRouteTypes>()
+  ._addFileTypes<FileRouteTypes>();
 
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
+import type { getRouter } from './router.tsx';
+import type { startInstance } from './start.ts';
 declare module '@tanstack/react-start' {
   interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+    ssr: true;
+    router: Awaited<ReturnType<typeof getRouter>>;
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>;
   }
 }
