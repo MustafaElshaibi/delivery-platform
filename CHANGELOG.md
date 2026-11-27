@@ -4,6 +4,11 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-11-27, session 24): cash in the books (T-PAY-CASH-003)
+
+- **Ledger postings:** every delivered cash order is recorded in the books in the same transaction: the cash the courier kept, what the merchant is owed, commission, delivery fee, cash rounding, and any shortage or overpayment held for review. The courier pay is recorded as owed at delivery, and a cash handover moves the cash from the courier to the platform. Each is recorded exactly once.
+- **Development rules only:** not reviewed by an accountant; not for real money (D-013). A delivery the rules do not cover (merchant couriers, service fees, taxes) is refused with `CASH_POSTING_UNSUPPORTED` rather than recorded wrongly.
+
 ### Added (2026-11-27, session 24): courier pay (T-DELIVERY-010, ADR-0016)
 
 - **Courier pay rules:** Finance sets the pay per delivery for a delivery zone, a city or the whole market, either fixed or a base plus an amount per km, on the new admin **Courier pay** page (`/admin/courier-payout-rules`). Rules are versioned, never edited, and audited.

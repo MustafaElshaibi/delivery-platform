@@ -11,7 +11,7 @@ import { OutboxWriter } from '../../../platform/messaging/outbox.writer.js';
 import { InventoryService } from '../../inventory/inventory.public.js';
 import { MarketQueries } from '../../geo/geo.public.js';
 import { MerchantQueries } from '../../merchants/merchants.public.js';
-import { PaymentsService } from '../../payments/payments.public.js';
+import { CashPostingsService, PaymentsService } from '../../payments/payments.public.js';
 import {
   ACTIVE_STATUSES,
   assertMove,
@@ -113,6 +113,7 @@ export class CourierDeliveryService {
     private readonly fulfilment: FulfilmentRegistry,
     private readonly inventory: InventoryService,
     private readonly payments: PaymentsService,
+    private readonly postings: CashPostingsService,
     private readonly dispatch: DispatchService,
     private readonly merchants: MerchantQueries,
     private readonly policies: PolicyResolver,
@@ -289,6 +290,19 @@ export class CourierDeliveryService {
       await tx.deliveryAssignment.update({
         where: { id: mine.id },
         data: { status: 'COMPLETED', endedAt: new Date(), endReason: 'DELIVERED' },
+      });
+      // D-011: the pay fixed at acceptance is now owed to the courier (books, same transaction).
+      const market = await tx.delivery.findUniqueOrThrow({
+        where: { id: deliveryId },
+        select: { marketId: true, currency: true },
+      });
+      await this.postings.postPayoutAccrued(tx, {
+        assignmentId: mine.id,
+        deliveryId,
+        courierId,
+        marketId: market.marketId,
+        currency: market.currency,
+        payoutMinor: mine.payoutMinor,
       });
       await this.fulfilment.get().complete(tx, ref.orderId, courierId);
     }

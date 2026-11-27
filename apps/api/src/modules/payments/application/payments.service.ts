@@ -4,6 +4,7 @@ import {
   PrismaService,
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
+import { CashPostingsService } from './cash-postings.service.js';
 
 export interface PaymentView {
   id: string;
@@ -21,7 +22,10 @@ export interface PaymentView {
  */
 @Injectable()
 export class PaymentsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly postings: CashPostingsService,
+  ) {}
 
   async createCashObligation(
     tx: TransactionClient,
@@ -184,7 +188,8 @@ export class PaymentsService {
 
   /**
    * Finance records cash a courier handed in (D-012). Never more than the courier holds in that
-   * market; serialized per courier so two parallel records cannot exceed it. Append-only.
+   * market; serialized per courier so two parallel records cannot exceed it. Append-only; the
+   * cash moves from the courier's to the platform's account in the books in the same transaction.
    */
   async recordHandover(
     input: {
@@ -219,6 +224,13 @@ export class PaymentsService {
         receivedBy: input.receivedBy,
         note: input.note,
       },
+    });
+    await this.postings.postHandover(tx, {
+      handoverId: row.id,
+      courierId: input.courierId,
+      marketId: input.marketId,
+      currency: input.currency,
+      amountMinor: input.amountMinor,
     });
     return { id: row.id, heldMinor: before.heldMinor - input.amountMinor };
   }

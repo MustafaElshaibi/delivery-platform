@@ -323,7 +323,11 @@ describe('Dispatch (real API + PostgreSQL)', () => {
 
     await prisma.$executeRaw`UPDATE deliveries SET searching_since = now() - interval '6 minutes' WHERE id = ${t.deliveryId}::uuid`;
     await dispatch.offerNext(t.deliveryId);
-    const escalated = await http().get('/api/v1/admin/deliveries/escalated').set(ops).expect(200);
+    // Scoped to this test's market: the shared test database keeps other suites' escalations.
+    const escalated = await http()
+      .get(`/api/v1/admin/deliveries/escalated?marketId=${local.geo.marketId}`)
+      .set(ops)
+      .expect(200);
     expect(
       escalated.body.data.some((x: { deliveryId: string }) => x.deliveryId === t.deliveryId),
     ).toBe(true);

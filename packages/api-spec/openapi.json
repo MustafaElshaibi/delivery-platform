@@ -13621,7 +13621,17 @@
     "/api/v1/admin/deliveries/escalated": {
       "get": {
         "operationId": "AdminDeliveries_escalated",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "marketId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Success",
@@ -13706,7 +13716,7 @@
             }
           }
         },
-        "summary": "Deliveries still waiting for a courier after escalation (D-008)",
+        "summary": "Deliveries still waiting for a courier after escalation (D-008), longest waiting first (at most 200), optionally of one market",
         "tags": [
           "admin"
         ]

@@ -76,9 +76,13 @@ export class IncidentService {
     return rows.map((r) => view(r, names));
   }
 
-  async escalated(): Promise<EscalatedDeliveryView[]> {
+  async escalated(marketId?: string): Promise<EscalatedDeliveryView[]> {
     const rows = await this.prisma.delivery.findMany({
-      where: { escalatedAt: { not: null }, status: { in: ['SEARCHING', 'PENDING'] } },
+      where: {
+        escalatedAt: { not: null },
+        status: { in: ['SEARCHING', 'PENDING'] },
+        ...(marketId ? { marketId } : {}),
+      },
       orderBy: { escalatedAt: 'asc' },
       take: 200,
     });

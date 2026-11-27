@@ -136,10 +136,14 @@ export class AdminDeliveriesController {
   }
 
   @Get('deliveries/escalated')
-  @ApiOperation({ summary: 'Deliveries still waiting for a courier after escalation (D-008)' })
+  @ApiOperation({
+    summary:
+      'Deliveries still waiting for a courier after escalation (D-008), longest waiting first (at most 200), optionally of one market',
+  })
+  @ApiQuery({ name: 'marketId', required: false, format: 'uuid' })
   @ApiEnvelopedResponse(EscalatedDeliveryDto, { isArray: true })
-  escalated() {
-    return this.incidents.escalated();
+  escalated(@Query('marketId', new ParseUUIDPipe({ optional: true })) marketId?: string) {
+    return this.incidents.escalated(marketId);
   }
 
   @Get('delivery-incidents')

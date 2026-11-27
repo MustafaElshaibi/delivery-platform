@@ -21,7 +21,7 @@ Provider rules: verified webhook signatures, de-duplication by provider event id
 | Phase | Financial foundation | Tasks |
 |---|---|---|
 | 4 Orders | Money rules (D-003a), market on every financial row, immutable price snapshot, **cash payment obligation** (`EXPECTED`) with every cash order, settlement-input snapshot (commission rule and amount, discount funding, fee owner) | T-PRICING-001, T-PAY-CASH-001, T-ORDER-002 |
-| 6 Delivery | Cash collection (expected vs collected, outcome, discrepancies), custody postings per delivery mode, courier cash-in-hand and exposure, courier payout snapshot (done in session 24: rules, offer and assignment snapshot, ADR-0016) and accrual | T-PAY-CASH-002, T-PAY-CASH-003 |
+| 6 Delivery | Cash collection (expected vs collected, outcome, discrepancies), custody postings per delivery mode (platform courier done in session 24; merchant courier with T-DELIVERY-011), courier cash-in-hand and exposure, courier payout snapshot (session 24, ADR-0016) and accrual (session 24) | T-PAY-CASH-002, T-PAY-CASH-003 |
 | 8 Finance | Remittance verification, settlements and four-eyes payouts, online sandbox, refunds, reconciliation, reports | T-SETTLEMENT-*, T-PAYMENT-* |
 
 ## 3. Ledger model
@@ -145,6 +145,25 @@ When a `STORE_FIRST_THEN_PLATFORM` order falls back to a platform courier, the c
 | Failed or unknown payout | No posting until `SUCCEEDED`; `UNKNOWN` is reconciled; a retry is a new payout row with its own source id. |
 | Correction of a posted transaction | Reversal (`reverses_id`) plus a corrected transaction, both four-eyes approved when manual (D-017b). |
 | Restored backup (D-024) | Ledger source ids and provider references prevent re-posting; provider calls are reconciled before being retried. |
+
+### 4.7 Implementation (session 24, T-PAY-CASH-003)
+
+**Not reviewed by an accountant; not for real money (D-013).**
+
+| Posting | Written by | When (same DB transaction) | Ledger kind / source |
+|---|---|---|---|
+| §4.1 cash delivered, with §4.5 differences | ordering (`OrderFulfilmentAdapter.complete`) from the order snapshot and the payment | the courier's `delivered` | `cash.delivery_collected` / `payment` |
+| Courier pay earned | delivery (`delivered`), from the assignment's pay snapshot | same | `courier.payout_accrued` / `delivery_assignment` |
+| Courier cash handed in | payments (`recordHandover`) | Finance records the handover | `cash.handover_received` / `courier_cash_handover` |
+
+- **Building the lines:** `payments/domain/cash-postings.ts` builds them; `CashPostingsService` creates accounts lazily per (code, owner, currency, market) and posts through `LedgerService`. The ledger's `(source_type, source_id, kind)` key makes every posting happen once.
+- **Lines:**
+  - zero amounts are left out;
+  - the courier's cash-in-hand line is what they kept (K), never the amount due (R);
+  - a disputed collection uses the same amounts, and the dispute is in the payment and the posting metadata.
+- **Fails closed** (`CASH_POSTING_UNSUPPORTED`) for merchant couriers (§4.2, with T-DELIVERY-011), non-zero service fees or taxes (no approved accounts), and a snapshot whose totals do not add up.
+- **Online payments** post nothing yet (D-018a).
+- **Older data:** deliveries completed before session 24 have no postings. For couriers with such deliveries, the books' cash-in-hand is lower than the cash computed from payments and handovers. The exposure check therefore still uses payments − handovers.
 
 ## 5. Settlements
 
