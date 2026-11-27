@@ -62,6 +62,8 @@ Future<FakeBackend> launch(
     ProviderScope(
       overrides: [
         mobileApiProvider.overrideWithValue(api),
+        // No socket in widget tests: the live connection is scripted.
+        realtimeTransportProvider.overrideWithValue(FakeRealtimeTransport()),
         locationSourceProvider.overrideWithValue(
           location ?? FixedLocation(const GeoPoint(12.7797, 45.0367)),
         ),

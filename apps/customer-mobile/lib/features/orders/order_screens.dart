@@ -2,10 +2,12 @@ import 'package:dp_api_client/dp_api_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:dp_mobile_core/dp_mobile_core.dart' show RealtimeStatus;
 import 'package:dp_mobile_core/formatting.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/l10n/localized.dart';
+import '../../core/providers.dart';
 import '../../core/routing/gate.dart';
 import '../../shared/widgets/async_view.dart';
 import '../shop_providers.dart';
@@ -20,8 +22,12 @@ final ordersProvider = FutureProvider<List<OrderSummaryDto>>(
   retry: noRetry,
 );
 
-/// One order as the server reports it. Live tracking is T-MOBILE-004; this shows the status at
-/// the time it was loaded, with pull-to-refresh.
+/// Live events that change what an order screen shows.
+const _orderEvents = {'order.status_changed', 'delivery.status_changed'};
+
+/// One order as the server reports it, kept current (T-MOBILE-004): a live event for this order
+/// refetches it, and so does a reconnect (missed events are never replayed, plan §19.4).
+/// Pull-to-refresh stays.
 class OrderScreen extends ConsumerWidget {
   const OrderScreen({super.key, required this.orderId});
 
@@ -30,6 +36,20 @@ class OrderScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = AppStrings.of(context);
+    ref.listen(realtimeMessagesProvider, (_, next) {
+      final m = next.value;
+      if (m != null &&
+          _orderEvents.contains(m.event) &&
+          m.payload['orderId'] == orderId) {
+        ref.invalidate(orderProvider(orderId));
+      }
+    });
+    ref.listen(realtimeStatusProvider, (previous, next) {
+      if (next.value == RealtimeStatus.live &&
+          previous?.value != RealtimeStatus.live) {
+        ref.invalidate(orderProvider(orderId));
+      }
+    });
     return Scaffold(
       appBar: AppBar(title: Text(s.orderTitle)),
       body: AsyncView(
@@ -112,6 +132,18 @@ class OrdersScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen(realtimeMessagesProvider, (_, next) {
+      final m = next.value;
+      if (m != null && _orderEvents.contains(m.event)) {
+        ref.invalidate(ordersProvider);
+      }
+    });
+    ref.listen(realtimeStatusProvider, (previous, next) {
+      if (next.value == RealtimeStatus.live &&
+          previous?.value != RealtimeStatus.live) {
+        ref.invalidate(ordersProvider);
+      }
+    });
     final s = AppStrings.of(context);
     return Scaffold(
       appBar: AppBar(title: Text(s.myOrders)),
