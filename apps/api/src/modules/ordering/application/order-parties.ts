@@ -1,5 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaService } from '../../../platform/database/prisma.service.js';
+import {
+  PrismaService,
+  type TransactionClient,
+} from '../../../platform/database/prisma.service.js';
 
 /** Who an order concerns: its customer and its store (for routing notifications). */
 export interface OrderPartiesView {
@@ -13,8 +16,16 @@ export interface OrderPartiesView {
 export class OrderParties {
   constructor(private readonly prisma: PrismaService) {}
 
-  async of(orderId: string): Promise<OrderPartiesView | null> {
-    const o = await this.prisma.order.findUnique({
+  /**
+   * [db] is the caller's transaction when it has one open: a handler holding a transaction must
+   * not wait for a second pooled connection (the worker runs as many jobs as the pool has
+   * connections).
+   */
+  async of(
+    orderId: string,
+    db: PrismaService | TransactionClient = this.prisma,
+  ): Promise<OrderPartiesView | null> {
+    const o = await db.order.findUnique({
       where: { id: orderId },
       select: { id: true, customerId: true, storeId: true },
     });

@@ -41,7 +41,7 @@ export class NotificationRecorder implements OnModuleInit {
   /** Records the notifications for one outbox event; returns the new ids (also used by tests). */
   async record(event: IntegrationEventJob, tx: TransactionClient): Promise<string[]> {
     const orderId = typeof event.payload['orderId'] === 'string' ? event.payload['orderId'] : null;
-    const parties = orderId ? await this.parties.of(orderId) : null;
+    const parties = orderId ? await this.parties.of(orderId, tx) : null;
     const planned = plan(event, parties);
     if (!planned.length) return [];
 
