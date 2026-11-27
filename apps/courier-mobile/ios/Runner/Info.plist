@@ -2,6 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>While you are online, your location keeps being shared with the app in the background so nearby delivery offers reach you.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>While you are online, your location lets the platform offer you nearby deliveries.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>

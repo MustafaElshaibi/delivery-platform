@@ -4,7 +4,9 @@ import 'package:dio/dio.dart';
 
 import 'package:dp_courier/app.dart';
 import 'package:dp_courier/core/l10n/app_strings.dart';
+import 'package:dp_courier/core/location/duty_keep_alive.dart';
 import 'package:dp_courier/core/location/location_source.dart';
+import 'package:dp_courier/features/jobs/offer_alerts.dart';
 import 'package:dp_courier/core/providers.dart';
 import 'package:dp_courier/features/jobs/external_apps.dart';
 import 'package:dp_courier/features/jobs/job_controller.dart';
@@ -243,6 +245,62 @@ class CourierApi {
   };
 }
 
+/// The on-duty keep-alive without a foreground service: records starts and stops.
+class FakeKeepAlive implements DutyKeepAlive {
+  /// Starts and stops, in order.
+  final log = <String>[];
+
+  /// When set, start throws (no permission for the service, plugin error).
+  bool failStart = false;
+  bool _active = false;
+  String? title;
+
+  @override
+  bool get active => _active;
+
+  @override
+  LocationFix? get latest => null;
+
+  @override
+  Future<void> start({
+    required String title,
+    required String text,
+    required String channelName,
+  }) async {
+    log.add('keep-alive start');
+    if (failStart) throw StateError('no foreground service');
+    this.title = title;
+    _active = true;
+  }
+
+  @override
+  Future<void> stop() async {
+    if (_active) log.add('keep-alive stop');
+    _active = false;
+  }
+}
+
+/// Offer alerts without notifications: records what would ring.
+class FakeAlerts implements OfferAlerts {
+  bool allow = true;
+  int permissionRequests = 0;
+  final shown = <String>[];
+  int cleared = 0;
+
+  @override
+  Future<bool> requestPermission() async {
+    permissionRequests++;
+    return allow;
+  }
+
+  @override
+  Future<void> showOffer({required String title, required String body}) async =>
+      shown.add('$title | $body');
+
+  @override
+  Future<void> clearOffer() async => cleared++;
+}
+
 /// A device location that logs each read and can be switched to fail.
 class ScriptedLocation implements LocationSource {
   ScriptedLocation(this.log);
@@ -261,15 +319,24 @@ class ScriptedLocation implements LocationSource {
 
 const interval = Duration(seconds: 15);
 
+/// The fakes of the last [launch], for tests that look at the keep-alive or the alerts.
+late FakeKeepAlive keepAlive;
+late FakeAlerts alerts;
+
 Future<(FakeBackend, CourierApi, ScriptedLocation)> launch(
   WidgetTester tester, {
   bool signedIn = true,
   Locale? locale = const Locale('ar'),
   void Function(CourierApi api)? before,
+  void Function(FakeKeepAlive keepAlive, FakeAlerts alerts)? device,
+  Duration jobPoll = const Duration(hours: 1),
 }) async {
   final backend = FakeBackend(refreshDelay: Duration.zero);
   final api = CourierApi(backend);
   before?.call(api);
+  keepAlive = FakeKeepAlive();
+  alerts = FakeAlerts();
+  device?.call(keepAlive, alerts);
   final location = ScriptedLocation(api.log);
   final mobile = MobileApi.create(
     ApiConfig(baseUrl: Uri.parse('http://api.test'), app: ClientApp.courier),
@@ -284,8 +351,11 @@ Future<(FakeBackend, CourierApi, ScriptedLocation)> launch(
         mobileApiProvider.overrideWithValue(mobile),
         locationSourceProvider.overrideWithValue(location),
         reportIntervalProvider.overrideWithValue(interval),
+        dutyKeepAliveProvider.overrideWithValue(keepAlive),
+        offerAlertsProvider.overrideWithValue(alerts),
+        deviceStringsProvider.overrideWithValue(ar),
         // Polls only when a test asks (pollJobs), so call logs stay deterministic.
-        jobPollIntervalProvider.overrideWithValue(const Duration(hours: 1)),
+        jobPollIntervalProvider.overrideWithValue(jobPoll),
         externalLauncherProvider.overrideWithValue((uri) async {
           api.opened.add(uri);
           return true;

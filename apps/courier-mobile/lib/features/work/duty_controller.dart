@@ -5,7 +5,10 @@ import 'package:dp_mobile_core/dp_mobile_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/l10n/app_strings.dart';
+import '../../core/location/duty_keep_alive.dart';
 import '../../core/location/location_source.dart';
+import '../jobs/offer_alerts.dart';
 import '../../core/providers.dart';
 import 'courier_repository.dart';
 
@@ -28,7 +31,13 @@ final useDevelopmentLocationProvider =
 final locationSourceProvider = Provider<LocationSource>(
   (ref) => ref.watch(useDevelopmentLocationProvider)
       ? const DevelopmentLocationSource()
-      : const DeviceLocationSource(),
+      : DeviceLocationSource(keepAlive: ref.watch(dutyKeepAliveProvider)),
+);
+
+/// Text for things the app shows outside its screens (the on-duty notification, offer alerts),
+/// in the device's language like the app itself: English on English devices, else Arabic.
+final deviceStringsProvider = Provider<AppStrings>(
+  (ref) => AppStrings.forLocale(PlatformDispatcher.instance.locale),
 );
 
 /// How often a position is sent while online. Dispatch ignores positions older than 2 minutes
@@ -46,6 +55,7 @@ class DutyState {
     this.lastSentAt,
     this.reportFailing = false,
     this.problem,
+    this.notificationsAllowed = true,
   });
 
   final CourierDto courier;
@@ -62,6 +72,9 @@ class DutyState {
   /// Why the last action failed: a [LocationUnavailable] or an [ApiFailure]; shown once.
   final Object? problem;
 
+  /// False when the courier refused notifications: offers then make no sound in the background.
+  final bool notificationsAllowed;
+
   bool get online => courier.availability == CourierDtoAvailability.available;
 
   DutyState copyWith({
@@ -71,23 +84,28 @@ class DutyState {
     bool? reportFailing,
     Object? problem,
     bool clearProblem = false,
+    bool? notificationsAllowed,
   }) => DutyState(
     courier: courier ?? this.courier,
     busy: busy ?? this.busy,
     lastSentAt: lastSentAt ?? this.lastSentAt,
     reportFailing: reportFailing ?? this.reportFailing,
     problem: clearProblem ? null : (problem ?? this.problem),
+    notificationsAllowed: notificationsAllowed ?? this.notificationsAllowed,
   );
 }
 
-/// The courier's duty: availability and position sharing while the app is open.
+/// The courier's duty: availability and position sharing.
 ///
-/// - **Going online** gets a location fix first (permission, GPS), then sets AVAILABLE, then
-///   sends that fix at once. Without a location the courier stays offline: being online but
-///   invisible to dispatch would be worse than an honest refusal.
-/// - **While online and in the foreground** a position goes every [reportIntervalProvider]. The
-///   timer stops when the courier goes offline, signs out, or the app leaves the foreground;
-///   background sharing is T-MOBILE-007.
+/// - **Going online** asks for notification permission (offer alerts), gets a location fix
+///   (permission, GPS), then sets AVAILABLE and sends that fix at once. Without a location the
+///   courier stays offline: being online but invisible to dispatch would be worse than an honest
+///   refusal.
+/// - **While online** a position goes every [reportIntervalProvider], also in the background while
+///   the [DutyKeepAlive] runs (T-MOBILE-007: on Android a foreground service with an ongoing
+///   "on duty" notification). It starts when the courier goes online or opens the app while
+///   online, and stops when the courier goes offline, signs out or the server says off duty. If it
+///   could not start, sharing stops in the background as before.
 /// - **On resume** the profile is fetched again (Operations may have changed it, plan §19.4) and
 ///   sharing restarts if still AVAILABLE.
 /// - `COURIER_NOT_ON_DUTY` on a send means the server no longer sees the courier as online:
@@ -98,6 +116,7 @@ class DutyController extends AsyncNotifier<DutyState> {
   bool _sending = false;
 
   CourierRepository get _repo => ref.read(courierRepositoryProvider);
+  DutyKeepAlive get _keepAlive => ref.read(dutyKeepAliveProvider);
 
   @override
   Future<DutyState> build() async {
@@ -105,6 +124,7 @@ class DutyController extends AsyncNotifier<DutyState> {
     ref.onDispose(_stopTimer);
     if (session is! SignedIn) {
       _stopTimer();
+      unawaited(_keepAlive.stop());
       throw const SessionEnded();
     }
     final courier = await _repo.me();
@@ -121,12 +141,17 @@ class DutyController extends AsyncNotifier<DutyState> {
     if (current == null || current.busy) return;
     state = AsyncData(current.copyWith(busy: true, clearProblem: true));
     try {
+      final allowed = await ref
+          .read(offerAlertsProvider)
+          .requestPermission()
+          .catchError((Object _) => false);
       final fix = await ref.read(locationSourceProvider).current();
       final courier = await _repo.setAvailable(true);
       var next = current.copyWith(
         courier: courier,
         busy: false,
         clearProblem: true,
+        notificationsAllowed: allowed,
       );
       state = AsyncData(next);
       next = await _send(next, fix);
@@ -147,6 +172,7 @@ class DutyController extends AsyncNotifier<DutyState> {
     state = AsyncData(current.copyWith(busy: true, clearProblem: true));
     try {
       final courier = await _repo.setAvailable(false);
+      await _keepAlive.stop();
       state = AsyncData(
         DutyState(courier: courier, lastSentAt: current.lastSentAt),
       );
@@ -166,6 +192,7 @@ class DutyController extends AsyncNotifier<DutyState> {
   /// Best effort: go offline, then sign out, so dispatch stops offering at once.
   Future<void> signOut() async {
     _stopTimer();
+    await _keepAlive.stop();
     if (state.value?.online ?? false) {
       try {
         await _repo.setAvailable(false);
@@ -181,7 +208,8 @@ class DutyController extends AsyncNotifier<DutyState> {
     if (_foreground == foreground) return;
     _foreground = foreground;
     if (!foreground) {
-      _stopTimer();
+      // On duty: keep sharing in the background while the keep-alive runs.
+      if (!(_keepAlive.active && (state.value?.online ?? false))) _stopTimer();
       return;
     }
     // Back in front: what changed while away?
@@ -198,7 +226,14 @@ class DutyController extends AsyncNotifier<DutyState> {
   }
 
   void _sync(DutyState s, {bool sendNow = false}) {
-    if (!s.online || !_foreground) {
+    if (!s.online) {
+      _stopTimer();
+      unawaited(_keepAlive.stop());
+      return;
+    }
+    // Android starts a foreground service only while the app is in front.
+    if (_foreground && !_keepAlive.active) unawaited(_startKeepAlive());
+    if (!_foreground && !_keepAlive.active) {
       _stopTimer();
       return;
     }
@@ -211,6 +246,19 @@ class DutyController extends AsyncNotifier<DutyState> {
   void _stopTimer() {
     _timer?.cancel();
     _timer = null;
+  }
+
+  Future<void> _startKeepAlive() async {
+    final s = ref.read(deviceStringsProvider).job;
+    try {
+      await _keepAlive.start(
+        title: s.onDutyTitle,
+        text: s.onDutyText,
+        channelName: s.onDutyChannel,
+      );
+    } on Object {
+      // Without it the app still works in front; sharing pauses in the background.
+    }
   }
 
   Future<void> _tick() async {
@@ -240,6 +288,7 @@ class DutyController extends AsyncNotifier<DutyState> {
     } on ServerRejection catch (e) {
       if (e.code == 'COURIER_NOT_ON_DUTY') {
         _stopTimer();
+        unawaited(_keepAlive.stop());
         try {
           return s.copyWith(courier: await _repo.me(), reportFailing: false);
         } catch (_) {

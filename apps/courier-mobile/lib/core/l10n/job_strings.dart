@@ -74,6 +74,15 @@ class JobStrings {
   String get cancel => _t(_J.cancel);
 
   String get useDevLocation => _t(_J.useDevLocation);
+  String get onDutyTitle => _t(_J.onDutyTitle);
+  String get onDutyText => _t(_J.onDutyText);
+  String get onDutyChannel => _t(_J.onDutyChannel);
+  String get notificationsOff => _t(_J.notificationsOff);
+  String get offerAlertTitle => _t(_J.newOffer);
+  String offerAlertBody(String store, String cash) =>
+      _t(_J.offerAlertBodyTpl)
+          .replaceAll('{store}', store)
+          .replaceAll('{cash}', cash);
   String get devLocationOn => _t(_J.devLocationOn);
 
   String cause(String code) => switch (code) {
@@ -162,6 +171,11 @@ enum _J {
   reason,
   cancel,
   useDevLocation,
+  onDutyTitle,
+  onDutyText,
+  onDutyChannel,
+  notificationsOff,
+  offerAlertBodyTpl,
   devLocationOn,
   causeUnreachable,
   causeAddress,
@@ -237,6 +251,11 @@ const _ar = <_J, String>{
   _J.reason: 'السبب',
   _J.cancel: 'إلغاء',
   _J.useDevLocation: 'موقع تطويري (عدن، كريتر)',
+  _J.onDutyTitle: 'أنت متصل لاستقبال الطلبات',
+  _J.onDutyText: 'تتم مشاركة موقعك لتصلك طلبات التوصيل القريبة.',
+  _J.onDutyChannel: 'أثناء العمل',
+  _J.notificationsOff: 'الإشعارات متوقفة: لن تسمع الطلبات الجديدة والتطبيق في الخلفية. فعّلها من إعدادات الجهاز.',
+  _J.offerAlertBodyTpl: '{store} · تحصيل {cash}. افتح التطبيق للقبول.',
   _J.devLocationOn: 'يُستخدم موقع تطويري ثابت (نسخة التطوير فقط)',
   _J.causeUnreachable: 'تعذّر الوصول إلى العميل',
   _J.causeAddress: 'العنوان غير صحيح',
@@ -317,6 +336,11 @@ const _en = <_J, String>{
   _J.reason: 'Reason',
   _J.cancel: 'Cancel',
   _J.useDevLocation: 'Development location (Aden, Crater)',
+  _J.onDutyTitle: 'You are on duty',
+  _J.onDutyText: 'Sharing your location so nearby delivery offers reach you.',
+  _J.onDutyChannel: 'On duty',
+  _J.notificationsOff: 'Notifications are off: you will not hear new offers while the app is in the background. Turn them on in the device settings.',
+  _J.offerAlertBodyTpl: '{store} · collect {cash}. Open the app to accept.',
   _J.devLocationOn: 'Using a fixed development location (debug builds only)',
   _J.causeUnreachable: 'Customer unreachable',
   _J.causeAddress: 'Wrong address',

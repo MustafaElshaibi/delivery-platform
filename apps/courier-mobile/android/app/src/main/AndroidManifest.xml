@@ -4,6 +4,12 @@
     <!-- Position while online, with the app open (background sharing is T-MOBILE-007). -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <!-- On duty in the background (T-MOBILE-007): the location plugin's foreground service keeps
+         sharing and offer checks running, with an ongoing notification and a wake lock. Started
+         only while the app is in front, so "while using the app" location permission suffices. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <application
         android:label="dp_courier"
         android:name="${applicationName}"

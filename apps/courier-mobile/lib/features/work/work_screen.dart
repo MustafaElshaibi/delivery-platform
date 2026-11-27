@@ -74,6 +74,17 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
               const SizedBox(height: 16),
               _DutyCard(state: d),
               const SizedBox(height: 16),
+              if (d.online && !d.notificationsAllowed)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Text(
+                    s.job.notificationsOff,
+                    key: const Key('notifications-off'),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
               if (kDebugMode) const _DevelopmentLocationSwitch(),
               JobSection(online: d.online),
             ],

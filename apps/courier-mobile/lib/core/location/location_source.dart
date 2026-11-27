@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 
+import 'duty_keep_alive.dart';
+
 /// One position from the device, with the time the device took it (sent as `recordedAt`; the
 /// server allows 30 s of clock skew and ignores fixes older than 2 minutes, D-008).
 @immutable
@@ -27,10 +29,20 @@ abstract interface class LocationSource {
 
 /// Foreground location only (when the app is open). Background sharing is T-MOBILE-007.
 class DeviceLocationSource implements LocationSource {
-  const DeviceLocationSource();
+  const DeviceLocationSource({this.keepAlive});
+
+  /// While on duty the keep-alive stream already tracks the position; a fix from it that is less
+  /// than 30 s old is used instead of asking the GPS again (also in the background).
+  final DutyKeepAlive? keepAlive;
 
   @override
   Future<LocationFix> current() async {
+    final streamed = keepAlive?.latest;
+    if (streamed != null &&
+        DateTime.now().toUtc().difference(streamed.recordedAt) <
+            const Duration(seconds: 30)) {
+      return streamed;
+    }
     if (!await Geolocator.isLocationServiceEnabled()) {
       throw const LocationUnavailable(LocationProblem.servicesOff);
     }

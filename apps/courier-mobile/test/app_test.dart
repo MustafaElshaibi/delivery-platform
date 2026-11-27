@@ -122,9 +122,12 @@ void main() {
   });
 
   testWidgets(
-    'leaving the app stops sharing; coming back reloads the profile and sends at once',
+    'without the on-duty keep-alive, leaving the app stops sharing; coming back reloads and sends',
     (tester) async {
-      final (_, api, _) = await launch(tester);
+      final (_, api, _) = await launch(
+        tester,
+        device: (keepAlive, _) => keepAlive.failStart = true,
+      );
       await tapText(tester, ar.goOnline);
 
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);

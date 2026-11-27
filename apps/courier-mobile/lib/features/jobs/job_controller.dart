@@ -1,12 +1,15 @@
 import 'dart:async';
 
 import 'package:dp_mobile_core/dp_mobile_core.dart';
+import 'package:dp_mobile_core/formatting.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/location/duty_keep_alive.dart';
 import '../../core/providers.dart';
 import '../work/duty_controller.dart';
 import 'job_repository.dart';
+import 'offer_alerts.dart';
 
 final jobRepositoryProvider = Provider(
   (ref) => JobRepository(ref.watch(mobileApiProvider)),
@@ -84,6 +87,28 @@ class JobController extends AsyncNotifier<JobState> {
   JobRepository get _repo => ref.read(jobRepositoryProvider);
 
   bool get _online => ref.read(dutyProvider).value?.online ?? false;
+  OfferAlerts get _alerts => ref.read(offerAlertsProvider);
+
+  /// On duty in the background: the keep-alive runs, so checks continue (T-MOBILE-007).
+  bool get _onDutyInBackground =>
+      _online && ref.read(dutyKeepAliveProvider).active;
+
+  Future<void> _alert(Offer offer) async {
+    final s = ref.read(deviceStringsProvider).job;
+    final cash = formatMoney(
+      offer.cashToCollectMinor,
+      exponent: offer.currencyExponent,
+      currency: offer.currency,
+    );
+    try {
+      await _alerts.showOffer(
+        title: s.offerAlertTitle,
+        body: s.offerAlertBody(offer.storeName, cash),
+      );
+    } on Object {
+      // The offer card still shows it; an alert that fails must not break the flow.
+    }
+  }
 
   @override
   Future<JobState> build() async {
@@ -91,6 +116,17 @@ class JobController extends AsyncNotifier<JobState> {
     // Rebuild when the courier goes online or offline.
     ref.watch(dutyProvider.select((d) => d.value?.online ?? false));
     ref.onDispose(_stop);
+    // A new offer rings and shows a notification (heard in the background too); an offer that is
+    // gone (accepted, declined, expired, taken) takes its notification with it.
+    listenSelf((previous, next) {
+      final before = previous?.value?.offer?.offerId;
+      final offer = next.value?.offer;
+      if (offer != null && offer.offerId != before) {
+        unawaited(_alert(offer));
+      } else if (offer == null && before != null) {
+        unawaited(_alerts.clearOffer().catchError((Object _) {}));
+      }
+    });
     if (session is! SignedIn) {
       _stop();
       throw const SessionEnded();
@@ -263,7 +299,7 @@ class JobController extends AsyncNotifier<JobState> {
     if (_foreground == foreground) return;
     _foreground = foreground;
     if (!foreground) {
-      _stop();
+      if (!_onDutyInBackground) _stop();
       return;
     }
     await refresh();
@@ -308,7 +344,7 @@ class JobController extends AsyncNotifier<JobState> {
   }
 
   void _start() {
-    if (!_foreground || _timer != null) return;
+    if ((!_foreground && !_onDutyInBackground) || _timer != null) return;
     _timer = Timer.periodic(ref.read(jobPollIntervalProvider), (_) => _poll());
   }
 
