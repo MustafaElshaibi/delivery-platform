@@ -86,8 +86,8 @@ class SocketIoTransport implements RealtimeTransport {
 /// session without its own token handling. Rooms are chosen by the server.
 ///
 /// Start it after sign-in and stop it at sign-out; [messages] and [status] are broadcast streams.
-class RealtimeClient {
-  RealtimeClient({
+class LiveConnection {
+  LiveConnection({
     required SessionManager session,
     required ApiConfig config,
     RealtimeTransport? transport,

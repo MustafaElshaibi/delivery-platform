@@ -9,7 +9,7 @@ void main() {
     app: ClientApp.courier,
   );
 
-  Future<(RealtimeClient, FakeRealtimeTransport, FakeBackend)> client({
+  Future<(LiveConnection, FakeRealtimeTransport, FakeBackend)> client({
     StoredSession? held,
   }) async {
     final backend = FakeBackend(refreshDelay: Duration.zero);
@@ -22,7 +22,7 @@ void main() {
     await api.session.restore();
     final transport = FakeRealtimeTransport();
     return (
-      RealtimeClient(
+      LiveConnection(
         session: api.session,
         config: config,
         transport: transport,

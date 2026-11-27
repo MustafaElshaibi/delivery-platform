@@ -27,11 +27,11 @@ final realtimeTransportProvider = Provider<RealtimeTransport>(
 
 /// The live connection (T-RT-001/002) while signed in, null otherwise. A new session gets a new
 /// connection; signing out closes it. Events only say that something changed: screens refetch.
-final realtimeProvider = Provider<RealtimeClient?>((ref) {
+final realtimeProvider = Provider<LiveConnection?>((ref) {
   final session = ref.watch(sessionStateProvider).value;
   if (session is! SignedIn) return null;
   final api = ref.watch(mobileApiProvider);
-  final client = RealtimeClient(
+  final client = LiveConnection(
     session: api.session,
     config: api.config,
     transport: ref.watch(realtimeTransportProvider),

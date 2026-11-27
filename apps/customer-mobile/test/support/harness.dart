@@ -32,6 +32,9 @@ class FixedLocation implements LocationSource {
   }
 }
 
+/// The scripted live connection of the last [launch].
+late FakeRealtimeTransport realtime;
+
 /// Builds the app on a fake API; real Dio, codecs, session layer, router and screens.
 Future<FakeBackend> launch(
   WidgetTester tester, {
@@ -53,6 +56,7 @@ Future<FakeBackend> launch(
       () =>
           (_) => reply(200, ok({'storeId': null, 'items': <Object?>[]})),
     );
+  realtime = FakeRealtimeTransport();
   final api = MobileApi.create(
     ApiConfig(baseUrl: Uri.parse('http://api.test'), app: ClientApp.customer),
     store: store ?? MemoryTokenStore(),
@@ -63,7 +67,7 @@ Future<FakeBackend> launch(
       overrides: [
         mobileApiProvider.overrideWithValue(api),
         // No socket in widget tests: the live connection is scripted.
-        realtimeTransportProvider.overrideWithValue(FakeRealtimeTransport()),
+        realtimeTransportProvider.overrideWithValue(realtime),
         locationSourceProvider.overrideWithValue(
           location ?? FixedLocation(const GeoPoint(12.7797, 45.0367)),
         ),
