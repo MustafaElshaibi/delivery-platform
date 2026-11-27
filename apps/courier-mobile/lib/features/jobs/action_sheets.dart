@@ -1,0 +1,319 @@
+import 'package:dp_mobile_core/formatting.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/errors/failure_message.dart';
+import '../../core/l10n/app_strings.dart';
+import 'job_controller.dart';
+import 'job_repository.dart';
+
+/// The incident causes the API accepts (D-009).
+const failureCauses = [
+  'CUSTOMER_UNREACHABLE',
+  'INCORRECT_ADDRESS',
+  'CUSTOMER_REFUSED',
+  'GOODS_DAMAGED_OR_MISSING',
+  'MERCHANT_ERROR',
+  'COURIER_PROBLEM',
+  'SAFETY_INCIDENT',
+  'PLATFORM_FAILURE',
+];
+
+/// Minor units as the plain amount a courier would type ("1700.00"), to prefill the cash field.
+String minorAsInput(String minor, int exponent) {
+  final digits = BigInt.parse(minor).toString().padLeft(exponent + 1, '0');
+  if (exponent == 0) return digits;
+  return '${digits.substring(0, digits.length - exponent)}.'
+      '${digits.substring(digits.length - exponent)}';
+}
+
+Future<void> showDeliveredSheet(BuildContext context, ActiveDelivery d) =>
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => _DeliveredSheet(delivery: d),
+    );
+
+Future<void> showProblemSheet(BuildContext context) =>
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => const _ProblemSheet(),
+    );
+
+Future<void> showGiveBackDialog(BuildContext context) =>
+    showDialog<void>(context: context, builder: (_) => const _GiveBackDialog());
+
+/// Padding that keeps a bottom sheet above the keyboard.
+Widget _sheet(BuildContext context, List<Widget> children) => Padding(
+  padding: EdgeInsets.only(
+    left: 24,
+    right: 24,
+    top: 24,
+    bottom: 24 + MediaQuery.viewInsetsOf(context).bottom,
+  ),
+  child: SingleChildScrollView(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
+    ),
+  ),
+);
+
+Widget _error(BuildContext context, Object? problem) {
+  if (problem == null) return const SizedBox.shrink();
+  return Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Semantics(
+      liveRegion: true,
+      child: Text(
+        failureMessage(problem, AppStrings.of(context)),
+        key: const Key('sheet-problem'),
+        style: TextStyle(color: Theme.of(context).colorScheme.error),
+      ),
+    ),
+  );
+}
+
+class _DeliveredSheet extends ConsumerStatefulWidget {
+  const _DeliveredSheet({required this.delivery});
+
+  final ActiveDelivery delivery;
+
+  @override
+  ConsumerState<_DeliveredSheet> createState() => _DeliveredSheetState();
+}
+
+class _DeliveredSheetState extends ConsumerState<_DeliveredSheet> {
+  late final TextEditingController _amount = TextEditingController(
+    text: minorAsInput(
+      widget.delivery.cashToCollectMinor,
+      widget.delivery.currencyExponent,
+    ),
+  );
+  bool _disputed = false;
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context).job;
+    final d = widget.delivery;
+    final job = ref.watch(jobProvider).value;
+    final minor = parseMoneyInput(_amount.text, exponent: d.currencyExponent);
+    final differs = minor != null && minor != d.cashToCollectMinor;
+    return _sheet(context, [
+      Text(s.cashTitle, style: Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height: 12),
+      Text(
+        '${s.amountDue}: ${formatMoney(d.cashToCollectMinor, exponent: d.currencyExponent, currency: d.currency)}',
+      ),
+      const SizedBox(height: 12),
+      TextField(
+        key: const Key('cash-kept'),
+        controller: _amount,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        textDirection: TextDirection.ltr,
+        onChanged: (_) => setState(() {}),
+        decoration: InputDecoration(
+          labelText: s.cashKept,
+          helperText: s.cashKeptHelp,
+          suffixText: d.currency,
+          errorText: minor == null ? s.amountInvalid : null,
+        ),
+      ),
+      if (differs) ...[
+        const SizedBox(height: 8),
+        Text(s.amountDiffers, key: const Key('cash-differs')),
+      ],
+      CheckboxListTile(
+        key: const Key('cash-disputed'),
+        contentPadding: EdgeInsets.zero,
+        value: _disputed,
+        onChanged: (v) => setState(() => _disputed = v ?? false),
+        title: Text(s.customerDisputes),
+      ),
+      const SizedBox(height: 8),
+      _error(context, job?.problem),
+      FilledButton(
+        key: const Key('confirm-delivered'),
+        onPressed: minor == null || (job?.busy ?? false)
+            ? null
+            : () async {
+                final navigator = Navigator.of(context);
+                final done = await ref
+                    .read(jobProvider.notifier)
+                    .act(
+                      DeliveryAction.delivered,
+                      ActionInput(collectedMinor: minor, disputed: _disputed),
+                    );
+                if (done) navigator.pop();
+              },
+        child: Text(s.confirmDelivered),
+      ),
+    ]);
+  }
+}
+
+class _ProblemSheet extends ConsumerStatefulWidget {
+  const _ProblemSheet();
+
+  @override
+  ConsumerState<_ProblemSheet> createState() => _ProblemSheetState();
+}
+
+class _ProblemSheetState extends ConsumerState<_ProblemSheet> {
+  String? _cause;
+  int _attempts = 0;
+  final _note = TextEditingController();
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context).job;
+    final job = ref.watch(jobProvider).value;
+    return _sheet(context, [
+      Text(s.problemTitle, style: Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height: 4),
+      Text(s.problemIntro),
+      const SizedBox(height: 8),
+      RadioGroup<String>(
+        groupValue: _cause,
+        onChanged: (v) => setState(() => _cause = v),
+        child: Column(
+          children: [
+            for (final c in failureCauses)
+              RadioListTile<String>(
+                key: Key('cause-$c'),
+                contentPadding: EdgeInsets.zero,
+                value: c,
+                title: Text(s.cause(c)),
+              ),
+          ],
+        ),
+      ),
+      if (_cause == 'CUSTOMER_UNREACHABLE')
+        Row(
+          children: [
+            Expanded(child: Text(s.contactAttempts)),
+            IconButton(
+              onPressed: _attempts == 0
+                  ? null
+                  : () => setState(() => _attempts--),
+              icon: const Icon(Icons.remove),
+            ),
+            Text('$_attempts', key: const Key('attempts')),
+            IconButton(
+              key: const Key('attempts-more'),
+              onPressed: _attempts >= 20
+                  ? null
+                  : () => setState(() => _attempts++),
+              icon: const Icon(Icons.add),
+            ),
+          ],
+        ),
+      TextField(
+        key: const Key('problem-note'),
+        controller: _note,
+        maxLength: 500,
+        decoration: InputDecoration(labelText: s.note),
+      ),
+      _error(context, job?.problem),
+      FilledButton(
+        key: const Key('send-problem'),
+        onPressed: _cause == null || (job?.busy ?? false)
+            ? null
+            : () async {
+                final navigator = Navigator.of(context);
+                final done = await ref
+                    .read(jobProvider.notifier)
+                    .act(
+                      DeliveryAction.failed,
+                      ActionInput(
+                        cause: _cause,
+                        contactAttempts: _cause == 'CUSTOMER_UNREACHABLE'
+                            ? _attempts
+                            : null,
+                        note: _note.text,
+                      ),
+                    );
+                if (done) navigator.pop();
+              },
+        child: Text(_cause == null ? s.chooseCause : s.sendReport),
+      ),
+    ]);
+  }
+}
+
+class _GiveBackDialog extends ConsumerStatefulWidget {
+  const _GiveBackDialog();
+
+  @override
+  ConsumerState<_GiveBackDialog> createState() => _GiveBackDialogState();
+}
+
+class _GiveBackDialogState extends ConsumerState<_GiveBackDialog> {
+  final _reason = TextEditingController();
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context).job;
+    final job = ref.watch(jobProvider).value;
+    return AlertDialog(
+      title: Text(s.giveBackTitle),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(s.giveBackIntro),
+          TextField(
+            key: const Key('release-reason'),
+            controller: _reason,
+            maxLength: 200,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(labelText: s.reason),
+          ),
+          _error(context, job?.problem),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(s.cancel),
+        ),
+        FilledButton(
+          key: const Key('confirm-release'),
+          onPressed: _reason.text.trim().length < 3 || (job?.busy ?? false)
+              ? null
+              : () async {
+                  final navigator = Navigator.of(context);
+                  final done = await ref
+                      .read(jobProvider.notifier)
+                      .act(
+                        DeliveryAction.release,
+                        ActionInput(reason: _reason.text),
+                      );
+                  if (done) navigator.pop();
+                },
+          child: Text(s.giveBack),
+        ),
+      ],
+    );
+  }
+}

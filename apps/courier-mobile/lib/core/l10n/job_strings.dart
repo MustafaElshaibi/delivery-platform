@@ -1,0 +1,323 @@
+import 'package:material_ui/material_ui.dart';
+
+/// Text of the offer and delivery screens (T-MOBILE-006), Arabic first. Reached through
+/// `AppStrings.of(context).job`.
+class JobStrings {
+  const JobStrings._(this._v);
+
+  factory JobStrings.forLocale(Locale locale) =>
+      JobStrings._(locale.languageCode == 'en' ? _en : _ar);
+
+  final Map<_J, String> _v;
+  String _t(_J k) => _v[k]!;
+
+  String get waitingForOffers => _t(_J.waitingForOffers);
+  String get newOffer => _t(_J.newOffer);
+  String get accept => _t(_J.accept);
+  String get decline => _t(_J.decline);
+  String get toStore => _t(_J.toStore);
+  String get trip => _t(_J.trip);
+  String get straightLine => _t(_J.straightLine);
+  String get cashToCollect => _t(_J.cashToCollect);
+  String get offerGone => _t(_J.offerGone);
+  String secondsLeft(int s) => _t(_J.secondsLeftTpl).replaceAll('{s}', '$s');
+  String km(String value) => _t(_J.kmTpl).replaceAll('{km}', value);
+
+  String get statusAssigned => _t(_J.statusAssigned);
+  String get statusAtStore => _t(_J.statusAtStore);
+  String get statusPickedUp => _t(_J.statusPickedUp);
+  String get statusEnRoute => _t(_J.statusEnRoute);
+  String get pickupFrom => _t(_J.pickupFrom);
+  String get deliverTo => _t(_J.deliverTo);
+  String get items => _t(_J.items);
+  String get notesForCourier => _t(_J.notesForCourier);
+  String get call => _t(_J.call);
+  String get navigate => _t(_J.navigate);
+  String get cannotOpen => _t(_J.cannotOpen);
+  String get arrived => _t(_J.arrived);
+  String get pickedUp => _t(_J.pickedUp);
+  String get departed => _t(_J.departed);
+  String get delivered => _t(_J.delivered);
+  String get waitingForReady => _t(_J.waitingForReady);
+  String get giveBack => _t(_J.giveBack);
+  String get reportProblem => _t(_J.reportProblem);
+  String get refresh => _t(_J.refresh);
+  String get deliveryChanged => _t(_J.deliveryChanged);
+  String get deliveryDone => _t(_J.deliveryDone);
+  String get failureReported => _t(_J.failureReported);
+  String get released => _t(_J.released);
+  String get customerNoName => _t(_J.customerNoName);
+
+  String get cashTitle => _t(_J.cashTitle);
+  String get amountDue => _t(_J.amountDue);
+  String get cashKept => _t(_J.cashKept);
+  String get cashKeptHelp => _t(_J.cashKeptHelp);
+  String get amountInvalid => _t(_J.amountInvalid);
+  String get amountDiffers => _t(_J.amountDiffers);
+  String get customerDisputes => _t(_J.customerDisputes);
+  String get confirmDelivered => _t(_J.confirmDelivered);
+
+  String get problemTitle => _t(_J.problemTitle);
+  String get problemIntro => _t(_J.problemIntro);
+  String get contactAttempts => _t(_J.contactAttempts);
+  String get note => _t(_J.note);
+  String get sendReport => _t(_J.sendReport);
+  String get chooseCause => _t(_J.chooseCause);
+
+  String get giveBackTitle => _t(_J.giveBackTitle);
+  String get giveBackIntro => _t(_J.giveBackIntro);
+  String get reason => _t(_J.reason);
+  String get cancel => _t(_J.cancel);
+
+  String get useDevLocation => _t(_J.useDevLocation);
+  String get devLocationOn => _t(_J.devLocationOn);
+
+  String cause(String code) => switch (code) {
+    'CUSTOMER_UNREACHABLE' => _t(_J.causeUnreachable),
+    'INCORRECT_ADDRESS' => _t(_J.causeAddress),
+    'CUSTOMER_REFUSED' => _t(_J.causeRefused),
+    'COURIER_PROBLEM' => _t(_J.causeCourier),
+    'MERCHANT_ERROR' => _t(_J.causeMerchant),
+    'GOODS_DAMAGED_OR_MISSING' => _t(_J.causeGoods),
+    'PLATFORM_FAILURE' => _t(_J.causePlatform),
+    'SAFETY_INCIDENT' => _t(_J.causeSafety),
+    _ => code,
+  };
+
+  /// Messages for the delivery error codes, or null when the code is not a delivery one.
+  String? forCode(String code) => switch (code) {
+    'OFFER_NOT_AVAILABLE' => _t(_J.offerGone),
+    'DELIVERY_STATE_CONFLICT' ||
+    'ASSIGNMENT_NOT_CURRENT' ||
+    'DELIVERY_NOT_FOUND' => _t(_J.deliveryChanged),
+    'ORDER_NOT_READY' => _t(_J.errNotReady),
+    'RELEASE_NOT_ALLOWED' => _t(_J.errReleaseNotAllowed),
+    'CONTACT_ATTEMPTS_REQUIRED' => _t(_J.errContactAttempts),
+    'WAIT_REQUIRED' => _t(_J.errWaitRequired),
+    'COURIER_NOT_ELIGIBLE' => _t(_J.errNotEligible),
+    'DELIVERY_ALREADY_ASSIGNED' => _t(_J.offerGone),
+    _ => null,
+  };
+}
+
+enum _J {
+  waitingForOffers,
+  newOffer,
+  accept,
+  decline,
+  toStore,
+  trip,
+  straightLine,
+  cashToCollect,
+  offerGone,
+  secondsLeftTpl,
+  kmTpl,
+  statusAssigned,
+  statusAtStore,
+  statusPickedUp,
+  statusEnRoute,
+  pickupFrom,
+  deliverTo,
+  items,
+  notesForCourier,
+  call,
+  navigate,
+  cannotOpen,
+  arrived,
+  pickedUp,
+  departed,
+  delivered,
+  waitingForReady,
+  giveBack,
+  reportProblem,
+  refresh,
+  deliveryChanged,
+  deliveryDone,
+  failureReported,
+  released,
+  customerNoName,
+  cashTitle,
+  amountDue,
+  cashKept,
+  cashKeptHelp,
+  amountInvalid,
+  amountDiffers,
+  customerDisputes,
+  confirmDelivered,
+  problemTitle,
+  problemIntro,
+  contactAttempts,
+  note,
+  sendReport,
+  chooseCause,
+  giveBackTitle,
+  giveBackIntro,
+  reason,
+  cancel,
+  useDevLocation,
+  devLocationOn,
+  causeUnreachable,
+  causeAddress,
+  causeRefused,
+  causeCourier,
+  causeMerchant,
+  causeGoods,
+  causePlatform,
+  causeSafety,
+  errNotReady,
+  errReleaseNotAllowed,
+  errContactAttempts,
+  errWaitRequired,
+  errNotEligible,
+}
+
+const _ar = <_J, String>{
+  _J.waitingForOffers: 'بانتظار طلبات التوصيل القريبة منك…',
+  _J.newOffer: 'طلب توصيل جديد',
+  _J.accept: 'قبول',
+  _J.decline: 'رفض',
+  _J.toStore: 'إلى المتجر',
+  _J.trip: 'المشوار',
+  _J.straightLine: 'مسافة تقريبية بخط مستقيم، وليست مسافة الطريق',
+  _J.cashToCollect: 'النقد المطلوب تحصيله',
+  _J.offerGone: 'لم يعد هذا الطلب متاحًا.',
+  _J.secondsLeftTpl: 'متبقٍ {s} ث',
+  _J.kmTpl: '{km} كم',
+  _J.statusAssigned: 'توجّه إلى المتجر',
+  _J.statusAtStore: 'في المتجر',
+  _J.statusPickedUp: 'تم الاستلام',
+  _J.statusEnRoute: 'في الطريق إلى العميل',
+  _J.pickupFrom: 'الاستلام من',
+  _J.deliverTo: 'التوصيل إلى',
+  _J.items: 'الأصناف',
+  _J.notesForCourier: 'ملاحظات للمندوب',
+  _J.call: 'اتصال',
+  _J.navigate: 'الخريطة',
+  _J.cannotOpen: 'تعذّر فتح التطبيق على هذا الجهاز.',
+  _J.arrived: 'وصلت إلى المتجر',
+  _J.pickedUp: 'استلمت الطلب',
+  _J.departed: 'انطلقت إلى العميل',
+  _J.delivered: 'تم التسليم…',
+  _J.waitingForReady: 'بانتظار أن يجهّز المتجر الطلب. اسحب للتحديث.',
+  _J.giveBack: 'التخلي عن التوصيل',
+  _J.reportProblem: 'الإبلاغ عن مشكلة',
+  _J.refresh: 'تحديث',
+  _J.deliveryChanged: 'تغيّرت حالة التوصيل. نعرض لك الحالة الحالية.',
+  _J.deliveryDone: 'تم التسليم. أحسنت!',
+  _J.failureReported:
+      'تم الإبلاغ عن المشكلة. احتفظ بالطلب حتى يتواصل معك الدعم.',
+  _J.released: 'تخليت عن التوصيل وسيُعرض على مندوب آخر.',
+  _J.customerNoName: 'العميل',
+  _J.cashTitle: 'تحصيل النقد',
+  _J.amountDue: 'المبلغ المستحق',
+  _J.cashKept: 'المبلغ المحصّل',
+  _J.cashKeptHelp: 'ما احتفظت به بعد إعادة الباقي للعميل',
+  _J.amountInvalid: 'أدخل مبلغًا صحيحًا',
+  _J.amountDiffers: 'يختلف عن المبلغ المستحق؛ سيتم تسجيل فرق.',
+  _J.customerDisputes: 'العميل يعترض على المبلغ',
+  _J.confirmDelivered: 'تأكيد التسليم',
+  _J.problemTitle: 'الإبلاغ عن مشكلة في التوصيل',
+  _J.problemIntro: 'ستبقى مسؤولًا عن الطلب حتى يحلّ الدعم المشكلة.',
+  _J.contactAttempts: 'محاولات الاتصال بالعميل',
+  _J.note: 'ملاحظة',
+  _J.sendReport: 'إرسال البلاغ',
+  _J.chooseCause: 'اختر سبب المشكلة',
+  _J.giveBackTitle: 'التخلي عن التوصيل',
+  _J.giveBackIntro: 'سيُعرض التوصيل على مندوب آخر.',
+  _J.reason: 'السبب',
+  _J.cancel: 'إلغاء',
+  _J.useDevLocation: 'موقع تطويري (عدن، كريتر)',
+  _J.devLocationOn: 'يُستخدم موقع تطويري ثابت (نسخة التطوير فقط)',
+  _J.causeUnreachable: 'تعذّر الوصول إلى العميل',
+  _J.causeAddress: 'العنوان غير صحيح',
+  _J.causeRefused: 'العميل رفض الاستلام',
+  _J.causeCourier: 'مشكلة لدى المندوب',
+  _J.causeMerchant: 'خطأ من المتجر',
+  _J.causeGoods: 'الطلب تالف أو ناقص',
+  _J.causePlatform: 'خلل في المنصة',
+  _J.causeSafety: 'حادث أو خطر على السلامة',
+  _J.errNotReady: 'لم يجهّز المتجر الطلب بعد.',
+  _J.errReleaseNotAllowed:
+      'بعد الاستلام لا يمكن التخلي عن التوصيل؛ أبلغ عن مشكلة.',
+  _J.errContactAttempts: 'حاول الاتصال بالعميل أكثر من مرة قبل الإبلاغ.',
+  _J.errWaitRequired: 'انتظر العميل مدة أطول قبل الإبلاغ.',
+  _J.errNotEligible: 'لا يمكنك قبول طلبات الآن.',
+};
+
+const _en = <_J, String>{
+  _J.waitingForOffers: 'Waiting for delivery offers near you…',
+  _J.newOffer: 'New delivery offer',
+  _J.accept: 'Accept',
+  _J.decline: 'Decline',
+  _J.toStore: 'To the store',
+  _J.trip: 'Trip',
+  _J.straightLine: 'Straight-line estimate, not road distance',
+  _J.cashToCollect: 'Cash to collect',
+  _J.offerGone: 'This offer is no longer available.',
+  _J.secondsLeftTpl: '{s} s left',
+  _J.kmTpl: '{km} km',
+  _J.statusAssigned: 'Go to the store',
+  _J.statusAtStore: 'At the store',
+  _J.statusPickedUp: 'Picked up',
+  _J.statusEnRoute: 'On the way to the customer',
+  _J.pickupFrom: 'Pick up from',
+  _J.deliverTo: 'Deliver to',
+  _J.items: 'Items',
+  _J.notesForCourier: 'Notes for the courier',
+  _J.call: 'Call',
+  _J.navigate: 'Map',
+  _J.cannotOpen: 'No app on this device can open it.',
+  _J.arrived: "I've arrived at the store",
+  _J.pickedUp: 'I have the order',
+  _J.departed: "I'm on my way",
+  _J.delivered: 'Delivered…',
+  _J.waitingForReady:
+      'Waiting for the store to mark the order ready. Pull to refresh.',
+  _J.giveBack: 'Give the delivery back',
+  _J.reportProblem: 'Report a problem',
+  _J.refresh: 'Refresh',
+  _J.deliveryChanged: 'The delivery changed. Showing where it stands now.',
+  _J.deliveryDone: 'Delivered. Well done!',
+  _J.failureReported:
+      'Problem reported. Keep the order until support contacts you.',
+  _J.released:
+      'You gave the delivery back; another courier will be offered it.',
+  _J.customerNoName: 'Customer',
+  _J.cashTitle: 'Cash collection',
+  _J.amountDue: 'Amount due',
+  _J.cashKept: 'Cash collected',
+  _J.cashKeptHelp: 'What you kept after giving the customer change',
+  _J.amountInvalid: 'Enter a valid amount',
+  _J.amountDiffers:
+      'This differs from the amount due; a discrepancy will be recorded.',
+  _J.customerDisputes: 'The customer disputes the amount',
+  _J.confirmDelivered: 'Confirm delivery',
+  _J.problemTitle: 'Report a delivery problem',
+  _J.problemIntro:
+      'You stay responsible for the order until support resolves it.',
+  _J.contactAttempts: 'Attempts to reach the customer',
+  _J.note: 'Note',
+  _J.sendReport: 'Send report',
+  _J.chooseCause: 'Choose what went wrong',
+  _J.giveBackTitle: 'Give the delivery back',
+  _J.giveBackIntro: 'The delivery will be offered to another courier.',
+  _J.reason: 'Reason',
+  _J.cancel: 'Cancel',
+  _J.useDevLocation: 'Development location (Aden, Crater)',
+  _J.devLocationOn: 'Using a fixed development location (debug builds only)',
+  _J.causeUnreachable: 'Customer unreachable',
+  _J.causeAddress: 'Wrong address',
+  _J.causeRefused: 'Customer refused the order',
+  _J.causeCourier: 'A problem on my side',
+  _J.causeMerchant: 'Store mistake',
+  _J.causeGoods: 'Order damaged or missing items',
+  _J.causePlatform: 'App or platform problem',
+  _J.causeSafety: 'Accident or safety risk',
+  _J.errNotReady: 'The store has not marked the order ready yet.',
+  _J.errReleaseNotAllowed:
+      'After pickup you cannot give the delivery back; report a problem.',
+  _J.errContactAttempts:
+      'Try to reach the customer more than once before reporting.',
+  _J.errWaitRequired: 'Wait longer for the customer before reporting.',
+  _J.errNotEligible: 'You cannot take offers right now.',
+};

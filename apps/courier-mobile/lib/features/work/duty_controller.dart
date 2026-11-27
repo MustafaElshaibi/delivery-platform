@@ -13,8 +13,22 @@ final courierRepositoryProvider = Provider(
   (ref) => CourierRepository(ref.watch(mobileApiProvider)),
 );
 
+/// Debug builds only: use [DevelopmentLocationSource] instead of the GPS (a switch on the work
+/// screen, shown only in debug builds).
+class UseDevelopmentLocation extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void set(bool value) => state = kDebugMode && value;
+}
+
+final useDevelopmentLocationProvider =
+    NotifierProvider<UseDevelopmentLocation, bool>(UseDevelopmentLocation.new);
+
 final locationSourceProvider = Provider<LocationSource>(
-  (ref) => const DeviceLocationSource(),
+  (ref) => ref.watch(useDevelopmentLocationProvider)
+      ? const DevelopmentLocationSource()
+      : const DeviceLocationSource(),
 );
 
 /// How often a position is sent while online. Dispatch ignores positions older than 2 minutes
@@ -141,6 +155,12 @@ class DutyController extends AsyncNotifier<DutyState> {
       state = AsyncData(next);
       _sync(next); // still online on the server: keep sharing
     }
+  }
+
+  /// Pull to refresh: the profile again from the server.
+  Future<void> reload() async {
+    ref.invalidateSelf();
+    await future;
   }
 
   /// Best effort: go offline, then sign out, so dispatch stops offering at once.

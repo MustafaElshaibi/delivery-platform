@@ -57,3 +57,17 @@ class DeviceLocationSource implements LocationSource {
     }
   }
 }
+
+/// DEBUG BUILDS ONLY. A fixed point in Aden (Crater), about 150 m from the development demo store
+/// (`demo:store`), so a phone anywhere can be offered demo deliveries. The UI offers it only when
+/// `kDebugMode`; release builds always use the device GPS.
+class DevelopmentLocationSource implements LocationSource {
+  const DevelopmentLocationSource();
+
+  static const lat = 12.786;
+  static const lng = 45.031;
+
+  @override
+  Future<LocationFix> current() async =>
+      LocationFix(lat, lng, DateTime.now().toUtc());
+}

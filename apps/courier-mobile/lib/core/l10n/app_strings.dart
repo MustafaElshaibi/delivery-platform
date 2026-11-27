@@ -1,5 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'job_strings.dart';
+
+export 'job_strings.dart' show JobStrings;
+
 /// User-facing text of the courier app. Arabic is the default language (NFR-13); English is the
 /// second. Every string the app shows lives here, so a screen never hard-codes text.
 ///
@@ -22,6 +26,9 @@ class AppStrings {
       : const AppStrings._(_ar, Locale('ar'));
 
   String _t(_K key) => _values[key]!;
+
+  /// Offer and delivery text (T-MOBILE-006).
+  JobStrings get job => JobStrings.forLocale(locale);
 
   String get appTitle => _t(_K.appTitle);
   String get phone => _t(_K.phone);
@@ -57,7 +64,6 @@ class AppStrings {
   String get locationShared => _t(_K.locationShared);
   String get locationNotYet => _t(_K.locationNotYet);
   String get locationProblem => _t(_K.locationProblem);
-  String get offersComingSoon => _t(_K.offersComingSoon);
   String get statusApproved => _t(_K.statusApproved);
   String get statusApplied => _t(_K.statusApplied);
   String get statusRejected => _t(_K.statusRejected);
@@ -99,7 +105,7 @@ class AppStrings {
     'OTP_RESEND_TOO_SOON' => _t(_K.errResendTooSoon),
     'OTP_LIMIT_REACHED' => _t(_K.errOtpLimit),
     'VERIFICATION_FAILED' => _t(_K.errVerificationFailed),
-    _ => null,
+    _ => job.forCode(code),
   };
 }
 
@@ -138,7 +144,6 @@ enum _K {
   locationShared,
   locationNotYet,
   locationProblem,
-  offersComingSoon,
   statusApproved,
   statusApplied,
   statusRejected,
@@ -211,7 +216,6 @@ const _ar = <_K, String>{
   _K.locationShared: 'تتم مشاركة موقعك',
   _K.locationNotYet: 'لم يُرسل موقعك بعد',
   _K.locationProblem: 'تعذّر إرسال موقعك. سنحاول مجددًا.',
-  _K.offersComingSoon: 'ستظهر طلبات التوصيل هنا قريبًا.',
   _K.statusApproved: 'معتمد',
   _K.statusApplied: 'طلبك قيد المراجعة',
   _K.statusRejected: 'رُفض طلبك',
@@ -285,7 +289,6 @@ const _en = <_K, String>{
   _K.locationShared: 'Sharing your location',
   _K.locationNotYet: 'Location not sent yet',
   _K.locationProblem: 'Your location could not be sent. Trying again.',
-  _K.offersComingSoon: 'Delivery offers will appear here soon.',
   _K.statusApproved: 'Approved',
   _K.statusApplied: 'Your application is being reviewed',
   _K.statusRejected: 'Your application was rejected',

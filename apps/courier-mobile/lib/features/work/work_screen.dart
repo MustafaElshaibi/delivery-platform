@@ -1,4 +1,5 @@
 import 'package:dp_api_client/dp_api_client.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,10 +7,12 @@ import '../../core/errors/failure_message.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/location/location_source.dart';
 import '../../shared/widgets/async_view.dart';
+import '../jobs/job_controller.dart';
+import '../jobs/job_section.dart';
 import 'duty_controller.dart';
 
-/// The courier's home: who they are, and the online/offline switch. Offers and the delivery
-/// flow come with T-MOBILE-006.
+/// The courier's home: who they are, the online/offline switch, then the active delivery or
+/// the pending offer (T-MOBILE-006).
 class WorkScreen extends ConsumerStatefulWidget {
   const WorkScreen({super.key});
 
@@ -24,8 +27,14 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
   void initState() {
     super.initState();
     _lifecycle = AppLifecycleListener(
-      onResume: () => ref.read(dutyProvider.notifier).setForeground(true),
-      onHide: () => ref.read(dutyProvider.notifier).setForeground(false),
+      onResume: () {
+        ref.read(dutyProvider.notifier).setForeground(true);
+        ref.read(jobProvider.notifier).setForeground(true);
+      },
+      onHide: () {
+        ref.read(dutyProvider.notifier).setForeground(false);
+        ref.read(jobProvider.notifier).setForeground(false);
+      },
     );
   }
 
@@ -54,7 +63,10 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
         value: duty,
         onRetry: () => ref.invalidate(dutyProvider),
         data: (d) => RefreshIndicator(
-          onRefresh: () => ref.refresh(dutyProvider.future),
+          onRefresh: () async {
+            await ref.read(dutyProvider.notifier).reload();
+            await ref.read(jobProvider.notifier).refresh();
+          },
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
@@ -62,8 +74,8 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
               const SizedBox(height: 16),
               _DutyCard(state: d),
               const SizedBox(height: 16),
-              if (d.online)
-                Text(s.offersComingSoon, textAlign: TextAlign.center),
+              if (kDebugMode) const _DevelopmentLocationSwitch(),
+              JobSection(online: d.online),
             ],
           ),
         ),
@@ -202,4 +214,24 @@ class _DutyCard extends ConsumerWidget {
     },
     _ => failureMessage(problem, s),
   };
+}
+
+/// DEBUG BUILDS ONLY: share a fixed point in Aden instead of the GPS, so a phone anywhere can be
+/// offered the development demo store's deliveries.
+class _DevelopmentLocationSwitch extends ConsumerWidget {
+  const _DevelopmentLocationSwitch();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = AppStrings.of(context).job;
+    final on = ref.watch(useDevelopmentLocationProvider);
+    return SwitchListTile(
+      key: const Key('dev-location'),
+      contentPadding: EdgeInsets.zero,
+      value: on,
+      onChanged: ref.read(useDevelopmentLocationProvider.notifier).set,
+      title: Text(s.useDevLocation),
+      subtitle: on ? Text(s.devLocationOn) : null,
+    );
+  }
 }

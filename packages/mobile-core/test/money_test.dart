@@ -72,4 +72,47 @@ void main() {
       throwsArgumentError,
     );
   });
+
+  group('parseMoneyInput', () {
+    test('whole amounts and decimals into minor units', () {
+      expect(parseMoneyInput('1700', exponent: 2), '170000');
+      expect(parseMoneyInput('1,700.5', exponent: 2), '170050');
+      expect(parseMoneyInput(' 0.05 ', exponent: 2), '5');
+      expect(parseMoneyInput('1.250', exponent: 3), '1250');
+      expect(parseMoneyInput('500', exponent: 0), '500');
+      expect(parseMoneyInput('12.', exponent: 2), '1200');
+    });
+
+    test('Arabic digits and separators', () {
+      expect(parseMoneyInput('١٧٠٠', exponent: 2), '170000');
+      expect(parseMoneyInput('١٬٧٠٠٫٥', exponent: 2), '170050');
+      expect(parseMoneyInput('۱۵', exponent: 2), '1500');
+    });
+
+    test('refuses what is not an amount', () {
+      for (final bad in [
+        '',
+        'abc',
+        '-5',
+        '1.234',
+        '1e3',
+        '.5',
+        '1..2',
+        '5 YER',
+      ]) {
+        expect(parseMoneyInput(bad, exponent: 2), isNull, reason: bad);
+      }
+      expect(parseMoneyInput('1.5', exponent: 0), isNull);
+    });
+
+    test('round-trips with formatMoney', () {
+      for (final minor in ['0', '5', '170000', '123456789012']) {
+        final shown = plain(formatMoney(minor, exponent: 2, currency: 'YER'));
+        expect(
+          parseMoneyInput(shown.replaceAll(' YER', ''), exponent: 2),
+          minor,
+        );
+      }
+    });
+  });
 }
