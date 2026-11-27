@@ -69,6 +69,8 @@ sequenceDiagram
 | Headers | `X-Frame-Options: DENY`, CSP `frame-ancestors 'none'; object-src 'none'`, `nosniff`, `Referrer-Policy: same-origin`. A full script CSP is pending (T-SEC-004). |
 | Configuration | `API_BASE_URL`, `SESSION_SECRET` (base64, 32 bytes), `COOKIE_SECURE` (`apps/admin-web/.env.example`). The example secret is refused when deployed. |
 
+**Courier pay (session 24, T-DELIVERY-010, ADR-0016):** `/courier-pay` (`policies.read`) lists every version of a market's pay rules with where each applies (whole market, city or delivery zone, by name), the pay, the validity window and the state (in force, replaced, ended, starts later; code in `data-status`), and warns when no market-wide rule is in force. With `policies.finance.manage` it adds a version (fixed per delivery, or base + per km) and ends one. Development fixtures are marked; the page never creates one.
+
 **Language (T-WEB-010, session 24):** the console follows the merchant portal's approach (see the merchant-web table below): `src/i18n/messages.{en,ar}.ts`, `useT()`, `useDescribeError()` (which appends the API's details for boundary, policy and market-readiness errors), the shared `dp_lang` cookie, logical layout classes. Status cells show a translated label and keep the code in `data-status`. Policy titles, descriptions and field labels come from the API registry in English; `src/i18n/policy-texts.ts` holds their Arabic by policy key and field name and falls back to the API text, and a unit test fails when the registry gains a policy or field without Arabic. Texts written to shared history (restore and suspension reasons) are always English.
 
 **Not yet done:**
@@ -179,11 +181,13 @@ Courier offline rule (plan §21.2 #10): before any state-changing action after a
 - **Background sharing** (screen off, other app in front) is T-MOBILE-007.
 - **Verified on an Android 14 phone:** sign-in, online, 5 positions in about a minute, offline, sign-out.
 
+**Earnings (session 24, T-DELIVERY-010):** the work screen's pay icon opens **My earnings**: today or the last 7 days (from local midnight), the total, the number of deliveries (Arabic number agreement) and each delivered order with its pay. Only orders handed to the customer count.
+
 **Courier offers and delivery (session 22, T-MOBILE-006):**
 
-- **Offer card:** store, straight-line distances (marked as estimates), cash to collect and a countdown from the server's `secondsLeft`, measured with a local stopwatch so the device clock does not matter. Accept keeps one Idempotency-Key per offer. No customer details before acceptance (D-023).
+- **Offer card:** store, straight-line distances (marked as estimates), the courier's pay (session 24, D-011), cash to collect and a countdown from the server's `secondsLeft`, measured with a local stopwatch so the device clock does not matter. Accept keeps one Idempotency-Key per offer. No customer details before acceptance (D-023).
 - **Delivery card:**
-  - pickup and drop-off, the customer's name, address, notes and phone, the items and the cash;
+  - pickup and drop-off, the customer's name, address, notes and phone, the items, the cash and the pay fixed at acceptance;
   - **Call** opens the dialler; **Map** opens the phone's own maps app (`geo:` on Android, Apple Maps on iOS). No map provider is involved (D-020).
 - **One next step per status:** arrived → picked up (enabled only when the order is READY) → departed → delivered.
   - **Delivered** asks for the cash kept, prefilled with the amount due, Arabic digits accepted. A different amount warns that a discrepancy will be recorded.

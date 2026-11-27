@@ -21,7 +21,7 @@ Provider rules: verified webhook signatures, de-duplication by provider event id
 | Phase | Financial foundation | Tasks |
 |---|---|---|
 | 4 Orders | Money rules (D-003a), market on every financial row, immutable price snapshot, **cash payment obligation** (`EXPECTED`) with every cash order, settlement-input snapshot (commission rule and amount, discount funding, fee owner) | T-PRICING-001, T-PAY-CASH-001, T-ORDER-002 |
-| 6 Delivery | Cash collection (expected vs collected, outcome, discrepancies), custody postings per delivery mode, courier cash-in-hand and exposure, courier payout snapshot and accrual | T-PAY-CASH-002, T-PAY-CASH-003 |
+| 6 Delivery | Cash collection (expected vs collected, outcome, discrepancies), custody postings per delivery mode, courier cash-in-hand and exposure, courier payout snapshot (done in session 24: rules, offer and assignment snapshot, ADR-0016) and accrual | T-PAY-CASH-002, T-PAY-CASH-003 |
 | 8 Finance | Remittance verification, settlements and four-eyes payouts, online sandbox, refunds, reconciliation, reports | T-SETTLEMENT-*, T-PAYMENT-* |
 
 ## 3. Ledger model

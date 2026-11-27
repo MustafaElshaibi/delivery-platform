@@ -9,12 +9,13 @@
 > - **Policies (session 15, ADR-0012):** radii (default 3 → 5 → **8 km**), offer expiry, location freshness and escalation are read from `dispatch.*` policies for the delivery's market, city and branch at each search step; the offer's expiry and the delivery's `dispatch_at` are stored when created and never move with later edits.
 > - **Preparation-aware start (D-008):** `dispatch_at = acceptance + max(0, preparation − lead time)`, default lead time **10 min** (planning estimate). When the branch marks the order READY earlier, `dispatch_at` moves to now in the same transaction and `delivery.dispatch_due` starts the search at once (job `dispatch-now-<id>`; the sweep is the fallback).
 > - **Cash limit (D-012):** for cash deliveries the courier's exposure (cash in hand = collected − handed in, plus cash of active deliveries, plus this one) must stay within `courier.cash_limit` (courier override, else market default). A market without a limit refuses cash quotes; if the limit is removed after an order was taken, its cash delivery is not offered or assigned (`CASH_LIMIT_NOT_CONFIGURED`) and escalates. Couriers over their limit are skipped. Finance records handovers.
+> - **Courier pay (session 24, T-DELIVERY-010, ADR-0016):** computed when the offer is made (delivery zone > branch city > market rule) and stored on the offer; acceptance copies it to the assignment and it never changes. Without an applicable rule nobody is offered the delivery: it is escalated with `PAYOUT_NOT_CONFIGURED` and offered once Finance adds a rule; manual assignment is refused until then.
 > - **Escalation** is recorded once and the search continues; Operations can assign manually (`/admin/deliveries/:id/assign`, same eligibility checks).
 > - **Re-offers:** when nobody fresh is eligible, couriers whose earlier offer for the delivery merely expired are asked again; couriers who declined or released it are not.
 > - **Withdrawal:** going offline or being suspended withdraws the courier's pending offer at once (status WITHDRAWN) and the next courier is asked.
 > - **Unreachable customer:** the 10-minute wait is measured from the delivery's EN_ROUTE transition on the server clock.
 > - **Custody:** after a failure the courier keeps the assignment (and gets no new offers) until support resolves the incident; the cash stays EXPECTED until then.
-> - **Not yet:** merchant couriers and the store leg (T-DELIVERY-011; until then branches in those modes refuse quotes with `DELIVERY_UNAVAILABLE`, so no order is taken that nobody can deliver), courier payout snapshot (T-DELIVERY-010), PIN (T-DELIVERY-009), post-pickup reassignment with custody transfer and the DELIVERED_LATER_BY_SUPPORT resolution (T-DELIVERY-007).
+> - **Not yet:** merchant couriers and the store leg (T-DELIVERY-011; until then branches in those modes refuse quotes with `DELIVERY_UNAVAILABLE`, so no order is taken that nobody can deliver), PIN (T-DELIVERY-009), post-pickup reassignment with custody transfer and the DELIVERED_LATER_BY_SUPPORT resolution (T-DELIVERY-007).
 > - The "one ACCEPTED offer per delivery" index listed below was dropped: after a release, a later courier legitimately accepts a new offer. Exclusivity is guaranteed by the conditional assignment and one ACTIVE assignment per delivery.
 > State names (identical in schema, domain, API, SQL, tests): `PENDING, SEARCHING, ASSIGNED, AT_STORE, PICKED_UP, EN_ROUTE, DELIVERED, FAILED, RETURNED, CANCELLED`. The state machine and its coupling to orders, payments and inventory are in [`order-lifecycle.md`](order-lifecycle.md#2-delivery-owner-delivery).
 
@@ -57,7 +58,7 @@ UPDATE deliveries SET status = 'ASSIGNED', courier_id = :me, assignment_id = :ne
                       version = version + 1
  WHERE id = :deliveryId AND status = 'SEARCHING' AND courier_id IS NULL;  -- 0 rows → rollback, 409 DELIVERY_ALREADY_ASSIGNED
 -- + order still READY/ACCEPTED/PREPARING (not terminal) checked in the same tx
--- + courier payout snapshotted on the assignment (D-011)
+-- + courier pay copied from the offer to the assignment (D-011, ADR-0016; never recomputed)
 -- partial unique indexes: one ACCEPTED offer per delivery; one PENDING offer per delivery;
 --                         one active delivery per courier
 ```

@@ -4,6 +4,13 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-11-27, session 24): courier pay (T-DELIVERY-010, ADR-0016)
+
+- **Courier pay rules:** Finance sets the pay per delivery for a delivery zone, a city or the whole market, either fixed or a base plus an amount per km, on the new admin **Courier pay** page (`/admin/courier-payout-rules`). Rules are versioned, never edited, and audited.
+- **Offers show the pay** (`payoutMinor` on `/courier/offers/current` and `/courier/deliveries/current`). The pay shown is the pay accepted; later rule changes never alter it.
+- **Courier app:** the pay on the offer and the delivery cards, and a **My earnings** screen (`GET /courier/earnings?since=`).
+- **Changed behaviour:** a delivery with no applicable pay rule is not offered; it is escalated to Operations (`PAYOUT_NOT_CONFIGURED`), and manual assignment is refused until Finance adds a rule. Activating a market also requires a market-wide pay rule.
+
 ### Added (2026-11-27, session 24): admin console in Arabic (T-WEB-010)
 
 - **Admin console:** Arabic and right to left by default, with an English switch, like the merchant portal. Every screen, status and error is translated, including the business policies. Reasons saved to shared history (restores, suspensions) stay in English.

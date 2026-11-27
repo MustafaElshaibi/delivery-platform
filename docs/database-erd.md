@@ -78,9 +78,10 @@ Nothing is deleted: cities and areas are deactivated.
 |---|---|---|
 | `courier_profiles` | delivery | PK user; city and market; AVAILABLE only when APPROVED (CHECK) |
 | `courier_locations`, `courier_location_pings` | delivery | Latest usable position (GiST expression index); pings with STALE / IMPLAUSIBLE_SPEED flags (30-day retention planned) |
-| `deliveries` | delivery | Order FK (RESTRICT); one live delivery per order, one active delivery per courier (partial unique); courier set exactly while assigned (CHECK); `deliveries_guard` trigger: D-005 edges, version +1, snapshot immutable, never deleted |
-| `delivery_assignments` | delivery | One ACTIVE per delivery; ended ones carry the reason; payout snapshot column (rules: T-DELIVERY-010) |
-| `delivery_offers` | delivery | One PENDING per delivery and per courier; responded_at exactly when not PENDING. No "one ACCEPTED per delivery" index: after a release a later courier may accept (exclusivity comes from the conditional assignment and one active assignment) |
+| `deliveries` | delivery | `service_area_id`: the order's delivery zone, for pay by zone (null for older rows); order FK (RESTRICT); one live delivery per order, one active delivery per courier (partial unique); courier set exactly while assigned (CHECK); `deliveries_guard` trigger: D-005 edges, version +1, snapshot immutable, never deleted |
+| `delivery_assignments` | delivery | One ACTIVE per delivery; ended ones carry the reason; pay snapshot (`payout_minor`, `payout_rule_id`, `payout_rule_version`): all or nothing, ≥ 0 (CHECK), never changed (trigger `payout_snapshot_fixed`) |
+| `courier_payout_rules` | delivery | Versioned per (scope, scope_id) like `pricing_rules`: SERVICE_AREA > CITY > MARKET; FIXED (base) or BASE_PLUS_DISTANCE (base + per km); amounts 0…10^15 (CHECK); MARKET scope_id = market_id; immutable except `valid_until` once; DELETE/TRUNCATE revoked (ADR-0016) |
+| `delivery_offers` | delivery | Pay shown to the courier (same snapshot columns, CHECK and trigger as assignments); one PENDING per delivery and per courier; responded_at exactly when not PENDING. No "one ACCEPTED per delivery" index: after a release a later courier may accept (exclusivity comes from the conditional assignment and one active assignment) |
 | `delivery_status_history` | delivery | Append-only |
 | `delivery_incidents` | delivery | One per delivery; resolved ⇔ resolution + responsible party + who + when (CHECK); RETURNED_TO_STORE only after the branch confirmed receipt (CHECK) |
 | `payments` (new columns) | payments | `collection_outcome`, `collected_at`, `collected_by` set exactly when COLLECTED (CHECK) |

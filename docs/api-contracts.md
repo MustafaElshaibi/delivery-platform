@@ -216,12 +216,24 @@ All merchant routes are scoped by membership: `?storeId=` is required wherever t
 | GET | `/courier/me` | Profile, status, availability, latest position |
 | PUT | `/courier/me/availability` | `{available}`; 403 `COURIER_NOT_APPROVED` |
 | POST | `/courier/me/location` | Per-courier rate limit (about 1 every 5 s) is **planned**. `{lat, lng, recordedAt}` while online or delivering → `{accepted, flag}` (`STALE` / `IMPLAUSIBLE_SPEED` stored, not used); 409 `COURIER_NOT_ON_DUTY`, 400 `INVALID_LOCATION_TIME` |
-| GET | `/courier/offers/current` | The pending offer or null: store, straight-line distances, cash to collect with `currencyExponent` (session 22), `secondsLeft` (server clock). No customer data (D-023) |
+| GET | `/courier/offers/current` | The pending offer or null: store, straight-line distances, cash to collect with `currencyExponent` (session 22), `secondsLeft` (server clock), and `payoutMinor`, the courier's pay fixed when offered (session 24, D-011; null only for older offers). No customer data (D-023) |
 | POST | `/courier/offers/:offerId/accept` **(I)** | Atomic; 409 `OFFER_NOT_AVAILABLE` / `DELIVERY_ALREADY_ASSIGNED` / `COURIER_HAS_ACTIVE_DELIVERY`, 403 `COURIER_NOT_ELIGIBLE`, 422 `CASH_EXPOSURE_LIMIT` (only when a limit is configured) |
 | POST | `/courier/offers/:offerId/decline` | The next courier is offered |
-| GET | `/courier/deliveries/current` | Active delivery with customer name, phone, address and items (only during the assignment); cash with `currencyExponent` (session 22) |
+| GET | `/courier/deliveries/current` | Active delivery with customer name, phone, address and items (only during the assignment); cash with `currencyExponent` (session 22); `payoutMinor` fixed at acceptance (session 24) |
 | POST | `/courier/deliveries/:id/arrived` \| `picked-up` \| `departed` \| `delivered` \| `failed` \| `release` **(I)** | Body `{expectedStatus?}`; `delivered` adds `{collectedMinor, changeReturnedMinor?, disputed?}` → `collectionOutcome`; `failed` adds `{cause, contactAttempts?, note?}` (D-009); `release` `{reason?}` before pickup only. 409 `ASSIGNMENT_NOT_CURRENT`, `DELIVERY_STATE_CONFLICT`, `ORDER_NOT_READY`, `RELEASE_NOT_ALLOWED`; 422 `CONTACT_ATTEMPTS_REQUIRED`, `WAIT_REQUIRED` |
-| GET | `/courier/history`, `/courier/earnings` ➕ | Planned (payout rules T-DELIVERY-010) |
+| GET | `/courier/earnings?since=` | **Implemented (session 24, T-DELIVERY-010).** Deliveries handed to the customer since `since` (at most 31 days back, else 400): `{since, currency, currencyExponent, totalMinor, count, deliveries[≤200]: {deliveryId, storeName, deliveredAt, payoutMinor}}`. Failed deliveries earn nothing yet |
+| GET | `/courier/history` ➕ | Planned |
+
+### Courier payout rules (admin) **[Implemented, session 24, T-DELIVERY-010, ADR-0016]**
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | `/admin/courier-payout-rules?marketId` | `policies.read` | Every version of the market's rules |
+| GET | `/admin/courier-payout-rules/scopes?marketId` | `policies.read` | The market, its cities and delivery zones by name (for choosing a scope without `geo.manage`) |
+| POST | `/admin/courier-payout-rules` | `policies.finance.manage` | `{scope: SERVICE_AREA\|CITY\|MARKET, scopeId, strategy: FIXED\|BASE_PLUS_DISTANCE, baseMinor, perKmMinor? (BASE_PLUS_DISTANCE only), validFrom?, fixture?, note?}` → new version. 404 `PAYOUT_SCOPE_NOT_FOUND`, 422 `PAYOUT_FIXTURE_NOT_ALLOWED` (production). Audited |
+| POST | `/admin/courier-payout-rules/:ruleId/retire` | `policies.finance.manage` | Ends the version now (idempotent). Audited |
+
+Dispatch: without an applicable rule a delivery is not offered and is escalated with `PAYOUT_NOT_CONFIGURED`; manual assignment is refused with 422 `PAYOUT_NOT_CONFIGURED`. Market activation needs a current market rule (readiness key `courierPayout`).
 
 ### Couriers, dispatch and incidents (admin) **[Implemented, session 13]**
 
