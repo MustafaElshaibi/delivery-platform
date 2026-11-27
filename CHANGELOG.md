@@ -4,6 +4,12 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-11-27, session 22): courier offers and the delivery flow (T-MOBILE-006)
+
+- **Courier app:** offers (accept or decline with a countdown) and the delivery steps (arrived, picked up, departed, delivered with cash). Couriers can also give a delivery back before pickup, report a problem after pickup, call the customer and open the maps app. Actions are safe to retry after a lost connection.
+- **API:** `currencyExponent` on `GET /courier/offers/current` and `GET /courier/deliveries/current`.
+- **First order delivered end to end on a phone:** customer app, merchant portal and courier app against the local API.
+
 ### Added (2026-11-27, session 21): courier sign-in and availability (T-MOBILE-005)
 
 - **Courier app:** sign-in, password reset, sign-out, and a work screen with status and vehicle. Going online takes a location fix first; while online the app shares the position every 15 s in the foreground.

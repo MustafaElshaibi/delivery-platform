@@ -177,6 +177,27 @@ Courier offline rule (plan §21.2 #10): before any state-changing action after a
 - **Background sharing** (screen off, other app in front) is T-MOBILE-007.
 - **Verified on an Android 14 phone:** sign-in, online, 5 positions in about a minute, offline, sign-out.
 
+**Courier offers and delivery (session 22, T-MOBILE-006):**
+
+- **Offer card:** store, straight-line distances (marked as estimates), cash to collect and a countdown from the server's `secondsLeft`, measured with a local stopwatch so the device clock does not matter. Accept keeps one Idempotency-Key per offer. No customer details before acceptance (D-023).
+- **Delivery card:**
+  - pickup and drop-off, the customer's name, address, notes and phone, the items and the cash;
+  - **Call** opens the dialler; **Map** opens the phone's own maps app (`geo:` on Android, Apple Maps on iOS). No map provider is involved (D-020).
+- **One next step per status:** arrived → picked up (enabled only when the order is READY) → departed → delivered.
+  - **Delivered** asks for the cash kept, prefilled with the amount due, Arabic digits accepted. A different amount warns that a discrepancy will be recorded.
+  - **A dispute** is a separate text button below **Confirm delivery**, confirmed in a dialog. The main action never sends one.
+  - **Before pickup** the courier can give the delivery back with a reason. **After pickup** they report a problem instead, with the D-009 causes and the number of contact attempts.
+- **Safe retries:**
+  - every action sends the status shown (`expectedStatus`) and keeps its Idempotency-Key until it succeeds;
+  - after a network failure, the next tap fetches the delivery first and acts only if it is unchanged (plan §21.2 #10);
+  - a 409 shows the delivery as it is now.
+- **Polling:** every 5 s while the app is in front, the active delivery first, then an offer when online. Push replaces this later (T-RT-001/002). In the background nothing is checked, so an offer can expire unseen (seen on the phone).
+- **Development location** (debug builds only): a switch on the work screen shares a fixed point in Aden instead of the GPS, so a phone anywhere can take the demo store's deliveries.
+- **End-to-end test on a phone:** order in the customer app → accept, prepare and mark ready in the merchant portal → offer, accept, arrived, picked up, departed and delivered in the courier app.
+  - **Merchant account:** the demo store needs an owner. In the admin web, invite an email that is not registered yet (Merchants → the store → Invite a member), then accept it at `/accept-invitation` on the merchant portal.
+  - **Development codes:** password-reset and phone codes go to Redis (`dev:otp:<challengeId>`), not by email or SMS.
+  - **Memory:** on an 8 GB machine, stop the admin and merchant web servers while Gradle builds.
+
 **Customer browse, cart and checkout (session 20, T-MOBILE-003):**
 
 - **Delivery address:** the device location (`geolocator`, when-in-use permission) plus a label and a landmark description. There is no map: D-020 has no tile provider yet and forbids public OSM tiles. Browsing and the quote use the same address, so a store shown can deliver there.

@@ -211,10 +211,10 @@ All merchant routes are scoped by membership: `?storeId=` is required wherever t
 | GET | `/courier/me` | Profile, status, availability, latest position |
 | PUT | `/courier/me/availability` | `{available}`; 403 `COURIER_NOT_APPROVED` |
 | POST | `/courier/me/location` | Per-courier rate limit (about 1 every 5 s) is **planned**. `{lat, lng, recordedAt}` while online or delivering → `{accepted, flag}` (`STALE` / `IMPLAUSIBLE_SPEED` stored, not used); 409 `COURIER_NOT_ON_DUTY`, 400 `INVALID_LOCATION_TIME` |
-| GET | `/courier/offers/current` | The pending offer or null: store, straight-line distances, cash to collect, `secondsLeft` (server clock). No customer data (D-023) |
+| GET | `/courier/offers/current` | The pending offer or null: store, straight-line distances, cash to collect with `currencyExponent` (session 22), `secondsLeft` (server clock). No customer data (D-023) |
 | POST | `/courier/offers/:offerId/accept` **(I)** | Atomic; 409 `OFFER_NOT_AVAILABLE` / `DELIVERY_ALREADY_ASSIGNED` / `COURIER_HAS_ACTIVE_DELIVERY`, 403 `COURIER_NOT_ELIGIBLE`, 422 `CASH_EXPOSURE_LIMIT` (only when a limit is configured) |
 | POST | `/courier/offers/:offerId/decline` | The next courier is offered |
-| GET | `/courier/deliveries/current` | Active delivery with customer name, phone, address and items (only during the assignment) |
+| GET | `/courier/deliveries/current` | Active delivery with customer name, phone, address and items (only during the assignment); cash with `currencyExponent` (session 22) |
 | POST | `/courier/deliveries/:id/arrived` \| `picked-up` \| `departed` \| `delivered` \| `failed` \| `release` **(I)** | Body `{expectedStatus?}`; `delivered` adds `{collectedMinor, changeReturnedMinor?, disputed?}` → `collectionOutcome`; `failed` adds `{cause, contactAttempts?, note?}` (D-009); `release` `{reason?}` before pickup only. 409 `ASSIGNMENT_NOT_CURRENT`, `DELIVERY_STATE_CONFLICT`, `ORDER_NOT_READY`, `RELEASE_NOT_ALLOWED`; 422 `CONTACT_ATTEMPTS_REQUIRED`, `WAIT_REQUIRED` |
 | GET | `/courier/history`, `/courier/earnings` ➕ | Planned (payout rules T-DELIVERY-010) |
 
