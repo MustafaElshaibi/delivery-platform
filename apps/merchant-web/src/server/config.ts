@@ -6,6 +6,11 @@ import { z } from 'zod';
 const schema = z.object({
   NODE_ENV: z.string().default('development'),
   API_BASE_URL: z.url({ protocol: /^https?$/ }),
+  /**
+   * API origin as the browser reaches it, for the realtime connection (T-RT-001). Defaults to
+   * API_BASE_URL, which is right when the browser and the BFF reach the API at the same address.
+   */
+  API_PUBLIC_URL: z.url({ protocol: /^https?$/ }).optional(),
   SESSION_SECRET: z
     .string()
     .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be base64 of 32 bytes'),

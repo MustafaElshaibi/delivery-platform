@@ -302,6 +302,8 @@ test('the branch works customer orders on the board: accept, prepare, ready, rej
     await expect(fresh).toContainText('No pickles please');
     await expect(fresh.getByTestId('countdown')).toHaveText(/^[78]:\d\d left to accept$/);
     await expect(page).toHaveTitle(/^\(1\) New orders/);
+    // Live updates (T-RT-001): the browser connected with a one-time ticket from the BFF.
+    await expect(page.getByTestId('live-status')).toHaveText('Live', { timeout: 15_000 });
   });
 
   await test.step('details show the items and what the customer pays, not their contact', async () => {

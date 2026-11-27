@@ -6,6 +6,8 @@ import { useEffect, useState } from 'react';
 import { Alert, Badge, Button, Card, describeFailure, SelectField } from '../../components/ui';
 import { orderKey, ordersKey, type StoreView, useBranch } from '../../lib/branch';
 import { formatMoney } from '../../lib/money';
+import { playChime, setSoundEnabled, soundEnabled } from '../../lib/chime';
+import { type LiveStatus, useLive } from '../../lib/live';
 import { useHydrated } from '../../lib/use-hydrated';
 import { formatInZone } from '../../lib/zoned-time';
 import {
@@ -17,7 +19,10 @@ import {
 } from '../../server/orders.functions';
 
 /**
- * The branch order board (T-WEB-002). Refreshes every 5 s until live updates exist (T-RT-001).
+ * The branch order board (T-WEB-002). Live (T-RT-001/002): a new order or a status change
+ * refreshes the board at once, and a new order plays a chime. Events only say that something
+ * changed; the board always refetches over the API. Polling stays as the safety net: every 10 s
+ * while live, every 5 s otherwise.
  * Every action sends the status the screen showed, so a stale screen gets a clear 409 instead of
  * acting on a newer state; the API enforces capabilities, transitions and the acceptance deadline.
  * Once accepted, each card shows where the platform courier is (T-WEB-014); after a failed delivery
@@ -31,6 +36,8 @@ type Currency = StoreView['currency'];
 type Action = 'accept' | 'start-preparing' | 'ready';
 
 const REFRESH_MS = 5000;
+/** While live, polling only guards against a missed event. */
+const LIVE_REFRESH_MS = 10_000;
 
 /** Picked up (or failed after pickup): the order is still READY but has left the branch. */
 const withCourier = (o: Order) =>
@@ -117,10 +124,22 @@ function OrdersPage() {
   const { storeId } = Route.useParams();
   const { store, can } = useBranch(storeId);
   const listFn = useServerFn(listOrders);
+  const queryClient = useQueryClient();
+  const [sound, setSound] = useState(true);
+  useEffect(() => setSound(soundEnabled()), []);
+  const live = useLive((event, payload) => {
+    const p = (payload ?? {}) as { storeId?: unknown; orderId?: unknown };
+    // Status events also come for the member's other branches: refresh only this board's data.
+    void queryClient.invalidateQueries({ queryKey: ordersKey(storeId) });
+    if (typeof p.orderId === 'string') {
+      void queryClient.invalidateQueries({ queryKey: orderKey(p.orderId) });
+    }
+    if (event === 'order.created' && p.storeId === storeId && soundEnabled()) playChime();
+  });
   const orders = useQuery({
     queryKey: ordersKey(storeId),
     queryFn: () => listFn({ data: { storeId } }),
-    refetchInterval: REFRESH_MS,
+    refetchInterval: live === 'live' ? LIVE_REFRESH_MS : REFRESH_MS,
   });
   const [selected, setSelected] = useState<string | null>(null);
   const now = useNow();
@@ -149,11 +168,28 @@ function OrdersPage() {
 
   return (
     <div className="space-y-6">
-      <p className="text-sm text-slate-500" role="status" aria-live="polite">
-        {newCount === 0
-          ? 'No new orders. This page refreshes every few seconds.'
-          : `${newCount} new order${newCount === 1 ? '' : 's'} waiting for you.`}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-slate-500" role="status" aria-live="polite">
+          {newCount === 0
+            ? 'No new orders.'
+            : `${newCount} new order${newCount === 1 ? '' : 's'} waiting for you.`}
+        </p>
+        <div className="flex items-center gap-3 text-sm">
+          <LiveBadge status={live} />
+          <label className="flex items-center gap-1 text-slate-600">
+            <input
+              type="checkbox"
+              checked={sound}
+              onChange={(e) => {
+                setSound(e.target.checked);
+                setSoundEnabled(e.target.checked);
+                if (e.target.checked) playChime();
+              }}
+            />
+            Sound for new orders
+          </label>
+        </div>
+      </div>
       {s.status !== 'ACTIVE' && (
         <Alert>The branch is {s.status.toLowerCase()}: customers cannot place new orders.</Alert>
       )}
@@ -587,5 +623,21 @@ function ReturnBox({ storeId, order }: { storeId: string; order: OrderDetail }) 
         </>
       )}
     </div>
+  );
+}
+
+/** Whether the board is receiving live updates (it keeps refreshing either way). */
+function LiveBadge({ status }: { status: LiveStatus }) {
+  const [label, tone] =
+    status === 'live'
+      ? ['Live', 'bg-emerald-500']
+      : status === 'connecting'
+        ? ['Connecting…', 'bg-amber-400']
+        : ['Refreshing every few seconds', 'bg-slate-400'];
+  return (
+    <span className="flex items-center gap-1 text-slate-600" data-testid="live-status">
+      <span aria-hidden className={`inline-block h-2 w-2 rounded-full ${tone}`} />
+      {label}
+    </span>
   );
 }
