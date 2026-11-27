@@ -506,6 +506,7 @@ model Market {
   commissionRules    CommissionRule[]
   policyRevisions    PolicyRevision[]
   cashHandovers      CourierCashHandover[]
+  payoutRules        CourierPayoutRule[]
 
   @@map("markets")
 }
@@ -1372,6 +1373,9 @@ model Delivery {
   order             Order                   @relation(fields: [orderId], references: [id], onDelete: Restrict)
   storeId           String                  @map("store_id") @db.Uuid
   marketId          String                  @map("market_id") @db.Uuid
+  /// Delivery zone of the drop-off, copied from the order (courier pay by zone, D-011). Null for
+  /// deliveries created before it was stored: their pay falls back to the city, then the market.
+  serviceAreaId     String?                 @map("service_area_id") @db.Uuid
   mode              DeliveryMode
   status            DeliveryStatus          @default(PENDING)
   version           Int                     @default(0)
@@ -1404,20 +1408,68 @@ model Delivery {
   @@map("deliveries")
 }
 
+/// Scope of a courier payout rule. Precedence: SERVICE_AREA (delivery zone) > CITY > MARKET.
+enum PayoutScope {
+  SERVICE_AREA
+  CITY
+  MARKET
+}
+
+/// FIXED: base_minor per delivery. BASE_PLUS_DISTANCE: base_minor + per_km_minor per straight-line
+/// km from the branch to the drop-off, rounded half up to a minor unit (D-003a).
+enum PayoutStrategy {
+  FIXED
+  BASE_PLUS_DISTANCE
+}
+
+/// Owner: delivery. Courier pay per delivery (D-011), independent of the customer delivery fee.
+/// Versioned like pricing rules: values never change (trigger); a change is a new version; only
+/// valid_until may be set once (retire). Amounts in the market currency. Fixture rules are
+/// development values and are never created or used in production.
+model CourierPayoutRule {
+  id          String               @id @default(uuid(7)) @db.Uuid
+  marketId    String               @map("market_id") @db.Uuid
+  market      Market               @relation(fields: [marketId], references: [id], onDelete: Restrict)
+  scope       PayoutScope
+  /// Id of the service area, city or market named by the scope.
+  scopeId     String               @map("scope_id") @db.Uuid
+  version     Int
+  strategy    PayoutStrategy
+  baseMinor   BigInt               @map("base_minor")
+  perKmMinor  BigInt?              @map("per_km_minor")
+  validFrom   DateTime             @default(now()) @map("valid_from") @db.Timestamptz(3)
+  validUntil  DateTime?            @map("valid_until") @db.Timestamptz(3)
+  fixture     Boolean              @default(false)
+  note        String?
+  createdBy   String?              @map("created_by") @db.Uuid
+  createdAt   DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  offers      DeliveryOffer[]
+  assignments DeliveryAssignment[]
+
+  @@unique([scope, scopeId, version])
+  @@index([marketId])
+  @@map("courier_payout_rules")
+}
+
 /// Every courier who held the delivery, with how it ended (release, completion, cancellation).
 model DeliveryAssignment {
-  id          String           @id @default(uuid(7)) @db.Uuid
-  deliveryId  String           @map("delivery_id") @db.Uuid
-  delivery    Delivery         @relation(fields: [deliveryId], references: [id], onDelete: Restrict)
-  courierId   String           @map("courier_id") @db.Uuid
-  courier     CourierProfile   @relation(fields: [courierId], references: [userId], onDelete: Restrict)
-  offerId     String?          @map("offer_id") @db.Uuid
-  status      AssignmentStatus @default(ACTIVE)
-  /// Courier earnings snapshot at acceptance (D-011); null until payout rules exist.
-  payoutMinor BigInt?          @map("payout_minor")
-  assignedAt  DateTime         @default(now()) @map("assigned_at") @db.Timestamptz(3)
-  endedAt     DateTime?        @map("ended_at") @db.Timestamptz(3)
-  endReason   String?          @map("end_reason")
+  id                String             @id @default(uuid(7)) @db.Uuid
+  deliveryId        String             @map("delivery_id") @db.Uuid
+  delivery          Delivery           @relation(fields: [deliveryId], references: [id], onDelete: Restrict)
+  courierId         String             @map("courier_id") @db.Uuid
+  courier           CourierProfile     @relation(fields: [courierId], references: [userId], onDelete: Restrict)
+  offerId           String?            @map("offer_id") @db.Uuid
+  status            AssignmentStatus   @default(ACTIVE)
+  /// Courier pay for this delivery, fixed at acceptance (D-011): copied from the offer the courier
+  /// saw, or resolved at manual assignment. Never changed afterwards (trigger); null only for
+  /// assignments made before payout rules existed.
+  payoutMinor       BigInt?            @map("payout_minor")
+  payoutRuleId      String?            @map("payout_rule_id") @db.Uuid
+  payoutRule        CourierPayoutRule? @relation(fields: [payoutRuleId], references: [id], onDelete: Restrict)
+  payoutRuleVersion Int?               @map("payout_rule_version")
+  assignedAt        DateTime           @default(now()) @map("assigned_at") @db.Timestamptz(3)
+  endedAt           DateTime?          @map("ended_at") @db.Timestamptz(3)
+  endReason         String?            @map("end_reason")
 
   @@index([deliveryId])
   @@index([courierId, assignedAt])
@@ -1426,17 +1478,23 @@ model DeliveryAssignment {
 
 /// Sequential offers (D-008): one PENDING offer per delivery and per courier, 45 s TTL.
 model DeliveryOffer {
-  id          String         @id @default(uuid(7)) @db.Uuid
-  deliveryId  String         @map("delivery_id") @db.Uuid
-  delivery    Delivery       @relation(fields: [deliveryId], references: [id], onDelete: Restrict)
-  courierId   String         @map("courier_id") @db.Uuid
-  courier     CourierProfile @relation(fields: [courierId], references: [userId], onDelete: Restrict)
-  status      OfferStatus    @default(PENDING)
+  id                String             @id @default(uuid(7)) @db.Uuid
+  deliveryId        String             @map("delivery_id") @db.Uuid
+  delivery          Delivery           @relation(fields: [deliveryId], references: [id], onDelete: Restrict)
+  courierId         String             @map("courier_id") @db.Uuid
+  courier           CourierProfile     @relation(fields: [courierId], references: [userId], onDelete: Restrict)
+  status            OfferStatus        @default(PENDING)
   /// Straight-line pickup distance when offered (estimate, never shown as road distance).
-  distanceM   Int            @map("distance_m")
-  expiresAt   DateTime       @map("expires_at") @db.Timestamptz(3)
-  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
-  respondedAt DateTime?      @map("responded_at") @db.Timestamptz(3)
+  distanceM         Int                @map("distance_m")
+  /// Courier pay shown with the offer (D-011), computed when the offer is made; acceptance copies
+  /// it to the assignment. Null only for offers made before payout rules existed.
+  payoutMinor       BigInt?            @map("payout_minor")
+  payoutRuleId      String?            @map("payout_rule_id") @db.Uuid
+  payoutRule        CourierPayoutRule? @relation(fields: [payoutRuleId], references: [id], onDelete: Restrict)
+  payoutRuleVersion Int?               @map("payout_rule_version")
+  expiresAt         DateTime           @map("expires_at") @db.Timestamptz(3)
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  respondedAt       DateTime?          @map("responded_at") @db.Timestamptz(3)
 
   @@index([deliveryId])
   @@index([status, expiresAt])

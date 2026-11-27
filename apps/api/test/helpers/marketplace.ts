@@ -57,8 +57,9 @@ export function marketplace(app: INestApplication) {
 
   /**
    * Configures a market the way activation requires (D-004 readiness): fixture default pricing
-   * (fee 500.00 YER, commission 10 %; development values, never production) and a fixture courier
-   * cash limit. Suites that need other fees add newer rule versions, which win.
+   * (fee 500.00 YER, commission 10 %, courier pay 600.00 YER per delivery; development values,
+   * never production) and a fixture courier cash limit. Suites that need other fees add newer rule
+   * versions, which win.
    */
   async function configureMarket(marketId: string) {
     const auth = await finance();
@@ -75,6 +76,17 @@ export function marketplace(app: INestApplication) {
         scopeId: marketId,
         strategy: 'PERCENTAGE',
         rateBps: 1000,
+        fixture: true,
+      })
+      .expect(201);
+    await http()
+      .post('/api/v1/admin/courier-payout-rules')
+      .set(auth)
+      .send({
+        scope: 'MARKET',
+        scopeId: marketId,
+        strategy: 'FIXED',
+        baseMinor: '60000',
         fixture: true,
       })
       .expect(201);

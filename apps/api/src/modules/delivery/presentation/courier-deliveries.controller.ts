@@ -121,6 +121,12 @@ export class CurrentDeliveryDto {
   @ApiProperty() currency!: string;
   @ApiProperty({ type: 'integer', example: 2, description: 'Minor digits of the currency' })
   currencyExponent!: number;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Courier pay for this delivery (minor units), fixed at acceptance',
+  })
+  payoutMinor!: string | null;
 }
 
 export class DeliveryActionResultDto {

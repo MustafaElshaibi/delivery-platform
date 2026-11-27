@@ -158,6 +158,7 @@ export class OrderLifecycle {
       storeId: o.storeId,
       marketId: o.marketId,
       cityId: store.cityId,
+      serviceAreaId: o.serviceAreaId,
       mode: o.deliveryMode,
       acceptedAt: clock[0]!.now,
       prepTimeMinutes: o.prepTimeMinutes,

@@ -55,6 +55,7 @@ describe('Aden development seed (real PostgreSQL)', () => {
     const counts = async () => ({
       fees: await prisma.pricingRule.count({ where: { marketId: market.id } }),
       commissions: await prisma.commissionRule.count({ where: { marketId: market.id } }),
+      payouts: await prisma.courierPayoutRule.count({ where: { marketId: market.id } }),
       limits: await prisma.policyRevision.count({
         where: { key: 'courier.cash_limit', subjectId: market.id },
       }),
@@ -66,6 +67,9 @@ describe('Aden development seed (real PostgreSQL)', () => {
     expect(market).toMatchObject({ status: 'ACTIVE', currencyCode: 'YER', countryCode: 'YE' });
     const fixtures = await prisma.pricingRule.findMany({ where: { marketId: market.id } });
     expect(fixtures.every((r) => r.fixture)).toBe(true); // never a production value
+    const payouts = await prisma.courierPayoutRule.findMany({ where: { marketId: market.id } });
+    expect(payouts.length).toBeGreaterThan(0);
+    expect(payouts.every((r) => r.fixture)).toBe(true);
     const readiness = await world
       .http()
       .get(`/api/v1/admin/geo/markets/${market.id}/readiness`)

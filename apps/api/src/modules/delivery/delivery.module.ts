@@ -9,6 +9,7 @@ import { CourierDeliveryService } from './application/courier-delivery.service.j
 import { CourierWorkService } from './application/courier-work.service.js';
 import { CourierService } from './application/courier.service.js';
 import { IncidentService } from './application/incident.service.js';
+import { PayoutRulesService } from './application/payout-rules.service.js';
 import { DeliveryCoreModule } from './delivery-core.module.js';
 import { ConfigurationCoreModule } from '../configuration/configuration-core.module.js';
 import {
@@ -16,9 +17,13 @@ import {
   CourierApplicationController,
   CourierSelfController,
 } from './presentation/courier.controllers.js';
+import { AdminPayoutRulesController } from './presentation/admin-payout-rules.controller.js';
 import { AdminCourierCashController } from './presentation/courier-cash.controller.js';
 import { CourierDeliveriesController } from './presentation/courier-deliveries.controller.js';
-import { CourierOffersController } from './presentation/courier-offers.controller.js';
+import {
+  CourierEarningsController,
+  CourierOffersController,
+} from './presentation/courier-offers.controller.js';
 import {
   AdminDeliveriesController,
   MerchantReturnsController,
@@ -44,10 +49,12 @@ import {
     CourierSelfController,
     AdminCouriersController,
     CourierOffersController,
+    CourierEarningsController,
     CourierDeliveriesController,
     AdminDeliveriesController,
     MerchantReturnsController,
     AdminCourierCashController,
+    AdminPayoutRulesController,
   ],
   providers: [
     CourierService,
@@ -55,6 +62,7 @@ import {
     CourierDeliveryService,
     IncidentService,
     CourierCashService,
+    PayoutRulesService,
   ],
   exports: [CourierService],
 })

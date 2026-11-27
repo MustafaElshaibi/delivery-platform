@@ -1,16 +1,18 @@
 import { Injectable } from '@nestjs/common';
+import { DomainError } from '../../../common/errors/domain-error.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { IdempotencyService } from '../../../platform/idempotency/idempotency.service.js';
 import { hashRequest } from '../../../platform/idempotency/request-hash.js';
 import { MarketQueries } from '../../geo/geo.public.js';
 import { MerchantQueries } from '../../merchants/merchants.public.js';
-import { haversineKm } from '../domain/location-rules.js';
 import { DispatchService } from './dispatch.service.js';
+import { tripDistanceM } from './payout-resolver.js';
 
 /**
  * What a courier sees of an offer (D-023): before assignment only the store, the straight-line
  * distances (estimates, never road distance), the cash to collect and the time left. No customer
- * name, phone or address.
+ * name, phone or address. The pay for the delivery is shown before accepting (D-011) and is
+ * exactly what the assignment will carry.
  */
 export interface OfferView {
   offerId: string;
@@ -24,9 +26,32 @@ export interface OfferView {
   currency: string;
   /** Minor digits of [currency] (YER 2, KWD 3), so the app formats without guessing. */
   currencyExponent: number;
+  /** Courier pay for this delivery (minor units), fixed when offered; null only for old offers. */
+  payoutMinor: string | null;
   expiresAt: Date;
   secondsLeft: number;
 }
+
+/** Deliveries the courier completed since a time, with the pay fixed on each (D-011). */
+export interface EarningsView {
+  since: Date;
+  currency: string;
+  currencyExponent: number;
+  /** Sum of the listed pay (minor units). */
+  totalMinor: string;
+  count: number;
+  deliveries: {
+    deliveryId: string;
+    storeName: string;
+    deliveredAt: Date;
+    /** Null only for deliveries accepted before payout rules existed. */
+    payoutMinor: string | null;
+  }[];
+}
+
+/** Earnings look back at most this far (the app asks for "today" or "the last 7 days"). */
+export const EARNINGS_MAX_DAYS = 31;
+const EARNINGS_MAX_ROWS = 200;
 
 @Injectable()
 export class CourierWorkService {
@@ -40,9 +65,17 @@ export class CourierWorkService {
 
   async currentOffer(courierId: string): Promise<OfferView | null> {
     const rows = await this.prisma.$queryRaw<
-      { id: string; deliveryId: string; distanceM: number; expiresAt: Date; secondsLeft: number }[]
+      {
+        id: string;
+        deliveryId: string;
+        distanceM: number;
+        payoutMinor: bigint | null;
+        expiresAt: Date;
+        secondsLeft: number;
+      }[]
     >`
-      SELECT id, delivery_id AS "deliveryId", distance_m AS "distanceM", expires_at AS "expiresAt",
+      SELECT id, delivery_id AS "deliveryId", distance_m AS "distanceM",
+             payout_minor AS "payoutMinor", expires_at AS "expiresAt",
              GREATEST(0, floor(EXTRACT(EPOCH FROM expires_at - now())))::int AS "secondsLeft"
         FROM delivery_offers
        WHERE courier_id = ${courierId}::uuid AND status = 'PENDING' AND expires_at > now()
@@ -58,17 +91,76 @@ export class CourierWorkService {
       storeName: names.get(d.storeId) ?? '',
       pickup: { lat: d.pickupLat, lng: d.pickupLng },
       distanceToStoreM: o.distanceM,
-      tripDistanceM: Math.round(
-        haversineKm(
-          { lat: d.pickupLat, lng: d.pickupLng },
-          { lat: d.dropoffLat, lng: d.dropoffLng },
-        ) * 1000,
+      tripDistanceM: tripDistanceM(
+        { lat: d.pickupLat, lng: d.pickupLng },
+        { lat: d.dropoffLat, lng: d.dropoffLng },
       ),
       cashToCollectMinor: d.expectedCashMinor.toString(),
       currency: d.currency,
       currencyExponent: market?.currencyExponent ?? 0,
+      payoutMinor: o.payoutMinor?.toString() ?? null,
       expiresAt: o.expiresAt,
       secondsLeft: o.secondsLeft,
+    };
+  }
+
+  /**
+   * Pay of the deliveries this courier delivered since `since` (at most 31 days back). Only
+   * deliveries handed to the customer count: failed-delivery compensation and adjustments are not
+   * implemented yet (D-011 later strategies), and settlement (paying it out) is Phase 8.
+   */
+  async earnings(courierId: string, since: Date): Promise<EarningsView> {
+    const now = Date.now();
+    if (
+      Number.isNaN(since.getTime()) ||
+      since.getTime() > now ||
+      since.getTime() < now - EARNINGS_MAX_DAYS * 86_400_000
+    ) {
+      throw new DomainError('INVALID_INPUT', 'VALIDATION_FAILED', 'Some fields are not valid.', [
+        { field: 'since', issue: `within the last ${EARNINGS_MAX_DAYS} days` },
+      ]);
+    }
+    const profile = await this.prisma.courierProfile.findUnique({
+      where: { userId: courierId },
+      select: { marketId: true },
+    });
+    const market = profile ? await this.markets.get(profile.marketId) : null;
+    const where = {
+      courierId,
+      status: 'COMPLETED' as const,
+      endReason: 'DELIVERED',
+      endedAt: { gte: since },
+    };
+    const [rows, sum, count] = await Promise.all([
+      this.prisma.deliveryAssignment.findMany({
+        where,
+        orderBy: [{ endedAt: 'desc' }, { id: 'desc' }],
+        take: EARNINGS_MAX_ROWS,
+        select: {
+          deliveryId: true,
+          endedAt: true,
+          payoutMinor: true,
+          delivery: { select: { storeId: true } },
+        },
+      }),
+      this.prisma.deliveryAssignment.aggregate({ where, _sum: { payoutMinor: true } }),
+      this.prisma.deliveryAssignment.count({ where }),
+    ]);
+    const names = await this.merchants.storeNames([
+      ...new Set(rows.map((r) => r.delivery.storeId)),
+    ]);
+    return {
+      since,
+      currency: market?.currencyCode ?? '',
+      currencyExponent: market?.currencyExponent ?? 0,
+      totalMinor: (sum._sum.payoutMinor ?? 0n).toString(),
+      count,
+      deliveries: rows.map((r) => ({
+        deliveryId: r.deliveryId,
+        storeName: names.get(r.delivery.storeId) ?? '',
+        deliveredAt: r.endedAt!,
+        payoutMinor: r.payoutMinor?.toString() ?? null,
+      })),
     };
   }
 

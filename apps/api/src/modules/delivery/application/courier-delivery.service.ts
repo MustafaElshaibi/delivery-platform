@@ -81,6 +81,8 @@ export interface CurrentDeliveryView {
   currency: string;
   /** Minor digits of [currency], so the app formats and parses cash without guessing. */
   currencyExponent: number;
+  /** The courier's pay for this delivery, fixed at acceptance (D-011); null for old ones. */
+  payoutMinor: string | null;
 }
 
 const TARGET: Record<CourierAction, DeliveryStatus> = {
@@ -125,6 +127,12 @@ export class CourierDeliveryService {
     const details = await this.fulfilment.get().handover(this.prisma, d.orderId);
     const names = await this.merchants.storeNames([d.storeId]);
     const market = await this.markets.get(d.marketId);
+    const assignment = d.assignmentId
+      ? await this.prisma.deliveryAssignment.findUnique({
+          where: { id: d.assignmentId },
+          select: { payoutMinor: true },
+        })
+      : null;
     return {
       deliveryId: d.id,
       status: d.status,
@@ -144,6 +152,7 @@ export class CourierDeliveryService {
       cashToCollectMinor: d.expectedCashMinor.toString(),
       currency: d.currency,
       currencyExponent: market?.currencyExponent ?? 0,
+      payoutMinor: assignment?.payoutMinor?.toString() ?? null,
     };
   }
 

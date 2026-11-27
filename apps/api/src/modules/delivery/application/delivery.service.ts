@@ -13,6 +13,8 @@ export interface NewDeliveryInput {
   marketId: string;
   /** The branch's city (policy scope). */
   cityId: string;
+  /** Delivery zone of the drop-off (the order's service area): courier pay by zone (D-011). */
+  serviceAreaId: string | null;
   mode: 'PLATFORM_ONLY' | 'STORE_ONLY' | 'STORE_FIRST_THEN_PLATFORM';
   acceptedAt: Date;
   prepTimeMinutes: number;
@@ -59,6 +61,7 @@ export class DeliveryService {
         orderId: input.orderId,
         storeId: input.storeId,
         marketId: input.marketId,
+        serviceAreaId: input.serviceAreaId,
         mode: input.mode,
         dispatchAt: at,
         pickupLat: input.pickup.lat,

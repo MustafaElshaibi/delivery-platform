@@ -119,6 +119,24 @@ export class ServiceAreaQueries {
     return rows[0] ?? null;
   }
 
+  /** Service areas of these cities, for pickers in other modules' admin screens. */
+  async listInCities(
+    cityIds: readonly string[],
+  ): Promise<{ id: string; name: string; cityId: string; active: boolean }[]> {
+    if (cityIds.length === 0) return [];
+    const rows = await this.prisma.serviceArea.findMany({
+      where: { cityId: { in: [...cityIds] } },
+      orderBy: [{ cityId: 'asc' }, { name: 'asc' }],
+      select: { id: true, name: true, cityId: true, status: true },
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      cityId: r.cityId,
+      active: r.status === 'ACTIVE',
+    }));
+  }
+
   async isCovered(point: LatLng, db: TransactionClient = this.prisma): Promise<boolean> {
     return (await this.findAreaFor(point, db)) !== null;
   }
@@ -167,10 +185,12 @@ export class CityQueries {
   constructor(private readonly prisma: PrismaService) {}
 
   /** All cities, for pickers in other modules' admin screens. */
-  async list(): Promise<{ id: string; code: string; nameEn: string; marketId: string | null }[]> {
+  async list(): Promise<
+    { id: string; code: string; nameEn: string; nameAr: string; marketId: string | null }[]
+  > {
     return this.prisma.city.findMany({
       orderBy: { code: 'asc' },
-      select: { id: true, code: true, nameEn: true, marketId: true },
+      select: { id: true, code: true, nameEn: true, nameAr: true, marketId: true },
     });
   }
 

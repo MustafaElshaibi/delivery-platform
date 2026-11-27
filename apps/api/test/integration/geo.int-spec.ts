@@ -180,6 +180,7 @@ describe('Geography: cities and service areas (real API + PostGIS)', () => {
     expect(notReady.body.error.details.map((d: { field: string }) => d.field).sort()).toEqual([
       'cashLimit',
       'commission',
+      'courierPayout',
       'deliveryFee',
     ]);
     const checklist = await http()

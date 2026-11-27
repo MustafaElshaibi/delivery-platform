@@ -12443,6 +12443,87 @@
         ]
       }
     },
+    "/api/v1/courier/earnings": {
+      "get": {
+        "operationId": "CourierEarnings_earnings",
+        "parameters": [
+          {
+            "name": "since",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/EarningsDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "My pay for deliveries delivered since a time (at most 31 days back)",
+        "tags": [
+          "couriers"
+        ]
+      }
+    },
     "/api/v1/courier/deliveries/current": {
       "get": {
         "operationId": "CourierDeliveries_current",
@@ -14133,6 +14214,410 @@
           }
         },
         "summary": "Record cash the courier handed in (never more than held; audited, append-only)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/courier-payout-rules": {
+      "get": {
+        "operationId": "AdminPayoutRules_list",
+        "parameters": [
+          {
+            "name": "marketId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PayoutRuleDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Courier payout rules of a market, all versions",
+        "tags": [
+          "admin"
+        ]
+      },
+      "post": {
+        "operationId": "AdminPayoutRules_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePayoutRuleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/PayoutRuleDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Add a courier payout rule version for a zone, city or market",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/courier-payout-rules/scopes": {
+      "get": {
+        "operationId": "AdminPayoutRules_scopes",
+        "parameters": [
+          {
+            "name": "marketId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/PayoutScopeOptionsDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The market, its cities and delivery zones, for choosing a rule scope",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/courier-payout-rules/{ruleId}/retire": {
+      "post": {
+        "operationId": "AdminPayoutRules_retire",
+        "parameters": [
+          {
+            "name": "ruleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/PayoutRuleDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "End a courier payout rule now (its values stay in history)",
         "tags": [
           "admin"
         ]
@@ -19920,6 +20405,11 @@
             "example": 2,
             "description": "Minor digits of the currency"
           },
+          "payoutMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Courier pay for this delivery (minor units); what the assignment will carry"
+          },
           "expiresAt": {
             "format": "date-time",
             "type": "string"
@@ -19939,6 +20429,7 @@
           "cashToCollectMinor",
           "currency",
           "currencyExponent",
+          "payoutMinor",
           "expiresAt",
           "secondsLeft"
         ]
@@ -19965,6 +20456,71 @@
         },
         "required": [
           "status"
+        ]
+      },
+      "EarnedDeliveryDto": {
+        "type": "object",
+        "properties": {
+          "deliveryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storeName": {
+            "type": "string"
+          },
+          "deliveredAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "payoutMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Minor units"
+          }
+        },
+        "required": [
+          "deliveryId",
+          "storeName",
+          "deliveredAt",
+          "payoutMinor"
+        ]
+      },
+      "EarningsDto": {
+        "type": "object",
+        "properties": {
+          "since": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "currencyExponent": {
+            "type": "integer",
+            "example": 2
+          },
+          "totalMinor": {
+            "type": "string",
+            "description": "Sum of the pay of every delivery since (minor units)"
+          },
+          "count": {
+            "type": "number",
+            "description": "Deliveries since (the list holds the newest 200)"
+          },
+          "deliveries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EarnedDeliveryDto"
+            }
+          }
+        },
+        "required": [
+          "since",
+          "currency",
+          "currencyExponent",
+          "totalMinor",
+          "count",
+          "deliveries"
         ]
       },
       "CustomerContactDto": {
@@ -20068,6 +20624,11 @@
             "type": "integer",
             "example": 2,
             "description": "Minor digits of the currency"
+          },
+          "payoutMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Courier pay for this delivery (minor units), fixed at acceptance"
           }
         },
         "required": [
@@ -20082,7 +20643,8 @@
           "items",
           "cashToCollectMinor",
           "currency",
-          "currencyExponent"
+          "currencyExponent",
+          "payoutMinor"
         ]
       },
       "DeliveryActionResultDto": {
@@ -20657,6 +21219,228 @@
         },
         "required": [
           "amountMinor"
+        ]
+      },
+      "PayoutRuleDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "marketId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "SERVICE_AREA",
+              "CITY",
+              "MARKET"
+            ]
+          },
+          "scopeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "number"
+          },
+          "strategy": {
+            "type": "string",
+            "enum": [
+              "FIXED",
+              "BASE_PLUS_DISTANCE"
+            ]
+          },
+          "baseMinor": {
+            "type": "string",
+            "description": "Minor units"
+          },
+          "perKmMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Minor units per km"
+          },
+          "validFrom": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "validUntil": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "fixture": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "marketId",
+          "scope",
+          "scopeId",
+          "version",
+          "strategy",
+          "baseMinor",
+          "perKmMinor",
+          "validFrom",
+          "validUntil",
+          "fixture",
+          "note",
+          "createdAt"
+        ]
+      },
+      "ScopeCityDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "nameEn",
+          "nameAr"
+        ]
+      },
+      "ScopeAreaDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "cityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "active": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "cityId",
+          "active"
+        ]
+      },
+      "PayoutScopeOptionsDto": {
+        "type": "object",
+        "properties": {
+          "marketId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "marketName": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "currencyExponent": {
+            "type": "integer",
+            "example": 2
+          },
+          "cities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScopeCityDto"
+            }
+          },
+          "areas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScopeAreaDto"
+            }
+          }
+        },
+        "required": [
+          "marketId",
+          "marketName",
+          "currency",
+          "currencyExponent",
+          "cities",
+          "areas"
+        ]
+      },
+      "CreatePayoutRuleDto": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "string",
+            "enum": [
+              "SERVICE_AREA",
+              "CITY",
+              "MARKET"
+            ],
+            "description": "Precedence: SERVICE_AREA (delivery zone) > CITY > MARKET"
+          },
+          "scopeId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id of the service area, city or market"
+          },
+          "strategy": {
+            "type": "string",
+            "enum": [
+              "FIXED",
+              "BASE_PLUS_DISTANCE"
+            ],
+            "description": "FIXED: baseMinor per delivery. BASE_PLUS_DISTANCE: baseMinor + perKmMinor per straight-line km from the branch to the drop-off (distance part rounded half up)"
+          },
+          "baseMinor": {
+            "type": "string",
+            "example": "60000",
+            "description": "Minor units of the market currency"
+          },
+          "perKmMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "BASE_PLUS_DISTANCE only: minor units per km"
+          },
+          "validFrom": {
+            "type": "string",
+            "description": "Default now; never in the past"
+          },
+          "fixture": {
+            "type": "boolean",
+            "description": "Illustrative development value; refused and never used in production"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "scope",
+          "scopeId",
+          "strategy",
+          "baseMinor"
         ]
       },
       "FieldSpecDto": {

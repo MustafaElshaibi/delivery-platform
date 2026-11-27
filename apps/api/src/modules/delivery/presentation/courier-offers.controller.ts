@@ -1,5 +1,15 @@
-import { Controller, Get, Headers, HttpCode, Param, ParseUUIDPipe, Post } from '@nestjs/common';
-import { ApiHeader, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
+import {
+  Controller,
+  Get,
+  Headers,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+} from '@nestjs/common';
+import { ApiHeader, ApiOperation, ApiProperty, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { IsDateString } from 'class-validator';
 import { ApiEnvelopedResponse, ApiErrorResponses } from '../../../platform/http/openapi.js';
 import {
   CurrentPrincipal,
@@ -27,8 +37,37 @@ export class OfferDto {
   @ApiProperty() currency!: string;
   @ApiProperty({ type: 'integer', example: 2, description: 'Minor digits of the currency' })
   currencyExponent!: number;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Courier pay for this delivery (minor units); what the assignment will carry',
+  })
+  payoutMinor!: string | null;
   @ApiProperty() expiresAt!: Date;
   @ApiProperty({ description: 'By the server clock' }) secondsLeft!: number;
+}
+
+class EarnedDeliveryDto {
+  @ApiProperty({ format: 'uuid' }) deliveryId!: string;
+  @ApiProperty() storeName!: string;
+  @ApiProperty() deliveredAt!: Date;
+  @ApiProperty({ type: String, nullable: true, description: 'Minor units' })
+  payoutMinor!: string | null;
+}
+
+export class EarningsDto {
+  @ApiProperty() since!: Date;
+  @ApiProperty() currency!: string;
+  @ApiProperty({ type: 'integer', example: 2 }) currencyExponent!: number;
+  @ApiProperty({ description: 'Sum of the pay of every delivery since (minor units)' })
+  totalMinor!: string;
+  @ApiProperty({ description: 'Deliveries since (the list holds the newest 200)' }) count!: number;
+  @ApiProperty({ type: [EarnedDeliveryDto] }) deliveries!: EarnedDeliveryDto[];
+}
+
+class EarningsQuery {
+  @IsDateString()
+  since!: string;
 }
 
 export class OfferAcceptedDto {
@@ -37,6 +76,26 @@ export class OfferAcceptedDto {
 
 export class OfferDeclinedDto {
   @ApiProperty({ example: 'ok' }) status!: string;
+}
+
+/**
+ * The signed-in courier's pay for delivered deliveries (D-011), e.g. today or the last 7 days.
+ * Paying it out is settlement (Phase 8).
+ */
+@ApiTags('couriers')
+@ApiErrorResponses(400, 401, 403)
+@Controller('courier/earnings')
+@RequirePermissions(Permission.COURIER_WORK)
+export class CourierEarningsController {
+  constructor(private readonly work: CourierWorkService) {}
+
+  @Get()
+  @ApiOperation({ summary: 'My pay for deliveries delivered since a time (at most 31 days back)' })
+  @ApiQuery({ name: 'since', type: String, format: 'date-time' })
+  @ApiEnvelopedResponse(EarningsDto)
+  earnings(@CurrentPrincipal() p: Principal, @Query() q: EarningsQuery) {
+    return this.work.earnings(p.userId, new Date(q.since));
+  }
 }
 
 /** Offers for the signed-in courier (courier.work). One offer at a time (D-008). */

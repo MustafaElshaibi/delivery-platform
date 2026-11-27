@@ -51,6 +51,12 @@ async function activateConfigured(marketId: string, token: string): Promise<void
     token,
   );
   await api(
+    'POST',
+    '/admin/courier-payout-rules',
+    { scope: 'MARKET', scopeId: marketId, strategy: 'FIXED', baseMinor: '60000', fixture: true },
+    token,
+  );
+  await api(
     'PUT',
     `/admin/policies/courier.cash_limit/scopes/MARKET?subjectId=${marketId}`,
     {

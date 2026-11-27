@@ -11,7 +11,9 @@ import { PolicyResolver, type PolicyContext } from '../../configuration/configur
 import { MerchantQueries } from '../../merchants/merchants.public.js';
 import { PaymentsService } from '../../payments/payments.public.js';
 import { ACTIVE_STATUSES } from '../domain/delivery-state.js';
+import { payoutNotConfigured } from '../domain/payout-rules.js';
 import { FulfilmentRegistry } from './fulfilment-port.js';
+import { PayoutResolver, type ResolvedPayout } from './payout-resolver.js';
 
 interface Candidate {
   courierId: string;
@@ -31,6 +33,11 @@ export const offerNotAvailable = () =>
  * at each step. Acceptance is one transaction that locks the order, the delivery and the courier,
  * and re-checks eligibility and the cash exposure limit (D-012).
  *
+ * Courier pay (T-DELIVERY-010, D-011) is computed when an offer is made and stored on it, so the
+ * courier sees it before accepting; acceptance copies it to the assignment, never recomputes it.
+ * Without an applicable payout rule nobody is offered the delivery: it is escalated to Operations
+ * with the reason PAYOUT_NOT_CONFIGURED, and offered as soon as Finance adds a rule.
+ *
  * Platform-courier deliveries only for now: merchant-courier modes wait for merchant couriers
  * (D-014) and are never switched to platform couriers silently (fee ownership, payments §4.4).
  */
@@ -44,6 +51,7 @@ export class DispatchService {
     private readonly policies: PolicyResolver,
     private readonly merchants: MerchantQueries,
     private readonly audit: AuditLogService,
+    private readonly payouts: PayoutResolver,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(DispatchService.name);
@@ -56,6 +64,29 @@ export class DispatchService {
   ): Promise<PolicyContext> {
     const store = await this.merchants.storeContext(d.storeId, tx);
     return { marketId: d.marketId, storeId: d.storeId, cityId: store?.cityId ?? null };
+  }
+
+  /** Courier pay of a delivery now: its zone, the branch's city, its market (null: no rule). */
+  private async payoutOf(
+    tx: TransactionClient,
+    d: {
+      marketId: string;
+      serviceAreaId: string | null;
+      pickupLat: number;
+      pickupLng: number;
+      dropoffLat: number;
+      dropoffLng: number;
+    },
+    cityId: string | null,
+  ): Promise<ResolvedPayout | null> {
+    return this.payouts.resolve(
+      { serviceAreaId: d.serviceAreaId, cityId, marketId: d.marketId },
+      {
+        pickup: { lat: d.pickupLat, lng: d.pickupLng },
+        dropoff: { lat: d.dropoffLat, lng: d.dropoffLng },
+      },
+      tx,
+    );
   }
 
   /** PENDING → SEARCHING once dispatch_at has passed, then the first offer. Idempotent. */
@@ -91,8 +122,11 @@ export class DispatchService {
           marketId: string;
           storeId: string;
           expectedCashMinor: bigint;
+          serviceAreaId: string | null;
           pickupLat: number;
           pickupLng: number;
+          dropoffLat: number;
+          dropoffLng: number;
           offersMade: number;
           escalatedAt: Date | null;
           searchingMinutes: number | null;
@@ -101,7 +135,9 @@ export class DispatchService {
       >`
         SELECT d.status, d.market_id AS "marketId", d.store_id AS "storeId",
                d.expected_cash_minor AS "expectedCashMinor", d.pickup_lat AS "pickupLat",
-               d.pickup_lng AS "pickupLng", d.offers_made AS "offersMade",
+               d.pickup_lng AS "pickupLng", d.service_area_id AS "serviceAreaId",
+               d.dropoff_lat AS "dropoffLat", d.dropoff_lng AS "dropoffLng",
+               d.offers_made AS "offersMade",
                d.escalated_at AS "escalatedAt",
                (EXTRACT(EPOCH FROM now() - d.searching_since) / 60)::float8 AS "searchingMinutes",
                (SELECT count(*)::int FROM delivery_offers o
@@ -114,13 +150,7 @@ export class DispatchService {
       const timing = await this.policies.require('dispatch.timing', ctx, tx);
       const radii = (await this.policies.require('dispatch.radii', ctx, tx)).stepsMeters;
 
-      if (
-        !d.escalatedAt &&
-        (d.offersMade >= escalation.afterOffers ||
-          (d.searchingMinutes ?? 0) >= escalation.afterMinutes)
-      ) {
-        const reason =
-          d.offersMade >= escalation.afterOffers ? 'OFFERS_EXHAUSTED' : 'SEARCH_TIMEOUT';
+      const escalate = async (reason: string) => {
         await tx.delivery.update({
           where: { id: deliveryId },
           data: { escalatedAt: new Date(), escalationReason: reason },
@@ -131,6 +161,25 @@ export class DispatchService {
           aggregateId: deliveryId,
           payload: { deliveryId, reason },
         });
+      };
+
+      // D-011: nobody is offered a delivery without knowing the pay. Operations sees why; the
+      // sweep offers it once Finance has added a rule.
+      const payout = await this.payoutOf(tx, d, ctx.cityId ?? null);
+      if (!payout) {
+        if (!d.escalatedAt) await escalate('PAYOUT_NOT_CONFIGURED');
+        this.logger.warn({ deliveryId }, 'No courier payout rule applies; delivery not offered');
+        return null;
+      }
+
+      if (
+        !d.escalatedAt &&
+        (d.offersMade >= escalation.afterOffers ||
+          (d.searchingMinutes ?? 0) >= escalation.afterMinutes)
+      ) {
+        await escalate(
+          d.offersMade >= escalation.afterOffers ? 'OFFERS_EXHAUSTED' : 'SEARCH_TIMEOUT',
+        );
       }
 
       // Skipped: couriers another delivery offered at the same moment (the partial unique index
@@ -150,9 +199,11 @@ export class DispatchService {
         }
         const ttl = timing.offerTtlSeconds;
         const created = await tx.$queryRaw<{ id: string; expiresAt: Date }[]>`
-          INSERT INTO delivery_offers (id, delivery_id, courier_id, distance_m, expires_at)
+          INSERT INTO delivery_offers (id, delivery_id, courier_id, distance_m, expires_at,
+                                       payout_minor, payout_rule_id, payout_rule_version)
           VALUES (gen_random_uuid(), ${deliveryId}::uuid, ${candidate.courierId}::uuid,
-                  ${candidate.distanceM}, now() + make_interval(secs => ${ttl}))
+                  ${candidate.distanceM}, now() + make_interval(secs => ${ttl}),
+                  ${payout.amountMinor}, ${payout.ruleId}::uuid, ${payout.ruleVersion})
           ON CONFLICT DO NOTHING
           RETURNING id, expires_at AS "expiresAt"`;
         const offer = created[0];
@@ -399,8 +450,37 @@ export class DispatchService {
          WHERE status = 'PENDING'
            AND (delivery_id = ${deliveryId}::uuid OR courier_id = ${courierId}::uuid)`;
     }
+    // D-011: the pay the courier saw on the offer or, for a manual assignment, the pay now.
+    // Copied, never recomputed, so a rule change while the offer was open cannot alter it.
+    let payout: ResolvedPayout | null;
+    if (offerId) {
+      const shown = await tx.deliveryOffer.findUniqueOrThrow({
+        where: { id: offerId },
+        select: { payoutMinor: true, payoutRuleId: true, payoutRuleVersion: true },
+      });
+      payout =
+        shown.payoutMinor !== null && shown.payoutRuleId && shown.payoutRuleVersion !== null
+          ? {
+              amountMinor: shown.payoutMinor,
+              ruleId: shown.payoutRuleId,
+              ruleVersion: shown.payoutRuleVersion,
+            }
+          : null;
+    } else {
+      const d = await tx.delivery.findUniqueOrThrow({ where: { id: deliveryId } });
+      const ctx = await this.contextOf(tx, d);
+      payout = await this.payoutOf(tx, d, ctx.cityId ?? null);
+      if (!payout) throw payoutNotConfigured();
+    }
     const assignment = await tx.deliveryAssignment.create({
-      data: { deliveryId, courierId, offerId },
+      data: {
+        deliveryId,
+        courierId,
+        offerId,
+        payoutMinor: payout?.amountMinor ?? null,
+        payoutRuleId: payout?.ruleId ?? null,
+        payoutRuleVersion: payout?.ruleVersion ?? null,
+      },
     });
     const assigned = await tx.$executeRaw`
       UPDATE deliveries SET status = 'ASSIGNED', courier_id = ${courierId}::uuid,

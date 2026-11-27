@@ -35,6 +35,7 @@ if (!process.env.DATABASE_URL) {
 const FIXTURE = {
   deliveryFeeMinor: 50000n, // 500.00 YER
   commissionRateBps: 1000, // 10 %
+  courierPayoutMinor: 60000n, // 600.00 YER per delivery
   cashLimit: { limit: { amountMinor: '20000000', currency: 'YER' } }, // 200,000.00 YER
 };
 const NOTE = 'Development fixture (seed); never a production value';
@@ -83,8 +84,8 @@ try {
     throw new Error('market aden-yer exists with another currency or country; not touching it');
   }
 
-  // Default pricing fixtures, only when no current market-scope rule exists.
-  for (const table of ['pricing_rules', 'commission_rules'] as const) {
+  // Default pricing and courier pay fixtures, only when no current market-scope rule exists.
+  for (const table of ['pricing_rules', 'commission_rules', 'courier_payout_rules'] as const) {
     const current = await db.query(
       `SELECT 1 FROM ${table}
         WHERE market_id = $1 AND scope = 'MARKET' AND scope_id = $1 AND valid_from <= now()
@@ -104,6 +105,12 @@ try {
         `INSERT INTO pricing_rules (id, market_id, scope, scope_id, version, delivery_fee_minor, fixture, note)
          VALUES (gen_random_uuid(), $1, 'MARKET', $1, $2, $3, true, $4)`,
         [market.id, next, FIXTURE.deliveryFeeMinor.toString(), NOTE],
+      );
+    } else if (table === 'courier_payout_rules') {
+      await db.query(
+        `INSERT INTO courier_payout_rules (id, market_id, scope, scope_id, version, strategy, base_minor, fixture, note)
+         VALUES (gen_random_uuid(), $1, 'MARKET', $1, $2, 'FIXED', $3, true, $4)`,
+        [market.id, next, FIXTURE.courierPayoutMinor.toString(), NOTE],
       );
     } else {
       await db.query(
