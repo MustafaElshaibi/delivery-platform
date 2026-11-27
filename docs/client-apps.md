@@ -232,3 +232,11 @@ Contract and rooms: [realtime-events.md](realtime-events.md); reasons: [ADR-0014
   - **Courier:** offer and delivery events refetch the job at once; a (re)connect resyncs; polling is 15 s while live, 5 s otherwise.
   - **Customer:** the open order screen refetches on events for that order only; my orders on any order event; both on reconnect.
 - **Do not name a Dart class `RealtimeClient`:** the generated API client has one (from the `realtime` OpenAPI tag). Run `pnpm mobile:generate` before analysing whenever `openapi.json` changes.
+
+## Customer app notifications (T-NOTIFY-001, session 24)
+
+- **Bell and list:** the home app bar has a bell with the unread count (hidden when unknown, never an error). It opens `/notifications`: the newest 50 notifications of this app, unread ones in bold.
+- **Text:** each `type` has Arabic and English text in `AppStrings.notificationText`. Types this version does not know are skipped, so the server can add types before the app knows them.
+- **Opening one** marks it read (idempotent on the server) and opens its order; "Mark all as read" clears the count.
+- **Live:** a `notification.created` socket event for `CUSTOMER_APP` refreshes the count and the list, and so does a reconnect. Events for the courier app of the same account are ignored.
+- **Not built:** older pages (the API pages with `before`), and push when the app is closed (T-NOTIFY-003).

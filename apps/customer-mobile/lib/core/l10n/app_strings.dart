@@ -79,6 +79,22 @@ class AppStrings {
   String get restaurant => _t(_K.restaurant);
   String get grocery => _t(_K.grocery);
   String get myOrders => _t(_K.myOrders);
+  String get notifications => _t(_K.notifications);
+  String get markAllRead => _t(_K.markAllRead);
+  String get noNotifications => _t(_K.noNotifications);
+
+  /// The text of a notification type (ADR-0015); null for a type this version does not know,
+  /// which the list then skips.
+  String? notificationText(String type) => switch (type) {
+    'ORDER_ACCEPTED' => _t(_K.ntOrderAccepted),
+    'ORDER_REJECTED' => _t(_K.ntOrderRejected),
+    'ORDER_EXPIRED' => _t(_K.ntOrderExpired),
+    'ORDER_CANCELLED' => _t(_K.ntOrderCancelled),
+    'ORDER_ON_THE_WAY' => _t(_K.ntOrderOnTheWay),
+    'ORDER_DELIVERED' => _t(_K.ntOrderDelivered),
+    'ORDER_NOT_DELIVERED' => _t(_K.ntOrderNotDelivered),
+    _ => null,
+  };
   String get addressesTitle => _t(_K.addressesTitle);
   String get defaultAddress => _t(_K.defaultAddress);
   String get newAddressTitle => _t(_K.newAddressTitle);
@@ -307,6 +323,16 @@ enum _K {
   minimumOrderTpl,
   viewCartTpl,
   myOrders,
+  notifications,
+  markAllRead,
+  noNotifications,
+  ntOrderAccepted,
+  ntOrderRejected,
+  ntOrderExpired,
+  ntOrderCancelled,
+  ntOrderOnTheWay,
+  ntOrderDelivered,
+  ntOrderNotDelivered,
   addressesTitle,
   defaultAddress,
   newAddressTitle,
@@ -468,6 +494,16 @@ const _ar = <_K, String>{
   _K.minimumOrderTpl: 'الحد الأدنى للطلب {amount}',
   _K.viewCartTpl: 'السلة ({n})',
   _K.myOrders: 'طلباتي',
+  _K.notifications: 'الإشعارات',
+  _K.markAllRead: 'تحديد الكل كمقروء',
+  _K.noNotifications: 'لا توجد إشعارات بعد.',
+  _K.ntOrderAccepted: 'قبل المتجر طلبك ويجري تجهيزه.',
+  _K.ntOrderRejected: 'اعتذر المتجر عن تنفيذ طلبك.',
+  _K.ntOrderExpired: 'لم يرد المتجر في الوقت المحدد، فأُلغي طلبك.',
+  _K.ntOrderCancelled: 'أُلغي طلبك.',
+  _K.ntOrderOnTheWay: 'طلبك في الطريق إليك.',
+  _K.ntOrderDelivered: 'تم توصيل طلبك. بالهناء والعافية!',
+  _K.ntOrderNotDelivered: 'تعذّر توصيل طلبك.',
   _K.addressesTitle: 'عناوين التوصيل',
   _K.defaultAddress: 'الافتراضي',
   _K.newAddressTitle: 'عنوان جديد',
@@ -632,6 +668,17 @@ const _en = <_K, String>{
   _K.minimumOrderTpl: 'Minimum order {amount}',
   _K.viewCartTpl: 'Cart ({n})',
   _K.myOrders: 'My orders',
+  _K.notifications: 'Notifications',
+  _K.markAllRead: 'Mark all as read',
+  _K.noNotifications: 'No notifications yet.',
+  _K.ntOrderAccepted: 'The store accepted your order and is preparing it.',
+  _K.ntOrderRejected: 'The store could not take your order.',
+  _K.ntOrderExpired:
+      'The store did not respond in time, so your order was cancelled.',
+  _K.ntOrderCancelled: 'Your order was cancelled.',
+  _K.ntOrderOnTheWay: 'Your order is on the way.',
+  _K.ntOrderDelivered: 'Your order was delivered. Enjoy!',
+  _K.ntOrderNotDelivered: 'Your order could not be delivered.',
   _K.addressesTitle: 'Delivery addresses',
   _K.defaultAddress: 'Default',
   _K.newAddressTitle: 'New address',

@@ -12,6 +12,7 @@ abstract final class Routes {
   static const cart = '/cart';
   static const checkout = '/checkout';
   static const orders = '/orders';
+  static const notifications = '/notifications';
 
   static String store(String storeId) => '/stores/$storeId';
   static String order(String orderId) => '/orders/$orderId';

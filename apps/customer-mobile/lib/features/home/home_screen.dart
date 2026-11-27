@@ -9,6 +9,7 @@ import '../../core/l10n/localized.dart';
 import '../../core/providers.dart';
 import '../../core/routing/gate.dart';
 import '../../shared/widgets/async_view.dart';
+import '../notifications/notifications_screen.dart';
 import '../shop_providers.dart';
 import '../stores/store_repository.dart';
 
@@ -25,6 +26,7 @@ class HomeScreen extends ConsumerWidget {
       appBar: AppBar(
         title: Text(s.appTitle),
         actions: [
+          const NotificationsBell(),
           IconButton(
             tooltip: s.myOrders,
             icon: const Icon(Icons.receipt_long),
