@@ -319,9 +319,10 @@ class ScriptedLocation implements LocationSource {
 
 const interval = Duration(seconds: 15);
 
-/// The fakes of the last [launch], for tests that look at the keep-alive or the alerts.
+/// The fakes of the last [launch], for tests that look at the keep-alive, alerts or realtime.
 late FakeKeepAlive keepAlive;
 late FakeAlerts alerts;
+late FakeRealtimeTransport realtime;
 
 Future<(FakeBackend, CourierApi, ScriptedLocation)> launch(
   WidgetTester tester, {
@@ -335,6 +336,7 @@ Future<(FakeBackend, CourierApi, ScriptedLocation)> launch(
   final api = CourierApi(backend);
   before?.call(api);
   keepAlive = FakeKeepAlive();
+  realtime = FakeRealtimeTransport();
   alerts = FakeAlerts();
   device?.call(keepAlive, alerts);
   final location = ScriptedLocation(api.log);
@@ -352,6 +354,7 @@ Future<(FakeBackend, CourierApi, ScriptedLocation)> launch(
         locationSourceProvider.overrideWithValue(location),
         reportIntervalProvider.overrideWithValue(interval),
         dutyKeepAliveProvider.overrideWithValue(keepAlive),
+        realtimeTransportProvider.overrideWithValue(realtime),
         offerAlertsProvider.overrideWithValue(alerts),
         deviceStringsProvider.overrideWithValue(ar),
         // Polls only when a test asks (pollJobs), so call logs stay deterministic.

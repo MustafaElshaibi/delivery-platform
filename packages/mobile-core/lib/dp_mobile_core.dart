@@ -7,4 +7,5 @@ export 'src/config/api_config.dart';
 export 'src/networking/api_failure.dart';
 export 'src/networking/auth_interceptor.dart';
 export 'src/networking/mobile_api.dart';
+export 'src/realtime/realtime_client.dart';
 export 'src/networking/request_id.dart' show newRequestId, requestIdHeader;

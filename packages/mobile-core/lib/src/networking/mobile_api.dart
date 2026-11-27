@@ -11,7 +11,7 @@ import 'request_id.dart';
 ///
 /// Calls go through [api]; wrap them in `callApi` to get typed [ApiFailure]s.
 class MobileApi {
-  MobileApi._(this.session, this.api);
+  MobileApi._(this.session, this.api, this.config);
 
   factory MobileApi.create(
     ApiConfig config, {
@@ -27,11 +27,14 @@ class MobileApi {
     );
     final dio = _transport(config, adapter);
     dio.interceptors.add(AuthInterceptor(session, dio));
-    return MobileApi._(session, DpApi(dio));
+    return MobileApi._(session, DpApi(dio), config);
   }
 
   final SessionManager session;
   final DpApi api;
+
+  /// Where the API is (also the origin of the realtime connection).
+  final ApiConfig config;
 
   static Dio _transport(ApiConfig config, HttpClientAdapter? adapter) {
     var origin = config.baseUrl.toString();

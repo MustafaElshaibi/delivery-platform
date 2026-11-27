@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dp_mobile_core/dp_mobile_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -17,3 +19,23 @@ final sessionStateProvider = StreamProvider<SessionState>(
 final authRepositoryProvider = Provider<AuthRepository>(
   (ref) => AuthRepository(ref.watch(mobileApiProvider)),
 );
+
+/// The socket underneath the realtime client; replaced in tests.
+final realtimeTransportProvider = Provider<RealtimeTransport>(
+  (ref) => SocketIoTransport(),
+);
+
+/// The live connection (T-RT-001/002) while signed in, null otherwise. A new session gets a new
+/// connection; signing out closes it. Events only say that something changed: screens refetch.
+final realtimeProvider = Provider<RealtimeClient?>((ref) {
+  final session = ref.watch(sessionStateProvider).value;
+  if (session is! SignedIn) return null;
+  final api = ref.watch(mobileApiProvider);
+  final client = RealtimeClient(
+    session: api.session,
+    config: api.config,
+    transport: ref.watch(realtimeTransportProvider),
+  )..start();
+  ref.onDispose(() => unawaited(client.dispose()));
+  return client;
+});

@@ -22,6 +22,20 @@ final jobPollIntervalProvider = Provider<Duration>(
   (ref) => const Duration(seconds: 5),
 );
 
+/// While the live connection is up, polling only guards against a missed event.
+final jobLivePollIntervalProvider = Provider<Duration>(
+  (ref) => const Duration(seconds: 15),
+);
+
+/// Live events that can change what the courier sees (an offer, an assignment, a step, or the
+/// order behind the delivery being cancelled).
+const _jobEvents = {
+  'delivery.offer_created',
+  'delivery.assigned',
+  'delivery.status_changed',
+  'order.status_changed',
+};
+
 /// An outcome to tell the courier once.
 enum JobNotice {
   delivered,
@@ -81,6 +95,10 @@ class JobController extends AsyncNotifier<JobState> {
   bool _foreground = true;
   bool _polling = false;
   bool _resync = false;
+  bool _refreshing = false;
+  bool _refreshAgain = false;
+  /// Poll ticks since the last successful load (counts timer ticks, so tests drive it).
+  int _ticksSinceRefresh = 0;
   final _acceptKeys = <String, String>{};
   final _actionKeys = <String, String>{};
 
@@ -131,7 +149,22 @@ class JobController extends AsyncNotifier<JobState> {
       _stop();
       throw const SessionEnded();
     }
+    // Live updates: an event refetches at once; a (re)connect resyncs over REST (plan §19.4).
+    final realtime = ref.watch(realtimeProvider);
+    if (realtime != null) {
+      final events = realtime.messages.listen((m) {
+        if (_jobEvents.contains(m.event)) unawaited(_refreshUnlessBusy());
+      });
+      final statuses = realtime.statuses.listen((s) {
+        if (s == RealtimeStatus.live) unawaited(_refreshUnlessBusy());
+      });
+      ref.onDispose(() {
+        unawaited(events.cancel());
+        unawaited(statuses.cancel());
+      });
+    }
     final next = await _load(const JobState());
+    _ticksSinceRefresh = 0;
     _start();
     return next;
   }
@@ -156,16 +189,36 @@ class JobController extends AsyncNotifier<JobState> {
 
   /// Pull to refresh, the countdown reaching zero, or "Refresh".
   Future<void> refresh() async {
-    final current = state.value ?? const JobState();
-    try {
-      final next = await _load(current);
-      _resync = false;
-      state = AsyncData(next);
-    } on SessionEnded {
-      rethrow;
-    } catch (_) {
-      _resync = true;
+    // Events and polls can ask together: one load at a time, and one more after it if asked.
+    if (_refreshing) {
+      _refreshAgain = true;
+      return;
     }
+    _refreshing = true;
+    try {
+      do {
+        _refreshAgain = false;
+        final current = state.value ?? const JobState();
+        try {
+          final next = await _load(current);
+          _resync = false;
+          _ticksSinceRefresh = 0;
+          state = AsyncData(next);
+        } on SessionEnded {
+          rethrow;
+        } catch (_) {
+          _resync = true;
+        }
+      } while (_refreshAgain);
+    } finally {
+      _refreshing = false;
+    }
+  }
+
+  /// An action in flight reloads by itself when it ends; a live event then changes nothing.
+  Future<void> _refreshUnlessBusy() async {
+    if (state.value?.busy ?? false) return;
+    await refresh();
   }
 
   Future<void> accept() async {
@@ -357,6 +410,13 @@ class JobController extends AsyncNotifier<JobState> {
     final s = state.value;
     if (_polling || s == null || s.busy) return;
     if (s.delivery == null && !_online) return;
+    // While live, poll only once the live interval has passed since the last load.
+    _ticksSinceRefresh++;
+    if (ref.read(realtimeProvider)?.isLive ?? false) {
+      final every = ref.read(jobLivePollIntervalProvider);
+      final tick = ref.read(jobPollIntervalProvider);
+      if (tick * _ticksSinceRefresh < every) return;
+    }
     _polling = true;
     try {
       await refresh();
