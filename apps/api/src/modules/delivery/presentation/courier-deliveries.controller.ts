@@ -119,6 +119,8 @@ export class CurrentDeliveryDto {
   @ApiProperty({ type: [HandoverItemDto] }) items!: HandoverItemDto[];
   @ApiProperty() cashToCollectMinor!: string;
   @ApiProperty() currency!: string;
+  @ApiProperty({ type: 'integer', example: 2, description: 'Minor digits of the currency' })
+  currencyExponent!: number;
 }
 
 export class DeliveryActionResultDto {

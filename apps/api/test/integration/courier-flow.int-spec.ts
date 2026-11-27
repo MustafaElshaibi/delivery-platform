@@ -118,6 +118,8 @@ describe('Courier delivery flow (real API + PostgreSQL)', () => {
       },
       items: [{ name: 'Kofta', quantity: 1 }],
       cashToCollectMinor: '170000',
+      currency: 'YER',
+      currencyExponent: 2,
     });
 
     await act(t.courier.auth, t.deliveryId, 'arrived', { expectedStatus: 'ASSIGNED' }).expect(200);

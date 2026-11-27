@@ -9,6 +9,7 @@ import { IdempotencyService } from '../../../platform/idempotency/idempotency.se
 import { hashRequest } from '../../../platform/idempotency/request-hash.js';
 import { OutboxWriter } from '../../../platform/messaging/outbox.writer.js';
 import { InventoryService } from '../../inventory/inventory.public.js';
+import { MarketQueries } from '../../geo/geo.public.js';
 import { MerchantQueries } from '../../merchants/merchants.public.js';
 import { PaymentsService } from '../../payments/payments.public.js';
 import {
@@ -78,6 +79,8 @@ export interface CurrentDeliveryView {
   items: { name: string; quantity: number }[];
   cashToCollectMinor: string;
   currency: string;
+  /** Minor digits of [currency], so the app formats and parses cash without guessing. */
+  currencyExponent: number;
 }
 
 const TARGET: Record<CourierAction, DeliveryStatus> = {
@@ -111,6 +114,7 @@ export class CourierDeliveryService {
     private readonly dispatch: DispatchService,
     private readonly merchants: MerchantQueries,
     private readonly policies: PolicyResolver,
+    private readonly markets: MarketQueries,
   ) {}
 
   async current(courierId: string): Promise<CurrentDeliveryView | null> {
@@ -120,6 +124,7 @@ export class CourierDeliveryService {
     if (!d) return null;
     const details = await this.fulfilment.get().handover(this.prisma, d.orderId);
     const names = await this.merchants.storeNames([d.storeId]);
+    const market = await this.markets.get(d.marketId);
     return {
       deliveryId: d.id,
       status: d.status,
@@ -138,6 +143,7 @@ export class CourierDeliveryService {
       items: details.items,
       cashToCollectMinor: d.expectedCashMinor.toString(),
       currency: d.currency,
+      currencyExponent: market?.currencyExponent ?? 0,
     };
   }
 

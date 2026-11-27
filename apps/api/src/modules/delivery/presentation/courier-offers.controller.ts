@@ -25,6 +25,8 @@ export class OfferDto {
   @ApiProperty({ description: 'Cash to collect from the customer (minor units)' })
   cashToCollectMinor!: string;
   @ApiProperty() currency!: string;
+  @ApiProperty({ type: 'integer', example: 2, description: 'Minor digits of the currency' })
+  currencyExponent!: number;
   @ApiProperty() expiresAt!: Date;
   @ApiProperty({ description: 'By the server clock' }) secondsLeft!: number;
 }

@@ -19599,6 +19599,11 @@
           "currency": {
             "type": "string"
           },
+          "currencyExponent": {
+            "type": "integer",
+            "example": 2,
+            "description": "Minor digits of the currency"
+          },
           "expiresAt": {
             "format": "date-time",
             "type": "string"
@@ -19617,6 +19622,7 @@
           "tripDistanceM",
           "cashToCollectMinor",
           "currency",
+          "currencyExponent",
           "expiresAt",
           "secondsLeft"
         ]
@@ -19741,6 +19747,11 @@
           },
           "currency": {
             "type": "string"
+          },
+          "currencyExponent": {
+            "type": "integer",
+            "example": 2,
+            "description": "Minor digits of the currency"
           }
         },
         "required": [
@@ -19754,7 +19765,8 @@
           "customer",
           "items",
           "cashToCollectMinor",
-          "currency"
+          "currency",
+          "currencyExponent"
         ]
       },
       "DeliveryActionResultDto": {

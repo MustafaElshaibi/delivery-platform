@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { IdempotencyService } from '../../../platform/idempotency/idempotency.service.js';
 import { hashRequest } from '../../../platform/idempotency/request-hash.js';
+import { MarketQueries } from '../../geo/geo.public.js';
 import { MerchantQueries } from '../../merchants/merchants.public.js';
 import { haversineKm } from '../domain/location-rules.js';
 import { DispatchService } from './dispatch.service.js';
@@ -21,6 +22,8 @@ export interface OfferView {
   tripDistanceM: number;
   cashToCollectMinor: string;
   currency: string;
+  /** Minor digits of [currency] (YER 2, KWD 3), so the app formats without guessing. */
+  currencyExponent: number;
   expiresAt: Date;
   secondsLeft: number;
 }
@@ -32,6 +35,7 @@ export class CourierWorkService {
     private readonly dispatch: DispatchService,
     private readonly idempotency: IdempotencyService,
     private readonly merchants: MerchantQueries,
+    private readonly markets: MarketQueries,
   ) {}
 
   async currentOffer(courierId: string): Promise<OfferView | null> {
@@ -47,6 +51,7 @@ export class CourierWorkService {
     if (!o) return null;
     const d = await this.prisma.delivery.findUniqueOrThrow({ where: { id: o.deliveryId } });
     const names = await this.merchants.storeNames([d.storeId]);
+    const market = await this.markets.get(d.marketId);
     return {
       offerId: o.id,
       deliveryId: d.id,
@@ -61,6 +66,7 @@ export class CourierWorkService {
       ),
       cashToCollectMinor: d.expectedCashMinor.toString(),
       currency: d.currency,
+      currencyExponent: market?.currencyExponent ?? 0,
       expiresAt: o.expiresAt,
       secondsLeft: o.secondsLeft,
     };

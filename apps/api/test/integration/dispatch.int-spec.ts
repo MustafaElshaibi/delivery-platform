@@ -99,6 +99,7 @@ describe('Dispatch (real API + PostgreSQL)', () => {
       deliveryId,
       cashToCollectMinor: '170000',
       currency: 'YER',
+      currencyExponent: 2,
     });
     expect(view.body.data.secondsLeft).toBeGreaterThan(40);
     expect(JSON.stringify(view.body.data)).not.toContain(customer.phone);
