@@ -41,6 +41,10 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   await client.query(
     'DELETE FROM courier_profiles WHERE user_id NOT IN (SELECT courier_id FROM delivery_offers UNION SELECT courier_id FROM delivery_assignments UNION SELECT courier_id FROM policy_revisions WHERE courier_id IS NOT NULL)',
   );
+  // Notifications of the accounts removed below (ADR-0015; RESTRICT foreign key).
+  await client.query(
+    'DELETE FROM notifications WHERE user_id NOT IN (SELECT customer_id FROM orders UNION SELECT user_id FROM courier_profiles)',
+  );
   await client.query(
     'DELETE FROM users WHERE id NOT IN (SELECT customer_id FROM orders UNION SELECT user_id FROM courier_profiles)',
   );
