@@ -56,6 +56,10 @@ class JobStrings {
   String get amountDiffers => _t(_J.amountDiffers);
   String get customerDisputes => _t(_J.customerDisputes);
   String get confirmDelivered => _t(_J.confirmDelivered);
+  String get disputeTitle => _t(_J.disputeTitle);
+  String get recordDispute => _t(_J.recordDispute);
+  String disputeBody(String amount) =>
+      _t(_J.disputeBodyTpl).replaceAll('{amount}', amount);
 
   String get problemTitle => _t(_J.problemTitle);
   String get problemIntro => _t(_J.problemIntro);
@@ -144,6 +148,9 @@ enum _J {
   amountDiffers,
   customerDisputes,
   confirmDelivered,
+  disputeTitle,
+  recordDispute,
+  disputeBodyTpl,
   problemTitle,
   problemIntro,
   contactAttempts,
@@ -214,7 +221,10 @@ const _ar = <_J, String>{
   _J.cashKeptHelp: 'ما احتفظت به بعد إعادة الباقي للعميل',
   _J.amountInvalid: 'أدخل مبلغًا صحيحًا',
   _J.amountDiffers: 'يختلف عن المبلغ المستحق؛ سيتم تسجيل فرق.',
-  _J.customerDisputes: 'العميل يعترض على المبلغ',
+  _J.customerDisputes: 'العميل يعترض على المبلغ…',
+  _J.disputeTitle: 'تسجيل اعتراض العميل؟',
+  _J.disputeBodyTpl: 'سيُسجَّل التسليم مع المبلغ {amount} وتُفتح حالة يراجعها الدعم. استخدمه فقط إذا اعترض العميل فعلًا.',
+  _J.recordDispute: 'تسجيل الاعتراض',
   _J.confirmDelivered: 'تأكيد التسليم',
   _J.problemTitle: 'الإبلاغ عن مشكلة في التوصيل',
   _J.problemIntro: 'ستبقى مسؤولًا عن الطلب حتى يحلّ الدعم المشكلة.',
@@ -290,7 +300,10 @@ const _en = <_J, String>{
   _J.amountInvalid: 'Enter a valid amount',
   _J.amountDiffers:
       'This differs from the amount due; a discrepancy will be recorded.',
-  _J.customerDisputes: 'The customer disputes the amount',
+  _J.customerDisputes: 'The customer disputes the amount…',
+  _J.disputeTitle: 'Record a dispute?',
+  _J.disputeBodyTpl: 'The delivery is recorded with {amount} collected and support gets a case to review. Use this only if the customer actually disputes the amount.',
+  _J.recordDispute: 'Record dispute',
   _J.confirmDelivered: 'Confirm delivery',
   _J.problemTitle: 'Report a delivery problem',
   _J.problemIntro:

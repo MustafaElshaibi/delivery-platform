@@ -92,8 +92,6 @@ class _DeliveredSheetState extends ConsumerState<_DeliveredSheet> {
       widget.delivery.currencyExponent,
     ),
   );
-  bool _disputed = false;
-
   @override
   void dispose() {
     _amount.dispose();
@@ -131,32 +129,70 @@ class _DeliveredSheetState extends ConsumerState<_DeliveredSheet> {
         const SizedBox(height: 8),
         Text(s.amountDiffers, key: const Key('cash-differs')),
       ],
-      CheckboxListTile(
-        key: const Key('cash-disputed'),
-        contentPadding: EdgeInsets.zero,
-        value: _disputed,
-        onChanged: (v) => setState(() => _disputed = v ?? false),
-        title: Text(s.customerDisputes),
-      ),
-      const SizedBox(height: 8),
+      const SizedBox(height: 16),
       _error(context, job?.problem),
+      // The usual case is the only main action, and it never records a dispute.
       FilledButton(
         key: const Key('confirm-delivered'),
         onPressed: minor == null || (job?.busy ?? false)
             ? null
-            : () async {
-                final navigator = Navigator.of(context);
-                final done = await ref
-                    .read(jobProvider.notifier)
-                    .act(
-                      DeliveryAction.delivered,
-                      ActionInput(collectedMinor: minor, disputed: _disputed),
-                    );
-                if (done) navigator.pop();
-              },
+            : () => _deliver(minor, disputed: false),
         child: Text(s.confirmDelivered),
       ),
+      const SizedBox(height: 24),
+      // A dispute opens a case for support, so it is apart from the main action and confirmed
+      // first (an accidental tap on the device recorded one).
+      TextButton(
+        key: const Key('report-dispute'),
+        onPressed: minor == null || (job?.busy ?? false)
+            ? null
+            : () => _confirmDispute(minor),
+        child: Text(s.customerDisputes),
+      ),
     ]);
+  }
+
+  Future<void> _deliver(String minor, {required bool disputed}) async {
+    final navigator = Navigator.of(context);
+    final done = await ref
+        .read(jobProvider.notifier)
+        .act(
+          DeliveryAction.delivered,
+          ActionInput(collectedMinor: minor, disputed: disputed),
+        );
+    if (done && mounted) navigator.pop();
+  }
+
+  Future<void> _confirmDispute(String minor) async {
+    final s = AppStrings.of(context).job;
+    final d = widget.delivery;
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(s.disputeTitle),
+        content: Text(
+          s.disputeBody(
+            formatMoney(
+              minor,
+              exponent: d.currencyExponent,
+              currency: d.currency,
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialog).pop(false),
+            child: Text(s.cancel),
+          ),
+          FilledButton(
+            key: const Key('confirm-dispute'),
+            onPressed: () => Navigator.of(dialog).pop(true),
+            child: Text(s.recordDispute),
+          ),
+        ],
+      ),
+    );
+    if (sure == true && mounted) await _deliver(minor, disputed: true);
   }
 }
 

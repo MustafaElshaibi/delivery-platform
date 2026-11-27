@@ -198,8 +198,9 @@ void main() {
       await tester.enterText(find.byKey(const Key('cash-kept')), '١٬٥٠٠');
       await tester.pump();
       expect(find.text(j.amountDiffers), findsOneWidget);
-      await tapKey(tester, 'cash-disputed');
-      await tapKey(tester, 'confirm-delivered');
+      await tapKey(tester, 'report-dispute');
+      expect(find.text(j.disputeTitle), findsOneWidget);
+      await tapKey(tester, 'confirm-dispute');
 
       expect(api.bodies['delivered'], {
         'expectedStatus': 'EN_ROUTE',
@@ -207,6 +208,23 @@ void main() {
         'disputed': true,
       });
     });
+
+    testWidgets(
+      'a dispute needs a second confirmation; cancelling sends nothing',
+      (tester) async {
+        final api = await assigned(tester, status: 'EN_ROUTE');
+
+        await tapKey(tester, 'delivery-next');
+        await tapKey(tester, 'report-dispute');
+        expect(find.text(j.disputeTitle), findsOneWidget);
+        await tester.tap(find.text(j.cancel));
+        await settle(tester);
+
+        expect(api.bodies['delivered'], isNull);
+        expect(api.deliveryStatus, 'EN_ROUTE');
+        expect(find.text(j.cashTitle), findsOneWidget);
+      },
+    );
 
     testWidgets('an invalid amount cannot be sent', (tester) async {
       final api = await assigned(tester, status: 'EN_ROUTE');
