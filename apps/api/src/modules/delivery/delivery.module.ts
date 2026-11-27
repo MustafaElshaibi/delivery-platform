@@ -18,7 +18,10 @@ import {
   CourierSelfController,
 } from './presentation/courier.controllers.js';
 import { AdminPayoutRulesController } from './presentation/admin-payout-rules.controller.js';
-import { AdminCourierCashController } from './presentation/courier-cash.controller.js';
+import {
+  AdminCashReconciliationController,
+  AdminCourierCashController,
+} from './presentation/courier-cash.controller.js';
 import { CourierDeliveriesController } from './presentation/courier-deliveries.controller.js';
 import {
   CourierEarningsController,
@@ -54,6 +57,7 @@ import {
     AdminDeliveriesController,
     MerchantReturnsController,
     AdminCourierCashController,
+    AdminCashReconciliationController,
     AdminPayoutRulesController,
   ],
   providers: [

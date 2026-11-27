@@ -103,6 +103,8 @@ export const envSchema = z
     ORDER_SWEEP_INTERVAL_SECONDS: z.coerce.number().int().min(5).max(600).default(30),
     /** D-008: database recovery sweep for dispatch (default 30 s). */
     DISPATCH_SWEEP_INTERVAL_SECONDS: z.coerce.number().int().min(5).max(600).default(30),
+    /** T-SETTLEMENT-003: how often the daily cash reconciliation checks for a day to close (60). */
+    CASH_RECONCILIATION_INTERVAL_MINUTES: z.coerce.number().int().min(1).max(720).default(60),
     /** HMAC key for OTP codes (shared by API and worker). >= 32 chars. */
     OTP_HMAC_SECRET: z.string().min(32),
     /** `dev` stores codes in Redis for local testing and is refused in production. */

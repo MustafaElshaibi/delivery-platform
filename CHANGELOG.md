@@ -4,6 +4,15 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-11-28, session 24): courier cash reconciliation (T-SETTLEMENT-003, ADR-0017)
+
+- **Close a courier's cash:** Finance enters what it counted. Anything missing is recorded as a shortage with a reason and held for review, never as courier debt.
+- **Four-eyes review:** a shortage (courier handed in less, or customer paid less) is settled only when a second person approves the first person's proposal: the courier is responsible, or it is written off. Both steps are audited and recorded in the books.
+- **Cash reconciliation page:** each courier's cash next to the books, unsettled shortages, the age of the oldest cash and an overdue flag. Overdue follows the new `courier.cash_remittance` policy (24 h by default). A daily job records each courier's position per local day; it only flags.
+- **Changed behaviour:**
+  - an unsettled remittance shortage still counts toward the courier's cash limit;
+  - `cash_discrepancies` rows now carry the courier, the market and the currency.
+
 ### Added (2026-11-27, session 24): cash in the books (T-PAY-CASH-003)
 
 - **Ledger postings:** every delivered cash order is recorded in the books in the same transaction: the cash the courier kept, what the merchant is owed, commission, delivery fee, cash rounding, and any shortage or overpayment held for review. The courier pay is recorded as owed at delivery, and a cash handover moves the cash from the courier to the platform. Each is recorded exactly once.

@@ -165,6 +165,21 @@ When a `STORE_FIRST_THEN_PLATFORM` order falls back to a platform courier, the c
 - **Online payments** post nothing yet (D-018a).
 - **Older data:** deliveries completed before session 24 have no postings. For couriers with such deliveries, the books' cash-in-hand is lower than the cash computed from payments and handovers. The exposure check therefore still uses payments − handovers.
 
+### 4.8 Courier cash reconciliation (session 24, T-SETTLEMENT-003, ADR-0017)
+
+**Development rules; not reviewed by an accountant.**
+
+| Event | Debit | Credit | Ledger kind / source |
+|---|---|---|---|
+| Close with less than held (shortage S) | `cash_remittance_suspense` S | `courier_cash_in_hand` S | `cash.remittance_shortage` / `cash_discrepancy` |
+| Approved: courier responsible | `courier_receivable` S | the suspense the shortage is in (`cash_remittance_suspense` or `cash_collection_suspense`) | `cash.discrepancy_resolved` / `cash_discrepancy` |
+| Approved: write-off | `expense_cash_loss` S | same suspense | same |
+
+- **The counted part of a close** is an ordinary handover (§4.1).
+- **Four eyes:** the approver differs from the proposer by user id.
+- **Settled elsewhere, not here:** overpayments, disputes without a shortage, and "customer pays later".
+- **Exposure** includes unsettled remittance shortages.
+
 ## 5. Settlements
 
 - **Schedules (pilot defaults, configurable):** merchant settlement weekly; courier earnings weekly; courier cash remittance and reconciliation daily.

@@ -85,7 +85,8 @@ Nothing is deleted: cities and areas are deactivated.
 | `delivery_status_history` | delivery | Append-only |
 | `delivery_incidents` | delivery | One per delivery; resolved ⇔ resolution + responsible party + who + when (CHECK); RETURNED_TO_STORE only after the branch confirmed receipt (CHECK) |
 | `payments` (new columns) | payments | `collection_outcome`, `collected_at`, `collected_by` set exactly when COLLECTED (CHECK) |
-| `cash_discrepancies` | payments | difference = collected − expected (CHECK); never deleted |
+| `cash_discrepancies` | payments | Courier, market, currency on every row (backfilled from the payment); exactly one source: a payment, or none for COURIER_REMITTANCE_SHORTAGE (CHECK; reason and recorder required); four-eyes review OPEN ⇄ PROPOSED → RESOLVED with resolver ≠ proposer (CHECK); recorded facts immutable and RESOLVED final (trigger `cash_discrepancies_guard`); never deleted (ADR-0017) |
+| `courier_cash_reconciliations` | payments | One per courier, market and local business day (unique); append-only (trigger, UPDATE/DELETE/TRUNCATE revoked); flags only |
 
 ## Implemented: business policies and cash handovers (session 15; migrations `policy_revisions`, `courier_cash_handovers`; ADR-0012)
 

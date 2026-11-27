@@ -1,0 +1,187 @@
+import { useQuery } from '@tanstack/react-query';
+import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-router';
+import { useServerFn } from '@tanstack/react-start';
+import { z } from 'zod';
+import { CashReview } from '../../components/cash-review';
+import { Alert, Card } from '../../components/ui';
+import { useDescribeError, useT } from '../../i18n/i18n';
+import { formatAge } from '../../lib/delivery-labels';
+import { formatMinor } from '../../lib/money';
+import { hasPermission } from '../../lib/permissions';
+import { cashReconciliation } from '../../server/cash.functions';
+import { policySubjects, policyView } from '../../server/policies.functions';
+
+/**
+ * Courier cash reconciliation (T-SETTLEMENT-003): per courier, cash in hand next to the books,
+ * unsettled shortages and the oldest cash against the remittance policy; below, the differences
+ * waiting for a four-eyes review. Read with courier_cash.read; settle with courier_cash.record.
+ */
+export const Route = createFileRoute('/_authed/cash-reconciliation')({
+  validateSearch: z.object({ marketId: z.uuid().optional() }),
+  beforeLoad: ({ context }) => {
+    if (!hasPermission(context.profile, 'courier_cash.read')) throw redirect({ to: '/' });
+  },
+  component: CashReconciliationPage,
+});
+
+function CashReconciliationPage() {
+  const t = useT();
+  const describe = useDescribeError();
+  const { marketId } = Route.useSearch();
+  const { profile } = Route.useRouteContext();
+  const navigate = useNavigate({ from: Route.fullPath });
+  const subjectsFn = useServerFn(policySubjects);
+  const markets = useQuery({
+    queryKey: ['admin-policy-subjects', 'MARKET'],
+    queryFn: () => subjectsFn({ data: { scope: 'MARKET' } }),
+  });
+  return (
+    <div className="space-y-6">
+      <h1 className="text-2xl font-semibold">{t.recon.title}</h1>
+      <p className="max-w-3xl text-sm text-slate-600">{t.recon.intro}</p>
+      <Card>
+        <label htmlFor="recon-market" className="mb-1 block text-sm font-medium">
+          {t.recon.market}
+        </label>
+        {markets.data && !markets.data.ok ? (
+          <Alert>{describe(markets.data.error)}</Alert>
+        ) : (
+          <select
+            id="recon-market"
+            value={marketId ?? ''}
+            onChange={(e) =>
+              e.target.value && void navigate({ search: { marketId: e.target.value } })
+            }
+            className="w-full max-w-md rounded-md border border-slate-300 px-3 py-2"
+          >
+            <option value="">{t.recon.chooseMarket}</option>
+            {markets.data?.ok &&
+              markets.data.value.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                </option>
+              ))}
+          </select>
+        )}
+      </Card>
+      {marketId && (
+        <MarketCash
+          marketId={marketId}
+          canDecide={hasPermission(profile, 'courier_cash.record')}
+          viewerId={profile.id}
+        />
+      )}
+    </div>
+  );
+}
+
+function MarketCash({
+  marketId,
+  canDecide,
+  viewerId,
+}: {
+  marketId: string;
+  canDecide: boolean;
+  viewerId: string;
+}) {
+  const t = useT();
+  const describe = useDescribeError();
+  const reportFn = useServerFn(cashReconciliation);
+  const viewFn = useServerFn(policyView);
+  const report = useQuery({
+    queryKey: ['admin-cash-reconciliation', marketId],
+    queryFn: () => reportFn({ data: { marketId } }),
+    staleTime: 0,
+  });
+  // The currency's minor digits come with the policy view of the market's cash limit.
+  const limit = useQuery({
+    queryKey: ['admin-policy', 'courier.cash_limit', 'MARKET', marketId],
+    queryFn: () =>
+      viewFn({ data: { key: 'courier.cash_limit', scope: 'MARKET', subjectId: marketId } }),
+  });
+  const exponent = limit.data?.ok ? (limit.data.value.currencyExponent ?? 0) : 0;
+  if (report.isPending || limit.isPending) {
+    return <p className="text-sm text-slate-500">{t.common.loading}</p>;
+  }
+  if (report.data && !report.data.ok) return <Alert>{describe(report.data.error)}</Alert>;
+  if (!report.data?.ok) return null;
+  const r = report.data.value;
+  const money = (minor: string) => (
+    <bdi dir="ltr">
+      {formatMinor(minor, exponent)} {r.currency}
+    </bdi>
+  );
+
+  return (
+    <>
+      <Card title={t.recon.couriers}>
+        <p className="mb-3 text-sm text-slate-500" data-testid="recon-policy">
+          {t.recon.dueAfter(r.dueAfterHours)}
+        </p>
+        {r.rows.length === 0 ? (
+          <p className="text-sm text-slate-500">{t.recon.noCouriers}</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm" data-testid="recon-table">
+              <thead className="text-slate-500">
+                <tr>
+                  <th className="py-2 text-start font-medium">{t.recon.courier}</th>
+                  <th className="py-2 text-end font-medium">{t.recon.held}</th>
+                  <th className="py-2 text-end font-medium">{t.recon.books}</th>
+                  <th className="py-2 text-end font-medium">{t.recon.difference}</th>
+                  <th className="py-2 text-end font-medium">{t.recon.openShortage}</th>
+                  <th className="py-2 text-start font-medium ps-4">{t.recon.oldest}</th>
+                  <th className="py-2 text-start font-medium">{t.recon.state}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {r.rows.map((row) => (
+                  <tr key={row.courierId} data-testid={`recon-${row.courierId}`}>
+                    <td className="py-2">
+                      <Link to="/courier-cash" search={{ id: row.courierId }} className="underline">
+                        {row.courierName || row.courierId}
+                      </Link>
+                    </td>
+                    <td className="py-2 text-end" data-testid="recon-held">
+                      {money(row.heldMinor)}
+                    </td>
+                    <td className="py-2 text-end">{money(row.booksMinor)}</td>
+                    <td
+                      className={`py-2 text-end ${row.differenceMinor === '0' ? '' : 'text-amber-700'}`}
+                      data-testid="recon-difference"
+                    >
+                      {money(row.differenceMinor)}
+                    </td>
+                    <td className="py-2 text-end" data-testid="recon-open-shortage">
+                      {money(row.openShortageMinor)}
+                    </td>
+                    <td className="py-2 ps-4">
+                      {row.oldestHeldAt ? formatAge(t, row.oldestHeldAt) : t.recon.nothingHeld}
+                    </td>
+                    <td
+                      className={`py-2 ${row.overdue ? 'font-semibold text-red-700' : ''}`}
+                      data-status={row.overdue ? 'OVERDUE' : 'ON_TIME'}
+                    >
+                      {row.overdue ? t.recon.overdue : t.recon.onTime}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {r.rows.some((row) => row.differenceMinor !== '0') && (
+          <p className="mt-3 text-xs text-amber-700">{t.cash.booksDiffer}</p>
+        )}
+      </Card>
+      <Card title={t.recon.review}>
+        <CashReview
+          marketId={marketId}
+          exponent={exponent}
+          canDecide={canDecide}
+          viewerId={viewerId}
+        />
+      </Card>
+    </>
+  );
+}

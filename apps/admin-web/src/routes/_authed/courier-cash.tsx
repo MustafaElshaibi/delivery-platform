@@ -3,12 +3,14 @@ import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-ro
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { z } from 'zod';
+import { CashReview } from '../../components/cash-review';
 import { Alert, Button, Card, TextField } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { intlLocale } from '../../i18n/locale';
 import { formatMinor, toMinor } from '../../lib/money';
 import { hasPermission } from '../../lib/permissions';
 import { useHydrated } from '../../lib/use-hydrated';
+import { closeCourierCash } from '../../server/cash.functions';
 import { courierCash, recordCashHandover, policyView } from '../../server/policies.functions';
 
 /**
@@ -56,13 +58,25 @@ function CourierCashPage() {
         </form>
       </Card>
       {id && (
-        <CourierCashCard courierId={id} canRecord={hasPermission(profile, 'courier_cash.record')} />
+        <CourierCashCard
+          courierId={id}
+          canRecord={hasPermission(profile, 'courier_cash.record')}
+          viewerId={profile.id}
+        />
       )}
     </div>
   );
 }
 
-function CourierCashCard({ courierId, canRecord }: { courierId: string; canRecord: boolean }) {
+function CourierCashCard({
+  courierId,
+  canRecord,
+  viewerId,
+}: {
+  courierId: string;
+  canRecord: boolean;
+  viewerId: string;
+}) {
   const t = useT();
   const locale = useLocale();
   const describe = useDescribeError();
@@ -120,6 +134,15 @@ function CourierCashCard({ courierId, canRecord }: { courierId: string; canRecor
         <dd className="font-semibold" data-testid="cash-held">
           {money(c.heldMinor)}
         </dd>
+        <dt className="text-slate-500">{t.cash.books}</dt>
+        <dd data-testid="cash-books">
+          {money(c.booksMinor)}
+          {c.booksMinor !== c.heldMinor && (
+            <span className="ms-2 text-xs text-amber-700">{t.cash.booksDiffer}</span>
+          )}
+        </dd>
+        <dt className="text-slate-500">{t.cash.openShortage}</dt>
+        <dd data-testid="cash-open-shortage">{money(c.openShortageMinor)}</dd>
         <dt className="text-slate-500">{t.cash.inProgress}</dt>
         <dd>{money(c.activeExpectedMinor)}</dd>
         <dt className="text-slate-500">{t.cash.exposure}</dt>
@@ -190,6 +213,25 @@ function CourierCashCard({ courierId, canRecord }: { courierId: string; canRecor
         </form>
       )}
 
+      {canRecord && c.heldMinor !== '0' && (
+        <CloseCash
+          courierId={courierId}
+          heldMinor={c.heldMinor}
+          currency={c.currency}
+          exponent={exponent}
+        />
+      )}
+
+      <h3 className="mt-6 mb-2 font-semibold">{t.cash.differences}</h3>
+      <CashReview
+        marketId={c.marketId}
+        courierId={courierId}
+        exponent={exponent}
+        canDecide={canRecord}
+        viewerId={viewerId}
+        onlyOpen={false}
+      />
+
       <h3 className="mt-6 mb-2 font-semibold">{t.cash.handovers}</h3>
       {c.handovers.length === 0 ? (
         <p className="text-sm text-slate-500">{t.cash.noneRecorded}</p>
@@ -205,5 +247,100 @@ function CourierCashCard({ courierId, canRecord }: { courierId: string; canRecor
         </ul>
       )}
     </Card>
+  );
+}
+
+/**
+ * Close the courier's cash (T-SETTLEMENT-003): what was counted is handed in; anything missing is
+ * recorded as a shortage for review, with a reason. Never courier debt here (D-012).
+ */
+function CloseCash({
+  courierId,
+  heldMinor,
+  currency,
+  exponent,
+}: {
+  courierId: string;
+  heldMinor: string;
+  currency: string;
+  exponent: number;
+}) {
+  const t = useT();
+  const describe = useDescribeError();
+  const hydrated = useHydrated();
+  const queryClient = useQueryClient();
+  const closeFn = useServerFn(closeCourierCash);
+  const [counted, setCounted] = useState('');
+  const [reason, setReason] = useState('');
+  const [problem, setProblem] = useState<string | null>(null);
+  const close = useMutation({
+    mutationFn: (countedMinor: string) =>
+      closeFn({ data: { courierId, countedMinor, ...(reason.trim() ? { reason } : {}) } }),
+    onSuccess: async (result) => {
+      if (result.ok) {
+        setCounted('');
+        setReason('');
+      }
+      await queryClient.invalidateQueries({ queryKey: ['admin-courier-cash', courierId] });
+      await queryClient.invalidateQueries({ queryKey: ['admin-cash-discrepancies'] });
+    },
+  });
+  const minor = toMinor(counted, exponent);
+  const short =
+    minor !== null && BigInt(minor) < BigInt(heldMinor)
+      ? (BigInt(heldMinor) - BigInt(minor)).toString()
+      : null;
+
+  return (
+    <form
+      className="mt-6 grid gap-3 rounded-lg border border-slate-200 p-4 md:grid-cols-[12rem_1fr_auto] md:items-end"
+      noValidate
+      data-testid="close-cash"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (minor === null) return setProblem(t.cash.countedAmount);
+        setProblem(null);
+        close.mutate(minor);
+      }}
+    >
+      <div className="md:col-span-3">
+        <h3 className="font-semibold">{t.cash.closeTitle}</h3>
+        <p className="text-sm text-slate-600">{t.cash.closeIntro}</p>
+      </div>
+      <TextField
+        label={t.cash.counted(currency)}
+        inputMode="decimal"
+        dir="ltr"
+        value={counted}
+        onChange={(e) => setCounted(e.target.value)}
+      />
+      <TextField
+        label={t.cash.shortReason}
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+      />
+      <Button
+        type="submit"
+        variant="danger"
+        disabled={!hydrated || close.isPending || !counted.trim()}
+      >
+        {t.cash.close}
+      </Button>
+      {short && (
+        <p className="text-sm text-amber-700 md:col-span-3" data-testid="close-short">
+          {t.cash.willBeShort(`${formatMinor(short, exponent)} ${currency}`)}
+        </p>
+      )}
+      {problem && (
+        <div className="md:col-span-3">
+          <Alert>{problem}</Alert>
+        </div>
+      )}
+      {close.data && !close.data.ok && (
+        <div className="md:col-span-3">
+          <Alert>{describe(close.data.error)}</Alert>
+        </div>
+      )}
+    </form>
   );
 }

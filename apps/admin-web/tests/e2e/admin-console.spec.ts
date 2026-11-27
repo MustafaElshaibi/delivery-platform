@@ -769,3 +769,128 @@ test('Finance sets courier pay for a delivery zone, then ends it', async ({ page
     await expect(whole.locator('[data-status]')).toHaveAttribute('data-status', 'CURRENT');
   });
 });
+
+test("Finance closes a courier's cash short; a second person approves the write-off", async ({
+  page,
+}) => {
+  test.setTimeout(150_000);
+  expect(adminTotp, 'runs after the first test enrolled MFA').toBeDefined();
+  expect(opsAccount, 'runs after the second test created the Operations account').toBeDefined();
+  const ops = opsAccount!;
+  const admin = await adminApiToken(
+    ADMIN_EMAIL,
+    ADMIN_PASSWORD,
+    await nextTotpCode(ADMIN_EMAIL, adminTotp!),
+  );
+  setSeedToken(admin);
+
+  // A courier delivers one cash order and keeps all of it (seeded through the real API).
+  const branch = await seedDeliveryBranch();
+  const applicant = await courierApplicant(branch.cityId);
+  await seedApi(
+    'POST',
+    `/admin/couriers/${applicant.userId}/approve`,
+    { reason: 'Licence checked' },
+    admin,
+  );
+  const courierToken = await courierOnline(applicant);
+  const orderId = await placeOrder(branch);
+  await merchantAction(branch, orderId, 'accept', 'PLACED');
+  const deliveryId = await escalate(orderId);
+  await seedApi(
+    'POST',
+    `/admin/deliveries/${deliveryId}/assign`,
+    { courierId: applicant.userId, reason: 'E2E assignment' },
+    admin,
+  );
+  await merchantAction(branch, orderId, 'start-preparing', 'ACCEPTED');
+  await merchantAction(branch, orderId, 'ready', 'PREPARING');
+  for (const step of ['arrived', 'picked-up', 'departed'] as const) {
+    await courierStep(courierToken, deliveryId, step);
+  }
+  const due = await withDb(async (db) => {
+    const r = await db.query<{ payable: string }>(
+      'SELECT payable_minor::text AS payable FROM orders WHERE id = $1',
+      [orderId],
+    );
+    return BigInt(r.rows[0]!.payable);
+  });
+  await seedApi(
+    'POST',
+    `/courier/deliveries/${deliveryId}/delivered`,
+    { collectedMinor: due.toString() },
+    courierToken,
+    { 'Idempotency-Key': `e2e-${randomInt(0, 1e9)}` },
+  );
+  // The Operations person is also given Finance, to be the second pair of eyes.
+  const opsId = await withDb(async (db) => {
+    const r = await db.query<{ id: string }>('SELECT id FROM users WHERE email = $1', [ops.email]);
+    return r.rows[0]!.id;
+  });
+  await seedApi('POST', `/admin/users/${opsId}/roles`, { role: 'FINANCE' }, admin);
+  const counted = due - 10000n; // 100.00 YER short
+  const fmt = (minor: bigint) =>
+    `${(minor / 100n).toLocaleString('en-US')}.${(minor % 100n).toString().padStart(2, '0')} YER`;
+
+  await test.step('the super administrator closes the cash: the missing part is a shortage', async () => {
+    await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
+    await expect(page).toHaveURL(/\/mfa\/verify$/);
+    await page.getByLabel('6-digit code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+    await page.getByRole('button', { name: 'Verify' }).click();
+    await page.getByRole('link', { name: 'Courier cash' }).click();
+    await page.getByLabel('Courier ID').fill(applicant.userId);
+    await page.getByRole('button', { name: 'Look up' }).click();
+    await expect(page.getByTestId('cash-held')).toContainText(fmt(due));
+    await expect(page.getByTestId('cash-books')).toContainText(fmt(due));
+    const form = page.getByTestId('close-cash');
+    await form.getByLabel('Counted (YER)').fill((Number(counted) / 100).toFixed(2));
+    await expect(form.getByTestId('close-short')).toHaveText(
+      '100.00 YER will be recorded as short.',
+    );
+    await form.getByRole('button', { name: 'Close cash' }).click();
+    await expect(form.getByRole('alert')).toHaveText('Enter a reason (at least 3 characters).');
+    await form.getByLabel('Reason (required when something is short)').fill('Courier lost a note');
+    await form.getByRole('button', { name: 'Close cash' }).click();
+    await expect(page.getByTestId('cash-held')).toContainText('0.00 YER');
+    await expect(page.getByTestId('cash-open-shortage')).toContainText('100.00 YER');
+  });
+
+  await test.step('the reconciliation shows it; the proposer cannot approve their own proposal', async () => {
+    await page.getByRole('link', { name: 'Cash reconciliation' }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Cash reconciliation', level: 1 }),
+    ).toBeVisible();
+    await page.getByLabel('Market', { exact: true }).selectOption({ label: branch.marketLabel });
+    const row = page.getByTestId(`recon-${applicant.userId}`);
+    await expect(row.getByTestId('recon-held')).toContainText('0.00 YER');
+    await expect(row.getByTestId('recon-difference')).toContainText('0.00 YER');
+    await expect(row.getByTestId('recon-open-shortage')).toContainText('100.00 YER');
+    const review = page.getByTestId('cash-review');
+    await expect(review).toContainText('Courier handed in less');
+    await review.getByLabel('Choose a settlement…').selectOption('WRITE_OFF');
+    await review.getByLabel('Reason (kept in the audit log)').fill('Small amount, first time');
+    await review.getByRole('button', { name: 'Propose' }).click();
+    await expect(review.locator('[data-status]')).toHaveAttribute('data-status', 'PROPOSED');
+    await expect(review.getByTestId('waiting-other')).toBeVisible();
+    await expect(review.getByRole('button', { name: 'Approve' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Sign out' }).click();
+  });
+
+  await test.step('another Finance person approves; nothing is left to review', async () => {
+    await signIn(page, ops.email, ops.password);
+    await expect(page).toHaveURL(/\/mfa\/verify$/);
+    await page.getByLabel('6-digit code').fill(await nextTotpCode(ops.email, ops.totp));
+    await page.getByRole('button', { name: 'Verify' }).click();
+    await page.getByRole('link', { name: 'Cash reconciliation' }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Cash reconciliation', level: 1 }),
+    ).toBeVisible();
+    await page.getByLabel('Market', { exact: true }).selectOption({ label: branch.marketLabel });
+    const review = page.getByTestId('cash-review');
+    await expect(review.getByTestId('discrepancy-proposal')).toContainText('Write off');
+    await review.getByRole('button', { name: 'Approve' }).click();
+    await expect(page.getByText('Nothing to review.')).toBeVisible();
+    const row = page.getByTestId(`recon-${applicant.userId}`);
+    await expect(row.getByTestId('recon-open-shortage')).toContainText('0.00 YER');
+  });
+});

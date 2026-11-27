@@ -115,6 +115,7 @@ const deliveryUnreachable = z
   .object({ minContactAttempts: int(0, 10), waitMinutes: int(0, 60) })
   .strict();
 const courierCashLimit = z.object({ limit: money }).strict();
+const courierCashRemittance = z.object({ dueAfterHours: int(1, 168) }).strict();
 
 function define<T>(d: PolicyDefinition<T>): PolicyDefinition<T> {
   return d;
@@ -351,6 +352,28 @@ export const POLICIES = {
     fields: [{ name: 'limit', label: 'Limit', unit: 'minor_units', kind: 'money' }],
     defaultValue: null,
     appliesTo: 'The next offer acceptance or assignment. Cash already held is never erased.',
+  }),
+  'courier.cash_remittance': define({
+    key: 'courier.cash_remittance',
+    family: 'couriers',
+    title: 'Courier cash remittance',
+    description:
+      'Cash a courier has held longer than this is flagged as overdue in the daily reconciliation (D-012: daily by default). It only flags; it never blocks a courier or records a shortage.',
+    scopes: ['PLATFORM', 'MARKET'],
+    permission: 'policies.finance.manage',
+    schema: courierCashRemittance,
+    fields: [
+      {
+        name: 'dueAfterHours',
+        label: 'Hand in within',
+        unit: 'hours',
+        kind: 'int',
+        min: 1,
+        max: 168,
+      },
+    ],
+    defaultValue: { dueAfterHours: 24 },
+    appliesTo: 'The next reconciliation and the reconciliation screen.',
   }),
   'merchant.invitation': define({
     key: 'merchant.invitation',

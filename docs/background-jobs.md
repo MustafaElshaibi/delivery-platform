@@ -42,6 +42,7 @@ PostgreSQL deadlines are the source of truth: a merchant accept after the deadli
 | `DispatchScheduler` | `delivery/infrastructure/dispatch-jobs.ts` | Handlers for `delivery.created` and `delivery.offered`: delayed jobs on queue `delivery-dispatch` with ids `dispatch-<deliveryId>` and `offer-<offerId>` |
 | `DispatchConsumer` | same | Starts the search / expires the offer (conditional, idempotent) |
 | `DispatchSweeper` | same | Every `DISPATCH_SWEEP_INTERVAL_SECONDS` (30): starts due deliveries, expires overdue offers, re-offers idle searches |
+| `CashReconciliationSweeper` | worker (delivery) | Every `CASH_RECONCILIATION_INTERVAL_MINUTES` (60), first run one interval after start: records the previous local day (courier's city) of every courier with cash, once (unique key; recorded days skipped). Flags overdue per policy `courier.cash_remittance`; never posts (T-SETTLEMENT-003) |
 
 ## Planned jobs
 

@@ -122,6 +122,9 @@ export class PaymentsService {
       await tx.cashDiscrepancy.create({
         data: {
           paymentId: p.id,
+          courierId: input.courierId,
+          marketId: p.marketId,
+          currency: p.currency,
           kind:
             outcome === 'SHORT'
               ? 'CUSTOMER_COLLECTION_SHORTAGE'
@@ -150,19 +153,31 @@ export class PaymentsService {
   }
 
   /**
-   * Cash a courier holds in one market (D-012): what they collected on delivery minus what they
-   * handed in. Exact, short and over collections all count as collected.
+   * A courier's cash custody in one market for the exposure limit (D-012): cash in hand plus
+   * remittance shortages not resolved yet ("unresolved cash custody"). Declaring a shortage never
+   * frees a courier to carry more cash.
    */
   async cashHeldBy(db: TransactionClient, courierId: string, marketId: string): Promise<bigint> {
     const s = await this.cashSummary(db, courierId, marketId);
-    return s.heldMinor;
+    return s.heldMinor + s.openShortageMinor;
   }
 
+  /**
+   * Cash in one market as payments, handovers and remittance shortages record it: in hand =
+   * collected (exact, short and over collections all count) − handed in − declared short. Equals
+   * the courier's cash-in-hand account in the books for cash collected since the books exist.
+   */
   async cashSummary(
     db: TransactionClient,
     courierId: string,
     marketId: string,
-  ): Promise<{ collectedMinor: bigint; handedInMinor: bigint; heldMinor: bigint }> {
+  ): Promise<{
+    collectedMinor: bigint;
+    handedInMinor: bigint;
+    shortageMinor: bigint;
+    heldMinor: bigint;
+    openShortageMinor: bigint;
+  }> {
     const collected = await db.payment.aggregate({
       where: { collectedBy: courierId, marketId, method: 'CASH', status: 'COLLECTED' },
       _sum: { collectedMinor: true },
@@ -171,9 +186,27 @@ export class PaymentsService {
       where: { courierId, marketId },
       _sum: { amountMinor: true },
     });
+    const shortages = await db.cashDiscrepancy.groupBy({
+      by: ['status'],
+      where: { courierId, marketId, kind: 'COURIER_REMITTANCE_SHORTAGE' },
+      _sum: { differenceMinor: true },
+    });
     const collectedMinor = collected._sum.collectedMinor ?? 0n;
     const handedInMinor = handed._sum.amountMinor ?? 0n;
-    return { collectedMinor, handedInMinor, heldMinor: collectedMinor - handedInMinor };
+    let shortageMinor = 0n;
+    let openShortageMinor = 0n;
+    for (const s of shortages) {
+      const amount = -(s._sum.differenceMinor ?? 0n);
+      shortageMinor += amount;
+      if (s.status !== 'RESOLVED') openShortageMinor += amount;
+    }
+    return {
+      collectedMinor,
+      handedInMinor,
+      shortageMinor,
+      heldMinor: collectedMinor - handedInMinor - shortageMinor,
+      openShortageMinor,
+    };
   }
 
   /** Markets in which a courier collected cash (for the cash overview). */

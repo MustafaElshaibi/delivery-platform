@@ -1531,36 +1531,90 @@ enum DiscrepancyKind {
   CUSTOMER_COLLECTION_SHORTAGE
   OVERPAYMENT_KEPT
   DISPUTED_COLLECTION
+  /// The courier handed in less than they held when Finance closed their cash (D-012).
+  COURIER_REMITTANCE_SHORTAGE
+}
+
+/// How a shortage was settled after review (four eyes, D-017b): never automatic (D-012).
+enum DiscrepancyResolution {
+  /// Approved finding: the courier owes the amount (courier_receivable).
+  COURIER_RESPONSIBLE
+  /// Approved write-off (expense_cash_loss).
+  WRITE_OFF
 }
 
 enum DiscrepancyStatus {
   OPEN
   RESOLVED
+  /// A resolution was proposed; a different person must approve or reject it.
+  PROPOSED
 }
 
 /// Owner: payments. A cash difference held for review; never turned into courier debt or a new
 /// customer charge automatically (D-012).
 model CashDiscrepancy {
-  id              String            @id @default(uuid(7)) @db.Uuid
-  paymentId       String            @map("payment_id") @db.Uuid
-  payment         Payment           @relation(fields: [paymentId], references: [id], onDelete: Restrict)
-  kind            DiscrepancyKind
-  status          DiscrepancyStatus @default(OPEN)
-  expectedMinor   BigInt            @map("expected_minor")
-  collectedMinor  BigInt            @map("collected_minor")
-  /// collected − expected (negative for a shortage).
-  differenceMinor BigInt            @map("difference_minor")
-  note            String?
-  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
-  resolvedAt      DateTime?         @map("resolved_at") @db.Timestamptz(3)
+  id                 String                 @id @default(uuid(7)) @db.Uuid
+  /// The collection it came from; null for a courier remittance shortage (exactly one source).
+  paymentId          String?                @map("payment_id") @db.Uuid
+  payment            Payment?               @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  /// The courier and market whose cash it concerns (backfilled from the payment for older rows).
+  courierId          String                 @map("courier_id") @db.Uuid
+  marketId           String                 @map("market_id") @db.Uuid
+  currency           String                 @db.Char(3)
+  kind               DiscrepancyKind
+  status             DiscrepancyStatus      @default(OPEN)
+  expectedMinor      BigInt                 @map("expected_minor")
+  collectedMinor     BigInt                 @map("collected_minor")
+  /// collected − expected (negative for a shortage). For a remittance shortage: handed in − held.
+  differenceMinor    BigInt                 @map("difference_minor")
+  note               String?
+  /// Who recorded it (Finance, for remittance shortages; null when the courier's delivery did).
+  recordedBy         String?                @map("recorded_by") @db.Uuid
+  createdAt          DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  proposedResolution DiscrepancyResolution? @map("proposed_resolution")
+  proposalReason     String?                @map("proposal_reason")
+  proposedBy         String?                @map("proposed_by") @db.Uuid
+  proposedAt         DateTime?              @map("proposed_at") @db.Timestamptz(3)
+  resolution         DiscrepancyResolution?
+  /// Approver: never the proposer (CHECK).
+  resolvedBy         String?                @map("resolved_by") @db.Uuid
+  resolvedAt         DateTime?              @map("resolved_at") @db.Timestamptz(3)
 
   @@index([status, createdAt])
+  @@index([marketId, status])
+  @@index([courierId, marketId])
   @@map("cash_discrepancies")
 }
 
 /// Owner: payments. Cash a courier handed in to the platform, recorded by Finance (D-012). Lowers the
 /// courier's cash in hand for the exposure limit. Append-only; a mistake is corrected by Finance
 /// review, never by editing. Ledger postings for custody are T-PAY-CASH-003 (accounting review).
+/// Owner: payments. One record per courier, market and local business day (the courier's city):
+/// a snapshot of their cash written by the daily reconciliation (T-SETTLEMENT-003). It only flags;
+/// it never posts or declares a shortage (that needs a person and a reason). Append-only.
+model CourierCashReconciliation {
+  id                String    @id @default(uuid(7)) @db.Uuid
+  courierId         String    @map("courier_id") @db.Uuid
+  marketId          String    @map("market_id") @db.Uuid
+  currency          String    @db.Char(3)
+  /// The local day this record closes.
+  businessDate      DateTime  @map("business_date") @db.Date
+  timezone          String
+  heldMinor         BigInt    @map("held_minor")
+  /// courier_cash_in_hand in the books; differs from held for cash collected before the books.
+  booksMinor        BigInt    @map("books_minor")
+  openShortageMinor BigInt    @map("open_shortage_minor")
+  /// When the oldest cash still in hand was collected (null when nothing is held).
+  oldestHeldAt      DateTime? @map("oldest_held_at") @db.Timestamptz(3)
+  dueAfterHours     Int       @map("due_after_hours")
+  overdue           Boolean
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([courierId, marketId, businessDate])
+  @@index([marketId, businessDate])
+  @@map("courier_cash_reconciliations")
+}
+
 model CourierCashHandover {
   id          String   @id @default(uuid(7)) @db.Uuid
   courierId   String   @map("courier_id") @db.Uuid

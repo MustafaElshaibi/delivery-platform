@@ -1,0 +1,452 @@
+import { Injectable } from '@nestjs/common';
+import { DomainError } from '../../../common/errors/domain-error.js';
+import {
+  PrismaService,
+  type TransactionClient,
+} from '../../../platform/database/prisma.service.js';
+import { LedgerService, type PostingLine } from '../../ledger/ledger.public.js';
+import {
+  CASH_ACCOUNTS,
+  type CashLine,
+  remittanceShortageLines,
+  shortageResolutionLines,
+} from '../domain/cash-postings.js';
+import { oldestHeldAt } from '../domain/cash-reconciliation.js';
+import {
+  assertCanDecide,
+  assertCanPropose,
+  cleanReason,
+  type DiscrepancyKind,
+  type DiscrepancyStatus,
+  resolvableShortage,
+} from '../domain/cash-review.js';
+import { CASH_KINDS, CashPostingsService } from './cash-postings.service.js';
+import { PaymentsService } from './payments.service.js';
+
+/** Kinds of the review postings (part of the ledger's duplicate barrier). */
+export const REVIEW_KINDS = {
+  shortage: 'cash.remittance_shortage',
+  resolved: 'cash.discrepancy_resolved',
+} as const;
+
+export type Resolution = 'COURIER_RESPONSIBLE' | 'WRITE_OFF';
+
+export interface DiscrepancyView {
+  id: string;
+  kind: DiscrepancyKind;
+  status: DiscrepancyStatus;
+  courierId: string;
+  marketId: string;
+  currency: string;
+  paymentId: string | null;
+  expectedMinor: string;
+  collectedMinor: string;
+  differenceMinor: string;
+  note: string | null;
+  recordedBy: string | null;
+  createdAt: Date;
+  proposedResolution: Resolution | null;
+  proposalReason: string | null;
+  proposedBy: string | null;
+  proposedAt: Date | null;
+  resolution: Resolution | null;
+  resolvedBy: string | null;
+  resolvedAt: Date | null;
+}
+
+/** A courier's cash in one market, as payments and handovers record it (not the books). */
+export interface CourierCashFigures {
+  collectedMinor: bigint;
+  handedInMinor: bigint;
+  /** Declared short at a close (moved to suspense; still unresolved or not). */
+  remittanceShortageMinor: bigint;
+  /** In hand: collected − handed in − declared short. */
+  heldMinor: bigint;
+  /** Remittance shortages not resolved yet: still the courier's custody for the limit (D-012). */
+  openShortageMinor: bigint;
+  oldestHeldAt: Date | null;
+}
+
+const lockCourierCash = (tx: TransactionClient, courierId: string) =>
+  tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('courier-cash:' || ${courierId}))`;
+
+const notFound = () =>
+  new DomainError('NOT_FOUND', 'DISCREPANCY_NOT_FOUND', 'This cash difference does not exist.');
+
+/**
+ * Courier cash reconciliation (T-SETTLEMENT-003; D-012, D-017b). Finance closes a courier's cash:
+ * what was counted is a handover, the rest is a remittance shortage with a reason, moved to
+ * suspense in the books. Shortages (remittance and customer collection) are resolved by review: one
+ * person proposes, a different person approves; the approved resolution moves the amount out of
+ * suspense. Nothing becomes courier debt without that approval. Development posting rules.
+ */
+@Injectable()
+export class CashReviewService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly payments: PaymentsService,
+    private readonly postings: CashPostingsService,
+    private readonly ledger: LedgerService,
+  ) {}
+
+  async figures(
+    db: TransactionClient,
+    courierId: string,
+    marketId: string,
+  ): Promise<CourierCashFigures> {
+    const base = await this.payments.cashSummary(db, courierId, marketId);
+    const remittanceShortageMinor = base.shortageMinor;
+    const collections = await db.payment.findMany({
+      where: { collectedBy: courierId, marketId, method: 'CASH', status: 'COLLECTED' },
+      select: { collectedMinor: true, collectedAt: true },
+    });
+    const leftHand = base.handedInMinor + remittanceShortageMinor;
+    return {
+      collectedMinor: base.collectedMinor,
+      handedInMinor: base.handedInMinor,
+      remittanceShortageMinor,
+      heldMinor: base.heldMinor,
+      openShortageMinor: base.openShortageMinor,
+      oldestHeldAt: oldestHeldAt(
+        collections.map((c) => ({ amountMinor: c.collectedMinor ?? 0n, at: c.collectedAt! })),
+        leftHand,
+      ),
+    };
+  }
+
+  /**
+   * Finance counted the courier's cash and the courier says that is all: the counted amount is
+   * handed in; whatever is missing is declared short with a reason (four eyes resolve it later).
+   * Serialized per courier with handovers. Returns what was written.
+   */
+  async closeRemittance(
+    tx: TransactionClient,
+    input: {
+      courierId: string;
+      marketId: string;
+      currency: string;
+      countedMinor: bigint;
+      reason: string | undefined;
+      actorId: string;
+    },
+  ): Promise<{ handoverId: string | null; discrepancyId: string | null; shortageMinor: bigint }> {
+    if (input.countedMinor < 0n || input.countedMinor > 10n ** 15n) {
+      throw new DomainError('INVALID_INPUT', 'INVALID_AMOUNT', 'The counted amount is not valid.');
+    }
+    await lockCourierCash(tx, input.courierId);
+    const before = await this.figures(tx, input.courierId, input.marketId);
+    if (before.heldMinor <= 0n) {
+      throw new DomainError(
+        'RULE_VIOLATION',
+        'NO_CASH_HELD',
+        'This courier holds no cash in this market.',
+      );
+    }
+    if (input.countedMinor > before.heldMinor) {
+      throw new DomainError(
+        'RULE_VIOLATION',
+        'HANDOVER_EXCEEDS_HELD_CASH',
+        'This is more than the courier holds in this market.',
+        [{ field: 'countedMinor', issue: `held ${before.heldMinor}` }],
+      );
+    }
+    const shortage = before.heldMinor - input.countedMinor;
+    const reason = shortage > 0n ? cleanReason(input.reason) : input.reason?.trim() || null;
+    let handoverId: string | null = null;
+    if (input.countedMinor > 0n) {
+      handoverId = (
+        await this.payments.recordHandover(
+          {
+            courierId: input.courierId,
+            marketId: input.marketId,
+            currency: input.currency,
+            amountMinor: input.countedMinor,
+            note: reason,
+            receivedBy: input.actorId,
+          },
+          tx,
+        )
+      ).id;
+    }
+    let discrepancyId: string | null = null;
+    if (shortage > 0n) {
+      const row = await tx.cashDiscrepancy.create({
+        data: {
+          kind: 'COURIER_REMITTANCE_SHORTAGE',
+          courierId: input.courierId,
+          marketId: input.marketId,
+          currency: input.currency,
+          expectedMinor: before.heldMinor,
+          collectedMinor: input.countedMinor,
+          differenceMinor: -shortage,
+          note: reason,
+          recordedBy: input.actorId,
+        },
+      });
+      discrepancyId = row.id;
+      await this.post(tx, {
+        kind: REVIEW_KINDS.shortage,
+        sourceId: row.id,
+        marketId: input.marketId,
+        currency: input.currency,
+        lines: remittanceShortageLines(input.courierId, shortage),
+        description: 'Courier remittance shortage (pending review)',
+      });
+    }
+    return { handoverId, discrepancyId, shortageMinor: shortage };
+  }
+
+  async list(filter: {
+    marketId: string;
+    status?: DiscrepancyStatus;
+    courierId?: string;
+  }): Promise<DiscrepancyView[]> {
+    const rows = await this.prisma.cashDiscrepancy.findMany({
+      where: {
+        marketId: filter.marketId,
+        ...(filter.status ? { status: filter.status } : {}),
+        ...(filter.courierId ? { courierId: filter.courierId } : {}),
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 200,
+    });
+    return rows.map(view);
+  }
+
+  async get(id: string, db: TransactionClient = this.prisma): Promise<DiscrepancyView> {
+    const row = await db.cashDiscrepancy.findUnique({ where: { id } });
+    if (!row) throw notFound();
+    return view(row);
+  }
+
+  /** First pair of eyes: proposes how a shortage is settled, with a reason. */
+  async propose(
+    tx: TransactionClient,
+    input: { id: string; resolution: Resolution; reason: string | undefined; actorId: string },
+  ): Promise<DiscrepancyView> {
+    const reason = cleanReason(input.reason);
+    const d = await this.lockAndGet(tx, input.id);
+    assertCanPropose(d.status);
+    resolvableShortage(d);
+    const changed = await tx.cashDiscrepancy.updateMany({
+      where: { id: d.id, status: 'OPEN' },
+      data: {
+        status: 'PROPOSED',
+        proposedResolution: input.resolution,
+        proposalReason: reason,
+        proposedBy: input.actorId,
+        proposedAt: new Date(),
+      },
+    });
+    if (changed.count !== 1) assertCanPropose('PROPOSED');
+    return this.get(d.id, tx);
+  }
+
+  /**
+   * Second pair of eyes approves: the proposed resolution moves the shortage out of suspense in
+   * the books. Refused when the shortage was never put in suspense (differences recorded before the
+   * books existed): resolving it would unbalance the suspense account.
+   */
+  async approve(
+    tx: TransactionClient,
+    input: { id: string; actorId: string },
+  ): Promise<DiscrepancyView> {
+    const d = await this.lockAndGet(tx, input.id);
+    assertCanDecide(d, input.actorId);
+    const amount = resolvableShortage(d);
+    const source = d.kind === 'COURIER_REMITTANCE_SHORTAGE' ? 'REMITTANCE' : 'COLLECTION';
+    const inBooks = await tx.ledgerTransaction.count({
+      where:
+        source === 'REMITTANCE'
+          ? { kind: REVIEW_KINDS.shortage, sourceType: 'cash_discrepancy', sourceId: d.id }
+          : { kind: CASH_KINDS.delivered, sourceType: 'payment', sourceId: d.paymentId ?? '' },
+    });
+    if (inBooks !== 1) {
+      throw new DomainError(
+        'RULE_VIOLATION',
+        'DISCREPANCY_NOT_IN_BOOKS',
+        'This difference was recorded before the books existed; it cannot be settled through them.',
+      );
+    }
+    const changed = await tx.cashDiscrepancy.updateMany({
+      where: { id: d.id, status: 'PROPOSED', proposedBy: d.proposedBy },
+      data: {
+        status: 'RESOLVED',
+        resolution: d.proposedResolution,
+        resolvedBy: input.actorId,
+        resolvedAt: new Date(),
+      },
+    });
+    if (changed.count !== 1)
+      assertCanDecide({ status: 'RESOLVED', proposedBy: null }, input.actorId);
+    await this.post(tx, {
+      kind: REVIEW_KINDS.resolved,
+      sourceId: d.id,
+      marketId: d.marketId,
+      currency: d.currency,
+      lines: shortageResolutionLines(source, d.proposedResolution!, d.courierId, amount),
+      description:
+        d.proposedResolution === 'COURIER_RESPONSIBLE'
+          ? 'Cash shortage: courier responsible (approved)'
+          : 'Cash shortage written off (approved)',
+    });
+    return this.get(d.id, tx);
+  }
+
+  /** Second pair of eyes rejects: back to OPEN, the proposal cleared (the audit log keeps it). */
+  async reject(
+    tx: TransactionClient,
+    input: { id: string; actorId: string },
+  ): Promise<DiscrepancyView> {
+    const d = await this.lockAndGet(tx, input.id);
+    assertCanDecide(d, input.actorId);
+    const changed = await tx.cashDiscrepancy.updateMany({
+      where: { id: d.id, status: 'PROPOSED', proposedBy: d.proposedBy },
+      data: {
+        status: 'OPEN',
+        proposedResolution: null,
+        proposalReason: null,
+        proposedBy: null,
+        proposedAt: null,
+      },
+    });
+    if (changed.count !== 1)
+      assertCanDecide({ status: 'RESOLVED', proposedBy: null }, input.actorId);
+    return this.get(d.id, tx);
+  }
+
+  /** The daily record (idempotent per courier, market and local day). True when written now. */
+  async recordDay(
+    db: TransactionClient,
+    row: {
+      courierId: string;
+      marketId: string;
+      currency: string;
+      businessDate: string;
+      timezone: string;
+      heldMinor: bigint;
+      booksMinor: bigint;
+      openShortageMinor: bigint;
+      oldestHeldAt: Date | null;
+      dueAfterHours: number;
+      overdue: boolean;
+    },
+  ): Promise<boolean> {
+    const written = await db.courierCashReconciliation.createMany({
+      data: [{ ...row, businessDate: new Date(`${row.businessDate}T00:00:00Z`) }],
+      skipDuplicates: true,
+    });
+    return written.count === 1;
+  }
+
+  async days(marketId: string, businessDate: string) {
+    return this.prisma.courierCashReconciliation.findMany({
+      where: { marketId, businessDate: new Date(`${businessDate}T00:00:00Z`) },
+      orderBy: [{ overdue: 'desc' }, { heldMinor: 'desc' }],
+      take: 500,
+    });
+  }
+
+  /** Couriers with any cash activity in a market (collections, handovers or differences). */
+  async couriersWithCash(marketId: string): Promise<string[]> {
+    const rows = await this.prisma.$queryRaw<{ courierId: string }[]>`
+      SELECT collected_by AS "courierId" FROM payments
+       WHERE market_id = ${marketId}::uuid AND status = 'COLLECTED' AND collected_by IS NOT NULL
+      UNION
+      SELECT courier_id FROM courier_cash_handovers WHERE market_id = ${marketId}::uuid
+      UNION
+      SELECT courier_id FROM cash_discrepancies WHERE market_id = ${marketId}::uuid`;
+    return rows.map((r) => r.courierId);
+  }
+
+  /** Markets with any courier cash activity (the daily run walks them). */
+  async marketsWithCash(): Promise<string[]> {
+    const rows = await this.prisma.$queryRaw<{ marketId: string }[]>`
+      SELECT DISTINCT market_id AS "marketId" FROM payments WHERE status = 'COLLECTED'
+      UNION SELECT DISTINCT market_id FROM courier_cash_handovers`;
+    return rows.map((r) => r.marketId);
+  }
+
+  booksFor(courierId: string, marketId: string, currency: string, db?: TransactionClient) {
+    return this.postings.courierCashInBooks(courierId, marketId, currency, db);
+  }
+
+  private async lockAndGet(tx: TransactionClient, id: string) {
+    const peek = await tx.cashDiscrepancy.findUnique({
+      where: { id },
+      select: { courierId: true },
+    });
+    if (!peek) throw notFound();
+    await lockCourierCash(tx, peek.courierId);
+    return (await tx.cashDiscrepancy.findUnique({ where: { id } }))!;
+  }
+
+  private async post(
+    tx: TransactionClient,
+    p: {
+      kind: string;
+      sourceId: string;
+      marketId: string;
+      currency: string;
+      lines: CashLine[];
+      description: string;
+    },
+  ): Promise<void> {
+    const lines: PostingLine[] = [];
+    for (const l of p.lines) {
+      const spec = CASH_ACCOUNTS[l.code];
+      const account = await this.ledger.ensureAccount(tx, {
+        code: l.code,
+        ownerType: spec.owner,
+        ownerId: spec.owner === 'PLATFORM' ? null : l.ownerId,
+        currency: p.currency,
+        marketId: p.marketId,
+        normalSide: spec.normalSide,
+      });
+      lines.push({
+        accountId: account.id,
+        direction: l.side,
+        amountMinor: l.amountMinor,
+        currency: p.currency,
+      });
+    }
+    await this.ledger.post(tx, {
+      kind: p.kind,
+      sourceType: 'cash_discrepancy',
+      sourceId: p.sourceId,
+      marketId: p.marketId,
+      lines,
+      description: p.description,
+    });
+  }
+}
+
+function view(r: {
+  id: string;
+  kind: DiscrepancyKind;
+  status: DiscrepancyStatus;
+  courierId: string;
+  marketId: string;
+  currency: string;
+  paymentId: string | null;
+  expectedMinor: bigint;
+  collectedMinor: bigint;
+  differenceMinor: bigint;
+  note: string | null;
+  recordedBy: string | null;
+  createdAt: Date;
+  proposedResolution: Resolution | null;
+  proposalReason: string | null;
+  proposedBy: string | null;
+  proposedAt: Date | null;
+  resolution: Resolution | null;
+  resolvedBy: string | null;
+  resolvedAt: Date | null;
+}): DiscrepancyView {
+  return {
+    ...r,
+    expectedMinor: r.expectedMinor.toString(),
+    collectedMinor: r.collectedMinor.toString(),
+    differenceMinor: r.differenceMinor.toString(),
+  };
+}

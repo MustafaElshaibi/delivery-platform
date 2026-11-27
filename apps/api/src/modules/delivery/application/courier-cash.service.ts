@@ -5,7 +5,17 @@ import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { PolicyResolver } from '../../configuration/configuration.public.js';
 import { MarketQueries } from '../../geo/geo.public.js';
 import type { Principal, RequestContext } from '../../identity/identity.public.js';
-import { PaymentsService } from '../../payments/payments.public.js';
+import {
+  CashReviewService,
+  type DiscrepancyView,
+  PaymentsService,
+  type Resolution,
+} from '../../payments/payments.public.js';
+import { AccountQueries } from '../../identity/identity.public.js';
+import {
+  CashReconciliationService,
+  type ReconciliationReport,
+} from './cash-reconciliation.service.js';
 import { ACTIVE_STATUSES } from '../domain/delivery-state.js';
 import { DeliveryService } from './delivery.service.js';
 
@@ -17,11 +27,15 @@ export interface CourierCashView {
   collectedMinor: string;
   /** Handed in to the platform, ever. */
   handedInMinor: string;
-  /** Cash in hand: collected − handed in. */
+  /** Cash in hand: collected − handed in − declared short. */
   heldMinor: string;
+  /** Declared short at a close and not resolved yet (still counts toward the limit). */
+  openShortageMinor: string;
+  /** courier_cash_in_hand in the books (lower for cash collected before the books existed). */
+  booksMinor: string;
   /** Expected cash of deliveries in progress. */
   activeExpectedMinor: string;
-  /** held + active expected: what the limit is compared with (plus the next delivery). */
+  /** held + open shortages + active expected: compared with the limit (plus the next delivery). */
   exposureMinor: string;
   /** Effective limit, or null: no limit configured, so no cash deliveries (D-012). */
   limitMinor: string | null;
@@ -53,6 +67,9 @@ export class CourierCashService {
     private readonly markets: MarketQueries,
     private readonly policies: PolicyResolver,
     private readonly audit: AuditLogService,
+    private readonly review: CashReviewService,
+    private readonly reconciler: CashReconciliationService,
+    private readonly accounts: AccountQueries,
   ) {}
 
   async view(courierId: string): Promise<CourierCashView> {
@@ -60,6 +77,7 @@ export class CourierCashService {
     if (!marketId) throw notFound();
     const market = await this.markets.get(marketId);
     const cash = await this.payments.cashSummary(this.prisma, courierId, marketId);
+    const books = await this.review.booksFor(courierId, marketId, market?.currencyCode ?? '');
     const active = await this.prisma.delivery.aggregate({
       where: { courierId, status: { in: [...ACTIVE_STATUSES] } },
       _sum: { expectedCashMinor: true },
@@ -78,8 +96,10 @@ export class CourierCashService {
       collectedMinor: cash.collectedMinor.toString(),
       handedInMinor: cash.handedInMinor.toString(),
       heldMinor: cash.heldMinor.toString(),
+      openShortageMinor: cash.openShortageMinor.toString(),
+      booksMinor: books.toString(),
       activeExpectedMinor: activeExpected.toString(),
-      exposureMinor: (cash.heldMinor + activeExpected).toString(),
+      exposureMinor: (cash.heldMinor + cash.openShortageMinor + activeExpected).toString(),
       limitMinor: limit.value ? limit.value.limit.amountMinor : null,
       limitSource:
         limit.source?.scope === 'COURIER' || limit.source?.scope === 'MARKET'
@@ -143,5 +163,153 @@ export class CourierCashService {
       );
     });
     return this.view(courierId);
+  }
+
+  /**
+   * Finance closes a courier's cash: the counted amount is handed in; anything missing is a
+   * remittance shortage with a reason, pending a four-eyes review (T-SETTLEMENT-003). Audited.
+   */
+  async close(
+    courierId: string,
+    input: { countedMinor: string; reason?: string },
+    actor: { principal: Principal; ctx: RequestContext },
+  ): Promise<CourierCashView> {
+    if (!/^(0|[1-9][0-9]{0,15})$/.test(input.countedMinor)) {
+      throw new DomainError('INVALID_INPUT', 'INVALID_AMOUNT', 'Enter the amount counted.', [
+        { field: 'countedMinor', issue: 'whole minor units' },
+      ]);
+    }
+    const marketId = await this.deliveries.courierMarket(courierId);
+    if (!marketId) throw notFound();
+    const market = await this.markets.get(marketId);
+    if (!market) throw notFound();
+    await this.prisma.$transaction(async (tx) => {
+      const closed = await this.review.closeRemittance(tx, {
+        courierId,
+        marketId,
+        currency: market.currencyCode,
+        countedMinor: BigInt(input.countedMinor),
+        reason: input.reason,
+        actorId: actor.principal.userId,
+      });
+      await this.audit.record(
+        {
+          actorType: 'USER',
+          actorId: actor.principal.userId,
+          action: 'courier.cash_closed',
+          resourceType: 'courier',
+          resourceId: courierId,
+          requestId: actor.ctx.requestId ?? null,
+          metadata: {
+            marketId,
+            currency: market.currencyCode,
+            countedMinor: input.countedMinor,
+            shortageMinor: closed.shortageMinor.toString(),
+            handoverId: closed.handoverId,
+            discrepancyId: closed.discrepancyId,
+            reason: input.reason?.trim() || null,
+          },
+        },
+        tx,
+      );
+    });
+    return this.view(courierId);
+  }
+
+  async discrepancies(filter: {
+    marketId: string;
+    status?: 'OPEN' | 'PROPOSED' | 'RESOLVED';
+    courierId?: string;
+  }): Promise<(DiscrepancyView & { courierName: string })[]> {
+    const rows = await this.review.list(filter);
+    const names = await this.names(rows.map((r) => r.courierId));
+    return rows.map((r) => ({ ...r, courierName: names.get(r.courierId) ?? '' }));
+  }
+
+  /** Propose, approve or reject a shortage resolution (four eyes by user id, D-017b). Audited. */
+  async decide(
+    id: string,
+    step: 'propose' | 'approve' | 'reject',
+    input: { resolution?: Resolution; reason?: string },
+    actor: { principal: Principal; ctx: RequestContext },
+  ): Promise<DiscrepancyView & { courierName: string }> {
+    const actorId = actor.principal.userId;
+    const result = await this.prisma.$transaction(async (tx) => {
+      const before = await this.review.get(id, tx);
+      const after =
+        step === 'propose'
+          ? await this.review.propose(tx, {
+              id,
+              resolution: input.resolution!,
+              reason: input.reason,
+              actorId,
+            })
+          : step === 'approve'
+            ? await this.review.approve(tx, { id, actorId })
+            : await this.review.reject(tx, { id, actorId });
+      await this.audit.record(
+        {
+          actorType: 'USER',
+          actorId,
+          action: `cash.discrepancy_${step === 'propose' ? 'proposed' : step === 'approve' ? 'approved' : 'rejected'}`,
+          resourceType: 'cash_discrepancy',
+          resourceId: id,
+          requestId: actor.ctx.requestId ?? null,
+          metadata: {
+            kind: before.kind,
+            courierId: before.courierId,
+            marketId: before.marketId,
+            differenceMinor: before.differenceMinor,
+            resolution: step === 'propose' ? (input.resolution ?? null) : before.proposedResolution,
+            reason: step === 'approve' ? before.proposalReason : (input.reason?.trim() ?? null),
+            proposedBy: step === 'propose' ? actorId : before.proposedBy,
+          },
+        },
+        tx,
+      );
+      return after;
+    });
+    const names = await this.names([result.courierId]);
+    return { ...result, courierName: names.get(result.courierId) ?? '' };
+  }
+
+  async reconciliation(marketId: string): Promise<
+    Omit<ReconciliationReport, 'rows'> & {
+      rows: (ReconciliationReport['rows'][number] & { courierName: string })[];
+    }
+  > {
+    const report = await this.reconciler.report(marketId);
+    const names = await this.names(report.rows.map((r) => r.courierId));
+    return {
+      ...report,
+      rows: report.rows.map((r) => ({ ...r, courierName: names.get(r.courierId) ?? '' })),
+    };
+  }
+
+  async days(marketId: string, businessDate: string) {
+    const rows = await this.review.days(marketId, businessDate);
+    const names = await this.names(rows.map((r) => r.courierId));
+    return rows.map((r) => ({
+      courierId: r.courierId,
+      courierName: names.get(r.courierId) ?? '',
+      currency: r.currency,
+      businessDate: r.businessDate.toISOString().slice(0, 10),
+      timezone: r.timezone,
+      heldMinor: r.heldMinor.toString(),
+      booksMinor: r.booksMinor.toString(),
+      openShortageMinor: r.openShortageMinor.toString(),
+      oldestHeldAt: r.oldestHeldAt,
+      dueAfterHours: r.dueAfterHours,
+      overdue: r.overdue,
+      createdAt: r.createdAt,
+    }));
+  }
+
+  private async names(ids: string[]): Promise<Map<string, string>> {
+    const unique = [...new Set(ids)];
+    const pairs = await Promise.all(
+      unique.map(async (id) => [id, (await this.accounts.contact(id))?.displayName ?? ''] as const),
+    );
+    return new Map(pairs);
   }
 }

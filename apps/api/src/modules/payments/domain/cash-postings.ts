@@ -22,6 +22,9 @@ export const CASH_ACCOUNTS = {
   expense_courier_cost: { owner: 'PLATFORM', normalSide: 'DEBIT' },
   cash_collection_suspense: { owner: 'PLATFORM', normalSide: 'DEBIT' },
   cash_overpayment_suspense: { owner: 'PLATFORM', normalSide: 'CREDIT' },
+  cash_remittance_suspense: { owner: 'PLATFORM', normalSide: 'DEBIT' },
+  courier_receivable: { owner: 'COURIER', normalSide: 'DEBIT' },
+  expense_cash_loss: { owner: 'PLATFORM', normalSide: 'DEBIT' },
 } as const satisfies Record<string, { owner: OwnerType; normalSide: Side }>;
 
 export type CashAccountCode = keyof typeof CASH_ACCOUNTS;
@@ -140,5 +143,40 @@ export function handoverLines(courierId: string, amountMinor: bigint): CashLine[
   return [
     ...line('platform_cash', null, 'DEBIT', amountMinor),
     ...line('courier_cash_in_hand', courierId, 'CREDIT', amountMinor),
+  ];
+}
+
+/**
+ * Remittance shortage declared when Finance closes a courier's cash (§4.5): the missing cash leaves
+ * the courier's hand into suspense until reviewed. Never courier debt here (D-012).
+ */
+export function remittanceShortageLines(courierId: string, shortageMinor: bigint): CashLine[] {
+  return [
+    ...line('cash_remittance_suspense', null, 'DEBIT', shortageMinor),
+    ...line('courier_cash_in_hand', courierId, 'CREDIT', shortageMinor),
+  ];
+}
+
+export type ShortageSource = 'COLLECTION' | 'REMITTANCE';
+export type ShortageResolution = 'COURIER_RESPONSIBLE' | 'WRITE_OFF';
+
+/**
+ * An approved resolution moves the shortage out of its suspense account (§4.5): to the courier
+ * (an approved finding) or to an approved write-off. Development rules (no accountant review).
+ */
+export function shortageResolutionLines(
+  source: ShortageSource,
+  resolution: ShortageResolution,
+  courierId: string,
+  shortageMinor: bigint,
+): CashLine[] {
+  if (shortageMinor <= 0n) throw postingRefused('only a shortage can be resolved this way');
+  const suspense =
+    source === 'COLLECTION' ? 'cash_collection_suspense' : 'cash_remittance_suspense';
+  return [
+    ...(resolution === 'COURIER_RESPONSIBLE'
+      ? line('courier_receivable', courierId, 'DEBIT', shortageMinor)
+      : line('expense_cash_loss', null, 'DEBIT', shortageMinor)),
+    ...line(suspense, null, 'CREDIT', shortageMinor),
   ];
 }
