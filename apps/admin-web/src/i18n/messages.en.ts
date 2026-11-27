@@ -106,6 +106,7 @@ export const en = {
     POLICY_NOT_FOUND: 'There is no such policy.',
     HANDOVER_EXCEEDS_HELD_CASH: 'This is more than the courier holds.',
     NO_CASH_HELD: 'This courier holds no cash in this market.',
+    CASH_CHANGED: "The courier's cash changed since you looked. It was reloaded: count again.",
     FOUR_EYES_REQUIRED: 'Someone other than the person who proposed it must approve or reject it.',
     DISCREPANCY_STATE_CONFLICT: 'This difference changed meanwhile. It was reloaded.',
     DISCREPANCY_NOT_RESOLVABLE:

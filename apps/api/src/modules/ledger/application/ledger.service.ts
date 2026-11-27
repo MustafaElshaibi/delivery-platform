@@ -6,6 +6,7 @@ import {
 } from '../../../platform/database/prisma.service.js';
 import {
   type AccountSpec,
+  type LedgerOwnerType,
   type LedgerSide,
   type PostingLine,
   reversalLines,
@@ -244,6 +245,45 @@ export class LedgerService {
         currency: e.currency,
       })),
     };
+  }
+
+  /** Whether a posting exists for this source (the ledger's own duplicate key). */
+  async hasPosting(
+    kind: string,
+    sourceType: string,
+    sourceId: string,
+    db: TransactionClient = this.prisma,
+  ): Promise<boolean> {
+    const n = await db.ledgerTransaction.count({ where: { kind, sourceType, sourceId } });
+    return n > 0;
+  }
+
+  /**
+   * Balance (signed by the account's normal side) of the account named by code, owner, market and
+   * currency; 0 when it was never used.
+   */
+  async balanceOf(
+    spec: {
+      code: string;
+      ownerType: LedgerOwnerType;
+      ownerId: string | null;
+      marketId: string;
+      currency: string;
+    },
+    db: TransactionClient = this.prisma,
+  ): Promise<bigint> {
+    const account = await db.ledgerAccount.findFirst({
+      where: {
+        code: spec.code,
+        ownerType: spec.ownerType,
+        ownerId: spec.ownerId,
+        marketId: spec.marketId,
+        currency: spec.currency,
+      },
+      select: { id: true },
+    });
+    if (!account) return 0n;
+    return (await this.balance(account.id, db)).balanceMinor;
   }
 
   async balance(accountId: string, db: TransactionClient = this.prisma): Promise<AccountBalance> {

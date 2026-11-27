@@ -142,18 +142,16 @@ export class CashPostingsService {
     currency: string,
     db: TransactionClient = this.prisma,
   ): Promise<bigint> {
-    const account = await db.ledgerAccount.findFirst({
-      where: {
+    return this.ledger.balanceOf(
+      {
         code: 'courier_cash_in_hand',
         ownerType: 'COURIER',
         ownerId: courierId,
         marketId,
         currency,
       },
-      select: { id: true },
-    });
-    if (!account) return 0n;
-    return (await this.ledger.balance(account.id, db)).balanceMinor;
+      db,
+    );
   }
 
   private async post(

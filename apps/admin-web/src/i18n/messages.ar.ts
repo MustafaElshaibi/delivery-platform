@@ -109,6 +109,7 @@ export const ar: Messages = {
     POLICY_SUBJECT_NOT_FOUND: 'هذا السوق أو المدينة أو الفرع أو المندوب غير موجود.',
     POLICY_NOT_FOUND: 'لا توجد سياسة كهذه.',
     NO_CASH_HELD: 'لا يحمل هذا المندوب نقدًا في هذا السوق.',
+    CASH_CHANGED: 'تغيّر نقد المندوب منذ أن اطّلعت عليه. أُعيد تحميله: عُدّ مرة أخرى.',
     FOUR_EYES_REQUIRED: 'يجب أن يوافق أو يرفض شخص غير الذي اقترح.',
     DISCREPANCY_STATE_CONFLICT: 'تغيّر هذا الفرق في الأثناء. أُعيد تحميله.',
     DISCREPANCY_NOT_RESOLVABLE: 'تُسوّى هنا حالات العجز فقط. الزيادات تنتظر مسار الاسترداد.',

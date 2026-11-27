@@ -126,6 +126,8 @@ export class CashReviewService {
       marketId: string;
       currency: string;
       countedMinor: bigint;
+      /** The cash in hand Finance saw when counting; refused if it changed since (409). */
+      expectedHeldMinor: bigint;
       reason: string | undefined;
       actorId: string;
     },
@@ -140,6 +142,15 @@ export class CashReviewService {
         'RULE_VIOLATION',
         'NO_CASH_HELD',
         'This courier holds no cash in this market.',
+      );
+    }
+    // Cash collected (or handed in) after Finance looked must never be declared short.
+    if (before.heldMinor !== input.expectedHeldMinor) {
+      throw new DomainError(
+        'CONFLICT',
+        'CASH_CHANGED',
+        "The courier's cash changed since you looked. Check the new amount and count again.",
+        [{ field: 'expectedHeldMinor', issue: `held now ${before.heldMinor}` }],
       );
     }
     if (input.countedMinor > before.heldMinor) {
@@ -255,13 +266,11 @@ export class CashReviewService {
     assertCanDecide(d, input.actorId);
     const amount = resolvableShortage(d);
     const source = d.kind === 'COURIER_REMITTANCE_SHORTAGE' ? 'REMITTANCE' : 'COLLECTION';
-    const inBooks = await tx.ledgerTransaction.count({
-      where:
-        source === 'REMITTANCE'
-          ? { kind: REVIEW_KINDS.shortage, sourceType: 'cash_discrepancy', sourceId: d.id }
-          : { kind: CASH_KINDS.delivered, sourceType: 'payment', sourceId: d.paymentId ?? '' },
-    });
-    if (inBooks !== 1) {
+    const inBooks =
+      source === 'REMITTANCE'
+        ? await this.ledger.hasPosting(REVIEW_KINDS.shortage, 'cash_discrepancy', d.id, tx)
+        : await this.ledger.hasPosting(CASH_KINDS.delivered, 'payment', d.paymentId ?? '', tx);
+    if (!inBooks) {
       throw new DomainError(
         'RULE_VIOLATION',
         'DISCREPANCY_NOT_IN_BOOKS',

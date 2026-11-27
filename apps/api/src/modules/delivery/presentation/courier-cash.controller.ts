@@ -70,6 +70,14 @@ export class CloseCashDto {
   @IsString()
   @Matches(/^(0|[1-9][0-9]{0,15})$/)
   countedMinor!: string;
+  @ApiProperty({
+    example: '320000',
+    description:
+      'The cash in hand shown when counting (heldMinor); 409 CASH_CHANGED if it changed since, so cash collected later is never declared short',
+  })
+  @IsString()
+  @Matches(/^(0|[1-9][0-9]{0,15})$/)
+  expectedHeldMinor!: string;
   @ApiPropertyOptional({ description: 'Required (3–500 characters) when something is short' })
   @IsOptional()
   @IsString()

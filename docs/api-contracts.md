@@ -240,7 +240,7 @@ Dispatch: without an applicable rule a delivery is not offered and is escalated 
 | Method | Path | Permission | Notes |
 |---|---|---|---|
 | GET | `/admin/couriers/:id/cash` | `courier_cash.read` | Now also `openShortageMinor` and `booksMinor`; held = collected − handed in − declared short; exposure adds unsettled shortages |
-| POST | `/admin/couriers/:id/cash/close` | `courier_cash.record` | `{countedMinor, reason?}`: counted = handover; the rest of what is held = remittance shortage (reason 3–500 chars required, 400 `REASON_REQUIRED`). 422 `HANDOVER_EXCEEDS_HELD_CASH`, `NO_CASH_HELD`. Audited |
+| POST | `/admin/couriers/:id/cash/close` | `courier_cash.record` | `{countedMinor, expectedHeldMinor, reason?}`: 409 `CASH_CHANGED` when the cash in hand is no longer `expectedHeldMinor`; counted = handover; the rest of what is held = remittance shortage (reason 3–500 chars required, 400 `REASON_REQUIRED`). 422 `HANDOVER_EXCEEDS_HELD_CASH`, `NO_CASH_HELD`. Audited |
 | GET | `/admin/cash-discrepancies?marketId&status&courierId` | `courier_cash.read` | Newest first, at most 200, with `courierName` |
 | POST | `/admin/cash-discrepancies/:id/propose` | `courier_cash.record` | `{resolution: COURIER_RESPONSIBLE\|WRITE_OFF, reason}`; shortages only (422 `DISCREPANCY_NOT_RESOLVABLE`); 409 `DISCREPANCY_STATE_CONFLICT` |
 | POST | `/admin/cash-discrepancies/:id/approve` | `courier_cash.record` | Not the proposer (403 `FOUR_EYES_REQUIRED`); posts the resolution; 422 `DISCREPANCY_NOT_IN_BOOKS` for differences recorded before the books |

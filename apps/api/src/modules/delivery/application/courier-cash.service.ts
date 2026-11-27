@@ -171,7 +171,7 @@ export class CourierCashService {
    */
   async close(
     courierId: string,
-    input: { countedMinor: string; reason?: string },
+    input: { countedMinor: string; expectedHeldMinor: string; reason?: string },
     actor: { principal: Principal; ctx: RequestContext },
   ): Promise<CourierCashView> {
     if (!/^(0|[1-9][0-9]{0,15})$/.test(input.countedMinor)) {
@@ -189,6 +189,7 @@ export class CourierCashService {
         marketId,
         currency: market.currencyCode,
         countedMinor: BigInt(input.countedMinor),
+        expectedHeldMinor: BigInt(input.expectedHeldMinor),
         reason: input.reason,
         actorId: actor.principal.userId,
       });

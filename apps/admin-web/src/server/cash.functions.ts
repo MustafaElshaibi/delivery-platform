@@ -52,6 +52,7 @@ export const closeCourierCash = createServerFn({ method: 'POST' })
     z.object({
       courierId: z.uuid(),
       countedMinor: z.string().regex(/^(0|[1-9][0-9]{0,15})$/),
+      expectedHeldMinor: z.string().regex(/^(0|[1-9][0-9]{0,15})$/),
       reason: z.string().trim().max(500).optional(),
     }),
   )
@@ -59,7 +60,11 @@ export const closeCourierCash = createServerFn({ method: 'POST' })
     call((api) =>
       api.POST('/api/v1/admin/couriers/{courierId}/cash/close', {
         params: { path: { courierId: data.courierId } },
-        body: { countedMinor: data.countedMinor, ...(data.reason ? { reason: data.reason } : {}) },
+        body: {
+          countedMinor: data.countedMinor,
+          expectedHeldMinor: data.expectedHeldMinor,
+          ...(data.reason ? { reason: data.reason } : {}),
+        },
       }),
     ),
   );

@@ -275,7 +275,14 @@ function CloseCash({
   const [problem, setProblem] = useState<string | null>(null);
   const close = useMutation({
     mutationFn: (countedMinor: string) =>
-      closeFn({ data: { courierId, countedMinor, ...(reason.trim() ? { reason } : {}) } }),
+      closeFn({
+        data: {
+          courierId,
+          countedMinor,
+          expectedHeldMinor: heldMinor,
+          ...(reason.trim() ? { reason } : {}),
+        },
+      }),
     onSuccess: async (result) => {
       if (result.ok) {
         setCounted('');

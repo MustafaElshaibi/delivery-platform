@@ -73,8 +73,18 @@ describe('Courier cash reconciliation (real API + PostgreSQL)', () => {
     return { ...priced, ...placed, courier, due, collected, marketId: priced.geo.marketId };
   }
 
-  const close = (auth: Auth, courierId: string, body: object) =>
-    http().post(`/api/v1/admin/couriers/${courierId}/cash/close`).set(auth).send(body);
+  /** Close with the held amount Finance sees now (unless the test says otherwise). */
+  const close = async (auth: Auth, courierId: string, body: Record<string, unknown>) => {
+    const seen =
+      body.expectedHeldMinor ??
+      (await http().get(`/api/v1/admin/couriers/${courierId}/cash`).set(financeA)).body.data
+        ?.heldMinor ??
+      '0';
+    return http()
+      .post(`/api/v1/admin/couriers/${courierId}/cash/close`)
+      .set(auth)
+      .send({ ...body, expectedHeldMinor: seen });
+  };
   const decide = (auth: Auth, id: string, step: string, body: object = {}) =>
     http().post(`/api/v1/admin/cash-discrepancies/${id}/${step}`).set(auth).send(body);
 
@@ -135,7 +145,8 @@ describe('Courier cash reconciliation (real API + PostgreSQL)', () => {
     const closed = await close(financeA, id, {
       countedMinor: counted.toString(),
       reason: 'Courier says 200.00 YER fell out of the bag',
-    }).expect(200);
+    });
+    expect(closed.status).toBe(200);
     expect(closed.body.data).toMatchObject({
       heldMinor: '0',
       openShortageMinor: '20000',
@@ -185,10 +196,14 @@ describe('Courier cash reconciliation (real API + PostgreSQL)', () => {
 
   it('four eyes: the proposer cannot approve; another person does, once; the books settle it', async () => {
     const t = await delivered();
-    await close(financeA, t.courier.userId, {
-      countedMinor: (t.due - 10000n).toString(),
-      reason: 'Short at the close',
-    }).expect(200);
+    expect(
+      (
+        await close(financeA, t.courier.userId, {
+          countedMinor: (t.due - 10000n).toString(),
+          reason: 'Short at the close',
+        })
+      ).status,
+    ).toBe(200);
     const d = await prisma.cashDiscrepancy.findFirstOrThrow({
       where: { courierId: t.courier.userId, kind: 'COURIER_REMITTANCE_SHORTAGE' },
     });
@@ -280,6 +295,74 @@ describe('Courier cash reconciliation (real API + PostgreSQL)', () => {
       reason: 'Write it off instead',
     });
     expect([refused.status, refused.body.error.code]).toEqual([422, 'DISCREPANCY_NOT_RESOLVABLE']);
+  });
+
+  it('a close is refused when the cash changed since Finance looked (nothing is declared short)', async () => {
+    const t1 = await delivered();
+    const seen = (
+      await http().get(`/api/v1/admin/couriers/${t1.courier.userId}/cash`).set(financeA)
+    ).body.data.heldMinor as string;
+    // The courier hands in part of it meanwhile (another desk).
+    await http()
+      .post(`/api/v1/admin/couriers/${t1.courier.userId}/cash/handovers`)
+      .set(financeB)
+      .send({ amountMinor: '10000' })
+      .expect(200);
+    const stale = await close(financeA, t1.courier.userId, {
+      countedMinor: '0',
+      expectedHeldMinor: seen,
+      reason: 'Counted earlier',
+    });
+    expect([stale.status, stale.body.error.code]).toEqual([409, 'CASH_CHANGED']);
+    expect(
+      await prisma.cashDiscrepancy.count({
+        where: { courierId: t1.courier.userId, kind: 'COURIER_REMITTANCE_SHORTAGE' },
+      }),
+    ).toBe(0);
+  });
+
+  it('the database enforces the review and the shape of a remittance shortage', async () => {
+    const t1 = await delivered((due) => due - 1000n);
+    const d = await prisma.cashDiscrepancy.findFirstOrThrow({
+      where: { courierId: t1.courier.userId, kind: 'CUSTOMER_COLLECTION_SHORTAGE' },
+    });
+    const finance = await prisma.user.findFirstOrThrow({
+      where: { roles: { some: { role: 'FINANCE' } } },
+    });
+    const base = {
+      courierId: t1.courier.userId,
+      marketId: t1.marketId,
+      currency: 'YER',
+      kind: 'COURIER_REMITTANCE_SHORTAGE' as const,
+      expectedMinor: 1000n,
+      collectedMinor: 0n,
+      differenceMinor: -1000n,
+    };
+    // A remittance shortage needs a reason and who recorded it, and has no payment.
+    await expect(prisma.cashDiscrepancy.create({ data: base })).rejects.toThrow(
+      /cash_discrepancies_remittance_check/,
+    );
+    await expect(
+      prisma.cashDiscrepancy.create({
+        data: { ...base, note: 'Lost', recordedBy: finance.id, paymentId: d.paymentId },
+      }),
+    ).rejects.toThrow(/cash_discrepancies_source_check/);
+    // What was recorded cannot change.
+    await expect(
+      prisma.$executeRaw`UPDATE cash_discrepancies SET difference_minor = -1 WHERE id = ${d.id}::uuid`,
+    ).rejects.toThrow(/cannot change/);
+    // The approver is never the proposer.
+    await decide(financeA, d.id, 'propose', {
+      resolution: 'WRITE_OFF',
+      reason: 'Too small',
+    }).expect(200);
+    await expect(
+      prisma.$executeRaw`UPDATE cash_discrepancies SET status = 'RESOLVED', resolution = proposed_resolution, resolved_by = proposed_by, resolved_at = now() WHERE id = ${d.id}::uuid`,
+    ).rejects.toThrow(/cash_discrepancies_review_check/);
+    // A proposal without a reason is not a proposal.
+    await expect(
+      prisma.$executeRaw`UPDATE cash_discrepancies SET proposal_reason = NULL WHERE id = ${d.id}::uuid`,
+    ).rejects.toThrow(/cash_discrepancies_review_check/);
   });
 
   it('a shortage whose payment was never in the books is refused at approval', async () => {

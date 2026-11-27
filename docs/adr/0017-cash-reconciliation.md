@@ -18,6 +18,7 @@ Finance could record cash a courier handed in, and since T-PAY-CASH-003 every de
 
 1. **Closing a courier's cash** (`POST /admin/couriers/:id/cash/close`, `courier_cash.record`) is separate from a partial handover. Several partial handovers a day are normal and are not shortages.
    - Finance enters what it counted. That amount is a handover.
+   - Finance also sends the cash in hand it saw. If that changed (a delivery or handover happened since), the close is refused with `409 CASH_CHANGED`, so cash collected after the count is never declared short.
    - Whatever is still held is a **remittance shortage**, and a reason is required.
    - In the books it moves from the courier's cash-in-hand to `cash_remittance_suspense` (Dr suspense, Cr `courier_cash_in_hand`).
 2. **One table for all cash differences.** `cash_discrepancies` gains the courier, the market and the currency (backfilled from the payment for older rows), plus the kind `COURIER_REMITTANCE_SHORTAGE`, which has no payment. A CHECK enforces exactly one source.
@@ -63,6 +64,7 @@ Finance could record cash a courier handed in, and since T-PAY-CASH-003 every de
 - **Development rules:** all new postings (shortage, resolutions) are development rules and are not for real money until the accountant's review (D-013).
 - **Older couriers:** for couriers who collected cash before the books existed, the books stay lower than cash in hand. The screens call this a "difference", not a shortage.
 - **Not done:**
+  - **cash recovered after a remittance shortage:** §4.5 also allows the money to come back later (Dr `platform_cash` / Cr `cash_remittance_suspense`, under four eyes). Until it is built, Finance should not close while the courier promises to bring the rest;
   - resolution of overpayments and disputes, with the refund flow;
   - notifications to Finance about overdue cash;
   - a screen for the daily records, which are available through `GET /admin/cash-reconciliation/days`.
