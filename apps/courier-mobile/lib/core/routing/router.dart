@@ -1,0 +1,44 @@
+import 'package:dp_mobile_core/dp_mobile_core.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../features/authentication/presentation/reset_password_screen.dart';
+import '../../features/authentication/presentation/sign_in_screen.dart';
+import '../../features/work/duty_controller.dart';
+import '../../features/work/work_screen.dart';
+import '../../shared/widgets/splash_screen.dart';
+import '../providers.dart';
+import 'gate.dart';
+
+/// One router for the app's lifetime, refreshed when the session or the courier profile
+/// changes, so the navigation stack survives updates.
+final routerProvider = Provider<GoRouter>((ref) {
+  final refresh = ValueNotifier<int>(0);
+  ref.listen(sessionStateProvider, (_, _) => refresh.value++);
+  ref.listen(dutyProvider.select((d) => d.hasValue), (_, _) => refresh.value++);
+
+  final router = GoRouter(
+    initialLocation: Routes.splash,
+    refreshListenable: refresh,
+    redirect: (context, state) => gate(
+      session: ref.read(sessionStateProvider).value ?? const SessionRestoring(),
+      dutyLoaded: ref.read(dutyProvider).hasValue,
+      location: state.matchedLocation,
+    ),
+    routes: [
+      GoRoute(path: Routes.splash, builder: (_, _) => const SplashScreen()),
+      GoRoute(path: Routes.signIn, builder: (_, _) => const SignInScreen()),
+      GoRoute(
+        path: Routes.resetPassword,
+        builder: (_, _) => const ResetPasswordScreen(),
+      ),
+      GoRoute(path: Routes.work, builder: (_, _) => const WorkScreen()),
+    ],
+  );
+  ref.onDispose(() {
+    router.dispose();
+    refresh.dispose();
+  });
+  return router;
+});
