@@ -7,18 +7,5 @@ export function hasPermission(profile: { permissions: string[] }, permission: st
   return profile.permissions.includes(permission);
 }
 
-export const PLATFORM_ROLE_OPTIONS = [
-  { value: 'SUPPORT', label: 'Support — read accounts, handle tickets' },
-  { value: 'FINANCE', label: 'Finance — payments, refunds, settlements' },
-  { value: 'OPS_ADMIN', label: 'Operations — merchants, couriers, dispatch' },
-  { value: 'SUPER_ADMIN', label: 'Super administrator — everything, incl. staff' },
-] as const;
-
-export const ROLE_LABELS: Record<string, string> = {
-  CUSTOMER: 'Customer',
-  COURIER: 'Courier',
-  SUPPORT: 'Support',
-  FINANCE: 'Finance',
-  OPS_ADMIN: 'Operations',
-  SUPER_ADMIN: 'Super administrator',
-};
+/** Platform roles staff can be created with, least powerful first (labels: `t.roleHelp`). */
+export const PLATFORM_ROLES = ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'] as const;

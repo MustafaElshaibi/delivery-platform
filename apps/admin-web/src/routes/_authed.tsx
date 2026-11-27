@@ -1,6 +1,7 @@
 import { createFileRoute, Link, Outlet, redirect, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { Button } from '../components/ui';
+import { LanguageSwitch, useT } from '../i18n/i18n';
 import { nextStepFor } from '../lib/auth-flow';
 import { hasPermission } from '../lib/permissions';
 import { getAuthState, logout } from '../server/auth.functions';
@@ -20,58 +21,61 @@ export const Route = createFileRoute('/_authed')({
 });
 
 function AuthedLayout() {
+  const t = useT();
   const { profile } = Route.useRouteContext();
   const navigate = useNavigate();
   const logoutFn = useServerFn(logout);
+  const active = { className: 'font-semibold' };
   return (
     <div className="min-h-screen">
       <header className="border-b border-slate-200 bg-white">
         <nav className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 text-sm">
-          <span className="font-semibold">Delivery Platform · Admin</span>
-          <Link to="/" activeProps={{ className: 'font-semibold' }} activeOptions={{ exact: true }}>
-            Overview
+          <span className="font-semibold">{t.common.appName}</span>
+          <Link to="/" activeProps={active} activeOptions={{ exact: true }}>
+            {t.nav.overview}
           </Link>
-          <Link to="/users" activeProps={{ className: 'font-semibold' }}>
-            Users
+          <Link to="/users" activeProps={active}>
+            {t.nav.users}
           </Link>
           {hasPermission(profile, 'merchants.manage') && (
-            <Link to="/merchants" activeProps={{ className: 'font-semibold' }}>
-              Merchants
+            <Link to="/merchants" activeProps={active}>
+              {t.nav.merchants}
             </Link>
           )}
           {hasPermission(profile, 'couriers.manage') && (
-            <Link to="/couriers" activeProps={{ className: 'font-semibold' }}>
-              Couriers
+            <Link to="/couriers" activeProps={active}>
+              {t.nav.couriers}
             </Link>
           )}
           {hasPermission(profile, 'deliveries.manage') && (
-            <Link to="/deliveries" activeProps={{ className: 'font-semibold' }}>
-              Deliveries
+            <Link to="/deliveries" activeProps={active}>
+              {t.nav.deliveries}
             </Link>
           )}
           {hasPermission(profile, 'courier_cash.read') && (
-            <Link to="/courier-cash" activeProps={{ className: 'font-semibold' }}>
-              Courier cash
+            <Link to="/courier-cash" activeProps={active}>
+              {t.nav.courierCash}
             </Link>
           )}
           {hasPermission(profile, 'policies.read') && (
-            <Link to="/policies" activeProps={{ className: 'font-semibold' }}>
-              Policies
+            <Link to="/policies" activeProps={active}>
+              {t.nav.policies}
             </Link>
           )}
           {hasPermission(profile, 'geo.manage') && (
-            <Link to="/geo" activeProps={{ className: 'font-semibold' }}>
-              Geography
+            <Link to="/geo" activeProps={active}>
+              {t.nav.geography}
             </Link>
           )}
           {hasPermission(profile, 'roles.platform.manage') && (
-            <Link to="/staff" activeProps={{ className: 'font-semibold' }}>
-              Staff
+            <Link to="/staff" activeProps={active}>
+              {t.nav.staff}
             </Link>
           )}
-          <span className="ml-auto text-slate-500" data-testid="signed-in-as">
-            {profile.displayName} ({profile.email})
+          <span className="ms-auto text-slate-500" data-testid="signed-in-as">
+            {profile.displayName} (<bdi>{profile.email}</bdi>)
           </span>
+          <LanguageSwitch />
           <Button
             variant="ghost"
             onClick={async () => {
@@ -79,7 +83,7 @@ function AuthedLayout() {
               await navigate({ to: '/login' });
             }}
           >
-            Sign out
+            {t.common.signOut}
           </Button>
         </nav>
       </header>

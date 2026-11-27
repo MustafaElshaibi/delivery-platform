@@ -5,7 +5,8 @@ import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { z } from 'zod';
 import { useHydrated } from '../lib/use-hydrated';
-import { Alert, Button, Card, describeError, errorMessages, TextField } from '../components/ui';
+import { Alert, Button, Card, errorMessages, TextField } from '../components/ui';
+import { useDescribeError, useT } from '../i18n/i18n';
 import { activateMfa, beginMfaEnrollment, getAuthState } from '../server/auth.functions';
 
 export const Route = createFileRoute('/mfa/setup')({
@@ -18,6 +19,8 @@ export const Route = createFileRoute('/mfa/setup')({
 });
 
 function MfaSetupPage() {
+  const t = useT();
+  const describe = useDescribeError();
   const begin = useMutation({ mutationFn: useServerFn(beginMfaEnrollment) });
   const activateFn = useServerFn(activateMfa);
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
@@ -27,12 +30,12 @@ function MfaSetupPage() {
   const form = useForm({
     defaultValues: { code: '' },
     validators: {
-      onSubmit: z.object({ code: z.string().regex(/^\d{6}$/, 'Enter the 6-digit code') }),
+      onSubmit: z.object({ code: z.string().regex(/^\d{6}$/, t.common.enterSixDigitCode) }),
     },
     onSubmit: async ({ value }) => {
       setError(null);
       const result = await activateFn({ data: value });
-      if (!result.ok) return setError(describeError(result.error.code, result.error.message));
+      if (!result.ok) return setError(describe(result.error));
       setRecoveryCodes(result.recoveryCodes);
     },
   });
@@ -40,13 +43,11 @@ function MfaSetupPage() {
   if (recoveryCodes) {
     return (
       <main className="mx-auto mt-16 max-w-lg px-4">
-        <Card title="Save your recovery codes">
-          <p className="mb-4 text-sm text-slate-600">
-            Each code works once if you lose your authenticator. They are shown only now — store
-            them somewhere safe.
-          </p>
+        <Card title={t.mfa.saveCodesTitle}>
+          <p className="mb-4 text-sm text-slate-600">{t.mfa.saveCodesBody}</p>
           <ul
             data-testid="recovery-codes"
+            dir="ltr"
             className="mb-6 grid grid-cols-2 gap-2 font-mono text-sm"
           >
             {recoveryCodes.map((code) => (
@@ -56,7 +57,7 @@ function MfaSetupPage() {
             ))}
           </ul>
           <Link to="/" className="text-sm font-medium underline">
-            I have saved them — continue
+            {t.mfa.savedContinue}
           </Link>
         </Card>
       </main>
@@ -66,23 +67,19 @@ function MfaSetupPage() {
   const enrollment = begin.data?.ok ? begin.data : null;
   return (
     <main className="mx-auto mt-16 max-w-lg px-4">
-      <Card title="Set up two-factor authentication">
-        <p className="mb-4 text-sm text-slate-600">
-          Platform staff must use an authenticator app (e.g. Google Authenticator, Aegis).
-        </p>
-        {begin.data && !begin.data.ok && (
-          <Alert>{describeError(begin.data.error.code, begin.data.error.message)}</Alert>
-        )}
+      <Card title={t.mfa.setupTitle}>
+        <p className="mb-4 text-sm text-slate-600">{t.mfa.setupBody}</p>
+        {begin.data && !begin.data.ok && <Alert>{describe(begin.data.error)}</Alert>}
         {!enrollment ? (
           <Button onClick={() => begin.mutate(undefined)} disabled={begin.isPending}>
-            {begin.isPending ? 'Preparing…' : 'Start setup'}
+            {begin.isPending ? t.mfa.preparing : t.mfa.startSetup}
           </Button>
         ) : (
           <div className="space-y-4">
-            <img src={enrollment.qrDataUrl} alt="Authenticator QR code" className="mx-auto" />
+            <img src={enrollment.qrDataUrl} alt={t.mfa.qrAlt} className="mx-auto" />
             <p className="text-center text-xs text-slate-500">
-              Or enter this key manually:{' '}
-              <code data-testid="mfa-secret" className="font-mono">
+              {t.mfa.manualKey}{' '}
+              <code data-testid="mfa-secret" dir="ltr" className="font-mono">
                 {enrollment.secret}
               </code>
             </p>
@@ -99,8 +96,9 @@ function MfaSetupPage() {
               <form.Field name="code">
                 {(field) => (
                   <TextField
-                    label="6-digit code from the app"
+                    label={t.mfa.codeFromApp}
                     inputMode="numeric"
+                    dir="ltr"
                     autoComplete="one-time-code"
                     name={field.name}
                     value={field.state.value}
@@ -112,7 +110,7 @@ function MfaSetupPage() {
               <form.Subscribe selector={(s) => s.isSubmitting}>
                 {(submitting) => (
                   <Button type="submit" disabled={!hydrated || submitting}>
-                    Activate
+                    {t.mfa.activate}
                   </Button>
                 )}
               </form.Subscribe>

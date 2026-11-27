@@ -21,19 +21,16 @@ describe('extractBoundary', () => {
   });
 
   it('explains what is wrong', () => {
-    expect(extractBoundary('{ not json')).toEqual({
-      ok: false,
-      message: 'This is not valid JSON.',
-    });
-    expect(extractBoundary('[1,2]')).toMatchObject({ ok: false });
+    expect(extractBoundary('{ not json')).toEqual({ ok: false, problem: { code: 'NOT_JSON' } });
+    expect(extractBoundary('[1,2]')).toEqual({ ok: false, problem: { code: 'NOT_OBJECT' } });
     expect(extractBoundary(JSON.stringify({ type: 'Point', coordinates: [44, 15] }))).toEqual({
       ok: false,
-      message: 'The boundary must be a Polygon or MultiPolygon.',
+      problem: { code: 'NOT_POLYGON' },
     });
     const two = { type: 'FeatureCollection', features: [{}, {}] };
     expect(extractBoundary(JSON.stringify(two))).toEqual({
       ok: false,
-      message: 'The FeatureCollection has 2 features; paste exactly one area.',
+      problem: { code: 'FEATURE_COUNT', count: 2 },
     });
   });
 });

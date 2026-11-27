@@ -10,8 +10,15 @@ export interface BoundaryGeometry {
   coordinates: unknown[];
 }
 
+/** What is wrong with a pasted boundary; the screen words it in the reader's language. */
+export type BoundaryProblem =
+  | { code: 'NOT_JSON' }
+  | { code: 'NOT_OBJECT' }
+  | { code: 'FEATURE_COUNT'; count: number }
+  | { code: 'NOT_POLYGON' };
+
 export type ExtractResult =
-  { ok: true; geometry: BoundaryGeometry } | { ok: false; message: string };
+  { ok: true; geometry: BoundaryGeometry } | { ok: false; problem: BoundaryProblem };
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -33,27 +40,22 @@ export function extractBoundary(text: string): ExtractResult {
   try {
     parsed = JSON.parse(text);
   } catch {
-    return { ok: false, message: 'This is not valid JSON.' };
+    return { ok: false, problem: { code: 'NOT_JSON' } };
   }
-  if (!isRecord(parsed)) return { ok: false, message: 'Paste a GeoJSON object.' };
+  if (!isRecord(parsed)) return { ok: false, problem: { code: 'NOT_OBJECT' } };
 
   let candidate: unknown = parsed;
   if (parsed.type === 'FeatureCollection') {
     const features = Array.isArray(parsed.features) ? parsed.features : [];
     if (features.length !== 1) {
-      return {
-        ok: false,
-        message: `The FeatureCollection has ${features.length} features; paste exactly one area.`,
-      };
+      return { ok: false, problem: { code: 'FEATURE_COUNT', count: features.length } };
     }
     candidate = features[0];
   }
   if (isRecord(candidate) && candidate.type === 'Feature') candidate = candidate.geometry;
 
   const geometry = asGeometry(candidate);
-  return geometry
-    ? { ok: true, geometry }
-    : { ok: false, message: 'The boundary must be a Polygon or MultiPolygon.' };
+  return geometry ? { ok: true, geometry } : { ok: false, problem: { code: 'NOT_POLYGON' } };
 }
 
 /** Rings as [lng, lat] pairs, skipping anything malformed (the preview is best effort). */

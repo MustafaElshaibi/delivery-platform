@@ -3,7 +3,9 @@ import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-ro
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { z } from 'zod';
-import { Alert, Button, Card, describeFailure, TextField } from '../../components/ui';
+import { Alert, Button, Card, TextField } from '../../components/ui';
+import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
+import { intlLocale } from '../../i18n/locale';
 import { formatMinor, toMinor } from '../../lib/money';
 import { hasPermission } from '../../lib/permissions';
 import { useHydrated } from '../../lib/use-hydrated';
@@ -23,14 +25,15 @@ export const Route = createFileRoute('/_authed/courier-cash')({
 });
 
 function CourierCashPage() {
+  const t = useT();
   const { id } = Route.useSearch();
   const { profile } = Route.useRouteContext();
   const navigate = useNavigate({ from: Route.fullPath });
   const [courierId, setCourierId] = useState(id ?? '');
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Courier cash</h1>
-      <Card title="Find a courier">
+      <h1 className="text-2xl font-semibold">{t.cash.title}</h1>
+      <Card title={t.cash.find}>
         <form
           className="flex items-end gap-3"
           noValidate
@@ -43,12 +46,13 @@ function CourierCashPage() {
         >
           <div className="w-96">
             <TextField
-              label="Courier ID"
+              label={t.cash.courierId}
+              dir="ltr"
               value={courierId}
               onChange={(e) => setCourierId(e.target.value)}
             />
           </div>
-          <Button type="submit">Look up</Button>
+          <Button type="submit">{t.cash.lookUp}</Button>
         </form>
       </Card>
       {id && (
@@ -59,6 +63,9 @@ function CourierCashPage() {
 }
 
 function CourierCashCard({ courierId, canRecord }: { courierId: string; canRecord: boolean }) {
+  const t = useT();
+  const locale = useLocale();
+  const describe = useDescribeError();
   const hydrated = useHydrated();
   const queryClient = useQueryClient();
   const cashFn = useServerFn(courierCash);
@@ -92,34 +99,40 @@ function CourierCashCard({ courierId, canRecord }: { courierId: string; canRecor
     },
   });
 
-  if (cash.isPending) return <p className="text-sm text-slate-500">Loading…</p>;
-  if (cash.data && !cash.data.ok) return <Alert>{describeFailure(cash.data.error)}</Alert>;
+  if (cash.isPending) return <p className="text-sm text-slate-500">{t.common.loading}</p>;
+  if (cash.data && !cash.data.ok) return <Alert>{describe(cash.data.error)}</Alert>;
   if (!cash.data?.ok) return null;
   const c = cash.data.value;
-  const money = (minor: string) => `${formatMinor(minor, exponent)} ${c.currency}`;
+  const money = (minor: string) => (
+    <bdi dir="ltr">
+      {formatMinor(minor, exponent)} {c.currency}
+    </bdi>
+  );
+  const dateTime = new Intl.DateTimeFormat(intlLocale(locale), {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
 
   return (
-    <Card title="Cash custody">
+    <Card title={t.cash.custody}>
       <dl className="grid grid-cols-[14rem_1fr] gap-y-2 text-sm" data-testid="courier-cash">
-        <dt className="text-slate-500">Cash in hand</dt>
+        <dt className="text-slate-500">{t.cash.inHand}</dt>
         <dd className="font-semibold" data-testid="cash-held">
           {money(c.heldMinor)}
         </dd>
-        <dt className="text-slate-500">Deliveries in progress</dt>
+        <dt className="text-slate-500">{t.cash.inProgress}</dt>
         <dd>{money(c.activeExpectedMinor)}</dd>
-        <dt className="text-slate-500">Exposure</dt>
+        <dt className="text-slate-500">{t.cash.exposure}</dt>
         <dd>{money(c.exposureMinor)}</dd>
-        <dt className="text-slate-500">Limit</dt>
+        <dt className="text-slate-500">{t.cash.limit}</dt>
         <dd data-testid="cash-limit">
           {c.limitMinor === null ? (
-            <span className="text-red-700">
-              None configured: this courier gets no cash deliveries.
-            </span>
+            <span className="text-red-700">{t.cash.noLimit}</span>
           ) : (
             <>
               {money(c.limitMinor)}{' '}
               <span className="text-xs text-slate-500">
-                ({c.limitSource === 'COURIER' ? "this courier's own limit" : 'market default'})
+                ({c.limitSource === 'COURIER' ? t.cash.ownLimit : t.cash.marketDefault})
               </span>
             </>
           )}{' '}
@@ -128,10 +141,10 @@ function CourierCashCard({ courierId, canRecord }: { courierId: string; canRecor
             search={{ scope: 'COURIER', subjectId: courierId }}
             className="text-xs underline"
           >
-            Change
+            {t.cash.change}
           </Link>
         </dd>
-        <dt className="text-slate-500">Collected / handed in, ever</dt>
+        <dt className="text-slate-500">{t.cash.collectedHandedIn}</dt>
         <dd>
           {money(c.collectedMinor)} / {money(c.handedInMinor)}
         </dd>
@@ -144,24 +157,25 @@ function CourierCashCard({ courierId, canRecord }: { courierId: string; canRecor
           onSubmit={(e) => {
             e.preventDefault();
             const minor = toMinor(amount, exponent);
-            if (!minor || minor === '0') return setProblem('Enter a positive amount.');
+            if (!minor || minor === '0') return setProblem(t.cash.positiveAmount);
             setProblem(null);
             record.mutate(minor);
           }}
         >
           <TextField
-            label={`Cash handed in (${c.currency})`}
+            label={t.cash.handedIn(c.currency)}
             inputMode="decimal"
+            dir="ltr"
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
           />
           <TextField
-            label="Receipt number or note"
+            label={t.cash.receipt}
             value={note}
             onChange={(e) => setNote(e.target.value)}
           />
           <Button type="submit" disabled={!hydrated || record.isPending || !amount.trim()}>
-            Record handover
+            {t.cash.record}
           </Button>
           {problem && (
             <div className="md:col-span-3">
@@ -170,21 +184,21 @@ function CourierCashCard({ courierId, canRecord }: { courierId: string; canRecor
           )}
           {record.data && !record.data.ok && (
             <div className="md:col-span-3">
-              <Alert>{describeFailure(record.data.error)}</Alert>
+              <Alert>{describe(record.data.error)}</Alert>
             </div>
           )}
         </form>
       )}
 
-      <h3 className="mt-6 mb-2 font-semibold">Handovers</h3>
+      <h3 className="mt-6 mb-2 font-semibold">{t.cash.handovers}</h3>
       {c.handovers.length === 0 ? (
-        <p className="text-sm text-slate-500">None recorded.</p>
+        <p className="text-sm text-slate-500">{t.cash.noneRecorded}</p>
       ) : (
         <ul className="divide-y divide-slate-100 text-sm" data-testid="handovers">
           {c.handovers.map((h) => (
             <li key={h.id} className="flex gap-4 py-2">
               <span className="font-medium">{money(h.amountMinor)}</span>
-              <span className="text-slate-500">{new Date(h.createdAt).toLocaleString()}</span>
+              <span className="text-slate-500">{dateTime.format(new Date(h.createdAt))}</span>
               {h.note && <span>“{h.note}”</span>}
             </li>
           ))}

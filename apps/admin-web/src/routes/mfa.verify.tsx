@@ -3,7 +3,8 @@ import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { useHydrated } from '../lib/use-hydrated';
-import { Alert, Button, Card, describeError, TextField } from '../components/ui';
+import { Alert, Button, Card, TextField } from '../components/ui';
+import { useDescribeError, useT } from '../i18n/i18n';
 import { getAuthState, verifyMfa } from '../server/auth.functions';
 
 export const Route = createFileRoute('/mfa/verify')({
@@ -16,6 +17,8 @@ export const Route = createFileRoute('/mfa/verify')({
 });
 
 function MfaVerifyPage() {
+  const t = useT();
+  const describe = useDescribeError();
   const navigate = useNavigate();
   const verifyFn = useServerFn(verifyMfa);
   const [useRecovery, setUseRecovery] = useState(false);
@@ -30,14 +33,14 @@ function MfaVerifyPage() {
       const result = await verifyFn({
         data: useRecovery ? { recoveryCode: input } : { code: input },
       });
-      if (!result.ok) return setError(describeError(result.error.code, result.error.message));
+      if (!result.ok) return setError(describe(result.error));
       await navigate({ to: '/' });
     },
   });
 
   return (
     <main className="mx-auto mt-24 max-w-sm px-4">
-      <Card title="Two-factor authentication">
+      <Card title={t.mfa.verifyTitle}>
         <form
           className="space-y-4"
           noValidate
@@ -51,7 +54,8 @@ function MfaVerifyPage() {
           <form.Field name="value">
             {(field) => (
               <TextField
-                label={useRecovery ? 'Recovery code (xxxxx-xxxxx)' : '6-digit code'}
+                label={useRecovery ? t.mfa.recoveryCode : t.common.sixDigitCode}
+                dir="ltr"
                 autoComplete="one-time-code"
                 name={field.name}
                 value={field.state.value}
@@ -60,7 +64,7 @@ function MfaVerifyPage() {
             )}
           </form.Field>
           <Button type="submit" className="w-full" disabled={!hydrated}>
-            Verify
+            {t.mfa.verify}
           </Button>
           <Button
             type="button"
@@ -68,7 +72,7 @@ function MfaVerifyPage() {
             className="w-full"
             onClick={() => setUseRecovery(!useRecovery)}
           >
-            {useRecovery ? 'Use authenticator code' : 'Use a recovery code'}
+            {useRecovery ? t.mfa.useAuthenticator : t.mfa.useRecovery}
           </Button>
         </form>
       </Card>

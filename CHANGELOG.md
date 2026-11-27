@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-11-27, session 24): admin console in Arabic (T-WEB-010)
+
+- **Admin console:** Arabic and right to left by default, with an English switch, like the merchant portal. Every screen, status and error is translated, including the business policies. Reasons saved to shared history (restores, suspensions) stay in English.
+
 ### Added (2026-11-27, session 24): merchant portal in Arabic (T-WEB-012)
 
 - **Merchant portal:** Arabic and right to left by default; English from a switch in the header (and on the sign-in pages), remembered in the browser. Every screen, message and error is translated. Amounts, emails and codes stay left to right, and numbers typed with Arabic digits are accepted.

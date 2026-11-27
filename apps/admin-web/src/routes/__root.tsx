@@ -1,23 +1,24 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { createRootRouteWithContext, HeadContent, Outlet, Scripts } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import { I18nProvider, messagesFor, useT } from '../i18n/i18n';
+import { currentLocale, directionOf } from '../i18n/locale';
 import appCss from '../styles.css?url';
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  head: () => ({
+  // The language cookie is read on the server for the first render and in the browser after it,
+  // so the page is rendered once in the right language and direction (T-WEB-010).
+  beforeLoad: () => ({ locale: currentLocale() }),
+  head: ({ match }) => ({
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
       { name: 'robots', content: 'noindex, nofollow' },
-      { title: 'Delivery Platform · Admin' },
+      { title: messagesFor(match.context.locale).common.appName },
     ],
     links: [{ rel: 'stylesheet', href: appCss }],
   }),
-  notFoundComponent: () => (
-    <main className="mx-auto mt-24 max-w-sm px-4 text-center">
-      <h1 className="text-xl font-semibold">Page not found</h1>
-    </main>
-  ),
+  notFoundComponent: NotFound,
   component: () => (
     <RootDocument>
       <Outlet />
@@ -25,15 +26,24 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   ),
 });
 
-function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
-  // Staff console in English for now; Arabic/RTL localisation is tracked as T-WEB-010.
+function NotFound() {
+  const t = useT();
   return (
-    <html lang="en">
+    <main className="mx-auto mt-24 max-w-sm px-4 text-center">
+      <h1 className="text-xl font-semibold">{t.common.pageNotFound}</h1>
+    </main>
+  );
+}
+
+function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
+  const { locale } = Route.useRouteContext();
+  return (
+    <html lang={locale} dir={directionOf(locale)}>
       <head>
         <HeadContent />
       </head>
       <body>
-        {children}
+        <I18nProvider locale={locale}>{children}</I18nProvider>
         <Scripts />
       </body>
     </html>

@@ -1,0 +1,110 @@
+import type { Locale } from './locale';
+
+/**
+ * Arabic texts of the business policies (DC-001). The API's policy registry defines every policy
+ * with English texts; the console shows those in English and these in Arabic. A policy or field
+ * missing here falls back to the API's English text, so a new policy never shows up blank.
+ */
+interface PolicyTexts {
+  title: string;
+  description: string;
+  appliesTo: string;
+  fields: Record<string, string>;
+}
+
+const AR: Record<string, PolicyTexts> = {
+  'dispatch.radii': {
+    title: 'نطاقات البحث عن مندوب',
+    description:
+      'المسافات من الفرع التي يُبحث فيها تباعًا عن مندوب متصل (خط مستقيم). الأخيرة هي الحد الأقصى.',
+    appliesTo: 'خطوة البحث التالية لكل توصيل قيد البحث. لا يتغير مندوب سبق تعيينه.',
+    fields: { stepsMeters: 'النطاقات، من الأصغر' },
+  },
+  'dispatch.timing': {
+    title: 'توقيت التوزيع',
+    description:
+      'يبدأ البحث قبل انتهاء تقدير التحضير بهذه المدة (تقدير للتخطيط وليس زمن وصول فعليًا)؛ والمهلة المتاحة للمندوب للرد على العرض؛ ومدى حداثة الموقع المطلوبة.',
+    appliesTo:
+      'التوصيلات والعروض المنشأة بعد التغيير. تبقى أوقات التوزيع ومهل العروض القائمة كما هي.',
+    fields: {
+      leadTimeMinutes: 'البدء قبل الجاهزية بـ',
+      offerTtlSeconds: 'ينتهي العرض بعد',
+      locationMaxAgeSeconds: 'يجب ألا يكون الموقع أقدم من',
+    },
+  },
+  'dispatch.escalation': {
+    title: 'التصعيد إلى العمليات',
+    description: 'يُحال التوصيل قيد البحث للتعيين اليدوي بعد هذا العدد من العروض أو الدقائق.',
+    appliesTo: 'خطوة البحث التالية لكل توصيل قيد البحث.',
+    fields: { afterOffers: 'بعد عدد عروض', afterMinutes: 'أو بعد بحث لمدة' },
+  },
+  'order.acceptance': {
+    title: 'قبول التاجر',
+    description: 'المهلة المتاحة للفرع لقبول طلب جديد، ومتى يُذكَّر.',
+    appliesTo: 'الطلبات المقدَّمة بعد التغيير. المهل القائمة محفوظة في كل طلب.',
+    fields: { timeoutMinutes: 'ينتهي الطلب بعد', reminderMinutes: 'تذكير الفرع بعد' },
+  },
+  'checkout.quote': {
+    title: 'صلاحية عرض السعر',
+    description: 'المدة التي يمكن خلالها تأكيد عرض سعر الدفع.',
+    appliesTo: 'عروض الأسعار المنشأة بعد التغيير.',
+    fields: { validityMinutes: 'صالح لمدة' },
+  },
+  'customer.cash_orders': {
+    title: 'الطلبات النقدية النشطة لكل عميل',
+    description:
+      'العملاء الذين أكملوا العدد المحدد من الطلبات على الأقل (مع عمر الحساب) يُعدّون عملاء ثابتين ويمكن أن تكون لديهم طلبات نقدية جارية أكثر في الوقت نفسه (D-021). تُحتسب الطلبات المكتملة فقط.',
+    appliesTo: 'تقديم الطلب التالي. لا تتأثر الطلبات القائمة.',
+    fields: {
+      newActiveOrders: 'العملاء الجدد: الطلبات النقدية النشطة',
+      establishedActiveOrders: 'العملاء الثابتون: الطلبات النقدية النشطة',
+      establishedAfterCompletedOrders: 'يصبح ثابتًا بعد طلبات مكتملة',
+      minAccountAgeDays: 'وعمر الحساب على الأقل',
+    },
+  },
+  'delivery.unreachable': {
+    title: 'تعذّر الوصول إلى العميل',
+    description:
+      'قبل الإبلاغ عن «تعذّر الوصول إلى العميل» يجب أن يسجّل المندوب هذا العدد من محاولات الاتصال وأن ينتظر هذه المدة بعد الانطلاق (D-009).',
+    appliesTo: 'بلاغ التعثر التالي.',
+    fields: { minContactAttempts: 'محاولات الاتصال', waitMinutes: 'الانتظار على الأقل' },
+  },
+  'courier.cash_limit': {
+    title: 'حد النقد لدى المندوب',
+    description:
+      'أقصى نقد يجوز أن يحمله المندوب: النقد المحصَّل ولم يُسلَّم بعد، ونقد التوصيلات الجارية، والتوصيل الجديد. من دون حد لا تُعرض التوصيلات النقدية ولا تُعيَّن (D-012).',
+    appliesTo: 'قبول العرض أو التعيين التالي. النقد المحمول فعلًا لا يُمحى أبدًا.',
+    fields: { limit: 'الحد' },
+  },
+  'merchant.invitation': {
+    title: 'صلاحية دعوة التاجر',
+    description: 'المدة التي يمكن خلالها قبول دعوة الانضمام إلى تاجر (D-022).',
+    appliesTo: 'الدعوات المنشأة بعد التغيير.',
+    fields: { validityHours: 'صالحة لمدة' },
+  },
+};
+
+/** The policy's texts in `locale`, falling back to the API's (English) texts. */
+export function policyTexts(
+  locale: Locale,
+  definition: {
+    key: string;
+    title: string;
+    description: string;
+    appliesTo: string;
+    fields: readonly { name: string; label: string }[];
+  },
+): PolicyTexts {
+  const own = locale === 'ar' ? AR[definition.key] : undefined;
+  return {
+    title: own?.title ?? definition.title,
+    description: own?.description ?? definition.description,
+    appliesTo: own?.appliesTo ?? definition.appliesTo,
+    fields: Object.fromEntries(
+      definition.fields.map((f) => [f.name, own?.fields[f.name] ?? f.label]),
+    ),
+  };
+}
+
+/** Policy keys and field names with Arabic texts (for the coverage test). */
+export const ARABIC_POLICY_TEXTS = AR;

@@ -2,7 +2,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
-import { Alert, Button, Card, describeFailure, TextField } from '../../components/ui';
+import { Alert, Button, Card, TextField } from '../../components/ui';
+import { messagesFor, useDescribeError, useLocale, useT } from '../../i18n/i18n';
+import { intlLocale } from '../../i18n/locale';
+import type { Messages } from '../../i18n/messages.en';
+import { toAsciiDigits } from '../../lib/digits';
 import { hasPermission } from '../../lib/permissions';
 import { useHydrated } from '../../lib/use-hydrated';
 import { listCities } from '../../server/geo.functions';
@@ -21,30 +25,34 @@ export const Route = createFileRoute('/_authed/merchants/$merchantId')({
   component: MerchantPage,
 });
 
+type MerchantAction = 'approve' | 'reject' | 'suspend' | 'reactivate';
+
 /** Status actions offered per current status (the API enforces the same transitions). */
 const ACTIONS: Record<
   string,
-  { status: 'ACTIVE' | 'SUSPENDED' | 'REJECTED'; label: string; danger?: boolean }[]
+  { status: 'ACTIVE' | 'SUSPENDED' | 'REJECTED'; action: MerchantAction; danger?: boolean }[]
 > = {
   PENDING_REVIEW: [
-    { status: 'ACTIVE', label: 'Approve' },
-    { status: 'REJECTED', label: 'Reject', danger: true },
+    { status: 'ACTIVE', action: 'approve' },
+    { status: 'REJECTED', action: 'reject', danger: true },
   ],
-  ACTIVE: [{ status: 'SUSPENDED', label: 'Suspend', danger: true }],
-  SUSPENDED: [{ status: 'ACTIVE', label: 'Reactivate' }],
+  ACTIVE: [{ status: 'SUSPENDED', action: 'suspend', danger: true }],
+  SUSPENDED: [{ status: 'ACTIVE', action: 'reactivate' }],
   REJECTED: [],
 };
 
-const OPEN_REASON: Record<string, string> = {
-  OPEN: 'Open now',
-  MERCHANT_NOT_ACTIVE: 'Merchant not active',
-  STORE_NOT_ACTIVE: 'Branch not active',
-  TEMPORARILY_CLOSED: 'Temporarily closed',
-  BUSY: 'Busy',
-  OUTSIDE_HOURS: 'Outside opening hours',
+const label = (map: Record<string, string>, code: string) => map[code] ?? code;
+
+/** A typed number with any digits ("١٢٫٥" is 12.5); NaN when it is not one. */
+const typedNumber = (text: string) => {
+  const ascii = toAsciiDigits(text.trim());
+  return /^-?\d+(\.\d+)?$/.test(ascii) ? Number(ascii) : NaN;
 };
 
 function MerchantPage() {
+  const t = useT();
+  const locale = useLocale();
+  const describe = useDescribeError();
   const { merchantId } = Route.useParams();
   const queryClient = useQueryClient();
   const getFn = useServerFn(getMerchant);
@@ -69,7 +77,10 @@ function MerchantPage() {
       suspendFn({
         data: {
           ...input,
-          reason: input.suspended ? 'Suspended by operations' : 'Suspension lifted',
+          // Recorded in the audit log, which staff read in English.
+          reason: input.suspended
+            ? messagesFor('en').merchant.suspendedByOps
+            : messagesFor('en').merchant.suspensionLifted,
         },
       }),
     onSuccess: async (r) => {
@@ -77,36 +88,43 @@ function MerchantPage() {
     },
   });
 
-  if (merchant.isPending) return <p className="text-sm text-slate-500">Loading…</p>;
-  if (merchant.isError) return <Alert>Could not load the merchant. Try again.</Alert>;
-  if (!merchant.data.ok) return <Alert>{describeFailure(merchant.data.error)}</Alert>;
+  if (merchant.isPending) return <p className="text-sm text-slate-500">{t.common.loading}</p>;
+  if (merchant.isError) return <Alert>{t.merchant.loadFailed}</Alert>;
+  if (!merchant.data.ok) return <Alert>{describe(merchant.data.error)}</Alert>;
   const m = merchant.data.merchant;
+  const dateTime = new Intl.DateTimeFormat(intlLocale(locale), {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
 
   return (
     <div className="space-y-6">
       <Link to="/merchants" className="text-sm underline">
-        ← All merchants
+        {t.merchant.back}
       </Link>
       <h1 className="text-2xl font-semibold">
-        {m.name}
+        <bdi>{m.name}</bdi>
         {m.nameAr && (
-          <span dir="rtl" className="ml-3 text-slate-500">
+          <bdi dir="rtl" className="ms-3 text-slate-500">
             {m.nameAr}
-          </span>
+          </bdi>
         )}
       </h1>
 
-      <Card title="Onboarding status">
+      <Card title={t.merchant.onboarding}>
         <p className="mb-3 text-sm">
-          Status: <strong data-testid="merchant-status">{m.status}</strong>
-          {m.statusReason && <span className="ml-2 text-slate-500">({m.statusReason})</span>}
+          {t.merchant.statusLabel}{' '}
+          <strong data-testid="merchant-status" data-status={m.status}>
+            {label(t.merchantStatus, m.status)}
+          </strong>
+          {m.statusReason && <span className="ms-2 text-slate-500">({m.statusReason})</span>}
         </p>
-        {status.data && !status.data.ok && <Alert>{describeFailure(status.data.error)}</Alert>}
+        {status.data && !status.data.ok && <Alert>{describe(status.data.error)}</Alert>}
         {(ACTIONS[m.status] ?? []).length > 0 && (
           <div className="flex items-end gap-3">
             <div className="flex-1">
               <TextField
-                label="Reason (recorded in the audit log)"
+                label={t.merchant.auditReason}
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
               />
@@ -118,28 +136,26 @@ function MerchantPage() {
                 disabled={status.isPending || reason.trim().length < 3}
                 onClick={() => status.mutate(a.status)}
               >
-                {a.label}
+                {t.merchant[a.action]}
               </Button>
             ))}
           </div>
         )}
       </Card>
 
-      <Card title="Branches">
-        {suspension.data && !suspension.data.ok && (
-          <Alert>{describeFailure(suspension.data.error)}</Alert>
-        )}
+      <Card title={t.merchant.branches}>
+        {suspension.data && !suspension.data.ok && <Alert>{describe(suspension.data.error)}</Alert>}
         {m.stores.length === 0 ? (
-          <p className="text-sm text-slate-500">No branches yet.</p>
+          <p className="text-sm text-slate-500">{t.merchant.noBranches}</p>
         ) : (
-          <table className="w-full text-left text-sm" data-testid="branches">
+          <table className="w-full text-start text-sm" data-testid="branches">
             <thead className="text-slate-500">
               <tr>
-                <th className="py-2">Name</th>
-                <th>Kind</th>
-                <th>Delivery</th>
-                <th>Status</th>
-                <th>Now</th>
+                <th className="py-2 text-start">{t.common.name}</th>
+                <th className="text-start">{t.merchant.kind}</th>
+                <th className="text-start">{t.merchant.delivery}</th>
+                <th className="text-start">{t.common.status}</th>
+                <th className="text-start">{t.merchant.now}</th>
                 <th />
               </tr>
             </thead>
@@ -150,12 +166,16 @@ function MerchantPage() {
                   className="border-t border-slate-100"
                   data-testid={`branch-${s.name}`}
                 >
-                  <td className="py-2">{s.name}</td>
-                  <td>{s.kind}</td>
-                  <td>{s.deliveryMode}</td>
-                  <td data-testid="branch-status">{s.status}</td>
-                  <td>{OPEN_REASON[s.openNow.reason] ?? s.openNow.reason}</td>
-                  <td className="text-right">
+                  <td className="py-2">
+                    <bdi>{s.name}</bdi>
+                  </td>
+                  <td>{label(t.storeKind, s.kind)}</td>
+                  <td>{label(t.deliveryMode, s.deliveryMode)}</td>
+                  <td data-testid="branch-status" data-status={s.status}>
+                    {label(t.storeStatus, s.status)}
+                  </td>
+                  <td>{label(t.openReason, s.openNow.reason)}</td>
+                  <td className="text-end">
                     <Button
                       variant="ghost"
                       disabled={suspension.isPending}
@@ -163,7 +183,7 @@ function MerchantPage() {
                         suspension.mutate({ storeId: s.id, suspended: s.status !== 'SUSPENDED' })
                       }
                     >
-                      {s.status === 'SUSPENDED' ? 'Lift suspension' : 'Suspend'}
+                      {s.status === 'SUSPENDED' ? t.merchant.liftSuspension : t.merchant.suspend}
                     </Button>
                   </td>
                 </tr>
@@ -176,26 +196,31 @@ function MerchantPage() {
       <CreateBranchCard merchantId={merchantId} marketId={m.marketId} onCreated={refresh} />
       <InviteCard merchantId={merchantId} onInvited={refresh} />
 
-      <Card title="Members">
+      <Card title={t.merchant.members}>
         {m.members.length === 0 ? (
-          <p className="text-sm text-slate-500">No members yet. Invite the owner above.</p>
+          <p className="text-sm text-slate-500">{t.merchant.noMembers}</p>
         ) : (
           <ul className="space-y-1 text-sm" data-testid="members">
             {m.members.map((member) => (
               <li key={member.id}>
-                {member.displayName} · {member.email} · <strong>{member.role}</strong>
-                {member.allBranches ? ' · all branches' : ` · ${member.storeIds.length} branch(es)`}
+                {member.displayName} · <bdi>{member.email}</bdi> ·{' '}
+                <strong>{label(t.memberRole, member.role)}</strong>
+                {' · '}
+                {member.allBranches
+                  ? t.merchant.allBranches
+                  : t.merchant.someBranches(member.storeIds.length)}
               </li>
             ))}
           </ul>
         )}
         {m.pendingInvitations.length > 0 && (
           <div className="mt-4 text-sm">
-            <p className="font-medium">Pending invitations</p>
+            <p className="font-medium">{t.merchant.pendingInvitations}</p>
             <ul data-testid="pending-invitations">
               {m.pendingInvitations.map((i) => (
                 <li key={i.id}>
-                  {i.email} · {i.role} · expires {new Date(i.expiresAt).toLocaleString('en-GB')}
+                  <bdi>{i.email}</bdi> · {label(t.memberRole, i.role)} ·{' '}
+                  {t.merchant.expires(dateTime.format(new Date(i.expiresAt)))}
                 </li>
               ))}
             </ul>
@@ -215,6 +240,8 @@ function CreateBranchCard({
   marketId: string;
   onCreated: () => Promise<void>;
 }) {
+  const t = useT();
+  const describe = useDescribeError();
   const hydrated = useHydrated();
   const citiesFn = useServerFn(listCities);
   const createFn = useServerFn(createStore);
@@ -243,10 +270,10 @@ function CreateBranchCard({
           kind: form.kind,
           cityId: form.cityId,
           addressText: form.addressText,
-          lat: Number(form.lat),
-          lng: Number(form.lng),
+          lat: typedNumber(form.lat),
+          lng: typedNumber(form.lng),
           deliveryMode: form.deliveryMode,
-          prepTimeMinutes: Number(form.prepTimeMinutes),
+          prepTimeMinutes: typedNumber(form.prepTimeMinutes),
         },
       }),
     onSuccess: async (r) => {
@@ -258,14 +285,14 @@ function CreateBranchCard({
   });
   const select = (
     id: string,
-    label: string,
+    text: string,
     value: string,
     onChange: (v: string) => void,
     options: [string, string][],
   ) => (
     <div className="text-sm">
       <label htmlFor={id} className="mb-1 block font-medium text-slate-700">
-        {label}
+        {text}
       </label>
       <select
         id={id}
@@ -281,9 +308,10 @@ function CreateBranchCard({
       </select>
     </div>
   );
+  const modes = ['PLATFORM_ONLY', 'STORE_ONLY', 'STORE_FIRST_THEN_PLATFORM'] as const;
 
   return (
-    <Card title="Add a branch">
+    <Card title={t.merchant.addBranch}>
       <form
         className="grid grid-cols-2 gap-4"
         noValidate
@@ -295,51 +323,66 @@ function CreateBranchCard({
         }}
       >
         <div className="col-span-2 space-y-2">
-          {create.data && !create.data.ok && <Alert>{describeFailure(create.data.error)}</Alert>}
+          {create.data && !create.data.ok && <Alert>{describe(create.data.error)}</Alert>}
           {created && (
             <p role="status" className="text-sm text-green-700">
-              Branch {created} created (paused until the merchant opens it).
+              {t.merchant.branchCreated(created)}
             </p>
           )}
         </div>
-        <TextField label="Branch name" value={form.name} onChange={set('name')} />
+        <TextField label={t.merchant.branchName} value={form.name} onChange={set('name')} />
         {select(
           'branch-kind',
-          'Kind',
+          t.merchant.kind,
           form.kind,
           (v) => setForm({ ...form, kind: v as typeof form.kind }),
           [
-            ['RESTAURANT', 'Restaurant (availability only)'],
-            ['GROCERY', 'Grocery (tracked stock)'],
+            ['RESTAURANT', t.merchant.restaurantKind],
+            ['GROCERY', t.merchant.groceryKind],
           ],
         )}
-        {select('branch-city', 'City', form.cityId, (v) => setForm({ ...form, cityId: v }), [
-          ['', 'Choose a city…'],
-          ...cityList.map((c) => [c.id, `${c.nameEn} (${c.code})`] as [string, string]),
-        ])}
+        {select(
+          'branch-city',
+          t.merchant.city,
+          form.cityId,
+          (v) => setForm({ ...form, cityId: v }),
+          [
+            ['', t.merchant.chooseCity],
+            ...cityList.map((c) => [c.id, `${c.nameEn} (${c.code})`] as [string, string]),
+          ],
+        )}
         {select(
           'branch-delivery',
-          'Delivery mode',
+          t.merchant.deliveryMode,
           form.deliveryMode,
           (v) => setForm({ ...form, deliveryMode: v as typeof form.deliveryMode }),
-          [
-            ['PLATFORM_ONLY', 'Platform couriers only'],
-            ['STORE_ONLY', 'Store couriers only'],
-            ['STORE_FIRST_THEN_PLATFORM', 'Store first, then platform'],
-          ],
+          modes.map((mode) => [mode, label(t.deliveryMode, mode)] as [string, string]),
         )}
         <div className="col-span-2">
           <TextField
-            label="Address and landmark"
+            label={t.merchant.address}
             value={form.addressText}
             onChange={set('addressText')}
           />
         </div>
-        <TextField label="Latitude" inputMode="decimal" value={form.lat} onChange={set('lat')} />
-        <TextField label="Longitude" inputMode="decimal" value={form.lng} onChange={set('lng')} />
         <TextField
-          label="Preparation time (minutes)"
+          label={t.merchant.latitude}
+          inputMode="decimal"
+          dir="ltr"
+          value={form.lat}
+          onChange={set('lat')}
+        />
+        <TextField
+          label={t.merchant.longitude}
+          inputMode="decimal"
+          dir="ltr"
+          value={form.lng}
+          onChange={set('lng')}
+        />
+        <TextField
+          label={t.merchant.prepTime}
           inputMode="numeric"
+          dir="ltr"
           value={form.prepTimeMinutes}
           onChange={set('prepTimeMinutes')}
         />
@@ -348,7 +391,7 @@ function CreateBranchCard({
           disabled={!hydrated || create.isPending || !form.name.trim() || !form.cityId}
           className="col-span-2 justify-self-start"
         >
-          Create branch
+          {t.merchant.createBranch}
         </Button>
       </form>
     </Card>
@@ -362,6 +405,8 @@ function InviteCard({
   merchantId: string;
   onInvited: () => Promise<void>;
 }) {
+  const t: Messages = useT();
+  const describe = useDescribeError();
   const hydrated = useHydrated();
   const inviteFn = useServerFn(inviteMember);
   const [email, setEmail] = useState('');
@@ -379,7 +424,7 @@ function InviteCard({
   });
 
   return (
-    <Card title="Invite a member">
+    <Card title={t.merchant.inviteTitle}>
       <form
         className="flex items-end gap-3"
         noValidate
@@ -392,15 +437,16 @@ function InviteCard({
       >
         <div className="flex-1">
           <TextField
-            label="Member email"
+            label={t.merchant.memberEmail}
             type="email"
+            dir="ltr"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
         </div>
         <div className="text-sm">
           <label htmlFor="invite-role" className="mb-1 block font-medium text-slate-700">
-            Member role
+            {t.merchant.memberRole}
           </label>
           <select
             id="invite-role"
@@ -408,18 +454,18 @@ function InviteCard({
             onChange={(e) => setRole(e.target.value as typeof role)}
             className="rounded-md border border-slate-300 px-3 py-2"
           >
-            <option value="OWNER">Owner</option>
-            <option value="MANAGER">Manager</option>
-            <option value="STAFF">Staff</option>
+            <option value="OWNER">{label(t.memberRole, 'OWNER')}</option>
+            <option value="MANAGER">{label(t.memberRole, 'MANAGER')}</option>
+            <option value="STAFF">{label(t.memberRole, 'STAFF')}</option>
           </select>
         </div>
         <Button type="submit" disabled={!hydrated || invite.isPending || !email.includes('@')}>
-          Create invitation
+          {t.merchant.createInvitation}
         </Button>
       </form>
       {invite.data && !invite.data.ok && (
         <div className="mt-3">
-          <Alert>{describeFailure(invite.data.error)}</Alert>
+          <Alert>{describe(invite.data.error)}</Alert>
         </div>
       )}
       {issued && (
@@ -427,15 +473,15 @@ function InviteCard({
           role="status"
           className="mt-4 rounded-md border border-amber-200 bg-amber-50 p-4 text-sm"
         >
-          <p className="font-medium">
-            Invitation for {issued.email} created. Copy this code now; it is shown only once.
-          </p>
-          <code data-testid="invitation-token" className="mt-2 block break-all font-mono text-xs">
+          <p className="font-medium">{t.merchant.issued(issued.email)}</p>
+          <code
+            data-testid="invitation-token"
+            dir="ltr"
+            className="mt-2 block break-all font-mono text-xs"
+          >
             {issued.token}
           </code>
-          <p className="mt-2 text-slate-700">
-            Send it to the person through a trusted channel. They accept it on the merchant portal.
-          </p>
+          <p className="mt-2 text-slate-700">{t.merchant.sendIt}</p>
         </div>
       )}
     </Card>

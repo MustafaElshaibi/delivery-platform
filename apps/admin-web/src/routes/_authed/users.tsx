@@ -5,8 +5,8 @@ import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { z } from 'zod';
 import { useHydrated } from '../../lib/use-hydrated';
-import { Alert, Button, Card, describeError, errorMessages, TextField } from '../../components/ui';
-import { ROLE_LABELS } from '../../lib/permissions';
+import { Alert, Button, Card, errorMessages, TextField } from '../../components/ui';
+import { useDescribeError, useT } from '../../i18n/i18n';
 import {
   activateUser,
   getUser,
@@ -21,19 +21,20 @@ export const Route = createFileRoute('/_authed/users')({
 });
 
 function UsersPage() {
+  const t = useT();
   const { id } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const hydrated = useHydrated();
   const form = useForm({
     defaultValues: { userId: id ?? '' },
-    validators: { onSubmit: z.object({ userId: z.uuid('Enter a valid user ID (UUID)') }) },
+    validators: { onSubmit: z.object({ userId: z.uuid(t.users.validId) }) },
     onSubmit: ({ value }) => navigate({ search: { id: value.userId } }),
   });
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Users</h1>
-      <Card title="Find a user">
+      <h1 className="text-2xl font-semibold">{t.users.title}</h1>
+      <Card title={t.users.find}>
         <form
           className="flex items-end gap-3"
           noValidate
@@ -47,7 +48,8 @@ function UsersPage() {
             <form.Field name="userId">
               {(field) => (
                 <TextField
-                  label="User ID"
+                  label={t.users.userId}
+                  dir="ltr"
                   name={field.name}
                   value={field.state.value}
                   onChange={(e) => field.handleChange(e.target.value.trim())}
@@ -57,13 +59,10 @@ function UsersPage() {
             </form.Field>
           </div>
           <Button type="submit" disabled={!hydrated}>
-            Look up
+            {t.users.lookUp}
           </Button>
         </form>
-        <p className="mt-2 text-xs text-slate-500">
-          Search by phone, email or name needs a list endpoint (planned with the admin directory,
-          T-WEB-006).
-        </p>
+        <p className="mt-2 text-xs text-slate-500">{t.users.searchLater}</p>
       </Card>
       {id && <UserDetails userId={id} />}
     </div>
@@ -71,6 +70,8 @@ function UsersPage() {
 }
 
 function UserDetails({ userId }: { userId: string }) {
+  const t = useT();
+  const describe = useDescribeError();
   const queryClient = useQueryClient();
   const getUserFn = useServerFn(getUser);
   const suspendFn = useServerFn(suspendUser);
@@ -92,36 +93,37 @@ function UserDetails({ userId }: { userId: string }) {
     },
   });
 
-  if (user.isPending) return <p className="text-sm text-slate-500">Loading…</p>;
-  if (user.isError) return <Alert>Could not load the user. Try again.</Alert>;
-  if (!user.data.ok)
-    return <Alert>{describeError(user.data.error.code, user.data.error.message)}</Alert>;
+  if (user.isPending) return <p className="text-sm text-slate-500">{t.common.loading}</p>;
+  if (user.isError) return <Alert>{t.users.loadFailed}</Alert>;
+  if (!user.data.ok) return <Alert>{describe(user.data.error)}</Alert>;
 
   const u = user.data.user;
   return (
     <Card title={u.displayName}>
       <dl className="mb-6 grid grid-cols-[10rem_1fr] gap-y-2 text-sm">
-        <dt className="text-slate-500">Status</dt>
-        <dd data-testid="user-status">{u.status}</dd>
-        <dt className="text-slate-500">Phone</dt>
-        <dd>
-          {u.phone ?? '—'} {u.phone && (u.phoneVerified ? '(verified)' : '(unverified)')}
+        <dt className="text-slate-500">{t.common.status}</dt>
+        <dd data-testid="user-status" data-status={u.status}>
+          {t.userStatus[u.status] ?? u.status}
         </dd>
-        <dt className="text-slate-500">Email</dt>
+        <dt className="text-slate-500">{t.users.phone}</dt>
         <dd>
-          {u.email ?? '—'} {u.email && (u.emailVerified ? '(verified)' : '(unverified)')}
+          <bdi>{u.phone ?? '—'}</bdi>{' '}
+          {u.phone && (u.phoneVerified ? t.users.verified : t.users.unverified)}
         </dd>
-        <dt className="text-slate-500">Locked</dt>
-        <dd>{u.locked ? 'Yes (too many failed sign-ins)' : 'No'}</dd>
+        <dt className="text-slate-500">{t.common.email}</dt>
+        <dd>
+          <bdi>{u.email ?? '—'}</bdi>{' '}
+          {u.email && (u.emailVerified ? t.users.verified : t.users.unverified)}
+        </dd>
+        <dt className="text-slate-500">{t.users.locked}</dt>
+        <dd>{u.locked ? t.users.lockedYes : t.common.no}</dd>
       </dl>
-      {action.data && !action.data.ok && (
-        <Alert>{describeError(action.data.error.code, action.data.error.message)}</Alert>
-      )}
+      {action.data && !action.data.ok && <Alert>{describe(action.data.error)}</Alert>}
       {u.status === 'ACTIVE' ? (
         <div className="mt-4 flex items-end gap-3">
           <div className="flex-1">
             <TextField
-              label="Reason (recorded in the audit log)"
+              label={t.users.auditReason}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
             />
@@ -131,7 +133,7 @@ function UserDetails({ userId }: { userId: string }) {
             disabled={reason.trim().length < 3 || action.isPending}
             onClick={() => action.mutate('suspend')}
           >
-            Suspend
+            {t.users.suspend}
           </Button>
         </div>
       ) : (
@@ -140,7 +142,7 @@ function UserDetails({ userId }: { userId: string }) {
           disabled={action.isPending}
           onClick={() => action.mutate('activate')}
         >
-          Re-activate
+          {t.users.reactivate}
         </Button>
       )}
       <RolesSection userId={userId} roles={u.roles} />
@@ -164,6 +166,8 @@ type RoleValue = (typeof ROLE_VALUES)[number];
  * own roles, and the last super administrator cannot be removed (ADR-0006).
  */
 function RolesSection({ userId, roles }: { userId: string; roles: string[] }) {
+  const t = useT();
+  const describe = useDescribeError();
   const queryClient = useQueryClient();
   const grantFn = useServerFn(grantRole);
   const revokeFn = useServerFn(revokeRole);
@@ -181,28 +185,27 @@ function RolesSection({ userId, roles }: { userId: string; roles: string[] }) {
       }
     },
   });
+  const label = (role: string) => t.roles[role] ?? role;
 
   return (
     <section className="mt-8 border-t border-slate-200 pt-6">
-      <h3 className="mb-3 font-semibold">Roles</h3>
-      {change.data && !change.data.ok && (
-        <Alert>{describeError(change.data.error.code, change.data.error.message)}</Alert>
-      )}
+      <h3 className="mb-3 font-semibold">{t.users.roles}</h3>
+      {change.data && !change.data.ok && <Alert>{describe(change.data.error)}</Alert>}
       <ul className="my-3 space-y-2" data-testid="user-roles">
-        {roles.length === 0 && <li className="text-sm text-slate-500">No roles</li>}
+        {roles.length === 0 && <li className="text-sm text-slate-500">{t.users.noRoles}</li>}
         {roles.map((role) => (
           <li key={role} className="flex items-center justify-between text-sm">
-            <span>{ROLE_LABELS[role] ?? role}</span>
+            <span>{label(role)}</span>
             <Button
               variant="ghost"
               disabled={change.isPending}
-              aria-label={`Remove role ${ROLE_LABELS[role] ?? role}`}
+              aria-label={t.users.removeRole(label(role))}
               onClick={() => {
                 const role_ = ROLE_VALUES.find((r) => r === role);
                 if (role_) change.mutate({ kind: 'revoke', role: role_ });
               }}
             >
-              Remove
+              {t.common.remove}
             </Button>
           </li>
         ))}
@@ -210,16 +213,16 @@ function RolesSection({ userId, roles }: { userId: string; roles: string[] }) {
       {available.length > 0 && (
         <div className="flex items-end gap-3">
           <label className="block flex-1 text-sm">
-            <span className="mb-1 block font-medium text-slate-700">Grant role</span>
+            <span className="mb-1 block font-medium text-slate-700">{t.users.grantRole}</span>
             <select
               value={selected}
               onChange={(e) => setSelected(ROLE_VALUES.find((r) => r === e.target.value) ?? '')}
               className="w-full rounded-md border border-slate-300 px-3 py-2"
             >
-              <option value="">Choose a role…</option>
+              <option value="">{t.users.chooseRole}</option>
               {available.map((role) => (
                 <option key={role} value={role}>
-                  {ROLE_LABELS[role] ?? role}
+                  {label(role)}
                 </option>
               ))}
             </select>
@@ -228,7 +231,7 @@ function RolesSection({ userId, roles }: { userId: string; roles: string[] }) {
             disabled={!selected || change.isPending}
             onClick={() => selected && change.mutate({ kind: 'grant', role: selected })}
           >
-            Grant
+            {t.users.grant}
           </Button>
         </div>
       )}

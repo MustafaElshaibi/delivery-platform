@@ -6,6 +6,26 @@ export const API_PORT = 3100;
 export const WEB_PORT = 3002;
 export const API_URL = `http://localhost:${API_PORT}`;
 
+/**
+ * The console defaults to Arabic (T-WEB-010). The journeys assert English texts, so their browsers
+ * carry the language cookie; the Arabic journey starts without it.
+ */
+export const ENGLISH = {
+  cookies: [
+    {
+      name: 'dp_lang',
+      value: 'en',
+      domain: 'localhost',
+      path: '/',
+      expires: -1,
+      httpOnly: false,
+      secure: false,
+      sameSite: 'Lax' as const,
+    },
+  ],
+  origins: [],
+};
+
 /** Test-only super administrator created by global setup (never used outside the test DB). */
 export const ADMIN_EMAIL = 'e2e-admin@example.test';
 export const ADMIN_PASSWORD = 'e2e only admin passphrase';

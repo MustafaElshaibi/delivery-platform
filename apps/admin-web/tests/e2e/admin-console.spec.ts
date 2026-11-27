@@ -60,7 +60,7 @@ test('staff sign in with MFA, suspend a customer, and sign out', async ({ page, 
     await page.getByRole('button', { name: 'Activate' }).click();
     await expect(page.getByTestId('recovery-codes').locator('li')).toHaveCount(10);
     await page.getByRole('link', { name: /continue/ }).click();
-    await expect(page.getByTestId('roles')).toHaveText('SUPER_ADMIN');
+    await expect(page.getByTestId('roles')).toHaveAttribute('data-roles', 'SUPER_ADMIN');
   });
 
   await test.step('the session cookie is HttpOnly, SameSite=Strict and invisible to scripts', async () => {
@@ -86,14 +86,14 @@ test('staff sign in with MFA, suspend a customer, and sign out', async ({ page, 
     await page.getByRole('link', { name: 'Users' }).click();
     await page.getByLabel('User ID').fill(customer.userId);
     await page.getByRole('button', { name: 'Look up' }).click();
-    await expect(page.getByTestId('user-status')).toHaveText('ACTIVE');
+    await expect(page.getByTestId('user-status')).toHaveAttribute('data-status', 'ACTIVE');
     await page.getByLabel(/Reason/).fill('E2E fraud check');
     const suspendRequest = page.waitForRequest(
       (r) => r.method() === 'POST' && r.url().includes('/_serverFn/'),
     );
     await page.getByRole('button', { name: 'Suspend' }).click();
     serverFnUrl = (await suspendRequest).url();
-    await expect(page.getByTestId('user-status')).toHaveText('SUSPENDED');
+    await expect(page.getByTestId('user-status')).toHaveAttribute('data-status', 'SUSPENDED');
 
     const me = await api.get('/api/v1/me', {
       headers: { Authorization: `Bearer ${customer.accessToken}` },
@@ -145,7 +145,7 @@ test('super admin creates staff who sets a password and gets least privilege', a
     // Next time step: the first test already used the current one (replay protection).
     await page.getByLabel('6-digit code').fill(totp.generate({ timestamp: Date.now() + 30_000 }));
     await page.getByRole('button', { name: 'Verify' }).click();
-    await expect(page.getByTestId('roles')).toHaveText('SUPER_ADMIN');
+    await expect(page.getByTestId('roles')).toHaveAttribute('data-roles', 'SUPER_ADMIN');
   });
 
   await test.step('creates an Operations staff account', async () => {
@@ -200,7 +200,7 @@ test('super admin creates staff who sets a password and gets least privilege', a
     await page.getByLabel('6-digit code from the app').fill(staffTotp.generate());
     await page.getByRole('button', { name: 'Activate' }).click();
     await page.getByRole('link', { name: /continue/ }).click();
-    await expect(page.getByTestId('roles')).toHaveText('OPS_ADMIN');
+    await expect(page.getByTestId('roles')).toHaveAttribute('data-roles', 'OPS_ADMIN');
     await expect(page.getByRole('link', { name: 'Staff' })).toHaveCount(0);
     await page.goto('/staff');
     await expect(page).toHaveURL(/\/$/); // navigation guard; the API refuses regardless
@@ -219,7 +219,7 @@ test('super admin creates staff who sets a password and gets least privilege', a
     await api.dispose();
 
     await page.goto(`/users?id=${customerId}`);
-    await expect(page.getByTestId('user-status')).toHaveText('ACTIVE');
+    await expect(page.getByTestId('user-status')).toHaveAttribute('data-status', 'ACTIVE');
     await page.getByLabel('Grant role').selectOption('SUPER_ADMIN');
     await page.getByRole('button', { name: 'Grant' }).click();
     await expect(page.getByRole('alert')).toHaveText('You do not have permission to do this.');
@@ -248,7 +248,7 @@ test('Operations manages geography and onboards a merchant', async ({ page }) =>
       .getByLabel('6-digit code')
       .fill(ops.totp.generate({ timestamp: Date.now() + 30_000 }));
     await page.getByRole('button', { name: 'Verify' }).click();
-    await expect(page.getByTestId('roles')).toHaveText('OPS_ADMIN');
+    await expect(page.getByTestId('roles')).toHaveAttribute('data-roles', 'OPS_ADMIN');
     await page.getByRole('link', { name: 'Geography' }).click();
     await expect(page.getByRole('heading', { name: 'Geography' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Create city' })).toBeEnabled();
@@ -258,10 +258,10 @@ test('Operations manages geography and onboards a merchant', async ({ page }) =>
     const yemen = page.getByTestId('country-YE');
     await expect(yemen).toContainText('+967');
     // Countries are seeded inactive; an earlier run may already have activated Yemen.
-    if ((await yemen.getByTestId('country-status').textContent()) === 'INACTIVE') {
+    if ((await yemen.getByTestId('country-status').getAttribute('data-status')) === 'INACTIVE') {
       await yemen.getByRole('button', { name: 'Activate' }).click();
     }
-    await expect(yemen.getByTestId('country-status')).toHaveText('ACTIVE');
+    await expect(yemen.getByTestId('country-status')).toHaveAttribute('data-status', 'ACTIVE');
     await yemen.getByRole('button', { name: 'Regions' }).click();
     const panel = page.getByTestId('regions-YE');
     await panel.getByLabel('Region code').fill(code);
@@ -271,7 +271,7 @@ test('Operations manages geography and onboards a merchant', async ({ page }) =>
     await expect(panel.getByRole('status')).toHaveText(`Region ${code} created (inactive).`);
     const region = panel.getByTestId(`region-${code}`);
     await region.getByRole('button', { name: 'Activate' }).click();
-    await expect(region.getByTestId('region-status')).toHaveText('ACTIVE');
+    await expect(region.getByTestId('region-status')).toHaveAttribute('data-status', 'ACTIVE');
     await yemen.getByRole('button', { name: 'Hide regions' }).click();
   });
 
@@ -288,7 +288,7 @@ test('Operations manages geography and onboards a merchant', async ({ page }) =>
     await market.getByRole('button', { name: 'Activate' }).click();
     await expect(page.getByRole('alert')).toContainText('The market is not ready to be activated');
     await expect(page.getByRole('alert')).toContainText('courier cash limit');
-    await expect(market.getByTestId('market-status')).toHaveText('INACTIVE');
+    await expect(market.getByTestId('market-status')).toHaveAttribute('data-status', 'INACTIVE');
     await page.reload(); // clear the refusal before the next form's alerts
     await expect(page.getByRole('button', { name: 'Create city' })).toBeEnabled();
   });
@@ -311,7 +311,7 @@ test('Operations manages geography and onboards a merchant', async ({ page }) =>
       `City ${code} created (inactive).`,
     );
     const row = page.getByTestId(`city-${code}`);
-    await expect(row.getByTestId('city-status')).toHaveText('INACTIVE');
+    await expect(row.getByTestId('city-status')).toHaveAttribute('data-status', 'INACTIVE');
 
     await page.getByLabel('Market', { exact: true }).selectOption({ label: `${code}-yer (YER)` });
     await page.getByLabel('Region', { exact: true }).selectOption({ label: `Aden (${code})` });
@@ -322,7 +322,7 @@ test('Operations manages geography and onboards a merchant', async ({ page }) =>
     await expect(page.getByRole('alert')).toHaveText('A city with this code already exists.');
 
     await row.getByRole('button', { name: 'Activate' }).click();
-    await expect(row.getByTestId('city-status')).toHaveText('ACTIVE');
+    await expect(row.getByTestId('city-status')).toHaveAttribute('data-status', 'ACTIVE');
     await row.getByRole('link', { name: code }).click();
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Aden');
   });
@@ -383,13 +383,13 @@ test('Operations manages geography and onboards a merchant', async ({ page }) =>
     await expect(page.getByRole('status')).toHaveText('Service area Crater created.');
 
     const area = page.getByTestId('area-Crater');
-    await expect(area.getByTestId('area-status')).toHaveText('ACTIVE');
+    await expect(area.getByTestId('area-status')).toHaveAttribute('data-status', 'ACTIVE');
     // 0.05° × 0.05° at ~12.8°N ≈ 5.4 km × 5.5 km ≈ 30 km².
     await expect(area).toContainText(/Area: (29|30|31)\.\d+ km²/);
     await expect(area.getByTestId('boundary-preview')).toBeVisible();
 
     await area.getByRole('button', { name: 'Deactivate' }).click();
-    await expect(area.getByTestId('area-status')).toHaveText('INACTIVE');
+    await expect(area.getByTestId('area-status')).toHaveAttribute('data-status', 'INACTIVE');
   });
 
   await test.step('replaces the boundary with a detailed 5,000-point outline', async () => {
@@ -423,11 +423,14 @@ test('Operations manages geography and onboards a merchant', async ({ page }) =>
     await page.getByLabel('Market', { exact: true }).selectOption({ label: `${code}-yer (YER)` });
     await page.getByRole('button', { name: 'Create merchant' }).click();
     await page.getByRole('status').getByRole('link', { name: 'Open' }).click();
-    await expect(page.getByTestId('merchant-status')).toHaveText('PENDING_REVIEW');
+    await expect(page.getByTestId('merchant-status')).toHaveAttribute(
+      'data-status',
+      'PENDING_REVIEW',
+    );
 
     await page.getByLabel('Reason (recorded in the audit log)').fill('Documents verified');
     await page.getByRole('button', { name: 'Approve' }).click();
-    await expect(page.getByTestId('merchant-status')).toHaveText('ACTIVE');
+    await expect(page.getByTestId('merchant-status')).toHaveAttribute('data-status', 'ACTIVE');
 
     await page.getByLabel('Branch name').fill('Crater');
     await page.getByLabel('City', { exact: true }).selectOption({ label: `Aden (${code})` });
@@ -436,7 +439,7 @@ test('Operations manages geography and onboards a merchant', async ({ page }) =>
     await page.getByLabel('Longitude').fill('45.0367');
     await page.getByRole('button', { name: 'Create branch' }).click();
     const branch = page.getByTestId('branch-Crater');
-    await expect(branch.getByTestId('branch-status')).toHaveText('PAUSED');
+    await expect(branch.getByTestId('branch-status')).toHaveAttribute('data-status', 'PAUSED');
     await expect(branch).toContainText('Branch not active');
 
     await page.getByLabel('Member email').fill(ownerEmail);
@@ -466,7 +469,7 @@ test('Operations manages geography and onboards a merchant', async ({ page }) =>
     expect(login.status()).toBe(200);
     await api.dispose();
     await page.reload();
-    await expect(page.getByTestId('members')).toContainText(`${ownerEmail} · OWNER`);
+    await expect(page.getByTestId('members')).toContainText(`${ownerEmail} · Owner`);
   });
 });
 
@@ -512,11 +515,11 @@ test('Operations approves couriers, assigns stuck deliveries and resolves failed
     await expect(page).toHaveURL(/\/mfa\/verify$/);
     await page.getByLabel('6-digit code').fill(await nextTotpCode(ops.email, ops.totp));
     await page.getByRole('button', { name: 'Verify' }).click();
-    await expect(page.getByTestId('roles')).toHaveText('OPS_ADMIN');
+    await expect(page.getByTestId('roles')).toHaveAttribute('data-roles', 'OPS_ADMIN');
     await page.getByRole('link', { name: 'Couriers' }).click();
     await expect(row).toContainText(applicant.displayName);
     await expect(row).toContainText('Aden');
-    await expect(row.getByTestId('courier-status')).toHaveText('APPLIED');
+    await expect(row.getByTestId('courier-status')).toHaveAttribute('data-status', 'APPLIED');
   });
 
   await test.step('Operations overrides the search radii for the market; the cash limit stays read-only', async () => {
@@ -562,7 +565,7 @@ test('Operations approves couriers, assigns stuck deliveries and resolves failed
     await row.getByRole('button', { name: 'Approve' }).click();
     await expect(row).toHaveCount(0);
     await page.getByRole('tab', { name: 'Approved' }).click();
-    await expect(row.getByTestId('courier-status')).toHaveText('APPROVED');
+    await expect(row.getByTestId('courier-status')).toHaveAttribute('data-status', 'APPROVED');
     await expect(row.getByTestId('courier-availability')).toHaveText('Offline');
   });
 
@@ -653,6 +656,57 @@ test('Operations approves couriers, assigns stuck deliveries and resolves failed
     await row.getByRole('button', { name: 'Suspend' }).click();
     await expect(row).toHaveCount(0);
     await page.getByRole('tab', { name: 'Suspended' }).click();
-    await expect(row.getByTestId('courier-status')).toHaveText('SUSPENDED');
+    await expect(row.getByTestId('courier-status')).toHaveAttribute('data-status', 'SUSPENDED');
   });
+});
+
+test('the console is Arabic and right to left by default; English is one click away', async ({
+  browser,
+}) => {
+  expect(adminTotp, 'runs after the first test enrolled MFA').toBeDefined();
+  // A browser without the language cookie (the config's English cookie would apply otherwise).
+  const page = await browser.newPage({ storageState: { cookies: [], origins: [] } });
+
+  await test.step('the login page is Arabic, right to left, with Arabic errors', async () => {
+    await page.goto('/login');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(page.getByRole('heading', { name: 'إدارة المنصة' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'تسجيل الدخول' })).toBeEnabled();
+    await page.getByLabel('البريد الإلكتروني').fill(ADMIN_EMAIL);
+    await page.getByLabel('كلمة المرور').fill('not the right password');
+    await page.getByRole('button', { name: 'تسجيل الدخول' }).click();
+    await expect(page.getByRole('alert')).toHaveText('البريد الإلكتروني أو كلمة المرور غير صحيحة.');
+  });
+
+  await test.step('signed in, the overview and the policies are Arabic', async () => {
+    await page.getByLabel('كلمة المرور').fill(ADMIN_PASSWORD);
+    await page.getByRole('button', { name: 'تسجيل الدخول' }).click();
+    await expect(page).toHaveURL(/\/mfa\/verify$/);
+    await page
+      .getByLabel('الرمز المكوّن من 6 أرقام')
+      .fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+    await page.getByRole('button', { name: 'تحقق' }).click();
+    await expect(page.getByTestId('roles')).toHaveText('مدير عام');
+    await page.getByRole('link', { name: 'السياسات' }).click();
+    const radii = page.getByTestId('policy-dispatch.radii');
+    await expect(radii.getByRole('heading', { name: 'نطاقات البحث عن مندوب' })).toBeVisible();
+    await expect(radii.getByTestId('policy-source')).toContainText(
+      'مضبوط على مستوى المنصة (الافتراضي)',
+    );
+    // Values stay left to right inside the Arabic layout.
+    await expect(radii.getByTestId('policy-effective')).toContainText('→');
+  });
+
+  await test.step('switching to English keeps the page; switching back restores Arabic', async () => {
+    const here = page.url();
+    await page.getByTestId('language-switch').click();
+    await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+    await expect(page.getByRole('heading', { name: 'Policies', level: 1 })).toBeVisible();
+    expect(page.url()).toBe(here);
+    await page.getByTestId('language-switch').click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
+  });
+
+  await page.close();
 });

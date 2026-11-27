@@ -2,8 +2,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
-import { Alert, Button, Card, describeFailure, TextField } from '../../components/ui';
-import { type BoundaryGeometry, extractBoundary, outlineOf } from '../../lib/geojson';
+import { Alert, Button, Card, TextField } from '../../components/ui';
+import { useDescribeError, useT } from '../../i18n/i18n';
+import type { Messages } from '../../i18n/messages.en';
+import {
+  type BoundaryGeometry,
+  type BoundaryProblem,
+  extractBoundary,
+  outlineOf,
+} from '../../lib/geojson';
 import { hasPermission } from '../../lib/permissions';
 import { useHydrated } from '../../lib/use-hydrated';
 import { createArea, listAreas, listCities, updateArea } from '../../server/geo.functions';
@@ -15,7 +22,19 @@ export const Route = createFileRoute('/_authed/geo/$cityId')({
   component: CityPage,
 });
 
+const statusText = (t: Messages, status: string) =>
+  status === 'ACTIVE' ? t.common.active : status === 'INACTIVE' ? t.common.inactive : status;
+
+/** What is wrong with a pasted boundary, in the reader's language. */
+export function boundaryProblem(t: Messages, problem: BoundaryProblem): string {
+  return problem.code === 'FEATURE_COUNT'
+    ? t.boundary.FEATURE_COUNT(problem.count)
+    : t.boundary[problem.code];
+}
+
 function CityPage() {
+  const t = useT();
+  const describe = useDescribeError();
   const { cityId } = Route.useParams();
   const listCitiesFn = useServerFn(listCities);
   const listAreasFn = useServerFn(listAreas);
@@ -27,29 +46,29 @@ function CityPage() {
   return (
     <div className="space-y-6">
       <Link to="/geo" className="text-sm underline">
-        ← All cities
+        {t.city.back}
       </Link>
       <h1 className="text-2xl font-semibold">
-        {city ? `${city.nameEn} · ` : ''}
-        {city && <span dir="rtl">{city.nameAr}</span>}
         {city && (
-          <span className="ml-3 align-middle text-sm font-normal text-slate-500">
-            {city.code} · {city.timezone} · {city.status}
+          <>
+            <bdi>{city.nameEn}</bdi> · <bdi dir="rtl">{city.nameAr}</bdi>
+          </>
+        )}
+        {city && (
+          <span className="ms-3 align-middle text-sm font-normal text-slate-500">
+            <bdi>{city.code}</bdi> · <bdi>{city.timezone}</bdi> · {statusText(t, city.status)}
           </span>
         )}
       </h1>
       {city?.status === 'INACTIVE' && (
-        <p className="text-sm text-amber-700">
-          This city is inactive: none of its areas are served until it is activated on the cities
-          page.
-        </p>
+        <p className="text-sm text-amber-700">{t.city.inactiveNote}</p>
       )}
-      <Card title="Service areas">
-        {areas.isPending && <p className="text-sm text-slate-500">Loading…</p>}
-        {areas.isError && <Alert>Could not load service areas. Try again.</Alert>}
-        {areas.data && !areas.data.ok && <Alert>{describeFailure(areas.data.error)}</Alert>}
+      <Card title={t.city.areas}>
+        {areas.isPending && <p className="text-sm text-slate-500">{t.common.loading}</p>}
+        {areas.isError && <Alert>{t.city.loadFailed}</Alert>}
+        {areas.data && !areas.data.ok && <Alert>{describe(areas.data.error)}</Alert>}
         {areas.data?.ok && areas.data.areas.length === 0 && (
-          <p className="text-sm text-slate-500">No service areas yet.</p>
+          <p className="text-sm text-slate-500">{t.city.noAreas}</p>
         )}
         {areas.data?.ok && (
           <ul className="space-y-4">
@@ -75,6 +94,8 @@ interface AreaView {
 }
 
 function AreaItem({ area, cityId }: { area: AreaView; cityId: string }) {
+  const t = useT();
+  const describe = useDescribeError();
   const queryClient = useQueryClient();
   const updateFn = useServerFn(updateArea);
   const [editing, setEditing] = useState(false);
@@ -95,24 +116,29 @@ function AreaItem({ area, cityId }: { area: AreaView; cityId: string }) {
       <div className="flex items-start gap-4">
         {geometry.ok && <BoundaryPreview geometry={geometry.geometry} />}
         <div className="flex-1 space-y-1 text-sm">
-          <p className="text-base font-medium">{area.name}</p>
-          <p>
-            Status: <span data-testid="area-status">{area.status}</span>
+          <p className="text-base font-medium">
+            <bdi>{area.name}</bdi>
           </p>
-          <p>Area: {area.areaKm2.toLocaleString('en', { maximumFractionDigits: 2 })} km²</p>
+          <p>
+            {t.city.statusLabel}{' '}
+            <span data-testid="area-status" data-status={area.status}>
+              {statusText(t, area.status)}
+            </span>
+          </p>
+          <p>{t.city.size(area.areaKm2.toLocaleString('en', { maximumFractionDigits: 2 }))}</p>
           {area.crossMarketOverlaps.length > 0 && (
             <p
               className="rounded bg-amber-50 px-2 py-1 text-amber-800"
               data-testid="area-overlap-warning"
             >
-              Overlaps areas of other markets:{' '}
-              {area.crossMarketOverlaps
-                .map((o) => `${o.areaName} (${o.cityCode}, market ${o.marketCode})`)
-                .join('; ')}
-              . Customers there must choose a market; checkout follows the chosen branch.
+              {t.city.overlaps(
+                area.crossMarketOverlaps
+                  .map((o) => t.city.overlapItem(o.areaName, o.cityCode, o.marketCode))
+                  .join('; '),
+              )}
             </p>
           )}
-          {update.data && !update.data.ok && <Alert>{describeFailure(update.data.error)}</Alert>}
+          {update.data && !update.data.ok && <Alert>{describe(update.data.error)}</Alert>}
           <div className="flex gap-2 pt-2">
             <Button
               variant="ghost"
@@ -121,17 +147,17 @@ function AreaItem({ area, cityId }: { area: AreaView; cityId: string }) {
                 update.mutate({ status: area.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE' })
               }
             >
-              {area.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
+              {area.status === 'ACTIVE' ? t.common.deactivate : t.common.activate}
             </Button>
             <Button variant="ghost" onClick={() => setEditing((v) => !v)}>
-              {editing ? 'Cancel' : 'Replace boundary'}
+              {editing ? t.common.cancel : t.city.replaceBoundary}
             </Button>
           </div>
         </div>
       </div>
       {editing && (
         <BoundaryForm
-          submitLabel="Save boundary"
+          submitLabel={t.city.saveBoundary}
           busy={update.isPending}
           onSubmit={(boundary) => update.mutate({ boundary })}
         />
@@ -141,6 +167,8 @@ function AreaItem({ area, cityId }: { area: AreaView; cityId: string }) {
 }
 
 function CreateAreaCard({ cityId }: { cityId: string }) {
+  const t = useT();
+  const describe = useDescribeError();
   const queryClient = useQueryClient();
   const createFn = useServerFn(createArea);
   const [name, setName] = useState('');
@@ -161,25 +189,25 @@ function CreateAreaCard({ cityId }: { cityId: string }) {
   });
 
   return (
-    <Card title="Add a service area">
+    <Card title={t.city.addArea}>
       <div className="space-y-4">
         {created && (
           <p role="status" className="text-sm text-green-700">
-            Service area {created} created.
+            {t.city.areaCreated(created)}
           </p>
         )}
-        {create.data && !create.data.ok && <Alert>{describeFailure(create.data.error)}</Alert>}
-        <TextField label="Area name" value={name} onChange={(e) => setName(e.target.value)} />
+        {create.data && !create.data.ok && <Alert>{describe(create.data.error)}</Alert>}
+        <TextField label={t.city.areaName} value={name} onChange={(e) => setName(e.target.value)} />
         <label className="flex items-center gap-2 text-sm">
           <input
             type="checkbox"
             checked={activate}
             onChange={(e) => setActivate(e.target.checked)}
           />
-          Activate now
+          {t.city.activateNow}
         </label>
         <BoundaryForm
-          submitLabel="Create area"
+          submitLabel={t.city.createArea}
           busy={create.isPending}
           disabled={name.trim().length === 0}
           onSubmit={(boundary) => {
@@ -204,6 +232,7 @@ function BoundaryForm({
   disabled?: boolean;
   onSubmit: (boundary: BoundaryGeometry) => void;
 }) {
+  const t = useT();
   const hydrated = useHydrated();
   const [text, setText] = useState('');
   const parsed = text.trim() ? extractBoundary(text) : null;
@@ -219,23 +248,25 @@ function BoundaryForm({
       }}
     >
       <label className="block text-sm">
-        <span className="mb-1 block font-medium text-slate-700">Boundary (GeoJSON)</span>
+        <span className="mb-1 block font-medium text-slate-700">{t.boundary.label}</span>
         <textarea
           value={text}
           onChange={(e) => setText(e.target.value)}
           rows={6}
+          dir="ltr"
           spellCheck={false}
           className="w-full rounded-md border border-slate-300 px-3 py-2 font-mono text-xs"
           placeholder='{"type":"Polygon","coordinates":[[[44.18,15.35],[44.22,15.35],[44.22,15.39],[44.18,15.39],[44.18,15.35]]]}'
         />
-        <span className="mt-1 block text-xs text-slate-500">
-          Paste a Polygon or MultiPolygon, or a Feature/FeatureCollection exported from a tool such
-          as geojson.io. Positions are <strong>[longitude, latitude]</strong>.
-        </span>
+        <span className="mt-1 block text-xs text-slate-500">{t.boundary.help}</span>
       </label>
       {parsed && !parsed.ok && (
-        <p className="text-sm text-red-600" data-testid="boundary-parse-error">
-          {parsed.message}
+        <p
+          className="text-sm text-red-600"
+          data-testid="boundary-parse-error"
+          data-problem={parsed.problem.code}
+        >
+          {boundaryProblem(t, parsed.problem)}
         </p>
       )}
       {parsed?.ok && <BoundaryPreview geometry={parsed.geometry} />}
@@ -248,6 +279,7 @@ function BoundaryForm({
 
 /** Outline only (no map tiles until D-020): enough to spot a wrong or swapped shape. */
 function BoundaryPreview({ geometry }: { geometry: BoundaryGeometry }) {
+  const t = useT();
   const outline = outlineOf(geometry, 120);
   if (!outline) return null;
   const [minLng, minLat, maxLng, maxLat] = outline.bbox;
@@ -256,7 +288,7 @@ function BoundaryPreview({ geometry }: { geometry: BoundaryGeometry }) {
     <figure className="text-xs text-slate-500" data-testid="boundary-preview">
       <svg
         role="img"
-        aria-label="Boundary outline"
+        aria-label={t.boundary.outline}
         width={outline.width + pad * 2}
         height={outline.height + pad * 2}
         viewBox={`${-pad} ${-pad} ${outline.width + pad * 2} ${outline.height + pad * 2}`}
@@ -270,7 +302,7 @@ function BoundaryPreview({ geometry }: { geometry: BoundaryGeometry }) {
           fillRule="evenodd"
         />
       </svg>
-      <figcaption className="mt-1 font-mono">
+      <figcaption dir="ltr" className="mt-1 font-mono">
         lat {minLat.toFixed(4)}…{maxLat.toFixed(4)}, lng {minLng.toFixed(4)}…{maxLng.toFixed(4)}
       </figcaption>
     </figure>

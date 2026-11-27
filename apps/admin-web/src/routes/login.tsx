@@ -4,14 +4,10 @@ import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { z } from 'zod';
 import { useHydrated } from '../lib/use-hydrated';
-import { Alert, Button, Card, describeError, errorMessages, TextField } from '../components/ui';
+import { Alert, Button, Card, errorMessages, TextField } from '../components/ui';
+import { LanguageSwitch, useDescribeError, useT } from '../i18n/i18n';
 import { getAuthState, login } from '../server/auth.functions';
 import { nextStepFor } from '../lib/auth-flow';
-
-const loginSchema = z.object({
-  email: z.email('Enter a valid email address'),
-  password: z.string().min(1, 'Enter your password'),
-});
 
 export const Route = createFileRoute('/login')({
   beforeLoad: async () => {
@@ -22,6 +18,8 @@ export const Route = createFileRoute('/login')({
 });
 
 function LoginPage() {
+  const t = useT();
+  const describe = useDescribeError();
   const navigate = useNavigate();
   const loginFn = useServerFn(login);
   const [error, setError] = useState<string | null>(null);
@@ -29,12 +27,17 @@ function LoginPage() {
 
   const form = useForm({
     defaultValues: { email: '', password: '' },
-    validators: { onSubmit: loginSchema },
+    validators: {
+      onSubmit: z.object({
+        email: z.email(t.common.enterValidEmail),
+        password: z.string().min(1, t.login.enterPassword),
+      }),
+    },
     onSubmit: async ({ value }) => {
       setError(null);
       const result = await loginFn({ data: value });
       if (!result.ok) {
-        setError(describeError(result.error.code, result.error.message));
+        setError(describe(result.error));
         return;
       }
       await navigate({ to: nextStepFor(result.mfa) });
@@ -43,7 +46,10 @@ function LoginPage() {
 
   return (
     <main className="mx-auto mt-24 max-w-sm px-4">
-      <h1 className="mb-6 text-2xl font-semibold">Platform administration</h1>
+      <div className="mb-6 flex items-center justify-between">
+        <h1 className="text-2xl font-semibold">{t.login.title}</h1>
+        <LanguageSwitch />
+      </div>
       <Card>
         <form
           className="space-y-4"
@@ -58,8 +64,9 @@ function LoginPage() {
           <form.Field name="email">
             {(field) => (
               <TextField
-                label="Email"
+                label={t.common.email}
                 type="email"
+                dir="ltr"
                 autoComplete="username"
                 name={field.name}
                 value={field.state.value}
@@ -72,8 +79,9 @@ function LoginPage() {
           <form.Field name="password">
             {(field) => (
               <TextField
-                label="Password"
+                label={t.common.password}
                 type="password"
+                dir="ltr"
                 autoComplete="current-password"
                 name={field.name}
                 value={field.state.value}
@@ -86,7 +94,7 @@ function LoginPage() {
           <form.Subscribe selector={(s) => s.isSubmitting}>
             {(isSubmitting) => (
               <Button type="submit" className="w-full" disabled={!hydrated || isSubmitting}>
-                {isSubmitting ? 'Signing in…' : 'Sign in'}
+                {isSubmitting ? t.login.signingIn : t.common.signIn}
               </Button>
             )}
           </form.Subscribe>
@@ -94,7 +102,7 @@ function LoginPage() {
       </Card>
       <p className="mt-4 text-center text-sm">
         <Link to="/reset-password" className="underline">
-          Forgot your password, or setting it for the first time?
+          {t.login.forgot}
         </Link>
       </p>
     </main>

@@ -69,10 +69,11 @@ sequenceDiagram
 | Headers | `X-Frame-Options: DENY`, CSP `frame-ancestors 'none'; object-src 'none'`, `nosniff`, `Referrer-Policy: same-origin`. A full script CSP is pending (T-SEC-004). |
 | Configuration | `API_BASE_URL`, `SESSION_SECRET` (base64, 32 bytes), `COOKIE_SECURE` (`apps/admin-web/.env.example`). The example secret is refused when deployed. |
 
+**Language (T-WEB-010, session 24):** the console follows the merchant portal's approach (see the merchant-web table below): `src/i18n/messages.{en,ar}.ts`, `useT()`, `useDescribeError()` (which appends the API's details for boundary, policy and market-readiness errors), the shared `dp_lang` cookie, logical layout classes. Status cells show a translated label and keep the code in `data-status`. Policy titles, descriptions and field labels come from the API registry in English; `src/i18n/policy-texts.ts` holds their Arabic by policy key and field name and falls back to the API text, and a unit test fails when the registry gains a policy or field without Arabic. Texts written to shared history (restore and suspension reasons) are always English.
+
 **Not yet done:**
 
 - **Production runtime:** the build emits a standard `fetch` handler. Running it on Node needs the Nitro adapter, which the bundled Start docs reference as `nitro-nightly`; this is evaluated in T-OPS-003 (deployment) before adding it.
-- **Localisation:** Arabic/RTL for the console is tracked as T-WEB-010.
 - **Map editing:** service-area boundaries are pasted as GeoJSON and shown as an outline. A real map (drawing, base tiles) needs a map provider (D-020).
 
 **Tests:**

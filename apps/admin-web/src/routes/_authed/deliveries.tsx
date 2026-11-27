@@ -3,16 +3,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
-import { Alert, Button, Card, describeFailure, TextField } from '../../components/ui';
-import {
-  ESCALATION_REASON,
-  formatAge,
-  formatDistance,
-  INCIDENT_CAUSE,
-  RESOLUTION,
-  RESPONSIBLE_PARTY,
-  shortRef,
-} from '../../lib/delivery-labels';
+import { Alert, Button, Card, TextField } from '../../components/ui';
+import { useDescribeError, useT } from '../../i18n/i18n';
+import { formatAge, formatDistance, shortRef } from '../../lib/delivery-labels';
 import { hasPermission } from '../../lib/permissions';
 import { useHydrated } from '../../lib/use-hydrated';
 import {
@@ -40,14 +33,20 @@ type Escalated = components['schemas']['EscalatedDeliveryDto'];
 type Incident = components['schemas']['IncidentDto'];
 type Resolution = 'RETURNED_TO_STORE' | 'DISPOSED' | 'LOST';
 type Party = 'CUSTOMER' | 'COURIER' | 'MERCHANT' | 'PLATFORM' | 'UNDETERMINED';
+const PARTIES: Party[] = ['UNDETERMINED', 'CUSTOMER', 'COURIER', 'MERCHANT', 'PLATFORM'];
 
-/** Until live updates exist (T-RT-001). Operational lists are always refetched when shown. */
+/** Until live updates exist for the console. Operational lists are always refetched when shown. */
 const REFRESH_MS = 15_000;
 const LIVE = { staleTime: 0, refetchInterval: REFRESH_MS } as const;
 const ESCALATED_KEY = ['admin-deliveries-escalated'];
 const incidentsKey = (status: 'OPEN' | 'RESOLVED') => ['admin-delivery-incidents', status];
 
+const label = (map: Record<string, string>, code: string | null | undefined) =>
+  code ? (map[code] ?? code) : '';
+
 function DeliveriesPage() {
+  const t = useT();
+  const describe = useDescribeError();
   const escalatedFn = useServerFn(listEscalated);
   const escalated = useQuery({
     queryKey: ESCALATED_KEY,
@@ -58,24 +57,19 @@ function DeliveriesPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Deliveries</h1>
-      <Card title="Waiting for a courier">
-        <p className="mb-4 text-sm text-slate-500">
-          Deliveries the automatic search could not place. The search keeps going; assigning a
-          courier here stops it.
-        </p>
+      <h1 className="text-2xl font-semibold">{t.deliveries.title}</h1>
+      <Card title={t.deliveries.waiting}>
+        <p className="mb-4 text-sm text-slate-500">{t.deliveries.waitingIntro}</p>
         {assigned && (
           <p role="status" className="mb-3 text-sm text-green-700">
             {assigned}
           </p>
         )}
-        {escalated.isPending && <p className="text-sm text-slate-500">Loading…</p>}
-        {escalated.data && !escalated.data.ok && (
-          <Alert>{describeFailure(escalated.data.error)}</Alert>
-        )}
+        {escalated.isPending && <p className="text-sm text-slate-500">{t.common.loading}</p>}
+        {escalated.data && !escalated.data.ok && <Alert>{describe(escalated.data.error)}</Alert>}
         {escalated.data?.ok && escalated.data.value.length === 0 && (
           <p className="text-sm text-slate-500" data-testid="no-escalations">
-            Nothing waiting.
+            {t.deliveries.nothingWaiting}
           </p>
         )}
         {escalated.data?.ok && escalated.data.value.length > 0 && (
@@ -98,27 +92,26 @@ function EscalatedRow({
   delivery: Escalated;
   onAssigned: (message: string) => void;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   return (
     <li className="space-y-3 py-4 text-sm" data-testid={`escalated-${delivery.orderId}`}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <span className="font-mono font-semibold">{shortRef(delivery.orderId)}</span>
-        <span>{delivery.storeName}</span>
+        <span dir="ltr" className="font-mono font-semibold">
+          {shortRef(delivery.orderId)}
+        </span>
+        <bdi>{delivery.storeName}</bdi>
         <span className="text-slate-600">
           {delivery.searchingSince
-            ? `searching for ${formatAge(String(delivery.searchingSince))}`
-            : 'not started'}
+            ? t.deliveries.searchingFor(formatAge(t, String(delivery.searchingSince)))
+            : t.deliveries.notStarted}
         </span>
-        <span className="text-slate-600">
-          {delivery.offersMade} offer{delivery.offersMade === 1 ? '' : 's'}
-        </span>
+        <span className="text-slate-600">{t.deliveries.offers(delivery.offersMade)}</span>
         <span className="text-xs text-amber-700">
-          {delivery.escalationReason
-            ? (ESCALATION_REASON[delivery.escalationReason] ?? delivery.escalationReason)
-            : ''}
+          {label(t.deliveries.escalation, delivery.escalationReason)}
         </span>
-        <Button variant="ghost" className="ml-auto" onClick={() => setOpen((v) => !v)}>
-          {open ? 'Close' : 'Assign a courier'}
+        <Button variant="ghost" className="ms-auto" onClick={() => setOpen((v) => !v)}>
+          {open ? t.common.close : t.deliveries.assignCourier}
         </Button>
       </div>
       {open && <AssignForm delivery={delivery} onAssigned={onAssigned} />}
@@ -133,6 +126,8 @@ function AssignForm({
   delivery: Escalated;
   onAssigned: (message: string) => void;
 }) {
+  const t = useT();
+  const describe = useDescribeError();
   const hydrated = useHydrated();
   const queryClient = useQueryClient();
   const listFn = useServerFn(assignableCouriers);
@@ -149,8 +144,9 @@ function AssignForm({
     mutationFn: () => assignFn({ data: { deliveryId: delivery.deliveryId, courierId, reason } }),
     onSuccess: async (result) => {
       if (result.ok) {
-        const name = list.find((c) => c.courierId === courierId)?.displayName ?? 'the courier';
-        onAssigned(`Order ${shortRef(delivery.orderId)} assigned to ${name}.`);
+        const name =
+          list.find((c) => c.courierId === courierId)?.displayName ?? t.deliveries.theCourier;
+        onAssigned(t.deliveries.assigned(shortRef(delivery.orderId), name));
         await queryClient.invalidateQueries({ queryKey: ESCALATED_KEY });
       } else {
         // Eligibility may have changed since the list was loaded.
@@ -168,20 +164,16 @@ function AssignForm({
         assign.mutate();
       }}
     >
-      {candidates.isPending && <p className="text-slate-500">Finding couriers…</p>}
-      {candidates.data && !candidates.data.ok && (
-        <Alert>{describeFailure(candidates.data.error)}</Alert>
-      )}
+      {candidates.isPending && <p className="text-slate-500">{t.deliveries.findingCouriers}</p>}
+      {candidates.data && !candidates.data.ok && <Alert>{describe(candidates.data.error)}</Alert>}
       {candidates.data?.ok && list.length === 0 && (
         <p className="text-slate-600" data-testid="no-assignable">
-          No courier in this market is online and free right now.
+          {t.deliveries.noneAssignable}
         </p>
       )}
       {list.length > 0 && (
         <fieldset>
-          <legend className="mb-2 font-medium text-slate-700">
-            Online couriers, nearest first
-          </legend>
+          <legend className="mb-2 font-medium text-slate-700">{t.deliveries.nearestFirst}</legend>
           <ul className="space-y-1">
             {list.map((c) => (
               <li key={c.courierId}>
@@ -194,17 +186,15 @@ function AssignForm({
                     onChange={() => setCourierId(c.courierId)}
                     aria-label={c.displayName || c.courierId}
                   />
-                  <span className="font-medium">{c.displayName || 'Unnamed'}</span>
-                  <span className="text-slate-600">{formatDistance(c.distanceM)}</span>
+                  <span className="font-medium">{c.displayName || t.deliveries.unnamed}</span>
+                  <span className="text-slate-600">{formatDistance(t, c.distanceM)}</span>
                   {c.locationAt && (
                     <span className="text-xs text-slate-500">
-                      location {formatAge(String(c.locationAt))} old
+                      {t.deliveries.locationAge(formatAge(t, String(c.locationAt)))}
                     </span>
                   )}
                   {c.pendingOffer && (
-                    <span className="text-xs text-amber-700">
-                      has another offer (assigning withdraws it)
-                    </span>
+                    <span className="text-xs text-amber-700">{t.deliveries.hasOffer}</span>
                   )}
                 </label>
               </li>
@@ -213,22 +203,24 @@ function AssignForm({
         </fieldset>
       )}
       <TextField
-        label="Reason (recorded in the audit log)"
+        label={t.deliveries.auditReason}
         value={reason}
         onChange={(e) => setReason(e.target.value)}
       />
-      {assign.data && !assign.data.ok && <Alert>{describeFailure(assign.data.error)}</Alert>}
+      {assign.data && !assign.data.ok && <Alert>{describe(assign.data.error)}</Alert>}
       <Button
         type="submit"
         disabled={!hydrated || assign.isPending || !courierId || reason.trim().length < 3}
       >
-        Assign
+        {t.deliveries.assign}
       </Button>
     </form>
   );
 }
 
 function IncidentsCard() {
+  const t = useT();
+  const describe = useDescribeError();
   const [status, setStatus] = useState<'OPEN' | 'RESOLVED'>('OPEN');
   const listFn = useServerFn(listIncidents);
   const incidents = useQuery({
@@ -237,8 +229,8 @@ function IncidentsCard() {
     ...LIVE,
   });
   return (
-    <Card title="Failed deliveries">
-      <div className="mb-4 flex gap-2" role="tablist" aria-label="Incident status">
+    <Card title={t.deliveries.failed}>
+      <div className="mb-4 flex gap-2" role="tablist" aria-label={t.deliveries.incidentTabs}>
         {(['OPEN', 'RESOLVED'] as const).map((s) => (
           <button
             key={s}
@@ -250,17 +242,15 @@ function IncidentsCard() {
               status === s ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'
             }`}
           >
-            {s === 'OPEN' ? 'Open' : 'Resolved'}
+            {s === 'OPEN' ? t.deliveries.open : t.deliveries.resolved}
           </button>
         ))}
       </div>
-      {incidents.isPending && <p className="text-sm text-slate-500">Loading…</p>}
-      {incidents.data && !incidents.data.ok && (
-        <Alert>{describeFailure(incidents.data.error)}</Alert>
-      )}
+      {incidents.isPending && <p className="text-sm text-slate-500">{t.common.loading}</p>}
+      {incidents.data && !incidents.data.ok && <Alert>{describe(incidents.data.error)}</Alert>}
       {incidents.data?.ok && incidents.data.value.length === 0 && (
         <p className="text-sm text-slate-500">
-          {status === 'OPEN' ? 'No open failed deliveries.' : 'None resolved yet.'}
+          {status === 'OPEN' ? t.deliveries.noOpen : t.deliveries.noneResolved}
         </p>
       )}
       {incidents.data?.ok && incidents.data.value.length > 0 && (
@@ -275,6 +265,8 @@ function IncidentsCard() {
 }
 
 function IncidentRow({ incident }: { incident: Incident }) {
+  const t = useT();
+  const describe = useDescribeError();
   const hydrated = useHydrated();
   const queryClient = useQueryClient();
   const resolveFn = useServerFn(resolveIncident);
@@ -302,26 +294,30 @@ function IncidentRow({ incident }: { incident: Incident }) {
   return (
     <li className="space-y-3 py-4 text-sm" data-testid={`incident-${incident.orderId}`}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <span className="font-mono font-semibold">{shortRef(incident.orderId)}</span>
-        <span>{incident.storeName}</span>
-        <span className="font-medium text-red-700">
-          {INCIDENT_CAUSE[incident.cause] ?? incident.cause}
+        <span dir="ltr" className="font-mono font-semibold">
+          {shortRef(incident.orderId)}
         </span>
-        <span className="text-slate-600">reported {formatAge(String(incident.createdAt))} ago</span>
+        <bdi>{incident.storeName}</bdi>
+        <span className="font-medium text-red-700">
+          {label(t.deliveries.cause, incident.cause)}
+        </span>
+        <span className="text-slate-600">
+          {t.deliveries.reported(formatAge(t, String(incident.createdAt)))}
+        </span>
       </div>
       <p className="text-slate-600">
-        Contact attempts: {incident.contactAttempts}
-        {incident.note && <> · Courier note: “{incident.note}”</>}
+        {t.deliveries.contactAttempts(incident.contactAttempts)}
+        {incident.note && t.deliveries.courierNote(incident.note)}
       </p>
       <p className="text-slate-600" data-testid="branch-confirmation">
         {confirmed
-          ? `The branch confirmed the goods are back (${formatAge(String(incident.storeConfirmedAt))} ago).`
-          : 'The courier still holds the goods; the branch has not confirmed a return.'}
+          ? t.deliveries.branchConfirmed(formatAge(t, String(incident.storeConfirmedAt)))
+          : t.deliveries.notConfirmed}
       </p>
       {incident.status === 'RESOLVED' ? (
         <p data-testid="incident-resolution">
-          {RESOLUTION[incident.resolution ?? ''] ?? incident.resolution} · responsible:{' '}
-          {RESPONSIBLE_PARTY[incident.responsibleParty ?? ''] ?? incident.responsibleParty}
+          {label(t.deliveries.resolution, incident.resolution)} · {t.deliveries.responsible}{' '}
+          {label(t.deliveries.party, incident.responsibleParty)}
           {incident.resolutionNote && <> · “{incident.resolutionNote}”</>}
         </p>
       ) : (
@@ -335,7 +331,7 @@ function IncidentRow({ incident }: { incident: Incident }) {
         >
           <div>
             <label htmlFor={`resolution-${id}`} className="mb-1 block font-medium text-slate-700">
-              Outcome
+              {t.deliveries.outcome}
             </label>
             <select
               id={`resolution-${id}`}
@@ -343,18 +339,18 @@ function IncidentRow({ incident }: { incident: Incident }) {
               onChange={(e) => setResolution(e.target.value as Resolution)}
               className="w-full rounded-md border border-slate-300 px-3 py-2"
             >
-              <option value="">Choose…</option>
+              <option value="">{t.deliveries.choose}</option>
               <option value="RETURNED_TO_STORE" disabled={!confirmed}>
-                {RESOLUTION.RETURNED_TO_STORE}
-                {confirmed ? '' : ' (needs the branch confirmation)'}
+                {label(t.deliveries.resolution, 'RETURNED_TO_STORE')}
+                {confirmed ? '' : t.deliveries.needsConfirmation}
               </option>
-              <option value="DISPOSED">{RESOLUTION.DISPOSED}</option>
-              <option value="LOST">{RESOLUTION.LOST}</option>
+              <option value="DISPOSED">{label(t.deliveries.resolution, 'DISPOSED')}</option>
+              <option value="LOST">{label(t.deliveries.resolution, 'LOST')}</option>
             </select>
           </div>
           <div>
             <label htmlFor={`party-${id}`} className="mb-1 block font-medium text-slate-700">
-              Responsible party
+              {t.deliveries.responsibleParty}
             </label>
             <select
               id={`party-${id}`}
@@ -362,28 +358,25 @@ function IncidentRow({ incident }: { incident: Incident }) {
               onChange={(e) => setParty(e.target.value as Party)}
               className="w-full rounded-md border border-slate-300 px-3 py-2"
             >
-              <option value="">Choose after review…</option>
-              {Object.entries(RESPONSIBLE_PARTY).map(([value, label]) => (
+              <option value="">{t.deliveries.chooseAfterReview}</option>
+              {PARTIES.map((value) => (
                 <option key={value} value={value}>
-                  {label}
+                  {label(t.deliveries.party, value)}
                 </option>
               ))}
             </select>
           </div>
           <div className="md:col-span-2">
             <TextField
-              label="Resolution note (recorded in the audit log)"
+              label={t.deliveries.resolutionNote}
               value={note}
               onChange={(e) => setNote(e.target.value)}
             />
           </div>
-          <p className="text-xs text-slate-500 md:col-span-2">
-            Resolving closes the order as failed and marks its cash as not collected. Nothing goes
-            back into stock automatically.
-          </p>
+          <p className="text-xs text-slate-500 md:col-span-2">{t.deliveries.resolveHelp}</p>
           {resolve.data && !resolve.data.ok && (
             <div className="md:col-span-2">
-              <Alert>{describeFailure(resolve.data.error)}</Alert>
+              <Alert>{describe(resolve.data.error)}</Alert>
             </div>
           )}
           <Button
@@ -393,7 +386,7 @@ function IncidentRow({ incident }: { incident: Incident }) {
               !hydrated || resolve.isPending || !resolution || !party || note.trim().length < 3
             }
           >
-            Resolve
+            {t.deliveries.resolve}
           </Button>
         </form>
       )}
