@@ -1,6 +1,6 @@
 # Progress
 
-_Last updated: 2026-11-27, end of session 22. Latest handover: [`docs/sessions/2026-11-27-session-22.md`](docs/sessions/2026-11-27-session-22.md)_
+_Last updated: 2026-11-27, end of session 23. Latest handover: [`docs/sessions/2026-11-27-session-23.md`](docs/sessions/2026-11-27-session-23.md)_
 
 ## Current phase
 
@@ -17,7 +17,7 @@ _Last updated: 2026-11-27, end of session 22. Latest handover: [`docs/sessions/2
 | **Business policies (session 15)** | **Database-backed and dashboard-managed (DC-001, ADR-0012):** dispatch radii (3/5/8 km), timing (10-min lead time), escalation, order acceptance, quote validity, D-021 limits (5 completed orders), invitation validity (24 h), unreachable-customer rule and the courier cash limit (market default, courier override) live in `policy_revisions`; admin-web Policies and Courier cash pages; Finance records cash handovers. Sessions are scoped to their application (DC-002). |
 | 7, 8, 10 | Not started. Provider work is unblocked (D-018a Stripe test mode, D-019 SMS/WhatsApp, D-020 maps). |
 
-Counts are computed from [`TASKS.md`](TASKS.md): 159 tasks in total; 87 done, 2 in review, 10 in progress, 36 blocked and 24 todo.
+Counts are computed from [`TASKS.md`](TASKS.md): 159 tasks in total; 88 done, 2 in review, 10 in progress, 35 blocked and 24 todo.
 
 ## Implemented and verified
 
@@ -112,7 +112,7 @@ Session 10 approved the business policies for Phases 3–8 (see the approval log
 4. Provider activation: Stripe account eligibility and the marketplace settlement model (D-018a); SMS/WhatsApp delivery tests on Yemeni networks (D-019); map provider accounts (D-020); hosting (D-026).
 ## Next recommended tasks
 
-1. Offers reach a courier who is not looking at the app: realtime gateway and outbox events (T-RT-001/002), push notifications (T-NOTIFY-001/003) and courier background location (T-MOBILE-007). The first end-to-end order was delivered on a phone in session 22; one offer expired because the courier app was in the background.
+1. Live updates instead of polling (T-RT-001/002): Socket.IO with the outbox events, for the merchant board (instant new-order alert), the courier and the customer. Courier background duty with offer alerts works on Android since session 23; push for a closed app is T-NOTIFY-001/003 (needs a Firebase project).
 2. Customer order tracking (T-MOBILE-004), first with refresh.
 3. Existing-account merchant invitations with a standalone acceptance page (T-AUTH-019).
 4. Courier payout rules: zone-based fixed payout first, shown before acceptance and snapshotted (T-DELIVERY-010).

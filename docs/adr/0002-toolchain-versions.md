@@ -63,3 +63,10 @@ Testing note: Prisma 7 loads its WASM query compiler with a dynamic `import()` o
 | `flutter_lints` | 6.0.0 | Lints, plus strict casts and raw types |
 
 `flutter pub get` reports four transitive packages with newer versions that the constraints exclude; none is a direct dependency.
+
+## Addendum: sessions 22–23 (2026-11-27), courier app
+
+| Package | Version | Finding |
+|---|---|---|
+| `url_launcher` | 6.3.3 | Dialler and maps from the courier app. Its Android implementation 6.3.35 was 10 days old. |
+| `flutter_local_notifications` | 23.0.3 | Offer alerts. Needs core library desugaring (`desugar_jdk_libs` 2.1.4) and `compileSdk` 37; together with `androidx.core` 1.19 it fails the AAR metadata check on 36. 23.0.4 was 4 days old and skipped. |

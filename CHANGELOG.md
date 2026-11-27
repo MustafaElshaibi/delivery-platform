@@ -4,6 +4,11 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-11-27, session 23): courier on duty in the background (T-MOBILE-007)
+
+- **Courier app:** while online, an ongoing "on duty" notification keeps location sharing and offer checks running with the screen off or another app in front (Android foreground service; iOS background location, configured). A new offer rings with the store and the cash.
+- **Build:** the courier app compiles against Android API 37 (needed by the notifications plugin). targetSdk is unchanged.
+
 ### Added (2026-11-27, session 22): courier offers and the delivery flow (T-MOBILE-006)
 
 - **Courier app:** offers (accept or decline with a countdown) and the delivery steps (arrived, picked up, departed, delivered with cash). Couriers can also give a delivery back before pickup, report a problem after pickup, call the customer and open the maps app. Actions are safe to retry after a lost connection.

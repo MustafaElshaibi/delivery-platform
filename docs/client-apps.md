@@ -191,7 +191,15 @@ Courier offline rule (plan §21.2 #10): before any state-changing action after a
   - every action sends the status shown (`expectedStatus`) and keeps its Idempotency-Key until it succeeds;
   - after a network failure, the next tap fetches the delivery first and acts only if it is unchanged (plan §21.2 #10);
   - a 409 shows the delivery as it is now.
-- **Polling:** every 5 s while the app is in front, the active delivery first, then an offer when online. Push replaces this later (T-RT-001/002). In the background nothing is checked, so an offer can expire unseen (seen on the phone).
+- **Polling:** every 5 s, the active delivery first, then an offer when online; in the background too while on duty (below). Socket.IO replaces this later (T-RT-001/002).
+- **On duty in the background (session 23, T-MOBILE-007):**
+  - while online, a location stream runs under the geolocator plugin's foreground service, with an ongoing "You are on duty" notification and a wake lock (Android). On iOS it uses background location updates (`UIBackgroundModes` location); this is configured but not verified on a device;
+  - it starts only while the app is in front (an Android rule), so when going online or opening the app while online. It stops when going offline, signing out, or when the server says off duty;
+  - while it runs, position sharing (15 s) and offer checks (5 s) continue with the screen off or another app in front. If it could not start, they pause in the background;
+  - a new offer rings: a high-priority notification (`flutter_local_notifications`) with the store and the cash, and tapping it opens the app. It is cleared when the offer is accepted, declined, expired or taken;
+  - going online asks for notification permission (Android 13+). If it is refused, the work screen shows a hint;
+  - **Android setup:** `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`, `WAKE_LOCK`, core library desugaring, and `compileSdk` 37 (targetSdk unchanged);
+  - **not covered:** a closed app or a reboot (that needs push, T-NOTIFY-003), and vendor battery savers that kill foreground services.
 - **Development location** (debug builds only): a switch on the work screen shares a fixed point in Aden instead of the GPS, so a phone anywhere can take the demo store's deliveries.
 - **End-to-end test on a phone:** order in the customer app → accept, prepare and mark ready in the merchant portal → offer, accept, arrived, picked up, departed and delivered in the courier app.
   - **Merchant account:** the demo store needs an owner. In the admin web, invite an email that is not registered yet (Merchants → the store → Invite a member), then accept it at `/accept-invitation` on the merchant portal.
