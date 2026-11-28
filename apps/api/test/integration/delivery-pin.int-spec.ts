@@ -1,6 +1,12 @@
 import type { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { DispatchService } from '../../src/modules/delivery/application/dispatch.service.js';
+import { NotificationRecorder } from '../../src/modules/notifications/application/notification-recorder.js';
+import { OrderParties } from '../../src/modules/ordering/ordering.public.js';
+import { EventHandlerRegistry } from '../../src/platform/messaging/event-handler.registry.js';
+import { dispatchIntegrationEvent } from '../../src/platform/messaging/integration-events.consumer.js';
+import { OutboxWriter } from '../../src/platform/messaging/outbox.writer.js';
+import { ProcessedMessages } from '../../src/platform/messaging/processed-messages.js';
 import { PrismaService } from '../../src/platform/database/prisma.service.js';
 import { RedisService } from '../../src/platform/redis/redis.service.js';
 import { createTestApp } from '../helpers/create-test-app.js';
@@ -420,6 +426,43 @@ describe('Delivery confirmation PIN (real API + PostgreSQL)', () => {
       .set(support)
       .send({ reason: 'Again' });
     expect(errorOf(twice)).toEqual([409, 'HANDOVER_ALREADY_CONFIRMED']);
+
+    // The courier hears of it in the courier app (the worker's notification recorder, run here on
+    // the real outbox row), so the code field goes away without waiting for a refresh.
+    const outbox = await prisma.outboxMessage.findFirstOrThrow({
+      where: { aggregateId: t.deliveryId, eventType: 'delivery.handover_confirmed' },
+    });
+    expect(outbox.payload).toEqual({
+      deliveryId: t.deliveryId,
+      orderId: t.orderId,
+      courierId: t.courier.userId,
+      method: 'SUPPORT',
+    });
+    const registry = new EventHandlerRegistry();
+    new NotificationRecorder(registry, new OrderParties(prisma), new OutboxWriter()).onModuleInit();
+    const delivered = await dispatchIntegrationEvent(
+      {
+        messageId: outbox.id,
+        eventType: outbox.eventType,
+        aggregateType: outbox.aggregateType,
+        aggregateId: outbox.aggregateId,
+        aggregateVersion: null,
+        payload: outbox.payload as Record<string, unknown>,
+        headers: {},
+        occurredAt: outbox.createdAt.toISOString(),
+      },
+      registry,
+      new ProcessedMessages(prisma),
+    );
+    expect(delivered).toBe(1);
+    const inbox = await http().get('/api/v1/me/notifications').set(t.courier.auth).expect(200);
+    expect(inbox.body.data.items).toEqual([
+      expect.objectContaining({
+        type: 'DELIVERY_HANDOVER_CONFIRMED',
+        data: { deliveryId: t.deliveryId },
+        readAt: null,
+      }),
+    ]);
 
     // Support confirmed the handover, not the cash: the courier records it without a code.
     const done = await act(t.courier.auth, t.deliveryId, 'delivered', {

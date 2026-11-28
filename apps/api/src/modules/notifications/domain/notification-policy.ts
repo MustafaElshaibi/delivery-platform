@@ -19,6 +19,7 @@ export const NotificationType = {
   orderDelivered: 'ORDER_DELIVERED',
   orderNotDelivered: 'ORDER_NOT_DELIVERED',
   deliveryAssigned: 'DELIVERY_ASSIGNED',
+  handoverConfirmed: 'DELIVERY_HANDOVER_CONFIRMED',
 } as const;
 export type NotificationTypeValue = (typeof NotificationType)[keyof typeof NotificationType];
 
@@ -32,6 +33,7 @@ export const NOTIFICATION_SOURCE_EVENTS = [
   'order.fulfillment_failed',
   'delivery.picked_up',
   'delivery.assigned',
+  'delivery.handover_confirmed',
 ] as const;
 
 /** The outbox event as the policy sees it. */
@@ -114,6 +116,21 @@ export function plan(
         userId: courierId,
         app: 'COURIER_APP',
         type: NotificationType.deliveryAssigned,
+        data: { deliveryId },
+      },
+    ];
+  }
+
+  // Support confirmed the handover (D-025 fallback): the courier can record the cash now.
+  if (eventType === 'delivery.handover_confirmed') {
+    const courierId = text(payload, 'courierId');
+    const deliveryId = text(payload, 'deliveryId');
+    if (!courierId || !deliveryId) return [];
+    return [
+      {
+        userId: courierId,
+        app: 'COURIER_APP',
+        type: NotificationType.handoverConfirmed,
         data: { deliveryId },
       },
     ];

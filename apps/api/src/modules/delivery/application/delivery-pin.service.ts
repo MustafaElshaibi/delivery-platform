@@ -8,6 +8,7 @@ import {
   hmacCode,
 } from '../../../common/security/codes.js';
 import { AuditLogService } from '../../../platform/audit/audit-log.service.js';
+import { OutboxWriter } from '../../../platform/messaging/outbox.writer.js';
 import {
   PrismaService,
   type TransactionClient,
@@ -112,6 +113,7 @@ export class DeliveryPinService {
     private readonly fulfilment: FulfilmentRegistry,
     private readonly audit: AuditLogService,
     private readonly merchants: MerchantQueries,
+    private readonly outbox: OutboxWriter,
     @Inject(APP_ENV) private readonly env: AppEnv,
   ) {}
 
@@ -379,9 +381,15 @@ export class DeliveryPinService {
       }
       await this.fulfilment.get().lockOrder(tx, ref.orderId);
       const rows = await tx.$queryRaw<
-        { status: DeliveryStatus; pinRequired: boolean; assignmentId: string | null }[]
+        {
+          status: DeliveryStatus;
+          pinRequired: boolean;
+          assignmentId: string | null;
+          courierId: string | null;
+        }[]
       >`
-        SELECT status, pin_required AS "pinRequired", assignment_id AS "assignmentId"
+        SELECT status, pin_required AS "pinRequired", assignment_id AS "assignmentId",
+               courier_id AS "courierId"
           FROM deliveries WHERE id = ${deliveryId}::uuid FOR UPDATE`;
       const d = rows[0]!;
       if (!d.pinRequired) throw refuse('PIN_NOT_AVAILABLE');
@@ -419,6 +427,13 @@ export class DeliveryPinService {
         },
         tx,
       );
+      // The courier hears of it at once (in-app notification, live): the code field goes away.
+      await this.outbox.append(tx, {
+        eventType: 'delivery.handover_confirmed',
+        aggregateType: 'delivery',
+        aggregateId: deliveryId,
+        payload: { deliveryId, orderId: ref.orderId, courierId: d.courierId, method: 'SUPPORT' },
+      });
       return { state: 'CONFIRMED' as const, attemptsLeft: attemptsLeft(c) };
     });
   }

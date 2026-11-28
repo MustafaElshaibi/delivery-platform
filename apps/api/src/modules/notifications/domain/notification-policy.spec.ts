@@ -57,6 +57,21 @@ describe('notification policy', () => {
     expect(plan(ev('delivery.assigned', { ...manual, manual: false }), parties)).toEqual([]);
   });
 
+  it('the courier hears when support confirmed the handover (D-025)', () => {
+    const confirmed = { deliveryId: 'd1', orderId: 'o1', courierId: 'cour-1', method: 'SUPPORT' };
+    expect(plan(ev('delivery.handover_confirmed', confirmed), parties)).toEqual([
+      {
+        userId: 'cour-1',
+        app: 'COURIER_APP',
+        type: 'DELIVERY_HANDOVER_CONFIRMED',
+        data: { deliveryId: 'd1' },
+      },
+    ]);
+    expect(
+      plan(ev('delivery.handover_confirmed', { ...confirmed, courierId: null }), parties),
+    ).toEqual([]);
+  });
+
   it('other events notify nobody; every source event is listed once', () => {
     expect(plan(ev('order.preparing', { orderId: 'o1' }), parties)).toEqual([]);
     expect(plan(ev('delivery.en_route', { orderId: 'o1' }), parties)).toEqual([]);
