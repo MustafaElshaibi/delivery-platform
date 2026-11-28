@@ -11184,6 +11184,403 @@
         ]
       }
     },
+    "/api/v1/admin/orders": {
+      "get": {
+        "operationId": "AdminOrders_list",
+        "parameters": [
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "AWAITING_PAYMENT",
+                "PLACED",
+                "ACCEPTED",
+                "PREPARING",
+                "READY",
+                "COMPLETED",
+                "REJECTED",
+                "EXPIRED",
+                "CANCELLED",
+                "FULFILLMENT_FAILED"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "storeId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "marketId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "The end of an order id (e.g. 44CD3D) or the customer phone",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/StaffOrderPageDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Orders, newest first (50 a page): by status, branch or market, or found by reference or customer phone",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/orders/{orderId}": {
+      "get": {
+        "operationId": "AdminOrders_view",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/StaffOrderDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "One order with the customer contact, history, delivery and any cancellation record (audited)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/orders/{orderId}/cancel": {
+      "post": {
+        "operationId": "AdminOrders_cancel",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "8–128 chars; a retry replays the first result",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffCancelDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/TransitionResultDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Cancel a cash order before pickup (D-007): the delivery is cancelled, the stock released or written off, the cash voided; audited. 409 DELIVERY_ALREADY_PICKED_UP after pickup",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/me/courier-application": {
       "post": {
         "operationId": "CourierApplication_apply",
@@ -21534,6 +21931,596 @@
           "reasonCode"
         ]
       },
+      "StaffOrderRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "AWAITING_PAYMENT",
+              "PLACED",
+              "ACCEPTED",
+              "PREPARING",
+              "READY",
+              "COMPLETED",
+              "REJECTED",
+              "EXPIRED",
+              "CANCELLED",
+              "FULFILLMENT_FAILED"
+            ]
+          },
+          "customerStatus": {
+            "type": "string"
+          },
+          "deliveryStatus": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "PENDING",
+              "SEARCHING",
+              "ASSIGNED",
+              "AT_STORE",
+              "PICKED_UP",
+              "EN_ROUTE",
+              "DELIVERED",
+              "FAILED",
+              "RETURNED",
+              "CANCELLED",
+              null
+            ]
+          },
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storeName": {
+            "type": "string"
+          },
+          "marketId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "paymentMethod": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "ONLINE"
+            ]
+          },
+          "currency": {
+            "type": "string"
+          },
+          "currencyExponent": {
+            "type": "integer",
+            "example": 2,
+            "description": "Minor digits of the currency"
+          },
+          "payableMinor": {
+            "type": "string"
+          },
+          "placedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "customerStatus",
+          "deliveryStatus",
+          "storeId",
+          "storeName",
+          "marketId",
+          "paymentMethod",
+          "currency",
+          "currencyExponent",
+          "payableMinor",
+          "placedAt",
+          "createdAt"
+        ]
+      },
+      "StaffOrderPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffOrderRowDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
+      "StaffHistoryDto": {
+        "type": "object",
+        "properties": {
+          "fromStatus": {
+            "type": "string",
+            "enum": [
+              "AWAITING_PAYMENT",
+              "PLACED",
+              "ACCEPTED",
+              "PREPARING",
+              "READY",
+              "COMPLETED",
+              "REJECTED",
+              "EXPIRED",
+              "CANCELLED",
+              "FULFILLMENT_FAILED",
+              null
+            ],
+            "nullable": true
+          },
+          "toStatus": {
+            "type": "string",
+            "enum": [
+              "AWAITING_PAYMENT",
+              "PLACED",
+              "ACCEPTED",
+              "PREPARING",
+              "READY",
+              "COMPLETED",
+              "REJECTED",
+              "EXPIRED",
+              "CANCELLED",
+              "FULFILLMENT_FAILED"
+            ]
+          },
+          "actorType": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "MERCHANT",
+              "SUPPORT",
+              "ADMIN",
+              "SYSTEM"
+            ]
+          },
+          "reasonCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fromStatus",
+          "toStatus",
+          "actorType",
+          "reasonCode",
+          "note",
+          "createdAt"
+        ]
+      },
+      "StaffDeliveryDto": {
+        "type": "object",
+        "properties": {
+          "deliveryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "SEARCHING",
+              "ASSIGNED",
+              "AT_STORE",
+              "PICKED_UP",
+              "EN_ROUTE",
+              "DELIVERED",
+              "FAILED",
+              "RETURNED",
+              "CANCELLED"
+            ]
+          },
+          "courierId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "escalatedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "escalationReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "pinRequired": {
+            "type": "boolean"
+          },
+          "closedReason": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "deliveryId",
+          "status",
+          "courierId",
+          "escalatedAt",
+          "escalationReason",
+          "pinRequired",
+          "closedReason"
+        ]
+      },
+      "StaffCancellationDto": {
+        "type": "object",
+        "properties": {
+          "fromStatus": {
+            "type": "string",
+            "enum": [
+              "AWAITING_PAYMENT",
+              "PLACED",
+              "ACCEPTED",
+              "PREPARING",
+              "READY",
+              "COMPLETED",
+              "REJECTED",
+              "EXPIRED",
+              "CANCELLED",
+              "FULFILLMENT_FAILED"
+            ]
+          },
+          "actorType": {
+            "type": "string",
+            "enum": [
+              "SUPPORT",
+              "ADMIN"
+            ]
+          },
+          "actorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reasonCode": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER_ASKED_SUPPORT",
+              "STORE_CANNOT_FULFIL",
+              "NO_COURIER_AVAILABLE",
+              "DUPLICATE_ORDER",
+              "SUSPECTED_FRAUD",
+              "OTHER"
+            ]
+          },
+          "note": {
+            "type": "string"
+          },
+          "inventoryDisposition": {
+            "type": "string",
+            "enum": [
+              "RELEASED",
+              "WRITTEN_OFF"
+            ]
+          },
+          "paymentConsequence": {
+            "type": "string",
+            "enum": [
+              "CASH_VOIDED"
+            ]
+          },
+          "deliveryStatus": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "PENDING",
+              "SEARCHING",
+              "ASSIGNED",
+              "AT_STORE",
+              "PICKED_UP",
+              "EN_ROUTE",
+              "DELIVERED",
+              "FAILED",
+              "RETURNED",
+              "CANCELLED",
+              null
+            ]
+          },
+          "courierId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "responsibleParty": {
+            "type": "string",
+            "enum": [
+              "UNDETERMINED",
+              "CUSTOMER",
+              "MERCHANT",
+              "COURIER",
+              "PLATFORM"
+            ]
+          },
+          "compensationReview": {
+            "type": "boolean",
+            "description": "No compensation policy is approved yet: flagged for review"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fromStatus",
+          "actorType",
+          "actorId",
+          "reasonCode",
+          "note",
+          "inventoryDisposition",
+          "paymentConsequence",
+          "deliveryStatus",
+          "courierId",
+          "responsibleParty",
+          "compensationReview",
+          "createdAt"
+        ]
+      },
+      "StaffOrderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storeName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "AWAITING_PAYMENT",
+              "PLACED",
+              "ACCEPTED",
+              "PREPARING",
+              "READY",
+              "COMPLETED",
+              "REJECTED",
+              "EXPIRED",
+              "CANCELLED",
+              "FULFILLMENT_FAILED"
+            ]
+          },
+          "customerStatus": {
+            "type": "string",
+            "example": "WAITING_FOR_STORE",
+            "description": "Computed on the server (§6)"
+          },
+          "courierAssigned": {
+            "type": "boolean",
+            "description": "A courier holds the delivery (before pickup)"
+          },
+          "deliveryStatus": {
+            "type": "string",
+            "nullable": true,
+            "example": "SEARCHING"
+          },
+          "version": {
+            "type": "number"
+          },
+          "paymentMethod": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "ONLINE"
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "example": "YER"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderItemDto"
+            }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/OrderTotalsDto"
+          },
+          "address": {
+            "$ref": "#/components/schemas/OrderAddressDto"
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true
+          },
+          "missingItemsPolicy": {
+            "type": "string",
+            "nullable": true
+          },
+          "payment": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderPaymentDto"
+              }
+            ]
+          },
+          "placedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "acceptanceDeadline": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "closedReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "customerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "marketId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "currencyExponent": {
+            "type": "integer",
+            "example": 2,
+            "description": "Minor digits of the currency"
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffHistoryDto"
+            }
+          },
+          "delivery": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StaffDeliveryDto"
+              }
+            ]
+          },
+          "cancellation": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StaffCancellationDto"
+              }
+            ]
+          },
+          "canCancel": {
+            "type": "boolean",
+            "description": "The console may offer cancellation (cash order, before pickup); the API re-checks it"
+          },
+          "inventoryChoiceNeeded": {
+            "type": "boolean",
+            "description": "The store accepted it: staff must choose RELEASE or WRITE_OFF"
+          }
+        },
+        "required": [
+          "id",
+          "storeId",
+          "storeName",
+          "status",
+          "customerStatus",
+          "deliveryStatus",
+          "version",
+          "paymentMethod",
+          "currency",
+          "items",
+          "totals",
+          "address",
+          "notes",
+          "missingItemsPolicy",
+          "payment",
+          "placedAt",
+          "acceptanceDeadline",
+          "closedReason",
+          "createdAt",
+          "customerId",
+          "marketId",
+          "currencyExponent",
+          "history",
+          "delivery",
+          "cancellation",
+          "canCancel",
+          "inventoryChoiceNeeded"
+        ]
+      },
+      "StaffCancelDto": {
+        "type": "object",
+        "properties": {
+          "reasonCode": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER_ASKED_SUPPORT",
+              "STORE_CANNOT_FULFIL",
+              "NO_COURIER_AVAILABLE",
+              "DUPLICATE_ORDER",
+              "SUSPECTED_FRAUD",
+              "OTHER"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "description": "What happened and who asked (recorded and audited)"
+          },
+          "inventory": {
+            "type": "string",
+            "enum": [
+              "RELEASE",
+              "WRITE_OFF"
+            ],
+            "description": "RELEASE puts the goods back on sale; WRITE_OFF removes prepared or spoiled goods from stock (D-010). Before acceptance only RELEASE is allowed."
+          },
+          "responsibleParty": {
+            "type": "string",
+            "enum": [
+              "UNDETERMINED",
+              "CUSTOMER",
+              "MERCHANT",
+              "COURIER",
+              "PLATFORM"
+            ],
+            "description": "Financial responsibility; UNDETERMINED until reviewed (never assumed, D-007)"
+          },
+          "expectedStatus": {
+            "type": "string",
+            "enum": [
+              "AWAITING_PAYMENT",
+              "PLACED",
+              "ACCEPTED",
+              "PREPARING",
+              "READY",
+              "COMPLETED",
+              "REJECTED",
+              "EXPIRED",
+              "CANCELLED",
+              "FULFILLMENT_FAILED"
+            ],
+            "description": "The status the console showed; a different current status is a 409"
+          }
+        },
+        "required": [
+          "reasonCode",
+          "note",
+          "inventory"
+        ]
+      },
       "CourierLocationDto": {
         "type": "object",
         "properties": {
@@ -23619,7 +24606,7 @@
           },
           "type": {
             "type": "string",
-            "description": "What happened; clients render the text in the user's language and must ignore types they do not know. Current types: ORDER_ACCEPTED, ORDER_REJECTED, ORDER_EXPIRED, ORDER_CANCELLED, ORDER_ON_THE_WAY, ORDER_DELIVERED, ORDER_NOT_DELIVERED, DELIVERY_ASSIGNED, DELIVERY_HANDOVER_CONFIRMED",
+            "description": "What happened; clients render the text in the user's language and must ignore types they do not know. Current types: ORDER_ACCEPTED, ORDER_REJECTED, ORDER_EXPIRED, ORDER_CANCELLED, ORDER_ON_THE_WAY, ORDER_DELIVERED, ORDER_NOT_DELIVERED, DELIVERY_ASSIGNED, DELIVERY_HANDOVER_CONFIRMED, DELIVERY_CANCELLED",
             "example": "ORDER_ACCEPTED"
           },
           "data": {

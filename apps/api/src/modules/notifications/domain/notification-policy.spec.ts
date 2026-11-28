@@ -72,6 +72,19 @@ describe('notification policy', () => {
     ).toEqual([]);
   });
 
+  it('a courier holding a cancelled delivery is told; an unassigned one notifies nobody', () => {
+    const cancelled = { deliveryId: 'd1', orderId: 'o1', courierId: 'cour-1', to: 'CANCELLED' };
+    expect(plan(ev('delivery.cancelled', cancelled), parties)).toEqual([
+      {
+        userId: 'cour-1',
+        app: 'COURIER_APP',
+        type: 'DELIVERY_CANCELLED',
+        data: { deliveryId: 'd1' },
+      },
+    ]);
+    expect(plan(ev('delivery.cancelled', { ...cancelled, courierId: null }), parties)).toEqual([]);
+  });
+
   it('other events notify nobody; every source event is listed once', () => {
     expect(plan(ev('order.preparing', { orderId: 'o1' }), parties)).toEqual([]);
     expect(plan(ev('delivery.en_route', { orderId: 'o1' }), parties)).toEqual([]);

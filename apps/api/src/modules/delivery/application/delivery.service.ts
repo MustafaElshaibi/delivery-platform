@@ -5,7 +5,12 @@ import {
 } from '../../../platform/database/prisma.service.js';
 import { OutboxWriter } from '../../../platform/messaging/outbox.writer.js';
 import { PolicyResolver } from '../../configuration/configuration.public.js';
-import { type DeliveryStatus, dispatchAt } from '../domain/delivery-state.js';
+import { DomainError } from '../../../common/errors/domain-error.js';
+import {
+  type DeliveryStatus,
+  deliveryStateConflict,
+  dispatchAt,
+} from '../domain/delivery-state.js';
 import { DeliveryPinService } from './delivery-pin.service.js';
 
 export interface NewDeliveryInput {
@@ -27,6 +32,28 @@ export interface NewDeliveryInput {
   paymentMethod: 'CASH' | 'ONLINE';
   currency: string;
 }
+
+/** The order's delivery as staff see it in the order monitor. */
+export interface DeliverySummary {
+  deliveryId: string;
+  status: DeliveryStatus;
+  courierId: string | null;
+  escalatedAt: Date | null;
+  escalationReason: string | null;
+  pinRequired: boolean;
+  closedReason: string | null;
+}
+
+/** A delivery cancelled with its order: what it was at that moment (D-007 record). */
+export interface CancelledDelivery {
+  deliveryId: string;
+  status: DeliveryStatus;
+  /** The courier who held it, when it was assigned. */
+  courierId: string | null;
+}
+
+/** Before pickup: the goods are still at the store (D-007, matrix row 10). */
+const CANCELLABLE: readonly DeliveryStatus[] = ['PENDING', 'SEARCHING', 'ASSIGNED', 'AT_STORE'];
 
 /** What the branch needs to know about a failed delivery of one of its orders (D-009). */
 export interface DeliveryIncidentSummary {
@@ -101,6 +128,37 @@ export class DeliveryService {
   }
 
   /** Delivery status per order (customer-facing status needs it, order-lifecycle §6). */
+  /** The order's latest delivery, for staff (the order monitor): no customer data. */
+  async summaryForOrder(
+    orderId: string,
+    db: TransactionClient = this.prisma,
+  ): Promise<DeliverySummary | null> {
+    const d = await db.delivery.findFirst({
+      where: { orderId },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        status: true,
+        courierId: true,
+        escalatedAt: true,
+        escalationReason: true,
+        pinRequired: true,
+        closedReason: true,
+      },
+    });
+    return d
+      ? {
+          deliveryId: d.id,
+          status: d.status,
+          courierId: d.courierId,
+          escalatedAt: d.escalatedAt,
+          escalationReason: d.escalationReason,
+          pinRequired: d.pinRequired,
+          closedReason: d.closedReason,
+        }
+      : null;
+  }
+
   async statusByOrder(
     orderIds: readonly string[],
     db: TransactionClient = this.prisma,
@@ -146,6 +204,90 @@ export class DeliveryService {
         },
       ]),
     );
+  }
+
+  /**
+   * The order was cancelled by staff before pickup (D-007, cross-domain matrix row 10). In the
+   * order's transaction, after the order row is locked (lock order: order, then delivery): pending
+   * offers are withdrawn, an active assignment ends as CANCELLED, a delivery PIN stops working, and
+   * the delivery becomes CANCELLED. Later courier actions get 409 (the assignment is no longer
+   * current) and dispatch skips it (it acts on PENDING/SEARCHING only). After pickup the goods are
+   * with the courier: 409 DELIVERY_ALREADY_PICKED_UP, the failed-delivery workflow applies.
+   * Returns what the delivery was, or null when the order has none yet.
+   */
+  async cancelForOrder(
+    tx: TransactionClient,
+    orderId: string,
+    actor: { type: 'SUPPORT' | 'ADMIN'; id: string; reasonCode: string },
+  ): Promise<CancelledDelivery | null> {
+    const rows = await tx.$queryRaw<
+      {
+        id: string;
+        status: DeliveryStatus;
+        version: number;
+        courierId: string | null;
+        assignmentId: string | null;
+      }[]
+    >`
+      SELECT id, status, version, courier_id AS "courierId", assignment_id AS "assignmentId"
+        FROM deliveries WHERE order_id = ${orderId}::uuid FOR UPDATE`;
+    const d = rows[0];
+    if (!d) return null;
+    if (!CANCELLABLE.includes(d.status)) {
+      throw new DomainError(
+        'CONFLICT',
+        'DELIVERY_ALREADY_PICKED_UP',
+        'The courier already has the goods. Handle it as a failed delivery instead.',
+        [{ field: 'deliveryStatus', issue: d.status }],
+      );
+    }
+    await tx.$executeRaw`
+      UPDATE delivery_offers SET status = 'WITHDRAWN', responded_at = now()
+       WHERE delivery_id = ${d.id}::uuid AND status = 'PENDING'`;
+    if (d.assignmentId) {
+      await tx.deliveryAssignment.updateMany({
+        where: { id: d.assignmentId, status: 'ACTIVE' },
+        data: { status: 'CANCELLED', endedAt: new Date(), endReason: 'ORDER_CANCELLED' },
+      });
+    }
+    await this.pins.supersedeLive(tx, d.id);
+    // Only held deliveries carry a courier (deliveries_courier_check); the ended assignment and
+    // the order's cancellation record keep who held it.
+    const version = d.version + 1;
+    const changed = await tx.$executeRaw`
+      UPDATE deliveries SET status = 'CANCELLED', closed_reason = 'ORDER_CANCELLED',
+             courier_id = NULL, assignment_id = NULL,
+             version = ${version}, updated_at = now()
+       WHERE id = ${d.id}::uuid AND status = ${d.status}::"DeliveryStatus"`;
+    if (changed !== 1) throw deliveryStateConflict(d.status, 'CANCELLED');
+    await tx.deliveryStatusHistory.create({
+      data: {
+        deliveryId: d.id,
+        fromStatus: d.status,
+        toStatus: 'CANCELLED',
+        actorType: actor.type,
+        actorId: actor.id,
+        reasonCode: actor.reasonCode,
+      },
+    });
+    await this.outbox.append(tx, {
+      eventType: 'delivery.cancelled',
+      aggregateType: 'delivery',
+      aggregateId: d.id,
+      aggregateVersion: BigInt(version),
+      payload: {
+        deliveryId: d.id,
+        orderId,
+        from: d.status,
+        to: 'CANCELLED',
+        courierId: d.assignmentId ? d.courierId : null,
+      },
+    });
+    return {
+      deliveryId: d.id,
+      status: d.status,
+      courierId: d.assignmentId ? d.courierId : null,
+    };
   }
 
   /**

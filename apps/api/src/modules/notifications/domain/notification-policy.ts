@@ -20,6 +20,7 @@ export const NotificationType = {
   orderNotDelivered: 'ORDER_NOT_DELIVERED',
   deliveryAssigned: 'DELIVERY_ASSIGNED',
   handoverConfirmed: 'DELIVERY_HANDOVER_CONFIRMED',
+  deliveryCancelled: 'DELIVERY_CANCELLED',
 } as const;
 export type NotificationTypeValue = (typeof NotificationType)[keyof typeof NotificationType];
 
@@ -34,6 +35,7 @@ export const NOTIFICATION_SOURCE_EVENTS = [
   'delivery.picked_up',
   'delivery.assigned',
   'delivery.handover_confirmed',
+  'delivery.cancelled',
 ] as const;
 
 /** The outbox event as the policy sees it. */
@@ -116,6 +118,22 @@ export function plan(
         userId: courierId,
         app: 'COURIER_APP',
         type: NotificationType.deliveryAssigned,
+        data: { deliveryId },
+      },
+    ];
+  }
+
+  // Staff cancelled the order before pickup (D-007): the courier holding it is released and
+  // should not go to (or wait at) the store. The customer hears through order.cancelled.
+  if (eventType === 'delivery.cancelled') {
+    const courierId = text(payload, 'courierId');
+    const deliveryId = text(payload, 'deliveryId');
+    if (!courierId || !deliveryId) return [];
+    return [
+      {
+        userId: courierId,
+        app: 'COURIER_APP',
+        type: NotificationType.deliveryCancelled,
         data: { deliveryId },
       },
     ];

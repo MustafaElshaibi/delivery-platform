@@ -1,6 +1,8 @@
 /** Public contract of the delivery module (AGENTS.md §2). */
 export {
+  type CancelledDelivery,
   type DeliveryIncidentSummary,
+  type DeliverySummary,
   DeliveryService,
   type NewDeliveryInput,
 } from './application/delivery.service.js';

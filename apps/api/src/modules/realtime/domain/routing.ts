@@ -58,6 +58,8 @@ export const DELIVERY_STATUS_EVENTS = [
   'delivered',
   'failed',
   'searching',
+  // Staff cancelled the order before pickup (D-007): the courier holding it is released.
+  'cancelled',
 ] as const;
 
 /** Every outbox event type the realtime fan-out listens to. */

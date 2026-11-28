@@ -123,6 +123,24 @@ describe('realtime routing', () => {
     expect(orderIdOf(ev('identity.user_suspended', { userId: 'u1' }))).toBeNull();
   });
 
+  it('a cancelled delivery reaches the store, the customer and the released courier', () => {
+    const actions = route(
+      ev('delivery.cancelled', {
+        deliveryId: 'd1',
+        orderId: 'o1',
+        from: 'AT_STORE',
+        to: 'CANCELLED',
+        courierId: 'cour-1',
+      }),
+      parties,
+    );
+    expect(emits(actions)).toEqual([
+      ['delivery.status_changed', ['store:store-1', 'user:cour-1', 'user:cust-1']],
+    ]);
+    expect(actions[0]).toMatchObject({ payload: { status: 'CANCELLED', orderId: 'o1' } });
+    expect(REALTIME_SOURCE_EVENTS).toContain('delivery.cancelled');
+  });
+
   it('listens to every order status and courier step the outbox reports', () => {
     expect(REALTIME_SOURCE_EVENTS).toEqual(
       expect.arrayContaining([

@@ -412,6 +412,23 @@ export class OrderService {
       include: orderInclude,
     });
     if (!o) throw orderNotFound();
+    return this.toView(o, db);
+  }
+
+  /**
+   * Any order, for staff with `orders.read` (the order monitor). The caller checks the
+   * permission and audits the view (D-023): the result holds the customer's contact and address.
+   */
+  async viewForStaff(orderId: string, db: TransactionClient = this.prisma) {
+    const o = await db.order.findUnique({ where: { id: orderId }, include: orderInclude });
+    if (!o) throw orderNotFound();
+    return { ...(await this.toView(o, db)), customerId: o.customerId, marketId: o.marketId };
+  }
+
+  private async toView(
+    o: NonNullable<Awaited<ReturnType<typeof this.loadOrder>>>,
+    db: TransactionClient,
+  ): Promise<OrderView> {
     const names = await this.merchants.storeNames([o.storeId], db);
     const delivery = (await this.deliveries.statusByOrder([o.id], db)).get(o.id);
     const payment = o.payments[0];
@@ -478,6 +495,10 @@ export class OrderService {
   async ensureOwn(orderId: string, customerId: string): Promise<void> {
     const owned = await this.prisma.order.count({ where: { id: orderId, customerId } });
     if (owned !== 1) throw orderNotFound();
+  }
+
+  private loadOrder(id: string, db: TransactionClient) {
+    return db.order.findUnique({ where: { id }, include: orderInclude });
   }
 
   async history(orderId: string, customerId: string) {

@@ -45,6 +45,10 @@ export const Permission = {
   COURIER_CASH_READ: 'courier_cash.read',
   /** Record cash a courier handed in (D-012). Finance and SUPER_ADMIN. */
   COURIER_CASH_RECORD: 'courier_cash.record',
+  /** The order monitor: any order, with its customer contact (viewing one is audited, D-023). */
+  ORDERS_READ: 'orders.read',
+  /** Cancel an order before pickup, also after the store accepted it (D-007). */
+  ORDERS_CANCEL: 'orders.cancel',
 } as const;
 
 export type PermissionValue = (typeof Permission)[keyof typeof Permission];
@@ -80,6 +84,8 @@ const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
     Permission.POLICIES_READ,
     Permission.POLICIES_OPERATIONS_MANAGE,
     Permission.COURIER_CASH_READ,
+    Permission.ORDERS_READ,
+    Permission.ORDERS_CANCEL,
   ],
   FINANCE: [
     Permission.USERS_READ,
@@ -89,12 +95,15 @@ const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
     Permission.POLICIES_FINANCE_MANAGE,
     Permission.COURIER_CASH_READ,
     Permission.COURIER_CASH_RECORD,
+    Permission.ORDERS_READ,
   ],
   SUPPORT: [
     Permission.USERS_READ,
     Permission.DELIVERIES_MANAGE,
     Permission.POLICIES_READ,
     Permission.COURIER_CASH_READ,
+    Permission.ORDERS_READ,
+    Permission.ORDERS_CANCEL,
   ],
   CUSTOMER: [Permission.ADDRESSES_OWN, Permission.ORDERS_OWN],
   COURIER: [Permission.COURIER_WORK],

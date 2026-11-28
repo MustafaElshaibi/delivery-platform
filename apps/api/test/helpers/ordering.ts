@@ -82,9 +82,11 @@ export function ordering(world: World) {
       missingItemsPolicy?: string;
       /** Drop-off point (default Crater, where the test branch is). */
       location?: { lat: number; lng: number };
+      /** An existing customer (default: a new one). */
+      customer?: Awaited<ReturnType<World['customer']>>;
     } = {},
   ) {
-    const c = await world.customer();
+    const c = extra.customer ?? (await world.customer());
     await http()
       .post('/api/v1/cart/items')
       .set(c.auth)

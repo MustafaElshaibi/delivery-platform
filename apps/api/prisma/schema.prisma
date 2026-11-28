@@ -1156,6 +1156,7 @@ model Order {
   updatedAt              DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
   items                  OrderItem[]
   history                OrderStatusHistory[]
+  cancellation           OrderCancellation?
   payments               Payment[]
   deliveries             Delivery[]
 
@@ -1215,6 +1216,50 @@ model OrderStatusHistory {
 
   @@index([orderId, createdAt])
   @@map("order_status_history")
+}
+
+// ── Staff cancellation (T-ORDER-005, D-007, ADR-0019) ─────────────────────────
+
+enum InventoryDisposition {
+  /// Goods still usable: back on sale.
+  RELEASED
+  /// Prepared, consumed or spoiled: removed from stock (never automatic, D-010).
+  WRITTEN_OFF
+}
+
+enum CancellationPaymentConsequence {
+  /// The cash obligation was voided; nothing had been collected.
+  CASH_VOIDED
+}
+
+/// Owner: ordering. What D-007 requires every staff cancellation to record beyond the history
+/// row: the inventory disposition, the payment consequence, the delivery and courier at that
+/// moment, financial responsibility and compensation. No compensation policy is approved, so
+/// every row is flagged for review and carries no amount. Append-only (no UPDATE/DELETE for the
+/// runtime role).
+model OrderCancellation {
+  id                   String                         @id @default(uuid(7)) @db.Uuid
+  orderId              String                         @unique @map("order_id") @db.Uuid
+  order                Order                          @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  fromStatus           OrderStatus                    @map("from_status")
+  actorType            OrderActorType                 @map("actor_type")
+  actorId              String                         @map("actor_id") @db.Uuid
+  reasonCode           String                         @map("reason_code")
+  note                 String
+  inventoryDisposition InventoryDisposition           @map("inventory_disposition")
+  paymentConsequence   CancellationPaymentConsequence @map("payment_consequence")
+  /// The delivery when the order was cancelled (null: none existed yet).
+  deliveryId           String?                        @map("delivery_id") @db.Uuid
+  deliveryStatus       String?                        @map("delivery_status")
+  courierId            String?                        @map("courier_id") @db.Uuid
+  responsibleParty     ResponsibleParty               @default(UNDETERMINED) @map("responsible_party")
+  /// No compensation policy is approved (D-007): always true for now, with no amount.
+  compensationReview   Boolean                        @default(true) @map("compensation_review")
+  requestId            String?                        @map("request_id")
+  createdAt            DateTime                       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([createdAt])
+  @@map("order_cancellations")
 }
 
 /// Owner: payments. One payment obligation per order and method (cash: the amount the courier

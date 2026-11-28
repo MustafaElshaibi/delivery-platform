@@ -1,3 +1,6 @@
+import { GeoModule } from '../geo/geo.module.js';
+import { AdminOrdersController } from './presentation/admin-orders.controller.js';
+import { StaffOrders } from './application/staff-orders.js';
 import { ConfigurationCoreModule } from '../configuration/configuration-core.module.js';
 import { Module } from '@nestjs/common';
 import { CatalogModule } from '../catalog/catalog.module.js';
@@ -38,12 +41,14 @@ import { OrdersController } from './presentation/orders.controller.js';
     PricingModule,
     PaymentsModule,
     DeliveryCoreModule,
+    GeoModule,
   ],
   controllers: [
     CartController,
     OrdersController,
     CustomerOrderActionsController,
     MerchantOrdersController,
+    AdminOrdersController,
   ],
   providers: [
     CartService,
@@ -52,6 +57,7 @@ import { OrdersController } from './presentation/orders.controller.js';
     OrderLifecycle,
     OrderFulfilmentAdapter,
     OrderActions,
+    StaffOrders,
   ],
   exports: [OrderLifecycle],
 })
