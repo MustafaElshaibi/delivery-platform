@@ -4,6 +4,11 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-11-28, session 25): courier app notifications
+
+- **Courier app:** a bell with the unread count on the work screen and a notifications list. Opening one marks it read and returns to the work screen; "mark all as read" clears the count. The list and the delivery refresh live when a notification for the courier app arrives.
+- **New notification:** `DELIVERY_HANDOVER_CONFIRMED` tells the courier that support confirmed a PIN handover, so the code field goes away at once. Support's confirmation writes the `delivery.handover_confirmed` outbox event.
+
 ### Added (2026-11-28, session 25): delivery confirmation PIN (T-DELIVERY-009, ADR-0018)
 
 - **Customer code:** for deliveries that need it, the customer app shows a 4-digit code on the order screen when the customer asks (`POST /orders/:id/delivery-pin`). The code is returned once and stored only as a hash. Asking again gives a new code and the old one stops working. `GET /orders/:id/delivery-pin` shows the state, never the code.

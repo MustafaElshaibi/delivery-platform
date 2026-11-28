@@ -66,6 +66,6 @@
 
   Both are dashboard settings (T-CONFIG-003).
 - **Known edge:** if the answer to a wrong code is lost and the app retries with the same key, that code is counted twice. The app keeps a key only when it got no answer, and a lost answer to a refusal is rare. The cost is at most one extra attempt.
+- **Support's confirmation reaches the courier at once** (added later in session 25): it writes `delivery.handover_confirmed` to the outbox, which becomes a `DELIVERY_HANDOVER_CONFIRMED` notification in the courier app (ADR-0015), and the courier app refetches its delivery on its own `notification.created`.
 - **Not built:**
-  - a live event to the courier when support confirms (the app refetches every 15 s while live, and on reconnect);
   - an admin order search to reach a delivery that is not yet on the way.

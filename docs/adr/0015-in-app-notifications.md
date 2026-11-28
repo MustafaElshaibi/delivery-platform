@@ -34,6 +34,7 @@ Live updates (ADR-0014) reach only an open app, and they say only "something cha
   | `order.completed` | customer | `ORDER_DELIVERED` |
   | `order.fulfillment_failed` | customer | `ORDER_NOT_DELIVERED` |
   | `delivery.assigned` by Operations (`manual`) | courier (courier app) | `DELIVERY_ASSIGNED` |
+  | `delivery.handover_confirmed` (support confirmed a PIN handover, ADR-0018; session 25) | courier (courier app) | `DELIVERY_HANDOVER_CONFIRMED` |
 
   Merchants are not notified here. Their live board and chime cover new orders (ADR-0014), and store-wide notifications need a different audience (branch members).
 

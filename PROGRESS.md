@@ -18,7 +18,7 @@ _Last updated: 2026-11-28, end of session 25. Latest handover: [`docs/sessions/2
 | **7 Notifications** | **In-app records (session 24, ADR-0015, T-NOTIFY-001):** written from outbox events exactly once, per application, with `/me/notifications` and a live `notification.created`. Remaining: push (T-NOTIFY-003, needs a Firebase project), templates, SMS/WhatsApp providers, failed-job tooling. |
 | 8, 10 | Not started. Provider work is unblocked (D-018a Stripe test mode, D-019 SMS/WhatsApp, D-020 maps). |
 
-Counts are computed from [`TASKS.md`](TASKS.md): 161 tasks in total; 98 done, 2 in review, 10 in progress, 32 blocked and 19 todo. The delivery confirmation PIN (D-025) is built: the customer asks for a code, the courier enters it, and support has an audited fallback (T-DELIVERY-009, session 25). Courier cash is reconciled daily, and shortages are settled only after a second person approves (T-SETTLEMENT-003, session 24). Cash deliveries, courier pay and cash handovers are recorded in the ledger since session 24 (T-PAY-CASH-003; development posting rules, not reviewed by an accountant). The merchant portal and the admin console are Arabic and right to left by default since session 24 (T-WEB-012, T-WEB-010). Couriers see their pay on each offer and it is fixed at acceptance (T-DELIVERY-010, session 24; the later pay strategies are the new T-DELIVERY-012). (Phase 9 had been counted as 18; it has 19 rows.)
+Counts are computed from [`TASKS.md`](TASKS.md): 161 tasks in total; 98 done, 2 in review, 10 in progress, 32 blocked and 19 todo. The delivery confirmation PIN (D-025) is built: the customer asks for a code, the courier enters it, and support has an audited fallback (T-DELIVERY-009, session 25). The courier app has a notifications screen, and support's confirmation reaches the courier at once (session 25). Courier cash is reconciled daily, and shortages are settled only after a second person approves (T-SETTLEMENT-003, session 24). Cash deliveries, courier pay and cash handovers are recorded in the ledger since session 24 (T-PAY-CASH-003; development posting rules, not reviewed by an accountant). The merchant portal and the admin console are Arabic and right to left by default since session 24 (T-WEB-012, T-WEB-010). Couriers see their pay on each offer and it is fixed at acceptance (T-DELIVERY-010, session 24; the later pay strategies are the new T-DELIVERY-012). (Phase 9 had been counted as 18; it has 19 rows.)
 
 ## Implemented and verified
 
@@ -116,9 +116,8 @@ Session 10 approved the business policies for Phases 3–8 (see the approval log
 
 Updated in session 25: the earlier list named work finished in session 24 (live updates, courier pay).
 
-1. **Courier app notifications screen:** the API already serves courier notifications (manual assignments).
-2. **Support order tools** with cancellation after acceptance (T-ORDER-005 remainder; it must also cancel the delivery) and the admin order monitor (T-WEB-003 remainder). This also gives support a way to find a delivery that is not yet on the way.
-3. **Existing-account merchant invitations** with a standalone acceptance page (T-AUTH-019).
-4. **Payment provider registry and Stripe test mode** (T-PAYMENT-006/007). Online-paid deliveries will need the PIN automatically.
-5. **Remaining policies** (T-CONFIG-003) and step-up authentication for sensitive changes (T-AUTH-020).
-6. **Owner actions:** accountant review of the posting rules (D-013), a Firebase project for push (T-NOTIFY-003), a native-speaker review of the Arabic texts, and, if wanted, a market cash threshold for the PIN.
+1. **Support order tools** with cancellation after acceptance (T-ORDER-005 remainder; it must also cancel the delivery) and the admin order monitor (T-WEB-003 remainder). This also gives support a way to find a delivery that is not yet on the way.
+2. **Existing-account merchant invitations** with a standalone acceptance page (T-AUTH-019).
+3. **Payment provider registry and Stripe test mode** (T-PAYMENT-006/007). Online-paid deliveries will need the PIN automatically.
+4. **Remaining policies** (T-CONFIG-003) and step-up authentication for sensitive changes (T-AUTH-020).
+5. **Owner actions:** accountant review of the posting rules (D-013), a Firebase project for push (T-NOTIFY-003), a native-speaker review of the Arabic texts, and, if wanted, a market cash threshold for the PIN.
