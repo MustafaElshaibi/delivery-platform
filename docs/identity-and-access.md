@@ -18,6 +18,7 @@
 | Recovery | Password reset via SMS OTP (customers and couriers) or email link (merchant and admin users). The response is identical whether or not the account exists. |
 | Brute force | Per-account and per-IP throttling with exponential delay. Login errors are generic (`INVALID_CREDENTIALS`). |
 | MFA | TOTP for admin and finance roles (D-002d). |
+| Merchant invitations, existing accounts (session 27, ADR-0020) | A second public route checks passwords: `POST /merchant-invitations/existing-account/code`. It uses the same check as login (`AuthService.checkPassword`): generic `INVALID_CREDENTIALS`, equalised timing, failures counted toward the same lockout. It never clears the failure counter, because it is not a completed login, and it issues no session. The invitation token is checked before any password work. It is followed by a code with its own purpose, `ACCEPT_INVITATION`, sent to the invited email: such a code cannot be confirmed through `/me/verifications`, and other codes cannot accept an invitation. Accepting marks the email verified. TOTP is not asked here (no session is created; merchant-web sign-in still enforces MFA). |
 
 ### Session lifecycle
 
