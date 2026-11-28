@@ -149,6 +149,13 @@ class AppStrings {
   String get verifyToOrder => _t(_K.verifyToOrder);
   String get orderPlacedTitle => _t(_K.orderPlacedTitle);
   String get orderTitle => _t(_K.orderTitle);
+  String get pinTitle => _t(_K.pinTitle);
+  String get pinShow => _t(_K.pinShow);
+  String get pinNew => _t(_K.pinNew);
+  String get pinHint => _t(_K.pinHint);
+  String get pinExpired => _t(_K.pinExpired);
+  String get pinLocked => _t(_K.pinLocked);
+  String get pinConfirmed => _t(_K.pinConfirmed);
   String get noOrders => _t(_K.noOrders);
   String get backHome => _t(_K.backHome);
   String get stWaitingForStore => _t(_K.stWaitingForStore);
@@ -192,6 +199,8 @@ class AppStrings {
     'OTP_RESEND_TOO_SOON' => _t(_K.errResendTooSoon),
     'OTP_LIMIT_REACHED' => _t(_K.errOtpLimit),
     'VERIFICATION_FAILED' => _t(_K.errVerificationFailed),
+    'PIN_LOCKED' => _t(_K.pinLocked),
+    'HANDOVER_ALREADY_CONFIRMED' => _t(_K.pinConfirmed),
     // Cart, quote and order refusals (ordering, pricing).
     'CART_EMPTY' => _t(_K.cartEmpty),
     'CART_FULL' => _t(_K.errCartFull),
@@ -389,6 +398,13 @@ enum _K {
   verifyToOrder,
   orderPlacedTitle,
   orderTitle,
+  pinTitle,
+  pinShow,
+  pinNew,
+  pinHint,
+  pinExpired,
+  pinLocked,
+  pinConfirmed,
   noOrders,
   backHome,
   stWaitingForStore,
@@ -561,6 +577,13 @@ const _ar = <_K, String>{
   _K.verifyToOrder: 'أكّد رقم جوالك لإتمام الطلب.',
   _K.orderPlacedTitle: 'تم إرسال طلبك',
   _K.orderTitle: 'تفاصيل الطلب',
+  _K.pinTitle: 'رمز التسليم',
+  _K.pinShow: 'إظهار رمز التسليم',
+  _K.pinNew: 'رمز جديد',
+  _K.pinHint: 'أعطِ هذا الرمز للمندوب عند استلامك الطلب فقط، لا قبل ذلك.',
+  _K.pinExpired: 'انتهت صلاحية الرمز. اطلب رمزًا جديدًا عند وصول المندوب.',
+  _K.pinLocked: 'أُدخل رمز خاطئ مرات كثيرة. سيتواصل معك الدعم لتأكيد التسليم.',
+  _K.pinConfirmed: 'تم تأكيد التسليم.',
   _K.noOrders: 'لا توجد طلبات بعد.',
   _K.backHome: 'العودة للرئيسية',
   _K.stWaitingForStore: 'بانتظار قبول المتجر',
@@ -739,6 +762,15 @@ const _en = <_K, String>{
   _K.verifyToOrder: 'Confirm your number to place the order.',
   _K.orderPlacedTitle: 'Order placed',
   _K.orderTitle: 'Order details',
+  _K.pinTitle: 'Delivery code',
+  _K.pinShow: 'Show my delivery code',
+  _K.pinNew: 'New code',
+  _K.pinHint: 'Give this code to the courier only when you receive your order.',
+  _K.pinExpired:
+      'The code has expired. Ask for a new one when the courier arrives.',
+  _K.pinLocked:
+      'Too many wrong codes. Support will contact you to confirm the handover.',
+  _K.pinConfirmed: 'Handover confirmed.',
   _K.noOrders: 'No orders yet.',
   _K.backHome: 'Back to home',
   _K.stWaitingForStore: 'Waiting for the store',

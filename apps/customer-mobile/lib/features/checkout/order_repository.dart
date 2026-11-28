@@ -47,6 +47,18 @@ class OrderRepository {
       (await callApi(() => _mobile.api.orders.ordersGet(orderId: orderId)))
           .data;
 
+  /// Whether the handover of [orderId] needs the delivery code (D-025), never the code itself.
+  Future<DeliveryPinDto> deliveryPin(String orderId) async => (await callApi(
+    () => _mobile.api.orders.ordersDeliveryPin(orderId: orderId),
+  )).data;
+
+  /// Issues a new delivery code and returns it (only in this response). Earlier codes stop
+  /// working; wrong attempts so far still count.
+  Future<DeliveryPinDto> issueDeliveryPin(String orderId) async =>
+      (await callApi(
+        () => _mobile.api.orders.ordersIssueDeliveryPin(orderId: orderId),
+      )).data;
+
   Future<List<OrderSummaryDto>> orders() async =>
       (await callApi(() => _mobile.api.orders.ordersList())).data;
 }

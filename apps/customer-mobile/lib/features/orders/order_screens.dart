@@ -11,6 +11,7 @@ import '../../core/providers.dart';
 import '../../core/routing/gate.dart';
 import '../../shared/widgets/async_view.dart';
 import '../shop_providers.dart';
+import 'delivery_pin.dart';
 
 final orderProvider = FutureProvider.family<OrderDto, String>(
   (ref, orderId) => ref.watch(orderRepositoryProvider).order(orderId),
@@ -42,12 +43,14 @@ class OrderScreen extends ConsumerWidget {
           _orderEvents.contains(m.event) &&
           m.payload['orderId'] == orderId) {
         ref.invalidate(orderProvider(orderId));
+        ref.invalidate(deliveryPinProvider(orderId));
       }
     });
     ref.listen(realtimeStatusProvider, (previous, next) {
       if (next.value == RealtimeStatus.live &&
           previous?.value != RealtimeStatus.live) {
         ref.invalidate(orderProvider(orderId));
+        ref.invalidate(deliveryPinProvider(orderId));
       }
     });
     return Scaffold(
@@ -83,6 +86,8 @@ class OrderScreen extends ConsumerWidget {
                 const SizedBox(height: 4),
                 Text(order.storeName),
                 Text('${s.deliverTo}: ${order.address.label}'),
+                if (deliveryInProgress(order.deliveryStatus))
+                  DeliveryPinCard(orderId: orderId),
                 const Divider(height: 24),
                 for (final item in order.items)
                   ListTile(
