@@ -27,6 +27,8 @@ import { Route as AuthedGeoIndexRouteImport } from './routes/_authed/geo.index'
 import { Route as AuthedGeoCityIdRouteImport } from './routes/_authed/geo.$cityId'
 import { Route as AuthedMerchantsIndexRouteImport } from './routes/_authed/merchants.index'
 import { Route as AuthedMerchantsMerchantIdRouteImport } from './routes/_authed/merchants.$merchantId'
+import { Route as AuthedOrdersIndexRouteImport } from './routes/_authed/orders.index'
+import { Route as AuthedOrdersOrderIdRouteImport } from './routes/_authed/orders.$orderId'
 
 const AuthedRoute = AuthedRouteImport.update({
   id: '/_authed',
@@ -119,6 +121,16 @@ const AuthedMerchantsMerchantIdRoute =
     path: '/merchants/$merchantId',
     getParentRoute: () => AuthedRoute,
   } as any)
+const AuthedOrdersIndexRoute = AuthedOrdersIndexRouteImport.update({
+  id: '/orders/',
+  path: '/orders/',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedOrdersOrderIdRoute = AuthedOrdersOrderIdRouteImport.update({
+  id: '/orders/$orderId',
+  path: '/orders/$orderId',
+  getParentRoute: () => AuthedRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthedIndexRoute
@@ -136,8 +148,10 @@ export interface FileRoutesByFullPath {
   '/mfa/verify': typeof MfaVerifyRoute
   '/geo/$cityId': typeof AuthedGeoCityIdRoute
   '/merchants/$merchantId': typeof AuthedMerchantsMerchantIdRoute
+  '/orders/$orderId': typeof AuthedOrdersOrderIdRoute
   '/geo/': typeof AuthedGeoIndexRoute
   '/merchants/': typeof AuthedMerchantsIndexRoute
+  '/orders/': typeof AuthedOrdersIndexRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
@@ -155,8 +169,10 @@ export interface FileRoutesByTo {
   '/': typeof AuthedIndexRoute
   '/geo/$cityId': typeof AuthedGeoCityIdRoute
   '/merchants/$merchantId': typeof AuthedMerchantsMerchantIdRoute
+  '/orders/$orderId': typeof AuthedOrdersOrderIdRoute
   '/geo': typeof AuthedGeoIndexRoute
   '/merchants': typeof AuthedMerchantsIndexRoute
+  '/orders': typeof AuthedOrdersIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -176,8 +192,10 @@ export interface FileRoutesById {
   '/_authed/': typeof AuthedIndexRoute
   '/_authed/geo/$cityId': typeof AuthedGeoCityIdRoute
   '/_authed/merchants/$merchantId': typeof AuthedMerchantsMerchantIdRoute
+  '/_authed/orders/$orderId': typeof AuthedOrdersOrderIdRoute
   '/_authed/geo/': typeof AuthedGeoIndexRoute
   '/_authed/merchants/': typeof AuthedMerchantsIndexRoute
+  '/_authed/orders/': typeof AuthedOrdersIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -197,8 +215,10 @@ export interface FileRouteTypes {
     | '/mfa/verify'
     | '/geo/$cityId'
     | '/merchants/$merchantId'
+    | '/orders/$orderId'
     | '/geo/'
     | '/merchants/'
+    | '/orders/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
@@ -216,8 +236,10 @@ export interface FileRouteTypes {
     | '/'
     | '/geo/$cityId'
     | '/merchants/$merchantId'
+    | '/orders/$orderId'
     | '/geo'
     | '/merchants'
+    | '/orders'
   id:
     | '__root__'
     | '/_authed'
@@ -236,8 +258,10 @@ export interface FileRouteTypes {
     | '/_authed/'
     | '/_authed/geo/$cityId'
     | '/_authed/merchants/$merchantId'
+    | '/_authed/orders/$orderId'
     | '/_authed/geo/'
     | '/_authed/merchants/'
+    | '/_authed/orders/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -376,6 +400,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedMerchantsMerchantIdRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/orders/': {
+      id: '/_authed/orders/'
+      path: '/orders'
+      fullPath: '/orders/'
+      preLoaderRoute: typeof AuthedOrdersIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/orders/$orderId': {
+      id: '/_authed/orders/$orderId'
+      path: '/orders/$orderId'
+      fullPath: '/orders/$orderId'
+      preLoaderRoute: typeof AuthedOrdersOrderIdRouteImport
+      parentRoute: typeof AuthedRoute
+    }
   }
 }
 
@@ -391,8 +429,10 @@ interface AuthedRouteChildren {
   AuthedIndexRoute: typeof AuthedIndexRoute
   AuthedGeoCityIdRoute: typeof AuthedGeoCityIdRoute
   AuthedMerchantsMerchantIdRoute: typeof AuthedMerchantsMerchantIdRoute
+  AuthedOrdersOrderIdRoute: typeof AuthedOrdersOrderIdRoute
   AuthedGeoIndexRoute: typeof AuthedGeoIndexRoute
   AuthedMerchantsIndexRoute: typeof AuthedMerchantsIndexRoute
+  AuthedOrdersIndexRoute: typeof AuthedOrdersIndexRoute
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
@@ -407,8 +447,10 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedIndexRoute: AuthedIndexRoute,
   AuthedGeoCityIdRoute: AuthedGeoCityIdRoute,
   AuthedMerchantsMerchantIdRoute: AuthedMerchantsMerchantIdRoute,
+  AuthedOrdersOrderIdRoute: AuthedOrdersOrderIdRoute,
   AuthedGeoIndexRoute: AuthedGeoIndexRoute,
   AuthedMerchantsIndexRoute: AuthedMerchantsIndexRoute,
+  AuthedOrdersIndexRoute: AuthedOrdersIndexRoute,
 }
 
 const AuthedRouteWithChildren =

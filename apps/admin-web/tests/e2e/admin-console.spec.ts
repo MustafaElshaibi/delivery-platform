@@ -894,3 +894,56 @@ test("Finance closes a courier's cash short; a second person approves the write-
     await expect(row.getByTestId('recon-open-shortage')).toContainText('0.00 YER');
   });
 });
+
+test('an administrator finds an order by its reference and cancels it while it is prepared', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  expect(adminTotp, 'runs after the first test enrolled MFA').toBeDefined();
+  const admin = await adminApiToken(
+    ADMIN_EMAIL,
+    ADMIN_PASSWORD,
+    await nextTotpCode(ADMIN_EMAIL, adminTotp!),
+  );
+  setSeedToken(admin);
+  // A cash order the branch accepted and is preparing (seeded through the real API).
+  const branch = await seedDeliveryBranch();
+  const orderId = await placeOrder(branch);
+  await merchantAction(branch, orderId, 'accept', 'PLACED');
+  await merchantAction(branch, orderId, 'start-preparing', 'ACCEPTED');
+  const ref = `#${orderId.replace(/-/g, '').slice(-6).toUpperCase()}`;
+
+  await test.step('the order is found by its reference; the detail shows the customer contact', async () => {
+    await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
+    await expect(page).toHaveURL(/\/mfa\/verify$/);
+    await page.getByLabel('6-digit code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+    await page.getByRole('button', { name: 'Verify' }).click();
+    await page.getByRole('link', { name: 'Orders', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Orders', level: 1 })).toBeVisible();
+    await page.getByLabel('Reference or customer phone').fill(ref);
+    await page.getByRole('button', { name: 'Find' }).click();
+    const row = page.getByTestId(`order-${orderId}`);
+    await expect(row.locator('[data-status]')).toHaveAttribute('data-status', 'PREPARING');
+    await row.getByRole('link', { name: ref }).click();
+    await expect(page.getByTestId('order-status')).toHaveAttribute('data-status', 'PREPARING');
+    await expect(page.getByTestId('contact-phone')).toContainText('+967');
+  });
+
+  await test.step('cancelling needs a reason, a note and a choice for the prepared goods', async () => {
+    const cancel = page.getByTestId('cancel-order');
+    await expect(cancel).toBeDisabled();
+    await page.getByTestId('cancel-reason').selectOption('STORE_CANNOT_FULFIL');
+    await page
+      .getByLabel('What happened and who asked (recorded in the audit log)')
+      .fill('Branch called: milk spoiled');
+    await expect(cancel).toBeDisabled();
+    await page.getByLabel('Remove from stock (prepared, spoiled or damaged)').check();
+    await cancel.click();
+    await expect(page.getByRole('status')).toHaveText(`Order ${ref} cancelled.`);
+    await expect(page.getByTestId('order-status')).toHaveAttribute('data-status', 'CANCELLED');
+    await expect(page.getByTestId('delivery-status')).toHaveAttribute('data-status', 'CANCELLED');
+    await expect(page.getByTestId('cancellation')).toContainText('Goods removed from stock');
+    await expect(page.getByTestId('payment-status')).toContainText('Voided');
+    await expect(page.getByTestId('cancel-order')).toHaveCount(0);
+  });
+});
