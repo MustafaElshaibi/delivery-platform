@@ -54,6 +54,13 @@ class JobStrings {
   String get cashKeptHelp => _t(_J.cashKeptHelp);
   String get amountInvalid => _t(_J.amountInvalid);
   String get amountDiffers => _t(_J.amountDiffers);
+  String get pinTitle => _t(_J.pinTitle);
+  String get pinHelp => _t(_J.pinHelp);
+  String get pinInvalid => _t(_J.pinInvalid);
+  String get pinBySupport => _t(_J.pinBySupport);
+  String get pinLockedHelp => _t(_J.pinLockedHelp);
+  String pinAttemptsLeft(int n) =>
+      _t(_J.pinAttemptsLeftTpl).replaceAll('{n}', '$n');
   String get customerDisputes => _t(_J.customerDisputes);
   String get confirmDelivered => _t(_J.confirmDelivered);
   String get disputeTitle => _t(_J.disputeTitle);
@@ -131,11 +138,26 @@ class JobStrings {
     'WAIT_REQUIRED' => _t(_J.errWaitRequired),
     'COURIER_NOT_ELIGIBLE' => _t(_J.errNotEligible),
     'DELIVERY_ALREADY_ASSIGNED' => _t(_J.offerGone),
+    'PIN_REQUIRED' => _t(_J.errPinRequired),
+    'PIN_INCORRECT' => _t(_J.errPinIncorrect),
+    'PIN_EXPIRED' => _t(_J.errPinExpired),
+    'PIN_NOT_ISSUED' => _t(_J.errPinNotIssued),
+    'PIN_LOCKED' => _t(_J.pinLockedHelp),
     _ => null,
   };
 }
 
 enum _J {
+  pinTitle,
+  pinHelp,
+  pinInvalid,
+  pinBySupport,
+  pinLockedHelp,
+  pinAttemptsLeftTpl,
+  errPinRequired,
+  errPinIncorrect,
+  errPinExpired,
+  errPinNotIssued,
   waitingForOffers,
   newOffer,
   accept,
@@ -223,6 +245,16 @@ enum _J {
 }
 
 const _ar = <_J, String>{
+  _J.pinTitle: 'رمز التسليم',
+  _J.pinHelp: 'اطلب من العميل الرمز المكوّن من 4 أرقام الظاهر في تطبيقه.',
+  _J.pinInvalid: 'أدخل 4 أرقام',
+  _J.pinBySupport: 'أكّد الدعم التسليم، فلا حاجة إلى رمز.',
+  _J.pinLockedHelp: 'أُدخل رمز خاطئ مرات كثيرة. اتصل بالدعم ليؤكد التسليم.',
+  _J.pinAttemptsLeftTpl: 'المحاولات المتبقية: {n}',
+  _J.errPinRequired: 'أدخل رمز التسليم من العميل.',
+  _J.errPinIncorrect: 'الرمز غير صحيح. تأكد منه مع العميل.',
+  _J.errPinExpired: 'انتهت صلاحية الرمز. اطلب من العميل عرض رمز جديد.',
+  _J.errPinNotIssued: 'لم يفتح العميل رمزه بعد. اطلب منه فتح الطلب في التطبيق.',
   _J.yourPay: 'أجرك',
   _J.earningsTitle: 'أرباحي',
   _J.today: 'اليوم',
@@ -312,6 +344,17 @@ const _ar = <_J, String>{
 };
 
 const _en = <_J, String>{
+  _J.pinTitle: 'Delivery code',
+  _J.pinHelp: 'Ask the customer for the 4-digit code shown in their app.',
+  _J.pinInvalid: 'Enter 4 digits',
+  _J.pinBySupport: 'Support confirmed the handover; no code needed.',
+  _J.pinLockedHelp:
+      'Too many wrong codes. Call support to confirm the handover.',
+  _J.pinAttemptsLeftTpl: '{n} attempts left',
+  _J.errPinRequired: "Enter the customer's delivery code.",
+  _J.errPinIncorrect: 'The code is not correct. Check it with the customer.',
+  _J.errPinExpired: 'The code has expired. Ask the customer to show a new one.',
+  _J.errPinNotIssued: 'The customer has not opened their code yet. Ask them to open the order in the app.',
   _J.yourPay: 'Your pay',
   _J.earningsTitle: 'My earnings',
   _J.today: 'Today',

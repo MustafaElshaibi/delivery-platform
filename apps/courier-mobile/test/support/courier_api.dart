@@ -87,6 +87,13 @@ class CourierApi {
   final earned = <Map<String, Object?>>[];
   final earningsSince = <String>[];
 
+  /// D-025: the handover needs the customer's code. [handoverState] as the server reports it;
+  /// [customerPin] is what the customer's app shows (the server never sends it here).
+  bool pinRequired = false;
+  String handoverState = 'ACTIVE';
+  int pinAttemptsLeft = 5;
+  String customerPin = '0427';
+
   /// The active delivery's status, or null when there is none.
   String? deliveryStatus;
   String orderStatus = 'PREPARING';
@@ -141,6 +148,10 @@ class CourierApi {
     'currency': 'YER',
     'currencyExponent': 2,
     'payoutMinor': payoutMinor,
+    'pinRequired': pinRequired,
+    'handover': pinRequired
+        ? {'state': handoverState, 'attemptsLeft': pinAttemptsLeft}
+        : null,
   };
 
   static const _moves = {
@@ -238,6 +249,20 @@ class CourierApi {
       }
       if (action == 'picked-up' && orderStatus != 'READY') {
         return reply(409, failure('ORDER_NOT_READY'));
+      }
+      if (action == 'delivered' &&
+          pinRequired &&
+          handoverState != 'CONFIRMED') {
+        final pin = body['pin'];
+        if (pin == null) return reply(422, failure('PIN_REQUIRED'));
+        if (pin != customerPin) {
+          pinAttemptsLeft--;
+          if (pinAttemptsLeft == 0) {
+            handoverState = 'LOCKED';
+            return reply(409, failure('PIN_LOCKED'));
+          }
+          return reply(422, failure('PIN_INCORRECT'));
+        }
       }
       to = target;
       // DELIVERED is not an active status: the courier has no delivery after it.

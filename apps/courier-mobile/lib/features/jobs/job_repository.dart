@@ -16,6 +16,7 @@ class ActionInput {
   const ActionInput({
     this.collectedMinor,
     this.disputed = false,
+    this.pin,
     this.cause,
     this.contactAttempts,
     this.note,
@@ -25,6 +26,9 @@ class ActionInput {
   /// delivered: cash kept after change, in minor units.
   final String? collectedMinor;
   final bool disputed;
+
+  /// delivered: the customer's 4-digit code, when the delivery needs one (D-025).
+  final String? pin;
 
   /// failed: one of the API's incident causes.
   final String? cause;
@@ -105,6 +109,7 @@ class JobRepository {
               ),
               collectedMinor: input.collectedMinor!,
               disputed: input.disputed ? true : null,
+              pin: input.pin,
             ),
           );
         case DeliveryAction.failed:

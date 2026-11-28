@@ -226,6 +226,98 @@ void main() {
       },
     );
 
+    Future<CourierApi> withPin(
+      WidgetTester tester, {
+      String state = 'ACTIVE',
+      int left = 5,
+    }) => online(
+      tester,
+      before: (api) => api
+        ..deliveryStatus = 'EN_ROUTE'
+        ..pinRequired = true
+        ..handoverState = state
+        ..pinAttemptsLeft = left,
+    );
+
+    FilledButton confirmButton(WidgetTester tester) =>
+        tester.widget<FilledButton>(find.byKey(const Key('confirm-delivered')));
+
+    testWidgets(
+      'a delivery that needs a PIN sends the code typed in Arabic digits',
+      (tester) async {
+        final api = await withPin(tester);
+
+        await tapKey(tester, 'delivery-next');
+        expect(find.text(j.pinHelp), findsOneWidget);
+        expect(find.text(j.pinAttemptsLeft(5)), findsOneWidget);
+        // No code yet: nothing can be sent.
+        expect(confirmButton(tester).onPressed, isNull);
+
+        await tester.enterText(find.byKey(const Key('delivery-pin')), '٠٤٢');
+        await tester.pump();
+        expect(find.text(j.pinInvalid), findsOneWidget);
+        expect(confirmButton(tester).onPressed, isNull);
+
+        await tester.enterText(find.byKey(const Key('delivery-pin')), '٠٤٢٦');
+        await tester.pump();
+        await tapKey(tester, 'confirm-delivered');
+        // Wrong: the server's reason is shown and the sheet stays open.
+        expect(find.text(j.forCode('PIN_INCORRECT')!), findsOneWidget);
+        expect(api.deliveryStatus, 'EN_ROUTE');
+        // The refused code reloaded the delivery: the sheet shows one attempt fewer.
+        expect(find.text(j.pinAttemptsLeft(4)), findsOneWidget);
+
+        await tester.enterText(find.byKey(const Key('delivery-pin')), '٠٤٢٧');
+        await tester.pump();
+        await tapKey(tester, 'confirm-delivered');
+        expect(api.bodies['delivered'], {
+          'expectedStatus': 'EN_ROUTE',
+          'collectedMinor': '170000',
+          'pin': '0427',
+        });
+        expect(api.deliveryStatus, isNull);
+        // A refused request is never retried with the same key, so the corrected code (a
+        // different body) is not mistaken for a replay.
+        expect(api.keys['delivered']!.toSet(), hasLength(2));
+      },
+    );
+
+    testWidgets('the last wrong code locks it, and the sheet says so at once', (
+      tester,
+    ) async {
+      final api = await withPin(tester, left: 1);
+      await tapKey(tester, 'delivery-next');
+      await tester.enterText(find.byKey(const Key('delivery-pin')), '1111');
+      await tester.pump();
+      await tapKey(tester, 'confirm-delivered');
+      expect(api.handoverState, 'LOCKED');
+      expect(find.byKey(const Key('pin-locked')), findsOneWidget);
+      expect(find.byKey(const Key('delivery-pin')), findsNothing);
+      expect(confirmButton(tester).onPressed, isNull);
+    });
+
+    testWidgets('a locked code cannot be tried (support only)', (tester) async {
+      final api = await withPin(tester, state: 'LOCKED', left: 0);
+      await tapKey(tester, 'delivery-next');
+      expect(find.byKey(const Key('pin-locked')), findsOneWidget);
+      expect(find.byKey(const Key('delivery-pin')), findsNothing);
+      expect(confirmButton(tester).onPressed, isNull);
+      expect(api.bodies['delivered'], isNull);
+    });
+
+    testWidgets('after support confirmed the handover no code is asked', (
+      tester,
+    ) async {
+      final api = await withPin(tester, state: 'CONFIRMED');
+      await tapKey(tester, 'delivery-next');
+      expect(find.byKey(const Key('pin-by-support')), findsOneWidget);
+      await tapKey(tester, 'confirm-delivered');
+      expect(api.bodies['delivered'], {
+        'expectedStatus': 'EN_ROUTE',
+        'collectedMinor': '170000',
+      });
+    });
+
     testWidgets('an invalid amount cannot be sent', (tester) async {
       final api = await assigned(tester, status: 'EN_ROUTE');
 

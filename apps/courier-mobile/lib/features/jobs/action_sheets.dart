@@ -92,10 +92,33 @@ class _DeliveredSheetState extends ConsumerState<_DeliveredSheet> {
       widget.delivery.currencyExponent,
     ),
   );
+  final _pin = TextEditingController();
+
   @override
   void dispose() {
     _amount.dispose();
+    _pin.dispose();
     super.dispose();
+  }
+
+  /// D-025: whether the courier must type the customer's code.
+  bool get _needsPin =>
+      _current.pinRequired && _current.handover?.state.toJson() != 'CONFIRMED';
+  bool get _locked => _current.handover?.state.toJson() == 'LOCKED';
+
+  /// The delivery as last loaded: a refused code reloads it, so the attempts left and a lock
+  /// show at once (the sheet was opened with the earlier copy).
+  ActiveDelivery get _current {
+    final latest = ref.read(jobProvider).value?.delivery;
+    return latest != null && latest.deliveryId == widget.delivery.deliveryId
+        ? latest
+        : widget.delivery;
+  }
+
+  /// The typed code in ASCII digits (Arabic keyboards type ٠–٩), or null until it is 4 digits.
+  String? get _pinValue {
+    final v = toAsciiDigits(_pin.text.trim());
+    return RegExp(r'^[0-9]{4}$').hasMatch(v) ? v : null;
   }
 
   @override
@@ -105,7 +128,9 @@ class _DeliveredSheetState extends ConsumerState<_DeliveredSheet> {
     final job = ref.watch(jobProvider).value;
     final minor = parseMoneyInput(_amount.text, exponent: d.currencyExponent);
     final differs = minor != null && minor != d.cashToCollectMinor;
+    final pinMissing = _needsPin && (_locked || _pinValue == null);
     return _sheet(context, [
+      if (d.pinRequired) ..._pinSection(context, s),
       Text(s.cashTitle, style: Theme.of(context).textTheme.titleLarge),
       const SizedBox(height: 12),
       Text(
@@ -134,7 +159,7 @@ class _DeliveredSheetState extends ConsumerState<_DeliveredSheet> {
       // The usual case is the only main action, and it never records a dispute.
       FilledButton(
         key: const Key('confirm-delivered'),
-        onPressed: minor == null || (job?.busy ?? false)
+        onPressed: minor == null || pinMissing || (job?.busy ?? false)
             ? null
             : () => _deliver(minor, disputed: false),
         child: Text(s.confirmDelivered),
@@ -144,7 +169,7 @@ class _DeliveredSheetState extends ConsumerState<_DeliveredSheet> {
       // first (an accidental tap on the device recorded one).
       TextButton(
         key: const Key('report-dispute'),
-        onPressed: minor == null || (job?.busy ?? false)
+        onPressed: minor == null || pinMissing || (job?.busy ?? false)
             ? null
             : () => _confirmDispute(minor),
         child: Text(s.customerDisputes),
@@ -158,9 +183,58 @@ class _DeliveredSheetState extends ConsumerState<_DeliveredSheet> {
         .read(jobProvider.notifier)
         .act(
           DeliveryAction.delivered,
-          ActionInput(collectedMinor: minor, disputed: disputed),
+          ActionInput(
+            collectedMinor: minor,
+            disputed: disputed,
+            pin: _needsPin ? _pinValue : null,
+          ),
         );
     if (done && mounted) navigator.pop();
+  }
+
+  /// The code field, or why none is needed. The code confirms the handover only; the cash
+  /// below is recorded separately (D-025).
+  List<Widget> _pinSection(BuildContext context, JobStrings s) {
+    final handover = _current.handover;
+    if (!_needsPin) {
+      return [
+        Text(s.pinBySupport, key: const Key('pin-by-support')),
+        const SizedBox(height: 16),
+      ];
+    }
+    if (_locked) {
+      return [
+        Text(
+          s.pinLockedHelp,
+          key: const Key('pin-locked'),
+          style: TextStyle(color: Theme.of(context).colorScheme.error),
+        ),
+        const SizedBox(height: 16),
+      ];
+    }
+    final typed = _pin.text.trim().isNotEmpty;
+    return [
+      Text(s.pinTitle, style: Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height: 4),
+      Text(s.pinHelp),
+      const SizedBox(height: 8),
+      TextField(
+        key: const Key('delivery-pin'),
+        controller: _pin,
+        keyboardType: TextInputType.number,
+        textDirection: TextDirection.ltr,
+        maxLength: 4,
+        onChanged: (_) => setState(() {}),
+        decoration: InputDecoration(
+          labelText: s.pinTitle,
+          errorText: typed && _pinValue == null ? s.pinInvalid : null,
+          helperText: handover == null
+              ? null
+              : s.pinAttemptsLeft(handover.attemptsLeft.toInt()),
+        ),
+      ),
+      const SizedBox(height: 16),
+    ];
   }
 
   Future<void> _confirmDispute(String minor) async {
