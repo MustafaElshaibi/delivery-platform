@@ -105,6 +105,8 @@ export const en = {
     POLICY_SUBJECT_NOT_FOUND: 'This market, city, branch or courier does not exist.',
     POLICY_NOT_FOUND: 'There is no such policy.',
     HANDOVER_EXCEEDS_HELD_CASH: 'This is more than the courier holds.',
+    HANDOVER_ALREADY_CONFIRMED: 'This handover is already confirmed.',
+    PIN_NOT_AVAILABLE: 'This delivery has no code to confirm any more. It was reloaded.',
     NO_CASH_HELD: 'This courier holds no cash in this market.',
     CASH_CHANGED: "The courier's cash changed since you looked. It was reloaded: count again.",
     FOUR_EYES_REQUIRED: 'Someone other than the person who proposed it must approve or reject it.',
@@ -592,6 +594,20 @@ export const en = {
     resolveHelp:
       'Resolving closes the order as failed and marks its cash as not collected. Nothing goes back into stock automatically.',
     resolve: 'Resolve',
+    codes: 'Delivery codes',
+    codesIntro:
+      "Deliveries whose handover needs the customer's code (D-025) and is not confirmed yet. When the code is locked, or the customer cannot open it, confirm the handover after verifying the customer another way (for example, call them on the order phone). The courier still records the cash.",
+    noCodes: 'No handover is waiting for a code.',
+    codeState: {
+      NOT_ISSUED: 'Customer has not opened the code',
+      ACTIVE: 'Code shown to the customer',
+      EXPIRED: 'Code expired',
+      LOCKED: 'Locked after wrong codes',
+    } as Record<string, string>,
+    attemptsLeft: (n: number) => `${n} attempt${n === 1 ? '' : 's'} left`,
+    confirmHandover: 'Confirm handover',
+    verification: 'How you verified the customer (recorded in the audit log)',
+    handoverConfirmed: (ref: string) => `Handover of order ${ref} confirmed.`,
   },
 
   policies: {

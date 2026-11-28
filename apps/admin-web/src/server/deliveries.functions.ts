@@ -111,6 +111,23 @@ export const assignDelivery = createServerFn({ method: 'POST' })
     ),
   );
 
+/** D-025: handovers waiting for the customer's code (never the code itself). */
+export const listPendingHandovers = createServerFn({ method: 'GET' }).handler(async () =>
+  call((api) => api.GET('/api/v1/admin/deliveries/handover-pending')),
+);
+
+/** Support fallback: confirm a handover after verifying the customer (audited by the API). */
+export const confirmHandover = createServerFn({ method: 'POST' })
+  .validator(z.object({ deliveryId: z.uuid(), reason: z.string().trim().min(3).max(300) }))
+  .handler(async ({ data }) =>
+    call((api) =>
+      api.POST('/api/v1/admin/deliveries/{deliveryId}/handover-confirmation', {
+        params: { path: { deliveryId: data.deliveryId } },
+        body: { reason: data.reason },
+      }),
+    ),
+  );
+
 export const listIncidents = createServerFn({ method: 'GET' })
   .validator(z.object({ status: z.enum(['OPEN', 'RESOLVED']).optional() }))
   .handler(async ({ data }) =>

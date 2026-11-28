@@ -11,7 +11,9 @@ import { useHydrated } from '../../lib/use-hydrated';
 import {
   assignableCouriers,
   assignDelivery,
+  confirmHandover,
   listEscalated,
+  listPendingHandovers,
   listIncidents,
   resolveIncident,
 } from '../../server/deliveries.functions';
@@ -30,6 +32,7 @@ export const Route = createFileRoute('/_authed/deliveries')({
 });
 
 type Escalated = components['schemas']['EscalatedDeliveryDto'];
+type PendingHandover = components['schemas']['PendingHandoverDto'];
 type Incident = components['schemas']['IncidentDto'];
 type Resolution = 'RETURNED_TO_STORE' | 'DISPOSED' | 'LOST';
 type Party = 'CUSTOMER' | 'COURIER' | 'MERCHANT' | 'PLATFORM' | 'UNDETERMINED';
@@ -39,6 +42,7 @@ const PARTIES: Party[] = ['UNDETERMINED', 'CUSTOMER', 'COURIER', 'MERCHANT', 'PL
 const REFRESH_MS = 15_000;
 const LIVE = { staleTime: 0, refetchInterval: REFRESH_MS } as const;
 const ESCALATED_KEY = ['admin-deliveries-escalated'];
+const HANDOVERS_KEY = ['admin-deliveries-handover-pending'];
 const incidentsKey = (status: 'OPEN' | 'RESOLVED') => ['admin-delivery-incidents', status];
 
 const label = (map: Record<string, string>, code: string | null | undefined) =>
@@ -80,8 +84,108 @@ function DeliveriesPage() {
           </ul>
         )}
       </Card>
+      <HandoversCard />
       <IncidentsCard />
     </div>
+  );
+}
+
+/** D-025 support fallback: handovers waiting for the customer's code, locked first. */
+function HandoversCard() {
+  const t = useT();
+  const describe = useDescribeError();
+  const listFn = useServerFn(listPendingHandovers);
+  const pending = useQuery({ queryKey: HANDOVERS_KEY, queryFn: () => listFn(), ...LIVE });
+  const [done, setDone] = useState<string | null>(null);
+  return (
+    <Card title={t.deliveries.codes}>
+      <p className="mb-4 text-sm text-slate-500">{t.deliveries.codesIntro}</p>
+      {done && (
+        <p role="status" className="mb-3 text-sm text-green-700">
+          {done}
+        </p>
+      )}
+      {pending.isPending && <p className="text-sm text-slate-500">{t.common.loading}</p>}
+      {pending.data && !pending.data.ok && <Alert>{describe(pending.data.error)}</Alert>}
+      {pending.data?.ok && pending.data.value.length === 0 && (
+        <p className="text-sm text-slate-500" data-testid="no-handovers">
+          {t.deliveries.noCodes}
+        </p>
+      )}
+      {pending.data?.ok && pending.data.value.length > 0 && (
+        <ul className="divide-y divide-slate-100" data-testid="handovers">
+          {pending.data.value.map((h) => (
+            <HandoverRow key={h.deliveryId} handover={h} onConfirmed={setDone} />
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+function HandoverRow({
+  handover,
+  onConfirmed,
+}: {
+  handover: PendingHandover;
+  onConfirmed: (message: string) => void;
+}) {
+  const t = useT();
+  const describe = useDescribeError();
+  const hydrated = useHydrated();
+  const queryClient = useQueryClient();
+  const confirmFn = useServerFn(confirmHandover);
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const confirm = useMutation({
+    mutationFn: () => confirmFn({ data: { deliveryId: handover.deliveryId, reason } }),
+    onSuccess: async (result) => {
+      if (result.ok) onConfirmed(t.deliveries.handoverConfirmed(shortRef(handover.orderId)));
+      await queryClient.invalidateQueries({ queryKey: HANDOVERS_KEY });
+    },
+  });
+  return (
+    <li className="space-y-3 py-4 text-sm" data-testid={`handover-${handover.orderId}`}>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <span dir="ltr" className="font-mono font-semibold">
+          {shortRef(handover.orderId)}
+        </span>
+        <bdi>{handover.storeName}</bdi>
+        <span
+          data-status={handover.state}
+          className={handover.state === 'LOCKED' ? 'text-red-700' : 'text-slate-600'}
+        >
+          {label(t.deliveries.codeState, handover.state)}
+        </span>
+        <span className="text-slate-600">{t.deliveries.attemptsLeft(handover.attemptsLeft)}</span>
+        <Button variant="ghost" className="ms-auto" onClick={() => setOpen((v) => !v)}>
+          {open ? t.common.close : t.deliveries.confirmHandover}
+        </Button>
+      </div>
+      {open && (
+        <form
+          className="space-y-3 rounded-lg bg-slate-50 p-4"
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            confirm.mutate();
+          }}
+        >
+          <TextField
+            label={t.deliveries.verification}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+          {confirm.data && !confirm.data.ok && <Alert>{describe(confirm.data.error)}</Alert>}
+          <Button
+            type="submit"
+            disabled={!hydrated || confirm.isPending || reason.trim().length < 3}
+          >
+            {t.deliveries.confirmHandover}
+          </Button>
+        </form>
+      )}
+    </li>
   );
 }
 
