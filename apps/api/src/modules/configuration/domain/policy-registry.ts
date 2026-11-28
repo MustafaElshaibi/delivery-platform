@@ -114,6 +114,8 @@ const merchantInvitation = z.object({ validityHours: int(1, 168) }).strict();
 const deliveryUnreachable = z
   .object({ minContactAttempts: int(0, 10), waitMinutes: int(0, 60) })
   .strict();
+const deliveryPin = z.object({ maxAttempts: int(1, 10), validityMinutes: int(5, 1440) }).strict();
+const deliveryPinCash = z.object({ atOrAbove: money }).strict();
 const courierCashLimit = z.object({ limit: money }).strict();
 const courierCashRemittance = z.object({ dueAfterHours: int(1, 168) }).strict();
 
@@ -339,6 +341,52 @@ export const POLICIES = {
     ],
     defaultValue: { minContactAttempts: 2, waitMinutes: 10 },
     appliesTo: 'The next failure report.',
+  }),
+  'delivery.pin': define({
+    key: 'delivery.pin',
+    family: 'couriers',
+    title: 'Delivery confirmation PIN',
+    description:
+      "For deliveries that need the customer's PIN (D-025): wrong codes allowed before only support can confirm the handover, and how long an issued code stays valid. The customer can ask for a new code; wrong attempts still count.",
+    scopes: ['PLATFORM', 'MARKET'],
+    permission: 'policies.operations.manage',
+    schema: deliveryPin,
+    fields: [
+      {
+        name: 'maxAttempts',
+        label: 'Wrong codes allowed',
+        unit: 'count',
+        kind: 'int',
+        min: 1,
+        max: 10,
+      },
+      {
+        name: 'validityMinutes',
+        label: 'Code valid for',
+        unit: 'minutes',
+        kind: 'int',
+        min: 5,
+        max: 1440,
+      },
+    ],
+    // Development values (D-025 approves the mechanism, not the numbers).
+    defaultValue: { maxAttempts: 5, validityMinutes: 120 },
+    appliesTo: 'Couriers assigned after the change. Codes already issued keep their limits.',
+  }),
+  'delivery.pin_cash_threshold': define({
+    key: 'delivery.pin_cash_threshold',
+    family: 'couriers',
+    title: 'PIN for large cash deliveries',
+    description:
+      "Cash deliveries with at least this much to collect need the customer's PIN at handover (the higher-risk cash rule of D-025). Online-paid deliveries always need it. Without a value, cash deliveries do not.",
+    scopes: ['MARKET'],
+    permission: 'policies.operations.manage',
+    schema: deliveryPinCash,
+    fields: [
+      { name: 'atOrAbove', label: 'Cash to collect at least', unit: 'minor_units', kind: 'money' },
+    ],
+    defaultValue: null,
+    appliesTo: 'Orders accepted after the change.',
   }),
   'courier.cash_limit': define({
     key: 'courier.cash_limit',

@@ -1,4 +1,14 @@
-import { Body, Controller, Get, Headers, Param, ParseUUIDPipe, Post, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Res,
+} from '@nestjs/common';
 import { ApiHeader, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { ApiEnvelopedResponse, ApiErrorResponses } from '../../../platform/http/openapi.js';
@@ -10,10 +20,17 @@ import {
   type RequestContext,
   RequirePermissions,
 } from '../../identity/identity.public.js';
+import { DeliveryPinService } from '../../delivery/delivery.public.js';
 import { QuoteService } from '../../pricing/pricing.public.js';
 import { OrderService } from '../application/order.service.js';
 import { QuoteDto } from './cart.dto.js';
-import { OrderDto, OrderHistoryDto, OrderSummaryDto, PlaceOrderDto } from './order.dto.js';
+import {
+  DeliveryPinDto,
+  OrderDto,
+  OrderHistoryDto,
+  OrderSummaryDto,
+  PlaceOrderDto,
+} from './order.dto.js';
 
 /** The customer's own orders (T-ORDER-002/003). Other customers' orders are 404. */
 @ApiTags('orders')
@@ -24,7 +41,37 @@ export class OrdersController {
   constructor(
     private readonly orders: OrderService,
     private readonly quotes: QuoteService,
+    private readonly pins: DeliveryPinService,
   ) {}
+
+  @Get('orders/:orderId/delivery-pin')
+  @ApiOperation({
+    summary:
+      'Whether the handover of my order needs my delivery code (D-025) and its state; never the code itself',
+  })
+  @ApiEnvelopedResponse(DeliveryPinDto)
+  async deliveryPin(
+    @CurrentPrincipal() p: Principal,
+    @Param('orderId', new ParseUUIDPipe()) orderId: string,
+  ) {
+    await this.orders.ensureOwn(orderId, p.userId);
+    return this.pins.customerView(orderId, p.userId);
+  }
+
+  @Post('orders/:orderId/delivery-pin')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'Show me a delivery code to read out to the courier (returned only in this response). Asking again replaces the code; wrong attempts still count.',
+  })
+  @ApiEnvelopedResponse(DeliveryPinDto)
+  async issueDeliveryPin(
+    @CurrentPrincipal() p: Principal,
+    @Param('orderId', new ParseUUIDPipe()) orderId: string,
+  ) {
+    await this.orders.ensureOwn(orderId, p.userId);
+    return this.pins.issueForCustomer(orderId, p.userId);
+  }
 
   @Post('orders')
   @ApiHeader({

@@ -165,6 +165,7 @@ export class OrderLifecycle {
       pickup: store.location,
       dropoff: { lat: o.deliveryLat, lng: o.deliveryLng },
       expectedCashMinor: o.paymentMethod === 'CASH' ? o.payableMinor : 0n,
+      paymentMethod: o.paymentMethod,
       currency: o.currency,
     });
   }

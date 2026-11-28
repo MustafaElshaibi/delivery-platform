@@ -11,6 +11,7 @@ import {
   RequirePermissions,
 } from '../../identity/identity.public.js';
 import { CourierService } from '../application/courier.service.js';
+import { DeliveryPinService } from '../application/delivery-pin.service.js';
 import { DispatchService } from '../application/dispatch.service.js';
 import { IncidentService } from '../application/incident.service.js';
 
@@ -36,6 +37,35 @@ export class ManualAssignDto {
   @IsString()
   @Length(3, 300)
   reason!: string;
+}
+
+export class SupportHandoverDto {
+  @ApiProperty({
+    description:
+      'How the customer was verified (e.g. called on the order phone). Recorded in the audit log.',
+  })
+  @IsString()
+  @Length(3, 300)
+  reason!: string;
+}
+
+export class HandoverStateDto {
+  @ApiProperty({ enum: ['NOT_ISSUED', 'ACTIVE', 'EXPIRED', 'LOCKED', 'CONFIRMED'] })
+  state!: string;
+  @ApiProperty({ description: 'Wrong codes the courier may still enter' })
+  attemptsLeft!: number;
+}
+
+export class PendingHandoverDto {
+  @ApiProperty({ format: 'uuid' }) deliveryId!: string;
+  @ApiProperty({ format: 'uuid' }) orderId!: string;
+  @ApiProperty() storeName!: string;
+  @ApiProperty({ type: String, format: 'uuid', nullable: true }) courierId!: string | null;
+  @ApiProperty({ enum: ['ASSIGNED', 'AT_STORE', 'PICKED_UP', 'EN_ROUTE'] })
+  deliveryStatus!: string;
+  @ApiProperty({ enum: ['NOT_ISSUED', 'ACTIVE', 'EXPIRED', 'LOCKED'] }) state!: string;
+  @ApiProperty() attemptsLeft!: number;
+  @ApiProperty() updatedAt!: Date;
 }
 
 export class AssignedDto {
@@ -104,7 +134,38 @@ export class AdminDeliveriesController {
     private readonly incidents: IncidentService,
     private readonly dispatch: DispatchService,
     private readonly couriers: CourierService,
+    private readonly pins: DeliveryPinService,
   ) {}
+
+  @Get('deliveries/handover-pending')
+  @ApiOperation({
+    summary:
+      "Deliveries in progress whose handover still needs the customer's code (D-025), locked first (at most 200); never the code",
+  })
+  @ApiQuery({ name: 'marketId', required: false, format: 'uuid' })
+  @ApiEnvelopedResponse(PendingHandoverDto, { isArray: true })
+  pendingHandovers(@Query('marketId', new ParseUUIDPipe({ optional: true })) marketId?: string) {
+    return this.pins.pendingHandovers(marketId);
+  }
+
+  @Post('deliveries/:deliveryId/handover-confirmation')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'Support fallback for the delivery PIN (D-025): confirm the handover after verifying the customer another way. Audited; the courier still records the cash.',
+  })
+  @ApiEnvelopedResponse(HandoverStateDto)
+  confirmHandover(
+    @CurrentPrincipal() principal: Principal,
+    @Param('deliveryId', new ParseUUIDPipe()) deliveryId: string,
+    @Body() body: SupportHandoverDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.pins.confirmBySupport(deliveryId, body.reason, {
+      userId: principal.userId,
+      requestId: ctx.requestId ?? null,
+    });
+  }
 
   @Get('deliveries/:deliveryId/assignable-couriers')
   @ApiOperation({

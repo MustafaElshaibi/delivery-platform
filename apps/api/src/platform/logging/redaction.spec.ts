@@ -25,6 +25,7 @@ describe('log redaction (plan §20.3)', () => {
           refreshToken: 'rt-123',
           otp: '482913',
           cardNumber: '4111111111111111',
+          pin: '0427',
           phone: '+967700000000',
         },
       },
@@ -38,6 +39,7 @@ describe('log redaction (plan §20.3)', () => {
       'rt-123',
       '482913',
       '4111111111111111',
+      '0427',
     ]) {
       expect(output).not.toContain(secret);
     }

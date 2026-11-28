@@ -1395,6 +1395,9 @@ model Delivery {
   /// Cash the courier must collect (cash orders; 0 online). Counts toward exposure (D-012).
   expectedCashMinor BigInt                  @map("expected_cash_minor")
   currency          String                  @db.Char(3)
+  /// D-025: the handover needs the customer's PIN (online orders, or cash at or above the
+  /// market's threshold). Decided once when the delivery is created (DC-004).
+  pinRequired       Boolean                 @default(false) @map("pin_required")
   closedReason      String?                 @map("closed_reason")
   createdAt         DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -1402,6 +1405,7 @@ model Delivery {
   offers            DeliveryOffer[]
   history           DeliveryStatusHistory[]
   incident          DeliveryIncident?
+  confirmations     DeliveryConfirmation[]
 
   @@index([status, dispatchAt])
   @@index([storeId, status])
@@ -1453,23 +1457,24 @@ model CourierPayoutRule {
 
 /// Every courier who held the delivery, with how it ended (release, completion, cancellation).
 model DeliveryAssignment {
-  id                String             @id @default(uuid(7)) @db.Uuid
-  deliveryId        String             @map("delivery_id") @db.Uuid
-  delivery          Delivery           @relation(fields: [deliveryId], references: [id], onDelete: Restrict)
-  courierId         String             @map("courier_id") @db.Uuid
-  courier           CourierProfile     @relation(fields: [courierId], references: [userId], onDelete: Restrict)
-  offerId           String?            @map("offer_id") @db.Uuid
-  status            AssignmentStatus   @default(ACTIVE)
+  id                String                @id @default(uuid(7)) @db.Uuid
+  deliveryId        String                @map("delivery_id") @db.Uuid
+  delivery          Delivery              @relation(fields: [deliveryId], references: [id], onDelete: Restrict)
+  courierId         String                @map("courier_id") @db.Uuid
+  courier           CourierProfile        @relation(fields: [courierId], references: [userId], onDelete: Restrict)
+  offerId           String?               @map("offer_id") @db.Uuid
+  status            AssignmentStatus      @default(ACTIVE)
   /// Courier pay for this delivery, fixed at acceptance (D-011): copied from the offer the courier
   /// saw, or resolved at manual assignment. Never changed afterwards (trigger); null only for
   /// assignments made before payout rules existed.
-  payoutMinor       BigInt?            @map("payout_minor")
-  payoutRuleId      String?            @map("payout_rule_id") @db.Uuid
-  payoutRule        CourierPayoutRule? @relation(fields: [payoutRuleId], references: [id], onDelete: Restrict)
-  payoutRuleVersion Int?               @map("payout_rule_version")
-  assignedAt        DateTime           @default(now()) @map("assigned_at") @db.Timestamptz(3)
-  endedAt           DateTime?          @map("ended_at") @db.Timestamptz(3)
-  endReason         String?            @map("end_reason")
+  payoutMinor       BigInt?               @map("payout_minor")
+  payoutRuleId      String?               @map("payout_rule_id") @db.Uuid
+  payoutRule        CourierPayoutRule?    @relation(fields: [payoutRuleId], references: [id], onDelete: Restrict)
+  payoutRuleVersion Int?                  @map("payout_rule_version")
+  assignedAt        DateTime              @default(now()) @map("assigned_at") @db.Timestamptz(3)
+  endedAt           DateTime?             @map("ended_at") @db.Timestamptz(3)
+  endReason         String?               @map("end_reason")
+  confirmation      DeliveryConfirmation?
 
   @@index([deliveryId])
   @@index([courierId, assignedAt])
@@ -1515,6 +1520,59 @@ model DeliveryStatusHistory {
 
   @@index([deliveryId, createdAt])
   @@map("delivery_status_history")
+}
+
+// ── Delivery confirmation PIN (T-DELIVERY-009, D-025, ADR-0018) ───────────────
+
+enum DeliveryConfirmationStatus {
+  /// Created with the assignment; the customer has not asked for a code yet.
+  PENDING
+  /// A code was issued (only its HMAC is stored).
+  ACTIVE
+  /// Handover confirmed: the courier entered the code, or support confirmed it.
+  CONFIRMED
+  /// Too many wrong codes: only support can confirm now.
+  LOCKED
+  /// The assignment ended (release, reassignment) before the handover was confirmed.
+  SUPERSEDED
+}
+
+enum HandoverConfirmationMethod {
+  PIN
+  SUPPORT
+}
+
+/// Owner: delivery. Proof of handover for deliveries that need a PIN (D-025), one per
+/// assignment. The code is never stored: only HMAC(server key, id:code). It is shown once to the
+/// customer when issued and never returned to the courier. Attempts never go down, also across a
+/// re-issue; confirmed and superseded rows are frozen (trigger).
+model DeliveryConfirmation {
+  id              String                      @id @default(uuid(7)) @db.Uuid
+  deliveryId      String                      @map("delivery_id") @db.Uuid
+  delivery        Delivery                    @relation(fields: [deliveryId], references: [id], onDelete: Restrict)
+  assignmentId    String                      @unique @map("assignment_id") @db.Uuid
+  assignment      DeliveryAssignment          @relation(fields: [assignmentId], references: [id], onDelete: Restrict)
+  /// The order's customer: the only account that may issue the code.
+  customerId      String                      @map("customer_id") @db.Uuid
+  status          DeliveryConfirmationStatus  @default(PENDING)
+  pinHash         String?                     @map("pin_hash")
+  issuedAt        DateTime?                   @map("issued_at") @db.Timestamptz(3)
+  expiresAt       DateTime?                   @map("expires_at") @db.Timestamptz(3)
+  issueCount      Int                         @default(0) @map("issue_count")
+  attempts        Int                         @default(0)
+  /// Read from the delivery.pin policy when the row was created (DC-004).
+  maxAttempts     Int                         @map("max_attempts")
+  validityMinutes Int                         @map("validity_minutes")
+  method          HandoverConfirmationMethod?
+  confirmedAt     DateTime?                   @map("confirmed_at") @db.Timestamptz(3)
+  confirmedBy     String?                     @map("confirmed_by") @db.Uuid
+  /// SUPPORT only: how the customer was verified (also in the audit log).
+  supportReason   String?                     @map("support_reason")
+  createdAt       DateTime                    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime                    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([deliveryId])
+  @@map("delivery_confirmations")
 }
 
 // ── Cash collection (T-PAY-CASH-002, T-DELIVERY-006; D-005, D-012) ─────────────

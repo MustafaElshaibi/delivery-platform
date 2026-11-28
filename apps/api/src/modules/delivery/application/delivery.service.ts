@@ -6,6 +6,7 @@ import {
 import { OutboxWriter } from '../../../platform/messaging/outbox.writer.js';
 import { PolicyResolver } from '../../configuration/configuration.public.js';
 import { type DeliveryStatus, dispatchAt } from '../domain/delivery-state.js';
+import { DeliveryPinService } from './delivery-pin.service.js';
 
 export interface NewDeliveryInput {
   orderId: string;
@@ -22,6 +23,8 @@ export interface NewDeliveryInput {
   dropoff: { lat: number; lng: number };
   /** Cash the courier collects (cash orders), 0 otherwise. */
   expectedCashMinor: bigint;
+  /** Decides whether the handover needs the customer's PIN (D-025). */
+  paymentMethod: 'CASH' | 'ONLINE';
   currency: string;
 }
 
@@ -46,6 +49,7 @@ export class DeliveryService {
     private readonly prisma: PrismaService,
     private readonly outbox: OutboxWriter,
     private readonly policies: PolicyResolver,
+    private readonly pins: DeliveryPinService,
   ) {}
 
   /** The dispatch time is computed once, here, and stored (DC-004: later policy edits keep it). */
@@ -56,6 +60,11 @@ export class DeliveryService {
       tx,
     );
     const at = dispatchAt(input.acceptedAt, input.prepTimeMinutes, timing.leadTimeMinutes);
+    const pinRequired = await this.pins.requiredFor(tx, {
+      marketId: input.marketId,
+      paymentMethod: input.paymentMethod,
+      cashToCollectMinor: input.expectedCashMinor,
+    });
     const delivery = await tx.delivery.create({
       data: {
         orderId: input.orderId,
@@ -70,6 +79,7 @@ export class DeliveryService {
         dropoffLng: input.dropoff.lng,
         expectedCashMinor: input.expectedCashMinor,
         currency: input.currency,
+        pinRequired,
       },
     });
     await tx.deliveryStatusHistory.create({

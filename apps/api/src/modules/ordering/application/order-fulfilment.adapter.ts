@@ -52,6 +52,14 @@ export class OrderFulfilmentAdapter implements OrderFulfilmentPort, OnModuleInit
     };
   }
 
+  async customerOf(db: TransactionClient, orderId: string): Promise<string> {
+    const o = await db.order.findUniqueOrThrow({
+      where: { id: orderId },
+      select: { customerId: true },
+    });
+    return o.customerId;
+  }
+
   /**
    * Delivered: the order is COMPLETED and, in the same transaction, the cash delivery is recorded
    * in the books from the order's financial snapshot (T-PAY-CASH-003; payments §4.1).

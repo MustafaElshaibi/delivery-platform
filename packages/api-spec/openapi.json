@@ -9521,6 +9521,224 @@
         ]
       }
     },
+    "/api/v1/orders/{orderId}/delivery-pin": {
+      "get": {
+        "operationId": "Orders_deliveryPin",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/DeliveryPinDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Whether the handover of my order needs my delivery code (D-025) and its state; never the code itself",
+        "tags": [
+          "orders"
+        ]
+      },
+      "post": {
+        "operationId": "Orders_issueDeliveryPin",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/DeliveryPinDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Show me a delivery code to read out to the courier (returned only in this response). Asking again replaces the code; wrong attempts still count.",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
     "/api/v1/orders": {
       "post": {
         "operationId": "Orders_place",
@@ -13402,6 +13620,220 @@
         "summary": "Give the delivery back before pickup (it is offered to others)",
         "tags": [
           "couriers"
+        ]
+      }
+    },
+    "/api/v1/admin/deliveries/handover-pending": {
+      "get": {
+        "operationId": "AdminDeliveries_pendingHandovers",
+        "parameters": [
+          {
+            "name": "marketId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PendingHandoverDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Deliveries in progress whose handover still needs the customer's code (D-025), locked first (at most 200); never the code",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/deliveries/{deliveryId}/handover-confirmation": {
+      "post": {
+        "operationId": "AdminDeliveries_confirmHandover",
+        "parameters": [
+          {
+            "name": "deliveryId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupportHandoverDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/HandoverStateDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Support fallback for the delivery PIN (D-025): confirm the handover after verifying the customer another way. Audited; the courier still records the cash.",
+        "tags": [
+          "admin"
         ]
       }
     },
@@ -20069,6 +20501,56 @@
           "paymentMethod"
         ]
       },
+      "DeliveryPinDto": {
+        "type": "object",
+        "properties": {
+          "pinRequired": {
+            "type": "boolean",
+            "description": "False: this order needs no code at handover"
+          },
+          "confirmationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Changes when another courier takes over: a cached code is then void"
+          },
+          "state": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "NOT_ISSUED",
+              "ACTIVE",
+              "EXPIRED",
+              "LOCKED",
+              "CONFIRMED",
+              null
+            ],
+            "description": "Null until a courier is assigned and after the delivery ended"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "attemptsLeft": {
+            "type": "number",
+            "nullable": true,
+            "description": "Wrong codes the courier may still enter"
+          },
+          "pin": {
+            "type": "string",
+            "example": "0427",
+            "description": "Read it out to the courier at the door. Never share it before."
+          }
+        },
+        "required": [
+          "pinRequired",
+          "confirmationId",
+          "state",
+          "expiresAt",
+          "attemptsLeft"
+        ]
+      },
       "OrderItemOptionDto": {
         "type": "object",
         "properties": {
@@ -21444,6 +21926,29 @@
           "quantity"
         ]
       },
+      "CourierHandoverDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "NOT_ISSUED",
+              "ACTIVE",
+              "EXPIRED",
+              "LOCKED",
+              "CONFIRMED"
+            ]
+          },
+          "attemptsLeft": {
+            "type": "number",
+            "description": "Wrong codes you may still enter"
+          }
+        },
+        "required": [
+          "state",
+          "attemptsLeft"
+        ]
+      },
       "CurrentDeliveryDto": {
         "type": "object",
         "properties": {
@@ -21506,6 +22011,20 @@
             "type": "string",
             "nullable": true,
             "description": "Courier pay for this delivery (minor units), fixed at acceptance"
+          },
+          "pinRequired": {
+            "type": "boolean",
+            "description": "The handover needs the customer's 4-digit code (D-025)"
+          },
+          "handover": {
+            "nullable": true,
+            "description": "Handover confirmation (deliveries that need a code); the code is never sent",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CourierHandoverDto"
+              }
+            ]
           }
         },
         "required": [
@@ -21521,7 +22040,9 @@
           "cashToCollectMinor",
           "currency",
           "currencyExponent",
-          "payoutMinor"
+          "payoutMinor",
+          "pinRequired",
+          "handover"
         ]
       },
       "DeliveryActionResultDto": {
@@ -21634,6 +22155,11 @@
           "disputed": {
             "type": "boolean",
             "description": "The customer disputes the amount"
+          },
+          "pin": {
+            "type": "string",
+            "example": "0427",
+            "description": "The customer's 4-digit delivery code, when `pinRequired` (D-025). Wrong codes count toward a limit."
           }
         },
         "required": [
@@ -21709,6 +22235,97 @@
             "example": "Vehicle problem"
           }
         }
+      },
+      "PendingHandoverDto": {
+        "type": "object",
+        "properties": {
+          "deliveryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storeName": {
+            "type": "string"
+          },
+          "courierId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "deliveryStatus": {
+            "type": "string",
+            "enum": [
+              "ASSIGNED",
+              "AT_STORE",
+              "PICKED_UP",
+              "EN_ROUTE"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "NOT_ISSUED",
+              "ACTIVE",
+              "EXPIRED",
+              "LOCKED"
+            ]
+          },
+          "attemptsLeft": {
+            "type": "number"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "deliveryId",
+          "orderId",
+          "storeName",
+          "courierId",
+          "deliveryStatus",
+          "state",
+          "attemptsLeft",
+          "updatedAt"
+        ]
+      },
+      "HandoverStateDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "NOT_ISSUED",
+              "ACTIVE",
+              "EXPIRED",
+              "LOCKED",
+              "CONFIRMED"
+            ]
+          },
+          "attemptsLeft": {
+            "type": "number",
+            "description": "Wrong codes the courier may still enter"
+          }
+        },
+        "required": [
+          "state",
+          "attemptsLeft"
+        ]
+      },
+      "SupportHandoverDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "How the customer was verified (e.g. called on the order phone). Recorded in the audit log."
+          }
+        },
+        "required": [
+          "reason"
+        ]
       },
       "AssignableCourierDto": {
         "type": "object",

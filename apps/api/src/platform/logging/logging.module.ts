@@ -21,6 +21,8 @@ export const REDACT_PATHS = [
   '*.refreshToken',
   '*.otp',
   '*.otpCode',
+  // Delivery confirmation codes (D-025): in the courier's request and the customer's response.
+  '*.pin',
   '*.secret',
   '*.cardNumber',
   '*.cvv',

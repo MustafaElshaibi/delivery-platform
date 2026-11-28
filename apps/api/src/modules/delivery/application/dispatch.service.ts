@@ -12,6 +12,7 @@ import { MerchantQueries } from '../../merchants/merchants.public.js';
 import { PaymentsService } from '../../payments/payments.public.js';
 import { ACTIVE_STATUSES } from '../domain/delivery-state.js';
 import { payoutNotConfigured } from '../domain/payout-rules.js';
+import { DeliveryPinService } from './delivery-pin.service.js';
 import { FulfilmentRegistry } from './fulfilment-port.js';
 import { PayoutResolver, type ResolvedPayout } from './payout-resolver.js';
 
@@ -52,6 +53,7 @@ export class DispatchService {
     private readonly merchants: MerchantQueries,
     private readonly audit: AuditLogService,
     private readonly payouts: PayoutResolver,
+    private readonly pins: DeliveryPinService,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(DispatchService.name);
@@ -503,6 +505,8 @@ export class DispatchService {
         reasonCode: offerId ? null : 'MANUAL_ASSIGNMENT',
       },
     });
+    // D-025: a delivery that needs a PIN gets a fresh confirmation for this assignment.
+    await this.pins.openForAssignment(tx, { deliveryId, assignmentId: assignment.id });
     const { orderId } = await tx.delivery.findUniqueOrThrow({
       where: { id: deliveryId },
       select: { orderId: true },

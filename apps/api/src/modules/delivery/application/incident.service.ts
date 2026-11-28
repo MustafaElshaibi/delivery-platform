@@ -6,6 +6,7 @@ import { OutboxWriter } from '../../../platform/messaging/outbox.writer.js';
 import type { Principal, RequestContext } from '../../identity/identity.public.js';
 import { MembershipAccess, MerchantQueries } from '../../merchants/merchants.public.js';
 import { PaymentsService } from '../../payments/payments.public.js';
+import { DeliveryPinService } from './delivery-pin.service.js';
 import { FulfilmentRegistry } from './fulfilment-port.js';
 
 export type ResolutionValue = 'RETURNED_TO_STORE' | 'DISPOSED' | 'LOST';
@@ -63,6 +64,7 @@ export class IncidentService {
     private readonly audit: AuditLogService,
     private readonly access: MembershipAccess,
     private readonly merchants: MerchantQueries,
+    private readonly pins: DeliveryPinService,
   ) {}
 
   async list(status?: 'OPEN' | 'RESOLVED'): Promise<IncidentView[]> {
@@ -193,6 +195,7 @@ export class IncidentService {
           },
         });
       }
+      await this.pins.supersedeLive(tx, incident.deliveryId);
       await this.payments.markCashNotCollected(tx, incident.delivery.orderId, incident.cause);
       await port.fail(tx, incident.delivery.orderId, incident.cause, actor.principal.userId);
       await this.audit.record(

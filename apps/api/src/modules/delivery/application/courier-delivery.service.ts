@@ -18,6 +18,7 @@ import {
   type DeliveryStatus,
   deliveryStateConflict,
 } from '../domain/delivery-state.js';
+import { type CourierHandoverView, DeliveryPinService } from './delivery-pin.service.js';
 import { DispatchService } from './dispatch.service.js';
 import { FulfilmentRegistry } from './fulfilment-port.js';
 
@@ -46,6 +47,8 @@ export interface ActionBody {
   disputed?: boolean;
   /** release: why the courier gives the delivery back before pickup. */
   reason?: string;
+  /** delivered: the customer's code, when the delivery needs a PIN (D-025). */
+  pin?: string;
   /** failed: D-009 cause, documented contact attempts and a note. */
   cause?: IncidentCause;
   contactAttempts?: number;
@@ -83,6 +86,10 @@ export interface CurrentDeliveryView {
   currencyExponent: number;
   /** The courier's pay for this delivery, fixed at acceptance (D-011); null for old ones. */
   payoutMinor: string | null;
+  /** D-025: the handover needs the customer's code. The code itself is never sent here. */
+  pinRequired: boolean;
+  /** Handover confirmation state (deliveries that need a PIN), or null. */
+  handover: CourierHandoverView | null;
 }
 
 const TARGET: Record<CourierAction, DeliveryStatus> = {
@@ -118,6 +125,7 @@ export class CourierDeliveryService {
     private readonly merchants: MerchantQueries,
     private readonly policies: PolicyResolver,
     private readonly markets: MarketQueries,
+    private readonly pins: DeliveryPinService,
   ) {}
 
   async current(courierId: string): Promise<CurrentDeliveryView | null> {
@@ -154,6 +162,9 @@ export class CourierDeliveryService {
       currency: d.currency,
       currencyExponent: market?.currencyExponent ?? 0,
       payoutMinor: assignment?.payoutMinor?.toString() ?? null,
+      pinRequired: d.pinRequired,
+      handover:
+        d.pinRequired && d.assignmentId ? await this.pins.courierView(d.id, d.assignmentId) : null,
     };
   }
 
@@ -164,6 +175,9 @@ export class CourierDeliveryService {
     body: ActionBody,
     key: string,
   ): Promise<ActionResult> {
+    // D-025: a wrong code is counted in its own transaction first (this request then fails and
+    // its transaction would roll a count back). The code is never part of a stored response.
+    if (action === 'delivered') await this.pins.tryCourierPin(courierId, deliveryId, body.pin);
     const result = await this.idempotency.execute<ActionResult>(
       {
         scope: `user:${courierId}`,
@@ -237,6 +251,13 @@ export class CourierDeliveryService {
 
     let collectionOutcome: string | undefined;
     if (action === 'delivered') {
+      // The PIN confirms the handover only; the cash below is its own check (D-025).
+      await this.pins.confirmAtDelivery(tx, {
+        deliveryId,
+        assignmentId: mine.id,
+        courierId,
+        pin: body.pin,
+      });
       const collected = parseMinor(body.collectedMinor, 'collectedMinor');
       if (collected === null) {
         throw new DomainError('INVALID_INPUT', 'VALIDATION_FAILED', 'Enter the cash collected.', [
@@ -263,6 +284,7 @@ export class CourierDeliveryService {
           endReason: body.reason?.trim() || 'COURIER_RELEASED',
         },
       });
+      await this.pins.supersedeLive(tx, deliveryId);
       await tx.$executeRaw`
         UPDATE deliveries SET status = 'SEARCHING', courier_id = NULL, assignment_id = NULL,
                version = ${version}, updated_at = now()

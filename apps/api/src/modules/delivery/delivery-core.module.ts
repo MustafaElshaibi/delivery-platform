@@ -5,6 +5,7 @@ import { InventoryModule } from '../inventory/inventory.module.js';
 import { MerchantsModule } from '../merchants/merchants.module.js';
 import { PaymentsModule } from '../payments/payments.module.js';
 import { CashReconciliationService } from './application/cash-reconciliation.service.js';
+import { DeliveryPinService } from './application/delivery-pin.service.js';
 import { DeliveryService } from './application/delivery.service.js';
 import { DispatchService } from './application/dispatch.service.js';
 import { FulfilmentRegistry } from './application/fulfilment-port.js';
@@ -12,7 +13,7 @@ import { PayoutResolver } from './application/payout-resolver.js';
 
 /**
  * Delivery services without HTTP controllers, shared by the API and the worker. Owns: deliveries,
- * delivery_assignments, delivery_offers, delivery_status_history, courier_payout_rules.
+ * delivery_assignments, delivery_offers, delivery_status_history, courier_payout_rules, delivery_confirmations.
  */
 @Module({
   imports: [InventoryModule, PaymentsModule, MerchantsModule, ConfigurationCoreModule, GeoModule],
@@ -22,6 +23,7 @@ import { PayoutResolver } from './application/payout-resolver.js';
     FulfilmentRegistry,
     PayoutResolver,
     CashReconciliationService,
+    DeliveryPinService,
   ],
   exports: [
     DeliveryService,
@@ -29,6 +31,7 @@ import { PayoutResolver } from './application/payout-resolver.js';
     FulfilmentRegistry,
     PayoutResolver,
     CashReconciliationService,
+    DeliveryPinService,
   ],
 })
 export class DeliveryCoreModule {}

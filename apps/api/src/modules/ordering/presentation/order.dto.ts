@@ -129,3 +129,35 @@ export class OrderHistoryDto {
   @ApiProperty({ type: String, nullable: true }) reasonCode!: string | null;
   @ApiProperty() createdAt!: Date;
 }
+
+/** The delivery code of one of my orders (D-025). `pin` only in the response that issued it. */
+export class DeliveryPinDto {
+  @ApiProperty({ description: 'False: this order needs no code at handover' })
+  pinRequired!: boolean;
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'Changes when another courier takes over: a cached code is then void',
+  })
+  confirmationId!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    enum: ['NOT_ISSUED', 'ACTIVE', 'EXPIRED', 'LOCKED', 'CONFIRMED'],
+    description: 'Null until a courier is assigned and after the delivery ended',
+  })
+  state!: string | null;
+  @ApiProperty({ type: Date, nullable: true }) expiresAt!: Date | null;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'Wrong codes the courier may still enter',
+  })
+  attemptsLeft!: number | null;
+  @ApiPropertyOptional({
+    example: '0427',
+    description: 'Read it out to the courier at the door. Never share it before.',
+  })
+  pin?: string;
+}

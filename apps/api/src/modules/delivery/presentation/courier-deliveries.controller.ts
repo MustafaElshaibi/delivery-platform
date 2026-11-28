@@ -38,6 +38,7 @@ import {
   CourierDeliveryService,
   INCIDENT_CAUSES,
 } from '../application/courier-delivery.service.js';
+import { PIN_PATTERN } from '../domain/delivery-pin.js';
 import { DELIVERY_STATUSES, type DeliveryStatus } from '../domain/delivery-state.js';
 
 const IDEMPOTENCY = { name: 'Idempotency-Key', required: true, description: '8–128 chars' };
@@ -65,6 +66,14 @@ export class DeliveredDto extends DeliveryActionDto {
   @IsOptional()
   @IsBoolean()
   disputed?: boolean;
+  @ApiPropertyOptional({
+    example: '0427',
+    description:
+      "The customer's 4-digit delivery code, when `pinRequired` (D-025). Wrong codes count toward a limit.",
+  })
+  @IsOptional()
+  @Matches(PIN_PATTERN)
+  pin?: string;
 }
 
 export class ReleaseDto extends DeliveryActionDto {
@@ -102,6 +111,13 @@ class CustomerContactDto {
   @ApiProperty({ type: String, nullable: true }) courierNotes!: string | null;
 }
 
+class CourierHandoverDto {
+  @ApiProperty({ enum: ['NOT_ISSUED', 'ACTIVE', 'EXPIRED', 'LOCKED', 'CONFIRMED'] })
+  state!: string;
+  @ApiProperty({ description: 'Wrong codes you may still enter' })
+  attemptsLeft!: number;
+}
+
 class HandoverItemDto {
   @ApiProperty() name!: string;
   @ApiProperty() quantity!: number;
@@ -127,6 +143,14 @@ export class CurrentDeliveryDto {
     description: 'Courier pay for this delivery (minor units), fixed at acceptance',
   })
   payoutMinor!: string | null;
+  @ApiProperty({ description: "The handover needs the customer's 4-digit code (D-025)" })
+  pinRequired!: boolean;
+  @ApiProperty({
+    type: CourierHandoverDto,
+    nullable: true,
+    description: 'Handover confirmation (deliveries that need a code); the code is never sent',
+  })
+  handover!: CourierHandoverDto | null;
 }
 
 export class DeliveryActionResultDto {

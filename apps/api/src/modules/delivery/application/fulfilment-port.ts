@@ -23,6 +23,8 @@ export interface OrderFulfilmentPort {
   /** Locks the order row (`FOR UPDATE`) and returns its status. */
   lockOrder(tx: TransactionClient, orderId: string): Promise<string>;
   handover(db: TransactionClient, orderId: string): Promise<HandoverDetails>;
+  /** The order's customer (the only account that may see the delivery PIN, D-025). */
+  customerOf(db: TransactionClient, orderId: string): Promise<string>;
   /** Delivered and the payment recorded: the order becomes COMPLETED (same tx). */
   complete(tx: TransactionClient, orderId: string, actorId: string | null): Promise<void>;
   /** A delivery incident was resolved as failed: FULFILLMENT_FAILED (same tx, D-009). */

@@ -474,9 +474,14 @@ export class OrderService {
     };
   }
 
-  async history(orderId: string, customerId: string) {
+  /** 404 unless the order is this customer's (other customers' orders do not exist for them). */
+  async ensureOwn(orderId: string, customerId: string): Promise<void> {
     const owned = await this.prisma.order.count({ where: { id: orderId, customerId } });
     if (owned !== 1) throw orderNotFound();
+  }
+
+  async history(orderId: string, customerId: string) {
+    await this.ensureOwn(orderId, customerId);
     const rows = await this.prisma.orderStatusHistory.findMany({
       where: { orderId },
       orderBy: { createdAt: 'asc' },
