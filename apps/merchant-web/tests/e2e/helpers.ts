@@ -1,4 +1,4 @@
-import { randomInt, randomUUID } from 'node:crypto';
+import { createHmac, randomInt, randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { expect, type Page } from '@playwright/test';
 import * as OTPAuth from 'otpauth';
@@ -86,6 +86,7 @@ async function yemenRegion(token: string): Promise<string> {
 }
 
 export interface SeededMerchant {
+  merchantId: string;
   merchantName: string;
   storeName: string;
   storeId: string;
@@ -192,7 +193,68 @@ export async function seedMerchant(): Promise<SeededMerchant> {
     { email: ownerEmail, role: 'OWNER', allBranches: true },
     token,
   );
-  return { merchantName, storeName, storeId: store.id, ownerEmail, ownerToken: invitation.token };
+  return {
+    merchantId: merchant.id,
+    merchantName,
+    storeName,
+    storeId: store.id,
+    ownerEmail,
+    ownerToken: invitation.token,
+  };
+}
+
+/**
+ * An account that exists before any invitation (T-AUTH-019): a customer who registered with a
+ * phone and later has an (unverified) email on the account. Set directly in the test database.
+ */
+export async function existingCustomer(): Promise<{ email: string; password: string }> {
+  const password = 'customer e2e passphrase';
+  const email = `customer-${randomInt(0, 1e9)}@example.test`;
+  const reg = await api<{ userId: string }>('POST', '/auth/register', {
+    phone: `+96777${String(randomInt(0, 10_000_000)).padStart(7, '0')}`,
+    password,
+    displayName: 'Existing customer',
+  });
+  await withDb((db) => db.query('UPDATE users SET email = $1 WHERE id = $2', [email, reg.userId]));
+  return { email, password };
+}
+
+/** Platform staff invite someone to a merchant; returns the one-time invitation code. */
+export async function adminInvite(merchantId: string, email: string): Promise<string> {
+  const invitation = await api<{ token: string }>(
+    'POST',
+    `/admin/merchants/${merchantId}/invitations`,
+    { email, role: 'MANAGER', allBranches: true },
+    await adminToken(),
+  );
+  return invitation.token;
+}
+
+/**
+ * Stands in for the worker, which these tests do not run: gives the newest invitation code
+ * challenge for `email` a known code, as the worker would when it sends the email. The real
+ * delivery is covered by the API suite (merchant-invitations.int-spec.ts).
+ */
+export async function deliverInvitationCode(email: string): Promise<string> {
+  const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+  const secret = apiTestEnv().OTP_HMAC_SECRET;
+  if (!secret) throw new Error('OTP_HMAC_SECRET is missing from the test configuration');
+  await withDb(async (db) => {
+    const { rows } = await db.query<{ id: string }>(
+      `SELECT id FROM verification_challenges
+        WHERE purpose = 'ACCEPT_INVITATION' AND target = $1 AND consumed_at IS NULL
+        ORDER BY created_at DESC LIMIT 1`,
+      [email],
+    );
+    const id = rows[0]?.id;
+    if (!id) throw new Error(`No invitation code requested for ${email}`);
+    const hash = createHmac('sha256', secret).update(`${id}:${code}`).digest('hex');
+    await db.query(
+      "UPDATE verification_challenges SET code_hash = $1, send_status = 'SENT', sent_at = now() WHERE id = $2",
+      [hash, id],
+    );
+  });
+  return code;
 }
 
 /** Day of week (0 = Sunday) of `offsetDays` from now in the branch's zone. */

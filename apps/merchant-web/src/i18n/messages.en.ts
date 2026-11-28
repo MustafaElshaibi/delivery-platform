@@ -42,10 +42,12 @@ export const en = {
     WEAK_PASSWORD: 'Choose a longer, less common password (at least 10 characters).',
     VALIDATION_FAILED: 'Some fields are not valid.',
     INVALID_INPUT: 'Some fields are not valid.',
-    // Existing accounts accept from the portal home page once signed in. Accounts without any
-    // merchant membership cannot sign in to the portal yet (known gap, TASKS.md T-WEB-001).
     INVITATION_REQUIRES_SIGN_IN:
-      'An account with this email already exists. If you already work with another merchant, sign in and enter the code on your home page. Otherwise, contact platform support.',
+      'An account with this email already exists. Accept the invitation with that account instead.',
+    EMAIL_NOT_VERIFIED:
+      'Your email is not verified yet. Accept this invitation on the invitation page: we will send a code to your email.',
+    OTP_LIMIT_REACHED: 'Too many codes were requested. Try again later.',
+    OTP_RESEND_TOO_SOON: 'Please wait a minute before requesting another code.',
     INVITATION_NOT_VALID:
       'This invitation code is not valid, was already used or has expired. Ask for a new one.',
     ALREADY_MEMBER: 'This person is already a member of the merchant.',
@@ -83,7 +85,7 @@ export const en = {
     enterPassword: 'Enter your password',
     signingIn: 'Signing in…',
     forgot: 'Forgot your password?',
-    haveInvitation: 'Have an invitation code? Create your account',
+    haveInvitation: 'Have an invitation code? Join a merchant',
   },
 
   mfa: {
@@ -132,6 +134,19 @@ export const en = {
     create: 'Create account',
     forEmail: 'The account is created for the email address the invitation was sent to.',
     haveAccount: 'Already have an account? Sign in',
+    newAccount: 'I am new here',
+    existingAccount: 'I already have an account',
+    existingIntro:
+      'Use the password of the account you already have with this email (as a customer, courier, staff member or member of another merchant). We then send a code to the invited email.',
+    accountPassword: 'Password of your account',
+    sendCode: 'Send code',
+    sendingCode: 'Sending code…',
+    codeSent: 'We sent a 6-digit code to the invited email. It is valid for 10 minutes.',
+    emailCode: 'Code from the email',
+    join: 'Join the merchant',
+    joining: 'Joining…',
+    joined: 'You have joined the merchant. Sign in with your usual email and password.',
+    newCode: 'Send a new code',
   },
 
   roles: { OWNER: 'Owner', MANAGER: 'Manager', STAFF: 'Staff' } as Record<string, string>,
@@ -164,6 +179,7 @@ export const en = {
     invitationCode: 'Invitation code',
     accept: 'Accept invitation',
     accepted: 'Invitation accepted. The merchant is now in your list.',
+    openInvitationPage: 'Open the invitation page',
   },
 
   team: {
@@ -188,7 +204,7 @@ export const en = {
     issued: (email: string, expires: string) =>
       `Invitation for ${email} created. Give them this code; it is shown only once and expires ${expires}.`,
     whereToEnter:
-      'They enter it on the “Create your account” page of this portal, or on their home page if they already work with another merchant.',
+      'They enter it on the “Join a merchant” page of this portal. If they already have an account (as a customer, courier or with another merchant), they choose “I already have an account” there.',
   },
 
   stock: {

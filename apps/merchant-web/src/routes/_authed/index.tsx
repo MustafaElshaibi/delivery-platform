@@ -113,6 +113,11 @@ function JoinAnotherMerchant() {
       </form>
       <div className="mt-3">
         {accept.data && !accept.data.ok && <Alert>{describe(accept.data.error)}</Alert>}
+        {accept.data && !accept.data.ok && accept.data.error.code === 'EMAIL_NOT_VERIFIED' && (
+          <Link to="/accept-invitation" className="mt-2 inline-block text-sm underline">
+            {t.home.openInvitationPage}
+          </Link>
+        )}
         {accept.data?.ok && <Notice>{t.home.accepted}</Notice>}
       </div>
     </Card>

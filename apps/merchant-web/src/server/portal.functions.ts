@@ -165,7 +165,39 @@ export const acceptInvitation = createServerFn({ method: 'POST' })
     callPublicApi((api) => api.POST('/api/v1/merchant-invitations/accept', { body: data })),
   );
 
-/** Signed in: an existing member joins another merchant (the email must match). */
+/**
+ * Public, existing account step 1 (T-AUTH-019): the password of the account that holds the
+ * invited email; the API sends a code to that email. No session is created.
+ */
+export const requestInvitationCode = createServerFn({ method: 'POST' })
+  .validator(
+    z.object({
+      token: z.string().trim().min(20).max(200),
+      password: z.string().min(1).max(200),
+    }),
+  )
+  .handler(async ({ data }) =>
+    callPublicApi((api) =>
+      api.POST('/api/v1/merchant-invitations/existing-account/code', { body: data }),
+    ),
+  );
+
+/** Public, existing account step 2: the code from the invited email grants the membership. */
+export const acceptInvitationExisting = createServerFn({ method: 'POST' })
+  .validator(
+    z.object({
+      token: z.string().trim().min(20).max(200),
+      challengeId: z.string().uuid(),
+      code: z.string().regex(/^\d{6}$/),
+    }),
+  )
+  .handler(async ({ data }) =>
+    callPublicApi((api) =>
+      api.POST('/api/v1/merchant-invitations/existing-account/accept', { body: data }),
+    ),
+  );
+
+/** Signed in: an existing member joins another merchant (the verified email must match). */
 export const acceptInvitationSignedIn = createServerFn({ method: 'POST' })
   .validator(z.object({ token: z.string().trim().min(20).max(200) }))
   .handler(async ({ data }) =>
