@@ -15,7 +15,7 @@
 > - **Withdrawal:** going offline or being suspended withdraws the courier's pending offer at once (status WITHDRAWN) and the next courier is asked.
 > - **Unreachable customer:** the 10-minute wait is measured from the delivery's EN_ROUTE transition on the server clock.
 > - **Custody:** after a failure the courier keeps the assignment (and gets no new offers) until support resolves the incident; the cash stays EXPECTED until then.
-> - **Not yet:** merchant couriers and the store leg (T-DELIVERY-011; until then branches in those modes refuse quotes with `DELIVERY_UNAVAILABLE`, so no order is taken that nobody can deliver), PIN (T-DELIVERY-009), post-pickup reassignment with custody transfer and the DELIVERED_LATER_BY_SUPPORT resolution (T-DELIVERY-007).
+> - **Not yet:** merchant couriers and the store leg (T-DELIVERY-011; until then branches in those modes refuse quotes with `DELIVERY_UNAVAILABLE`, so no order is taken that nobody can deliver), post-pickup reassignment with custody transfer and the DELIVERED_LATER_BY_SUPPORT resolution (T-DELIVERY-007).
 > - The "one ACCEPTED offer per delivery" index listed below was dropped: after a release, a later courier legitimately accepts a new offer. Exclusivity is guaranteed by the conditional assignment and one ACTIVE assignment per delivery.
 > State names (identical in schema, domain, API, SQL, tests): `PENDING, SEARCHING, ASSIGNED, AT_STORE, PICKED_UP, EN_ROUTE, DELIVERED, FAILED, RETURNED, CANCELLED`. The state machine and its coupling to orders, payments and inventory are in [`order-lifecycle.md`](order-lifecycle.md#2-delivery-owner-delivery).
 
@@ -77,8 +77,10 @@ UPDATE deliveries SET status = 'ASSIGNED', courier_id = :me, assignment_id = :ne
 
 ## Delivery confirmation PIN (D-025)
 
-- A per-delivery code is generated at assignment, stored only as a hash in `delivery_confirmations` with expiry, attempt counter (configurable limit) and single use, bound to the delivery, the current assignment and the customer.
-- The customer sees it in their app (and it can be re-sent). **It is never returned to the courier API.**
+> **Implemented in session 25 (T-DELIVERY-009, [ADR-0018](adr/0018-delivery-pin.md)).** One detail differs from the first wording below. Assignment creates the confirmation, but the code is generated when the customer asks for it: it is returned once and stored only as an HMAC. "Re-send" issues a new code, which replaces the old one, and wrong attempts still count. Wrong codes are counted in their own committed transaction. The handover is confirmed in the `delivered` transaction, together with the cash. Whether a PIN is required is decided when the delivery is created: online-paid always; cash at or above the market's `delivery.pin_cash_threshold`, which has no value by default, so it is off.
+
+- A per-delivery code, stored only as a hash in `delivery_confirmations` with expiry, attempt counter (configurable limit) and single use, bound to the delivery, the current assignment and the customer.
+- The customer sees it in their app (and can ask for a new one). **It is never returned to the courier API.**
 - Required for online-paid deliveries and for cash deliveries matching a configurable higher-risk rule.
 - **The PIN confirms handover only.** Cash collection is a separate recorded operation with its own amount (payments doc). A correct PIN never marks cash as collected.
 - Fallback: support can confirm handover after verifying the customer through an audited support action. There is no courier-side bypass.

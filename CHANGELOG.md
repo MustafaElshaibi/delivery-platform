@@ -4,6 +4,14 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-11-28, session 25): delivery confirmation PIN (T-DELIVERY-009, ADR-0018)
+
+- **Customer code:** for deliveries that need it, the customer app shows a 4-digit code on the order screen when the customer asks (`POST /orders/:id/delivery-pin`). The code is returned once and stored only as a hash. Asking again gives a new code and the old one stops working. `GET /orders/:id/delivery-pin` shows the state, never the code.
+- **Courier:** `delivered` takes `pin`. The current delivery shows `pinRequired` and `handover` (state and attempts left), never the code. Wrong codes count toward a limit (5 by default) even though the request fails, and the limit locks the code. A correct code confirms the handover together with the cash; the cash is still checked on its own.
+- **Support fallback:** the admin Deliveries page lists handovers waiting for a code, locked first (`GET /admin/deliveries/handover-pending`). Support confirms one after verifying the customer another way (`POST /admin/deliveries/:id/handover-confirmation`, with a reason, audited). The courier then records the cash without a code.
+- **When:** online-paid deliveries always; cash deliveries at or above the market's new `delivery.pin_cash_threshold` policy. That policy has no value by default, so **nothing changes until Operations sets one**. Limits are in the new `delivery.pin` policy (5 attempts, 120 minutes; development values). Decided once when the delivery is created.
+- **Logs:** `*.pin` is redacted.
+
 ### Added (2026-11-28, session 24): courier cash reconciliation (T-SETTLEMENT-003, ADR-0017)
 
 - **Close a courier's cash:** Finance enters what it counted. Anything missing is recorded as a shortage with a reason and held for review, never as courier debt.

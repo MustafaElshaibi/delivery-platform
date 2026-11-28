@@ -37,6 +37,6 @@ Related topics are combined into one file where separate files would duplicate e
 
 ## Records
 
-- [`adr/`](adr/): architecture decision records (0001–0010)
+- [`adr/`](adr/): architecture decision records (0001–0018)
 - [`runbooks/`](runbooks/): operational procedures
 - [`sessions/`](sessions/): per-session handover notes (read the newest first)
