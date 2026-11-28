@@ -1,6 +1,6 @@
 # Progress
 
-_Last updated: 2026-11-29, session 26. Latest handover: [`docs/sessions/2026-11-29-session-26.md`](docs/sessions/2026-11-29-session-26.md)_
+_Last updated: 2026-11-29, session 27. Latest handover: [`docs/sessions/2026-11-29-session-27.md`](docs/sessions/2026-11-29-session-27.md)_
 
 ## Current phase
 
@@ -18,7 +18,7 @@ _Last updated: 2026-11-29, session 26. Latest handover: [`docs/sessions/2026-11-
 | **7 Notifications** | **In-app records (session 24, ADR-0015, T-NOTIFY-001):** written from outbox events exactly once, per application, with `/me/notifications` and a live `notification.created`. Remaining: push (T-NOTIFY-003, needs a Firebase project), templates, SMS/WhatsApp providers, failed-job tooling. |
 | 8, 10 | Not started. Provider work is unblocked (D-018a Stripe test mode, D-019 SMS/WhatsApp, D-020 maps). |
 
-Counts are computed from [`TASKS.md`](TASKS.md): 161 tasks in total; 100 done, 2 in review, 9 in progress, 31 blocked and 19 todo. Support can find any order and cancel it before pickup, with the delivery, stock and cash handled in one step (T-ORDER-005, T-WEB-003, session 26). The delivery confirmation PIN (D-025) is built: the customer asks for a code, the courier enters it, and support has an audited fallback (T-DELIVERY-009, session 25). The courier app has a notifications screen, and support's confirmation reaches the courier at once (session 25). Courier cash is reconciled daily, and shortages are settled only after a second person approves (T-SETTLEMENT-003, session 24). Cash deliveries, courier pay and cash handovers are recorded in the ledger since session 24 (T-PAY-CASH-003; development posting rules, not reviewed by an accountant). The merchant portal and the admin console are Arabic and right to left by default since session 24 (T-WEB-012, T-WEB-010). Couriers see their pay on each offer and it is fixed at acceptance (T-DELIVERY-010, session 24; the later pay strategies are the new T-DELIVERY-012). (Phase 9 had been counted as 18; it has 19 rows.)
+Counts are computed from [`TASKS.md`](TASKS.md): 161 tasks in total; 101 done, 2 in review, 9 in progress, 31 blocked and 18 todo. Someone who already has an account can accept a merchant invitation with their password and a code sent to the invited email, and every invitation is re-checked when accepted (T-AUTH-019, session 27; needs an email provider for production). Support can find any order and cancel it before pickup, with the delivery, stock and cash handled in one step (T-ORDER-005, T-WEB-003, session 26). The delivery confirmation PIN (D-025) is built: the customer asks for a code, the courier enters it, and support has an audited fallback (T-DELIVERY-009, session 25). The courier app has a notifications screen, and support's confirmation reaches the courier at once (session 25). Courier cash is reconciled daily, and shortages are settled only after a second person approves (T-SETTLEMENT-003, session 24). Cash deliveries, courier pay and cash handovers are recorded in the ledger since session 24 (T-PAY-CASH-003; development posting rules, not reviewed by an accountant). The merchant portal and the admin console are Arabic and right to left by default since session 24 (T-WEB-012, T-WEB-010). Couriers see their pay on each offer and it is fixed at acceptance (T-DELIVERY-010, session 24; the later pay strategies are the new T-DELIVERY-012). (Phase 9 had been counted as 18; it has 19 rows.)
 
 ## Implemented and verified
 
@@ -97,7 +97,7 @@ Counts are computed from [`TASKS.md`](TASKS.md): 161 tasks in total; 100 done, 2
 - admin-web has no production Node runtime yet: Start needs the Nitro adapter, which its docs point to as a nightly build. It is decided with deployment (T-OPS-003). Development and tests run on the Vite server.
 - admin-web is English-only for now (Arabic/RTL is T-WEB-010). Token-refresh de-duplication is per process, so several BFF instances need sticky sessions or a shared store.
 - merchant-web shares admin-web's limits: no production Node runtime yet (T-OPS-003), English only (T-WEB-012), per-process refresh de-duplication. Its BFF code is a copy of admin-web's, so security fixes must be applied to both until a shared package exists.
-- An existing account with no merchant membership cannot accept an invitation in the portal yet (T-AUTH-019; the flow is approved, not built).
+- Existing-account invitations (T-AUTH-019) send their code by email; no email provider is chosen, so this works in development and tests only.
 - Market isolation is built (session 16), API only: no customer app exists yet to show the market chooser. A branch serves every active area of its city (branch zones: T-GEO-008). Countries, regions and market activation readiness exist (session 17); per-country phone and address rules are T-GEO-009. `pnpm db:seed` prepares the Aden market for development.
 - Recent authentication (step-up) for sensitive admin changes is not built (T-AUTH-020). The admin pages are English only (T-WEB-010).
 - Policies not yet moved: payment methods per market, cancellation and compensation, PIN enforcement, no-show thresholds, settlement and remittance schedules, payouts (T-CONFIG-003). Session lifetimes stay environment settings (security floors).
@@ -111,13 +111,12 @@ Session 10 approved the business policies for Phases 3–8 (see the approval log
 1. Commercial amounts, entered in the dashboard: commission percentages, delivery prices, courier payouts, market cash limits, compensation rates. Until a market has a cash limit, its cash deliveries are not dispatched.
 2. Accounting review of the chart of accounts and posting rules before real money (D-012, D-013).
 3. Legal confirmation of retention periods (D-023).
-4. Provider activation: Stripe account eligibility and the marketplace settlement model (D-018a); SMS/WhatsApp delivery tests on Yemeni networks (D-019); map provider accounts (D-020); hosting (D-026).
+4. Provider activation: Stripe account eligibility and the marketplace settlement model (D-018a); SMS/WhatsApp delivery tests on Yemeni networks (D-019); **an email provider** (invitation codes, email verification and staff password resets need one); map provider accounts (D-020); hosting (D-026).
 ## Next recommended tasks
 
-Updated in session 26.
+Updated in session 27.
 
-1. **Existing-account merchant invitations** with a standalone acceptance page (T-AUTH-019).
-2. **Payment provider registry and Stripe test mode** (T-PAYMENT-006/007), then refunds (T-PAYMENT-004), which also unlock cancelling online-paid orders. Online-paid deliveries will need the PIN automatically.
-3. **Reassignment after pickup with custody transfer** (T-DELIVERY-007 remainder, T-WEB-007).
-4. **Remaining policies** (T-CONFIG-003), including compensation rates for cancellations, and step-up authentication for sensitive changes (T-AUTH-020).
-5. **Owner actions:** see the decision list (Firebase, PIN threshold, test-database cleanup, app identifiers, commercial values, accountant, hosting, providers).
+1. **Payment provider registry and Stripe test mode** (T-PAYMENT-006/007), then refunds (T-PAYMENT-004), which also unlock cancelling online-paid orders. Online-paid deliveries will need the PIN automatically.
+2. **Reassignment after pickup with custody transfer** (T-DELIVERY-007 remainder, T-WEB-007).
+3. **Remaining policies** (T-CONFIG-003), including compensation rates for cancellations, and step-up authentication for sensitive changes (T-AUTH-020).
+4. **Owner actions:** see the decision list (Firebase, PIN threshold, test-database cleanup, app identifiers, commercial values, accountant, hosting, providers including email).

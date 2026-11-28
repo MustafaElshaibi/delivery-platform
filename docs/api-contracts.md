@@ -127,7 +127,14 @@ Catalog and stock (merchant portal, `/merchant/stores/:storeId/…`; T-CATALOG-0
 | GET | `inventory` | `merchant.view` | Stock per sellable unit (TRACKED branches) |
 | POST | `inventory/:itemId/adjust` | `inventory.manage` | `{onHand, reason}`; 422 `STOCK_BELOW_RESERVED` |
 
-Invitations: `POST /merchant-invitations/accept` (public, auth rate limit; `{token, password, displayName}`; 409 `INVITATION_REQUIRES_SIGN_IN` when the email has an account) and `POST /me/merchant-invitations/accept` (signed in; email must match). 422 `INVITATION_NOT_VALID` for used, expired or replaced tokens.
+Invitations:
+
+- `POST /merchant-invitations/accept` (public, auth rate limit; `{token, password, displayName}`): creates the account. 409 `INVITATION_REQUIRES_SIGN_IN` when the email already has an account.
+- **Existing account (T-AUTH-019, ADR-0020, session 27), public, auth rate limit, no session issued:**
+  - `POST /merchant-invitations/existing-account/code` `{token, password}` → `{challengeId}`. The invitation is checked first (422 `INVITATION_NOT_VALID`). Then the password of the account holding the invited email is checked like a login (401 `INVALID_CREDENTIALS` for unknown, locked or wrong, counted toward the login lockout; 403 `ACCOUNT_SUSPENDED`), and an `ACCEPT_INVITATION` code is sent to the invited email (429 `OTP_RESEND_TOO_SOON`, `OTP_LIMIT_REACHED`).
+  - `POST /merchant-invitations/existing-account/accept` `{token, challengeId, code}` → `{merchantId}`. 422 `VERIFICATION_FAILED` for a wrong, expired or foreign code. In one transaction: invitation and code consumed, invitation re-checked, email marked verified, membership and MERCHANT role granted, audit `merchant.invitation_accepted` (`method: EMAIL_CODE`).
+- `POST /me/merchant-invitations/accept` (signed in): the account's **verified** email must match (422 `EMAIL_NOT_VERIFIED` otherwise).
+- **Every path re-checks the invitation at acceptance (D-022):** 403 `MERCHANT_NOT_ACTIVE` for a suspended or rejected merchant; 422 `INVITATION_NOT_VALID` for used, expired or replaced tokens, a branch in scope that moved or closed, or an inviter who may no longer invite for that role.
 
 ### Geography (admin) **[Implemented]** (T-GEO-001, T-MARKET-001, ADR-0010, ADR-0011)
 

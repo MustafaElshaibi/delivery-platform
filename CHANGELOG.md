@@ -4,6 +4,13 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-11-29, session 27): merchant invitations for existing accounts (T-AUTH-019, ADR-0020)
+
+- **Invitation page, "I already have an account":** someone invited with an email that already has an account (a customer, a courier, staff, a member of another merchant) enters that account's password, then the 6-digit code sent to the invited email, and becomes a member. No second account is made; they then sign in to the portal as usual. The new-account form switches there by itself when the email has an account. API: `POST /merchant-invitations/existing-account/code`, `POST /merchant-invitations/existing-account/accept`.
+- **Safer acceptance on every path:** an invitation is refused at acceptance when the merchant is suspended or rejected, a branch in its scope closed or moved, or the person who sent it may no longer invite. Wrong passwords on the invitation page count toward the normal sign-in lockout.
+- **Changed:** a signed-in member accepting another merchant's invitation needs a verified email (`EMAIL_NOT_VERIFIED` otherwise); the portal links to the invitation page, where the emailed code verifies it.
+- **Not yet in production:** the code is sent by email, and no email provider is chosen yet (development provider only).
+
 ### Added (2026-11-29, session 26): support order tools (T-ORDER-005, T-WEB-003, ADR-0019)
 
 - **Order monitor (admin console, Orders):** newest first, filter by status, find an order by its reference (`#44CD3D`) or the customer phone. The list shows no customer contact; opening an order shows it, with items, payment, delivery and history, and is recorded in the audit log. API: `GET /admin/orders`, `GET /admin/orders/:id`.

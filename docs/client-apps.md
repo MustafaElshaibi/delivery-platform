@@ -98,7 +98,9 @@ The server layer is a copy of admin-web's (sealed cookie, CSRF middleware, refre
 
 **Order board (session 13, T-WEB-002):** the Orders tab shows New / Accepted / Preparing / Ready with a countdown computed from the server's `secondsToAccept` (a wrong device clock cannot mislead staff), one-click actions sending `expectedStatus` and a fresh Idempotency-Key per click, a detail panel with reject reasons, and "(n) New orders" in the tab title. It refreshes every 5 s until Socket.IO (T-RT-001) pushes changes.
 
-**Known gaps:** an existing account with no merchant membership cannot accept an invitation in the portal (T-AUTH-019); product images (T-CATALOG-003); live push updates and an audible new-order alert (T-RT-001).
+**Invitations (session 27, T-AUTH-019, ADR-0020):** the invitation page offers "I am new here" and "I already have an account". An existing account enters its password, then the code sent to the invited email, and becomes a member without a new account; the new-account form switches there by itself when the email already has an account. A signed-in member whose email is not verified is sent to that page.
+
+**Known gaps:** product images (T-CATALOG-003); live push updates and an audible new-order alert (T-RT-001).
 
 **Tests:** `apps/merchant-web/tests/unit` (Vitest, 18: session cookie, money, branch time zone, hours) and `tests/e2e/merchant-portal.spec.ts` (Playwright, 2 journeys on the real API and test DB; seeding goes through the real admin API, never raw SQL). Run with `pnpm --filter @dp/merchant-web test:e2e`; not at the same time as the other database suites.
 
