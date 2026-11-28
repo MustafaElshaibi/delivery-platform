@@ -7,6 +7,7 @@ Status markers used across these docs: **[Implemented]** means verified in code 
 | Document | Purpose |
 |---|---|
 | [`technical-review.md`](technical-review.md) | Review of the approved plan: 42 findings with severity, scenarios, recommendations |
+| [`gap-analysis.md`](gap-analysis.md) | What the code does and does not yet do against the session-28 decisions, with task IDs |
 | [`open-decisions.md`](open-decisions.md) | Decisions needing owner approval (D-001…D-026), plus decisions already taken (ADRs) |
 | [`requirements.md`](requirements.md) | Functional and non-functional requirements, MVP scope and exclusions |
 | [`requirements-traceability.md`](requirements-traceability.md) | Plan §25 acceptance criteria and requirements mapped to tasks and evidence |

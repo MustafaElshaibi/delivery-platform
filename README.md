@@ -1,4 +1,6 @@
-# Delivery Platform
+# Wassel (وصّل)
+
+The product name is **Wassel** (Arabic **وصّل**), approved in session 28. Display branding is configuration (T-BRAND-001); repository and package names are unchanged.
 
 A multi-service delivery platform for **restaurants and groceries**, launching in a single city. It serves customers and couriers through Flutter apps, merchants and administrators through React (TanStack Start) web dashboards, and runs on a NestJS modular-monolith backend backed by PostgreSQL.
 

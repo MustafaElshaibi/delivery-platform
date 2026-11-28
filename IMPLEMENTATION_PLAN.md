@@ -46,6 +46,40 @@ flowchart LR
 
 ---
 
+## Amendments approved in session 28 (2026-11-29)
+
+The owner's session-28 decisions (recorded in [`docs/open-decisions.md`](docs/open-decisions.md)) do not restart any phase. They add work and fix its order. The gaps are listed in [`docs/gap-analysis.md`](docs/gap-analysis.md). Work proceeds in vertical slices, in this dependency order:
+
+1. **Configuration:**
+   - more policy scopes and effective values (T-CONFIG-005);
+   - the remaining policies (T-CONFIG-003).
+2. **Financial policy:**
+   - commission by category and promotions (T-PRICING-004);
+   - delivery-fee strategies (T-PRICING-005);
+   - courier pay additions (T-DELIVERY-012);
+   - the cash exposure view (T-WEB-015).
+3. **Incidents and compensation** (T-DELIVERY-014).
+4. **Delivery PIN:** defaults and risk rules (T-DELIVERY-013).
+5. **Branch coverage** (T-GEO-008), then **market context through checkout** (T-GEO-012).
+6. **Activation by SUPER_ADMIN** behind the readiness checks (T-GEO-011).
+7. **International phones and typed addresses** (T-GEO-009).
+8. **Storage and branding:**
+   - MinIO storage (T-STORAGE-001), which unblocks product images, documents and evidence;
+   - **Wassel branding** (T-BRAND-001…003).
+9. **Providers:**
+   - email (T-NOTIFY-004);
+   - SMS and WhatsApp routing (T-NOTIFY-007);
+   - payments (T-PAYMENT-006/007);
+   - maps (T-GEO-010).
+10. **Deployment and operations:**
+    - single-VPS deployment, then separated data and storage servers (T-OPS-010, T-OPS-005);
+    - backups and restore drills (T-OPS-004);
+    - monitoring (T-OPS-001/002);
+    - retention (T-OPS-006).
+11. **Applications and acceptance:** the remaining customer, courier, merchant and admin features, then the MVP acceptance criteria.
+
+Nothing is bought, deployed, published or switched to real money without the owner's authorization. Commercial values stay dashboard configuration, with marked development fixtures.
+
 ## Phase 0: Requirements and contracts (P0)
 
 - **Objectives:** Remove contradictions, settle the state machines, ownership, and money rules, and select the identity approach.
