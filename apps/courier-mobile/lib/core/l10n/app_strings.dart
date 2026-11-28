@@ -48,6 +48,17 @@ class AppStrings {
   String get savePassword => _t(_K.savePassword);
   String get passwordChanged => _t(_K.passwordChanged);
   String get signOut => _t(_K.signOut);
+  String get notifications => _t(_K.notifications);
+  String get markAllRead => _t(_K.markAllRead);
+  String get noNotifications => _t(_K.noNotifications);
+
+  /// The text of a notification type (ADR-0015); null for a type this version does not know,
+  /// which the list then skips.
+  String? notificationText(String type) => switch (type) {
+    'DELIVERY_ASSIGNED' => _t(_K.ntDeliveryAssigned),
+    'DELIVERY_HANDOVER_CONFIRMED' => _t(_K.ntHandoverConfirmed),
+    _ => null,
+  };
   String get retry => _t(_K.retry);
   String get loadFailed => _t(_K.loadFailed);
   String get required => _t(_K.required);
@@ -110,6 +121,11 @@ class AppStrings {
 }
 
 enum _K {
+  notifications,
+  markAllRead,
+  noNotifications,
+  ntDeliveryAssigned,
+  ntHandoverConfirmed,
   appTitle,
   phone,
   phoneHint,
@@ -179,6 +195,11 @@ enum _K {
 }
 
 const _ar = <_K, String>{
+  _K.notifications: 'الإشعارات',
+  _K.markAllRead: 'تحديد الكل كمقروء',
+  _K.noNotifications: 'لا توجد إشعارات بعد.',
+  _K.ntDeliveryAssigned: 'عيّنت لك العمليات توصيلًا.',
+  _K.ntHandoverConfirmed: 'أكّد الدعم التسليم. سجّل النقد المحصَّل.',
   _K.appTitle: 'مندوب التوصيل',
   _K.phone: 'رقم الجوال',
   _K.phoneHint: '77x xxx xxx',
@@ -253,6 +274,12 @@ const _ar = <_K, String>{
 };
 
 const _en = <_K, String>{
+  _K.notifications: 'Notifications',
+  _K.markAllRead: 'Mark all as read',
+  _K.noNotifications: 'No notifications yet.',
+  _K.ntDeliveryAssigned: 'Operations assigned you a delivery.',
+  _K.ntHandoverConfirmed:
+      'Support confirmed the handover. Record the cash you collected.',
   _K.appTitle: 'Courier',
   _K.phone: 'Mobile number',
   _K.phoneHint: '77x xxx xxx',

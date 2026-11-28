@@ -154,7 +154,14 @@ class JobController extends AsyncNotifier<JobState> {
     final realtime = ref.watch(realtimeProvider);
     if (realtime != null) {
       final events = realtime.messages.listen((m) {
-        if (_jobEvents.contains(m.event)) unawaited(_refreshUnlessBusy());
+        // A notification for this app is about the delivery too (a manual assignment, a
+        // handover support confirmed), so it refetches as well.
+        final ownNotification =
+            m.event == 'notification.created' &&
+            m.payload['app'] == 'COURIER_APP';
+        if (_jobEvents.contains(m.event) || ownNotification) {
+          unawaited(_refreshUnlessBusy());
+        }
       });
       final statuses = realtime.statuses.listen((s) {
         if (s == RealtimeStatus.live) unawaited(_refreshUnlessBusy());

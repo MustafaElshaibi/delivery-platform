@@ -9,6 +9,7 @@ import '../../core/l10n/app_strings.dart';
 import '../../core/location/location_source.dart';
 import '../../core/routing/gate.dart';
 import '../../shared/widgets/async_view.dart';
+import '../notifications/notifications_screen.dart';
 import '../jobs/job_controller.dart';
 import '../jobs/job_section.dart';
 import 'duty_controller.dart';
@@ -55,6 +56,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
       appBar: AppBar(
         title: Text(s.appTitle),
         actions: [
+          const NotificationsBell(),
           IconButton(
             key: const Key('open-earnings'),
             tooltip: s.job.openEarnings,

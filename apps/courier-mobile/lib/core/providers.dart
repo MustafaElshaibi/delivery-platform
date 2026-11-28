@@ -39,3 +39,21 @@ final realtimeProvider = Provider<LiveConnection?>((ref) {
   ref.onDispose(() => unawaited(client.dispose()));
   return client;
 });
+
+/// Every live message while signed in (nothing while signed out). Screens listen to it and
+/// refetch what the message concerns.
+final realtimeMessagesProvider = StreamProvider<RealtimeMessage>((ref) {
+  final client = ref.watch(realtimeProvider);
+  return client?.messages ?? const Stream.empty();
+});
+
+/// The live connection's status (offline while signed out); a return to live means "resync".
+final realtimeStatusProvider = StreamProvider<RealtimeStatus>((ref) async* {
+  final client = ref.watch(realtimeProvider);
+  if (client == null) {
+    yield RealtimeStatus.offline;
+    return;
+  }
+  yield client.status;
+  yield* client.statuses;
+});

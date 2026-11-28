@@ -56,6 +56,7 @@ class CourierApi {
       return reply(200, ok({'accepted': true, 'flag': null}));
     };
     _jobs();
+    _notifications();
   }
 
   final FakeBackend backend;
@@ -160,6 +161,53 @@ class CourierApi {
     'departed': ('PICKED_UP', 'EN_ROUTE'),
     'delivered': ('EN_ROUTE', 'DELIVERED'),
   };
+
+  // ---- Notifications (T-NOTIFY-001) -------------------------------------------------------------
+
+  /// The courier app's notifications, newest first; read/read-all change them in place.
+  final notifications = <Map<String, Object?>>[];
+  int get unreadNotifications =>
+      notifications.where((n) => n['readAt'] == null).length;
+
+  static Map<String, Object?> notification(
+    String id,
+    String type, {
+    bool read = false,
+  }) => {
+    'id': id,
+    'type': type,
+    'data': {'deliveryId': deliveryId},
+    'createdAt': '2026-11-28T10:00:00.000Z',
+    'readAt': read ? '2026-11-28T10:05:00.000Z' : null,
+  };
+
+  void _notifications() {
+    final o = backend.overrides;
+    o['/api/v1/me/notifications'] = (_) => reply(
+      200,
+      ok({
+        'items': notifications,
+        'nextCursor': null,
+        'unreadCount': unreadNotifications,
+      }),
+    );
+    o['/api/v1/me/notifications/unread-count'] = (_) =>
+        reply(200, ok({'count': unreadNotifications}));
+    o['/api/v1/me/notifications/read-all'] = (_) {
+      final n = unreadNotifications;
+      for (final i in notifications) {
+        i['readAt'] ??= '2026-11-28T11:00:00.000Z';
+      }
+      return reply(200, ok({'updated': n}));
+    };
+    for (final id in ['n1', 'n2', 'n3']) {
+      o['/api/v1/me/notifications/$id/read'] = (_) {
+        final n = notifications.firstWhere((i) => i['id'] == id);
+        n['readAt'] ??= '2026-11-28T11:00:00.000Z';
+        return reply(200, ok(n));
+      };
+    }
+  }
 
   void _jobs() {
     final o = backend.overrides;
