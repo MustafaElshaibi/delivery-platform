@@ -4,6 +4,15 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-11-29, session 26): support order tools (T-ORDER-005, T-WEB-003, ADR-0019)
+
+- **Order monitor (admin console, Orders):** newest first, filter by status, find an order by its reference (`#44CD3D`) or the customer phone. The list shows no customer contact; opening an order shows it, with items, payment, delivery and history, and is recorded in the audit log. API: `GET /admin/orders`, `GET /admin/orders/:id`.
+- **Staff cancellation before pickup** (`POST /admin/orders/:id/cancel`): Support and Operations can cancel a cash order also after the store accepted it, with a reason and a note. In one step the delivery is cancelled (open offers withdrawn, a courier holding it released and notified, a delivery code voided), the goods go back on sale or are removed from stock (an explicit choice once prepared), and the cash to collect is voided. After pickup it is refused; that is a failed delivery.
+- **D-007 record:** each staff cancellation is stored with the previous state, the stock and payment outcome, the delivery and courier at that moment, the responsible party (undetermined unless set) and a "compensation to review" flag (no amounts; no policy is approved).
+- **New permissions:** `orders.read` (Operations, Finance, Support) and `orders.cancel` (Operations, Support).
+- **Courier app:** a `DELIVERY_CANCELLED` notification when the order a courier holds is cancelled.
+- **Not yet:** online-paid orders are refused until refunds exist.
+
 ### Added (2026-11-28, session 25): courier app notifications
 
 - **Courier app:** a bell with the unread count on the work screen and a notifications list. Opening one marks it read and returns to the work screen; "mark all as read" clears the count. The list and the delivery refresh live when a notification for the courier app arrives.

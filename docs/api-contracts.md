@@ -281,6 +281,14 @@ Policy keys (session 15): `dispatch.radii`, `dispatch.timing`, `dispatch.escalat
 
 **Sessions (DC-002):** a session's permissions are limited to its application; `GET /me` returns those. A customer-app session of a courier gets 403 on `/courier/*`.
 
+### Orders (admin) **[Implemented, session 26, T-WEB-003, T-ORDER-005, ADR-0019]**
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | `/admin/orders?status&storeId&marketId&q&cursor` | `orders.read` | Newest first, 50 a page; `q` = the end of an order id (e.g. `#44CD3D`) or the customer phone (400 `INVALID_SEARCH` otherwise); `nextCursor` (an order id; 400 `INVALID_CURSOR` when unknown). Rows `{id, status, customerStatus, deliveryStatus, storeId, storeName, marketId, paymentMethod, currency, currencyExponent, payableMinor, placedAt, createdAt}`: **no customer contact** |
+| GET | `/admin/orders/:id` | `orders.read` | The customer `OrderDto` plus `customerId`, `marketId`, `currencyExponent`, `history[]` (with notes), `delivery` (status, courier, escalation, `pinRequired`), `cancellation` (the D-007 record) and the hints `canCancel`, `inventoryChoiceNeeded`. **Audited** (`order.viewed`, D-023) |
+| POST | `/admin/orders/:id/cancel` **(I)** | `orders.cancel` | `{reasonCode: CUSTOMER_ASKED_SUPPORT\|STORE_CANNOT_FULFIL\|NO_COURIER_AVAILABLE\|DUPLICATE_ORDER\|SUSPECTED_FRAUD\|OTHER, note (3–1000), inventory: RELEASE\|WRITE_OFF, responsibleParty?, expectedStatus?}` → transition result. Cash orders in AWAITING_PAYMENT…READY: the delivery is cancelled (offers withdrawn, courier released, PIN void), stock released or written off (WRITE_OFF only after acceptance, else 400), cash voided, D-007 record, audit `order.cancelled_by_staff`. 409 `DELIVERY_ALREADY_PICKED_UP`, `ORDER_STATE_CONFLICT`; 422 `ONLINE_CANCELLATION_UNSUPPORTED` |
+
 ### Payments
 
 | Method | Path | Auth | Notes |
