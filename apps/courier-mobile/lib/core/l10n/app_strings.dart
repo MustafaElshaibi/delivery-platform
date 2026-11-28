@@ -57,6 +57,7 @@ class AppStrings {
   String? notificationText(String type) => switch (type) {
     'DELIVERY_ASSIGNED' => _t(_K.ntDeliveryAssigned),
     'DELIVERY_HANDOVER_CONFIRMED' => _t(_K.ntHandoverConfirmed),
+    'DELIVERY_CANCELLED' => _t(_K.ntDeliveryCancelled),
     _ => null,
   };
   String get retry => _t(_K.retry);
@@ -126,6 +127,7 @@ enum _K {
   noNotifications,
   ntDeliveryAssigned,
   ntHandoverConfirmed,
+  ntDeliveryCancelled,
   appTitle,
   phone,
   phoneHint,
@@ -200,6 +202,7 @@ const _ar = <_K, String>{
   _K.noNotifications: 'لا توجد إشعارات بعد.',
   _K.ntDeliveryAssigned: 'عيّنت لك العمليات توصيلًا.',
   _K.ntHandoverConfirmed: 'أكّد الدعم التسليم. سجّل النقد المحصَّل.',
+  _K.ntDeliveryCancelled: 'أُلغي الطلب الذي كنت تتولاه. لا تذهب لاستلامه.',
   _K.appTitle: 'مندوب التوصيل',
   _K.phone: 'رقم الجوال',
   _K.phoneHint: '77x xxx xxx',
@@ -280,6 +283,8 @@ const _en = <_K, String>{
   _K.ntDeliveryAssigned: 'Operations assigned you a delivery.',
   _K.ntHandoverConfirmed:
       'Support confirmed the handover. Record the cash you collected.',
+  _K.ntDeliveryCancelled:
+      'The order you were handling was cancelled. Do not pick it up.',
   _K.appTitle: 'Courier',
   _K.phone: 'Mobile number',
   _K.phoneHint: '77x xxx xxx',

@@ -24,31 +24,39 @@ void main() {
     expect(badge('2'), findsOneWidget);
   });
 
-  testWidgets(
-    'the list shows known types newest first and skips unknown ones',
-    (tester) async {
-      await launch(tester, before: scripted);
-      await tapKey(tester, 'notifications-bell');
+  testWidgets('the list shows known types newest first and skips unknown ones', (
+    tester,
+  ) async {
+    await launch(tester, before: scripted);
+    await tapKey(tester, 'notifications-bell');
 
-      expect(find.text(ar.notifications), findsWidgets);
-      expect(
-        find.text(ar.notificationText('DELIVERY_HANDOVER_CONFIRMED')!),
-        findsOneWidget,
-      );
-      expect(
-        find.text(ar.notificationText('DELIVERY_ASSIGNED')!),
-        findsOneWidget,
-      );
-      expect(find.byKey(const ValueKey('notification-n2')), findsNothing);
-      final newest = tester.getTopLeft(
-        find.byKey(const ValueKey('notification-n3')),
-      );
-      final oldest = tester.getTopLeft(
-        find.byKey(const ValueKey('notification-n1')),
-      );
-      expect(newest.dy, lessThan(oldest.dy));
-    },
-  );
+    expect(find.text(ar.notifications), findsWidgets);
+    expect(
+      find.text(ar.notificationText('DELIVERY_HANDOVER_CONFIRMED')!),
+      findsOneWidget,
+    );
+    expect(
+      find.text(ar.notificationText('DELIVERY_ASSIGNED')!),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('notification-n2')), findsNothing);
+    // Every type the API sends to the courier app has a text in both languages.
+    for (final type in [
+      'DELIVERY_ASSIGNED',
+      'DELIVERY_HANDOVER_CONFIRMED',
+      'DELIVERY_CANCELLED',
+    ]) {
+      expect(ar.notificationText(type), isNotNull, reason: type);
+      expect(en.notificationText(type), isNotNull, reason: type);
+    }
+    final newest = tester.getTopLeft(
+      find.byKey(const ValueKey('notification-n3')),
+    );
+    final oldest = tester.getTopLeft(
+      find.byKey(const ValueKey('notification-n1')),
+    );
+    expect(newest.dy, lessThan(oldest.dy));
+  });
 
   testWidgets('opening one marks it read and goes back to the work screen', (
     tester,
