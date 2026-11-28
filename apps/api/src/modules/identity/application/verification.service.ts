@@ -10,7 +10,12 @@ import { OutboxWriter } from '../../../platform/messaging/outbox.writer.js';
 import { constantTimeEqualHex, hmacCode } from '../infrastructure/security-crypto.js';
 
 export type ChallengePurposeValue =
-  'VERIFY_PHONE' | 'VERIFY_EMAIL' | 'PASSWORD_RESET' | 'CHANGE_PHONE' | 'CHANGE_EMAIL';
+  | 'VERIFY_PHONE'
+  | 'VERIFY_EMAIL'
+  | 'PASSWORD_RESET'
+  | 'CHANGE_PHONE'
+  | 'CHANGE_EMAIL'
+  | 'ACCEPT_INVITATION';
 
 /** Security parameters (not commercial values). Documented in identity-and-access.md. */
 export const CHALLENGE_TTL_MINUTES = 10;

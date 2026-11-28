@@ -213,6 +213,19 @@ export class AcceptInvitationSignedInDto {
   @ApiProperty() @IsString() @Length(20, 200) token!: string;
 }
 
+/** T-AUTH-019 step 1: the password of the existing account that holds the invited email. */
+export class InvitationCodeRequestDto {
+  @ApiProperty() @IsString() @Length(20, 200) token!: string;
+  @ApiProperty() @IsString() @Length(1, 200) password!: string;
+}
+
+/** T-AUTH-019 step 2: the code sent to the invited email. */
+export class AcceptInvitationExistingDto {
+  @ApiProperty() @IsString() @Length(20, 200) token!: string;
+  @ApiProperty({ format: 'uuid' }) @IsUUID() challengeId!: string;
+  @ApiProperty({ example: '123456' }) @Matches(/^\d{6}$/) code!: string;
+}
+
 // ── Responses ───────────────────────────────────────────────────────────────
 
 export class StoreHoursDto {
@@ -330,6 +343,14 @@ export class MembershipDto {
 
 export class AcceptedInvitationDto {
   @ApiProperty({ format: 'uuid' }) merchantId!: string;
+}
+
+export class InvitationCodeSentDto {
+  @ApiProperty({
+    format: 'uuid',
+    description: 'Confirm with the code sent to the invited email (valid 10 minutes, 5 tries)',
+  })
+  challengeId!: string;
 }
 
 export class OkDto {

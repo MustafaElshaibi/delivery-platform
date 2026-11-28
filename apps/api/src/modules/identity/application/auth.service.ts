@@ -109,26 +109,11 @@ export class AuthService {
       throw invalidCredentials();
     }
 
-    const user = await this.prisma.user.findUnique({
-      where: kind === 'phone' ? { phone: identifier } : { email: identifier },
-      include: { roles: true },
-    });
-    if (!user) {
-      await this.hasher.verifyAgainstDummy(input.password);
-      throw invalidCredentials();
-    }
-    if (user.lockedUntil && user.lockedUntil.getTime() > Date.now()) {
-      await this.hasher.verifyAgainstDummy(input.password);
-      throw invalidCredentials();
-    }
-
-    if (!(await this.hasher.verify(user.passwordHash, input.password))) {
-      await this.recordFailedLogin(user.id, context);
-      throw invalidCredentials();
-    }
-    if (user.status !== 'ACTIVE') {
-      throw new DomainError('FORBIDDEN', 'ACCOUNT_SUSPENDED', 'This account is suspended.');
-    }
+    const user = await this.checkPassword(
+      kind === 'phone' ? { phone: identifier } : { email: identifier },
+      input.password,
+      context,
+    );
     const roles = user.roles.map((r) => r.role as Role);
     if (!mayUseClient(input.clientType, roles)) {
       throw new DomainError(
@@ -171,6 +156,33 @@ export class AuthService {
       );
       return tokens;
     });
+  }
+
+  /**
+   * The password check shared by login and invitation acceptance (T-AUTH-019): generic
+   * INVALID_CREDENTIALS for an unknown account, a locked account and a wrong password, with
+   * equalised timing; a wrong password counts toward the same progressive lockout; a suspended
+   * account is refused once the password is right. It never clears the failure counter: only a
+   * completed login does.
+   */
+  async checkPassword(
+    where: { phone: string } | { email: string },
+    password: string,
+    context: RequestContext,
+  ) {
+    const user = await this.prisma.user.findUnique({ where, include: { roles: true } });
+    if (!user || (user.lockedUntil && user.lockedUntil.getTime() > Date.now())) {
+      await this.hasher.verifyAgainstDummy(password);
+      throw invalidCredentials();
+    }
+    if (!(await this.hasher.verify(user.passwordHash, password))) {
+      await this.recordFailedLogin(user.id, context);
+      throw invalidCredentials();
+    }
+    if (user.status !== 'ACTIVE') {
+      throw new DomainError('FORBIDDEN', 'ACCOUNT_SUSPENDED', 'This account is suspended.');
+    }
+    return user;
   }
 
   async logout(userId: string, sessionId: string, context: RequestContext): Promise<void> {

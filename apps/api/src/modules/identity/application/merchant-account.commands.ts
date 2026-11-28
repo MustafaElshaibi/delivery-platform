@@ -1,11 +1,24 @@
 import { Injectable } from '@nestjs/common';
 import { DomainError } from '../../../common/errors/domain-error.js';
-import type { TransactionClient } from '../../../platform/database/prisma.service.js';
+import {
+  PrismaService,
+  type TransactionClient,
+} from '../../../platform/database/prisma.service.js';
 import { normalizeEmail } from '../domain/identifiers.js';
 import { assertAcceptablePassword } from '../domain/password-policy.js';
+import { type PermissionValue, permissionsFor, type Role } from '../domain/permissions.js';
 import { PasswordHasher } from '../infrastructure/password-hasher.js';
+import { AuthService } from './auth.service.js';
 import type { RequestContext } from './principal.js';
 import { SessionService } from './session.service.js';
+import { VerificationService } from './verification.service.js';
+
+const proofFailed = () =>
+  new DomainError(
+    'RULE_VIOLATION',
+    'VERIFICATION_FAILED',
+    'The verification code is invalid or has expired.',
+  );
 
 /**
  * Commands the merchants module runs inside ITS OWN transaction (AGENTS §2: no access to identity
@@ -16,8 +29,11 @@ import { SessionService } from './session.service.js';
 @Injectable()
 export class MerchantAccountCommands {
   constructor(
+    private readonly prisma: PrismaService,
     private readonly hasher: PasswordHasher,
     private readonly sessions: SessionService,
+    private readonly auth: AuthService,
+    private readonly verification: VerificationService,
   ) {}
 
   /** Hash outside the transaction (argon2 is deliberately slow). */
@@ -41,7 +57,7 @@ export class MerchantAccountCommands {
       throw new DomainError(
         'CONFLICT',
         'INVITATION_REQUIRES_SIGN_IN',
-        'An account with this email already exists. Sign in and accept the invitation.',
+        'An account with this email already exists. Accept with that account instead.',
       );
     }
     const user = await tx.user.create({
@@ -63,9 +79,97 @@ export class MerchantAccountCommands {
     return new Map(rows.map((r) => [r.id, { displayName: r.displayName, email: r.email }]));
   }
 
-  async emailOf(tx: TransactionClient, userId: string): Promise<string | null> {
-    const user = await tx.user.findUnique({ where: { id: userId }, select: { email: true } });
-    return user?.email ?? null;
+  /** The account's email and whether its ownership was proven (D-022: acceptance needs it). */
+  async emailOf(
+    tx: TransactionClient,
+    userId: string,
+  ): Promise<{ email: string; verified: boolean } | null> {
+    const user = await tx.user.findUnique({
+      where: { id: userId },
+      select: { email: true, emailVerifiedAt: true },
+    });
+    return user?.email ? { email: user.email, verified: user.emailVerifiedAt !== null } : null;
+  }
+
+  /**
+   * Existing-account invitation acceptance, step 1 (T-AUTH-019): the password of the account
+   * that holds the invited email (same lockout, timing and generic error as login), then a
+   * single-purpose code to that mailbox. No session is issued.
+   */
+  async startInvitationProof(
+    invitedEmail: string,
+    password: string,
+    context: RequestContext,
+  ): Promise<{ challengeId: string }> {
+    const email = normalizeEmail(invitedEmail);
+    const user = await this.auth.checkPassword({ email }, password, context);
+    const challengeId = await this.prisma.$transaction((tx) =>
+      this.verification.create(tx, {
+        userId: user.id,
+        purpose: 'ACCEPT_INVITATION',
+        channel: 'EMAIL',
+        target: email,
+      }),
+    );
+    return { challengeId };
+  }
+
+  /**
+   * Step 2, outside the acceptance transaction: checks the code (each try is counted and
+   * committed). The challenge must be an ACCEPT_INVITATION code sent to the invited email for
+   * the account that holds it.
+   */
+  async checkInvitationProof(
+    challengeId: string,
+    code: string,
+    invitedEmail: string,
+  ): Promise<{ userId: string }> {
+    const email = normalizeEmail(invitedEmail);
+    const user = await this.prisma.user.findUnique({ where: { email }, select: { id: true } });
+    if (!user) throw proofFailed();
+    const proof = await this.verification.check(challengeId, code, {
+      purposes: ['ACCEPT_INVITATION'],
+      userId: user.id,
+    });
+    if (proof.target !== email) throw proofFailed();
+    return { userId: user.id };
+  }
+
+  /**
+   * Inside the acceptance transaction: consumes the code (exactly once) and records the
+   * mailbox as verified, because the code proved it.
+   */
+  async consumeInvitationProof(
+    tx: TransactionClient,
+    challengeId: string,
+    userId: string,
+  ): Promise<void> {
+    await this.verification.markConsumed(tx, challengeId);
+    const user = await tx.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { status: true },
+    });
+    if (user.status !== 'ACTIVE') {
+      throw new DomainError('FORBIDDEN', 'ACCOUNT_SUSPENDED', 'This account is suspended.');
+    }
+    await tx.user.updateMany({
+      where: { id: userId, emailVerifiedAt: null },
+      data: { emailVerifiedAt: new Date() },
+    });
+  }
+
+  /** Whether an active account holds a platform permission through its roles (re-checks). */
+  async hasPlatformPermission(
+    tx: TransactionClient,
+    userId: string,
+    permission: PermissionValue,
+  ): Promise<boolean> {
+    const user = await tx.user.findUnique({
+      where: { id: userId },
+      select: { status: true, roles: { select: { role: true } } },
+    });
+    if (!user || user.status !== 'ACTIVE') return false;
+    return permissionsFor(user.roles.map((r) => r.role as Role)).has(permission);
   }
 
   async grantMerchantRole(tx: TransactionClient, userId: string): Promise<void> {

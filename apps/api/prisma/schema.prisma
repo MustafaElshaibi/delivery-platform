@@ -152,6 +152,8 @@ enum ChallengePurpose {
   PASSWORD_RESET
   CHANGE_PHONE
   CHANGE_EMAIL
+  /// Proves the invited mailbox when an existing account accepts a merchant invitation (T-AUTH-019).
+  ACCEPT_INVITATION
 }
 
 enum ChallengeChannel {

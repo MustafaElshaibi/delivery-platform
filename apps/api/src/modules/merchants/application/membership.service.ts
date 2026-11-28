@@ -10,10 +10,11 @@ import {
 import {
   MerchantAccountCommands,
   normalizeEmail,
+  Permission,
   type Principal,
   type RequestContext,
 } from '../../identity/identity.public.js';
-import { cleanText, type MerchantRoleValue } from '../domain/merchant-rules.js';
+import { cleanText, hasCapability, type MerchantRoleValue } from '../domain/merchant-rules.js';
 
 export interface InvitationInput {
   email: string;
@@ -57,6 +58,22 @@ const invitationInvalid = () =>
     'INVITATION_NOT_VALID',
     'This invitation is not valid. It may have expired, been used or been replaced.',
   );
+const emailNotVerified = () =>
+  new DomainError(
+    'RULE_VIOLATION',
+    'EMAIL_NOT_VERIFIED',
+    'Your email is not verified. Accept the invitation from the invitation page instead.',
+  );
+
+type InvitationRow = {
+  id: string;
+  merchantId: string;
+  email: string;
+  role: MerchantRoleValue;
+  allBranches: boolean;
+  storeIds: string[];
+  createdById: string;
+};
 
 /**
  * Merchant memberships and invitations (T-MERCHANT-004, T-AUTH-006, D-022, ADR-0011).
@@ -68,7 +85,11 @@ const invitationInvalid = () =>
  *   invited by platform staff;
  * - a merchant always keeps at least one active OWNER (serialised per merchant);
  * - the derived MERCHANT role exists exactly while the user has an active membership
- *   (serialised per user), and losing it ends merchant-web sessions.
+ *   (serialised per user), and losing it ends merchant-web sessions;
+ * - at acceptance the invitation is re-checked (D-022): the merchant is not suspended or
+ *   rejected, every branch in its scope still belongs to the merchant and is not closed, and
+ *   the inviter may still invite for that role;
+ * - an existing account accepts only with proven ownership of the invited email (T-AUTH-019).
  */
 @Injectable()
 export class MembershipService {
@@ -158,6 +179,7 @@ export class MembershipService {
     const passwordHash = await this.accounts.preparePassword(pending.email, input.password);
     return this.prisma.$transaction(async (tx) => {
       const invitation = await this.consume(tx, input.token);
+      await this.revalidate(tx, invitation);
       const userId = await this.accounts.createInvitedAccount(tx, {
         email: invitation.email,
         passwordHash,
@@ -190,9 +212,13 @@ export class MembershipService {
       const pending = await tx.merchantInvitation.findUnique({
         where: { tokenHash: hashToken(token) },
       });
-      const email = await this.accounts.emailOf(tx, userId);
-      if (!pending || !email || normalizeEmail(email) !== pending.email) throw invitationInvalid();
+      const account = await this.accounts.emailOf(tx, userId);
+      if (!pending || !account || normalizeEmail(account.email) !== pending.email) {
+        throw invitationInvalid();
+      }
+      if (!account.verified) throw emailNotVerified();
       const invitation = await this.consume(tx, token);
+      await this.revalidate(tx, invitation);
       await this.activateMembership(tx, invitation, userId);
       await this.audit.record(
         {
@@ -202,7 +228,57 @@ export class MembershipService {
           resourceType: 'merchant',
           resourceId: invitation.merchantId,
           requestId: ctx.requestId ?? null,
-          metadata: { invitationId: invitation.id, newAccount: false },
+          metadata: { invitationId: invitation.id, newAccount: false, method: 'SIGNED_IN' },
+        },
+        tx,
+      );
+      return { merchantId: invitation.merchantId };
+    });
+  }
+
+  /**
+   * Existing account, step 1 (T-AUTH-019, public): the invitation is checked BEFORE any password
+   * work, then identity checks the password of the account holding the invited email (login's
+   * lockout) and sends a code to that mailbox. Returns the challenge to confirm.
+   */
+  async startExistingAccountAcceptance(
+    input: { token: string; password: string },
+    ctx: RequestContext,
+  ): Promise<{ challengeId: string }> {
+    const pending = await this.pendingByToken(input.token);
+    return this.accounts.startInvitationProof(pending.email, input.password, ctx);
+  }
+
+  /**
+   * Existing account, step 2 (public): the code proves the invited mailbox. In one transaction
+   * the code and the invitation are consumed, the invitation is re-checked, the email is marked
+   * verified, the membership and the MERCHANT role are granted, and the acceptance is audited.
+   * No session is issued: the member then signs in to merchant web as usual (MFA if enrolled).
+   */
+  async acceptWithExistingAccount(
+    input: { token: string; challengeId: string; code: string },
+    ctx: RequestContext,
+  ): Promise<{ merchantId: string }> {
+    const pending = await this.pendingByToken(input.token);
+    const { userId } = await this.accounts.checkInvitationProof(
+      input.challengeId,
+      input.code,
+      pending.email,
+    );
+    return this.prisma.$transaction(async (tx) => {
+      const invitation = await this.consume(tx, input.token);
+      await this.revalidate(tx, invitation);
+      await this.accounts.consumeInvitationProof(tx, input.challengeId, userId);
+      await this.activateMembership(tx, invitation, userId);
+      await this.audit.record(
+        {
+          actorType: 'USER',
+          actorId: userId,
+          action: 'merchant.invitation_accepted',
+          resourceType: 'merchant',
+          resourceId: invitation.merchantId,
+          requestId: ctx.requestId ?? null,
+          metadata: { invitationId: invitation.id, newAccount: false, method: 'EMAIL_CODE' },
         },
         tx,
       );
@@ -279,6 +355,78 @@ export class MembershipService {
         role: member.role,
       });
     });
+  }
+
+  /** A pending (unused, not revoked, unexpired) invitation, or INVITATION_NOT_VALID. */
+  private async pendingByToken(token: string) {
+    const pending = await this.prisma.merchantInvitation.findUnique({
+      where: { tokenHash: hashToken(token) },
+    });
+    if (
+      !pending ||
+      pending.acceptedAt ||
+      pending.revokedAt ||
+      pending.expiresAt.getTime() <= Date.now()
+    ) {
+      throw invitationInvalid();
+    }
+    return pending;
+  }
+
+  /**
+   * D-022: what made the invitation valid when it was issued must still hold at acceptance. A
+   * suspended or rejected merchant gives MERCHANT_NOT_ACTIVE. A branch moved away or closed, or
+   * an inviter who may no longer invite for this role, gives INVITATION_NOT_VALID (ask for a
+   * new invitation).
+   */
+  private async revalidate(tx: TransactionClient, invitation: InvitationRow): Promise<void> {
+    const merchant = await tx.merchant.findUnique({
+      where: { id: invitation.merchantId },
+      select: { status: true },
+    });
+    if (!merchant || merchant.status === 'SUSPENDED' || merchant.status === 'REJECTED') {
+      throw new DomainError(
+        'FORBIDDEN',
+        'MERCHANT_NOT_ACTIVE',
+        'This merchant is not active, so the invitation cannot be accepted now.',
+      );
+    }
+    if (!invitation.allBranches) {
+      const usable = await tx.store.count({
+        where: {
+          id: { in: invitation.storeIds },
+          merchantId: invitation.merchantId,
+          status: { not: 'CLOSED' },
+        },
+      });
+      if (invitation.storeIds.length === 0 || usable !== invitation.storeIds.length) {
+        throw invitationInvalid();
+      }
+    }
+    // The inviter may still issue it: an owner of this merchant (never for the OWNER role), or
+    // platform staff with merchants.manage. Checked by capability and permission, not role name.
+    const inviter = await tx.merchantMember.findFirst({
+      where: {
+        merchantId: invitation.merchantId,
+        userId: invitation.createdById,
+        status: 'ACTIVE',
+      },
+      select: { role: true },
+    });
+    const asMember =
+      invitation.role !== 'OWNER' &&
+      inviter !== null &&
+      hasCapability(inviter.role, 'members.manage');
+    if (
+      !asMember &&
+      !(await this.accounts.hasPlatformPermission(
+        tx,
+        invitation.createdById,
+        Permission.MERCHANTS_MANAGE,
+      ))
+    ) {
+      throw invitationInvalid();
+    }
   }
 
   /** Single-use consumption: exactly one concurrent accept succeeds. */
