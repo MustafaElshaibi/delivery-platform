@@ -24,7 +24,6 @@ class AppStrings {
 
   String _t(_K key) => _values[key]!;
 
-  String get appTitle => _t(_K.appTitle);
   String get phone => _t(_K.phone);
   String get phoneHint => _t(_K.phoneHint);
   String get password => _t(_K.password);
@@ -264,7 +263,6 @@ class AppStrings {
 }
 
 enum _K {
-  appTitle,
   phone,
   phoneHint,
   password,
@@ -441,7 +439,6 @@ enum _K {
 }
 
 const _ar = <_K, String>{
-  _K.appTitle: 'توصيل',
   _K.phone: 'رقم الجوال',
   _K.phoneHint: '77x xxx xxx',
   _K.password: 'كلمة المرور',
@@ -622,7 +619,6 @@ const _ar = <_K, String>{
 };
 
 const _en = <_K, String>{
-  _K.appTitle: 'Delivery',
   _K.phone: 'Mobile number',
   _K.phoneHint: '77x xxx xxx',
   _K.password: 'Password',

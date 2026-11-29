@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/errors/failure_message.dart';
 import '../../core/l10n/app_strings.dart';
+import '../../core/providers.dart';
 import '../../core/location/location_source.dart';
 import '../../core/routing/gate.dart';
 import '../../shared/widgets/async_view.dart';
@@ -54,7 +55,12 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
     final controller = ref.read(dutyProvider.notifier);
     return Scaffold(
       appBar: AppBar(
-        title: Text(s.appTitle),
+        title: Text(
+          appNameOf(
+            ref.watch(brandingProvider),
+            Localizations.localeOf(context),
+          ),
+        ),
         actions: [
           const NotificationsBell(),
           IconButton(

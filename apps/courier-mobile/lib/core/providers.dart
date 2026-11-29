@@ -2,8 +2,40 @@ import 'dart:async';
 
 import 'package:dp_mobile_core/dp_mobile_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart' show Locale;
 
 import '../features/authentication/data/auth_repository.dart';
+
+/// The branding the app starts with: the cached copy from the last launch, read in `main`
+/// before the first frame, or the bundled Wassel identity (T-BRAND-003).
+final initialBrandingProvider = Provider<Branding>((ref) => Branding.wassel);
+
+/// Fetches the current branding; null in tests, so they make no branding request.
+final brandingRepositoryProvider = Provider<BrandingRepository?>((ref) => null);
+
+/// The platform identity the app shows (names, colours, logo). Starts from
+/// [initialBrandingProvider] and asks the API once per launch; offline or a bad answer keeps it.
+class BrandingState extends Notifier<Branding> {
+  @override
+  Branding build() {
+    final repository = ref.watch(brandingRepositoryProvider);
+    if (repository != null) unawaited(_refresh(repository));
+    return ref.watch(initialBrandingProvider);
+  }
+
+  Future<void> _refresh(BrandingRepository repository) async {
+    final fresh = await repository.refresh();
+    if (fresh != null && ref.mounted) state = fresh;
+  }
+}
+
+final brandingProvider = NotifierProvider<BrandingState, Branding>(
+  BrandingState.new,
+);
+
+/// This app's name in the current language, from the branding.
+String appNameOf(Branding branding, Locale locale) =>
+    branding.appName(ClientApp.courier).of(locale.languageCode);
 
 /// The API client and session of this app; provided once in `main` (or by a test).
 final mobileApiProvider = Provider<MobileApi>(

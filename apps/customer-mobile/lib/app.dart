@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/l10n/app_strings.dart';
+import 'core/providers.dart';
 import 'core/routing/router.dart';
 
 /// The customer app: Arabic and right-to-left by default, English when the device asks for it.
@@ -17,8 +18,10 @@ class CustomerApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final branding = ref.watch(brandingProvider);
     return MaterialApp.router(
-      onGenerateTitle: (context) => AppStrings.of(context).appTitle,
+      onGenerateTitle: (context) =>
+          appNameOf(branding, Localizations.localeOf(context)),
       routerConfig: ref.watch(routerProvider),
       locale: locale,
       supportedLocales: AppStrings.supportedLocales,
@@ -33,7 +36,8 @@ class CustomerApp extends ConsumerWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      theme: ThemeData(colorSchemeSeed: const Color(0xFF0F766E)),
+      // Platform colours from the branding (T-BRAND-003).
+      theme: ThemeData(colorSchemeSeed: Color(branding.primary)),
     );
   }
 }

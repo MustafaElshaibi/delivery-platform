@@ -11,7 +11,7 @@ import 'request_id.dart';
 ///
 /// Calls go through [api]; wrap them in `callApi` to get typed [ApiFailure]s.
 class MobileApi {
-  MobileApi._(this.session, this.api, this.config);
+  MobileApi._(this.session, this.api, this.config, this.http);
 
   factory MobileApi.create(
     ApiConfig config, {
@@ -27,11 +27,14 @@ class MobileApi {
     );
     final dio = _transport(config, adapter);
     dio.interceptors.add(AuthInterceptor(session, dio));
-    return MobileApi._(session, DpApi(dio), config);
+    return MobileApi._(session, DpApi(dio), config, dio);
   }
 
   final SessionManager session;
   final DpApi api;
+
+  /// The transport under [api], for the few calls that need HTTP details (the branding ETag).
+  final Dio http;
 
   /// Where the API is (also the origin of the realtime connection).
   final ApiConfig config;

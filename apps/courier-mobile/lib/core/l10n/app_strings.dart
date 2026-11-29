@@ -30,7 +30,6 @@ class AppStrings {
   /// Offer and delivery text (T-MOBILE-006).
   JobStrings get job => JobStrings.forLocale(locale);
 
-  String get appTitle => _t(_K.appTitle);
   String get phone => _t(_K.phone);
   String get phoneHint => _t(_K.phoneHint);
   String get password => _t(_K.password);
@@ -128,7 +127,6 @@ enum _K {
   ntDeliveryAssigned,
   ntHandoverConfirmed,
   ntDeliveryCancelled,
-  appTitle,
   phone,
   phoneHint,
   password,
@@ -203,7 +201,6 @@ const _ar = <_K, String>{
   _K.ntDeliveryAssigned: 'عيّنت لك العمليات توصيلًا.',
   _K.ntHandoverConfirmed: 'أكّد الدعم التسليم. سجّل النقد المحصَّل.',
   _K.ntDeliveryCancelled: 'أُلغي الطلب الذي كنت تتولاه. لا تذهب لاستلامه.',
-  _K.appTitle: 'مندوب التوصيل',
   _K.phone: 'رقم الجوال',
   _K.phoneHint: '77x xxx xxx',
   _K.password: 'كلمة المرور',
@@ -285,7 +282,6 @@ const _en = <_K, String>{
       'Support confirmed the handover. Record the cash you collected.',
   _K.ntDeliveryCancelled:
       'The order you were handling was cancelled. Do not pick it up.',
-  _K.appTitle: 'Courier',
   _K.phone: 'Mobile number',
   _K.phoneHint: '77x xxx xxx',
   _K.password: 'Password',

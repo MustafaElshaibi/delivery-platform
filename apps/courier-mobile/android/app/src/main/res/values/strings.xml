@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher name (T-BRAND-003): the bundled Wassel identity; the app shows the live branding inside. -->
+<resources>
+    <string name="app_name">Wassel Courier</string>
+</resources>

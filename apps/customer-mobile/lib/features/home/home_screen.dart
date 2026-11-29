@@ -24,7 +24,12 @@ class HomeScreen extends ConsumerWidget {
     final address = ref.watch(deliveryAddressProvider);
     return Scaffold(
       appBar: AppBar(
-        title: Text(s.appTitle),
+        title: Text(
+          appNameOf(
+            ref.watch(brandingProvider),
+            Localizations.localeOf(context),
+          ),
+        ),
         actions: [
           const NotificationsBell(),
           IconButton(

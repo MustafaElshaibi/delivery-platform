@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/l10n/app_strings.dart';
+import 'core/providers.dart';
 import 'core/routing/router.dart';
 
 /// The courier app: Arabic and right-to-left by default, English when the device asks for it.
@@ -17,8 +18,10 @@ class CourierApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final branding = ref.watch(brandingProvider);
     return MaterialApp.router(
-      onGenerateTitle: (context) => AppStrings.of(context).appTitle,
+      onGenerateTitle: (context) =>
+          appNameOf(branding, Localizations.localeOf(context)),
       routerConfig: ref.watch(routerProvider),
       locale: locale,
       supportedLocales: AppStrings.supportedLocales,
@@ -32,8 +35,9 @@ class CourierApp extends ConsumerWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      // A different accent from the customer app, so the two are never confused.
-      theme: ThemeData(colorSchemeSeed: const Color(0xFFB45309)),
+      // The branding's accent, not its primary colour, so the courier app is never confused
+      // with the customer app (T-BRAND-003).
+      theme: ThemeData(colorSchemeSeed: Color(branding.accent)),
     );
   }
 }

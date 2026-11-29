@@ -3,6 +3,7 @@ library;
 
 export 'src/auth/session_manager.dart';
 export 'src/auth/token_store.dart';
+export 'src/branding/branding.dart';
 export 'src/config/api_config.dart';
 export 'src/networking/api_failure.dart';
 export 'src/networking/auth_interceptor.dart';
