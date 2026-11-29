@@ -15,6 +15,11 @@ export interface ApiClientOptions {
    */
   getAccessToken?: () => string | undefined | Promise<string | undefined>;
   fetch?: typeof globalThis.fetch;
+  /**
+   * The browser's address chain as the reverse proxy reported it to the BFF (X-Forwarded-For),
+   * passed on so the API rate-limits and audits the real client, not the BFF.
+   */
+  forwardedFor?: () => string | undefined;
 }
 
 /**
@@ -27,6 +32,8 @@ export function createApiClient(options: ApiClientOptions) {
     async onRequest({ request }) {
       const token = await options.getAccessToken?.();
       if (token) request.headers.set('Authorization', `Bearer ${token}`);
+      const forwarded = options.forwardedFor?.();
+      if (forwarded) request.headers.set('X-Forwarded-For', forwarded);
       if (!request.headers.has('x-request-id')) {
         request.headers.set('x-request-id', crypto.randomUUID());
       }

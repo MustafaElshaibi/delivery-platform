@@ -34,6 +34,31 @@ export const envSchema = z
       .default('info'),
     CORS_ORIGINS: commaSeparatedOrigins,
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
+    /**
+     * Proxies to trust by address instead of a hop count (session 28, T-OPS-010): comma-separated
+     * IPs or CIDR ranges, or Express names (`loopback`, `uniquelocal`). Needed when requests reach
+     * the API through a different number of proxies (mobile: reverse proxy; web: reverse proxy +
+     * console BFF). When set, it replaces TRUST_PROXY_HOPS.
+     */
+    TRUST_PROXY_SUBNETS: z
+      .string()
+      .default('')
+      .transform((raw) =>
+        raw
+          .split(',')
+          .map((s) => s.trim())
+          .filter((s) => s.length > 0),
+      )
+      .pipe(
+        z.array(
+          z
+            .string()
+            .regex(
+              /^(loopback|linklocal|uniquelocal|[0-9.]+(\/[0-9]{1,2})?|[0-9a-fA-F:]+(\/[0-9]{1,3})?)$/,
+              'an IP, a CIDR range, loopback, linklocal or uniquelocal',
+            ),
+        ),
+      ),
     DATABASE_URL: z
       .string()
       .regex(/^postgres(ql)?:\/\//, 'must be a postgresql:// connection string'),

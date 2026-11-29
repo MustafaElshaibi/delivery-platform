@@ -1,5 +1,5 @@
 import { type ApiClient, createApiClient } from '@dp/api-client';
-import { deleteCookie, getCookie, setCookie } from '@tanstack/react-start/server';
+import { deleteCookie, getCookie, getRequestHeader, setCookie } from '@tanstack/react-start/server';
 import { bffConfig } from './config';
 import {
   needsRefresh,
@@ -62,9 +62,18 @@ export function toSessionData(tokens: TokenResponse): SessionData {
   };
 }
 
+/**
+ * The client's address chain as the reverse proxy set it. Passed on to the API, which trusts it
+ * only from configured proxy ranges (TRUST_PROXY_SUBNETS); in production the BFF is reachable
+ * only through the proxy, which overwrites the header with the real client address.
+ */
+function forwardedFor(): string | undefined {
+  return getRequestHeader('x-forwarded-for') ?? undefined;
+}
+
 /** API client without credentials (login, password reset). */
 export function anonymousApi(): ApiClient {
-  return createApiClient({ baseUrl: bffConfig().API_BASE_URL });
+  return createApiClient({ baseUrl: bffConfig().API_BASE_URL, forwardedFor });
 }
 
 /** Error code + message from the API's standard error envelope (ADR-0004). */
@@ -138,6 +147,7 @@ export async function withApi<T>(call: (api: ApiClient) => Promise<T>): Promise<
   const api = createApiClient({
     baseUrl: bffConfig().API_BASE_URL,
     getAccessToken: () => current.accessToken,
+    forwardedFor,
   });
   return call(api);
 }

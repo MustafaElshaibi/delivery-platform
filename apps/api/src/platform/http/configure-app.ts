@@ -28,11 +28,21 @@ function isJson(req: IncomingMessage): boolean {
  * Exception filter and envelope interceptor are registered as APP_FILTER/APP_INTERCEPTOR
  * providers in AppModule (they need DI).
  */
+/**
+ * Which proxies may tell the API the client's address (X-Forwarded-For), so rate limits and
+ * audit logs see the real client: trusted ranges when configured, else a fixed hop count.
+ */
+export function trustProxySetting(
+  env: Pick<AppEnv, 'TRUST_PROXY_HOPS' | 'TRUST_PROXY_SUBNETS'>,
+): number | string[] {
+  return env.TRUST_PROXY_SUBNETS.length > 0 ? env.TRUST_PROXY_SUBNETS : env.TRUST_PROXY_HOPS;
+}
+
 export function configureApp(app: INestApplication, env: AppEnv): void {
   const express = app as NestExpressApplication;
 
   express.disable('x-powered-by');
-  express.set('trust proxy', env.TRUST_PROXY_HOPS);
+  express.set('trust proxy', trustProxySetting(env));
   express.use(requestIdMiddleware);
   express.use(helmet());
   // Order matters: the geo parser runs first and marks the body parsed; the global parser then

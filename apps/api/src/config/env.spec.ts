@@ -9,6 +9,17 @@ const valid = {
 };
 
 describe('parseEnv', () => {
+  it('reads trusted proxy ranges and refuses anything else', () => {
+    expect(
+      parseEnv({ ...valid, TRUST_PROXY_SUBNETS: ' 172.31.240.0/24, loopback ' })
+        .TRUST_PROXY_SUBNETS,
+    ).toEqual(['172.31.240.0/24', 'loopback']);
+    expect(parseEnv(valid).TRUST_PROXY_SUBNETS).toEqual([]);
+    expect(() => parseEnv({ ...valid, TRUST_PROXY_SUBNETS: 'everyone' })).toThrow(
+      ConfigValidationError,
+    );
+  });
+
   it('applies defaults and coerces types', () => {
     const env = parseEnv({
       ...valid,
