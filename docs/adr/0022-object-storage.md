@@ -13,6 +13,7 @@
    - Two settings were needed:
      - `-ip.bind=0.0.0.0` inside the container, because `-ip` alone binds S3 to the container's loopback;
      - `-volume.max=0`, because the default cap of 8 volumes was used up by a single bucket.
+     - `-master.volumeSizeLimitMB=256` (amended 2026-11-29, session 28). With `-volume.max=0` the volume count follows the free disk divided by the volume size, and each bucket reserves 7 volumes. With 1 GB volumes the CI runner had room only for the first bucket, so writes to the second failed with S3 `InternalError` (500). Reproduced with an 8 GB disk; 256 MB volumes fit both buckets. Objects here are at most 10 MiB, so small volumes cost nothing.
 2. **One port, one adapter:**
    - `platform/storage/object-storage.ts` (`ObjectStorage`): put, get bytes (size-bounded), head, delete, presigned PUT and GET, public URL, list for cleanup, health.
    - `S3ObjectStorage` is the only implementation. It uses `@aws-sdk/client-s3` and `@aws-sdk/s3-request-presigner` 3.1178.0 with path-style addressing, so any S3-compatible store works by configuration. No SDK type leaves the platform layer.
