@@ -15,7 +15,7 @@ Design and reasons: [ADR-0021](../adr/0021-vps-deployment.md). Files: [`deploy/`
   ```
 
 - **Topology B:** the two servers talk over a provider private network or a WireGuard tunnel. PostgreSQL and Redis traffic is not encrypted by this configuration.
-- DNS: `API_DOMAIN`, `ADMIN_DOMAIN` and `MERCHANT_DOMAIN` point at the application VPS before the first start, so Let's Encrypt can issue certificates.
+- DNS: `API_DOMAIN`, `ADMIN_DOMAIN`, `MERCHANT_DOMAIN` and `FILES_DOMAIN` point at the application VPS before the first start, so Let's Encrypt can issue certificates.
 
 ## 2. Build the images (from one git commit)
 
@@ -65,6 +65,14 @@ docker compose -f compose.yaml -f compose.data.yaml up -d
    docker compose -f compose.yaml up -d
    ```
 
+**Storage buckets** (first start, and after changing `CORS_ORIGINS`; idempotent):
+
+```sh
+docker compose -f compose.yaml [-f compose.data.yaml] run --rm api node dist/cli/storage-setup.js
+```
+
+Topology B: the application VPS's `.env` also sets `STORAGE_UPSTREAM` to the data VPS's private address and port (`10.0.0.2:8333`), so Caddy can serve `files.<domain>`.
+
 **First administrator** (once):
 
 ```sh
@@ -76,7 +84,8 @@ docker compose -f compose.yaml run --rm -e BOOTSTRAP_ADMIN_PASSWORD='<long passp
 - **Containers:** `docker compose ps` shows every service healthy.
 - **API:** `curl https://$API_DOMAIN/api/v1/health/ready` answers 200.
 - **Consoles:** both sign-in pages load over HTTPS, and HTTP redirects to HTTPS.
-- **Data ports:** from another machine, 5432 and 6379 are unreachable on the public address.
+- **Data ports:** from another machine, 5432, 6379 and 8333 are unreachable on the public address.
+- **Storage:** `GET https://$API_DOMAIN/api/v1/admin/system/storage` (staff with `audit.read`) reports `reachable: true`.
 
 ## 6. Release and rollback
 
@@ -89,6 +98,5 @@ docker compose -f compose.yaml run --rm -e BOOTSTRAP_ADMIN_PASSWORD='<long passp
 
 - **Backups** and restore drills (T-OPS-004).
 - **Monitoring and alerts** (T-OPS-001/002).
-- **Object storage** (T-STORAGE-001).
 - **CI image publishing** (T-OPS-003).
 - **Capacity:** 4 vCPU / 8 GB is an evaluation point until load tests (T-OPS-007).

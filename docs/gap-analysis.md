@@ -52,7 +52,7 @@ _Written in session 28 (2026-11-29) from the code and schema at commit `6dd9417`
 | Item | Status | Evidence and gap |
 |---|---|---|
 | Wassel branding | **Missing** | No branding module, endpoint or page. App names are placeholders (T-BRAND-001…003). |
-| Object storage (SeaweedFS; the owner replaced MinIO, session 28) | **Missing** | No storage module or SDK; `compose.yaml` runs PostgreSQL and Redis only. Blocks product images, documents and incident evidence (T-STORAGE-001, T-CATALOG-003). |
+| Object storage (SeaweedFS; the owner replaced MinIO, session 28) | **Done (session 28)** | ADR-0022: S3 port and adapter, checked uploads, public and private buckets, cleanup, deployment. Not yet: image re-encoding, malware scanning, quotas. Earlier text: **Missing** | No storage module or SDK; `compose.yaml` runs PostgreSQL and Redis only. Blocks product images, documents and incident evidence (T-STORAGE-001, T-CATALOG-003). |
 | Email | **Missing** | No email adapter. Codes go through the development OTP sink only (T-NOTIFY-004). |
 | SMS and WhatsApp | **Missing** | `OTP_PROVIDER` is `dev` or `disabled` (T-NOTIFY-007, T-AUTH-016). |
 | Payment providers | **Missing** | Cash only; no registry or Stripe adapter (T-PAYMENT-006/007). |

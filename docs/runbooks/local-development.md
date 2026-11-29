@@ -26,7 +26,21 @@ pnpm db:migrate
 pnpm db:migrate:test
 ```
 
-Expected result: `docker compose ps` shows `postgres` and `redis` as **healthy** on `127.0.0.1`.
+Expected result: `docker compose ps` shows `postgres`, `redis` and `storage` (SeaweedFS, S3 on port 8333) as **healthy** on `127.0.0.1`.
+
+Then create the storage buckets for development and for tests (idempotent; session 28, ADR-0022):
+
+```powershell
+pnpm --filter @dp/api build
+```
+
+```powershell
+pnpm --filter @dp/api storage:setup
+```
+
+```powershell
+pnpm --filter @dp/api storage:setup:test
+```
 
 ## Upgrading an existing local volume (sessions 1–2 → 3)
 

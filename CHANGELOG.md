@@ -4,6 +4,13 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-11-29, session 28): file storage on SeaweedFS (T-STORAGE-001, ADR-0022)
+
+- **File storage:** files are kept in S3-compatible storage (SeaweedFS, the owner's choice). Uploads go straight to storage, and the platform then checks each file before anyone can use it: its real type (from the file itself, not its name), its size, and a fingerprint. Wrong or disguised files are refused and removed.
+- **Public files** (branding images) have a permanent address anyone can read. **Private files** (courier documents) are reachable only through short-lived links, by their owner and Operations; Operations' access is logged.
+- **Housekeeping:** unfinished uploads are cleaned up automatically, and administrators can see whether storage is reachable.
+- **Deployment:** storage runs on the data side of the deployment, at `files.<domain>` behind the proxy.
+
 ### Added (2026-11-29, session 28): VPS deployment (T-OPS-010, ADR-0021)
 
 - **Production build of the admin console and merchant portal.** They no longer depend on the development server: each runs as a small Node server (srvx) in its own image.
