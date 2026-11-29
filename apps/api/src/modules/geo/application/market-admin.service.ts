@@ -2,7 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { DomainError } from '../../../common/errors/domain-error.js';
 import { AuditLogService } from '../../../platform/audit/audit-log.service.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
-import type { Principal, RequestContext } from '../../identity/identity.public.js';
+import { Permission, type Principal, type RequestContext } from '../../identity/identity.public.js';
+import { assertActivationAllowed } from '../domain/activation.js';
 import { cleanName, validateCityCode } from '../domain/geo-rules.js';
 import type { GeoStatusValue } from './geo-admin.service.js';
 import { MarketReadiness, type ReadinessItem } from './market-readiness.js';
@@ -39,7 +40,7 @@ export interface CreateMarketInput {
 /** The country can be set once, for markets created before countries existed. */
 export type UpdateMarketInput = Partial<
   Pick<CreateMarketInput, 'name' | 'cashRoundingMinor' | 'status' | 'countryCode'>
->;
+> & { reason?: string };
 
 const MAX_CASH_ROUNDING_MINOR = 1_000_000n;
 
@@ -205,6 +206,13 @@ export class MarketAdminService {
     const row = await this.prisma.$transaction(async (tx) => {
       const existing = await tx.market.findUnique({ where: { id: marketId } });
       if (!existing) throw new DomainError('NOT_FOUND', 'MARKET_NOT_FOUND', 'Market not found.');
+      const switching = data.status !== undefined && data.status !== existing.status;
+      const reason = assertActivationAllowed({
+        changing: switching,
+        mayActivate: actor.permissions.has(Permission.MARKETS_ACTIVATE),
+        reason: input.reason,
+      });
+      let readiness: { key: string; ok: boolean }[] = [];
       if (data.countryCode && existing.countryCode && data.countryCode !== existing.countryCode) {
         throw new DomainError('CONFLICT', 'COUNTRY_FIXED', 'A market cannot change its country.');
       }
@@ -225,7 +233,9 @@ export class MarketAdminService {
           );
         }
         // D-004: commercial, financial and operational configuration before activation.
-        const missing = (await this.readiness.assess(marketId, tx)).filter((i) => !i.ok);
+        const items = await this.readiness.assess(marketId, tx);
+        readiness = items.map((i) => ({ key: i.key, ok: i.ok }));
+        const missing = items.filter((i) => !i.ok);
         if (missing.length > 0) {
           throw new DomainError(
             'CONFLICT',
@@ -244,11 +254,18 @@ export class MarketAdminService {
         {
           actorType: 'USER',
           actorId: actor.userId,
-          action: 'geo.market_updated',
+          // Activation and deactivation are their own audit actions (D-004, session 28).
+          action: !switching
+            ? 'geo.market_updated'
+            : data.status === 'ACTIVE'
+              ? 'geo.market_activated'
+              : 'geo.market_deactivated',
           resourceType: 'market',
           resourceId: marketId,
           requestId: ctx.requestId ?? null,
           metadata: {
+            ...(reason ? { reason } : {}),
+            ...(switching && data.status === 'ACTIVE' ? { readiness } : {}),
             changed: Object.keys(data),
             ...(data.status ? { status: data.status } : {}),
             ...(data.cashRoundingMinor !== undefined

@@ -152,10 +152,21 @@ export class UpdateMarketDto {
   @Matches(/^[A-Za-z]{2}$/)
   countryCode?: string;
 
-  @ApiPropertyOptional({ enum: GEO_STATUSES })
+  @ApiPropertyOptional({
+    enum: GEO_STATUSES,
+    description: 'Activation and deactivation need `markets.activate` (SUPER_ADMIN) and a reason',
+  })
   @IsOptional()
   @IsIn(GEO_STATUSES)
   status?: GeoStatusValue;
+
+  @ApiPropertyOptional({
+    description: 'Required (3–500) when `status` changes: recorded in the audit log',
+  })
+  @IsOptional()
+  @IsString()
+  @Length(3, 500)
+  reason?: string;
 }
 
 export class MarketDto {
@@ -264,10 +275,21 @@ export class UpdateCountryDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @Length(1, 100) nameAr?: string;
   @ApiPropertyOptional() @IsOptional() @Matches(/^\+?[1-9][0-9]{0,3}$/) dialCode?: string;
   @ApiPropertyOptional() @IsOptional() @Matches(/^[A-Za-z]{2}$/) defaultLanguage?: string;
-  @ApiPropertyOptional({ enum: GEO_STATUSES })
+  @ApiPropertyOptional({
+    enum: GEO_STATUSES,
+    description: 'Activation and deactivation need `markets.activate` (SUPER_ADMIN) and a reason',
+  })
   @IsOptional()
   @IsIn(GEO_STATUSES)
   status?: GeoStatusValue;
+
+  @ApiPropertyOptional({
+    description: 'Required (3–500) when `status` changes: recorded in the audit log',
+  })
+  @IsOptional()
+  @IsString()
+  @Length(3, 500)
+  reason?: string;
 }
 
 export class RegionDto {

@@ -13,6 +13,11 @@ export const Permission = {
   AUDIT_READ: 'audit.read',
   /** Cities and service areas (T-GEO-001). Operations and SUPER_ADMIN (D-017c). */
   GEO_MANAGE: 'geo.manage',
+  /**
+   * Commercial activation and deactivation of countries and operating markets (D-004, D-017c,
+   * session 28). SUPER_ADMIN only (every permission not granted to a role below is theirs alone).
+   */
+  MARKETS_ACTIVATE: 'markets.activate',
   /** Manage one's OWN delivery addresses (customer accounts). */
   ADDRESSES_OWN: 'addresses.own',
   /** One's OWN cart, quotes and orders (customer accounts). */

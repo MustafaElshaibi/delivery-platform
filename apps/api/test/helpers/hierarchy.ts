@@ -22,7 +22,7 @@ export async function activeCountry(http: Http, auth: Auth, code = 'YE'): Promis
     await http()
       .patch(`/api/v1/admin/geo/countries/${code}`)
       .set(auth)
-      .send({ status: 'ACTIVE' })
+      .send({ reason: 'test step', status: 'ACTIVE' })
       .expect(200);
   }
   return code;

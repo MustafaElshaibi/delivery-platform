@@ -18430,7 +18430,12 @@
             "enum": [
               "ACTIVE",
               "INACTIVE"
-            ]
+            ],
+            "description": "Activation and deactivation need `markets.activate` (SUPER_ADMIN) and a reason"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Required (3–500) when `status` changes: recorded in the audit log"
           }
         }
       },
@@ -18689,7 +18694,12 @@
             "enum": [
               "ACTIVE",
               "INACTIVE"
-            ]
+            ],
+            "description": "Activation and deactivation need `markets.activate` (SUPER_ADMIN) and a reason"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Required (3–500) when `status` changes: recorded in the audit log"
           }
         }
       },

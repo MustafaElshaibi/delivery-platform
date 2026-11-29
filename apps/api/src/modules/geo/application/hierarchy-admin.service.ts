@@ -5,7 +5,8 @@ import {
   PrismaService,
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
-import type { Principal, RequestContext } from '../../identity/identity.public.js';
+import { Permission, type Principal, type RequestContext } from '../../identity/identity.public.js';
+import { assertActivationAllowed } from '../domain/activation.js';
 import { cleanName, validateCityCode } from '../domain/geo-rules.js';
 import type { GeoStatusValue } from './geo-admin.service.js';
 
@@ -45,7 +46,10 @@ export interface CountryInput {
   dialCode: string;
   defaultLanguage: string;
 }
-export type UpdateCountryInput = Partial<Omit<CountryInput, 'code'>> & { status?: GeoStatusValue };
+export type UpdateCountryInput = Partial<Omit<CountryInput, 'code'>> & {
+  status?: GeoStatusValue;
+  reason?: string;
+};
 export interface RegionInput {
   code: string;
   nameEn: string;
@@ -147,6 +151,12 @@ export class HierarchyAdminService {
     await this.prisma.$transaction(async (tx) => {
       const existing = await tx.country.findUnique({ where: { code: key } });
       if (!existing) throw countryNotFound();
+      const switching = input.status !== undefined && input.status !== existing.status;
+      const reason = assertActivationAllowed({
+        changing: switching,
+        mayActivate: actor.permissions.has(Permission.MARKETS_ACTIVATE),
+        reason: input.reason,
+      });
       if (input.status === 'INACTIVE' && existing.status === 'ACTIVE') {
         // Deactivating a country with active regions would leave active cities under it.
         const active = await tx.region.count({ where: { countryCode: key, status: 'ACTIVE' } });
@@ -155,7 +165,13 @@ export class HierarchyAdminService {
         }
       }
       await tx.country.update({ where: { code: key }, data });
-      await this.record(tx, actor, ctx, 'geo.country_updated', 'country', key, {
+      const action = !switching
+        ? 'geo.country_updated'
+        : input.status === 'ACTIVE'
+          ? 'geo.country_activated'
+          : 'geo.country_deactivated';
+      await this.record(tx, actor, ctx, action, 'country', key, {
+        ...(reason ? { reason } : {}),
         changed: Object.keys(data),
         ...(input.status ? { status: input.status } : {}),
       });

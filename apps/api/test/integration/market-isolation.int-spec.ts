@@ -152,8 +152,8 @@ describe('Market isolation (real API + PostGIS)', () => {
   it('an inactive market is invisible: no coverage, no branches, no checkout', async () => {
     await http()
       .patch(`/api/v1/admin/geo/markets/${east.geo.marketId}`)
-      .set(ops)
-      .send({ status: 'INACTIVE' })
+      .set(await world.superAdmin())
+      .send({ reason: 'test step', status: 'INACTIVE' })
       .expect(200);
     try {
       expect((await coverage(BOTH)).ambiguous).toBe(false);
@@ -163,8 +163,8 @@ describe('Market isolation (real API + PostGIS)', () => {
     } finally {
       await http()
         .patch(`/api/v1/admin/geo/markets/${east.geo.marketId}`)
-        .set(ops)
-        .send({ status: 'ACTIVE' })
+        .set(await world.superAdmin())
+        .send({ reason: 'test step', status: 'ACTIVE' })
         .expect(200);
     }
   });

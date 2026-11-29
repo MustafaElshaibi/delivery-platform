@@ -9,6 +9,7 @@ import { RedisService } from '../../src/platform/redis/redis.service.js';
 import { createTestApp } from '../helpers/create-test-app.js';
 import { newRegion } from '../helpers/hierarchy.js';
 import { marketplace } from '../helpers/marketplace.js';
+import { ordering } from '../helpers/ordering.js';
 
 const PASSWORD = 'correct horse battery staple';
 const randomEmail = (prefix: string) => `${prefix}-${randomInt(0, 1e9)}@example.test`;
@@ -175,7 +176,7 @@ describe('Geography: cities and service areas (real API + PostGIS)', () => {
     const notReady = await http()
       .patch(`/api/v1/admin/geo/markets/${newMarket}`)
       .set(admin)
-      .send({ status: 'ACTIVE' });
+      .send({ reason: 'test step', status: 'ACTIVE' });
     expect([notReady.status, notReady.body.error.code]).toEqual([409, 'MARKET_NOT_READY']);
     expect(notReady.body.error.details.map((d: { field: string }) => d.field).sort()).toEqual([
       'cashLimit',
@@ -199,7 +200,7 @@ describe('Geography: cities and service areas (real API + PostGIS)', () => {
     const updated = await http()
       .patch(`/api/v1/admin/geo/markets/${newMarket}`)
       .set(admin)
-      .send({ status: 'ACTIVE', cashRoundingMinor: '1000' })
+      .send({ reason: 'test step', status: 'ACTIVE', cashRoundingMinor: '1000' })
       .expect(200);
     expect(updated.body.data).toMatchObject({ status: 'ACTIVE', cashRoundingMinor: '1000' });
 
@@ -242,7 +243,7 @@ describe('Geography: cities and service areas (real API + PostGIS)', () => {
     const bh = await http()
       .patch('/api/v1/admin/geo/countries/BH')
       .set(admin)
-      .send({ status: 'INACTIVE' })
+      .send({ reason: 'test step', status: 'INACTIVE' })
       .expect(200);
     expect(bh.body.data.status).toBe('INACTIVE');
     const activeRegion = await http()
@@ -290,7 +291,7 @@ describe('Geography: cities and service areas (real API + PostGIS)', () => {
     const early = await http()
       .patch(`/api/v1/admin/geo/markets/${bhd.body.data.id as string}`)
       .set(admin)
-      .send({ status: 'ACTIVE' });
+      .send({ reason: 'test step', status: 'ACTIVE' });
     expect([early.status, early.body.error.code]).toEqual([409, 'PARENT_INACTIVE']);
     const moved = await http()
       .patch(`/api/v1/admin/geo/markets/${bhd.body.data.id as string}`)
@@ -613,5 +614,83 @@ describe('Geography: cities and service areas (real API + PostGIS)', () => {
            extensions.ST_SetSRID(extensions.ST_MakePoint(44.2, 15.37), 4326)::extensions.geography)`;
     });
     expect(plan.map((r) => r['QUERY PLAN']).join('\n')).toContain('service_areas_boundary_gist');
+  });
+
+  it('only a super administrator activates or deactivates a country or market, with a reason (session 28)', async () => {
+    const ops = await staffSession('OPS_ADMIN');
+    const created = await http()
+      .post('/api/v1/admin/geo/markets')
+      .set(ops)
+      .send({
+        code: `act-${randomInt(0, 1e9)}`,
+        name: 'Activation (test)',
+        currencyCode: 'YER',
+        countryCode: 'YE',
+        cashRoundingMinor: '100',
+      })
+      .expect(201);
+    const id = created.body.data.id as string;
+    await marketplace(app).configureMarket(id);
+    const patch = (auth: Record<string, string>, body: object) =>
+      http().patch(`/api/v1/admin/geo/markets/${id}`).set(auth).send(body);
+
+    // Operations still manage the market's other settings, but never its activation.
+    await patch(ops, { name: 'Renamed by Operations' }).expect(200);
+    await patch(ops, { status: 'INACTIVE' }).expect(200); // no change: nothing to authorize
+    const denied = await patch(ops, { status: 'ACTIVE', reason: 'launch' });
+    expect([denied.status, denied.body.error.code]).toEqual([403, 'ACTIVATION_NOT_PERMITTED']);
+    const country = await http()
+      .patch('/api/v1/admin/geo/countries/BH') // kept inactive by this suite
+      .set(ops)
+      .send({ status: 'ACTIVE', reason: 'expansion' });
+    expect([country.status, country.body.error.code]).toEqual([403, 'ACTIVATION_NOT_PERMITTED']);
+
+    // The super administrator needs a reason, and passing readiness.
+    const noReason = await patch(admin, { status: 'ACTIVE' });
+    expect([noReason.status, noReason.body.error.code]).toEqual([400, 'VALIDATION_FAILED']);
+    expect((await prisma.market.findUniqueOrThrow({ where: { id } })).status).toBe('INACTIVE');
+    await patch(admin, { status: 'ACTIVE', reason: 'Pilot launch approved' }).expect(200);
+    const activated = await prisma.auditLog.findFirstOrThrow({
+      where: { resourceId: id, action: 'geo.market_activated' },
+    });
+    expect(activated.metadata).toMatchObject({ reason: 'Pilot launch approved' });
+    expect((activated.metadata as { readiness: { key: string; ok: boolean }[] }).readiness).toEqual(
+      expect.arrayContaining([
+        { key: 'country', ok: true },
+        { key: 'verificationProvider', ok: true },
+        { key: 'cashLimit', ok: true },
+      ]),
+    );
+    await patch(admin, { status: 'INACTIVE', reason: 'Paused for review' }).expect(200);
+    expect(
+      await prisma.auditLog.count({ where: { resourceId: id, action: 'geo.market_deactivated' } }),
+    ).toBe(1);
+  });
+
+  it('deactivating a market stops new business but lets existing orders finish', async () => {
+    const world = marketplace(app);
+    const orders = ordering(world);
+    const ops = await world.staff('OPS_ADMIN');
+    const priced = await orders.pricedShop(ops);
+    const placed = await orders.placeOrder(priced.shop, priced.productId);
+    const marketId = priced.geo.marketId;
+    await http()
+      .patch(`/api/v1/admin/geo/markets/${marketId}`)
+      .set(admin)
+      .send({ status: 'INACTIVE', reason: 'Paused for review' })
+      .expect(200);
+    try {
+      // No new business: the branch is not listed anymore.
+      await http().get(`/api/v1/stores/${priced.shop.storeId}`).expect(404);
+      // The order already placed goes on: the branch accepts it and the customer still sees it.
+      await orders.merchant(priced.shop.owner, placed.orderId, 'accept').expect(200);
+      await http().get(`/api/v1/orders/${placed.orderId}`).set(placed.customer.auth).expect(200);
+    } finally {
+      await http()
+        .patch(`/api/v1/admin/geo/markets/${marketId}`)
+        .set(admin)
+        .send({ status: 'ACTIVE', reason: 'Review done' })
+        .expect(200);
+    }
   });
 });

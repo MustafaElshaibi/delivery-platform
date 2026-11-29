@@ -33,5 +33,11 @@ export default async function globalSetup(): Promise<void> {
         'Wait for it to finish; never run two integration runs against the same .env.test.',
     );
   }
+  // Reference data, prepared as `pnpm db:seed` does for development: Yemen is the launch country
+  // every suite builds its geography in. Activating a country through the API needs a super
+  // administrator (D-004, session 28); geo.int-spec.ts tests that path on other countries.
+  await client.query(
+    `UPDATE countries SET status = 'ACTIVE', updated_at = now() WHERE code = 'YE'`,
+  );
   (globalThis as { __dpIntegrationLock?: pg.Client }).__dpIntegrationLock = client;
 }

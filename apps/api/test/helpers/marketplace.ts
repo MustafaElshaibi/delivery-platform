@@ -55,6 +55,10 @@ export function marketplace(app: INestApplication) {
   let financeSession: Promise<Auth> | undefined;
   const finance = () => (financeSession ??= staff('FINANCE'));
 
+  /** One SUPER_ADMIN session per world: only they activate countries and markets (session 28). */
+  let superSession: Promise<Auth> | undefined;
+  const superAdmin = () => (superSession ??= staff('SUPER_ADMIN'));
+
   /**
    * Configures a market the way activation requires (D-004 readiness): fixture default pricing
    * (fee 500.00 YER, commission 10 %, courier pay 600.00 YER per delivery; development values,
@@ -109,8 +113,8 @@ export function marketplace(app: INestApplication) {
     await configureMarket(marketId);
     await http()
       .patch(`/api/v1/admin/geo/markets/${marketId}`)
-      .set(ops)
-      .send({ status: 'ACTIVE' })
+      .set(await superAdmin())
+      .send({ reason: 'test step', status: 'ACTIVE' })
       .expect(200);
     const city = await http()
       .post('/api/v1/admin/geo/cities')
@@ -304,6 +308,7 @@ export function marketplace(app: INestApplication) {
     http,
     prisma,
     staff,
+    superAdmin,
     geography,
     configureMarket,
     merchantWithStore,
