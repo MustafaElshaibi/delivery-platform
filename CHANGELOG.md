@@ -4,6 +4,12 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-11-29, session 28): Wassel branding (T-BRAND-001)
+
+- **Admin console, Branding** (super administrators): the Wassel names in Arabic and English (platform and each app), description, colours, theme, logos for light and dark backgrounds and the favicon (uploaded and checked), support contact, website, legal and social links, and the company name. A live preview, a reason for every change, and the change history.
+- **Public branding for every app and page:** `GET /branding` returns only what may be shown, with logo addresses, and changes as soon as branding is saved. A market can have its own text.
+- **Not yet:** the apps and portals still show their built-in names; reading the branding there is the next task (T-BRAND-002, T-BRAND-003).
+
 ### Added (2026-11-29, session 28): file storage on SeaweedFS (T-STORAGE-001, ADR-0022)
 
 - **File storage:** files are kept in S3-compatible storage (SeaweedFS, the owner's choice). Uploads go straight to storage, and the platform then checks each file before anyone can use it: its real type (from the file itself, not its name), its size, and a fingerprint. Wrong or disguised files are refused and removed.

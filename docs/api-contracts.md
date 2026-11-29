@@ -296,6 +296,13 @@ Policy keys (session 15): `dispatch.radii`, `dispatch.timing`, `dispatch.escalat
 | GET | `/admin/orders/:id` | `orders.read` | The customer `OrderDto` plus `customerId`, `marketId`, `currencyExponent`, `history[]` (with notes), `delivery` (status, courier, escalation, `pinRequired`), `cancellation` (the D-007 record) and the hints `canCancel`, `inventoryChoiceNeeded`. **Audited** (`order.viewed`, D-023) |
 | POST | `/admin/orders/:id/cancel` **(I)** | `orders.cancel` | `{reasonCode: CUSTOMER_ASKED_SUPPORT\|STORE_CANNOT_FULFIL\|NO_COURIER_AVAILABLE\|DUPLICATE_ORDER\|SUSPECTED_FRAUD\|OTHER, note (3–1000), inventory: RELEASE\|WRITE_OFF, responsibleParty?, expectedStatus?}` → transition result. Cash orders in AWAITING_PAYMENT…READY: the delivery is cancelled (offers withdrawn, courier released, PIN void), stock released or written off (WRITE_OFF only after acceptance, else 400), cash voided, D-007 record, audit `order.cancelled_by_staff`. 409 `DELIVERY_ALREADY_PICKED_UP`, `ORDER_STATE_CONFLICT`; 422 `ONLINE_CANCELLATION_UNSUPPORTED` |
 
+### Branding **[Implemented, session 28, T-BRAND-001]**
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | `/branding?marketId` | public | `{version, name{ar,en}, apps{customer,courier,merchant,admin}{ar,en}, description, colors{primary,secondary,accent}, defaultTheme, assets{logoLight,logoDark,favicon} (URLs or null), support{phone,email}, links{website,terms,privacy,facebook,instagram,x}, companyLegalName}`; only these fields. `ETag` = version, `Cache-Control: public, max-age=60, stale-while-revalidate=600`; `If-None-Match` → 304. A logo that is not a READY public branding file is null |
+| GET / PUT | `/admin/policies/platform.branding/scopes/{PLATFORM\|MARKET}` | read `policies.read`; change `branding.manage` | The policy endpoints (ADR-0012). Logo fields must name READY `BRANDING_ASSET` files (400 `POLICY_FILE_INVALID`); colours `#RRGGBB`, links `https://`, phone E.164 |
+
 ### Files **[Implemented, session 28, T-STORAGE-001, ADR-0022]**
 
 | Method | Path | Permission | Notes |
