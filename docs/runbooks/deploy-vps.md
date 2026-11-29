@@ -1,0 +1,94 @@
+# Runbook: deploy Wassel on a VPS (topologies A and B)
+
+Design and reasons: [ADR-0021](../adr/0021-vps-deployment.md). Files: [`deploy/`](../../deploy).
+
+> Nothing here has been run on a purchased server yet. The VPS provider, location and budget are an owner decision (D-026). Topology A was run end to end on a development machine (session 28); topology B was simulated on one machine with two Compose projects.
+
+## 1. Server preparation (each VPS)
+
+- Ubuntu LTS or Debian stable with security updates; Docker Engine and the Compose plugin from Docker's repository.
+- **Firewall:** allow SSH, and 80/443 (TCP, and UDP 443) on the application VPS only.
+- **Published Docker ports bypass ufw.** The data VPS must also filter in the `DOCKER-USER` chain. Example, allowing only the application VPS's private address:
+
+  ```sh
+  iptables -I DOCKER-USER -p tcp -m multiport --dports 5432,6379 ! -s 10.0.0.1 -j DROP
+  ```
+
+- **Topology B:** the two servers talk over a provider private network or a WireGuard tunnel. PostgreSQL and Redis traffic is not encrypted by this configuration.
+- DNS: `API_DOMAIN`, `ADMIN_DOMAIN` and `MERCHANT_DOMAIN` point at the application VPS before the first start, so Let's Encrypt can issue certificates.
+
+## 2. Build the images (from one git commit)
+
+From the repository root, tag with the commit:
+
+```sh
+SHA=$(git rev-parse --short HEAD)
+docker build -f apps/api/Dockerfile -t wassel-api:$SHA .
+docker build -f apps/api/Dockerfile --target migrate -t wassel-api-migrate:$SHA .
+docker build -f infrastructure/docker/web/Dockerfile --build-arg APP=admin-web -t wassel-admin-web:$SHA .
+docker build -f infrastructure/docker/web/Dockerfile --build-arg APP=merchant-web -t wassel-merchant-web:$SHA .
+```
+
+Move them to the server (`docker save | ssh … docker load`) or a private registry. CI publishing is T-OPS-003.
+
+## 3. Configure
+
+On the application VPS (and the data VPS for topology B), in `deploy/`:
+
+1. `cp .env.example .env`, then set the domains, `TLS` (an email address), and the four image tags.
+2. For each `env/<service>.env.example`, copy it to `env/<service>.env` and fill it in:
+   - **secrets:** `docker run --rm wassel-api:$SHA node dist/cli/generate-secrets.js` for the JWT, OTP and MFA keys; `openssl rand -base64 32` for each console's `SESSION_SECRET` (different values); long random passwords for the database and Redis;
+   - **addresses:** topology A uses the hosts `postgres` and `redis`; topology B uses the data VPS's private address in `DATABASE_URL`, `REDIS_URL` and `MIGRATION_DATABASE_URL`.
+3. `chmod 600 env/*.env`. These files are git-ignored. Keep a copy in the secret store (backups: T-OPS-004).
+
+## 4. Start
+
+**Topology A (one VPS):**
+
+```sh
+docker compose -f compose.yaml -f compose.data.yaml up -d postgres redis
+docker compose -f compose.yaml -f compose.data.yaml --profile migrate run --rm migrate
+docker compose -f compose.yaml -f compose.data.yaml up -d
+```
+
+**Topology B:**
+1. On the data VPS: `DATA_BIND_IP` in `.env`, then
+
+   ```sh
+   docker compose -f compose.data.yaml -f compose.data.expose.yaml up -d
+   ```
+
+2. On the application VPS:
+
+   ```sh
+   docker compose -f compose.yaml --profile migrate run --rm migrate
+   docker compose -f compose.yaml up -d
+   ```
+
+**First administrator** (once):
+
+```sh
+docker compose -f compose.yaml run --rm -e BOOTSTRAP_ADMIN_PASSWORD='<long passphrase>' api node dist/cli/bootstrap-admin.js --email <email> --name '<name>'
+```
+
+## 5. Check
+
+- **Containers:** `docker compose ps` shows every service healthy.
+- **API:** `curl https://$API_DOMAIN/api/v1/health/ready` answers 200.
+- **Consoles:** both sign-in pages load over HTTPS, and HTTP redirects to HTTPS.
+- **Data ports:** from another machine, 5432 and 6379 are unreachable on the public address.
+
+## 6. Release and rollback
+
+1. Build images for the new commit and set the new tags in `.env`.
+2. Run `migrate` first. Migrations are expand-only (plan §22.4), so the old version still runs.
+3. Run `docker compose … up -d`. Containers are replaced one by one; SIGTERM drains requests and jobs (30 s grace).
+4. **Rollback:** put back the previous tags and run `up -d` again. No down-migration is needed.
+
+## 7. Not covered yet
+
+- **Backups** and restore drills (T-OPS-004).
+- **Monitoring and alerts** (T-OPS-001/002).
+- **Object storage** (T-STORAGE-001).
+- **CI image publishing** (T-OPS-003).
+- **Capacity:** 4 vCPU / 8 GB is an evaluation point until load tests (T-OPS-007).

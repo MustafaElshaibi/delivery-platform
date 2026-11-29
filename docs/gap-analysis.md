@@ -52,7 +52,7 @@ _Written in session 28 (2026-11-29) from the code and schema at commit `6dd9417`
 | Item | Status | Evidence and gap |
 |---|---|---|
 | Wassel branding | **Missing** | No branding module, endpoint or page. App names are placeholders (T-BRAND-001…003). |
-| Object storage (MinIO) | **Missing** | No storage module or SDK; `compose.yaml` runs PostgreSQL and Redis only. Blocks product images, documents and incident evidence (T-STORAGE-001, T-CATALOG-003). |
+| Object storage (SeaweedFS; the owner replaced MinIO, session 28) | **Missing** | No storage module or SDK; `compose.yaml` runs PostgreSQL and Redis only. Blocks product images, documents and incident evidence (T-STORAGE-001, T-CATALOG-003). |
 | Email | **Missing** | No email adapter. Codes go through the development OTP sink only (T-NOTIFY-004). |
 | SMS and WhatsApp | **Missing** | `OTP_PROVIDER` is `dev` or `disabled` (T-NOTIFY-007, T-AUTH-016). |
 | Payment providers | **Missing** | Cash only; no registry or Stripe adapter (T-PAYMENT-006/007). |
@@ -62,7 +62,7 @@ _Written in session 28 (2026-11-29) from the code and schema at commit `6dd9417`
 
 | Item | Status | Evidence and gap |
 |---|---|---|
-| Containers | **Partial** | Production Dockerfile for the API and worker (T-FOUND-012). `compose.yaml` is for development. **Missing:** topology A/B/C Compose files, reverse proxy, MinIO, monitoring, and a production runtime for the TanStack Start apps (they only run on the Vite dev server today) (T-OPS-010, T-OPS-003, T-OPS-005). |
+| Containers and topologies | **Done locally (session 28)** | `deploy/` Compose for topologies A and B, Caddy, console images on srvx (T-OPS-010, ADR-0021). Not yet on a real VPS. |
 | Backups | **Missing** | No backup tooling or drills (T-OPS-004). |
 | Retention | **Missing** | No retention jobs or admin section (T-OPS-006). |
 

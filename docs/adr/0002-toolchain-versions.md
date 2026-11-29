@@ -80,3 +80,12 @@ Testing note: Prisma 7 loads its WASM query compiler with a dynamic `import()` o
 | `@socket.io/redis-adapter` | 8.3.0 | Lets the worker reach sockets in the API and spreads events across API instances. Uses the existing ioredis client. |
 | `@socket.io/redis-emitter` | 5.1.0 | Used by the worker to publish without running a Socket.IO server. |
 | `socket_io_client` (Dart) | 3.1.6 | Compatible with Socket.IO 4 servers. Used by mobile-core's `LiveConnection`. |
+
+## Addendum: session 28 (2026-11-29), deployment
+
+| Package or image | Version | Finding |
+|---|---|---|
+| `srvx` | 1.0.8 | Production server for both consoles ([ADR-0021](0021-vps-deployment.md)). Already in the lockfile through TanStack Start's plugin core; now a direct dependency of `@dp/admin-web` and `@dp/merchant-web`. No release-age exception was added. |
+| `nitro` | 3.0.261103-rc (not used) | TanStack Start's documented adapter; still a release candidate. |
+| `caddy` image | 2.11.9-alpine | Reverse proxy with automatic HTTPS. |
+| `chrislusf/seaweedfs` image | 4.55 (planned, T-STORAGE-001) | The owner's object storage choice; the open-source MinIO server is archived. |

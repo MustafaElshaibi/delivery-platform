@@ -1,31 +1,38 @@
 # Deployment, environments, and observability
 
-> Sources: plan §22 and §23. Hosting provider and budget are pending D-026, and RPO/RTO are pending D-024. This file also covers the prompt's `observability.md`.
+> Sources: plan §22 and §23, D-026 (VPS topologies, approved in session 28) and D-024 (RPO 15 min, RTO 4 h). The VPS provider, location and budget are still the owner's decision. This file also covers the prompt's `observability.md`. **How to deploy:** [`runbooks/deploy-vps.md`](runbooks/deploy-vps.md); design: [ADR-0021](adr/0021-vps-deployment.md).
 
 ## Environments (plan §22.2)
 
 | Env | Purpose | Data | Providers | Status |
 |---|---|---|---|---|
 | local | Development | Synthetic | Fakes and sandboxes | **[Implemented]** with `compose.yaml` |
-| test / CI | Automated tests | Synthetic, recreated per run | Fakes | **[Implemented]** (GitHub Actions service containers; not yet run on GitHub because there is no remote) |
-| staging | Pre-production verification | Synthetic or anonymised | Sandboxes | [Planned, T-OPS-003] |
-| production | Pilot | Real | Approved providers only | [Planned] |
+| test / CI | Automated tests | Synthetic, recreated per run | Fakes | **[Implemented]** (GitHub Actions service containers, on every push to `main`) |
+| staging | Pre-production verification | Synthetic or anonymised | Sandboxes | Same `deploy/` files with their own `.env` and secrets [server not chosen, T-OPS-003] |
+| production | Pilot | Real | Approved providers only | `deploy/` files ready (session 28) [server not chosen] |
 
 Each environment has separate secrets, databases, buckets and keys. Production data never flows into lower environments without anonymisation.
 
-## Target topology (initial, single region)
+## Topologies (D-026, session 28, [ADR-0021](adr/0021-vps-deployment.md)) **[Implemented: files and a local trial]**
 
 ```text
-Internet → HTTPS reverse proxy (Nginx or managed LB; TLS, request size/time limits, WebSocket upgrade)
-            ├─ merchant-web / admin-web (TanStack Start, Node)
-            └─ api (NestJS, ≥1 instance; Socket.IO; /api/v1/health/ready behind the proxy)
-Private network:
-            ├─ worker (same image, worker command; ≥1 instance; no inbound ports)
-            ├─ PostgreSQL 18 + PostGIS (managed or VM with WAL archiving)
-            ├─ Redis 8 (AOF, noeviction, password/ACL, private only)
-            └─ monitoring / error tracking
-External: payment, SMS, email, push (FCM), maps, S3-compatible object storage, off-site backups
+Internet → Caddy (80/443, Let's Encrypt, HTTP→HTTPS, security headers, 1 MB bodies, WebSocket)
+            ├─ api.<domain>       → api (NestJS + Socket.IO)
+            ├─ admin.<domain>     → admin-web (TanStack Start build on srvx)
+            └─ merchant.<domain>  → merchant-web (same)
+Private:    worker (same image as the API, no inbound ports)
+            PostgreSQL 18 + PostGIS, Redis 8 (AOF, noeviction, password): never published publicly
 ```
+
+| Topology | Command | Data |
+|---|---|---|
+| **A** (one VPS, first) | `compose.yaml` + `compose.data.yaml` | Same host, private Docker network, no published ports |
+| **B** (apps + data) | App VPS: `compose.yaml`. Data VPS: `compose.data.yaml` + `compose.data.expose.yaml` | Published only on the data VPS's private address (`DATA_BIND_IP`); `DOCKER-USER` firewall; private network or WireGuard |
+| **C** (later) | The same files split further | Configuration only |
+
+- **Secrets:** one env file per service; only the migrate one-off holds the schema owner's URL.
+- **Client addresses:** Caddy sets `X-Forwarded-For`, the consoles pass it on, and the API trusts it from the proxy network range only (`TRUST_PROXY_SUBNETS`).
+- **Still to come:** object storage (T-STORAGE-001), backups (T-OPS-004), monitoring (T-OPS-001/002), CI image publishing (T-OPS-003).
 
 ## Release procedure (planned, T-OPS-003)
 
@@ -48,7 +55,7 @@ External: payment, SMS, email, push (FCM), maps, S3-compatible object storage, o
 
 ## Rate limiting behind a proxy
 
-- The API rate-limits per client IP (`req.ip`). Behind the reverse proxy, **`TRUST_PROXY_HOPS` must equal the number of trusted proxies**. Otherwise every user appears as the proxy's IP and they share one budget.
+- The API rate-limits per client IP (`req.ip`). Behind the reverse proxy, either set **`TRUST_PROXY_SUBNETS`** (the deployment does: the proxy and console network) or a **`TRUST_PROXY_HOPS`** equal to the number of proxies. Otherwise every user appears as the proxy's IP and they share one budget. Ranges are needed when requests pass different numbers of proxies (mobile: one; web consoles: two).
 - Mobile carriers often use CGNAT, so many customers share an IP even with a correct proxy configuration. Treat `AUTH_RATE_LIMIT_PER_MINUTE` (default 10) as a pilot value to tune; see risk R-16.
 - When Redis is unavailable, general rate limiting is skipped without delaying requests (fail-open), but **auth routes fall back to a bounded in-process limiter** (per instance, memory-capped; session 10). Account brute-force protection also lives in PostgreSQL.
 
@@ -66,7 +73,7 @@ External: payment, SMS, email, push (FCM), maps, S3-compatible object storage, o
 
 ## Backups and disaster recovery (plan §23.2)
 
-These are pending D-024. Proposed:
+Targets approved (D-024, session 28); implementation is T-OPS-004:
 
 - PostgreSQL point-in-time recovery: continuous WAL archiving plus a daily base backup, stored off-site in a separate account.
 - RPO ≤ 15 min and RTO ≤ 4 h.

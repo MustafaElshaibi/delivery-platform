@@ -4,6 +4,13 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-11-29, session 28): VPS deployment (T-OPS-010, ADR-0021)
+
+- **Production build of the admin console and merchant portal.** They no longer depend on the development server: each runs as a small Node server (srvx) in its own image.
+- **Deployment files (`deploy/`):** one VPS (topology A) or applications and data on two VPS (topology B), behind Caddy with automatic HTTPS. The database and Redis are never public. Each service gets only its own secrets, and migrations run as a separate step. The runbook is `docs/runbooks/deploy-vps.md`.
+- **Fixed:** behind a proxy, the API now sees the real client address for console users too. Before, every console user would have shared one rate-limit budget.
+- **Decision recorded:** file storage uses SeaweedFS instead of MinIO (owner's choice; MinIO's open-source server is archived).
+
 ### Changed (2026-11-29, session 28): market and country activation is SUPER_ADMIN only (T-GEO-011)
 
 - Only a super administrator can activate or deactivate a country or an operating market, and must give a reason, kept in the audit log. Operations still manage geography and the market's other settings.
