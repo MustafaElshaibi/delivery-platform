@@ -4,7 +4,6 @@
  */
 export const en = {
   common: {
-    appName: 'Delivery Platform · Merchant',
     otherLanguage: 'العربية',
     pageNotFound: 'Page not found',
     unexpected: (code: string) => `Something went wrong (${code}). Try again.`,

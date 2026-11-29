@@ -11,7 +11,6 @@ function plural(n: number, one: string, two: string, few: string, many: string):
 /** Arabic texts of the admin console; the default language (NFR-13). */
 export const ar: Messages = {
   common: {
-    appName: 'منصة التوصيل · الإدارة',
     otherLanguage: 'English',
     pageNotFound: 'الصفحة غير موجودة',
     unexpected: (code: string) => `حدث خطأ غير متوقع (${code}). حاول مرة أخرى.`,

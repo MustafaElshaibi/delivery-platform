@@ -747,6 +747,9 @@ test('the console is Arabic and right to left by default; English is one click a
     await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expect(page.getByRole('heading', { name: 'إدارة المنصة' })).toBeVisible();
+    // The console's name comes from the platform branding (T-BRAND-002).
+    await expect(page).toHaveTitle('إدارة وصّل');
+    await expect(page.getByTestId('brand-mark')).toContainText('إدارة وصّل');
     await expect(page.getByRole('button', { name: 'تسجيل الدخول' })).toBeEnabled();
     await page.getByLabel('البريد الإلكتروني').fill(ADMIN_EMAIL);
     await page.getByLabel('كلمة المرور').fill('not the right password');
@@ -779,6 +782,8 @@ test('the console is Arabic and right to left by default; English is one click a
     await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
     await expect(page.getByRole('heading', { name: 'Policies', level: 1 })).toBeVisible();
     expect(page.url()).toBe(here);
+    await expect(page).toHaveTitle('Wassel Admin');
+    await expect(page.getByTestId('brand-mark')).toContainText('Wassel Admin');
     await page.getByTestId('language-switch').click();
     await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
   });

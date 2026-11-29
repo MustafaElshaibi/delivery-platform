@@ -8,6 +8,7 @@ import { Alert, Button, Card, errorMessages, TextField } from '../components/ui'
 import { LanguageSwitch, useDescribeError, useT } from '../i18n/i18n';
 import { getAuthState, login } from '../server/auth.functions';
 import { nextStepFor } from '../lib/auth-flow';
+import { BrandMark } from '../components/brand-mark';
 
 export const Route = createFileRoute('/login')({
   beforeLoad: async () => {
@@ -46,6 +47,9 @@ function LoginPage() {
 
   return (
     <main className="mx-auto mt-24 max-w-sm px-4">
+      <div className="mb-4">
+        <BrandMark size="lg" />
+      </div>
       <div className="mb-6 flex items-center justify-between">
         <h1 className="text-2xl font-semibold">{t.login.title}</h1>
         <LanguageSwitch />

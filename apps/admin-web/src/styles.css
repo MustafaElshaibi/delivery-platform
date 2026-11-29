@@ -1,5 +1,13 @@
 @import 'tailwindcss';
 
+/* Platform colours from the branding (T-BRAND-002), set on <html> by the root route; the
+   Wassel defaults apply until then. */
+@theme inline {
+  --color-brand-primary: var(--brand-primary, #0f766e);
+  --color-brand-secondary: var(--brand-secondary, #0f172a);
+  --color-brand-accent: var(--brand-accent, #f59e0b);
+}
+
 @layer base {
   body {
     @apply bg-slate-50 text-slate-900 antialiased;

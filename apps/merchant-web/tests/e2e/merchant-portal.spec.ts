@@ -432,7 +432,9 @@ test('the portal is Arabic and right to left by default; English is one click aw
     await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expect(page.getByRole('heading', { name: 'بوابة التاجر' })).toBeVisible();
-    await expect(page).toHaveTitle('منصة التوصيل · التاجر');
+    // The portal's name comes from the platform branding (T-BRAND-002).
+    await expect(page).toHaveTitle('وصّل للتجار');
+    await expect(page.getByTestId('brand-mark')).toContainText('وصّل للتجار');
   });
 
   await test.step('a wrong password is explained in Arabic', async () => {

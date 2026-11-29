@@ -1,5 +1,6 @@
 import { createFileRoute, Link, Outlet, redirect, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
+import { BrandMark } from '../components/brand-mark';
 import { Button } from '../components/ui';
 import { LanguageSwitch, useT } from '../i18n/i18n';
 import { nextStepFor } from '../lib/auth-flow';
@@ -27,9 +28,9 @@ function AuthedLayout() {
   const logoutFn = useServerFn(logout);
   return (
     <div className="min-h-screen">
-      <header className="border-b border-slate-200 bg-white">
+      <header className="border-t-4 border-b border-t-brand-primary border-b-slate-200 bg-white">
         <nav className="mx-auto flex max-w-5xl items-center gap-6 px-4 py-3 text-sm">
-          <span className="font-semibold">{t.common.appName}</span>
+          <BrandMark />
           <Link to="/" activeProps={{ className: 'font-semibold' }} activeOptions={{ exact: true }}>
             {t.shell.myBranches}
           </Link>

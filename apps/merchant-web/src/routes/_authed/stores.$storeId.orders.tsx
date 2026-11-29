@@ -7,6 +7,7 @@ import { Alert, Badge, Button, Card, SelectField } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { intlLocale } from '../../i18n/locale';
 import type { Messages } from '../../i18n/messages.en';
+import { useAppName } from '../../lib/branding';
 import { orderKey, ordersKey, type StoreView, useBranch } from '../../lib/branch';
 import { formatMoney } from '../../lib/money';
 import { playChime, setSoundEnabled, soundEnabled } from '../../lib/chime';
@@ -112,6 +113,7 @@ function Money({ minor, currency }: { minor: string; currency: Currency }) {
 
 function OrdersPage() {
   const t = useT();
+  const appTitle = useAppName();
   const describe = useDescribeError();
   const { storeId } = Route.useParams();
   const { store, can } = useBranch(storeId);
@@ -139,12 +141,12 @@ function OrdersPage() {
   const list = orders.data?.ok ? orders.data.value : [];
   const newCount = list.filter((o) => o.status === 'PLACED').length;
   useEffect(() => {
-    const base = t.common.appName;
+    const base = appTitle;
     document.title = newCount > 0 ? t.orders.tabTitle(newCount, base) : base;
     return () => {
       document.title = base;
     };
-  }, [newCount, t]);
+  }, [newCount, t, appTitle]);
 
   if (!store.data?.ok) return null;
   if (!can('orders.handle')) return <Alert>{t.orders.noHandling}</Alert>;

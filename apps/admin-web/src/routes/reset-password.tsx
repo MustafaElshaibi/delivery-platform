@@ -7,6 +7,7 @@ import { Alert, Button, Card, errorMessages, TextField } from '../components/ui'
 import { LanguageSwitch, useDescribeError, useT } from '../i18n/i18n';
 import { useHydrated } from '../lib/use-hydrated';
 import { confirmPasswordReset, requestPasswordReset } from '../server/password-reset.functions';
+import { BrandMark } from '../components/brand-mark';
 
 export const Route = createFileRoute('/reset-password')({
   component: ResetPasswordPage,
@@ -20,6 +21,9 @@ function ResetPasswordPage() {
 
   return (
     <main className="mx-auto mt-24 max-w-sm px-4">
+      <div className="mb-4">
+        <BrandMark size="lg" />
+      </div>
       <div className="mb-6 flex items-center justify-between">
         <h1 className="text-2xl font-semibold">{t.reset.title}</h1>
         <LanguageSwitch />

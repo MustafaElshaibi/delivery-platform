@@ -45,3 +45,14 @@ export function createApiClient(options: ApiClientOptions) {
 }
 
 export type ApiClient = ReturnType<typeof createApiClient>;
+
+export {
+  appName,
+  type Branding,
+  type BrandingApp,
+  BrandingCache,
+  type BrandingFetchResult,
+  fetchBranding,
+  parseBranding,
+  WASSEL_BRANDING,
+} from './branding.js';
