@@ -87,6 +87,9 @@ function Status({ testId, status }: { testId: string; status: string }) {
 }
 
 function GeographyPage() {
+  const { profile } = Route.useRouteContext();
+  // Commercial activation is SUPER_ADMIN only (D-004, session 28); the API enforces it.
+  const canActivate = hasPermission(profile, 'markets.activate');
   const t = useT();
   const describe = useDescribeError();
   const queryClient = useQueryClient();
@@ -109,8 +112,9 @@ function GeographyPage() {
     <div className="space-y-6">
       <h1 className="text-2xl font-semibold">{t.geo.title}</h1>
       <p className="text-sm text-slate-600">{t.geo.intro}</p>
-      <CountriesCard />
+      <CountriesCard canActivate={canActivate} />
       <MarketsCard
+        canActivate={canActivate}
         markets={marketList}
         loading={markets.isPending}
         failure={markets.data && !markets.data.ok ? describe(markets.data.error) : null}
@@ -206,7 +210,16 @@ function useCountries() {
 }
 
 /** Countries (ISO reference data) and the regions of the one being edited. */
-function CountriesCard() {
+/**
+ * Asks why a country or market is switched on or off (kept in the audit log). Null = cancelled
+ * or too short (the API needs 3 characters).
+ */
+function askReason(question: string): string | null {
+  const answer = window.prompt(question)?.trim() ?? '';
+  return answer.length >= 3 ? answer : null;
+}
+
+function CountriesCard({ canActivate }: { canActivate: boolean }) {
   const t = useT();
   const describe = useDescribeError();
   const queryClient = useQueryClient();
@@ -214,7 +227,7 @@ function CountriesCard() {
   const statusFn = useServerFn(setCountryStatus);
   const [open, setOpen] = useState<string | null>(null);
   const toggle = useMutation({
-    mutationFn: (input: { code: string; status: 'ACTIVE' | 'INACTIVE' }) =>
+    mutationFn: (input: { code: string; status: 'ACTIVE' | 'INACTIVE'; reason: string }) =>
       statusFn({ data: input }),
     onSuccess: async (result) => {
       if (result.ok) await queryClient.invalidateQueries({ queryKey: COUNTRIES_KEY });
@@ -259,18 +272,23 @@ function CountriesCard() {
                   <Button variant="ghost" onClick={() => setOpen(open === c.code ? null : c.code)}>
                     {open === c.code ? t.geo.hideRegions : t.geo.regions}
                   </Button>
-                  <Button
-                    variant="ghost"
-                    disabled={toggle.isPending}
-                    onClick={() =>
-                      toggle.mutate({
-                        code: c.code,
-                        status: c.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE',
-                      })
-                    }
-                  >
-                    {c.status === 'ACTIVE' ? t.common.deactivate : t.common.activate}
-                  </Button>
+                  {canActivate && (
+                    <Button
+                      variant="ghost"
+                      disabled={toggle.isPending}
+                      onClick={() => {
+                        const reason = askReason(t.geo.activationReason);
+                        if (!reason) return;
+                        toggle.mutate({
+                          code: c.code,
+                          status: c.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE',
+                          reason,
+                        });
+                      }}
+                    >
+                      {c.status === 'ACTIVE' ? t.common.deactivate : t.common.activate}
+                    </Button>
+                  )}
                 </td>
               </tr>
             ))}
@@ -409,11 +427,13 @@ interface MarketRow {
 }
 
 function MarketsCard({
+  canActivate,
   markets,
   loading,
   failure,
   onChanged,
 }: {
+  canActivate: boolean;
   markets: MarketRow[];
   loading: boolean;
   failure: string | null;
@@ -428,7 +448,7 @@ function MarketsCard({
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<string | null>(null);
   const toggle = useMutation({
-    mutationFn: (input: { marketId: string; status: 'ACTIVE' | 'INACTIVE' }) =>
+    mutationFn: (input: { marketId: string; status: 'ACTIVE' | 'INACTIVE'; reason: string }) =>
       statusFn({ data: input }),
     onSuccess: async (result) => {
       if (result.ok) await onChanged();
@@ -506,18 +526,23 @@ function MarketsCard({
                   <Status testId="market-status" status={m.status} />
                 </td>
                 <td className="text-end">
-                  <Button
-                    variant="ghost"
-                    disabled={toggle.isPending}
-                    onClick={() =>
-                      toggle.mutate({
-                        marketId: m.id,
-                        status: m.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE',
-                      })
-                    }
-                  >
-                    {m.status === 'ACTIVE' ? t.common.deactivate : t.common.activate}
-                  </Button>
+                  {canActivate && (
+                    <Button
+                      variant="ghost"
+                      disabled={toggle.isPending}
+                      onClick={() => {
+                        const reason = askReason(t.geo.activationReason);
+                        if (!reason) return;
+                        toggle.mutate({
+                          marketId: m.id,
+                          status: m.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE',
+                          reason,
+                        });
+                      }}
+                    >
+                      {m.status === 'ACTIVE' ? t.common.deactivate : t.common.activate}
+                    </Button>
+                  )}
                 </td>
               </tr>
             ))}

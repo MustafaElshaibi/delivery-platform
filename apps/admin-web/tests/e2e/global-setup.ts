@@ -50,6 +50,13 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     'DELETE FROM users WHERE id NOT IN (SELECT customer_id FROM orders UNION SELECT user_id FROM courier_profiles)',
   );
 
+  // Reference data, as `pnpm db:seed` prepares it: Yemen is where the journeys build their
+  // geography. Only a super administrator may activate a country through the API (D-004,
+  // session 28), and the Operations journey checks that it cannot.
+  await client.query(
+    `UPDATE countries SET status = 'ACTIVE', updated_at = now() WHERE code = 'YE'`,
+  );
+
   const apiDist = resolve(import.meta.dirname, '../../../api/dist');
   execFileSync(
     process.execPath,

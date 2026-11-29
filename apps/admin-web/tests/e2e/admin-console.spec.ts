@@ -150,6 +150,32 @@ test('super admin creates staff who sets a password and gets least privilege', a
     await expect(page.getByTestId('roles')).toHaveAttribute('data-roles', 'SUPER_ADMIN');
   });
 
+  await test.step('activation asks for a reason and checks readiness (D-004, session 28)', async () => {
+    const marketCode = `sa-${randomInt(0, 1e9)}`;
+    await page.getByRole('link', { name: 'Geography' }).click();
+    await expect(page.getByRole('button', { name: 'Create market' })).toBeEnabled();
+    await page.getByLabel('Market code').fill(marketCode);
+    await page.getByLabel('Market name').fill('Readiness (E2E)');
+    await page.getByLabel('Country', { exact: true }).selectOption('YE');
+    await page.getByRole('button', { name: 'Create market' }).click();
+    const market = page.getByTestId(`market-${marketCode}`);
+    // Cancelling the reason prompt changes nothing.
+    page.once('dialog', (d) => void d.dismiss());
+    await market.getByRole('button', { name: 'Activate' }).click();
+    await expect(market.getByTestId('market-status')).toHaveAttribute('data-status', 'INACTIVE');
+    // With a reason, the API checks readiness: Finance has not configured this market.
+    page.once('dialog', (d) => void d.accept('Pilot launch'));
+    await market.getByRole('button', { name: 'Activate' }).click();
+    await expect(page.getByRole('alert')).toContainText('The market is not ready to be activated');
+    await expect(page.getByRole('alert')).toContainText('courier cash limit');
+    await expect(market.getByTestId('market-status')).toHaveAttribute('data-status', 'INACTIVE');
+    // Leaving a long Geography page (a reused test database holds many markets) can be slow.
+    await page.getByRole('link', { name: 'Staff' }).click();
+    await expect(page.getByRole('heading', { name: 'Staff', exact: true })).toBeVisible({
+      timeout: 30_000,
+    });
+  });
+
   await test.step('creates an Operations staff account', async () => {
     await page.getByRole('link', { name: 'Staff' }).click();
     await expect(page.getByRole('button', { name: 'Create account' })).toBeEnabled();
@@ -256,14 +282,12 @@ test('Operations manages geography and onboards a merchant', async ({ page }) =>
     await expect(page.getByRole('button', { name: 'Create city' })).toBeEnabled();
   });
 
-  await test.step('activates Yemen and adds a region (D-004 hierarchy)', async () => {
+  await test.step('adds a region to Yemen; country activation is not offered (D-004)', async () => {
     const yemen = page.getByTestId('country-YE');
     await expect(yemen).toContainText('+967');
-    // Countries are seeded inactive; an earlier run may already have activated Yemen.
-    if ((await yemen.getByTestId('country-status').getAttribute('data-status')) === 'INACTIVE') {
-      await yemen.getByRole('button', { name: 'Activate' }).click();
-    }
+    // Yemen is prepared active by the setup; only a super administrator can switch a country.
     await expect(yemen.getByTestId('country-status')).toHaveAttribute('data-status', 'ACTIVE');
+    await expect(yemen.getByRole('button', { name: /^(Activate|Deactivate)$/ })).toHaveCount(0);
     await yemen.getByRole('button', { name: 'Regions' }).click();
     const panel = page.getByTestId('regions-YE');
     await panel.getByLabel('Region code').fill(code);
@@ -285,14 +309,10 @@ test('Operations manages geography and onboards a merchant', async ({ page }) =>
     await expect(page.getByRole('status')).toHaveText(`Market ${code}-yer created (inactive).`);
     const market = page.getByTestId(`market-${code}-yer`);
     await expect(market).toContainText('100 minor units');
-    // D-004 readiness: Operations cannot activate a market Finance has not configured yet
-    // (cash limit, default delivery fee and commission). Onboarding continues while it is inactive.
-    await market.getByRole('button', { name: 'Activate' }).click();
-    await expect(page.getByRole('alert')).toContainText('The market is not ready to be activated');
-    await expect(page.getByRole('alert')).toContainText('courier cash limit');
+    // Commercial activation is a super administrator's (D-004, session 28): Operations prepare
+    // the market and onboard merchants while it stays inactive.
     await expect(market.getByTestId('market-status')).toHaveAttribute('data-status', 'INACTIVE');
-    await page.reload(); // clear the refusal before the next form's alerts
-    await expect(page.getByRole('button', { name: 'Create city' })).toBeEnabled();
+    await expect(market.getByRole('button', { name: 'Activate' })).toHaveCount(0);
   });
 
   await test.step('creates a city; bad time zone and duplicate code are explained', async () => {

@@ -63,7 +63,12 @@ async function activateConfigured(marketId: string, token: string): Promise<void
     },
     token,
   );
-  await api('PATCH', `/admin/geo/markets/${marketId}`, { status: 'ACTIVE' }, token);
+  await api(
+    'PATCH',
+    `/admin/geo/markets/${marketId}`,
+    { status: 'ACTIVE', reason: 'E2E market' },
+    token,
+  );
 }
 
 async function yemenRegion(token: string): Promise<string> {
@@ -74,7 +79,7 @@ async function yemenRegion(token: string): Promise<string> {
     token,
   );
   if (countries.find((c) => c.code === 'YE')?.status !== 'ACTIVE') {
-    await api('PATCH', '/admin/geo/countries/YE', { status: 'ACTIVE' }, token);
+    await api('PATCH', '/admin/geo/countries/YE', { status: 'ACTIVE', reason: 'E2E' }, token);
   }
   const region = await api<{ id: string }>(
     'POST',

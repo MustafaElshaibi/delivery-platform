@@ -207,13 +207,13 @@ export const createMarket = createServerFn({ method: 'POST' })
   );
 
 export const setMarketStatus = createServerFn({ method: 'POST' })
-  .validator(z.object({ marketId: z.uuid(), status }))
+  .validator(z.object({ marketId: z.uuid(), status, reason: z.string().trim().min(3).max(500) }))
   .handler(async ({ data }): Promise<Result<object>> =>
     authenticated(() =>
       withApi(async (api) => {
         const res = await api.PATCH('/api/v1/admin/geo/markets/{marketId}', {
           params: { path: { marketId: data.marketId } },
-          body: { status: data.status },
+          body: { status: data.status, reason: data.reason },
         });
         if (!res.data) {
           handleUnauthorized(res.response.status);
@@ -239,13 +239,19 @@ export const listCountries = createServerFn({ method: 'GET' }).handler(async () 
 );
 
 export const setCountryStatus = createServerFn({ method: 'POST' })
-  .validator(z.object({ code: z.string().regex(/^[A-Z]{2}$/), status }))
+  .validator(
+    z.object({
+      code: z.string().regex(/^[A-Z]{2}$/),
+      status,
+      reason: z.string().trim().min(3).max(500),
+    }),
+  )
   .handler(async ({ data }): Promise<Result<object>> =>
     authenticated(() =>
       withApi(async (api) => {
         const res = await api.PATCH('/api/v1/admin/geo/countries/{code}', {
           params: { path: { code: data.code } },
-          body: { status: data.status },
+          body: { status: data.status, reason: data.reason },
         });
         if (!res.data) {
           handleUnauthorized(res.response.status);

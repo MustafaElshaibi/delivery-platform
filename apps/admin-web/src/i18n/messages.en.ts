@@ -87,6 +87,8 @@ export const en = {
     RETURN_NOT_CONFIRMED: 'The branch has not confirmed that the goods are back.',
     REASON_REQUIRED: 'Enter a reason (at least 3 characters).',
     MARKET_NOT_READY: 'The market is not ready to be activated:',
+    ACTIVATION_NOT_PERMITTED:
+      'Only a super administrator can activate or deactivate a country or market.',
     PARENT_INACTIVE: 'Activate the level above first (country, then region).',
     CHILDREN_ACTIVE: 'Deactivate what is below it first.',
     REGION_CODE_TAKEN: 'A region with this code already exists in this country.',
@@ -827,6 +829,8 @@ export const en = {
   },
 
   geo: {
+    activationReason:
+      'Why are you switching this on or off? (kept in the audit log, at least 3 characters)',
     title: 'Geography',
     intro:
       'Countries contain regions (governorates), regions contain cities, and service areas inside a city decide where customers can order. Markets decide currency, cash rounding and settlement; each market belongs to one country and each city to one market. Everything starts inactive, and a level can be activated only when the level above it is active.',
