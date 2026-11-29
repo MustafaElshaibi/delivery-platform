@@ -58,6 +58,12 @@ jobs:
       MFA_ENCRYPTION_KEY: Y2ktb25seS1tZmEta2V5LTAxMjM0NTY3ODlhYmNkZWY=
       RATE_LIMIT_PER_MINUTE: '100000'
       AUTH_RATE_LIMIT_PER_MINUTE: '100000'
+      # Object storage (T-STORAGE-001): SeaweedFS started below, CI-only keys and buckets.
+      STORAGE_ENDPOINT: http://127.0.0.1:8333
+      STORAGE_ACCESS_KEY: ci-only-storage-key
+      STORAGE_SECRET_KEY: ci-only-storage-secret-0123456789
+      STORAGE_PUBLIC_BUCKET: wassel-test-public
+      STORAGE_PRIVATE_BUCKET: wassel-test-private
 
     steps:
       - uses: actions/checkout@v7
@@ -99,7 +105,15 @@ jobs:
       - name: E2E tests (HTTP pipeline)
         run: pnpm test:e2e
 
-      - name: Integration tests (real PostgreSQL + Redis)
+      # Not a service container: the S3 credentials file is written by the start command, which
+      # service containers cannot override. Same image and flags as compose.yaml.
+      - name: Start object storage (SeaweedFS, as in compose.yaml)
+        run: |
+          docker run -d --name storage -p 127.0.0.1:8333:8333             -e STORAGE_ACCESS_KEY -e STORAGE_SECRET_KEY --entrypoint /bin/sh             chrislusf/seaweedfs:4.55 -c 'printf "{\"identities\":[{\"name\":\"app\",\"credentials\":[{\"accessKey\":\"%s\",\"secretKey\":\"%s\"}],\"actions\":[\"Admin\"]}]}" "$STORAGE_ACCESS_KEY" "$STORAGE_SECRET_KEY" > /tmp/s3.json && exec weed server -dir=/data -s3 -s3.port=8333 -s3.config=/tmp/s3.json -ip=127.0.0.1 -ip.bind=0.0.0.0 -master.volumeSizeLimitMB=1024 -volume.max=0'
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8333/healthz && break; sleep 2; done
+          curl -sf http://127.0.0.1:8333/healthz
+
+      - name: Integration tests (real PostgreSQL + Redis + object storage)
         run: pnpm test:integration
 
       - name: Build

@@ -13,3 +13,7 @@ services:
   redis:
     ports:
       - '${DATA_BIND_IP}:${REDIS_PUBLISH_PORT:-6379}:6379'
+  # Reached by the API and by the application VPS's proxy (files.<domain>), never directly.
+  storage:
+    ports:
+      - '${DATA_BIND_IP}:${STORAGE_PUBLISH_PORT:-8333}:8333'

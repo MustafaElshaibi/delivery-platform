@@ -48,6 +48,34 @@ services:
       timeout: 5s
       retries: 20
 
+  # S3-compatible object storage (owner decision, session 28: SeaweedFS replaces MinIO, whose
+  # open-source server is archived). One process runs master, volume, filer and the S3 gateway.
+  # Only the S3 port is published, on localhost. The app's keys come from .env; with an identity
+  # configured, anonymous requests are refused except where a bucket policy allows public reads.
+  storage:
+    image: chrislusf/seaweedfs:4.55
+    restart: unless-stopped
+    environment:
+      STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY:?STORAGE_ACCESS_KEY must be set in .env}
+      STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY:?STORAGE_SECRET_KEY must be set in .env}
+    entrypoint: ['/bin/sh', '-c']
+    command:
+      - >-
+        printf '{"identities":[{"name":"app","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin"]}]}'
+        "$$STORAGE_ACCESS_KEY" "$$STORAGE_SECRET_KEY" > /tmp/s3.json &&
+        exec weed server -dir=/data -s3 -s3.port=8333 -s3.config=/tmp/s3.json -ip=127.0.0.1 -ip.bind=0.0.0.0
+        -master.volumeSizeLimitMB=1024 -volume.max=0
+    ports:
+      - '127.0.0.1:${STORAGE_PORT:-8333}:8333'
+    volumes:
+      - storagedata:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:8333/healthz >/dev/null || exit 1']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
 volumes:
   pgdata:
   redisdata:
+  storagedata:

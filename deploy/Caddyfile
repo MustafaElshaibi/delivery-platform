@@ -35,6 +35,17 @@
 	reverse_proxy admin-web:3000
 }
 
+# Object storage (ADR-0022). The Host header is passed on unchanged (Caddy's default): presigned
+# URLs are signed for this host, so rewriting it would break every upload and private download.
+# Public files are cacheable; uploads are limited by the signed size, not here.
+{$FILES_DOMAIN} {
+	import common
+	request_body {
+		max_size 20MB
+	}
+	reverse_proxy {$STORAGE_UPSTREAM}
+}
+
 {$MERCHANT_DOMAIN} {
 	import common
 	request_body {

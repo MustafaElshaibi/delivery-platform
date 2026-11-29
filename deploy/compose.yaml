@@ -26,6 +26,8 @@ x-api-env: &api-env
   # trust both by network range, so rate limits and audit logs see the real client.
   TRUST_PROXY_SUBNETS: ${EDGE_SUBNET:-172.31.240.0/24}
   CORS_ORIGINS: https://${ADMIN_DOMAIN:?ADMIN_DOMAIN must be set in .env},https://${MERCHANT_DOMAIN:?MERCHANT_DOMAIN must be set in .env}
+  # Browsers and apps fetch files and upload through the proxy at this address (ADR-0022).
+  STORAGE_PUBLIC_URL: https://${FILES_DOMAIN:?FILES_DOMAIN must be set in .env}
 
 services:
   proxy:
@@ -35,6 +37,9 @@ services:
       API_DOMAIN: ${API_DOMAIN:?API_DOMAIN must be set in .env}
       ADMIN_DOMAIN: ${ADMIN_DOMAIN}
       MERCHANT_DOMAIN: ${MERCHANT_DOMAIN}
+      FILES_DOMAIN: ${FILES_DOMAIN}
+      # Topology A: the storage container; topology B: the data VPS's private address and port.
+      STORAGE_UPSTREAM: ${STORAGE_UPSTREAM:-storage:8333}
       # An email for Let's Encrypt (production) or `internal` (a local CA, for trials only).
       TLS: ${TLS:?TLS must be set in .env}
     ports:
@@ -45,7 +50,8 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
       - caddy-config:/config
-    networks: [edge]
+    # backend: to reach the storage container (topology A) for files.<domain>.
+    networks: [edge, backend]
     depends_on:
       api: { condition: service_healthy }
       admin-web: { condition: service_healthy }
