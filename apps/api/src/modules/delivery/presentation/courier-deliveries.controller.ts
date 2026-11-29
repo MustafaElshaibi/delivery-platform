@@ -69,7 +69,7 @@ export class DeliveredDto extends DeliveryActionDto {
   @ApiPropertyOptional({
     example: '0427',
     description:
-      "The customer's 4-digit delivery code, when `pinRequired` (D-025). Wrong codes count toward a limit.",
+      "The customer's 6-digit delivery code, when `pinRequired` (D-025). Wrong codes count toward a limit.",
   })
   @IsOptional()
   @Matches(PIN_PATTERN)
@@ -143,7 +143,7 @@ export class CurrentDeliveryDto {
     description: 'Courier pay for this delivery (minor units), fixed at acceptance',
   })
   payoutMinor!: string | null;
-  @ApiProperty({ description: "The handover needs the customer's 4-digit code (D-025)" })
+  @ApiProperty({ description: "The handover needs the customer's 6-digit code (D-025)" })
   pinRequired!: boolean;
   @ApiProperty({
     type: CourierHandoverDto,

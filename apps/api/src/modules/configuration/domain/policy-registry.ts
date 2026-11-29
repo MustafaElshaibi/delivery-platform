@@ -26,14 +26,14 @@ export const PLATFORM_SUBJECT = '00000000-0000-0000-0000-000000000000';
 export type PolicyFamily = 'dispatch' | 'orders' | 'customers' | 'couriers' | 'merchants';
 export type PolicyPermission = 'policies.operations.manage' | 'policies.finance.manage';
 export type FieldUnit =
-  'meters' | 'seconds' | 'minutes' | 'hours' | 'days' | 'count' | 'minor_units';
+  'meters' | 'seconds' | 'minutes' | 'hours' | 'days' | 'count' | 'minor_units' | 'flag';
 
 /** How the dashboard renders one field (the schema stays the authority). */
 export interface FieldSpec {
   name: string;
   label: string;
   unit: FieldUnit;
-  kind: 'int' | 'int_list' | 'money';
+  kind: 'int' | 'int_list' | 'money' | 'bool';
   min?: number;
   max?: number;
   /** int_list only: number of entries. */
@@ -114,7 +114,23 @@ const merchantInvitation = z.object({ validityHours: int(1, 168) }).strict();
 const deliveryUnreachable = z
   .object({ minContactAttempts: int(0, 10), waitMinutes: int(0, 60) })
   .strict();
-const deliveryPin = z.object({ maxAttempts: int(1, 10), validityMinutes: int(5, 1440) }).strict();
+// Security bounds stay in code (D-025): at most 10 wrong codes, 5 minutes to 4 hours, 10 issues.
+// maxIssues has a schema default so revisions saved before it existed still read (session 28).
+const deliveryPin = z
+  .object({
+    maxAttempts: int(1, 10),
+    validityMinutes: int(5, 240),
+    maxIssues: int(1, 10).default(3),
+  })
+  .strict();
+const deliveryPinRisk = z
+  .object({
+    allCashOrders: z.boolean(),
+    newCustomers: z.boolean(),
+    failedDeliveriesAtLeast: int(0, 20),
+    failedDeliveriesLookbackDays: int(1, 365),
+  })
+  .strict();
 const deliveryPinCash = z.object({ atOrAbove: money }).strict();
 const courierCashLimit = z.object({ limit: money }).strict();
 const courierCashRemittance = z.object({ dueAfterHours: int(1, 168) }).strict();
@@ -347,7 +363,7 @@ export const POLICIES = {
     family: 'couriers',
     title: 'Delivery confirmation PIN',
     description:
-      "For deliveries that need the customer's PIN (D-025): wrong codes allowed before only support can confirm the handover, and how long an issued code stays valid. The customer can ask for a new code; wrong attempts still count.",
+      "For deliveries that need the customer's 6-digit PIN (D-025): wrong codes allowed before only support can confirm the handover, how long an issued code stays valid, and how many codes the customer may get. A new code replaces the old one; wrong attempts still count.",
     scopes: ['PLATFORM', 'MARKET'],
     permission: 'policies.operations.manage',
     schema: deliveryPin,
@@ -366,11 +382,19 @@ export const POLICIES = {
         unit: 'minutes',
         kind: 'int',
         min: 5,
-        max: 1440,
+        max: 240,
+      },
+      {
+        name: 'maxIssues',
+        label: 'Codes a customer may get',
+        unit: 'count',
+        kind: 'int',
+        min: 1,
+        max: 10,
       },
     ],
-    // Development values (D-025 approves the mechanism, not the numbers).
-    defaultValue: { maxAttempts: 5, validityMinutes: 120 },
+    // The owner's defaults (D-025 as updated in session 28).
+    defaultValue: { maxAttempts: 5, validityMinutes: 30, maxIssues: 3 },
     appliesTo: 'Couriers assigned after the change. Codes already issued keep their limits.',
   }),
   'delivery.pin_cash_threshold': define({
@@ -386,6 +410,44 @@ export const POLICIES = {
       { name: 'atOrAbove', label: 'Cash to collect at least', unit: 'minor_units', kind: 'money' },
     ],
     defaultValue: null,
+    appliesTo: 'Orders accepted after the change.',
+  }),
+  'delivery.pin_risk': define({
+    key: 'delivery.pin_risk',
+    family: 'couriers',
+    title: 'PIN for higher-risk cash deliveries',
+    description:
+      "Which cash deliveries need the customer's PIN besides the cash threshold (D-025): every cash order, orders of customers who are not yet established (the D-021 rule of this market), or customers with at least this many failed deliveries they caused (unreachable, wrong address, refused) in the look-back window. 0 failed deliveries = off. Online-paid deliveries always need the PIN.",
+    scopes: ['PLATFORM', 'MARKET'],
+    permission: 'policies.operations.manage',
+    schema: deliveryPinRisk,
+    fields: [
+      { name: 'allCashOrders', label: 'Every cash order', unit: 'flag', kind: 'bool' },
+      { name: 'newCustomers', label: 'Customers not yet established', unit: 'flag', kind: 'bool' },
+      {
+        name: 'failedDeliveriesAtLeast',
+        label: 'Failed deliveries caused by the customer, at least',
+        unit: 'count',
+        kind: 'int',
+        min: 0,
+        max: 20,
+      },
+      {
+        name: 'failedDeliveriesLookbackDays',
+        label: 'Counted over the last',
+        unit: 'days',
+        kind: 'int',
+        min: 1,
+        max: 365,
+      },
+    ],
+    // All rules off until a market turns them on (D-025: no invented risk thresholds).
+    defaultValue: {
+      allCashOrders: false,
+      newCustomers: false,
+      failedDeliveriesAtLeast: 0,
+      failedDeliveriesLookbackDays: 90,
+    },
     appliesTo: 'Orders accepted after the change.',
   }),
   'courier.cash_limit': define({

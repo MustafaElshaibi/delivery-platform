@@ -20,7 +20,9 @@ import {
   type ConfirmationStatus,
   type HandoverState,
   handoverState,
+  CUSTOMER_CAUSED_FAILURES,
   issueRefusal,
+  needsCustomerHistory,
   PIN_DIGITS,
   pinHashContext,
   pinRefusal,
@@ -40,6 +42,8 @@ interface ConfirmationRow {
   attempts: number;
   maxAttempts: number;
   validityMinutes: number;
+  issueCount: number;
+  maxIssues: number;
 }
 
 /** What the courier app sees about the handover: never the code (D-025). */
@@ -70,12 +74,17 @@ export interface CustomerPinView {
   state: HandoverState | null;
   expiresAt: Date | null;
   attemptsLeft: number | null;
+  /** New codes the customer may still ask for (D-025 re-issue limit). */
+  issuesLeft: number | null;
   pin?: string;
 }
 
 const pinError = (code: string, message: string, left?: number) =>
   new DomainError(
-    code === 'PIN_LOCKED' || code === 'HANDOVER_ALREADY_CONFIRMED' || code === 'PIN_NOT_AVAILABLE'
+    code === 'PIN_LOCKED' ||
+      code === 'HANDOVER_ALREADY_CONFIRMED' ||
+      code === 'PIN_NOT_AVAILABLE' ||
+      code === 'PIN_ISSUE_LIMIT'
       ? 'CONFLICT'
       : 'RULE_VIOLATION',
     code,
@@ -91,6 +100,8 @@ const MESSAGES: Record<string, string> = {
   PIN_INCORRECT: 'The code is not correct.',
   HANDOVER_ALREADY_CONFIRMED: 'The handover is already confirmed.',
   PIN_NOT_AVAILABLE: 'There is no delivery code for this order now.',
+  PIN_ISSUE_LIMIT:
+    'You have asked for the most codes allowed. Contact support to confirm the handover.',
 };
 const refuse = (code: string, left?: number) => pinError(code, MESSAGES[code] ?? code, left);
 
@@ -117,24 +128,43 @@ export class DeliveryPinService {
     @Inject(APP_ENV) private readonly env: AppEnv,
   ) {}
 
-  /** At delivery creation (DC-004): online orders always; cash at or above the market threshold. */
+  /**
+   * At delivery creation (DC-004), once: online orders always; cash orders when a risk rule of
+   * the market applies (threshold, every cash order, new customer, prior customer-caused
+   * failures). The customer's history is read only when a rule needs it.
+   */
   async requiredFor(
     db: TransactionClient,
-    input: { marketId: string; paymentMethod: 'CASH' | 'ONLINE'; cashToCollectMinor: bigint },
+    input: {
+      orderId: string;
+      marketId: string;
+      paymentMethod: 'CASH' | 'ONLINE';
+      cashToCollectMinor: bigint;
+    },
   ): Promise<boolean> {
-    let threshold: bigint | null = null;
-    if (input.paymentMethod === 'CASH') {
-      const policy = await this.policies.get(
-        'delivery.pin_cash_threshold',
-        { marketId: input.marketId },
-        db,
-      );
-      threshold = policy ? BigInt(policy.atOrAbove.amountMinor) : null;
-    }
+    if (input.paymentMethod === 'ONLINE') return true;
+    const scope = { marketId: input.marketId };
+    const [threshold, risk] = await Promise.all([
+      this.policies.get('delivery.pin_cash_threshold', scope, db),
+      this.policies.require('delivery.pin_risk', scope, db),
+    ]);
+    const rules = {
+      allCashOrders: risk.allCashOrders,
+      newCustomers: risk.newCustomers,
+      failedDeliveriesAtLeast: risk.failedDeliveriesAtLeast,
+    };
+    const customer = needsCustomerHistory(rules)
+      ? await this.fulfilment.get().customerRisk(db, input.orderId, {
+          causes: CUSTOMER_CAUSED_FAILURES,
+          lookbackDays: risk.failedDeliveriesLookbackDays,
+        })
+      : null;
     return pinRequiredFor({
       paymentMethod: input.paymentMethod,
       cashToCollectMinor: input.cashToCollectMinor,
-      cashThresholdMinor: threshold,
+      cashThresholdMinor: threshold ? BigInt(threshold.atOrAbove.amountMinor) : null,
+      rules,
+      customer,
     });
   }
 
@@ -160,6 +190,7 @@ export class DeliveryPinService {
         customerId: await this.fulfilment.get().customerOf(tx, d.orderId),
         maxAttempts: rule.maxAttempts,
         validityMinutes: rule.validityMinutes,
+        maxIssues: rule.maxIssues,
       },
     });
   }
@@ -197,6 +228,7 @@ export class DeliveryPinService {
       state: handoverState(c, new Date()),
       expiresAt: c.status === 'ACTIVE' ? c.expiresAt : null,
       attemptsLeft: attemptsLeft(c),
+      issuesLeft: Math.max(0, c.maxIssues - c.issueCount),
     };
   }
 
@@ -213,11 +245,11 @@ export class DeliveryPinService {
       if (!d || !d.pinRequired) throw refuse('PIN_NOT_AVAILABLE');
       const c = await this.currentOf(tx, d, true);
       if (!c || c.customerId !== customerId) throw refuse('PIN_NOT_AVAILABLE');
-      const refusal = issueRefusal(c.status);
+      const refusal = issueRefusal(c);
       if (refusal) throw refuse(refusal);
 
       const pin = generateNumericCode(PIN_DIGITS);
-      const rows = await tx.$queryRaw<{ expiresAt: Date; attempts: number }[]>`
+      const rows = await tx.$queryRaw<{ expiresAt: Date; attempts: number; issueCount: number }[]>`
         UPDATE delivery_confirmations
            SET status = 'ACTIVE',
                pin_hash = ${hmacCode(this.env.OTP_HMAC_SECRET, pinHashContext(c.id), pin)},
@@ -226,7 +258,8 @@ export class DeliveryPinService {
                issue_count = issue_count + 1,
                updated_at = now()
          WHERE id = ${c.id}::uuid AND status IN ('PENDING', 'ACTIVE')
-        RETURNING expires_at AS "expiresAt", attempts`;
+           AND issue_count < max_issues
+        RETURNING expires_at AS "expiresAt", attempts, issue_count AS "issueCount"`;
       const row = rows[0];
       if (!row) throw refuse('PIN_NOT_AVAILABLE');
       return {
@@ -235,6 +268,7 @@ export class DeliveryPinService {
         state: 'ACTIVE',
         expiresAt: row.expiresAt,
         attemptsLeft: Math.max(0, c.maxAttempts - row.attempts),
+        issuesLeft: Math.max(0, c.maxIssues - row.issueCount),
         pin,
       };
     });
@@ -465,12 +499,20 @@ export class DeliveryPinService {
       SELECT id, delivery_id AS "deliveryId", assignment_id AS "assignmentId",
              customer_id AS "customerId", status, pin_hash AS "pinHash",
              expires_at AS "expiresAt", attempts, max_attempts AS "maxAttempts",
-             validity_minutes AS "validityMinutes"
+             validity_minutes AS "validityMinutes", issue_count AS "issueCount",
+             max_issues AS "maxIssues"
         FROM delivery_confirmations WHERE assignment_id = ${assignmentId}::uuid FOR UPDATE`;
     return rows[0] ?? null;
   }
 }
 
 function none(pinRequired: boolean): CustomerPinView {
-  return { pinRequired, confirmationId: null, state: null, expiresAt: null, attemptsLeft: null };
+  return {
+    pinRequired,
+    confirmationId: null,
+    state: null,
+    expiresAt: null,
+    attemptsLeft: null,
+    issuesLeft: null,
+  };
 }

@@ -44,14 +44,21 @@ describe('Delivery confirmation PIN (real API + PostgreSQL)', () => {
     res.status,
     res.body.error?.code,
   ];
-  const wrongPin = (pin: string) => String((Number(pin) + 1) % 10_000).padStart(4, '0');
+  const wrongPin = (pin: string) => String((Number(pin) + 1) % 1_000_000).padStart(6, '0');
 
   /**
    * Own market (so policies set here touch no other test), one order accepted and a courier who
    * accepted the offer. `threshold` is the market's PIN threshold for cash (null = rule off).
    */
   async function assigned(
-    opts: { threshold?: string | null; maxAttempts?: number; secondCourier?: boolean } = {},
+    opts: {
+      threshold?: string | null;
+      maxAttempts?: number;
+      maxIssues?: number;
+      risk?: Record<string, unknown>;
+      customer?: Awaited<ReturnType<typeof world.customer>>;
+      secondCourier?: boolean;
+    } = {},
   ) {
     const priced = await orders.pricedShop(ops);
     const { geo } = priced;
@@ -60,14 +67,26 @@ describe('Delivery confirmation PIN (real API + PostgreSQL)', () => {
         atOrAbove: { amountMinor: opts.threshold ?? '100000', currency: 'YER' },
       });
     }
-    if (opts.maxAttempts) {
+    if (opts.maxAttempts || opts.maxIssues) {
       await orders.setPolicy(ops, 'delivery.pin', 'MARKET', geo.marketId, {
-        maxAttempts: opts.maxAttempts,
+        maxAttempts: opts.maxAttempts ?? 5,
         validityMinutes: 60,
+        maxIssues: opts.maxIssues ?? 3,
+      });
+    }
+    if (opts.risk) {
+      await orders.setPolicy(ops, 'delivery.pin_risk', 'MARKET', geo.marketId, {
+        allCashOrders: false,
+        newCustomers: false,
+        failedDeliveriesAtLeast: 0,
+        failedDeliveriesLookbackDays: 90,
+        ...opts.risk,
       });
     }
     const courier = await world.courier(ops, geo.cityId, { online: true, location: near });
-    const placed = await orders.placeOrder(priced.shop, priced.productId);
+    const placed = await orders.placeOrder(priced.shop, priced.productId, {
+      ...(opts.customer ? { customer: opts.customer } : {}),
+    });
     await orders.merchant(priced.shop.owner, placed.orderId, 'accept').expect(200);
     const delivery = await prisma.delivery.findFirstOrThrow({ where: { orderId: placed.orderId } });
     await dispatch.startDue(delivery.id);
@@ -146,7 +165,7 @@ describe('Delivery confirmation PIN (real API + PostgreSQL)', () => {
     // Before the customer opened the code: nothing can match, nothing is counted.
     const early = await act(t.courier.auth, t.deliveryId, 'delivered', {
       collectedMinor: CASH,
-      pin: '1234',
+      pin: '123456',
     });
     expect(errorOf(early)).toEqual([422, 'PIN_NOT_ISSUED']);
     expect((await confirmation(t.deliveryId)).attempts).toBe(0);
@@ -156,7 +175,7 @@ describe('Delivery confirmation PIN (real API + PostgreSQL)', () => {
 
     const issued = await issue(t.customer.auth, t.orderId).expect(200);
     const pin = issued.body.data.pin as string;
-    expect(pin).toMatch(/^[0-9]{4}$/);
+    expect(pin).toMatch(/^[0-9]{6}$/);
     expect(issued.body.data).toMatchObject({ pinRequired: true, state: 'ACTIVE', attemptsLeft: 5 });
 
     // Stored only as a keyed hash.
@@ -517,5 +536,79 @@ describe('Delivery confirmation PIN (real API + PostgreSQL)', () => {
       prisma.$executeRaw`UPDATE delivery_confirmations SET status = 'ACTIVE', method = NULL,
                           confirmed_at = NULL, confirmed_by = NULL WHERE id = ${row.id}::uuid`,
     ).rejects.toThrow(check);
+  });
+
+  it('the default validity is 30 minutes and the customer may get at most the configured codes', async () => {
+    const t = await enRoute({ maxIssues: 2 });
+    await issue(t.customer.auth, t.orderId).expect(200);
+    const row = await confirmation(t.deliveryId);
+    expect(row.validityMinutes).toBe(60); // the market override in this test
+    expect(row.maxIssues).toBe(2);
+    const second = await issue(t.customer.auth, t.orderId).expect(200);
+    expect(second.body.data.issuesLeft).toBe(0);
+    expect(errorOf(await issue(t.customer.auth, t.orderId))).toEqual([409, 'PIN_ISSUE_LIMIT']);
+    // The last code still works.
+    await act(t.courier.auth, t.deliveryId, 'delivered', {
+      collectedMinor: CASH,
+      pin: second.body.data.pin as string,
+    }).expect(200);
+    // The database refuses going past the snapshot, whatever the code does.
+    await expect(
+      prisma.$executeRaw`UPDATE delivery_confirmations SET max_issues = 5 WHERE id = ${row.id}::uuid`,
+    ).rejects.toThrow();
+  });
+
+  it('platform default: 6 digits, 5 wrong codes, 30 minutes, 3 codes', async () => {
+    const t = await assigned();
+    const row = await confirmation(t.deliveryId);
+    expect(row).toMatchObject({ maxAttempts: 5, validityMinutes: 30, maxIssues: 3 });
+  });
+
+  it('risk rule "every cash order": no threshold needed', async () => {
+    const t = await assigned({ threshold: null, risk: { allCashOrders: true } });
+    expect(
+      (await prisma.delivery.findUniqueOrThrow({ where: { id: t.deliveryId } })).pinRequired,
+    ).toBe(true);
+  });
+
+  it('risk rule "new customers": a first-time customer needs the PIN', async () => {
+    const t = await assigned({ threshold: null, risk: { newCustomers: true } });
+    expect(
+      (await prisma.delivery.findUniqueOrThrow({ where: { id: t.deliveryId } })).pinRequired,
+    ).toBe(true);
+  });
+
+  it('risk rule "prior failed deliveries": only failures the customer caused, only recent ones', async () => {
+    const customer = await world.customer();
+    // Two earlier orders of this customer failed: one because they were unreachable (counts),
+    // one because of the courier (does not count). Recorded as the history row delivery writes.
+    const earlier = await assigned({ threshold: null, customer });
+    await prisma.$executeRaw`
+      INSERT INTO order_status_history (id, order_id, from_status, to_status, actor_type, reason_code, created_at)
+      VALUES (gen_random_uuid(), ${earlier.orderId}::uuid, 'READY', 'FULFILLMENT_FAILED', 'SUPPORT', 'CUSTOMER_UNREACHABLE', now()),
+             (gen_random_uuid(), ${earlier.orderId}::uuid, 'READY', 'FULFILLMENT_FAILED', 'SUPPORT', 'COURIER_PROBLEM', now()),
+             (gen_random_uuid(), ${earlier.orderId}::uuid, 'READY', 'FULFILLMENT_FAILED', 'SUPPORT', 'CUSTOMER_REFUSED', now() - interval '200 days')`;
+    // The customer may have one active cash order (D-021): end each order before the next.
+    const cancel = (orderId: string) =>
+      http()
+        .post(`/api/v1/admin/orders/${orderId}/cancel`)
+        .set(ops)
+        .set('Idempotency-Key', key())
+        .send({ reasonCode: 'DUPLICATE_ORDER', note: 'test setup', inventory: 'RELEASE' })
+        .expect(200);
+    await cancel(earlier.orderId);
+    const needs = async (atLeast: number) => {
+      const t = await assigned({
+        threshold: null,
+        customer,
+        risk: { failedDeliveriesAtLeast: atLeast, failedDeliveriesLookbackDays: 90 },
+      });
+      const required = (await prisma.delivery.findUniqueOrThrow({ where: { id: t.deliveryId } }))
+        .pinRequired;
+      await cancel(t.orderId);
+      return required;
+    };
+    expect(await needs(1)).toBe(true); // one recent customer-caused failure
+    expect(await needs(2)).toBe(false); // the courier's and the old one do not count
   });
 });

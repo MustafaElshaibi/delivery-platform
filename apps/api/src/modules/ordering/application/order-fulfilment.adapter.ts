@@ -6,7 +6,10 @@ import {
   type HandoverDetails,
   type OrderFulfilmentPort,
 } from '../../delivery/delivery.public.js';
+import { PolicyResolver } from '../../configuration/configuration.public.js';
+import { AccountQueries } from '../../identity/identity.public.js';
 import { CashPostingsService } from '../../payments/payments.public.js';
+import { isEstablishedCustomer } from '../domain/customer-standing.js';
 import { OrderLifecycle } from './order-lifecycle.js';
 
 /**
@@ -19,10 +22,47 @@ export class OrderFulfilmentAdapter implements OrderFulfilmentPort, OnModuleInit
     private readonly registry: FulfilmentRegistry,
     private readonly lifecycle: OrderLifecycle,
     private readonly postings: CashPostingsService,
+    private readonly policies: PolicyResolver,
+    private readonly accounts: AccountQueries,
   ) {}
 
   onModuleInit(): void {
     this.registry.register(this);
+  }
+
+  async customerRisk(
+    db: TransactionClient,
+    orderId: string,
+    input: { causes: readonly string[]; lookbackDays: number },
+  ): Promise<{ established: boolean; customerCausedFailures: number }> {
+    const order = await db.order.findUniqueOrThrow({
+      where: { id: orderId },
+      select: { customerId: true, marketId: true },
+    });
+    const [policy, account, completed, failures, clock] = await Promise.all([
+      this.policies.require('customer.cash_orders', { marketId: order.marketId }, db),
+      this.accounts.contact(order.customerId, db),
+      db.order.count({ where: { customerId: order.customerId, status: 'COMPLETED' } }),
+      // A failed delivery is the order's FULFILLMENT_FAILED step; its reason is the D-009 cause.
+      db.$queryRaw<{ n: bigint }[]>`
+        SELECT count(*) AS n
+          FROM order_status_history h
+          JOIN orders o ON o.id = h.order_id
+         WHERE o.customer_id = ${order.customerId}::uuid
+           AND h.to_status = 'FULFILLMENT_FAILED'
+           AND h.reason_code = ANY(${[...input.causes]}::text[])
+           AND h.created_at >= now() - make_interval(days => ${input.lookbackDays})`,
+      db.$queryRaw<{ now: Date }[]>`SELECT now() AS now`,
+    ]);
+    if (!account) throw new Error(`customer ${order.customerId} has no account`);
+    return {
+      established: isEstablishedCustomer(policy, {
+        completedOrders: completed,
+        accountCreatedAt: account.createdAt,
+        now: clock[0]!.now,
+      }),
+      customerCausedFailures: Number(failures[0]!.n),
+    };
   }
 
   async lockOrder(tx: TransactionClient, orderId: string): Promise<string> {

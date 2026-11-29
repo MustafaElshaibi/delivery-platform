@@ -15,6 +15,7 @@ import { DeliveryService } from '../../delivery/delivery.public.js';
 import { MerchantQueries } from '../../merchants/merchants.public.js';
 import { PaymentsService } from '../../payments/payments.public.js';
 import { type PaymentMethodValue, QuoteService } from '../../pricing/pricing.public.js';
+import { isEstablishedCustomer } from '../domain/customer-standing.js';
 import { customerStatusOf, type OrderStatus } from '../domain/order-state.js';
 import { CartService } from './cart.service.js';
 import { addressNotFound, CheckoutService } from './checkout.service.js';
@@ -138,9 +139,11 @@ export class OrderService {
       tx.order.count({ where: { customerId, status: 'COMPLETED' } }),
       tx.$queryRaw<{ now: Date }[]>`SELECT now() AS now`,
     ]);
-    const ageDays = (clock[0]!.now.getTime() - accountCreatedAt.getTime()) / 86_400_000;
-    const established =
-      completed >= policy.establishedAfterCompletedOrders && ageDays >= policy.minAccountAgeDays;
+    const established = isEstablishedCustomer(policy, {
+      completedOrders: completed,
+      accountCreatedAt,
+      now: clock[0]!.now,
+    });
     const limit = established ? policy.establishedActiveOrders : policy.newActiveOrders;
     if (active >= limit) {
       throw new DomainError(

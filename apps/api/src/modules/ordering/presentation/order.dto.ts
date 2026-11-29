@@ -155,8 +155,14 @@ export class DeliveryPinDto {
     description: 'Wrong codes the courier may still enter',
   })
   attemptsLeft!: number | null;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'New codes the customer may still ask for (409 PIN_ISSUE_LIMIT after that)',
+  })
+  issuesLeft!: number | null;
   @ApiPropertyOptional({
-    example: '0427',
+    example: '042715',
     description: 'Read it out to the courier at the door. Never share it before.',
   })
   pin?: string;

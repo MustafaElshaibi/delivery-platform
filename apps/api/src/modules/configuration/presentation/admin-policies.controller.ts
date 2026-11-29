@@ -27,9 +27,11 @@ const FREE_OBJECT = { type: 'object', additionalProperties: true } as const;
 class FieldSpecDto {
   @ApiProperty() name!: string;
   @ApiProperty() label!: string;
-  @ApiProperty({ enum: ['meters', 'seconds', 'minutes', 'hours', 'days', 'count', 'minor_units'] })
+  @ApiProperty({
+    enum: ['meters', 'seconds', 'minutes', 'hours', 'days', 'count', 'minor_units', 'flag'],
+  })
   unit!: string;
-  @ApiProperty({ enum: ['int', 'int_list', 'money'] }) kind!: string;
+  @ApiProperty({ enum: ['int', 'int_list', 'money', 'bool'] }) kind!: string;
   @ApiProperty({ required: false }) min?: number;
   @ApiProperty({ required: false }) max?: number;
   @ApiProperty({ required: false }) minItems?: number;

@@ -1610,6 +1610,8 @@ model DeliveryConfirmation {
   /// Read from the delivery.pin policy when the row was created (DC-004).
   maxAttempts     Int                         @map("max_attempts")
   validityMinutes Int                         @map("validity_minutes")
+  /// Codes the customer may get for this assignment (snapshot of `delivery.pin`, D-025).
+  maxIssues       Int                         @map("max_issues")
   method          HandoverConfirmationMethod?
   confirmedAt     DateTime?                   @map("confirmed_at") @db.Timestamptz(3)
   confirmedBy     String?                     @map("confirmed_by") @db.Uuid

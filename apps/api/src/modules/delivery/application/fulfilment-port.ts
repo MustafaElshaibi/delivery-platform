@@ -25,6 +25,16 @@ export interface OrderFulfilmentPort {
   handover(db: TransactionClient, orderId: string): Promise<HandoverDetails>;
   /** The order's customer (the only account that may see the delivery PIN, D-025). */
   customerOf(db: TransactionClient, orderId: string): Promise<string>;
+  /**
+   * The order's customer history for the PIN risk rules (D-025): whether they are established
+   * (D-021, the order's market) and how many of their orders failed with one of `causes` in the
+   * last `lookbackDays`.
+   */
+  customerRisk(
+    db: TransactionClient,
+    orderId: string,
+    input: { causes: readonly string[]; lookbackDays: number },
+  ): Promise<{ established: boolean; customerCausedFailures: number }>;
   /** Delivered and the payment recorded: the order becomes COMPLETED (same tx). */
   complete(tx: TransactionClient, orderId: string, actorId: string | null): Promise<void>;
   /** A delivery incident was resolved as failed: FULFILLMENT_FAILED (same tx, D-009). */

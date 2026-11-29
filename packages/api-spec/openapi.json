@@ -21229,9 +21229,14 @@
             "nullable": true,
             "description": "Wrong codes the courier may still enter"
           },
+          "issuesLeft": {
+            "type": "number",
+            "nullable": true,
+            "description": "New codes the customer may still ask for (409 PIN_ISSUE_LIMIT after that)"
+          },
           "pin": {
             "type": "string",
-            "example": "0427",
+            "example": "042715",
             "description": "Read it out to the courier at the door. Never share it before."
           }
         },
@@ -21240,7 +21245,8 @@
           "confirmationId",
           "state",
           "expiresAt",
-          "attemptsLeft"
+          "attemptsLeft",
+          "issuesLeft"
         ]
       },
       "OrderItemOptionDto": {
@@ -23296,7 +23302,7 @@
           },
           "pinRequired": {
             "type": "boolean",
-            "description": "The handover needs the customer's 4-digit code (D-025)"
+            "description": "The handover needs the customer's 6-digit code (D-025)"
           },
           "handover": {
             "nullable": true,
@@ -23441,7 +23447,7 @@
           "pin": {
             "type": "string",
             "example": "0427",
-            "description": "The customer's 4-digit delivery code, when `pinRequired` (D-025). Wrong codes count toward a limit."
+            "description": "The customer's 6-digit delivery code, when `pinRequired` (D-025). Wrong codes count toward a limit."
           }
         },
         "required": [
@@ -24581,7 +24587,8 @@
               "hours",
               "days",
               "count",
-              "minor_units"
+              "minor_units",
+              "flag"
             ]
           },
           "kind": {
@@ -24589,7 +24596,8 @@
             "enum": [
               "int",
               "int_list",
-              "money"
+              "money",
+              "bool"
             ]
           },
           "min": {

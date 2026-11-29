@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { WorkerMessagingModule } from '../../platform/messaging/worker-messaging.module.js';
+import { ConfigurationCoreModule } from '../configuration/configuration-core.module.js';
 import { DeliveryCoreModule } from '../delivery/delivery.public.js';
+import { IdentityQueriesModule } from '../identity/identity-queries.module.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
 import { MerchantsModule } from '../merchants/merchants.module.js';
 import { PaymentsModule } from '../payments/payments.module.js';
@@ -20,6 +22,9 @@ import {
     PaymentsModule,
     DeliveryCoreModule,
     MerchantsModule,
+    // OrderFulfilmentAdapter.customerRisk (delivery PIN risk rules, D-025).
+    ConfigurationCoreModule,
+    IdentityQueriesModule,
   ],
   providers: [
     OrderLifecycle,

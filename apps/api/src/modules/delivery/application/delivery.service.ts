@@ -88,6 +88,7 @@ export class DeliveryService {
     );
     const at = dispatchAt(input.acceptedAt, input.prepTimeMinutes, timing.leadTimeMinutes);
     const pinRequired = await this.pins.requiredFor(tx, {
+      orderId: input.orderId,
       marketId: input.marketId,
       paymentMethod: input.paymentMethod,
       cashToCollectMinor: input.expectedCashMinor,
