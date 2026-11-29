@@ -27,6 +27,7 @@ import { RateLimitGuard, RateLimitModule } from './platform/rate-limit/rate-limi
  * Root module of the HTTP API process (composition root).
  * Global guards run in this order: rate limit → authentication → permissions.
  */
+import { FilesModule } from './modules/files/files.module.js';
 @Module({
   imports: [
     ConfigModule,
@@ -47,6 +48,7 @@ import { RateLimitGuard, RateLimitModule } from './platform/rate-limit/rate-limi
     ConfigurationModule,
     RealtimeModule,
     NotificationsModule,
+    FilesModule,
   ],
   controllers: [HealthController],
   providers: [

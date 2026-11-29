@@ -1,0 +1,315 @@
+import { createHash } from 'node:crypto';
+import { Inject, Injectable } from '@nestjs/common';
+import { DomainError } from '../../../common/errors/domain-error.js';
+import { AuditLogService } from '../../../platform/audit/audit-log.service.js';
+import { PrismaService } from '../../../platform/database/prisma.service.js';
+import { OBJECT_STORAGE, type ObjectStorage } from '../../../platform/storage/object-storage.js';
+import { Permission, type Principal, type RequestContext } from '../../identity/identity.public.js';
+import {
+  type AllowedType,
+  cleanFileName,
+  DOWNLOAD_URL_SECONDS,
+  type FilePurposeValue,
+  type FileStatusValue,
+  objectKeyFor,
+  pendingKeyFor,
+  PURPOSES,
+  sniffType,
+  UPLOAD_WINDOW_MINUTES,
+} from '../domain/file-rules.js';
+
+export interface UploadTicket {
+  fileId: string;
+  /** PUT the bytes here, with exactly this Content-Type and size, before `expiresAt`. */
+  uploadUrl: string;
+  method: 'PUT';
+  headers: { 'Content-Type': string };
+  expiresAt: Date;
+}
+
+export interface FileView {
+  id: string;
+  purpose: FilePurposeValue;
+  isPublic: boolean;
+  status: FileStatusValue;
+  contentType: string;
+  sizeBytes: number;
+  sha256: string | null;
+  originalName: string | null;
+  ownerId: string;
+  createdAt: Date;
+  completedAt: Date | null;
+  /** Public: the permanent URL. Private: a short-lived URL (5 min). Null unless READY. */
+  url: string | null;
+  urlExpiresAt: Date | null;
+}
+
+type Row = {
+  id: string;
+  purpose: FilePurposeValue;
+  isPublic: boolean;
+  status: FileStatusValue;
+  objectKey: string;
+  contentType: string;
+  sizeBytes: number;
+  sha256: string | null;
+  originalName: string | null;
+  ownerId: string;
+  createdById: string;
+  uploadExpiresAt: Date;
+  createdAt: Date;
+  completedAt: Date | null;
+};
+
+const notFound = () => new DomainError('NOT_FOUND', 'FILE_NOT_FOUND', 'File not found.');
+const forbidden = () =>
+  new DomainError('FORBIDDEN', 'FORBIDDEN', 'You do not have permission to do this.');
+
+/**
+ * Files (T-STORAGE-001, ADR-0022). Upload in three steps, so the bytes never pass through the API
+ * on the way in and are always checked before anyone can use them:
+ *  1. `start`: the client says what it uploads; the API records a PENDING file and returns a
+ *     presigned PUT for `pending/<id>` in the private bucket, signed for that exact size;
+ *  2. the client PUTs the bytes to the store;
+ *  3. `complete`: the API reads the object back, checks size and real type (file signature),
+ *     stores it under its final key (public or private bucket) and marks it READY. A refused
+ *     file is REJECTED and its bytes removed.
+ * Who may use a purpose: BRANDING_ASSET needs `branding.manage`; COURIER_DOCUMENT belongs to the
+ * courier who uploads it, and Operations (`couriers.manage`) may read it (audited, D-023).
+ */
+@Injectable()
+export class FileService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditLogService,
+    @Inject(OBJECT_STORAGE) private readonly storage: ObjectStorage,
+  ) {}
+
+  private requireStorage(): void {
+    if (!this.storage.configured) {
+      throw new DomainError(
+        'UNAVAILABLE',
+        'STORAGE_NOT_CONFIGURED',
+        'File storage is not configured on this server.',
+      );
+    }
+  }
+
+  private mayUpload(principal: Principal, purpose: FilePurposeValue): boolean {
+    switch (purpose) {
+      case 'BRANDING_ASSET':
+        return principal.permissions.has(Permission.BRANDING_MANAGE);
+      case 'COURIER_DOCUMENT':
+        return principal.permissions.has(Permission.COURIER_WORK);
+    }
+  }
+
+  /** Reading needs ownership or the purpose's staff permission; `exceptional` = staff access. */
+  private readAccess(principal: Principal, f: Row): 'own' | 'staff' | null {
+    switch (f.purpose) {
+      case 'BRANDING_ASSET':
+        return principal.permissions.has(Permission.BRANDING_MANAGE) ? 'staff' : null;
+      case 'COURIER_DOCUMENT':
+        if (f.ownerId === principal.userId) return 'own';
+        return principal.permissions.has(Permission.COURIERS_MANAGE) ? 'staff' : null;
+    }
+  }
+
+  async start(
+    principal: Principal,
+    input: { purpose: FilePurposeValue; contentType: string; sizeBytes: number; fileName?: string },
+  ): Promise<UploadTicket> {
+    this.requireStorage();
+    if (!this.mayUpload(principal, input.purpose)) throw forbidden();
+    const rules = PURPOSES[input.purpose];
+    if (!(rules.contentTypes as readonly string[]).includes(input.contentType)) {
+      throw new DomainError(
+        'INVALID_INPUT',
+        'FILE_TYPE_NOT_ALLOWED',
+        'This file type is not allowed.',
+        [{ field: 'contentType', issue: `one of ${rules.contentTypes.join(', ')}` }],
+      );
+    }
+    if (
+      !Number.isInteger(input.sizeBytes) ||
+      input.sizeBytes < 1 ||
+      input.sizeBytes > rules.maxBytes
+    ) {
+      throw new DomainError('INVALID_INPUT', 'FILE_TOO_LARGE', 'This file is too large.', [
+        { field: 'sizeBytes', issue: `1 to ${rules.maxBytes} bytes` },
+      ]);
+    }
+    const contentType = input.contentType as AllowedType;
+    const expiresAt = new Date(Date.now() + UPLOAD_WINDOW_MINUTES * 60_000);
+    const row = await this.prisma.$transaction(async (tx) => {
+      const id = (await tx.$queryRaw<{ id: string }[]>`SELECT uuidv7()::text AS id`)[0]!.id;
+      return tx.storedFile.create({
+        data: {
+          id,
+          purpose: input.purpose,
+          isPublic: rules.isPublic,
+          objectKey: objectKeyFor(input.purpose, id, contentType),
+          contentType,
+          sizeBytes: input.sizeBytes,
+          originalName: cleanFileName(input.fileName),
+          ownerId: principal.userId,
+          createdById: principal.userId,
+          uploadExpiresAt: expiresAt,
+        },
+      });
+    });
+    const uploadUrl = await this.storage.presignPut('private', pendingKeyFor(row.id), {
+      contentType,
+      sizeBytes: input.sizeBytes,
+      expiresInSeconds: UPLOAD_WINDOW_MINUTES * 60,
+    });
+    return {
+      fileId: row.id,
+      uploadUrl,
+      method: 'PUT',
+      headers: { 'Content-Type': contentType },
+      expiresAt,
+    };
+  }
+
+  async complete(principal: Principal, fileId: string, ctx: RequestContext): Promise<FileView> {
+    this.requireStorage();
+    const f = (await this.prisma.storedFile.findUnique({ where: { id: fileId } })) as Row | null;
+    if (!f || f.createdById !== principal.userId) throw notFound();
+    if (f.status === 'READY') return this.view(principal, fileId, ctx);
+    if (f.status !== 'PENDING') {
+      throw new DomainError(
+        'CONFLICT',
+        'UPLOAD_NOT_PENDING',
+        'This upload can no longer be completed.',
+      );
+    }
+    if (f.uploadExpiresAt.getTime() <= Date.now()) {
+      throw new DomainError(
+        'CONFLICT',
+        'UPLOAD_EXPIRED',
+        'The upload window has passed. Start again.',
+      );
+    }
+    const rules = PURPOSES[f.purpose];
+    const pending = pendingKeyFor(f.id);
+    const bytes = await this.storage.getBytes('private', pending, rules.maxBytes);
+    if (!bytes) {
+      throw new DomainError('CONFLICT', 'UPLOAD_MISSING', 'The file has not been uploaded yet.');
+    }
+    const reason =
+      bytes.byteLength !== f.sizeBytes
+        ? 'size differs from the declared size'
+        : sniffType(bytes) !== f.contentType
+          ? 'content is not the declared type'
+          : null;
+    if (reason) {
+      await this.storage.delete('private', pending);
+      await this.prisma.storedFile.updateMany({
+        where: { id: f.id, status: 'PENDING' },
+        data: { status: 'REJECTED', rejectedReason: reason },
+      });
+      throw new DomainError('RULE_VIOLATION', 'FILE_CONTENT_REJECTED', 'The file was refused.', [
+        { field: 'file', issue: reason },
+      ]);
+    }
+    const sha256 = createHash('sha256').update(bytes).digest('hex');
+    // Written once from the checked bytes (re-encoding of images can slot in here later).
+    await this.storage.put(f.isPublic ? 'public' : 'private', f.objectKey, bytes, f.contentType);
+    const done = await this.prisma.storedFile.updateMany({
+      where: { id: f.id, status: 'PENDING' },
+      data: { status: 'READY', sha256, completedAt: new Date() },
+    });
+    await this.storage.delete('private', pending);
+    if (done.count !== 1) {
+      // A concurrent completion won; it wrote the same checked bytes to the same key.
+      return this.view(principal, fileId, ctx);
+    }
+    await this.audit.record({
+      actorType: 'USER',
+      actorId: principal.userId,
+      action: 'file.uploaded',
+      resourceType: 'stored_file',
+      resourceId: f.id,
+      requestId: ctx.requestId ?? null,
+      metadata: { purpose: f.purpose, sizeBytes: f.sizeBytes, contentType: f.contentType },
+    });
+    return this.view(principal, fileId, ctx);
+  }
+
+  async view(principal: Principal, fileId: string, ctx: RequestContext): Promise<FileView> {
+    this.requireStorage();
+    const f = (await this.prisma.storedFile.findUnique({ where: { id: fileId } })) as
+      (Row & { status: FileStatusValue }) | null;
+    if (!f || f.status === 'DELETED') throw notFound();
+    const access = f.createdById === principal.userId ? 'own' : this.readAccess(principal, f);
+    if (!access) throw notFound(); // no existence leak
+    let url: string | null = null;
+    let urlExpiresAt: Date | null = null;
+    if (f.status === 'READY') {
+      if (f.isPublic) {
+        url = this.storage.publicUrl(f.objectKey);
+      } else {
+        url = await this.storage.presignGet('private', f.objectKey, {
+          expiresInSeconds: DOWNLOAD_URL_SECONDS,
+          ...(f.originalName ? { downloadName: f.originalName } : {}),
+        });
+        urlExpiresAt = new Date(Date.now() + DOWNLOAD_URL_SECONDS * 1000);
+        if (access === 'staff') {
+          // D-023: staff reading someone's private document is exceptional access.
+          await this.audit.record({
+            actorType: 'USER',
+            actorId: principal.userId,
+            action: 'file.viewed',
+            resourceType: 'stored_file',
+            resourceId: f.id,
+            requestId: ctx.requestId ?? null,
+            metadata: { purpose: f.purpose, ownerId: f.ownerId },
+          });
+        }
+      }
+    }
+    return {
+      id: f.id,
+      purpose: f.purpose,
+      isPublic: f.isPublic,
+      status: f.status,
+      contentType: f.contentType,
+      sizeBytes: f.sizeBytes,
+      sha256: f.sha256,
+      originalName: f.originalName,
+      ownerId: f.ownerId,
+      createdAt: f.createdAt,
+      completedAt: f.completedAt,
+      url,
+      urlExpiresAt,
+    };
+  }
+
+  /** The owner (or, for branding, a holder of branding.manage) removes a READY file. */
+  async remove(principal: Principal, fileId: string, ctx: RequestContext): Promise<void> {
+    this.requireStorage();
+    const f = (await this.prisma.storedFile.findUnique({ where: { id: fileId } })) as Row | null;
+    if (!f || f.status !== 'READY') throw notFound();
+    const allowed =
+      f.purpose === 'BRANDING_ASSET'
+        ? principal.permissions.has(Permission.BRANDING_MANAGE)
+        : f.ownerId === principal.userId;
+    if (!allowed) throw notFound();
+    const done = await this.prisma.storedFile.updateMany({
+      where: { id: f.id, status: 'READY' },
+      data: { status: 'DELETED', deletedAt: new Date(), deletedById: principal.userId },
+    });
+    if (done.count !== 1) throw notFound();
+    await this.storage.delete(f.isPublic ? 'public' : 'private', f.objectKey);
+    await this.audit.record({
+      actorType: 'USER',
+      actorId: principal.userId,
+      action: 'file.deleted',
+      resourceType: 'stored_file',
+      resourceId: f.id,
+      requestId: ctx.requestId ?? null,
+      metadata: { purpose: f.purpose },
+    });
+  }
+}

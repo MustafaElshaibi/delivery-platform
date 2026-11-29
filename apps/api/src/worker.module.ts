@@ -13,6 +13,7 @@ import { RealtimeWorkerModule } from './modules/realtime/realtime-worker.module.
  * Root module of the background worker process: outbox relay, BullMQ consumers, scheduled jobs.
  * Exposes no public HTTP interface (plan §7 "API and Worker organisation").
  */
+import { FilesWorkerModule } from './modules/files/files-worker.module.js';
 @Module({
   imports: [
     ConfigModule,
@@ -24,6 +25,7 @@ import { RealtimeWorkerModule } from './modules/realtime/realtime-worker.module.
     DeliveryWorkerModule,
     RealtimeWorkerModule,
     NotificationsWorkerModule,
+    FilesWorkerModule,
   ],
 })
 export class WorkerModule {}

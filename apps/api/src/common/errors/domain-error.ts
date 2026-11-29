@@ -12,7 +12,9 @@ export type DomainErrorKind =
   | 'FORBIDDEN'
   | 'UNAUTHENTICATED'
   | 'INVALID_INPUT'
-  | 'RATE_LIMITED';
+  | 'RATE_LIMITED'
+  /** A required dependency is not configured or not reachable (503). */
+  | 'UNAVAILABLE';
 
 export interface ErrorDetail {
   field?: string;

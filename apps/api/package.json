@@ -24,10 +24,14 @@
     "test:integration": "pnpm prisma:generate && node -e \"require('fs').mkdirSync('test-results',{recursive:true})\" && node --experimental-vm-modules node_modules/jest/bin/jest.js -c jest.integration.config.js --runInBand --json --outputFile=test-results/integration.json",
     "admin:bootstrap": "node --enable-source-maps dist/cli/bootstrap-admin.js",
     "secrets:generate": "node dist/cli/generate-secrets.js",
+    "storage:setup": "node dist/cli/storage-setup.js",
+    "storage:setup:test": "ENV_FILE=.env.test node dist/cli/storage-setup.js",
     "demo:store": "node --enable-source-maps dist/cli/seed-demo-store.js",
     "demo:courier": "node --enable-source-maps dist/cli/seed-demo-courier.js"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.1178.0",
+    "@aws-sdk/s3-request-presigner": "3.1178.0",
     "@nestjs/common": "12.6.0",
     "@nestjs/core": "12.6.0",
     "@nestjs/platform-express": "12.6.0",

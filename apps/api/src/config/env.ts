@@ -146,6 +146,32 @@ export const envSchema = z
       .string()
       .regex(/^[A-Z]{2}$/)
       .default('YE'),
+    /**
+     * S3-compatible object storage (T-STORAGE-001; SeaweedFS by the owner's decision, any S3 store
+     * works). Unset endpoint = storage off: file endpoints answer 503 and nothing else changes.
+     * STORAGE_ENDPOINT is how the API reaches the store (e.g. http://storage:8333);
+     * STORAGE_PUBLIC_URL is how browsers and apps reach it (presigned URLs and public files are
+     * built on it; the reverse proxy must keep the Host header). Defaults to the endpoint.
+     */
+    STORAGE_ENDPOINT: z.preprocess(
+      (v) => (v === '' ? undefined : v),
+      z.url({ protocol: /^https?$/ }).optional(),
+    ),
+    STORAGE_PUBLIC_URL: z.preprocess(
+      (v) => (v === '' ? undefined : v),
+      z.url({ protocol: /^https?$/ }).optional(),
+    ),
+    STORAGE_REGION: z.string().min(1).default('us-east-1'),
+    STORAGE_ACCESS_KEY: optionalText(200),
+    STORAGE_SECRET_KEY: optionalText(200),
+    STORAGE_PUBLIC_BUCKET: z
+      .string()
+      .regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/)
+      .default('wassel-public'),
+    STORAGE_PRIVATE_BUCKET: z
+      .string()
+      .regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/)
+      .default('wassel-private'),
   })
   .superRefine((env, ctx) => {
     const deployed = env.NODE_ENV === 'production' || env.NODE_ENV === 'staging';
@@ -182,6 +208,31 @@ export const envSchema = z
         code: 'custom',
         path: ['OTP_HMAC_SECRET'],
         message: 'placeholder secrets must not be used outside local development',
+      });
+    }
+    if (env.STORAGE_ENDPOINT && (!env.STORAGE_ACCESS_KEY || !env.STORAGE_SECRET_KEY)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['STORAGE_ACCESS_KEY'],
+        message: 'STORAGE_ACCESS_KEY and STORAGE_SECRET_KEY are required with STORAGE_ENDPOINT',
+      });
+    }
+    if (env.STORAGE_PUBLIC_BUCKET === env.STORAGE_PRIVATE_BUCKET) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['STORAGE_PUBLIC_BUCKET'],
+        message: 'public and private files must live in different buckets',
+      });
+    }
+    if (
+      deployed &&
+      env.STORAGE_ENDPOINT &&
+      !(env.STORAGE_PUBLIC_URL ?? env.STORAGE_ENDPOINT).startsWith('https://')
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['STORAGE_PUBLIC_URL'],
+        message: 'browsers and apps must reach storage over HTTPS outside development/test',
       });
     }
     if (deployed && /change-me/i.test(env.DATABASE_URL + env.REDIS_URL)) {

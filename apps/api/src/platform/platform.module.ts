@@ -4,6 +4,8 @@ import { PrismaService } from './database/prisma.service.js';
 import { IdempotencyService } from './idempotency/idempotency.service.js';
 import { OutboxWriter } from './messaging/outbox.writer.js';
 import { RedisService } from './redis/redis.service.js';
+import { OBJECT_STORAGE } from './storage/object-storage.js';
+import { S3ObjectStorage } from './storage/s3-object-storage.js';
 
 /**
  * Cross-cutting infrastructure shared by every business module in both processes.
@@ -11,7 +13,22 @@ import { RedisService } from './redis/redis.service.js';
  */
 @Global()
 @Module({
-  providers: [PrismaService, RedisService, OutboxWriter, IdempotencyService, AuditLogService],
-  exports: [PrismaService, RedisService, OutboxWriter, IdempotencyService, AuditLogService],
+  providers: [
+    PrismaService,
+    RedisService,
+    OutboxWriter,
+    IdempotencyService,
+    AuditLogService,
+    // Object storage port (T-STORAGE-001); the worker gets it too (cleanup job).
+    { provide: OBJECT_STORAGE, useClass: S3ObjectStorage },
+  ],
+  exports: [
+    PrismaService,
+    RedisService,
+    OutboxWriter,
+    IdempotencyService,
+    AuditLogService,
+    OBJECT_STORAGE,
+  ],
 })
 export class PlatformModule {}

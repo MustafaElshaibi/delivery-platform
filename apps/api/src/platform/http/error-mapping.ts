@@ -24,6 +24,7 @@ const KIND_TO_STATUS: Record<DomainErrorKind, number> = {
   CONFLICT: 409,
   RULE_VIOLATION: 422,
   RATE_LIMITED: 429,
+  UNAVAILABLE: 503,
 };
 
 const STATUS_TO_CODE: Record<number, string> = {

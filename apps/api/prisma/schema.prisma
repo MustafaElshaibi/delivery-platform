@@ -1856,3 +1856,54 @@ model Notification {
   @@index([userId, app, createdAt(sort: Desc), id(sort: Desc)])
   @@map("notifications")
 }
+
+// ─── Files (module: files; T-STORAGE-001, ADR-0022) ─────────────────────────
+// Metadata of objects in S3-compatible storage. The bytes live in the store, never here.
+
+/// What a file is for: decides visibility, allowed types, size and who may use it.
+enum FilePurpose {
+  BRANDING_ASSET
+  COURIER_DOCUMENT
+}
+
+/// PENDING: upload URL issued · READY: checked and stored · REJECTED: content refused at
+/// completion · EXPIRED: never completed · DELETED: removed by its owner (row kept).
+enum FileStatus {
+  PENDING
+  READY
+  REJECTED
+  EXPIRED
+  DELETED
+}
+
+/// Owner: files. One row per uploaded object. Rows are never deleted (status DELETED instead).
+model StoredFile {
+  id            String      @id @default(uuid(7)) @db.Uuid
+  purpose       FilePurpose
+  /// Public files are readable by anyone at a fixed URL; private ones only through the API.
+  isPublic      Boolean     @map("is_public")
+  status        FileStatus  @default(PENDING)
+  /// Final key in the public or private bucket (the upload goes to `pending/<id>` first).
+  objectKey     String      @unique @map("object_key")
+  contentType   String      @map("content_type")
+  sizeBytes     Int         @map("size_bytes")
+  /// Hex SHA-256 of the stored bytes (set when READY).
+  sha256        String?
+  /// The uploader's file name, cleaned (shown and used for downloads only).
+  originalName  String?     @map("original_name")
+  /// The account the file belongs to (for most purposes, the uploader).
+  ownerId       String      @map("owner_id") @db.Uuid
+  createdById   String      @map("created_by_id") @db.Uuid
+  /// The upload must be completed before this.
+  uploadExpiresAt DateTime  @map("upload_expires_at") @db.Timestamptz(3)
+  completedAt   DateTime?   @map("completed_at") @db.Timestamptz(3)
+  rejectedReason String?    @map("rejected_reason")
+  deletedAt     DateTime?   @map("deleted_at") @db.Timestamptz(3)
+  deletedById   String?     @map("deleted_by_id") @db.Uuid
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([ownerId, purpose])
+  @@index([status, uploadExpiresAt])
+  @@map("stored_files")
+}
