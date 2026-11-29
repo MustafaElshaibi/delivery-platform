@@ -4,6 +4,13 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Changed (2026-11-29, session 28): market and country activation is SUPER_ADMIN only (T-GEO-011)
+
+- Only a super administrator can activate or deactivate a country or an operating market, and must give a reason, kept in the audit log. Operations still manage geography and the market's other settings.
+- Activation also needs a configured verification code provider, besides the country, cash limit, pricing and courier pay checks.
+- Deactivating a market stops new business there; orders already placed can still be completed.
+- Admin console: the activate and deactivate buttons appear only for super administrators, who are asked for the reason.
+
 ### Changed (2026-11-29, session 28): delivery PIN per the owner's updated D-025 (T-DELIVERY-013)
 
 - **Six-digit codes** (were four), valid **30 minutes** by default (were 120), at most **3 codes** per courier assignment by default (new; `409 PIN_ISSUE_LIMIT` after that, support then confirms). The courier app takes 6 digits; the customer app stops offering a new code at the limit.

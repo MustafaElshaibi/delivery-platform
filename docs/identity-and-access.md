@@ -91,6 +91,7 @@ Roles combined with ownership and context checks (plan §5.2):
 | Change roles | – | – | members only | – | – | – | – | – | ✅ |
 | View audit log | – | – | – | – | – | – | read | read | ✅ |
 | Manage cities and service areas (`geo.manage`) | – | – | – | – | – | – | ✅ | – | ✅ |
+| Activate or deactivate a country or market (`markets.activate`, with a reason; session 28) | – | – | – | – | – | – | – | – | ✅ |
 
 Every admin and support mutation, and every view of sensitive personal data by staff, writes `audit_logs` (plan §20.5).
 
