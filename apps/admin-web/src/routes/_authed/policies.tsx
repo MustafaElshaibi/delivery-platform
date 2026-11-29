@@ -74,7 +74,7 @@ function PoliciesPage() {
     queryFn: () => catalogueFn(),
   });
   const definitions = catalogue.data?.ok
-    ? catalogue.data.value.filter((d) => d.scopes.includes(scope))
+    ? catalogue.data.value.filter((d) => d.scopes.includes(scope) && !d.editor)
     : [];
   const families = [...new Set(definitions.map((d) => d.family))];
 

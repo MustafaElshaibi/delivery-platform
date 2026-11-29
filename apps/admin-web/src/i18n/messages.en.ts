@@ -87,6 +87,13 @@ export const en = {
     RETURN_NOT_CONFIRMED: 'The branch has not confirmed that the goods are back.',
     REASON_REQUIRED: 'Enter a reason (at least 3 characters).',
     MARKET_NOT_READY: 'The market is not ready to be activated:',
+    POLICY_FILE_INVALID: 'Upload the image first; this file cannot be used here.',
+    FILE_TYPE_NOT_ALLOWED: 'This file type is not allowed.',
+    FILE_TOO_LARGE: 'This file is too large.',
+    FILE_CONTENT_REJECTED: 'The file was refused: its content does not match its type.',
+    UPLOAD_EXPIRED: 'The upload took too long. Try again.',
+    UPLOAD_MISSING: 'The file did not reach storage. Try again.',
+    STORAGE_NOT_CONFIGURED: 'File storage is not available on this server.',
     ACTIVATION_NOT_PERMITTED:
       'Only a super administrator can activate or deactivate a country or market.',
     PARENT_INACTIVE: 'Activate the level above first (country, then region).',
@@ -209,6 +216,7 @@ export const en = {
     policies: 'Policies',
     geography: 'Geography',
     staff: 'Staff',
+    branding: 'Branding',
   },
 
   staff: {
@@ -722,6 +730,31 @@ export const en = {
       COURIER: 'Courier',
       PLATFORM: 'Platform',
     } as Record<string, string>,
+  },
+
+  branding: {
+    title: 'Branding',
+    intro:
+      'The one Wassel brand shown in the apps, portals, emails and receipts. Changes apply at once; apps keep the last branding they received until they refresh.',
+    names: 'Names and description',
+    look: 'Colours and theme',
+    logos: 'Logos',
+    logosHint: 'PNG, JPEG or WebP, up to 2 MB. The file is checked before it can be used.',
+    contact: 'Support, links and company',
+    nativeNote:
+      'App names on phones, app icons, launch screens and store listings are set when an app is built and published; changing them here does not change an installed app.',
+    saved: 'Branding saved.',
+    history: 'History',
+    noHistory: 'No changes yet: the built-in Wassel branding is in use.',
+    noLogo: 'No logo',
+    sampleButton: 'Order now',
+    upload: 'Upload',
+    uploading: 'Uploading and checking…',
+    removeLogo: 'Remove',
+    wrongType: 'Use a PNG, JPEG or WebP image.',
+    tooLarge: 'The image is larger than 2 MB.',
+    uploadFailed: 'The upload failed. Try again.',
+    themes: { light: 'Light', dark: 'Dark', system: 'Follow the device' } as Record<string, string>,
   },
 
   policies: {

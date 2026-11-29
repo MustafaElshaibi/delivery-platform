@@ -92,6 +92,13 @@ export const ar: Messages = {
     RETURN_NOT_CONFIRMED: 'لم يؤكد الفرع عودة البضاعة.',
     REASON_REQUIRED: 'أدخل سببًا (3 أحرف على الأقل).',
     MARKET_NOT_READY: 'السوق غير جاهز للتفعيل:',
+    POLICY_FILE_INVALID: 'ارفع الصورة أولًا؛ لا يمكن استخدام هذا الملف هنا.',
+    FILE_TYPE_NOT_ALLOWED: 'نوع الملف غير مسموح.',
+    FILE_TOO_LARGE: 'الملف كبير جدًا.',
+    FILE_CONTENT_REJECTED: 'رُفض الملف: محتواه لا يطابق نوعه.',
+    UPLOAD_EXPIRED: 'استغرق الرفع وقتًا طويلًا. حاول مرة أخرى.',
+    UPLOAD_MISSING: 'لم يصل الملف إلى التخزين. حاول مرة أخرى.',
+    STORAGE_NOT_CONFIGURED: 'تخزين الملفات غير متاح على هذا الخادم.',
     ACTIVATION_NOT_PERMITTED: 'تفعيل الدولة أو السوق أو إيقافه للمشرف العام فقط.',
     PARENT_INACTIVE: 'فعّل المستوى الأعلى أولًا (الدولة ثم المنطقة).',
     CHILDREN_ACTIVE: 'أوقف تفعيل ما تحته أولًا.',
@@ -205,6 +212,7 @@ export const ar: Messages = {
     policies: 'السياسات',
     geography: 'الجغرافيا',
     staff: 'الموظفون',
+    branding: 'الهوية',
   },
 
   staff: {
@@ -723,6 +731,31 @@ export const ar: Messages = {
       COURIER: 'المندوب',
       PLATFORM: 'المنصة',
     } as Record<string, string>,
+  },
+
+  branding: {
+    title: 'الهوية',
+    intro:
+      'هوية وصّل الواحدة التي تظهر في التطبيقات والبوابات والرسائل والإيصالات. تُطبَّق التغييرات فورًا، وتحتفظ التطبيقات بآخر هوية وصلتها حتى تُحدِّثها.',
+    names: 'الأسماء والوصف',
+    look: 'الألوان والمظهر',
+    logos: 'الشعارات',
+    logosHint: 'صورة PNG أو JPEG أو WebP، حتى 2 ميغابايت. يُفحص الملف قبل استخدامه.',
+    contact: 'الدعم والروابط والشركة',
+    nativeNote:
+      'أسماء التطبيقات على الهواتف وأيقوناتها وشاشات البدء وصفحات المتاجر تُحدَّد عند بناء التطبيق ونشره، وتغييرها هنا لا يغيّر تطبيقًا مثبتًا.',
+    saved: 'حُفظت الهوية.',
+    history: 'السجل',
+    noHistory: 'لا تغييرات بعد: تُستخدم هوية وصّل المضمَّنة.',
+    noLogo: 'لا شعار',
+    sampleButton: 'اطلب الآن',
+    upload: 'رفع',
+    uploading: 'جارٍ الرفع والفحص…',
+    removeLogo: 'إزالة',
+    wrongType: 'استخدم صورة PNG أو JPEG أو WebP.',
+    tooLarge: 'الصورة أكبر من 2 ميغابايت.',
+    uploadFailed: 'فشل الرفع. حاول مرة أخرى.',
+    themes: { light: 'فاتح', dark: 'داكن', system: 'حسب الجهاز' } as Record<string, string>,
   },
 
   policies: {

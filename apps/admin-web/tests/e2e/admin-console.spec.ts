@@ -176,6 +176,44 @@ test('super admin creates staff who sets a password and gets least privilege', a
     });
   });
 
+  await test.step('sets Wassel branding with a logo uploaded to storage (T-BRAND-001)', async () => {
+    await page.getByRole('link', { name: 'Branding' }).click();
+    await expect(page.getByRole('heading', { name: 'Branding', exact: true })).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(page.getByLabel('Platform name (English)')).toHaveValue(/Wassel/);
+    const logo = page.getByTestId('logo-logoLightFileId');
+    await logo.getByLabel(/Upload/).setInputFiles({
+      name: 'wassel.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+        'base64',
+      ),
+    });
+    await expect(logo.getByRole('img')).toBeVisible({ timeout: 15_000 });
+    await page.getByLabel('Platform name (English)').fill('Wassel E2E');
+    await page.getByLabel('Reason for the change').fill('E2E branding check');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByRole('status')).toHaveText('Branding saved.');
+    await expect(page.getByTestId('branding-preview')).toContainText('Wassel E2E');
+    await expect(page.getByTestId('branding-history')).toContainText('E2E branding check');
+    // The public branding follows at once, logo included, for anyone.
+    const api = await request.newContext();
+    const pub = (await (await api.get(`${API_URL}/api/v1/branding`)).json()) as {
+      data: { name: { en: string }; assets: { logoLight: string | null } };
+    };
+    expect(pub.data.name.en).toBe('Wassel E2E');
+    expect(pub.data.assets.logoLight).not.toBeNull();
+    expect((await api.get(pub.data.assets.logoLight!)).status()).toBe(200);
+    // Put the name back for later runs.
+    await page.getByLabel('Platform name (English)').fill('Wassel');
+    await page.getByLabel('Reason for the change').fill('E2E restore');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByRole('status')).toHaveText('Branding saved.');
+    await api.dispose();
+  });
+
   await test.step('creates an Operations staff account', async () => {
     await page.getByRole('link', { name: 'Staff' }).click();
     await expect(page.getByRole('button', { name: 'Create account' })).toBeEnabled();
