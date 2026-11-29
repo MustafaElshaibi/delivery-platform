@@ -4,6 +4,17 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Changed (2026-11-30, session 29): the consoles and apps show the Wassel branding (T-BRAND-002, T-BRAND-003)
+
+- The admin console and the merchant portal take their names, logo, favicon and colours from the platform branding. Arabic: "إدارة وصّل" and "وصّل للتجار"; English: "Wassel Admin" and "Wassel Merchant". A change made on the Branding page shows within about a minute.
+- When the API cannot be reached, a console keeps the last branding it saw, or the built-in Wassel identity, and its pages still open.
+- The customer and courier apps show the branded names and colours, keep the last branding on the device, and start offline with it (the Wassel identity on first launch).
+- The launcher names are now Wassel and Wassel Courier, in Arabic and English. Application IDs, icons and launch screens are unchanged until the owner confirms them.
+
+### Fixed (2026-11-29, session 28): file uploads failed on small disks (T-STORAGE-001)
+
+- SeaweedFS now uses 256 MB volumes. With 1 GB volumes, a small disk had room for one bucket only, and branding uploads failed.
+
 ### Added (2026-11-29, session 28): Wassel branding (T-BRAND-001)
 
 - **Admin console, Branding** (super administrators): the Wassel names in Arabic and English (platform and each app), description, colours, theme, logos for light and dark backgrounds and the favicon (uploaded and checked), support contact, website, legal and social links, and the company name. A live preview, a reason for every change, and the change history.
