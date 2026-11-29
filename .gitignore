@@ -21,6 +21,8 @@ apps/api/src/generated/
 .env.*
 !.env.example
 !.env.test.example
+# Deployment secrets: one file per service (deploy/env/<service>.env); only templates are kept.
+deploy/env/*.env
 *.pem
 *.key
 

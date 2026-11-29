@@ -1,0 +1,15 @@
+# Topology B, data VPS only: publishes PostgreSQL and Redis on the PRIVATE network address that
+# the application VPS reaches (a provider private network or a WireGuard tunnel). Never 0.0.0.0.
+#
+# Docker writes its own iptables rules for published ports, which bypass ufw and the INPUT chain:
+# binding to the private address is what keeps these ports off the internet. Also restrict them
+# to the application VPS in the DOCKER-USER chain (docs/runbooks/deploy-vps.md). Traffic between
+# the servers is not encrypted by PostgreSQL or Redis here: use a private network you trust or
+# WireGuard.
+services:
+  postgres:
+    ports:
+      - '${DATA_BIND_IP:?DATA_BIND_IP must be the private address of this VPS}:${POSTGRES_PUBLISH_PORT:-5432}:5432'
+  redis:
+    ports:
+      - '${DATA_BIND_IP}:${REDIS_PUBLISH_PORT:-6379}:6379'

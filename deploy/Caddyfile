@@ -1,0 +1,44 @@
+# Wassel reverse proxy (T-OPS-010). HTTPS for every site; HTTP redirects to it.
+# TLS is an email address (Let's Encrypt in production) or `internal` (Caddy's own CA, trials).
+# Caddy replaces any X-Forwarded-For a client sends with the real client address (no trusted
+# proxies are configured here), so the consoles and the API can rely on it.
+
+(common) {
+	tls {$TLS}
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+	log {
+		output stdout
+		format json
+	}
+}
+
+{$API_DOMAIN} {
+	import common
+	# Geo boundaries are the largest bodies (512 kB); Socket.IO upgrades pass through.
+	request_body {
+		max_size 1MB
+	}
+	reverse_proxy api:3000
+}
+
+{$ADMIN_DOMAIN} {
+	import common
+	request_body {
+		max_size 1MB
+	}
+	reverse_proxy admin-web:3000
+}
+
+{$MERCHANT_DOMAIN} {
+	import common
+	request_body {
+		max_size 1MB
+	}
+	reverse_proxy merchant-web:3000
+}

@@ -1,0 +1,59 @@
+# Wassel data services: PostgreSQL with PostGIS, and Redis (T-OPS-010, D-026).
+#   Topology A: added to compose.yaml on the same VPS. Nothing is published: only containers on
+#               the private `backend` network reach them (postgres:5432, redis:6379).
+#   Topology B: run alone on the data VPS with compose.data.expose.yaml, which publishes the two
+#               ports on the private network address only.
+# Object storage joins this file with T-STORAGE-001.
+name: ${COMPOSE_PROJECT_NAME:-wassel}
+
+services:
+  postgres:
+    image: postgis/postgis:18-3.6
+    restart: unless-stopped
+    stop_grace_period: 60s
+    env_file: [env/data.env]
+    volumes:
+      - pgdata:/var/lib/postgresql
+      # Creates only the restricted runtime login (ADR-0007); no test database in production.
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    networks: [backend]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging:
+      driver: json-file
+      options: { max-size: '10m', max-file: '5' }
+    deploy:
+      resources: { limits: { cpus: '1.5', memory: 2G } }
+
+  redis:
+    image: redis:8.10.3-trixie
+    restart: unless-stopped
+    env_file: [env/data.env]
+    # The password comes from env/data.env at start, so it is never written into this file.
+    # AOF persistence and noeviction are required for BullMQ correctness.
+    entrypoint: ['/bin/sh', '-c']
+    command:
+      - exec redis-server --requirepass "$$REDIS_PASSWORD" --appendonly yes --maxmemory-policy noeviction
+    volumes:
+      - redisdata:/data
+    networks: [backend]
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli -a "$${REDIS_PASSWORD}" --no-auth-warning ping | grep PONG']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging:
+      driver: json-file
+      options: { max-size: '10m', max-file: '5' }
+    deploy:
+      resources: { limits: { cpus: '0.5', memory: 512M } }
+
+networks:
+  backend: {}
+
+volumes:
+  pgdata:
+  redisdata:

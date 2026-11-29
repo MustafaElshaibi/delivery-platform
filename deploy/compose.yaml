@@ -1,0 +1,121 @@
+# Wassel production deployment: application services (T-OPS-010, D-026, ADR-0021).
+# Runbook: docs/runbooks/deploy-vps.md.
+#
+#   Topology A (one VPS):      docker compose -f compose.yaml -f compose.data.yaml up -d
+#   Topology B, app VPS:       docker compose -f compose.yaml up -d
+#                              (DATABASE_URL / REDIS_URL point at the data VPS's private address)
+#   Topology B, data VPS:      docker compose -f compose.data.yaml -f compose.data.expose.yaml up -d
+#   Migrations (each release): docker compose -f compose.yaml [-f compose.data.yaml] --profile migrate run --rm migrate
+#
+# Only the reverse proxy publishes ports. Business code never changes between topologies: only
+# the addresses in env/*.env do. Settings come from .env (non-secret, Compose interpolation) and
+# env/<service>.env (secrets, one file per service, so no container holds another's secrets).
+name: ${COMPOSE_PROJECT_NAME:-wassel}
+
+x-defaults: &defaults
+  restart: unless-stopped
+  stop_grace_period: 30s
+  logging:
+    driver: json-file
+    options: { max-size: '10m', max-file: '5' }
+
+x-api-env: &api-env
+  NODE_ENV: ${NODE_ENV:-production}
+  APP_PORT: '3000'
+  # Requests reach the API through the proxy (mobile apps) or the proxy and a console BFF (web):
+  # trust both by network range, so rate limits and audit logs see the real client.
+  TRUST_PROXY_SUBNETS: ${EDGE_SUBNET:-172.31.240.0/24}
+  CORS_ORIGINS: https://${ADMIN_DOMAIN:?ADMIN_DOMAIN must be set in .env},https://${MERCHANT_DOMAIN:?MERCHANT_DOMAIN must be set in .env}
+
+services:
+  proxy:
+    <<: *defaults
+    image: caddy:2.11.9-alpine
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?API_DOMAIN must be set in .env}
+      ADMIN_DOMAIN: ${ADMIN_DOMAIN}
+      MERCHANT_DOMAIN: ${MERCHANT_DOMAIN}
+      # An email for Let's Encrypt (production) or `internal` (a local CA, for trials only).
+      TLS: ${TLS:?TLS must be set in .env}
+    ports:
+      - '${HTTP_PORT:-80}:80'
+      - '${HTTPS_PORT:-443}:443'
+      - '${HTTPS_PORT:-443}:443/udp'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [edge]
+    depends_on:
+      api: { condition: service_healthy }
+      admin-web: { condition: service_healthy }
+      merchant-web: { condition: service_healthy }
+    deploy:
+      resources: { limits: { cpus: '0.5', memory: 256M } }
+
+  api:
+    <<: *defaults
+    image: ${API_IMAGE:?API_IMAGE must be set in .env}
+    env_file: [env/api.env]
+    environment: *api-env
+    networks: [edge, backend]
+    deploy:
+      resources: { limits: { cpus: '1.5', memory: 1G } }
+
+  worker:
+    <<: *defaults
+    image: ${API_IMAGE}
+    command: ['node', '--enable-source-maps', 'dist/worker.main.js']
+    env_file: [env/api.env]
+    environment: *api-env
+    networks: [backend]
+    deploy:
+      resources: { limits: { cpus: '1', memory: 768M } }
+
+  admin-web:
+    <<: *defaults
+    image: ${ADMIN_WEB_IMAGE:?ADMIN_WEB_IMAGE must be set in .env}
+    env_file: [env/admin-web.env]
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      API_BASE_URL: http://api:3000
+      COOKIE_SECURE: 'true'
+    networks: [edge]
+    deploy:
+      resources: { limits: { cpus: '0.5', memory: 512M } }
+
+  merchant-web:
+    <<: *defaults
+    image: ${MERCHANT_WEB_IMAGE:?MERCHANT_WEB_IMAGE must be set in .env}
+    env_file: [env/merchant-web.env]
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      API_BASE_URL: http://api:3000
+      # The browser opens the realtime connection to the public API address (T-RT-001).
+      API_PUBLIC_URL: https://${API_DOMAIN}
+      COOKIE_SECURE: 'true'
+    networks: [edge]
+    deploy:
+      resources: { limits: { cpus: '0.5', memory: 512M } }
+
+  # One-off, deliberate release step (plan §22.4): runs as the schema owner, which no other
+  # container can see. Not started by `up`.
+  migrate:
+    image: ${MIGRATE_IMAGE:?MIGRATE_IMAGE must be set in .env}
+    env_file: [env/migrate.env]
+    networks: [backend]
+    profiles: [migrate]
+    restart: 'no'
+
+networks:
+  # Proxy, API and consoles. Fixed range: the API trusts forwarded client addresses from it only.
+  edge:
+    ipam:
+      config:
+        - subnet: ${EDGE_SUBNET:-172.31.240.0/24}
+  # API, worker and the data services (topology A) or the route to the data VPS (topology B).
+  backend: {}
+
+volumes:
+  caddy-data:
+  caddy-config:
