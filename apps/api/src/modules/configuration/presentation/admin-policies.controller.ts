@@ -28,10 +28,15 @@ class FieldSpecDto {
   @ApiProperty() name!: string;
   @ApiProperty() label!: string;
   @ApiProperty({
-    enum: ['meters', 'seconds', 'minutes', 'hours', 'days', 'count', 'minor_units', 'flag'],
+    enum: ['meters', 'seconds', 'minutes', 'hours', 'days', 'count', 'minor_units', 'flag', 'none'],
   })
   unit!: string;
-  @ApiProperty({ enum: ['int', 'int_list', 'money', 'bool'] }) kind!: string;
+  @ApiProperty({
+    enum: ['int', 'int_list', 'money', 'bool', 'text', 'url', 'color', 'file', 'choice'],
+  })
+  kind!: string;
+  @ApiProperty({ required: false, type: [String] }) options?: string[];
+  @ApiProperty({ required: false, enum: ['BRANDING_ASSET'] }) filePurpose?: string;
   @ApiProperty({ required: false }) min?: number;
   @ApiProperty({ required: false }) max?: number;
   @ApiProperty({ required: false }) minItems?: number;
@@ -40,7 +45,7 @@ class FieldSpecDto {
 
 export class PolicyDefinitionDto {
   @ApiProperty({ example: 'dispatch.radii' }) key!: string;
-  @ApiProperty({ enum: ['dispatch', 'orders', 'customers', 'couriers', 'merchants'] })
+  @ApiProperty({ enum: ['dispatch', 'orders', 'customers', 'couriers', 'merchants', 'platform'] })
   family!: string;
   @ApiProperty() title!: string;
   @ApiProperty() description!: string;
@@ -50,6 +55,12 @@ export class PolicyDefinitionDto {
   @ApiProperty({ ...FREE_OBJECT, nullable: true, description: 'null: no approved default' })
   defaultValue!: Record<string, unknown> | null;
   @ApiProperty({ description: 'What a change affects (DC-004)' }) appliesTo!: string;
+  @ApiProperty({
+    required: false,
+    enum: ['branding'],
+    description: 'Edited on a dedicated page, not the generic Policies page',
+  })
+  editor?: string;
 }
 
 class InheritedDto {

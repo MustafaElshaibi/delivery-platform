@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { IdentityModule } from '../identity/identity.module.js';
+import { FileQueries } from './application/file-queries.js';
 import { FileService } from './application/file.service.js';
 import { FilesController } from './presentation/files.controller.js';
 
@@ -10,7 +11,7 @@ import { FilesController } from './presentation/files.controller.js';
 @Module({
   imports: [IdentityModule],
   controllers: [FilesController],
-  providers: [FileService],
-  exports: [FileService],
+  providers: [FileService, FileQueries],
+  exports: [FileService, FileQueries],
 })
 export class FilesModule {}

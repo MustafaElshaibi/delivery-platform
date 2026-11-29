@@ -17132,91 +17132,19 @@
         ]
       }
     },
-    "/api/v1/realtime/tickets": {
-      "post": {
-        "operationId": "RealtimeTicket_issue",
-        "parameters": [],
-        "responses": {
-          "201": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "success",
-                    "data",
-                    "meta"
-                  ],
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/RealtimeTicketDto"
-                    },
-                    "meta": {
-                      "$ref": "#/components/schemas/ResponseMetaDto"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "A one-time ticket (30 s) to open a realtime connection",
-        "tags": [
-          "realtime"
-        ]
-      }
-    },
-    "/api/v1/me/notifications": {
+    "/api/v1/branding": {
       "get": {
-        "operationId": "Notifications_list",
+        "operationId": "Branding_get",
         "parameters": [
           {
-            "name": "before",
+            "name": "marketId",
             "required": false,
             "in": "query",
-            "description": "The `nextCursor` of the previous page: returns notifications older than it",
+            "description": "Market-specific branding, if any",
             "schema": {
               "format": "uuid",
               "type": "string"
             }
-          },
-          {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "maximum": 50,
-              "default": 20,
-              "type": "number"
-            }
           }
         ],
         "responses": {
@@ -17239,7 +17167,7 @@
                       ]
                     },
                     "data": {
-                      "$ref": "#/components/schemas/NotificationPageDto"
+                      "$ref": "#/components/schemas/BrandingDto"
                     },
                     "meta": {
                       "$ref": "#/components/schemas/ResponseMetaDto"
@@ -17248,204 +17176,13 @@
                 }
               }
             }
-          },
-          "400": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
           }
         },
-        "summary": "Your notifications in this app, newest first",
+        "summary": "Public branding (names, colours, logos, links); no sign-in needed",
         "tags": [
-          "notifications"
-        ]
-      }
-    },
-    "/api/v1/me/notifications/unread-count": {
-      "get": {
-        "operationId": "Notifications_unreadCount",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "success",
-                    "data",
-                    "meta"
-                  ],
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/UnreadCountDto"
-                    },
-                    "meta": {
-                      "$ref": "#/components/schemas/ResponseMetaDto"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "How many of your notifications in this app are unread",
-        "tags": [
-          "notifications"
-        ]
-      }
-    },
-    "/api/v1/me/notifications/read-all": {
-      "post": {
-        "operationId": "Notifications_readAll",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "success",
-                    "data",
-                    "meta"
-                  ],
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/MarkedReadDto"
-                    },
-                    "meta": {
-                      "$ref": "#/components/schemas/ResponseMetaDto"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Mark all your notifications in this app read",
-        "tags": [
-          "notifications"
-        ]
-      }
-    },
-    "/api/v1/me/notifications/{notificationId}/read": {
-      "post": {
-        "operationId": "Notifications_read",
-        "parameters": [
-          {
-            "name": "notificationId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
+          "branding"
         ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "success",
-                    "data",
-                    "meta"
-                  ],
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/NotificationDto"
-                    },
-                    "meta": {
-                      "$ref": "#/components/schemas/ResponseMetaDto"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Mark a notification read (again keeps the first time)",
-        "tags": [
-          "notifications"
-        ]
+        "security": []
       }
     },
     "/api/v1/files/uploads": {
@@ -18036,6 +17773,322 @@
         "summary": "Storage status for administrators (no keys or addresses)",
         "tags": [
           "files"
+        ]
+      }
+    },
+    "/api/v1/realtime/tickets": {
+      "post": {
+        "operationId": "RealtimeTicket_issue",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/RealtimeTicketDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "A one-time ticket (30 s) to open a realtime connection",
+        "tags": [
+          "realtime"
+        ]
+      }
+    },
+    "/api/v1/me/notifications": {
+      "get": {
+        "operationId": "Notifications_list",
+        "parameters": [
+          {
+            "name": "before",
+            "required": false,
+            "in": "query",
+            "description": "The `nextCursor` of the previous page: returns notifications older than it",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/NotificationPageDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Your notifications in this app, newest first",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/v1/me/notifications/unread-count": {
+      "get": {
+        "operationId": "Notifications_unreadCount",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/UnreadCountDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "How many of your notifications in this app are unread",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/v1/me/notifications/read-all": {
+      "post": {
+        "operationId": "Notifications_readAll",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MarkedReadDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Mark all your notifications in this app read",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/v1/me/notifications/{notificationId}/read": {
+      "post": {
+        "operationId": "Notifications_read",
+        "parameters": [
+          {
+            "name": "notificationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/NotificationDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Mark a notification read (again keeps the first time)",
+        "tags": [
+          "notifications"
         ]
       }
     }
@@ -25189,7 +25242,8 @@
               "days",
               "count",
               "minor_units",
-              "flag"
+              "flag",
+              "none"
             ]
           },
           "kind": {
@@ -25198,7 +25252,24 @@
               "int",
               "int_list",
               "money",
-              "bool"
+              "bool",
+              "text",
+              "url",
+              "color",
+              "file",
+              "choice"
+            ]
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "filePurpose": {
+            "type": "string",
+            "enum": [
+              "BRANDING_ASSET"
             ]
           },
           "min": {
@@ -25235,7 +25306,8 @@
               "orders",
               "customers",
               "couriers",
-              "merchants"
+              "merchants",
+              "platform"
             ]
           },
           "title": {
@@ -25276,6 +25348,13 @@
           "appliesTo": {
             "type": "string",
             "description": "What a change affects (DC-004)"
+          },
+          "editor": {
+            "type": "string",
+            "enum": [
+              "branding"
+            ],
+            "description": "Edited on a dedicated page, not the generic Policies page"
           }
         },
         "required": [
@@ -25477,119 +25556,209 @@
           "expectedRevision"
         ]
       },
-      "RealtimeTicketDto": {
+      "LocalizedDto": {
         "type": "object",
         "properties": {
-          "ticket": {
-            "type": "string",
-            "description": "Pass as `auth.ticket` when connecting; single use"
+          "ar": {
+            "type": "string"
           },
-          "expiresIn": {
-            "type": "number",
-            "example": 30,
-            "description": "Seconds until it expires"
-          },
-          "path": {
-            "type": "string",
-            "example": "/api/v1/socket",
-            "description": "Socket.IO path on the API origin"
+          "en": {
+            "type": "string"
           }
         },
         "required": [
-          "ticket",
-          "expiresIn",
-          "path"
+          "ar",
+          "en"
         ]
       },
-      "NotificationDto": {
+      "BrandingAppsDto": {
         "type": "object",
         "properties": {
-          "id": {
+          "customer": {
+            "$ref": "#/components/schemas/LocalizedDto"
+          },
+          "courier": {
+            "$ref": "#/components/schemas/LocalizedDto"
+          },
+          "merchant": {
+            "$ref": "#/components/schemas/LocalizedDto"
+          },
+          "admin": {
+            "$ref": "#/components/schemas/LocalizedDto"
+          }
+        },
+        "required": [
+          "customer",
+          "courier",
+          "merchant",
+          "admin"
+        ]
+      },
+      "OptionalLocalizedDto": {
+        "type": "object",
+        "properties": {
+          "ar": {
             "type": "string",
-            "format": "uuid"
+            "nullable": true
           },
-          "type": {
+          "en": {
             "type": "string",
-            "description": "What happened; clients render the text in the user's language and must ignore types they do not know. Current types: ORDER_ACCEPTED, ORDER_REJECTED, ORDER_EXPIRED, ORDER_CANCELLED, ORDER_ON_THE_WAY, ORDER_DELIVERED, ORDER_NOT_DELIVERED, DELIVERY_ASSIGNED, DELIVERY_HANDOVER_CONFIRMED, DELIVERY_CANCELLED",
-            "example": "ORDER_ACCEPTED"
-          },
-          "data": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "string"
-            },
-            "description": "Ids and codes the type refers to, for example `orderId`, `deliveryId`, `reasonCode`. Never personal data",
-            "example": {
-              "orderId": "0193e7c4-8f3a-7b2c-9d41-5a6b7c8d9e0f"
-            }
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "readAt": {
-            "type": "string",
-            "format": "date-time",
             "nullable": true
           }
         },
         "required": [
-          "id",
-          "type",
-          "data",
-          "createdAt",
-          "readAt"
+          "ar",
+          "en"
         ]
       },
-      "NotificationPageDto": {
+      "BrandingColorsDto": {
         "type": "object",
         "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/NotificationDto"
-            }
-          },
-          "nextCursor": {
+          "primary": {
             "type": "string",
-            "format": "uuid",
-            "nullable": true,
-            "description": "Pass as `before` for the next page; null on the last page"
+            "example": "#0F766E"
           },
-          "unreadCount": {
-            "type": "number",
-            "minimum": 0
+          "secondary": {
+            "type": "string"
+          },
+          "accent": {
+            "type": "string"
           }
         },
         "required": [
-          "items",
-          "nextCursor",
-          "unreadCount"
+          "primary",
+          "secondary",
+          "accent"
         ]
       },
-      "UnreadCountDto": {
+      "BrandingAssetsDto": {
         "type": "object",
         "properties": {
-          "count": {
-            "type": "number",
-            "minimum": 0
+          "logoLight": {
+            "type": "string",
+            "nullable": true
+          },
+          "logoDark": {
+            "type": "string",
+            "nullable": true
+          },
+          "favicon": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
-          "count"
+          "logoLight",
+          "logoDark",
+          "favicon"
         ]
       },
-      "MarkedReadDto": {
+      "BrandingSupportDto": {
         "type": "object",
         "properties": {
-          "updated": {
-            "type": "number",
-            "minimum": 0,
-            "description": "How many notifications were unread"
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
-          "updated"
+          "phone",
+          "email"
+        ]
+      },
+      "BrandingLinksDto": {
+        "type": "object",
+        "properties": {
+          "website": {
+            "type": "string",
+            "nullable": true
+          },
+          "terms": {
+            "type": "string",
+            "nullable": true
+          },
+          "privacy": {
+            "type": "string",
+            "nullable": true
+          },
+          "facebook": {
+            "type": "string",
+            "nullable": true
+          },
+          "instagram": {
+            "type": "string",
+            "nullable": true
+          },
+          "x": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "website",
+          "terms",
+          "privacy",
+          "facebook",
+          "instagram",
+          "x"
+        ]
+      },
+      "BrandingDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string",
+            "description": "Changes whenever any field changes (cache key)"
+          },
+          "name": {
+            "$ref": "#/components/schemas/LocalizedDto"
+          },
+          "apps": {
+            "$ref": "#/components/schemas/BrandingAppsDto"
+          },
+          "description": {
+            "$ref": "#/components/schemas/OptionalLocalizedDto"
+          },
+          "colors": {
+            "$ref": "#/components/schemas/BrandingColorsDto"
+          },
+          "defaultTheme": {
+            "type": "string",
+            "enum": [
+              "light",
+              "dark",
+              "system"
+            ]
+          },
+          "assets": {
+            "$ref": "#/components/schemas/BrandingAssetsDto"
+          },
+          "support": {
+            "$ref": "#/components/schemas/BrandingSupportDto"
+          },
+          "links": {
+            "$ref": "#/components/schemas/BrandingLinksDto"
+          },
+          "companyLegalName": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "version",
+          "name",
+          "apps",
+          "description",
+          "colors",
+          "defaultTheme",
+          "assets",
+          "support",
+          "links",
+          "companyLegalName"
         ]
       },
       "UploadHeadersDto": {
@@ -25772,6 +25941,121 @@
           "detail",
           "publicBucket",
           "privateBucket"
+        ]
+      },
+      "RealtimeTicketDto": {
+        "type": "object",
+        "properties": {
+          "ticket": {
+            "type": "string",
+            "description": "Pass as `auth.ticket` when connecting; single use"
+          },
+          "expiresIn": {
+            "type": "number",
+            "example": 30,
+            "description": "Seconds until it expires"
+          },
+          "path": {
+            "type": "string",
+            "example": "/api/v1/socket",
+            "description": "Socket.IO path on the API origin"
+          }
+        },
+        "required": [
+          "ticket",
+          "expiresIn",
+          "path"
+        ]
+      },
+      "NotificationDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "description": "What happened; clients render the text in the user's language and must ignore types they do not know. Current types: ORDER_ACCEPTED, ORDER_REJECTED, ORDER_EXPIRED, ORDER_CANCELLED, ORDER_ON_THE_WAY, ORDER_DELIVERED, ORDER_NOT_DELIVERED, DELIVERY_ASSIGNED, DELIVERY_HANDOVER_CONFIRMED, DELIVERY_CANCELLED",
+            "example": "ORDER_ACCEPTED"
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Ids and codes the type refers to, for example `orderId`, `deliveryId`, `reasonCode`. Never personal data",
+            "example": {
+              "orderId": "0193e7c4-8f3a-7b2c-9d41-5a6b7c8d9e0f"
+            }
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "readAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "data",
+          "createdAt",
+          "readAt"
+        ]
+      },
+      "NotificationPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Pass as `before` for the next page; null on the last page"
+          },
+          "unreadCount": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "unreadCount"
+        ]
+      },
+      "UnreadCountDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "count"
+        ]
+      },
+      "MarkedReadDto": {
+        "type": "object",
+        "properties": {
+          "updated": {
+            "type": "number",
+            "minimum": 0,
+            "description": "How many notifications were unread"
+          }
+        },
+        "required": [
+          "updated"
         ]
       }
     }

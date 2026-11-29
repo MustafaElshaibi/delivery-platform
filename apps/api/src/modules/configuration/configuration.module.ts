@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { DeliveryCoreModule } from '../delivery/delivery-core.module.js';
+import { FilesModule } from '../files/files.public.js';
 import { GeoModule } from '../geo/geo.module.js';
 import { IdentityModule } from '../identity/identity.module.js';
 import { MerchantsModule } from '../merchants/merchants.module.js';
@@ -8,6 +9,7 @@ import { MarketReadinessChecks } from './application/market-readiness.checks.js'
 import { PolicyAdminService } from './application/policy-admin.service.js';
 import { ConfigurationCoreModule } from './configuration-core.module.js';
 import { AdminPoliciesController } from './presentation/admin-policies.controller.js';
+import { BrandingController } from './presentation/branding.controller.js';
 
 /**
  * Business policies managed from the Admin Dashboard (DC-001, ADR-0012). Owns: policy_revisions.
@@ -22,8 +24,9 @@ import { AdminPoliciesController } from './presentation/admin-policies.controlle
     DeliveryCoreModule,
     ConfigurationCoreModule,
     PricingModule,
+    FilesModule,
   ],
-  controllers: [AdminPoliciesController],
+  controllers: [AdminPoliciesController, BrandingController],
   providers: [PolicyAdminService, MarketReadinessChecks],
 })
 export class ConfigurationModule {}

@@ -12,6 +12,7 @@ import {
   type Principal,
   type RequestContext,
 } from '../../identity/identity.public.js';
+import { FileQueries } from '../../files/files.public.js';
 import { MerchantQueries } from '../../merchants/merchants.public.js';
 import {
   isPolicyKey,
@@ -36,6 +37,7 @@ export interface PolicyCatalogueEntry {
   fields: PolicyDefinition<unknown>['fields'];
   defaultValue: unknown;
   appliesTo: string;
+  editor?: string;
 }
 
 /** A policy as seen at one scope: what it inherits, its own override and the result. */
@@ -110,6 +112,7 @@ export class PolicyAdminService {
     private readonly merchants: MerchantQueries,
     private readonly deliveries: DeliveryService,
     private readonly accounts: AccountQueries,
+    private readonly files: FileQueries,
   ) {}
 
   catalogue(): PolicyCatalogueEntry[] {
@@ -125,6 +128,7 @@ export class PolicyAdminService {
         fields: d.fields,
         defaultValue: d.defaultValue,
         appliesTo: d.appliesTo,
+        ...(d.editor ? { editor: d.editor } : {}),
       };
     });
   }
@@ -189,6 +193,7 @@ export class PolicyAdminService {
     }
     const subject = await this.subject(def, scope, subjectId);
     const value = input.value === null ? null : this.validate(def, input.value, subject);
+    if (value !== null) await this.checkFiles(def, value);
 
     return this.prisma.$transaction(async (tx) => {
       const current = await tx.$queryRaw<{ revision: number }[]>`
@@ -246,6 +251,26 @@ export class PolicyAdminService {
       );
       return this.viewOf(actor.principal, def, subject, tx);
     });
+  }
+
+  /** File fields must name READY public files of the field's purpose (session 28, ADR-0022). */
+  private async checkFiles(def: PolicyDefinition<unknown>, value: unknown): Promise<void> {
+    const fields = def.fields.filter((f) => f.kind === 'file' && f.filePurpose);
+    if (fields.length === 0) return;
+    const record = value as Record<string, string | null>;
+    for (const field of fields) {
+      const id = record[field.name];
+      if (!id) continue;
+      const found = await this.files.publicFiles(field.filePurpose!, [id]);
+      if (!found.has(id)) {
+        throw new DomainError(
+          'INVALID_INPUT',
+          'POLICY_FILE_INVALID',
+          'Upload the image first; this file cannot be used here.',
+          [{ field: field.name, issue: `a finished ${field.filePurpose} file` }],
+        );
+      }
+    }
   }
 
   private definition(key: string): PolicyDefinition<unknown> {

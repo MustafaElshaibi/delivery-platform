@@ -23,17 +23,24 @@ export const SCOPE_PRECEDENCE: readonly PolicyScope[] = [
 /** subject_id of PLATFORM rows. */
 export const PLATFORM_SUBJECT = '00000000-0000-0000-0000-000000000000';
 
-export type PolicyFamily = 'dispatch' | 'orders' | 'customers' | 'couriers' | 'merchants';
-export type PolicyPermission = 'policies.operations.manage' | 'policies.finance.manage';
+export type PolicyFamily =
+  'dispatch' | 'orders' | 'customers' | 'couriers' | 'merchants' | 'platform';
+export type PolicyPermission =
+  'policies.operations.manage' | 'policies.finance.manage' | 'branding.manage';
 export type FieldUnit =
-  'meters' | 'seconds' | 'minutes' | 'hours' | 'days' | 'count' | 'minor_units' | 'flag';
+  'meters' | 'seconds' | 'minutes' | 'hours' | 'days' | 'count' | 'minor_units' | 'flag' | 'none';
 
 /** How the dashboard renders one field (the schema stays the authority). */
 export interface FieldSpec {
   name: string;
   label: string;
   unit: FieldUnit;
-  kind: 'int' | 'int_list' | 'money' | 'bool';
+  /** text, url, color, file (a stored file id) and choice are edited on dedicated pages only. */
+  kind: 'int' | 'int_list' | 'money' | 'bool' | 'text' | 'url' | 'color' | 'file' | 'choice';
+  /** choice only. */
+  options?: readonly string[];
+  /** file only: the purpose a referenced file must have (it must be READY and public). */
+  filePurpose?: 'BRANDING_ASSET';
   min?: number;
   max?: number;
   /** int_list only: number of entries. */
@@ -54,6 +61,8 @@ export interface PolicyDefinition<T> {
   defaultValue: T | null;
   /** What a change affects (DC-004). */
   appliesTo: string;
+  /** A dedicated dashboard page edits this policy instead of the generic Policies page. */
+  editor?: 'branding';
 }
 
 const int = (min: number, max: number) => z.number().int().min(min).max(max);
@@ -134,6 +143,51 @@ const deliveryPinRisk = z
 const deliveryPinCash = z.object({ atOrAbove: money }).strict();
 const courierCashLimit = z.object({ limit: money }).strict();
 const courierCashRemittance = z.object({ dueAfterHours: int(1, 168) }).strict();
+
+// ── Platform identity: Wassel branding (session 28, T-BRAND-001) ─────────────
+const text = (max: number) => z.string().trim().min(1).max(max);
+const optionalText = (max: number) => z.string().trim().max(max).nullable();
+const httpsUrl = z
+  .string()
+  .trim()
+  .max(500)
+  .regex(/^https:\/\/[^\s]+$/, 'an https:// address')
+  .nullable();
+const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'a colour like #0F766E');
+const fileRef = z.uuid().nullable();
+const platformBranding = z
+  .object({
+    nameAr: text(60),
+    nameEn: text(60),
+    courierAppNameAr: text(60),
+    courierAppNameEn: text(60),
+    merchantPortalNameAr: text(60),
+    merchantPortalNameEn: text(60),
+    adminPortalNameAr: text(60),
+    adminPortalNameEn: text(60),
+    descriptionAr: optionalText(300),
+    descriptionEn: optionalText(300),
+    primaryColor: hexColor,
+    secondaryColor: hexColor,
+    accentColor: hexColor,
+    defaultTheme: z.enum(['light', 'dark', 'system']),
+    logoLightFileId: fileRef,
+    logoDarkFileId: fileRef,
+    faviconFileId: fileRef,
+    supportPhone: z
+      .string()
+      .regex(/^\+[1-9][0-9]{6,14}$/, 'an international number like +967…')
+      .nullable(),
+    supportEmail: z.email().max(200).nullable(),
+    websiteUrl: httpsUrl,
+    termsUrl: httpsUrl,
+    privacyUrl: httpsUrl,
+    facebookUrl: httpsUrl,
+    instagramUrl: httpsUrl,
+    xUrl: httpsUrl,
+    companyLegalName: optionalText(120),
+  })
+  .strict();
 
 function define<T>(d: PolicyDefinition<T>): PolicyDefinition<T> {
   return d;
@@ -498,6 +552,120 @@ export const POLICIES = {
     ],
     defaultValue: { validityHours: 24 },
     appliesTo: 'Invitations created after the change.',
+  }),
+  'platform.branding': define({
+    key: 'platform.branding',
+    family: 'platform',
+    title: 'Platform branding',
+    description:
+      'The one Wassel brand shown in the apps, portals, emails and receipts: names in Arabic and English, colours, logos, contact and legal links. A market can override it with its own text. Native app names, icons and store listings are set when an app is built, not here.',
+    scopes: ['PLATFORM', 'MARKET'],
+    permission: 'branding.manage',
+    schema: platformBranding,
+    editor: 'branding',
+    fields: [
+      { name: 'nameAr', label: 'Platform name (Arabic)', unit: 'none', kind: 'text' },
+      { name: 'nameEn', label: 'Platform name (English)', unit: 'none', kind: 'text' },
+      { name: 'courierAppNameAr', label: 'Courier app name (Arabic)', unit: 'none', kind: 'text' },
+      { name: 'courierAppNameEn', label: 'Courier app name (English)', unit: 'none', kind: 'text' },
+      {
+        name: 'merchantPortalNameAr',
+        label: 'Merchant portal name (Arabic)',
+        unit: 'none',
+        kind: 'text',
+      },
+      {
+        name: 'merchantPortalNameEn',
+        label: 'Merchant portal name (English)',
+        unit: 'none',
+        kind: 'text',
+      },
+      {
+        name: 'adminPortalNameAr',
+        label: 'Admin portal name (Arabic)',
+        unit: 'none',
+        kind: 'text',
+      },
+      {
+        name: 'adminPortalNameEn',
+        label: 'Admin portal name (English)',
+        unit: 'none',
+        kind: 'text',
+      },
+      { name: 'descriptionAr', label: 'Description (Arabic)', unit: 'none', kind: 'text' },
+      { name: 'descriptionEn', label: 'Description (English)', unit: 'none', kind: 'text' },
+      { name: 'primaryColor', label: 'Primary colour', unit: 'none', kind: 'color' },
+      { name: 'secondaryColor', label: 'Secondary colour', unit: 'none', kind: 'color' },
+      { name: 'accentColor', label: 'Accent colour', unit: 'none', kind: 'color' },
+      {
+        name: 'defaultTheme',
+        label: 'Default theme',
+        unit: 'none',
+        kind: 'choice',
+        options: ['light', 'dark', 'system'],
+      },
+      {
+        name: 'logoLightFileId',
+        label: 'Logo for light backgrounds',
+        unit: 'none',
+        kind: 'file',
+        filePurpose: 'BRANDING_ASSET',
+      },
+      {
+        name: 'logoDarkFileId',
+        label: 'Logo for dark backgrounds',
+        unit: 'none',
+        kind: 'file',
+        filePurpose: 'BRANDING_ASSET',
+      },
+      {
+        name: 'faviconFileId',
+        label: 'Favicon',
+        unit: 'none',
+        kind: 'file',
+        filePurpose: 'BRANDING_ASSET',
+      },
+      { name: 'supportPhone', label: 'Support phone', unit: 'none', kind: 'text' },
+      { name: 'supportEmail', label: 'Support email', unit: 'none', kind: 'text' },
+      { name: 'websiteUrl', label: 'Website', unit: 'none', kind: 'url' },
+      { name: 'termsUrl', label: 'Terms of use', unit: 'none', kind: 'url' },
+      { name: 'privacyUrl', label: 'Privacy policy', unit: 'none', kind: 'url' },
+      { name: 'facebookUrl', label: 'Facebook', unit: 'none', kind: 'url' },
+      { name: 'instagramUrl', label: 'Instagram', unit: 'none', kind: 'url' },
+      { name: 'xUrl', label: 'X', unit: 'none', kind: 'url' },
+      { name: 'companyLegalName', label: 'Company legal name', unit: 'none', kind: 'text' },
+    ],
+    // The owner's approved identity (session 28). The colours are a starting palette to replace.
+    defaultValue: {
+      nameAr: 'وصّل',
+      nameEn: 'Wassel',
+      courierAppNameAr: 'مندوب وصّل',
+      courierAppNameEn: 'Wassel Courier',
+      merchantPortalNameAr: 'وصّل للتجار',
+      merchantPortalNameEn: 'Wassel Merchant',
+      adminPortalNameAr: 'إدارة وصّل',
+      adminPortalNameEn: 'Wassel Admin',
+      descriptionAr: null,
+      descriptionEn: null,
+      primaryColor: '#0F766E',
+      secondaryColor: '#0F172A',
+      accentColor: '#F59E0B',
+      defaultTheme: 'light',
+      logoLightFileId: null,
+      logoDarkFileId: null,
+      faviconFileId: null,
+      supportPhone: null,
+      supportEmail: null,
+      websiteUrl: null,
+      termsUrl: null,
+      privacyUrl: null,
+      facebookUrl: null,
+      instagramUrl: null,
+      xUrl: null,
+      companyLegalName: null,
+    },
+    appliesTo:
+      'At once: apps and portals pick up the new branding on their next refresh (they keep the last good one).',
   }),
 } as const;
 
