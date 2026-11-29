@@ -115,10 +115,10 @@ class _DeliveredSheetState extends ConsumerState<_DeliveredSheet> {
         : widget.delivery;
   }
 
-  /// The typed code in ASCII digits (Arabic keyboards type ٠–٩), or null until it is 4 digits.
+  /// The typed code in ASCII digits (Arabic keyboards type ٠–٩), or null until it is 6 digits.
   String? get _pinValue {
     final v = toAsciiDigits(_pin.text.trim());
-    return RegExp(r'^[0-9]{4}$').hasMatch(v) ? v : null;
+    return RegExp(r'^[0-9]{6}$').hasMatch(v) ? v : null;
   }
 
   @override
@@ -223,7 +223,7 @@ class _DeliveredSheetState extends ConsumerState<_DeliveredSheet> {
         controller: _pin,
         keyboardType: TextInputType.number,
         textDirection: TextDirection.ltr,
-        maxLength: 4,
+        maxLength: 6,
         onChanged: (_) => setState(() {}),
         decoration: InputDecoration(
           labelText: s.pinTitle,

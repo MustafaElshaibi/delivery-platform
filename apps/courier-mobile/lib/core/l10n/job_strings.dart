@@ -246,8 +246,8 @@ enum _J {
 
 const _ar = <_J, String>{
   _J.pinTitle: 'رمز التسليم',
-  _J.pinHelp: 'اطلب من العميل الرمز المكوّن من 4 أرقام الظاهر في تطبيقه.',
-  _J.pinInvalid: 'أدخل 4 أرقام',
+  _J.pinHelp: 'اطلب من العميل الرمز المكوّن من 6 أرقام الظاهر في تطبيقه.',
+  _J.pinInvalid: 'أدخل 6 أرقام',
   _J.pinBySupport: 'أكّد الدعم التسليم، فلا حاجة إلى رمز.',
   _J.pinLockedHelp: 'أُدخل رمز خاطئ مرات كثيرة. اتصل بالدعم ليؤكد التسليم.',
   _J.pinAttemptsLeftTpl: 'المحاولات المتبقية: {n}',
@@ -345,8 +345,8 @@ const _ar = <_J, String>{
 
 const _en = <_J, String>{
   _J.pinTitle: 'Delivery code',
-  _J.pinHelp: 'Ask the customer for the 4-digit code shown in their app.',
-  _J.pinInvalid: 'Enter 4 digits',
+  _J.pinHelp: 'Ask the customer for the 6-digit code shown in their app.',
+  _J.pinInvalid: 'Enter 6 digits',
   _J.pinBySupport: 'Support confirmed the handover; no code needed.',
   _J.pinLockedHelp:
       'Too many wrong codes. Call support to confirm the handover.',

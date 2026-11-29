@@ -120,8 +120,11 @@ class _DeliveryPinCardState extends ConsumerState<DeliveryPinCard> {
             ),
           ),
         const SizedBox(height: 8),
-        // Asking again replaces the code: offered as the main action only when none is shown.
-        if (showing)
+        // Asking again replaces the code: offered as the main action only when none is shown,
+        // and not once the customer has had the most codes allowed (D-025).
+        if (view.issuesLeft == 0)
+          Text(s.pinIssueLimit, key: const Key('pin-issue-limit'))
+        else if (showing)
           TextButton(
             key: const Key('pin-new'),
             onPressed: _busy ? null : _issue,

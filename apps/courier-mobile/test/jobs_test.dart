@@ -253,12 +253,12 @@ void main() {
         // No code yet: nothing can be sent.
         expect(confirmButton(tester).onPressed, isNull);
 
-        await tester.enterText(find.byKey(const Key('delivery-pin')), '٠٤٢');
+        await tester.enterText(find.byKey(const Key('delivery-pin')), '٠٤٢٧١');
         await tester.pump();
         expect(find.text(j.pinInvalid), findsOneWidget);
         expect(confirmButton(tester).onPressed, isNull);
 
-        await tester.enterText(find.byKey(const Key('delivery-pin')), '٠٤٢٦');
+        await tester.enterText(find.byKey(const Key('delivery-pin')), '٠٤٢٧١٦');
         await tester.pump();
         await tapKey(tester, 'confirm-delivered');
         // Wrong: the server's reason is shown and the sheet stays open.
@@ -267,13 +267,13 @@ void main() {
         // The refused code reloaded the delivery: the sheet shows one attempt fewer.
         expect(find.text(j.pinAttemptsLeft(4)), findsOneWidget);
 
-        await tester.enterText(find.byKey(const Key('delivery-pin')), '٠٤٢٧');
+        await tester.enterText(find.byKey(const Key('delivery-pin')), '٠٤٢٧١٥');
         await tester.pump();
         await tapKey(tester, 'confirm-delivered');
         expect(api.bodies['delivered'], {
           'expectedStatus': 'EN_ROUTE',
           'collectedMinor': '170000',
-          'pin': '0427',
+          'pin': '042715',
         });
         expect(api.deliveryStatus, isNull);
         // A refused request is never retried with the same key, so the corrected code (a
@@ -287,7 +287,7 @@ void main() {
     ) async {
       final api = await withPin(tester, left: 1);
       await tapKey(tester, 'delivery-next');
-      await tester.enterText(find.byKey(const Key('delivery-pin')), '1111');
+      await tester.enterText(find.byKey(const Key('delivery-pin')), '111111');
       await tester.pump();
       await tapKey(tester, 'confirm-delivered');
       expect(api.handoverState, 'LOCKED');

@@ -19,7 +19,8 @@ void main() {
     String? deliveryStatus = 'EN_ROUTE',
     bool pinRequired = true,
     String state = 'NOT_ISSUED',
-    List<String> codes = const ['0427', '9876'],
+    List<String> codes = const ['042715', '987654'],
+    int maxIssues = 3,
   }) async {
     final backend = FakeBackend(refreshDelay: Duration.zero);
     ShopApi(backend);
@@ -39,6 +40,7 @@ void main() {
       'state': pinRequired ? current : null,
       'expiresAt': current == 'ACTIVE' ? '2026-11-28T14:00:00.000Z' : null,
       'attemptsLeft': pinRequired ? 5 : null,
+      'issuesLeft': pinRequired ? maxIssues - issued : null,
       'pin': ?pin,
     };
     backend.overrides['/api/v1/orders/$orderId/delivery-pin'] = (r) {
@@ -74,16 +76,28 @@ void main() {
     expect(pinCalls(backend, 'POST'), 0); // never issued just by opening
 
     await tapKey(tester, 'pin-show');
-    expect(find.text('0427'), findsOneWidget);
+    expect(find.text('042715'), findsOneWidget);
     expect(find.text(ar.pinHint), findsOneWidget);
     // The refetch after issuing does not carry the code; the app keeps the one it was given.
     expect(pinCalls(backend, 'GET'), greaterThan(1));
 
     await tapKey(tester, 'pin-new');
-    expect(find.text('9876'), findsOneWidget);
-    expect(find.text('0427'), findsNothing);
+    expect(find.text('987654'), findsOneWidget);
+    expect(find.text('042715'), findsNothing);
     expect(pinCalls(backend, 'POST'), 2);
   });
+
+  testWidgets(
+    'the last allowed code stays shown, and no more can be asked for',
+    (tester) async {
+      final backend = await openOrder(tester, maxIssues: 1);
+      await tapKey(tester, 'pin-show');
+      expect(find.text('042715'), findsOneWidget);
+      expect(find.byKey(const Key('pin-issue-limit')), findsOneWidget);
+      expect(find.byKey(const Key('pin-new')), findsNothing);
+      expect(pinCalls(backend, 'POST'), 1);
+    },
+  );
 
   testWidgets('an issued code this app does not know: offer a new one', (
     tester,
@@ -105,7 +119,7 @@ void main() {
     await openOrder(tester, state: 'EXPIRED');
     expect(find.text(ar.pinExpired), findsOneWidget);
     await tapKey(tester, 'pin-show');
-    expect(find.text('0427'), findsOneWidget);
+    expect(find.text('042715'), findsOneWidget);
   });
 
   testWidgets('a delivery without a PIN shows no card', (tester) async {

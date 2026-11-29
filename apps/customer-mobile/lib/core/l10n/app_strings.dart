@@ -152,6 +152,7 @@ class AppStrings {
   String get pinTitle => _t(_K.pinTitle);
   String get pinShow => _t(_K.pinShow);
   String get pinNew => _t(_K.pinNew);
+  String get pinIssueLimit => _t(_K.pinIssueLimit);
   String get pinHint => _t(_K.pinHint);
   String get pinExpired => _t(_K.pinExpired);
   String get pinLocked => _t(_K.pinLocked);
@@ -200,6 +201,7 @@ class AppStrings {
     'OTP_LIMIT_REACHED' => _t(_K.errOtpLimit),
     'VERIFICATION_FAILED' => _t(_K.errVerificationFailed),
     'PIN_LOCKED' => _t(_K.pinLocked),
+    'PIN_ISSUE_LIMIT' => _t(_K.pinIssueLimit),
     'HANDOVER_ALREADY_CONFIRMED' => _t(_K.pinConfirmed),
     // Cart, quote and order refusals (ordering, pricing).
     'CART_EMPTY' => _t(_K.cartEmpty),
@@ -401,6 +403,7 @@ enum _K {
   pinTitle,
   pinShow,
   pinNew,
+  pinIssueLimit,
   pinHint,
   pinExpired,
   pinLocked,
@@ -580,6 +583,8 @@ const _ar = <_K, String>{
   _K.pinTitle: 'رمز التسليم',
   _K.pinShow: 'إظهار رمز التسليم',
   _K.pinNew: 'رمز جديد',
+  _K.pinIssueLimit:
+      'طلبت أكثر عدد مسموح من الرموز. تواصل مع الدعم لتأكيد التسليم.',
   _K.pinHint: 'أعطِ هذا الرمز للمندوب عند استلامك الطلب فقط، لا قبل ذلك.',
   _K.pinExpired: 'انتهت صلاحية الرمز. اطلب رمزًا جديدًا عند وصول المندوب.',
   _K.pinLocked: 'أُدخل رمز خاطئ مرات كثيرة. سيتواصل معك الدعم لتأكيد التسليم.',
@@ -765,6 +770,7 @@ const _en = <_K, String>{
   _K.pinTitle: 'Delivery code',
   _K.pinShow: 'Show my delivery code',
   _K.pinNew: 'New code',
+  _K.pinIssueLimit: 'You have asked for the most codes allowed. Contact support to confirm the handover.',
   _K.pinHint: 'Give this code to the courier only when you receive your order.',
   _K.pinExpired:
       'The code has expired. Ask for a new one when the courier arrives.',
