@@ -189,6 +189,7 @@ function SubjectPicker({
 function show(t: Messages, field: Field, value: unknown, view: View): string {
   if (value === undefined || value === null) return '—';
   const unit = t.policies.units[field.unit] ?? '';
+  if (field.kind === 'bool') return value ? t.policies.on : t.policies.off;
   if (field.kind === 'int_list') {
     return `${(value as number[]).map((v) => v.toLocaleString('en')).join(' → ')} ${unit}`;
   }
@@ -334,6 +335,7 @@ function PolicyCard({
 }
 
 function initialText(field: Field, value: unknown, exponent: number): string {
+  if (field.kind === 'bool') return value === true ? 'true' : 'false';
   if (value === undefined || value === null) return '';
   if (field.kind === 'int_list') return (value as number[]).join(', ');
   if (field.kind === 'money') {
@@ -357,7 +359,9 @@ function buildValue(
     const raw = toAsciiDigits(text[f.name] ?? '')
       .replace(/،/g, ',')
       .trim();
-    if (f.kind === 'int') {
+    if (f.kind === 'bool') {
+      value[f.name] = raw === 'true';
+    } else if (f.kind === 'int') {
       if (!/^\d+$/.test(raw)) return { error: t.policies.wholeNumber(label) };
       value[f.name] = Number(raw);
     } else if (f.kind === 'int_list') {
@@ -438,6 +442,20 @@ function PolicyForm({
       <div className="grid gap-3 md:grid-cols-2">
         {definition.fields.map((f) => {
           const unit = t.policies.units[f.unit] ?? '';
+          if (f.kind === 'bool') {
+            return (
+              <label key={f.name} className="flex items-center gap-2 self-end pb-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={text[f.name] === 'true'}
+                  onChange={(e) =>
+                    setText((prev) => ({ ...prev, [f.name]: e.target.checked ? 'true' : 'false' }))
+                  }
+                />
+                {texts.fields[f.name]}
+              </label>
+            );
+          }
           return (
             <TextField
               key={f.name}

@@ -751,6 +751,7 @@ export const ar: Messages = {
       days: 'يوم',
       count: '',
       minor_units: '',
+      flag: '',
     },
     source: {
       PLATFORM: 'المنصة (الافتراضي)',
@@ -777,6 +778,8 @@ export const ar: Messages = {
     history: 'السجل',
     hideHistory: 'إخفاء السجل',
     wholeNumber: (label: string) => `${label}: أدخل عددًا صحيحًا.`,
+    on: 'مفعّل',
+    off: 'متوقف',
     wholeNumbers: (label: string) => `${label}: أدخل أعدادًا صحيحة مفصولة بفواصل.`,
     amount: (label: string) => `${label}: أدخل مبلغًا.`,
     changeReason: 'سبب التغيير (يُحفظ في السجل)',

@@ -749,6 +749,7 @@ export const en = {
       days: 'days',
       count: '',
       minor_units: '',
+      flag: '',
     } as Record<string, string>,
     source: {
       PLATFORM: 'platform default',
@@ -775,6 +776,8 @@ export const en = {
     history: 'History',
     hideHistory: 'Hide history',
     wholeNumber: (label: string) => `${label}: enter a whole number.`,
+    on: 'On',
+    off: 'Off',
     wholeNumbers: (label: string) => `${label}: enter whole numbers separated by commas.`,
     amount: (label: string) => `${label}: enter an amount.`,
     changeReason: 'Reason for the change (kept in the history)',
