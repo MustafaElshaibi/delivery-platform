@@ -1,6 +1,6 @@
 # ADR-0018: Delivery confirmation PIN
 
-- **Status:** Accepted (session 25, T-DELIVERY-009)
+- **Status:** Accepted (session 25, T-DELIVERY-009). **Amended in session 28 (T-DELIVERY-013)**, see "Amendment" at the end.
 - **Decision source:** D-025 (approved with modifications, session 10):
   - required before the pilot, for online-paid deliveries and for configurable higher-risk cash deliveries;
   - per-delivery code with expiry, attempt limit and single use, stored securely (hash), bound to the assignment and the customer, verified on the server, and **never shown to the courier**;
@@ -69,3 +69,15 @@
 - **Support's confirmation reaches the courier at once** (added later in session 25): it writes `delivery.handover_confirmed` to the outbox, which becomes a `DELIVERY_HANDOVER_CONFIRMED` notification in the courier app (ADR-0015), and the courier app refetches its delivery on its own `notification.created`.
 - **Not built:**
   - an admin order search to reach a delivery that is not yet on the way.
+
+## Amendment (session 28, T-DELIVERY-013, D-025 as updated by the owner)
+
+- **Code length:** **6 digits** (was 4, TR-C05). Codes issued before the change were 4 digits; the courier API now accepts 6 only, so a delivery in progress with an old 4-digit code needs a new code (the customer asks again) or support.
+- **Defaults** of `delivery.pin`: 5 wrong codes, **30 minutes** (was 120), and **3 codes per assignment** (`maxIssues`, new). Bounds stay in code: 1 to 10 wrong codes, 5 to 240 minutes, 1 to 10 codes. Revisions saved before `maxIssues` existed still read (schema default).
+- **Re-issue limit:** fixed on the confirmation at assignment (`max_issues`, migration `delivery_pin_issue_limit`), never changed afterwards (the guard trigger now covers it), and enforced in the issuing `UPDATE` (`issue_count < max_issues`) besides the CHECK `issue_count <= max_issues`. After the limit the customer gets `409 PIN_ISSUE_LIMIT` and support confirms the handover. Existing rows got 10.
+- **Risk rules:** the new policy `delivery.pin_risk` (platform and market; all off by default) adds, next to the cash threshold:
+  - every cash order of the market;
+  - customers who are not yet established (D-021's rule, now one shared function for both uses);
+  - customers with at least N failed deliveries they caused (`CUSTOMER_UNREACHABLE`, `INCORRECT_ADDRESS`, `CUSTOMER_REFUSED`) in the last D days.
+  The customer's history is read only when a rule needs it, through the fulfilment port (delivery never reads ordering tables). The decision is still taken once, at delivery creation.
+- **Restricted customers** (the brief's "new or restricted customer status"): there is no restricted-customer status in the platform yet, so that condition is not built.

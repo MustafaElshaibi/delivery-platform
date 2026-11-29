@@ -195,7 +195,7 @@ Cart and quote routes need `orders.own` (customer accounts). Quote errors (422 u
 | POST | `/orders/:orderId/cancel` **(I)** | C (own) | **[Implemented]** `{expectedStatus?, note?}`; free in AWAITING_PAYMENT/PLACED (D-007); 403 `ORDER_ACTION_NOT_ALLOWED` after acceptance (ask support); 409 `ORDER_STATE_CONFLICT` for a stale view |
 | GET | `/orders/:orderId/status-history` | C (own) | **[Implemented]** |
 | GET | `/orders/:orderId/delivery-pin` | C (own) | **[Implemented, session 25, D-025, ADR-0018]** `{pinRequired, confirmationId, state, expiresAt, attemptsLeft}`; never the code. `state` is null before a courier is assigned and after the delivery |
-| POST | `/orders/:orderId/delivery-pin` | C (own) | **[Implemented, session 25]** Issues a new 4-digit code and returns it **in this response only** (`pin`); the previous code stops working; wrong attempts still count. Not idempotent-replayed (the response holds the code). 409 `PIN_LOCKED`, `HANDOVER_ALREADY_CONFIRMED`, `PIN_NOT_AVAILABLE` |
+| POST | `/orders/:orderId/delivery-pin` | C (own) | **[Implemented, session 25]** Issues a new 6-digit code (session 28; `issuesLeft` in every view; 409 `PIN_ISSUE_LIMIT` after the confirmation's limit) and returns it **in this response only** (`pin`); the previous code stops working; wrong attempts still count. Not idempotent-replayed (the response holds the code). 409 `PIN_LOCKED`, `HANDOVER_ALREADY_CONFIRMED`, `PIN_NOT_AVAILABLE` |
 | GET | `/orders/:orderId/tracking` ➕ | C (own) | Delivery state; courier location only while active |
 | POST | `/orders/:orderId/review` ➕ | C (own) | After `DELIVERED` only |
 | POST | `/support/tickets` ➕ | C / M / K | |

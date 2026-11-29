@@ -79,6 +79,8 @@ UPDATE deliveries SET status = 'ASSIGNED', courier_id = :me, assignment_id = :ne
 
 > **Implemented in session 25 (T-DELIVERY-009, [ADR-0018](adr/0018-delivery-pin.md)).** One detail differs from the first wording below. Assignment creates the confirmation, but the code is generated when the customer asks for it: it is returned once and stored only as an HMAC. "Re-send" issues a new code, which replaces the old one, and wrong attempts still count. Wrong codes are counted in their own committed transaction. The handover is confirmed in the `delivered` transaction, together with the cash. Whether a PIN is required is decided when the delivery is created: online-paid always; cash at or above the market's `delivery.pin_cash_threshold`, which has no value by default, so it is off.
 
+> **Session 28 (T-DELIVERY-013):** 6-digit codes, 30-minute validity, a per-assignment re-issue limit, and per-market risk rules (every cash order, new customers, prior customer-caused failed deliveries) next to the cash threshold. See the ADR-0018 amendment.
+
 - A per-delivery code, stored only as a hash in `delivery_confirmations` with expiry, attempt counter (configurable limit) and single use, bound to the delivery, the current assignment and the customer.
 - The customer sees it in their app (and can ask for a new one). **It is never returned to the courier API.**
 - Required for online-paid deliveries and for cash deliveries matching a configurable higher-risk rule.

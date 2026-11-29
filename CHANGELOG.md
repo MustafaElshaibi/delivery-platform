@@ -4,6 +4,13 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Changed (2026-11-29, session 28): delivery PIN per the owner's updated D-025 (T-DELIVERY-013)
+
+- **Six-digit codes** (were four), valid **30 minutes** by default (were 120), at most **3 codes** per courier assignment by default (new; `409 PIN_ISSUE_LIMIT` after that, support then confirms). The courier app takes 6 digits; the customer app stops offering a new code at the limit.
+- **Higher-risk cash rules per market** (new policy "PIN for higher-risk cash deliveries", all off by default): every cash order, customers not yet established, or customers with recent failed deliveries they caused. The cash threshold still works.
+- **Admin Policies page:** on/off settings.
+- **Also recorded:** the owner's session-28 decisions (`docs/open-decisions.md`), a gap analysis (`docs/gap-analysis.md`) and the new tasks.
+
 ### Added (2026-11-29, session 27): merchant invitations for existing accounts (T-AUTH-019, ADR-0020)
 
 - **Invitation page, "I already have an account":** someone invited with an email that already has an account (a customer, a courier, staff, a member of another merchant) enters that account's password, then the 6-digit code sent to the invited email, and becomes a member. No second account is made; they then sign in to the portal as usual. The new-account form switches there by itself when the email has an account. API: `POST /merchant-invitations/existing-account/code`, `POST /merchant-invitations/existing-account/accept`.
