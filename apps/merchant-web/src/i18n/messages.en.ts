@@ -29,6 +29,12 @@ export const en = {
   },
 
   errors: {
+    FILE_CONTENT_REJECTED:
+      'The picture was refused: it is not a readable image or it is too large (at most 8192 pixels a side).',
+    FILE_TYPE_NOT_ALLOWED: 'Use a PNG, JPEG or WebP picture.',
+    FILE_TOO_LARGE: 'The picture is larger than 5 MB.',
+    IMAGE_NOT_USABLE: 'This picture cannot be used. Upload it again.',
+    STORAGE_NOT_CONFIGURED: 'Pictures cannot be stored on this server yet.',
     INVALID_CREDENTIALS: 'Email or password is incorrect.',
     CLIENT_NOT_ALLOWED:
       'This account has no active merchant membership. Ask the merchant owner for an invitation.',
@@ -280,6 +286,13 @@ export const en = {
   },
 
   catalog: {
+    noPicture: 'No picture',
+    uploadPicture: 'Upload picture',
+    removePicture: 'Remove picture',
+    pictureUploading: 'Uploading…',
+    pictureWrongType: 'Use a PNG, JPEG or WebP picture.',
+    pictureTooLarge: 'The picture is larger than 5 MB.',
+    pictureUploadFailed: 'The picture could not be uploaded. Try again.',
     loading: 'Loading the menu…',
     loadFailed: 'Could not load the menu. Try again.',
     noCategories: 'No categories yet.',

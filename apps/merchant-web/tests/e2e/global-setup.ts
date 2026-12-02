@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import pg from 'pg';
-import { ADMIN_EMAIL, ADMIN_PASSWORD, apiTestEnv } from './env';
+import { ADMIN_EMAIL, ADMIN_PASSWORD, apiTestEnv, WEB_PORT } from './env';
 
 /**
  * Prepares the shared test database:
@@ -55,6 +55,19 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     [resolve(apiDist, 'cli/bootstrap-admin.js'), '--email', ADMIN_EMAIL, '--name', 'E2E Setup'],
     { env: { ...process.env, ...env, BOOTSTRAP_ADMIN_PASSWORD: ADMIN_PASSWORD }, stdio: 'pipe' },
   );
+
+  // Storage buckets for product pictures (T-CATALOG-003): the portal uploads from its own origin
+  // (the admin console's origin stays allowed: both suites share the buckets).
+  if (env.STORAGE_ENDPOINT) {
+    execFileSync(process.execPath, [resolve(apiDist, 'cli/storage-setup.js')], {
+      env: {
+        ...process.env,
+        ...env,
+        CORS_ORIGINS: `http://localhost:${WEB_PORT},http://localhost:3002`,
+      },
+      stdio: 'pipe',
+    });
+  }
 
   return async () => {
     await client.end(); // releases the advisory lock

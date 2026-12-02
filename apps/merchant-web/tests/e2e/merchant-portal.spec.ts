@@ -168,6 +168,25 @@ test('an invited owner runs a branch, its menu and its stock', async ({ page, co
     await expect(mango.getByTestId('product-availability')).toHaveText('Available');
   });
 
+  await test.step('uploads a picture for a product; customers see it (T-CATALOG-003)', async () => {
+    const banana = page.getByTestId('product-Banana');
+    await banana.getByLabel('Upload picture: Banana').setInputFiles({
+      name: 'banana.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+        'base64',
+      ),
+    });
+    const image = banana.getByTestId('product-picture-image');
+    await expect(image).toBeVisible({ timeout: 15_000 });
+    const src = await image.getAttribute('src');
+    expect(src).toContain('/product-images/');
+    expect((await page.request.get(src!)).status()).toBe(200); // public, like the menu
+    await banana.getByRole('button', { name: 'Remove picture' }).click();
+    await expect(banana.getByTestId('product-picture-image')).toHaveCount(0);
+  });
+
   await test.step('counts stock; a TRACKED branch has one row per sellable unit', async () => {
     await page.getByRole('link', { name: 'Stock' }).click();
     await expect(page.getByTestId('stock-Mango · 1 kg')).toBeVisible();

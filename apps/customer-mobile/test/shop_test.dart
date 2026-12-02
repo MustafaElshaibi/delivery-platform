@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:dp_customer/core/location/location_source.dart';
+import 'package:dp_customer/features/stores/store_screen.dart';
 import 'package:dp_mobile_core/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -44,6 +45,32 @@ void main() {
     await tapText(tester, ar.viewCart(1));
     await tapKey(tester, 'checkout');
   }
+
+  testWidgets(
+    'a product with a picture shows it in the list; one without shows none (T-CATALOG-003)',
+    (tester) async {
+      await shop(
+        tester,
+        before: (api) {
+          final withPicture = ShopApi.product()
+            ..['imageUrl'] = 'https://cdn.example/product-images/p.jpg';
+          final plain = ShopApi.product()
+            ..['id'] = 'plain'
+            ..['name'] = 'Tea'
+            ..['nameAr'] = 'شاي';
+          api.backend.overrides['/api/v1/stores/${ShopApi.storeId}/products'] =
+              (_) => reply(200, ok([withPicture, plain]));
+        },
+      );
+      await tapText(tester, 'بيت الزربيان');
+      expect(find.byType(ProductThumbnail), findsOneWidget);
+      expect(
+        tester.widget<ProductThumbnail>(find.byType(ProductThumbnail)).url,
+        'https://cdn.example/product-images/p.jpg',
+      );
+      expect(find.text('شاي'), findsOneWidget);
+    },
+  );
 
   testWidgets(
     'browses in Arabic, adds with an option, reviews the quote and orders once',

@@ -101,6 +101,8 @@ export const updateProduct = createServerFn({ method: 'POST' })
       priceMinor: minor.optional(),
       categoryId: z.uuid().optional(),
       isActive: z.boolean().optional(),
+      // A finished picture this member uploaded; null removes it (T-CATALOG-003).
+      imageFileId: z.uuid().nullable().optional(),
     }),
   )
   .handler(async ({ data: { storeId, productId, ...body } }) =>

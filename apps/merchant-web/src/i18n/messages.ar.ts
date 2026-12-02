@@ -36,6 +36,12 @@ export const ar: Messages = {
   },
 
   errors: {
+    FILE_CONTENT_REJECTED:
+      'رُفضت الصورة: ليست صورة صالحة أو أنها كبيرة جدًا (8192 بكسل كحد أقصى لكل ضلع).',
+    FILE_TYPE_NOT_ALLOWED: 'استخدم صورة PNG أو JPEG أو WebP.',
+    FILE_TOO_LARGE: 'حجم الصورة أكبر من 5 ميغابايت.',
+    IMAGE_NOT_USABLE: 'لا يمكن استخدام هذه الصورة. ارفعها مرة أخرى.',
+    STORAGE_NOT_CONFIGURED: 'لا يمكن حفظ الصور على هذا الخادم بعد.',
     INVALID_CREDENTIALS: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
     CLIENT_NOT_ALLOWED: 'هذا الحساب ليس عضوًا فعّالًا لدى أي تاجر. اطلب دعوة من مالك المتجر.',
     ACCOUNT_SUSPENDED: 'هذا الحساب موقوف.',
@@ -281,6 +287,13 @@ export const ar: Messages = {
   },
 
   catalog: {
+    noPicture: 'لا صورة',
+    uploadPicture: 'رفع صورة',
+    removePicture: 'إزالة الصورة',
+    pictureUploading: 'جارٍ الرفع…',
+    pictureWrongType: 'استخدم صورة PNG أو JPEG أو WebP.',
+    pictureTooLarge: 'حجم الصورة أكبر من 5 ميغابايت.',
+    pictureUploadFailed: 'تعذّر رفع الصورة. حاول مرة أخرى.',
     loading: 'جارٍ تحميل القائمة…',
     loadFailed: 'تعذّر تحميل القائمة. حاول مرة أخرى.',
     noCategories: 'لا توجد أقسام بعد.',

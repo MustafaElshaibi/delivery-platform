@@ -205,6 +205,7 @@ class ShopApi {
     'nameAr': 'زربيان',
     'description': 'Rice and lamb',
     'priceMinor': '200000',
+    'imageUrl': null,
     'variants': <Object?>[],
     'optionGroups': [
       {

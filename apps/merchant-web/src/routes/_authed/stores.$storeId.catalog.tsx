@@ -19,6 +19,12 @@ import {
   updateCategory,
   updateProduct,
 } from '../../server/catalog.functions';
+import {
+  completeUpload,
+  PRODUCT_IMAGE_MAX_BYTES,
+  PRODUCT_IMAGE_TYPES,
+  startProductImageUpload,
+} from '../../server/files.functions';
 
 export const Route = createFileRoute('/_authed/stores/$storeId/catalog')({
   component: CatalogPage,
@@ -243,6 +249,7 @@ function ProductRow({
   return (
     <li className="space-y-2 py-4 text-sm" data-testid={`product-${product.name}`}>
       <div className="flex flex-wrap items-center gap-3">
+        <ProductPicture storeId={storeId} product={product} manage={manage} />
         <bdi className="font-medium">{product.name}</bdi>
         {product.variants.length === 0 && (
           <bdi data-testid="product-price">{formatMoney(product.priceMinor, currency)}</bdi>
@@ -645,5 +652,111 @@ function NewProduct({
         </Button>
       </form>
     </Card>
+  );
+}
+
+/**
+ * The product's picture (T-CATALOG-003): a thumbnail, and for catalog.manage an upload and a
+ * remove. The API cleans the image and checks its size; the browser checks type and size first.
+ */
+function ProductPicture({
+  storeId,
+  product,
+  manage,
+}: {
+  storeId: string;
+  product: Product;
+  manage: boolean;
+}) {
+  const t = useT();
+  const describe = useDescribeError();
+  const hydrated = useHydrated();
+  const startFn = useServerFn(startProductImageUpload);
+  const completeFn = useServerFn(completeUpload);
+  const updateFn = useServerFn(updateProduct);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const attach = useCatalogMutation(storeId, (imageFileId: string | null) =>
+    updateFn({ data: { storeId, productId: product.id, imageFileId } }),
+  );
+
+  async function upload(file: File) {
+    setError(null);
+    if (!(PRODUCT_IMAGE_TYPES as readonly string[]).includes(file.type)) {
+      return setError(t.catalog.pictureWrongType);
+    }
+    if (file.size > PRODUCT_IMAGE_MAX_BYTES) return setError(t.catalog.pictureTooLarge);
+    setBusy(true);
+    try {
+      const ticket = await startFn({
+        data: {
+          contentType: file.type as (typeof PRODUCT_IMAGE_TYPES)[number],
+          sizeBytes: file.size,
+          fileName: file.name,
+        },
+      });
+      if (!ticket.ok) return setError(describe(ticket.error));
+      const put = await fetch(ticket.value.uploadUrl, {
+        method: 'PUT',
+        body: file,
+        headers: { 'Content-Type': ticket.value.headers['Content-Type'] },
+      });
+      if (!put.ok) return setError(t.catalog.pictureUploadFailed);
+      const done = await completeFn({ data: { fileId: ticket.value.fileId } });
+      if (!done.ok) return setError(describe(done.error));
+      const saved = await attach.mutateAsync(done.value.id);
+      if (!saved.ok) setError(describe(saved.error));
+    } catch {
+      setError(t.catalog.pictureUploadFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex items-center gap-2" data-testid="product-picture">
+      {product.imageUrl ? (
+        <img
+          src={product.imageUrl}
+          alt=""
+          className="h-12 w-12 rounded object-cover"
+          data-testid="product-picture-image"
+        />
+      ) : (
+        <span className="flex h-12 w-12 items-center justify-center rounded border border-dashed border-slate-300 text-xs text-slate-400">
+          {t.catalog.noPicture}
+        </span>
+      )}
+      {manage && (
+        <div className="flex flex-col gap-1">
+          <label className="cursor-pointer text-xs text-brand-primary underline">
+            {busy ? t.catalog.pictureUploading : t.catalog.uploadPicture}
+            <input
+              type="file"
+              className="sr-only"
+              aria-label={`${t.catalog.uploadPicture}: ${product.name}`}
+              accept={PRODUCT_IMAGE_TYPES.join(',')}
+              disabled={!hydrated || busy}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) void upload(file);
+                e.target.value = '';
+              }}
+            />
+          </label>
+          {product.imageUrl && (
+            <button
+              type="button"
+              className="text-start text-xs text-slate-500 underline"
+              disabled={!hydrated || busy || attach.isPending}
+              onClick={() => attach.mutate(null)}
+            >
+              {t.catalog.removePicture}
+            </button>
+          )}
+        </div>
+      )}
+      {error && <Alert>{error}</Alert>}
+    </div>
   );
 }

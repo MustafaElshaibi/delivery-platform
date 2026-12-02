@@ -130,7 +130,10 @@ class _Products extends ConsumerWidget {
           itemBuilder: (_, i) {
             final p = shown[i];
             final description = p.description;
+            final image = p.imageUrl;
             return ListTile(
+              // The merchant's picture (T-CATALOG-003); nothing when there is none.
+              leading: image == null ? null : ProductThumbnail(url: image),
               title: Text(localizedName(s, p.name, p.nameAr)),
               subtitle: description == null || description.isEmpty
                   ? null
@@ -396,6 +399,37 @@ class _ProductSheetState extends ConsumerState<ProductSheet> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// A product picture in the list: square, rounded, a plain box while it loads or if it fails
+/// (the menu never breaks because of a picture).
+class ProductThumbnail extends StatelessWidget {
+  const ProductThumbnail({super.key, required this.url, this.size = 56});
+
+  final String url;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final placeholder = ColoredBox(
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      child: SizedBox.square(dimension: size),
+    );
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: Image.network(
+        url,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        cacheWidth: (size * MediaQuery.devicePixelRatioOf(context)).round(),
+        loadingBuilder: (_, child, progress) =>
+            progress == null ? child : placeholder,
+        errorBuilder: (_, _, _) => placeholder,
+        semanticLabel: '',
       ),
     );
   }
