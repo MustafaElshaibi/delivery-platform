@@ -98,6 +98,7 @@ Admin (`merchants.manage`: Operations, super admins; audited):
 | PATCH | `/admin/stores/:storeId/admin-settings` | `{deliveryMode}` |
 | PATCH | `/admin/stores/:storeId/inventory-mode` | `{inventoryMode}`; to TRACKED creates stock rows for existing units; 409 `INVENTORY_MODE_LOCKED` while stock is reserved |
 | POST | `/admin/stores/:storeId/suspension` | `{suspended, reason}` |
+| GET / PUT | `/admin/stores/:storeId/coverage` | **Session 29 (T-GEO-008).** Delivery coverage. PUT `{mode: CITY_WIDE \| SELECTED_AREAS, includedAreaIds? (SELECTED_AREAS), excludedAreaIds? (CITY_WIDE), maxDistanceMeters? (100–100000 or null), reason}` replaces it as a whole → `{storeId, cityId, mode, includedAreaIds, excludedAreaIds, maxDistanceMeters, areas[{id, name, active, kind}], servesAnyone}`. 400 `COVERAGE_INVALID` (shape, with details), 422 `COVERAGE_AREA_OUTSIDE_CITY`. Audited `merchant.store_coverage_changed` with the reason and before/after. New branches start `SELECTED_AREAS` with no areas |
 | POST | `/admin/merchants/:merchantId/invitations` | `{email, role, allBranches?, storeIds?}` → token returned **once** |
 | DELETE | `/admin/merchants/:merchantId/members/:memberId` | 422 `LAST_OWNER` |
 
@@ -107,7 +108,8 @@ Merchant portal (`merchant.portal` + membership, branch scope and capability; ou
 |---|---|---|
 | GET | `/merchant/memberships` | – (own memberships, capabilities, visible branches) |
 | GET / PATCH | `/merchant/stores/:storeId` | `merchant.view` / `store.settings` (`name, nameAr, phone, prepTimeMinutes, minimumOrderMinor`). Every store response carries `timezone` (city) and `currency: {code, exponent}` (merchant market, D-004) so clients can show hours and amounts without assumptions. |
-| POST | `/merchant/stores/:storeId/status` | `store.settings` (`ACTIVE` / `PAUSED`; never lifts a suspension) |
+| POST | `/merchant/stores/:storeId/status` | `store.settings` (`ACTIVE` / `PAUSED`; never lifts a suspension). **Session 29:** `ACTIVE` needs delivery coverage, else 422 `COVERAGE_MISSING` |
+| GET | `/merchant/stores/:storeId/coverage` | `merchant.view`; the branch's delivery coverage, read-only (set by Operations) |
 | PUT | `/merchant/stores/:storeId/hours` | `store.hours` (`{intervals: [{dayOfWeek, opens: "HH:MM", closes: "HH:MM"}]}`; 400 `INVALID_HOURS`) |
 | POST / DELETE | `/merchant/stores/:storeId/closures[/:closureId]` | `store.hours` |
 | PUT | `/merchant/stores/:storeId/busy` | `orders.handle` (`{minutes: 5–240 \| null}`) |

@@ -35,7 +35,7 @@ _Written in session 28 (2026-11-29) from the code and schema at commit `6dd9417`
 | Item | Status | Evidence and gap |
 |---|---|---|
 | Market isolation (DC-003) | **Partial** | `T-GEO-006` done: deterministic resolution, market on the cart and quote. **Missing:** address-to-market binding, revalidation prompts on change, an explicit choice for ambiguous markets in the apps (T-GEO-012). |
-| Branch coverage | **Missing** | A branch serves every active area of its city (T-GEO-008). |
+| Branch coverage | **Done (session 29)** | Explicit per branch: city-wide with exclusions or selected areas, optional distance limit; applied in browse, quote, checkout and order creation (T-GEO-008). |
 | Country and market activation | **Done (session 28)** | `markets.activate` (SUPER_ADMIN) with a reason, own audit actions, readiness now includes a verification provider (T-GEO-011). |
 | Phones | **Partial** | E.164 through `libphonenumber-js`, but parsing uses `DEFAULT_PHONE_REGION` in 9 places and no client offers a country choice (T-GEO-009). |
 | Addresses | **Missing** | `addresses` has free-text `details`, notes, contact and coordinates; no country-aware typed fields (T-GEO-009). |

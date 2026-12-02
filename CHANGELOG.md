@@ -4,6 +4,13 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Changed (2026-12-02, session 29): each branch has its own delivery coverage (T-GEO-008)
+
+- Operations choose where each branch delivers on the merchant page of the admin console: the whole city except some areas, or only selected areas, optionally within a maximum distance. Each change needs a reason and is kept in the audit log.
+- Customers only see, and can only order from, branches that deliver to their address.
+- A new branch serves nobody until its coverage is set, and its merchant cannot open it before then. Existing branches keep serving their whole city.
+- Orders already placed are not affected by a later coverage change.
+
 ### Added (2026-11-30, session 29): product pictures (T-CATALOG-003)
 
 - Merchants can upload a picture for each product in the merchant portal, and remove it. Customers see it on the menu in the app.
