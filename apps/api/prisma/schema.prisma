@@ -764,6 +764,9 @@ model Product {
   /// Availability flag (AVAILABILITY_ONLY stores; also a quick "sold out" switch).
   isAvailable    Boolean              @default(true) @map("is_available")
   sortOrder      Int                  @default(0) @map("sort_order")
+  /// Picture (T-CATALOG-003): a READY public PRODUCT_IMAGE file of the files module; no foreign
+  /// key across modules, its URL is resolved through FileQueries (gone when the file is deleted).
+  imageFileId    String?              @map("image_file_id") @db.Uuid
   deletedAt      DateTime?            @map("deleted_at") @db.Timestamptz(3)
   version        Int                  @default(0)
   createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -1864,6 +1867,7 @@ model Notification {
 enum FilePurpose {
   BRANDING_ASSET
   COURIER_DOCUMENT
+  PRODUCT_IMAGE
 }
 
 /// PENDING: upload URL issued · READY: checked and stored · REJECTED: content refused at
@@ -1878,30 +1882,30 @@ enum FileStatus {
 
 /// Owner: files. One row per uploaded object. Rows are never deleted (status DELETED instead).
 model StoredFile {
-  id            String      @id @default(uuid(7)) @db.Uuid
-  purpose       FilePurpose
+  id              String      @id @default(uuid(7)) @db.Uuid
+  purpose         FilePurpose
   /// Public files are readable by anyone at a fixed URL; private ones only through the API.
-  isPublic      Boolean     @map("is_public")
-  status        FileStatus  @default(PENDING)
+  isPublic        Boolean     @map("is_public")
+  status          FileStatus  @default(PENDING)
   /// Final key in the public or private bucket (the upload goes to `pending/<id>` first).
-  objectKey     String      @unique @map("object_key")
-  contentType   String      @map("content_type")
-  sizeBytes     Int         @map("size_bytes")
+  objectKey       String      @unique @map("object_key")
+  contentType     String      @map("content_type")
+  sizeBytes       Int         @map("size_bytes")
   /// Hex SHA-256 of the stored bytes (set when READY).
-  sha256        String?
+  sha256          String?
   /// The uploader's file name, cleaned (shown and used for downloads only).
-  originalName  String?     @map("original_name")
+  originalName    String?     @map("original_name")
   /// The account the file belongs to (for most purposes, the uploader).
-  ownerId       String      @map("owner_id") @db.Uuid
-  createdById   String      @map("created_by_id") @db.Uuid
+  ownerId         String      @map("owner_id") @db.Uuid
+  createdById     String      @map("created_by_id") @db.Uuid
   /// The upload must be completed before this.
-  uploadExpiresAt DateTime  @map("upload_expires_at") @db.Timestamptz(3)
-  completedAt   DateTime?   @map("completed_at") @db.Timestamptz(3)
-  rejectedReason String?    @map("rejected_reason")
-  deletedAt     DateTime?   @map("deleted_at") @db.Timestamptz(3)
-  deletedById   String?     @map("deleted_by_id") @db.Uuid
-  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt     DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+  uploadExpiresAt DateTime    @map("upload_expires_at") @db.Timestamptz(3)
+  completedAt     DateTime?   @map("completed_at") @db.Timestamptz(3)
+  rejectedReason  String?     @map("rejected_reason")
+  deletedAt       DateTime?   @map("deleted_at") @db.Timestamptz(3)
+  deletedById     String?     @map("deleted_by_id") @db.Uuid
+  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@index([ownerId, purpose])
   @@index([status, uploadExpiresAt])

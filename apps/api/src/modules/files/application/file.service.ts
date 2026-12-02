@@ -17,6 +17,7 @@ import {
   sniffType,
   UPLOAD_WINDOW_MINUTES,
 } from '../domain/file-rules.js';
+import { cleanImage, type ImageType } from '../domain/image-clean.js';
 
 export interface UploadTicket {
   fileId: string;
@@ -101,6 +102,9 @@ export class FileService {
         return principal.permissions.has(Permission.BRANDING_MANAGE);
       case 'COURIER_DOCUMENT':
         return principal.permissions.has(Permission.COURIER_WORK);
+      case 'PRODUCT_IMAGE':
+        // Attaching it to a product checks the branch and catalog.manage (CatalogService).
+        return principal.permissions.has(Permission.MERCHANT_PORTAL);
     }
   }
 
@@ -112,6 +116,8 @@ export class FileService {
       case 'COURIER_DOCUMENT':
         if (f.ownerId === principal.userId) return 'own';
         return principal.permissions.has(Permission.COURIERS_MANAGE) ? 'staff' : null;
+      case 'PRODUCT_IMAGE':
+        return f.ownerId === principal.userId ? 'own' : null; // public at its URL anyway
     }
   }
 
@@ -213,9 +219,25 @@ export class FileService {
         { field: 'file', issue: reason },
       ]);
     }
-    const sha256 = createHash('sha256').update(bytes).digest('hex');
+    // Images are rewritten without identifying metadata and checked for size (T-CATALOG-003).
+    let stored: Uint8Array = bytes;
+    if (f.contentType.startsWith('image/')) {
+      const cleaned = cleanImage(bytes, f.contentType as ImageType);
+      if (!cleaned.ok) {
+        await this.storage.delete('private', pending);
+        await this.prisma.storedFile.updateMany({
+          where: { id: f.id, status: 'PENDING' },
+          data: { status: 'REJECTED', rejectedReason: cleaned.reason },
+        });
+        throw new DomainError('RULE_VIOLATION', 'FILE_CONTENT_REJECTED', 'The file was refused.', [
+          { field: 'file', issue: cleaned.reason },
+        ]);
+      }
+      stored = cleaned.bytes;
+    }
+    const sha256 = createHash('sha256').update(stored).digest('hex');
     // Written once from the checked bytes (re-encoding of images can slot in here later).
-    await this.storage.put(f.isPublic ? 'public' : 'private', f.objectKey, bytes, f.contentType);
+    await this.storage.put(f.isPublic ? 'public' : 'private', f.objectKey, stored, f.contentType);
     const done = await this.prisma.storedFile.updateMany({
       where: { id: f.id, status: 'PENDING' },
       data: { status: 'READY', sha256, completedAt: new Date() },

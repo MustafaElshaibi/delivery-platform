@@ -12,6 +12,7 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 
@@ -126,6 +127,17 @@ export class UpdateProductDto {
   @ApiPropertyOptional({ example: '125000' }) @IsOptional() @Matches(MINOR) priceMinor?: string;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() isActive?: boolean;
   @ApiPropertyOptional() @IsOptional() @IsInt() @Min(0) @Max(10000) sortOrder?: number;
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'A finished PRODUCT_IMAGE upload by the same member (T-CATALOG-003); null removes the picture',
+  })
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsUUID()
+  imageFileId?: string | null;
 }
 
 export class AvailabilityDto {
@@ -181,6 +193,9 @@ export class ProductDto {
   @ApiProperty() isActive!: boolean;
   @ApiProperty() isAvailable!: boolean;
   @ApiProperty() sortOrder!: number;
+  @ApiProperty({ type: String, nullable: true, description: 'Public URL of the picture' })
+  imageUrl!: string | null;
+  @ApiProperty({ type: String, format: 'uuid', nullable: true }) imageFileId!: string | null;
   @ApiProperty({ type: [VariantDto] }) variants!: VariantDto[];
   @ApiProperty({ type: [OptionGroupDto] }) optionGroups!: OptionGroupDto[];
 }

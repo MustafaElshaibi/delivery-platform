@@ -40,6 +40,8 @@ export class PublicProductDto {
   @ApiProperty({ type: String, nullable: true }) description!: string | null;
   @ApiProperty({ description: 'Minor units (with variants, each variant has its own price)' })
   priceMinor!: string;
+  @ApiProperty({ type: String, nullable: true, description: 'Public URL of the picture' })
+  imageUrl!: string | null;
   @ApiProperty({ type: [PublicVariantDto] }) variants!: PublicVariantDto[];
   @ApiProperty({ type: [PublicOptionGroupDto] }) optionGroups!: PublicOptionGroupDto[];
 }

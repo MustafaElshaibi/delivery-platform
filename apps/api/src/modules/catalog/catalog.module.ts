@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { FilesModule } from '../files/files.module.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
 import { MerchantsModule } from '../merchants/merchants.module.js';
 import { CatalogQueries } from './application/catalog-queries.js';
@@ -13,7 +14,7 @@ import { PublicCatalogController } from './presentation/public-catalog.controlle
  * of the branch's market currency. Public contract: catalog.public.ts (customer menu, line pricing).
  */
 @Module({
-  imports: [MerchantsModule, InventoryModule],
+  imports: [MerchantsModule, InventoryModule, FilesModule],
   controllers: [MerchantCatalogController, AdminCatalogController, PublicCatalogController],
   providers: [CatalogService, CatalogQueries],
   exports: [CatalogService, CatalogQueries],

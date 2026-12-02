@@ -6,6 +6,7 @@ import {
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
 import type { Principal, RequestContext } from '../../identity/identity.public.js';
+import { FileQueries } from '../../files/files.public.js';
 import { InventoryService } from '../../inventory/inventory.public.js';
 import { StoreService } from '../../merchants/merchants.public.js';
 
@@ -49,6 +50,8 @@ export interface UpdateProductInput {
   priceMinor?: string;
   isActive?: boolean;
   sortOrder?: number;
+  /** A READY PRODUCT_IMAGE file the same member uploaded; null removes the picture. */
+  imageFileId?: string | null;
 }
 
 export interface ProductView {
@@ -61,6 +64,9 @@ export interface ProductView {
   isActive: boolean;
   isAvailable: boolean;
   sortOrder: number;
+  /** Public URL of the picture, or null (none, or its file was deleted). */
+  imageUrl: string | null;
+  imageFileId: string | null;
   variants: {
     id: string;
     name: string;
@@ -143,6 +149,7 @@ export class CatalogService {
     private readonly stores: StoreService,
     private readonly inventory: InventoryService,
     private readonly audit: AuditLogService,
+    private readonly files: FileQueries,
   ) {}
 
   async view(storeId: string): Promise<CategoryView[]> {
@@ -163,6 +170,10 @@ export class CatalogService {
         },
       },
     });
+    const images = await this.files.publicFiles(
+      'PRODUCT_IMAGE',
+      categories.flatMap((c) => c.products.flatMap((p) => (p.imageFileId ? [p.imageFileId] : []))),
+    );
     return categories.map((c) => ({
       id: c.id,
       name: c.name,
@@ -179,6 +190,8 @@ export class CatalogService {
         isActive: p.isActive,
         isAvailable: p.isAvailable,
         sortOrder: p.sortOrder,
+        imageUrl: p.imageFileId ? (images.get(p.imageFileId)?.url ?? null) : null,
+        imageFileId: p.imageFileId,
         variants: p.variants.map((v) => ({
           id: v.id,
           name: v.name,
@@ -392,6 +405,7 @@ export class CatalogService {
       priceMinor?: bigint;
       isActive?: boolean;
       sortOrder?: number;
+      imageFileId?: string | null;
     } = {};
     if (input.name !== undefined) data.name = text(input.name, 'name', 150);
     if (input.nameAr !== undefined) data.nameAr = optionalText(input.nameAr, 'nameAr', 150);
@@ -400,6 +414,20 @@ export class CatalogService {
     if (input.priceMinor !== undefined) data.priceMinor = money(input.priceMinor, 'priceMinor');
     if (input.isActive !== undefined) data.isActive = input.isActive;
     if (input.sortOrder !== undefined) data.sortOrder = input.sortOrder;
+    if (input.imageFileId !== undefined) {
+      if (
+        input.imageFileId !== null &&
+        !(await this.files.isAttachable('PRODUCT_IMAGE', input.imageFileId, actor.principal.userId))
+      ) {
+        throw invalid(
+          'IMAGE_NOT_USABLE',
+          'This picture cannot be used.',
+          'imageFileId',
+          'a finished product image you uploaded',
+        );
+      }
+      data.imageFileId = input.imageFileId;
+    }
     await this.prisma.$transaction(async (tx) => {
       if (input.categoryId !== undefined) {
         const category = await tx.category.findFirst({

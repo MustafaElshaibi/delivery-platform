@@ -102,7 +102,9 @@ export class FilesController {
     summary: 'Start an upload: returns a presigned PUT URL for the exact size and type',
     description:
       'BRANDING_ASSET needs branding.manage (public, PNG/JPEG/WebP, 2 MiB). COURIER_DOCUMENT is ' +
-      "the courier's own (private, PNG/JPEG/PDF, 10 MiB). The URL lives 10 minutes.",
+      "the courier's own (private, PNG/JPEG/PDF, 10 MiB). PRODUCT_IMAGE needs merchant.portal " +
+      '(public, PNG/JPEG/WebP, 5 MiB; attached to a product with catalog.manage). Images are ' +
+      'stored without identifying metadata and at most 8192 px a side. The URL lives 10 minutes.',
   })
   @ApiEnvelopedResponse(UploadTicketDto, { status: 201 })
   start(@CurrentPrincipal() principal: Principal, @Body() body: StartUploadDto) {

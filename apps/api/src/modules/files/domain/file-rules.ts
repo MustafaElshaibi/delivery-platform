@@ -2,7 +2,7 @@
  * File rules (T-STORAGE-001, ADR-0022). Pure: no NestJS, Prisma or storage SDK.
  */
 
-export type FilePurposeValue = 'BRANDING_ASSET' | 'COURIER_DOCUMENT';
+export type FilePurposeValue = 'BRANDING_ASSET' | 'COURIER_DOCUMENT' | 'PRODUCT_IMAGE';
 export type FileStatusValue = 'PENDING' | 'READY' | 'REJECTED' | 'EXPIRED' | 'DELETED';
 
 const MiB = 1024 * 1024;
@@ -30,6 +30,13 @@ export const PURPOSES: Record<FilePurposeValue, PurposeRules> = {
     maxBytes: 2 * MiB,
     contentTypes: ['image/png', 'image/jpeg', 'image/webp'],
     folder: 'branding',
+  },
+  // A product's picture (T-CATALOG-003): shown to every customer, uploaded by merchant members.
+  PRODUCT_IMAGE: {
+    isPublic: true,
+    maxBytes: 5 * MiB,
+    contentTypes: ['image/png', 'image/jpeg', 'image/webp'],
+    folder: 'product-images',
   },
   // A courier's verification documents (D-022): private to the courier and Operations.
   COURIER_DOCUMENT: {

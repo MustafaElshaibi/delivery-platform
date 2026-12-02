@@ -4,6 +4,7 @@ import {
   PrismaService,
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
+import { FileQueries } from '../../files/files.public.js';
 
 /** What a customer selected for one cart or order line. */
 export interface LineSelection {
@@ -43,6 +44,8 @@ export interface PublicProduct {
   nameAr: string | null;
   description: string | null;
   priceMinor: string;
+  /** Public URL of the picture, or null. */
+  imageUrl: string | null;
   variants: {
     id: string;
     name: string;
@@ -91,7 +94,21 @@ const invalidSelection = (productId: string, issue: string) =>
  */
 @Injectable()
 export class CatalogQueries {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly files: FileQueries,
+  ) {}
+
+  /** Public picture URLs of these products (deleted or unfinished files are absent). */
+  private async images(
+    rows: readonly { imageFileId: string | null }[],
+  ): Promise<Map<string, string>> {
+    const found = await this.files.publicFiles(
+      'PRODUCT_IMAGE',
+      rows.flatMap((r) => (r.imageFileId ? [r.imageFileId] : [])),
+    );
+    return new Map([...found].map(([id, f]) => [id, f.url]));
+  }
 
   async publicCategories(storeId: string): Promise<PublicCategory[]> {
     const rows = await this.prisma.category.findMany({
@@ -127,7 +144,8 @@ export class CatalogQueries {
       orderBy: order,
       include: productInclude,
     });
-    return rows.map(toPublic);
+    const images = await this.images(rows);
+    return rows.map((r) => toPublic(r, images));
   }
 
   async publicProduct(productId: string): Promise<(PublicProduct & { storeId: string }) | null> {
@@ -135,7 +153,7 @@ export class CatalogQueries {
       where: { id: productId, deletedAt: null, isActive: true, category: { isActive: true } },
       include: productInclude,
     });
-    return p ? { ...toPublic(p), storeId: p.storeId } : null;
+    return p ? { ...toPublic(p, await this.images([p])), storeId: p.storeId } : null;
   }
 
   /**
@@ -211,35 +229,39 @@ export class CatalogQueries {
   }
 }
 
-function toPublic(p: {
-  id: string;
-  categoryId: string;
-  name: string;
-  nameAr: string | null;
-  description: string | null;
-  priceMinor: bigint;
-  variants: {
+function toPublic(
+  p: {
     id: string;
+    categoryId: string;
     name: string;
     nameAr: string | null;
+    description: string | null;
     priceMinor: bigint;
-    isAvailable: boolean;
-  }[];
-  optionGroups: {
-    id: string;
-    name: string;
-    nameAr: string | null;
-    minSelect: number;
-    maxSelect: number;
-    options: {
+    imageFileId: string | null;
+    variants: {
       id: string;
       name: string;
       nameAr: string | null;
       priceMinor: bigint;
       isAvailable: boolean;
     }[];
-  }[];
-}): PublicProduct {
+    optionGroups: {
+      id: string;
+      name: string;
+      nameAr: string | null;
+      minSelect: number;
+      maxSelect: number;
+      options: {
+        id: string;
+        name: string;
+        nameAr: string | null;
+        priceMinor: bigint;
+        isAvailable: boolean;
+      }[];
+    }[];
+  },
+  images: ReadonlyMap<string, string>,
+): PublicProduct {
   return {
     id: p.id,
     categoryId: p.categoryId,
@@ -247,6 +269,7 @@ function toPublic(p: {
     nameAr: p.nameAr,
     description: p.description,
     priceMinor: p.priceMinor.toString(),
+    imageUrl: p.imageFileId ? (images.get(p.imageFileId) ?? null) : null,
     variants: p.variants.map((v) => ({
       id: v.id,
       name: v.name,

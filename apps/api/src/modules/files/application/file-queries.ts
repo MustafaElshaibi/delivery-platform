@@ -37,4 +37,16 @@ export class FileQueries {
       ]),
     );
   }
+
+  /**
+   * Whether `userId` may attach this file: a READY file of the purpose that the same user
+   * uploaded. Another member's upload, or anything not finished, cannot be attached.
+   */
+  async isAttachable(purpose: FilePurposeValue, fileId: string, userId: string): Promise<boolean> {
+    const row = await this.prisma.storedFile.findFirst({
+      where: { id: fileId, purpose, status: 'READY', createdById: userId },
+      select: { id: true },
+    });
+    return row !== null;
+  }
 }

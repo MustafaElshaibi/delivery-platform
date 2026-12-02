@@ -10,17 +10,13 @@ import { setupStorage } from '../../src/platform/storage/storage-setup.js';
 import { createTestApp } from '../helpers/create-test-app.js';
 import { type Auth, marketplace } from '../helpers/marketplace.js';
 
-const PNG = Uint8Array.from([
-  0x89,
-  0x50,
-  0x4e,
-  0x47,
-  0x0d,
-  0x0a,
-  0x1a,
-  0x0a,
-  ...Array.from({ length: 120 }, (_, i) => i),
-]);
+/** A real 1×1 PNG (signature, IHDR, IDAT, IEND): images are parsed and cleaned at completion. */
+const PNG = Uint8Array.from(
+  Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+    'base64',
+  ),
+);
 const PDF = new TextEncoder().encode('%PDF-1.7\n% courier licence scan\n%%EOF\n');
 const HTML = new TextEncoder().encode('<html><script>alert(1)</script></html>'.padEnd(128, ' '));
 const sha = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
