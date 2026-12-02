@@ -13,6 +13,7 @@
    - Two settings were needed:
      - `-ip.bind=0.0.0.0` inside the container, because `-ip` alone binds S3 to the container's loopback;
      - `-volume.max=0`, because the default cap of 8 volumes was used up by a single bucket.
+     - Image cleaning (amended 2026-11-30, session 29, T-CATALOG-003): every image is rewritten at completion without metadata that can identify people or places (JPEG EXIF/XMP/IPTC/comments, PNG text and time chunks, WebP EXIF/XMP), keeping what rendering needs (JPEG orientation as a minimal EXIF, ICC profiles, transparency, gamma), and refused above 8192 px a side or 50 MP. Pure TypeScript (`files/domain/image-clean.ts`), no image library: pixels are not decoded, so resizing, thumbnails and format conversion are a follow-up that needs an image library (an owner-reviewed dependency).
      - `-master.volumeSizeLimitMB=256` (amended 2026-11-29, session 28). With `-volume.max=0` the volume count follows the free disk divided by the volume size, and each bucket reserves 7 volumes. With 1 GB volumes the CI runner had room only for the first bucket, so writes to the second failed with S3 `InternalError` (500). Reproduced with an 8 GB disk; 256 MB volumes fit both buckets. Objects here are at most 10 MiB, so small volumes cost nothing.
 2. **One port, one adapter:**
    - `platform/storage/object-storage.ts` (`ObjectStorage`): put, get bytes (size-bounded), head, delete, presigned PUT and GET, public URL, list for cleanup, health.

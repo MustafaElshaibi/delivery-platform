@@ -122,7 +122,7 @@ Catalog and stock (merchant portal, `/merchant/stores/:storeId/…`; T-CATALOG-0
 | GET | `catalog` | `merchant.view` | Categories → products → variants, option groups, options. Prices are minor-unit strings. |
 | POST / PATCH | `categories[/:categoryId]` | `catalog.manage` | 409 `CATEGORY_NAME_TAKEN` |
 | POST | `products` | `catalog.manage` | `{categoryId, name, nameAr?, description?, priceMinor, variants?, optionGroups?}`; 400 `INVALID_PRICE` / `INVALID_OPTION_RULES`; 404 `CATEGORY_NOT_FOUND` (other branch) |
-| PATCH / DELETE | `products/:productId` | `catalog.manage` | DELETE is a soft delete |
+| PATCH / DELETE | `products/:productId` | `catalog.manage` | DELETE is a soft delete. **Session 29 (T-CATALOG-003):** PATCH takes `imageFileId` (uuid or null to remove): a READY `PRODUCT_IMAGE` file uploaded by the same user, else 400 `IMAGE_NOT_USABLE`. Product views carry `imageFileId` and `imageUrl` (public URL, or null when none or the file was deleted) |
 | PUT | `products/:productId/availability` | `inventory.availability` | `{available, variantId?, optionId?}` |
 | GET | `inventory` | `merchant.view` | Stock per sellable unit (TRACKED branches) |
 | POST | `inventory/:itemId/adjust` | `inventory.manage` | `{onHand, reason}`; 422 `STOCK_BELOW_RESERVED` |
@@ -173,7 +173,7 @@ Scopes: `STORE > MERCHANT > SERVICE_AREA > CITY > MARKET` (most specific wins; w
 | GET | `/stores?lat&lng&type&q&marketId` | public | **DC-003 (session 16):** branches of **one** market whose active cities' active areas cover the point; merchant, branch and market ACTIVE; only branches that can deliver (PLATFORM_ONLY until merchant couriers, T-DELIVERY-011). Where markets overlap and no `marketId` is given: **409 `MARKET_AMBIGUOUS`** (details list `"<marketId> <name>"`); a `marketId` that does not deliver to the point returns `[]`. `openNow {open, reason}`, `currency`, `timezone`, hours |
 | GET | `/coverage?lat&lng` | public | `{covered, ambiguous, markets: [{marketId, marketCode, marketName, currencyCode}]}`: the active markets delivering to the point (session 16) |
 | GET | `/stores/:storeId` | public | 404 `STORE_NOT_FOUND` when paused, closed, suspended, or the merchant or its market is not active |
-| GET | `/stores/:storeId/products?categoryId&q` | public | Only active, available products in active categories; variants and options carry `isAvailable` |
+| GET | `/stores/:storeId/products?categoryId&q` | public | Only active, available products in active categories; variants and options carry `isAvailable`; `imageUrl` (public picture or null, session 29) |
 | GET | `/products/:productId` | public | Includes option groups; 404 `PRODUCT_NOT_FOUND` when hidden |
 | GET | `/categories?storeId` | public | Active categories only |
 
@@ -307,7 +307,7 @@ Policy keys (session 15): `dispatch.radii`, `dispatch.timing`, `dispatch.escalat
 
 | Method | Path | Permission | Notes |
 |---|---|---|---|
-| POST | `/files/uploads` | per purpose | `{purpose: BRANDING_ASSET\|COURIER_DOCUMENT, contentType, sizeBytes, fileName?}` → `{fileId, uploadUrl, method: PUT, headers: {Content-Type}, expiresAt}` (10 min; the exact size is signed). `BRANDING_ASSET` needs `branding.manage` (public; PNG/JPEG/WebP ≤ 2 MiB); `COURIER_DOCUMENT` needs `courier.work` (private, owned by the courier; PNG/JPEG/PDF ≤ 10 MiB). 400 `FILE_TYPE_NOT_ALLOWED`, `FILE_TOO_LARGE`; 403; 503 `STORAGE_NOT_CONFIGURED` |
+| POST | `/files/uploads` | per purpose | `{purpose: BRANDING_ASSET\|COURIER_DOCUMENT\|PRODUCT_IMAGE, contentType, sizeBytes, fileName?}` → `{fileId, uploadUrl, method: PUT, headers: {Content-Type}, expiresAt}` (10 min; the exact size is signed). `BRANDING_ASSET` needs `branding.manage` (public; PNG/JPEG/WebP ≤ 2 MiB); `COURIER_DOCUMENT` needs `courier.work` (private, owned by the courier; PNG/JPEG/PDF ≤ 10 MiB); `PRODUCT_IMAGE` needs `merchant.portal` (public; PNG/JPEG/WebP ≤ 5 MiB; attached with `catalog.manage`, session 29). At completion every image is rewritten without identifying metadata (EXIF/GPS, XMP, IPTC, comments, PNG text; the JPEG orientation is kept) and refused above 8192 px a side or 50 MP (422 `FILE_CONTENT_REJECTED`). 400 `FILE_TYPE_NOT_ALLOWED`, `FILE_TOO_LARGE`; 403; 503 `STORAGE_NOT_CONFIGURED` |
 | POST | `/files/:id/complete` | uploader | Reads the upload back: size and real type (file signature) must match, then stores it under its final key → `FileDto` READY. 422 `FILE_CONTENT_REJECTED` (file REJECTED, bytes removed); 409 `UPLOAD_MISSING`, `UPLOAD_EXPIRED`, `UPLOAD_NOT_PENDING`; 404 for anyone else |
 | GET | `/files/:id` | owner or purpose staff | `FileDto` with `url`: permanent for public files, presigned for 5 min for private ones (`urlExpiresAt`). Operations reading a courier's document is audited (`file.viewed`, D-023); others get 404 |
 | DELETE | `/files/:id` | owner (branding: `branding.manage`) | Status DELETED, bytes removed, record kept; audited |

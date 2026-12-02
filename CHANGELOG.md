@@ -4,6 +4,12 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-11-30, session 29): product pictures (T-CATALOG-003)
+
+- Merchants can upload a picture for each product in the merchant portal, and remove it. Customers see it on the menu in the app.
+- Every uploaded image (product pictures and branding logos) is stored without hidden details such as the location where a photo was taken. The photo's orientation is kept.
+- Images larger than 8192 pixels on a side are refused.
+
 ### Changed (2026-11-30, session 29): the consoles and apps show the Wassel branding (T-BRAND-002, T-BRAND-003)
 
 - The admin console and the merchant portal take their names, logo, favicon and colours from the platform branding. Arabic: "إدارة وصّل" and "وصّل للتجار"; English: "Wassel Admin" and "Wassel Merchant". A change made on the Branding page shows within about a minute.
