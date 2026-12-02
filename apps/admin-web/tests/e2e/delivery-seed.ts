@@ -239,6 +239,13 @@ export async function seedDeliveryBranch(): Promise<DeliveryBranch> {
     },
     token,
   );
+  // Coverage is explicit (T-GEO-008): the E2E branch serves its whole city.
+  await api(
+    'PUT',
+    `/admin/stores/${store.id}/coverage`,
+    { mode: 'CITY_WIDE', reason: 'E2E branch serves its city' },
+    token,
+  );
   const ownerEmail = `delivery-owner-${randomInt(0, 1e9)}@example.test`;
   const ownerPassword = 'delivery owner passphrase';
   const invitation = await api<{ token: string }>(

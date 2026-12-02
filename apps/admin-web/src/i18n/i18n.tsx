@@ -25,7 +25,12 @@ export interface ApiFailureLike {
 }
 
 /** Codes whose details name what to fix (a polygon's self-crossing, a value out of range). */
-const WITH_DETAILS = new Set(['INVALID_BOUNDARY', 'POLICY_VALUE_INVALID', 'MARKET_NOT_READY']);
+const WITH_DETAILS = new Set([
+  'INVALID_BOUNDARY',
+  'POLICY_VALUE_INVALID',
+  'MARKET_NOT_READY',
+  'COVERAGE_INVALID',
+]);
 
 /**
  * User-facing text for an API error. Codes are stable (plan §11.2); an unknown code shows a

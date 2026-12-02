@@ -502,6 +502,17 @@ test('Operations manages geography and onboards a merchant', async ({ page }) =>
     await expect(branch.getByTestId('branch-status')).toHaveAttribute('data-status', 'PAUSED');
     await expect(branch).toContainText('Branch not active');
 
+    // Coverage is explicit (T-GEO-008): a new branch serves nobody until Operations choose.
+    await branch.getByRole('button', { name: 'Delivery coverage' }).click();
+    const coverage = page.getByTestId('coverage');
+    await expect(coverage.getByRole('alert')).toContainText('serves no area yet');
+    await coverage.getByLabel('The whole city, except the areas ticked below').check();
+    await coverage.getByLabel('Reason for the change').fill('E2E: serves all of Aden');
+    await coverage.getByRole('button', { name: 'Save coverage' }).click();
+    await expect(coverage.getByRole('status')).toHaveText('Coverage saved.');
+    await expect(coverage.getByRole('alert')).toHaveCount(0);
+    await coverage.getByRole('button', { name: 'Close' }).click();
+
     await page.getByLabel('Member email').fill(ownerEmail);
     await page.getByRole('button', { name: 'Create invitation' }).click();
     invitationToken = ((await page.getByTestId('invitation-token').textContent()) ?? '').trim();

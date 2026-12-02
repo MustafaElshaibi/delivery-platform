@@ -1,3 +1,4 @@
+import type { components } from '@dp/api-client';
 import { redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
@@ -185,6 +186,61 @@ export const setStoreSuspension = createServerFn({ method: 'POST' })
           return { ok: false, error: failureFrom(res.error) };
         }
         return { ok: true };
+      }),
+    ),
+  );
+
+export type StoreCoverage = components['schemas']['StoreCoverageDto'];
+
+/** A branch's delivery coverage (T-GEO-008). */
+export const getStoreCoverage = createServerFn({ method: 'GET' })
+  .validator(z.object({ storeId: z.uuid() }))
+  .handler(async ({ data }): Promise<Result<{ coverage: StoreCoverage }>> =>
+    authenticated(() =>
+      withApi(async (api) => {
+        const res = await api.GET('/api/v1/admin/stores/{storeId}/coverage', {
+          params: { path: { storeId: data.storeId } },
+        });
+        if (!res.data) {
+          handleUnauthorized(res.response.status);
+          return { ok: false, error: failureFrom(res.error) };
+        }
+        return { ok: true, coverage: res.data.data };
+      }),
+    ),
+  );
+
+/** Replaces a branch's coverage; the API checks the areas belong to the branch's city. */
+export const setStoreCoverage = createServerFn({ method: 'POST' })
+  .validator(
+    z.object({
+      storeId: z.uuid(),
+      mode: z.enum(['CITY_WIDE', 'SELECTED_AREAS']),
+      areaIds: z.array(z.uuid()).max(200),
+      maxDistanceMeters: z.number().int().min(100).max(100000).nullable(),
+      reason: z.string().trim().min(3).max(500),
+    }),
+  )
+  .handler(async ({ data }): Promise<Result<{ coverage: StoreCoverage }>> =>
+    authenticated(() =>
+      withApi(async (api) => {
+        const res = await api.PUT('/api/v1/admin/stores/{storeId}/coverage', {
+          params: { path: { storeId: data.storeId } },
+          body: {
+            mode: data.mode,
+            // The chosen areas are exclusions when city-wide, inclusions otherwise.
+            ...(data.mode === 'CITY_WIDE'
+              ? { excludedAreaIds: data.areaIds }
+              : { includedAreaIds: data.areaIds }),
+            maxDistanceMeters: data.maxDistanceMeters,
+            reason: data.reason,
+          },
+        });
+        if (!res.data) {
+          handleUnauthorized(res.response.status);
+          return { ok: false, error: failureFrom(res.error) };
+        }
+        return { ok: true, coverage: res.data.data };
       }),
     ),
   );

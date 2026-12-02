@@ -41,6 +41,9 @@ export const en = {
   },
 
   errors: {
+    COVERAGE_MISSING: 'This branch has no delivery area yet: set its coverage first.',
+    COVERAGE_INVALID: 'The coverage is not valid:',
+    COVERAGE_AREA_OUTSIDE_CITY: "Every area must belong to the branch's city.",
     INVALID_CREDENTIALS: 'Email or password is incorrect.',
     CLIENT_NOT_ALLOWED: 'This account cannot use the administration console.',
     ACCOUNT_SUSPENDED: 'This account is suspended.',
@@ -310,6 +313,25 @@ export const en = {
     createMerchant: 'Create merchant',
   },
 
+  coverage: {
+    edit: 'Delivery coverage',
+    title: 'Delivery coverage',
+    mode: 'Where this branch delivers',
+    selected: 'Only the areas ticked below',
+    cityWide: 'The whole city, except the areas ticked below',
+    includeAreas: 'Areas served',
+    excludeAreas: 'Areas not served',
+    noAreas: 'This city has no service areas yet. Add them on the Geography page.',
+    inactiveArea: 'inactive: serves once activated',
+    maxKm: 'Maximum distance from the branch in km (optional)',
+    kmInvalid: 'Enter a distance from 0.1 to 100 km, or leave it empty.',
+    reason: 'Reason for the change (kept in the audit log)',
+    save: 'Save coverage',
+    close: 'Close',
+    saved: 'Coverage saved.',
+    servesNobody:
+      'This branch serves no area yet: customers cannot see it and it cannot be opened.',
+  },
   merchant: {
     loadFailed: 'Could not load the merchant. Try again.',
     back: '← All merchants',

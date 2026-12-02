@@ -191,6 +191,13 @@ export async function seedMerchant(): Promise<SeededMerchant> {
     },
     token,
   );
+  // Coverage is explicit (T-GEO-008): the E2E branch serves its whole city.
+  await api(
+    'PUT',
+    `/admin/stores/${store.id}/coverage`,
+    { mode: 'CITY_WIDE', reason: 'E2E branch serves its city' },
+    token,
+  );
   const ownerEmail = `owner-${randomInt(0, 1e9)}@example.test`;
   const invitation = await api<{ token: string }>(
     'POST',
@@ -396,6 +403,13 @@ export async function seedOrderingBranch(ownerPassword: string): Promise<Orderin
       deliveryMode: 'PLATFORM_ONLY',
       prepTimeMinutes: 15,
     },
+    token,
+  );
+  // Coverage is explicit (T-GEO-008): the E2E branch serves its whole city.
+  await api(
+    'PUT',
+    `/admin/stores/${store.id}/coverage`,
+    { mode: 'CITY_WIDE', reason: 'E2E branch serves its city' },
     token,
   );
   const ownerEmail = `grill-owner-${randomInt(0, 1e9)}@example.test`;
