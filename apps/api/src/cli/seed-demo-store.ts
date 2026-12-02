@@ -7,6 +7,7 @@ import type { Principal } from '../modules/identity/application/principal.js';
 import { CatalogService } from '../modules/catalog/application/catalog.service.js';
 import { MerchantAdminService } from '../modules/merchants/application/merchant-admin.service.js';
 import { StoreService } from '../modules/merchants/application/store.service.js';
+import { StoreCoverageService } from '../modules/merchants/application/store-coverage.service.js';
 import { PrismaService } from '../platform/database/prisma.service.js';
 
 /**
@@ -102,6 +103,14 @@ async function main(): Promise<void> {
       Array.from({ length: 7 }, (_, day) => ({ dayOfWeek: day, opens: '00:00', closes: '24:00' })),
       actor,
     );
+    // Coverage is explicit (T-GEO-008): the demo branch serves the whole development city.
+    await app
+      .get(StoreCoverageService)
+      .set(
+        store.id,
+        { mode: 'CITY_WIDE', reason: 'Development demo branch serves its city' },
+        actor,
+      );
     await stores.setMerchantStatus(store.id, 'ACTIVE', actor);
 
     const mains = await catalog.createCategory(

@@ -516,14 +516,15 @@ model Market {
 /// Owner: geo. A delivery coverage polygon inside a city. Areas may overlap; the smallest
 /// covering area is the most specific. Written and read with raw SQL (boundary is PostGIS).
 model ServiceArea {
-  id        String                                                 @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  cityId    String                                                 @map("city_id") @db.Uuid
-  city      City                                                   @relation(fields: [cityId], references: [id], onDelete: Restrict)
-  name      String
-  boundary  Unsupported("extensions.geography(MultiPolygon,4326)")
-  status    GeoStatus                                              @default(INACTIVE)
-  createdAt DateTime                                               @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime                                               @default(now()) @map("updated_at") @db.Timestamptz(3)
+  id            String                                                 @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  cityId        String                                                 @map("city_id") @db.Uuid
+  city          City                                                   @relation(fields: [cityId], references: [id], onDelete: Restrict)
+  name          String
+  boundary      Unsupported("extensions.geography(MultiPolygon,4326)")
+  status        GeoStatus                                              @default(INACTIVE)
+  createdAt     DateTime                                               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime                                               @default(now()) @map("updated_at") @db.Timestamptz(3)
+  storeCoverage StoreCoverageArea[]
 
   @@unique([cityId, name])
   @@index([cityId])
@@ -625,11 +626,18 @@ model Store {
   minimumOrderMinor BigInt?               @map("minimum_order_minor")
   /// Busy mode: no new orders until this time.
   busyUntil         DateTime?             @map("busy_until") @db.Timestamptz(3)
+  /// Delivery coverage (T-GEO-008, DC-003): explicit. New branches serve nobody until Operations
+  /// choose city-wide or selected areas (store_coverage_areas). Existing branches were migrated
+  /// to CITY_WIDE, which is what they served before.
+  coverageMode      StoreCoverageMode     @default(SELECTED_AREAS) @map("coverage_mode")
+  /// Optional straight-line limit from the branch, on top of the areas (metres).
+  maxDeliveryMeters Int?                  @map("max_delivery_meters")
   version           Int                   @default(0)
   createdAt         DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
   hours             StoreHours[]
   closures          StoreClosure[]
+  coverageAreas     StoreCoverageArea[]
   memberScopes      MerchantMemberStore[]
   categories        Category[]
   products          Product[]
@@ -1910,4 +1918,31 @@ model StoredFile {
   @@index([ownerId, purpose])
   @@index([status, uploadExpiresAt])
   @@map("stored_files")
+}
+
+// ─── Branch delivery coverage (T-GEO-008, DC-003) ─────────────────────────────────────────
+
+enum StoreCoverageMode {
+  CITY_WIDE
+  SELECTED_AREAS
+}
+
+enum StoreCoverageKind {
+  INCLUDE
+  EXCLUDE
+}
+
+/// Owner: merchants. One row per area a branch includes (SELECTED_AREAS) or excludes
+/// (CITY_WIDE); the area must be in the branch's city (trigger). Replaced as a whole on change.
+model StoreCoverageArea {
+  storeId       String            @map("store_id") @db.Uuid
+  store         Store             @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  serviceAreaId String            @map("service_area_id") @db.Uuid
+  serviceArea   ServiceArea       @relation(fields: [serviceAreaId], references: [id], onDelete: Restrict)
+  kind          StoreCoverageKind
+  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@id([storeId, serviceAreaId])
+  @@index([serviceAreaId])
+  @@map("store_coverage_areas")
 }

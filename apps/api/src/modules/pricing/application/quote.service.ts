@@ -12,9 +12,13 @@ import {
   CatalogQueries,
   type LineSelection,
 } from '../../catalog/catalog.public.js';
-import { MarketQueries, ServiceAreaQueries } from '../../geo/geo.public.js';
+import { MarketQueries } from '../../geo/geo.public.js';
 import { InventoryService, unitKey } from '../../inventory/inventory.public.js';
-import { MerchantQueries, StoreService } from '../../merchants/merchants.public.js';
+import {
+  MerchantQueries,
+  StoreCoverageService,
+  StoreService,
+} from '../../merchants/merchants.public.js';
 import { computeQuote, type QuoteComponents } from '../domain/quote.js';
 import { PricingRulesService } from './pricing-rules.service.js';
 
@@ -100,7 +104,7 @@ export class QuoteService {
     private readonly merchants: MerchantQueries,
     private readonly stores: StoreService,
     private readonly markets: MarketQueries,
-    private readonly areas: ServiceAreaQueries,
+    private readonly coverage: StoreCoverageService,
     private readonly catalog: CatalogQueries,
     private readonly inventory: InventoryService,
     private readonly rules: PricingRulesService,
@@ -153,7 +157,8 @@ export class QuoteService {
     }
     const market = await this.markets.get(store.marketId, db);
     if (!market?.active) throw rule('STORE_UNAVAILABLE', 'This store is not taking orders.');
-    const area = await this.areas.coversInCity(request.address.location, store.cityId, db);
+    // Branch coverage (T-GEO-008): the area through which this branch serves the address.
+    const area = await this.coverage.servingArea(request.storeId, request.address.location, db);
     if (!area) {
       throw rule('OUTSIDE_SERVICE_AREA', 'This address is outside the delivery area of the store.');
     }

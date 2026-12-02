@@ -8,6 +8,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
 } from '@nestjs/common';
 import { ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
@@ -23,6 +24,7 @@ import {
 } from '../../identity/identity.public.js';
 import { MerchantAdminService } from '../application/merchant-admin.service.js';
 import { MembershipService } from '../application/membership.service.js';
+import { StoreCoverageService } from '../application/store-coverage.service.js';
 import { StoreService } from '../application/store.service.js';
 import type { MerchantStatusValue } from '../domain/merchant-rules.js';
 import {
@@ -35,6 +37,8 @@ import {
   MerchantStatusDto,
   MerchantSummaryDto,
   OkDto,
+  SetStoreCoverageDto,
+  StoreCoverageDto,
   StoreDto,
   StoreSuspensionDto,
 } from './merchant.dto.js';
@@ -59,6 +63,7 @@ export class AdminMerchantsController {
     private readonly merchants: MerchantAdminService,
     private readonly stores: StoreService,
     private readonly memberships: MembershipService,
+    private readonly coverage: StoreCoverageService,
   ) {}
 
   @Get('merchants')
@@ -127,6 +132,32 @@ export class AdminMerchantsController {
     @ReqContext() ctx: RequestContext,
   ) {
     return this.stores.updateAdminSettings(storeId, body, { principal, ctx });
+  }
+
+  @Get('stores/:storeId/coverage')
+  @ApiOperation({ summary: 'Delivery coverage of a branch (T-GEO-008)' })
+  @ApiEnvelopedResponse(StoreCoverageDto)
+  coverageView(@Param('storeId', new ParseUUIDPipe()) storeId: string) {
+    return this.coverage.view(storeId);
+  }
+
+  @Put('stores/:storeId/coverage')
+  @ApiOperation({
+    summary:
+      'Set where a branch delivers: city-wide with exclusions, or selected areas (T-GEO-008)',
+    description:
+      'Replaces the coverage as a whole. Areas must be service areas of the branch city ' +
+      '(422 COVERAGE_AREA_OUTSIDE_CITY); shape errors are 400 COVERAGE_INVALID. Audited with the ' +
+      'reason. Placed orders are not affected.',
+  })
+  @ApiEnvelopedResponse(StoreCoverageDto)
+  setCoverage(
+    @CurrentPrincipal() principal: Principal,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+    @Body() body: SetStoreCoverageDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.coverage.set(storeId, body, { principal, ctx });
   }
 
   @Post('stores/:storeId/suspension')

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { DomainError } from '../../../common/errors/domain-error.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { ServiceAreaQueries } from '../../geo/geo.public.js';
+import { StoreCoverageService } from './store-coverage.service.js';
 import { StoreService, type StoreView } from './store.service.js';
 
 /** What customers may see of a branch (no internal settings such as modes or stock policy). */
@@ -36,6 +37,7 @@ export class PublicStores {
     private readonly prisma: PrismaService,
     private readonly stores: StoreService,
     private readonly areas: ServiceAreaQueries,
+    private readonly coverage: StoreCoverageService,
   ) {}
 
   async near(
@@ -80,7 +82,14 @@ export class PublicStores {
       orderBy: [{ name: 'asc' }, { id: 'asc' }],
       take: 100,
     });
-    const views = await Promise.all(rows.map((r) => this.stores.view(r.id)));
+    // Branch coverage (T-GEO-008): only branches whose own delivery areas include the point.
+    const serving = await this.coverage.servingStores(
+      rows.map((r) => r.id),
+      point,
+    );
+    const views = await Promise.all(
+      rows.filter((r) => serving.has(r.id)).map((r) => this.stores.view(r.id)),
+    );
     return views.map(toPublic);
   }
 

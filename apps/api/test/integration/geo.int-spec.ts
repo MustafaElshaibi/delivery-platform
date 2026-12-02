@@ -76,6 +76,8 @@ describe('Geography: cities and service areas (real API + PostGIS)', () => {
     const keys = await redis.client.keys('rl:*');
     if (keys.length) await redis.client.del(...keys);
     // Geo rows are reference data with no history yet: tests start from an empty map.
+    // Branch coverage rows (T-GEO-008) point at areas; other suites set their own again.
+    await prisma.$executeRawUnsafe('DELETE FROM store_coverage_areas');
     await prisma.$executeRawUnsafe('DELETE FROM service_areas');
     // Cities that branches, couriers or policy history still reference (other suites) stay; they are not in this
     // suite's markets.

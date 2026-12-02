@@ -113,6 +113,66 @@ export class InventoryModeDto {
   inventoryMode!: (typeof INVENTORY_MODES)[number];
 }
 
+const COVERAGE_MODES = ['CITY_WIDE', 'SELECTED_AREAS'] as const;
+
+export class SetStoreCoverageDto {
+  @ApiProperty({
+    enum: COVERAGE_MODES,
+    description:
+      'CITY_WIDE: every active area of the branch city minus excludedAreaIds. SELECTED_AREAS: only includedAreaIds.',
+  })
+  @IsIn(COVERAGE_MODES)
+  mode!: (typeof COVERAGE_MODES)[number];
+  @ApiPropertyOptional({ type: [String], format: 'uuid', description: 'SELECTED_AREAS only' })
+  @IsOptional()
+  @ArrayMaxSize(200)
+  @IsUUID('all', { each: true })
+  includedAreaIds?: string[];
+  @ApiPropertyOptional({ type: [String], format: 'uuid', description: 'CITY_WIDE only' })
+  @IsOptional()
+  @ArrayMaxSize(200)
+  @IsUUID('all', { each: true })
+  excludedAreaIds?: string[];
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    minimum: 100,
+    maximum: 100000,
+    description:
+      'Straight-line limit from the branch in metres, on top of the areas; null for none',
+  })
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsInt()
+  @Min(100)
+  @Max(100000)
+  maxDistanceMeters?: number | null;
+  @ApiProperty({ description: 'Why (kept in the audit log)' })
+  @IsString()
+  @Length(3, 500)
+  reason!: string;
+}
+
+export class StoreCoverageAreaDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty({ description: 'Inactive areas serve once Operations activate them' })
+  active!: boolean;
+  @ApiProperty({ enum: ['INCLUDE', 'EXCLUDE'] }) kind!: 'INCLUDE' | 'EXCLUDE';
+}
+
+export class StoreCoverageDto {
+  @ApiProperty({ format: 'uuid' }) storeId!: string;
+  @ApiProperty({ format: 'uuid' }) cityId!: string;
+  @ApiProperty({ enum: COVERAGE_MODES }) mode!: string;
+  @ApiProperty({ type: [String] }) includedAreaIds!: string[];
+  @ApiProperty({ type: [String] }) excludedAreaIds!: string[];
+  @ApiProperty({ type: Number, nullable: true }) maxDistanceMeters!: number | null;
+  @ApiProperty({ type: [StoreCoverageAreaDto] }) areas!: StoreCoverageAreaDto[];
+  @ApiProperty({ description: 'False when the branch serves nobody (it cannot be opened)' })
+  servesAnyone!: boolean;
+}
+
 export class StoreSuspensionDto {
   @ApiProperty() @IsBoolean() suspended!: boolean;
   @ApiProperty() @IsString() @Length(3, 300) reason!: string;

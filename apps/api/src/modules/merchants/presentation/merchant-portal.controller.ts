@@ -24,6 +24,7 @@ import { MembershipAccess } from '../application/membership-access.js';
 import { MembershipService } from '../application/membership.service.js';
 import { MerchantPortalService } from '../application/merchant-portal.service.js';
 import { StoreService } from '../application/store.service.js';
+import { StoreCoverageService } from '../application/store-coverage.service.js';
 import {
   BusyDto,
   ClosureDto,
@@ -34,6 +35,7 @@ import {
   MembershipDto,
   MerchantStoreSettingsDto,
   OkDto,
+  StoreCoverageDto,
   StoreDto,
   StoreStatusChangeDto,
 } from './merchant.dto.js';
@@ -53,6 +55,7 @@ export class MerchantPortalController {
     private readonly portal: MerchantPortalService,
     private readonly stores: StoreService,
     private readonly memberships: MembershipService,
+    private readonly coverage: StoreCoverageService,
   ) {}
 
   @Get('memberships')
@@ -71,6 +74,17 @@ export class MerchantPortalController {
   ) {
     await this.access.forStore(p.userId, storeId, 'merchant.view', { write: false });
     return this.stores.view(storeId);
+  }
+
+  @Get('stores/:storeId/coverage')
+  @ApiOperation({ summary: 'Where this branch delivers (set by the platform team, T-GEO-008)' })
+  @ApiEnvelopedResponse(StoreCoverageDto)
+  async coverageView(
+    @CurrentPrincipal() p: Principal,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+  ) {
+    await this.access.forStore(p.userId, storeId, 'merchant.view', { write: false });
+    return this.coverage.view(storeId);
   }
 
   @Patch('stores/:storeId')

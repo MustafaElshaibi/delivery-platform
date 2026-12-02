@@ -332,6 +332,12 @@ describe('Merchants, branches and memberships (real API + PostgreSQL)', () => {
       .set(owner)
       .send({ intervals: allWeek })
       .expect(200);
+    // A branch opens only once Operations set its delivery coverage (T-GEO-008).
+    await http()
+      .put(`/api/v1/admin/stores/${s1}/coverage`)
+      .set(ops)
+      .send({ mode: 'CITY_WIDE', reason: 'test branch serves its city' })
+      .expect(200);
     await http()
       .post(`/api/v1/merchant/stores/${s1}/status`)
       .set(owner)

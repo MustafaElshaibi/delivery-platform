@@ -119,6 +119,47 @@ export class ServiceAreaQueries {
     return rows[0] ?? null;
   }
 
+  /**
+   * Every active area (in an active city) covering the point, most specific (smallest) first,
+   * optionally only in some cities. Branch coverage (T-GEO-008) picks among them.
+   */
+  async areasAt(
+    point: LatLng,
+    cityIds?: readonly string[],
+    db: TransactionClient = this.prisma,
+  ): Promise<{ areaId: string; cityId: string }[]> {
+    const { lat, lng } = validatePoint(point);
+    if (cityIds && cityIds.length === 0) return [];
+    const rows = await db.$queryRaw<{ areaId: string; cityId: string }[]>`
+      SELECT sa.id AS "areaId", sa.city_id AS "cityId"
+        FROM service_areas sa
+        JOIN cities c ON c.id = sa.city_id
+       WHERE sa.status = 'ACTIVE' AND c.status = 'ACTIVE'
+         AND extensions.ST_Covers(
+               sa.boundary,
+               extensions.ST_SetSRID(extensions.ST_MakePoint(${lng}::float8, ${lat}::float8), 4326)::extensions.geography)
+       ORDER BY extensions.ST_Area(sa.boundary) ASC, sa.id`;
+    return cityIds ? rows.filter((r) => cityIds.includes(r.cityId)) : rows;
+  }
+
+  /** The areas with these ids (any status), for checking a branch coverage setting. */
+  async byIds(
+    ids: readonly string[],
+    db: TransactionClient = this.prisma,
+  ): Promise<{ id: string; cityId: string; name: string; active: boolean }[]> {
+    if (ids.length === 0) return [];
+    const rows = await db.serviceArea.findMany({
+      where: { id: { in: [...ids] } },
+      select: { id: true, cityId: true, name: true, status: true },
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      cityId: r.cityId,
+      name: r.name,
+      active: r.status === 'ACTIVE',
+    }));
+  }
+
   /** Service areas of these cities, for pickers in other modules' admin screens. */
   async listInCities(
     cityIds: readonly string[],

@@ -185,6 +185,12 @@ export function marketplace(app: INestApplication) {
       })
       .expect(201);
     const storeId = s.body.data.id as string;
+    // Coverage is explicit (T-GEO-008): these test branches serve their whole city.
+    await http()
+      .put(`/api/v1/admin/stores/${storeId}/coverage`)
+      .set(ops)
+      .send({ mode: 'CITY_WIDE', reason: 'test branch serves its city' })
+      .expect(200);
     const email = `owner-${rand()}@example.test`;
     const inv = await http()
       .post(`/api/v1/admin/merchants/${merchantId}/invitations`)

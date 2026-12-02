@@ -20,6 +20,7 @@ import {
   validateSchedule,
 } from '../domain/merchant-rules.js';
 import { storeNotFound } from './membership-access.js';
+import { StoreCoverageService } from './store-coverage.service.js';
 
 export type StoreKindValue = 'RESTAURANT' | 'GROCERY';
 export type DeliveryModeValue = 'PLATFORM_ONLY' | 'STORE_ONLY' | 'STORE_FIRST_THEN_PLATFORM';
@@ -86,6 +87,7 @@ export class StoreService {
     private readonly cities: CityQueries,
     private readonly markets: MarketQueries,
     private readonly audit: AuditLogService,
+    private readonly coverage: StoreCoverageService,
   ) {}
 
   async view(
@@ -276,6 +278,15 @@ export class StoreService {
   /** Merchant: pause or open a branch (never lifts a platform suspension or reopens CLOSED). */
   async setMerchantStatus(storeId: string, status: 'ACTIVE' | 'PAUSED', actor: Actor) {
     return this.prisma.$transaction(async (tx) => {
+      if (status === 'ACTIVE' && !(await this.coverage.servesAnyone(storeId, tx))) {
+        // T-GEO-008: a branch that serves no area would be open but invisible to everyone.
+        await this.mustExist(tx, storeId);
+        throw new DomainError(
+          'RULE_VIOLATION',
+          'COVERAGE_MISSING',
+          'This branch has no delivery area yet. Ask the platform team to set its coverage.',
+        );
+      }
       const updated = await tx.store.updateMany({
         where: { id: storeId, status: { in: ['ACTIVE', 'PAUSED'] } },
         data: { status, version: { increment: 1 } },
