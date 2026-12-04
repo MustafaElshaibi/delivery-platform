@@ -359,6 +359,7 @@ The approved architecture no longer blocks development. These remain **productio
 | Production email provider selection and verification | Production invitation codes, email verification and staff password recovery |
 | Production map provider accounts (D-020) | Production maps and road-distance pricing |
 | Final VPS provider, location and budget (D-026) | Deployment |
+| Off-site backup store (D-024): S3-compatible, HTTPS, path-style, a separate account from the servers | Real backups, the production drill and any RPO/RTO claim (T-OPS-004) |
 | Final application identifiers and publication identity; domain and trademark availability for Wassel | The first store or internal-testing build |
 
 ---

@@ -39,7 +39,7 @@ On the application VPS (and the data VPS for topology B), in `deploy/`:
 2. For each `env/<service>.env.example`, copy it to `env/<service>.env` and fill it in:
    - **secrets:** `docker run --rm wassel-api:$SHA node dist/cli/generate-secrets.js` for the JWT, OTP and MFA keys; `openssl rand -base64 32` for each console's `SESSION_SECRET` (different values); long random passwords for the database and Redis;
    - **addresses:** topology A uses the hosts `postgres` and `redis`; topology B uses the data VPS's private address in `DATABASE_URL`, `REDIS_URL` and `MIGRATION_DATABASE_URL`.
-3. `chmod 600 env/*.env`. These files are git-ignored. Keep a copy in the secret store (backups: T-OPS-004).
+3. `chmod 600 env/*.env`. These files are git-ignored. Keep a copy in the secret store, and set up [backups](backup-and-restore.md).
 
 ## 4. Start
 
@@ -96,7 +96,7 @@ docker compose -f compose.yaml run --rm -e BOOTSTRAP_ADMIN_PASSWORD='<long passp
 
 ## 7. Not covered yet
 
-- **Backups** and restore drills (T-OPS-004).
+- **Backups** are set up separately: [`backup-and-restore.md`](backup-and-restore.md). With them on, add `-f compose.backup.yaml` to every `docker compose` command here that includes `compose.data.yaml`.
 - **Monitoring and alerts** (T-OPS-001/002).
 - **CI image publishing** (T-OPS-003).
 - **Capacity:** 4 vCPU / 8 GB is an evaluation point until load tests (T-OPS-007).
