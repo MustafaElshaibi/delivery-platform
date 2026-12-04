@@ -22,8 +22,8 @@ _Last updated: 2026-11-29 (session 28: owner decisions recorded, gap analysis in
 | P7 Notifications | 8 | 1 | 0 | 0 | 3 | 4 |
 | P8 Payments & settlements | 13 | 1 | 0 | 0 | 8 | 4 |
 | P9 Applications | 19 | 10 | 0 | 4 | 5 | 0 |
-| P10 Perf, security, pilot | 11 | 1 | 0 | 1 | 7 | 2 |
-| **Total** | **180** | **113** | **2** | **12** | **27** | **26** |
+| P10 Perf, security, pilot | 11 | 1 | 0 | 2 | 7 | 1 |
+| **Total** | **180** | **113** | **2** | **13** | **27** | **25** |
 
 `BLOCKED` in P2–P10 means "waiting on an upstream phase and/or an open decision"; the specific blocker is listed per task.
 
