@@ -23,6 +23,8 @@ apps/api/src/generated/
 !.env.test.example
 # Deployment secrets: one file per service (deploy/env/<service>.env); only templates are kept.
 deploy/env/*.env
+# Working folder of the restore drill (deploy/backup/drill.sh).
+.drill/
 *.pem
 *.key
 

@@ -32,7 +32,7 @@ Private:    worker (same image as the API, no inbound ports)
 
 - **Secrets:** one env file per service; only the migrate one-off holds the schema owner's URL.
 - **Client addresses:** Caddy sets `X-Forwarded-For`, the consoles pass it on, and the API trusts it from the proxy network range only (`TRUST_PROXY_SUBNETS`).
-- **Still to come:** object storage (T-STORAGE-001), backups (T-OPS-004), monitoring (T-OPS-001/002), CI image publishing (T-OPS-003).
+- **Still to come:** object storage (T-STORAGE-001), a backup drill against a real off-site store (T-OPS-004), monitoring (T-OPS-001/002), CI image publishing (T-OPS-003).
 
 ## Release procedure (planned, T-OPS-003)
 
@@ -73,7 +73,7 @@ Private:    worker (same image as the API, no inbound ports)
 
 ## Backups and disaster recovery (plan §23.2)
 
-Targets approved (D-024, session 28); implementation is T-OPS-004:
+Targets approved (D-024, session 28). The tooling exists (session 31, [ADR-0024](adr/0024-backups-and-recovery.md), [runbook](runbooks/backup-and-restore.md)) and passed a local drill. The targets are **not yet claimed**: no off-site provider or server exists. Design:
 
 - PostgreSQL point-in-time recovery: continuous WAL archiving plus a daily base backup, stored off-site in a separate account.
 - RPO ≤ 15 min and RTO ≤ 4 h.

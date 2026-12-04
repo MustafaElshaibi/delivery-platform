@@ -44,7 +44,7 @@ The original plan is unchanged; these approved decisions amend it. Each row name
 | 13 | Payment webhook is verified and never processed twice | T-PAYMENT-003 | – | Blocked |
 | 14 | Payments, cash and settlements reconcile | T-SETTLEMENT-003, T-SETTLEMENT-004 | – | Blocked |
 | 15 | Sensitive financial and admin changes are audited | T-AUTH-007 | Append-only audit trigger (`platform-data.int-spec.ts`) | Foundation evidenced |
-| 16 | Backups exist and a restore succeeded | T-OPS-004 | – | Blocked (D-024) |
+| 16 | Backups exist and a restore succeeded | T-OPS-004 | `deploy/backup/drill.sh` (local) | Partial: no off-site or production drill |
 | 17 | Critical API, integration and E2E tests pass in CI | T-FOUND-013, T-E2E-001 | Workflow includes API unit, e2e and integration tests, plus admin-web Vitest and Playwright. All are green locally; not yet run on GitHub. | Partial |
 | 18 | Monitoring of API errors, queues and integrations | T-OPS-001, T-OPS-002 | Readiness endpoint | Partial |
 | 19 | Support procedures for cancellation, failure and refund | T-OPS-008 | – | Blocked |

@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-05, session 31): backups and restore (T-OPS-004)
+
+- Optional deployment files for database point-in-time backups and encrypted off-site copies of uploaded files and settings, with a health check, a restore runbook and a local drill. Not yet used with a real off-site store.
+
 ### Added (2026-12-04, session 30): typed delivery addresses (T-GEO-009, part B)
 
 - The customer app asks for the fields of the country at the pin. In Yemen, governorate, city and district are required; street, building, floor, apartment and landmark are optional.

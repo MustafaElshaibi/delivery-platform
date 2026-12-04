@@ -43,4 +43,4 @@ Mapped to tasks; status as of today.
 | 11 | Cancel after reservation releases stock | T-ORDER-005 | Pending |
 | 12 | Partial refund updates the ledger | T-PAYMENT-004 | Pending |
 | 13 | Database down or disk full raises alerts | T-OPS-002 | Readiness 503 tested; alerts pending |
-| 14 | Restore a backup to a new environment | T-OPS-004 | Pending |
+| 14 | Restore a backup to a new environment | T-OPS-004 | Local drill passes (`bash deploy/backup/drill.sh`); production pending |

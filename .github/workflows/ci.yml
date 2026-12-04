@@ -191,6 +191,10 @@ jobs:
           docker compose -f compose.yaml -f compose.data.yaml config --quiet
           docker compose -f compose.yaml config --quiet
           DATA_BIND_IP=10.0.0.2 docker compose -f compose.data.yaml -f compose.data.expose.yaml config --quiet
+          docker compose -f compose.yaml -f compose.data.yaml -f compose.backup.yaml -f compose.backup-files.yaml --profile backup config --quiet
+          docker compose -f compose.yaml -f compose.backup-files.yaml --profile backup config --quiet
+      - name: Backup database image builds
+        run: docker build -t wassel-postgres-backup:ci infrastructure/docker/backup
 
   # Flutter apps and their shared packages (ADR-0013). No Android or iOS build yet: the
   # mobile toolchains are not set up (T-MOBILE-001); analysis and tests run on the Dart VM.

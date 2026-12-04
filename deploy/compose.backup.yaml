@@ -1,0 +1,17 @@
+# Database backups: WAL archiving and base backups with pgBackRest (T-OPS-004, ADR-0024).
+# Add on the server that runs PostgreSQL, after compose.data.yaml. Runbook:
+# docs/runbooks/backup-and-restore.md.
+services:
+  postgres:
+    image: ${BACKUP_POSTGRES_IMAGE:?BACKUP_POSTGRES_IMAGE must be set in .env}
+    env_file: [env/backup-db.env]
+    # archive_timeout bounds data loss in quiet periods: a segment with any change is archived
+    # at least every 5 minutes (D-024: RPO 15 min).
+    command:
+      - postgres
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_command=pgbackrest archive-push %p
+      - -c
+      - archive_timeout=300

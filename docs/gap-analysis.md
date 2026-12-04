@@ -63,7 +63,7 @@ _Written in session 28 (2026-11-29) from the code and schema at commit `6dd9417`
 | Item | Status | Evidence and gap |
 |---|---|---|
 | Containers and topologies | **Done locally (session 28)** | `deploy/` Compose for topologies A and B, Caddy, console images on srvx (T-OPS-010, ADR-0021). Not yet on a real VPS. |
-| Backups | **Missing** | No backup tooling or drills (T-OPS-004). |
+| Backups | **Partial** | Tooling, runbook and a local restore drill (session 31, ADR-0024). Not yet: real off-site target, alert delivery, production drill (T-OPS-004). |
 | Retention | **Missing** | No retention jobs or admin section (T-OPS-006). |
 
 ## 7. Applications
