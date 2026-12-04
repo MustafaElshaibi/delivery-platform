@@ -1,5 +1,16 @@
 import { ApiProperty, ApiPropertyOptional, type ApiPropertyOptions } from '@nestjs/swagger';
-import { IsIn, IsObject, IsOptional, IsString, IsUUID, Length, Matches } from 'class-validator';
+import {
+  IsIn,
+  IsObject,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Length,
+  Matches,
+  ArrayNotEmpty,
+  ArrayUnique,
+} from 'class-validator';
+import { APP_LANGUAGES, type AppLanguage } from '../domain/market-languages.js';
 import { GEO_STATUSES, type GeoStatusValue } from '../application/geo-admin.service.js';
 
 const BOUNDARY_SCHEMA = {
@@ -152,6 +163,18 @@ export class UpdateMarketDto {
   @Matches(/^[A-Za-z]{2}$/)
   countryCode?: string;
 
+  @ApiPropertyOptional({ enum: APP_LANGUAGES, isArray: true, description: 'Offered to customers' })
+  @IsOptional()
+  @ArrayNotEmpty()
+  @ArrayUnique()
+  @IsIn(APP_LANGUAGES, { each: true })
+  languages?: AppLanguage[];
+
+  @ApiPropertyOptional({ enum: APP_LANGUAGES, description: 'One of the offered languages' })
+  @IsOptional()
+  @IsIn(APP_LANGUAGES)
+  defaultLanguage?: AppLanguage;
+
   @ApiPropertyOptional({
     enum: GEO_STATUSES,
     description: 'Activation and deactivation need `markets.activate` (SUPER_ADMIN) and a reason',
@@ -177,6 +200,8 @@ export class MarketDto {
   @ApiProperty() currencyExponent!: number;
   @ApiProperty({ type: String, nullable: true, example: 'YE' }) countryCode!: string | null;
   @ApiProperty({ description: 'Minor units, decimal string' }) cashRoundingMinor!: string;
+  @ApiProperty({ enum: APP_LANGUAGES, isArray: true }) languages!: string[];
+  @ApiProperty({ enum: APP_LANGUAGES }) defaultLanguage!: string;
   @ApiProperty({ enum: GEO_STATUSES }) status!: GeoStatusValue;
   @ApiProperty() createdAt!: Date;
   @ApiProperty() updatedAt!: Date;

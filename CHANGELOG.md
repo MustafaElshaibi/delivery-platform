@@ -4,6 +4,12 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-05, session 32): languages per market (T-GEO-009)
+
+- Operations choose each market's app languages (Arabic, English or both) and its default in the admin console. Existing markets offer both, Arabic by default.
+- The customer app uses the phone's language when the delivery address's market offers it, otherwise the market's default. Sign-in without an address, the courier app and the web consoles are unchanged.
+- Migration `market_languages`.
+
 ### Added (2026-12-05, session 31): backups and restore (T-OPS-004)
 
 - Optional deployment files for database point-in-time backups and encrypted off-site copies of uploaded files and settings, with a health check, a restore runbook and a local drill. Not yet used with a real off-site store.

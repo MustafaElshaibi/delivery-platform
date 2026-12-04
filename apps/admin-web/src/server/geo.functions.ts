@@ -224,6 +224,30 @@ export const setMarketStatus = createServerFn({ method: 'POST' })
     ),
   );
 
+export const setMarketLanguages = createServerFn({ method: 'POST' })
+  .validator(
+    z.object({
+      marketId: z.uuid(),
+      languages: z.array(z.enum(['ar', 'en'])).min(1),
+      defaultLanguage: z.enum(['ar', 'en']),
+    }),
+  )
+  .handler(async ({ data }): Promise<Result<object>> =>
+    authenticated(() =>
+      withApi(async (api) => {
+        const res = await api.PATCH('/api/v1/admin/geo/markets/{marketId}', {
+          params: { path: { marketId: data.marketId } },
+          body: { languages: data.languages, defaultLanguage: data.defaultLanguage },
+        });
+        if (!res.data) {
+          handleUnauthorized(res.response.status);
+          return { ok: false, error: failureFrom(res.error) };
+        }
+        return { ok: true };
+      }),
+    ),
+  );
+
 /** Countries (ISO reference data) and their regions (D-004 hierarchy). */
 export const listCountries = createServerFn({ method: 'GET' }).handler(async () =>
   authenticated(() =>

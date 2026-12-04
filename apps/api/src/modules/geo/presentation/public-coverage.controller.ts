@@ -27,6 +27,8 @@ export class ServingMarketDto {
   @ApiProperty() marketName!: string;
   @ApiProperty({ example: 'YER' }) currencyCode!: string;
   @ApiProperty({ type: String, nullable: true, example: 'YE' }) countryCode!: string | null;
+  @ApiProperty({ type: String, isArray: true, example: ['ar', 'en'] }) languages!: string[];
+  @ApiProperty({ example: 'ar' }) defaultLanguage!: string;
 }
 
 export class CoverageDto {

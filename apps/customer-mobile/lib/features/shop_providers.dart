@@ -2,6 +2,7 @@ import 'package:dp_api_client/dp_api_client.dart';
 import 'package:dp_mobile_core/dp_mobile_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/l10n/market_language.dart';
 import '../core/location/location_source.dart';
 import '../core/providers.dart';
 import 'addresses/address_repository.dart';
@@ -66,6 +67,22 @@ final deliveryAddressProvider = FutureProvider<AddressDto?>((ref) async {
   return addresses.where((a) => a.id == chosen).firstOrNull ??
       addresses.where((a) => a.isDefault).firstOrNull ??
       addresses.first;
+}, retry: noRetry);
+
+/// What the delivery address's market offers; null without an address or a single serving
+/// market, and while unknown, so the app then follows the phone.
+final marketLanguagesProvider = FutureProvider<MarketLanguages?>((ref) async {
+  final address = await ref.watch(deliveryAddressProvider.future);
+  if (address == null) return null;
+  return ref
+      .watch(storeRepositoryProvider)
+      .languages(
+        GeoPoint(
+          address.location.lat.toDouble(),
+          address.location.lng.toDouble(),
+        ),
+        marketId: address.marketId,
+      );
 }, retry: noRetry);
 
 /// Stores delivering to the delivery address; null when there is no address yet.

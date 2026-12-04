@@ -17,6 +17,7 @@ void main() {
     bool withAddress = true,
     void Function(ShopApi api)? before,
     FixedLocation? location,
+    Locale? locale = const Locale('ar'),
   }) async {
     final backend = FakeBackend(refreshDelay: Duration.zero);
     final api = ShopApi(backend, verified: verified, withAddress: withAddress);
@@ -26,6 +27,7 @@ void main() {
       backend: backend,
       store: signedInStore(),
       location: location,
+      locale: locale,
     );
     return (backend, api);
   }
@@ -361,6 +363,29 @@ void main() {
     },
   );
 
+  testWidgets('an English-only market shows the app in English', (
+    tester,
+  ) async {
+    await shop(
+      tester,
+      locale: null,
+      before: (api) => api.coverage = {
+        'covered': true,
+        'ambiguous': false,
+        'markets': [
+          {
+            ...(ShopApi.oneMarket['markets']! as List<Map<String, Object>>)
+                .single,
+            'languages': ['en'],
+            'defaultLanguage': 'en',
+          },
+        ],
+      },
+    );
+    final context = tester.element(find.byType(Scaffold).first);
+    expect(Localizations.localeOf(context).languageCode, 'en');
+  });
+
   testWidgets(
     'no location permission says so and nothing is saved without a location',
     (tester) async {
@@ -453,6 +478,8 @@ void main() {
             'marketName': 'Aden West',
             'currencyCode': 'YER',
             'countryCode': 'YE',
+            'languages': ['ar', 'en'],
+            'defaultLanguage': 'ar',
           },
           {
             'marketId': 'm-east',
@@ -460,6 +487,8 @@ void main() {
             'marketName': 'Aden East',
             'currencyCode': 'YER',
             'countryCode': 'YE',
+            'languages': ['ar', 'en'],
+            'defaultLanguage': 'ar',
           },
         ],
       },

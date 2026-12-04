@@ -26,6 +26,8 @@ export interface MarketAtPoint {
   marketName: string;
   currencyCode: string;
   countryCode: string | null;
+  languages: string[];
+  defaultLanguage: string;
   cityIds: string[];
 }
 
@@ -89,7 +91,8 @@ export class ServiceAreaQueries {
     const { lat, lng } = validatePoint(point);
     return db.$queryRaw<MarketAtPoint[]>`
       SELECT m.id AS "marketId", m.code AS "marketCode", m.name AS "marketName",
-             m.currency_code AS "currencyCode", m.country_code AS "countryCode", array_agg(DISTINCT c.id) AS "cityIds"
+             m.currency_code AS "currencyCode", m.country_code AS "countryCode",
+             m.languages, m.default_language AS "defaultLanguage", array_agg(DISTINCT c.id) AS "cityIds"
         FROM service_areas sa
         JOIN cities c ON c.id = sa.city_id
         JOIN markets m ON m.id = c.market_id

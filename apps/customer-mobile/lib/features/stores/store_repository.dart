@@ -1,5 +1,8 @@
 import 'package:dp_api_client/dp_api_client.dart';
 import 'package:dp_mobile_core/dp_mobile_core.dart';
+
+import '../../core/l10n/market_language.dart';
+
 import 'package:flutter/foundation.dart';
 
 import '../../core/location/location_source.dart';
@@ -32,6 +35,21 @@ class StoreRepository {
   StoreRepository(this._mobile);
 
   final MobileApi _mobile;
+
+  /// The languages of the market at [point]: [marketId] when given, else the only one.
+  Future<MarketLanguages?> languages(GeoPoint point, {String? marketId}) async {
+    final markets = (await callApi(
+      () => _mobile.api.stores.publicCoverageAt(lat: point.lat, lng: point.lng),
+    )).data.markets;
+    final serving = marketId == null
+        ? markets
+        : markets.where((m) => m.marketId == marketId).toList();
+    if (serving.length != 1) return null;
+    return (
+      offered: serving.single.languages,
+      fallback: serving.single.defaultLanguage,
+    );
+  }
 
   /// Branches delivering to [point]. Where markets overlap the API refuses with
   /// `MARKET_AMBIGUOUS` unless [marketId] is given; an empty list is checked against coverage to

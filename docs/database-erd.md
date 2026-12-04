@@ -46,7 +46,7 @@ Nothing is deleted: cities and areas are deactivated.
 
 | Table | Owner | Key constraints |
 |---|---|---|
-| `currencies`, `markets` | geo | ISO code + exponent (seeded YER/SAR/USD); market: currency, `cash_rounding_minor` 1–10^6. `cities.market_id` required for new rows (NOT VALID CHECK). |
+| `currencies`, `markets` | geo | ISO code + exponent (seeded YER/SAR/USD); market: currency, `cash_rounding_minor` 1–10^6. `cities.market_id` required for new rows (NOT VALID CHECK). `markets.languages` and `default_language` (CHECKs: `ar`/`en`, no repeats, default among them; migration `market_languages`). |
 | `countries`, `regions` (session 17) | geo | Country PK = ISO 3166-1 code (CHECK); dial code and ISO 639-1 language CHECKs; seeded INACTIVE (YE, SA, AE, OM, QA, KW, BH). Region UNIQUE (country, code), slug CHECK, never changes country (trigger). `markets.country_code` and `cities.region_id` required for new and updated rows (NOT VALID CHECKs); a market's country is set once (trigger); a city's region is in its market's country (trigger). Currencies added with ISO 4217 minor units: AED 2, OMR 3, QAR 2, KWD 3, BHD 3 |
 | `merchants` | merchants | Market FK; status `PENDING_REVIEW/ACTIVE/SUSPENDED/REJECTED` |
 | `stores` | merchants | City in the merchant's market (trigger); location CHECKs + GiST expression index; prep time 1–240; minimum order 0–10^15 |
