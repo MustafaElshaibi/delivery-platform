@@ -17,6 +17,8 @@ export interface AddressSnapshot {
   /** Null → ordering falls back to the account phone. */
   contactPhone: string | null;
   location: Coordinates;
+  /** Bound settlement market (DC-003); null when not bound. */
+  marketId: string | null;
 }
 
 @Injectable()
@@ -37,6 +39,7 @@ export class AddressQueries {
       contactName: row.contactName,
       contactPhone: row.contactPhone,
       location: { lat: row.latitude, lng: row.longitude },
+      marketId: row.marketId,
     };
   }
 }

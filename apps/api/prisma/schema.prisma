@@ -301,6 +301,10 @@ model Address {
   contactPhone String?   @map("contact_phone")
   latitude     Float
   longitude    Float
+  /// Settlement market the customer's address is bound to (DC-003); null = no market serves
+  /// the pin yet, or a row from before the binding where several did.
+  marketId     String?   @map("market_id") @db.Uuid
+  market       Market?   @relation(fields: [marketId], references: [id], onDelete: Restrict)
   isDefault    Boolean   @default(false) @map("is_default")
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -509,6 +513,7 @@ model Market {
   policyRevisions    PolicyRevision[]
   cashHandovers      CourierCashHandover[]
   payoutRules        CourierPayoutRule[]
+  addresses          Address[]
 
   @@map("markets")
 }

@@ -63,6 +63,10 @@ class ShopApi {
       }
       return reply(200, ok(addresses));
     };
+    o['/api/v1/me/addresses/addr-1'] = (r) {
+      addresses[0] = {...addresses[0], 'marketId': body(r)['marketId']};
+      return reply(200, ok(addresses[0]));
+    };
     o['/api/v1/coverage'] = (_) => reply(200, ok(coverage ?? oneMarket));
     o['/api/v1/stores'] = (r) {
       final c = coverage ?? oneMarket;
@@ -157,6 +161,7 @@ class ShopApi {
     bool isDefault = false,
     Map<String, Object?> location = const {'lat': 12.7797, 'lng': 45.0367},
     String details = 'Crater, near the old market',
+    String? marketId,
   }) => {
     'id': id,
     'label': label,
@@ -165,6 +170,7 @@ class ShopApi {
     'contactName': null,
     'contactPhone': null,
     'location': location,
+    'marketId': marketId,
     'isDefault': isDefault,
     'createdAt': '2026-11-27T10:00:00.000Z',
     'updatedAt': '2026-11-27T10:00:00.000Z',

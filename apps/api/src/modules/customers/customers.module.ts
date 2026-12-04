@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { GeoModule } from '../geo/geo.module.js';
 import { AddressService } from './application/address.service.js';
 import { AddressQueries } from './customers.public.js';
 import { AddressesController } from './presentation/addresses.controller.js';
@@ -8,6 +9,7 @@ import { AddressesController } from './presentation/addresses.controller.js';
  * Public contract: AddressQueries (snapshot for ordering) in customers.public.ts.
  */
 @Module({
+  imports: [GeoModule],
   controllers: [AddressesController],
   providers: [AddressService, AddressQueries],
   exports: [AddressQueries],

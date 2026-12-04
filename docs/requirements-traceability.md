@@ -21,7 +21,7 @@ The original plan is unchanged; these approved decisions amend it. Each row name
 | D-024 backups | `docs/open-decisions.md` | T-OPS-004 |
 | DC-001 business policies, DC-004 change semantics (session 15) | ADR-0012, `docs/open-decisions.md` | T-CONFIG-001…004, T-PAY-CASH-004 |
 | DC-002 application-scoped sessions (session 15) | `docs/identity-and-access.md` | T-AUTH-021 |
-| DC-003 market isolation (session 15) | `docs/open-decisions.md` | T-GEO-006 |
+| DC-003 market isolation (session 15) | `docs/open-decisions.md` | T-GEO-006, T-GEO-012 |
 | D-004 launch in Aden and expansion (session 15) | `docs/open-decisions.md` | T-GEO-005, T-GEO-007 |
 | D-018a, D-019, D-020 providers (session 15) | `docs/open-decisions.md` | T-PAYMENT-006/007, T-NOTIFY-007, T-AUTH-016, T-MAPS-001 |
 

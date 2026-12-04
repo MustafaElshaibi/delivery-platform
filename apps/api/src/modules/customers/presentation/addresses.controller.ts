@@ -42,7 +42,7 @@ export class AddressesController {
   @Post()
   @ApiOperation({ summary: 'Save an address (map pin + description)' })
   @ApiEnvelopedResponse(AddressDto, { status: 201 })
-  @ApiErrorResponses(400, 422)
+  @ApiErrorResponses(400, 409, 422)
   create(@CurrentPrincipal() principal: Principal, @Body() body: CreateAddressDto) {
     return this.addresses.create(principal.userId, body);
   }
@@ -61,7 +61,7 @@ export class AddressesController {
   @Patch(':addressId')
   @ApiOperation({ summary: 'Edit an address (past orders keep their own snapshot)' })
   @ApiEnvelopedResponse(AddressDto)
-  @ApiErrorResponses(400, 404)
+  @ApiErrorResponses(400, 404, 409, 422)
   update(
     @CurrentPrincipal() principal: Principal,
     @Param('addressId', new ParseUUIDPipe()) addressId: string,

@@ -18,6 +18,7 @@ everything". At least PostgreSQL, Redis, storage, the API and the worker must be
 | `adb` (Android Debug Bridge) | `D:\Android\Sdk\platform-tools\adb.exe` | not on `PATH` there; use the full path, or add the folder to `PATH` |
 | A JDK for Gradle | JDK 26 installed | **JDK 21 is recommended.** With JDK 26 the build needs a workaround: see [Build the apps](#build-the-apps) |
 | A USB cable that carries data | | some charge-only cables do not work |
+| **Free disk space** on the project drive | D: had 6 GB free in session 29 and builds failed | keep **at least 10 GB free**: each app's build folder grows to about 2 GB, and Gradle needs room for temporary files on top |
 
 Dart packages, once after cloning (from the repository root):
 
@@ -140,6 +141,19 @@ Each build ends with `√ Built build\app\outputs\flutter-apk\app-debug.apk`. Th
 downloads Gradle and the Android libraries and takes several minutes; later builds take about
 one to two minutes. A debug APK is about 170 MB.
 
+Check the free space first (it should show 10 GB or more):
+
+```powershell
+'{0:N1} GB free on D:' -f ((Get-PSDrive D).Free / 1GB)
+```
+
+To free space, remove the build output of an app you are not building now (it is rebuilt on the
+next build), for example:
+
+```powershell
+cd apps\customer-mobile; flutter clean; cd ..\..
+```
+
 ## Install on the phone
 
 ```powershell
@@ -223,6 +237,8 @@ D:\Android\Sdk\platform-tools\adb.exe logcat -s flutter
 | `Unable to establish loopback connection` during the build | The JDK 26 workaround above, or install JDK 21. |
 | The app cannot reach the server, or loads forever | Option A: run the two `adb reverse` commands again (they end when the cable is unplugged). Option B: the Windows Firewall, the Wi-Fi being a public network, or a VPN. Check with the `adb shell curl …/health/live` command. Check the API runs on the PC. |
 | The app was built for one option and you use the other | `API_BASE_URL` is fixed at build time: rebuild with the right address. |
+| `There is not enough space on the disk`, or `failed to write resources.arsc to archive: Invalid entry name` | The project drive is full (both messages mean that). Free at least 10 GB: `flutter clean` in an app folder removes its rebuildable build output (about 2 GB each); also empty the Recycle Bin. Then build again. |
+| After a full disk: `Gradle could not start your build … ReservedFileSystemLocationRegistry` or `Could not add entry … executionHistory.bin` | The full disk left Gradle's project cache half-written. Stop Gradle and delete the app's `android\.gradle` folder (only a cache), then build again: `cd apps\courier-mobile\android; .\gradlew --stop; cd ..; Remove-Item -Recurse -Force android\.gradle; flutter clean` (if Windows says the file is in use, wait a few seconds for Gradle to stop and run the `Remove-Item` again). |
 | `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | An app with the same ID signed differently is installed: uninstall it on the phone, then install again. |
 | `adb install` says `failed to stat` | The APK path is wrong; run the command from the repository root, as written. |
 | `Shell does not have permission to access user 150` | The phone has a second profile (Samsung Secure Folder). Add `--user 0` to `adb shell pm` commands; `adb install` itself is not affected. |

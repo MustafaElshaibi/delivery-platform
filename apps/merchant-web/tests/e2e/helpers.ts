@@ -306,6 +306,7 @@ export async function signIn(page: Page, email: string, password: string): Promi
 const CRATER = { lat: 12.7797, lng: 45.0367 };
 
 export interface OrderingBranch {
+  marketId: string;
   storeId: string;
   cityId: string;
   storeName: string;
@@ -455,6 +456,7 @@ export async function seedOrderingBranch(ownerPassword: string): Promise<Orderin
     cityId: city.id,
     storeName,
     ownerEmail,
+    marketId: market.id,
     productId: product.id,
     productName,
   };
@@ -482,7 +484,12 @@ export async function placeOrder(
   const address = await api<{ id: string }>(
     'POST',
     '/me/addresses',
-    { label: 'Home', details: 'Crater, near the old market, blue door', location: CRATER },
+    {
+      label: 'Home',
+      details: 'Crater, near the old market, blue door',
+      location: CRATER,
+      marketId: branch.marketId,
+    },
     t,
   );
   await api(

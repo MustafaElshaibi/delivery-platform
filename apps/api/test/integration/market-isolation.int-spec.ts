@@ -169,56 +169,110 @@ describe('Market isolation (real API + PostGIS)', () => {
     }
   });
 
-  it('checkout needs the branch’s own coverage; the order keeps the branch’s market', async () => {
-    const c = await world.customer();
-    const quoteAt = async (shop: { storeId: string }, productId: string, location: object) => {
-      await http().delete('/api/v1/cart').set(c.auth);
-      await http()
-        .post('/api/v1/cart/items')
-        .set(c.auth)
-        .send({ storeId: shop.storeId, productId, quantity: 1 })
-        .expect(201);
-      const addressId = (
-        await http()
-          .post('/api/v1/me/addresses')
-          .set(c.auth)
-          .send({
-            label: `A ${randomUUID().slice(0, 6)}`,
-            details: 'Near the old market',
-            location,
-          })
-          .expect(201)
-      ).body.data.id as string;
-      const quote = await http()
-        .post('/api/v1/checkout/quote')
-        .set(c.auth)
-        .send({ addressId, paymentMethod: 'CASH' });
-      return { quote, addressId };
-    };
-    // An address only the east market serves cannot be quoted by a west branch.
-    const outside = await quoteAt(west.shop, west.productId, ONLY_EAST);
-    expect([outside.quote.status, outside.quote.body.error.code]).toEqual([
-      422,
-      'OUTSIDE_SERVICE_AREA',
-    ]);
-    // In the overlap, choosing the east branch fixes the east market for quote and order.
-    const overlap = await quoteAt(east.shop, east.productId, BOTH);
-    expect(overlap.quote.status).toBe(201);
-    const order = await http()
+  const saveAddress = (c: { auth: Auth }, location: object, marketId?: string) =>
+    http()
+      .post('/api/v1/me/addresses')
+      .set(c.auth)
+      .send({ label: 'Home', details: 'Near the old market', location, marketId });
+  const addToCart = async (
+    c: { auth: Auth },
+    r: Awaited<ReturnType<typeof region>>,
+  ): Promise<void> => {
+    await http().delete('/api/v1/cart').set(c.auth);
+    await http()
+      .post('/api/v1/cart/items')
+      .set(c.auth)
+      .send({ storeId: r.shop.storeId, productId: r.productId, quantity: 1 })
+      .expect(201);
+  };
+  const quoteFor = (c: { auth: Auth }, addressId: string) =>
+    http().post('/api/v1/checkout/quote').set(c.auth).send({ addressId, paymentMethod: 'CASH' });
+  const orderFor = (c: { auth: Auth }, quoteId: string, addressId: string) =>
+    http()
       .post('/api/v1/orders')
       .set(c.auth)
       .set('Idempotency-Key', `k-${randomUUID()}`)
-      .send({
-        quoteId: overlap.quote.body.data.quoteId,
-        addressId: overlap.addressId,
-        paymentMethod: 'CASH',
-      })
-      .expect(201);
+      .send({ quoteId, addressId, paymentMethod: 'CASH' });
+  const outcome = (res: { status: number; body: { error?: { code: string } } }) => [
+    res.status,
+    res.body.error?.code,
+  ];
+
+  it('an address is bound to its market; an ambiguous pin needs an explicit choice', async () => {
+    const c = await world.customer();
+    const single = await saveAddress(c, ONLY_WEST).expect(201);
+    expect(single.body.data.marketId).toBe(west.geo.marketId);
+
+    const ambiguous = await saveAddress(c, BOTH);
+    expect(outcome(ambiguous)).toEqual([409, 'MARKET_AMBIGUOUS']);
+    expect(ambiguous.body.error.details).toHaveLength(2);
+    const chosen = await saveAddress(c, BOTH, east.geo.marketId).expect(201);
+    expect(chosen.body.data.marketId).toBe(east.geo.marketId);
+    expect(outcome(await saveAddress(c, ONLY_WEST, east.geo.marketId))).toEqual([
+      422,
+      'MARKET_NOT_SERVING_LOCATION',
+    ]);
+    expect((await saveAddress(c, { lat: 14.5, lng: 44.5 }).expect(201)).body.data.marketId).toBe(
+      null,
+    );
+
+    // Editing text keeps the binding; moving the pin resolves it again.
+    const url = `/api/v1/me/addresses/${chosen.body.data.id}`;
+    const patch = (body: object) => http().patch(url).set(c.auth).send(body);
+    expect((await patch({ label: 'Work' }).expect(200)).body.data.marketId).toBe(east.geo.marketId);
+    expect((await patch({ location: ONLY_WEST }).expect(200)).body.data.marketId).toBe(
+      west.geo.marketId,
+    );
+    expect(outcome(await patch({ location: BOTH }))).toEqual([409, 'MARKET_AMBIGUOUS']);
+  });
+
+  it('a branch never overrides the market of the address, at quote or at order', async () => {
+    const c = await world.customer();
+    // The east branch covers this point, but the customer's address is bound to the west market.
+    const addressId = (await saveAddress(c, BOTH, west.geo.marketId).expect(201)).body.data
+      .id as string;
+    await addToCart(c, east);
+    expect(outcome(await quoteFor(c, addressId))).toEqual([422, 'ADDRESS_MARKET_MISMATCH']);
+
+    // Quote in the east market, then rebind to the west market before ordering.
+    const url = `/api/v1/me/addresses/${addressId}`;
+    await http().patch(url).set(c.auth).send({ marketId: east.geo.marketId }).expect(200);
+    const quote = await quoteFor(c, addressId).expect(201);
+    await http().patch(url).set(c.auth).send({ marketId: west.geo.marketId }).expect(200);
+    expect(outcome(await orderFor(c, quote.body.data.quoteId, addressId))).toEqual([
+      422,
+      'ADDRESS_MARKET_MISMATCH',
+    ]);
+
+    await http().patch(url).set(c.auth).send({ marketId: east.geo.marketId }).expect(200);
+    const order = await orderFor(c, quote.body.data.quoteId, addressId).expect(201);
     const row = await prisma.order.findUniqueOrThrow({ where: { id: order.body.data.id } });
     const area = await prisma.serviceArea.findUniqueOrThrow({ where: { id: row.serviceAreaId! } });
     expect([row.marketId, area.cityId]).toEqual([east.geo.marketId, east.geo.cityId]);
     const payment = await prisma.payment.findFirstOrThrow({ where: { orderId: row.id } });
     expect(payment.marketId).toBe(east.geo.marketId);
+  });
+
+  it('checkout revalidates the binding and resolves an unbound address without guessing', async () => {
+    const c = await world.customer();
+    const addressId = (await saveAddress(c, ONLY_WEST).expect(201)).body.data.id as string;
+    await addToCart(c, west);
+    // Rows from before the binding have no market.
+    await prisma.address.update({ where: { id: addressId }, data: { marketId: null } });
+    await quoteFor(c, addressId).expect(201);
+
+    await prisma.address.update({
+      where: { id: addressId },
+      data: { latitude: BOTH.lat, longitude: BOTH.lng },
+    });
+    expect(outcome(await quoteFor(c, addressId))).toEqual([409, 'MARKET_AMBIGUOUS']);
+
+    // A binding that no longer serves the pin.
+    await prisma.address.update({
+      where: { id: addressId },
+      data: { marketId: east.geo.marketId, latitude: ONLY_WEST.lat, longitude: ONLY_WEST.lng },
+    });
+    expect(outcome(await quoteFor(c, addressId))).toEqual([422, 'ADDRESS_MARKET_UNAVAILABLE']);
   });
 
   it('admins see when an area overlaps another market', async () => {

@@ -4,6 +4,13 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Changed (2026-12-04, session 30): the delivery address decides the market (T-GEO-012)
+
+- An address keeps its service region. Where several regions serve a pin, saving it needs a choice (`marketId`; 409 `MARKET_AMBIGUOUS`).
+- A store of another region can no longer be quoted or ordered for that address, even if its coverage includes the pin (`ADDRESS_MARKET_MISMATCH`).
+- The customer app asks for the region when needed, and asks before an address change leaves the cart undeliverable.
+- Migration `address_market`: existing addresses are bound only where exactly one region serves them.
+
 ### Changed (2026-12-02, session 29): each branch has its own delivery coverage (T-GEO-008)
 
 - Operations choose where each branch delivers on the merchant page of the admin console: the whole city except some areas, or only selected areas, optionally within a maximum distance. Each change needs a reason and is kept in the audit log.

@@ -1,6 +1,8 @@
 # Progress
 
-_Last updated: 2026-11-29, session 28. Latest handover: [`docs/sessions/2026-11-29-session-28.md`](docs/sessions/2026-11-29-session-28.md)_
+_Last updated: 2026-12-04, session 30. Latest handover: [`docs/sessions/2026-12-04-session-30.md`](docs/sessions/2026-12-04-session-30.md)_
+
+**Session 30:** the delivery address now decides the market through quote and order (T-GEO-012). Session 29 delivered web branding, product pictures and branch coverage (see its note). Counts in `TASKS.md`: 113 of 180 done. The table below was last reviewed in session 28.
 
 **Session 28:** the owner's final decisions are recorded (`docs/open-decisions.md`; brand **Wassel / وصّل**, VPS topologies, MinIO, accounting, compensation, providers, activation, international phones and addresses). The gaps against them are in [`docs/gap-analysis.md`](docs/gap-analysis.md), and the work is re-planned in `TASKS.md` (180 tasks) and `IMPLEMENTATION_PLAN.md`. Built: the delivery PIN per the updated D-025 (6 digits, 30 minutes, re-issue limit, per-market risk rules).
 
@@ -116,10 +118,6 @@ Session 10 approved the business policies for Phases 3–8 (see the approval log
 4. Provider activation: Stripe account eligibility and the marketplace settlement model (D-018a); SMS/WhatsApp delivery tests on Yemeni networks (D-019); **an email provider** (invitation codes, email verification and staff password resets need one); map provider accounts (D-020); hosting (D-026).
 ## Next recommended tasks
 
-Updated in session 28 (order from `IMPLEMENTATION_PLAN.md`, session-28 amendments).
-
-1. **Product images** (T-CATALOG-003) with image re-encoding. The consoles and the mobile apps show the managed branding since session 29 (T-BRAND-002 done; T-BRAND-003 waits on the owner for application IDs, icons and launch screens).
-2. **Backups and restore drills** (T-OPS-004) on the new deployment files (T-OPS-010 done in session 28), then monitoring (T-OPS-001/002).
-3. **Financial policy:** commission by category and promotions (T-PRICING-004), delivery-fee strategies (T-PRICING-005), courier pay additions (T-DELIVERY-012), the cash exposure view (T-WEB-015).
-4. **Branch coverage and market context through checkout** (T-GEO-008, T-GEO-012); international phones and addresses (T-GEO-009).
-5. **Owner actions** (production activation only): see "Still open" in `docs/open-decisions.md`.
+1. **T-GEO-009:** country-aware phones and addresses.
+2. **T-OPS-004:** backups and restore drills, including the storage volume.
+3. **Owner:** application IDs and logo files (T-BRAND-003); see "Still open" in `docs/open-decisions.md`.

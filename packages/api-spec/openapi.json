@@ -2103,6 +2103,16 @@
               }
             }
           },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Error",
             "content": {
@@ -2282,6 +2292,26 @@
             }
           },
           "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
             "description": "Error",
             "content": {
               "application/json": {
@@ -19193,6 +19223,12 @@
           "location": {
             "$ref": "#/components/schemas/LocationDto"
           },
+          "marketId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Bound service region (DC-003); null when none is bound"
+          },
           "isDefault": {
             "type": "boolean"
           },
@@ -19213,6 +19249,7 @@
           "contactName",
           "contactPhone",
           "location",
+          "marketId",
           "isDefault",
           "createdAt",
           "updatedAt"
@@ -19251,6 +19288,11 @@
           },
           "location": {
             "$ref": "#/components/schemas/LocationDto"
+          },
+          "marketId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Service region for this pin. Required where several serve it (409 MARKET_AMBIGUOUS)"
           },
           "makeDefault": {
             "type": "boolean",
@@ -19291,6 +19333,11 @@
           },
           "location": {
             "$ref": "#/components/schemas/LocationDto"
+          },
+          "marketId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Service region for this pin. Required where several serve it (409 MARKET_AMBIGUOUS)"
           }
         }
       },

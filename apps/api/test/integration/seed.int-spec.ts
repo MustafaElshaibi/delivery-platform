@@ -107,6 +107,7 @@ describe('Aden development seed (real PostgreSQL)', () => {
         label: `Home ${randomUUID().slice(0, 4)}`,
         details: 'Crater, near the old market',
         location: CRATER,
+        marketId: await world.storeMarket(shop.storeId),
       })
       .expect(201);
     const quote = await http()

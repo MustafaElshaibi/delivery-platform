@@ -140,6 +140,7 @@ export const STORE_AT = { lat: 12.7797, lng: 45.0367 };
 const CUSTOMER_AT = { lat: 12.7824, lng: 45.0367 };
 
 export interface DeliveryBranch {
+  marketId: string;
   marketLabel: string;
   storeId: string;
   storeName: string;
@@ -289,6 +290,7 @@ export async function seedDeliveryBranch(): Promise<DeliveryBranch> {
     storeId: store.id,
     storeName,
     cityId: city.id,
+    marketId: market.id,
     ownerToken: ot,
     productId: product.id,
   };
@@ -300,7 +302,12 @@ export async function placeOrder(branch: DeliveryBranch): Promise<string> {
   const address = await api<{ id: string }>(
     'POST',
     '/me/addresses',
-    { label: 'Home', details: 'Crater, near the old market, blue door', location: CUSTOMER_AT },
+    {
+      label: 'Home',
+      details: 'Crater, near the old market, blue door',
+      location: CUSTOMER_AT,
+      marketId: branch.marketId,
+    },
     customer.token,
   );
   await api(

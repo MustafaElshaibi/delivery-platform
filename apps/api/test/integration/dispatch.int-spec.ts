@@ -258,7 +258,12 @@ describe('Dispatch (real API + PostgreSQL)', () => {
         await http()
           .post('/api/v1/me/addresses')
           .set(c.auth)
-          .send({ label: 'Home', details: 'Crater, near the old market', location: CRATER })
+          .send({
+            label: 'Home',
+            details: 'Crater, near the old market',
+            location: CRATER,
+            marketId: await world.storeMarket(shop.storeId),
+          })
           .expect(201)
       ).body.data.id as string;
       const quote = await http()

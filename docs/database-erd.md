@@ -29,7 +29,7 @@
 
 | Table | Owner | Key constraints |
 |---|---|---|
-| `addresses` | customers | FK `user_id → users` (RESTRICT). CHECKs: latitude and longitude ranges, label 1–40 and details 5–500 characters, `contact_phone` in E.164, and a deleted address is never the default. Partial UNIQUE `(user_id) WHERE is_default AND deleted_at IS NULL`. Partial index for live addresses. Soft delete only; orders keep their own snapshot. |
+| `addresses` | customers | FK `user_id → users` (RESTRICT). CHECKs: latitude and longitude ranges, label 1–40 and details 5–500 characters, `contact_phone` in E.164, and a deleted address is never the default. Partial UNIQUE `(user_id) WHERE is_default AND deleted_at IS NULL`. Partial index for live addresses. Soft delete only; orders keep their own snapshot. `market_id` → `markets` (RESTRICT, nullable): the market the pin is bound to (migration `address_market`, ADR-0010). |
 
 Coordinates are stored as validated `latitude`/`longitude` (double precision, rounded to 6 decimals). Coverage checks build the point at query time (`ServiceAreaQueries`); a generated geography column is added only if a query needs "all addresses in an area" (ADR-0010).
 

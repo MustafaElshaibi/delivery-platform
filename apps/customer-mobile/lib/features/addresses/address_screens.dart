@@ -1,7 +1,9 @@
+import 'package:dp_mobile_core/dp_mobile_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:dp_api_client/dp_api_client.dart';
 
 import '../../core/errors/failure_message.dart';
 import '../../core/l10n/app_strings.dart';
@@ -10,6 +12,7 @@ import '../../core/routing/gate.dart';
 import '../../shared/widgets/async_view.dart';
 import '../../shared/widgets/form_parts.dart';
 import '../shop_providers.dart';
+import 'cart_address_check.dart';
 
 /// Choose where to deliver; browsing and checkout follow the choice.
 class AddressesScreen extends ConsumerWidget {
@@ -49,11 +52,16 @@ class AddressesScreen extends ConsumerWidget {
                               : a.label,
                         ),
                         subtitle: Text(a.details),
-                        onTap: () {
-                          ref
-                              .read(selectedAddressProvider.notifier)
-                              .select(a.id);
-                          context.pop();
+                        onTap: () async {
+                          final selected = ref.read(
+                            selectedAddressProvider.notifier,
+                          );
+                          selected.select(a.id);
+                          if (a.id != current &&
+                              !await confirmCartFits(context, ref, a.id)) {
+                            selected.select(current);
+                          }
+                          if (context.mounted) context.pop();
                         },
                       ),
                     ),
@@ -128,21 +136,55 @@ class _NewAddressScreenState extends ConsumerState<NewAddressScreen> {
       _error = null;
     });
     try {
-      final created = await ref
+      final previous = ref.read(deliveryAddressProvider).value?.id;
+      final created = await _create(point);
+      if (created == null || !mounted) return;
+      final selected = ref.read(selectedAddressProvider.notifier);
+      selected.select(created.id);
+      ref.invalidate(addressesProvider);
+      if (previous != null &&
+          !await confirmCartFits(context, ref, created.id)) {
+        selected.select(previous);
+      }
+      if (mounted) context.go(Routes.home);
+    } catch (error) {
+      if (mounted) setState(() => _error = failureMessage(error, s));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Saves the address. Where several markets serve the pin the customer chooses one (DC-003);
+  /// null when they dismiss the choice, which saves nothing.
+  Future<AddressDto?> _create(GeoPoint point, {String? marketId}) async {
+    try {
+      return await ref
           .read(addressRepositoryProvider)
           .create(
             label: _label.text,
             details: _details.text,
             courierNotes: _notes.text,
             location: point,
+            marketId: marketId,
           );
-      ref.read(selectedAddressProvider.notifier).select(created.id);
-      ref.invalidate(addressesProvider);
-      if (mounted) context.go(Routes.home);
-    } catch (error) {
-      if (mounted) setState(() => _error = failureMessage(error, s));
-    } finally {
-      if (mounted) setState(() => _busy = false);
+    } on ServerRejection catch (e) {
+      if (e.code != 'MARKET_AMBIGUOUS' || marketId != null || !mounted) rethrow;
+      final chosen = await showDialog<String>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: Text(AppStrings.of(context).chooseMarket),
+          children: [
+            // Each detail is "<marketId> <name>".
+            for (final d in e.details)
+              SimpleDialogOption(
+                onPressed: () =>
+                    Navigator.of(context).pop(d.issue.split(' ').first),
+                child: Text(d.issue.substring(d.issue.indexOf(' ') + 1)),
+              ),
+          ],
+        ),
+      );
+      return chosen == null ? null : _create(point, marketId: chosen);
     }
   }
 

@@ -100,6 +100,7 @@ export function ordering(world: World) {
           label: 'Home',
           details: 'Crater, near the old market, blue door',
           location: extra.location ?? CRATER,
+          marketId: await world.storeMarket(shop.storeId),
         })
         .expect(201)
     ).body.data.id as string;
