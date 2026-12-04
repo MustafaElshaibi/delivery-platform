@@ -1,0 +1,15 @@
+# Encrypted off-site copies of uploaded files and of the deployment settings (T-OPS-004).
+# One-off container: `backup/run.sh storage|config`. Needs the `backend` network of
+# compose.data.yaml (storage) or compose.yaml (settings only, topology B application VPS).
+services:
+  backup-files:
+    image: rclone/rclone:1.76.0
+    env_file: [env/backup-files.env]
+    entrypoint: ['/bin/sh', '/opt/backup/files.sh']
+    volumes:
+      - ./backup/files.sh:/opt/backup/files.sh:ro
+      - ./.env:/config/.env:ro
+      - ./env:/config/env:ro
+    networks: [backend]
+    profiles: [backup]
+    restart: 'no'

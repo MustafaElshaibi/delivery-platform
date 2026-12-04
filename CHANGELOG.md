@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-05, session 31): backups and restore (T-OPS-004)
+
+- Optional deployment files for database point-in-time backups and encrypted off-site copies of uploaded files and settings, with a health check, a restore runbook and a local drill. Not yet used with a real off-site store.
+
 ### Changed (2026-12-04, session 30): the delivery address decides the market (T-GEO-012)
 
 - An address keeps its service region. Where several regions serve a pin, saving it needs a choice (`marketId`; 409 `MARKET_AMBIGUOUS`).
