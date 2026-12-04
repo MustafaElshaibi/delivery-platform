@@ -47,6 +47,7 @@ describe('Orders (real API + PostgreSQL)', () => {
           label: 'Home',
           details: 'Crater, near the old market, blue door',
           location: CRATER,
+          marketId: geo.marketId,
         })
         .expect(201)
     ).body.data.id as string;

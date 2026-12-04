@@ -57,6 +57,7 @@ describe('Branch delivery coverage (real API + PostgreSQL/PostGIS)', () => {
         label: `A${Math.random()}`.slice(0, 20),
         details: 'Blue door, near the market',
         location: point,
+        marketId: geo.marketId,
       })
       .expect(201);
     return http()

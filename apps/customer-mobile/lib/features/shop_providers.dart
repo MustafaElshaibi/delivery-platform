@@ -68,26 +68,10 @@ final deliveryAddressProvider = FutureProvider<AddressDto?>((ref) async {
       addresses.first;
 }, retry: noRetry);
 
-/// The market chosen where several deliver to the same point (DC-003); reset with the address.
-class SelectedMarket extends Notifier<String?> {
-  @override
-  String? build() {
-    ref.watch(deliveryAddressProvider.select((a) => a.value?.id));
-    return null;
-  }
-
-  void select(String? marketId) => state = marketId;
-}
-
-final selectedMarketProvider = NotifierProvider<SelectedMarket, String?>(
-  SelectedMarket.new,
-);
-
 /// Stores delivering to the delivery address; null when there is no address yet.
 final browseProvider = FutureProvider<BrowseResult?>((ref) async {
   final address = await ref.watch(deliveryAddressProvider.future);
   if (address == null) return null;
-  final marketId = ref.watch(selectedMarketProvider);
   return ref
       .watch(storeRepositoryProvider)
       .browse(
@@ -95,7 +79,7 @@ final browseProvider = FutureProvider<BrowseResult?>((ref) async {
           address.location.lat.toDouble(),
           address.location.lng.toDouble(),
         ),
-        marketId: marketId,
+        marketId: address.marketId,
       );
 }, retry: noRetry);
 

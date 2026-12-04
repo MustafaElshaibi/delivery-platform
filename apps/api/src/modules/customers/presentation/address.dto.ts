@@ -6,6 +6,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  IsUUID,
   Length,
   Max,
   MaxLength,
@@ -74,6 +75,15 @@ export class CreateAddressDto {
   @Type(() => LocationDto)
   location!: LocationDto;
 
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'Service region for this pin. Required where several serve it (409 MARKET_AMBIGUOUS)',
+  })
+  @IsOptional()
+  @IsUUID()
+  marketId?: string;
+
   @ApiPropertyOptional({ description: 'Make this the default address (the first one always is)' })
   @IsOptional()
   @IsBoolean()
@@ -117,6 +127,15 @@ export class UpdateAddressDto {
   @ValidateNested()
   @Type(() => LocationDto)
   location?: LocationDto;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'Service region for this pin. Required where several serve it (409 MARKET_AMBIGUOUS)',
+  })
+  @IsOptional()
+  @IsUUID()
+  marketId?: string;
 }
 
 export class AddressDto {
@@ -127,6 +146,13 @@ export class AddressDto {
   @ApiProperty({ type: String, nullable: true }) contactName!: string | null;
   @ApiProperty({ type: String, nullable: true }) contactPhone!: string | null;
   @ApiProperty({ type: LocationDto }) location!: LocationDto;
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'Bound service region (DC-003); null when none is bound',
+  })
+  marketId!: string | null;
   @ApiProperty() isDefault!: boolean;
   @ApiProperty() createdAt!: Date;
   @ApiProperty() updatedAt!: Date;

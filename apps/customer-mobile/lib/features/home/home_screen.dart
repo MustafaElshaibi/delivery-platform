@@ -4,11 +4,13 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:dp_mobile_core/formatting.dart';
 
+import '../../core/errors/failure_message.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/l10n/localized.dart';
 import '../../core/providers.dart';
 import '../../core/routing/gate.dart';
 import '../../shared/widgets/async_view.dart';
+import '../addresses/cart_address_check.dart';
 import '../notifications/notifications_screen.dart';
 import '../shop_providers.dart';
 import '../stores/store_repository.dart';
@@ -97,6 +99,27 @@ class _DeliverTo extends StatelessWidget {
 class _StoreList extends ConsumerWidget {
   const _StoreList();
 
+  /// Saves the choice on the address, so browsing, quote and order use the same market.
+  Future<void> _chooseMarket(
+    BuildContext context,
+    WidgetRef ref,
+    String marketId,
+  ) async {
+    final s = AppStrings.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final address = await ref.read(deliveryAddressProvider.future);
+      if (address == null) return;
+      await ref.read(addressRepositoryProvider).setMarket(address.id, marketId);
+      ref.invalidate(addressesProvider);
+      if (context.mounted) {
+        await confirmCartFits(context, ref, address.id, canKeep: false);
+      }
+    } catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(failureMessage(error, s))));
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = AppStrings.of(context);
@@ -116,9 +139,7 @@ class _StoreList extends ConsumerWidget {
                 child: ListTile(
                   title: Text(m.marketName),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () => ref
-                      .read(selectedMarketProvider.notifier)
-                      .select(m.marketId),
+                  onTap: () => _chooseMarket(context, ref, m.marketId),
                 ),
               ),
           ],

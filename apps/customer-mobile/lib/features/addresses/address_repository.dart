@@ -18,6 +18,7 @@ class AddressRepository {
     String? courierNotes,
     required GeoPoint location,
     bool makeDefault = false,
+    String? marketId,
   }) async {
     final notes = courierNotes?.trim();
     return (await callApi(
@@ -28,8 +29,18 @@ class AddressRepository {
           courierNotes: (notes == null || notes.isEmpty) ? null : notes,
           location: LocationDto(lat: location.lat, lng: location.lng),
           makeDefault: makeDefault,
+          marketId: marketId,
         ),
       ),
     )).data;
   }
+
+  /// Binds the address to the market the customer chose where several serve it (DC-003).
+  Future<AddressDto> setMarket(String addressId, String marketId) async =>
+      (await callApi(
+        () => _mobile.api.me.addressesUpdate(
+          addressId: addressId,
+          body: UpdateAddressDto(marketId: marketId),
+        ),
+      )).data;
 }

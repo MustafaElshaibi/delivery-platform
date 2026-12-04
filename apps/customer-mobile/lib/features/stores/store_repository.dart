@@ -53,7 +53,12 @@ class StoreRepository {
       () => _mobile.api.stores.publicCoverageAt(lat: point.lat, lng: point.lng),
     )).data;
     if (!coverage.covered) return const NotCovered();
-    if (coverage.ambiguous && marketId == null) {
+    // Several markets and no choice yet, or the chosen one no longer delivers here: the
+    // customer decides, the app never switches markets by itself.
+    final stale =
+        marketId != null &&
+        !coverage.markets.any((m) => m.marketId == marketId);
+    if (stale || (coverage.ambiguous && marketId == null)) {
       return ChooseMarket(coverage.markets);
     }
     return const StoresHere([]);

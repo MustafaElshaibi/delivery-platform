@@ -26,6 +26,15 @@ export function marketplace(app: INestApplication) {
   const http = () => request(app.getHttpServer());
   const prisma = app.get(PrismaService);
 
+  /** A branch's market. Suites share one test box, so addresses there name it (DC-003). */
+  const storeMarket = async (storeId: string): Promise<string> => {
+    const store = await prisma.store.findUniqueOrThrow({
+      where: { id: storeId },
+      select: { merchant: { select: { marketId: true } } },
+    });
+    return store.merchant.marketId;
+  };
+
   async function staff(role: 'OPS_ADMIN' | 'FINANCE' | 'SUPPORT' | 'SUPER_ADMIN'): Promise<Auth> {
     const email = `${role.toLowerCase()}-${rand()}@example.test`;
     await prisma.user.create({
@@ -311,6 +320,7 @@ export function marketplace(app: INestApplication) {
   }
 
   return {
+    storeMarket,
     http,
     prisma,
     staff,

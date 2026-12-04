@@ -56,12 +56,21 @@ describe('Cart and quotes (real API + PostgreSQL)', () => {
       .expect(201);
   };
 
-  const address = async (auth: Auth, location = CRATER) =>
+  const address = async (
+    auth: Auth,
+    location = CRATER,
+    marketId = location === CRATER ? geo.marketId : undefined,
+  ) =>
     (
       await http()
         .post('/api/v1/me/addresses')
         .set(auth)
-        .send({ label: 'Home', details: 'Crater, near the old market, blue door', location })
+        .send({
+          label: 'Home',
+          details: 'Crater, near the old market, blue door',
+          location,
+          marketId,
+        })
         .expect(201)
     ).body.data.id as string;
 
@@ -288,7 +297,7 @@ describe('Cart and quotes (real API + PostgreSQL)', () => {
       .set(c.auth)
       .send({ storeId: store.storeId, productId: rice, quantity: 2 })
       .expect(201);
-    const addressId = await address(c.auth);
+    const addressId = await address(c.auth, CRATER, bare.marketId);
     const quote = () =>
       http().post('/api/v1/checkout/quote').set(c.auth).send({ addressId, paymentMethod: 'CASH' });
     // D-012: no courier cash limit in this market, so no cash orders at all.
@@ -329,7 +338,7 @@ describe('Cart and quotes (real API + PostgreSQL)', () => {
     const request = {
       customerId: c.userId,
       storeId: shop.storeId,
-      address: { addressId, location: CRATER },
+      address: { addressId, location: CRATER, marketId: geo.marketId },
       paymentMethod: 'CASH' as const,
       lines: [{ productId: ids.kofta, quantity: 1 }],
     };

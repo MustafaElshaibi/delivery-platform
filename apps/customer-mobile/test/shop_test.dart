@@ -384,6 +384,51 @@ void main() {
     },
   );
 
+  testWidgets(
+    'saving an address where markets overlap asks which one, then saves with it',
+    (tester) async {
+      final (backend, _) = await shop(
+        tester,
+        withAddress: false,
+        location: FixedLocation(const GeoPoint(12.7797, 45.0367)),
+      );
+      final addresses = backend.overrides['/api/v1/me/addresses']!;
+      backend.overrides['/api/v1/me/addresses'] = (r) =>
+          r.method == 'POST' && !(r.data as String).contains('m-east')
+          ? reply(409, {
+              'success': false,
+              'error': {
+                'code': 'MARKET_AMBIGUOUS',
+                'message': 'Choose one.',
+                'details': [
+                  {'field': 'marketId', 'issue': 'm-west Aden West'},
+                  {'field': 'marketId', 'issue': 'm-east Aden East'},
+                ],
+              },
+              'meta': {'requestId': 'req-1'},
+            })
+          : addresses(r);
+
+      await tapText(tester, ar.addAddress);
+      await tapKey(tester, 'locate');
+      await tester.enterText(find.byKey(const Key('label')), 'Home');
+      await tester.enterText(
+        find.byKey(const Key('details')),
+        'Crater, next to the mosque',
+      );
+      await tapText(tester, ar.saveAddress);
+      await tapText(tester, 'Aden East');
+
+      expect(
+        body(
+          sent(backend, '/api/v1/me/addresses', method: 'POST').last,
+        )['marketId'],
+        'm-east',
+      );
+      expect(find.text('بيت الزربيان'), findsOneWidget);
+    },
+  );
+
   testWidgets('where markets overlap the customer picks one', (tester) async {
     final (backend, _) = await shop(
       tester,
@@ -410,12 +455,47 @@ void main() {
     expect(find.text(ar.chooseMarket), findsOneWidget);
     await tapText(tester, 'Aden East');
 
+    // The choice is saved on the address, so quote and order use the same market (DC-003).
+    expect(
+      body(
+        sent(backend, '/api/v1/me/addresses/addr-1', method: 'PATCH').single,
+      ),
+      {'marketId': 'm-east'},
+    );
     expect(
       sent(backend, '/api/v1/stores').last.queryParameters['marketId'],
       'm-east',
     );
     expect(find.text('بيت الزربيان'), findsOneWidget);
   });
+
+  for (final empty in [false, true]) {
+    testWidgets(
+      'an address the cart cannot reach asks first: ${empty ? 'empty the cart' : 'keep the previous address'}',
+      (tester) async {
+        final (backend, api) = await shop(
+          tester,
+          before: (api) {
+            fillCart(api);
+            api.addresses.add(ShopApi.address('addr-2', 'Work'));
+          },
+        );
+        backend.overrides['/api/v1/checkout/quote'] = (_) =>
+            reply(422, failure('ADDRESS_MARKET_MISMATCH'));
+
+        await tapText(tester, ar.changeAddress);
+        await tapText(tester, 'Work');
+        expect(find.text(ar.cartAddressTitle), findsOneWidget);
+        await tapText(tester, empty ? ar.emptyCart : ar.keepAddress);
+
+        expect(
+          find.text('${ar.deliverTo}: ${empty ? 'Work' : 'Home'}'),
+          findsOneWidget,
+        );
+        expect(api.cartItems, empty ? isEmpty : hasLength(1));
+      },
+    );
+  }
 
   testWidgets('an address no market covers says we do not deliver there', (
     tester,

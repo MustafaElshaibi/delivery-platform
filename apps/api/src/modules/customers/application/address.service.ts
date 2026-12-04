@@ -6,6 +6,7 @@ import {
   PrismaService,
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
+import { ServiceAreaQueries } from '../../geo/geo.public.js';
 import { normalizePhone } from '../../identity/identity.public.js';
 import {
   cleanOptional,
@@ -13,6 +14,7 @@ import {
   MAX_ADDRESSES_PER_CUSTOMER,
   normalizeCoordinates,
 } from '../domain/address-rules.js';
+import { bindMarket } from '../domain/market-binding.js';
 
 export interface AddressInput {
   label: string;
@@ -21,6 +23,8 @@ export interface AddressInput {
   contactName?: string | null;
   contactPhone?: string | null;
   location: Coordinates;
+  /** The customer's explicit market choice where several serve the pin (DC-003). */
+  marketId?: string;
 }
 
 export interface AddressView {
@@ -31,6 +35,7 @@ export interface AddressView {
   contactName: string | null;
   contactPhone: string | null;
   location: Coordinates;
+  marketId: string | null;
   isDefault: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -45,6 +50,7 @@ interface AddressRow {
   contactPhone: string | null;
   latitude: number;
   longitude: number;
+  marketId: string | null;
   isDefault: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -71,6 +77,7 @@ export function toAddressView(row: AddressRow): AddressView {
     contactName: row.contactName,
     contactPhone: row.contactPhone,
     location: { lat: row.latitude, lng: row.longitude },
+    marketId: row.marketId,
     isDefault: row.isDefault,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -89,6 +96,7 @@ export class AddressService {
   constructor(
     private readonly prisma: PrismaService,
     @Inject(APP_ENV) private readonly env: AppEnv,
+    private readonly areas: ServiceAreaQueries,
   ) {}
 
   async list(userId: string): Promise<AddressView[]> {
@@ -131,6 +139,7 @@ export class AddressService {
           data: { isDefault: false },
         });
       }
+      const marketId = bindMarket(await this.areas.marketsAt(location, tx), input.marketId);
       const row = await tx.address.create({
         data: {
           userId,
@@ -141,6 +150,7 @@ export class AddressService {
           contactPhone: data.contactPhone ?? null,
           latitude: location.lat,
           longitude: location.lng,
+          marketId,
           isDefault,
         },
       });
@@ -148,26 +158,43 @@ export class AddressService {
     });
   }
 
-  /** Partial update. `null` clears an optional field; omitted fields stay unchanged. */
+  /**
+   * Partial update. `null` clears an optional field; omitted fields stay unchanged. A moved pin
+   * or an explicit `marketId` re-resolves the market binding (DC-003).
+   */
   async update(
     userId: string,
     addressId: string,
     input: Partial<AddressInput>,
   ): Promise<AddressView> {
     const data = this.normalize(input);
-    const result = await this.prisma.address.updateMany({
-      where: { id: addressId, userId, deletedAt: null },
-      data: {
-        ...(data.label !== undefined ? { label: data.label } : {}),
-        ...(data.details !== undefined ? { details: data.details } : {}),
-        ...(data.courierNotes !== undefined ? { courierNotes: data.courierNotes } : {}),
-        ...(data.contactName !== undefined ? { contactName: data.contactName } : {}),
-        ...(data.contactPhone !== undefined ? { contactPhone: data.contactPhone } : {}),
-        ...(data.location ? { latitude: data.location.lat, longitude: data.location.lng } : {}),
-      },
+    return this.prisma.$transaction(async (tx) => {
+      await this.lockAddressBook(tx, userId);
+      const current = await tx.address.findFirst({
+        where: { id: addressId, userId, deletedAt: null },
+      });
+      if (!current) throw notFound();
+      const point = data.location ?? { lat: current.latitude, lng: current.longitude };
+      const moved = point.lat !== current.latitude || point.lng !== current.longitude;
+      const marketId =
+        moved || input.marketId
+          ? bindMarket(await this.areas.marketsAt(point, tx), input.marketId)
+          : current.marketId;
+      const row = await tx.address.update({
+        where: { id: addressId },
+        data: {
+          ...(data.label !== undefined ? { label: data.label } : {}),
+          ...(data.details !== undefined ? { details: data.details } : {}),
+          ...(data.courierNotes !== undefined ? { courierNotes: data.courierNotes } : {}),
+          ...(data.contactName !== undefined ? { contactName: data.contactName } : {}),
+          ...(data.contactPhone !== undefined ? { contactPhone: data.contactPhone } : {}),
+          latitude: point.lat,
+          longitude: point.lng,
+          marketId,
+        },
+      });
+      return toAddressView(row);
     });
-    if (result.count !== 1) throw notFound();
-    return this.get(userId, addressId);
   }
 
   async setDefault(userId: string, addressId: string): Promise<AddressView> {

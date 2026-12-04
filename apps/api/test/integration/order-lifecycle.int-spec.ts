@@ -56,6 +56,7 @@ describe('Order lifecycle (real API + PostgreSQL)', () => {
           label: 'Home',
           details: 'Crater, near the old market, blue door',
           location: CRATER,
+          marketId: await world.storeMarket(storeId),
         })
         .expect(201)
     ).body.data.id as string;
@@ -254,6 +255,7 @@ describe('Order lifecycle (real API + PostgreSQL)', () => {
           label: 'Home',
           details: 'Crater, near the old market, blue door',
           location: CRATER,
+          marketId: await world.storeMarket(shop.storeId),
         })
         .expect(201)
     ).body.data.id as string;

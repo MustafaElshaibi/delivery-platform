@@ -398,7 +398,12 @@ describe('Business policies (real API + PostgreSQL)', () => {
     const home = await http()
       .post('/api/v1/me/addresses')
       .set(buyer.auth)
-      .send({ label: 'Home', details: 'Crater, near the old market', location: CRATER })
+      .send({
+        label: 'Home',
+        details: 'Crater, near the old market',
+        location: CRATER,
+        marketId: await world.storeMarket(priced.shop.storeId),
+      })
       .expect(201);
     const refused = await http()
       .post('/api/v1/checkout/quote')
@@ -504,6 +509,7 @@ describe('Business policies (real API + PostgreSQL)', () => {
             label: `Home ${randomUUID().slice(0, 4)}`,
             details: 'Crater, near the old market',
             location: CRATER,
+            marketId: await world.storeMarket(priced.shop.storeId),
           })
           .expect(201)
       ).body.data.id as string;

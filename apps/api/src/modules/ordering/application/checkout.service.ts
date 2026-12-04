@@ -38,7 +38,11 @@ export class CheckoutService {
     return {
       customerId,
       storeId: cart.storeId,
-      address: { addressId: address.addressId, location: address.location },
+      address: {
+        addressId: address.addressId,
+        location: address.location,
+        marketId: address.marketId,
+      },
       paymentMethod: input.paymentMethod,
       lines: cart.lines,
     };

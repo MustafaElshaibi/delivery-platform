@@ -12,7 +12,7 @@ import {
   CatalogQueries,
   type LineSelection,
 } from '../../catalog/catalog.public.js';
-import { MarketQueries } from '../../geo/geo.public.js';
+import { MarketQueries, ServiceAreaQueries } from '../../geo/geo.public.js';
 import { InventoryService, unitKey } from '../../inventory/inventory.public.js';
 import {
   MerchantQueries,
@@ -27,7 +27,12 @@ export type PaymentMethodValue = 'CASH' | 'ONLINE';
 export interface QuoteRequest {
   customerId: string;
   storeId: string;
-  address: { addressId: string; location: { lat: number; lng: number } };
+  address: {
+    addressId: string;
+    location: { lat: number; lng: number };
+    /** The market the address is bound to (DC-003); null = resolve from the pin. */
+    marketId: string | null;
+  };
   paymentMethod: PaymentMethodValue;
   lines: readonly LineSelection[];
 }
@@ -109,6 +114,7 @@ export class QuoteService {
     private readonly inventory: InventoryService,
     private readonly rules: PricingRulesService,
     private readonly policies: PolicyResolver,
+    private readonly areas: ServiceAreaQueries,
   ) {}
 
   async price(db: TransactionClient, request: QuoteRequest, at = new Date()): Promise<PricedQuote> {
@@ -135,6 +141,7 @@ export class QuoteService {
         store.deliveryMode,
       );
     }
+    await this.assertAddressMarket(db, request, store.marketId);
     // D-012: a market takes cash orders for platform couriers only once it has a courier cash
     // limit; otherwise the order could never be dispatched (no silent unlimited exposure).
     const cashLimit = await this.policies.get(
@@ -240,6 +247,44 @@ export class QuoteService {
       storeKind: store.kind,
       deliveryMode: store.deliveryMode,
     };
+  }
+
+  /**
+   * DC-003: the address decides the market and the branch must belong to it; a branch never
+   * overrides it. The binding must still serve the pin; an unbound address is resolved here and
+   * never guessed between markets.
+   */
+  private async assertAddressMarket(
+    db: TransactionClient,
+    request: QuoteRequest,
+    storeMarketId: string,
+  ): Promise<void> {
+    const serving = await this.areas.marketsAt(request.address.location, db);
+    const bound = request.address.marketId;
+    if (bound && !serving.some((m) => m.marketId === bound)) {
+      throw rule(
+        'ADDRESS_MARKET_UNAVAILABLE',
+        'The service region of this address no longer delivers there. Update the address.',
+      );
+    }
+    if (!bound && serving.length > 1) {
+      throw new DomainError(
+        'CONFLICT',
+        'MARKET_AMBIGUOUS',
+        'Several service regions deliver here. Choose one for this address.',
+        serving.map((m) => ({ field: 'marketId', issue: `${m.marketId} ${m.marketName}` })),
+      );
+    }
+    const market = bound ?? serving[0]?.marketId;
+    if (!market) {
+      throw rule('OUTSIDE_SERVICE_AREA', 'This address is outside the delivery area of the store.');
+    }
+    if (market !== storeMarketId) {
+      throw rule(
+        'ADDRESS_MARKET_MISMATCH',
+        'This store does not belong to the service region of this address.',
+      );
+    }
   }
 
   /** Prices and stores a quote in its own transaction. */
@@ -373,6 +418,7 @@ export function cartHash(request: QuoteRequest): string {
     addressId: request.address.addressId,
     lat: request.address.location.lat,
     lng: request.address.location.lng,
+    marketId: request.address.marketId,
     paymentMethod: request.paymentMethod,
     lines: request.lines.map((l) => ({
       productId: l.productId,

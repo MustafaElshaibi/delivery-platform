@@ -120,6 +120,10 @@ class AppStrings {
   String get replaceCartTitle => _t(_K.replaceCartTitle);
   String get replaceCartBody => _t(_K.replaceCartBody);
   String get replaceCartConfirm => _t(_K.replaceCartConfirm);
+  String get cartAddressTitle => _t(_K.cartAddressTitle);
+  String get cartAddressBody => _t(_K.cartAddressBody);
+  String get keepAddress => _t(_K.keepAddress);
+  String get emptyCart => _t(_K.emptyCart);
   String get cancel => _t(_K.cancel);
   String get addedToCart => _t(_K.addedToCart);
   String get cartTitle => _t(_K.cartTitle);
@@ -212,6 +216,10 @@ class AppStrings {
     'STORE_BUSY' => _t(_K.errStoreBusy),
     'STORE_UNAVAILABLE' => _t(_K.errStoreUnavailable),
     'OUTSIDE_SERVICE_AREA' => _t(_K.errOutsideArea),
+    'ADDRESS_MARKET_MISMATCH' => _t(_K.errAddressOtherMarket),
+    'ADDRESS_MARKET_UNAVAILABLE' ||
+    'MARKET_NOT_SERVING_LOCATION' => _t(_K.errMarketUnavailable),
+    'MARKET_AMBIGUOUS' => _t(_K.chooseMarket),
     'PAYMENT_METHOD_UNAVAILABLE' => _t(_K.errPaymentUnavailable),
     'MINIMUM_ORDER_NOT_MET' => _t(_K.errMinimumOrder),
     'CASH_ORDER_LIMIT' => _t(_K.errCashLimit),
@@ -370,6 +378,12 @@ enum _K {
   replaceCartTitle,
   replaceCartBody,
   replaceCartConfirm,
+  cartAddressTitle,
+  cartAddressBody,
+  keepAddress,
+  emptyCart,
+  errAddressOtherMarket,
+  errMarketUnavailable,
   cancel,
   addedToCart,
   cartTitle,
@@ -549,6 +563,12 @@ const _ar = <_K, String>{
   _K.replaceCartBody:
       'سلتك فيها منتجات من متجر آخر. هل تريد حذفها وإضافة هذا المنتج؟',
   _K.replaceCartConfirm: 'سلة جديدة',
+  _K.cartAddressTitle: 'السلة لا تصل إلى هذا العنوان',
+  _K.cartAddressBody: 'متجر سلتك لا يوصل إلى العنوان الجديد. أبقِ العنوان السابق أو أفرغ السلة.',
+  _K.keepAddress: 'العنوان السابق',
+  _K.emptyCart: 'إفراغ السلة',
+  _K.errAddressOtherMarket: 'هذا المتجر خارج منطقة خدمة عنوانك.',
+  _K.errMarketUnavailable: 'منطقة الخدمة المختارة لا توصل إلى هذا العنوان. اختر منطقة أو عنوانًا آخر.',
   _K.cancel: 'إلغاء',
   _K.addedToCart: 'أُضيف إلى السلة',
   _K.cartTitle: 'السلة',
@@ -734,6 +754,13 @@ const _en = <_K, String>{
   _K.replaceCartBody:
       'Your cart has items from another store. Remove them and add this item?',
   _K.replaceCartConfirm: 'New cart',
+  _K.cartAddressTitle: 'Your cart cannot be delivered there',
+  _K.cartAddressBody: 'The store in your cart does not deliver to the new address. Keep the previous address or empty the cart.',
+  _K.keepAddress: 'Previous address',
+  _K.emptyCart: 'Empty cart',
+  _K.errAddressOtherMarket:
+      'This store is outside the service area of your address.',
+  _K.errMarketUnavailable: 'The chosen service area does not deliver to this address. Choose another area or address.',
   _K.cancel: 'Cancel',
   _K.addedToCart: 'Added to your cart',
   _K.cartTitle: 'Your cart',
