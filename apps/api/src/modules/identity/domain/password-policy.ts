@@ -1,3 +1,4 @@
+import { parsePhoneNumberFromString } from 'libphonenumber-js/max';
 import { DomainError } from '../../../common/errors/domain-error.js';
 
 export const PASSWORD_MIN_LENGTH = 10;
@@ -35,8 +36,9 @@ export function assertAcceptablePassword(password: string, identifiers: string[]
   }
   const fragments = identifiers.flatMap((identifier) => {
     const core = identifier.toLowerCase().replace(/^\+/, '').split('@')[0] ?? '';
-    // Phones: also the national part people actually type (last 9 digits for E.164 numbers).
-    return /^\d+$/.test(core) && core.length > 9 ? [core, core.slice(-9)] : [core];
+    // Phones: also the national part people actually type; its length differs per country.
+    const national = parsePhoneNumberFromString(identifier)?.nationalNumber;
+    return national ? [core, national] : [core];
   });
   if (fragments.some((f) => f.length >= 6 && lower.includes(f))) {
     issues.push('must not contain your phone number or email');

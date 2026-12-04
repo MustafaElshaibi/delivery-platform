@@ -6,6 +6,7 @@ import { ApiError } from '../http/api-error.js';
 import type { RedisService } from '../redis/redis.service.js';
 import { LocalRateLimiter } from './local-rate-limiter.js';
 import { RateLimitGuard } from './rate-limit.js';
+import { canonicalIdentifier } from './rate-limit.js';
 
 describe('LocalRateLimiter', () => {
   const limit = { limit: 2, windowMs: 1_000, blockMs: 5_000 };
@@ -102,5 +103,19 @@ describe('RateLimitGuard when Redis is unavailable', () => {
     expect(await attempts(guard, 1, '10.1.0.9', { identifier: 'other@example.test' })).toEqual([
       'ok',
     ]);
+  });
+});
+
+describe('rate-limit identifier key (T-GEO-009)', () => {
+  it('gives every way of writing one number the same key', () => {
+    for (const [typed, country] of [
+      ['771 234 567', undefined],
+      ['+967771234567', undefined],
+      ['771234567', 'YE'],
+    ] as const) {
+      expect(canonicalIdentifier(typed, country, 'YE')).toBe('+967771234567');
+    }
+    expect(canonicalIdentifier('0501234567', 'SA', 'YE')).toBe('+966501234567');
+    expect(canonicalIdentifier('A@B.com', 'SA', 'YE')).toBe('a@b.com');
   });
 });

@@ -38,10 +38,10 @@ export class AuthService {
 
   /** Customer self-registration (phone + password). The phone starts unverified. */
   async registerCustomer(
-    input: { phone: string; password: string; displayName: string },
+    input: { phone: string; phoneCountry?: string; password: string; displayName: string },
     context: RequestContext,
   ): Promise<IssuedTokens & { userId: string; phoneVerificationId: string }> {
-    const phone = normalizePhone(input.phone, this.env.DEFAULT_PHONE_REGION);
+    const phone = normalizePhone(input.phone, this.env.DEFAULT_PHONE_REGION, input.phoneCountry);
     assertAcceptablePassword(input.password, [phone]);
     const passwordHash = await this.hasher.hash(input.password);
     try {
@@ -94,7 +94,12 @@ export class AuthService {
    * equalized timing. Lockout is progressive and stored in PostgreSQL.
    */
   async login(
-    input: { identifier: string; password: string; clientType: ClientTypeValue },
+    input: {
+      identifier: string;
+      phoneCountry?: string;
+      password: string;
+      clientType: ClientTypeValue;
+    },
     context: RequestContext,
   ): Promise<IssuedTokens> {
     let identifier: string;
@@ -102,7 +107,7 @@ export class AuthService {
     try {
       identifier =
         kind === 'phone'
-          ? normalizePhone(input.identifier, this.env.DEFAULT_PHONE_REGION)
+          ? normalizePhone(input.identifier, this.env.DEFAULT_PHONE_REGION, input.phoneCountry)
           : normalizeEmail(input.identifier);
     } catch {
       await this.hasher.verifyAgainstDummy(input.password);

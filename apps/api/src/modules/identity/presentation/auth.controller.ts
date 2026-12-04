@@ -84,7 +84,7 @@ export class AuthController {
   @ApiEnvelopedResponse(RequestIdResponseDto, { status: 202 })
   @ApiErrorResponses(400, 429)
   requestReset(@Body() body: PasswordResetRequestDto) {
-    return this.account.requestPasswordReset(body.identifier);
+    return this.account.requestPasswordReset(body.identifier, body.phoneCountry);
   }
 
   @Post('password-reset/confirm')

@@ -1967,6 +1967,51 @@
         ]
       }
     },
+    "/api/v1/phone-countries": {
+      "get": {
+        "operationId": "PhoneCountries_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PhoneCountryDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Countries a phone number can be entered for",
+        "tags": [
+          "auth"
+        ],
+        "security": []
+      }
+    },
     "/api/v1/me/addresses": {
       "get": {
         "operationId": "Addresses_list",
@@ -18662,7 +18707,7 @@
           "phone": {
             "type": "string",
             "example": "+967771234567",
-            "description": "E.164 or national (default region YE)"
+            "description": "E.164, or national together with phoneCountry"
           },
           "password": {
             "type": "string",
@@ -18672,6 +18717,11 @@
           "displayName": {
             "type": "string",
             "example": "Ahmed"
+          },
+          "phoneCountry": {
+            "type": "string",
+            "example": "SA",
+            "description": "Country the user selected for a national number (ISO 3166-1 alpha-2)"
           }
         },
         "required": [
@@ -18733,6 +18783,11 @@
               "MERCHANT_WEB",
               "ADMIN_WEB"
             ]
+          },
+          "phoneCountry": {
+            "type": "string",
+            "example": "SA",
+            "description": "Country the user selected for a national number (ISO 3166-1 alpha-2)"
           }
         },
         "required": [
@@ -18782,6 +18837,11 @@
           "identifier": {
             "type": "string",
             "description": "Phone number or email of the account"
+          },
+          "phoneCountry": {
+            "type": "string",
+            "example": "SA",
+            "description": "Country the user selected for a national number (ISO 3166-1 alpha-2)"
           }
         },
         "required": [
@@ -18973,6 +19033,11 @@
           },
           "currentPassword": {
             "type": "string"
+          },
+          "phoneCountry": {
+            "type": "string",
+            "example": "SA",
+            "description": "Country the user selected for a national number (ISO 3166-1 alpha-2)"
           }
         },
         "required": [
@@ -19174,6 +19239,31 @@
           "role"
         ]
       },
+      "PhoneCountryDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "YE"
+          },
+          "dialCode": {
+            "type": "string",
+            "example": "967"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "dialCode",
+          "nameEn",
+          "nameAr"
+        ]
+      },
       "LocationDto": {
         "type": "object",
         "properties": {
@@ -19286,6 +19376,11 @@
             "nullable": true,
             "description": "Phone to call on arrival; omitted → the account phone"
           },
+          "phoneCountry": {
+            "type": "string",
+            "example": "SA",
+            "description": "Country the user selected for a national number (ISO 3166-1 alpha-2)"
+          },
           "location": {
             "$ref": "#/components/schemas/LocationDto"
           },
@@ -19330,6 +19425,11 @@
           "contactPhone": {
             "type": "string",
             "nullable": true
+          },
+          "phoneCountry": {
+            "type": "string",
+            "example": "SA",
+            "description": "Country the user selected for a national number (ISO 3166-1 alpha-2)"
           },
           "location": {
             "$ref": "#/components/schemas/LocationDto"

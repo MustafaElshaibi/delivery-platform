@@ -117,6 +117,7 @@ export class MeController {
       'phone',
       body.value,
       body.currentPassword,
+      body.phoneCountry,
     );
   }
 

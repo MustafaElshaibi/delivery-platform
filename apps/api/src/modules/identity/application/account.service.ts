@@ -116,13 +116,16 @@ export class AccountService {
    * Starts a password reset. Always returns a request id, whether or not the account exists
    * (no enumeration); limits are applied silently for the same reason.
    */
-  async requestPasswordReset(identifierInput: string): Promise<{ requestId: string }> {
+  async requestPasswordReset(
+    identifierInput: string,
+    phoneCountry?: string,
+  ): Promise<{ requestId: string }> {
     const isEmail = identifierInput.includes('@');
     let identifier: string;
     try {
       identifier = isEmail
         ? normalizeEmail(identifierInput)
-        : normalizePhone(identifierInput, this.env.DEFAULT_PHONE_REGION);
+        : normalizePhone(identifierInput, this.env.DEFAULT_PHONE_REGION, phoneCountry);
     } catch {
       return { requestId: randomUUID() };
     }
@@ -227,6 +230,7 @@ export class AccountService {
     kind: 'phone' | 'email',
     newValue: string,
     currentPassword: string,
+    phoneCountry?: string,
   ): Promise<{ challengeId: string }> {
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: principal.userId } });
     if (!(await this.hasher.verify(user.passwordHash, currentPassword))) {
@@ -238,7 +242,7 @@ export class AccountService {
     }
     const target =
       kind === 'phone'
-        ? normalizePhone(newValue, this.env.DEFAULT_PHONE_REGION)
+        ? normalizePhone(newValue, this.env.DEFAULT_PHONE_REGION, phoneCountry)
         : normalizeEmail(newValue);
     const taken = await this.prisma.user.findFirst({
       where: kind === 'phone' ? { phone: target } : { email: target },

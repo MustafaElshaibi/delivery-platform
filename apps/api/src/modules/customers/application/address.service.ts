@@ -22,6 +22,8 @@ export interface AddressInput {
   courierNotes?: string | null;
   contactName?: string | null;
   contactPhone?: string | null;
+  /** Country selected for a national contactPhone. */
+  phoneCountry?: string;
   location: Coordinates;
   /** The customer's explicit market choice where several serve the pin (DC-003). */
   marketId?: string;
@@ -240,7 +242,7 @@ export class AddressService {
       contactPhone:
         contactPhone === undefined || contactPhone === null
           ? contactPhone
-          : normalizePhone(contactPhone, this.env.DEFAULT_PHONE_REGION),
+          : normalizePhone(contactPhone, this.env.DEFAULT_PHONE_REGION, input.phoneCountry),
       location: input.location ? normalizeCoordinates(input.location) : undefined,
     };
   }

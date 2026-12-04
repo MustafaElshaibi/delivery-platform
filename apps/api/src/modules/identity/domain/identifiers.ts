@@ -1,14 +1,23 @@
-import { type CountryCode, parsePhoneNumberWithError } from 'libphonenumber-js/max';
+import {
+  type CountryCode,
+  isSupportedCountry,
+  parsePhoneNumberWithError,
+} from 'libphonenumber-js/max';
 import { DomainError } from '../../../common/errors/domain-error.js';
 
 /**
- * Normalizes a phone number to E.164 (+967...). National numbers are interpreted in the default
- * region (DEFAULT_PHONE_REGION, YE). Uses the full metadata set so mobile/landline validity is
- * checked, not only the length.
+ * Normalizes a phone number to E.164 (+967...). A national number is read in `country`, the
+ * one the user selected (ISO 3166-1 alpha-2); `defaultRegion` (DEFAULT_PHONE_REGION) only
+ * serves clients that send none. A number starting with "+" carries its own country. Uses the
+ * full metadata set so mobile/landline validity is checked, not only the length.
  */
-export function normalizePhone(input: string, defaultRegion: string): string {
+export function normalizePhone(input: string, defaultRegion: string, country?: string): string {
   try {
-    const parsed = parsePhoneNumberWithError(input.trim(), defaultRegion as CountryCode);
+    if (country !== undefined && !isSupportedCountry(country)) throw new Error('country');
+    const parsed = parsePhoneNumberWithError(
+      input.trim(),
+      (country ?? defaultRegion) as CountryCode,
+    );
     if (!parsed.isValid()) {
       throw new Error('invalid');
     }

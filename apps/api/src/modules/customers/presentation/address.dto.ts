@@ -8,6 +8,7 @@ import {
   IsString,
   IsUUID,
   Length,
+  Matches,
   Max,
   MaxLength,
   Min,
@@ -69,6 +70,14 @@ export class CreateAddressDto {
   @Length(5, 32)
   contactPhone?: string | null;
 
+  @ApiPropertyOptional({
+    example: 'SA',
+    description: 'Country the user selected for a national number (ISO 3166-1 alpha-2)',
+  })
+  @IsOptional()
+  @Matches(/^[A-Z]{2}$/)
+  phoneCountry?: string;
+
   @ApiProperty({ type: LocationDto })
   @IsNotEmptyObject()
   @ValidateNested()
@@ -121,6 +130,14 @@ export class UpdateAddressDto {
   @IsString()
   @Length(5, 32)
   contactPhone?: string | null;
+
+  @ApiPropertyOptional({
+    example: 'SA',
+    description: 'Country the user selected for a national number (ISO 3166-1 alpha-2)',
+  })
+  @IsOptional()
+  @Matches(/^[A-Z]{2}$/)
+  phoneCountry?: string;
 
   @ApiPropertyOptional({ type: LocationDto })
   @IsOptional()
