@@ -118,6 +118,6 @@ Session 10 approved the business policies for Phases 3–8 (see the approval log
 4. Provider activation: Stripe account eligibility and the marketplace settlement model (D-018a); SMS/WhatsApp delivery tests on Yemeni networks (D-019); **an email provider** (invitation codes, email verification and staff password resets need one); map provider accounts (D-020); hosting (D-026).
 ## Next recommended tasks
 
-1. **T-GEO-009:** country-aware phones and addresses.
+1. **T-GEO-009:** languages offered per market (phones and typed addresses are done, ADR-0023).
 2. **T-OPS-004:** backups and restore drills, including the storage volume.
 3. **Owner:** application IDs and logo files (T-BRAND-003); see "Still open" in `docs/open-decisions.md`.

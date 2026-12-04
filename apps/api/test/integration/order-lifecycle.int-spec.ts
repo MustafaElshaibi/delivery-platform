@@ -54,6 +54,9 @@ describe('Order lifecycle (real API + PostgreSQL)', () => {
         .set(c.auth)
         .send({
           label: 'Home',
+          region: 'Aden',
+          city: 'Aden',
+          district: 'Crater',
           details: 'Crater, near the old market, blue door',
           location: CRATER,
           marketId: await world.storeMarket(storeId),
@@ -253,6 +256,9 @@ describe('Order lifecycle (real API + PostgreSQL)', () => {
         .set(c.auth)
         .send({
           label: 'Home',
+          region: 'Aden',
+          city: 'Aden',
+          district: 'Crater',
           details: 'Crater, near the old market, blue door',
           location: CRATER,
           marketId: await world.storeMarket(shop.storeId),

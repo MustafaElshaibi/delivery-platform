@@ -67,6 +67,14 @@ class ShopApi {
       addresses[0] = {...addresses[0], 'marketId': body(r)['marketId']};
       return reply(200, ok(addresses[0]));
     };
+    o['/api/v1/address-rules/YE'] = (_) => reply(
+      200,
+      ok([
+        for (final name in ['region', 'city', 'district'])
+          {'name': name, 'required': true},
+        {'name': 'landmark', 'required': false},
+      ]),
+    );
     o['/api/v1/coverage'] = (_) => reply(200, ok(coverage ?? oneMarket));
     o['/api/v1/stores'] = (r) {
       final c = coverage ?? oneMarket;
@@ -170,6 +178,16 @@ class ShopApi {
     'contactName': null,
     'contactPhone': null,
     'location': location,
+    'countryCode': 'YE',
+    'region': null,
+    'city': null,
+    'district': null,
+    'street': null,
+    'building': null,
+    'floor': null,
+    'unit': null,
+    'postalCode': null,
+    'landmark': null,
     'marketId': marketId,
     'isDefault': isDefault,
     'createdAt': '2026-11-27T10:00:00.000Z',
@@ -185,6 +203,7 @@ class ShopApi {
         'marketCode': 'aden-yer',
         'marketName': 'Aden (YER)',
         'currencyCode': 'YER',
+        'countryCode': 'YE',
       },
     ],
   };

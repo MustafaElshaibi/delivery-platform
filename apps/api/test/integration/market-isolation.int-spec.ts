@@ -170,10 +170,15 @@ describe('Market isolation (real API + PostGIS)', () => {
   });
 
   const saveAddress = (c: { auth: Auth }, location: object, marketId?: string) =>
-    http()
-      .post('/api/v1/me/addresses')
-      .set(c.auth)
-      .send({ label: 'Home', details: 'Near the old market', location, marketId });
+    http().post('/api/v1/me/addresses').set(c.auth).send({
+      label: 'Home',
+      region: 'Aden',
+      city: 'Aden',
+      district: 'Crater',
+      details: 'Near the old market',
+      location,
+      marketId,
+    });
   const addToCart = async (
     c: { auth: Auth },
     r: Awaited<ReturnType<typeof region>>,

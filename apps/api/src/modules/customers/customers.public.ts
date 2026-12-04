@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { TransactionClient } from '../../platform/database/prisma.service.js';
+import { addressLine } from './domain/address-fields.js';
 import type { Coordinates } from './domain/address-rules.js';
 
 /**
@@ -34,7 +35,7 @@ export class AddressQueries {
     return {
       addressId: row.id,
       label: row.label,
-      details: row.details,
+      details: addressLine(row, row.details),
       courierNotes: row.courierNotes,
       contactName: row.contactName,
       contactPhone: row.contactPhone,

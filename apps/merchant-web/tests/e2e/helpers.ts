@@ -486,6 +486,9 @@ export async function placeOrder(
     '/me/addresses',
     {
       label: 'Home',
+      region: 'Aden',
+      city: 'Aden',
+      district: 'Crater',
       details: 'Crater, near the old market, blue door',
       location: CRATER,
       marketId: branch.marketId,

@@ -99,6 +99,20 @@ class AppStrings {
   String get newAddressTitle => _t(_K.newAddressTitle);
   String get addressLabel => _t(_K.addressLabel);
   String get addressDetails => _t(_K.addressDetails);
+  String get optionalField => _t(_K.optionalField);
+
+  /// The label of a typed address field, by its API name.
+  String addressField(String name) => _t(switch (name) {
+    'region' => _K.fieldRegion,
+    'city' => _K.fieldCity,
+    'district' => _K.fieldDistrict,
+    'street' => _K.fieldStreet,
+    'building' => _K.fieldBuilding,
+    'floor' => _K.fieldFloor,
+    'unit' => _K.fieldUnit,
+    'postalCode' => _K.fieldPostalCode,
+    _ => _K.fieldLandmark,
+  });
   String get courierNotes => _t(_K.courierNotes);
   String get useMyLocation => _t(_K.useMyLocation);
   String get useDevLocation => _t(_K.useDevLocation);
@@ -355,6 +369,16 @@ enum _K {
   newAddressTitle,
   addressLabel,
   addressDetails,
+  optionalField,
+  fieldRegion,
+  fieldCity,
+  fieldDistrict,
+  fieldStreet,
+  fieldBuilding,
+  fieldFloor,
+  fieldUnit,
+  fieldPostalCode,
+  fieldLandmark,
   courierNotes,
   useMyLocation,
   useDevLocation,
@@ -539,6 +563,16 @@ const _ar = <_K, String>{
   _K.newAddressTitle: 'عنوان جديد',
   _K.addressLabel: 'اسم العنوان (مثل: المنزل)',
   _K.addressDetails: 'وصف المكان وأقرب معلم',
+  _K.optionalField: 'اختياري',
+  _K.fieldRegion: 'المحافظة / المنطقة',
+  _K.fieldCity: 'المدينة',
+  _K.fieldDistrict: 'المديرية / الحي',
+  _K.fieldStreet: 'الشارع',
+  _K.fieldBuilding: 'المبنى',
+  _K.fieldFloor: 'الطابق',
+  _K.fieldUnit: 'الشقة / الوحدة',
+  _K.fieldPostalCode: 'الرمز البريدي',
+  _K.fieldLandmark: 'معلم قريب',
   _K.courierNotes: 'ملاحظات للمندوب (اختياري)',
   _K.useMyLocation: 'استخدام موقعي الحالي',
   _K.useDevLocation: 'موقع تجريبي (عدن - كريتر)',
@@ -728,6 +762,16 @@ const _en = <_K, String>{
   _K.newAddressTitle: 'New address',
   _K.addressLabel: 'Label (for example: Home)',
   _K.addressDetails: 'Directions and the nearest landmark',
+  _K.optionalField: 'optional',
+  _K.fieldRegion: 'Governorate / region',
+  _K.fieldCity: 'City',
+  _K.fieldDistrict: 'District',
+  _K.fieldStreet: 'Street',
+  _K.fieldBuilding: 'Building',
+  _K.fieldFloor: 'Floor',
+  _K.fieldUnit: 'Apartment / unit',
+  _K.fieldPostalCode: 'Postal code',
+  _K.fieldLandmark: 'Nearby landmark',
   _K.courierNotes: 'Notes for the courier (optional)',
   _K.useMyLocation: 'Use my current location',
   _K.useDevLocation: 'Development location (Aden, Crater)',

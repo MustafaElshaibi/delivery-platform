@@ -84,6 +84,65 @@ export class CreateAddressDto {
   @Type(() => LocationDto)
   location!: LocationDto;
 
+  @ApiPropertyOptional({ example: 'YE', description: 'ISO 3166-1 alpha-2' })
+  @IsOptional()
+  @Matches(/^[A-Z]{2}$/)
+  countryCode?: string;
+
+  @ApiPropertyOptional({ type: String, maxLength: 80, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  region?: string | null;
+
+  @ApiPropertyOptional({ type: String, maxLength: 80, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  city?: string | null;
+
+  @ApiPropertyOptional({ type: String, maxLength: 80, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  district?: string | null;
+
+  @ApiPropertyOptional({ type: String, maxLength: 80, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  street?: string | null;
+
+  @ApiPropertyOptional({ type: String, maxLength: 80, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  building?: string | null;
+
+  @ApiPropertyOptional({ type: String, maxLength: 80, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  floor?: string | null;
+
+  @ApiPropertyOptional({ type: String, maxLength: 80, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  unit?: string | null;
+
+  @ApiPropertyOptional({ type: String, maxLength: 20, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  postalCode?: string | null;
+
+  @ApiPropertyOptional({ type: String, maxLength: 80, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  landmark?: string | null;
+
   @ApiPropertyOptional({
     format: 'uuid',
     description:
@@ -145,6 +204,65 @@ export class UpdateAddressDto {
   @Type(() => LocationDto)
   location?: LocationDto;
 
+  @ApiPropertyOptional({ example: 'YE', description: 'ISO 3166-1 alpha-2' })
+  @IsOptional()
+  @Matches(/^[A-Z]{2}$/)
+  countryCode?: string;
+
+  @ApiPropertyOptional({ type: String, maxLength: 80, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  region?: string | null;
+
+  @ApiPropertyOptional({ type: String, maxLength: 80, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  city?: string | null;
+
+  @ApiPropertyOptional({ type: String, maxLength: 80, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  district?: string | null;
+
+  @ApiPropertyOptional({ type: String, maxLength: 80, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  street?: string | null;
+
+  @ApiPropertyOptional({ type: String, maxLength: 80, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  building?: string | null;
+
+  @ApiPropertyOptional({ type: String, maxLength: 80, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  floor?: string | null;
+
+  @ApiPropertyOptional({ type: String, maxLength: 80, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  unit?: string | null;
+
+  @ApiPropertyOptional({ type: String, maxLength: 20, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  postalCode?: string | null;
+
+  @ApiPropertyOptional({ type: String, maxLength: 80, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  landmark?: string | null;
+
   @ApiPropertyOptional({
     format: 'uuid',
     description:
@@ -170,6 +288,16 @@ export class AddressDto {
     description: 'Bound service region (DC-003); null when none is bound',
   })
   marketId!: string | null;
+  @ApiProperty({ type: String, nullable: true }) countryCode!: string | null;
+  @ApiProperty({ type: String, nullable: true }) region!: string | null;
+  @ApiProperty({ type: String, nullable: true }) city!: string | null;
+  @ApiProperty({ type: String, nullable: true }) district!: string | null;
+  @ApiProperty({ type: String, nullable: true }) street!: string | null;
+  @ApiProperty({ type: String, nullable: true }) building!: string | null;
+  @ApiProperty({ type: String, nullable: true }) floor!: string | null;
+  @ApiProperty({ type: String, nullable: true }) unit!: string | null;
+  @ApiProperty({ type: String, nullable: true }) postalCode!: string | null;
+  @ApiProperty({ type: String, nullable: true }) landmark!: string | null;
   @ApiProperty() isDefault!: boolean;
   @ApiProperty() createdAt!: Date;
   @ApiProperty() updatedAt!: Date;

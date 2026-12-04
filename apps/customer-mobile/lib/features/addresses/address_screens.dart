@@ -85,6 +85,8 @@ class _NewAddressScreenState extends ConsumerState<NewAddressScreen> {
   final _label = TextEditingController();
   final _details = TextEditingController();
   final _notes = TextEditingController();
+  final _fields = <String, TextEditingController>{};
+  List<AddressFieldRuleDto> _rules = const [];
   GeoPoint? _point;
   bool _locating = false;
   bool _busy = false;
@@ -95,6 +97,9 @@ class _NewAddressScreenState extends ConsumerState<NewAddressScreen> {
     _label.dispose();
     _details.dispose();
     _notes.dispose();
+    for (final c in _fields.values) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -105,8 +110,7 @@ class _NewAddressScreenState extends ConsumerState<NewAddressScreen> {
       _error = null;
     });
     try {
-      final point = await ref.read(locationSourceProvider).current();
-      if (mounted) setState(() => _point = point);
+      await _setPoint(await ref.read(locationSourceProvider).current());
     } on LocationUnavailable catch (e) {
       if (mounted) {
         setState(
@@ -118,10 +122,35 @@ class _NewAddressScreenState extends ConsumerState<NewAddressScreen> {
           },
         );
       }
+    } catch (error) {
+      if (mounted) setState(() => _error = failureMessage(error, s));
     } finally {
       if (mounted) setState(() => _locating = false);
     }
   }
+
+  /// The pin counts only once its country's form is known, so required fields are never hidden.
+  Future<void> _setPoint(GeoPoint point) async {
+    final rules = await ref.read(addressRepositoryProvider).fieldRules(point);
+    if (!mounted) return;
+    setState(() {
+      _point = point;
+      _rules = rules;
+      _error = null;
+    });
+  }
+
+  Future<void> _useDevelopmentLocation() async {
+    final s = AppStrings.of(context);
+    try {
+      await _setPoint(developmentLocation);
+    } catch (error) {
+      if (mounted) setState(() => _error = failureMessage(error, s));
+    }
+  }
+
+  TextEditingController _field(String name) =>
+      _fields.putIfAbsent(name, TextEditingController.new);
 
   Future<void> _save() async {
     final s = AppStrings.of(context);
@@ -166,6 +195,11 @@ class _NewAddressScreenState extends ConsumerState<NewAddressScreen> {
             courierNotes: _notes.text,
             location: point,
             marketId: marketId,
+            fields: {
+              for (final r in _rules)
+                if (r.name case AddressFieldRuleDtoNameKnown(:final value))
+                  value.value: _field(value.value).text,
+            },
           );
     } on ServerRejection catch (e) {
       if (e.code != 'MARKET_AMBIGUOUS' || marketId != null || !mounted) rethrow;
@@ -209,9 +243,7 @@ class _NewAddressScreenState extends ConsumerState<NewAddressScreen> {
         if (kDebugMode)
           TextButton(
             key: const Key('dev-location'),
-            onPressed: _busy
-                ? null
-                : () => setState(() => _point = developmentLocation),
+            onPressed: _busy ? null : _useDevelopmentLocation,
             child: Text(s.useDevLocation),
           ),
         if (point != null)
@@ -237,6 +269,25 @@ class _NewAddressScreenState extends ConsumerState<NewAddressScreen> {
                 validator: (v) =>
                     (v == null || v.trim().isEmpty) ? s.required : null,
               ),
+              for (final r in _rules)
+                if (r.name case AddressFieldRuleDtoNameKnown(
+                  value: AddressFieldRuleDtoNameValue(value: final name),
+                ))
+                  TextFormField(
+                    key: Key(name),
+                    controller: _field(name),
+                    maxLength: name == 'postalCode' ? 20 : 80,
+                    decoration: InputDecoration(
+                      labelText: r.required2
+                          ? s.addressField(name)
+                          : '${s.addressField(name)} (${s.optionalField})',
+                      counterText: '',
+                    ),
+                    validator: (v) =>
+                        r.required2 && (v == null || v.trim().isEmpty)
+                        ? s.required
+                        : null,
+                  ),
               TextFormField(
                 key: const Key('details'),
                 controller: _details,

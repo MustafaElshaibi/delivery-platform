@@ -28,6 +28,13 @@ export const REDACT_PATHS = [
   '*.cvv',
   // Full addresses are personal data (plan §20.3): never in logs.
   '*.details',
+  '*.district',
+  '*.street',
+  '*.building',
+  '*.floor',
+  '*.unit',
+  '*.postalCode',
+  '*.landmark',
   '*.courierNotes',
   '*.contactPhone',
 ];

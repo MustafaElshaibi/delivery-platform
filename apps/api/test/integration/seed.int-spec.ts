@@ -105,6 +105,9 @@ describe('Aden development seed (real PostgreSQL)', () => {
       .set(c.auth)
       .send({
         label: `Home ${randomUUID().slice(0, 4)}`,
+        region: 'Aden',
+        city: 'Aden',
+        district: 'Crater',
         details: 'Crater, near the old market',
         location: CRATER,
         marketId: await world.storeMarket(shop.storeId),

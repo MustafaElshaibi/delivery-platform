@@ -336,16 +336,22 @@ void main() {
       await tapKey(tester, 'locate');
       expect(find.text(ar.locationCaptured), findsOneWidget);
       await tester.enterText(find.byKey(const Key('label')), 'Home');
+      for (final field in ['region', 'city', 'district']) {
+        await tester.enterText(find.byKey(Key(field)), 'Crater');
+      }
       await tester.enterText(
         find.byKey(const Key('details')),
         'Crater, next to the mosque',
       );
+      await tester.ensureVisible(find.text(ar.saveAddress));
       await tapText(tester, ar.saveAddress);
 
       final created = body(
         sent(backend, '/api/v1/me/addresses', method: 'POST').single,
       );
       expect(created['location'], {'lat': 12.7797, 'lng': 45.0367});
+      expect(created['district'], 'Crater');
+      expect(created['landmark'], isNull);
       expect(
         created['courierNotes'],
         isNull,
@@ -377,6 +383,7 @@ void main() {
         find.byKey(const Key('details')),
         'Crater, next to the mosque',
       );
+      await tester.ensureVisible(find.text(ar.saveAddress));
       await tapText(tester, ar.saveAddress);
 
       expect(find.text(ar.locationNeeded), findsOneWidget);
@@ -412,10 +419,14 @@ void main() {
       await tapText(tester, ar.addAddress);
       await tapKey(tester, 'locate');
       await tester.enterText(find.byKey(const Key('label')), 'Home');
+      for (final field in ['region', 'city', 'district']) {
+        await tester.enterText(find.byKey(Key(field)), 'Crater');
+      }
       await tester.enterText(
         find.byKey(const Key('details')),
         'Crater, next to the mosque',
       );
+      await tester.ensureVisible(find.text(ar.saveAddress));
       await tapText(tester, ar.saveAddress);
       await tapText(tester, 'Aden East');
 
@@ -441,12 +452,14 @@ void main() {
             'marketCode': 'w',
             'marketName': 'Aden West',
             'currencyCode': 'YER',
+            'countryCode': 'YE',
           },
           {
             'marketId': 'm-east',
             'marketCode': 'e',
             'marketName': 'Aden East',
             'currencyCode': 'YER',
+            'countryCode': 'YE',
           },
         ],
       },

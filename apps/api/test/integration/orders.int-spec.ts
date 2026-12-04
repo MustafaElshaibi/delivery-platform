@@ -45,6 +45,9 @@ describe('Orders (real API + PostgreSQL)', () => {
         .set(c.auth)
         .send({
           label: 'Home',
+          region: 'Aden',
+          city: 'Aden',
+          district: 'Crater',
           details: 'Crater, near the old market, blue door',
           location: CRATER,
           marketId: geo.marketId,

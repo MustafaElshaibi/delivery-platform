@@ -400,6 +400,9 @@ describe('Business policies (real API + PostgreSQL)', () => {
       .set(buyer.auth)
       .send({
         label: 'Home',
+        region: 'Aden',
+        city: 'Aden',
+        district: 'Crater',
         details: 'Crater, near the old market',
         location: CRATER,
         marketId: await world.storeMarket(priced.shop.storeId),
@@ -507,6 +510,9 @@ describe('Business policies (real API + PostgreSQL)', () => {
           .set(c.auth)
           .send({
             label: `Home ${randomUUID().slice(0, 4)}`,
+            region: 'Aden',
+            city: 'Aden',
+            district: 'Crater',
             details: 'Crater, near the old market',
             location: CRATER,
             marketId: await world.storeMarket(priced.shop.storeId),
