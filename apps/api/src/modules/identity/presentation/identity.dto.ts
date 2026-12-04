@@ -17,7 +17,10 @@ const ALL_ROLES = [...ACCOUNT_ROLES, ...PLATFORM_ROLES] as const;
 // ── Requests ────────────────────────────────────────────────────────────────
 
 export class RegisterCustomerDto {
-  @ApiProperty({ example: '+967771234567', description: 'E.164 or national (default region YE)' })
+  @ApiProperty({
+    example: '+967771234567',
+    description: 'E.164, or national together with phoneCountry',
+  })
   @IsString()
   @Length(5, 32)
   phone!: string;
@@ -34,6 +37,14 @@ export class RegisterCustomerDto {
   @IsNotEmpty()
   @MaxLength(80)
   displayName!: string;
+
+  @ApiPropertyOptional({
+    example: 'SA',
+    description: 'Country the user selected for a national number (ISO 3166-1 alpha-2)',
+  })
+  @IsOptional()
+  @Matches(/^[A-Z]{2}$/)
+  phoneCountry?: string;
 }
 
 export class LoginDto {
@@ -50,6 +61,14 @@ export class LoginDto {
   @ApiProperty({ enum: CLIENT_TYPES })
   @IsIn(CLIENT_TYPES)
   clientType!: (typeof CLIENT_TYPES)[number];
+
+  @ApiPropertyOptional({
+    example: 'SA',
+    description: 'Country the user selected for a national number (ISO 3166-1 alpha-2)',
+  })
+  @IsOptional()
+  @Matches(/^[A-Z]{2}$/)
+  phoneCountry?: string;
 }
 
 export class RefreshDto {
@@ -64,6 +83,14 @@ export class PasswordResetRequestDto {
   @IsString()
   @Length(3, 254)
   identifier!: string;
+
+  @ApiPropertyOptional({
+    example: 'SA',
+    description: 'Country the user selected for a national number (ISO 3166-1 alpha-2)',
+  })
+  @IsOptional()
+  @Matches(/^[A-Z]{2}$/)
+  phoneCountry?: string;
 }
 
 export class PasswordResetConfirmDto {
@@ -111,6 +138,14 @@ export class ChangeIdentifierDto {
   @IsString()
   @Length(1, 256)
   currentPassword!: string;
+
+  @ApiPropertyOptional({
+    example: 'SA',
+    description: 'Country the user selected for a national number (ISO 3166-1 alpha-2)',
+  })
+  @IsOptional()
+  @Matches(/^[A-Z]{2}$/)
+  phoneCountry?: string;
 }
 
 export class ConfirmCodeDto {

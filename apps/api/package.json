@@ -21,7 +21,7 @@
     "test": "pnpm test:unit && pnpm test:e2e && pnpm test:integration",
     "test:unit": "pnpm prisma:generate && node --experimental-vm-modules node_modules/jest/bin/jest.js -c jest.unit.config.js",
     "test:e2e": "pnpm prisma:generate && node --experimental-vm-modules node_modules/jest/bin/jest.js -c jest.e2e.config.js",
-    "test:integration": "pnpm prisma:generate && node -e \"require('fs').mkdirSync('test-results',{recursive:true})\" && node --experimental-vm-modules node_modules/jest/bin/jest.js -c jest.integration.config.js --runInBand --json --outputFile=test-results/integration.json",
+    "test:integration": "pnpm prisma:generate && node -e \"require('fs').mkdirSync('test-results',{recursive:true})\" && node --max-old-space-size=4096 --experimental-vm-modules node_modules/jest/bin/jest.js -c jest.integration.config.js --runInBand --json --outputFile=test-results/integration.json",
     "admin:bootstrap": "node --enable-source-maps dist/cli/bootstrap-admin.js",
     "secrets:generate": "node dist/cli/generate-secrets.js",
     "storage:setup": "node dist/cli/storage-setup.js",

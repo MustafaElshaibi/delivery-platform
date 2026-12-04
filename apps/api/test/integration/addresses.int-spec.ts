@@ -41,6 +41,9 @@ describe('Customer addresses (real API + PostgreSQL)', () => {
 
   const body = (overrides: Record<string, unknown> = {}) => ({
     label: 'Home',
+    region: 'Aden',
+    city: 'Aden',
+    district: 'Crater',
     details: 'Hadda Street, next to Al-Saeed pharmacy, 3rd floor',
     location: SANAA,
     ...overrides,
@@ -168,6 +171,40 @@ describe('Customer addresses (real API + PostgreSQL)', () => {
     // Clients cannot set server-controlled fields.
     expect((await post(body({ userId: '00000000-0000-7000-8000-000000000000' }))).status).toBe(400);
     expect((await post(body({ isDefault: true }))).status).toBe(400);
+  });
+
+  it('holds a Yemeni address to its required fields, but not one saved before them', async () => {
+    const { userId, auth } = await customer();
+    const bare = { label: 'Home', details: 'Next to the old market', location: SANAA };
+    const post = (b: object) => http().post('/api/v1/me/addresses').set(auth).send(b);
+
+    const refused = await post({ ...bare, countryCode: 'YE', city: ' ' }).expect(422);
+    expect(refused.body.error.code).toBe('ADDRESS_FIELDS_REQUIRED');
+    expect(refused.body.error.details.map((d: { field: string }) => d.field)).toEqual([
+      'region',
+      'city',
+      'district',
+    ]);
+
+    // An address from before the typed fields: renaming works, changing its place does not.
+    const old = (await post(bare).expect(201)).body.data.id as string;
+    await prisma.address.update({ where: { id: old }, data: { countryCode: 'YE' } });
+    const patch = (b: object) => http().patch(`/api/v1/me/addresses/${old}`).set(auth).send(b);
+    await patch({ label: 'Old home' }).expect(200);
+    await patch({ details: 'Behind the old market' }).expect(422);
+    await patch({ region: 'Aden', city: 'Aden', district: 'Crater' }).expect(200);
+
+    const snapshot = await prisma.$transaction((tx) =>
+      app.get(AddressQueries).snapshotFor(tx, userId, old),
+    );
+    expect(snapshot?.details).toBe('Aden, Crater — Next to the old market');
+
+    for (const data of [{ countryCode: 'y1' }, { district: 'x'.repeat(81) }, { postalCode: '' }]) {
+      await expect(prisma.address.update({ where: { id: old }, data })).rejects.toThrow();
+    }
+
+    const rules = await http().get('/api/v1/address-rules/ye').expect(200);
+    expect(rules.body.data).toContainEqual({ name: 'district', required: true });
   });
 
   it('only accounts with the customer permission can manage addresses', async () => {

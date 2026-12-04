@@ -1,4 +1,9 @@
 import {
+  type CountryCode,
+  isSupportedCountry,
+  parsePhoneNumberFromString,
+} from 'libphonenumber-js/max';
+import {
   type CanActivate,
   type ExecutionContext,
   Inject,
@@ -57,13 +62,30 @@ interface Bucket {
 /** Login/registration/reset bodies carry the account identifier under one of these names. */
 const IDENTIFIER_FIELDS = ['identifier', 'phone', 'email'] as const;
 
-function identifierKey(body: unknown): string | null {
+/** One key per account, however its number was typed: national, spaced or E.164. */
+export function canonicalIdentifier(
+  value: string,
+  country: unknown,
+  defaultRegion: string,
+): string {
+  if (value.includes('@')) return value.toLowerCase();
+  const region = typeof country === 'string' && isSupportedCountry(country) ? country : undefined;
+  const phone = parsePhoneNumberFromString(value, region ?? (defaultRegion as CountryCode));
+  return phone?.number ?? value.toLowerCase();
+}
+
+function identifierKey(body: unknown, defaultRegion: string): string | null {
   if (typeof body !== 'object' || body === null) return null;
   for (const field of IDENTIFIER_FIELDS) {
     const value = (body as Record<string, unknown>)[field];
     if (typeof value === 'string' && value.trim().length > 0) {
       // Hashed: identifiers never appear in Redis keys or logs.
-      return createHash('sha256').update(value.trim().toLowerCase()).digest('hex').slice(0, 32);
+      const canonical = canonicalIdentifier(
+        value.trim(),
+        (body as Record<string, unknown>)['phoneCountry'],
+        defaultRegion,
+      );
+      return createHash('sha256').update(canonical).digest('hex').slice(0, 32);
     }
   }
   return null;
@@ -121,7 +143,7 @@ export class RateLimitGuard implements CanActivate {
         blockMs: 5 * 60_000,
       };
       buckets.push({ name: 'auth', key: ip, ...auth, sensitive: true });
-      const identifier = identifierKey(req.body);
+      const identifier = identifierKey(req.body, this.env.DEFAULT_PHONE_REGION);
       if (identifier) buckets.push({ name: 'auth-id', key: identifier, ...auth, sensitive: true });
     }
 

@@ -142,12 +142,14 @@ class SessionManager {
   Future<SignInResult> signIn({
     required String identifier,
     required String password,
+    String? phoneCountry,
   }) async {
     final response = await callApi(
       () => _api.auth.authLogin(
         body: LoginDto(
           identifier: identifier,
           password: password,
+          phoneCountry: phoneCountry,
           clientType: _config.app.loginClientType,
         ),
       ),

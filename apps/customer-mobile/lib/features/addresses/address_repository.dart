@@ -12,6 +12,20 @@ class AddressRepository {
   Future<List<AddressDto>> list() async =>
       (await callApi(() => _mobile.api.me.addressesList())).data;
 
+  /// The typed fields of the address form at [point] (T-GEO-009). Empty where nothing delivers
+  /// yet, or where the markets at the pin are in different countries.
+  Future<List<AddressFieldRuleDto>> fieldRules(GeoPoint point) async {
+    final coverage = (await callApi(
+      () => _mobile.api.stores.publicCoverageAt(lat: point.lat, lng: point.lng),
+    )).data;
+    final countries = {for (final m in coverage.markets) m.countryCode};
+    final country = countries.length == 1 ? countries.single : null;
+    if (country == null) return const [];
+    return (await callApi(
+      () => _mobile.api.stores.addressRulesGet(country: country),
+    )).data;
+  }
+
   Future<AddressDto> create({
     required String label,
     required String details,
@@ -19,7 +33,13 @@ class AddressRepository {
     required GeoPoint location,
     bool makeDefault = false,
     String? marketId,
+    Map<String, String> fields = const {},
   }) async {
+    String? field(String name) {
+      final value = fields[name]?.trim();
+      return (value == null || value.isEmpty) ? null : value;
+    }
+
     final notes = courierNotes?.trim();
     return (await callApi(
       () => _mobile.api.me.addressesCreate(
@@ -30,6 +50,15 @@ class AddressRepository {
           location: LocationDto(lat: location.lat, lng: location.lng),
           makeDefault: makeDefault,
           marketId: marketId,
+          region: field('region'),
+          city: field('city'),
+          district: field('district'),
+          street: field('street'),
+          building: field('building'),
+          floor: field('floor'),
+          unit: field('unit'),
+          postalCode: field('postalCode'),
+          landmark: field('landmark'),
         ),
       ),
     )).data;

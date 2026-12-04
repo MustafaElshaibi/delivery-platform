@@ -304,6 +304,9 @@ export async function placeOrder(branch: DeliveryBranch): Promise<string> {
     '/me/addresses',
     {
       label: 'Home',
+      region: 'Aden',
+      city: 'Aden',
+      district: 'Crater',
       details: 'Crater, near the old market, blue door',
       location: CUSTOMER_AT,
       marketId: branch.marketId,

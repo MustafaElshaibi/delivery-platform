@@ -55,6 +55,9 @@ describe('Branch delivery coverage (real API + PostgreSQL/PostGIS)', () => {
       .set(customer.auth)
       .send({
         label: `A${Math.random()}`.slice(0, 20),
+        region: 'Aden',
+        city: 'Aden',
+        district: 'Crater',
         details: 'Blue door, near the market',
         location: point,
         marketId: geo.marketId,

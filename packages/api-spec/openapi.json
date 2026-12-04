@@ -1967,6 +1967,51 @@
         ]
       }
     },
+    "/api/v1/phone-countries": {
+      "get": {
+        "operationId": "PhoneCountries_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PhoneCountryDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Countries a phone number can be entered for",
+        "tags": [
+          "auth"
+        ],
+        "security": []
+      }
+    },
     "/api/v1/me/addresses": {
       "get": {
         "operationId": "Addresses_list",
@@ -2484,6 +2529,60 @@
         "tags": [
           "me"
         ]
+      }
+    },
+    "/api/v1/address-rules/{country}": {
+      "get": {
+        "operationId": "AddressRules_get",
+        "parameters": [
+          {
+            "name": "country",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AddressFieldRuleDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Address fields a country shows and requires",
+        "tags": [
+          "stores"
+        ],
+        "security": []
       }
     },
     "/api/v1/admin/geo/countries": {
@@ -18662,7 +18761,7 @@
           "phone": {
             "type": "string",
             "example": "+967771234567",
-            "description": "E.164 or national (default region YE)"
+            "description": "E.164, or national together with phoneCountry"
           },
           "password": {
             "type": "string",
@@ -18672,6 +18771,11 @@
           "displayName": {
             "type": "string",
             "example": "Ahmed"
+          },
+          "phoneCountry": {
+            "type": "string",
+            "example": "SA",
+            "description": "Country the user selected for a national number (ISO 3166-1 alpha-2)"
           }
         },
         "required": [
@@ -18733,6 +18837,11 @@
               "MERCHANT_WEB",
               "ADMIN_WEB"
             ]
+          },
+          "phoneCountry": {
+            "type": "string",
+            "example": "SA",
+            "description": "Country the user selected for a national number (ISO 3166-1 alpha-2)"
           }
         },
         "required": [
@@ -18782,6 +18891,11 @@
           "identifier": {
             "type": "string",
             "description": "Phone number or email of the account"
+          },
+          "phoneCountry": {
+            "type": "string",
+            "example": "SA",
+            "description": "Country the user selected for a national number (ISO 3166-1 alpha-2)"
           }
         },
         "required": [
@@ -18973,6 +19087,11 @@
           },
           "currentPassword": {
             "type": "string"
+          },
+          "phoneCountry": {
+            "type": "string",
+            "example": "SA",
+            "description": "Country the user selected for a national number (ISO 3166-1 alpha-2)"
           }
         },
         "required": [
@@ -19174,6 +19293,31 @@
           "role"
         ]
       },
+      "PhoneCountryDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "YE"
+          },
+          "dialCode": {
+            "type": "string",
+            "example": "967"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "dialCode",
+          "nameEn",
+          "nameAr"
+        ]
+      },
       "LocationDto": {
         "type": "object",
         "properties": {
@@ -19229,6 +19373,46 @@
             "nullable": true,
             "description": "Bound service region (DC-003); null when none is bound"
           },
+          "countryCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "region": {
+            "type": "string",
+            "nullable": true
+          },
+          "city": {
+            "type": "string",
+            "nullable": true
+          },
+          "district": {
+            "type": "string",
+            "nullable": true
+          },
+          "street": {
+            "type": "string",
+            "nullable": true
+          },
+          "building": {
+            "type": "string",
+            "nullable": true
+          },
+          "floor": {
+            "type": "string",
+            "nullable": true
+          },
+          "unit": {
+            "type": "string",
+            "nullable": true
+          },
+          "postalCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "landmark": {
+            "type": "string",
+            "nullable": true
+          },
           "isDefault": {
             "type": "boolean"
           },
@@ -19250,6 +19434,16 @@
           "contactPhone",
           "location",
           "marketId",
+          "countryCode",
+          "region",
+          "city",
+          "district",
+          "street",
+          "building",
+          "floor",
+          "unit",
+          "postalCode",
+          "landmark",
           "isDefault",
           "createdAt",
           "updatedAt"
@@ -19286,8 +19480,63 @@
             "nullable": true,
             "description": "Phone to call on arrival; omitted → the account phone"
           },
+          "phoneCountry": {
+            "type": "string",
+            "example": "SA",
+            "description": "Country the user selected for a national number (ISO 3166-1 alpha-2)"
+          },
           "location": {
             "$ref": "#/components/schemas/LocationDto"
+          },
+          "countryCode": {
+            "type": "string",
+            "example": "YE",
+            "description": "ISO 3166-1 alpha-2"
+          },
+          "region": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "city": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "district": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "street": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "building": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "floor": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "unit": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "postalCode": {
+            "type": "string",
+            "maxLength": 20,
+            "nullable": true
+          },
+          "landmark": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
           },
           "marketId": {
             "type": "string",
@@ -19331,8 +19580,63 @@
             "type": "string",
             "nullable": true
           },
+          "phoneCountry": {
+            "type": "string",
+            "example": "SA",
+            "description": "Country the user selected for a national number (ISO 3166-1 alpha-2)"
+          },
           "location": {
             "$ref": "#/components/schemas/LocationDto"
+          },
+          "countryCode": {
+            "type": "string",
+            "example": "YE",
+            "description": "ISO 3166-1 alpha-2"
+          },
+          "region": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "city": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "district": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "street": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "building": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "floor": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "unit": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "postalCode": {
+            "type": "string",
+            "maxLength": 20,
+            "nullable": true
+          },
+          "landmark": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
           },
           "marketId": {
             "type": "string",
@@ -19353,6 +19657,32 @@
         },
         "required": [
           "status"
+        ]
+      },
+      "AddressFieldRuleDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "enum": [
+              "region",
+              "city",
+              "district",
+              "street",
+              "building",
+              "floor",
+              "unit",
+              "postalCode",
+              "landmark"
+            ]
+          },
+          "required": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "required"
         ]
       },
       "CountryDto": {
@@ -20071,13 +20401,19 @@
           "currencyCode": {
             "type": "string",
             "example": "YER"
+          },
+          "countryCode": {
+            "type": "string",
+            "nullable": true,
+            "example": "YE"
           }
         },
         "required": [
           "marketId",
           "marketCode",
           "marketName",
-          "currencyCode"
+          "currencyCode",
+          "countryCode"
         ]
       },
       "CoverageDto": {

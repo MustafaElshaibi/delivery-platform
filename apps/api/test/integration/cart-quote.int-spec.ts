@@ -67,6 +67,9 @@ describe('Cart and quotes (real API + PostgreSQL)', () => {
         .set(auth)
         .send({
           label: 'Home',
+          region: 'Aden',
+          city: 'Aden',
+          district: 'Crater',
           details: 'Crater, near the old market, blue door',
           location,
           marketId,

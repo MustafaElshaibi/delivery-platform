@@ -114,7 +114,7 @@ describe('Courier delivery flow (real API + PostgreSQL)', () => {
       customer: {
         phone: t.customer.phone, // contact during the assignment only (D-023)
         addressLabel: 'Home',
-        addressDetails: 'Crater, near the old market, blue door',
+        addressDetails: 'Aden, Crater — Crater, near the old market, blue door',
       },
       items: [{ name: 'Kofta', quantity: 1 }],
       cashToCollectMinor: '170000',

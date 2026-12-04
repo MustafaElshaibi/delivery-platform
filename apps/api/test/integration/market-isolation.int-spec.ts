@@ -170,10 +170,15 @@ describe('Market isolation (real API + PostGIS)', () => {
   });
 
   const saveAddress = (c: { auth: Auth }, location: object, marketId?: string) =>
-    http()
-      .post('/api/v1/me/addresses')
-      .set(c.auth)
-      .send({ label: 'Home', details: 'Near the old market', location, marketId });
+    http().post('/api/v1/me/addresses').set(c.auth).send({
+      label: 'Home',
+      region: 'Aden',
+      city: 'Aden',
+      district: 'Crater',
+      details: 'Near the old market',
+      location,
+      marketId,
+    });
   const addToCart = async (
     c: { auth: Auth },
     r: Awaited<ReturnType<typeof region>>,
@@ -197,6 +202,17 @@ describe('Market isolation (real API + PostGIS)', () => {
     res.status,
     res.body.error?.code,
   ];
+
+  it('takes the country, and so the required fields, from the bound market', async () => {
+    const c = await world.customer();
+    const bare = { label: 'Home', details: 'Near the old market', location: ONLY_WEST };
+    const post = (b: object) => http().post('/api/v1/me/addresses').set(c.auth).send(b);
+    expect(outcome(await post(bare))).toEqual([422, 'ADDRESS_FIELDS_REQUIRED']);
+    expect(outcome(await post({ ...bare, countryCode: 'SA' }))).toEqual([
+      422,
+      'ADDRESS_COUNTRY_MISMATCH',
+    ]);
+  });
 
   it('an address is bound to its market; an ambiguous pin needs an explicit choice', async () => {
     const c = await world.customer();

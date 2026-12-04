@@ -6,7 +6,7 @@ import {
   PrismaService,
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
-import { ServiceAreaQueries } from '../../geo/geo.public.js';
+import { MarketQueries, ServiceAreaQueries } from '../../geo/geo.public.js';
 import { normalizePhone } from '../../identity/identity.public.js';
 import {
   cleanOptional,
@@ -14,20 +14,30 @@ import {
   MAX_ADDRESSES_PER_CUSTOMER,
   normalizeCoordinates,
 } from '../domain/address-rules.js';
+import {
+  ADDRESS_FIELDS,
+  type AddressField,
+  type AddressFieldValues,
+  assertAddressFields,
+} from '../domain/address-fields.js';
 import { bindMarket } from '../domain/market-binding.js';
 
-export interface AddressInput {
+export interface AddressInput extends AddressFieldValues {
+  countryCode?: string;
   label: string;
   details: string;
   courierNotes?: string | null;
   contactName?: string | null;
   contactPhone?: string | null;
+  /** Country selected for a national contactPhone. */
+  phoneCountry?: string;
   location: Coordinates;
   /** The customer's explicit market choice where several serve the pin (DC-003). */
   marketId?: string;
 }
 
-export interface AddressView {
+export interface AddressView extends Record<AddressField, string | null> {
+  countryCode: string | null;
   id: string;
   label: string;
   details: string;
@@ -41,7 +51,8 @@ export interface AddressView {
   updatedAt: Date;
 }
 
-interface AddressRow {
+interface AddressRow extends Record<AddressField, string | null> {
+  countryCode: string | null;
   id: string;
   label: string;
   details: string;
@@ -78,11 +89,25 @@ export function toAddressView(row: AddressRow): AddressView {
     contactPhone: row.contactPhone,
     location: { lat: row.latitude, lng: row.longitude },
     marketId: row.marketId,
+    countryCode: row.countryCode,
+    ...pickFields(row),
     isDefault: row.isDefault,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
 }
+
+const pickFields = (row: AddressFieldValues) =>
+  Object.fromEntries(ADDRESS_FIELDS.map((n) => [n, row[n] ?? null])) as Record<
+    AddressField,
+    string | null
+  >;
+
+/** The typed fields present in the input, trimmed; blank clears. */
+const givenFields = (input: AddressFieldValues): AddressFieldValues =>
+  Object.fromEntries(
+    ADDRESS_FIELDS.filter((n) => input[n] !== undefined).map((n) => [n, input[n]?.trim() || null]),
+  );
 
 /**
  * Customer delivery addresses (T-USER-001). Every query is scoped to the caller's user id, so
@@ -97,7 +122,28 @@ export class AddressService {
     private readonly prisma: PrismaService,
     @Inject(APP_ENV) private readonly env: AppEnv,
     private readonly areas: ServiceAreaQueries,
+    private readonly markets: MarketQueries,
   ) {}
+
+  /** A bound market fixes the country; otherwise it is what the customer said. */
+  private async countryOf(
+    tx: TransactionClient,
+    marketId: string | null,
+    given: string | undefined,
+    current: string | null,
+  ): Promise<string | null> {
+    const market = marketId ? await this.markets.get(marketId, tx) : null;
+    if (!market?.countryCode) return given ?? current;
+    if (given && given !== market.countryCode) {
+      throw new DomainError(
+        'RULE_VIOLATION',
+        'ADDRESS_COUNTRY_MISMATCH',
+        'This location is in another country.',
+        [{ field: 'countryCode', issue: market.countryCode }],
+      );
+    }
+    return market.countryCode;
+  }
 
   async list(userId: string): Promise<AddressView[]> {
     const rows = await this.prisma.address.findMany({
@@ -140,6 +186,9 @@ export class AddressService {
         });
       }
       const marketId = bindMarket(await this.areas.marketsAt(location, tx), input.marketId);
+      const fields = givenFields(input);
+      const countryCode = await this.countryOf(tx, marketId, input.countryCode, null);
+      if (countryCode) assertAddressFields(countryCode, fields);
       const row = await tx.address.create({
         data: {
           userId,
@@ -151,6 +200,8 @@ export class AddressService {
           latitude: location.lat,
           longitude: location.lng,
           marketId,
+          countryCode,
+          ...fields,
           isDefault,
         },
       });
@@ -180,6 +231,22 @@ export class AddressService {
         moved || input.marketId
           ? bindMarket(await this.areas.marketsAt(point, tx), input.marketId)
           : current.marketId;
+      const fields = givenFields(input);
+      const countryCode = await this.countryOf(
+        tx,
+        marketId,
+        input.countryCode,
+        current.countryCode,
+      );
+      // An address saved before the typed fields is only held to them once its place changes.
+      const placeChanged =
+        moved ||
+        data.details !== undefined ||
+        input.countryCode !== undefined ||
+        Object.keys(fields).length > 0;
+      if (placeChanged && countryCode) {
+        assertAddressFields(countryCode, { ...pickFields(current), ...fields });
+      }
       const row = await tx.address.update({
         where: { id: addressId },
         data: {
@@ -191,6 +258,8 @@ export class AddressService {
           latitude: point.lat,
           longitude: point.lng,
           marketId,
+          countryCode,
+          ...fields,
         },
       });
       return toAddressView(row);
@@ -240,7 +309,7 @@ export class AddressService {
       contactPhone:
         contactPhone === undefined || contactPhone === null
           ? contactPhone
-          : normalizePhone(contactPhone, this.env.DEFAULT_PHONE_REGION),
+          : normalizePhone(contactPhone, this.env.DEFAULT_PHONE_REGION, input.phoneCountry),
       location: input.location ? normalizeCoordinates(input.location) : undefined,
     };
   }

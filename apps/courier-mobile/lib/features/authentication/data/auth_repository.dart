@@ -6,15 +6,17 @@ import 'package:dp_mobile_core/formatting.dart';
 /// approved by Operations (D-022); the COURIER role, and with it courier-app sign-in, exists
 /// only while the courier is approved.
 class AuthRepository {
-  AuthRepository(this._mobile);
+  AuthRepository(this._mobile, this._phoneCountry);
 
   final MobileApi _mobile;
+  final String Function() _phoneCountry;
 
   Future<SignInResult> signIn({
     required String phone,
     required String password,
   }) => _mobile.session.signIn(
     identifier: normalizePhoneInput(phone),
+    phoneCountry: _phoneCountry(),
     password: password,
   );
 
@@ -22,7 +24,10 @@ class AuthRepository {
   Future<String> requestPasswordReset({required String phone}) async =>
       (await callApi(
         () => _mobile.api.auth.authRequestReset(
-          body: PasswordResetRequestDto(identifier: normalizePhoneInput(phone)),
+          body: PasswordResetRequestDto(
+            identifier: normalizePhoneInput(phone),
+            phoneCountry: _phoneCountry(),
+          ),
         ),
       )).data.requestId;
 

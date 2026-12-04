@@ -6,15 +6,17 @@ import 'package:dp_mobile_core/formatting.dart';
 /// Account calls of the customer app. Failures are thrown as [ApiFailure]; the server validates
 /// every field (phone format, password policy, codes), the app only normalises digits.
 class AuthRepository {
-  AuthRepository(this._mobile);
+  AuthRepository(this._mobile, this._phoneCountry);
 
   final MobileApi _mobile;
+  final String Function() _phoneCountry;
 
   Future<SignInResult> signIn({
     required String phone,
     required String password,
   }) => _mobile.session.signIn(
     identifier: normalizePhoneInput(phone),
+    phoneCountry: _phoneCountry(),
     password: password,
   );
 
@@ -29,6 +31,7 @@ class AuthRepository {
       () => _mobile.api.auth.authRegister(
         body: RegisterCustomerDto(
           phone: normalizePhoneInput(phone),
+          phoneCountry: _phoneCountry(),
           password: password,
           displayName: name.trim(),
         ),
@@ -72,7 +75,10 @@ class AuthRepository {
   Future<String> requestPasswordReset({required String phone}) async =>
       (await callApi(
         () => _mobile.api.auth.authRequestReset(
-          body: PasswordResetRequestDto(identifier: normalizePhoneInput(phone)),
+          body: PasswordResetRequestDto(
+            identifier: normalizePhoneInput(phone),
+            phoneCountry: _phoneCountry(),
+          ),
         ),
       )).data.requestId;
 

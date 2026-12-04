@@ -15,6 +15,7 @@ import { AuthController } from './presentation/auth.controller.js';
 import { PrincipalResolver } from './application/principal-resolver.js';
 import { AuthGuard, PermissionsGuard } from './presentation/auth.guards.js';
 import { MeController } from './presentation/me.controller.js';
+import { PhoneCountriesController } from './presentation/phone-countries.controller.js';
 
 const CORE_PROVIDERS: Provider[] = [
   PasswordHasher,
@@ -37,7 +38,7 @@ const CORE_PROVIDERS: Provider[] = [
  * Public contract for other modules: AuthGuard/PermissionsGuard, the Principal type, decorators.
  */
 @Module({
-  controllers: [AuthController, MeController, AdminUsersController],
+  controllers: [AuthController, MeController, AdminUsersController, PhoneCountriesController],
   providers: [...CORE_PROVIDERS, AuthGuard, PermissionsGuard],
   exports: [
     AuthGuard,

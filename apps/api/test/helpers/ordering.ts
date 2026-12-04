@@ -98,6 +98,9 @@ export function ordering(world: World) {
         .set(c.auth)
         .send({
           label: 'Home',
+          region: 'Aden',
+          city: 'Aden',
+          district: 'Crater',
           details: 'Crater, near the old market, blue door',
           location: extra.location ?? CRATER,
           marketId: await world.storeMarket(shop.storeId),

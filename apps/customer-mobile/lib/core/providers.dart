@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart' show Locale;
 
 import '../features/authentication/data/auth_repository.dart';
 import 'routing/gate.dart';
+import '../shared/widgets/phone_country.dart';
 
 /// The branding the app starts with: the cached copy from the last launch, read in `main`
 /// before the first frame, or the bundled Wassel identity (T-BRAND-003).
@@ -51,7 +52,10 @@ final sessionStateProvider = StreamProvider<SessionState>(
 );
 
 final authRepositoryProvider = Provider<AuthRepository>(
-  (ref) => AuthRepository(ref.watch(mobileApiProvider)),
+  (ref) => AuthRepository(
+    ref.watch(mobileApiProvider),
+    () => ref.read(phoneCountryProvider).code,
+  ),
 );
 
 /// The signed-in account (`GET /me`), or null when signed out. Not retried automatically: the
