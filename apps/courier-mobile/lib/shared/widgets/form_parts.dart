@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:dp_mobile_core/formatting.dart';
 
 import '../../core/l10n/app_strings.dart';
+import 'phone_country.dart';
 
 /// Page frame for the account screens: scrolls with the keyboard open, readable width on tablets.
 class FormPage extends StatelessWidget {
@@ -76,7 +77,11 @@ class PhoneField extends StatelessWidget {
       keyboardType: TextInputType.phone,
       textDirection: TextDirection.ltr,
       autofillHints: const [AutofillHints.telephoneNumber],
-      decoration: InputDecoration(labelText: s.phone, hintText: s.phoneHint),
+      decoration: InputDecoration(
+        labelText: s.phone,
+        hintText: s.phoneHint,
+        suffixIcon: const PhoneCountryButton(),
+      ),
       validator: (v) => (v == null || v.trim().isEmpty) ? s.required : null,
     );
   }
