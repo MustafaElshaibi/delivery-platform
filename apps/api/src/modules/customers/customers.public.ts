@@ -35,7 +35,7 @@ export class AddressQueries {
     return {
       addressId: row.id,
       label: row.label,
-      details: addressLine(row, row.details),
+      details: addressLine(row, row.details, row.countryCode),
       courierNotes: row.courierNotes,
       contactName: row.contactName,
       contactPhone: row.contactPhone,

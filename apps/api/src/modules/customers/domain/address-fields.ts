@@ -53,15 +53,30 @@ export function assertAddressFields(country: string, values: AddressFieldValues)
   }
 }
 
-/** The one line couriers and support read: typed parts, then the customer's description. */
-export function addressLine(values: AddressFieldValues, details: string): string {
-  const parts = ADDRESS_FIELDS.map((name) => {
+const PREFIXES: Partial<Record<AddressField, { ar: string; en: string }>> = {
+  building: { ar: 'مبنى', en: 'Bldg' },
+  floor: { ar: 'طابق', en: 'Floor' },
+  unit: { ar: 'شقة', en: 'Unit' },
+};
+
+/**
+ * The one line couriers and support read: typed parts, then the customer's description. Orders
+ * keep it for good, so labels follow the address's country and a repeated part is written once
+ * (the governorate and city of Aden share a name).
+ */
+export function addressLine(
+  values: AddressFieldValues,
+  details: string,
+  country: string | null = null,
+): string {
+  const language = country === 'YE' ? 'ar' : 'en';
+  const parts: string[] = [];
+  for (const name of ADDRESS_FIELDS) {
     const value = values[name]?.trim();
-    if (!value) return null;
-    if (name === 'building') return `Bldg ${value}`;
-    if (name === 'floor') return `Floor ${value}`;
-    if (name === 'unit') return `Unit ${value}`;
-    return value;
-  }).filter((p) => p !== null);
+    if (!value) continue;
+    const prefix = PREFIXES[name]?.[language];
+    const part = prefix ? `${prefix} ${value}` : value;
+    if (part !== parts.at(-1)) parts.push(part);
+  }
   return parts.length === 0 ? details : `${parts.join(', ')} — ${details}`;
 }

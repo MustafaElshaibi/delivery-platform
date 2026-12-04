@@ -15,5 +15,8 @@ describe('country address fields (T-GEO-009)', () => {
       'Aden, Crater, Floor 2 — blue door',
     );
     expect(addressLine({}, 'blue door')).toBe('blue door');
+    expect(addressLine({ region: 'عدن', city: 'عدن', building: '4' }, 'x', 'YE')).toBe(
+      'عدن, مبنى 4 — x',
+    );
   });
 });

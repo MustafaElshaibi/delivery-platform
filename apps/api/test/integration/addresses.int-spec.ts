@@ -197,7 +197,11 @@ describe('Customer addresses (real API + PostgreSQL)', () => {
     const snapshot = await prisma.$transaction((tx) =>
       app.get(AddressQueries).snapshotFor(tx, userId, old),
     );
-    expect(snapshot?.details).toBe('Aden, Aden, Crater — Next to the old market');
+    expect(snapshot?.details).toBe('Aden, Crater — Next to the old market');
+
+    for (const data of [{ countryCode: 'y1' }, { district: 'x'.repeat(81) }, { postalCode: '' }]) {
+      await expect(prisma.address.update({ where: { id: old }, data })).rejects.toThrow();
+    }
 
     const rules = await http().get('/api/v1/address-rules/ye').expect(200);
     expect(rules.body.data).toContainEqual({ name: 'district', required: true });
