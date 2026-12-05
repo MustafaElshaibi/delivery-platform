@@ -172,6 +172,14 @@ export class MfaVerifyDto {
   recoveryCode?: string;
 }
 
+export class StepUpDto extends MfaVerifyDto {
+  @ApiPropertyOptional({ description: 'Only for accounts without MFA' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  password?: string;
+}
+
 export class CreateStaffDto {
   @ApiProperty()
   @IsString()

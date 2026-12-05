@@ -67,7 +67,19 @@ export const en = {
     decide: { ACCEPTED: 'Accept', REJECTED: 'Reject' },
   },
 
+  stepUp: {
+    title: 'Confirm it is you',
+    intro: 'This action needs a fresh check.',
+    code: 'Authenticator code',
+    password: 'Your password',
+    confirm: 'Confirm',
+    cancel: 'Cancel',
+    done: 'Confirmed. Do the action again.',
+  },
+
   errors: {
+    RECENT_AUTH_REQUIRED: 'Confirm it is you, then do it again.',
+    STEP_UP_FAILED: 'That did not match.',
     COVERAGE_MISSING: 'This branch has no delivery area yet: set its coverage first.',
     COVERAGE_INVALID: 'The coverage is not valid:',
     COVERAGE_AREA_OUTSIDE_CITY: "Every area must belong to the branch's city.",

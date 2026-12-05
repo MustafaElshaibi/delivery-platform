@@ -9,6 +9,7 @@ import {
   ReqContext,
   type RequestContext,
   RequirePermissions,
+  RequireRecentAuth,
 } from '../../identity/identity.public.js';
 import { CourierCashService } from '../application/courier-cash.service.js';
 
@@ -216,6 +217,7 @@ export class AdminCourierCashController {
   @Post('handovers')
   @HttpCode(200)
   @RequirePermissions(Permission.COURIER_CASH_RECORD)
+  @RequireRecentAuth()
   @ApiOperation({
     summary: 'Record cash the courier handed in (never more than held; audited, append-only)',
   })
@@ -232,6 +234,7 @@ export class AdminCourierCashController {
   @Post('close')
   @HttpCode(200)
   @RequirePermissions(Permission.COURIER_CASH_RECORD)
+  @RequireRecentAuth()
   @ApiOperation({
     summary:
       "Close the courier's cash: the counted amount is handed in, anything missing is a remittance shortage (reason required) pending review",
@@ -272,6 +275,7 @@ export class AdminCashReconciliationController {
   @Post('cash-discrepancies/:id/propose')
   @HttpCode(200)
   @RequirePermissions(Permission.COURIER_CASH_RECORD)
+  @RequireRecentAuth()
   @ApiOperation({ summary: 'Propose how a shortage is settled (a different person approves)' })
   @ApiEnvelopedResponse(CashDiscrepancyDto)
   propose(
@@ -286,6 +290,7 @@ export class AdminCashReconciliationController {
   @Post('cash-discrepancies/:id/approve')
   @HttpCode(200)
   @RequirePermissions(Permission.COURIER_CASH_RECORD)
+  @RequireRecentAuth()
   @ApiOperation({
     summary: 'Approve the proposed settlement (not the proposer); posts it in the books',
   })
@@ -301,6 +306,7 @@ export class AdminCashReconciliationController {
   @Post('cash-discrepancies/:id/reject')
   @HttpCode(200)
   @RequirePermissions(Permission.COURIER_CASH_RECORD)
+  @RequireRecentAuth()
   @ApiOperation({ summary: 'Reject the proposed settlement (not the proposer); back to open' })
   @ApiEnvelopedResponse(CashDiscrepancyDto)
   reject(

@@ -224,6 +224,8 @@ model UserSession {
   absoluteExpiresAt  DateTime       @map("absolute_expires_at") @db.Timestamptz(3)
   idleTimeoutSeconds Int            @map("idle_timeout_seconds")
   mfaVerifiedAt      DateTime?      @map("mfa_verified_at") @db.Timestamptz(3)
+  /// Last time the person proved who they are in this session (T-AUTH-018). Refresh never sets it.
+  recentAuthAt       DateTime?      @map("recent_auth_at") @db.Timestamptz(3)
   mfaFailedAttempts  Int            @default(0) @map("mfa_failed_attempts")
   revokedAt          DateTime?      @map("revoked_at") @db.Timestamptz(3)
   revokedReason      String?        @map("revoked_reason")

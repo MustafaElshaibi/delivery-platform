@@ -1,3 +1,4 @@
+import { PasswordHasher } from '../infrastructure/password-hasher.js';
 import { Inject, Injectable } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import * as OTPAuth from 'otpauth';
@@ -30,6 +31,7 @@ const invalidCode = () =>
 export class MfaService {
   constructor(
     private readonly prisma: PrismaService,
+    private readonly passwords: PasswordHasher,
     private readonly sessions: SessionService,
     private readonly audit: AuditLogService,
     @Inject(APP_ENV) private readonly env: AppEnv,
@@ -89,7 +91,7 @@ export class MfaService {
       });
       await tx.userSession.update({
         where: { id: principal.sessionId },
-        data: { mfaVerifiedAt: new Date() },
+        data: { mfaVerifiedAt: new Date(), recentAuthAt: new Date() },
       });
       await this.audit.record(
         {
@@ -120,29 +122,7 @@ export class MfaService {
       );
     }
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: principal.userId } });
-    let method: 'totp' | 'recovery_code' | null = null;
-
-    if (input.code && user.mfaSecretEnc) {
-      const step = this.matchStep(user.mfaSecretEnc, user.id, input.code);
-      if (step !== null) {
-        // Replay protection: the same (or an older) time step cannot be used twice.
-        const accepted = await this.prisma.$executeRaw`
-          UPDATE users SET mfa_last_used_step = ${BigInt(step)}
-           WHERE id = ${user.id}::uuid
-             AND (mfa_last_used_step IS NULL OR mfa_last_used_step < ${BigInt(step)})`;
-        if (accepted === 1) method = 'totp';
-      }
-    } else if (input.recoveryCode) {
-      const used = await this.prisma.mfaRecoveryCode.updateMany({
-        where: {
-          userId: user.id,
-          usedAt: null,
-          codeHash: this.recoveryHash(user.id, input.recoveryCode),
-        },
-        data: { usedAt: new Date() },
-      });
-      if (used.count === 1) method = 'recovery_code';
-    }
+    const method = await this.acceptSecondFactor(user, input);
 
     if (!method) {
       await this.recordFailure(principal, context);
@@ -152,7 +132,7 @@ export class MfaService {
     await this.prisma.$transaction(async (tx) => {
       await tx.userSession.update({
         where: { id: principal.sessionId },
-        data: { mfaVerifiedAt: new Date(), mfaFailedAttempts: 0 },
+        data: { mfaVerifiedAt: new Date(), recentAuthAt: new Date(), mfaFailedAttempts: 0 },
       });
       // Login is now complete: clear the account failure counter (see AuthService.login).
       await tx.user.update({
@@ -171,6 +151,84 @@ export class MfaService {
         tx,
       );
     });
+  }
+
+  /**
+   * Proves identity again for sensitive actions (T-AUTH-018): a new TOTP or recovery code, or the
+   * password for an account without MFA. Failures count like failed MFA codes.
+   */
+  async stepUp(
+    principal: Principal,
+    input: { code?: string; recoveryCode?: string; password?: string },
+    context: RequestContext,
+  ): Promise<void> {
+    if (principal.mfa !== 'SATISFIED') {
+      throw new DomainError('CONFLICT', 'MFA_NOT_SATISFIED', 'Complete sign-in first.');
+    }
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: principal.userId } });
+    const locked = user.lockedUntil !== null && user.lockedUntil.getTime() > Date.now();
+    let method: 'totp' | 'recovery_code' | 'password' | null = null;
+    if (!locked) {
+      if (user.mfaEnabledAt) {
+        method = await this.acceptSecondFactor(user, input);
+      } else if (
+        input.password &&
+        user.passwordHash &&
+        (await this.passwords.verify(user.passwordHash, input.password))
+      ) {
+        method = 'password';
+      }
+    }
+    if (!method) {
+      await this.recordFailure(principal, context);
+      throw new DomainError('RULE_VIOLATION', 'STEP_UP_FAILED', 'That did not match.');
+    }
+    await this.prisma.$transaction(async (tx) => {
+      await tx.userSession.update({
+        where: { id: principal.sessionId },
+        data: { recentAuthAt: new Date(), mfaFailedAttempts: 0 },
+      });
+      await tx.user.update({ where: { id: user.id }, data: { failedLoginCount: 0 } });
+      await this.audit.record(
+        {
+          actorType: 'USER',
+          actorId: user.id,
+          action: 'auth.step_up',
+          resourceType: 'user_session',
+          resourceId: principal.sessionId,
+          requestId: context.requestId ?? null,
+          metadata: { method },
+        },
+        tx,
+      );
+    });
+  }
+
+  /** Accepts a TOTP code (once per time step) or an unused recovery code. */
+  private async acceptSecondFactor(
+    user: { id: string; mfaSecretEnc: string | null },
+    input: { code?: string; recoveryCode?: string },
+  ): Promise<'totp' | 'recovery_code' | null> {
+    if (input.code && user.mfaSecretEnc) {
+      const step = this.matchStep(user.mfaSecretEnc, user.id, input.code);
+      if (step === null) return null;
+      // Replay protection: the same (or an older) time step cannot be used twice.
+      const accepted = await this.prisma.$executeRaw`
+        UPDATE users SET mfa_last_used_step = ${BigInt(step)}
+         WHERE id = ${user.id}::uuid
+           AND (mfa_last_used_step IS NULL OR mfa_last_used_step < ${BigInt(step)})`;
+      return accepted === 1 ? 'totp' : null;
+    }
+    if (!input.recoveryCode) return null;
+    const used = await this.prisma.mfaRecoveryCode.updateMany({
+      where: {
+        userId: user.id,
+        usedAt: null,
+        codeHash: this.recoveryHash(user.id, input.recoveryCode),
+      },
+      data: { usedAt: new Date() },
+    });
+    return used.count === 1 ? 'recovery_code' : null;
   }
 
   /**

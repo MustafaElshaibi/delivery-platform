@@ -13,7 +13,12 @@ import { ApiEnvelopedResponse, ApiErrorResponses } from '../../../platform/http/
 import { AdminUsersService } from '../application/admin-users.service.js';
 import type { Principal, RequestContext } from '../application/principal.js';
 import { ACCOUNT_ROLES, Permission, PLATFORM_ROLES, type Role } from '../domain/permissions.js';
-import { CurrentPrincipal, ReqContext, RequirePermissions } from './auth.guards.js';
+import {
+  CurrentPrincipal,
+  ReqContext,
+  RequirePermissions,
+  RequireRecentAuth,
+} from './auth.guards.js';
 import {
   AdminUserDto,
   CreateStaffDto,
@@ -40,6 +45,7 @@ function parseRole(value: string): Role {
 export class AdminUsersController {
   constructor(private readonly admin: AdminUsersService) {}
 
+  @RequireRecentAuth()
   @Post('staff')
   @RequirePermissions(Permission.ROLES_PLATFORM_MANAGE)
   @ApiOperation({ summary: 'Create a platform staff account (sets password via reset flow)' })
@@ -93,6 +99,7 @@ export class AdminUsersController {
     return { status: 'ok' };
   }
 
+  @RequireRecentAuth()
   @Post('users/:userId/roles')
   @HttpCode(200)
   @ApiOperation({ summary: 'Grant a role (permission depends on the role)' })
@@ -107,6 +114,7 @@ export class AdminUsersController {
     return { status: 'ok' };
   }
 
+  @RequireRecentAuth()
   @Delete('users/:userId/roles/:role')
   @ApiOperation({ summary: 'Revoke a role' })
   @ApiEnvelopedResponse(StatusResponseDto)

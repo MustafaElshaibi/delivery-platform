@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Changed (2026-12-05, session 35): step-up authentication (T-AUTH-018, T-AUTH-020)
+
+- Sensitive actions answer 403 `RECENT_AUTH_REQUIRED` unless identity was proved within `STEP_UP_MAX_AGE_MINUTES`; new `POST /auth/step-up`; migration `session_recent_auth`.
+
 ### Added (2026-12-05, session 34): map providers (T-GEO-010)
 
 - Policy `maps.providers` (a provider per map capability, per platform or market), permission `maps.manage` (SUPER_ADMIN), `GET /maps/tiles` (public), `GET /admin/maps/providers`, and an admin Maps page. Every capability is off until chosen.

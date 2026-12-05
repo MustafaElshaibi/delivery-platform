@@ -8,6 +8,7 @@ import {
   ReqContext,
   type RequestContext,
   RequirePermissions,
+  RequireRecentAuth,
 } from '../../identity/identity.public.js';
 import { PricingRulesService } from '../application/pricing-rules.service.js';
 import { CreateCommissionRuleDto, CreateDeliveryFeeRuleDto, RuleDto } from './pricing.dto.js';
@@ -32,6 +33,7 @@ export class AdminPricingController {
     return this.rules.list(marketId);
   }
 
+  @RequireRecentAuth()
   @Post('delivery-fee-rules')
   @ApiOperation({ summary: 'Add a delivery-fee rule version for a scope' })
   @ApiEnvelopedResponse(RuleDto, { status: 201 })
@@ -46,6 +48,7 @@ export class AdminPricingController {
     );
   }
 
+  @RequireRecentAuth()
   @Post('commission-rules')
   @ApiOperation({ summary: 'Add a commission rule version for a scope' })
   @ApiEnvelopedResponse(RuleDto, { status: 201 })
@@ -60,6 +63,7 @@ export class AdminPricingController {
     );
   }
 
+  @RequireRecentAuth()
   @Post('delivery-fee-rules/:ruleId/retire')
   @HttpCode(200)
   @ApiOperation({ summary: 'End a delivery-fee rule now (its values stay in history)' })
@@ -72,6 +76,7 @@ export class AdminPricingController {
     return this.rules.retire('DELIVERY_FEE', ruleId, { principal, ctx });
   }
 
+  @RequireRecentAuth()
   @Post('commission-rules/:ruleId/retire')
   @HttpCode(200)
   @ApiOperation({ summary: 'End a commission rule now (its values stay in history)' })

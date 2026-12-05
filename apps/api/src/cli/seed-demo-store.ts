@@ -72,6 +72,8 @@ async function main(): Promise<void> {
       roles: ['SUPER_ADMIN'],
       permissions: new Set(),
       mfa: 'SATISFIED',
+      recentAuth: true,
+      stepUpMethod: 'totp',
     };
     const actor = { principal, ctx: { requestId: null, userAgent: 'cli/seed-demo-store' } };
 

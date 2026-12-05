@@ -19,6 +19,7 @@ import {
   ReqContext,
   type RequestContext,
   RequirePermissions,
+  RequireRecentAuth,
 } from '../../identity/identity.public.js';
 import { PayoutRulesService } from '../application/payout-rules.service.js';
 import { PAYOUT_SCOPES, PAYOUT_STRATEGIES } from '../domain/payout-rules.js';
@@ -139,6 +140,7 @@ export class AdminPayoutRulesController {
     return this.rules.scopeOptions(marketId);
   }
 
+  @RequireRecentAuth()
   @Post()
   @RequirePermissions(Permission.POLICIES_FINANCE_MANAGE)
   @ApiOperation({ summary: 'Add a courier payout rule version for a zone, city or market' })
@@ -154,6 +156,7 @@ export class AdminPayoutRulesController {
     );
   }
 
+  @RequireRecentAuth()
   @Post(':ruleId/retire')
   @HttpCode(200)
   @RequirePermissions(Permission.POLICIES_FINANCE_MANAGE)

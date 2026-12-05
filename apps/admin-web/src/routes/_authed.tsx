@@ -1,6 +1,7 @@
 import { createFileRoute, Link, Outlet, redirect, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { BrandMark } from '../components/brand-mark';
+import { StepUpDialog } from '../components/step-up-dialog';
 import { Button } from '../components/ui';
 import { LanguageSwitch, useT } from '../i18n/i18n';
 import { nextStepFor } from '../lib/auth-flow';
@@ -113,6 +114,7 @@ function AuthedLayout() {
           </Button>
         </nav>
       </header>
+      <StepUpDialog />
       <main className="mx-auto max-w-5xl px-4 py-8">
         <Outlet />
       </main>

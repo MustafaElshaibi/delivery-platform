@@ -12,6 +12,7 @@ import { AllowMfaPending, CurrentPrincipal, ReqContext } from './auth.guards.js'
 import {
   LoginDto,
   MfaVerifyDto,
+  StepUpDto,
   PasswordResetConfirmDto,
   PasswordResetRequestDto,
   RefreshDto,
@@ -112,6 +113,23 @@ export class AuthController {
     @ReqContext() ctx: RequestContext,
   ) {
     await this.mfa.verifySession(principal, body, ctx);
+    return { status: 'ok' };
+  }
+
+  @Post('step-up')
+  @AuthRateLimit()
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Confirm identity again for sensitive actions (code, or password without MFA)',
+  })
+  @ApiEnvelopedResponse(StatusResponseDto)
+  @ApiErrorResponses(409, 422)
+  async stepUp(
+    @CurrentPrincipal() principal: Principal,
+    @Body() body: StepUpDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    await this.mfa.stepUp(principal, body, ctx);
     return { status: 'ok' };
   }
 }

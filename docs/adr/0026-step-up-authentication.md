@@ -1,0 +1,18 @@
+# ADR-0026: Step-up authentication for sensitive actions
+
+**Status:** Accepted (engineering choice, reversible) · 2026-12-05 · T-AUTH-018, T-AUTH-020, D-002c
+
+## Decision
+
+- `user_sessions.recent_auth_at` records the last proof of identity: a password login for accounts without MFA, an MFA code, or `POST /auth/step-up`. Refresh never sets it.
+- Recent means within `STEP_UP_MAX_AGE_MINUTES` (default 15, 1–720; no approved number exists).
+- Accounts with MFA confirm with a new TOTP or recovery code (a used time step is refused); others with their password. Failures count like failed MFA codes.
+- Refusal: 403 `RECENT_AUTH_REQUIRED` with `details[{field:"method", issue:"totp"|"password"}]`, checked after the permission.
+- Gated: create staff; grant and revoke roles; record cash, close, propose and approve shortages; create and retire pricing and courier pay rules; change finance policies; merchant owners' invitations and member removal.
+- Both consoles open one confirmation dialog; the person then repeats the action.
+
+## Consequences
+
+- Sessions that existed before the migration confirm once before their first sensitive action.
+- Refunds, payouts, manual ledger corrections and provider credentials must use the same check when built.
+- Map provider settings and administrator-side merchant invitations are not gated.

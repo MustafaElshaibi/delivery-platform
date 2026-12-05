@@ -138,6 +138,8 @@ export const envSchema = z
     MFA_ENCRYPTION_KEY: z
       .string()
       .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be base64 of 32 bytes'),
+    /** How long one proof of identity allows sensitive actions (T-AUTH-018, D-002c). */
+    STEP_UP_MAX_AGE_MINUTES: z.coerce.number().int().min(1).max(720).default(15),
     ADMIN_MFA_REQUIRED: z
       .enum(['true', 'false'])
       .default('true')

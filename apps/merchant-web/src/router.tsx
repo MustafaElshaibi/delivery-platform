@@ -1,9 +1,11 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createRouter } from '@tanstack/react-router';
+import { askStepUp } from './lib/step-up';
 import { routeTree } from './routeTree.gen';
 
 export function getRouter() {
   const queryClient = new QueryClient({
+    mutationCache: new MutationCache({ onSuccess: (result) => askStepUp(result) }),
     defaultOptions: { queries: { staleTime: 30_000, retry: false } },
   });
   return createRouter({

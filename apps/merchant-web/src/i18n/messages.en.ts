@@ -53,7 +53,19 @@ export const en = {
     openFile: 'Open file',
   },
 
+  stepUp: {
+    title: 'Confirm it is you',
+    intro: 'This action needs a fresh check.',
+    code: 'Authenticator code',
+    password: 'Your password',
+    confirm: 'Confirm',
+    cancel: 'Cancel',
+    done: 'Confirmed. Do the action again.',
+  },
+
   errors: {
+    RECENT_AUTH_REQUIRED: 'Confirm it is you, then do it again.',
+    STEP_UP_FAILED: 'That did not match.',
     FILE_CONTENT_REJECTED:
       'The picture was refused: it is not a readable image or it is too large (at most 8192 pixels a side).',
     FILE_TYPE_NOT_ALLOWED: 'Use a PNG, JPEG or WebP picture.',

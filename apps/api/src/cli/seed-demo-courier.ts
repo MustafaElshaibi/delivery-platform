@@ -76,6 +76,8 @@ async function main(): Promise<void> {
       roles: ['SUPER_ADMIN'],
       permissions: new Set(),
       mfa: 'SATISFIED',
+      recentAuth: true,
+      stepUpMethod: 'totp',
     };
     await couriers.decide(user.id, 'approve', 'Development demo courier (demo:courier)', {
       principal,
