@@ -132,7 +132,10 @@ export const envSchema = z
     CASH_RECONCILIATION_INTERVAL_MINUTES: z.coerce.number().int().min(1).max(720).default(60),
     /** HMAC key for OTP codes (shared by API and worker). >= 32 chars. */
     OTP_HMAC_SECRET: z.string().min(32),
-    /** `dev` stores codes in Redis for local testing and is refused in production. */
+    /**
+     * `dev`: when no provider route is configured, keep codes in Redis for local testing (refused
+     * in production). Configured routes win (ADR-0025).
+     */
     OTP_PROVIDER: z.enum(['dev', 'disabled']).default('disabled'),
     /** Base64 of 32 random bytes; encrypts TOTP secrets at rest (AES-256-GCM). */
     MFA_ENCRYPTION_KEY: z

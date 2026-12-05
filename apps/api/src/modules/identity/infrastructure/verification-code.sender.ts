@@ -8,14 +8,15 @@ import {
 } from '../../../platform/messaging/event-handler.registry.js';
 import type { IntegrationEventJob } from '../../../platform/messaging/outbox.types.js';
 import { VERIFICATION_REQUESTED_EVENT } from '../application/verification.service.js';
-import { OTP_SENDER, type OtpSender } from './otp-sender.js';
+import { MessageRouter } from '../../communications/communications.public.js';
 import { generateNumericCode, hmacCode } from './security-crypto.js';
 
 /**
  * Worker-side `external` handler: generates the code, stores only its HMAC, then sends it.
- * At-least-once safe (ADR-0008): a redelivered event after a successful send is skipped
- * (send_status = SENT); after a crash mid-send a NEW code replaces the old one, so at most the
- * latest code is valid and a duplicate message is harmless.
+ * At-least-once safe (ADR-0008): a redelivered event after a finished send (SENT, UNKNOWN or
+ * FAILED) is skipped; after a crash mid-send a NEW code replaces the old one, so at most the
+ * latest code is valid and a duplicate message is harmless. Provider choice and fallback, all with
+ * the same code, belong to the communications module (ADR-0025).
  */
 @Injectable()
 export class VerificationCodeSender implements ExternalEventHandler, OnModuleInit {
@@ -26,7 +27,7 @@ export class VerificationCodeSender implements ExternalEventHandler, OnModuleIni
   constructor(
     private readonly prisma: PrismaService,
     private readonly registry: EventHandlerRegistry,
-    @Inject(OTP_SENDER) private readonly sender: OtpSender,
+    private readonly router: MessageRouter,
     @Inject(APP_ENV) private readonly env: AppEnv,
   ) {}
 
@@ -43,7 +44,7 @@ export class VerificationCodeSender implements ExternalEventHandler, OnModuleIni
     if (
       !challenge ||
       challenge.consumedAt ||
-      challenge.sendStatus === 'SENT' ||
+      (challenge.sendStatus !== 'PENDING' && challenge.sendStatus !== 'SENDING') ||
       challenge.expiresAt.getTime() <= Date.now()
     ) {
       return;
@@ -51,13 +52,13 @@ export class VerificationCodeSender implements ExternalEventHandler, OnModuleIni
     const code = generateNumericCode(6);
     const codeHash = hmacCode(this.env.OTP_HMAC_SECRET, challenge.id, code);
     const claimed = await this.prisma.verificationChallenge.updateMany({
-      where: { id: challenge.id, consumedAt: null, sendStatus: { not: 'SENT' } },
+      where: { id: challenge.id, consumedAt: null, sendStatus: { in: ['PENDING', 'SENDING'] } },
       data: { codeHash, sendStatus: 'SENDING' },
     });
     if (claimed.count !== 1) return;
 
-    await this.sender.send({
-      challengeId: challenge.id,
+    const result = await this.router.send({
+      referenceId: challenge.id,
       channel: challenge.channel,
       target: challenge.target,
       purpose: challenge.purpose,
@@ -65,7 +66,7 @@ export class VerificationCodeSender implements ExternalEventHandler, OnModuleIni
     });
     await this.prisma.verificationChallenge.updateMany({
       where: { id: challenge.id, codeHash },
-      data: { sendStatus: 'SENT', sentAt: new Date() },
+      data: { sendStatus: result, sentAt: result === 'SENT' ? new Date() : null },
     });
   }
 }

@@ -3,7 +3,7 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { randomInt } from 'node:crypto';
 import * as OTPAuth from 'otpauth';
 import request from 'supertest';
-import { devOtpKey } from '../../src/modules/identity/infrastructure/otp-sender.js';
+import { devOtpKey } from '../../src/modules/communications/infrastructure/dev.adapter.js';
 import { PasswordHasher } from '../../src/modules/identity/infrastructure/password-hasher.js';
 import { PrismaService } from '../../src/platform/database/prisma.service.js';
 import { RedisService } from '../../src/platform/redis/redis.service.js';

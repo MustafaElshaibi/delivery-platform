@@ -165,6 +165,8 @@ enum ChallengeSendStatus {
   PENDING
   SENDING
   SENT
+  UNKNOWN
+  FAILED
 }
 
 /// Owner: identity. phone is E.164; email is lower-case (CHECK constraints in migration).
@@ -1964,4 +1966,55 @@ model StoreCoverageArea {
   @@id([storeId, serviceAreaId])
   @@index([serviceAreaId])
   @@map("store_coverage_areas")
+}
+
+enum DeliveryOutcome {
+  ACCEPTED
+  REJECTED
+  RETRYABLE
+  UNKNOWN
+}
+
+/// Owner: communications. A configured provider account; `adapter` names implemented code.
+model MessageProvider {
+  id                   String         @id @default(uuid(7)) @db.Uuid
+  code                 String         @unique
+  adapter              String
+  enabled              Boolean        @default(false)
+  /// Reserved for the admin slice; never returned by any API.
+  encryptedCredentials String?        @map("encrypted_credentials")
+  createdAt            DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  routes               MessageRoute[]
+
+  @@map("message_providers")
+}
+
+/// Owner: communications. Provider chain per channel; a null country is the default chain.
+model MessageRoute {
+  id         String           @id @default(uuid(7)) @db.Uuid
+  providerId String           @map("provider_id") @db.Uuid
+  channel    ChallengeChannel
+  country    String?          @db.Char(2)
+  priority   Int
+  provider   MessageProvider  @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, channel, country])
+  @@map("message_routes")
+}
+
+/// Owner: communications. One handover to one provider. Never holds the code or the target.
+model MessageDeliveryAttempt {
+  id           String           @id @default(uuid(7)) @db.Uuid
+  referenceId  String           @map("reference_id") @db.Uuid
+  channel      ChallengeChannel
+  providerCode String           @map("provider_code")
+  adapter      String
+  outcome      DeliveryOutcome
+  errorClass   String?          @map("error_class")
+  latencyMs    Int              @map("latency_ms")
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([referenceId])
+  @@index([providerCode, createdAt])
+  @@map("message_delivery_attempts")
 }
