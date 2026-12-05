@@ -351,4 +351,4 @@ Policy keys (session 15): `dispatch.radii`, `dispatch.timing`, `dispatch.escalat
 
 ## Messaging providers (ADR-0026)
 
-`communications.manage`: `GET /admin/communications`, `POST /admin/communications/providers`, `PATCH /admin/communications/providers/{id}`, `PUT /admin/communications/routes` (replaces one chain). Credentials are write-only.
+`communications.manage`: `GET /admin/communications`, `POST /admin/communications/providers`, `PATCH /admin/communications/providers/{id}`, `PUT /admin/communications/routes` (replaces one chain). The three changes need step-up (403 `RECENT_AUTH_REQUIRED`, ADR-0027). Credentials are write-only.

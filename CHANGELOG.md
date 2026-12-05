@@ -15,6 +15,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 ### Changed (2026-12-05, session 36): step-up authentication (T-AUTH-018, T-AUTH-020)
 
 - Sensitive actions answer 403 `RECENT_AUTH_REQUIRED` unless identity was proved within `STEP_UP_MAX_AGE_MINUTES`; new `POST /auth/step-up`; migration `session_recent_auth`.
+- Adding or changing messaging providers and routes (`/admin/communications`) also needs step-up.
 
 ### Changed (2026-12-05, session 35): verification code sending (T-NOTIFY-007, first slice)
 
