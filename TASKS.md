@@ -15,7 +15,7 @@ _Last updated: 2026-11-29 (session 28: owner decisions recorded, gap analysis in
 | P0 Requirements & contracts | 11 | 3 | 2 | 1 | 2 | 3 |
 | P1 Foundation | 20 | 20 | 0 | 0 | 0 | 0 |
 | P2 Identity & access | 24 | 20 | 0 | 1 | 0 | 3 |
-| P3 Merchants & catalog | 22 | 20 | 1 | 0 | 0 | 1 |
+| P3 Merchants & catalog | 22 | 21 | 1 | 0 | 0 | 0 |
 | P4 Cart, pricing, orders | 15 | 12 | 0 | 1 | 0 | 2 |
 | P5 Merchant ops | 7 | 6 | 0 | 0 | 1 | 0 |
 | P6 Dispatch & delivery | 22 | 16 | 0 | 2 | 0 | 4 |
