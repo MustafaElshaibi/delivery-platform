@@ -40,6 +40,33 @@ export const en = {
     maxDecimals: (n: number) => `Use at most ${n} decimals`,
   },
 
+  documents: {
+    title: 'Verification documents',
+    none: 'No documents yet.',
+    typeLabel: 'Document type',
+    type: {
+      COMMERCIAL_REGISTRATION: 'Commercial registration',
+      OWNER_ID: 'Owner ID',
+      TAX_CERTIFICATE: 'Tax certificate',
+      OTHER: 'Other',
+    },
+    status: {
+      SUBMITTED: 'Waiting for review',
+      ACCEPTED: 'Accepted',
+      REJECTED: 'Rejected',
+    },
+    upload: 'Upload a document',
+    uploading: 'Uploading…',
+    rules: 'PNG, JPEG or PDF, up to 10 MB.',
+    wrongType: 'Choose a PNG, JPEG or PDF file.',
+    tooLarge: 'The file is larger than 10 MB.',
+    uploadFailed: 'The upload failed. Try again.',
+    getLink: 'View',
+    openFile: 'Open file',
+    reviewReason: 'Reason (shown to the owners)',
+    decide: { ACCEPTED: 'Accept', REJECTED: 'Reject' },
+  },
+
   errors: {
     COVERAGE_MISSING: 'This branch has no delivery area yet: set its coverage first.',
     COVERAGE_INVALID: 'The coverage is not valid:',

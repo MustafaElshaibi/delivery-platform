@@ -524,6 +524,21 @@ test('Operations manages geography and onboards a merchant', async ({ page }) =>
     await expect(page.getByTestId('pending-invitations')).toContainText(ownerEmail);
   });
 
+  await test.step('uploads and accepts a verification document (T-MERCHANT-006)', async () => {
+    await page.getByLabel('Upload a document').setInputFiles({
+      name: 'registration.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.4\n%%EOF\n'),
+    });
+    const documents = page.getByTestId('documents');
+    const status = documents.getByTestId('document-status');
+    await expect(status).toHaveAttribute('data-status', 'SUBMITTED');
+    await page.getByLabel('Reason (shown to the owners)').fill('Matches the registry');
+    await documents.getByRole('button', { name: 'Accept: registration.pdf' }).click();
+    await expect(status).toHaveAttribute('data-status', 'ACCEPTED');
+    await expect(documents).toContainText('Matches the registry');
+  });
+
   await test.step('the owner accepts the invitation and appears as a member', async () => {
     const api = await request.newContext({ baseURL: API_URL });
     const accepted = await api.post('/api/v1/merchant-invitations/accept', {

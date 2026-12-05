@@ -6,9 +6,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added (2026-12-05, session 33): merchant verification documents (T-MERCHANT-005)
 
-- Merchant owners and Operations upload verification documents to private storage; Operations review each one once, with a reason. Routes under `/merchant/merchants/:id/documents` and `/admin/merchants/:id/documents`; no console screens yet.
+- Merchant owners and Operations upload verification documents to private storage; Operations review each one once, with a reason. Routes under `/merchant/merchants/:id/documents` and `/admin/merchants/:id/documents`.
 - New file purpose `MERCHANT_DOCUMENT` and merchant capability `documents.manage` (OWNER).
 - Migrations `merchant_document_purpose` and `merchant_documents`.
+- Console screens (T-MERCHANT-006): owners upload and view documents in the merchant portal; Operations also review them on the merchant page of the admin console.
 
 ### Added (2026-12-05, session 32): languages per market (T-GEO-009)
 

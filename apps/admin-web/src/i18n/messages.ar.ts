@@ -46,6 +46,33 @@ export const ar: Messages = {
     maxDecimals: (n: number) => `استخدم ${n} منازل عشرية على الأكثر`,
   },
 
+  documents: {
+    title: 'وثائق التحقق',
+    none: 'لا توجد وثائق بعد.',
+    typeLabel: 'نوع الوثيقة',
+    type: {
+      COMMERCIAL_REGISTRATION: 'السجل التجاري',
+      OWNER_ID: 'هوية المالك',
+      TAX_CERTIFICATE: 'الشهادة الضريبية',
+      OTHER: 'أخرى',
+    },
+    status: {
+      SUBMITTED: 'بانتظار المراجعة',
+      ACCEPTED: 'مقبولة',
+      REJECTED: 'مرفوضة',
+    },
+    upload: 'رفع وثيقة',
+    uploading: 'جارٍ الرفع…',
+    rules: '‏PNG أو JPEG أو PDF، حتى 10 ميجابايت.',
+    wrongType: 'اختر ملف PNG أو JPEG أو PDF.',
+    tooLarge: 'الملف أكبر من 10 ميجابايت.',
+    uploadFailed: 'تعذّر الرفع. حاول مرة أخرى.',
+    getLink: 'عرض',
+    openFile: 'فتح الملف',
+    reviewReason: 'السبب (يظهر للمالكين)',
+    decide: { ACCEPTED: 'قبول', REJECTED: 'رفض' },
+  },
+
   errors: {
     COVERAGE_MISSING: 'لا توجد منطقة توصيل لهذا الفرع بعد: حدّد نطاقه أولًا.',
     COVERAGE_INVALID: 'نطاق التوصيل غير صالح:',

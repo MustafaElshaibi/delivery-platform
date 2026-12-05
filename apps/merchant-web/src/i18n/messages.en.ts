@@ -28,6 +28,31 @@ export const en = {
     atLeast10: 'At least 10 characters',
   },
 
+  documents: {
+    title: 'Verification documents',
+    none: 'No documents yet.',
+    typeLabel: 'Document type',
+    type: {
+      COMMERCIAL_REGISTRATION: 'Commercial registration',
+      OWNER_ID: 'Owner ID',
+      TAX_CERTIFICATE: 'Tax certificate',
+      OTHER: 'Other',
+    },
+    status: {
+      SUBMITTED: 'Waiting for review',
+      ACCEPTED: 'Accepted',
+      REJECTED: 'Rejected',
+    },
+    upload: 'Upload a document',
+    uploading: 'Uploading…',
+    rules: 'PNG, JPEG or PDF, up to 10 MB.',
+    wrongType: 'Choose a PNG, JPEG or PDF file.',
+    tooLarge: 'The file is larger than 10 MB.',
+    uploadFailed: 'The upload failed. Try again.',
+    getLink: 'View',
+    openFile: 'Open file',
+  },
+
   errors: {
     FILE_CONTENT_REJECTED:
       'The picture was refused: it is not a readable image or it is too large (at most 8192 pixels a side).',
@@ -179,6 +204,7 @@ export const en = {
     noMerchant: 'You are not a member of any merchant.',
     awaitingApproval: 'Awaiting platform approval',
     team: 'Team',
+    documents: 'Documents',
     noBranches: 'No branches yet.',
     joinTitle: 'Join another merchant',
     invitationCode: 'Invitation code',
