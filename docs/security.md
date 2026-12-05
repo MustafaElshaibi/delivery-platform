@@ -68,6 +68,7 @@ Approved in session 10 as the initial **technical** policy, subject to legal con
 | Processed-event markers | At least the maximum retry and replay window | Never deleted while an event can still be replayed |
 | Notification payloads | 90 days | |
 | Audit logs | 2 years (initial) | Purged only through the retention job flag **[Implemented]** (365-day floor in the database) |
+| Merchant verification documents | Kept, including replaced ones | No purge until the legal review (D-022, session 33) |
 | Orders and financial records | Statutory and contractual periods (to be confirmed) | Never soft-deleted |
 | Deleted customer accounts | Personal data anonymised when legal and operational retention allows; order financials kept | |
 

@@ -1,4 +1,4 @@
-# ADR-0025: Communication provider routing
+# ADR-0026: Communication provider routing
 
 - Status: accepted (2026-12-05, T-NOTIFY-007 first slice)
 - Decision source: D-019 (sessions 15 and 28)

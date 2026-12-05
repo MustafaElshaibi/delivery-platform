@@ -134,7 +134,7 @@ export const envSchema = z
     OTP_HMAC_SECRET: z.string().min(32),
     /**
      * `dev`: when no provider route is configured, keep codes in Redis for local testing (refused
-     * in production). Configured routes win (ADR-0025).
+     * in production). Configured routes win (ADR-0026).
      */
     OTP_PROVIDER: z.enum(['dev', 'disabled']).default('disabled'),
     /** Base64 of 32 random bytes; encrypts TOTP secrets at rest (AES-256-GCM). */

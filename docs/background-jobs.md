@@ -21,7 +21,7 @@ Verified by `test/integration/outbox.int-spec.ts` and `platform-data.int-spec.ts
 - 120 rows drained by 3 concurrent relays are each published exactly once;
 - failure handling applies backoff and then marks the row `FAILED`;
 - rows whose lease expired are recovered;
-- handlers run once per message, and a failed handler is retried. Verification code sends are the exception: provider refusals and timeouts do not fail the job (ADR-0025).
+- handlers run once per message, and a failed handler is retried. Verification code sends are the exception: provider refusals and timeouts do not fail the job (ADR-0026).
 
 ## Implemented: orders (session 12, T-ORDER-006, D-006)
 

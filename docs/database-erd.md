@@ -53,6 +53,7 @@ Nothing is deleted: cities and areas are deactivated.
 | `store_coverage_areas` | merchants | Session 29 (T-GEO-008): areas a branch includes (SELECTED_AREAS) or excludes (CITY_WIDE); `stores.coverage_mode` and `stores.max_delivery_meters` (100–100000) complete it. Trigger: the area is in the branch's city; a branch's city cannot change while it has rows. Replaced as a whole on change |
 | `store_hours`, `store_closures` | merchants | Minutes from local midnight, overnight when closes ≤ opens; closure ends after start |
 | `merchant_members`, `merchant_member_stores`, `merchant_invitations` | merchants | UNIQUE (merchant, user); OWNER ⇒ all branches (CHECK); invitation token stored as SHA-256 only |
+| `merchant_documents` | merchants | Verification documents (T-MERCHANT-005): merchant, file (UNIQUE), type, SUBMITTED → ACCEPTED / REJECTED with reviewer and reason (CHECK); reviewed once and facts fixed (trigger); the runtime role cannot DELETE |
 | `categories`, `products`, `product_variants`, `product_option_groups`, `product_options` | catalog | Composite FKs keep a product's category in its branch and a variant on its product; prices 0–10^15; selection rules CHECK; products soft-deleted |
 | `inventory_items` | inventory | One per sellable unit (partial unique indexes); CHECK `0 ≤ reserved ≤ on_hand` |
 | `inventory_movements` | inventory | Append-only (REVOKE + trigger) |
@@ -202,6 +203,6 @@ It refuses production, and staging needs `SEED_ALLOW_STAGING=true`. It creates n
 
 Retention policy is pending D-023. See [`security.md`](security.md#privacy-and-retention).
 
-## Communications (ADR-0025)
+## Communications (ADR-0026)
 
 Owned by the `communications` module: `message_providers` (adapter, enabled, reserved encrypted credentials), `message_routes` (channel, optional country, priority; one default per provider and channel) and `message_delivery_attempts` (the runtime role cannot update them; never the code or the target).

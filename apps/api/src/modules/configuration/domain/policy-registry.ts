@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { mapProvidersSchema, NO_MAP_PROVIDERS } from './map-providers.js';
 
 /**
  * Business policies managed from the Admin Dashboard (DC-001, ADR-0012). Each key is defined once
@@ -26,7 +27,7 @@ export const PLATFORM_SUBJECT = '00000000-0000-0000-0000-000000000000';
 export type PolicyFamily =
   'dispatch' | 'orders' | 'customers' | 'couriers' | 'merchants' | 'platform';
 export type PolicyPermission =
-  'policies.operations.manage' | 'policies.finance.manage' | 'branding.manage';
+  'policies.operations.manage' | 'policies.finance.manage' | 'branding.manage' | 'maps.manage';
 export type FieldUnit =
   'meters' | 'seconds' | 'minutes' | 'hours' | 'days' | 'count' | 'minor_units' | 'flag' | 'none';
 
@@ -62,7 +63,7 @@ export interface PolicyDefinition<T> {
   /** What a change affects (DC-004). */
   appliesTo: string;
   /** A dedicated dashboard page edits this policy instead of the generic Policies page. */
-  editor?: 'branding';
+  editor?: 'branding' | 'maps';
 }
 
 const int = (min: number, max: number) => z.number().int().min(min).max(max);
@@ -666,6 +667,20 @@ export const POLICIES = {
     },
     appliesTo:
       'At once: apps and portals pick up the new branding on their next refresh (they keep the last good one).',
+  }),
+  'maps.providers': define({
+    key: 'maps.providers',
+    family: 'platform',
+    title: 'Map providers',
+    description:
+      'The provider of each map capability (tiles, geocoding, reverse geocoding, routing, travel time), its attribution and how long results may be stored (D-020). Nothing is on until a provider is chosen.',
+    scopes: ['PLATFORM', 'MARKET'],
+    permission: 'maps.manage',
+    schema: mapProvidersSchema,
+    editor: 'maps',
+    fields: [],
+    defaultValue: NO_MAP_PROVIDERS,
+    appliesTo: 'The next time a screen or service asks which provider to use.',
   }),
 } as const;
 

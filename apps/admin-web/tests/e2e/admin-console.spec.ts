@@ -176,6 +176,27 @@ test('super admin creates staff who sets a password and gets least privilege', a
     });
   });
 
+  await test.step('chooses a tile provider and switches it on (T-GEO-010)', async () => {
+    await page.getByRole('link', { name: 'Maps', exact: true }).click();
+    const tiles = page.getByTestId('map-tiles');
+    await tiles.getByLabel('Provider').selectOption('self_hosted');
+    await tiles.getByLabel('Switched on').check();
+    await tiles.getByLabel(/^Tile address/).fill('https://tile.openstreetmap.org/{z}/{x}/{y}.png');
+    await tiles.getByLabel('Attribution to show').fill('E2E attribution');
+    await page.getByLabel('Reason for the change').fill('E2E map provider');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('alert')).toBeVisible();
+    await tiles.getByLabel(/^Tile address/).fill('https://tiles.example.com/{z}/{x}/{y}.png');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('status')).toHaveText('Map settings saved.');
+    await expect(page.getByTestId('maps-history')).toContainText('E2E map provider');
+    // Put it back so that the public answer stays "no tiles" for other runs.
+    await tiles.getByLabel('Switched on').uncheck();
+    await page.getByLabel('Reason for the change').fill('E2E map provider off');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByTestId('maps-history')).toContainText('E2E map provider off');
+  });
+
   await test.step('sets Wassel branding with a logo uploaded to storage (T-BRAND-001)', async () => {
     await page.getByRole('link', { name: 'Branding' }).click();
     await expect(page.getByRole('heading', { name: 'Branding', exact: true })).toBeVisible({
@@ -522,6 +543,21 @@ test('Operations manages geography and onboards a merchant', async ({ page }) =>
     invitationToken = ((await page.getByTestId('invitation-token').textContent()) ?? '').trim();
     expect(invitationToken.length).toBeGreaterThan(30);
     await expect(page.getByTestId('pending-invitations')).toContainText(ownerEmail);
+  });
+
+  await test.step('uploads and accepts a verification document (T-MERCHANT-006)', async () => {
+    await page.getByLabel('Upload a document').setInputFiles({
+      name: 'registration.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.4\n%%EOF\n'),
+    });
+    const documents = page.getByTestId('documents');
+    const status = documents.getByTestId('document-status');
+    await expect(status).toHaveAttribute('data-status', 'SUBMITTED');
+    await page.getByLabel('Reason (shown to the owners)').fill('Matches the registry');
+    await documents.getByRole('button', { name: 'Accept: registration.pdf' }).click();
+    await expect(status).toHaveAttribute('data-status', 'ACCEPTED');
+    await expect(documents).toContainText('Matches the registry');
   });
 
   await test.step('the owner accepts the invitation and appears as a member', async () => {

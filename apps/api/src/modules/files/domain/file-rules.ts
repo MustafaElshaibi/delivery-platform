@@ -2,7 +2,8 @@
  * File rules (T-STORAGE-001, ADR-0022). Pure: no NestJS, Prisma or storage SDK.
  */
 
-export type FilePurposeValue = 'BRANDING_ASSET' | 'COURIER_DOCUMENT' | 'PRODUCT_IMAGE';
+export type FilePurposeValue =
+  'BRANDING_ASSET' | 'COURIER_DOCUMENT' | 'PRODUCT_IMAGE' | 'MERCHANT_DOCUMENT';
 export type FileStatusValue = 'PENDING' | 'READY' | 'REJECTED' | 'EXPIRED' | 'DELETED';
 
 const MiB = 1024 * 1024;
@@ -44,6 +45,14 @@ export const PURPOSES: Record<FilePurposeValue, PurposeRules> = {
     maxBytes: 10 * MiB,
     contentTypes: ['image/png', 'image/jpeg', 'application/pdf'],
     folder: 'courier-documents',
+  },
+  // A merchant's verification documents (D-022, T-MERCHANT-005): read only through the merchants
+  // module, which knows who owns the merchant.
+  MERCHANT_DOCUMENT: {
+    isPublic: false,
+    maxBytes: 10 * MiB,
+    contentTypes: ['image/png', 'image/jpeg', 'application/pdf'],
+    folder: 'merchant-documents',
   },
 };
 

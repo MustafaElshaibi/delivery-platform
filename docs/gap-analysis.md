@@ -54,7 +54,7 @@ _Written in session 28 (2026-11-29) from the code and schema at commit `6dd9417`
 | Wassel branding | **Partial (session 28)** | Branding policy, public endpoint and admin page done (T-BRAND-001). Apps and portals do not read it yet; app names are still placeholders (T-BRAND-002, T-BRAND-003). |
 | Object storage (SeaweedFS; the owner replaced MinIO, session 28) | **Done (session 28)** | ADR-0022: S3 port and adapter, checked uploads, public and private buckets, cleanup, deployment. Not yet: image re-encoding, malware scanning, quotas. Earlier text: **Missing** | No storage module or SDK; `compose.yaml` runs PostgreSQL and Redis only. Blocks product images, documents and incident evidence (T-STORAGE-001, T-CATALOG-003). |
 | Email | **Missing** | No email adapter. Codes go through the development OTP sink only (T-NOTIFY-004). |
-| SMS and WhatsApp | **Missing** | Provider routing exists with a development adapter only (ADR-0025); no real provider (T-NOTIFY-007, T-AUTH-016). |
+| SMS and WhatsApp | **Missing** | Provider routing exists with a development adapter only (ADR-0026); no real provider (T-NOTIFY-007, T-AUTH-016). |
 | Payment providers | **Missing** | Cash only; no registry or Stripe adapter (T-PAYMENT-006/007). |
 | Maps | **Partial** | PostGIS service areas and straight-line distance; no provider registry (T-GEO-010). |
 

@@ -4,10 +4,21 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
-### Changed (2026-12-05, session 33): verification code sending (T-NOTIFY-007, first slice)
+### Changed (2026-12-05, session 35): verification code sending (T-NOTIFY-007, first slice)
 
 - Codes go through a provider chain with one code across fallbacks, and each handover is recorded. A failed or unanswered send is no longer retried by the queue with a new code; the user asks again.
 - Migrations `communication_providers` and `communication_guards`. No API change; no real provider yet.
+
+### Added (2026-12-05, session 34): map providers (T-GEO-010)
+
+- Policy `maps.providers` (a provider per map capability, per platform or market), permission `maps.manage` (SUPER_ADMIN), `GET /maps/tiles` (public), `GET /admin/maps/providers`, and an admin Maps page. Every capability is off until chosen.
+
+### Added (2026-12-05, session 33): merchant verification documents (T-MERCHANT-005)
+
+- Merchant owners and Operations upload verification documents to private storage; Operations review each one once, with a reason. Routes under `/merchant/merchants/:id/documents` and `/admin/merchants/:id/documents`.
+- New file purpose `MERCHANT_DOCUMENT` and merchant capability `documents.manage` (OWNER).
+- Migrations `merchant_document_purpose` and `merchant_documents`.
+- Console screens (T-MERCHANT-006): owners upload and view documents in the merchant portal; Operations also review them on the merchant page of the admin console.
 
 ### Added (2026-12-05, session 32): languages per market (T-GEO-009)
 

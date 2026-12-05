@@ -20,7 +20,8 @@ export type MerchantCapability =
   | 'catalog.manage'
   | 'inventory.manage'
   | 'inventory.availability'
-  | 'orders.handle';
+  | 'orders.handle'
+  | 'documents.manage';
 
 const CAPABILITIES: Record<MerchantRoleValue, readonly MerchantCapability[]> = {
   OWNER: [
@@ -32,6 +33,7 @@ const CAPABILITIES: Record<MerchantRoleValue, readonly MerchantCapability[]> = {
     'inventory.manage',
     'inventory.availability',
     'orders.handle',
+    'documents.manage',
   ],
   MANAGER: [
     'merchant.view',

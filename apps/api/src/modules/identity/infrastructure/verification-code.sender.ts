@@ -16,7 +16,7 @@ import { generateNumericCode, hmacCode } from './security-crypto.js';
  * At-least-once safe (ADR-0008): a redelivered event after a finished send (SENT, UNKNOWN or
  * FAILED) is skipped; after a crash mid-send a NEW code replaces the old one, so at most the
  * latest code is valid and a duplicate message is harmless. Provider choice and fallback, all with
- * the same code, belong to the communications module (ADR-0025).
+ * the same code, belong to the communications module (ADR-0026).
  */
 @Injectable()
 export class VerificationCodeSender implements ExternalEventHandler, OnModuleInit {

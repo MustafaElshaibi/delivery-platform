@@ -49,6 +49,13 @@ const STATUSES: readonly MerchantStatusValue[] = [
   'SUSPENDED',
   'REJECTED',
 ];
+import { MerchantDocumentService } from '../application/merchant-document.service.js';
+import {
+  AddMerchantDocumentDto,
+  MerchantDocumentDto,
+  MerchantDocumentLinkDto,
+  ReviewMerchantDocumentDto,
+} from './merchant-document.dto.js';
 
 /**
  * Platform administration of merchants and branches (D-022). `merchants.manage`: Operations and
@@ -60,6 +67,7 @@ const STATUSES: readonly MerchantStatusValue[] = [
 @RequirePermissions(Permission.MERCHANTS_MANAGE)
 export class AdminMerchantsController {
   constructor(
+    private readonly documents: MerchantDocumentService,
     private readonly merchants: MerchantAdminService,
     private readonly stores: StoreService,
     private readonly memberships: MembershipService,
@@ -196,5 +204,62 @@ export class AdminMerchantsController {
   ) {
     await this.memberships.removeMember(merchantId, memberId, { principal, ctx });
     return { status: 'ok' };
+  }
+
+  @Get('merchants/:merchantId/documents')
+  @ApiOperation({ summary: 'Verification documents, newest first, up to 200' })
+  @ApiEnvelopedResponse(MerchantDocumentDto, { isArray: true })
+  documentList(
+    @CurrentPrincipal() principal: Principal,
+    @Param('merchantId', new ParseUUIDPipe()) merchantId: string,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.documents.list(merchantId, { principal, ctx, asPlatformStaff: true });
+  }
+
+  @Post('merchants/:merchantId/documents')
+  @ApiOperation({ summary: 'Add an uploaded verification document' })
+  @ApiEnvelopedResponse(MerchantDocumentDto, { status: 201 })
+  documentAdd(
+    @CurrentPrincipal() principal: Principal,
+    @Param('merchantId', new ParseUUIDPipe()) merchantId: string,
+    @Body() body: AddMerchantDocumentDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.documents.attach(merchantId, body, { principal, ctx, asPlatformStaff: true });
+  }
+
+  @Get('merchants/:merchantId/documents/:documentId/download')
+  @ApiOperation({ summary: 'A short-lived URL of one document (audited)' })
+  @ApiEnvelopedResponse(MerchantDocumentLinkDto)
+  documentDownload(
+    @CurrentPrincipal() principal: Principal,
+    @Param('merchantId', new ParseUUIDPipe()) merchantId: string,
+    @Param('documentId', new ParseUUIDPipe()) documentId: string,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.documents.download(merchantId, documentId, {
+      principal,
+      ctx,
+      asPlatformStaff: true,
+    });
+  }
+
+  @Post('merchants/:merchantId/documents/:documentId/review')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Accept or reject a document, with a reason (once)' })
+  @ApiEnvelopedResponse(MerchantDocumentDto)
+  documentReview(
+    @CurrentPrincipal() principal: Principal,
+    @Param('merchantId', new ParseUUIDPipe()) merchantId: string,
+    @Param('documentId', new ParseUUIDPipe()) documentId: string,
+    @Body() body: ReviewMerchantDocumentDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.documents.review(merchantId, documentId, body, {
+      principal,
+      ctx,
+      asPlatformStaff: true,
+    });
   }
 }

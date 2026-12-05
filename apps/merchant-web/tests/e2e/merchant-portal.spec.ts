@@ -71,6 +71,26 @@ test('an invited owner runs a branch, its menu and its stock', async ({ page, co
     await expect(page.getByRole('heading', { level: 1 })).toContainText(seeded.storeName);
   });
 
+  await test.step('the owner uploads a verification document (T-MERCHANT-006)', async () => {
+    const branchPage = page.url();
+    await page.goto('/');
+    await page.getByRole('link', { name: 'Documents' }).click();
+    await page.getByLabel('Upload a document').setInputFiles({
+      name: 'registration.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.4\n%%EOF\n'),
+    });
+    const documents = page.getByTestId('documents');
+    await expect(documents).toContainText('registration.pdf');
+    await expect(documents.getByTestId('document-status')).toHaveAttribute(
+      'data-status',
+      'SUBMITTED',
+    );
+    await documents.getByRole('button', { name: 'View: registration.pdf' }).click();
+    await expect(documents.getByRole('link', { name: 'Open file' })).toBeVisible();
+    await page.goto(branchPage);
+  });
+
   const openNow = page.getByTestId('open-now');
 
   await test.step('opens the branch; without hours it is closed', async () => {

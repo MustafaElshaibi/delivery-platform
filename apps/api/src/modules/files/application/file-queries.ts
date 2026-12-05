@@ -1,11 +1,18 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { DomainError } from '../../../common/errors/domain-error.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { OBJECT_STORAGE, type ObjectStorage } from '../../../platform/storage/object-storage.js';
-import type { FilePurposeValue } from '../domain/file-rules.js';
+import { DOWNLOAD_URL_SECONDS, type FilePurposeValue } from '../domain/file-rules.js';
 
 export interface PublicFileRef {
   url: string;
   contentType: string;
+}
+
+export interface FileFacts {
+  contentType: string;
+  sizeBytes: number;
+  originalName: string | null;
 }
 
 /** Read-only file facts for other modules (files.public.ts). */
@@ -36,6 +43,42 @@ export class FileQueries {
         { url: this.storage.publicUrl(r.objectKey), contentType: r.contentType },
       ]),
     );
+  }
+
+  /** Name, type and size of files of a purpose, for the module that owns the link to them. */
+  async facts(purpose: FilePurposeValue, ids: readonly string[]): Promise<Map<string, FileFacts>> {
+    const rows = await this.prisma.storedFile.findMany({
+      where: { id: { in: [...ids] }, purpose },
+      select: { id: true, contentType: true, sizeBytes: true, originalName: true },
+    });
+    return new Map(rows.map(({ id, ...facts }) => [id, facts]));
+  }
+
+  /**
+   * A short-lived URL for a READY private file. The CALLER must already have authorized the read
+   * (and audited it where required): this method checks nothing about who is asking.
+   */
+  async privateDownload(
+    purpose: FilePurposeValue,
+    fileId: string,
+  ): Promise<{ url: string; expiresAt: Date }> {
+    if (!this.storage.configured) {
+      throw new DomainError(
+        'UNAVAILABLE',
+        'STORAGE_NOT_CONFIGURED',
+        'File storage is not configured on this server.',
+      );
+    }
+    const f = await this.prisma.storedFile.findFirst({
+      where: { id: fileId, purpose, isPublic: false, status: 'READY' },
+      select: { objectKey: true, originalName: true },
+    });
+    if (!f) throw new DomainError('NOT_FOUND', 'FILE_NOT_FOUND', 'File not found.');
+    const url = await this.storage.presignGet('private', f.objectKey, {
+      expiresInSeconds: DOWNLOAD_URL_SECONDS,
+      ...(f.originalName ? { downloadName: f.originalName } : {}),
+    });
+    return { url, expiresAt: new Date(Date.now() + DOWNLOAD_URL_SECONDS * 1000) };
   }
 
   /**

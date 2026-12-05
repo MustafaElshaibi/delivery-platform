@@ -88,6 +88,11 @@ function AuthedLayout() {
               {t.nav.branding}
             </Link>
           )}
+          {hasPermission(profile, 'maps.manage') && (
+            <Link to="/maps" activeProps={active}>
+              {t.nav.maps}
+            </Link>
+          )}
           {hasPermission(profile, 'roles.platform.manage') && (
             <Link to="/staff" activeProps={active}>
               {t.nav.staff}

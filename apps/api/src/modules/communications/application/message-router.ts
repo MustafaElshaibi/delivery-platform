@@ -20,7 +20,7 @@ const DEFAULT_TIMEOUT_MS = 10_000;
 export type RoutedResult = 'SENT' | 'UNKNOWN' | 'FAILED';
 
 /**
- * Walks the configured provider chain for one message with one code (ADR-0025). A refusal moves
+ * Walks the configured provider chain for one message with one code (ADR-0026). A refusal moves
  * to the next provider; no answer stops the walk, because the message may still arrive. Provider
  * problems never throw; only database errors do.
  */

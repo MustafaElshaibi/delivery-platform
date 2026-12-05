@@ -46,6 +46,33 @@ export const ar: Messages = {
     maxDecimals: (n: number) => `استخدم ${n} منازل عشرية على الأكثر`,
   },
 
+  documents: {
+    title: 'وثائق التحقق',
+    none: 'لا توجد وثائق بعد.',
+    typeLabel: 'نوع الوثيقة',
+    type: {
+      COMMERCIAL_REGISTRATION: 'السجل التجاري',
+      OWNER_ID: 'هوية المالك',
+      TAX_CERTIFICATE: 'الشهادة الضريبية',
+      OTHER: 'أخرى',
+    },
+    status: {
+      SUBMITTED: 'بانتظار المراجعة',
+      ACCEPTED: 'مقبولة',
+      REJECTED: 'مرفوضة',
+    },
+    upload: 'رفع وثيقة',
+    uploading: 'جارٍ الرفع…',
+    rules: '‏PNG أو JPEG أو PDF، حتى 10 ميجابايت.',
+    wrongType: 'اختر ملف PNG أو JPEG أو PDF.',
+    tooLarge: 'الملف أكبر من 10 ميجابايت.',
+    uploadFailed: 'تعذّر الرفع. حاول مرة أخرى.',
+    getLink: 'عرض',
+    openFile: 'فتح الملف',
+    reviewReason: 'السبب (يظهر للمالكين)',
+    decide: { ACCEPTED: 'قبول', REJECTED: 'رفض' },
+  },
+
   errors: {
     COVERAGE_MISSING: 'لا توجد منطقة توصيل لهذا الفرع بعد: حدّد نطاقه أولًا.',
     COVERAGE_INVALID: 'نطاق التوصيل غير صالح:',
@@ -215,6 +242,7 @@ export const ar: Messages = {
     geography: 'الجغرافيا',
     staff: 'الموظفون',
     branding: 'الهوية',
+    maps: 'الخرائط',
   },
 
   staff: {
@@ -751,6 +779,34 @@ export const ar: Messages = {
       COURIER: 'المندوب',
       PLATFORM: 'المنصة',
     } as Record<string, string>,
+  },
+
+  maps: {
+    title: 'مزوّدو الخرائط',
+    intro:
+      'اختر مزوّد كل خدمة من خدمات الخرائط. لا تعمل أي خدمة قبل اختيار مزوّد، وتفعيله هنا لا يشتري شيئًا.',
+    appliesTo: 'الإعدادات الخاصة بـ',
+    platform: 'المنصة كلها',
+    inherits: 'يستخدم هذا السوق إعدادات المنصة. الحفظ يمنحه إعدادات خاصة به.',
+    usePlatform: 'استخدام إعدادات المنصة',
+    provider: 'المزوّد',
+    none: 'بدون',
+    enabled: 'مفعّل',
+    urlTemplate: 'عنوان البلاطات مع {z} و{x} و{y} (دون مفتاح)',
+    attribution: 'نص الإسناد الواجب عرضه',
+    cacheTtl: 'مدة حفظ النتائج (بالثواني، فارغ: لا تُحفظ)',
+    terms:
+      'قبل تفعيل أي مزوّد تأكد أن ترخيصه يسمح بهذا الاستخدام، ومن نص الإسناد المطلوب، ومدة حفظ نتائجه المسموحة.',
+    saved: 'حُفظت إعدادات الخرائط.',
+    history: 'السجل',
+    noHistory: 'لا تغييرات بعد: لا مزوّد مفعّل.',
+    capabilities: {
+      tiles: 'بلاطات الخريطة',
+      geocoding: 'البحث عن عنوان',
+      reverseGeocoding: 'عنوان نقطة على الخريطة',
+      routing: 'المسارات',
+      travelTime: 'زمن الرحلة',
+    },
   },
 
   branding: {
