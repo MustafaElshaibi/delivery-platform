@@ -6,7 +6,7 @@ import {
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
 import { DeliveryService } from '../../delivery/delivery.public.js';
-import { CityQueries, MarketQueries } from '../../geo/geo.public.js';
+import { CityQueries, GeoDirectory, MarketQueries, RegionQueries } from '../../geo/geo.public.js';
 import {
   AccountQueries,
   assertRecentAuth,
@@ -16,11 +16,13 @@ import {
 import { FileQueries } from '../../files/files.public.js';
 import { MerchantQueries } from '../../merchants/merchants.public.js';
 import {
+  countrySubjectId,
   isPolicyKey,
   pickEffective,
   PLATFORM_SUBJECT,
   POLICIES,
   POLICY_KEYS,
+  SCOPE_PRECEDENCE,
   type PolicyContext,
   type PolicyDefinition,
   type PolicyKey,
@@ -75,7 +77,16 @@ interface Subject {
   ctx: PolicyContext;
   currency: string | null;
   exponent: number | null;
-  column: 'market_id' | 'city_id' | 'store_id' | 'courier_id' | null;
+  column:
+    | 'country_code'
+    | 'market_id'
+    | 'region_id'
+    | 'city_id'
+    | 'service_area_id'
+    | 'merchant_id'
+    | 'store_id'
+    | 'courier_id'
+    | null;
 }
 
 const unknownPolicy = () =>
@@ -114,6 +125,8 @@ export class PolicyAdminService {
     private readonly deliveries: DeliveryService,
     private readonly accounts: AccountQueries,
     private readonly files: FileQueries,
+    private readonly regions: RegionQueries,
+    private readonly geo: GeoDirectory,
   ) {}
 
   catalogue(): PolicyCatalogueEntry[] {
@@ -212,12 +225,17 @@ export class PolicyAdminService {
       try {
         await tx.$executeRaw`
           INSERT INTO policy_revisions
-            (id, key, scope, subject_id, market_id, city_id, store_id, courier_id,
+            (id, key, scope, subject_id, country_code, market_id, region_id, city_id,
+             service_area_id, merchant_id, store_id, courier_id,
              revision, value, reason, created_by)
           VALUES (gen_random_uuid(), ${def.key}, ${subject.scope}::"PolicyScope",
                   ${subject.subjectId}::uuid,
+                  ${subject.column === 'country_code' ? (subject.ctx.countryCode ?? null) : null},
                   ${subject.column === 'market_id' ? subject.subjectId : null}::uuid,
+                  ${subject.column === 'region_id' ? subject.subjectId : null}::uuid,
                   ${subject.column === 'city_id' ? subject.subjectId : null}::uuid,
+                  ${subject.column === 'service_area_id' ? subject.subjectId : null}::uuid,
+                  ${subject.column === 'merchant_id' ? subject.subjectId : null}::uuid,
                   ${subject.column === 'store_id' ? subject.subjectId : null}::uuid,
                   ${subject.column === 'courier_id' ? subject.subjectId : null}::uuid,
                   ${input.expectedRevision + 1}, ${value === null ? null : JSON.stringify(value)}::jsonb,
@@ -334,6 +352,56 @@ export class PolicyAdminService {
       return { currency: m?.currencyCode ?? null, exponent: m?.currencyExponent ?? null };
     };
     switch (scope) {
+      case 'COUNTRY': {
+        // The picker's id is the derived subject id of the country.
+        const country = (await this.geo.countries()).find(
+          (c) => countrySubjectId(c.code) === subjectId.toLowerCase(),
+        );
+        if (!country) throw subjectNotFound(scope);
+        return {
+          scope,
+          subjectId: countrySubjectId(country.code),
+          ctx: { countryCode: country.code },
+          currency: null,
+          exponent: null,
+          column: 'country_code',
+        };
+      }
+      case 'REGION': {
+        const region = await this.regions.get(subjectId);
+        if (!region) throw subjectNotFound(scope);
+        return {
+          scope,
+          subjectId,
+          ctx: { regionId: region.id, countryCode: region.countryCode },
+          currency: null,
+          exponent: null,
+          column: 'region_id',
+        };
+      }
+      case 'SERVICE_AREA': {
+        const area = await this.geo.serviceArea(subjectId);
+        const city = area ? await this.cities.get(area.cityId) : null;
+        if (!area || !city) throw subjectNotFound(scope);
+        return {
+          scope,
+          subjectId,
+          ctx: { serviceAreaId: area.id, cityId: city.id, marketId: city.marketId },
+          ...(await money(city.marketId)),
+          column: 'service_area_id',
+        };
+      }
+      case 'MERCHANT': {
+        const marketId = await this.merchants.merchantMarket(subjectId);
+        if (!marketId) throw subjectNotFound(scope);
+        return {
+          scope,
+          subjectId,
+          ctx: { merchantId: subjectId, marketId },
+          ...(await money(marketId)),
+          column: 'merchant_id',
+        };
+      }
       case 'MARKET': {
         const m = await this.markets.get(subjectId);
         if (!m) throw subjectNotFound(scope);
@@ -363,7 +431,12 @@ export class PolicyAdminService {
         return {
           scope,
           subjectId,
-          ctx: { storeId: st.storeId, cityId: st.cityId, marketId: st.marketId },
+          ctx: {
+            storeId: st.storeId,
+            merchantId: st.merchantId,
+            cityId: st.cityId,
+            marketId: st.marketId,
+          },
           ...(await money(st.marketId)),
           column: 'store_id',
         };
@@ -387,6 +460,30 @@ export class PolicyAdminService {
     scope: PolicyScope,
   ): Promise<{ id: string; label: string; marketId: string | null }[]> {
     switch (scope) {
+      case 'COUNTRY':
+        return (await this.geo.countries()).map((c) => ({
+          id: countrySubjectId(c.code),
+          label: `${c.nameEn} (${c.code})`,
+          marketId: null,
+        }));
+      case 'REGION':
+        return (await this.regions.list()).map((r) => ({
+          id: r.id,
+          label: `${r.nameEn} (${r.countryCode}-${r.code})`,
+          marketId: null,
+        }));
+      case 'SERVICE_AREA':
+        return (await this.geo.serviceAreas()).map((a) => ({
+          id: a.id,
+          label: `${a.cityName} · ${a.name}`,
+          marketId: a.marketId,
+        }));
+      case 'MERCHANT':
+        return (await this.merchants.merchantDirectory()).map((m) => ({
+          id: m.id,
+          label: m.name,
+          marketId: m.marketId,
+        }));
       case 'MARKET':
         return (await this.markets.list()).map((m) => ({
           id: m.id,
@@ -421,11 +518,13 @@ export class PolicyAdminService {
     subject: Subject,
     db: TransactionClient,
   ): Promise<PolicyScopeView> {
-    const latest = await this.resolver.latest(def.key, def.scopes, subject.ctx, db);
+    const ctx = await this.resolver.expand(def.scopes, subject.ctx, db);
+    const latest = await this.resolver.latest(def.key, def.scopes, ctx, db);
     const own = latest.find((r) => r.scope === subject.scope && r.subjectId === subject.subjectId);
     // Inherited: what applies here without this subject's own override (only less specific scopes).
-    const order = ['PLATFORM', 'MARKET', 'CITY', 'STORE', 'COURIER'];
-    const parents = def.scopes.filter((s) => order.indexOf(s) < order.indexOf(subject.scope));
+    // SCOPE_PRECEDENCE is most specific first, so parents come after this scope.
+    const rank = (s: PolicyScope) => SCOPE_PRECEDENCE.indexOf(s);
+    const parents = def.scopes.filter((s) => rank(s) > rank(subject.scope));
     const inheritedHit = pickEffective(parents, latest);
     const inheritedValue = inheritedHit ? inheritedHit.value : def.defaultValue;
     const rev = await db.$queryRaw<{ revision: number }[]>`

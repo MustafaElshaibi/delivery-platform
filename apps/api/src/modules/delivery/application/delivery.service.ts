@@ -16,6 +16,8 @@ import { DeliveryPinService } from './delivery-pin.service.js';
 export interface NewDeliveryInput {
   orderId: string;
   storeId: string;
+  /** The branch's merchant (policy scope). */
+  merchantId: string;
   marketId: string;
   /** The branch's city (policy scope). */
   cityId: string;
@@ -83,13 +85,19 @@ export class DeliveryService {
   async createForOrder(tx: TransactionClient, input: NewDeliveryInput): Promise<string> {
     const timing = await this.policies.require(
       'dispatch.timing',
-      { marketId: input.marketId, cityId: input.cityId, storeId: input.storeId },
+      {
+        marketId: input.marketId,
+        cityId: input.cityId,
+        merchantId: input.merchantId,
+        storeId: input.storeId,
+      },
       tx,
     );
     const at = dispatchAt(input.acceptedAt, input.prepTimeMinutes, timing.leadTimeMinutes);
     const pinRequired = await this.pins.requiredFor(tx, {
       orderId: input.orderId,
       marketId: input.marketId,
+      serviceAreaId: input.serviceAreaId,
       paymentMethod: input.paymentMethod,
       cashToCollectMinor: input.expectedCashMinor,
     });

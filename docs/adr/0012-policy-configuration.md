@@ -4,6 +4,8 @@
 - **Date:** 2026-11-26 (session 15)
 - **Implements:** DC-001 (dynamic administration), DC-004 (change semantics); supports D-008, D-012, D-021, D-006, D-022
 
+**Scopes and precedence were extended by [ADR-0028](0028-policy-scopes.md).**
+
 ## Context
 
 Operational and commercial values were read from environment variables (`DISPATCH_*`, `COURIER_CASH_EXPOSURE_LIMIT_MINOR`, `CASH_*`, `ORDER_ACCEPT_*`, `QUOTE_TTL_MINUTES`, `MERCHANT_INVITATION_TTL_HOURS`, `DELIVERY_UNREACHABLE_*`). Changing one needed a redeploy, had no history, and could not differ per market, city, branch or courier. The owner requires every business policy to be managed from the Admin Dashboard (DC-001). Pricing and commission rules already live in versioned tables (`pricing_rules`, `commission_rules`) and stay there.

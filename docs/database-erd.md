@@ -97,7 +97,7 @@ Nothing is deleted: cities and areas are deactivated.
 
 | Table | Owner | Key constraints |
 |---|---|---|
-| `policy_revisions` | configuration | Append-only (trigger + REVOKE UPDATE/DELETE/TRUNCATE). UNIQUE (key, scope, subject_id, revision) for optimistic concurrency. One real FK per scope (market, city, store, courier) and a CHECK that exactly the scope's FK is set and equals `subject_id` (nil UUID for PLATFORM). Key format CHECK; revision ≥ 1; reason 3–500 characters; value a JSON object or NULL (override removed). Platform defaults seeded as revision 1. |
+| `policy_revisions` | configuration | Append-only (trigger + REVOKE UPDATE/DELETE/TRUNCATE). UNIQUE (key, scope, subject_id, revision) for optimistic concurrency. One real FK per scope (country, market, region, city, service area, merchant, store, courier; ADR-0028) and a CHECK that exactly the scope's FK is set and equals `subject_id` (nil UUID for PLATFORM). Key format CHECK; revision ≥ 1; reason 3–500 characters; value a JSON object or NULL (override removed). Platform defaults seeded as revision 1. |
 | `courier_cash_handovers` | payments | Append-only (trigger + REVOKE). Amount 1–10^15; currency equals the market's (trigger); market FK. Cash in hand = collected − handed in. |
 
 ## Implemented: orders and payments (session 12; migration `orders_payments`)

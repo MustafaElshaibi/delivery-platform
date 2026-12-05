@@ -288,7 +288,7 @@ Dispatch: without an applicable rule a delivery is not offered and is escalated 
 | Method | Path | Permission | Notes |
 |---|---|---|---|
 | GET | `/admin/policies` | `policies.read` | Catalogue: key, family, title, description, scopes, the permission that changes it, field specs (unit, range), default, what a change affects |
-| GET | `/admin/policies/subjects/:scope` | `policies.read` | Markets, cities or branches to pick a scope from (couriers by id) |
+| GET | `/admin/policies/subjects/:scope` | `policies.read` | Countries, markets, regions, cities, delivery areas, merchants or branches to pick a scope from (couriers by id). Scopes and precedence: ADR-0028; a country’s `subjectId` is derived from its code |
 | GET | `/admin/policies/:key/scopes/:scope?subjectId` | `policies.read` | `{revision, override, inherited {value, scope, subjectId}, effective, currency, currencyExponent, canEdit}` |
 | PUT | `/admin/policies/:key/scopes/:scope?subjectId` | the policy's permission (`policies.operations.manage` or `policies.finance.manage`) | `{value \| null, reason, expectedRevision}`; null removes the override; rollback = an older value. 400 `POLICY_VALUE_INVALID` (details per field), `POLICY_SCOPE_NOT_ALLOWED`, `POLICY_CURRENCY_MISMATCH`, `REASON_REQUIRED`; 404 `POLICY_NOT_FOUND`, `POLICY_SUBJECT_NOT_FOUND`; 409 `POLICY_REVISION_CONFLICT`. Audited |
 | GET | `/admin/policies/:key/scopes/:scope/history?subjectId` | `policies.read` | Revisions newest first with the previous value, reason, actor, time |

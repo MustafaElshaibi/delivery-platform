@@ -65,7 +65,12 @@ export class DispatchService {
     d: { marketId: string; storeId: string },
   ): Promise<PolicyContext> {
     const store = await this.merchants.storeContext(d.storeId, tx);
-    return { marketId: d.marketId, storeId: d.storeId, cityId: store?.cityId ?? null };
+    return {
+      marketId: d.marketId,
+      storeId: d.storeId,
+      merchantId: store?.merchantId ?? null,
+      cityId: store?.cityId ?? null,
+    };
   }
 
   /** Courier pay of a delivery now: its zone, the branch's city, its market (null: no rule). */
