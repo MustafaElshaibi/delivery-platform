@@ -1,0 +1,76 @@
+import { Controller, Get, Query } from '@nestjs/common';
+import { ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
+import { IsOptional, IsUUID } from 'class-validator';
+import { ApiEnvelopedResponse, ApiErrorResponses } from '../../../platform/http/openapi.js';
+import { Public } from '../../../platform/http/public.decorator.js';
+import { Permission, RequirePermissions } from '../../identity/identity.public.js';
+import { PolicyResolver } from '../application/policy-resolver.js';
+import {
+  MAP_CAPABILITIES,
+  MAP_PROVIDER_IDS,
+  MAP_PROVIDERS,
+  type MapCapability,
+} from '../domain/map-providers.js';
+
+class MapTilesQueryDto {
+  @ApiPropertyOptional({ format: 'uuid', description: 'Market-specific provider, if any' })
+  @IsOptional()
+  @IsUUID()
+  marketId?: string;
+}
+
+export class MapTilesDto {
+  @ApiProperty({ description: 'false: no tile provider is on; show no map' }) enabled!: boolean;
+  @ApiProperty({ type: String, nullable: true, example: 'https://tiles.example.com/{z}/{x}/{y}' })
+  urlTemplate!: string | null;
+  @ApiProperty({ type: String, nullable: true, description: 'Must be shown on the map' })
+  attribution!: string | null;
+  @ApiProperty({ type: Number, nullable: true, description: 'null: do not store tiles' })
+  cacheTtlSeconds!: number | null;
+}
+
+export class MapProviderDto {
+  @ApiProperty({ enum: MAP_PROVIDER_IDS }) id!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty({ enum: MAP_CAPABILITIES, isArray: true }) capabilities!: MapCapability[];
+}
+
+/** What a map screen needs, and nothing else of the `maps.providers` policy (T-GEO-010). */
+@ApiTags('maps')
+@Controller('maps')
+export class MapTilesController {
+  constructor(private readonly policies: PolicyResolver) {}
+
+  @Get('tiles')
+  @Public()
+  @ApiOperation({ summary: 'The active map tile source, if any; no sign-in needed' })
+  @ApiEnvelopedResponse(MapTilesDto)
+  async tiles(@Query() query: MapTilesQueryDto): Promise<MapTilesDto> {
+    const { tiles } = await this.policies.require(
+      'maps.providers',
+      query.marketId ? { marketId: query.marketId } : {},
+    );
+    if (!tiles.enabled) {
+      return { enabled: false, urlTemplate: null, attribution: null, cacheTtlSeconds: null };
+    }
+    const { urlTemplate, attribution, cacheTtlSeconds } = tiles;
+    return { enabled: true, urlTemplate, attribution, cacheTtlSeconds };
+  }
+}
+
+@ApiTags('admin')
+@ApiErrorResponses(401, 403)
+@Controller('admin/maps')
+@RequirePermissions(Permission.POLICIES_READ)
+export class AdminMapsController {
+  @Get('providers')
+  @ApiOperation({ summary: 'Map providers that can be chosen, and what each one offers' })
+  @ApiEnvelopedResponse(MapProviderDto, { isArray: true })
+  providers(): MapProviderDto[] {
+    return MAP_PROVIDER_IDS.map((id) => ({
+      id,
+      name: MAP_PROVIDERS[id].name,
+      capabilities: [...MAP_PROVIDERS[id].capabilities],
+    }));
+  }
+}

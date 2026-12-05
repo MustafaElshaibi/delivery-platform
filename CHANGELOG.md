@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-05, session 34): map providers (T-GEO-010)
+
+- Policy `maps.providers` (a provider per map capability, per platform or market), permission `maps.manage` (SUPER_ADMIN), `GET /maps/tiles` (public), `GET /admin/maps/providers`, and an admin Maps page. Every capability is off until chosen.
+
 ### Added (2026-12-05, session 33): merchant verification documents (T-MERCHANT-005)
 
 - Merchant owners and Operations upload verification documents to private storage; Operations review each one once, with a reason. Routes under `/merchant/merchants/:id/documents` and `/admin/merchants/:id/documents`.

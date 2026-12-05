@@ -57,7 +57,7 @@ export class PolicyDefinitionDto {
   @ApiProperty({ description: 'What a change affects (DC-004)' }) appliesTo!: string;
   @ApiProperty({
     required: false,
-    enum: ['branding'],
+    enum: ['branding', 'maps'],
     description: 'Edited on a dedicated page, not the generic Policies page',
   })
   editor?: string;

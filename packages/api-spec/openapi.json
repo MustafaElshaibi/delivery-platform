@@ -19070,6 +19070,123 @@
         "security": []
       }
     },
+    "/api/v1/maps/tiles": {
+      "get": {
+        "operationId": "MapTiles_tiles",
+        "parameters": [
+          {
+            "name": "marketId",
+            "required": false,
+            "in": "query",
+            "description": "Market-specific provider, if any",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MapTilesDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "The active map tile source, if any; no sign-in needed",
+        "tags": [
+          "maps"
+        ],
+        "security": []
+      }
+    },
+    "/api/v1/admin/maps/providers": {
+      "get": {
+        "operationId": "AdminMaps_providers",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/MapProviderDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Map providers that can be chosen, and what each one offers",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/realtime/tickets": {
       "post": {
         "operationId": "RealtimeTicket_issue",
@@ -27418,7 +27535,8 @@
           "editor": {
             "type": "string",
             "enum": [
-              "branding"
+              "branding",
+              "maps"
             ],
             "description": "Edited on a dedicated page, not the generic Policies page"
           }
@@ -27825,6 +27943,72 @@
           "support",
           "links",
           "companyLegalName"
+        ]
+      },
+      "MapTilesDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "false: no tile provider is on; show no map"
+          },
+          "urlTemplate": {
+            "type": "string",
+            "nullable": true,
+            "example": "https://tiles.example.com/{z}/{x}/{y}"
+          },
+          "attribution": {
+            "type": "string",
+            "nullable": true,
+            "description": "Must be shown on the map"
+          },
+          "cacheTtlSeconds": {
+            "type": "number",
+            "nullable": true,
+            "description": "null: do not store tiles"
+          }
+        },
+        "required": [
+          "enabled",
+          "urlTemplate",
+          "attribution",
+          "cacheTtlSeconds"
+        ]
+      },
+      "MapProviderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "google",
+              "mapbox",
+              "maptiler",
+              "osrm",
+              "self_hosted"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "tiles",
+                "geocoding",
+                "reverseGeocoding",
+                "routing",
+                "travelTime"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "capabilities"
         ]
       },
       "RealtimeTicketDto": {

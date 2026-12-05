@@ -312,6 +312,14 @@ Policy keys (session 15): `dispatch.radii`, `dispatch.timing`, `dispatch.escalat
 | GET | `/branding?marketId` | public | `{version, name{ar,en}, apps{customer,courier,merchant,admin}{ar,en}, description, colors{primary,secondary,accent}, defaultTheme, assets{logoLight,logoDark,favicon} (URLs or null), support{phone,email}, links{website,terms,privacy,facebook,instagram,x}, companyLegalName}`; only these fields. `ETag` = version, `Cache-Control: public, max-age=60, stale-while-revalidate=600`; `If-None-Match` → 304. A logo that is not a READY public branding file is null |
 | GET / PUT | `/admin/policies/platform.branding/scopes/{PLATFORM\|MARKET}` | read `policies.read`; change `branding.manage` | The policy endpoints (ADR-0012). Logo fields must name READY `BRANDING_ASSET` files (400 `POLICY_FILE_INVALID`); colours `#RRGGBB`, links `https://`, phone E.164 |
 
+### Map providers **[Implemented, session 34, T-GEO-010, ADR-0025]**
+
+| Method | Path | Access | Contract |
+|---|---|---|---|
+| GET | `/maps/tiles?marketId` | public | `{enabled, urlTemplate, attribution, cacheTtlSeconds}`; all null when off; `cacheTtlSeconds` null: do not store |
+| GET | `/admin/maps/providers` | `policies.read` | `[{id, name, capabilities}]` |
+| GET / PUT | `/admin/policies/maps.providers/scopes/{PLATFORM|MARKET}` | read `policies.read`; change `maps.manage` | `{tiles, geocoding, reverseGeocoding, routing, travelTime}`, each `{provider, enabled, attribution, cacheTtlSeconds}`; tiles also `urlTemplate`. 400 `POLICY_VALUE_INVALID` |
+
 ### Files **[Implemented, session 28, T-STORAGE-001, ADR-0022]**
 
 | Method | Path | Permission | Notes |

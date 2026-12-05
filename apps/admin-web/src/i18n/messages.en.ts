@@ -246,6 +246,7 @@ export const en = {
     geography: 'Geography',
     staff: 'Staff',
     branding: 'Branding',
+    maps: 'Maps',
   },
 
   staff: {
@@ -778,6 +779,34 @@ export const en = {
       COURIER: 'Courier',
       PLATFORM: 'Platform',
     } as Record<string, string>,
+  },
+
+  maps: {
+    title: 'Map providers',
+    intro:
+      'Choose the provider of each map capability. Nothing is on until you choose one; switching a provider on does not buy anything.',
+    appliesTo: 'Settings for',
+    platform: 'Whole platform',
+    inherits: 'This market uses the platform settings. Saving gives it its own.',
+    usePlatform: 'Use the platform settings',
+    provider: 'Provider',
+    none: 'None',
+    enabled: 'Switched on',
+    urlTemplate: 'Tile address with {z}, {x}, {y} (no key in it)',
+    attribution: 'Attribution to show',
+    cacheTtl: 'Keep results for (seconds, empty: do not store)',
+    terms:
+      'Before switching a provider on, check that its licence allows this use, the attribution it requires and how long its results may be stored.',
+    saved: 'Map settings saved.',
+    history: 'History',
+    noHistory: 'No changes yet: no provider is on.',
+    capabilities: {
+      tiles: 'Map tiles',
+      geocoding: 'Address search (geocoding)',
+      reverseGeocoding: 'Address of a pin (reverse geocoding)',
+      routing: 'Routing',
+      travelTime: 'Travel time',
+    },
   },
 
   branding: {

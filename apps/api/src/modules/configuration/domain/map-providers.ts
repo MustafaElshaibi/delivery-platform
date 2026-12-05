@@ -1,0 +1,135 @@
+import { z } from 'zod';
+
+/**
+ * Map providers per capability (T-GEO-010, D-020). Which providers exist and what each can do is
+ * code; which one is used, and whether it is on, is the `maps.providers` policy. Nothing is
+ * selected by default: no provider has been bought. The capability lists say what may be chosen,
+ * not what a contract allows; each provider's licence, attribution and caching terms must be
+ * checked before it is switched on. Pure: no NestJS, Prisma or I/O.
+ */
+
+export const MAP_CAPABILITIES = [
+  'tiles',
+  'geocoding',
+  'reverseGeocoding',
+  'routing',
+  'travelTime',
+] as const;
+export type MapCapability = (typeof MAP_CAPABILITIES)[number];
+
+export const MAP_PROVIDER_IDS = ['google', 'mapbox', 'maptiler', 'osrm', 'self_hosted'] as const;
+export type MapProviderId = (typeof MAP_PROVIDER_IDS)[number];
+
+export const MAP_PROVIDERS: Record<
+  MapProviderId,
+  { name: string; capabilities: readonly MapCapability[] }
+> = {
+  google: {
+    name: 'Google Maps Platform',
+    // No tiles: Google's map images are used through its own SDKs, not a tile URL.
+    capabilities: ['geocoding', 'reverseGeocoding', 'routing', 'travelTime'],
+  },
+  mapbox: { name: 'Mapbox', capabilities: MAP_CAPABILITIES },
+  maptiler: { name: 'MapTiler', capabilities: ['tiles', 'geocoding', 'reverseGeocoding'] },
+  osrm: { name: 'OSRM', capabilities: ['routing', 'travelTime'] },
+  self_hosted: { name: 'Self-hosted (OSM data)', capabilities: MAP_CAPABILITIES },
+};
+
+/** The public OpenStreetMap servers are not a production service (D-020). */
+const FORBIDDEN_HOSTS = ['tile.openstreetmap.org', 'nominatim.openstreetmap.org'];
+/** A policy value is kept in revisions and the audit log, so it must never carry a key. */
+const CREDENTIAL_PARAMETER = /key|token|secret|signature|password|auth/i;
+
+/** Why a tile URL template cannot be used, or null. */
+export function tileUrlProblem(template: string): string | null {
+  let url: URL;
+  try {
+    // `{s}`-style host placeholders are replaced so that the rest can be parsed.
+    url = new URL(template.replace(/\{[a-z]+\}/g, 'a'));
+  } catch {
+    return 'an https:// address with {z}, {x} and {y}';
+  }
+  if (url.protocol !== 'https:' || /\s/.test(template)) return 'an https:// address';
+  if (!['{z}', '{x}', '{y}'].every((p) => template.includes(p)))
+    return 'must contain {z}, {x}, {y}';
+  const host = url.hostname.replace(/\.$/, '');
+  if (FORBIDDEN_HOSTS.some((h) => host === h || host.endsWith(`.${h}`))) {
+    return 'the public OpenStreetMap servers may not be used';
+  }
+  if (
+    url.username ||
+    url.password ||
+    [...url.searchParams.keys()].some((k) => CREDENTIAL_PARAMETER.test(k))
+  ) {
+    return 'must not contain a key or password';
+  }
+  return null;
+}
+
+const MAX_CACHE_SECONDS = 365 * 24 * 3600;
+
+const common = {
+  provider: z.enum(MAP_PROVIDER_IDS).nullable(),
+  enabled: z.boolean(),
+  /** The credit the provider requires; shown wherever its results are shown. */
+  attribution: z.string().trim().min(1).max(300).nullable(),
+  /** How long results may be stored; null = they are not stored. */
+  cacheTtlSeconds: z.number().int().min(60).max(MAX_CACHE_SECONDS).nullable(),
+};
+
+type Choice = {
+  provider: MapProviderId | null;
+  enabled: boolean;
+  attribution: string | null;
+};
+
+function checkChoice(capability: MapCapability, value: Choice, ctx: z.RefinementCtx): void {
+  const issue = (path: string, message: string) =>
+    ctx.addIssue({ code: 'custom', path: [path], message });
+  if (value.provider && !MAP_PROVIDERS[value.provider].capabilities.includes(capability)) {
+    issue('provider', 'this provider does not offer this capability');
+  }
+  if (!value.enabled) return;
+  if (!value.provider) issue('provider', 'choose a provider before switching it on');
+  if (!value.attribution) issue('attribution', 'enter the attribution before switching it on');
+}
+
+const service = (capability: MapCapability) =>
+  z
+    .object(common)
+    .strict()
+    .superRefine((v, ctx) => checkChoice(capability, v, ctx));
+
+const tiles = z
+  .object({ ...common, urlTemplate: z.string().trim().max(500).nullable() })
+  .strict()
+  .superRefine((v, ctx) => {
+    checkChoice('tiles', v, ctx);
+    const problem = v.urlTemplate ? tileUrlProblem(v.urlTemplate) : null;
+    if (problem) ctx.addIssue({ code: 'custom', path: ['urlTemplate'], message: problem });
+    if (v.enabled && !v.urlTemplate) {
+      ctx.addIssue({ code: 'custom', path: ['urlTemplate'], message: 'enter the tile address' });
+    }
+  });
+
+export const mapProvidersSchema = z
+  .object({
+    tiles,
+    geocoding: service('geocoding'),
+    reverseGeocoding: service('reverseGeocoding'),
+    routing: service('routing'),
+    travelTime: service('travelTime'),
+  })
+  .strict();
+
+export type MapProvidersValue = z.infer<typeof mapProvidersSchema>;
+
+const OFF = { provider: null, enabled: false, attribution: null, cacheTtlSeconds: null };
+
+export const NO_MAP_PROVIDERS: MapProvidersValue = {
+  tiles: { ...OFF, urlTemplate: null },
+  geocoding: OFF,
+  reverseGeocoding: OFF,
+  routing: OFF,
+  travelTime: OFF,
+};

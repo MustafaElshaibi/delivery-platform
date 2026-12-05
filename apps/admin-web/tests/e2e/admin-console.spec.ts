@@ -176,6 +176,27 @@ test('super admin creates staff who sets a password and gets least privilege', a
     });
   });
 
+  await test.step('chooses a tile provider and switches it on (T-GEO-010)', async () => {
+    await page.getByRole('link', { name: 'Maps', exact: true }).click();
+    const tiles = page.getByTestId('map-tiles');
+    await tiles.getByLabel('Provider').selectOption('self_hosted');
+    await tiles.getByLabel('Switched on').check();
+    await tiles.getByLabel(/^Tile address/).fill('https://tile.openstreetmap.org/{z}/{x}/{y}.png');
+    await tiles.getByLabel('Attribution to show').fill('E2E attribution');
+    await page.getByLabel('Reason for the change').fill('E2E map provider');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('alert')).toBeVisible();
+    await tiles.getByLabel(/^Tile address/).fill('https://tiles.example.com/{z}/{x}/{y}.png');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('status')).toHaveText('Map settings saved.');
+    await expect(page.getByTestId('maps-history')).toContainText('E2E map provider');
+    // Put it back so that the public answer stays "no tiles" for other runs.
+    await tiles.getByLabel('Switched on').uncheck();
+    await page.getByLabel('Reason for the change').fill('E2E map provider off');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByTestId('maps-history')).toContainText('E2E map provider off');
+  });
+
   await test.step('sets Wassel branding with a logo uploaded to storage (T-BRAND-001)', async () => {
     await page.getByRole('link', { name: 'Branding' }).click();
     await expect(page.getByRole('heading', { name: 'Branding', exact: true })).toBeVisible({
