@@ -15,7 +15,7 @@ _Written in session 28 (2026-11-29) from the code and schema at commit `6dd9417`
 | Policy system | **Done** | `policy_revisions` and `configuration/domain/policy-registry.ts`. 12 typed keys with units, ranges, defaults, permissions, revisions, reasons, optimistic concurrency and rollback by new revision. Admin **Policies** page. |
 | Scopes | **Done, in review** | COUNTRY, REGION, SERVICE_AREA and MERCHANT added (T-CONFIG-005, ADR-0028). ZONE is read as the service area; owner question in `open-decisions.md`. |
 | Effective dates | **Partial** | Pricing and payout rules have `valid_from`. Policy revisions apply on save (T-CONFIG-004). |
-| Policies not yet in the system | **Missing** | Payment methods per market, compensation, no-show review, remittance schedules beyond the due-after hours, retention, branding, provider routing (T-CONFIG-003, T-OPS-006, T-BRAND-001, T-NOTIFY-007, T-GEO-010). |
+| Policies not yet in the system | **Partial** | Payment methods per market done (cash on delivery, session 38). Missing: compensation, no-show review, remittance schedules beyond the due-after hours, retention, branding, provider routing (T-CONFIG-003, T-OPS-006, T-BRAND-001, T-NOTIFY-007, T-GEO-010). |
 | Business values in the environment | **OK** | `env.ts` holds infrastructure and security floors only: session lifetimes, sweep intervals, secrets, `OTP_PROVIDER`. One exception: `DEFAULT_PHONE_REGION` (T-GEO-009). |
 | Business values hard-coded | **OK** | Numeric constants in `modules/*` are technical or security limits: page sizes, cart lines, polygon size, location plausibility, the 10^15 money cap, 20 addresses. **Gap:** the PIN length (4) and the default validity (120 min) conflict with D-025 as updated (T-DELIVERY-013). |
 

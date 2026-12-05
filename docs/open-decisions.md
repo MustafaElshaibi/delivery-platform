@@ -368,6 +368,7 @@ The approved architecture no longer blocks development. These remain **productio
 | Final VPS provider, location and budget (D-026) | Deployment |
 | Off-site backup store (D-024): S3-compatible, HTTPS, path-style, a separate account from the servers | Real backups, the production drill and any RPO/RTO claim (T-OPS-004) |
 | Policy scopes (DC-001, ADR-0028): confirm that a region beats a market and a merchant beats a delivery area, and that "zone" means the service area (no separate zone entity) | Nothing; built this way until you decide otherwise |
+| No-show review (D-021): after 2 customer-caused no-shows in 30 days, are new cash orders blocked until staff review, or only flagged for review? Who can lift it? | T-ORDER-009 |
 | Final application identifiers and publication identity; domain and trademark availability for Wassel | The first store or internal-testing build |
 
 ---
