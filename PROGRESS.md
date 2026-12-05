@@ -2,7 +2,7 @@
 
 _Last updated: 2026-12-05, session 37. Latest handover: [`docs/sessions/2026-12-05-session-37.md`](docs/sessions/2026-12-05-session-37.md)_
 
-**Session 37:** more policy scopes (T-CONFIG-005, in review, ADR-0028), on `main`.
+**Session 37:** more policy scopes (T-CONFIG-005, done, ADR-0028), on `main`; CI passed on 567e3dd (run 47567993273).
 
 **Session 31:** backup and restore tooling (T-OPS-004, in progress) with a passing local drill; see [`docs/sessions/2026-12-05-session-31.md`](docs/sessions/2026-12-05-session-31.md).
 
@@ -122,7 +122,7 @@ Session 10 approved the business policies for Phases 3–8 (see the approval log
 4. Provider activation: Stripe account eligibility and the marketplace settlement model (D-018a); SMS/WhatsApp delivery tests on Yemeni networks (D-019); **an email provider** (invitation codes, email verification and staff password resets need one); map provider accounts (D-020); hosting (D-026); an off-site backup store (D-024).
 ## Next recommended tasks
 
-1. **T-OPS-006:** retention jobs. Step-up authentication (T-AUTH-018/020) is built; later money actions must use it. T-CONFIG-005 is in review; T-CONFIG-003 follows it.
+1. **T-CONFIG-003:** next after T-CONFIG-005. **T-OPS-006** (retention jobs) is also open. Step-up authentication (T-AUTH-018/020) is built; later money actions must use it.
 2. **T-OPS-004 (remaining):** a drill against a real off-site store and server, and alert delivery (needs the owner's store choice).
 3. **Owner:** application IDs and logo files (T-BRAND-003); see "Still open" in `docs/open-decisions.md`.
 
