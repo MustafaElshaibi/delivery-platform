@@ -35,6 +35,31 @@ export const ar: Messages = {
     atLeast10: '10 أحرف على الأقل',
   },
 
+  documents: {
+    title: 'وثائق التحقق',
+    none: 'لا توجد وثائق بعد.',
+    typeLabel: 'نوع الوثيقة',
+    type: {
+      COMMERCIAL_REGISTRATION: 'السجل التجاري',
+      OWNER_ID: 'هوية المالك',
+      TAX_CERTIFICATE: 'الشهادة الضريبية',
+      OTHER: 'أخرى',
+    },
+    status: {
+      SUBMITTED: 'بانتظار المراجعة',
+      ACCEPTED: 'مقبولة',
+      REJECTED: 'مرفوضة',
+    },
+    upload: 'رفع وثيقة',
+    uploading: 'جارٍ الرفع…',
+    rules: '‏PNG أو JPEG أو PDF، حتى 10 ميجابايت.',
+    wrongType: 'اختر ملف PNG أو JPEG أو PDF.',
+    tooLarge: 'الملف أكبر من 10 ميجابايت.',
+    uploadFailed: 'تعذّر الرفع. حاول مرة أخرى.',
+    getLink: 'عرض',
+    openFile: 'فتح الملف',
+  },
+
   errors: {
     FILE_CONTENT_REJECTED:
       'رُفضت الصورة: ليست صورة صالحة أو أنها كبيرة جدًا (8192 بكسل كحد أقصى لكل ضلع).',
@@ -180,6 +205,7 @@ export const ar: Messages = {
     noMerchant: 'لست عضوًا لدى أي تاجر.',
     awaitingApproval: 'بانتظار موافقة المنصة',
     team: 'الفريق',
+    documents: 'الوثائق',
     noBranches: 'لا توجد فروع بعد.',
     joinTitle: 'الانضمام إلى تاجر آخر',
     invitationCode: 'رمز الدعوة',

@@ -1,7 +1,9 @@
 import { ConfigurationCoreModule } from '../configuration/configuration-core.module.js';
 import { Module } from '@nestjs/common';
+import { FilesModule } from '../files/files.module.js';
 import { GeoModule } from '../geo/geo.module.js';
 import { IdentityModule } from '../identity/identity.module.js';
+import { MerchantDocumentService } from './application/merchant-document.service.js';
 import { MerchantAdminService } from './application/merchant-admin.service.js';
 import { MerchantPortalService } from './application/merchant-portal.service.js';
 import { MembershipAccess } from './application/membership-access.js';
@@ -18,10 +20,11 @@ import { PublicStoresController } from './presentation/public-stores.controller.
 /**
  * Merchants & branches (T-MERCHANT-001…004, T-AUTH-006, D-022, ADR-0011). Owns: merchants,
  * stores, store_hours, store_closures, merchant_members, merchant_member_stores,
- * merchant_invitations. Public contract: MembershipAccess and StoreService (merchants.public.ts).
+ * merchant_invitations,
+ * merchant_documents. Public contract: MembershipAccess and StoreService (merchants.public.ts).
  */
 @Module({
-  imports: [ConfigurationCoreModule, IdentityModule, GeoModule],
+  imports: [ConfigurationCoreModule, IdentityModule, GeoModule, FilesModule],
   controllers: [
     AdminMerchantsController,
     MerchantPortalController,
@@ -37,6 +40,7 @@ import { PublicStoresController } from './presentation/public-stores.controller.
     MerchantQueries,
     PublicStores,
     StoreCoverageService,
+    MerchantDocumentService,
   ],
   exports: [MembershipAccess, StoreService, MerchantQueries, PublicStores, StoreCoverageService],
 })

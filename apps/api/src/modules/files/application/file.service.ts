@@ -77,6 +77,8 @@ const forbidden = () =>
  *     file is REJECTED and its bytes removed.
  * Who may use a purpose: BRANDING_ASSET needs `branding.manage`; COURIER_DOCUMENT belongs to the
  * courier who uploads it, and Operations (`couriers.manage`) may read it (audited, D-023).
+ * MERCHANT_DOCUMENT is only uploaded here: the merchants module decides who reads it, so the
+ * uploader gets no read or delete right of their own (a removed member keeps nothing).
  */
 @Injectable()
 export class FileService {
@@ -105,6 +107,12 @@ export class FileService {
       case 'PRODUCT_IMAGE':
         // Attaching it to a product checks the branch and catalog.manage (CatalogService).
         return principal.permissions.has(Permission.MERCHANT_PORTAL);
+      case 'MERCHANT_DOCUMENT':
+        // Attaching it to a merchant checks ownership (MerchantDocumentService).
+        return (
+          principal.permissions.has(Permission.MERCHANT_PORTAL) ||
+          principal.permissions.has(Permission.MERCHANTS_MANAGE)
+        );
     }
   }
 
@@ -118,6 +126,8 @@ export class FileService {
         return principal.permissions.has(Permission.COURIERS_MANAGE) ? 'staff' : null;
       case 'PRODUCT_IMAGE':
         return f.ownerId === principal.userId ? 'own' : null; // public at its URL anyway
+      case 'MERCHANT_DOCUMENT':
+        return null;
     }
   }
 
@@ -182,7 +192,7 @@ export class FileService {
     this.requireStorage();
     const f = (await this.prisma.storedFile.findUnique({ where: { id: fileId } })) as Row | null;
     if (!f || f.createdById !== principal.userId) throw notFound();
-    if (f.status === 'READY') return this.view(principal, fileId, ctx);
+    if (f.status === 'READY') return this.afterUpload(principal, fileId, ctx);
     if (f.status !== 'PENDING') {
       throw new DomainError(
         'CONFLICT',
@@ -245,7 +255,7 @@ export class FileService {
     await this.storage.delete('private', pending);
     if (done.count !== 1) {
       // A concurrent completion won; it wrote the same checked bytes to the same key.
-      return this.view(principal, fileId, ctx);
+      return this.afterUpload(principal, fileId, ctx);
     }
     await this.audit.record({
       actorType: 'USER',
@@ -256,7 +266,36 @@ export class FileService {
       requestId: ctx.requestId ?? null,
       metadata: { purpose: f.purpose, sizeBytes: f.sizeBytes, contentType: f.contentType },
     });
-    return this.view(principal, fileId, ctx);
+    return this.afterUpload(principal, fileId, ctx);
+  }
+
+  /** What `complete` returns: the file, without a URL where the uploader may not read it. */
+  private async afterUpload(
+    principal: Principal,
+    fileId: string,
+    ctx: RequestContext,
+  ): Promise<FileView> {
+    const f = (await this.prisma.storedFile.findUniqueOrThrow({ where: { id: fileId } })) as Row;
+    if (f.purpose !== 'MERCHANT_DOCUMENT') return this.view(principal, fileId, ctx);
+    return this.toView(f, null, null);
+  }
+
+  private toView(f: Row, url: string | null, urlExpiresAt: Date | null): FileView {
+    return {
+      id: f.id,
+      purpose: f.purpose,
+      isPublic: f.isPublic,
+      status: f.status,
+      contentType: f.contentType,
+      sizeBytes: f.sizeBytes,
+      sha256: f.sha256,
+      originalName: f.originalName,
+      ownerId: f.ownerId,
+      createdAt: f.createdAt,
+      completedAt: f.completedAt,
+      url,
+      urlExpiresAt,
+    };
   }
 
   async view(principal: Principal, fileId: string, ctx: RequestContext): Promise<FileView> {
@@ -264,7 +303,10 @@ export class FileService {
     const f = (await this.prisma.storedFile.findUnique({ where: { id: fileId } })) as
       (Row & { status: FileStatusValue }) | null;
     if (!f || f.status === 'DELETED') throw notFound();
-    const access = f.createdById === principal.userId ? 'own' : this.readAccess(principal, f);
+    const access =
+      f.createdById === principal.userId && f.purpose !== 'MERCHANT_DOCUMENT'
+        ? 'own'
+        : this.readAccess(principal, f);
     if (!access) throw notFound(); // no existence leak
     let url: string | null = null;
     let urlExpiresAt: Date | null = null;
@@ -291,28 +333,15 @@ export class FileService {
         }
       }
     }
-    return {
-      id: f.id,
-      purpose: f.purpose,
-      isPublic: f.isPublic,
-      status: f.status,
-      contentType: f.contentType,
-      sizeBytes: f.sizeBytes,
-      sha256: f.sha256,
-      originalName: f.originalName,
-      ownerId: f.ownerId,
-      createdAt: f.createdAt,
-      completedAt: f.completedAt,
-      url,
-      urlExpiresAt,
-    };
+    return this.toView(f, url, urlExpiresAt);
   }
 
   /** The owner (or, for branding, a holder of branding.manage) removes a READY file. */
   async remove(principal: Principal, fileId: string, ctx: RequestContext): Promise<void> {
     this.requireStorage();
     const f = (await this.prisma.storedFile.findUnique({ where: { id: fileId } })) as Row | null;
-    if (!f || f.status !== 'READY') throw notFound();
+    // Verification documents are kept (D-022 retention): nobody removes them here.
+    if (!f || f.status !== 'READY' || f.purpose === 'MERCHANT_DOCUMENT') throw notFound();
     const allowed =
       f.purpose === 'BRANDING_ASSET'
         ? principal.permissions.has(Permission.BRANDING_MANAGE)

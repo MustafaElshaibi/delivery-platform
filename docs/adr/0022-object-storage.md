@@ -40,6 +40,7 @@
    |---|---|---|---|---|
    | `BRANDING_ASSET` | Public | PNG, JPEG or WebP, up to 2 MiB | New permission `branding.manage` (SUPER_ADMIN) | Anyone, through the public URL |
    | `COURIER_DOCUMENT` | Private | PNG, JPEG or PDF, up to 10 MiB | The courier (`courier.work`), who owns it | The owner, or Operations (`couriers.manage`). Staff reads are audited (`file.viewed`, D-023). Others get 404 |
+   | `MERCHANT_DOCUMENT` (session 33) | Private | PNG, JPEG or PDF, up to 10 MiB | The merchant OWNER or `merchants.manage` | Only through the merchant document routes; the uploader has no right of their own |
 
 6. **Reading:** a public file has a permanent URL; a private file gets a presigned GET that lives 5 minutes.
 7. **Deleting:** by the owner (branding: `branding.manage`) sets DELETED and removes the bytes. The row stays.

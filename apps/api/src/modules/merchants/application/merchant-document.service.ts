@@ -1,0 +1,222 @@
+import { Injectable } from '@nestjs/common';
+import { DomainError } from '../../../common/errors/domain-error.js';
+import { AuditLogService } from '../../../platform/audit/audit-log.service.js';
+import { PrismaService } from '../../../platform/database/prisma.service.js';
+import { FileQueries } from '../../files/files.public.js';
+import type { Principal, RequestContext } from '../../identity/identity.public.js';
+import { cleanText, merchantAllows } from '../domain/merchant-rules.js';
+import { MembershipAccess, merchantNotFound } from './membership-access.js';
+
+export type MerchantDocumentTypeValue =
+  'COMMERCIAL_REGISTRATION' | 'OWNER_ID' | 'TAX_CERTIFICATE' | 'OTHER';
+export type MerchantDocumentStatusValue = 'SUBMITTED' | 'ACCEPTED' | 'REJECTED';
+
+export interface MerchantDocumentView {
+  id: string;
+  merchantId: string;
+  type: MerchantDocumentTypeValue;
+  status: MerchantDocumentStatusValue;
+  fileName: string | null;
+  contentType: string;
+  sizeBytes: number;
+  reviewReason: string | null;
+  reviewedAt: Date | null;
+  createdAt: Date;
+}
+
+/** A merchant member (their OWNER role is checked) or platform staff (merchants.manage). */
+export type DocumentActor = {
+  principal: Principal;
+  ctx: RequestContext;
+  asPlatformStaff: boolean;
+};
+
+type Row = {
+  id: string;
+  merchantId: string;
+  fileId: string;
+  type: MerchantDocumentTypeValue;
+  status: MerchantDocumentStatusValue;
+  reviewReason: string | null;
+  reviewedAt: Date | null;
+  createdAt: Date;
+};
+
+const documentNotFound = () =>
+  new DomainError('NOT_FOUND', 'DOCUMENT_NOT_FOUND', 'Document not found.');
+
+/**
+ * Merchant verification documents (T-MERCHANT-005, D-022). The merchant's OWNERs and platform
+ * staff upload and read them; staff review each one. Documents are never changed or removed: a
+ * replacement is a new document. No review is required to activate a merchant yet.
+ */
+@Injectable()
+export class MerchantDocumentService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly access: MembershipAccess,
+    private readonly files: FileQueries,
+    private readonly audit: AuditLogService,
+  ) {}
+
+  /** Controllers require merchants.manage before passing `asPlatformStaff`. */
+  private async authorize(merchantId: string, actor: DocumentActor, write: boolean) {
+    if (!actor.asPlatformStaff) {
+      await this.access.forMerchant(actor.principal.userId, merchantId, 'documents.manage', {
+        write,
+      });
+      return;
+    }
+    const merchant = await this.prisma.merchant.findUnique({
+      where: { id: merchantId },
+      select: { status: true },
+    });
+    if (!merchant) throw merchantNotFound();
+    // Staff keep read access to every merchant; a rejected one takes no new documents.
+    if (write && !merchantAllows(merchant.status, false)) {
+      throw new DomainError('FORBIDDEN', 'MERCHANT_NOT_ACTIVE', 'This merchant is not active.');
+    }
+  }
+
+  async list(merchantId: string, actor: DocumentActor): Promise<MerchantDocumentView[]> {
+    await this.authorize(merchantId, actor, false);
+    const rows = await this.prisma.merchantDocument.findMany({
+      where: { merchantId },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 200,
+    });
+    return this.views(rows);
+  }
+
+  async attach(
+    merchantId: string,
+    input: { fileId: string; type: MerchantDocumentTypeValue },
+    actor: DocumentActor,
+  ): Promise<MerchantDocumentView> {
+    await this.authorize(merchantId, actor, true);
+    const userId = actor.principal.userId;
+    if (!(await this.files.isAttachable('MERCHANT_DOCUMENT', input.fileId, userId))) {
+      throw new DomainError(
+        'RULE_VIOLATION',
+        'FILE_NOT_ATTACHABLE',
+        'Upload a merchant document first, then attach your own finished upload.',
+      );
+    }
+    const row = await this.prisma.$transaction(async (tx) => {
+      // skipDuplicates: a file belongs to one document, also under concurrent requests.
+      const [created] = await tx.merchantDocument.createManyAndReturn({
+        data: [{ merchantId, fileId: input.fileId, type: input.type, uploadedById: userId }],
+        skipDuplicates: true,
+      });
+      if (!created) {
+        throw new DomainError(
+          'CONFLICT',
+          'DOCUMENT_ALREADY_ATTACHED',
+          'This file is already a document.',
+        );
+      }
+      await this.audit.record(
+        {
+          actorType: 'USER',
+          actorId: userId,
+          action: 'merchant.document_added',
+          resourceType: 'merchant_document',
+          resourceId: created.id,
+          requestId: actor.ctx.requestId ?? null,
+          metadata: { merchantId, type: input.type, byStaff: actor.asPlatformStaff },
+        },
+        tx,
+      );
+      return created;
+    });
+    return (await this.views([row]))[0]!;
+  }
+
+  /** A 5-minute URL. Staff access is exceptional access and audited (D-023). */
+  async download(merchantId: string, documentId: string, actor: DocumentActor) {
+    await this.authorize(merchantId, actor, false);
+    const doc = await this.prisma.merchantDocument.findFirst({
+      where: { id: documentId, merchantId },
+    });
+    if (!doc) throw documentNotFound();
+    const link = await this.files.privateDownload('MERCHANT_DOCUMENT', doc.fileId);
+    if (actor.asPlatformStaff) {
+      await this.audit.record({
+        actorType: 'USER',
+        actorId: actor.principal.userId,
+        action: 'merchant.document_viewed',
+        resourceType: 'merchant_document',
+        resourceId: doc.id,
+        requestId: actor.ctx.requestId ?? null,
+        metadata: { merchantId },
+      });
+    }
+    return link;
+  }
+
+  /** Staff only. One decision per document, with a reason; it cannot be changed. */
+  async review(
+    merchantId: string,
+    documentId: string,
+    input: { decision: 'ACCEPTED' | 'REJECTED'; reason: string },
+    actor: DocumentActor,
+  ): Promise<MerchantDocumentView> {
+    const reason = cleanText(input.reason, 'reason', 3, 500);
+    const row = await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.merchantDocument.updateMany({
+        where: { id: documentId, merchantId, status: 'SUBMITTED' },
+        data: {
+          status: input.decision,
+          reviewReason: reason,
+          reviewedById: actor.principal.userId,
+          reviewedAt: new Date(),
+        },
+      });
+      const doc = await tx.merchantDocument.findFirst({ where: { id: documentId, merchantId } });
+      if (!doc) throw documentNotFound();
+      if (count !== 1) {
+        throw new DomainError(
+          'CONFLICT',
+          'DOCUMENT_ALREADY_REVIEWED',
+          'This document was already reviewed.',
+        );
+      }
+      await this.audit.record(
+        {
+          actorType: 'USER',
+          actorId: actor.principal.userId,
+          action: 'merchant.document_reviewed',
+          resourceType: 'merchant_document',
+          resourceId: doc.id,
+          requestId: actor.ctx.requestId ?? null,
+          metadata: { merchantId, decision: input.decision, reason },
+        },
+        tx,
+      );
+      return doc;
+    });
+    return (await this.views([row]))[0]!;
+  }
+
+  private async views(rows: Row[]): Promise<MerchantDocumentView[]> {
+    const facts = await this.files.facts(
+      'MERCHANT_DOCUMENT',
+      rows.map((r) => r.fileId),
+    );
+    return rows.map((r) => {
+      const file = facts.get(r.fileId);
+      return {
+        id: r.id,
+        merchantId: r.merchantId,
+        type: r.type,
+        status: r.status,
+        fileName: file?.originalName ?? null,
+        contentType: file?.contentType ?? '',
+        sizeBytes: file?.sizeBytes ?? 0,
+        reviewReason: r.reviewReason,
+        reviewedAt: r.reviewedAt,
+        createdAt: r.createdAt,
+      };
+    });
+  }
+}

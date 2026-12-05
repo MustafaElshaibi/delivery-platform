@@ -39,6 +39,12 @@ import {
   StoreDto,
   StoreStatusChangeDto,
 } from './merchant.dto.js';
+import { MerchantDocumentService } from '../application/merchant-document.service.js';
+import {
+  AddMerchantDocumentDto,
+  MerchantDocumentDto,
+  MerchantDocumentLinkDto,
+} from './merchant-document.dto.js';
 
 /**
  * Merchant portal (merchant web). `merchant.portal` only opens the door: every route re-checks
@@ -51,6 +57,7 @@ import {
 @RequirePermissions(Permission.MERCHANT_PORTAL)
 export class MerchantPortalController {
   constructor(
+    private readonly documents: MerchantDocumentService,
     private readonly access: MembershipAccess,
     private readonly portal: MerchantPortalService,
     private readonly stores: StoreService,
@@ -208,5 +215,44 @@ export class MerchantPortalController {
     await this.access.forMerchant(principal.userId, merchantId, 'members.manage', { write: true });
     await this.memberships.removeMember(merchantId, memberId, { principal, ctx });
     return { status: 'ok' };
+  }
+
+  @Get('merchants/:merchantId/documents')
+  @ApiOperation({ summary: 'Verification documents, newest first, up to 200 (OWNER only)' })
+  @ApiEnvelopedResponse(MerchantDocumentDto, { isArray: true })
+  documentList(
+    @CurrentPrincipal() principal: Principal,
+    @Param('merchantId', new ParseUUIDPipe()) merchantId: string,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.documents.list(merchantId, { principal, ctx, asPlatformStaff: false });
+  }
+
+  @Post('merchants/:merchantId/documents')
+  @ApiOperation({ summary: 'Add an uploaded verification document (OWNER only)' })
+  @ApiEnvelopedResponse(MerchantDocumentDto, { status: 201 })
+  documentAdd(
+    @CurrentPrincipal() principal: Principal,
+    @Param('merchantId', new ParseUUIDPipe()) merchantId: string,
+    @Body() body: AddMerchantDocumentDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.documents.attach(merchantId, body, { principal, ctx, asPlatformStaff: false });
+  }
+
+  @Get('merchants/:merchantId/documents/:documentId/download')
+  @ApiOperation({ summary: 'A short-lived URL of one document (OWNER only)' })
+  @ApiEnvelopedResponse(MerchantDocumentLinkDto)
+  documentDownload(
+    @CurrentPrincipal() principal: Principal,
+    @Param('merchantId', new ParseUUIDPipe()) merchantId: string,
+    @Param('documentId', new ParseUUIDPipe()) documentId: string,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.documents.download(merchantId, documentId, {
+      principal,
+      ctx,
+      asPlatformStaff: false,
+    });
   }
 }

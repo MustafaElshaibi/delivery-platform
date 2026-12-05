@@ -104,6 +104,10 @@ Admin (`merchants.manage`: Operations, super admins; audited):
 | GET / PUT | `/admin/stores/:storeId/coverage` | **Session 29 (T-GEO-008).** Delivery coverage. PUT `{mode: CITY_WIDE \| SELECTED_AREAS, includedAreaIds? (SELECTED_AREAS), excludedAreaIds? (CITY_WIDE), maxDistanceMeters? (100–100000 or null), reason}` replaces it as a whole → `{storeId, cityId, mode, includedAreaIds, excludedAreaIds, maxDistanceMeters, areas[{id, name, active, kind}], servesAnyone}`. 400 `COVERAGE_INVALID` (shape, with details), 422 `COVERAGE_AREA_OUTSIDE_CITY`. Audited `merchant.store_coverage_changed` with the reason and before/after. New branches start `SELECTED_AREAS` with no areas |
 | POST | `/admin/merchants/:merchantId/invitations` | `{email, role, allBranches?, storeIds?}` → token returned **once** |
 | DELETE | `/admin/merchants/:merchantId/members/:memberId` | 422 `LAST_OWNER` |
+| GET / POST | `/admin/merchants/:merchantId/documents` | **Session 33 (T-MERCHANT-005).** Verification documents, newest first (up to 200); add `{fileId, type: COMMERCIAL_REGISTRATION \| OWNER_ID \| TAX_CERTIFICATE \| OTHER}` (own finished `MERCHANT_DOCUMENT` upload). 422 `FILE_NOT_ATTACHABLE`; 409 `DOCUMENT_ALREADY_ATTACHED`; 403 `MERCHANT_NOT_ACTIVE` (rejected merchant) |
+| GET | `/admin/merchants/:merchantId/documents/:documentId/download` | `{url, expiresAt}` (5 min); audited (`merchant.document_viewed`) |
+| POST | `/admin/merchants/:merchantId/documents/:documentId/review` | `{decision: ACCEPTED \| REJECTED, reason}`, once; 409 `DOCUMENT_ALREADY_REVIEWED` |
+| GET / POST, GET | `/merchant/merchants/:merchantId/documents`, `…/:documentId/download` | The same list, add and download for the merchant's OWNERs only (other members 403, outsiders 404); a suspended merchant is read-only |
 
 Merchant portal (`merchant.portal` + membership, branch scope and capability; outside scope → 404):
 
@@ -308,11 +312,19 @@ Policy keys (session 15): `dispatch.radii`, `dispatch.timing`, `dispatch.escalat
 | GET | `/branding?marketId` | public | `{version, name{ar,en}, apps{customer,courier,merchant,admin}{ar,en}, description, colors{primary,secondary,accent}, defaultTheme, assets{logoLight,logoDark,favicon} (URLs or null), support{phone,email}, links{website,terms,privacy,facebook,instagram,x}, companyLegalName}`; only these fields. `ETag` = version, `Cache-Control: public, max-age=60, stale-while-revalidate=600`; `If-None-Match` → 304. A logo that is not a READY public branding file is null |
 | GET / PUT | `/admin/policies/platform.branding/scopes/{PLATFORM\|MARKET}` | read `policies.read`; change `branding.manage` | The policy endpoints (ADR-0012). Logo fields must name READY `BRANDING_ASSET` files (400 `POLICY_FILE_INVALID`); colours `#RRGGBB`, links `https://`, phone E.164 |
 
+### Map providers **[Implemented, session 34, T-GEO-010, ADR-0025]**
+
+| Method | Path | Access | Contract |
+|---|---|---|---|
+| GET | `/maps/tiles?marketId` | public | `{enabled, urlTemplate, attribution, cacheTtlSeconds}`; all null when off; `cacheTtlSeconds` null: do not store |
+| GET | `/admin/maps/providers` | `policies.read` | `[{id, name, capabilities}]` |
+| GET / PUT | `/admin/policies/maps.providers/scopes/{PLATFORM|MARKET}` | read `policies.read`; change `maps.manage` | `{tiles, geocoding, reverseGeocoding, routing, travelTime}`, each `{provider, enabled, attribution, cacheTtlSeconds}`; tiles also `urlTemplate`. 400 `POLICY_VALUE_INVALID` |
+
 ### Files **[Implemented, session 28, T-STORAGE-001, ADR-0022]**
 
 | Method | Path | Permission | Notes |
 |---|---|---|---|
-| POST | `/files/uploads` | per purpose | `{purpose: BRANDING_ASSET\|COURIER_DOCUMENT\|PRODUCT_IMAGE, contentType, sizeBytes, fileName?}` → `{fileId, uploadUrl, method: PUT, headers: {Content-Type}, expiresAt}` (10 min; the exact size is signed). `BRANDING_ASSET` needs `branding.manage` (public; PNG/JPEG/WebP ≤ 2 MiB); `COURIER_DOCUMENT` needs `courier.work` (private, owned by the courier; PNG/JPEG/PDF ≤ 10 MiB); `PRODUCT_IMAGE` needs `merchant.portal` (public; PNG/JPEG/WebP ≤ 5 MiB; attached with `catalog.manage`, session 29). At completion every image is rewritten without identifying metadata (EXIF/GPS, XMP, IPTC, comments, PNG text; the JPEG orientation is kept) and refused above 8192 px a side or 50 MP (422 `FILE_CONTENT_REJECTED`). 400 `FILE_TYPE_NOT_ALLOWED`, `FILE_TOO_LARGE`; 403; 503 `STORAGE_NOT_CONFIGURED` |
+| POST | `/files/uploads` | per purpose | `{purpose: BRANDING_ASSET\|COURIER_DOCUMENT\|PRODUCT_IMAGE\|MERCHANT_DOCUMENT, contentType, sizeBytes, fileName?}` → `{fileId, uploadUrl, method: PUT, headers: {Content-Type}, expiresAt}` (10 min; the exact size is signed). `BRANDING_ASSET` needs `branding.manage` (public; PNG/JPEG/WebP ≤ 2 MiB); `COURIER_DOCUMENT` needs `courier.work` (private, owned by the courier; PNG/JPEG/PDF ≤ 10 MiB); `PRODUCT_IMAGE` needs `merchant.portal` (public; PNG/JPEG/WebP ≤ 5 MiB; attached with `catalog.manage`, session 29). At completion every image is rewritten without identifying metadata (EXIF/GPS, XMP, IPTC, comments, PNG text; the JPEG orientation is kept) and refused above 8192 px a side or 50 MP (422 `FILE_CONTENT_REJECTED`). `MERCHANT_DOCUMENT` needs `merchant.portal` or `merchants.manage` (private; PNG/JPEG/PDF ≤ 10 MiB; session 33): `/files/:id` and DELETE answer 404 for it, even to the uploader. 400 `FILE_TYPE_NOT_ALLOWED`, `FILE_TOO_LARGE`; 403; 503 `STORAGE_NOT_CONFIGURED` |
 | POST | `/files/:id/complete` | uploader | Reads the upload back: size and real type (file signature) must match, then stores it under its final key → `FileDto` READY. 422 `FILE_CONTENT_REJECTED` (file REJECTED, bytes removed); 409 `UPLOAD_MISSING`, `UPLOAD_EXPIRED`, `UPLOAD_NOT_PENDING`; 404 for anyone else |
 | GET | `/files/:id` | owner or purpose staff | `FileDto` with `url`: permanent for public files, presigned for 5 min for private ones (`urlExpiresAt`). Operations reading a courier's document is audited (`file.viewed`, D-023); others get 404 |
 | DELETE | `/files/:id` | owner (branding: `branding.manage`) | Status DELETED, bytes removed, record kept; audited |

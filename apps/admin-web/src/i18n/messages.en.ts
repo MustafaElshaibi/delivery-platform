@@ -40,6 +40,33 @@ export const en = {
     maxDecimals: (n: number) => `Use at most ${n} decimals`,
   },
 
+  documents: {
+    title: 'Verification documents',
+    none: 'No documents yet.',
+    typeLabel: 'Document type',
+    type: {
+      COMMERCIAL_REGISTRATION: 'Commercial registration',
+      OWNER_ID: 'Owner ID',
+      TAX_CERTIFICATE: 'Tax certificate',
+      OTHER: 'Other',
+    },
+    status: {
+      SUBMITTED: 'Waiting for review',
+      ACCEPTED: 'Accepted',
+      REJECTED: 'Rejected',
+    },
+    upload: 'Upload a document',
+    uploading: 'Uploading…',
+    rules: 'PNG, JPEG or PDF, up to 10 MB.',
+    wrongType: 'Choose a PNG, JPEG or PDF file.',
+    tooLarge: 'The file is larger than 10 MB.',
+    uploadFailed: 'The upload failed. Try again.',
+    getLink: 'View',
+    openFile: 'Open file',
+    reviewReason: 'Reason (shown to the owners)',
+    decide: { ACCEPTED: 'Accept', REJECTED: 'Reject' },
+  },
+
   errors: {
     COVERAGE_MISSING: 'This branch has no delivery area yet: set its coverage first.',
     COVERAGE_INVALID: 'The coverage is not valid:',
@@ -219,6 +246,7 @@ export const en = {
     geography: 'Geography',
     staff: 'Staff',
     branding: 'Branding',
+    maps: 'Maps',
   },
 
   staff: {
@@ -751,6 +779,34 @@ export const en = {
       COURIER: 'Courier',
       PLATFORM: 'Platform',
     } as Record<string, string>,
+  },
+
+  maps: {
+    title: 'Map providers',
+    intro:
+      'Choose the provider of each map capability. Nothing is on until you choose one; switching a provider on does not buy anything.',
+    appliesTo: 'Settings for',
+    platform: 'Whole platform',
+    inherits: 'This market uses the platform settings. Saving gives it its own.',
+    usePlatform: 'Use the platform settings',
+    provider: 'Provider',
+    none: 'None',
+    enabled: 'Switched on',
+    urlTemplate: 'Tile address with {z}, {x}, {y} (no key in it)',
+    attribution: 'Attribution to show',
+    cacheTtl: 'Keep results for (seconds, empty: do not store)',
+    terms:
+      'Before switching a provider on, check that its licence allows this use, the attribution it requires and how long its results may be stored.',
+    saved: 'Map settings saved.',
+    history: 'History',
+    noHistory: 'No changes yet: no provider is on.',
+    capabilities: {
+      tiles: 'Map tiles',
+      geocoding: 'Address search (geocoding)',
+      reverseGeocoding: 'Address of a pin (reverse geocoding)',
+      routing: 'Routing',
+      travelTime: 'Travel time',
+    },
   },
 
   branding: {

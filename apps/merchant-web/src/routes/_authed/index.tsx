@@ -34,11 +34,20 @@ function HomePage() {
                 {m.merchantStatus === 'PENDING_REVIEW' ? t.home.awaitingApproval : m.merchantStatus}
               </Badge>
             )}
+            {m.role === 'OWNER' && (
+              <Link
+                to="/documents/$merchantId"
+                params={{ merchantId: m.merchantId }}
+                className="ms-auto text-sm underline"
+              >
+                {t.home.documents}
+              </Link>
+            )}
             {m.capabilities.includes('members.manage') && (
               <Link
                 to="/team/$merchantId"
                 params={{ merchantId: m.merchantId }}
-                className="ms-auto text-sm underline"
+                className="text-sm underline"
               >
                 {t.home.team}
               </Link>

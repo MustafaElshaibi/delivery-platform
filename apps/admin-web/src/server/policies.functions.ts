@@ -84,6 +84,10 @@ export const policyCatalogue = createServerFn({ method: 'GET' }).handler(async (
   callAs<PolicyDefinition[]>((api) => api.GET('/api/v1/admin/policies')),
 );
 
+export const mapProviders = createServerFn({ method: 'GET' }).handler(async () =>
+  call((api) => api.GET('/api/v1/admin/maps/providers')),
+);
+
 export const policySubjects = createServerFn({ method: 'GET' })
   .validator(z.object({ scope: z.enum(SCOPES) }))
   .handler(async ({ data }) =>

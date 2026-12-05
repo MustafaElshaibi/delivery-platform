@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
+import { DocumentsCard } from '../../components/documents-card';
 import { Alert, Button, Card, TextField } from '../../components/ui';
 import { messagesFor, useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { intlLocale } from '../../i18n/locale';
@@ -146,6 +147,8 @@ function MerchantPage() {
           </div>
         )}
       </Card>
+
+      <DocumentsCard merchantId={merchantId} readOnly={m.status === 'REJECTED'} />
 
       <Card title={t.merchant.branches}>
         {suspension.data && !suspension.data.ok && <Alert>{describe(suspension.data.error)}</Alert>}

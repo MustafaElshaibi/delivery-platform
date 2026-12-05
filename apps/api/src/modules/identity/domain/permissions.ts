@@ -20,6 +20,8 @@ export const Permission = {
   MARKETS_ACTIVATE: 'markets.activate',
   /** Platform branding and its files (T-BRAND-001, T-STORAGE-001). SUPER_ADMIN only. */
   BRANDING_MANAGE: 'branding.manage',
+  /** Map provider choice and activation (T-GEO-010). SUPER_ADMIN only: it can incur cost. */
+  MAPS_MANAGE: 'maps.manage',
   /** Manage one's OWN delivery addresses (customer accounts). */
   ADDRESSES_OWN: 'addresses.own',
   /** One's OWN cart, quotes and orders (customer accounts). */

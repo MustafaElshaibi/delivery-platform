@@ -13,6 +13,13 @@ interface PolicyTexts {
 }
 
 const AR: Record<string, PolicyTexts> = {
+  'maps.providers': {
+    title: 'مزوّدو الخرائط',
+    description:
+      'مزوّد كل خدمة من خدمات الخرائط ونص الإسناد ومدة حفظ النتائج. لا تعمل أي خدمة قبل اختيار مزوّد.',
+    appliesTo: 'المرة التالية التي تسأل فيها شاشة أو خدمة عن المزوّد المستخدم.',
+    fields: {},
+  },
   'dispatch.radii': {
     title: 'نطاقات البحث عن مندوب',
     description:
