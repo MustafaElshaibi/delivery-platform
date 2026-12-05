@@ -76,7 +76,7 @@ This section answers the prompt's §9 requirement. Each module owns its tables, 
 
 | Module | Responsibilities | Owns tables | Public contract (to other modules) | Emits events | Depends on |
 |---|---|---|---|---|---|
-| **identity** | Users, credentials, sessions, OTP, roles/permissions, suspension | `users`, `user_sessions`, `otp_challenges`, `roles`, `user_roles` | `IdentityQueries.getPrincipal(id)`, guards and decorators | `user.suspended`, `session.revoked` | platform |
+| **identity** | Users, credentials, sessions, OTP, roles/permissions, suspension | `users`, `user_sessions`, `otp_challenges`, `roles`, `user_roles` | `IdentityQueries.getPrincipal(id)`, guards and decorators | `user.suspended`, `session.revoked` | platform, communications |
 | **customers** (Users & Addresses) | Customer profile, addresses | `customer_profiles`, `addresses` | `AddressQueries.snapshotFor(addressId, userId)` | – | identity |
 | **geo** (Cities & Service Areas) | Cities, service-area polygons, point-in-area checks | `cities`, `service_areas` | `ServiceAreaQueries.findAreaFor(point)` | – | platform |
 | **merchants** (Merchants & Stores) | Merchants, stores, hours, closures, delivery settings, merchant membership | `merchants`, `stores`, `store_hours`, `store_closures`, `merchant_members` | `StoreQueries.isOpenAt()`, `MembershipQueries.assertMember()` | `store.status_changed` | identity, geo |
@@ -86,6 +86,7 @@ This section answers the prompt's §9 requirement. Each module owns its tables, 
 | **delivery** (Dispatch & Delivery + Courier Management) | Courier profiles, availability, location, offers, assignment, delivery states, proof of delivery | `courier_profiles`, `courier_store_memberships`, `deliveries`, `delivery_offers`, `delivery_status_history`, `courier_locations`, `location_pings`, `proof_of_delivery` | `DeliveryQueries` | `delivery.offer_created`, `delivery.assigned`, `delivery.status_changed`, `delivery.location_updated` | ordering (via commands in the same transaction), geo, merchants |
 | **payments** | Payment attempts, provider adapters, webhooks, refunds, reconciliation | `payments`, `payment_events`, `refunds` | `PaymentCommands`, `PaymentQueries` | `payment.succeeded`, `payment.failed`, `refund.completed` | ordering |
 | **ledger** (Ledger & Settlements) | Double-entry ledger, cash collections, settlements | `ledger_accounts`, `ledger_transactions`, `ledger_entries`, `cash_collections`, `settlements`, `settlement_items` | `LedgerCommands.post(tx, …)` | `settlement.closed` | payments, ordering, delivery |
+| **communications** | Provider routing for codes and messages, delivery attempts (ADR-0025) | `message_providers`, `message_routes`, `message_delivery_attempts` | `MessageRouter` | – | platform |
 | **notifications** | In-app records, templates, channel adapters, device tokens | `notifications`, `notification_deliveries`, `notification_templates`, `device_tokens` | Consumes events only | – | identity |
 | **support** (Support + Reviews) | Tickets, notes, reviews | `support_tickets`, `support_notes`, `reviews` | – | – | ordering |
 | **files** | Presigned upload/download, object metadata | `stored_files` | `FileService.presignUpload()` | – | platform |

@@ -19,11 +19,11 @@ _Last updated: 2026-11-29 (session 28: owner decisions recorded, gap analysis in
 | P4 Cart, pricing, orders | 15 | 12 | 0 | 1 | 0 | 2 |
 | P5 Merchant ops | 7 | 6 | 0 | 0 | 1 | 0 |
 | P6 Dispatch & delivery | 22 | 16 | 0 | 2 | 0 | 4 |
-| P7 Notifications | 8 | 1 | 0 | 0 | 3 | 4 |
+| P7 Notifications | 8 | 1 | 0 | 1 | 3 | 3 |
 | P8 Payments & settlements | 13 | 1 | 0 | 0 | 8 | 4 |
 | P9 Applications | 19 | 10 | 0 | 4 | 5 | 0 |
 | P10 Perf, security, pilot | 11 | 1 | 0 | 2 | 7 | 1 |
-| **Total** | **180** | **114** | **2** | **12** | **27** | **25** |
+| **Total** | **180** | **114** | **2** | **13** | **27** | **24** |
 
 `BLOCKED` in P2–P10 means "waiting on an upstream phase and/or an open decision"; the specific blocker is listed per task.
 
@@ -360,7 +360,7 @@ _Last updated: 2026-11-29 (session 28: owner decisions recorded, gap analysis in
 | T-NOTIFY-004 | Email adapter (Nodemailer; Mailpit dev) | §3 | P2 | 001 | TODO | Retries with backoff Session 28 (owner decisions): unblocked: a provider-independent transactional email port (invitations, staff invitations, verification, recovery, account notices), SMTP adapter, Mailpit in development; no mandatory provider; production provider is an owner decision. Session 29: email texts take the platform and app names from the branding, as the consoles do (T-BRAND-002) |
 | T-NOTIFY-005 | SMS adapter | §17 | P1 | D-019 | TODO | OTP never logged. Unblocked by D-019 (session 15); built as adapters of T-NOTIFY-007 |
 | T-NOTIFY-006 | Failed-job review tooling | §13.3 | P1 | T-FOUND-009 | BLOCKED | Admin can inspect/retry DLQ |
-| T-NOTIFY-007 | Communication provider registry with fallback chains | D-019 | P1 | T-NOTIFY-001 | TODO | Channels vs providers; ordered chains per country, market, channel and operator; Twilio, Vonage, httpSMS, WhatsApp authentication templates; one authoritative OTP challenge across retries; health, latency and cost; no development provider in production |
+| T-NOTIFY-007 | Communication provider registry with fallback chains | D-019 | P1 | T-NOTIFY-001 | IN_PROGRESS | Channels vs providers; ordered chains per country, market, channel and operator; Twilio, Vonage, httpSMS, WhatsApp authentication templates; one authoritative OTP challenge across retries; health, latency and cost; no development provider in production **Session 33, first slice (ADR-0025):** `communications` module with routing by channel and country, typed outcomes, one code across fallbacks, attempt records, development adapter only. Remaining: admin API and page, encrypted credentials, real adapters (Twilio first), market and operator routes, health and cost, route-based market readiness. Evidence: `communications.int-spec.ts`, `delivery.spec.ts` (3). |
 | T-MAPS-001 | Map, geocoding and routing provider abstraction | D-020 | P2 | T-GEO-006 | TODO | Presentation, tiles, geocoding, reverse geocoding, routing and travel time as separate ports; admin selection; licensing and attribution; straight-line distance never shown as road distance |
 
 ## Phase 8 — Payments & settlements

@@ -4,6 +4,11 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Changed (2026-12-05, session 33): verification code sending (T-NOTIFY-007, first slice)
+
+- Codes go through a provider chain with one code across fallbacks, and each handover is recorded. A failed or unanswered send is no longer retried by the queue with a new code; the user asks again.
+- Migrations `communication_providers` and `communication_guards`. No API change; no real provider yet.
+
 ### Added (2026-12-05, session 32): languages per market (T-GEO-009)
 
 - Operations choose each market's app languages (Arabic, English or both) and its default in the admin console. Existing markets offer both, Arabic by default.
