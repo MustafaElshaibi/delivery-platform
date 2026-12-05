@@ -10,7 +10,7 @@ _Last updated: 2026-11-29 (session 28: owner decisions recorded, gap analysis in
 
 | Phase | Total | Done | In review | In progress | Blocked | Todo |
 |---|---|---|---|---|---|---|
-| Cross-cutting: business policies | 5 | 2 | 1 | 0 | 0 | 2 |
+| Cross-cutting: business policies | 5 | 3 | 0 | 0 | 0 | 2 |
 | Cross-cutting: identity and storage | 4 | 3 | 0 | 1 | 0 | 0 |
 | P0 Requirements & contracts | 11 | 3 | 2 | 1 | 2 | 3 |
 | P1 Foundation | 20 | 20 | 0 | 0 | 0 | 0 |
@@ -23,7 +23,7 @@ _Last updated: 2026-11-29 (session 28: owner decisions recorded, gap analysis in
 | P8 Payments & settlements | 13 | 1 | 0 | 0 | 8 | 4 |
 | P9 Applications | 19 | 10 | 0 | 4 | 5 | 0 |
 | P10 Perf, security, pilot | 11 | 1 | 0 | 2 | 7 | 1 |
-| **Total** | **181** | **116** | **4** | **12** | **26** | **23** |
+| **Total** | **181** | **117** | **3** | **12** | **26** | **23** |
 
 `BLOCKED` in P2–P10 means "waiting on an upstream phase and/or an open decision"; the specific blocker is listed per task.
 
@@ -37,7 +37,7 @@ _Last updated: 2026-11-29 (session 28: owner decisions recorded, gap analysis in
 | T-CONFIG-002 | Admin Policies and Courier cash pages | DC-001, D-012 | P0 | T-CONFIG-001 | DONE | DONE (session 15): scope tabs with pickers, inherited/override/effective, change, remove, history, restore; read-only where the permission is missing; exact money input. Evidence: admin-console.spec.ts journey 4 |
 | T-CONFIG-003 | Remaining policies | DC-001 | P1 | T-CONFIG-001 | TODO | Payment method availability per market, cancellation and compensation, no-show review thresholds, settlement and remittance schedules (courier payout rules are their own versioned table since session 24, T-DELIVERY-010); merchant-editable branch settings where explicitly permitted Session 28 (owner decisions): also compensation strategies (T-DELIVERY-014), payment methods per market, remittance schedule (daily default). |
 | T-CONFIG-004 | Scheduled (future-dated) policy changes | DC-001 | P2 | T-CONFIG-001 | TODO | Only for policies that need an effective date (financial); pricing rules already have valid_from |
-| T-CONFIG-005 | More policy scopes and effective-value inspection | DC-001 (session 28) | P1 | T-CONFIG-001 | IN_REVIEW | Add COUNTRY, REGION, SERVICE_AREA, ZONE and MERCHANT scopes with deterministic precedence, declared per policy; the dashboard shows default, inherited, override and effective values per scope. Tests: precedence across every new scope, foreign keys per scope, permissions Built (session 37, ADR-0028): COUNTRY, REGION, SERVICE_AREA and MERCHANT scopes; ZONE is the service area (no separate zone entity); dashboard comparison. Evidence in the session note; awaits CI |
+| T-CONFIG-005 | More policy scopes and effective-value inspection | DC-001 (session 28) | P1 | T-CONFIG-001 | DONE | Add COUNTRY, REGION, SERVICE_AREA, ZONE and MERCHANT scopes with deterministic precedence, declared per policy; the dashboard shows default, inherited, override and effective values per scope. Tests: precedence across every new scope, foreign keys per scope, permissions Built (session 37, ADR-0028): COUNTRY, REGION, SERVICE_AREA and MERCHANT scopes; ZONE is the service area (no separate zone entity); dashboard comparison. Evidence in the session note; CI passed on 567e3dd (run 47567993273) |
 
 ## Cross-cutting — Platform identity and storage (session 28)
 
