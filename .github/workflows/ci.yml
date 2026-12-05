@@ -55,7 +55,6 @@ jobs:
       # Identity (CI-only values; JWT key is ephemeral in test)
       OTP_HMAC_SECRET: ci-only-otp-hmac-secret-0123456789abcdef
       OTP_PROVIDER: dev
-      COMMUNICATION_CREDENTIALS_KEY: Y2ktb25seS1jb21tcy1rZXktMDEyMzQ1Njc4OWFiY2Q=
       MFA_ENCRYPTION_KEY: Y2ktb25seS1tZmEta2V5LTAxMjM0NTY3ODlhYmNkZWY=
       RATE_LIMIT_PER_MINUTE: '100000'
       AUTH_RATE_LIMIT_PER_MINUTE: '100000'
