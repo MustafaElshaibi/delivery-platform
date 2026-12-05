@@ -15,6 +15,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthedIndexRouteImport } from './routes/_authed/index'
 import { Route as AuthedBrandingRouteImport } from './routes/_authed/branding'
 import { Route as AuthedCashReconciliationRouteImport } from './routes/_authed/cash-reconciliation'
+import { Route as AuthedCommunicationsRouteImport } from './routes/_authed/communications'
 import { Route as AuthedCourierCashRouteImport } from './routes/_authed/courier-cash'
 import { Route as AuthedCourierPayRouteImport } from './routes/_authed/courier-pay'
 import { Route as AuthedCouriersRouteImport } from './routes/_authed/couriers'
@@ -62,6 +63,11 @@ const AuthedCashReconciliationRoute =
     path: '/cash-reconciliation',
     getParentRoute: () => AuthedRoute,
   } as any)
+const AuthedCommunicationsRoute = AuthedCommunicationsRouteImport.update({
+  id: '/communications',
+  path: '/communications',
+  getParentRoute: () => AuthedRoute,
+} as any)
 const AuthedCourierCashRoute = AuthedCourierCashRouteImport.update({
   id: '/courier-cash',
   path: '/courier-cash',
@@ -150,6 +156,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/branding': typeof AuthedBrandingRoute
   '/cash-reconciliation': typeof AuthedCashReconciliationRoute
+  '/communications': typeof AuthedCommunicationsRoute
   '/courier-cash': typeof AuthedCourierCashRoute
   '/courier-pay': typeof AuthedCourierPayRoute
   '/couriers': typeof AuthedCouriersRoute
@@ -172,6 +179,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/branding': typeof AuthedBrandingRoute
   '/cash-reconciliation': typeof AuthedCashReconciliationRoute
+  '/communications': typeof AuthedCommunicationsRoute
   '/courier-cash': typeof AuthedCourierCashRoute
   '/courier-pay': typeof AuthedCourierPayRoute
   '/couriers': typeof AuthedCouriersRoute
@@ -197,6 +205,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/_authed/branding': typeof AuthedBrandingRoute
   '/_authed/cash-reconciliation': typeof AuthedCashReconciliationRoute
+  '/_authed/communications': typeof AuthedCommunicationsRoute
   '/_authed/courier-cash': typeof AuthedCourierCashRoute
   '/_authed/courier-pay': typeof AuthedCourierPayRoute
   '/_authed/couriers': typeof AuthedCouriersRoute
@@ -223,6 +232,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/branding'
     | '/cash-reconciliation'
+    | '/communications'
     | '/courier-cash'
     | '/courier-pay'
     | '/couriers'
@@ -245,6 +255,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/branding'
     | '/cash-reconciliation'
+    | '/communications'
     | '/courier-cash'
     | '/courier-pay'
     | '/couriers'
@@ -269,6 +280,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/_authed/branding'
     | '/_authed/cash-reconciliation'
+    | '/_authed/communications'
     | '/_authed/courier-cash'
     | '/_authed/courier-pay'
     | '/_authed/couriers'
@@ -338,6 +350,13 @@ declare module '@tanstack/react-router' {
       path: '/cash-reconciliation'
       fullPath: '/cash-reconciliation'
       preLoaderRoute: typeof AuthedCashReconciliationRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/communications': {
+      id: '/_authed/communications'
+      path: '/communications'
+      fullPath: '/communications'
+      preLoaderRoute: typeof AuthedCommunicationsRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/courier-cash': {
@@ -458,6 +477,7 @@ declare module '@tanstack/react-router' {
 interface AuthedRouteChildren {
   AuthedBrandingRoute: typeof AuthedBrandingRoute
   AuthedCashReconciliationRoute: typeof AuthedCashReconciliationRoute
+  AuthedCommunicationsRoute: typeof AuthedCommunicationsRoute
   AuthedCourierCashRoute: typeof AuthedCourierCashRoute
   AuthedCourierPayRoute: typeof AuthedCourierPayRoute
   AuthedCouriersRoute: typeof AuthedCouriersRoute
@@ -478,6 +498,7 @@ interface AuthedRouteChildren {
 const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedBrandingRoute: AuthedBrandingRoute,
   AuthedCashReconciliationRoute: AuthedCashReconciliationRoute,
+  AuthedCommunicationsRoute: AuthedCommunicationsRoute,
   AuthedCourierCashRoute: AuthedCourierCashRoute,
   AuthedCourierPayRoute: AuthedCourierPayRoute,
   AuthedCouriersRoute: AuthedCouriersRoute,

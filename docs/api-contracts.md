@@ -348,3 +348,7 @@ Policy keys (session 15): `dispatch.radii`, `dispatch.timing`, `dispatch.escalat
 - **Operations:** `/admin/orders` (search, detail, status override with reason), `/admin/dispatch/queue`, `/admin/deliveries/:id/assign`
 - **Finance:** `/admin/payments`, `/admin/refunds`, `/admin/cash-collections` (reconciliation), `/admin/settlements` (create, approve, mark paid)
 - **Audit and support:** `/admin/audit-logs` (read-only), `/admin/support/tickets`, `/admin/jobs/failed` (DLQ review and retry)
+
+## Messaging providers (ADR-0026)
+
+`communications.manage`: `GET /admin/communications`, `POST /admin/communications/providers`, `PATCH /admin/communications/providers/{id}`, `PUT /admin/communications/routes` (replaces one chain). Credentials are write-only.

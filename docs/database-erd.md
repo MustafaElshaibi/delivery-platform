@@ -202,3 +202,7 @@ It refuses production, and staging needs `SEED_ALLOW_STAGING=true`. It creates n
 ## Retention
 
 Retention policy is pending D-023. See [`security.md`](security.md#privacy-and-retention).
+
+## Communications (ADR-0026)
+
+Owned by the `communications` module: `message_providers` (adapter, enabled, reserved encrypted credentials), `message_routes` (channel, optional country, priority; one default per provider and channel) and `message_delivery_attempts` (the runtime role cannot update them; never the code or the target).

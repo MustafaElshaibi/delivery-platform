@@ -4,6 +4,10 @@ _Last updated: 2026-12-06, session 38. Latest handover: [`docs/sessions/2026-12-
 
 **Session 37:** more policy scopes (T-CONFIG-005, done, ADR-0028), on `main`; CI passed on 567e3dd (run 47567993273).
 
+**Session 36:** step-up authentication for sensitive actions (T-AUTH-020 done, T-AUTH-018 in progress, ADR-0027).
+
+**Session 35:** verification codes now go through a provider chain (T-NOTIFY-007 first slice, ADR-0026); no real provider yet.
+
 **Session 31:** backup and restore tooling (T-OPS-004, in progress) with a passing local drill; see [`docs/sessions/2026-12-05-session-31.md`](docs/sessions/2026-12-05-session-31.md).
 
 **Session 30:** the delivery address now decides the market through quote and order (T-GEO-012). Session 29 delivered web branding, product pictures and branch coverage (see its note). Counts in `TASKS.md`: 114 of 180 done. The table below was last reviewed in session 28.
@@ -26,7 +30,7 @@ _Last updated: 2026-12-06, session 38. Latest handover: [`docs/sessions/2026-12-
 | **7 Notifications** | **In-app records (session 24, ADR-0015, T-NOTIFY-001):** written from outbox events exactly once, per application, with `/me/notifications` and a live `notification.created`. Remaining: push (T-NOTIFY-003, needs a Firebase project), templates, SMS/WhatsApp providers, failed-job tooling. |
 | 8, 10 | Not started. Provider work is unblocked (D-018a Stripe test mode, D-019 SMS/WhatsApp, D-020 maps). |
 
-Counts are computed from [`TASKS.md`](TASKS.md): 181 tasks in total; 119 done, 2 in review, 14 in progress, 26 blocked and 20 todo (the old summary said 161 while the rows held 165; it is now generated from the rows). Someone who already has an account can accept a merchant invitation with their password and a code sent to the invited email, and every invitation is re-checked when accepted (T-AUTH-019, session 27; needs an email provider for production). Support can find any order and cancel it before pickup, with the delivery, stock and cash handled in one step (T-ORDER-005, T-WEB-003, session 26). The delivery confirmation PIN (D-025) is built: the customer asks for a code, the courier enters it, and support has an audited fallback (T-DELIVERY-009, session 25). The courier app has a notifications screen, and support's confirmation reaches the courier at once (session 25). Courier cash is reconciled daily, and shortages are settled only after a second person approves (T-SETTLEMENT-003, session 24). Cash deliveries, courier pay and cash handovers are recorded in the ledger since session 24 (T-PAY-CASH-003; development posting rules, not reviewed by an accountant). The merchant portal and the admin console are Arabic and right to left by default since session 24 (T-WEB-012, T-WEB-010). Couriers see their pay on each offer and it is fixed at acceptance (T-DELIVERY-010, session 24; the later pay strategies are the new T-DELIVERY-012). (Phase 9 had been counted as 18; it has 19 rows.)
+Counts are computed from [`TASKS.md`](TASKS.md): 181 tasks in total; 119 done, 2 in review, 15 in progress, 26 blocked and 19 todo (the old summary said 161 while the rows held 165; it is now generated from the rows). Someone who already has an account can accept a merchant invitation with their password and a code sent to the invited email, and every invitation is re-checked when accepted (T-AUTH-019, session 27; needs an email provider for production). Support can find any order and cancel it before pickup, with the delivery, stock and cash handled in one step (T-ORDER-005, T-WEB-003, session 26). The delivery confirmation PIN (D-025) is built: the customer asks for a code, the courier enters it, and support has an audited fallback (T-DELIVERY-009, session 25). The courier app has a notifications screen, and support's confirmation reaches the courier at once (session 25). Courier cash is reconciled daily, and shortages are settled only after a second person approves (T-SETTLEMENT-003, session 24). Cash deliveries, courier pay and cash handovers are recorded in the ledger since session 24 (T-PAY-CASH-003; development posting rules, not reviewed by an accountant). The merchant portal and the admin console are Arabic and right to left by default since session 24 (T-WEB-012, T-WEB-010). Couriers see their pay on each offer and it is fixed at acceptance (T-DELIVERY-010, session 24; the later pay strategies are the new T-DELIVERY-012). (Phase 9 had been counted as 18; it has 19 rows.)
 
 ## Implemented and verified
 
@@ -124,7 +128,7 @@ Session 10 approved the business policies for Phases 3–8 (see the approval log
 
 Session 38: T-CONFIG-003 started (payment methods per market, [note](docs/sessions/2026-12-06-session-38.md)); the no-show review needs an owner answer. T-MERCHANT-005/006 and T-GEO-010 below are merged (PR 6).
 
-1. **T-CONFIG-003:** continue (started in session 38). **T-OPS-006** (retention jobs) is also open. Step-up authentication (T-AUTH-018/020, session 36, ADR-0027) is built; later money actions must use it.
+0. **Communication providers (T-NOTIFY-007, in progress):** admin API, page and Twilio adapter built; next the other adapters and email (T-NOTIFY-004), and a real delivery test with the owner's account.\n1. **T-CONFIG-003:** continue (started in session 38). **T-OPS-006** (retention jobs) is also open. Step-up authentication (T-AUTH-018/020, session 36, ADR-0027) is built; later money actions must use it.
 2. **T-OPS-004 (remaining):** a drill against a real off-site store and server, and alert delivery (needs the owner's store choice).
 3. **Owner:** application IDs and logo files (T-BRAND-003); see "Still open" in `docs/open-decisions.md`.
 

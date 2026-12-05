@@ -38,7 +38,7 @@ Related topics are combined into one file where separate files would duplicate e
 
 ## Records
 
-- [`adr/`](adr/): architecture decision records (0001–0025, 0027, 0028)
+- [`adr/`](adr/): architecture decision records (0001–0028)
 - [`runbooks/`](runbooks/): operational procedures
   - [`local-development.md`](runbooks/local-development.md): run the API, worker, consoles and demo data on a PC; read development verification codes
   - [`mobile-apps-on-phone.md`](runbooks/mobile-apps-on-phone.md): build the customer and courier apps and test them on an Android phone (USB or Wi-Fi)
