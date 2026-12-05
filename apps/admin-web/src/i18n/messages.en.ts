@@ -247,6 +247,7 @@ export const en = {
     staff: 'Staff',
     branding: 'Branding',
     maps: 'Maps',
+    communications: 'Messaging',
   },
 
   staff: {
@@ -779,6 +780,34 @@ export const en = {
       COURIER: 'Courier',
       PLATFORM: 'Platform',
     } as Record<string, string>,
+  },
+
+  communications: {
+    title: 'Messaging providers',
+    intro:
+      'Providers that send verification codes and emails. Credentials are stored encrypted and are never shown again. Real delivery should be tested on local networks before relying on a provider.',
+    noKey: 'This server has no key for storing credentials, so none can be saved.',
+    providers: 'Providers',
+    empty: 'No providers yet.',
+    on: 'Enabled',
+    off: 'Disabled',
+    saved: 'Credentials saved',
+    missing: 'No credentials',
+    enable: 'Enable',
+    disable: 'Disable',
+    replace: 'Save credentials',
+    add: 'Add provider',
+    code: 'Name (lowercase letters, digits, hyphens)',
+    adapter: 'Type',
+    chains: 'Fallback chains',
+    noChains: 'No chains set.',
+    defaultChain: 'default',
+    channel: 'Channel',
+    country: 'Country code (empty: default)',
+    addToChain: 'Add to chain, in order',
+    emptyChain: 'Empty: saving removes this chain.',
+    saveChain: 'Save chain',
+    clear: 'Clear',
   },
 
   maps: {

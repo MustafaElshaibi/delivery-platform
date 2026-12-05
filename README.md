@@ -153,7 +153,7 @@ These are validated at startup (`apps/api/src/config/env.ts`), and the process e
 | `RATE_LIMIT_PER_MINUTE`, `AUTH_RATE_LIMIT_PER_MINUTE` | Per-IP limits (Redis, fail-open) |
 | `JWT_PRIVATE_KEY`, `JWT_KEY_ID`, `JWT_PREVIOUS_PUBLIC_KEYS` | Ed25519 signing key (required outside dev/test; generate with `secrets:generate`) |
 | `ACCESS_TOKEN_TTL_SECONDS`, `SESSION_*_MINUTES` | Token and session lifetimes (D-002c) |
-| `OTP_HMAC_SECRET`, `OTP_PROVIDER` | OTP hashing key; `dev` provider is refused in production |
+| `OTP_HMAC_SECRET`, `OTP_PROVIDER` | OTP hashing key; `dev` provider is used only when no provider route is configured, and is refused in production |
 | `MFA_ENCRYPTION_KEY`, `ADMIN_MFA_REQUIRED` | TOTP secret encryption; staff MFA (cannot be disabled outside dev/test) |
 | `DEFAULT_PHONE_REGION` | Region for national phone numbers (`YE`) |
 | `POSTGRES_*`, `REDIS_PASSWORD`, `*_PORT` | Used only by `compose.yaml` |

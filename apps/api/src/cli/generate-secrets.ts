@@ -14,6 +14,7 @@ async function main(): Promise<void> {
     `JWT_PRIVATE_KEY=${Buffer.from(pem).toString('base64')}`,
     `OTP_HMAC_SECRET=${randomBytes(48).toString('base64url')}`,
     `MFA_ENCRYPTION_KEY=${randomBytes(32).toString('base64')}`,
+    `COMMUNICATION_CREDENTIALS_KEY=${randomBytes(32).toString('base64')}`,
   ];
   process.stdout.write(`${lines.join('\n')}\n`);
 }

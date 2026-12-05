@@ -1,0 +1,194 @@
+import type { TestingModule } from '@nestjs/testing';
+import { Test } from '@nestjs/testing';
+import { randomUUID } from 'node:crypto';
+import type { PinoLogger } from 'nestjs-pino';
+import { parseEnv } from '../../src/config/env.js';
+import { VerificationCodeSender } from '../../src/modules/identity/infrastructure/verification-code.sender.js';
+import { MessageRouter } from '../../src/modules/communications/application/message-router.js';
+import type {
+  DeliveryOutcome,
+  OutboundCode,
+  ProviderAdapter,
+} from '../../src/modules/communications/domain/delivery.js';
+import { PrismaService } from '../../src/platform/database/prisma.service.js';
+import { WorkerModule } from '../../src/worker.module.js';
+
+/** A scripted provider: records the codes it was handed and answers as told. */
+class FakeAdapter implements ProviderAdapter {
+  readonly channels = ['SMS'] as const;
+  readonly codes: string[] = [];
+
+  constructor(
+    readonly key: string,
+    private readonly answer: DeliveryOutcome | 'HANG' | 'THROW',
+    readonly developmentOnly = false,
+  ) {}
+
+  send(message: OutboundCode) {
+    this.codes.push(message.code);
+    if (this.answer === 'HANG') return new Promise<never>(() => undefined);
+    if (this.answer === 'THROW') return Promise.reject(new Error(`boom ${message.code}`));
+    return Promise.resolve({ outcome: this.answer });
+  }
+}
+
+describe('Communication provider routing (real PostgreSQL)', () => {
+  let moduleRef: TestingModule;
+  let prisma: PrismaService;
+  const logger = { warn: () => undefined } as unknown as PinoLogger;
+
+  beforeAll(async () => {
+    moduleRef = await Test.createTestingModule({ imports: [WorkerModule] }).compile();
+    prisma = moduleRef.get(PrismaService);
+  });
+
+  // Routes are global configuration: leave none behind for the other suites.
+  const clear = () => prisma.messageProvider.deleteMany();
+  beforeEach(clear);
+  afterAll(async () => {
+    await clear();
+    await moduleRef.close();
+  });
+
+  async function routes(...entries: Array<[adapter: string, country: string | null]>) {
+    for (const [priority, [adapter, country]] of entries.entries()) {
+      await prisma.messageProvider.create({
+        data: {
+          code: adapter,
+          adapter,
+          enabled: true,
+          routes: { create: { channel: 'SMS', country, priority } },
+        },
+      });
+    }
+  }
+
+  const router = (adapters: ProviderAdapter[], nodeEnv = 'test') =>
+    new MessageRouter(
+      prisma,
+      { ...parseEnv(process.env), NODE_ENV: nodeEnv, OTP_PROVIDER: 'disabled' } as never,
+      adapters,
+      logger,
+      50,
+    );
+
+  const message = (): OutboundCode => ({
+    referenceId: randomUUID(),
+    channel: 'SMS',
+    target: '+967771234567',
+    purpose: 'VERIFY_PHONE',
+    code: '123456',
+  });
+
+  const attempts = (referenceId: string) =>
+    prisma.messageDeliveryAttempt.findMany({ where: { referenceId }, orderBy: { id: 'asc' } });
+
+  it('falls back with the same code after a refusal', async () => {
+    const first = new FakeAdapter('first', 'REJECTED');
+    const second = new FakeAdapter('second', 'RETRYABLE');
+    const third = new FakeAdapter('third', 'ACCEPTED');
+    await routes(['first', null], ['second', null], ['third', null]);
+    const sent = message();
+    await expect(router([first, second, third]).send(sent)).resolves.toBe('SENT');
+    expect([...first.codes, ...second.codes, ...third.codes]).toEqual([
+      '123456',
+      '123456',
+      '123456',
+    ]);
+    expect((await attempts(sent.referenceId)).map((a) => a.outcome)).toEqual([
+      'REJECTED',
+      'RETRYABLE',
+      'ACCEPTED',
+    ]);
+  });
+
+  it.each(['HANG', 'THROW'] as const)('records %s as unknown and stops', async (answer) => {
+    const first = new FakeAdapter('first', answer);
+    const second = new FakeAdapter('second', 'ACCEPTED');
+    await routes(['first', null], ['second', null]);
+    const sent = message();
+    await expect(router([first, second]).send(sent)).resolves.toBe('UNKNOWN');
+    expect(second.codes).toHaveLength(0);
+    const [row] = await attempts(sent.referenceId);
+    expect(row?.outcome).toBe('UNKNOWN');
+    expect(JSON.stringify(row)).not.toContain('123456');
+  });
+
+  it('fails without throwing when every provider refuses or none is configured', async () => {
+    await expect(router([]).send(message())).resolves.toBe('FAILED');
+    await routes(['first', null]);
+    await expect(router([new FakeAdapter('first', 'REJECTED')]).send(message())).resolves.toBe(
+      'FAILED',
+    );
+  });
+
+  it("uses the destination country's chain", async () => {
+    const other = new FakeAdapter('other', 'ACCEPTED');
+    const yemen = new FakeAdapter('yemen', 'ACCEPTED');
+    await routes(['other', null], ['yemen', 'YE']);
+    await router([other, yemen]).send(message());
+    expect(other.codes).toHaveLength(0);
+    expect(yemen.codes).toHaveLength(1);
+  });
+
+  it('never uses a development adapter in production', async () => {
+    const dev = new FakeAdapter('dev', 'ACCEPTED', true);
+    await routes(['dev', null]);
+    await expect(router([dev], 'production').send(message())).resolves.toBe('FAILED');
+    expect(dev.codes).toHaveLength(0);
+  });
+
+  it.each(['FAILED', 'UNKNOWN'] as const)(
+    'ends a challenge as %s without throwing, and a redelivery keeps its code',
+    async (result) => {
+      let sends = 0;
+      const sender = new VerificationCodeSender(
+        prisma,
+        { register: () => undefined } as never,
+        { send: () => Promise.resolve((sends++, result)) } as never,
+        parseEnv(process.env),
+      );
+      const user = await prisma.user.create({
+        data: { email: `route-${randomUUID()}@example.test`, passwordHash: 'x', displayName: 'T' },
+      });
+      const { id } = await prisma.verificationChallenge.create({
+        data: {
+          userId: user.id,
+          purpose: 'VERIFY_EMAIL',
+          channel: 'EMAIL',
+          target: user.email as string,
+          expiresAt: new Date(Date.now() + 60_000),
+        },
+      });
+      const event = { payload: { challengeId: id } } as never;
+      const read = () => prisma.verificationChallenge.findUniqueOrThrow({ where: { id } });
+      await sender.handle(event);
+      const first = await read();
+      await sender.handle(event);
+      expect(sends).toBe(1);
+      expect(first.sendStatus).toBe(result);
+      expect((await read()).codeHash).toBe(first.codeHash);
+      await prisma.verificationChallenge.delete({ where: { id } });
+      await prisma.user.delete({ where: { id: user.id } });
+    },
+  );
+
+  it('enforces the route and attempt guards in the database', async () => {
+    const provider = await prisma.messageProvider.create({
+      data: { code: 'dup', adapter: 'dev', routes: { create: { channel: 'SMS', priority: 0 } } },
+    });
+    const add = (data: { priority: number; country?: string }) =>
+      prisma.messageRoute.create({ data: { providerId: provider.id, channel: 'SMS', ...data } });
+    await expect(add({ priority: 1 })).rejects.toThrow(/unique|message_routes_default_key/i);
+    await expect(add({ priority: 1, country: 'ye' })).rejects.toThrow(
+      /message_routes_country_check/,
+    );
+    await expect(add({ priority: -1, country: 'SA' })).rejects.toThrow(
+      /message_routes_priority_check/,
+    );
+    await router([]).send(message());
+    await expect(
+      prisma.messageDeliveryAttempt.updateMany({ data: { outcome: 'ACCEPTED' } }),
+    ).rejects.toThrow(/permission denied/i);
+  });
+});
