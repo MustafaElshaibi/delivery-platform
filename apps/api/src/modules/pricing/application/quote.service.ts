@@ -142,6 +142,14 @@ export class QuoteService {
       );
     }
     await this.assertAddressMarket(db, request, store.marketId);
+    const methods = await this.policies.require(
+      'payment.methods',
+      { marketId: store.marketId },
+      db,
+    );
+    if (!methods.cashOnDelivery) {
+      throw rule('PAYMENT_METHOD_UNAVAILABLE', 'Cash on delivery is not available in this area.');
+    }
     // D-012: a market takes cash orders for platform couriers only once it has a courier cash
     // limit; otherwise the order could never be dispatched (no silent unlimited exposure).
     const cashLimit = await this.policies.get(

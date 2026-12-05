@@ -17,7 +17,7 @@
 |---|---|
 | dispatch.radii, dispatch.timing, order.acceptance | COUNTRY, MARKET, REGION, CITY, MERCHANT, STORE |
 | dispatch.escalation | COUNTRY, MARKET, REGION, CITY |
-| checkout.quote, customer.cash_orders, delivery.pin, courier.cash_remittance | COUNTRY, MARKET |
+| payment.methods (added in session 38), checkout.quote, customer.cash_orders, delivery.pin, courier.cash_remittance | COUNTRY, MARKET |
 | delivery.unreachable, delivery.pin_risk | COUNTRY, MARKET, SERVICE_AREA |
 
 - Money policies (cash limit, PIN cash threshold) get no new scope: a country can hold several currencies.
