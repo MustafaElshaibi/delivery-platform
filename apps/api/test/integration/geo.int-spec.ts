@@ -78,11 +78,15 @@ describe('Geography: cities and service areas (real API + PostGIS)', () => {
     // Geo rows are reference data with no history yet: tests start from an empty map.
     // Branch coverage rows (T-GEO-008) point at areas; other suites set their own again.
     await prisma.$executeRawUnsafe('DELETE FROM store_coverage_areas');
-    await prisma.$executeRawUnsafe('DELETE FROM service_areas');
+    // An area that policy history names stays too (append-only), switched off.
+    await prisma.$executeRawUnsafe(
+      'DELETE FROM service_areas WHERE id NOT IN (SELECT service_area_id FROM policy_revisions WHERE service_area_id IS NOT NULL)',
+    );
+    await prisma.$executeRawUnsafe("UPDATE service_areas SET status = 'INACTIVE'");
     // Cities that branches, couriers or policy history still reference (other suites) stay; they are not in this
     // suite's markets.
     await prisma.$executeRawUnsafe(
-      'DELETE FROM cities WHERE id NOT IN (SELECT city_id FROM stores UNION SELECT city_id FROM courier_profiles UNION SELECT city_id FROM policy_revisions WHERE city_id IS NOT NULL)',
+      'DELETE FROM cities WHERE id NOT IN (SELECT city_id FROM stores UNION SELECT city_id FROM courier_profiles UNION SELECT city_id FROM policy_revisions WHERE city_id IS NOT NULL UNION SELECT city_id FROM service_areas)',
     );
     admin = await staffSession('SUPER_ADMIN');
     const market = await http()

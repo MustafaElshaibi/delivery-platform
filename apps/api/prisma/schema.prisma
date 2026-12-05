@@ -305,15 +305,15 @@ model Address {
   longitude    Float
   /// Country-aware typed fields (T-GEO-009); null on addresses saved before them.
   countryCode  String?   @map("country_code") @db.Char(2)
-  region String?
-  city String?
-  district String?
-  street String?
-  building String?
-  floor String?
-  unit String?
-  postalCode String? @map("postal_code")
-  landmark String?
+  region       String?
+  city         String?
+  district     String?
+  street       String?
+  building     String?
+  floor        String?
+  unit         String?
+  postalCode   String?   @map("postal_code")
+  landmark     String?
   /// Settlement market the customer's address is bound to (DC-003); null = no market serves
   /// the pin yet, or a row from before the binding where several did.
   marketId     String?   @map("market_id") @db.Uuid
@@ -437,6 +437,8 @@ model Country {
   regions         Region[]
   markets         Market[]
 
+  policyRevisions PolicyRevision[]
+
   @@map("countries")
 }
 
@@ -453,6 +455,8 @@ model Region {
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   cities      City[]
+
+  policyRevisions PolicyRevision[]
 
   @@unique([countryCode, code])
   @@map("regions")
@@ -547,6 +551,8 @@ model ServiceArea {
   updatedAt     DateTime                                               @default(now()) @map("updated_at") @db.Timestamptz(3)
   storeCoverage StoreCoverageArea[]
 
+  policyRevisions PolicyRevision[]
+
   @@unique([cityId, name])
   @@index([cityId])
   /// Point-in-area lookups (created in migration geo_core).
@@ -618,6 +624,8 @@ model Merchant {
   members      MerchantMember[]
   invitations  MerchantInvitation[]
   documents    MerchantDocument[]
+
+  policyRevisions PolicyRevision[]
 
   @@index([marketId])
   @@index([status])
@@ -1865,8 +1873,12 @@ model DeliveryIncident {
 
 enum PolicyScope {
   PLATFORM
+  COUNTRY
   MARKET
+  REGION
   CITY
+  SERVICE_AREA
+  MERCHANT
   STORE
   COURIER
 }
@@ -1876,23 +1888,31 @@ enum PolicyScope {
 /// most specific scope wins (COURIER > STORE > CITY > MARKET > PLATFORM). Never updated or
 /// deleted; a rollback is a new revision. subject_id is the nil UUID for PLATFORM.
 model PolicyRevision {
-  id        String          @id @default(uuid(7)) @db.Uuid
-  key       String
-  scope     PolicyScope
-  subjectId String          @map("subject_id") @db.Uuid
-  marketId  String?         @map("market_id") @db.Uuid
-  market    Market?         @relation(fields: [marketId], references: [id], onDelete: Restrict)
-  cityId    String?         @map("city_id") @db.Uuid
-  city      City?           @relation(fields: [cityId], references: [id], onDelete: Restrict)
-  storeId   String?         @map("store_id") @db.Uuid
-  store     Store?          @relation(fields: [storeId], references: [id], onDelete: Restrict)
-  courierId String?         @map("courier_id") @db.Uuid
-  courier   CourierProfile? @relation(fields: [courierId], references: [userId], onDelete: Restrict)
-  revision  Int
-  value     Json?
-  reason    String
-  createdBy String?         @map("created_by") @db.Uuid
-  createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  id            String          @id @default(uuid(7)) @db.Uuid
+  key           String
+  scope         PolicyScope
+  subjectId     String          @map("subject_id") @db.Uuid
+  countryCode   String?         @map("country_code") @db.Char(2)
+  country       Country?        @relation(fields: [countryCode], references: [code], onDelete: Restrict)
+  regionId      String?         @map("region_id") @db.Uuid
+  region        Region?         @relation(fields: [regionId], references: [id], onDelete: Restrict)
+  serviceAreaId String?         @map("service_area_id") @db.Uuid
+  serviceArea   ServiceArea?    @relation(fields: [serviceAreaId], references: [id], onDelete: Restrict)
+  merchantId    String?         @map("merchant_id") @db.Uuid
+  merchant      Merchant?       @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  marketId      String?         @map("market_id") @db.Uuid
+  market        Market?         @relation(fields: [marketId], references: [id], onDelete: Restrict)
+  cityId        String?         @map("city_id") @db.Uuid
+  city          City?           @relation(fields: [cityId], references: [id], onDelete: Restrict)
+  storeId       String?         @map("store_id") @db.Uuid
+  store         Store?          @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  courierId     String?         @map("courier_id") @db.Uuid
+  courier       CourierProfile? @relation(fields: [courierId], references: [userId], onDelete: Restrict)
+  revision      Int
+  value         Json?
+  reason        String
+  createdBy     String?         @map("created_by") @db.Uuid
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@unique([key, scope, subjectId, revision])
   @@map("policy_revisions")

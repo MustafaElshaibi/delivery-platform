@@ -27948,8 +27948,12 @@
               "type": "string",
               "enum": [
                 "PLATFORM",
+                "COUNTRY",
                 "MARKET",
+                "REGION",
                 "CITY",
+                "SERVICE_AREA",
+                "MERCHANT",
                 "STORE",
                 "COURIER"
               ]
@@ -28030,8 +28034,12 @@
             "type": "string",
             "enum": [
               "PLATFORM",
+              "COUNTRY",
               "MARKET",
+              "REGION",
               "CITY",
+              "SERVICE_AREA",
+              "MERCHANT",
               "STORE",
               "COURIER",
               null
@@ -28060,8 +28068,12 @@
             "type": "string",
             "enum": [
               "PLATFORM",
+              "COUNTRY",
               "MARKET",
+              "REGION",
               "CITY",
+              "SERVICE_AREA",
+              "MERCHANT",
               "STORE",
               "COURIER"
             ]

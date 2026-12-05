@@ -62,6 +62,15 @@ export class MerchantQueries {
     return m?.marketId ?? null;
   }
 
+  /** Merchants for staff pickers (policy scopes). */
+  async merchantDirectory(): Promise<{ id: string; name: string; marketId: string }[]> {
+    return this.prisma.merchant.findMany({
+      orderBy: { name: 'asc' },
+      take: 1000,
+      select: { id: true, name: true, marketId: true },
+    });
+  }
+
   /** Branches for staff pickers (policy scopes): name, merchant, city and market. */
   async storeDirectory(): Promise<
     { id: string; name: string; merchantName: string; cityId: string; marketId: string }[]

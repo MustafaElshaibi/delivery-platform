@@ -3,6 +3,7 @@ import {
   PrismaService,
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
+import { CityQueries, MarketQueries, RegionQueries } from '../../geo/geo.public.js';
 import {
   pickEffective,
   POLICIES,
@@ -27,7 +28,35 @@ export interface ResolvedPolicy<K extends PolicyKey> {
  */
 @Injectable()
 export class PolicyResolver {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly markets: MarketQueries,
+    private readonly cities: CityQueries,
+    private readonly regions: RegionQueries,
+  ) {}
+
+  /**
+   * Adds the geographic parents a caller does not know: the region of the city, and the country
+   * of the market (or else of the region). Only looked up when the policy allows that scope.
+   */
+  async expand(
+    scopes: readonly PolicyScope[],
+    ctx: PolicyContext,
+    db: TransactionClient = this.prisma,
+  ): Promise<PolicyContext> {
+    const out = { ...ctx };
+    const needCountry = scopes.includes('COUNTRY') && !out.countryCode;
+    if (!out.regionId && out.cityId && (scopes.includes('REGION') || needCountry)) {
+      out.regionId = (await this.cities.get(out.cityId, db))?.regionId ?? null;
+    }
+    if (needCountry && out.marketId) {
+      out.countryCode = (await this.markets.get(out.marketId, db))?.countryCode ?? null;
+    }
+    if (needCountry && !out.countryCode && out.regionId) {
+      out.countryCode = (await this.regions.get(out.regionId, db))?.countryCode ?? null;
+    }
+    return out;
+  }
 
   /** The effective value, or the registry default; null only when neither exists. */
   async get<K extends PolicyKey>(
@@ -55,7 +84,7 @@ export class PolicyResolver {
     db: TransactionClient = this.prisma,
   ): Promise<ResolvedPolicy<K>> {
     const def = POLICIES[key];
-    const latest = await this.latest(key, def.scopes, ctx, db);
+    const latest = await this.latest(key, def.scopes, await this.expand(def.scopes, ctx, db), db);
     const hit = pickEffective(def.scopes, latest);
     if (!hit) {
       return { value: def.defaultValue as PolicyValue<K> | null, source: null };

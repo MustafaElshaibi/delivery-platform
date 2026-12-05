@@ -1,5 +1,8 @@
 import {
+  countrySubjectId,
   PLATFORM_SUBJECT,
+  POLICY_SCOPES,
+  SCOPE_PRECEDENCE,
   pickEffective,
   POLICIES,
   POLICY_KEYS,
@@ -64,7 +67,39 @@ describe('policy registry (ADR-0012)', () => {
     expect(pickEffective(all, withStore)?.value).toEqual({ v: 'store' });
   });
 
+  it('orders all nine scopes from courier down to platform (ADR-0028)', () => {
+    expect(SCOPE_PRECEDENCE).toEqual([
+      'COURIER',
+      'STORE',
+      'MERCHANT',
+      'SERVICE_AREA',
+      'CITY',
+      'REGION',
+      'MARKET',
+      'COUNTRY',
+      'PLATFORM',
+    ]);
+    // Removing the winner each time hands over to the next scope in that order.
+    let rows: ScopedValue[] = POLICY_SCOPES.map((scope) => ({ scope, subjectId: 'x', value: {} }));
+    for (const expected of SCOPE_PRECEDENCE) {
+      expect(pickEffective(POLICY_SCOPES, rows)?.scope).toBe(expected);
+      rows = rows.filter((r) => r.scope !== expected);
+    }
+  });
+
+  it('money policies stay on scopes that have exactly one currency', () => {
+    for (const key of POLICY_KEYS) {
+      const def = POLICIES[key];
+      if (!def.fields.some((f) => f.kind === 'money')) continue;
+      expect(def.scopes.every((s) => s === 'MARKET' || s === 'COURIER')).toBe(true);
+    }
+  });
+
   it('names the subject of each scope from the context', () => {
+    expect(countrySubjectId('YE')).toBe('00000000-0000-0000-0000-000000005945');
+    expect(subjectIn('COUNTRY', { countryCode: 'YE' })).toBe(countrySubjectId('YE'));
+    expect(subjectIn('SERVICE_AREA', { serviceAreaId: 'a' })).toBe('a');
+    expect(subjectIn('MERCHANT', { storeId: 's' })).toBeUndefined();
     expect(subjectIn('PLATFORM', {})).toBe(PLATFORM_SUBJECT);
     expect(subjectIn('MARKET', { marketId: 'm' })).toBe('m');
     expect(subjectIn('CITY', { marketId: 'm' })).toBeUndefined();

@@ -1,5 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import { PolicyResolver } from '../../src/modules/configuration/application/policy-resolver.js';
+import { countrySubjectId } from '../../src/modules/configuration/domain/policy-registry.js';
 import { DispatchService } from '../../src/modules/delivery/application/dispatch.service.js';
 import { PrismaService } from '../../src/platform/database/prisma.service.js';
 import { RedisService } from '../../src/platform/redis/redis.service.js';
@@ -294,6 +296,100 @@ describe('Business policies (real API + PostgreSQL)', () => {
     await expect(
       prisma.$executeRaw`UPDATE policy_revisions SET reason = 'tampered' WHERE subject_id = ${storeId}::uuid`,
     ).rejects.toThrow(/permission denied/); // runtime role: no UPDATE/DELETE (the trigger backs it up)
+  });
+
+  it('country, region, delivery area and merchant scopes: precedence, parents, keys and permissions (ADR-0028)', async () => {
+    const geo = await world.geography(ops);
+    const shop = await world.merchantWithStore(ops, geo);
+    const store = await prisma.store.findUniqueOrThrow({ where: { id: shop.storeId } });
+    // The harness market is in YE and its city already has a region.
+    const country = 'YE';
+    const city = await prisma.city.findUniqueOrThrow({ where: { id: store.cityId } });
+    const regionId = city.regionId!;
+
+    const resolver = app.get(PolicyResolver);
+    // The caller names no region or country: the resolver finds both.
+    const ctx = {
+      marketId: geo.marketId,
+      cityId: store.cityId,
+      merchantId: store.merchantId,
+      storeId: store.id,
+    };
+    const winner = async () => (await resolver.resolve('dispatch.radii', ctx)).source?.scope;
+    const steps: [string, string][] = [
+      ['COUNTRY', countrySubjectId(country)],
+      ['MARKET', geo.marketId],
+      ['REGION', regionId],
+      ['CITY', store.cityId],
+      ['MERCHANT', store.merchantId],
+      ['STORE', store.id],
+    ];
+    let meters = 1000;
+    for (const [scope, id] of steps) {
+      const before = await view(ops, 'dispatch.radii', scope, id);
+      const value = { stepsMeters: [(meters += 100)] };
+      expect((await put(finance, 'dispatch.radii', scope, id, value, before.revision)).status).toBe(
+        403,
+      );
+      await put(ops, 'dispatch.radii', scope, id, value, before.revision).expect(200);
+      expect(await winner()).toBe(scope);
+    }
+    const national = countrySubjectId(country);
+    const set = await view(ops, 'dispatch.radii', 'COUNTRY', national);
+    await put(ops, 'dispatch.radii', 'COUNTRY', national, null, set.revision).expect(200);
+
+    // A branch view inherits from the merchant, the next scope above it.
+    expect((await view(ops, 'dispatch.radii', 'STORE', store.id)).inherited.scope).toBe('MERCHANT');
+
+    // Delivery area: the destination's own rule beats the market's.
+    const area = await prisma.serviceArea.findFirstOrThrow({ where: { cityId: store.cityId } });
+    const rule = { minContactAttempts: 4, waitMinutes: 20 };
+    await put(ops, 'delivery.unreachable', 'SERVICE_AREA', area.id, rule, 0).expect(200);
+    expect(
+      await resolver.require('delivery.unreachable', {
+        marketId: geo.marketId,
+        serviceAreaId: area.id,
+      }),
+    ).toEqual(rule);
+
+    // Unknown subjects and scopes a policy does not declare are refused.
+    for (const scope of ['COUNTRY', 'REGION', 'MERCHANT']) {
+      await http()
+        .get(path('dispatch.radii', scope, randomUUID()))
+        .set(ops)
+        .expect(404);
+    }
+    await http()
+      .get(path('delivery.unreachable', 'SERVICE_AREA', randomUUID()))
+      .set(ops)
+      .expect(404);
+    await http()
+      .get(path('courier.cash_limit', 'MERCHANT', store.merchantId))
+      .set(ops)
+      .expect(400);
+
+    // The database refuses a row whose subject does not match its scope's foreign key.
+    const insert = (scope: string, column: string, subject: string, key: string) =>
+      prisma.$executeRawUnsafe(
+        `INSERT INTO policy_revisions (id, key, scope, subject_id, ${column}, revision, value, reason)
+         VALUES (gen_random_uuid(), 'dispatch.radii', '${scope}', '${subject}', '${key}', 999, '{}', 'bad row')`,
+      );
+    await expect(insert('REGION', 'region_id', randomUUID(), regionId)).rejects.toThrow(
+      /subject_check/,
+    );
+    await expect(insert('MERCHANT', 'region_id', regionId, regionId)).rejects.toThrow(
+      /subject_check/,
+    );
+    await expect(insert('COUNTRY', 'country_code', countrySubjectId('SA'), 'YE')).rejects.toThrow(
+      /subject_check/,
+    );
+    const missing = randomUUID();
+    await expect(insert('MERCHANT', 'merchant_id', missing, missing)).rejects.toThrow(
+      /merchant_id_fkey/,
+    );
+    await expect(insert('SERVICE_AREA', 'service_area_id', missing, missing)).rejects.toThrow(
+      /service_area_id_fkey/,
+    );
   });
 
   it('dispatch reads the radii live; the order snapshot keeps its quote and deadline', async () => {

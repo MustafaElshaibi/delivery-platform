@@ -659,6 +659,18 @@ test('Operations approves couriers, assigns stuck deliveries and resolves failed
     await expect(radii.getByTestId('policy-previous-1')).toHaveText('Not set');
     await expect(radii.getByTestId('revision-author')).toHaveText('by Ops Person');
 
+    // ADR-0028: default, inherited and own value side by side; the new scopes are offered.
+    await radii.getByText('Compare default, inherited and own value').click();
+    await expect(radii.getByTestId('policy-layer-default')).toContainText(
+      '3,000 → 5,000 → 8,000 m',
+    );
+    await expect(radii.getByTestId('policy-layer-override')).toContainText(
+      '2,000 → 4,000 → 6,000 m',
+    );
+    for (const name of ['Country', 'Region', 'Merchant', 'Delivery area']) {
+      await expect(page.getByRole('tab', { name, exact: true })).toBeVisible();
+    }
+
     // Invalid values are explained, and nothing is saved.
     const timing = page.getByTestId('policy-dispatch.timing');
     await timing.getByRole('button', { name: 'Override here' }).click();

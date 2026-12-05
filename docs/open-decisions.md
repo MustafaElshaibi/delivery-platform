@@ -367,6 +367,7 @@ The approved architecture no longer blocks development. These remain **productio
 | Production map provider accounts (D-020): which provider per capability, and how its API key is held (the registry stores none, ADR-0025) | Production maps and road-distance pricing |
 | Final VPS provider, location and budget (D-026) | Deployment |
 | Off-site backup store (D-024): S3-compatible, HTTPS, path-style, a separate account from the servers | Real backups, the production drill and any RPO/RTO claim (T-OPS-004) |
+| Policy scopes (DC-001, ADR-0028): confirm that a region beats a market and a merchant beats a delivery area, and that "zone" means the service area (no separate zone entity) | Nothing; built this way until you decide otherwise |
 | Final application identifiers and publication identity; domain and trademark availability for Wassel | The first store or internal-testing build |
 
 ---
@@ -377,6 +378,7 @@ The approved architecture no longer blocks development. These remain **productio
 |---|---|
 | [ADR-0001](adr/0001-record-architecture-decisions.md) | Record decisions as ADRs |
 | [ADR-0025](adr/0025-map-provider-registry.md) | Map providers are a policy; the new `maps.manage` permission is SUPER_ADMIN only; no provider keys are stored |
+| [ADR-0028](adr/0028-policy-scopes.md) | New policy scopes; precedence courier, branch, merchant, delivery area, city, region, market, country, platform; the delivery zone scope is the service area |
 | [ADR-0002](adr/0002-toolchain-versions.md) | Version pins |
 | [ADR-0003](adr/0003-monorepo-tooling.md) | No Turborepo yet |
 | [ADR-0004](adr/0004-api-conventions.md) | API conventions |

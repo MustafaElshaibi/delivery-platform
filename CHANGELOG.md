@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-05, session 37): more policy scopes (T-CONFIG-005)
+
+- Policies can be overridden per country, region, delivery area and merchant where the policy declares it (ADR-0028). The admin Policies page compares default, inherited, own and effective values. Migrations `policy_scope_values` and `policy_scope_subjects`.
+
 ### Changed (2026-12-05, session 35): verification code sending (T-NOTIFY-007, first slice)
 
 - Codes go through a provider chain with one code across fallbacks, and each handover is recorded. A failed or unanswered send is no longer retried by the queue with a new code; the user asks again.

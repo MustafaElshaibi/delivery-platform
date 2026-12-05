@@ -9,17 +9,33 @@ import { mapProvidersSchema, NO_MAP_PROVIDERS } from './map-providers.js';
  * Pure: no NestJS, Prisma or I/O.
  */
 
-export const POLICY_SCOPES = ['PLATFORM', 'MARKET', 'CITY', 'STORE', 'COURIER'] as const;
+export const POLICY_SCOPES = [
+  'PLATFORM',
+  'COUNTRY',
+  'MARKET',
+  'REGION',
+  'CITY',
+  'SERVICE_AREA',
+  'MERCHANT',
+  'STORE',
+  'COURIER',
+] as const;
 export type PolicyScope = (typeof POLICY_SCOPES)[number];
 
-/** Most specific first: a courier override beats a store one, and so on down to the platform. */
-export const SCOPE_PRECEDENCE: readonly PolicyScope[] = [
-  'COURIER',
-  'STORE',
-  'CITY',
-  'MARKET',
-  'PLATFORM',
-];
+/**
+ * Most specific first (ADR-0028): a courier override beats a branch one, and so on down to the
+ * platform. SERVICE_AREA is the delivery zone of the destination.
+ */
+export const SCOPE_PRECEDENCE: readonly PolicyScope[] = [...POLICY_SCOPES].reverse();
+
+/**
+ * subject_id of a COUNTRY row: countries are keyed by their ISO code, so the id is derived from
+ * its two letters (the database CHECK derives it the same way).
+ */
+export function countrySubjectId(code: string): string {
+  const hex = [...code].map((c) => c.charCodeAt(0).toString(16).padStart(2, '0')).join('');
+  return `00000000-0000-0000-0000-00000000${hex}`;
+}
 
 /** subject_id of PLATFORM rows. */
 export const PLATFORM_SUBJECT = '00000000-0000-0000-0000-000000000000';
@@ -201,7 +217,7 @@ export const POLICIES = {
     title: 'Courier search radii',
     description:
       'Distances from the branch searched in turn for an online courier (straight line). The last one is the maximum.',
-    scopes: ['PLATFORM', 'MARKET', 'CITY', 'STORE'],
+    scopes: ['PLATFORM', 'COUNTRY', 'MARKET', 'REGION', 'CITY', 'MERCHANT', 'STORE'],
     permission: 'policies.operations.manage',
     schema: dispatchRadii,
     fields: [
@@ -226,7 +242,7 @@ export const POLICIES = {
     title: 'Dispatch timing',
     description:
       'Search starts this long before the preparation estimate ends (a planning estimate, not a road ETA); how long a courier has to answer an offer; how fresh a location must be.',
-    scopes: ['PLATFORM', 'MARKET', 'CITY', 'STORE'],
+    scopes: ['PLATFORM', 'COUNTRY', 'MARKET', 'REGION', 'CITY', 'MERCHANT', 'STORE'],
     permission: 'policies.operations.manage',
     schema: dispatchTiming,
     fields: [
@@ -265,7 +281,7 @@ export const POLICIES = {
     title: 'Escalation to Operations',
     description:
       'A searching delivery is flagged for manual assignment after this many offers or minutes.',
-    scopes: ['PLATFORM', 'MARKET', 'CITY'],
+    scopes: ['PLATFORM', 'COUNTRY', 'MARKET', 'REGION', 'CITY'],
     permission: 'policies.operations.manage',
     schema: dispatchEscalation,
     fields: [
@@ -287,7 +303,7 @@ export const POLICIES = {
     family: 'orders',
     title: 'Merchant acceptance',
     description: 'Time the branch has to accept a new order, and when it is reminded.',
-    scopes: ['PLATFORM', 'MARKET', 'CITY', 'STORE'],
+    scopes: ['PLATFORM', 'COUNTRY', 'MARKET', 'REGION', 'CITY', 'MERCHANT', 'STORE'],
     permission: 'policies.operations.manage',
     schema: orderAcceptance,
     fields: [
@@ -316,7 +332,7 @@ export const POLICIES = {
     family: 'orders',
     title: 'Quote validity',
     description: 'How long a checkout price quote can be confirmed.',
-    scopes: ['PLATFORM', 'MARKET'],
+    scopes: ['PLATFORM', 'COUNTRY', 'MARKET'],
     permission: 'policies.operations.manage',
     schema: checkoutQuote,
     fields: [
@@ -338,7 +354,7 @@ export const POLICIES = {
     title: 'Active cash orders per customer',
     description:
       'Customers with at least the given number of completed orders (and account age) are established and may have more cash orders in progress at once (D-021). Only completed orders count.',
-    scopes: ['PLATFORM', 'MARKET'],
+    scopes: ['PLATFORM', 'COUNTRY', 'MARKET'],
     permission: 'policies.operations.manage',
     schema: customerCashOrders,
     fields: [
@@ -389,7 +405,7 @@ export const POLICIES = {
     title: 'Unreachable customer',
     description:
       'Before reporting "customer unreachable" the courier must log this many contact attempts and wait this long after setting off (D-009).',
-    scopes: ['PLATFORM', 'MARKET'],
+    scopes: ['PLATFORM', 'COUNTRY', 'MARKET', 'SERVICE_AREA'],
     permission: 'policies.operations.manage',
     schema: deliveryUnreachable,
     fields: [
@@ -419,7 +435,7 @@ export const POLICIES = {
     title: 'Delivery confirmation PIN',
     description:
       "For deliveries that need the customer's 6-digit PIN (D-025): wrong codes allowed before only support can confirm the handover, how long an issued code stays valid, and how many codes the customer may get. A new code replaces the old one; wrong attempts still count.",
-    scopes: ['PLATFORM', 'MARKET'],
+    scopes: ['PLATFORM', 'COUNTRY', 'MARKET'],
     permission: 'policies.operations.manage',
     schema: deliveryPin,
     fields: [
@@ -473,7 +489,7 @@ export const POLICIES = {
     title: 'PIN for higher-risk cash deliveries',
     description:
       "Which cash deliveries need the customer's PIN besides the cash threshold (D-025): every cash order, orders of customers who are not yet established (the D-021 rule of this market), or customers with at least this many failed deliveries they caused (unreachable, wrong address, refused) in the look-back window. 0 failed deliveries = off. Online-paid deliveries always need the PIN.",
-    scopes: ['PLATFORM', 'MARKET'],
+    scopes: ['PLATFORM', 'COUNTRY', 'MARKET', 'SERVICE_AREA'],
     permission: 'policies.operations.manage',
     schema: deliveryPinRisk,
     fields: [
@@ -524,7 +540,7 @@ export const POLICIES = {
     title: 'Courier cash remittance',
     description:
       'Cash a courier has held longer than this is flagged as overdue in the daily reconciliation (D-012: daily by default). It only flags; it never blocks a courier or records a shortage.',
-    scopes: ['PLATFORM', 'MARKET'],
+    scopes: ['PLATFORM', 'COUNTRY', 'MARKET'],
     permission: 'policies.finance.manage',
     schema: courierCashRemittance,
     fields: [
@@ -696,8 +712,14 @@ export function isPolicyKey(key: string): key is PolicyKey {
 
 /** The context a decision knows; parents must be filled by the caller (market of a store, …). */
 export interface PolicyContext {
+  /** ISO code; the resolver fills it from the market or region when left out. */
+  countryCode?: string | null;
   marketId?: string | null;
+  /** The resolver fills it from the city when left out. */
+  regionId?: string | null;
   cityId?: string | null;
+  serviceAreaId?: string | null;
+  merchantId?: string | null;
   storeId?: string | null;
   courierId?: string | null;
 }
@@ -707,8 +729,16 @@ export function subjectIn(scope: PolicyScope, ctx: PolicyContext): string | unde
   switch (scope) {
     case 'PLATFORM':
       return PLATFORM_SUBJECT;
+    case 'COUNTRY':
+      return ctx.countryCode ? countrySubjectId(ctx.countryCode) : undefined;
     case 'MARKET':
       return ctx.marketId ?? undefined;
+    case 'REGION':
+      return ctx.regionId ?? undefined;
+    case 'SERVICE_AREA':
+      return ctx.serviceAreaId ?? undefined;
+    case 'MERCHANT':
+      return ctx.merchantId ?? undefined;
     case 'CITY':
       return ctx.cityId ?? undefined;
     case 'STORE':
