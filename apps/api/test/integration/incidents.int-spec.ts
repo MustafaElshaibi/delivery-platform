@@ -28,10 +28,10 @@ describe('Failed deliveries and incidents (real API + PostgreSQL)', () => {
       .send(body);
 
   /** Own market; an order picked up and on its way with an online courier. */
-  async function enRoute() {
+  async function enRoute(customer?: Awaited<ReturnType<typeof world.customer>>) {
     const priced = await orders.pricedShop(ops);
     const courier = await world.courier(ops, priced.geo.cityId, { online: true, location: near });
-    const placed = await orders.placeOrder(priced.shop, priced.productId);
+    const placed = await orders.placeOrder(priced.shop, priced.productId, { customer });
     await orders.merchant(priced.shop.owner, placed.orderId, 'accept').expect(200);
     const d = await prisma.delivery.findFirstOrThrow({ where: { orderId: placed.orderId } });
     await dispatch.startDue(d.id);
@@ -258,5 +258,87 @@ describe('Failed deliveries and incidents (real API + PostgreSQL)', () => {
     expect(
       (await prisma.deliveryOffer.findFirstOrThrow({ where: { deliveryId: d2.id } })).courierId,
     ).toBe(t.courier.userId);
+  });
+
+  it('two confirmed customer no-shows block new cash orders until Operations lifts it (D-021)', async () => {
+    const first = await enRoute();
+    const customer = first.customer;
+    const fail = async (
+      t: Awaited<ReturnType<typeof enRoute>>,
+      responsibleParty: 'CUSTOMER' | 'UNDETERMINED' = 'CUSTOMER',
+    ) => {
+      await act(t.courier.auth, t.deliveryId, 'failed', { cause: 'CUSTOMER_REFUSED' }).expect(200);
+      const incident = await prisma.deliveryIncident.findUniqueOrThrow({
+        where: { deliveryId: t.deliveryId },
+      });
+      await http()
+        .post(`/api/v1/admin/delivery-incidents/${incident.id}/resolve`)
+        .set(support)
+        .send({ resolution: 'DISPOSED', responsibleParty, note: 'Refused at the door' })
+        .expect(200);
+    };
+    const path = `/api/v1/admin/customers/${customer.userId}/cash-block`;
+    const status = async () => (await http().get(path).set(support).expect(200)).body.data;
+
+    await fail(first);
+    expect(await status()).toMatchObject({ blocked: false, noShows: 1, threshold: 2 });
+    // Only failures the review puts on the customer count.
+    await fail(await enRoute(customer), 'UNDETERMINED');
+    expect(await status()).toMatchObject({ blocked: false, noShows: 1 });
+    await fail(await enRoute(customer));
+    expect(await status()).toMatchObject({ blocked: true, noShows: 2, windowDays: 30 });
+
+    const shop = await orders.pricedShop(ops);
+    const address = await http()
+      .post('/api/v1/me/addresses')
+      .set(customer.auth)
+      .send({
+        label: 'Work',
+        region: 'Aden',
+        city: 'Aden',
+        district: 'Crater',
+        details: 'Crater, second floor',
+        location: CRATER,
+        marketId: shop.geo.marketId,
+      })
+      .expect(201);
+    await http()
+      .post('/api/v1/cart/items')
+      .set(customer.auth)
+      .send({ storeId: shop.shop.storeId, productId: shop.productId, quantity: 1 })
+      .expect(201);
+    const body = { addressId: address.body.data.id as string, paymentMethod: 'CASH' };
+    const order = async () => {
+      const quote = await http()
+        .post('/api/v1/checkout/quote')
+        .set(customer.auth)
+        .send(body)
+        .expect(201);
+      return http()
+        .post('/api/v1/orders')
+        .set(customer.auth)
+        .set('Idempotency-Key', key())
+        .send({ ...body, quoteId: quote.body.data.quoteId });
+    };
+    const refused = await order();
+    expect([refused.status, refused.body.error?.code]).toEqual([422, 'CASH_ORDER_REVIEW_REQUIRED']);
+
+    // Support sees the block but may not lift it.
+    const reason = { reason: 'Spoke with the customer' };
+    await http().post(`${path}/lift`).set(support).send(reason).expect(403);
+    await http().post(`${path}/lift`).set(ops).send({ reason: 'x' }).expect(400);
+    const lifted = await http().post(`${path}/lift`).set(ops).send(reason).expect(200);
+    expect(lifted.body.data).toMatchObject({ blocked: false, noShows: 0 });
+    await http().post(`${path}/lift`).set(ops).send(reason).expect(409);
+    expect((await order()).status).toBe(201);
+    expect(
+      await prisma.auditLog.count({
+        where: { action: 'customer.cash_block_lifted', resourceId: customer.userId },
+      }),
+    ).toBe(1);
+    // The runtime role cannot rewrite the review history.
+    await expect(prisma.$executeRawUnsafe('DELETE FROM cash_block_lifts')).rejects.toThrow(
+      /permission denied/,
+    );
   });
 });

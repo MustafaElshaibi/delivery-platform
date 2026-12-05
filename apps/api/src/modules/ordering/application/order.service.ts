@@ -96,6 +96,8 @@ const orderInclude = {
   payments: { orderBy: { createdAt: 'desc' as const }, take: 1 },
 };
 
+import { CashBlockService } from './cash-block.service.js';
+
 /**
  * Orders (T-ORDER-002/003, T-PAY-CASH-001, D-021). Placement runs in ONE transaction with the
  * idempotency record: phone and cash-limit checks under a per-customer lock, re-pricing against
@@ -118,6 +120,7 @@ export class OrderService {
     private readonly merchants: MerchantQueries,
     private readonly deliveries: DeliveryService,
     private readonly policies: PolicyResolver,
+    private readonly cashBlocks: CashBlockService,
   ) {}
 
   /**
@@ -223,6 +226,13 @@ export class OrderService {
     const request = await this.checkout.request(tx, customerId, input);
     const { quoteId, priced } = await this.quotes.confirm(tx, input.quoteId, request);
     if (priced.paymentMethod === 'CASH') {
+      if ((await this.cashBlocks.status(customerId, tx)).blocked) {
+        throw new DomainError(
+          'RULE_VIOLATION',
+          'CASH_ORDER_REVIEW_REQUIRED',
+          'Cash orders are paused on your account until our team reviews it. Contact support.',
+        );
+      }
       await this.assertCashOrderLimit(tx, customerId, contact.createdAt, priced.marketId);
     }
 

@@ -2072,3 +2072,15 @@ model MessageDeliveryAttempt {
   @@index([providerCode, createdAt])
   @@map("message_delivery_attempts")
 }
+
+/// Owner: ordering. Append-only: a staff review that lifted a customer's no-show block (D-021).
+model CashBlockLift {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  customerId String   @map("customer_id") @db.Uuid
+  liftedBy   String   @map("lifted_by") @db.Uuid
+  reason     String
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([customerId, createdAt])
+  @@map("cash_block_lifts")
+}

@@ -265,6 +265,13 @@ export const ar: Messages = {
   },
 
   users: {
+    cashOrders: 'الطلبات النقدية',
+    cashBlocked: 'محظورة حتى المراجعة.',
+    cashAllowed: 'مسموحة.',
+    noShows: (n: number, max: number, days: number) =>
+      `توصيلات فاشلة بسبب العميل: ${n} من ${max} خلال ${days} يومًا.`,
+    reviewReason: 'نتيجة المراجعة',
+    liftBlock: 'رفع الحظر',
     title: 'المستخدمون',
     find: 'البحث عن مستخدم',
     validId: 'أدخل معرّف مستخدم صحيحًا (UUID)',

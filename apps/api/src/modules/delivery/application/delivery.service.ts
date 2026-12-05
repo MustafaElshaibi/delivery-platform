@@ -81,6 +81,27 @@ export class DeliveryService {
     private readonly pins: DeliveryPinService,
   ) {}
 
+  /**
+   * Among these orders, failed deliveries whose resolved incident puts the failure on the
+   * customer (D-021, D-009): reported after `since`, resolved after `resolvedAfter`.
+   */
+  async customerFaultIncidents(
+    db: TransactionClient,
+    orderIds: string[],
+    window: { since: Date; resolvedAfter: Date | null },
+  ): Promise<number> {
+    return db.deliveryIncident.count({
+      where: {
+        delivery: { orderId: { in: orderIds } },
+        status: 'RESOLVED',
+        responsibleParty: 'CUSTOMER',
+        cause: { in: ['CUSTOMER_UNREACHABLE', 'INCORRECT_ADDRESS', 'CUSTOMER_REFUSED'] },
+        createdAt: { gte: window.since },
+        ...(window.resolvedAfter ? { resolvedAt: { gt: window.resolvedAfter } } : {}),
+      },
+    });
+  }
+
   /** The dispatch time is computed once, here, and stored (DC-004: later policy edits keep it). */
   async createForOrder(tx: TransactionClient, input: NewDeliveryInput): Promise<string> {
     const timing = await this.policies.require(

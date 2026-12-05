@@ -98,6 +98,7 @@ Merchants get no policy access until a merchant-editable policy is explicitly de
 | `customer.cash_orders` | the next order placement | existing orders |
 | `order.acceptance` | orders placed after it | existing deadlines (stored on the order) |
 | `checkout.quote` | quotes created after it | existing quotes' expiry |
+| `customer.no_show_review` | the next order placement (PLATFORM, Operations; 2 in 30 days) | placed orders |
 | `payment.methods` | quotes and confirmations after it (PLATFORM/COUNTRY/MARKET, Finance; cash on delivery on by default) | placed orders |
 | `merchant.invitation` | invitations created after it | existing invitations' expiry |
 | `delivery.unreachable` | the next failure report | reported incidents |

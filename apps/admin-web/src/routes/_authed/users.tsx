@@ -4,13 +4,16 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { z } from 'zod';
+import { hasPermission } from '../../lib/permissions';
 import { useHydrated } from '../../lib/use-hydrated';
 import { Alert, Button, Card, errorMessages, TextField } from '../../components/ui';
 import { useDescribeError, useT } from '../../i18n/i18n';
 import {
   activateUser,
+  getCashBlock,
   getUser,
   grantRole,
+  liftCashBlock,
   revokeRole,
   suspendUser,
 } from '../../server/users.functions';
@@ -145,8 +148,59 @@ function UserDetails({ userId }: { userId: string }) {
           {t.users.reactivate}
         </Button>
       )}
+      {u.roles.includes('CUSTOMER') && <CashBlockSection userId={userId} />}
       <RolesSection userId={userId} roles={u.roles} />
     </Card>
+  );
+}
+
+/** The no-show review (D-021): why cash orders are blocked, and lifting it with a reason. */
+function CashBlockSection({ userId }: { userId: string }) {
+  const t = useT();
+  const describe = useDescribeError();
+  const queryClient = useQueryClient();
+  const getFn = useServerFn(getCashBlock);
+  const liftFn = useServerFn(liftCashBlock);
+  const [reason, setReason] = useState('');
+  const { profile } = Route.useRouteContext();
+  const queryKey = ['admin-cash-block', userId];
+  const block = useQuery({ queryKey, queryFn: () => getFn({ data: { userId } }) });
+  const lift = useMutation({
+    mutationFn: () => liftFn({ data: { userId, reason } }),
+    onSuccess: async (result) => {
+      if (result.ok) setReason('');
+      await queryClient.invalidateQueries({ queryKey });
+    },
+  });
+  if (!block.data) return null;
+  if (!block.data.ok) return <Alert>{describe(block.data.error)}</Alert>;
+  const b = block.data.block;
+  return (
+    <section className="mt-8 border-t border-slate-200 pt-6" data-testid="cash-block">
+      <h3 className="mb-3 font-semibold">{t.users.cashOrders}</h3>
+      <p className="text-sm" data-testid="cash-block-status" data-blocked={b.blocked}>
+        {b.blocked ? t.users.cashBlocked : t.users.cashAllowed}{' '}
+        {t.users.noShows(b.noShows, b.threshold, b.windowDays)}
+      </p>
+      {lift.data && !lift.data.ok && <Alert>{describe(lift.data.error)}</Alert>}
+      {b.blocked && hasPermission(profile, 'customers.cash_block.lift') && (
+        <div className="mt-3 flex items-end gap-3">
+          <div className="flex-1">
+            <TextField
+              label={t.users.reviewReason}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          </div>
+          <Button
+            disabled={reason.trim().length < 3 || lift.isPending}
+            onClick={() => lift.mutate()}
+          >
+            {t.users.liftBlock}
+          </Button>
+        </div>
+      )}
+    </section>
   );
 }
 

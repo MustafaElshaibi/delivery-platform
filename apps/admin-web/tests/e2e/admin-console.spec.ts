@@ -89,6 +89,8 @@ test('staff sign in with MFA, suspend a customer, and sign out', async ({ page, 
     await page.getByLabel('User ID').fill(customer.userId);
     await page.getByRole('button', { name: 'Look up' }).click();
     await expect(page.getByTestId('user-status')).toHaveAttribute('data-status', 'ACTIVE');
+    // D-021: the customer's no-show review state is shown.
+    await expect(page.getByTestId('cash-block-status')).toHaveAttribute('data-blocked', 'false');
     await page.getByLabel(/Reason/).fill('E2E fraud check');
     const suspendRequest = page.waitForRequest(
       (r) => r.method() === 'POST' && r.url().includes('/_serverFn/'),

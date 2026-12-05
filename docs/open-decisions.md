@@ -225,7 +225,7 @@ Five independently owned domains: Ordering, Delivery, Payments, Inventory Reserv
 
 ### D-021 Cash-order abuse protection: **APPROVED**
 
-- Verified phone required before real order creation. Active cash orders: **1** for new customers, **2** for established customers (defined by successfully completed orders and account history). Manual review after **2 confirmed customer-caused no-shows within 30 days**. Configurable value and frequency limits and risk-based restrictions.
+- Verified phone required before real order creation. Active cash orders: **1** for new customers, **2** for established customers (defined by successfully completed orders and account history). Manual review after **2 confirmed customer-caused no-shows within 30 days**. Decided 2026-12-06: new cash orders are **blocked until reviewed**, and **Operations only** lift the block, with a reason. Configurable value and frequency limits and risk-based restrictions.
 - Merchant, courier, platform or system failures never count against the customer. No permanent automatic suspension; authorised review with reasons and a way to lift restrictions. Limits are enforced atomically.
 
 ### D-022 Merchant and courier onboarding: **APPROVED**
@@ -368,7 +368,7 @@ The approved architecture no longer blocks development. These remain **productio
 | Final VPS provider, location and budget (D-026) | Deployment |
 | Off-site backup store (D-024): S3-compatible, HTTPS, path-style, a separate account from the servers | Real backups, the production drill and any RPO/RTO claim (T-OPS-004) |
 | Policy scopes (DC-001, ADR-0028): confirm that a region beats a market and a merchant beats a delivery area, and that "zone" means the service area (no separate zone entity) | Nothing; built this way until you decide otherwise |
-| No-show review (D-021): after 2 customer-caused no-shows in 30 days, are new cash orders blocked until staff review, or only flagged for review? Who can lift it? | T-ORDER-009 |
+| No-show definition (D-021), as built: a resolved incident with the customer responsible, cause unreachable, wrong address or refused at the door; lifting the block clears failures resolved before it. Confirm, in particular whether a refusal counts | Nothing; built this way until you decide otherwise |
 | Final application identifiers and publication identity; domain and trademark availability for Wassel | The first store or internal-testing build |
 
 ---

@@ -11,6 +11,8 @@ import { InventoryModule } from '../inventory/inventory.module.js';
 import { MerchantsModule } from '../merchants/merchants.module.js';
 import { PaymentsModule } from '../payments/payments.module.js';
 import { PricingModule } from '../pricing/pricing.module.js';
+import { CashBlockService } from './application/cash-block.service.js';
+import { AdminCashBlockController } from './presentation/admin-cash-block.controller.js';
 import { CartService } from './application/cart.service.js';
 import { CheckoutService } from './application/checkout.service.js';
 import { OrderActions } from './application/order-actions.js';
@@ -49,6 +51,7 @@ import { OrdersController } from './presentation/orders.controller.js';
     CustomerOrderActionsController,
     MerchantOrdersController,
     AdminOrdersController,
+    AdminCashBlockController,
   ],
   providers: [
     CartService,
@@ -58,6 +61,7 @@ import { OrdersController } from './presentation/orders.controller.js';
     OrderFulfilmentAdapter,
     OrderActions,
     StaffOrders,
+    CashBlockService,
   ],
   exports: [OrderLifecycle],
 })

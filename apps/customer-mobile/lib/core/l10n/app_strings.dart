@@ -198,6 +198,7 @@ class AppStrings {
   String get errPaymentUnavailable => _t(_K.errPaymentUnavailable);
   String get errMinimumOrder => _t(_K.errMinimumOrder);
   String get errCashLimit => _t(_K.errCashLimit);
+  String get errCashReview => _t(_K.errCashReview);
   String get errMissingPolicy => _t(_K.errMissingPolicy);
   String get errAddressLimit => _t(_K.errAddressLimit);
   String get errInvalidLocation => _t(_K.errInvalidLocation);
@@ -237,6 +238,7 @@ class AppStrings {
     'PAYMENT_METHOD_UNAVAILABLE' => _t(_K.errPaymentUnavailable),
     'MINIMUM_ORDER_NOT_MET' => _t(_K.errMinimumOrder),
     'CASH_ORDER_LIMIT' => _t(_K.errCashLimit),
+    'CASH_ORDER_REVIEW_REQUIRED' => _t(_K.errCashReview),
     'PHONE_NOT_VERIFIED' => _t(_K.verifyToOrder),
     'MISSING_ITEMS_POLICY_REQUIRED' => _t(_K.errMissingPolicy),
     'QUOTE_CHANGED' => _t(_K.quoteChanged),
@@ -468,6 +470,7 @@ enum _K {
   errPaymentUnavailable,
   errMinimumOrder,
   errCashLimit,
+  errCashReview,
   errMissingPolicy,
   errAddressLimit,
   errInvalidLocation,
@@ -664,6 +667,8 @@ const _ar = <_K, String>{
   _K.errPaymentUnavailable: 'الدفع نقدًا غير متاح لهذا الطلب الآن.',
   _K.errMinimumOrder: 'لم يصل طلبك إلى الحد الأدنى للمتجر.',
   _K.errCashLimit: 'لديك طلب نقدي قيد التنفيذ. انتظر حتى يُسلَّم.',
+  _K.errCashReview:
+      'الطلبات النقدية موقوفة على حسابك حتى يراجعها فريقنا. تواصل مع الدعم.',
   _K.errMissingPolicy: 'اختر ما نفعله إذا نفد منتج.',
   _K.errAddressLimit: 'وصلت إلى الحد الأقصى للعناوين.',
   _K.errInvalidLocation: 'الموقع غير صالح.',
@@ -869,6 +874,7 @@ const _en = <_K, String>{
   _K.errMinimumOrder: 'Your order is below the store\'s minimum.',
   _K.errCashLimit:
       'You already have an active cash order. Wait until it is delivered.',
+  _K.errCashReview: 'Cash orders are paused on your account until our team reviews it. Contact support.',
   _K.errMissingPolicy: 'Choose what to do if an item is out of stock.',
   _K.errAddressLimit: 'You have reached the address limit.',
   _K.errInvalidLocation: 'The location is not valid.',

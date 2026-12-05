@@ -139,3 +139,39 @@ export const revokeRole = createServerFn({ method: 'POST' })
       }),
     ),
   );
+
+/** D-021 no-show review: the API computes the block and checks who may lift it. */
+export const getCashBlock = createServerFn({ method: 'GET' })
+  .validator(z.object({ userId: z.uuid() }))
+  .handler(async ({ data }) =>
+    authenticated(() =>
+      withApi(async (api) => {
+        const res = await api.GET('/api/v1/admin/customers/{customerId}/cash-block', {
+          params: { path: { customerId: data.userId } },
+        });
+        if (!res.data) {
+          handleUnauthorized(res.response.status);
+          return { ok: false as const, error: failureFrom(res.error) };
+        }
+        return { ok: true as const, block: res.data.data };
+      }),
+    ),
+  );
+
+export const liftCashBlock = createServerFn({ method: 'POST' })
+  .validator(z.object({ userId: z.uuid(), reason: z.string().trim().min(3).max(500) }))
+  .handler(async ({ data }): Promise<Result<object>> =>
+    authenticated(() =>
+      withApi(async (api) => {
+        const res = await api.POST('/api/v1/admin/customers/{customerId}/cash-block/lift', {
+          params: { path: { customerId: data.userId } },
+          body: { reason: data.reason },
+        });
+        if (!res.data) {
+          handleUnauthorized(res.response.status);
+          return { ok: false, error: failureFrom(res.error) };
+        }
+        return { ok: true };
+      }),
+    ),
+  );

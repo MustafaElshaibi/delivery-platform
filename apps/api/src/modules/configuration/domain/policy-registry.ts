@@ -160,6 +160,7 @@ const deliveryPinRisk = z
 const deliveryPinCash = z.object({ atOrAbove: money }).strict();
 // Online methods and their providers arrive with the provider registry (D-018a, T-PAYMENT-006).
 const paymentMethods = z.object({ cashOnDelivery: z.boolean() }).strict();
+const customerNoShows = z.object({ noShows: int(1, 20), windowDays: int(1, 365) }).strict();
 const courierCashLimit = z.object({ limit: money }).strict();
 const courierCashRemittance = z.object({ dueAfterHours: int(1, 168) }).strict();
 
@@ -414,6 +415,23 @@ export const POLICIES = {
       minAccountAgeDays: 0,
     },
     appliesTo: 'The next order placement. Existing orders are not affected.',
+  }),
+  'customer.no_show_review': define({
+    key: 'customer.no_show_review',
+    family: 'customers',
+    title: 'No-show review',
+    description:
+      'A customer with this many failed deliveries they caused (confirmed when the incident is resolved) within the window cannot place new cash orders until Operations reviews and lifts the block (D-021).',
+    // Platform only: failures are counted across all markets.
+    scopes: ['PLATFORM'],
+    permission: 'policies.operations.manage',
+    schema: customerNoShows,
+    fields: [
+      { name: 'noShows', label: 'Failed deliveries', unit: 'count', kind: 'int', min: 1, max: 20 },
+      { name: 'windowDays', label: 'Within', unit: 'days', kind: 'int', min: 1, max: 365 },
+    ],
+    defaultValue: { noShows: 2, windowDays: 30 },
+    appliesTo: 'The next order placement. Orders already placed are not affected.',
   }),
   'delivery.unreachable': define({
     key: 'delivery.unreachable',

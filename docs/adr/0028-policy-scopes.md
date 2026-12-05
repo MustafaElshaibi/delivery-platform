@@ -21,7 +21,7 @@
 | delivery.unreachable, delivery.pin_risk | COUNTRY, MARKET, SERVICE_AREA |
 
 - Money policies (cash limit, PIN cash threshold) get no new scope: a country can hold several currencies.
-- Unchanged: merchant.invitation, platform.branding, maps.providers.
+- Platform only: customer.no_show_review (session 38). Unchanged: merchant.invitation, platform.branding, maps.providers.
 
 ## Consequences
 

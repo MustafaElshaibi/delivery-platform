@@ -58,6 +58,8 @@ export const Permission = {
   COURIER_CASH_RECORD: 'courier_cash.record',
   /** The order monitor: any order, with its customer contact (viewing one is audited, D-023). */
   ORDERS_READ: 'orders.read',
+  /** Lift a customer's no-show block on cash orders after review (D-021). Operations. */
+  CASH_BLOCK_LIFT: 'customers.cash_block.lift',
   /** Cancel an order before pickup, also after the store accepted it (D-007). */
   ORDERS_CANCEL: 'orders.cancel',
 } as const;
@@ -97,6 +99,7 @@ const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
     Permission.COURIER_CASH_READ,
     Permission.ORDERS_READ,
     Permission.ORDERS_CANCEL,
+    Permission.CASH_BLOCK_LIFT,
   ],
   FINANCE: [
     Permission.USERS_READ,

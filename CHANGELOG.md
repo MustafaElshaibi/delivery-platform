@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-06, session 38): no-show review (T-ORDER-009, D-021)
+
+- A customer with 2 confirmed customer-caused failed deliveries in 30 days (policy `customer.no_show_review`) cannot place new cash orders (422 `CASH_ORDER_REVIEW_REQUIRED`) until Operations lift the block. New routes under `/admin/customers/:id/cash-block`, permission `customers.cash_block.lift`, migration `cash_block_lifts`.
+
 ### Added (2026-12-06, session 38): payment methods per market (T-CONFIG-003, first part)
 
 - Policy `payment.methods`: Finance can switch cash on delivery off per platform, country or market. Quotes and order confirmation then return `PAYMENT_METHOD_UNAVAILABLE`, and market readiness reports it.

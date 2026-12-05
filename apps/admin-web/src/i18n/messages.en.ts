@@ -269,6 +269,13 @@ export const en = {
   } as Record<string, string>,
 
   users: {
+    cashOrders: 'Cash orders',
+    cashBlocked: 'Blocked until reviewed.',
+    cashAllowed: 'Allowed.',
+    noShows: (n: number, max: number, days: number) =>
+      `Customer-caused failed deliveries: ${n} of ${max} within ${days} days.`,
+    reviewReason: 'What the review found',
+    liftBlock: 'Lift the block',
     title: 'Users',
     find: 'Find a user',
     validId: 'Enter a valid user ID (UUID)',
