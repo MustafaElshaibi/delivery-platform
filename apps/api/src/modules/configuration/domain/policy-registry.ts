@@ -158,6 +158,8 @@ const deliveryPinRisk = z
   })
   .strict();
 const deliveryPinCash = z.object({ atOrAbove: money }).strict();
+// Online methods and their providers arrive with the provider registry (D-018a, T-PAYMENT-006).
+const paymentMethods = z.object({ cashOnDelivery: z.boolean() }).strict();
 const courierCashLimit = z.object({ limit: money }).strict();
 const courierCashRemittance = z.object({ dueAfterHours: int(1, 168) }).strict();
 
@@ -326,6 +328,20 @@ export const POLICIES = {
     ],
     defaultValue: { timeoutMinutes: 8, reminderMinutes: 3 },
     appliesTo: 'Orders placed after the change. Existing deadlines are stored on each order.',
+  }),
+  'payment.methods': define({
+    key: 'payment.methods',
+    family: 'orders',
+    title: 'Payment methods',
+    description:
+      'Which payment methods customers can use (D-018). Cash on delivery also needs a courier cash limit in the market. Online payment is not available yet.',
+    scopes: ['PLATFORM', 'COUNTRY', 'MARKET'],
+    permission: 'policies.finance.manage',
+    schema: paymentMethods,
+    fields: [{ name: 'cashOnDelivery', label: 'Cash on delivery', unit: 'flag', kind: 'bool' }],
+    defaultValue: { cashOnDelivery: true },
+    appliesTo:
+      'Quotes and orders made after the change, including confirming an earlier quote. Placed orders keep their method.',
   }),
   'checkout.quote': define({
     key: 'checkout.quote',

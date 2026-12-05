@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-06, session 38): payment methods per market (T-CONFIG-003, first part)
+
+- Policy `payment.methods`: Finance can switch cash on delivery off per platform, country or market. Quotes and order confirmation then return `PAYMENT_METHOD_UNAVAILABLE`, and market readiness reports it.
+
 ### Added (2026-12-05, session 37): more policy scopes (T-CONFIG-005)
 
 - Policies can be overridden per country, region, delivery area and merchant where the policy declares it (ADR-0028). The admin Policies page compares default, inherited, own and effective values. Migrations `policy_scope_values` and `policy_scope_subjects`.

@@ -5,8 +5,8 @@ import { PricingRulesService } from '../../pricing/pricing.public.js';
 import { PolicyResolver } from './policy-resolver.js';
 
 /**
- * Commercial and financial conditions for activating a market (D-004, D-012, D-011): a courier
- * cash limit at market scope, and current default delivery-fee and commission rules. Registered
+ * Commercial and financial conditions for activating a market (D-004, D-012, D-011, D-018): a
+ * payment method, a courier cash limit at market scope, and current default delivery-fee and commission rules. Registered
  * with geo's MarketReadiness, which fails closed without it.
  */
 @Injectable()
@@ -23,8 +23,16 @@ export class MarketReadinessChecks implements OnModuleInit {
 
   private async check(marketId: string, db: TransactionClient): Promise<ReadinessItem[]> {
     const limit = await this.policies.get('courier.cash_limit', { marketId }, db);
+    const methods = await this.policies.require('payment.methods', { marketId }, db);
     const rules = await this.pricing.marketDefaults(marketId, db);
     return [
+      {
+        key: 'paymentMethods',
+        ok: methods.cashOnDelivery,
+        message: methods.cashOnDelivery
+          ? 'A payment method is available'
+          : 'No payment method is available: turn on cash on delivery (D-018)',
+      },
       {
         key: 'cashLimit',
         ok: limit !== null,

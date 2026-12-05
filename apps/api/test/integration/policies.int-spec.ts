@@ -392,6 +392,56 @@ describe('Business policies (real API + PostgreSQL)', () => {
     );
   });
 
+  it('payment methods (D-018): Finance switches cash off for a market, for quotes and confirmation', async () => {
+    const { geo, shop, productId } = await orders.pricedShop(ops);
+    const off = { cashOnDelivery: false };
+    expect((await put(ops, 'payment.methods', 'MARKET', geo.marketId, off, 0)).status).toBe(403);
+
+    const c = await world.customer();
+    await http()
+      .post('/api/v1/cart/items')
+      .set(c.auth)
+      .send({ storeId: shop.storeId, productId, quantity: 1 })
+      .expect(201);
+    const address = await http()
+      .post('/api/v1/me/addresses')
+      .set(c.auth)
+      .send({
+        label: 'Home',
+        region: 'Aden',
+        city: 'Aden',
+        district: 'Crater',
+        details: 'Crater, near the old market, blue door',
+        location: CRATER,
+        marketId: geo.marketId,
+      })
+      .expect(201);
+    const body = { addressId: address.body.data.id as string, paymentMethod: 'CASH' };
+    const quote = () => http().post('/api/v1/checkout/quote').set(c.auth).send(body);
+    const earlier = await quote().expect(201);
+
+    await put(finance, 'payment.methods', 'MARKET', geo.marketId, off, 0).expect(200);
+    // Neither the quote given before the change nor a new one can be used.
+    const confirmed = await http()
+      .post('/api/v1/orders')
+      .set(c.auth)
+      .set('Idempotency-Key', orders.key())
+      .send({ ...body, quoteId: earlier.body.data.quoteId });
+    expect([confirmed.status, confirmed.body.error?.code]).toEqual([
+      422,
+      'PAYMENT_METHOD_UNAVAILABLE',
+    ]);
+    expect((await quote()).body.error?.code).toBe('PAYMENT_METHOD_UNAVAILABLE');
+    const readiness = await http()
+      .get(`/api/v1/admin/geo/markets/${geo.marketId}/readiness`)
+      .set(ops)
+      .expect(200);
+    expect(JSON.stringify(readiness.body.data)).toContain('turn on cash on delivery');
+
+    await put(finance, 'payment.methods', 'MARKET', geo.marketId, null, 1).expect(200);
+    await quote().expect(201);
+  });
+
   it('dispatch reads the radii live; the order snapshot keeps its quote and deadline', async () => {
     const priced = await orders.pricedShop(ops);
     const courier = await world.courier(ops, priced.geo.cityId, {
