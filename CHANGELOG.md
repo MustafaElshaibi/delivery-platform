@@ -16,6 +16,11 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 - Policies can be overridden per country, region, delivery area and merchant where the policy declares it (ADR-0028). The admin Policies page compares default, inherited, own and effective values. Migrations `policy_scope_values` and `policy_scope_subjects`.
 
+### Changed (2026-12-05, session 36): step-up authentication (T-AUTH-018, T-AUTH-020)
+
+- Sensitive actions answer 403 `RECENT_AUTH_REQUIRED` unless identity was proved within `STEP_UP_MAX_AGE_MINUTES`; new `POST /auth/step-up`; migration `session_recent_auth`.
+- Adding or changing messaging providers and routes (`/admin/communications`) also needs step-up.
+
 ### Changed (2026-12-05, session 35): verification code sending (T-NOTIFY-007, first slice)
 
 - Codes go through a provider chain with one code across fallbacks, and each handover is recorded. A failed or unanswered send is no longer retried by the queue with a new code; the user asks again.

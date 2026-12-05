@@ -11,13 +11,18 @@ import { ApiError } from '../../../platform/http/api-error.js';
 import { ErrorCode } from '../../../platform/http/error-codes.js';
 import { IS_PUBLIC } from '../../../platform/http/public.decorator.js';
 import { getRequestId } from '../../../platform/http/request-id.js';
-import type { Principal, RequestContext } from '../application/principal.js';
+import { assertRecentAuth, type Principal, type RequestContext } from '../application/principal.js';
 import { SessionService } from '../application/session.service.js';
 import type { PermissionValue } from '../domain/permissions.js';
 import { AccessTokenService } from '../infrastructure/access-token.service.js';
 
 const ALLOW_MFA_PENDING = 'dp:allow-mfa-pending';
 const REQUIRED_PERMISSIONS = 'dp:required-permissions';
+
+const RECENT_AUTH = 'dp:recent-auth';
+
+/** A sensitive route: identity must have been proved recently (T-AUTH-018). */
+export const RequireRecentAuth = () => SetMetadata(RECENT_AUTH, true);
 
 /** Allows a route while the session still has to complete or enrol MFA. */
 export const AllowMfaPending = () => SetMetadata(ALLOW_MFA_PENDING, true);
@@ -102,15 +107,20 @@ export class PermissionsGuard implements CanActivate {
       REQUIRED_PERMISSIONS,
       [context.getHandler(), context.getClass()],
     );
-    if (!required?.length) return true;
     const principal = context.switchToHttp().getRequest<AuthenticatedRequest>().principal;
-    if (!principal || !required.every((p) => principal.permissions.has(p))) {
+    if (required?.length && (!principal || !required.every((p) => principal.permissions.has(p)))) {
       throw new ApiError(
         403,
         ErrorCode.FORBIDDEN,
         'You do not have permission to perform this action.',
       );
     }
+    // After the permission check: someone without it is told so, not asked to confirm.
+    const recent = this.reflector.getAllAndOverride<boolean>(RECENT_AUTH, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (recent && principal) assertRecentAuth(principal);
     return true;
   }
 }

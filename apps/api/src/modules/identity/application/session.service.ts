@@ -31,6 +31,7 @@ interface SessionRow {
   lastRefreshedAt: Date;
   idleTimeoutSeconds: number;
   mfaVerifiedAt: Date | null;
+  recentAuthAt: Date | null;
   user: { status: string; mfaEnabledAt: Date | null; roles: { role: Role }[] };
 }
 
@@ -68,6 +69,8 @@ export class SessionService {
       data: {
         userId,
         clientType,
+        // A fresh password login is a proof; with MFA the code is (set when verified).
+        recentAuthAt: mfa === 'SATISFIED' ? new Date() : null,
         absoluteExpiresAt: new Date(Date.now() + policy.absoluteMinutes * 60_000),
         idleTimeoutSeconds: policy.idleMinutes * 60,
         userAgent: context.userAgent?.slice(0, 256) ?? null,
@@ -151,6 +154,10 @@ export class SessionService {
       // DC-002: limited to what the session's application may do.
       permissions: permissionsForSession(roles, session.clientType),
       mfa: this.mfaState(session),
+      recentAuth:
+        session.recentAuthAt !== null &&
+        Date.now() - session.recentAuthAt.getTime() < this.env.STEP_UP_MAX_AGE_MINUTES * 60_000,
+      stepUpMethod: session.user.mfaEnabledAt ? 'totp' : 'password',
     };
   }
 

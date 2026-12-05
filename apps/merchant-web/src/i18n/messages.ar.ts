@@ -60,7 +60,19 @@ export const ar: Messages = {
     openFile: 'فتح الملف',
   },
 
+  stepUp: {
+    title: 'أكّد هويتك',
+    intro: 'يحتاج هذا الإجراء إلى تحقق جديد.',
+    code: 'رمز تطبيق المصادقة',
+    password: 'كلمة المرور',
+    confirm: 'تأكيد',
+    cancel: 'إلغاء',
+    done: 'تم التأكيد. كرّر الإجراء.',
+  },
+
   errors: {
+    RECENT_AUTH_REQUIRED: 'أكّد هويتك ثم كرّر الإجراء.',
+    STEP_UP_FAILED: 'القيمة غير مطابقة.',
     FILE_CONTENT_REJECTED:
       'رُفضت الصورة: ليست صورة صالحة أو أنها كبيرة جدًا (8192 بكسل كحد أقصى لكل ضلع).',
     FILE_TYPE_NOT_ALLOWED: 'استخدم صورة PNG أو JPEG أو WebP.',

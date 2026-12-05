@@ -19,6 +19,7 @@ import {
   ReqContext,
   type RequestContext,
   RequirePermissions,
+  RequireRecentAuth,
 } from '../../identity/identity.public.js';
 import { MembershipAccess } from '../application/membership-access.js';
 import { MembershipService } from '../application/membership.service.js';
@@ -188,6 +189,7 @@ export class MerchantPortalController {
     return this.memberships.members(merchantId);
   }
 
+  @RequireRecentAuth()
   @Post('merchants/:merchantId/invitations')
   @ApiOperation({
     summary: 'Invite a manager or staff member (owners only). The token is returned once.',
@@ -203,6 +205,7 @@ export class MerchantPortalController {
     return this.memberships.invite(merchantId, body, { principal, ctx, asPlatformStaff: false });
   }
 
+  @RequireRecentAuth()
   @Delete('merchants/:merchantId/members/:memberId')
   @ApiOperation({ summary: 'Remove a member (never the last owner)' })
   @ApiEnvelopedResponse(OkDto)

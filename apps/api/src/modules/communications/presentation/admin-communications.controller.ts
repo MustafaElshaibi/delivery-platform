@@ -21,6 +21,7 @@ import {
   ReqContext,
   type RequestContext,
   RequirePermissions,
+  RequireRecentAuth,
 } from '../../identity/identity.public.js';
 import { CommunicationsAdminService } from '../application/communications-admin.service.js';
 
@@ -112,7 +113,10 @@ const actor = (principal: Principal, ctx: RequestContext) => ({
   requestId: ctx.requestId,
 });
 
-/** SMS and email providers and their fallback chains (D-019, ADR-0026). SUPER_ADMIN only. */
+/**
+ * SMS and email providers and their fallback chains (D-019, ADR-0026). SUPER_ADMIN only. Changes
+ * need a recent proof of identity (T-AUTH-020, ADR-0027).
+ */
 @ApiTags('admin')
 @ApiErrorResponses(400, 401, 403, 404, 409, 422)
 @Controller('admin/communications')
@@ -127,6 +131,7 @@ export class AdminCommunicationsController {
     return this.admin.overview();
   }
 
+  @RequireRecentAuth()
   @Post('providers')
   @ApiOperation({ summary: 'Add a provider (disabled until enabled)' })
   @ApiEnvelopedResponse(CommunicationsOverviewDto, { status: 201 })
@@ -138,6 +143,7 @@ export class AdminCommunicationsController {
     return this.admin.create(actor(principal, ctx), body);
   }
 
+  @RequireRecentAuth()
   @Patch('providers/:id')
   @ApiOperation({ summary: 'Enable, disable or replace the credentials of a provider' })
   @ApiEnvelopedResponse(CommunicationsOverviewDto)
@@ -150,6 +156,7 @@ export class AdminCommunicationsController {
     return this.admin.update(actor(principal, ctx), id, body);
   }
 
+  @RequireRecentAuth()
   @Put('routes')
   @ApiOperation({ summary: 'Replace one fallback chain' })
   @ApiEnvelopedResponse(CommunicationsOverviewDto)

@@ -889,6 +889,23 @@ test('Finance sets courier pay for a delivery zone, then ends it', async ({ page
     await expect(zone.locator('[data-status]')).toHaveAttribute('data-status', 'CURRENT');
   });
 
+  await test.step('a stale session confirms identity before ending a rule (T-AUTH-018)', async () => {
+    await withDb((db) =>
+      db.query(
+        `UPDATE user_sessions s SET recent_auth_at = now() - interval '1 day'
+           FROM users u WHERE u.id = s.user_id AND u.email = $1`,
+        [ADMIN_EMAIL],
+      ),
+    );
+    const zone = page.getByRole('row', { name: new RegExp(`Zone: Crater ${market.code}`) });
+    await zone.getByRole('button', { name: 'End now' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Confirm it is you' });
+    await dialog.getByLabel('Authenticator code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+    await dialog.getByRole('button', { name: 'Confirm' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(zone.locator('[data-status]')).toHaveAttribute('data-status', 'CURRENT');
+  });
+
   await test.step('ending the zone rule leaves the market rule in force', async () => {
     const zone = page.getByRole('row', { name: new RegExp(`Zone: Crater ${market.code}`) });
     await zone.getByRole('button', { name: 'End now' }).click();

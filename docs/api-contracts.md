@@ -41,6 +41,8 @@ Planned module codes:
 - **Payments:** `PAYMENT_STATE_CONFLICT`, `REFUND_EXCEEDS_PAYMENT`
 - **Identity:** `INVALID_CREDENTIALS`, `ACCOUNT_SUSPENDED`, `OTP_INVALID`, `OTP_EXPIRED`, `SESSION_REVOKED`
 
+Step-up (ADR-0027): `POST /auth/step-up` `{code|recoveryCode}` (accounts with MFA) or `{password}`; 422 `STEP_UP_FAILED`. Sensitive actions answer 403 `RECENT_AUTH_REQUIRED`, `details[{field:"method", issue:"totp"|"password"}]`.
+
 ## Endpoint index
 
 Legend: **Auth** column values are `public`, `C` (customer), `M` (merchant member with a permission), `K` (courier), `A` (platform admin role), `S` (support), and `sig` (provider signature).
@@ -351,4 +353,4 @@ Policy keys (session 15): `dispatch.radii`, `dispatch.timing`, `dispatch.escalat
 
 ## Messaging providers (ADR-0026)
 
-`communications.manage`: `GET /admin/communications`, `POST /admin/communications/providers`, `PATCH /admin/communications/providers/{id}`, `PUT /admin/communications/routes` (replaces one chain). Credentials are write-only.
+`communications.manage`: `GET /admin/communications`, `POST /admin/communications/providers`, `PATCH /admin/communications/providers/{id}`, `PUT /admin/communications/routes` (replaces one chain). The three changes need step-up (403 `RECENT_AUTH_REQUIRED`, ADR-0027). Credentials are write-only.

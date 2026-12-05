@@ -73,7 +73,19 @@ export const ar: Messages = {
     decide: { ACCEPTED: 'قبول', REJECTED: 'رفض' },
   },
 
+  stepUp: {
+    title: 'أكّد هويتك',
+    intro: 'يحتاج هذا الإجراء إلى تحقق جديد.',
+    code: 'رمز تطبيق المصادقة',
+    password: 'كلمة المرور',
+    confirm: 'تأكيد',
+    cancel: 'إلغاء',
+    done: 'تم التأكيد. كرّر الإجراء.',
+  },
+
   errors: {
+    RECENT_AUTH_REQUIRED: 'أكّد هويتك ثم كرّر الإجراء.',
+    STEP_UP_FAILED: 'القيمة غير مطابقة.',
     COVERAGE_MISSING: 'لا توجد منطقة توصيل لهذا الفرع بعد: حدّد نطاقه أولًا.',
     COVERAGE_INVALID: 'نطاق التوصيل غير صالح:',
     COVERAGE_AREA_OUTSIDE_CITY: 'يجب أن تكون كل منطقة ضمن مدينة الفرع.',

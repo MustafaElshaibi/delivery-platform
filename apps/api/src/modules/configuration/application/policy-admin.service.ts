@@ -9,6 +9,7 @@ import { DeliveryService } from '../../delivery/delivery.public.js';
 import { CityQueries, GeoDirectory, MarketQueries, RegionQueries } from '../../geo/geo.public.js';
 import {
   AccountQueries,
+  assertRecentAuth,
   type Principal,
   type RequestContext,
 } from '../../identity/identity.public.js';
@@ -196,6 +197,8 @@ export class PolicyAdminService {
         'You do not have permission to change this policy.',
       );
     }
+    // Financial policies need a fresh proof of identity (T-AUTH-020).
+    if (def.permission === 'policies.finance.manage') assertRecentAuth(actor.principal);
     const reason = input.reason.trim();
     if (reason.length < 3) {
       throw new DomainError(

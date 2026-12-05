@@ -71,4 +71,34 @@ describe('Communications administration (real API + PostgreSQL)', () => {
     const cleared = await routes({ channel: 'SMS', country: 'YE', providerIds: [] }).expect(200);
     expect(cleared.body.data.routes).toEqual([]);
   });
+
+  it('needs a recent proof of identity to change providers or routes (T-AUTH-020)', async () => {
+    const stale = await marketplace(app).staff('SUPER_ADMIN');
+    const me = await http().get('/api/v1/me').set(stale).expect(200);
+    await prisma.userSession.updateMany({
+      where: { userId: me.body.data.id as string },
+      data: { recentAuthAt: new Date(Date.now() - 24 * 3600_000) },
+    });
+
+    await http().get(PATH).set(stale).expect(200);
+    const refused = [
+      await http()
+        .post(`${PATH}/providers`)
+        .set(stale)
+        .send({ code: 'twilio-stale', adapter: 'twilio' }),
+      await http()
+        .patch(`${PATH}/providers/00000000-0000-4000-8000-000000000000`)
+        .set(stale)
+        .send({ enabled: false }),
+      await http()
+        .put(`${PATH}/routes`)
+        .set(stale)
+        .send({ channel: 'SMS', country: 'YE', providerIds: [] }),
+    ];
+    for (const res of refused) {
+      expect(res.status).toBe(403);
+      expect(res.body.error.code).toBe('RECENT_AUTH_REQUIRED');
+    }
+    expect(await prisma.messageProvider.count({ where: { code: 'twilio-stale' } })).toBe(0);
+  });
 });
