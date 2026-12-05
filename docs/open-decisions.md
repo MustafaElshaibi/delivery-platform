@@ -360,6 +360,7 @@ The approved architecture no longer blocks development. These remain **productio
 | Production map provider accounts (D-020) | Production maps and road-distance pricing |
 | Final VPS provider, location and budget (D-026) | Deployment |
 | Off-site backup store (D-024): S3-compatible, HTTPS, path-style, a separate account from the servers | Real backups, the production drill and any RPO/RTO claim (T-OPS-004) |
+| Merchant verification documents (D-022): (1) document types and which are required for approval; (2) who uploads: merchant OWNER, Operations, or both; (3) who views: `merchants.manage` staff (audited) plus OWNERs, or all members; (4) whether each document is accepted or rejected, and whether activation requires it; (5) retention (D-023 has no row for them) | T-MERCHANT-005 |
 | Final application identifiers and publication identity; domain and trademark availability for Wassel | The first store or internal-testing build |
 
 ---
