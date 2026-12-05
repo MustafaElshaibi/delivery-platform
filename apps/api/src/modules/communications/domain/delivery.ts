@@ -30,7 +30,9 @@ export interface ProviderAdapter {
   /** Development adapters are never used in production, whatever the routes say. */
   readonly developmentOnly: boolean;
   readonly channels: readonly MessageChannel[];
-  send(message: OutboundCode): Promise<ProviderResult>;
+  /** Secrets an account of this adapter needs; stored encrypted. */
+  readonly credentialFields?: readonly string[];
+  send(message: OutboundCode, credentials?: Record<string, string>): Promise<ProviderResult>;
 }
 
 export interface RouteEntry {
@@ -39,6 +41,7 @@ export interface RouteEntry {
   /** ISO 3166-1 alpha-2, or null for the default chain. */
   country: string | null;
   priority: number;
+  encryptedCredentials?: string | null;
 }
 
 /** A country's own routes replace the default chain; lower priority is tried first. */

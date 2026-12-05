@@ -122,7 +122,7 @@ Session 10 approved the business policies for Phases 3–8 (see the approval log
 4. Provider activation: Stripe account eligibility and the marketplace settlement model (D-018a); SMS/WhatsApp delivery tests on Yemeni networks (D-019); **an email provider** (invitation codes, email verification and staff password resets need one); map provider accounts (D-020); hosting (D-026); an off-site backup store (D-024).
 ## Next recommended tasks
 
-0. **Communication providers (T-NOTIFY-007, in progress):** admin API and page, then the Twilio adapter, other adapters and email (T-NOTIFY-004).
+0. **Communication providers (T-NOTIFY-007, in progress):** admin API, page and Twilio adapter built; next the other adapters and email (T-NOTIFY-004), and a real delivery test with the owner's account.
 1. **Push and CI** for T-MERCHANT-005/006 and T-GEO-010 (built, local only); T-MERCHANT-006 stays in review until CI passes.
 2. **T-OPS-004 (remaining):** a drill against a real off-site store and server, and alert delivery (needs the owner's store choice).
 3. **Owner:** application IDs and logo files (T-BRAND-003); see "Still open" in `docs/open-decisions.md`.

@@ -22,6 +22,8 @@ export const Permission = {
   BRANDING_MANAGE: 'branding.manage',
   /** Map provider choice and activation (T-GEO-010). SUPER_ADMIN only: it can incur cost. */
   MAPS_MANAGE: 'maps.manage',
+  /** SMS and email providers, their credentials and fallback chains (D-019). SUPER_ADMIN only. */
+  COMMUNICATIONS_MANAGE: 'communications.manage',
   /** Manage one's OWN delivery addresses (customer accounts). */
   ADDRESSES_OWN: 'addresses.own',
   /** One's OWN cart, quotes and orders (customer accounts). */

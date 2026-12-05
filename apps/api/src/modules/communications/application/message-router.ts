@@ -1,6 +1,7 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { parsePhoneNumberFromString } from 'libphonenumber-js';
 import { PinoLogger } from 'nestjs-pino';
+import { decryptSecret } from '../../../common/security/secret-box.js';
 import { APP_ENV } from '../../../config/config.module.js';
 import type { AppEnv } from '../../../config/env.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
@@ -39,7 +40,7 @@ export class MessageRouter {
       const adapter = this.usableAdapter(route.adapter, message);
       if (!adapter) continue;
       const startedAt = Date.now();
-      const result = await this.attempt(adapter, message);
+      const result = await this.attempt(adapter, message, route.encryptedCredentials);
       await this.prisma.messageDeliveryAttempt.create({
         data: {
           referenceId: message.referenceId,
@@ -90,12 +91,28 @@ export class MessageRouter {
         adapter: r.provider.adapter,
         country: r.country,
         priority: r.priority,
+        encryptedCredentials: r.provider.encryptedCredentials,
       })),
       country,
     );
   }
 
-  private async attempt(adapter: ProviderAdapter, message: OutboundCode): Promise<ProviderResult> {
+  private open(sealed: string): Record<string, string> | undefined {
+    const key = this.env.COMMUNICATION_CREDENTIALS_KEY;
+    if (!key) return undefined;
+    try {
+      return JSON.parse(decryptSecret(key, sealed)) as Record<string, string>;
+    } catch {
+      return undefined; // wrong or rotated key: the adapter reports missing credentials
+    }
+  }
+
+  private async attempt(
+    adapter: ProviderAdapter,
+    message: OutboundCode,
+    sealed?: string | null,
+  ): Promise<ProviderResult> {
+    const credentials = sealed ? this.open(sealed) : undefined;
     let timer: NodeJS.Timeout | undefined;
     const timeout = new Promise<ProviderResult>((resolve) => {
       timer = setTimeout(
@@ -104,7 +121,7 @@ export class MessageRouter {
       );
     });
     try {
-      return await Promise.race([adapter.send(message), timeout]);
+      return await Promise.race([adapter.send(message, credentials), timeout]);
     } catch (error) {
       // An adapter that throws gave no verdict, so the message may have gone out.
       return {

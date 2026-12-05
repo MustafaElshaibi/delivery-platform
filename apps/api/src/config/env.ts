@@ -141,6 +141,14 @@ export const envSchema = z
     MFA_ENCRYPTION_KEY: z
       .string()
       .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be base64 of 32 bytes'),
+    /** Base64 of 32 bytes; encrypts SMS and email provider credentials. Unset: none can be saved. */
+    COMMUNICATION_CREDENTIALS_KEY: z.preprocess(
+      (v) => (v === '' ? undefined : v),
+      z
+        .string()
+        .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be base64 of 32 bytes')
+        .optional(),
+    ),
     ADMIN_MFA_REQUIRED: z
       .enum(['true', 'false'])
       .default('true')

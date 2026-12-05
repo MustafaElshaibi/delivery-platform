@@ -7,7 +7,9 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 ### Changed (2026-12-05, session 35): verification code sending (T-NOTIFY-007, first slice)
 
 - Codes go through a provider chain with one code across fallbacks, and each handover is recorded. A failed or unanswered send is no longer retried by the queue with a new code; the user asks again.
-- Migrations `communication_providers` and `communication_guards`. No API change; no real provider yet.
+- Migrations `communication_providers` and `communication_guards`.
+- Admin API `/admin/communications` and Messaging page (permission `communications.manage`), a Twilio SMS adapter (tested against a local stub only), and the optional setting `COMMUNICATION_CREDENTIALS_KEY`.
+- Market readiness now needs an SMS chain that reaches the country.
 
 ### Added (2026-12-05, session 34): map providers (T-GEO-010)
 

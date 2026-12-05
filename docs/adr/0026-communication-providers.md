@@ -17,9 +17,15 @@ One `OtpSender` was chosen by an environment variable. A provider error was retr
 - Development adapters are refused in production by the router, not only by environment validation.
 - With **no route configured** for a channel and `OTP_PROVIDER=dev`, the development adapter is used.
 
+## Administration and Twilio (second slice)
+
+- `/admin/communications` and the admin Messaging page, permission `communications.manage` (SUPER_ADMIN). Credentials are write-only, encrypted with `COMMUNICATION_CREDENTIALS_KEY` (optional; without it none can be saved) and never audited. Every change is audited.
+- Twilio sends SMS over its REST API with no SDK. Tests use a local stub only; no real message has ever been sent.
+- Market readiness now asks whether an SMS chain reaches the market's country; this replaces the `OTP_PROVIDER` check.
+- Not built: step-up authentication before changing credentials (T-AUTH-020) and a test-send button.
+
 ## Consequences and limits
 
 - A single provider that is briefly throttled now fails that code instead of being retried by the queue.
-- No real provider exists yet, so production OTP is still impossible.
-- Not built: admin API and page, encrypted credentials (column reserved), adapters (Twilio, Vonage, httpSMS, WhatsApp, email), per-market and per-operator routes, health and cost statistics.
-- Market readiness still reads `OTP_PROVIDER`. It must switch to "an enabled non-development route covers the market's country" together with the first real adapter.
+- Production OTP still needs a provider account, a configured chain and real delivery tests on Yemeni networks (D-019).
+- Not built: Vonage, httpSMS, WhatsApp and email adapters, per-market and per-operator routes, health and cost statistics.
