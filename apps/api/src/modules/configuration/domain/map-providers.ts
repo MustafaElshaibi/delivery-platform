@@ -26,7 +26,7 @@ export const MAP_PROVIDERS: Record<
 > = {
   google: {
     name: 'Google Maps Platform',
-    // No tiles: Google's map images are used through its own SDKs, not a tile URL.
+    // Tiles are not offered here until there is a design for the provider's key (ADR-0025).
     capabilities: ['geocoding', 'reverseGeocoding', 'routing', 'travelTime'],
   },
   mapbox: { name: 'Mapbox', capabilities: MAP_CAPABILITIES },
@@ -36,7 +36,7 @@ export const MAP_PROVIDERS: Record<
 };
 
 /** The public OpenStreetMap servers are not a production service (D-020). */
-const FORBIDDEN_HOSTS = ['tile.openstreetmap.org', 'nominatim.openstreetmap.org'];
+const FORBIDDEN_HOSTS = ['openstreetmap.org', 'osm.org'];
 /** A policy value is kept in revisions and the audit log, so it must never carry a key. */
 const CREDENTIAL_PARAMETER = /key|token|secret|signature|password|auth/i;
 

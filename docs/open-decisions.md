@@ -376,6 +376,7 @@ The approved architecture no longer blocks development. These remain **productio
 | ID | Decision |
 |---|---|
 | [ADR-0001](adr/0001-record-architecture-decisions.md) | Record decisions as ADRs |
+| [ADR-0025](adr/0025-map-provider-registry.md) | Map providers are a policy; the new `maps.manage` permission is SUPER_ADMIN only; no provider keys are stored |
 | [ADR-0002](adr/0002-toolchain-versions.md) | Version pins |
 | [ADR-0003](adr/0003-monorepo-tooling.md) | No Turborepo yet |
 | [ADR-0004](adr/0004-api-conventions.md) | API conventions |

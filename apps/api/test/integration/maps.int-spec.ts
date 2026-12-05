@@ -82,7 +82,11 @@ describe('Map providers (real API + PostgreSQL)', () => {
       cacheTtlSeconds: 86400,
     });
     const audit = await prisma.auditLog.findFirst({
-      where: { action: 'policy.changed', resourceType: 'policy' },
+      where: {
+        action: 'policy.changed',
+        resourceType: 'policy',
+        metadata: { path: ['key'], equals: 'maps.providers' },
+      },
       orderBy: { occurredAt: 'desc' },
     });
     expect(audit?.metadata).toMatchObject({ key: 'maps.providers' });

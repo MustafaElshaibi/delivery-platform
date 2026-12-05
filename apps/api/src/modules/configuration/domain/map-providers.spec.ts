@@ -49,6 +49,7 @@ describe('map providers (T-GEO-010, D-020)', () => {
       'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
       'https://TILE.OpenStreetMap.org./{z}/{x}/{y}.png',
       'https://nominatim.openstreetmap.org/{z}/{x}/{y}',
+      'https://a.tile.osm.org/{z}/{x}/{y}.png',
       'https://tiles.example.com/{z}/{x}/{y}.png?key=abc',
       'https://tiles.example.com/{z}/{x}/{y}.png?access_token=abc',
       'https://user:pass@tiles.example.com/{z}/{x}/{y}.png',
