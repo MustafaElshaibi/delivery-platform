@@ -1,4 +1,4 @@
-# ADR-0026: Step-up authentication for sensitive actions
+# ADR-0027: Step-up authentication for sensitive actions
 
 **Status:** Accepted (engineering choice, reversible) · 2026-12-05 · T-AUTH-018, T-AUTH-020, D-002c
 

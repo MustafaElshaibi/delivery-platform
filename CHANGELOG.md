@@ -12,7 +12,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 - Policies can be overridden per country, region, delivery area and merchant where the policy declares it (ADR-0028). The admin Policies page compares default, inherited, own and effective values. Migrations `policy_scope_values` and `policy_scope_subjects`.
 
-### Changed (2026-12-05, session 35): step-up authentication (T-AUTH-018, T-AUTH-020)
+### Changed (2026-12-05, session 36): step-up authentication (T-AUTH-018, T-AUTH-020)
 
 - Sensitive actions answer 403 `RECENT_AUTH_REQUIRED` unless identity was proved within `STEP_UP_MAX_AGE_MINUTES`; new `POST /auth/step-up`; migration `session_recent_auth`.
 

@@ -378,7 +378,7 @@ The approved architecture no longer blocks development. These remain **productio
 | ID | Decision |
 |---|---|
 | [ADR-0001](adr/0001-record-architecture-decisions.md) | Record decisions as ADRs |
-| [ADR-0026](adr/0026-step-up-authentication.md) | Step-up window defaults to 15 minutes; which actions are gated |
+| [ADR-0027](adr/0027-step-up-authentication.md) | Step-up window defaults to 15 minutes; which actions are gated |
 | [ADR-0025](adr/0025-map-provider-registry.md) | Map providers are a policy; the new `maps.manage` permission is SUPER_ADMIN only; no provider keys are stored |
 | [ADR-0028](adr/0028-policy-scopes.md) | New policy scopes; precedence courier, branch, merchant, delivery area, city, region, market, country, platform; the delivery zone scope is the service area |
 | [ADR-0002](adr/0002-toolchain-versions.md) | Version pins |
