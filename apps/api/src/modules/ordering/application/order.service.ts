@@ -244,7 +244,12 @@ export class OrderService {
     const c = priced.components;
     const acceptance = await this.policies.require(
       'order.acceptance',
-      { marketId: priced.marketId, cityId: priced.cityId, storeId: priced.storeId },
+      {
+        marketId: priced.marketId,
+        cityId: priced.cityId,
+        merchantId: priced.merchantId,
+        storeId: priced.storeId,
+      },
       tx,
     );
 

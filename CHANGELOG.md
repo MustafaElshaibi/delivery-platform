@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-05, session 37): more policy scopes (T-CONFIG-005)
+
+- Policies can be overridden per country, region, delivery area and merchant where the policy declares it (ADR-0028). The admin Policies page compares default, inherited, own and effective values. Migrations `policy_scope_values` and `policy_scope_subjects`.
+
 ### Added (2026-12-05, session 34): map providers (T-GEO-010)
 
 - Policy `maps.providers` (a provider per map capability, per platform or market), permission `maps.manage` (SUPER_ADMIN), `GET /maps/tiles` (public), `GET /admin/maps/providers`, and an admin Maps page. Every capability is off until chosen.

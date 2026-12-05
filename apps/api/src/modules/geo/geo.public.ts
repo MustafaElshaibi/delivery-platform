@@ -223,6 +223,7 @@ export interface CityInfo {
   id: string;
   code: string;
   marketId: string | null;
+  regionId: string | null;
   timezone: string;
   active: boolean;
 }
@@ -248,6 +249,7 @@ export class CityQueries {
           id: c.id,
           code: c.code,
           marketId: c.marketId,
+          regionId: c.regionId,
           timezone: c.timezone,
           active: c.status === 'ACTIVE',
         }
@@ -263,6 +265,65 @@ export class CityQueries {
       select: { id: true, timezone: true },
     });
     return new Map(rows.map((r) => [r.id, r.timezone]));
+  }
+}
+
+/** Region facts and pickers (policy scopes). */
+@Injectable()
+export class RegionQueries {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async list(): Promise<{ id: string; code: string; nameEn: string; countryCode: string }[]> {
+    return this.prisma.region.findMany({
+      orderBy: [{ countryCode: 'asc' }, { code: 'asc' }],
+      select: { id: true, code: true, nameEn: true, countryCode: true },
+    });
+  }
+
+  async get(
+    regionId: string,
+    db: TransactionClient = this.prisma,
+  ): Promise<{ id: string; countryCode: string } | null> {
+    return db.region.findUnique({
+      where: { id: regionId },
+      select: { id: true, countryCode: true },
+    });
+  }
+}
+
+/** Countries and service areas by name, for pickers in other modules' admin screens. */
+@Injectable()
+export class GeoDirectory {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async countries(): Promise<{ code: string; nameEn: string }[]> {
+    return this.prisma.country.findMany({
+      orderBy: { code: 'asc' },
+      select: { code: true, nameEn: true },
+    });
+  }
+
+  async serviceAreas(): Promise<
+    { id: string; name: string; cityId: string; cityName: string; marketId: string | null }[]
+  > {
+    const rows = await this.prisma.serviceArea.findMany({
+      orderBy: [{ city: { code: 'asc' } }, { name: 'asc' }],
+      select: { id: true, name: true, cityId: true, city: true },
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      cityId: r.cityId,
+      cityName: r.city.nameEn,
+      marketId: r.city.marketId,
+    }));
+  }
+
+  async serviceArea(id: string): Promise<{ id: string; cityId: string } | null> {
+    return this.prisma.serviceArea.findUnique({
+      where: { id },
+      select: { id: true, cityId: true },
+    });
   }
 }
 

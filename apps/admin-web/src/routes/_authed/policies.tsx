@@ -31,8 +31,21 @@ import {
  */
 export const Route = createFileRoute('/_authed/policies')({
   validateSearch: z.object({
-    scope: z.enum(['PLATFORM', 'MARKET', 'CITY', 'STORE', 'COURIER']).optional(),
-    subjectId: z.uuid().optional(),
+    scope: z
+      .enum([
+        'PLATFORM',
+        'COUNTRY',
+        'MARKET',
+        'REGION',
+        'CITY',
+        'SERVICE_AREA',
+        'MERCHANT',
+        'STORE',
+        'COURIER',
+      ])
+      .optional(),
+    // A country's subject id is derived from its code, so it is not an RFC 4122 UUID.
+    subjectId: z.guid().optional(),
   }),
   // Navigation UX only: the API refuses every call without policies.read.
   beforeLoad: ({ context }) => {
@@ -41,13 +54,22 @@ export const Route = createFileRoute('/_authed/policies')({
   component: PoliciesPage,
 });
 
-type Scope = 'PLATFORM' | 'MARKET' | 'CITY' | 'STORE' | 'COURIER';
+const SCOPES = [
+  'PLATFORM',
+  'COUNTRY',
+  'MARKET',
+  'REGION',
+  'CITY',
+  'SERVICE_AREA',
+  'MERCHANT',
+  'STORE',
+  'COURIER',
+] as const;
+type Scope = (typeof SCOPES)[number];
 type Definition = PolicyDefinition;
 type View = PolicyScopeView;
 type Field = Definition['fields'][number];
 type Value = JsonObject;
-
-const SCOPES: Scope[] = ['PLATFORM', 'MARKET', 'CITY', 'STORE', 'COURIER'];
 
 const viewKey = (key: string, scope: Scope, subjectId?: string) => [
   'admin-policy',
@@ -236,6 +258,34 @@ function ValueList({
   );
 }
 
+/** Where the effective value comes from: built-in default, inherited value, own override. */
+function Layers({ definition, view }: { definition: Definition; view: View }) {
+  const t = useT();
+  const layers = [
+    { id: 'default', label: t.policies.layerDefault, value: definition.defaultValue },
+    { id: 'inherited', label: t.policies.layerInherited, value: view.inherited.value },
+    { id: 'override', label: t.policies.layerOverride, value: view.override },
+  ];
+  return (
+    <details className="text-sm" data-testid="policy-layers">
+      <summary className="cursor-pointer text-slate-600">{t.policies.compare}</summary>
+      <div className="mt-2 grid gap-3 md:grid-cols-3">
+        {layers.map((l) => (
+          <div key={l.id}>
+            <p className="mb-1 text-xs text-slate-500">{l.label}</p>
+            <ValueList
+              definition={definition}
+              value={l.value as Value | null}
+              view={view}
+              testId={`policy-layer-${l.id}`}
+            />
+          </div>
+        ))}
+      </div>
+    </details>
+  );
+}
+
 function PolicyCard({
   definition,
   scope,
@@ -284,6 +334,7 @@ function PolicyCard({
             view={v}
             testId="policy-effective"
           />
+          {scope !== 'PLATFORM' && <Layers definition={definition} view={v} />}
           <p className="text-xs text-slate-500" data-testid="policy-source">
             {v.override
               ? t.policies.setAtThis(source(scope), v.revision)

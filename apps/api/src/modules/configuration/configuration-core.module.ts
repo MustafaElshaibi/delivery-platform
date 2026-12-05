@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { GeoModule } from '../geo/geo.module.js';
 import { PolicyResolver } from './application/policy-resolver.js';
 
 /**
@@ -6,6 +7,7 @@ import { PolicyResolver } from './application/policy-resolver.js';
  * Owns: policy_revisions (read side).
  */
 @Module({
+  imports: [GeoModule],
   providers: [PolicyResolver],
   exports: [PolicyResolver],
 })

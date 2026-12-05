@@ -377,11 +377,11 @@ export class CourierDeliveryService {
     if (body.cause !== 'CUSTOMER_UNREACHABLE') return;
     const where = await tx.delivery.findUniqueOrThrow({
       where: { id: deliveryId },
-      select: { marketId: true },
+      select: { marketId: true, serviceAreaId: true },
     });
     const rule = await this.policies.require(
       'delivery.unreachable',
-      { marketId: where.marketId },
+      { marketId: where.marketId, serviceAreaId: where.serviceAreaId },
       tx,
     );
     const attempts = body.contactAttempts ?? 0;

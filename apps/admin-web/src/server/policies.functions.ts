@@ -72,12 +72,23 @@ async function callAs<R>(
   return (await call(request)) as Result<R>;
 }
 
-const SCOPES = ['PLATFORM', 'MARKET', 'CITY', 'STORE', 'COURIER'] as const;
+const SCOPES = [
+  'PLATFORM',
+  'COUNTRY',
+  'MARKET',
+  'REGION',
+  'CITY',
+  'SERVICE_AREA',
+  'MERCHANT',
+  'STORE',
+  'COURIER',
+] as const;
 const key = z.string().regex(/^[a-z][a-z_]*(\.[a-z][a-z_]*)+$/);
 const scoped = z.object({
   key,
   scope: z.enum(SCOPES),
-  subjectId: z.uuid().optional(),
+  // A country's subject id is derived from its code, so it is not an RFC 4122 UUID.
+  subjectId: z.guid().optional(),
 });
 
 export const policyCatalogue = createServerFn({ method: 'GET' }).handler(async () =>

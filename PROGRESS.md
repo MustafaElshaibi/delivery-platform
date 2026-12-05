@@ -1,6 +1,8 @@
 # Progress
 
-_Last updated: 2026-12-05, session 34. Latest handover: [`docs/sessions/2026-12-05-session-34.md`](docs/sessions/2026-12-05-session-34.md)_
+_Last updated: 2026-12-05, session 37. Latest handover: [`docs/sessions/2026-12-05-session-37.md`](docs/sessions/2026-12-05-session-37.md)_
+
+**Session 37:** more policy scopes (T-CONFIG-005, in review, ADR-0028), on `main`.
 
 **Session 31:** backup and restore tooling (T-OPS-004, in progress) with a passing local drill; see [`docs/sessions/2026-12-05-session-31.md`](docs/sessions/2026-12-05-session-31.md).
 
@@ -119,6 +121,8 @@ Session 10 approved the business policies for Phases 3–8 (see the approval log
 3. Legal confirmation of retention periods (D-023).
 4. Provider activation: Stripe account eligibility and the marketplace settlement model (D-018a); SMS/WhatsApp delivery tests on Yemeni networks (D-019); **an email provider** (invitation codes, email verification and staff password resets need one); map provider accounts (D-020); hosting (D-026); an off-site backup store (D-024).
 ## Next recommended tasks
+
+Session 37: push T-CONFIG-005 and check CI, then T-CONFIG-003. T-MERCHANT-005/006 and T-GEO-010 below are merged (PR 6).
 
 1. **Push and CI** for T-MERCHANT-005/006 and T-GEO-010 (built, local only); T-MERCHANT-006 stays in review until CI passes.
 2. **T-OPS-004 (remaining):** a drill against a real off-site store and server, and alert delivery (needs the owner's store choice).

@@ -138,12 +138,14 @@ export class DeliveryPinService {
     input: {
       orderId: string;
       marketId: string;
+      /** Delivery zone of the drop-off (policy scope). */
+      serviceAreaId: string | null;
       paymentMethod: 'CASH' | 'ONLINE';
       cashToCollectMinor: bigint;
     },
   ): Promise<boolean> {
     if (input.paymentMethod === 'ONLINE') return true;
-    const scope = { marketId: input.marketId };
+    const scope = { marketId: input.marketId, serviceAreaId: input.serviceAreaId };
     const [threshold, risk] = await Promise.all([
       this.policies.get('delivery.pin_cash_threshold', scope, db),
       this.policies.require('delivery.pin_risk', scope, db),

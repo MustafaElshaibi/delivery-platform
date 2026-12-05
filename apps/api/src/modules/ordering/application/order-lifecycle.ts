@@ -156,6 +156,7 @@ export class OrderLifecycle {
     await this.deliveries.createForOrder(tx, {
       orderId,
       storeId: o.storeId,
+      merchantId: store.merchantId,
       marketId: o.marketId,
       cityId: store.cityId,
       serviceAreaId: o.serviceAreaId,
