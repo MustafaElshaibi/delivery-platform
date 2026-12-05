@@ -204,6 +204,8 @@ class ShopApi {
         'marketName': 'Aden (YER)',
         'currencyCode': 'YER',
         'countryCode': 'YE',
+        'languages': ['ar', 'en'],
+        'defaultLanguage': 'ar',
       },
     ],
   };

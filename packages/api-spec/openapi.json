@@ -19923,6 +19923,23 @@
             "type": "string",
             "description": "Minor units, decimal string"
           },
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "ar",
+                "en"
+              ]
+            }
+          },
+          "defaultLanguage": {
+            "type": "string",
+            "enum": [
+              "ar",
+              "en"
+            ]
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -19947,6 +19964,8 @@
           "currencyExponent",
           "countryCode",
           "cashRoundingMinor",
+          "languages",
+          "defaultLanguage",
           "status",
           "createdAt",
           "updatedAt"
@@ -20048,6 +20067,25 @@
             "type": "string",
             "example": "YE",
             "description": "Set once for markets created before countries; required by any edit of such a market"
+          },
+          "languages": {
+            "type": "array",
+            "description": "Offered to customers",
+            "items": {
+              "type": "string",
+              "enum": [
+                "ar",
+                "en"
+              ]
+            }
+          },
+          "defaultLanguage": {
+            "type": "string",
+            "enum": [
+              "ar",
+              "en"
+            ],
+            "description": "One of the offered languages"
           },
           "status": {
             "type": "string",
@@ -20406,6 +20444,20 @@
             "type": "string",
             "nullable": true,
             "example": "YE"
+          },
+          "languages": {
+            "example": [
+              "ar",
+              "en"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "defaultLanguage": {
+            "type": "string",
+            "example": "ar"
           }
         },
         "required": [
@@ -20413,7 +20465,9 @@
           "marketCode",
           "marketName",
           "currencyCode",
-          "countryCode"
+          "countryCode",
+          "languages",
+          "defaultLanguage"
         ]
       },
       "CoverageDto": {

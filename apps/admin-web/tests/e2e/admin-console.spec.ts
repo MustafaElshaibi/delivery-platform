@@ -350,6 +350,10 @@ test('Operations manages geography and onboards a merchant', async ({ page }) =>
     // Commercial activation is a super administrator's (D-004, session 28): Operations prepare
     // the market and onboard merchants while it stays inactive.
     await expect(market.getByTestId('market-status')).toHaveAttribute('data-status', 'INACTIVE');
+    const languages = market.getByRole('combobox', { name: `App languages of ${code}-yer` });
+    await expect(languages).toHaveValue('ar,en');
+    await languages.selectOption('en,ar');
+    await expect(languages).toHaveValue('en,ar');
     await expect(market.getByRole('button', { name: 'Activate' })).toHaveCount(0);
   });
 

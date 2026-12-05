@@ -7,6 +7,7 @@ import { assertActivationAllowed } from '../domain/activation.js';
 import { cleanName, validateCityCode } from '../domain/geo-rules.js';
 import type { GeoStatusValue } from './geo-admin.service.js';
 import { MarketReadiness, type ReadinessItem } from './market-readiness.js';
+import { type AppLanguage, assertMarketLanguages } from '../domain/market-languages.js';
 
 /**
  * Markets = operating markets / settlement regimes (D-004). Two markets may use the same ISO
@@ -24,6 +25,8 @@ export interface MarketView {
   countryCode: string | null;
   /** Decimal string of minor units (API money convention). */
   cashRoundingMinor: string;
+  languages: string[];
+  defaultLanguage: string;
   status: GeoStatusValue;
   createdAt: Date;
   updatedAt: Date;
@@ -40,7 +43,7 @@ export interface CreateMarketInput {
 /** The country can be set once, for markets created before countries existed. */
 export type UpdateMarketInput = Partial<
   Pick<CreateMarketInput, 'name' | 'cashRoundingMinor' | 'status' | 'countryCode'>
-> & { reason?: string };
+> & { reason?: string; languages?: AppLanguage[]; defaultLanguage?: AppLanguage };
 
 const MAX_CASH_ROUNDING_MINOR = 1_000_000n;
 
@@ -62,6 +65,8 @@ type MarketRow = {
   currencyCode: string;
   countryCode: string | null;
   cashRoundingMinor: bigint;
+  languages: string[];
+  defaultLanguage: string;
   status: GeoStatusValue;
   createdAt: Date;
   updatedAt: Date;
@@ -76,6 +81,8 @@ const toView = (m: MarketRow): MarketView => ({
   currencyExponent: m.currency.exponent,
   countryCode: m.countryCode,
   cashRoundingMinor: m.cashRoundingMinor.toString(),
+  languages: m.languages,
+  defaultLanguage: m.defaultLanguage,
   status: m.status,
   createdAt: m.createdAt,
   updatedAt: m.updatedAt,
@@ -191,6 +198,8 @@ export class MarketAdminService {
       cashRoundingMinor?: bigint;
       status?: GeoStatusValue;
       countryCode?: string;
+      languages?: AppLanguage[];
+      defaultLanguage?: AppLanguage;
     } = {};
     if (input.countryCode !== undefined)
       data.countryCode = await this.knownCountry(input.countryCode);
@@ -198,6 +207,8 @@ export class MarketAdminService {
     if (input.cashRoundingMinor !== undefined)
       data.cashRoundingMinor = parseRounding(input.cashRoundingMinor);
     if (input.status !== undefined) data.status = input.status;
+    if (input.languages !== undefined) data.languages = input.languages;
+    if (input.defaultLanguage !== undefined) data.defaultLanguage = input.defaultLanguage;
     if (Object.keys(data).length === 0) {
       throw new DomainError('INVALID_INPUT', 'VALIDATION_FAILED', 'Nothing to update.', [
         { issue: 'send at least one field' },
@@ -245,6 +256,12 @@ export class MarketAdminService {
           );
         }
       }
+      if (data.languages || data.defaultLanguage) {
+        assertMarketLanguages(
+          data.languages ?? existing.languages,
+          data.defaultLanguage ?? existing.defaultLanguage,
+        );
+      }
       const market = await tx.market.update({
         where: { id: marketId },
         data,
@@ -267,6 +284,9 @@ export class MarketAdminService {
             ...(reason ? { reason } : {}),
             ...(switching && data.status === 'ACTIVE' ? { readiness } : {}),
             changed: Object.keys(data),
+            ...(data.languages || data.defaultLanguage
+              ? { languages: market.languages, defaultLanguage: market.defaultLanguage }
+              : {}),
             ...(data.status ? { status: data.status } : {}),
             ...(data.cashRoundingMinor !== undefined
               ? { cashRoundingMinor: data.cashRoundingMinor.toString() }

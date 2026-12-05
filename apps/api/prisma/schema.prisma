@@ -510,6 +510,9 @@ model Market {
   country            Country?              @relation(fields: [countryCode], references: [code], onDelete: Restrict)
   /// Cash payable rounding increment in minor units (D-003a; e.g. 100 = whole rials).
   cashRoundingMinor  BigInt                @map("cash_rounding_minor")
+  /// Languages the apps offer this market's customers, and the one used otherwise (T-GEO-009).
+  languages          String[]              @default(["ar", "en"])
+  defaultLanguage    String                @default("ar") @map("default_language") @db.Char(2)
   status             GeoStatus             @default(INACTIVE)
   createdAt          DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)

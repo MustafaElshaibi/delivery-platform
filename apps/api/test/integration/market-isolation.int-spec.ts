@@ -125,6 +125,33 @@ describe('Market isolation (real API + PostGIS)', () => {
     });
   });
 
+  it('offers languages per market, with the default among them', async () => {
+    const url = `/api/v1/admin/geo/markets/${west.geo.marketId}`;
+    const patch = (body: object) => http().patch(url).set(ops).send(body);
+    expect((await coverage(ONLY_WEST)).markets[0]).toMatchObject({
+      languages: ['ar', 'en'],
+      defaultLanguage: 'ar',
+    });
+    const refused = await patch({ languages: ['en'] }).expect(422);
+    expect(refused.body.error.code).toBe('DEFAULT_LANGUAGE_NOT_OFFERED');
+    await patch({ languages: ['fr'] }).expect(400);
+    await patch({ languages: [] }).expect(400);
+    await patch({ languages: ['en'], defaultLanguage: 'en' }).expect(200);
+    expect((await coverage(ONLY_WEST)).markets[0]).toMatchObject({
+      languages: ['en'],
+      defaultLanguage: 'en',
+    });
+    for (const data of [
+      { languages: [] },
+      { languages: ['ar', 'ar'] },
+      { defaultLanguage: 'ar' },
+    ]) {
+      await expect(
+        prisma.market.update({ where: { id: west.geo.marketId }, data }),
+      ).rejects.toThrow();
+    }
+  });
+
   it('browsing never mixes markets; where they overlap the customer must choose', async () => {
     expect(ids(await browse(ONLY_WEST).expect(200))).toEqual([west.shop.storeId]);
     expect(ids(await browse(ONLY_EAST).expect(200))).toEqual([east.shop.storeId]);

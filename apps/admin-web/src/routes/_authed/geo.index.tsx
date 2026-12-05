@@ -20,6 +20,7 @@ import {
   listRegions,
   setCityStatus,
   setCountryStatus,
+  setMarketLanguages,
   setMarketStatus,
   setRegionStatus,
 } from '../../server/geo.functions';
@@ -423,8 +424,18 @@ interface MarketRow {
   countryCode: string | null;
   currencyCode: string;
   cashRoundingMinor: string;
+  languages: string[];
+  defaultLanguage: string;
   status: 'ACTIVE' | 'INACTIVE';
 }
+
+/** The offered languages and the default, as one choice: the default comes first. */
+const LANGUAGE_CHOICES = ['ar,en', 'en,ar', 'ar', 'en'] as const;
+type LanguageChoice = (typeof LANGUAGE_CHOICES)[number];
+const languageChoice = (m: MarketRow): LanguageChoice => {
+  if (m.languages.length === 1) return m.defaultLanguage === 'en' ? 'en' : 'ar';
+  return m.defaultLanguage === 'en' ? 'en,ar' : 'ar,en';
+};
 
 function MarketsCard({
   canActivate,
@@ -443,6 +454,16 @@ function MarketsCard({
   const describe = useDescribeError();
   const createFn = useServerFn(createMarket);
   const statusFn = useServerFn(setMarketStatus);
+  const languagesFn = useServerFn(setMarketLanguages);
+  const offer = useMutation({
+    mutationFn: ({ marketId, choice }: { marketId: string; choice: LanguageChoice }) => {
+      const languages = choice.split(',') as ('ar' | 'en')[];
+      return languagesFn({ data: { marketId, languages, defaultLanguage: languages[0]! } });
+    },
+    onSuccess: async (result) => {
+      if (result.ok) await onChanged();
+    },
+  });
   const countries = useCountries().list;
   const hydrated = useHydrated();
   const [error, setError] = useState<string | null>(null);
@@ -499,6 +520,7 @@ function MarketsCard({
       {loading && <p className="text-sm text-slate-500">{t.common.loading}</p>}
       {failure && <Alert>{failure}</Alert>}
       {toggle.data && !toggle.data.ok && <Alert>{describe(toggle.data.error)}</Alert>}
+      {offer.data && !offer.data.ok && <Alert>{describe(offer.data.error)}</Alert>}
       {markets.length > 0 && (
         <table className="mb-6 w-full text-start text-sm" data-testid="markets">
           <thead className="text-slate-500">
@@ -508,6 +530,7 @@ function MarketsCard({
               <th className="text-start">{t.geo.country}</th>
               <th className="text-start">{t.geo.currency}</th>
               <th className="text-start">{t.geo.cashRounding}</th>
+              <th className="text-start">{t.geo.languages}</th>
               <th className="text-start">{t.common.status}</th>
               <th />
             </tr>
@@ -522,6 +545,23 @@ function MarketsCard({
                 <td className="font-mono">{m.countryCode ?? '—'}</td>
                 <td>{m.currencyCode}</td>
                 <td>{t.geo.minorUnits(m.cashRoundingMinor)}</td>
+                <td>
+                  <select
+                    aria-label={t.geo.languagesOf(m.code)}
+                    className="rounded-md border border-slate-300 px-2 py-1"
+                    value={languageChoice(m)}
+                    disabled={offer.isPending}
+                    onChange={(e) =>
+                      offer.mutate({ marketId: m.id, choice: e.target.value as LanguageChoice })
+                    }
+                  >
+                    {LANGUAGE_CHOICES.map((c) => (
+                      <option key={c} value={c}>
+                        {t.geo.languageChoice[c]}
+                      </option>
+                    ))}
+                  </select>
+                </td>
                 <td>
                   <Status testId="market-status" status={m.status} />
                 </td>
