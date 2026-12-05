@@ -300,6 +300,13 @@ A change applies to operations that start after it. Values read when an operatio
 ### D-022 / T-AUTH-019 Existing-account merchant invitations: **APPROVED**
 One identity with several roles and memberships. A standalone acceptance page that needs no existing membership; acceptance requires authentication and verified ownership of the invited email. Tokens: secure random, hashed, expiring (default **24 h**, configurable), single use, revocable, bound to recipient, merchant, branch scope and role, audited. Never merge accounts on an unverified email; never grant membership because a link was opened; re-check inviter permission, merchant status, role and scope at acceptance; membership and consumption in one transaction.
 
+### D-022 / T-MERCHANT-005 Merchant verification documents: **APPROVED** (session 33)
+- **Types:** commercial registration, owner ID, tax certificate, other.
+- **Upload:** the merchant's OWNERs and Operations (`merchants.manage`).
+- **View:** only the merchant's OWNERs and staff with `merchants.manage`; staff views are audited.
+- **Review:** each document is accepted or rejected, with a reason. No document is required yet to activate a merchant.
+- **Retention:** everything is kept, including replaced documents; no purge until the legal review (D-023).
+
 ### D-018a Payment methods and providers: **APPROVED WITH CONDITIONS**
 - Initial methods: **cash on delivery** and **Stripe** (first electronic adapter, **test mode** first). Production needs verified account eligibility, supported markets and currencies, legal requirements and the settlement model (Stripe Connect or another arrangement to be reviewed); a Yemen-registered company may not be able to activate Stripe directly, and restrictions are never bypassed.
 - Provider registry with explicit capabilities (initiate, authorize, capture, status, webhook verification, void, full/partial refund, reconciliation, settlement info); methods distinct from providers; per country, market and currency; sandbox or production; admin management of implemented adapters (no uploaded code). Official Stripe SDK, hosted collection, no card data stored, verified webhooks, amount/currency/market/order checks, idempotency, no automatic switch after an uncertain outcome, no screenshot proof.
@@ -360,7 +367,6 @@ The approved architecture no longer blocks development. These remain **productio
 | Production map provider accounts (D-020) | Production maps and road-distance pricing |
 | Final VPS provider, location and budget (D-026) | Deployment |
 | Off-site backup store (D-024): S3-compatible, HTTPS, path-style, a separate account from the servers | Real backups, the production drill and any RPO/RTO claim (T-OPS-004) |
-| Merchant verification documents (D-022): (1) document types and which are required for approval; (2) who uploads: merchant OWNER, Operations, or both; (3) who views: `merchants.manage` staff (audited) plus OWNERs, or all members; (4) whether each document is accepted or rejected, and whether activation requires it; (5) retention (D-023 has no row for them) | T-MERCHANT-005 |
 | Final application identifiers and publication identity; domain and trademark availability for Wassel | The first store or internal-testing build |
 
 ---

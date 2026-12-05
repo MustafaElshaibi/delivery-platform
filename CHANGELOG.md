@@ -4,6 +4,12 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-05, session 33): merchant verification documents (T-MERCHANT-005)
+
+- Merchant owners and Operations upload verification documents to private storage; Operations review each one once, with a reason. Routes under `/merchant/merchants/:id/documents` and `/admin/merchants/:id/documents`; no console screens yet.
+- New file purpose `MERCHANT_DOCUMENT` and merchant capability `documents.manage` (OWNER).
+- Migrations `merchant_document_purpose` and `merchant_documents`.
+
 ### Added (2026-12-05, session 32): languages per market (T-GEO-009)
 
 - Operations choose each market's app languages (Arabic, English or both) and its default in the admin console. Existing markets offer both, Arabic by default.

@@ -615,10 +615,43 @@ model Merchant {
   stores       Store[]
   members      MerchantMember[]
   invitations  MerchantInvitation[]
+  documents    MerchantDocument[]
 
   @@index([marketId])
   @@index([status])
   @@map("merchants")
+}
+
+enum MerchantDocumentType {
+  COMMERCIAL_REGISTRATION
+  OWNER_ID
+  TAX_CERTIFICATE
+  OTHER
+}
+
+enum MerchantDocumentStatus {
+  SUBMITTED
+  ACCEPTED
+  REJECTED
+}
+
+/// Owner: merchants. A verification document (D-022). Rows are kept, including replaced ones; the
+/// file itself is owned by the files module.
+model MerchantDocument {
+  id           String                 @id @default(uuid(7)) @db.Uuid
+  merchantId   String                 @map("merchant_id") @db.Uuid
+  merchant     Merchant               @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  fileId       String                 @unique @map("file_id") @db.Uuid
+  type         MerchantDocumentType
+  status       MerchantDocumentStatus @default(SUBMITTED)
+  uploadedById String                 @map("uploaded_by_id") @db.Uuid
+  reviewedById String?                @map("reviewed_by_id") @db.Uuid
+  reviewReason String?                @map("review_reason")
+  reviewedAt   DateTime?              @map("reviewed_at") @db.Timestamptz(3)
+  createdAt    DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([merchantId, createdAt])
+  @@map("merchant_documents")
 }
 
 /// Owner: merchants. A physical branch.
@@ -1895,6 +1928,7 @@ enum FilePurpose {
   BRANDING_ASSET
   COURIER_DOCUMENT
   PRODUCT_IMAGE
+  MERCHANT_DOCUMENT
 }
 
 /// PENDING: upload URL issued · READY: checked and stored · REJECTED: content refused at

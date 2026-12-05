@@ -94,6 +94,7 @@ Roles combined with ownership and context checks (plan §5.2):
 | Activate or deactivate a country or market (`markets.activate`, with a reason; session 28) | – | – | – | – | – | – | – | – | ✅ |
 | Change platform branding and its files (`branding.manage`; session 28) | – | – | – | – | – | – | – | – | ✅ |
 | Upload own verification documents (`courier.work`) / read couriers' documents (`couriers.manage`, audited) | – | ✅ own | – | – | – | – | ✅ | – | ✅ |
+| Merchant verification documents (session 33): the merchant OWNER uploads and reads their own merchant's; `merchants.manage` uploads, reads (audited) and reviews any | – | – | ✅ own | – | – | – | ✅ | – | ✅ |
 
 Every admin and support mutation, and every view of sensitive personal data by staff, writes `audit_logs` (plan §20.5).
 
