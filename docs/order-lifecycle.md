@@ -82,7 +82,7 @@ stateDiagram-v2
 
 - One spelling everywhere: `PENDING, SEARCHING, ASSIGNED, AT_STORE, PICKED_UP, EN_ROUTE, DELIVERED, FAILED, RETURNED, CANCELLED` (schema, domain, API, SQL, tests). There is **no `OFFERING` state**; offers are rows in `delivery_offers` while the delivery is `SEARCHING`.
 - **Escalation** is an attribute (`escalated_at`) on `SEARCHING`.
-- **`FAILED` does not mean returned or disposed of.** It means the delivery attempt failed. Goods custody and the resolution live in a `delivery_incidents` row (`OPEN → RESOLVED`, resolution `RETURNED_TO_STORE | DISPOSED | LOST | DELIVERED_LATER_BY_SUPPORT`, responsible party, evidence). Only a confirmed return moves the delivery to `RETURNED`. `DISPOSED`/`LOST` keep the delivery `FAILED` with the incident resolution.
+- **`FAILED` does not mean returned or disposed of.** It means the delivery attempt failed. Goods custody and the resolution live in a `delivery_incidents` row (`OPEN → RESOLVED`, resolution `RETURNED_TO_STORE | DISPOSED | LOST | DELIVERED_LATER_BY_SUPPORT`, responsible party, evidence). Only a confirmed return moves the delivery to `RETURNED`. `DISPOSED`/`LOST`/`DELIVERED_LATER_BY_SUPPORT` keep the delivery `FAILED` with the incident resolution; the last one completes the order instead of failing it.
 - **Assignment history:** every offer, assignment, release and custody transfer stays in `delivery_offers`, `delivery_assignments` and `delivery_status_history`. After pickup, only authorised staff can change the courier, and the custody transfer is recorded with both couriers and a reason.
 
 ## 3. Payments (owner: payments)

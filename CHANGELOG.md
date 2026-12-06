@@ -4,6 +4,14 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-06, session 44a): reassignment after pickup (T-DELIVERY-007, T-WEB-007)
+
+- `POST /admin/deliveries/:id/reassign` and `GET /admin/deliveries/:id/custody-transfers`; append-only custody records; assignments can end as `TRANSFERRED`.
+- Incident resolution `DELIVERED_LATER_BY_SUPPORT` completes the order with the cash the courier kept.
+- Incident rows carry `expectedCashMinor`, `currency`, `currencyExponent`; the staff order view carries `delivery.assignmentId`.
+- Admin console: change the courier from the order page; "Delivered later" on the Deliveries page.
+- Migrations `20261210100000_custody_transfer_enums`, `20261210100100_delivery_custody_transfers`.
+
 ### Changed (2026-12-06, session 43): courier cash exposure breakdown (T-WEB-015)
 
 - One shared exposure calculation (`CashExposureService`) now serves both assignment and the Finance page, so they cannot disagree.
