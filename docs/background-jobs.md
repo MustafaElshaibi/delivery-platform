@@ -44,6 +44,15 @@ PostgreSQL deadlines are the source of truth: a merchant accept after the deadli
 | `DispatchSweeper` | same | Every `DISPATCH_SWEEP_INTERVAL_SECONDS` (30): starts due deliveries, expires overdue offers, re-offers idle searches |
 | `CashReconciliationSweeper` | worker (delivery) | Every `CASH_RECONCILIATION_INTERVAL_MINUTES` (60), first run one interval after start: records the previous local day (courier's city) of every courier with cash, once (unique key; recorded days skipped). Flags overdue per policy `courier.cash_remittance`; never posts (T-SETTLEMENT-003) |
 
+## Implemented: transactional email (session 44, T-NOTIFY-004, ADR-0026)
+
+| Event | Handler (worker) | Email |
+|---|---|---|
+| `identity.verification_requested` | `VerificationCodeSender` | Email verification, change, password recovery and invitation-acceptance codes |
+| `merchants.invitation_created` | `MerchantInvitationEmailSender` | Invitation code and link; skipped if accepted, replaced or expired |
+| `identity.staff_invited` | `AccountEmailSenders` | New staff account, link to set a password |
+| `identity.account_notice` | `AccountEmailSenders` | Password changed or reset, email changed (to the former address) |
+
 ## Planned jobs
 
 | Job | Trigger | Phase / task | Notes |

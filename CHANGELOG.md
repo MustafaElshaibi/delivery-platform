@@ -4,6 +4,11 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-06, session 44): transactional email (T-NOTIFY-004)
+
+- SMTP email through the provider registry and the worker: verification and recovery codes, merchant and staff invitations, and notices after a password or email change. Arabic and English, with the branded names.
+- New optional settings `SMTP_URL`, `EMAIL_FROM`, `MERCHANT_WEB_URL`, `ADMIN_WEB_URL`; new adapter `smtp` on the Messaging page; Mailpit in `compose.yaml`. No API or database change.
+
 ### Changed (2026-12-06, session 43): courier cash exposure breakdown (T-WEB-015)
 
 - One shared exposure calculation (`CashExposureService`) now serves both assignment and the Finance page, so they cannot disagree.

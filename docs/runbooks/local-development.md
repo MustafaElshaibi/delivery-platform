@@ -7,7 +7,7 @@ Everything here runs on one Windows PC. To try the customer and courier apps on 
 
 | Piece | Command (repository root unless noted) | Address |
 |---|---|---|
-| PostgreSQL, Redis, file storage (SeaweedFS) | `pnpm infra:up` (Docker) | `127.0.0.1:5432`, Redis port from `.env`, `127.0.0.1:8333` |
+| PostgreSQL, Redis, file storage (SeaweedFS), Mailpit | `pnpm infra:up` (Docker) | `127.0.0.1:5432`, Redis port from `.env`, `127.0.0.1:8333`, `127.0.0.1:1025` and `:8025` |
 | API (HTTP, WebSocket) | `pnpm dev` | `http://localhost:3000/api/v1` |
 | Worker (outbox, jobs, verification codes, notifications) | `pnpm dev:worker` | no port |
 | Admin console | `pnpm --filter @dp/admin-web dev` | `http://localhost:3002` |
@@ -164,6 +164,10 @@ The API docs (Swagger) are at `http://localhost:3000/api/docs` when `SWAGGER_ENA
 `.env`.
 
 ## Verification codes in development
+
+To receive emails (codes, invitations, notices), set `SMTP_URL=smtp://127.0.0.1:1025` and
+`EMAIL_FROM=no-reply@wassel.localhost` in `.env`, restart the worker and open the Mailpit inbox at
+<http://127.0.0.1:8025>. Without them:
 
 There is no SMS or email provider in development (`OTP_PROVIDER=dev`). The worker stores each code
 in Redis for 10 minutes instead; codes never appear in logs. To see the codes waiting now (newest

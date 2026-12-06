@@ -90,3 +90,10 @@ Testing note: Prisma 7 loads its WASM query compiler with a dynamic `import()` o
 | `caddy` image | 2.11.9-alpine | Reverse proxy with automatic HTTPS. |
 | `chrislusf/seaweedfs` image | 4.55 | The owner's object storage choice; the open-source MinIO server is archived ([ADR-0022](0022-object-storage.md)). |
 | `@aws-sdk/client-s3`, `@aws-sdk/s3-request-presigner` | 3.1178.0 | S3 client for the storage adapter; one release behind the newest (release-age rule), no exception added; `pnpm peers check` shows only the known `openapi-typescript` note. |
+
+## Addendum: session 44 (2026-12-06), transactional email
+
+| Package or image | Version | Finding |
+|---|---|---|
+| `nodemailer` | 10.6.3 | SMTP adapter (T-NOTIFY-004). 10.6.4 was released the same day and skipped (release-age rule); no exception added. Ships its own types. |
+| `axllent/mailpit` image | v1.34.1 | Development mail catcher, bound to 127.0.0.1. |
