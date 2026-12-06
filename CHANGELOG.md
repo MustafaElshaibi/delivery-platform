@@ -4,6 +4,11 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-06, session 44d): scheduled policy changes (T-CONFIG-004)
+
+- Financial policies (`payment.methods`, `order.minimum`, `courier.cash_limit`, `courier.cash_remittance`) accept `effectiveFrom`; pending changes can be cancelled. Resolved on read by the database clock. Migration `20261210130000_policy_scheduling`.
+- API: `schedulable` in the catalogue, `upcoming` in the scope view, `status`/`effectiveFrom`/`cancelsRevision` in history, new cancel endpoint. The Policies page shows, schedules and cancels them (ar/en). "Restore" now appears on replaced revisions only.
+
 ### Changed (2026-12-06, session 43): courier cash exposure breakdown (T-WEB-015)
 
 - One shared exposure calculation (`CashExposureService`) now serves both assignment and the Finance page, so they cannot disagree.

@@ -108,3 +108,12 @@ Merchants get no policy access until a merchant-editable policy is explicitly de
 - Changes are live at once, auditable, scoped and reversible without a deploy.
 - Tests and development set policies through the same API or service instead of environment variables.
 - A wrong value is bounded by the schema ranges. Invariants (authorization, database guards, ledger balance, OTP security, one market per order) are not policies and cannot be switched off.
+
+## Scheduled changes (T-CONFIG-004, 2026-12-06)
+
+- Only financial policies marked `schedulable` in the registry can be dated in the future. Pricing, commission and payout rules keep their own `valid_from`.
+- The table stays append-only: a scheduled change is a revision with `effective_from`; cancelling it is a later revision with `cancels_revision`. Both use the same revision counter, so the unique key also settles concurrent scheduling and cancelling.
+- **No job activates anything.** Per subject, the value in effect at T is the non-cancelled revision that took effect last (`effective_from`, or `created_at` for an immediate one; then the revision number), with `effective_from <= T`. The boundary is inclusive. T is the database's `now()`, so one transaction sees one instant.
+- Consequence: a scheduled change replaces any immediate change made at that scope before its date. The dashboard shows pending changes beside the current value; cancel one that is no longer wanted. Removing an override today does not remove a pending change.
+- A change can be cancelled only before it takes effect (service check and database trigger). A cancellation committed within moments of the boundary may be seen only after readers have used the scheduled value.
+- No maximum horizon is set.
