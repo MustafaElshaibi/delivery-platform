@@ -61,7 +61,7 @@ Approved in session 10 as the initial **technical** policy, subject to legal con
 
 | Data | Retention | Notes |
 |---|---|---|
-| Raw courier GPS pings | 30 days | A per-delivery summary (distance, timestamps) stays with the delivery |
+| Raw courier GPS pings | 30 days | **[Implemented]** ([retention](retention.md); off in production until legal review). A per-delivery summary (distance, timestamps) stays with the delivery |
 | Courier's latest location | Overwritten; removed when no longer needed | Visible to the customer only during an active authorised delivery |
 | Idempotency response records | 72 h (unless a longer workflow needs them) | Implemented as `expires_at` (session 10: 48 h → 72 h). Duplicate **financial** posting is prevented permanently by the ledger's unique source key, not by these records. |
 | Financial source references and posting de-duplication | With the financial records | |

@@ -363,7 +363,9 @@ function PolicyCard({
                 {t.policies.readOnly(
                   definition.permission === 'policies.finance.manage'
                     ? t.policies.finance
-                    : t.policies.operations,
+                    : definition.permission === 'retention.manage'
+                      ? t.policies.superAdmin
+                      : t.policies.operations,
                 )}
               </span>
             )}

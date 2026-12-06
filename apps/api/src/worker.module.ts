@@ -9,6 +9,7 @@ import { DeliveryWorkerModule } from './modules/delivery/delivery-worker.module.
 import { OrderingWorkerModule } from './modules/ordering/ordering-worker.module.js';
 import { NotificationsWorkerModule } from './modules/notifications/notifications.module.js';
 import { RealtimeWorkerModule } from './modules/realtime/realtime-worker.module.js';
+import { RetentionWorkerModule } from './modules/retention/retention-worker.module.js';
 
 /**
  * Root module of the background worker process: outbox relay, BullMQ consumers, scheduled jobs.
@@ -28,6 +29,7 @@ import { FilesWorkerModule } from './modules/files/files-worker.module.js';
     RealtimeWorkerModule,
     NotificationsWorkerModule,
     FilesWorkerModule,
+    RetentionWorkerModule,
   ],
 })
 export class WorkerModule {}

@@ -27,6 +27,14 @@ const optionalText = (max = 10_000) =>
 
 export const envSchema = z
   .object({
+    /**
+     * Retention (T-OPS-006, D-023). Production deletes nothing until the policy has had its legal
+     * review and this is set to true; dry runs and counts always work. Other environments purge.
+     */
+    RETENTION_PRODUCTION_PURGE_APPROVED: booleanFlag.default(false),
+    /** Cron (UTC) of the nightly retention run in the worker. */
+    RETENTION_SCHEDULE_CRON: z.string().min(9).max(100).default('0 1 * * *'),
+    RETENTION_BATCH_SIZE: z.coerce.number().int().min(1).max(10_000).default(1000),
     NODE_ENV: z.enum(['development', 'test', 'staging', 'production']),
     APP_PORT: z.coerce.number().int().min(0).max(65535).default(3000),
     LOG_LEVEL: z

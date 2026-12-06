@@ -70,6 +70,10 @@ export const Permission = {
   CASH_BLOCK_LIFT: 'customers.cash_block.lift',
   /** Cancel an order before pickup, also after the store accepted it (D-007). */
   ORDERS_CANCEL: 'orders.cancel',
+  /** Data Retention: periods, dry runs, runs and legal holds (D-023). Operations, SUPER_ADMIN. */
+  RETENTION_READ: 'retention.read',
+  /** Change retention periods; place and release legal holds. SUPER_ADMIN only. */
+  RETENTION_MANAGE: 'retention.manage',
 } as const;
 
 export type PermissionValue = (typeof Permission)[keyof typeof Permission];
@@ -110,6 +114,7 @@ const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
     Permission.CASH_BLOCK_LIFT,
     Permission.COMPENSATION_READ,
     Permission.COURIER_PAY_READ,
+    Permission.RETENTION_READ,
   ],
   FINANCE: [
     Permission.USERS_READ,

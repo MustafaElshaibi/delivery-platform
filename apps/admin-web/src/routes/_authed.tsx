@@ -99,6 +99,11 @@ function AuthedLayout() {
               {t.nav.policies}
             </Link>
           )}
+          {hasPermission(profile, 'retention.read') && (
+            <Link to="/retention" activeProps={active}>
+              {t.nav.retention}
+            </Link>
+          )}
           {hasPermission(profile, 'geo.manage') && (
             <Link to="/geo" activeProps={active}>
               {t.nav.geography}

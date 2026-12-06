@@ -53,6 +53,10 @@ PostgreSQL deadlines are the source of truth: a merchant accept after the deadli
 | `identity.staff_invited` | `AccountEmailSenders` | New staff account, link to set a password |
 | `identity.account_notice` | `AccountEmailSenders` | Password changed or reset, email changed (to the former address) |
 
+## Implemented: retention (session 44b, T-OPS-006)
+
+`RetentionJob` (worker): BullMQ job scheduler `retention-nightly` on queue `retention`, concurrency 1. See [retention](retention.md).
+
 ## Planned jobs
 
 | Job | Trigger | Phase / task | Notes |
@@ -65,7 +69,7 @@ PostgreSQL deadlines are the source of truth: a merchant accept after the deadli
 | Payment reconciliation poll | Repeatable job, 1 min | P8, T-PAYMENT-005 | |
 | Ledger posting per order or payment event | Outbox consumer | P8 | Idempotent by source event |
 | Settlement generation | Repeatable, per period | P8 | D-011 |
-| Retention purges (location pings, idempotency records, processed messages, audit logs) | Nightly repeatable | P10, T-OPS-006 | D-023. Audit purge uses `app.audit_retention_purge`. |
+| Remaining retention purges (notifications, audit logs) | Nightly repeatable | P10, T-OPS-006 | D-023. Audit purge uses `app.audit_retention_purge`. |
 | Outbox housekeeping (delete `DISPATCHED` rows after 7 days) | Nightly | P10 | |
 
 ## Rules (plan §13.3)

@@ -364,7 +364,7 @@ export class PolicyAdminService {
     });
   }
 
-  /** The policy's own permission, and for financial ones a fresh proof of identity (T-AUTH-020). */
+  /** The policy's own permission, and for financial and retention ones a fresh proof of identity (T-AUTH-020). */
   private authorize(principal: Principal, def: PolicyDefinition<unknown>): void {
     if (!principal.permissions.has(def.permission as never)) {
       throw new DomainError(
@@ -373,7 +373,10 @@ export class PolicyAdminService {
         'You do not have permission to change this policy.',
       );
     }
-    if (def.permission === 'policies.finance.manage') assertRecentAuth(principal);
+    // Financial and retention policies need a fresh proof of identity (T-AUTH-020).
+    if (def.permission === 'policies.finance.manage' || def.permission === 'retention.manage') {
+      assertRecentAuth(principal);
+    }
   }
 
   private reason(raw: string): string {

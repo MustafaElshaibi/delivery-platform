@@ -31,6 +31,7 @@ Status markers used across these docs: **[Implemented]** means verified in code 
 | [`background-jobs.md`](background-jobs.md) | `background-jobs.md`: outbox, BullMQ, scheduled work |
 | [`client-apps.md`](client-apps.md) | `frontend-architecture.md` and `mobile-architecture.md` |
 | [`security.md`](security.md) | `security.md`: implemented controls, threat model, privacy and retention |
+| [retention.md](retention.md) | Data retention, legal holds and purge runs |
 | [`testing.md`](testing.md) | `testing.md`: strategy, layers, plan §21.2 critical-test status |
 | [`deployment.md`](deployment.md) | `deployment.md` and `observability.md`: environments, topology, release, monitoring, backups |
 

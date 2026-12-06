@@ -79,7 +79,7 @@ Nothing is deleted: cities and areas are deactivated.
 | Table | Owner | Key constraints |
 |---|---|---|
 | `courier_profiles` | delivery | PK user; city and market; AVAILABLE only when APPROVED (CHECK) |
-| `courier_locations`, `courier_location_pings` | delivery | Latest usable position (GiST expression index); pings with STALE / IMPLAUSIBLE_SPEED flags (30-day retention planned) |
+| `courier_locations`, `courier_location_pings` | delivery | Latest usable position (GiST expression index); pings with STALE / IMPLAUSIBLE_SPEED flags (30-day purge, [retention](retention.md)) |
 | `deliveries` | delivery | `service_area_id`: the order's delivery zone, for pay by zone (null for older rows); order FK (RESTRICT); one live delivery per order, one active delivery per courier (partial unique); courier set exactly while assigned (CHECK); `deliveries_guard` trigger: D-005 edges, version +1, snapshot immutable, never deleted |
 | `delivery_assignments` | delivery | One ACTIVE per delivery; ended ones carry the reason; pay snapshot (`payout_minor`, `payout_rule_id`, `payout_rule_version`): all or nothing, ≥ 0 (CHECK), never changed (trigger `payout_snapshot_fixed`) |
 | `stored_files` | files | Metadata of objects in S3-compatible storage (T-STORAGE-001, ADR-0022): purpose, public or private, final key (server-generated), type, size, SHA-256, owner, upload window, status PENDING → READY / REJECTED / EXPIRED → DELETED. CHECKs per status; a trigger keeps facts and final states fixed; runtime role has no DELETE. The bytes live in the store |
@@ -205,7 +205,7 @@ It refuses production, and staging needs `SEED_ALLOW_STAGING=true`. It creates n
 
 ## Retention
 
-Retention policy is pending D-023. See [`security.md`](security.md#privacy-and-retention).
+`retention_holds` (legal holds, release-only by trigger) and `retention_runs` are owned by the retention module ([retention](retention.md)). See [`security.md`](security.md#privacy-and-retention).
 
 ## Communications (ADR-0026)
 

@@ -1367,3 +1367,26 @@ test('an administrator finds an order by its reference and cancels it while it i
     await expect(page.getByTestId('cancel-order')).toHaveCount(0);
   });
 });
+
+test('data retention: dry run, then place and release a legal hold', async ({ page }) => {
+  await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
+  await expect(page).toHaveURL(/\/mfa\/verify$/);
+  await page.getByLabel('6-digit code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+  await page.getByRole('button', { name: 'Verify' }).click();
+  await page.getByRole('link', { name: 'Data retention' }).click();
+  await expect(page.getByRole('cell', { name: 'Courier location history' }).first()).toBeVisible();
+
+  await page.getByRole('button', { name: 'Run a dry run' }).click();
+  await expect(page.getByTestId('retention-run').first()).toContainText('Dry run');
+  await expect(page.getByTestId('retention-run').first()).toContainText('Completed');
+
+  const reason = `E2E hold ${randomInt(1_000_000)}`;
+  await page.getByLabel('Applies to').selectOption('PLATFORM');
+  await page.getByLabel('Reason', { exact: true }).fill(reason);
+  await page.getByRole('button', { name: 'Place hold' }).click();
+  const hold = page.getByTestId('retention-hold').filter({ hasText: reason });
+  await expect(hold).toContainText('Active');
+  await hold.getByLabel('Reason for release').fill('E2E finished');
+  await hold.getByRole('button', { name: 'Release' }).click();
+  await expect(hold).toContainText('Released');
+});
