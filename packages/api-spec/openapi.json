@@ -29690,6 +29690,21 @@
             ],
             "nullable": true
           },
+          "marketLimitMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "The market default limit"
+          },
+          "courierLimitMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "The courier's own override"
+          },
+          "remainingMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Limit − exposure; negative when over the limit; null without a limit"
+          },
           "handovers": {
             "type": "array",
             "items": {
@@ -29710,6 +29725,9 @@
           "exposureMinor",
           "limitMinor",
           "limitSource",
+          "marketLimitMinor",
+          "courierLimitMinor",
+          "remainingMinor",
           "handovers"
         ]
       },

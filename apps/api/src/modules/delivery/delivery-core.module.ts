@@ -4,6 +4,7 @@ import { ConfigurationCoreModule } from '../configuration/configuration-core.mod
 import { InventoryModule } from '../inventory/inventory.module.js';
 import { MerchantsModule } from '../merchants/merchants.module.js';
 import { PaymentsModule } from '../payments/payments.module.js';
+import { CashExposureService } from './application/cash-exposure.service.js';
 import { CashReconciliationService } from './application/cash-reconciliation.service.js';
 import { DeliveryPinService } from './application/delivery-pin.service.js';
 import { DeliveryService } from './application/delivery.service.js';
@@ -24,6 +25,7 @@ import { PayoutResolver } from './application/payout-resolver.js';
     PayoutResolver,
     CashReconciliationService,
     DeliveryPinService,
+    CashExposureService,
   ],
   exports: [
     DeliveryService,
@@ -32,6 +34,7 @@ import { PayoutResolver } from './application/payout-resolver.js';
     PayoutResolver,
     CashReconciliationService,
     DeliveryPinService,
+    CashExposureService,
   ],
 })
 export class DeliveryCoreModule {}

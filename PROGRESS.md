@@ -1,6 +1,8 @@
 # Progress
 
-_Last updated: 2026-12-06, session 42. Latest handover: [`docs/sessions/2026-12-06-session-42.md`](docs/sessions/2026-12-06-session-42.md)_
+_Last updated: 2026-12-06, session 43. Latest handover: [`docs/sessions/2026-12-06-session-43.md`](docs/sessions/2026-12-06-session-43.md)_
+
+**Session 43:** courier cash exposure breakdown: shared calculation, market default, courier override and remaining headroom on the Courier cash page (T-WEB-015, done).
 
 **Session 42:** courier pay additions: rate-based waiting, failed-delivery and return-trip pay plus manual bonuses with four-eyes approval, recorded only (T-DELIVERY-012, in progress).
 

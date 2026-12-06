@@ -9,8 +9,7 @@ import { AuditLogService } from '../../../platform/audit/audit-log.service.js';
 import { OutboxWriter } from '../../../platform/messaging/outbox.writer.js';
 import { PolicyResolver, type PolicyContext } from '../../configuration/configuration.public.js';
 import { MerchantQueries } from '../../merchants/merchants.public.js';
-import { PaymentsService } from '../../payments/payments.public.js';
-import { ACTIVE_STATUSES } from '../domain/delivery-state.js';
+import { CashExposureService } from './cash-exposure.service.js';
 import { payoutNotConfigured } from '../domain/payout-rules.js';
 import { DeliveryPinService } from './delivery-pin.service.js';
 import { FulfilmentRegistry } from './fulfilment-port.js';
@@ -47,7 +46,7 @@ export class DispatchService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly outbox: OutboxWriter,
-    private readonly payments: PaymentsService,
+    private readonly exposure: CashExposureService,
     private readonly fulfilment: FulfilmentRegistry,
     private readonly policies: PolicyResolver,
     private readonly merchants: MerchantQueries,
@@ -622,16 +621,12 @@ export class DispatchService {
       );
     }
     const limit = BigInt(policy.limit.amountMinor);
-    const active = await tx.delivery.aggregate({
-      where: { courierId, status: { in: [...ACTIVE_STATUSES] } },
-      _sum: { expectedCashMinor: true },
-    });
-    const held = await this.payments.cashHeldBy(tx, courierId, marketId);
+    const current = await this.exposure.of(courierId, marketId, tx);
     const thisOne = await tx.delivery.findUniqueOrThrow({
       where: { id: deliveryId },
       select: { expectedCashMinor: true },
     });
-    const exposure = held + (active._sum.expectedCashMinor ?? 0n) + thisOne.expectedCashMinor;
+    const exposure = current.exposureMinor + thisOne.expectedCashMinor;
     if (exposure <= limit) return null;
     return new DomainError(
       'RULE_VIOLATION',

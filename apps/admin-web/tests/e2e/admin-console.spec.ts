@@ -1086,6 +1086,10 @@ test("Finance closes a courier's cash short; a second person approves the write-
     await form.getByRole('button', { name: 'Close cash' }).click();
     await expect(page.getByTestId('cash-held')).toContainText('0.00 YER');
     await expect(page.getByTestId('cash-open-shortage')).toContainText('100.00 YER');
+    // T-WEB-015: the breakdown shows the limits and what is left before the limit.
+    await expect(page.getByTestId('cash-market-limit')).toContainText('YER');
+    await expect(page.getByTestId('cash-courier-limit')).toBeVisible();
+    await expect(page.getByTestId('cash-remaining')).toContainText('YER');
   });
 
   await test.step('the reconciliation shows it; the proposer cannot approve their own proposal', async () => {

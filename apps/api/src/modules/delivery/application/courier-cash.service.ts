@@ -16,7 +16,7 @@ import {
   CashReconciliationService,
   type ReconciliationReport,
 } from './cash-reconciliation.service.js';
-import { ACTIVE_STATUSES } from '../domain/delivery-state.js';
+import { CashExposureService } from './cash-exposure.service.js';
 import { DeliveryService } from './delivery.service.js';
 
 export interface CourierCashView {
@@ -39,6 +39,12 @@ export interface CourierCashView {
   exposureMinor: string;
   /** Effective limit, or null: no limit configured, so no cash deliveries (D-012). */
   limitMinor: string | null;
+  /** The market default limit, or null when the market has none. */
+  marketLimitMinor: string | null;
+  /** The courier's own override, or null when they use the market default. */
+  courierLimitMinor: string | null;
+  /** Limit − exposure: what the courier can still take; negative when over; null without a limit. */
+  remainingMinor: string | null;
   /** Where the limit comes from: the courier's own override or the market default. */
   limitSource: 'COURIER' | 'MARKET' | null;
   handovers: {
@@ -70,6 +76,7 @@ export class CourierCashService {
     private readonly review: CashReviewService,
     private readonly reconciler: CashReconciliationService,
     private readonly accounts: AccountQueries,
+    private readonly exposure: CashExposureService,
   ) {}
 
   async view(courierId: string): Promise<CourierCashView> {
@@ -78,12 +85,11 @@ export class CourierCashService {
     const market = await this.markets.get(marketId);
     const cash = await this.payments.cashSummary(this.prisma, courierId, marketId);
     const books = await this.review.booksFor(courierId, marketId, market?.currencyCode ?? '');
-    const active = await this.prisma.delivery.aggregate({
-      where: { courierId, status: { in: [...ACTIVE_STATUSES] } },
-      _sum: { expectedCashMinor: true },
-    });
-    const activeExpected = active._sum.expectedCashMinor ?? 0n;
+    // The same calculation assignment uses (D-012), so this page and the limit never disagree.
+    const exposure = await this.exposure.of(courierId, marketId);
     const limit = await this.policies.resolve('courier.cash_limit', { marketId, courierId });
+    const marketLimit = await this.policies.resolve('courier.cash_limit', { marketId });
+    const courierOverride = limit.source?.scope === 'COURIER' ? limit.value : null;
     const handovers = await this.prisma.courierCashHandover.findMany({
       where: { courierId, marketId },
       orderBy: { createdAt: 'desc' },
@@ -98,9 +104,14 @@ export class CourierCashService {
       heldMinor: cash.heldMinor.toString(),
       openShortageMinor: cash.openShortageMinor.toString(),
       booksMinor: books.toString(),
-      activeExpectedMinor: activeExpected.toString(),
-      exposureMinor: (cash.heldMinor + cash.openShortageMinor + activeExpected).toString(),
+      activeExpectedMinor: exposure.activeExpectedMinor.toString(),
+      exposureMinor: exposure.exposureMinor.toString(),
       limitMinor: limit.value ? limit.value.limit.amountMinor : null,
+      marketLimitMinor: marketLimit.value ? marketLimit.value.limit.amountMinor : null,
+      courierLimitMinor: courierOverride ? courierOverride.limit.amountMinor : null,
+      remainingMinor: limit.value
+        ? (BigInt(limit.value.limit.amountMinor) - exposure.exposureMinor).toString()
+        : null,
       limitSource:
         limit.source?.scope === 'COURIER' || limit.source?.scope === 'MARKET'
           ? limit.source.scope

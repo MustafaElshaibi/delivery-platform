@@ -4,6 +4,11 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Changed (2026-12-06, session 43): courier cash exposure breakdown (T-WEB-015)
+
+- One shared exposure calculation (`CashExposureService`) now serves both assignment and the Finance page, so they cannot disagree.
+- The courier cash view adds the market default limit, the courier override and the remaining headroom; the admin Courier cash page shows them.
+
 ### Added (2026-12-06, session 42): courier pay additions (T-DELIVERY-012, first slice)
 
 - Finance-entered, versioned rates for waiting time at the branch, failed delivery and return trip (`courier_addition_rules`); calculated additions at pickup and at incident resolution (`courier_pay_additions`).
