@@ -43,10 +43,10 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   );
   // Notifications of the accounts removed below (ADR-0015; RESTRICT foreign key).
   await client.query(
-    'DELETE FROM notifications WHERE user_id NOT IN (SELECT customer_id FROM orders UNION SELECT user_id FROM courier_profiles)',
+    'DELETE FROM notifications WHERE user_id NOT IN (SELECT customer_id FROM orders UNION SELECT user_id FROM courier_profiles UNION SELECT user_id FROM retention_holds WHERE user_id IS NOT NULL)',
   );
   await client.query(
-    'DELETE FROM users WHERE id NOT IN (SELECT customer_id FROM orders UNION SELECT user_id FROM courier_profiles)',
+    'DELETE FROM users WHERE id NOT IN (SELECT customer_id FROM orders UNION SELECT user_id FROM courier_profiles UNION SELECT user_id FROM retention_holds WHERE user_id IS NOT NULL)',
   );
 
   const apiDist = resolve(import.meta.dirname, '../../../api/dist');
