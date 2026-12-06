@@ -4,7 +4,13 @@ import { APP_ENV } from '../../../config/config.module.js';
 import type { AppEnv } from '../../../config/env.js';
 import { DomainError } from '../../../common/errors/domain-error.js';
 import { AuditLogService } from '../../../platform/audit/audit-log.service.js';
-import { PrismaService } from '../../../platform/database/prisma.service.js';
+import {
+  PrismaService,
+  type TransactionClient,
+} from '../../../platform/database/prisma.service.js';
+import { OutboxWriter } from '../../../platform/messaging/outbox.writer.js';
+import { sealForOutbox } from '../../../common/security/outbox-seal.js';
+import { ACCOUNT_NOTICE_EVENT } from './email.events.js';
 import { maskEmail, maskPhone, normalizeEmail, normalizePhone } from '../domain/identifiers.js';
 import { assertAcceptablePassword } from '../domain/password-policy.js';
 import { permissionsForSession, type Role, type SessionClient } from '../domain/permissions.js';
@@ -37,6 +43,7 @@ export class AccountService {
     private readonly sessions: SessionService,
     private readonly verification: VerificationService,
     private readonly audit: AuditLogService,
+    private readonly outbox: OutboxWriter,
     @Inject(APP_ENV) private readonly env: AppEnv,
   ) {}
 
@@ -91,6 +98,7 @@ export class AccountService {
     const passwordHash = await this.hasher.hash(newPassword);
     await this.prisma.$transaction(async (tx) => {
       await tx.user.update({ where: { id: user.id }, data: { passwordHash } });
+      await this.notify(tx, user, 'PASSWORD_CHANGED');
       await this.sessions.revokeAllForUser(
         tx,
         user.id,
@@ -181,6 +189,7 @@ export class AccountService {
             : {}),
         },
       });
+      await this.notify(tx, user, 'PASSWORD_RESET');
       await this.sessions.revokeAllForUser(tx, user.id, 'PASSWORD_RESET', {
         userId: user.id,
         context,
@@ -296,6 +305,7 @@ export class AccountService {
                 ? { phone: challenge.target, phoneVerifiedAt: now }
                 : { email: challenge.target, emailVerifiedAt: now },
             });
+            if (!phone) await this.notify(tx, user, 'EMAIL_CHANGED', user.email);
             // Changing a login identifier signs out every other session.
             await this.sessions.revokeAllForUser(
               tx,
@@ -365,5 +375,27 @@ export class AccountService {
       throw new DomainError('NOT_FOUND', 'SESSION_NOT_FOUND', 'The session was not found.');
     }
     await this.sessions.revoke(sessionId, 'REVOKED_BY_USER', { userId: principal.userId, context });
+  }
+
+  /** Queues an email about the account with the change itself; the worker sends it. */
+  private async notify(
+    tx: TransactionClient,
+    user: { id: string; email: string | null },
+    notice: 'PASSWORD_CHANGED' | 'PASSWORD_RESET' | 'EMAIL_CHANGED',
+    formerEmail?: string | null,
+  ): Promise<void> {
+    if (!user.email) return;
+    await this.outbox.append(tx, {
+      eventType: ACCOUNT_NOTICE_EVENT,
+      aggregateType: 'user',
+      aggregateId: user.id,
+      payload: {
+        userId: user.id,
+        notice,
+        ...(formerEmail
+          ? { sealedTarget: sealForOutbox(this.env.OTP_HMAC_SECRET, formerEmail) }
+          : {}),
+      },
+    });
   }
 }

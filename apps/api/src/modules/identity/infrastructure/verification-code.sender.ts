@@ -8,7 +8,7 @@ import {
 } from '../../../platform/messaging/event-handler.registry.js';
 import type { IntegrationEventJob } from '../../../platform/messaging/outbox.types.js';
 import { VERIFICATION_REQUESTED_EVENT } from '../application/verification.service.js';
-import { MessageRouter } from '../../communications/communications.public.js';
+import { EmailDeliveryRetry, MessageRouter } from '../../communications/communications.public.js';
 import { generateNumericCode, hmacCode } from './security-crypto.js';
 
 /**
@@ -57,13 +57,15 @@ export class VerificationCodeSender implements ExternalEventHandler, OnModuleIni
     });
     if (claimed.count !== 1) return;
 
-    const result = await this.router.send({
+    const { result, retryable } = await this.router.dispatch({
       referenceId: challenge.id,
       channel: challenge.channel,
       target: challenge.target,
       purpose: challenge.purpose,
       code,
     });
+    // Email that was definitely not sent is retried with backoff, with a new code (ADR-0026).
+    if (retryable && challenge.channel === 'EMAIL') throw new EmailDeliveryRetry();
     await this.prisma.verificationChallenge.updateMany({
       where: { id: challenge.id, codeHash },
       data: { sendStatus: result, sentAt: result === 'SENT' ? new Date() : null },

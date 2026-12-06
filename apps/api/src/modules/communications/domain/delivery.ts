@@ -1,3 +1,5 @@
+import type { EmailTemplate } from './email-templates.js';
+
 /**
  * Outcome of handing one message to one provider (D-019: a timeout is not a failure).
  * - ACCEPTED: the provider took the message.
@@ -19,6 +21,17 @@ export interface OutboundCode {
   code: string;
 }
 
+/** An email that is not a verification code (T-NOTIFY-004). */
+export interface OutboundEmail {
+  referenceId: string;
+  channel: 'EMAIL';
+  target: string;
+  purpose: string;
+  template: EmailTemplate;
+}
+
+export type OutboundMessage = OutboundCode | OutboundEmail;
+
 export interface ProviderResult {
   outcome: DeliveryOutcome;
   /** Short machine class such as a provider error number. Never message text or the code. */
@@ -32,7 +45,7 @@ export interface ProviderAdapter {
   readonly channels: readonly MessageChannel[];
   /** Secrets an account of this adapter needs; stored encrypted. */
   readonly credentialFields?: readonly string[];
-  send(message: OutboundCode, credentials?: Record<string, string>): Promise<ProviderResult>;
+  send(message: OutboundMessage, credentials?: Record<string, string>): Promise<ProviderResult>;
 }
 
 export interface RouteEntry {

@@ -7,7 +7,7 @@ import type { AppEnv } from '../../../config/env.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
 import {
   selectChain,
-  type OutboundCode,
+  type OutboundMessage,
   type ProviderAdapter,
   type ProviderResult,
   type RouteEntry,
@@ -35,7 +35,16 @@ export class MessageRouter {
     @Optional() @Inject(PROVIDER_TIMEOUT_MS) private readonly timeoutMs = DEFAULT_TIMEOUT_MS,
   ) {}
 
-  async send(message: OutboundCode): Promise<RoutedResult> {
+  async send(message: OutboundMessage): Promise<RoutedResult> {
+    return (await this.dispatch(message)).result;
+  }
+
+  /**
+   * Like {@link send}, and says whether trying again later could work: a provider answered
+   * RETRYABLE and none took the message or may have.
+   */
+  async dispatch(message: OutboundMessage): Promise<{ result: RoutedResult; retryable: boolean }> {
+    let retryable = false;
     for (const route of await this.chainFor(message)) {
       const adapter = this.usableAdapter(route.adapter, message);
       if (!adapter) continue;
@@ -52,33 +61,38 @@ export class MessageRouter {
           latencyMs: Date.now() - startedAt,
         },
       });
-      if (result.outcome === 'ACCEPTED') return 'SENT';
-      if (result.outcome === 'UNKNOWN') return 'UNKNOWN';
+      if (result.outcome === 'ACCEPTED') return { result: 'SENT', retryable: false };
+      if (result.outcome === 'UNKNOWN') return { result: 'UNKNOWN', retryable: false };
+      retryable ||= result.outcome === 'RETRYABLE';
     }
     this.logger.warn(
       { referenceId: message.referenceId, channel: message.channel },
       'No communication provider accepted the message',
     );
-    return 'FAILED';
+    return { result: 'FAILED', retryable };
   }
 
-  private usableAdapter(key: string, message: OutboundCode): ProviderAdapter | undefined {
+  private usableAdapter(key: string, message: OutboundMessage): ProviderAdapter | undefined {
     const adapter = this.adapters.find((a) => a.key === key);
     if (!adapter?.channels.includes(message.channel)) return undefined;
     if (adapter.developmentOnly && this.env.NODE_ENV === 'production') return undefined;
     return adapter;
   }
 
-  private async chainFor(message: OutboundCode): Promise<RouteEntry[]> {
+  private async chainFor(message: OutboundMessage): Promise<RouteEntry[]> {
     const rows = await this.prisma.messageRoute.findMany({
       where: { channel: message.channel, provider: { enabled: true } },
       include: { provider: true },
     });
     if (rows.length === 0) {
-      // Local development works without any configured route (OTP_PROVIDER=dev).
+      // Without any configured route, email uses SMTP_URL when set; local development keeps
+      // codes in Redis (OTP_PROVIDER=dev).
       const configured = await this.prisma.messageRoute.count({
         where: { channel: message.channel },
       });
+      if (configured === 0 && message.channel === 'EMAIL' && this.env.SMTP_URL) {
+        return [{ providerCode: 'smtp-env', adapter: 'smtp', country: null, priority: 0 }];
+      }
       return configured === 0 && this.env.OTP_PROVIDER === 'dev'
         ? [{ providerCode: 'dev', adapter: 'dev', country: null, priority: 0 }]
         : [];
@@ -109,7 +123,7 @@ export class MessageRouter {
 
   private async attempt(
     adapter: ProviderAdapter,
-    message: OutboundCode,
+    message: OutboundMessage,
     sealed?: string | null,
   ): Promise<ProviderResult> {
     const credentials = sealed ? this.open(sealed) : undefined;

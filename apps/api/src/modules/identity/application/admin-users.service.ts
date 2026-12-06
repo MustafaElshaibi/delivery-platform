@@ -1,3 +1,4 @@
+import { STAFF_INVITED_EVENT } from './email.events.js';
 import { Injectable } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import { DomainError } from '../../../common/errors/domain-error.js';
@@ -96,6 +97,12 @@ export class AdminUsersService {
           select: { id: true },
         });
         await this.record(tx, actor, 'admin.staff_created', user.id, context, { role: input.role });
+        await this.outbox.append(tx, {
+          eventType: STAFF_INVITED_EVENT,
+          aggregateType: 'user',
+          aggregateId: user.id,
+          payload: { userId: user.id },
+        });
         return { userId: user.id };
       });
     } catch (error) {

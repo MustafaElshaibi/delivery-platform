@@ -1,4 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { sealForOutbox } from '../../../common/security/outbox-seal.js';
+import { APP_ENV } from '../../../config/config.module.js';
+import type { AppEnv } from '../../../config/env.js';
+import { OutboxWriter } from '../../../platform/messaging/outbox.writer.js';
+import { MERCHANT_INVITATION_CREATED_EVENT } from './email.events.js';
+import { Inject, Injectable } from '@nestjs/common';
 import { PolicyResolver } from '../../configuration/configuration.public.js';
 import { createHash, randomBytes } from 'node:crypto';
 import { DomainError } from '../../../common/errors/domain-error.js';
@@ -98,6 +103,8 @@ export class MembershipService {
     private readonly accounts: MerchantAccountCommands,
     private readonly audit: AuditLogService,
     private readonly policies: PolicyResolver,
+    private readonly outbox: OutboxWriter,
+    @Inject(APP_ENV) private readonly env: AppEnv,
   ) {}
 
   async invite(
@@ -161,6 +168,15 @@ export class MembershipService {
         role: input.role,
         allBranches,
         storeCount: storeIds.length,
+      });
+      await this.outbox.append(tx, {
+        eventType: MERCHANT_INVITATION_CREATED_EVENT,
+        aggregateType: 'merchant_invitation',
+        aggregateId: invitation.id,
+        payload: {
+          invitationId: invitation.id,
+          sealedToken: sealForOutbox(this.env.OTP_HMAC_SECRET, token),
+        },
       });
       return { invitationId: invitation.id, email, role: input.role, expiresAt, token };
     });

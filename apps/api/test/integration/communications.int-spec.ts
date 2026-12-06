@@ -145,7 +145,7 @@ describe('Communication provider routing (real PostgreSQL)', () => {
       const sender = new VerificationCodeSender(
         prisma,
         { register: () => undefined } as never,
-        { send: () => Promise.resolve((sends++, result)) } as never,
+        { dispatch: () => Promise.resolve((sends++, { result, retryable: false })) } as never,
         parseEnv(process.env),
       );
       const user = await prisma.user.create({

@@ -28,4 +28,14 @@ One `OtpSender` was chosen by an environment variable. A provider error was retr
 
 - A single provider that is briefly throttled now fails that code instead of being retried by the queue.
 - Production OTP still needs a provider account, a configured chain and real delivery tests on Yemeni networks (D-019).
-- Not built: Vonage, httpSMS, WhatsApp and email adapters, per-market and per-operator routes, health and cost statistics.
+- Not built: Vonage, httpSMS and WhatsApp adapters, per-market and per-operator routes, health and cost statistics.
+
+## Transactional email (third slice, session 44, T-NOTIFY-004)
+
+- Email is a channel of the same router. `TransactionalEmail` is the port for emails that are not codes; codes keep going through `MessageRouter`. Adapters receive a template, never ready text, and render it with the platform branding (Arabic then English, because no language preference is stored).
+- The `smtp` adapter (Nodemailer) takes its settings from the provider's encrypted credentials (`host`, `port`, `username`, `password`, `from`). With **no EMAIL route configured**, `SMTP_URL` and `EMAIL_FROM` are used (Mailpit in development), ahead of the development adapter. No production provider is chosen or required.
+- Production requires TLS, refuses a mail catcher address in `SMTP_URL`, and keeps refusing the development adapter.
+- **Retries differ from SMS.** When every provider answered RETRYABLE (definitely not sent), email throws and the queue retries with its backoff (8 attempts, about 4 minutes). A retried code is a new code. UNKNOWN and REJECTED are never retried. No provider at all ends at once.
+- A redelivery sends nothing once a delivery attempt for that outbox message is ACCEPTED or UNKNOWN. A crash between sending and recording can duplicate one email.
+- An invitation token and a former email address cross the outbox encrypted, with a key derived from `OTP_HMAC_SECRET`. Rotating that secret makes unsent invitation emails fail; the token returned to the inviter still works.
+- Limits: when all retries are spent, nothing resends the email (re-invite or ask for a new code), and a code challenge stays `SENDING` until it expires. Failed-job tooling is T-NOTIFY-006.
