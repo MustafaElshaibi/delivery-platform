@@ -404,6 +404,8 @@ export class CourierDeliveryService {
         ],
       );
     }
+    // A custody transfer while EN_ROUTE writes its own EN_ROUTE history row, so the new courier
+    // waits from the transfer, not from when the previous courier set off.
     const rows = await tx.$queryRaw<{ waited: number | null }[]>`
       SELECT (EXTRACT(EPOCH FROM now() - max(created_at)) / 60)::float8 AS waited
         FROM delivery_status_history

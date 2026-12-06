@@ -105,9 +105,11 @@ export function waitingAddition(
 
 /** Which calculated additions an incident resolution earns (the courier is not at fault). */
 export function additionsForResolution(input: {
-  resolution: 'RETURNED_TO_STORE' | 'DISPOSED' | 'LOST';
+  resolution: 'RETURNED_TO_STORE' | 'DISPOSED' | 'LOST' | 'DELIVERED_LATER_BY_SUPPORT';
   responsibleParty: 'CUSTOMER' | 'COURIER' | 'MERCHANT' | 'PLATFORM' | 'UNDETERMINED';
 }): AdditionRuleKind[] {
+  // Delivered after all: the courier earns the delivery pay, not a failure payment.
+  if (input.resolution === 'DELIVERED_LATER_BY_SUPPORT') return [];
   // A courier at fault, or a cause nobody has determined, earns nothing extra.
   if (input.responsibleParty === 'COURIER' || input.responsibleParty === 'UNDETERMINED') return [];
   return input.resolution === 'RETURNED_TO_STORE'

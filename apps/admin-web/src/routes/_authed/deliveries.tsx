@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Alert, Button, Card, TextField } from '../../components/ui';
 import { useDescribeError, useT } from '../../i18n/i18n';
 import { formatAge, formatDistance, shortRef } from '../../lib/delivery-labels';
+import { formatMinor, toMinor } from '../../lib/money';
 import { hasPermission } from '../../lib/permissions';
 import { useHydrated } from '../../lib/use-hydrated';
 import {
@@ -34,7 +35,7 @@ export const Route = createFileRoute('/_authed/deliveries')({
 type Escalated = components['schemas']['EscalatedDeliveryDto'];
 type PendingHandover = components['schemas']['PendingHandoverDto'];
 type Incident = components['schemas']['IncidentDto'];
-type Resolution = 'RETURNED_TO_STORE' | 'DISPOSED' | 'LOST';
+type Resolution = 'RETURNED_TO_STORE' | 'DISPOSED' | 'LOST' | 'DELIVERED_LATER_BY_SUPPORT';
 type Party = 'CUSTOMER' | 'COURIER' | 'MERCHANT' | 'PLATFORM' | 'UNDETERMINED';
 const PARTIES: Party[] = ['UNDETERMINED', 'CUSTOMER', 'COURIER', 'MERCHANT', 'PLATFORM'];
 
@@ -377,6 +378,10 @@ function IncidentRow({ incident }: { incident: Incident }) {
   const [resolution, setResolution] = useState<Resolution | ''>('');
   const [party, setParty] = useState<Party | ''>('');
   const [note, setNote] = useState('');
+  const [collected, setCollected] = useState('');
+  const deliveredLater = resolution === 'DELIVERED_LATER_BY_SUPPORT';
+  const needsCash = deliveredLater && incident.expectedCashMinor !== '0';
+  const collectedMinor = toMinor(collected, incident.currencyExponent);
   const confirmed = incident.storeConfirmedAt !== null;
   const resolve = useMutation({
     mutationFn: () =>
@@ -386,6 +391,7 @@ function IncidentRow({ incident }: { incident: Incident }) {
           resolution: resolution as Resolution,
           responsibleParty: party as Party,
           note,
+          ...(needsCash && collectedMinor !== null ? { collectedMinor } : {}),
         },
       }),
     onSuccess: async (result) => {
@@ -450,6 +456,9 @@ function IncidentRow({ incident }: { incident: Incident }) {
               </option>
               <option value="DISPOSED">{label(t.deliveries.resolution, 'DISPOSED')}</option>
               <option value="LOST">{label(t.deliveries.resolution, 'LOST')}</option>
+              <option value="DELIVERED_LATER_BY_SUPPORT" disabled={confirmed}>
+                {label(t.deliveries.resolution, 'DELIVERED_LATER_BY_SUPPORT')}
+              </option>
             </select>
           </div>
           <div>
@@ -477,7 +486,22 @@ function IncidentRow({ incident }: { incident: Incident }) {
               onChange={(e) => setNote(e.target.value)}
             />
           </div>
-          <p className="text-xs text-slate-500 md:col-span-2">{t.deliveries.resolveHelp}</p>
+          {needsCash && (
+            <div className="md:col-span-2">
+              <TextField
+                label={t.deliveries.collectedCash(
+                  `${formatMinor(incident.expectedCashMinor, incident.currencyExponent)} ${incident.currency}`,
+                )}
+                inputMode="decimal"
+                dir="ltr"
+                value={collected}
+                onChange={(e) => setCollected(e.target.value)}
+              />
+            </div>
+          )}
+          <p className="text-xs text-slate-500 md:col-span-2">
+            {deliveredLater ? t.deliveries.deliveredLaterHelp : t.deliveries.resolveHelp}
+          </p>
           {resolve.data && !resolve.data.ok && (
             <div className="md:col-span-2">
               <Alert>{describe(resolve.data.error)}</Alert>
@@ -487,7 +511,12 @@ function IncidentRow({ incident }: { incident: Incident }) {
             type="submit"
             className="justify-self-start"
             disabled={
-              !hydrated || resolve.isPending || !resolution || !party || note.trim().length < 3
+              !hydrated ||
+              resolve.isPending ||
+              !resolution ||
+              !party ||
+              note.trim().length < 3 ||
+              (needsCash && collectedMinor === null)
             }
           >
             {t.deliveries.resolve}

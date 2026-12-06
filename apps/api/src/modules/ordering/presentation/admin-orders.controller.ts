@@ -122,6 +122,7 @@ class StaffDeliveryDto {
   @ApiProperty({ format: 'uuid' }) deliveryId!: string;
   @ApiProperty({ enum: DELIVERY_STATUSES }) status!: string;
   @ApiProperty({ type: String, format: 'uuid', nullable: true }) courierId!: string | null;
+  @ApiProperty({ type: String, format: 'uuid', nullable: true }) assignmentId!: string | null;
   @ApiProperty({ type: Date, nullable: true }) escalatedAt!: Date | null;
   @ApiProperty({ type: String, nullable: true }) escalationReason!: string | null;
   @ApiProperty() pinRequired!: boolean;

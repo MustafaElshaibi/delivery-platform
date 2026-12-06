@@ -1492,6 +1492,8 @@ enum AssignmentStatus {
   RELEASED
   COMPLETED
   CANCELLED
+  /// Custody moved to another courier after pickup (see DeliveryCustodyTransfer).
+  TRANSFERRED
 }
 
 enum OfferStatus {
@@ -1544,6 +1546,7 @@ model Delivery {
   history           DeliveryStatusHistory[]
   incident          DeliveryIncident?
   confirmations     DeliveryConfirmation[]
+  custodyTransfers  DeliveryCustodyTransfer[]
 
   @@index([status, dispatchAt])
   @@index([storeId, status])
@@ -1693,10 +1696,40 @@ model DeliveryAssignment {
   endReason         String?               @map("end_reason")
   confirmation      DeliveryConfirmation?
   payAdditions      CourierPayAddition[]
+  transferredOut    DeliveryCustodyTransfer? @relation("CustodyFrom")
+  transferredIn     DeliveryCustodyTransfer? @relation("CustodyTo")
 
   @@index([deliveryId])
   @@index([courierId, assignedAt])
   @@map("delivery_assignments")
+}
+
+/// Owner: delivery. One courier handed the goods of a delivery to another after pickup, recorded
+/// by authorised staff (D-008). Append-only (trigger).
+model DeliveryCustodyTransfer {
+  id                String             @id @default(uuid(7)) @db.Uuid
+  deliveryId        String             @map("delivery_id") @db.Uuid
+  delivery          Delivery           @relation(fields: [deliveryId], references: [id], onDelete: Restrict)
+  fromAssignmentId  String             @unique @map("from_assignment_id") @db.Uuid
+  fromAssignment    DeliveryAssignment @relation("CustodyFrom", fields: [fromAssignmentId], references: [id], onDelete: Restrict)
+  toAssignmentId    String             @unique @map("to_assignment_id") @db.Uuid
+  toAssignment      DeliveryAssignment @relation("CustodyTo", fields: [toAssignmentId], references: [id], onDelete: Restrict)
+  fromCourierId     String             @map("from_courier_id") @db.Uuid
+  toCourierId       String             @map("to_courier_id") @db.Uuid
+  deliveryStatus    DeliveryStatus     @map("delivery_status")
+  /// The order payment at the time (cash is collected only at handover, so EXPECTED).
+  paymentStatus     String?            @map("payment_status")
+  /// Cash the new courier now has to collect.
+  expectedCashMinor BigInt             @map("expected_cash_minor")
+  currency          String             @db.Char(3)
+  reason            String
+  /// How the handover between the couriers was verified.
+  evidence          String
+  recordedBy        String             @map("recorded_by") @db.Uuid
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([deliveryId, createdAt])
+  @@map("delivery_custody_transfers")
 }
 
 /// Sequential offers (D-008): one PENDING offer per delivery and per courier, 45 s TTL.
@@ -1937,12 +1970,12 @@ enum IncidentStatus {
   RESOLVED
 }
 
-/// D-009 resolutions. DELIVERED_LATER_BY_SUPPORT is approved but not offered yet (needs a later
-/// collection flow); see docs/delivery-lifecycle.md.
+/// D-009 resolutions.
 enum IncidentResolution {
   RETURNED_TO_STORE
   DISPOSED
   LOST
+  DELIVERED_LATER_BY_SUPPORT
 }
 
 /// Never assigned to the platform automatically (D-009).

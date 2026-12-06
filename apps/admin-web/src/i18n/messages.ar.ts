@@ -84,6 +84,10 @@ export const ar: Messages = {
   },
 
   errors: {
+    DELIVERY_NOT_IN_CUSTODY: 'يمكن نقل التوصيلة التي استُلمت ولا تزال في الطريق فقط إلى مندوب آخر.',
+    ASSIGNMENT_NOT_CURRENT: 'التوصيلة مع مندوب آخر الآن. أُعيد تحميلها.',
+    RETURN_ALREADY_CONFIRMED: 'أكد الفرع عودة البضاعة، فلا يمكن تسجيلها كمسلَّمة.',
+    SAME_COURIER: 'هذا المندوب يحمل التوصيلة بالفعل.',
     INCIDENT_NOT_RESOLVED: 'عالج الحادثة أولًا.',
     RESPONSIBILITY_UNDETERMINED: 'يتطلب التعويض تحديد الطرف المسؤول.',
     BENEFICIARY_RESPONSIBLE: 'لا يمكن تعويض الطرف المسؤول.',
@@ -821,6 +825,9 @@ export const ar: Messages = {
   },
 
   deliveries: {
+    collectedCash: (expected: string) => `المبلغ الذي احتفظ به المندوب (المطلوب: ${expected})`,
+    deliveredLaterHelp:
+      'استخدمه فقط إذا سلّم المندوب الذي يحمل الطلب البضاعة للعميل لاحقًا. يُكمَل الطلب، ويُسجَّل المبلغ على ذلك المندوب، ويستحق أجره.',
     title: 'التوصيلات',
     waiting: 'بانتظار مندوب',
     waitingIntro:
@@ -862,6 +869,7 @@ export const ar: Messages = {
       SAFETY_INCIDENT: 'حادث يتعلق بالسلامة',
     },
     resolution: {
+      DELIVERED_LATER_BY_SUPPORT: 'سُلّم لاحقًا',
       RETURNED_TO_STORE: 'أُعيدت إلى المتجر',
       DISPOSED: 'أُتلفت',
       LOST: 'فُقدت',
@@ -914,6 +922,17 @@ export const ar: Messages = {
   },
 
   orders: {
+    custody: {
+      title: 'تغيير المندوب بعد الاستلام',
+      help: 'سجّل هذا فقط بعد أن يسلّم المندوب الأول البضاعة للمندوب الجديد. المندوب الجديد يحصّل المبلغ عند الباب، وأي نقد يحمله الأول من طلبات أخرى يبقى معه.',
+      reason: 'سبب تغيير المندوب (يُسجَّل في سجل التدقيق)',
+      evidence: 'كيف تم التحقق من التسليم بين المندوبين',
+      move: 'تسجيل التسليم',
+      moved: (name: string) => `التوصيلة الآن مع ${name}.`,
+      history: 'سجل انتقال العهدة',
+      from: 'من',
+      to: 'إلى',
+    },
     title: 'الطلبات',
     intro:
       'ابحث عن طلب برقمه المرجعي (مثل #44CD3D) أو برقم جوال العميل. فتح الطلب يُظهر بيانات العميل ويُسجَّل في سجل التدقيق.',

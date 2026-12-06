@@ -1390,3 +1390,104 @@ test('data retention: dry run, then place and release a legal hold', async ({ pa
   await hold.getByRole('button', { name: 'Release' }).click();
   await expect(hold).toContainText('Released');
 });
+
+/**
+ * T-DELIVERY-007 / T-WEB-007: Operations moves a picked-up order to another courier from the order
+ * page (English), then records in Arabic that the new courier delivered it after a failed attempt.
+ */
+test('after pickup, custody moves to another courier and a late delivery is recorded', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(150_000);
+  expect(adminTotp, 'runs after the first test enrolled MFA').toBeDefined();
+  const admin = await adminApiToken(
+    ADMIN_EMAIL,
+    ADMIN_PASSWORD,
+    await nextTotpCode(ADMIN_EMAIL, adminTotp!),
+  );
+  setSeedToken(admin);
+  const branch = await seedDeliveryBranch();
+  const online = async () => {
+    const applicant = await courierApplicant(branch.cityId);
+    await seedApi(
+      'POST',
+      `/admin/couriers/${applicant.userId}/approve`,
+      { reason: 'E2E courier' },
+      admin,
+    );
+    return { applicant, token: await courierOnline(applicant) };
+  };
+  const first = await online();
+  const orderId = await placeOrder(branch);
+  await merchantAction(branch, orderId, 'accept', 'PLACED');
+  const deliveryId = await escalate(orderId);
+  await seedApi(
+    'POST',
+    `/admin/deliveries/${deliveryId}/assign`,
+    { courierId: first.applicant.userId, reason: 'E2E assignment' },
+    admin,
+  );
+  await merchantAction(branch, orderId, 'start-preparing', 'ACCEPTED');
+  await merchantAction(branch, orderId, 'ready', 'PREPARING');
+  for (const step of ['arrived', 'picked-up', 'departed'] as const) {
+    await courierStep(first.token, deliveryId, step);
+  }
+  const second = await online();
+
+  await test.step('the order page records the handover to the second courier', async () => {
+    await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
+    await expect(page).toHaveURL(/\/mfa\/verify$/);
+    await page.getByLabel('6-digit code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+    await page.getByRole('button', { name: 'Verify' }).click();
+    await expect(page.getByTestId('roles')).toBeVisible();
+    await page.goto(`/orders/${orderId}`);
+    const form = page.getByTestId('reassign-form');
+    const move = form.getByRole('button', { name: 'Record the handover' });
+    await form.getByRole('radio', { name: second.applicant.displayName }).check();
+    await form
+      .getByLabel('Why the courier changes (recorded in the audit log)')
+      .fill('Motorbike broke down');
+    await expect(move).toBeDisabled();
+    await form.getByLabel('How the handover was verified').fill('Both couriers confirmed by phone');
+    await move.click();
+    await expect(page.getByRole('status')).toHaveText(
+      `The delivery is now with ${second.applicant.displayName}.`,
+    );
+    await expect(page.getByTestId('custody-history')).toContainText(first.applicant.displayName);
+    await expect(page.getByTestId('delivery-status')).toHaveAttribute('data-status', 'EN_ROUTE');
+  });
+
+  await courierStep(second.token, deliveryId, 'failed', { cause: 'CUSTOMER_REFUSED' });
+
+  await test.step('in Arabic, support records that it was delivered later', async () => {
+    await context.addCookies([
+      { name: 'dp_lang', value: 'ar', domain: 'localhost', path: '/', sameSite: 'Lax' },
+    ]);
+    await page.goto('/deliveries');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    const incident = page.getByTestId(`incident-${orderId}`);
+    await incident.getByLabel('النتيجة').selectOption('DELIVERED_LATER_BY_SUPPORT');
+    await incident.locator('select').nth(1).selectOption('UNDETERMINED');
+    await incident.locator('input').first().fill('Customer confirmed receipt by phone');
+    const resolve = incident.locator('button[type="submit"]');
+    await expect(resolve).toBeDisabled();
+    const expected = await withDb(async (db) => {
+      const res = await db.query<{ minor: string }>(
+        'SELECT expected_cash_minor::text AS minor FROM deliveries WHERE id = $1',
+        [deliveryId],
+      );
+      return res.rows[0]!.minor;
+    });
+    // YER has two minor digits.
+    await incident
+      .getByLabel(/المبلغ الذي احتفظ به المندوب/)
+      .fill(`${expected.slice(0, -2)}.${expected.slice(-2)}`);
+    await resolve.click();
+    await expect(incident).toHaveCount(0);
+    await page.goto(`/orders/${orderId}`);
+    await expect(page.getByTestId('order-status')).toHaveAttribute('data-status', 'COMPLETED');
+    await expect(page.getByTestId('custody-history')).toBeVisible();
+    await expect(page.getByTestId('reassign-form')).toHaveCount(0);
+  });
+});

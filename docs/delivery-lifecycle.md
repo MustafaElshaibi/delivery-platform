@@ -15,7 +15,7 @@
 > - **Withdrawal:** going offline or being suspended withdraws the courier's pending offer at once (status WITHDRAWN) and the next courier is asked.
 > - **Unreachable customer:** the 10-minute wait is measured from the delivery's EN_ROUTE transition on the server clock.
 > - **Custody:** after a failure the courier keeps the assignment (and gets no new offers) until support resolves the incident; the cash stays EXPECTED until then.
-> - **Not yet:** merchant couriers and the store leg (T-DELIVERY-011; until then branches in those modes refuse quotes with `DELIVERY_UNAVAILABLE`, so no order is taken that nobody can deliver), post-pickup reassignment with custody transfer and the DELIVERED_LATER_BY_SUPPORT resolution (T-DELIVERY-007).
+> - **Not yet:** merchant couriers and the store leg (T-DELIVERY-011; until then branches in those modes refuse quotes with `DELIVERY_UNAVAILABLE`, so no order is taken that nobody can deliver).
 > - The "one ACCEPTED offer per delivery" index listed below was dropped: after a release, a later courier legitimately accepts a new offer. Exclusivity is guaranteed by the conditional assignment and one ACTIVE assignment per delivery.
 > State names (identical in schema, domain, API, SQL, tests): `PENDING, SEARCHING, ASSIGNED, AT_STORE, PICKED_UP, EN_ROUTE, DELIVERED, FAILED, RETURNED, CANCELLED`. The state machine and its coupling to orders, payments and inventory are in [`order-lifecycle.md`](order-lifecycle.md#2-delivery-owner-delivery).
 
@@ -94,12 +94,21 @@ UPDATE deliveries SET status = 'ASSIGNED', courier_id = :me, assignment_id = :ne
 | Before pickup (`ASSIGNED`, `AT_STORE`) | The courier can release; support can release an unresponsive courier after connectivity checks (missed heartbeats plus failed contact). Delivery returns to `SEARCHING`, the assignment is closed with a reason, a new offer cycle starts. |
 | After pickup (`PICKED_UP`, `EN_ROUTE`) | Only authorised staff. A **custody transfer** is recorded (from courier, to courier, time, reason, evidence). Missed heartbeats alone never transfer goods in someone's possession. |
 
+**Implemented (session 44a, T-DELIVERY-007):**
+
+- `POST /admin/deliveries/:id/reassign` (`deliveries.manage`), from `PICKED_UP` or `EN_ROUTE` only. Staff record it after the couriers handed the goods over; the delivery keeps its status. Locks: order, delivery, new courier. `expectedAssignmentId` makes the second of two simultaneous reassignments fail.
+- The new courier passes the same checks as a manual assignment (online, same market, holding nothing, cash limit, a pay rule). Their pay is the rule in force now; the first assignment keeps its snapshot but accrues nothing automatically.
+- No cash is collected before the handover to the customer, so only the amount still to collect moves with the delivery. Cash the first courier holds from other orders stays theirs.
+- A delivery PIN is replaced: the customer asks for a new code. The unreachable-customer wait restarts at the transfer.
+
 ## Failed delivery after pickup (D-009)
 
 - **Unreachable customer:** at least 2 documented contact attempts and a 10-minute wait (configurable), with escalation to support before final failure. No forced waiting or contact attempts in an emergency (`SAFETY_INCIDENT`).
 - **Causes:** `CUSTOMER_UNREACHABLE`, `INCORRECT_ADDRESS`, `CUSTOMER_REFUSED`, `COURIER_PROBLEM`, `MERCHANT_ERROR`, `GOODS_DAMAGED_OR_MISSING`, `PLATFORM_FAILURE`, `SAFETY_INCIDENT`.
 - The delivery moves to `FAILED` and a `delivery_incidents` row records cause, evidence, custody of goods and cash, and (at resolution) the responsible party and outcome. `RETURNED` only after the store confirms receipt. Returned or prepared goods never go back to sellable stock automatically.
 - Financial responsibility and courier/merchant compensation follow reviewed, reason-based policies (configuration; none approved yet). The platform is not made responsible automatically.
+
+- **Delivered later (`DELIVERED_LATER_BY_SUPPORT`, session 44a):** the courier holding the goods handed them over after all. Support records the cash that courier kept; the assignment completes, pay is accrued, the order becomes `COMPLETED` and a required PIN counts as confirmed by support. The delivery stays `FAILED` (no new state edge), and the incident does not count as a customer-caused failure or earn failed-delivery pay.
 
 ## Access to customer data (D-023)
 

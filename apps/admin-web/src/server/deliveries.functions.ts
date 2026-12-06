@@ -142,7 +142,11 @@ export const resolveIncident = createServerFn({ method: 'POST' })
   .validator(
     z.object({
       incidentId: z.uuid(),
-      resolution: z.enum(['RETURNED_TO_STORE', 'DISPOSED', 'LOST']),
+      resolution: z.enum(['RETURNED_TO_STORE', 'DISPOSED', 'LOST', 'DELIVERED_LATER_BY_SUPPORT']),
+      collectedMinor: z
+        .string()
+        .regex(/^[0-9]{1,15}$/)
+        .optional(),
       responsibleParty: z.enum(['CUSTOMER', 'COURIER', 'MERCHANT', 'PLATFORM', 'UNDETERMINED']),
       note: z.string().trim().min(3).max(1000),
     }),
@@ -155,7 +159,38 @@ export const resolveIncident = createServerFn({ method: 'POST' })
           resolution: data.resolution,
           responsibleParty: data.responsibleParty,
           note: data.note,
+          ...(data.collectedMinor === undefined ? {} : { collectedMinor: data.collectedMinor }),
         },
+      }),
+    ),
+  );
+
+/** T-DELIVERY-007: move a picked-up delivery to another courier (audited by the API). */
+export const reassignDelivery = createServerFn({ method: 'POST' })
+  .validator(
+    z.object({
+      deliveryId: z.uuid(),
+      courierId: z.uuid(),
+      expectedAssignmentId: z.uuid(),
+      reason: z.string().trim().min(3).max(300),
+      evidence: z.string().trim().min(3).max(1000),
+    }),
+  )
+  .handler(async ({ data: { deliveryId, ...body } }) =>
+    call((api) =>
+      api.POST('/api/v1/admin/deliveries/{deliveryId}/reassign', {
+        params: { path: { deliveryId } },
+        body,
+      }),
+    ),
+  );
+
+export const custodyTransfers = createServerFn({ method: 'GET' })
+  .validator(z.object({ deliveryId: z.uuid() }))
+  .handler(async ({ data }) =>
+    call((api) =>
+      api.GET('/api/v1/admin/deliveries/{deliveryId}/custody-transfers', {
+        params: { path: { deliveryId: data.deliveryId } },
       }),
     ),
   );
