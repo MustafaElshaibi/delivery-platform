@@ -151,6 +151,25 @@ export const envSchema = z
         .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be base64 of 32 bytes')
         .optional(),
     ),
+    /**
+     * Email without a configured provider route (T-NOTIFY-004): Mailpit in development, e.g.
+     * smtp://127.0.0.1:1025. smtps:// for implicit TLS. Production always requires TLS.
+     */
+    SMTP_URL: z.preprocess(
+      (v) => (v === '' ? undefined : v),
+      z.url({ protocol: /^smtps?$/ }).optional(),
+    ),
+    /** Sender address for SMTP_URL. */
+    EMAIL_FROM: z.preprocess((v) => (v === '' ? undefined : v), z.email().optional()),
+    /** Public addresses of the consoles, for links in emails. Unset: emails carry no link. */
+    MERCHANT_WEB_URL: z.preprocess(
+      (v) => (v === '' ? undefined : v),
+      z.url({ protocol: /^https?$/ }).optional(),
+    ),
+    ADMIN_WEB_URL: z.preprocess(
+      (v) => (v === '' ? undefined : v),
+      z.url({ protocol: /^https?$/ }).optional(),
+    ),
     ADMIN_MFA_REQUIRED: z
       .enum(['true', 'false'])
       .default('true')
@@ -201,6 +220,25 @@ export const envSchema = z
         path: ['OTP_PROVIDER'],
         message: 'the development OTP provider must never be used in production',
       });
+    }
+    if (env.SMTP_URL && !env.EMAIL_FROM) {
+      ctx.addIssue({ code: 'custom', path: ['EMAIL_FROM'], message: 'required with SMTP_URL' });
+    }
+    if (
+      env.NODE_ENV === 'production' &&
+      env.SMTP_URL &&
+      ['mailpit', 'localhost', '127.0.0.1', '[::1]'].includes(new URL(env.SMTP_URL).hostname)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['SMTP_URL'],
+        message: 'a development mail catcher must never be used in production',
+      });
+    }
+    for (const name of ['MERCHANT_WEB_URL', 'ADMIN_WEB_URL'] as const) {
+      if (deployed && env[name] && !env[name].startsWith('https://')) {
+        ctx.addIssue({ code: 'custom', path: [name], message: 'must be https outside dev/test' });
+      }
     }
     if (deployed && (!env.JWT_PRIVATE_KEY || !env.JWT_KEY_ID)) {
       ctx.addIssue({

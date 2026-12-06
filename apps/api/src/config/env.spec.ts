@@ -85,6 +85,18 @@ describe('parseEnv', () => {
     expect(() => parseEnv({ ...valid, CORS_ORIGINS: 'not-a-url' })).toThrow(ConfigValidationError);
   });
 
+  it('requires a sender with SMTP_URL and refuses a mail catcher in production', () => {
+    expect(() => parseEnv({ ...valid, SMTP_URL: 'smtp://127.0.0.1:1025' })).toThrow(/EMAIL_FROM/);
+    expect(() =>
+      parseEnv({
+        ...valid,
+        NODE_ENV: 'production',
+        SMTP_URL: 'smtp://mailpit:1025',
+        EMAIL_FROM: 'no-reply@example.com',
+      }),
+    ).toThrow(/mail catcher/);
+  });
+
   it('forbids Swagger in production', () => {
     expect(() =>
       parseEnv({
