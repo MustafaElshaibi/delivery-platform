@@ -21,6 +21,7 @@ import { Route as AuthedCourierCashRouteImport } from './routes/_authed/courier-
 import { Route as AuthedCourierPayRouteImport } from './routes/_authed/courier-pay'
 import { Route as AuthedCouriersRouteImport } from './routes/_authed/couriers'
 import { Route as AuthedDeliveriesRouteImport } from './routes/_authed/deliveries'
+import { Route as AuthedDeliveryFeesRouteImport } from './routes/_authed/delivery-fees'
 import { Route as AuthedMapsRouteImport } from './routes/_authed/maps'
 import { Route as AuthedPoliciesRouteImport } from './routes/_authed/policies'
 import { Route as AuthedStaffRouteImport } from './routes/_authed/staff'
@@ -92,6 +93,11 @@ const AuthedCouriersRoute = AuthedCouriersRouteImport.update({
 const AuthedDeliveriesRoute = AuthedDeliveriesRouteImport.update({
   id: '/deliveries',
   path: '/deliveries',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedDeliveryFeesRoute = AuthedDeliveryFeesRouteImport.update({
+  id: '/delivery-fees',
+  path: '/delivery-fees',
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedMapsRoute = AuthedMapsRouteImport.update({
@@ -168,6 +174,7 @@ export interface FileRoutesByFullPath {
   '/courier-pay': typeof AuthedCourierPayRoute
   '/couriers': typeof AuthedCouriersRoute
   '/deliveries': typeof AuthedDeliveriesRoute
+  '/delivery-fees': typeof AuthedDeliveryFeesRoute
   '/maps': typeof AuthedMapsRoute
   '/policies': typeof AuthedPoliciesRoute
   '/staff': typeof AuthedStaffRoute
@@ -192,6 +199,7 @@ export interface FileRoutesByTo {
   '/courier-pay': typeof AuthedCourierPayRoute
   '/couriers': typeof AuthedCouriersRoute
   '/deliveries': typeof AuthedDeliveriesRoute
+  '/delivery-fees': typeof AuthedDeliveryFeesRoute
   '/maps': typeof AuthedMapsRoute
   '/policies': typeof AuthedPoliciesRoute
   '/staff': typeof AuthedStaffRoute
@@ -219,6 +227,7 @@ export interface FileRoutesById {
   '/_authed/courier-pay': typeof AuthedCourierPayRoute
   '/_authed/couriers': typeof AuthedCouriersRoute
   '/_authed/deliveries': typeof AuthedDeliveriesRoute
+  '/_authed/delivery-fees': typeof AuthedDeliveryFeesRoute
   '/_authed/maps': typeof AuthedMapsRoute
   '/_authed/policies': typeof AuthedPoliciesRoute
   '/_authed/staff': typeof AuthedStaffRoute
@@ -247,6 +256,7 @@ export interface FileRouteTypes {
     | '/courier-pay'
     | '/couriers'
     | '/deliveries'
+    | '/delivery-fees'
     | '/maps'
     | '/policies'
     | '/staff'
@@ -271,6 +281,7 @@ export interface FileRouteTypes {
     | '/courier-pay'
     | '/couriers'
     | '/deliveries'
+    | '/delivery-fees'
     | '/maps'
     | '/policies'
     | '/staff'
@@ -297,6 +308,7 @@ export interface FileRouteTypes {
     | '/_authed/courier-pay'
     | '/_authed/couriers'
     | '/_authed/deliveries'
+    | '/_authed/delivery-fees'
     | '/_authed/maps'
     | '/_authed/policies'
     | '/_authed/staff'
@@ -406,6 +418,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedDeliveriesRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/delivery-fees': {
+      id: '/_authed/delivery-fees'
+      path: '/delivery-fees'
+      fullPath: '/delivery-fees'
+      preLoaderRoute: typeof AuthedDeliveryFeesRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/maps': {
       id: '/_authed/maps'
       path: '/maps'
@@ -502,6 +521,7 @@ interface AuthedRouteChildren {
   AuthedCourierPayRoute: typeof AuthedCourierPayRoute
   AuthedCouriersRoute: typeof AuthedCouriersRoute
   AuthedDeliveriesRoute: typeof AuthedDeliveriesRoute
+  AuthedDeliveryFeesRoute: typeof AuthedDeliveryFeesRoute
   AuthedMapsRoute: typeof AuthedMapsRoute
   AuthedPoliciesRoute: typeof AuthedPoliciesRoute
   AuthedStaffRoute: typeof AuthedStaffRoute
@@ -524,6 +544,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedCourierPayRoute: AuthedCourierPayRoute,
   AuthedCouriersRoute: AuthedCouriersRoute,
   AuthedDeliveriesRoute: AuthedDeliveriesRoute,
+  AuthedDeliveryFeesRoute: AuthedDeliveryFeesRoute,
   AuthedMapsRoute: AuthedMapsRoute,
   AuthedPoliciesRoute: AuthedPoliciesRoute,
   AuthedStaffRoute: AuthedStaffRoute,

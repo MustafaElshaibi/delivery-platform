@@ -985,6 +985,7 @@ model InventoryReservation {
 enum PricingScope {
   STORE
   MERCHANT
+  ZONE_PAIR
   SERVICE_AREA
   CITY
   CATEGORY
@@ -1006,6 +1007,8 @@ model PricingRule {
   scope            PricingScope
   /// Id of the store, merchant, service area, city or market named by the scope.
   scopeId          String       @map("scope_id") @db.Uuid
+  /// ZONE_PAIR scope only: the branch's zone (scopeId is then the customer's zone).
+  originAreaId     String?      @map("origin_area_id") @db.Uuid
   version          Int
   deliveryFeeMinor BigInt       @map("delivery_fee_minor")
   validFrom        DateTime     @default(now()) @map("valid_from") @db.Timestamptz(3)
@@ -1015,7 +1018,7 @@ model PricingRule {
   createdBy        String?      @map("created_by") @db.Uuid
   createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  @@unique([scope, scopeId, version])
+  @@unique([scope, scopeId, originAreaId, version])
   @@index([marketId])
   @@map("pricing_rules")
 }

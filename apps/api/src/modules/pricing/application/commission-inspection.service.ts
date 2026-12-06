@@ -7,9 +7,9 @@ import { CityQueries, GeoDirectory, MarketQueries } from '../../geo/geo.public.j
 import { MerchantQueries } from '../../merchants/merchants.public.js';
 import {
   type BusinessCategory,
+  COMMISSION_SCOPES,
   type PricingContext,
   type PricingScope,
-  PRICING_SCOPES,
   scopeIdFor,
 } from '../domain/rule-selection.js';
 import { commissionScopeFilter, commissionView, type RuleView } from './pricing-rules.service.js';
@@ -135,7 +135,7 @@ export class CommissionInspectionService {
 
     let effective: RuleView | null = null;
     const levels: CommissionLevel[] = [];
-    for (const scope of PRICING_SCOPES) {
+    for (const scope of COMMISSION_SCOPES) {
       const scopeId = scopeIdFor(context, scope);
       if (!scopeId) continue;
       const own = rows.filter((r) => r.scope === scope && r.scopeId === scopeId);

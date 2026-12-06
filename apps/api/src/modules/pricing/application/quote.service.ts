@@ -196,7 +196,10 @@ export class QuoteService {
       }
     }
 
+    // The zone the branch itself is in, for zone-to-zone delivery fees.
+    const origin = await this.areas.coversInCity(store.location, store.cityId, db);
     const context = {
+      originAreaId: origin?.areaId ?? null,
       storeId: store.storeId,
       merchantId: store.merchantId,
       serviceAreaId: area.areaId,
@@ -206,6 +209,17 @@ export class QuoteService {
     };
     const fee = await this.rules.resolveDeliveryFee(context, market.currencyCode, at, db);
     const commission = await this.rules.resolveCommission(context, at, db);
+    // The platform's minimum is a floor: a branch may ask for more, never less (owner, D-011).
+    const floor = await this.policies.get(
+      'order.minimum',
+      { marketId: market.id, cityId: store.cityId, serviceAreaId: area.areaId },
+      db,
+    );
+    const platformMinimum = floor ? BigInt(floor.amount.amountMinor) : null;
+    const minimumOrderMinor =
+      platformMinimum !== null && platformMinimum > (store.minimumOrderMinor ?? 0n)
+        ? platformMinimum
+        : store.minimumOrderMinor;
     const components = computeQuote({
       currency: market.currencyCode,
       marketId: market.id,
@@ -218,7 +232,7 @@ export class QuoteService {
       commission,
       paymentMethod: request.paymentMethod,
       cashRoundingMinor: market.cashRoundingMinor,
-      minimumOrderMinor: store.minimumOrderMinor,
+      minimumOrderMinor,
     });
     const lines: QuotedLine[] = catalogLines.map((l, i) => ({
       productId: l.productId,

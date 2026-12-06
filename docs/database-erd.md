@@ -63,7 +63,7 @@ Nothing is deleted: cities and areas are deactivated.
 
 | Table | Owner | Key constraints |
 |---|---|---|
-| `pricing_rules` | pricing | Delivery fee 0–10^15; UNIQUE (scope, scope_id, version); `valid_until > valid_from`; MARKET scope ⇒ scope_id = market_id; immutable except setting `valid_until` once (trigger); no DELETE/TRUNCATE |
+| `pricing_rules` | pricing | Delivery fee 0–10^15; UNIQUE (scope, scope_id, version); `valid_until > valid_from`; MARKET scope ⇒ scope_id = market_id; immutable except setting `valid_until` once (trigger); no DELETE/TRUNCATE; `origin_area_id` set exactly for scope ZONE_PAIR; versions unique per (scope, scope_id, origin_area_id) NULLS NOT DISTINCT |
 | `commission_rules` | pricing | Same, plus strategy CHECK: PERCENTAGE ⇒ `rate_bps` 0–10000 and no fixed amount; FIXED ⇒ `fixed_minor` 0–10^15 and no rate; `store_kind` set exactly for scope CATEGORY (`scope_id` = market); versions unique per (scope, scope_id, store_kind) NULLS NOT DISTINCT; a `promotional` rule has `valid_until`, which may later only move earlier |
 
 ## Implemented: cart and quotes (session 12; migration `cart_quotes`)

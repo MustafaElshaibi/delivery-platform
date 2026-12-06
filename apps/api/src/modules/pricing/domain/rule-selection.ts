@@ -9,9 +9,11 @@ import { DomainError } from '../../../common/errors/domain-error.js';
  * are never used in production. Pure domain code.
  */
 
+/** Every scope, most specific first; each kind of rule uses a subset. */
 export const PRICING_SCOPES = [
   'STORE',
   'MERCHANT',
+  'ZONE_PAIR',
   'SERVICE_AREA',
   'CITY',
   'CATEGORY',
@@ -20,7 +22,24 @@ export const PRICING_SCOPES = [
 export type PricingScope = (typeof PRICING_SCOPES)[number];
 
 /** Delivery fees are not set by business category. */
-export const DELIVERY_FEE_SCOPES = ['STORE', 'MERCHANT', 'SERVICE_AREA', 'CITY', 'MARKET'] as const;
+export const DELIVERY_FEE_SCOPES = [
+  'STORE',
+  'MERCHANT',
+  'ZONE_PAIR',
+  'SERVICE_AREA',
+  'CITY',
+  'MARKET',
+] as const;
+
+/** Commission does not depend on where the order travels from. */
+export const COMMISSION_SCOPES = [
+  'STORE',
+  'MERCHANT',
+  'SERVICE_AREA',
+  'CITY',
+  'CATEGORY',
+  'MARKET',
+] as const;
 
 export const BUSINESS_CATEGORIES = ['RESTAURANT', 'GROCERY'] as const;
 export type BusinessCategory = (typeof BUSINESS_CATEGORIES)[number];
@@ -33,6 +52,8 @@ export interface PricingContext {
   cityId: string;
   marketId: string;
   storeKind: BusinessCategory;
+  /** The zone the branch is in (null: outside every zone, or not relevant). */
+  originAreaId?: string | null;
 }
 
 export interface CandidateRule {
@@ -46,6 +67,8 @@ export interface CandidateRule {
   /** CATEGORY rules only. */
   storeKind?: BusinessCategory | null;
   promotional?: boolean;
+  /** ZONE_PAIR rules only. */
+  originAreaId?: string | null;
 }
 
 export function scopeIdFor(context: PricingContext, scope: PricingScope): string | null {
@@ -54,6 +77,8 @@ export function scopeIdFor(context: PricingContext, scope: PricingScope): string
       return context.storeId;
     case 'MERCHANT':
       return context.merchantId;
+    case 'ZONE_PAIR':
+      return context.originAreaId ? context.serviceAreaId : null;
     case 'SERVICE_AREA':
       return context.serviceAreaId;
     case 'CITY':
@@ -94,6 +119,7 @@ export function selectRule<R extends CandidateRule>(
           r.scope === scope &&
           r.scopeId === scopeId &&
           (scope !== 'CATEGORY' || r.storeKind === context.storeKind) &&
+          (scope !== 'ZONE_PAIR' || r.originAreaId === context.originAreaId) &&
           (options.allowFixtures || !r.fixture) &&
           r.validFrom.getTime() <= at.getTime() &&
           (r.validUntil === null || r.validUntil.getTime() > at.getTime()),

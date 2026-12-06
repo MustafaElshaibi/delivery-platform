@@ -442,6 +442,52 @@ describe('Business policies (real API + PostgreSQL)', () => {
     await quote().expect(201);
   });
 
+  it('minimum order (D-011): the higher of the platform floor and the branch minimum applies', async () => {
+    const { geo, shop, productId } = await orders.pricedShop(ops);
+    const c = await world.customer();
+    await http()
+      .post('/api/v1/cart/items')
+      .set(c.auth)
+      .send({ storeId: shop.storeId, productId, quantity: 1 })
+      .expect(201);
+    const address = await http()
+      .post('/api/v1/me/addresses')
+      .set(c.auth)
+      .send({
+        label: 'Home',
+        region: 'Aden',
+        city: 'Aden',
+        district: 'Crater',
+        details: 'Crater, near the old market, blue door',
+        location: CRATER,
+        marketId: geo.marketId,
+      })
+      .expect(201);
+    const body = { addressId: address.body.data.id as string, paymentMethod: 'CASH' };
+    const quote = () => http().post('/api/v1/checkout/quote').set(c.auth).send(body);
+    const subtotal = BigInt((await quote().expect(201)).body.data.itemsSubtotalMinor);
+    const { currencyCode: currency } = await prisma.market.findUniqueOrThrow({
+      where: { id: geo.marketId },
+    });
+    const floor = (n: bigint) => ({ amount: { amountMinor: n.toString(), currency } });
+
+    await put(finance, 'order.minimum', 'MARKET', geo.marketId, floor(subtotal + 1n), 0).expect(
+      200,
+    );
+    expect((await quote()).body.error?.code).toBe('MINIMUM_ORDER_NOT_MET');
+    // The more specific scope replaces the market floor.
+    await put(finance, 'order.minimum', 'CITY', geo.cityId, floor(subtotal), 0).expect(200);
+    await quote().expect(201);
+    // A branch may ask for more than the platform, never less.
+    await prisma.store.update({
+      where: { id: shop.storeId },
+      data: { minimumOrderMinor: subtotal + 1n },
+    });
+    expect((await quote()).body.error?.code).toBe('MINIMUM_ORDER_NOT_MET');
+    await put(finance, 'order.minimum', 'CITY', geo.cityId, null, 1).expect(200);
+    await put(finance, 'order.minimum', 'MARKET', geo.marketId, null, 1).expect(200);
+  });
+
   it('dispatch reads the radii live; the order snapshot keeps its quote and deadline', async () => {
     const priced = await orders.pricedShop(ops);
     const courier = await world.courier(ops, priced.geo.cityId, {

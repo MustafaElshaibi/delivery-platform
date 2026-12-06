@@ -945,6 +945,28 @@ test('Finance sees which commission applies to a branch and runs a promotion', a
   await expect(effective).toContainText('Whole market');
 });
 
+test('Finance sets a delivery fee from one zone to another, then ends it', async ({ page }) => {
+  expect(deliveryMarket, 'runs after the courier journey seeded a market').toBeDefined();
+  const market = deliveryMarket!;
+  await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
+  await page.getByLabel('6-digit code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+  await page.getByRole('button', { name: 'Verify' }).click();
+  await page.getByRole('link', { name: 'Delivery fees' }).click();
+  await page.getByLabel('Market', { exact: true }).selectOption({ label: market.label });
+
+  const zone = `Crater ${market.code} (Aden)`;
+  await page.getByLabel('Applies to').selectOption({ label: zone });
+  await page.getByLabel('Only from branches in this zone').selectOption({ label: zone });
+  await page.getByLabel('Fee (YER)').fill('750');
+  await page.getByRole('button', { name: 'Save as new version' }).click();
+  await expect(page.getByTestId('fee-added')).toContainText('version 1');
+
+  const row = page.getByRole('row', { name: /From Crater/ });
+  await expect(row).toContainText('750.00 YER');
+  await row.getByRole('button', { name: 'End now' }).click();
+  await expect(row.locator('[data-status]')).toHaveAttribute('data-status', 'ENDED');
+});
+
 test("Finance closes a courier's cash short; a second person approves the write-off", async ({
   page,
 }) => {

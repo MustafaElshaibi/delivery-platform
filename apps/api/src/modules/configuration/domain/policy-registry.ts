@@ -161,6 +161,7 @@ const deliveryPinCash = z.object({ atOrAbove: money }).strict();
 // Online methods and their providers arrive with the provider registry (D-018a, T-PAYMENT-006).
 const paymentMethods = z.object({ cashOnDelivery: z.boolean() }).strict();
 const customerNoShows = z.object({ noShows: int(1, 20), windowDays: int(1, 365) }).strict();
+const orderMinimum = z.object({ amount: money }).strict();
 const courierCashLimit = z.object({ limit: money }).strict();
 const courierCashRemittance = z.object({ dueAfterHours: int(1, 168) }).strict();
 
@@ -343,6 +344,19 @@ export const POLICIES = {
     defaultValue: { cashOnDelivery: true },
     appliesTo:
       'Quotes and orders made after the change, including confirming an earlier quote. Placed orders keep their method.',
+  }),
+  'order.minimum': define({
+    key: 'order.minimum',
+    family: 'orders',
+    title: 'Minimum order',
+    description:
+      "Smallest items total the platform accepts, by market, city or delivery zone (D-011). A branch's own minimum may be higher; the higher of the two applies.",
+    scopes: ['MARKET', 'CITY', 'SERVICE_AREA'],
+    permission: 'policies.finance.manage',
+    schema: orderMinimum,
+    fields: [{ name: 'amount', label: 'Minimum items total', unit: 'minor_units', kind: 'money' }],
+    defaultValue: null,
+    appliesTo: 'Quotes and orders made after the change, including confirming an earlier quote.',
   }),
   'checkout.quote': define({
     key: 'checkout.quote',

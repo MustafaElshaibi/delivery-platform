@@ -91,7 +91,9 @@ describe('policy registry (ADR-0012)', () => {
     for (const key of POLICY_KEYS) {
       const def = POLICIES[key];
       if (!def.fields.some((f) => f.kind === 'money')) continue;
-      expect(def.scopes.every((s) => s === 'MARKET' || s === 'COURIER')).toBe(true);
+      // A city's market is fixed once created, so its cities and zones have one currency too.
+      const oneCurrency = ['MARKET', 'CITY', 'SERVICE_AREA', 'COURIER'];
+      expect(def.scopes.every((s) => oneCurrency.includes(s))).toBe(true);
     }
   });
 

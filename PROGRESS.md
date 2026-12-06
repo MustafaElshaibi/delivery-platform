@@ -1,6 +1,8 @@
 # Progress
 
-_Last updated: 2026-12-06, session 40. Latest handover: [`docs/sessions/2026-12-06-session-40.md`](docs/sessions/2026-12-06-session-40.md)_
+_Last updated: 2026-12-06, session 41. Latest handover: [`docs/sessions/2026-12-06-session-41.md`](docs/sessions/2026-12-06-session-41.md)_
+
+**Session 41:** zone-to-zone delivery fees, platform minimum order and the Delivery fees page (T-PRICING-005, in progress: distance fees wait for verified routing).
 
 **Session 40:** manual compensation proposals with a four-eyes decision, API only (T-DELIVERY-014, in progress). Next: its admin screen.
 

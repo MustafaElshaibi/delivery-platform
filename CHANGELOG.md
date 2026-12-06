@@ -4,6 +4,12 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-06, session 41): zone-to-zone delivery fees and minimum order (T-PRICING-005, first part)
+
+- Delivery fee rules from the branch's zone to the customer's zone (`ZONE_PAIR`, `originAreaId`).
+- Policy `order.minimum` (market, city, delivery zone); the higher of it and the branch minimum applies.
+- Admin **Delivery fees** page. Migrations `20261208100000` and `20261208100100`.
+
 ### Added (2026-12-06, session 40): manual compensation for failed deliveries (T-DELIVERY-014, first slice)
 
 - Finance proposes an amount for the courier or the branch of a resolved incident; a different person approves or rejects. Nothing is paid or posted. Permissions `compensation.read`, `compensation.manage`. Migration `20261207100200`.

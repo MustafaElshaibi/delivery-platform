@@ -25107,6 +25107,7 @@
             "enum": [
               "STORE",
               "MERCHANT",
+              "ZONE_PAIR",
               "SERVICE_AREA",
               "CITY",
               "CATEGORY",
@@ -25149,6 +25150,10 @@
           },
           "promotional": {
             "type": "boolean"
+          },
+          "originAreaId": {
+            "type": "string",
+            "nullable": true
           },
           "validFrom": {
             "format": "date-time",
@@ -25203,6 +25208,7 @@
             "enum": [
               "STORE",
               "MERCHANT",
+              "ZONE_PAIR",
               "SERVICE_AREA",
               "CITY",
               "CATEGORY",
@@ -25245,6 +25251,10 @@
           },
           "promotional": {
             "type": "boolean"
+          },
+          "originAreaId": {
+            "type": "string",
+            "nullable": true
           },
           "validFrom": {
             "format": "date-time",
@@ -25294,6 +25304,7 @@
             "enum": [
               "STORE",
               "MERCHANT",
+              "ZONE_PAIR",
               "SERVICE_AREA",
               "CITY",
               "CATEGORY",
@@ -25428,11 +25439,18 @@
             "enum": [
               "STORE",
               "MERCHANT",
+              "ZONE_PAIR",
               "SERVICE_AREA",
               "CITY",
               "MARKET"
             ],
-            "description": "Precedence: STORE > MERCHANT > SERVICE_AREA > CITY > MARKET"
+            "description": "Precedence: STORE > MERCHANT > ZONE_PAIR > SERVICE_AREA > CITY > MARKET"
+          },
+          "originAreaId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "ZONE_PAIR only: the branch's zone (scopeId is the customer's zone)"
           },
           "deliveryFeeMinor": {
             "type": "string",

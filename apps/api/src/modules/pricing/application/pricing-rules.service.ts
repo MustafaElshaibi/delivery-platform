@@ -14,10 +14,10 @@ import { Money } from '../domain/money.js';
 import {
   type BusinessCategory,
   type CandidateRule,
+  COMMISSION_SCOPES,
   DELIVERY_FEE_SCOPES,
   type PricingContext,
   type PricingScope,
-  PRICING_SCOPES,
   scopeIdFor,
   selectRule,
 } from '../domain/rule-selection.js';
@@ -37,6 +37,8 @@ interface RuleBase {
 
 export interface DeliveryFeeRuleInput extends RuleBase {
   deliveryFeeMinor: string;
+  /** Required for ZONE_PAIR (scopeId is the customer's zone), refused otherwise. */
+  originAreaId?: string | null;
 }
 
 export interface CommissionRuleInput extends RuleBase {
@@ -63,6 +65,7 @@ export interface RuleView {
   fixedMinor?: string | null;
   storeKind?: BusinessCategory | null;
   promotional?: boolean;
+  originAreaId?: string | null;
   validFrom: Date;
   validUntil: Date | null;
   fixture: boolean;
@@ -113,14 +116,27 @@ export class PricingRulesService {
 
   async createDeliveryFeeRule(input: DeliveryFeeRuleInput, actor: Actor): Promise<RuleView> {
     const fee = parseMinor(input.deliveryFeeMinor, 'deliveryFeeMinor');
+    const originAreaId = input.originAreaId ?? null;
+    if ((input.scope === 'ZONE_PAIR') !== (originAreaId !== null)) {
+      throw invalid('originAreaId', 'required for the ZONE_PAIR scope and only there');
+    }
     return this.prisma.$transaction(async (tx) => {
       const { marketId, version, validFrom } = await this.prepare(tx, 'pricing_rules', input);
+      if (originAreaId) {
+        // A branch only serves its own city, so a pair across cities could never apply.
+        const origin = await this.areas.get(originAreaId, tx);
+        const destination = await this.areas.get(input.scopeId, tx);
+        if (!origin || origin.cityId !== destination?.cityId) {
+          throw invalid('originAreaId', "must be a zone of the same city as the customer's zone");
+        }
+      }
       const row = await tx.pricingRule.create({
         data: {
           marketId,
           scope: input.scope,
           scopeId: input.scopeId,
           version,
+          originAreaId,
           deliveryFeeMinor: fee,
           validFrom,
           fixture: input.fixture ?? false,
@@ -132,6 +148,7 @@ export class PricingRulesService {
         scope: row.scope,
         scopeId: row.scopeId,
         version,
+        originAreaId,
         deliveryFeeMinor: fee.toString(),
         fixture: row.fixture,
       });
@@ -341,12 +358,16 @@ export class PricingRulesService {
     }
     const marketId = await this.marketOfScope(tx, input.scope, input.scopeId);
     const storeKind = (input as CommissionRuleInput).storeKind ?? null;
-    const lock = `${table}:${input.scope}:${input.scopeId}:${storeKind ?? ''}`;
+    const originAreaId = (input as DeliveryFeeRuleInput).originAreaId ?? null;
+    const lock = `${table}:${input.scope}:${input.scopeId}:${storeKind ?? originAreaId ?? ''}`;
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lock}))`;
     const where = { scope: input.scope, scopeId: input.scopeId };
     const latest =
       table === 'pricing_rules'
-        ? await tx.pricingRule.aggregate({ where, _max: { version: true } })
+        ? await tx.pricingRule.aggregate({
+            where: { ...where, originAreaId },
+            _max: { version: true },
+          })
         : await tx.commissionRule.aggregate({
             where: { ...where, storeKind },
             _max: { version: true },
@@ -367,6 +388,7 @@ export class PricingRulesService {
       case 'MERCHANT':
         marketId = await this.merchants.merchantMarket(scopeId, tx);
         break;
+      case 'ZONE_PAIR':
       case 'SERVICE_AREA': {
         const area = await this.areas.get(scopeId, tx);
         marketId = area ? ((await this.cities.get(area.cityId, tx))?.marketId ?? null) : null;
@@ -416,13 +438,15 @@ export class PricingRulesService {
 function scopeFilter(context: PricingContext) {
   return DELIVERY_FEE_SCOPES.flatMap((scope) => {
     const scopeId = scopeIdFor(context, scope);
-    return scopeId ? [{ scope, scopeId }] : [];
+    if (!scopeId) return [];
+    const originAreaId = scope === 'ZONE_PAIR' ? context.originAreaId : null;
+    return [{ scope, scopeId, originAreaId }];
   });
 }
 
 /** Every commission rule that could concern this context (category rules of its category only). */
 export function commissionScopeFilter(context: PricingContext) {
-  return PRICING_SCOPES.flatMap((scope) => {
+  return COMMISSION_SCOPES.flatMap((scope) => {
     const scopeId = scopeIdFor(context, scope);
     if (!scopeId) return [];
     return [{ scope, scopeId, storeKind: scope === 'CATEGORY' ? context.storeKind : null }];
@@ -446,6 +470,7 @@ function candidate(row: {
   fixture: boolean;
   storeKind?: BusinessCategory | null;
   promotional?: boolean;
+  originAreaId?: string | null;
 }): CandidateRule {
   return {
     id: row.id,
@@ -457,6 +482,7 @@ function candidate(row: {
     fixture: row.fixture,
     storeKind: row.storeKind ?? null,
     promotional: row.promotional ?? false,
+    originAreaId: row.originAreaId ?? null,
   };
 }
 
@@ -466,6 +492,7 @@ function deliveryView(row: {
   scope: PricingScope;
   scopeId: string;
   version: number;
+  originAreaId: string | null;
   deliveryFeeMinor: bigint;
   validFrom: Date;
   validUntil: Date | null;
@@ -479,6 +506,7 @@ function deliveryView(row: {
     scope: row.scope,
     scopeId: row.scopeId,
     version: row.version,
+    originAreaId: row.originAreaId,
     deliveryFeeMinor: row.deliveryFeeMinor.toString(),
     validFrom: row.validFrom,
     validUntil: row.validUntil,

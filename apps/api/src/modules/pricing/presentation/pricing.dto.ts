@@ -15,6 +15,7 @@ import {
 } from 'class-validator';
 import {
   BUSINESS_CATEGORIES,
+  COMMISSION_SCOPES,
   DELIVERY_FEE_SCOPES,
   PRICING_SCOPES,
 } from '../domain/rule-selection.js';
@@ -48,10 +49,19 @@ class RuleBaseDto {
 export class CreateDeliveryFeeRuleDto extends RuleBaseDto {
   @ApiProperty({
     enum: DELIVERY_FEE_SCOPES,
-    description: 'Precedence: STORE > MERCHANT > SERVICE_AREA > CITY > MARKET',
+    description: 'Precedence: STORE > MERCHANT > ZONE_PAIR > SERVICE_AREA > CITY > MARKET',
   })
   @IsIn(DELIVERY_FEE_SCOPES)
   scope!: (typeof DELIVERY_FEE_SCOPES)[number];
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: "ZONE_PAIR only: the branch's zone (scopeId is the customer's zone)",
+  })
+  @IsOptional()
+  @IsUUID()
+  originAreaId?: string | null;
 
   @ApiProperty({ example: '50000', description: 'Minor units of the market currency' })
   @Matches(MINOR)
@@ -60,11 +70,11 @@ export class CreateDeliveryFeeRuleDto extends RuleBaseDto {
 
 export class CreateCommissionRuleDto extends RuleBaseDto {
   @ApiProperty({
-    enum: PRICING_SCOPES,
+    enum: COMMISSION_SCOPES,
     description: 'Precedence: STORE > MERCHANT > SERVICE_AREA > CITY > CATEGORY > MARKET',
   })
-  @IsIn(PRICING_SCOPES)
-  scope!: (typeof PRICING_SCOPES)[number];
+  @IsIn(COMMISSION_SCOPES)
+  scope!: (typeof COMMISSION_SCOPES)[number];
   @ApiPropertyOptional({
     enum: BUSINESS_CATEGORIES,
     nullable: true,
@@ -116,6 +126,7 @@ export class RuleDto {
   @ApiPropertyOptional({ type: String, nullable: true }) fixedMinor?: string | null;
   @ApiPropertyOptional({ enum: BUSINESS_CATEGORIES, nullable: true }) storeKind?: string | null;
   @ApiPropertyOptional() promotional?: boolean;
+  @ApiPropertyOptional({ type: String, nullable: true }) originAreaId?: string | null;
   @ApiProperty() validFrom!: Date;
   @ApiProperty({ type: Date, nullable: true }) validUntil!: Date | null;
   @ApiProperty() fixture!: boolean;

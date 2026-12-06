@@ -359,4 +359,51 @@ describe('Pricing rules (real API + PostgreSQL)', () => {
       .expect(201);
     expect((await rules.marketDefaults(g.marketId)).commission).toBe(false);
   });
+
+  it('prices zone pairs below branch and merchant fees, one direction only', async () => {
+    const rules = app.get(PricingRulesService);
+    const g = await world.geography(ops);
+    const s = await world.merchantWithStore(ops, g);
+    // A second zone id of the same city stands in for the branch's zone.
+    const [other] = await prisma.$queryRaw<{ id: string }[]>`
+      INSERT INTO service_areas (city_id, name, boundary, status)
+      SELECT city_id, name || ' origin', boundary, 'INACTIVE'::"GeoStatus"
+        FROM service_areas WHERE id = ${g.areaId}::uuid RETURNING id`;
+    const originAreaId = other!.id;
+    const ctx: PricingContext = {
+      storeId: s.storeId,
+      merchantId: s.merchantId,
+      serviceAreaId: g.areaId,
+      cityId: g.cityId,
+      marketId: g.marketId,
+      storeKind: 'RESTAURANT',
+      originAreaId,
+    };
+    const applied = async (c = ctx) => {
+      const r = await rules.resolveDeliveryFee(c, 'YER', new Date());
+      return [r.scope, r.fee.minor];
+    };
+    await fee('MARKET', g.marketId, '100').expect(201);
+    await fee('SERVICE_AREA', g.areaId, '200').expect(201);
+    const pair = await fee('ZONE_PAIR', g.areaId, '300', { originAreaId }).expect(201);
+    expect(pair.body.data).toMatchObject({ version: 1, originAreaId, marketId: g.marketId });
+    expect(await applied()).toEqual(['ZONE_PAIR', 300n]);
+    // Another origin, an unknown origin and the reverse direction do not match.
+    expect(await applied({ ...ctx, originAreaId: g.areaId })).toEqual(['SERVICE_AREA', 200n]);
+    expect(await applied({ ...ctx, originAreaId: null })).toEqual(['SERVICE_AREA', 200n]);
+    await fee('MERCHANT', s.merchantId, '400').expect(201);
+    expect(await applied()).toEqual(['MERCHANT', 400n]);
+
+    await fee('ZONE_PAIR', g.areaId, '1').expect(400);
+    await fee('MARKET', g.marketId, '1', { originAreaId }).expect(400);
+    await fee('ZONE_PAIR', g.areaId, '1', { originAreaId: geo.areaId }).expect(400);
+    await expect(
+      prisma.$executeRaw`INSERT INTO pricing_rules (id, market_id, scope, scope_id, version, delivery_fee_minor)
+        VALUES (gen_random_uuid(), ${g.marketId}::uuid, 'ZONE_PAIR', ${g.areaId}::uuid, 9, 1)`,
+    ).rejects.toThrow(/zone_pair_check/);
+    await expect(
+      prisma.$executeRaw`INSERT INTO commission_rules (id, market_id, scope, scope_id, version, strategy, rate_bps)
+        VALUES (gen_random_uuid(), ${g.marketId}::uuid, 'ZONE_PAIR', ${g.areaId}::uuid, 9, 'PERCENTAGE', 1)`,
+    ).rejects.toThrow(/no_zone_pair_check/);
+  });
 });

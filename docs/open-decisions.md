@@ -359,6 +359,13 @@ The owner's session-28 brief. It takes precedence over earlier proposals where t
 | **D-011 category precedence** | Commission order, most specific first: branch, merchant, delivery area, city, business category, market. | T-PRICING-004 |
 | **D-011 promotions** | A temporary promotional commission replaces the standard rate at its own level only; a merchant or branch with its own agreed rate keeps it. | T-PRICING-004 |
 
+## Decisions approved 2026-12-06 (session 41)
+
+| Decision | What is approved | Tasks |
+|---|---|---|
+| **D-011 zone-pair fees** | A fee from the branch's zone to the customer's zone ranks below branch and merchant fees and above the customer-zone fee. | T-PRICING-005 |
+| **D-011 minimum order** | The platform minimum (market, city or zone) is a floor: the higher of it and the branch's own minimum applies. | T-PRICING-005 |
+
 ## Still open (owner decisions)
 
 The approved architecture no longer blocks development. These remain **production-activation requirements** (session 28, item 20). Development and staging use clearly marked fixtures; production business operations are never activated on invented values.

@@ -70,6 +70,11 @@ function AuthedLayout() {
             </Link>
           )}
           {hasPermission(profile, 'pricing.manage') && (
+            <Link to="/delivery-fees" activeProps={active}>
+              {t.nav.deliveryFees}
+            </Link>
+          )}
+          {hasPermission(profile, 'pricing.manage') && (
             <Link to="/commission" activeProps={active}>
               {t.nav.commission}
             </Link>
