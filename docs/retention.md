@@ -51,4 +51,4 @@ Implement `RetentionTarget` in the module that owns the table (exclude held rows
 
 ## Not done (T-OPS-006 remainder)
 
-Notification payloads (90 days), audit logs (2 years, through `purge_audit_logs`), removal of unneeded latest courier positions, anonymisation of deleted accounts, and a second-person approval for releasing holds or enabling production purges (not yet decided).
+Notification payloads (90 days), audit logs (2 years, through `purge_audit_logs`), removal of unneeded latest courier positions, anonymisation of deleted accounts, and, if the owner requires it, a second-person approval for releasing holds or enabling production purges (open question under D-023 in [open-decisions](open-decisions.md)).

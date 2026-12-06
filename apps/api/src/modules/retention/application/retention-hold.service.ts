@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DomainError } from '../../../common/errors/domain-error.js';
+import { Prisma } from '../../../generated/prisma/client.js';
 import { AuditLogService } from '../../../platform/audit/audit-log.service.js';
 import {
   PrismaService,
@@ -59,8 +60,7 @@ export class RetentionHoldService {
       );
     }
     const reason = this.reason(input.reason);
-    return this.locked(async (tx) => {
-      await this.assertSubject(tx, input);
+    const placed = this.locked(async (tx) => {
       const hold = await tx.retentionHold.create({
         data: {
           category: input.category ?? null,
@@ -78,6 +78,17 @@ export class RetentionHoldService {
         reason,
       });
       return hold;
+    });
+    return placed.catch((error: unknown) => {
+      // The foreign keys are the existence check: other modules own those tables.
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
+        throw new DomainError(
+          'NOT_FOUND',
+          'HOLD_SUBJECT_NOT_FOUND',
+          'The held subject was not found.',
+        );
+      }
+      throw error;
     });
   }
 
@@ -120,24 +131,6 @@ export class RetentionHoldService {
       );
     }
     return reason;
-  }
-
-  private async assertSubject(tx: TransactionClient, input: PlaceHold): Promise<void> {
-    let found: unknown[] = [true];
-    if (input.countryCode) {
-      found = await tx.$queryRaw`SELECT 1 FROM countries WHERE code = ${input.countryCode}`;
-    } else if (input.marketId) {
-      found = await tx.$queryRaw`SELECT 1 FROM markets WHERE id = ${input.marketId}::uuid`;
-    } else if (input.userId) {
-      found = await tx.$queryRaw`SELECT 1 FROM users WHERE id = ${input.userId}::uuid`;
-    }
-    if (found.length === 0) {
-      throw new DomainError(
-        'NOT_FOUND',
-        'HOLD_SUBJECT_NOT_FOUND',
-        'The held subject was not found.',
-      );
-    }
   }
 
   private record(

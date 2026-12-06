@@ -240,6 +240,10 @@ Five independently owned domains: Ordering, Delivery, Payments, Inventory Reserv
 - Live tracking only during an active authorised delivery; courier access to customer phone, address and instructions ends when the assignment ends or is transferred; exceptional later access is permission-gated and audited. Legal holds and exceptions supported.
 - **No Yemeni statutory periods are invented**; irreversible purges stay disabled in production until the policy is reviewed.
 
+> **Partly implemented in session 44b (T-OPS-006, [retention](retention.md), [ADR-0029](adr/0029-data-retention.md)):** courier location pings only. Permissions `retention.read` (Operations, SUPER_ADMIN) and `retention.manage` (SUPER_ADMIN, with recent authentication to change a period or release a hold).
+>
+> **Open question for the owner:** is that the intended "restricted approval", or must a second person approve releasing a legal hold or enabling production purges? Today one SUPER_ADMIN can release a hold, and production purging is a deployment setting.
+
 ### D-025 Delivery confirmation PIN: **APPROVED WITH MODIFICATIONS**
 
 > **Implemented in session 25 (T-DELIVERY-009, [ADR-0018](adr/0018-delivery-pin.md)); defaults updated in session 28 (T-DELIVERY-013)** to the owner's values: 6 digits, 5 wrong codes, 30-minute validity, a re-issue limit, and deterministic risk rules per market (cash threshold, all cash orders, new customers, prior customer-caused failed deliveries). The session-25 four digits (TR-C05) and 120 minutes are superseded. The code is issued when the customer asks for it, not at assignment, so that only a hash is ever stored.
