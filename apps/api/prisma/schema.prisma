@@ -2045,8 +2045,13 @@ model PolicyRevision {
   reason        String
   createdBy     String?         @map("created_by") @db.Uuid
   createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Scheduled change: applies from this instant (T-CONFIG-004). NULL = at once.
+  effectiveFrom DateTime?       @map("effective_from") @db.Timestamptz(3)
+  /// Cancellation of a pending scheduled revision of the same key and subject.
+  cancelsRevision Int?          @map("cancels_revision")
 
   @@unique([key, scope, subjectId, revision])
+  @@unique([key, scope, subjectId, cancelsRevision])
   @@map("policy_revisions")
 }
 

@@ -25,6 +25,11 @@ export interface ResolvedPolicy<K extends PolicyKey> {
  * Effective business policies (ADR-0012). One indexed query per call, no cache: PostgreSQL is
  * the only source, and a caller that passes its transaction reads the policy consistently with
  * its own locks (the cash limit is read inside the locked acceptance transaction).
+ *
+ * Scheduled changes (T-CONFIG-004) need no job: per subject, the revision that took effect last
+ * wins (effective_from, or created_at for an immediate change; then the revision number), among
+ * those not cancelled and not later than now. The boundary is inclusive and the clock is the
+ * database's (`now()`: one instant for a whole transaction).
  */
 @Injectable()
 export class PolicyResolver {
@@ -82,9 +87,16 @@ export class PolicyResolver {
     key: K,
     ctx: PolicyContext,
     db: TransactionClient = this.prisma,
+    at?: Date,
   ): Promise<ResolvedPolicy<K>> {
     const def = POLICIES[key];
-    const latest = await this.latest(key, def.scopes, await this.expand(def.scopes, ctx, db), db);
+    const latest = await this.latest(
+      key,
+      def.scopes,
+      await this.expand(def.scopes, ctx, db),
+      db,
+      at,
+    );
     const hit = pickEffective(def.scopes, latest);
     if (!hit) {
       return { value: def.defaultValue as PolicyValue<K> | null, source: null };
@@ -97,12 +109,16 @@ export class PolicyResolver {
     };
   }
 
-  /** Latest revision per subject named by the context, for the allowed scopes. */
+  /**
+   * The revision in effect per subject named by the context, for the allowed scopes. `at` moves
+   * the instant scheduled changes are judged at (default: the database's now).
+   */
   async latest(
     key: string,
     scopes: readonly PolicyScope[],
     ctx: PolicyContext,
     db: TransactionClient = this.prisma,
+    at?: Date,
   ): Promise<ScopedValue[]> {
     const pairs = scopes
       .map((scope) => ({ scope, subjectId: subjectIn(scope, ctx) }))
@@ -117,6 +133,14 @@ export class PolicyResolver {
         JOIN unnest(${scopeList}::text[], ${subjectList}::uuid[]) AS want(scope, subject_id)
           ON want.scope = r.scope::text AND want.subject_id = r.subject_id
        WHERE r.key = ${key}
-       ORDER BY r.scope, r.subject_id, r.revision DESC`;
+         AND r.cancels_revision IS NULL
+         AND (r.effective_from IS NULL
+              OR r.effective_from <= coalesce(${at ?? null}::timestamptz, now()))
+         AND NOT EXISTS (
+               SELECT 1 FROM policy_revisions c
+                WHERE c.key = r.key AND c.scope = r.scope AND c.subject_id = r.subject_id
+                  AND c.cancels_revision = r.revision)
+       ORDER BY r.scope, r.subject_id,
+                coalesce(r.effective_from, r.created_at) DESC, r.revision DESC`;
   }
 }
