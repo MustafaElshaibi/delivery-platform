@@ -1,3 +1,4 @@
+import { MerchantsWorkerModule } from './modules/merchants/merchants-worker.module.js';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from './config/config.module.js';
 import { LoggingModule } from './platform/logging/logging.module.js';
@@ -21,6 +22,7 @@ import { FilesWorkerModule } from './modules/files/files-worker.module.js';
     PlatformModule,
     WorkerMessagingModule,
     IdentityWorkerModule,
+    MerchantsWorkerModule,
     OrderingWorkerModule,
     DeliveryWorkerModule,
     RealtimeWorkerModule,
