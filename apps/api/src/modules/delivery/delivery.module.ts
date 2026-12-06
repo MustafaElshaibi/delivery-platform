@@ -11,6 +11,7 @@ import { CourierCashService } from './application/courier-cash.service.js';
 import { CourierDeliveryService } from './application/courier-delivery.service.js';
 import { CourierWorkService } from './application/courier-work.service.js';
 import { CourierService } from './application/courier.service.js';
+import { CustodyTransferService } from './application/custody-transfer.service.js';
 import { IncidentService } from './application/incident.service.js';
 import { PayoutRulesService } from './application/payout-rules.service.js';
 import { DeliveryCoreModule } from './delivery-core.module.js';
@@ -72,6 +73,7 @@ import {
     CourierWorkService,
     CourierDeliveryService,
     IncidentService,
+    CustodyTransferService,
     CourierCashService,
     PayoutRulesService,
     CompensationService,

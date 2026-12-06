@@ -474,6 +474,29 @@ export class DeliveryPinService {
     });
   }
 
+  /**
+   * Support resolved a failed delivery as delivered later: that audited staff action is the D-025
+   * fallback for a handover that needed the customer's code.
+   */
+  async confirmForResolution(
+    tx: TransactionClient,
+    assignmentId: string,
+    input: { userId: string; reason: string },
+  ): Promise<void> {
+    const c = await this.lockByAssignment(tx, assignmentId);
+    if (!c || c.status === 'CONFIRMED' || c.status === 'SUPERSEDED') return;
+    await tx.deliveryConfirmation.update({
+      where: { id: c.id },
+      data: {
+        status: 'CONFIRMED',
+        method: 'SUPPORT',
+        confirmedAt: new Date(),
+        confirmedBy: input.userId,
+        supportReason: input.reason.slice(0, 300),
+      },
+    });
+  }
+
   private matches(c: ConfirmationRow, pin: string): boolean {
     return (
       c.pinHash !== null &&

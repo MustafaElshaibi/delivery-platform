@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
-import { ApiOperation, ApiProperty, ApiQuery, ApiTags } from '@nestjs/swagger';
-import { IsIn, IsString, IsUUID, Length } from 'class-validator';
+import { ApiOperation, ApiProperty, ApiPropertyOptional, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { IsBoolean, IsIn, IsOptional, IsString, IsUUID, Length, Matches } from 'class-validator';
 import { ApiEnvelopedResponse, ApiErrorResponses } from '../../../platform/http/openapi.js';
 import {
   CurrentPrincipal,
@@ -11,11 +11,17 @@ import {
   RequirePermissions,
 } from '../../identity/identity.public.js';
 import { CourierService } from '../application/courier.service.js';
+import { CustodyTransferService } from '../application/custody-transfer.service.js';
 import { DeliveryPinService } from '../application/delivery-pin.service.js';
 import { DispatchService } from '../application/dispatch.service.js';
 import { IncidentService } from '../application/incident.service.js';
 
-const RESOLUTIONS = ['RETURNED_TO_STORE', 'DISPOSED', 'LOST'] as const;
+const RESOLUTIONS = [
+  'RETURNED_TO_STORE',
+  'DISPOSED',
+  'LOST',
+  'DELIVERED_LATER_BY_SUPPORT',
+] as const;
 const PARTIES = ['CUSTOMER', 'COURIER', 'MERCHANT', 'PLATFORM', 'UNDETERMINED'] as const;
 
 export class ResolveIncidentDto {
@@ -27,6 +33,62 @@ export class ResolveIncidentDto {
   @IsString()
   @Length(3, 1000)
   note!: string;
+  @ApiPropertyOptional({
+    description:
+      'DELIVERED_LATER_BY_SUPPORT with cash: the amount the courier kept, in minor units',
+    example: '280000',
+  })
+  @IsOptional()
+  @Matches(/^[0-9]{1,15}$/)
+  collectedMinor?: string;
+  @ApiPropertyOptional({ description: 'DELIVERED_LATER_BY_SUPPORT only, in minor units' })
+  @IsOptional()
+  @Matches(/^[0-9]{1,15}$/)
+  changeReturnedMinor?: string;
+  @ApiPropertyOptional({ description: 'DELIVERED_LATER_BY_SUPPORT only: the amount is disputed' })
+  @IsOptional()
+  @IsBoolean()
+  disputed?: boolean;
+}
+
+export class ReassignDto {
+  @ApiProperty({ format: 'uuid', description: 'The online, approved courier receiving the goods' })
+  @IsUUID()
+  courierId!: string;
+  @ApiProperty({
+    format: 'uuid',
+    description: 'The assignment the screen showed; refused if custody changed since',
+  })
+  @IsUUID()
+  expectedAssignmentId!: string;
+  @ApiProperty({ description: 'Why the courier changes; recorded and audited' })
+  @IsString()
+  @Length(3, 300)
+  reason!: string;
+  @ApiProperty({
+    description: 'How the handover of the goods was verified (who confirmed, where, when)',
+  })
+  @IsString()
+  @Length(3, 1000)
+  evidence!: string;
+}
+
+export class CustodyTransferDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ format: 'uuid' }) deliveryId!: string;
+  @ApiProperty({ format: 'uuid' }) fromCourierId!: string;
+  @ApiProperty() fromCourierName!: string;
+  @ApiProperty({ format: 'uuid' }) toCourierId!: string;
+  @ApiProperty() toCourierName!: string;
+  @ApiProperty({ enum: ['PICKED_UP', 'EN_ROUTE'] }) deliveryStatus!: string;
+  @ApiProperty({ type: String, nullable: true }) paymentStatus!: string | null;
+  @ApiProperty({ description: 'Cash the new courier has to collect (minor units)' })
+  expectedCashMinor!: string;
+  @ApiProperty() currency!: string;
+  @ApiProperty() reason!: string;
+  @ApiProperty() evidence!: string;
+  @ApiProperty({ format: 'uuid' }) recordedBy!: string;
+  @ApiProperty() createdAt!: Date;
 }
 
 export class ManualAssignDto {
@@ -79,6 +141,10 @@ export class IncidentDto {
   @ApiProperty({ format: 'uuid' }) storeId!: string;
   @ApiProperty() storeName!: string;
   @ApiProperty({ type: String, format: 'uuid', nullable: true }) courierId!: string | null;
+  @ApiProperty({ description: 'Cash that was to be collected (minor units)' })
+  expectedCashMinor!: string;
+  @ApiProperty() currency!: string;
+  @ApiProperty() currencyExponent!: number;
   @ApiProperty() cause!: string;
   @ApiProperty({ enum: ['OPEN', 'RESOLVED'] }) status!: string;
   @ApiProperty() contactAttempts!: number;
@@ -135,6 +201,7 @@ export class AdminDeliveriesController {
     private readonly dispatch: DispatchService,
     private readonly couriers: CourierService,
     private readonly pins: DeliveryPinService,
+    private readonly custody: CustodyTransferService,
   ) {}
 
   @Get('deliveries/handover-pending')
@@ -196,6 +263,32 @@ export class AdminDeliveriesController {
     });
   }
 
+  @Post('deliveries/:deliveryId/reassign')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'Move a picked-up delivery to another courier and record the custody transfer (D-008): same eligibility checks as an assignment; audited',
+  })
+  @ApiEnvelopedResponse(CustodyTransferDto)
+  reassign(
+    @CurrentPrincipal() principal: Principal,
+    @Param('deliveryId', new ParseUUIDPipe()) deliveryId: string,
+    @Body() body: ReassignDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.custody.reassign(deliveryId, body, {
+      userId: principal.userId,
+      requestId: ctx.requestId ?? null,
+    });
+  }
+
+  @Get('deliveries/:deliveryId/custody-transfers')
+  @ApiOperation({ summary: 'Custody transfers of a delivery, oldest first' })
+  @ApiEnvelopedResponse(CustodyTransferDto, { isArray: true })
+  transfers(@Param('deliveryId', new ParseUUIDPipe()) deliveryId: string) {
+    return this.custody.list(deliveryId);
+  }
+
   @Get('deliveries/escalated')
   @ApiOperation({
     summary:
@@ -219,7 +312,7 @@ export class AdminDeliveriesController {
   @HttpCode(200)
   @ApiOperation({
     summary:
-      'Resolve: the order becomes FULFILLMENT_FAILED; RETURNED_TO_STORE needs the branch confirmation',
+      'Resolve: the order becomes FULFILLMENT_FAILED (RETURNED_TO_STORE needs the branch confirmation), or COMPLETED for DELIVERED_LATER_BY_SUPPORT',
   })
   @ApiEnvelopedResponse(IncidentDto)
   resolve(

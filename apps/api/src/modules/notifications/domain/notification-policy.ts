@@ -34,6 +34,7 @@ export const NOTIFICATION_SOURCE_EVENTS = [
   'order.fulfillment_failed',
   'delivery.picked_up',
   'delivery.assigned',
+  'delivery.custody_transferred',
   'delivery.handover_confirmed',
   'delivery.cancelled',
 ] as const;
@@ -109,7 +110,7 @@ export function plan(
   }
 
   // A courier who accepted an offer knows already; one assigned by Operations does not.
-  if (eventType === 'delivery.assigned') {
+  if (eventType === 'delivery.assigned' || eventType === 'delivery.custody_transferred') {
     const courierId = text(payload, 'courierId');
     const deliveryId = text(payload, 'deliveryId');
     if (payload['manual'] !== true || !courierId || !deliveryId) return [];

@@ -68,6 +68,7 @@ export const REALTIME_SOURCE_EVENTS = [
   ...ORDER_STATUS_EVENTS.map((s) => `order.${s}`),
   'delivery.offered',
   'delivery.assigned',
+  'delivery.custody_transferred',
   ...DELIVERY_STATUS_EVENTS.map((s) => `delivery.${s}`),
   'identity.sessions_revoked',
   'identity.user_suspended',
@@ -170,7 +171,11 @@ export function route(e: SourceEvent, parties: OrderParties | null): RealtimeAct
     const status = e.eventType === 'delivery.assigned' ? 'ASSIGNED' : text(e, 'to');
     if (!deliveryId || !status) return [];
     const actions: RealtimeAction[] = [];
-    if (e.eventType === 'delivery.assigned' && courierId) {
+    // A transfer after pickup keeps the status; the new courier is told it is theirs and the
+    // previous one that it changed.
+    const transferred = e.eventType === 'delivery.custody_transferred';
+    const fromCourierId = transferred ? text(e, 'fromCourierId') : null;
+    if ((e.eventType === 'delivery.assigned' || transferred) && courierId) {
       actions.push({
         kind: 'emit',
         rooms: [rooms.user(courierId)],
@@ -182,6 +187,7 @@ export function route(e: SourceEvent, parties: OrderParties | null): RealtimeAct
       ...orderParties(null),
       // The courier's other devices follow their own delivery's progress.
       ...(courierId && e.eventType !== 'delivery.assigned' ? [rooms.user(courierId)] : []),
+      ...(fromCourierId ? [rooms.user(fromCourierId)] : []),
     ];
     if (target.length) {
       actions.push({

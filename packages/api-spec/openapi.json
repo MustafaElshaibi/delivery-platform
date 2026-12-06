@@ -17070,6 +17070,219 @@
         ]
       }
     },
+    "/api/v1/admin/deliveries/{deliveryId}/reassign": {
+      "post": {
+        "operationId": "AdminDeliveries_reassign",
+        "parameters": [
+          {
+            "name": "deliveryId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReassignDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CustodyTransferDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Move a picked-up delivery to another courier and record the custody transfer (D-008): same eligibility checks as an assignment; audited",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/deliveries/{deliveryId}/custody-transfers": {
+      "get": {
+        "operationId": "AdminDeliveries_transfers",
+        "parameters": [
+          {
+            "name": "deliveryId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CustodyTransferDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Custody transfers of a delivery, oldest first",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/admin/deliveries/escalated": {
       "get": {
         "operationId": "AdminDeliveries_escalated",
@@ -17385,7 +17598,7 @@
             }
           }
         },
-        "summary": "Resolve: the order becomes FULFILLMENT_FAILED; RETURNED_TO_STORE needs the branch confirmation",
+        "summary": "Resolve: the order becomes FULFILLMENT_FAILED (RETURNED_TO_STORE needs the branch confirmation), or COMPLETED for DELIVERED_LATER_BY_SUPPORT",
         "tags": [
           "admin"
         ]
@@ -28040,6 +28253,11 @@
             "format": "uuid",
             "nullable": true
           },
+          "assignmentId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
           "escalatedAt": {
             "format": "date-time",
             "type": "string",
@@ -28061,6 +28279,7 @@
           "deliveryId",
           "status",
           "courierId",
+          "assignmentId",
           "escalatedAt",
           "escalationReason",
           "pinRequired",
@@ -29409,6 +29628,110 @@
           "reason"
         ]
       },
+      "CustodyTransferDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "deliveryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fromCourierId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fromCourierName": {
+            "type": "string"
+          },
+          "toCourierId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "toCourierName": {
+            "type": "string"
+          },
+          "deliveryStatus": {
+            "type": "string",
+            "enum": [
+              "PICKED_UP",
+              "EN_ROUTE"
+            ]
+          },
+          "paymentStatus": {
+            "type": "string",
+            "nullable": true
+          },
+          "expectedCashMinor": {
+            "type": "string",
+            "description": "Cash the new courier has to collect (minor units)"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "string"
+          },
+          "recordedBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "deliveryId",
+          "fromCourierId",
+          "fromCourierName",
+          "toCourierId",
+          "toCourierName",
+          "deliveryStatus",
+          "paymentStatus",
+          "expectedCashMinor",
+          "currency",
+          "reason",
+          "evidence",
+          "recordedBy",
+          "createdAt"
+        ]
+      },
+      "ReassignDto": {
+        "type": "object",
+        "properties": {
+          "courierId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The online, approved courier receiving the goods"
+          },
+          "expectedAssignmentId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The assignment the screen showed; refused if custody changed since"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why the courier changes; recorded and audited"
+          },
+          "evidence": {
+            "type": "string",
+            "description": "How the handover of the goods was verified (who confirmed, where, when)"
+          }
+        },
+        "required": [
+          "courierId",
+          "expectedAssignmentId",
+          "reason",
+          "evidence"
+        ]
+      },
       "EscalatedDeliveryDto": {
         "type": "object",
         "properties": {
@@ -29493,6 +29816,16 @@
             "format": "uuid",
             "nullable": true
           },
+          "expectedCashMinor": {
+            "type": "string",
+            "description": "Cash that was to be collected (minor units)"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "currencyExponent": {
+            "type": "number"
+          },
           "cause": {
             "type": "string"
           },
@@ -29522,6 +29855,7 @@
               "RETURNED_TO_STORE",
               "DISPOSED",
               "LOST",
+              "DELIVERED_LATER_BY_SUPPORT",
               null
             ]
           },
@@ -29558,6 +29892,9 @@
           "storeId",
           "storeName",
           "courierId",
+          "expectedCashMinor",
+          "currency",
+          "currencyExponent",
           "cause",
           "status",
           "contactAttempts",
@@ -29578,7 +29915,8 @@
             "enum": [
               "RETURNED_TO_STORE",
               "DISPOSED",
-              "LOST"
+              "LOST",
+              "DELIVERED_LATER_BY_SUPPORT"
             ]
           },
           "responsibleParty": {
@@ -29595,6 +29933,19 @@
           "note": {
             "type": "string",
             "description": "Recorded in the audit log"
+          },
+          "collectedMinor": {
+            "type": "string",
+            "description": "DELIVERED_LATER_BY_SUPPORT with cash: the amount the courier kept, in minor units",
+            "example": "280000"
+          },
+          "changeReturnedMinor": {
+            "type": "string",
+            "description": "DELIVERED_LATER_BY_SUPPORT only, in minor units"
+          },
+          "disputed": {
+            "type": "boolean",
+            "description": "DELIVERED_LATER_BY_SUPPORT only: the amount is disputed"
           }
         },
         "required": [

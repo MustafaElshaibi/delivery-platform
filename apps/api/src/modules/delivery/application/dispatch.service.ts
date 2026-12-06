@@ -406,11 +406,7 @@ export class DispatchService {
         [{ field: 'status', issue: locked[0]?.status ?? 'unknown' }],
       );
     }
-    const courier = await tx.$queryRaw<
-      { status: string; availability: string; marketId: string }[]
-    >`
-      SELECT status, availability, market_id AS "marketId" FROM courier_profiles
-       WHERE user_id = ${courierId}::uuid FOR UPDATE`;
+    const courier = await this.lockCourier(tx, courierId);
 
     if (offerId) {
       const taken = await tx.$executeRaw`
@@ -424,29 +420,13 @@ export class DispatchService {
       where: { id: deliveryId },
       select: { marketId: true, expectedCashMinor: true },
     });
-    if (
-      courier[0]?.status !== 'APPROVED' ||
-      courier[0].availability !== 'AVAILABLE' ||
-      courier[0].marketId !== market.marketId
-    ) {
-      throw new DomainError(
-        'FORBIDDEN',
-        'COURIER_NOT_ELIGIBLE',
-        offerId ? 'Go online to accept deliveries.' : 'This courier is not online in this market.',
-      );
-    }
-    const holding = await tx.deliveryAssignment.count({ where: { courierId, status: 'ACTIVE' } });
-    if (holding > 0) {
-      throw new DomainError(
-        'CONFLICT',
-        'COURIER_HAS_ACTIVE_DELIVERY',
-        'Finish (or hand back) the current delivery first.',
-      );
-    }
-    if (market.expectedCashMinor > 0n) {
-      const problem = await this.exposureProblem(tx, courierId, deliveryId, market.marketId);
-      if (problem) throw problem;
-    }
+    await this.assertEligible(tx, courier, {
+      courierId,
+      deliveryId,
+      marketId: market.marketId,
+      expectedCashMinor: market.expectedCashMinor,
+      byOffer: offerId !== null,
+    });
 
     if (!offerId) {
       // Manual assignment: nobody else keeps an offer for this delivery, and the courier's own
@@ -473,10 +453,7 @@ export class DispatchService {
             }
           : null;
     } else {
-      const d = await tx.delivery.findUniqueOrThrow({ where: { id: deliveryId } });
-      const ctx = await this.contextOf(tx, d);
-      payout = await this.payoutOf(tx, d, ctx.cityId ?? null);
-      if (!payout) throw payoutNotConfigured();
+      payout = await this.payoutNow(tx, deliveryId);
     }
     const assignment = await tx.deliveryAssignment.create({
       data: {
@@ -522,6 +499,73 @@ export class DispatchService {
       payload: { deliveryId, orderId, courierId, assignmentId: assignment.id, manual: !offerId },
     });
     return { deliveryId };
+  }
+
+  /** Locks the courier's row, so parallel assignments to one courier run one at a time. */
+  async lockCourier(tx: TransactionClient, courierId: string): Promise<LockedCourier | undefined> {
+    const rows = await tx.$queryRaw<LockedCourier[]>`
+      SELECT status, availability, market_id AS "marketId" FROM courier_profiles
+       WHERE user_id = ${courierId}::uuid FOR UPDATE`;
+    return rows[0];
+  }
+
+  /**
+   * Whether the (locked) courier may take this delivery: approved, online in its market, holding
+   * nothing else, and within the cash limit. Acceptance, manual assignment and reassignment after
+   * pickup all use it.
+   */
+  async assertEligible(
+    tx: TransactionClient,
+    courier: LockedCourier | undefined,
+    input: {
+      courierId: string;
+      deliveryId: string;
+      marketId: string;
+      expectedCashMinor: bigint;
+      byOffer: boolean;
+    },
+  ): Promise<void> {
+    if (
+      courier?.status !== 'APPROVED' ||
+      courier.availability !== 'AVAILABLE' ||
+      courier.marketId !== input.marketId
+    ) {
+      throw new DomainError(
+        'FORBIDDEN',
+        'COURIER_NOT_ELIGIBLE',
+        input.byOffer
+          ? 'Go online to accept deliveries.'
+          : 'This courier is not online in this market.',
+      );
+    }
+    const holding = await tx.deliveryAssignment.count({
+      where: { courierId: input.courierId, status: 'ACTIVE' },
+    });
+    if (holding > 0) {
+      throw new DomainError(
+        'CONFLICT',
+        'COURIER_HAS_ACTIVE_DELIVERY',
+        'Finish (or hand back) the current delivery first.',
+      );
+    }
+    if (input.expectedCashMinor > 0n) {
+      const problem = await this.exposureProblem(
+        tx,
+        input.courierId,
+        input.deliveryId,
+        input.marketId,
+      );
+      if (problem) throw problem;
+    }
+  }
+
+  /** The pay a courier assigned by staff gets: the rule that applies now (D-011), or refusal. */
+  async payoutNow(tx: TransactionClient, deliveryId: string): Promise<ResolvedPayout> {
+    const d = await tx.delivery.findUniqueOrThrow({ where: { id: deliveryId } });
+    const ctx = await this.contextOf(tx, d);
+    const payout = await this.payoutOf(tx, d, ctx.cityId ?? null);
+    if (!payout) throw payoutNotConfigured();
+    return payout;
   }
 
   /**
@@ -635,6 +679,12 @@ export class DispatchService {
       [{ issue: `exposure ${exposure} > limit ${limit}` }],
     );
   }
+}
+
+interface LockedCourier {
+  status: string;
+  availability: string;
+  marketId: string;
 }
 
 interface SearchArea {

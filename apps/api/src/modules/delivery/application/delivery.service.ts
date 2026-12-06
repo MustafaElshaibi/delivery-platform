@@ -40,6 +40,7 @@ export interface DeliverySummary {
   deliveryId: string;
   status: DeliveryStatus;
   courierId: string | null;
+  assignmentId: string | null;
   escalatedAt: Date | null;
   escalationReason: string | null;
   pinRequired: boolean;
@@ -95,6 +96,8 @@ export class DeliveryService {
         delivery: { orderId: { in: orderIds } },
         status: 'RESOLVED',
         responsibleParty: 'CUSTOMER',
+        // Delivered after all: not a failed delivery.
+        resolution: { not: 'DELIVERED_LATER_BY_SUPPORT' },
         cause: { in: ['CUSTOMER_UNREACHABLE', 'INCORRECT_ADDRESS', 'CUSTOMER_REFUSED'] },
         createdAt: { gte: window.since },
         ...(window.resolvedAfter ? { resolvedAt: { gt: window.resolvedAfter } } : {}),
@@ -170,6 +173,7 @@ export class DeliveryService {
         id: true,
         status: true,
         courierId: true,
+        assignmentId: true,
         escalatedAt: true,
         escalationReason: true,
         pinRequired: true,
@@ -181,6 +185,7 @@ export class DeliveryService {
           deliveryId: d.id,
           status: d.status,
           courierId: d.courierId,
+          assignmentId: d.assignmentId,
           escalatedAt: d.escalatedAt,
           escalationReason: d.escalationReason,
           pinRequired: d.pinRequired,
