@@ -1,5 +1,5 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
-import type { OutboundCode, ProviderAdapter, ProviderResult } from '../domain/delivery.js';
+import type { OutboundMessage, ProviderAdapter, ProviderResult } from '../domain/delivery.js';
 
 /** Overridden only by tests (a local stub). Never configurable from the environment or the API. */
 export const TWILIO_BASE_URL = Symbol('TWILIO_BASE_URL');
@@ -25,7 +25,11 @@ export class TwilioAdapter implements ProviderAdapter {
     @Optional() @Inject(TWILIO_BASE_URL) private readonly baseUrl = 'https://api.twilio.com',
   ) {}
 
-  async send(message: OutboundCode, credentials?: Record<string, string>): Promise<ProviderResult> {
+  async send(
+    message: OutboundMessage,
+    credentials?: Record<string, string>,
+  ): Promise<ProviderResult> {
+    if (!('code' in message)) return { outcome: 'REJECTED', errorClass: 'CHANNEL_NOT_SUPPORTED' };
     const { accountSid, authToken, from } = credentials ?? {};
     if (!accountSid || !authToken || !from) {
       return { outcome: 'REJECTED', errorClass: 'NO_CREDENTIALS' };
