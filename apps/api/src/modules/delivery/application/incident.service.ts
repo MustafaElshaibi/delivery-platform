@@ -6,6 +6,7 @@ import { OutboxWriter } from '../../../platform/messaging/outbox.writer.js';
 import type { Principal, RequestContext } from '../../identity/identity.public.js';
 import { MembershipAccess, MerchantQueries } from '../../merchants/merchants.public.js';
 import { PaymentsService } from '../../payments/payments.public.js';
+import { CourierAdditionsService } from './courier-additions.service.js';
 import { DeliveryPinService } from './delivery-pin.service.js';
 import { FulfilmentRegistry } from './fulfilment-port.js';
 
@@ -65,6 +66,7 @@ export class IncidentService {
     private readonly access: MembershipAccess,
     private readonly merchants: MerchantQueries,
     private readonly pins: DeliveryPinService,
+    private readonly additions: CourierAdditionsService,
   ) {}
 
   async list(status?: 'OPEN' | 'RESOLVED'): Promise<IncidentView[]> {
@@ -196,6 +198,11 @@ export class IncidentService {
         });
       }
       await this.pins.supersedeLive(tx, incident.deliveryId);
+      // A failure that is not the courier's fault, and the trip back, earn pay where a rate is set.
+      await this.additions.recordForResolution(tx, incident.deliveryId, {
+        resolution: input.resolution,
+        responsibleParty: input.responsibleParty,
+      });
       await this.payments.markCashNotCollected(tx, incident.delivery.orderId, incident.cause);
       await port.fail(tx, incident.delivery.orderId, incident.cause, actor.principal.userId);
       await this.audit.record(

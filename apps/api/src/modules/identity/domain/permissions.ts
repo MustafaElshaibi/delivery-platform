@@ -50,6 +50,10 @@ export const Permission = {
   COMPENSATION_READ: 'compensation.read',
   /** Propose, approve and reject compensation (never one's own proposal). Finance. */
   COMPENSATION_MANAGE: 'compensation.manage',
+  /** Read courier pay additions: waiting, failed-delivery, return-trip pay and bonuses (T-DELIVERY-012). */
+  COURIER_PAY_READ: 'courier.pay.read',
+  /** Propose, approve and reject manual courier bonuses and adjustments (never one's own). Finance. */
+  COURIER_PAY_MANAGE: 'courier.pay.manage',
   /** Read business policies and their history (DC-001, ADR-0012). Staff. */
   POLICIES_READ: 'policies.read',
   /** Operational policies: dispatch, orders, customers, invitations. Operations and SUPER_ADMIN. */
@@ -105,6 +109,7 @@ const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
     Permission.ORDERS_CANCEL,
     Permission.CASH_BLOCK_LIFT,
     Permission.COMPENSATION_READ,
+    Permission.COURIER_PAY_READ,
   ],
   FINANCE: [
     Permission.USERS_READ,
@@ -117,6 +122,8 @@ const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
     Permission.ORDERS_READ,
     Permission.COMPENSATION_READ,
     Permission.COMPENSATION_MANAGE,
+    Permission.COURIER_PAY_READ,
+    Permission.COURIER_PAY_MANAGE,
   ],
   SUPPORT: [
     Permission.USERS_READ,
@@ -126,6 +133,7 @@ const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
     Permission.ORDERS_READ,
     Permission.ORDERS_CANCEL,
     Permission.COMPENSATION_READ,
+    Permission.COURIER_PAY_READ,
   ],
   CUSTOMER: [Permission.ADDRESSES_OWN, Permission.ORDERS_OWN],
   COURIER: [Permission.COURIER_WORK],

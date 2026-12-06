@@ -47,6 +47,16 @@ export class CourierCashDto {
   limitMinor!: string | null;
   @ApiProperty({ type: String, enum: ['COURIER', 'MARKET'], nullable: true })
   limitSource!: string | null;
+  @ApiProperty({ type: String, nullable: true, description: 'The market default limit' })
+  marketLimitMinor!: string | null;
+  @ApiProperty({ type: String, nullable: true, description: "The courier's own override" })
+  courierLimitMinor!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Limit − exposure; negative when over the limit; null without a limit',
+  })
+  remainingMinor!: string | null;
   @ApiProperty({ type: CashHandoverRowDto, isArray: true }) handovers!: CashHandoverRowDto[];
 }
 

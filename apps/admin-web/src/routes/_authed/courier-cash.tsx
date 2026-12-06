@@ -147,6 +147,14 @@ function CourierCashCard({
         <dd>{money(c.activeExpectedMinor)}</dd>
         <dt className="text-slate-500">{t.cash.exposure}</dt>
         <dd>{money(c.exposureMinor)}</dd>
+        <dt className="text-slate-500">{t.cash.marketLimit}</dt>
+        <dd data-testid="cash-market-limit">
+          {c.marketLimitMinor === null ? t.cash.noneSet : money(c.marketLimitMinor)}
+        </dd>
+        <dt className="text-slate-500">{t.cash.courierLimit}</dt>
+        <dd data-testid="cash-courier-limit">
+          {c.courierLimitMinor === null ? t.cash.usesMarket : money(c.courierLimitMinor)}
+        </dd>
         <dt className="text-slate-500">{t.cash.limit}</dt>
         <dd data-testid="cash-limit">
           {c.limitMinor === null ? (
@@ -166,6 +174,18 @@ function CourierCashCard({
           >
             {t.cash.change}
           </Link>
+        </dd>
+        <dt className="text-slate-500">{t.cash.remaining}</dt>
+        <dd data-testid="cash-remaining">
+          {c.remainingMinor === null ? (
+            '—'
+          ) : c.remainingMinor.startsWith('-') ? (
+            <span className="text-red-700">
+              {money(c.remainingMinor.slice(1))} {t.cash.overLimit}
+            </span>
+          ) : (
+            money(c.remainingMinor)
+          )}
         </dd>
         <dt className="text-slate-500">{t.cash.collectedHandedIn}</dt>
         <dd>

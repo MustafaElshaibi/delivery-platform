@@ -366,6 +366,14 @@ The owner's session-28 brief. It takes precedence over earlier proposals where t
 | **D-011 zone-pair fees** | A fee from the branch's zone to the customer's zone ranks below branch and merchant fees and above the customer-zone fee. | T-PRICING-005 |
 | **D-011 minimum order** | The platform minimum (market, city or zone) is a floor: the higher of it and the branch's own minimum applies. | T-PRICING-005 |
 
+## Decisions approved 2026-12-06 (session 42)
+
+| Decision | What is approved | Tasks |
+|---|---|---|
+| **D-011 first slice of pay additions** | Rate-based additions (waiting time at the branch, failed delivery, return trip) plus manual bonuses and adjustments. Justified courier-specific rules, offer-time display of addition rates and reductions are later. | T-DELIVERY-012 |
+| **D-011 books** | Additions are recorded and shown to the courier, but not posted to the ledger yet (T-SETTLEMENT-006). | T-DELIVERY-012 |
+| **D-011 waiting time** | Waiting is counted from the courier's arrival at the branch to pickup, in whole minutes beyond a grace period set by Finance; no built-in rates (Finance enters every amount). Failed-delivery and return-trip pay is earned only when the courier is not the responsible party. | T-DELIVERY-012 |
+
 ## Still open (owner decisions)
 
 The approved architecture no longer blocks development. These remain **production-activation requirements** (session 28, item 20). Development and staging use clearly marked fixtures; production business operations are never activated on invented values.

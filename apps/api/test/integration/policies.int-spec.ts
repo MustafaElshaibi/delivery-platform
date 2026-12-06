@@ -652,6 +652,21 @@ describe('Business policies (real API + PostgreSQL)', () => {
     await orders.merchant(priced.shop.owner, first.orderId, 'ready').expect(200);
     for (const a of ['arrived', 'picked-up', 'departed']) await step(a).expect(200);
     await step('delivered', { collectedMinor: '170000' }).expect(200);
+    // The Finance breakdown uses the same calculation (T-WEB-015): override, exposure and headroom.
+    const breakdown = await http()
+      .get(`/api/v1/admin/couriers/${courier.userId}/cash`)
+      .set(support)
+      .expect(200);
+    expect(breakdown.body.data).toMatchObject({
+      heldMinor: '170000',
+      activeExpectedMinor: '0',
+      exposureMinor: '170000',
+      limitMinor: '200000',
+      limitSource: 'COURIER',
+      courierLimitMinor: '200000',
+      remainingMinor: '30000',
+    });
+    expect(breakdown.body.data).toHaveProperty('marketLimitMinor');
 
     // 170,000 held: a second 170,000 delivery would pass the 200,000 limit, so it is not offered.
     const second = await orders.placeOrder(priced.shop, priced.productId);
