@@ -194,6 +194,13 @@ export class IncidentService {
           'The branch has not confirmed receiving the goods yet.',
         );
       }
+      if (deliveredLater && incident.storeConfirmedAt) {
+        throw new DomainError(
+          'CONFLICT',
+          'RETURN_ALREADY_CONFIRMED',
+          'The branch confirmed the goods are back, so they were not delivered.',
+        );
+      }
       const locked = await tx.deliveryIncident.updateMany({
         where: { id: incidentId, status: 'OPEN' },
         data: {

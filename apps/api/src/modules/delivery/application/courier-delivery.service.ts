@@ -404,14 +404,12 @@ export class CourierDeliveryService {
         ],
       );
     }
-    // A courier who took the goods over (custody transfer) waits from then, not from when the
-    // previous courier set off. GREATEST ignores a NULL (no transfer).
+    // A custody transfer while EN_ROUTE writes its own EN_ROUTE history row, so the new courier
+    // waits from the transfer, not from when the previous courier set off.
     const rows = await tx.$queryRaw<{ waited: number | null }[]>`
-      SELECT (EXTRACT(EPOCH FROM now() - GREATEST(max(h.created_at),
-               (SELECT max(t.created_at) FROM delivery_custody_transfers t
-                 WHERE t.delivery_id = ${deliveryId}::uuid))) / 60)::float8 AS waited
-        FROM delivery_status_history h
-       WHERE h.delivery_id = ${deliveryId}::uuid AND h.to_status = 'EN_ROUTE'`;
+      SELECT (EXTRACT(EPOCH FROM now() - max(created_at)) / 60)::float8 AS waited
+        FROM delivery_status_history
+       WHERE delivery_id = ${deliveryId}::uuid AND to_status = 'EN_ROUTE'`;
     const waited = status === 'EN_ROUTE' ? (rows[0]?.waited ?? 0) : 0;
     if (waited < rule.waitMinutes) {
       throw new DomainError(

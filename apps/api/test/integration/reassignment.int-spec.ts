@@ -126,7 +126,7 @@ describe('Reassignment after pickup (real API + PostgreSQL)', () => {
     });
     expect([stale.status, stale.body.error.code]).toEqual([409, 'ASSIGNMENT_NOT_CURRENT']);
 
-    // The new courier's unreachable-customer wait starts at the transfer.
+    // The unreachable-customer waiting rule still applies to the new courier.
     const early = await act(b.auth, t.deliveryId, 'failed', {
       cause: 'CUSTOMER_UNREACHABLE',
       contactAttempts: 2,
@@ -192,8 +192,18 @@ describe('Reassignment after pickup (real API + PostgreSQL)', () => {
     const offline = await world.courier(ops, t.geo.cityId, { online: false });
     const off = await reassign(ops, t.deliveryId, offline.userId, held);
     expect([off.status, off.body.error.code]).toEqual([403, 'COURIER_NOT_ELIGIBLE']);
-    const busy = await reassign(ops, early.deliveryId, early.courier.userId, held);
-    expect(busy.status).toBe(409);
+    const holder = await t.spare();
+    const other = await orders.placeOrder(t.shop, t.productId, {});
+    await orders.merchant(t.shop.owner, other.orderId, 'accept').expect(200);
+    const second = await prisma.delivery.findFirstOrThrow({ where: { orderId: other.orderId } });
+    await dispatch.startDue(second.id);
+    await http()
+      .post(`/api/v1/admin/deliveries/${second.id}/assign`)
+      .set(ops)
+      .send({ courierId: holder.userId, reason: 'Second delivery' })
+      .expect(200);
+    const busy = await reassign(ops, t.deliveryId, holder.userId, held);
+    expect([busy.status, busy.body.error.code]).toEqual([409, 'COURIER_HAS_ACTIVE_DELIVERY']);
 
     // Over the cash limit: the same check as an assignment.
     const finance = await world.staff('FINANCE');
@@ -280,6 +290,28 @@ describe('Reassignment after pickup (real API + PostgreSQL)', () => {
     });
     expect(assignment).toMatchObject({ status: 'COMPLETED', endReason: 'DELIVERED' });
     expect((await resolve({ collectedMinor: short })).status).toBe(409);
+  });
+
+  it('goods the branch took back cannot be recorded as delivered later', async () => {
+    const t = await pickedUp();
+    await act(t.courier.auth, t.deliveryId, 'failed', { cause: 'CUSTOMER_REFUSED' }).expect(200);
+    await http()
+      .post(`/api/v1/merchant/orders/${t.orderId}/confirm-return`)
+      .set(t.shop.owner)
+      .expect(200);
+    const incident = await prisma.deliveryIncident.findUniqueOrThrow({
+      where: { deliveryId: t.deliveryId },
+    });
+    const res = await http()
+      .post(`/api/v1/admin/delivery-incidents/${incident.id}/resolve`)
+      .set(support)
+      .send({
+        resolution: 'DELIVERED_LATER_BY_SUPPORT',
+        responsibleParty: 'UNDETERMINED',
+        note: 'Recorded by mistake',
+        collectedMinor: t.expected,
+      });
+    expect([res.status, res.body.error.code]).toEqual([409, 'RETURN_ALREADY_CONFIRMED']);
   });
 
   it('delivery PIN: a transfer opens a new confirmation, and a later delivery is support-confirmed', async () => {

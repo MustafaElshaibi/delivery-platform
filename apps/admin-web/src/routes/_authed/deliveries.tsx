@@ -456,7 +456,7 @@ function IncidentRow({ incident }: { incident: Incident }) {
               </option>
               <option value="DISPOSED">{label(t.deliveries.resolution, 'DISPOSED')}</option>
               <option value="LOST">{label(t.deliveries.resolution, 'LOST')}</option>
-              <option value="DELIVERED_LATER_BY_SUPPORT">
+              <option value="DELIVERED_LATER_BY_SUPPORT" disabled={confirmed}>
                 {label(t.deliveries.resolution, 'DELIVERED_LATER_BY_SUPPORT')}
               </option>
             </select>

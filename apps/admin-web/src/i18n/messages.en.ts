@@ -81,6 +81,8 @@ export const en = {
     DELIVERY_NOT_IN_CUSTODY:
       'Only a delivery that was picked up and is still on its way can move to another courier.',
     ASSIGNMENT_NOT_CURRENT: 'Another courier holds this delivery now. It was reloaded.',
+    RETURN_ALREADY_CONFIRMED:
+      'The branch confirmed the goods are back, so they were not delivered.',
     SAME_COURIER: 'This courier already holds the delivery.',
     INCIDENT_NOT_RESOLVED: 'Resolve the incident first.',
     RESPONSIBILITY_UNDETERMINED: 'Compensation needs a determined responsible party.',

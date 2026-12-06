@@ -86,6 +86,7 @@ export const ar: Messages = {
   errors: {
     DELIVERY_NOT_IN_CUSTODY: 'يمكن نقل التوصيلة التي استُلمت ولا تزال في الطريق فقط إلى مندوب آخر.',
     ASSIGNMENT_NOT_CURRENT: 'التوصيلة مع مندوب آخر الآن. أُعيد تحميلها.',
+    RETURN_ALREADY_CONFIRMED: 'أكد الفرع عودة البضاعة، فلا يمكن تسجيلها كمسلَّمة.',
     SAME_COURIER: 'هذا المندوب يحمل التوصيلة بالفعل.',
     INCIDENT_NOT_RESOLVED: 'عالج الحادثة أولًا.',
     RESPONSIBILITY_UNDETERMINED: 'يتطلب التعويض تحديد الطرف المسؤول.',
