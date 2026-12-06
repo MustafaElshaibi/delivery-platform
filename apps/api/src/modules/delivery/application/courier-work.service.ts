@@ -5,6 +5,7 @@ import { IdempotencyService } from '../../../platform/idempotency/idempotency.se
 import { hashRequest } from '../../../platform/idempotency/request-hash.js';
 import { MarketQueries } from '../../geo/geo.public.js';
 import { MerchantQueries } from '../../merchants/merchants.public.js';
+import { CourierAdditionsService } from './courier-additions.service.js';
 import { DispatchService } from './dispatch.service.js';
 import { tripDistanceM } from './payout-resolver.js';
 
@@ -47,6 +48,15 @@ export interface EarningsView {
     /** Null only for deliveries accepted before payout rules existed. */
     payoutMinor: string | null;
   }[];
+  /** Approved extra pay (waiting, failed delivery, return trip, bonus) created since (T-DELIVERY-012). */
+  additionsMinor: string;
+  additions: {
+    id: string;
+    deliveryId: string;
+    kind: string;
+    amountMinor: string;
+    createdAt: Date;
+  }[];
 }
 
 /** Earnings look back at most this far (the app asks for "today" or "the last 7 days"). */
@@ -61,6 +71,7 @@ export class CourierWorkService {
     private readonly idempotency: IdempotencyService,
     private readonly merchants: MerchantQueries,
     private readonly markets: MarketQueries,
+    private readonly additionsService: CourierAdditionsService,
   ) {}
 
   async currentOffer(courierId: string): Promise<OfferView | null> {
@@ -149,6 +160,7 @@ export class CourierWorkService {
     const names = await this.merchants.storeNames([
       ...new Set(rows.map((r) => r.delivery.storeId)),
     ]);
+    const extra = await this.additionsService.approvedSince(courierId, since);
     return {
       since,
       currency: market?.currencyCode ?? '',
@@ -161,6 +173,8 @@ export class CourierWorkService {
         deliveredAt: r.endedAt!,
         payoutMinor: r.payoutMinor?.toString() ?? null,
       })),
+      additionsMinor: extra.totalMinor,
+      additions: extra.rows,
     };
   }
 

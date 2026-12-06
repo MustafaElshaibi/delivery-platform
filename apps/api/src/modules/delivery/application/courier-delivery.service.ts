@@ -19,6 +19,7 @@ import {
   deliveryStateConflict,
 } from '../domain/delivery-state.js';
 import { type CourierHandoverView, DeliveryPinService } from './delivery-pin.service.js';
+import { CourierAdditionsService } from './courier-additions.service.js';
 import { DispatchService } from './dispatch.service.js';
 import { FulfilmentRegistry } from './fulfilment-port.js';
 
@@ -126,6 +127,7 @@ export class CourierDeliveryService {
     private readonly policies: PolicyResolver,
     private readonly markets: MarketQueries,
     private readonly pins: DeliveryPinService,
+    private readonly additions: CourierAdditionsService,
   ) {}
 
   async current(courierId: string): Promise<CurrentDeliveryView | null> {
@@ -294,7 +296,11 @@ export class CourierDeliveryService {
         UPDATE deliveries SET status = ${to}::"DeliveryStatus", version = ${version}, updated_at = now()
          WHERE id = ${deliveryId}::uuid`;
     }
-    if (action === 'picked-up') await this.inventory.commit(tx, ref.orderId);
+    if (action === 'picked-up') {
+      await this.inventory.commit(tx, ref.orderId);
+      // Waiting at the branch beyond the grace period earns pay where Finance set a rate (T-DELIVERY-012).
+      await this.additions.recordWaiting(tx, deliveryId, courierId);
+    }
     if (action === 'failed') {
       // The courier keeps custody (assignment stays ACTIVE) and the cash stays EXPECTED until
       // support resolves the incident (D-009); stock is never put back automatically.

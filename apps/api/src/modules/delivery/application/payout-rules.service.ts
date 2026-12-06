@@ -246,11 +246,7 @@ export class PayoutRulesService implements OnModuleInit {
     return count > 0;
   }
 
-  private async marketOfScope(
-    tx: TransactionClient,
-    scope: PayoutScope,
-    scopeId: string,
-  ): Promise<string> {
+  async marketOfScope(tx: TransactionClient, scope: PayoutScope, scopeId: string): Promise<string> {
     let marketId: string | null = null;
     switch (scope) {
       case 'SERVICE_AREA': {

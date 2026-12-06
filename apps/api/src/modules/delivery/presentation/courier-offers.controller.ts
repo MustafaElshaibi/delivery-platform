@@ -55,6 +55,15 @@ class EarnedDeliveryDto {
   payoutMinor!: string | null;
 }
 
+class EarnedAdditionDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ format: 'uuid' }) deliveryId!: string;
+  @ApiProperty({ enum: ['WAITING_TIME', 'FAILED_DELIVERY', 'RETURN_TRIP', 'BONUS', 'ADJUSTMENT'] })
+  kind!: string;
+  @ApiProperty({ description: 'Minor units' }) amountMinor!: string;
+  @ApiProperty() createdAt!: Date;
+}
+
 export class EarningsDto {
   @ApiProperty() since!: Date;
   @ApiProperty() currency!: string;
@@ -63,6 +72,12 @@ export class EarningsDto {
   totalMinor!: string;
   @ApiProperty({ description: 'Deliveries since (the list holds the newest 200)' }) count!: number;
   @ApiProperty({ type: [EarnedDeliveryDto] }) deliveries!: EarnedDeliveryDto[];
+  @ApiProperty({
+    description: 'Approved extra pay created since (minor units), on top of totalMinor',
+  })
+  additionsMinor!: string;
+  @ApiProperty({ type: [EarnedAdditionDto], description: 'The newest 200' })
+  additions!: EarnedAdditionDto[];
 }
 
 class EarningsQuery {

@@ -254,6 +254,12 @@ All merchant routes are scoped by membership: `?storeId=` is required wherever t
 | GET | `/admin/courier-payout-rules/scopes?marketId` | `policies.read` | The market, its cities and delivery zones by name (for choosing a scope without `geo.manage`) |
 | POST | `/admin/courier-payout-rules` | `policies.finance.manage` | `{scope: SERVICE_AREA\|CITY\|MARKET, scopeId, strategy: FIXED\|BASE_PLUS_DISTANCE, baseMinor, perKmMinor? (BASE_PLUS_DISTANCE only), validFrom?, fixture?, note?}` → new version. 404 `PAYOUT_SCOPE_NOT_FOUND`, 422 `PAYOUT_FIXTURE_NOT_ALLOWED` (production). Audited |
 | POST | `/admin/courier-payout-rules/:ruleId/retire` | `policies.finance.manage` | Ends the version now (idempotent). 409 `PAYOUT_MARKET_RULE_REQUIRED` when it is the last current market-wide rule of an active market (save a new version instead). Audited |
+| GET | `/admin/courier-addition-rules?marketId` | `policies.read` | Every version of the market's courier addition rates (session 42) |
+| POST | `/admin/courier-addition-rules` | `policies.finance.manage`, recent auth | `{kind: WAITING_TIME\|FAILED_DELIVERY\|RETURN_TRIP, scope: SERVICE_AREA\|CITY\|MARKET, scopeId, ...}`. `WAITING_TIME` takes `perMinuteMinor`, `graceMinutes` (0 to 1440) and optional `capMinor`; the others take `fixedMinor` only. Amounts above zero. Next version per (kind, scope); never changes afterwards; `fixture` refused in production (400/403) |
+| POST | `/admin/courier-addition-rules/:ruleId/retire` | `policies.finance.manage`, recent auth | Ends the version now (idempotent) |
+| GET | `/admin/courier-pay-additions?status&courierId` | `courier.pay.read` | Newest first, at most 200: calculated additions (waiting, failed delivery, return trip) and manual bonuses and adjustments |
+| POST | `/admin/deliveries/:deliveryId/courier-pay-additions` | `courier.pay.manage`, recent auth | `{marketId, kind: BONUS\|ADJUSTMENT, amountMinor, reason}`; 422 `DELIVERY_MARKET_MISMATCH` when the delivery is in another market, `NO_COURIER`. Proposed, nothing paid |
+| POST | `/admin/courier-pay-additions/:id/approve`, `/reject` | `courier.pay.manage`, recent auth | `{note?}`; not the proposer (403 `FOUR_EYES_REQUIRED`); 409 `ADDITION_ALREADY_DECIDED`. Records the decision only; no ledger posting |
 
 Dispatch: without an applicable rule a delivery is not offered and is escalated with `PAYOUT_NOT_CONFIGURED`; manual assignment is refused with 422 `PAYOUT_NOT_CONFIGURED`. Market activation needs a current market rule (readiness key `courierPayout`).
 

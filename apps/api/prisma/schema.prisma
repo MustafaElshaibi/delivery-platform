@@ -535,6 +535,7 @@ model Market {
   policyRevisions    PolicyRevision[]
   cashHandovers      CourierCashHandover[]
   payoutRules        CourierPayoutRule[]
+  additionRules      CourierAdditionRule[]
   addresses          Address[]
 
   @@map("markets")
@@ -1420,6 +1421,7 @@ model CourierProfile {
   location        CourierLocation?
   deliveries      Delivery[]
   assignments     DeliveryAssignment[]
+  payAdditions    CourierPayAddition[]
   offers          DeliveryOffer[]
   policyRevisions PolicyRevision[]
 
@@ -1533,6 +1535,7 @@ model Delivery {
   createdAt         DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
   assignments       DeliveryAssignment[]
+  payAdditions      CourierPayAddition[]
   offers            DeliveryOffer[]
   history           DeliveryStatusHistory[]
   incident          DeliveryIncident?
@@ -1586,6 +1589,85 @@ model CourierPayoutRule {
   @@map("courier_payout_rules")
 }
 
+enum CourierAdditionKind {
+  WAITING_TIME
+  FAILED_DELIVERY
+  RETURN_TRIP
+  BONUS
+  ADJUSTMENT
+}
+
+enum CourierAdditionStatus {
+  PROPOSED
+  APPROVED
+  REJECTED
+}
+
+/// Owner: delivery. Courier pay additions rates (T-DELIVERY-012, D-011): waiting time at the
+/// branch, a failed delivery not caused by the courier, the return trip. Versioned and immutable
+/// like payout rules; Finance enters every amount (no built-in rates). WAITING_TIME uses
+/// per_minute_minor after grace_minutes (optional cap_minor); the others use fixed_minor.
+model CourierAdditionRule {
+  id             String                @id @default(uuid(7)) @db.Uuid
+  marketId       String                @map("market_id") @db.Uuid
+  market         Market                @relation(fields: [marketId], references: [id], onDelete: Restrict)
+  kind           CourierAdditionKind
+  scope          PayoutScope
+  scopeId        String                @map("scope_id") @db.Uuid
+  version        Int
+  fixedMinor     BigInt?               @map("fixed_minor")
+  perMinuteMinor BigInt?               @map("per_minute_minor")
+  graceMinutes   Int?                  @map("grace_minutes")
+  capMinor       BigInt?               @map("cap_minor")
+  validFrom      DateTime              @default(now()) @map("valid_from") @db.Timestamptz(3)
+  validUntil     DateTime?             @map("valid_until") @db.Timestamptz(3)
+  fixture        Boolean               @default(false)
+  note           String?
+  createdBy      String?               @map("created_by") @db.Uuid
+  createdAt      DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  additions      CourierPayAddition[]
+
+  @@unique([kind, scope, scopeId, version])
+  @@index([marketId])
+  @@map("courier_addition_rules")
+}
+
+/// Owner: delivery. Extra courier pay on top of the per-delivery pay. Calculated rows (waiting,
+/// failed delivery, return trip) are created approved from a rule; BONUS and ADJUSTMENT are manual
+/// proposals decided by a second person (four eyes). Append-only; nothing posts to the ledger yet
+/// (T-SETTLEMENT-006). Reductions are not supported: amounts are positive.
+model CourierPayAddition {
+  id            String                @id @default(uuid(7)) @db.Uuid
+  deliveryId    String                @map("delivery_id") @db.Uuid
+  delivery      Delivery              @relation(fields: [deliveryId], references: [id], onDelete: Restrict)
+  assignmentId  String                @map("assignment_id") @db.Uuid
+  assignment    DeliveryAssignment    @relation(fields: [assignmentId], references: [id], onDelete: Restrict)
+  courierId     String                @map("courier_id") @db.Uuid
+  courier       CourierProfile        @relation(fields: [courierId], references: [userId], onDelete: Restrict)
+  marketId      String                @map("market_id") @db.Uuid
+  currency      String                @db.Char(3)
+  kind          CourierAdditionKind
+  amountMinor   BigInt                @map("amount_minor")
+  ruleId        String?               @map("rule_id") @db.Uuid
+  rule          CourierAdditionRule?  @relation(fields: [ruleId], references: [id], onDelete: Restrict)
+  ruleVersion   Int?                  @map("rule_version")
+  /// What the amount was calculated from (minutes waited, grace, cap), for the audit trail.
+  details       Json?
+  reason        String?
+  status        CourierAdditionStatus @default(APPROVED)
+  /// Null for calculated rows; the proposer for manual ones.
+  proposedBy    String?               @map("proposed_by") @db.Uuid
+  createdAt     DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  decidedBy     String?               @map("decided_by") @db.Uuid
+  decidedAt     DateTime?             @map("decided_at") @db.Timestamptz(3)
+  decisionNote  String?               @map("decision_note")
+
+  @@index([courierId, createdAt])
+  @@index([deliveryId])
+  @@index([status, createdAt])
+  @@map("courier_pay_additions")
+}
+
 /// Every courier who held the delivery, with how it ended (release, completion, cancellation).
 model DeliveryAssignment {
   id                String                @id @default(uuid(7)) @db.Uuid
@@ -1606,6 +1688,7 @@ model DeliveryAssignment {
   endedAt           DateTime?             @map("ended_at") @db.Timestamptz(3)
   endReason         String?               @map("end_reason")
   confirmation      DeliveryConfirmation?
+  payAdditions      CourierPayAddition[]
 
   @@index([deliveryId])
   @@index([courierId, assignedAt])

@@ -1,6 +1,8 @@
 # Progress
 
-_Last updated: 2026-12-06, session 41. Latest handover: [`docs/sessions/2026-12-06-session-41.md`](docs/sessions/2026-12-06-session-41.md)_
+_Last updated: 2026-12-06, session 42. Latest handover: [`docs/sessions/2026-12-06-session-42.md`](docs/sessions/2026-12-06-session-42.md)_
+
+**Session 42:** courier pay additions: rate-based waiting, failed-delivery and return-trip pay plus manual bonuses with four-eyes approval, recorded only (T-DELIVERY-012, in progress).
 
 **Session 41:** zone-to-zone delivery fees, platform minimum order and the Delivery fees page (T-PRICING-005, in progress: distance fees wait for verified routing).
 

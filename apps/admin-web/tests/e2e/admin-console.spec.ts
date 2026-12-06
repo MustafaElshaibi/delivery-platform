@@ -967,6 +967,42 @@ test('Finance sets a delivery fee from one zone to another, then ends it', async
   await expect(row.locator('[data-status]')).toHaveAttribute('data-status', 'ENDED');
 });
 
+test('Finance sets waiting and return-trip rates for couriers, then ends one', async ({ page }) => {
+  expect(deliveryMarket, 'runs after the courier journey seeded a market').toBeDefined();
+  const market = deliveryMarket!;
+  await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
+  await page.getByLabel('6-digit code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+  await page.getByRole('button', { name: 'Verify' }).click();
+  await page.getByRole('link', { name: 'Courier pay additions' }).click();
+  await page.getByLabel('Market', { exact: true }).selectOption({ label: market.label });
+  await expect(
+    page.getByText('No rates for this market yet, so nothing extra is paid.'),
+  ).toBeVisible();
+
+  await page.getByLabel('Applies to').selectOption({ index: 1 }); // the whole market
+  await page.locator('#addition-kind').selectOption('WAITING_TIME');
+  await page.getByLabel('Per minute (YER)').fill('10');
+  await page.getByRole('button', { name: 'Save as new version' }).click();
+  await expect(page.getByRole('alert')).toHaveText(
+    'Enter the grace period as whole minutes (0 or more).',
+  );
+  await page.getByLabel('Grace period (minutes, not paid)').fill('10');
+  await page.getByLabel('Most per delivery (YER, optional)').fill('200');
+  await page.getByRole('button', { name: 'Save as new version' }).click();
+  await expect(page.getByTestId('addition-rate-added')).toContainText('version 1');
+  const waiting = page.getByRole('row', { name: /Waiting at the branch/ });
+  await expect(waiting).toContainText('10.00 YER per minute after 10 min, at most 200.00 YER');
+
+  await page.locator('#addition-kind').selectOption('RETURN_TRIP');
+  await page.getByLabel('Amount paid once (YER)').fill('25');
+  await page.getByRole('button', { name: 'Save as new version' }).click();
+  const back = page.getByRole('row', { name: /Return trip to the branch/ });
+  await expect(back).toContainText('25.00 YER');
+  await back.getByRole('button', { name: 'End now' }).click();
+  await expect(back.locator('[data-status]')).toHaveAttribute('data-status', 'ENDED');
+  await expect(waiting.locator('[data-status]')).toHaveAttribute('data-status', 'CURRENT');
+});
+
 test("Finance closes a courier's cash short; a second person approves the write-off", async ({
   page,
 }) => {
@@ -1179,6 +1215,72 @@ test('one person proposes compensation for a failed delivery; another approves i
   await page.getByRole('link', { name: 'Compensation' }).click();
   await proposal.getByRole('button', { name: 'Approve' }).click();
   await expect(proposal.locator('[data-status]')).toHaveAttribute('data-status', 'APPROVED');
+});
+
+test('one person proposes a courier bonus; another approves it', async ({ page }) => {
+  test.setTimeout(150_000);
+  expect(opsAccount, 'runs after the second test created the Operations account').toBeDefined();
+  expect(deliveryMarket, 'runs after the courier journey seeded a market').toBeDefined();
+  const ops = opsAccount!;
+  const market = deliveryMarket!;
+  const admin = await adminApiToken(
+    ADMIN_EMAIL,
+    ADMIN_PASSWORD,
+    await nextTotpCode(ADMIN_EMAIL, adminTotp!),
+  );
+  setSeedToken(admin);
+
+  // A delivery with an assigned courier (seeded through the real API).
+  const branch = await seedDeliveryBranch();
+  const applicant = await courierApplicant(branch.cityId);
+  await seedApi(
+    'POST',
+    `/admin/couriers/${applicant.userId}/approve`,
+    { reason: 'Licence checked' },
+    admin,
+  );
+  await courierOnline(applicant);
+  const orderId = await placeOrder(branch);
+  await merchantAction(branch, orderId, 'accept', 'PLACED');
+  const deliveryId = await escalate(orderId);
+  await seedApi(
+    'POST',
+    `/admin/deliveries/${deliveryId}/assign`,
+    { courierId: applicant.userId, reason: 'E2E assignment' },
+    admin,
+  );
+  const row = page.getByTestId(`addition-BONUS-${orderId}`);
+
+  await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
+  await expect(page).toHaveURL(/\/mfa\/verify$/);
+  await page.getByLabel('6-digit code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+  await page.getByRole('button', { name: 'Verify' }).click();
+  await page.getByRole('link', { name: 'Courier pay additions' }).click();
+  await page.getByLabel('Market', { exact: true }).selectOption({ label: market.label });
+  await page.getByLabel('Delivery id').fill(deliveryId);
+  await page.getByLabel('Amount (YER)').fill('70');
+  await page.getByLabel('Reason').fill('Delivered in heavy rain');
+  await page.getByRole('button', { name: 'Send for review' }).click();
+  await expect(page.getByTestId('addition-proposed')).toBeVisible();
+  await expect(row).toContainText('70.00 YER');
+  await expect(row).toContainText('Waiting for another person to decide.');
+  await expect(row.getByRole('button', { name: 'Approve' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Sign out' }).click();
+
+  // The Operations person is also given Finance, to be the second pair of eyes.
+  const opsId = await withDb(async (db) => {
+    const r = await db.query<{ id: string }>('SELECT id FROM users WHERE email = $1', [ops.email]);
+    return r.rows[0]!.id;
+  });
+  await seedApi('POST', `/admin/users/${opsId}/roles`, { role: 'FINANCE' }, admin);
+  await signIn(page, ops.email, ops.password);
+  await expect(page).toHaveURL(/\/mfa\/verify$/);
+  await page.getByLabel('6-digit code').fill(await nextTotpCode(ops.email, ops.totp));
+  await page.getByRole('button', { name: 'Verify' }).click();
+  await page.getByRole('link', { name: 'Courier pay additions' }).click();
+  await page.getByLabel('Market', { exact: true }).selectOption({ label: market.label });
+  await row.getByRole('button', { name: 'Approve' }).click();
+  await expect(row.locator('[data-status]')).toHaveAttribute('data-status', 'APPROVED');
 });
 
 test('an administrator finds an order by its reference and cancels it while it is prepared', async ({

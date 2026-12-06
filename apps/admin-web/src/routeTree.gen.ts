@@ -18,6 +18,7 @@ import { Route as AuthedCashReconciliationRouteImport } from './routes/_authed/c
 import { Route as AuthedCommissionRouteImport } from './routes/_authed/commission'
 import { Route as AuthedCommunicationsRouteImport } from './routes/_authed/communications'
 import { Route as AuthedCompensationRouteImport } from './routes/_authed/compensation'
+import { Route as AuthedCourierAdditionsRouteImport } from './routes/_authed/courier-additions'
 import { Route as AuthedCourierCashRouteImport } from './routes/_authed/courier-cash'
 import { Route as AuthedCourierPayRouteImport } from './routes/_authed/courier-pay'
 import { Route as AuthedCouriersRouteImport } from './routes/_authed/couriers'
@@ -79,6 +80,11 @@ const AuthedCommunicationsRoute = AuthedCommunicationsRouteImport.update({
 const AuthedCompensationRoute = AuthedCompensationRouteImport.update({
   id: '/compensation',
   path: '/compensation',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedCourierAdditionsRoute = AuthedCourierAdditionsRouteImport.update({
+  id: '/courier-additions',
+  path: '/courier-additions',
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedCourierCashRoute = AuthedCourierCashRouteImport.update({
@@ -177,6 +183,7 @@ export interface FileRoutesByFullPath {
   '/commission': typeof AuthedCommissionRoute
   '/communications': typeof AuthedCommunicationsRoute
   '/compensation': typeof AuthedCompensationRoute
+  '/courier-additions': typeof AuthedCourierAdditionsRoute
   '/courier-cash': typeof AuthedCourierCashRoute
   '/courier-pay': typeof AuthedCourierPayRoute
   '/couriers': typeof AuthedCouriersRoute
@@ -203,6 +210,7 @@ export interface FileRoutesByTo {
   '/commission': typeof AuthedCommissionRoute
   '/communications': typeof AuthedCommunicationsRoute
   '/compensation': typeof AuthedCompensationRoute
+  '/courier-additions': typeof AuthedCourierAdditionsRoute
   '/courier-cash': typeof AuthedCourierCashRoute
   '/courier-pay': typeof AuthedCourierPayRoute
   '/couriers': typeof AuthedCouriersRoute
@@ -232,6 +240,7 @@ export interface FileRoutesById {
   '/_authed/commission': typeof AuthedCommissionRoute
   '/_authed/communications': typeof AuthedCommunicationsRoute
   '/_authed/compensation': typeof AuthedCompensationRoute
+  '/_authed/courier-additions': typeof AuthedCourierAdditionsRoute
   '/_authed/courier-cash': typeof AuthedCourierCashRoute
   '/_authed/courier-pay': typeof AuthedCourierPayRoute
   '/_authed/couriers': typeof AuthedCouriersRoute
@@ -262,6 +271,7 @@ export interface FileRouteTypes {
     | '/commission'
     | '/communications'
     | '/compensation'
+    | '/courier-additions'
     | '/courier-cash'
     | '/courier-pay'
     | '/couriers'
@@ -288,6 +298,7 @@ export interface FileRouteTypes {
     | '/commission'
     | '/communications'
     | '/compensation'
+    | '/courier-additions'
     | '/courier-cash'
     | '/courier-pay'
     | '/couriers'
@@ -316,6 +327,7 @@ export interface FileRouteTypes {
     | '/_authed/commission'
     | '/_authed/communications'
     | '/_authed/compensation'
+    | '/_authed/courier-additions'
     | '/_authed/courier-cash'
     | '/_authed/courier-pay'
     | '/_authed/couriers'
@@ -407,6 +419,13 @@ declare module '@tanstack/react-router' {
       path: '/compensation'
       fullPath: '/compensation'
       preLoaderRoute: typeof AuthedCompensationRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/courier-additions': {
+      id: '/_authed/courier-additions'
+      path: '/courier-additions'
+      fullPath: '/courier-additions'
+      preLoaderRoute: typeof AuthedCourierAdditionsRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/courier-cash': {
@@ -537,6 +556,7 @@ interface AuthedRouteChildren {
   AuthedCommissionRoute: typeof AuthedCommissionRoute
   AuthedCommunicationsRoute: typeof AuthedCommunicationsRoute
   AuthedCompensationRoute: typeof AuthedCompensationRoute
+  AuthedCourierAdditionsRoute: typeof AuthedCourierAdditionsRoute
   AuthedCourierCashRoute: typeof AuthedCourierCashRoute
   AuthedCourierPayRoute: typeof AuthedCourierPayRoute
   AuthedCouriersRoute: typeof AuthedCouriersRoute
@@ -561,6 +581,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedCommissionRoute: AuthedCommissionRoute,
   AuthedCommunicationsRoute: AuthedCommunicationsRoute,
   AuthedCompensationRoute: AuthedCompensationRoute,
+  AuthedCourierAdditionsRoute: AuthedCourierAdditionsRoute,
   AuthedCourierCashRoute: AuthedCourierCashRoute,
   AuthedCourierPayRoute: AuthedCourierPayRoute,
   AuthedCouriersRoute: AuthedCouriersRoute,
