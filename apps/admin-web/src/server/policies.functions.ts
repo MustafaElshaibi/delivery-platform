@@ -52,8 +52,9 @@ export type PolicyDefinition = Omit<Schemas['PolicyDefinitionDto'], 'defaultValu
 };
 export type PolicyScopeView = Omit<
   Schemas['PolicyScopeViewDto'],
-  'override' | 'inherited' | 'effective'
+  'override' | 'inherited' | 'effective' | 'upcoming'
 > & {
+  upcoming: (Omit<Schemas['UpcomingPolicyChangeDto'], 'value'> & { value: JsonObject | null })[];
   override: JsonObject | null;
   inherited: Omit<Schemas['PolicyScopeViewDto']['inherited'], 'value'> & {
     value: JsonObject | null;
@@ -142,6 +143,7 @@ export const changePolicy = createServerFn({ method: 'POST' })
       value: z.record(z.string(), z.json()).nullable(),
       reason: z.string().trim().min(3).max(500),
       expectedRevision: z.number().int().min(0),
+      effectiveFrom: z.iso.datetime().optional(),
     }),
   )
   .handler(async ({ data }): Promise<Result<PolicyScopeView>> =>
@@ -151,7 +153,32 @@ export const changePolicy = createServerFn({ method: 'POST' })
           path: { key: data.key, scope: data.scope },
           query: data.subjectId ? { subjectId: data.subjectId } : {},
         },
-        body: { value: data.value, reason: data.reason, expectedRevision: data.expectedRevision },
+        body: {
+          value: data.value,
+          reason: data.reason,
+          expectedRevision: data.expectedRevision,
+          ...(data.effectiveFrom ? { effectiveFrom: data.effectiveFrom } : {}),
+        },
+      }),
+    ),
+  );
+
+export const cancelScheduledPolicy = createServerFn({ method: 'POST' })
+  .validator(
+    scoped.extend({
+      revision: z.number().int().min(1),
+      reason: z.string().trim().min(3).max(500),
+      expectedRevision: z.number().int().min(0),
+    }),
+  )
+  .handler(async ({ data }): Promise<Result<PolicyScopeView>> =>
+    callAs<PolicyScopeView>((api) =>
+      api.POST('/api/v1/admin/policies/{key}/scopes/{scope}/scheduled/{revision}/cancel', {
+        params: {
+          path: { key: data.key, scope: data.scope, revision: data.revision },
+          query: data.subjectId ? { subjectId: data.subjectId } : {},
+        },
+        body: { reason: data.reason, expectedRevision: data.expectedRevision },
       }),
     ),
   );
