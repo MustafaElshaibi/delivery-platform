@@ -21,3 +21,6 @@ packages/mobile-core
 
 # Documentation is formatted by hand; the original plan must never be modified.
 *.md
+
+# Agent worktrees and local settings (nested checkouts of this repository)
+.claude/
