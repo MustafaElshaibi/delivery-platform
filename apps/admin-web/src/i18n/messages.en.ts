@@ -265,7 +265,7 @@ export const en = {
     reconciliation: 'Cash reconciliation',
     deliveryFees: 'Delivery fees',
     compensation: 'Compensation',
-    additions: 'Courier pay additions',
+    additions: 'Pay additions',
     commission: 'Commission',
     courierPay: 'Courier pay',
     policies: 'Policies',

@@ -973,7 +973,7 @@ test('Finance sets waiting and return-trip rates for couriers, then ends one', a
   await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
   await page.getByLabel('6-digit code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
   await page.getByRole('button', { name: 'Verify' }).click();
-  await page.getByRole('link', { name: 'Courier pay additions' }).click();
+  await page.getByRole('link', { name: 'Pay additions' }).click();
   await page.getByLabel('Market', { exact: true }).selectOption({ label: market.label });
   await expect(
     page.getByText('No rates for this market yet, so nothing extra is paid.'),
@@ -1220,9 +1220,7 @@ test('one person proposes compensation for a failed delivery; another approves i
 test('one person proposes a courier bonus; another approves it', async ({ page }) => {
   test.setTimeout(150_000);
   expect(opsAccount, 'runs after the second test created the Operations account').toBeDefined();
-  expect(deliveryMarket, 'runs after the courier journey seeded a market').toBeDefined();
   const ops = opsAccount!;
-  const market = deliveryMarket!;
   const admin = await adminApiToken(
     ADMIN_EMAIL,
     ADMIN_PASSWORD,
@@ -1255,8 +1253,8 @@ test('one person proposes a courier bonus; another approves it', async ({ page }
   await expect(page).toHaveURL(/\/mfa\/verify$/);
   await page.getByLabel('6-digit code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
   await page.getByRole('button', { name: 'Verify' }).click();
-  await page.getByRole('link', { name: 'Courier pay additions' }).click();
-  await page.getByLabel('Market', { exact: true }).selectOption({ label: market.label });
+  await page.getByRole('link', { name: 'Pay additions' }).click();
+  await page.getByLabel('Market', { exact: true }).selectOption({ label: branch.marketLabel });
   await page.getByLabel('Delivery id').fill(deliveryId);
   await page.getByLabel('Amount (YER)').fill('70');
   await page.getByLabel('Reason').fill('Delivered in heavy rain');
@@ -1277,8 +1275,8 @@ test('one person proposes a courier bonus; another approves it', async ({ page }
   await expect(page).toHaveURL(/\/mfa\/verify$/);
   await page.getByLabel('6-digit code').fill(await nextTotpCode(ops.email, ops.totp));
   await page.getByRole('button', { name: 'Verify' }).click();
-  await page.getByRole('link', { name: 'Courier pay additions' }).click();
-  await page.getByLabel('Market', { exact: true }).selectOption({ label: market.label });
+  await page.getByRole('link', { name: 'Pay additions' }).click();
+  await page.getByLabel('Market', { exact: true }).selectOption({ label: branch.marketLabel });
   await row.getByRole('button', { name: 'Approve' }).click();
   await expect(row.locator('[data-status]')).toHaveAttribute('data-status', 'APPROVED');
 });
