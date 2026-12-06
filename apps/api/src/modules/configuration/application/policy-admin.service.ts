@@ -40,6 +40,7 @@ export interface PolicyCatalogueEntry {
   fields: PolicyDefinition<unknown>['fields'];
   defaultValue: unknown;
   appliesTo: string;
+  schedulable: boolean;
   editor?: string;
 }
 
@@ -58,9 +59,28 @@ export interface PolicyScopeView {
   /** Minor-unit digits of that currency (D-003a; 0, 2 or 3). */
   currencyExponent: number | null;
   canEdit: boolean;
+  /** Pending scheduled changes at this subject, soonest first. */
+  upcoming: UpcomingPolicyChange[];
 }
 
+export interface UpcomingPolicyChange {
+  revision: number;
+  /** null: the override ends then. */
+  value: unknown;
+  effectiveFrom: Date;
+  reason: string;
+  createdByName: string | null;
+}
+
+export type PolicyRevisionStatus =
+  'CURRENT' | 'SUPERSEDED' | 'SCHEDULED' | 'CANCELLED' | 'CANCELLATION';
+
 export interface PolicyRevisionView {
+  status: PolicyRevisionStatus;
+  /** Set for scheduled changes only. */
+  effectiveFrom: Date | null;
+  /** Set for cancellations only: the revision they cancel. */
+  cancelsRevision: number | null;
   revision: number;
   value: unknown;
   previousValue: unknown;
@@ -108,6 +128,19 @@ const conflict = () =>
     'Someone changed this policy meanwhile. Reload and try again.',
   );
 
+const notSchedulable = () =>
+  new DomainError(
+    'INVALID_INPUT',
+    'POLICY_NOT_SCHEDULABLE',
+    'This policy cannot be scheduled; change it directly.',
+  );
+const alreadyEffective = () =>
+  new DomainError(
+    'CONFLICT',
+    'POLICY_SCHEDULE_ALREADY_EFFECTIVE',
+    'This change has already taken effect.',
+  );
+
 /**
  * Admin side of business policies (DC-001, ADR-0012): catalogue, scoped views, changes and
  * history. Every change is a new revision (optimistic concurrency on the revision number),
@@ -142,6 +175,7 @@ export class PolicyAdminService {
         fields: d.fields,
         defaultValue: d.defaultValue,
         appliesTo: d.appliesTo,
+        schedulable: d.schedulable ?? false,
         ...(d.editor ? { editor: d.editor } : {}),
       };
     });
@@ -165,41 +199,185 @@ export class PolicyAdminService {
       where: { key: def.key, scope: subject.scope, subjectId: subject.subjectId },
       orderBy: { revision: 'asc' },
     });
-    const names = new Map<string, string>();
-    for (const id of new Set(rows.map((r) => r.createdBy).filter((x): x is string => !!x))) {
-      names.set(id, (await this.accounts.contact(id))?.displayName ?? '');
-    }
-    const views: PolicyRevisionView[] = rows.map((r, i) => ({
-      revision: r.revision,
-      value: r.value,
-      previousValue: i > 0 ? rows[i - 1]!.value : null,
-      reason: r.reason,
-      createdBy: r.createdBy,
-      createdByName: r.createdBy ? (names.get(r.createdBy) ?? null) : null,
-      createdAt: r.createdAt,
-    }));
+    const names = await this.authorNames(rows);
+    const now = await this.databaseNow(this.prisma);
+    const cancelled = new Set(rows.map((r) => r.cancelsRevision));
+    const effectiveAt = (r: (typeof rows)[number]) => (r.effectiveFrom ?? r.createdAt).getTime();
+    // The order values take (or took) effect in: what each one replaced is the one before it.
+    const timeline = rows
+      .filter((r) => r.cancelsRevision === null && !cancelled.has(r.revision))
+      .sort((a, b) => effectiveAt(a) - effectiveAt(b) || a.revision - b.revision);
+    const pending = (r: (typeof rows)[number]) => !!r.effectiveFrom && r.effectiveFrom > now;
+    const current = timeline.filter((r) => !pending(r)).at(-1);
+    const views: PolicyRevisionView[] = rows.map((r) => {
+      const i = timeline.indexOf(r);
+      return {
+        revision: r.revision,
+        status:
+          r.cancelsRevision !== null
+            ? 'CANCELLATION'
+            : cancelled.has(r.revision)
+              ? 'CANCELLED'
+              : pending(r)
+                ? 'SCHEDULED'
+                : r === current
+                  ? 'CURRENT'
+                  : 'SUPERSEDED',
+        effectiveFrom: r.effectiveFrom,
+        cancelsRevision: r.cancelsRevision,
+        value: r.value,
+        previousValue: i > 0 ? timeline[i - 1]!.value : null,
+        reason: r.reason,
+        createdBy: r.createdBy,
+        createdByName: r.createdBy ? (names.get(r.createdBy) ?? null) : null,
+        createdAt: r.createdAt,
+      };
+    });
     return views.reverse();
   }
 
-  /** Sets (value) or removes (null) the override at one scope. Rollback = set an old value. */
+  /**
+   * Sets (value) or removes (null) the override at one scope, now or from `effectiveFrom`.
+   * Rollback = set an old value.
+   */
   async change(
     actor: { principal: Principal; ctx: RequestContext },
     key: string,
     scope: PolicyScope,
     subjectId: string | undefined,
-    input: { value: unknown; reason: string; expectedRevision: number },
+    input: { value: unknown; reason: string; expectedRevision: number; effectiveFrom?: Date },
   ): Promise<PolicyScopeView> {
     const def = this.definition(key);
-    if (!actor.principal.permissions.has(def.permission as never)) {
+    this.authorize(actor.principal, def);
+    const reason = this.reason(input.reason);
+    const effectiveFrom = input.effectiveFrom ?? null;
+    if (effectiveFrom && !def.schedulable) throw notSchedulable();
+    const subject = await this.subject(def, scope, subjectId);
+    const value = input.value === null ? null : this.validate(def, input.value, subject);
+    if (value !== null) await this.checkFiles(def, value);
+
+    return this.prisma.$transaction(async (tx) => {
+      if ((await this.lastRevision(tx, def.key, subject)) !== input.expectedRevision) {
+        throw conflict();
+      }
+      if (effectiveFrom && effectiveFrom <= (await this.databaseNow(tx))) {
+        throw new DomainError(
+          'INVALID_INPUT',
+          'POLICY_EFFECTIVE_DATE_INVALID',
+          'Choose a time in the future.',
+          [{ field: 'effectiveFrom', issue: 'must be in the future' }],
+        );
+      }
+      const previous = await this.ownValue(tx, def.key, subject);
+      if (value === null && previous === null && !effectiveFrom) {
+        // Nothing to remove: no empty revision is written.
+        return this.viewOf(actor.principal, def, subject, tx);
+      }
+      const revision = input.expectedRevision + 1;
+      await this.append(tx, def.key, subject, {
+        revision,
+        value,
+        reason,
+        createdBy: actor.principal.userId,
+        effectiveFrom,
+        cancelsRevision: null,
+      });
+      await this.record(tx, actor, {
+        action: effectiveFrom
+          ? 'policy.scheduled'
+          : value === null
+            ? 'policy.override_removed'
+            : 'policy.changed',
+        metadata: {
+          key: def.key,
+          scope: subject.scope,
+          subjectId: subject.subjectId,
+          revision,
+          previous,
+          value,
+          reason,
+          ...(effectiveFrom ? { effectiveFrom: effectiveFrom.toISOString() } : {}),
+        },
+      });
+      return this.viewOf(actor.principal, def, subject, tx);
+    });
+  }
+
+  /** Cancels a scheduled change before it takes effect: a new revision, never an edit. */
+  async cancelScheduled(
+    actor: { principal: Principal; ctx: RequestContext },
+    key: string,
+    scope: PolicyScope,
+    subjectId: string | undefined,
+    target: number,
+    input: { reason: string; expectedRevision: number },
+  ): Promise<PolicyScopeView> {
+    const def = this.definition(key);
+    this.authorize(actor.principal, def);
+    const reason = this.reason(input.reason);
+    const subject = await this.subject(def, scope, subjectId);
+
+    return this.prisma.$transaction(async (tx) => {
+      if ((await this.lastRevision(tx, def.key, subject)) !== input.expectedRevision) {
+        throw conflict();
+      }
+      const where = { key: def.key, scope: subject.scope, subjectId: subject.subjectId };
+      const row = await tx.policyRevision.findFirst({ where: { ...where, revision: target } });
+      if (!row?.effectiveFrom) {
+        throw new DomainError(
+          'NOT_FOUND',
+          'POLICY_SCHEDULE_NOT_FOUND',
+          'There is no such scheduled change.',
+        );
+      }
+      if (await tx.policyRevision.findFirst({ where: { ...where, cancelsRevision: target } })) {
+        throw new DomainError(
+          'CONFLICT',
+          'POLICY_SCHEDULE_ALREADY_CANCELLED',
+          'This change was already cancelled.',
+        );
+      }
+      if (row.effectiveFrom <= (await this.databaseNow(tx))) throw alreadyEffective();
+      const revision = input.expectedRevision + 1;
+      await this.append(tx, def.key, subject, {
+        revision,
+        value: null,
+        reason,
+        createdBy: actor.principal.userId,
+        effectiveFrom: null,
+        cancelsRevision: target,
+      });
+      await this.record(tx, actor, {
+        action: 'policy.schedule_cancelled',
+        metadata: {
+          key: def.key,
+          scope: subject.scope,
+          subjectId: subject.subjectId,
+          revision,
+          cancelledRevision: target,
+          value: row.value,
+          effectiveFrom: row.effectiveFrom.toISOString(),
+          reason,
+        },
+      });
+      return this.viewOf(actor.principal, def, subject, tx);
+    });
+  }
+
+  /** The policy's own permission, and for financial ones a fresh proof of identity (T-AUTH-020). */
+  private authorize(principal: Principal, def: PolicyDefinition<unknown>): void {
+    if (!principal.permissions.has(def.permission as never)) {
       throw new DomainError(
         'FORBIDDEN',
         'FORBIDDEN',
         'You do not have permission to change this policy.',
       );
     }
-    // Financial policies need a fresh proof of identity (T-AUTH-020).
-    if (def.permission === 'policies.finance.manage') assertRecentAuth(actor.principal);
-    const reason = input.reason.trim();
+    if (def.permission === 'policies.finance.manage') assertRecentAuth(principal);
+  }
+
+  private reason(raw: string): string {
+    const reason = raw.trim();
     if (reason.length < 3) {
       throw new DomainError(
         'INVALID_INPUT',
@@ -207,71 +385,128 @@ export class PolicyAdminService {
         'Enter a reason (at least 3 characters).',
       );
     }
-    const subject = await this.subject(def, scope, subjectId);
-    const value = input.value === null ? null : this.validate(def, input.value, subject);
-    if (value !== null) await this.checkFiles(def, value);
+    return reason;
+  }
 
-    return this.prisma.$transaction(async (tx) => {
-      const current = await tx.$queryRaw<{ revision: number }[]>`
-        SELECT coalesce(max(revision), 0)::int AS revision FROM policy_revisions
-         WHERE key = ${def.key} AND scope = ${subject.scope}::"PolicyScope"
-           AND subject_id = ${subject.subjectId}::uuid`;
-      if ((current[0]?.revision ?? 0) !== input.expectedRevision) throw conflict();
-      const previous = await this.ownValue(tx, def.key, subject);
-      if (value === null && previous === null) {
-        // Nothing to remove: no empty revision is written.
-        return this.viewOf(actor.principal, def, subject, tx);
+  /** Highest revision number at a subject, scheduled and cancellation rows included. */
+  private async lastRevision(
+    db: TransactionClient,
+    key: string,
+    subject: Subject,
+  ): Promise<number> {
+    const rows = await db.$queryRaw<{ revision: number }[]>`
+      SELECT coalesce(max(revision), 0)::int AS revision FROM policy_revisions
+       WHERE key = ${key} AND scope = ${subject.scope}::"PolicyScope"
+         AND subject_id = ${subject.subjectId}::uuid`;
+    return rows[0]?.revision ?? 0;
+  }
+
+  /** The clock scheduled changes are judged by: the database's. */
+  private async databaseNow(db: TransactionClient): Promise<Date> {
+    const rows = await db.$queryRaw<{ now: Date }[]>`SELECT now() AS now`;
+    return rows[0]!.now;
+  }
+
+  private async append(
+    tx: TransactionClient,
+    key: string,
+    subject: Subject,
+    row: {
+      revision: number;
+      value: unknown;
+      reason: string;
+      createdBy: string;
+      effectiveFrom: Date | null;
+      cancelsRevision: number | null;
+    },
+  ): Promise<void> {
+    try {
+      await tx.$executeRaw`
+        INSERT INTO policy_revisions
+          (id, key, scope, subject_id, country_code, market_id, region_id, city_id,
+           service_area_id, merchant_id, store_id, courier_id,
+           revision, value, reason, created_by, effective_from, cancels_revision)
+        VALUES (gen_random_uuid(), ${key}, ${subject.scope}::"PolicyScope",
+                ${subject.subjectId}::uuid,
+                ${subject.column === 'country_code' ? (subject.ctx.countryCode ?? null) : null},
+                ${subject.column === 'market_id' ? subject.subjectId : null}::uuid,
+                ${subject.column === 'region_id' ? subject.subjectId : null}::uuid,
+                ${subject.column === 'city_id' ? subject.subjectId : null}::uuid,
+                ${subject.column === 'service_area_id' ? subject.subjectId : null}::uuid,
+                ${subject.column === 'merchant_id' ? subject.subjectId : null}::uuid,
+                ${subject.column === 'store_id' ? subject.subjectId : null}::uuid,
+                ${subject.column === 'courier_id' ? subject.subjectId : null}::uuid,
+                ${row.revision}, ${row.value === null ? null : JSON.stringify(row.value)}::jsonb,
+                ${row.reason}, ${row.createdBy}::uuid,
+                ${row.effectiveFrom}::timestamptz, ${row.cancelsRevision}::int)`;
+    } catch (error) {
+      const message = String((error as Error).message);
+      if (
+        message.includes('policy_revisions_key_scope_subject_id_revision_key') ||
+        message.includes('policy_revisions_key_scope_subject_id_cancels_revision_key')
+      ) {
+        throw conflict();
       }
-      try {
-        await tx.$executeRaw`
-          INSERT INTO policy_revisions
-            (id, key, scope, subject_id, country_code, market_id, region_id, city_id,
-             service_area_id, merchant_id, store_id, courier_id,
-             revision, value, reason, created_by)
-          VALUES (gen_random_uuid(), ${def.key}, ${subject.scope}::"PolicyScope",
-                  ${subject.subjectId}::uuid,
-                  ${subject.column === 'country_code' ? (subject.ctx.countryCode ?? null) : null},
-                  ${subject.column === 'market_id' ? subject.subjectId : null}::uuid,
-                  ${subject.column === 'region_id' ? subject.subjectId : null}::uuid,
-                  ${subject.column === 'city_id' ? subject.subjectId : null}::uuid,
-                  ${subject.column === 'service_area_id' ? subject.subjectId : null}::uuid,
-                  ${subject.column === 'merchant_id' ? subject.subjectId : null}::uuid,
-                  ${subject.column === 'store_id' ? subject.subjectId : null}::uuid,
-                  ${subject.column === 'courier_id' ? subject.subjectId : null}::uuid,
-                  ${input.expectedRevision + 1}, ${value === null ? null : JSON.stringify(value)}::jsonb,
-                  ${reason}, ${actor.principal.userId}::uuid)`;
-      } catch (error) {
-        if (
-          String((error as Error).message).includes(
-            'policy_revisions_key_scope_subject_id_revision_key',
-          )
-        ) {
-          throw conflict();
-        }
-        throw error;
-      }
-      await this.audit.record(
-        {
-          actorType: 'USER',
-          actorId: actor.principal.userId,
-          action: value === null ? 'policy.override_removed' : 'policy.changed',
-          resourceType: 'policy',
-          resourceId: null,
-          requestId: actor.ctx.requestId ?? null,
-          metadata: {
-            key: def.key,
-            scope: subject.scope,
-            subjectId: subject.subjectId,
-            revision: input.expectedRevision + 1,
-            previous,
-            value,
-            reason,
-          },
-        },
-        tx,
-      );
-      return this.viewOf(actor.principal, def, subject, tx);
+      // The change took effect between the check above and the insert.
+      if (message.includes('policy_revisions_cancel_pending_only')) throw alreadyEffective();
+      throw error;
+    }
+  }
+
+  private async record(
+    tx: TransactionClient,
+    actor: { principal: Principal; ctx: RequestContext },
+    entry: { action: string; metadata: Record<string, unknown> },
+  ): Promise<void> {
+    await this.audit.record(
+      {
+        actorType: 'USER',
+        actorId: actor.principal.userId,
+        action: entry.action,
+        resourceType: 'policy',
+        resourceId: null,
+        requestId: actor.ctx.requestId ?? null,
+        metadata: entry.metadata as never,
+      },
+      tx,
+    );
+  }
+
+  private async authorNames(rows: { createdBy: string | null }[]): Promise<Map<string, string>> {
+    const names = new Map<string, string>();
+    for (const id of new Set(rows.map((r) => r.createdBy).filter((x): x is string => !!x))) {
+      names.set(id, (await this.accounts.contact(id))?.displayName ?? '');
+    }
+    return names;
+  }
+
+  private async upcoming(
+    db: TransactionClient,
+    key: string,
+    subject: Subject,
+  ): Promise<UpcomingPolicyChange[]> {
+    const where = { key, scope: subject.scope, subjectId: subject.subjectId };
+    const now = await this.databaseNow(db);
+    const cancelled = await db.policyRevision.findMany({
+      where: { ...where, cancelsRevision: { not: null } },
+      select: { cancelsRevision: true },
     });
+    const rows = await db.policyRevision.findMany({
+      where: {
+        ...where,
+        effectiveFrom: { gt: now },
+        revision: { notIn: cancelled.map((c) => c.cancelsRevision!) },
+      },
+      orderBy: [{ effectiveFrom: 'asc' }, { revision: 'asc' }],
+    });
+    const names = await this.authorNames(rows);
+    return rows.map((r) => ({
+      revision: r.revision,
+      value: r.value,
+      effectiveFrom: r.effectiveFrom!,
+      reason: r.reason,
+      createdByName: r.createdBy ? (names.get(r.createdBy) ?? null) : null,
+    }));
   }
 
   /** File fields must name READY public files of the field's purpose (session 28, ADR-0022). */
@@ -527,16 +762,12 @@ export class PolicyAdminService {
     const parents = def.scopes.filter((s) => rank(s) > rank(subject.scope));
     const inheritedHit = pickEffective(parents, latest);
     const inheritedValue = inheritedHit ? inheritedHit.value : def.defaultValue;
-    const rev = await db.$queryRaw<{ revision: number }[]>`
-      SELECT coalesce(max(revision), 0)::int AS revision FROM policy_revisions
-       WHERE key = ${def.key} AND scope = ${subject.scope}::"PolicyScope"
-         AND subject_id = ${subject.subjectId}::uuid`;
     const override = own?.value ?? null;
     return {
       key: def.key,
       scope: subject.scope,
       subjectId: subject.subjectId,
-      revision: rev[0]?.revision ?? 0,
+      revision: await this.lastRevision(db, def.key, subject),
       override,
       inherited: {
         value: inheritedValue,
@@ -547,6 +778,7 @@ export class PolicyAdminService {
       currency: subject.currency,
       currencyExponent: subject.exponent,
       canEdit: principal.permissions.has(def.permission as never),
+      upcoming: def.schedulable ? await this.upcoming(db, def.key, subject) : [],
     };
   }
 }

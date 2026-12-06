@@ -100,7 +100,7 @@ Nothing is deleted: cities and areas are deactivated.
 
 | Table | Owner | Key constraints |
 |---|---|---|
-| `policy_revisions` | configuration | Append-only (trigger + REVOKE UPDATE/DELETE/TRUNCATE). UNIQUE (key, scope, subject_id, revision) for optimistic concurrency. One real FK per scope (country, market, region, city, service area, merchant, store, courier; ADR-0028) and a CHECK that exactly the scope's FK is set and equals `subject_id` (nil UUID for PLATFORM). Key format CHECK; revision ≥ 1; reason 3–500 characters; value a JSON object or NULL (override removed). Platform defaults seeded as revision 1. |
+| `policy_revisions` | configuration | Append-only (trigger + REVOKE UPDATE/DELETE/TRUNCATE). UNIQUE (key, scope, subject_id, revision) for optimistic concurrency. One real FK per scope (country, market, region, city, service area, merchant, store, courier; ADR-0028) and a CHECK that exactly the scope's FK is set and equals `subject_id` (nil UUID for PLATFORM). Key format CHECK; revision ≥ 1; reason 3–500 characters; value a JSON object or NULL (override removed). Platform defaults seeded as revision 1. Scheduled changes (migration `policy_scheduling`): `effective_from` (NULL = at once; CHECK later than `created_at`) and `cancels_revision` (a cancellation row with no value; unique per subject; a trigger allows it only while the target is still pending). |
 | `courier_cash_handovers` | payments | Append-only (trigger + REVOKE). Amount 1–10^15; currency equals the market's (trigger); market FK. Cash in hand = collected − handed in. |
 | `cash_block_lifts` | ordering | Append-only for the runtime role (REVOKE). Staff reviews that lifted a customer’s no-show block (D-021, session 38). |
 

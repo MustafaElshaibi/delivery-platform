@@ -777,4 +777,199 @@ describe('Business policies (real API + PostgreSQL)', () => {
     expect(hours).toBeGreaterThan(23.9);
     expect(hours).toBeLessThanOrEqual(24);
   });
+
+  describe('scheduled changes (T-CONFIG-004)', () => {
+    const KEY = 'courier.cash_remittance';
+    const HOUR = 3_600_000;
+    const hours = (dueAfterHours: number) => ({ dueAfterHours });
+    const inMs = (ms: number) => new Date(Date.now() + ms).toISOString();
+    const schedule = (
+      auth: Auth,
+      marketId: string,
+      value: object | null,
+      expectedRevision: number,
+      effectiveFrom: string,
+      key = KEY,
+    ) =>
+      http()
+        .put(path(key, 'MARKET', marketId))
+        .set(auth)
+        .send({ value, reason: 'Scheduled test change', expectedRevision, effectiveFrom });
+    const cancel = (auth: Auth, marketId: string, revision: number, expectedRevision: number) =>
+      http()
+        .post(
+          `/api/v1/admin/policies/${KEY}/scopes/MARKET/scheduled/${revision}/cancel?subjectId=${marketId}`,
+        )
+        .set(auth)
+        .send({ reason: 'No longer needed', expectedRevision });
+    const dueAt = async (marketId: string, at?: Date) =>
+      (await app.get(PolicyResolver).resolve(KEY, { marketId }, prisma, at)).value!.dueAfterHours;
+    const statuses = async (marketId: string) =>
+      (
+        (
+          await http()
+            .get(`/api/v1/admin/policies/${KEY}/scopes/MARKET/history?subjectId=${marketId}`)
+            .set(finance)
+            .expect(200)
+        ).body.data as { status: string }[]
+      ).map((r) => r.status);
+
+    it('applies exactly from its instant, replacing an immediate change made meanwhile', async () => {
+      const { marketId } = await world.geography(ops);
+      const from = inMs(HOUR);
+      const res = await schedule(finance, marketId, hours(48), 0, from).expect(200);
+      expect(res.body.data).toMatchObject({
+        revision: 1,
+        override: null,
+        effective: hours(24),
+        upcoming: [{ revision: 1, value: hours(48), effectiveFrom: from }],
+      });
+      await put(finance, KEY, 'MARKET', marketId, hours(36), 1).expect(200);
+      const t = Date.parse(from);
+      expect(await dueAt(marketId)).toBe(36);
+      expect(await dueAt(marketId, new Date(t - 1))).toBe(36);
+      expect(await dueAt(marketId, new Date(t))).toBe(48);
+      expect(await dueAt(marketId, new Date(t + 1))).toBe(48);
+      expect(await statuses(marketId)).toEqual(['CURRENT', 'SCHEDULED']);
+    });
+
+    it('takes effect by the server clock with no job, and then cannot be cancelled', async () => {
+      const { marketId } = await world.geography(ops);
+      await schedule(finance, marketId, hours(72), 0, inMs(4000)).expect(200);
+      expect(await dueAt(marketId)).toBe(24);
+      await new Promise((r) => setTimeout(r, 4700));
+      expect(await dueAt(marketId)).toBe(72);
+      expect(await view(finance, KEY, 'MARKET', marketId)).toMatchObject({
+        override: hours(72),
+        effective: hours(72),
+        upcoming: [],
+      });
+      const late = await cancel(finance, marketId, 1, 1);
+      expect([late.status, late.body.error.code]).toEqual([
+        409,
+        'POLICY_SCHEDULE_ALREADY_EFFECTIVE',
+      ]);
+      // A change made after it took effect wins over it.
+      await put(finance, KEY, 'MARKET', marketId, hours(12), 1).expect(200);
+      expect(await dueAt(marketId)).toBe(12);
+    });
+
+    it('cancels a pending change with a new revision, audited', async () => {
+      const { marketId } = await world.geography(ops);
+      const from = inMs(HOUR);
+      await schedule(finance, marketId, hours(48), 0, from).expect(200);
+      const code = async (res: ReturnType<typeof cancel>) => (await res).body.error?.code;
+      expect(await code(cancel(finance, marketId, 1, 0))).toBe('POLICY_REVISION_CONFLICT');
+      expect(await code(cancel(finance, marketId, 9, 1))).toBe('POLICY_SCHEDULE_NOT_FOUND');
+      expect((await cancel(ops, marketId, 1, 1)).status).toBe(403);
+      const done = await cancel(finance, marketId, 1, 1).expect(200);
+      expect(done.body.data).toMatchObject({ revision: 2, upcoming: [] });
+      expect(await dueAt(marketId, new Date(Date.parse(from) + 1))).toBe(24);
+      expect(await code(cancel(finance, marketId, 1, 2))).toBe('POLICY_SCHEDULE_ALREADY_CANCELLED');
+      expect(await statuses(marketId)).toEqual(['CANCELLATION', 'CANCELLED']);
+      for (const action of ['policy.scheduled', 'policy.schedule_cancelled']) {
+        expect(
+          await prisma.auditLog.count({
+            where: { action, metadata: { path: ['subjectId'], equals: marketId } },
+          }),
+        ).toBe(1);
+      }
+    });
+
+    it('schedules the end of an override', async () => {
+      const { marketId } = await world.geography(ops);
+      await put(finance, KEY, 'MARKET', marketId, hours(36), 0).expect(200);
+      const from = inMs(HOUR);
+      await schedule(finance, marketId, null, 1, from).expect(200);
+      expect(await dueAt(marketId)).toBe(36);
+      expect(await dueAt(marketId, new Date(from))).toBe(24);
+    });
+
+    it('is refused for non-schedulable policies, past or zone-less times and other roles', async () => {
+      const { marketId } = await world.geography(ops);
+      const outcome = async (res: ReturnType<typeof schedule>) => {
+        const r = await res;
+        return [r.status, r.body.error?.code];
+      };
+      const radii = { stepsMeters: [3000] };
+      expect(
+        await outcome(schedule(ops, marketId, radii, 0, inMs(HOUR), 'dispatch.radii')),
+      ).toEqual([400, 'POLICY_NOT_SCHEDULABLE']);
+      expect(await outcome(schedule(finance, marketId, hours(48), 0, inMs(-1000)))).toEqual([
+        400,
+        'POLICY_EFFECTIVE_DATE_INVALID',
+      ]);
+      expect((await schedule(finance, marketId, hours(48), 0, '2099-01-01T00:00:00')).status).toBe(
+        400,
+      );
+      expect((await schedule(ops, marketId, hours(48), 0, inMs(HOUR))).status).toBe(403);
+      const catalogue = await http().get('/api/v1/admin/policies').set(support).expect(200);
+      expect(
+        (catalogue.body.data as { key: string; schedulable: boolean }[])
+          .filter((p) => p.schedulable)
+          .map((p) => p.key)
+          .sort(),
+      ).toEqual([
+        'courier.cash_limit',
+        'courier.cash_remittance',
+        'order.minimum',
+        'payment.methods',
+      ]);
+    });
+
+    it('needs recent authentication to schedule and to cancel (T-AUTH-020)', async () => {
+      const { marketId } = await world.geography(ops);
+      const stale = await world.staff('FINANCE');
+      await schedule(stale, marketId, hours(48), 0, inMs(HOUR)).expect(200);
+      const payload = stale.Authorization.split('.')[1]!;
+      const { sub } = JSON.parse(Buffer.from(payload, 'base64url').toString()) as { sub: string };
+      await prisma.userSession.updateMany({
+        where: { userId: sub },
+        data: { recentAuthAt: new Date(Date.now() - 24 * HOUR) },
+      });
+      for (const res of [
+        await schedule(stale, marketId, hours(72), 1, inMs(HOUR)),
+        await cancel(stale, marketId, 1, 1),
+      ]) {
+        expect([res.status, res.body.error.code]).toEqual([403, 'RECENT_AUTH_REQUIRED']);
+      }
+    });
+
+    it('concurrent scheduling and cancelling: one wins, the others get 409', async () => {
+      const { marketId } = await world.geography(ops);
+      const scheduled = await Promise.all(
+        [30, 40, 50].map((h) => schedule(finance, marketId, hours(h), 0, inMs(HOUR))),
+      );
+      expect(scheduled.map((r) => r.status).sort()).toEqual([200, 409, 409]);
+      const cancelled = await Promise.all([
+        cancel(finance, marketId, 1, 1),
+        cancel(finance, marketId, 1, 1),
+      ]);
+      expect(cancelled.map((r) => r.status).sort()).toEqual([200, 409]);
+      expect(await prisma.policyRevision.count({ where: { key: KEY, subjectId: marketId } })).toBe(
+        2,
+      );
+    });
+
+    it('the database refuses backdating and cancelling what already applies', async () => {
+      const { marketId } = await world.geography(ops);
+      await put(finance, KEY, 'MARKET', marketId, hours(36), 0).expect(200);
+      const row = {
+        key: KEY,
+        scope: 'MARKET' as const,
+        subjectId: marketId,
+        marketId,
+        revision: 2,
+        reason: 'direct insert',
+      };
+      await expect(
+        prisma.policyRevision.create({
+          data: { ...row, value: hours(48), effectiveFrom: new Date(Date.now() - HOUR) },
+        }),
+      ).rejects.toThrow(/effective_from_check/);
+      await expect(
+        prisma.policyRevision.create({ data: { ...row, cancelsRevision: 1 } }),
+      ).rejects.toThrow(/cancel_pending_only/);
+    });
+  });
 });

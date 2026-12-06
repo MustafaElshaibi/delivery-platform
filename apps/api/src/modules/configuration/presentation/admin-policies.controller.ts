@@ -3,13 +3,26 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Param,
   ParseEnumPipe,
+  ParseIntPipe,
+  Post,
   Put,
   Query,
 } from '@nestjs/common';
 import { ApiOperation, ApiProperty, ApiQuery, ApiTags } from '@nestjs/swagger';
-import { IsInt, IsObject, IsOptional, IsString, Length, Min, ValidateIf } from 'class-validator';
+import {
+  IsInt,
+  IsISO8601,
+  IsObject,
+  IsOptional,
+  IsString,
+  Length,
+  Matches,
+  Min,
+  ValidateIf,
+} from 'class-validator';
 import { ApiEnvelopedResponse, ApiErrorResponses } from '../../../platform/http/openapi.js';
 import {
   CurrentPrincipal,
@@ -55,6 +68,7 @@ export class PolicyDefinitionDto {
   @ApiProperty({ ...FREE_OBJECT, nullable: true, description: 'null: no approved default' })
   defaultValue!: Record<string, unknown> | null;
   @ApiProperty({ description: 'What a change affects (DC-004)' }) appliesTo!: string;
+  @ApiProperty({ description: 'Changes can be dated in the future' }) schedulable!: boolean;
   @ApiProperty({
     required: false,
     enum: ['branding', 'maps'],
@@ -68,6 +82,15 @@ class InheritedDto {
   @ApiProperty({ type: String, enum: POLICY_SCOPES, nullable: true, description: 'null: default' })
   scope!: string | null;
   @ApiProperty({ type: String, nullable: true }) subjectId!: string | null;
+}
+
+export class UpcomingPolicyChangeDto {
+  @ApiProperty() revision!: number;
+  @ApiProperty({ ...FREE_OBJECT, nullable: true, description: 'null: the override ends then' })
+  value!: Record<string, unknown> | null;
+  @ApiProperty() effectiveFrom!: Date;
+  @ApiProperty() reason!: string;
+  @ApiProperty({ type: String, nullable: true }) createdByName!: string | null;
 }
 
 export class PolicyScopeViewDto {
@@ -85,10 +108,22 @@ export class PolicyScopeViewDto {
   @ApiProperty({ type: Number, nullable: true, description: 'Minor-unit digits of the currency' })
   currencyExponent!: number | null;
   @ApiProperty() canEdit!: boolean;
+  @ApiProperty({
+    type: () => UpcomingPolicyChangeDto,
+    isArray: true,
+    description: 'Pending scheduled changes at this scope, soonest first',
+  })
+  upcoming!: UpcomingPolicyChangeDto[];
 }
 
 export class PolicyRevisionDto {
   @ApiProperty() revision!: number;
+  @ApiProperty({ enum: ['CURRENT', 'SUPERSEDED', 'SCHEDULED', 'CANCELLED', 'CANCELLATION'] })
+  status!: string;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  effectiveFrom!: Date | null;
+  @ApiProperty({ type: Number, nullable: true, description: 'The revision this one cancels' })
+  cancelsRevision!: number | null;
   @ApiProperty({ ...FREE_OBJECT, nullable: true }) value!: Record<string, unknown> | null;
   @ApiProperty({ ...FREE_OBJECT, nullable: true }) previousValue!: Record<string, unknown> | null;
   @ApiProperty() reason!: string;
@@ -108,6 +143,27 @@ export class ChangePolicyDto {
   @IsObject()
   value!: Record<string, unknown> | null;
   @ApiProperty({ description: 'Recorded with the revision and in the audit log' })
+  @IsString()
+  @Length(3, 500)
+  reason!: string;
+  @ApiProperty({ description: 'The revision you saw (optimistic concurrency)' })
+  @IsInt()
+  @Min(0)
+  expectedRevision!: number;
+  @ApiProperty({
+    required: false,
+    type: String,
+    format: 'date-time',
+    description: 'Apply from this future instant (schedulable policies only); omit to apply now',
+  })
+  @IsOptional()
+  @IsISO8601({ strict: true, strictSeparator: true })
+  @Matches(/(Z|[+-]\d{2}:\d{2})$/, { message: 'effectiveFrom needs a time zone' })
+  effectiveFrom?: string;
+}
+
+export class CancelScheduledPolicyDto {
+  @ApiProperty({ description: 'Recorded with the cancellation and in the audit log' })
   @IsString()
   @Length(3, 500)
   reason!: string;
@@ -200,6 +256,34 @@ export class AdminPoliciesController {
     @ReqContext() ctx: RequestContext,
   ) {
     if (body.value === undefined) throw new BadRequestException('value is required');
-    return this.policies.change({ principal, ctx }, key, scope, query.subjectId, body);
+    const { effectiveFrom, ...input } = body;
+    return this.policies.change({ principal, ctx }, key, scope, query.subjectId, {
+      ...input,
+      ...(effectiveFrom ? { effectiveFrom: new Date(effectiveFrom) } : {}),
+    });
+  }
+
+  @Post(':key/scopes/:scope/scheduled/:revision/cancel')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Cancel a scheduled change before it takes effect' })
+  @ApiQuery({ name: 'subjectId', type: String, required: false })
+  @ApiEnvelopedResponse(PolicyScopeViewDto)
+  cancelScheduled(
+    @CurrentPrincipal() principal: Principal,
+    @Param('key') key: string,
+    @Param('scope', new ParseEnumPipe(POLICY_SCOPES)) scope: PolicyScope,
+    @Param('revision', ParseIntPipe) revision: number,
+    @Query() query: SubjectQuery,
+    @Body() body: CancelScheduledPolicyDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.policies.cancelScheduled(
+      { principal, ctx },
+      key,
+      scope,
+      query.subjectId,
+      revision,
+      body,
+    );
   }
 }

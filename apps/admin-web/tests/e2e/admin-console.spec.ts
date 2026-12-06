@@ -915,6 +915,36 @@ test('Finance sets courier pay for a delivery zone, then ends it', async ({ page
   });
 });
 
+test('Finance schedules a policy change, then cancels it', async ({ page }) => {
+  expect(adminTotp, 'runs after the first test enrolled MFA').toBeDefined();
+  await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
+  await expect(page).toHaveURL(/\/mfa\/verify$/);
+  await page.getByLabel('6-digit code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+  await page.getByRole('button', { name: 'Verify' }).click();
+  await page.getByRole('link', { name: 'Policies' }).click();
+
+  const card = page.getByTestId('policy-courier.cash_remittance');
+  const before = await card.getByTestId('policy-effective').innerText();
+  await card.getByRole('button', { name: /^(Override here|Change)$/ }).click();
+  await card.getByLabel('Hand in within (h)').fill('48');
+  await card.getByLabel('Takes effect on (leave empty to apply now)').fill('2099-01-01T08:00');
+  await card.getByLabel('Reason for the change (kept in the history)').fill('New year rule');
+  await card.getByRole('button', { name: 'Schedule change' }).click();
+
+  const upcoming = card.getByTestId('policy-upcoming');
+  await expect(upcoming).toContainText('48');
+  await expect(upcoming).toContainText('2099');
+  await expect(card.getByTestId('policy-effective')).toHaveText(before, { useInnerText: true });
+
+  await upcoming.getByRole('button', { name: 'Cancel this change' }).click();
+  await upcoming.getByLabel('Reason for cancelling').fill('Plan changed');
+  await upcoming.getByRole('button', { name: 'Confirm cancellation' }).click();
+  await expect(upcoming).toBeHidden();
+  await card.getByRole('button', { name: 'History' }).click();
+  await expect(card.getByTestId('policy-history')).toContainText('Cancellation');
+  await expect(card.getByTestId('policy-history')).toContainText('Cancelled');
+});
+
 test('Finance sees which commission applies to a branch and runs a promotion', async ({ page }) => {
   expect(deliveryMarket, 'runs after the courier journey seeded a market').toBeDefined();
   const market = deliveryMarket!;

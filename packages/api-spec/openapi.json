@@ -20910,6 +20910,140 @@
         ]
       }
     },
+    "/api/v1/admin/policies/{key}/scopes/{scope}/scheduled/{revision}/cancel": {
+      "post": {
+        "operationId": "AdminPolicies_cancelScheduled",
+        "parameters": [
+          {
+            "name": "key",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scope",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "revision",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "subjectId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelScheduledPolicyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/PolicyScopeViewDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Cancel a scheduled change before it takes effect",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/branding": {
       "get": {
         "operationId": "Branding_get",
@@ -30897,6 +31031,10 @@
             "type": "string",
             "description": "What a change affects (DC-004)"
           },
+          "schedulable": {
+            "type": "boolean",
+            "description": "Changes can be dated in the future"
+          },
           "editor": {
             "type": "string",
             "enum": [
@@ -30915,7 +31053,8 @@
           "permission",
           "fields",
           "defaultValue",
-          "appliesTo"
+          "appliesTo",
+          "schedulable"
         ]
       },
       "PolicySubjectDto": {
@@ -30976,6 +31115,38 @@
           "subjectId"
         ]
       },
+      "UpcomingPolicyChangeDto": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "number"
+          },
+          "value": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true,
+            "description": "null: the override ends then"
+          },
+          "effectiveFrom": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "revision",
+          "value",
+          "effectiveFrom",
+          "reason",
+          "createdByName"
+        ]
+      },
       "PolicyScopeViewDto": {
         "type": "object",
         "properties": {
@@ -31030,6 +31201,13 @@
           },
           "canEdit": {
             "type": "boolean"
+          },
+          "upcoming": {
+            "description": "Pending scheduled changes at this scope, soonest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UpcomingPolicyChangeDto"
+            }
           }
         },
         "required": [
@@ -31042,7 +31220,8 @@
           "effective",
           "currency",
           "currencyExponent",
-          "canEdit"
+          "canEdit",
+          "upcoming"
         ]
       },
       "PolicyRevisionDto": {
@@ -31050,6 +31229,26 @@
         "properties": {
           "revision": {
             "type": "number"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "CURRENT",
+              "SUPERSEDED",
+              "SCHEDULED",
+              "CANCELLED",
+              "CANCELLATION"
+            ]
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "cancelsRevision": {
+            "type": "number",
+            "nullable": true,
+            "description": "The revision this one cancels"
           },
           "value": {
             "type": "object",
@@ -31081,6 +31280,9 @@
         },
         "required": [
           "revision",
+          "status",
+          "effectiveFrom",
+          "cancelsRevision",
           "value",
           "previousValue",
           "reason",
@@ -31105,10 +31307,32 @@
           "expectedRevision": {
             "type": "number",
             "description": "The revision you saw (optimistic concurrency)"
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Apply from this future instant (schedulable policies only); omit to apply now"
           }
         },
         "required": [
           "value",
+          "reason",
+          "expectedRevision"
+        ]
+      },
+      "CancelScheduledPolicyDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Recorded with the cancellation and in the audit log"
+          },
+          "expectedRevision": {
+            "type": "number",
+            "description": "The revision you saw (optimistic concurrency)"
+          }
+        },
+        "required": [
           "reason",
           "expectedRevision"
         ]

@@ -4,6 +4,8 @@ _Last updated: 2026-12-06, session 43. Latest handover: [`docs/sessions/2026-12-
 
 **Session 44 (email):** transactional email over SMTP with Mailpit in development (T-NOTIFY-004); no production email provider yet. See [`docs/sessions/2026-12-06-session-44c.md`](docs/sessions/2026-12-06-session-44c.md).
 
+**Session 44d:** scheduled changes for financial policies (T-CONFIG-004, done); see [`docs/sessions/2026-12-06-session-44d.md`](docs/sessions/2026-12-06-session-44d.md).
+
 **Session 43:** courier cash exposure breakdown: shared calculation, market default, courier override and remaining headroom on the Courier cash page (T-WEB-015, done).
 
 **Session 42:** courier pay additions: rate-based waiting, failed-delivery and return-trip pay plus manual bonuses with four-eyes approval, recorded only (T-DELIVERY-012, in progress).

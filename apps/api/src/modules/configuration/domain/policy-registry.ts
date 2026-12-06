@@ -78,6 +78,8 @@ export interface PolicyDefinition<T> {
   defaultValue: T | null;
   /** What a change affects (DC-004). */
   appliesTo: string;
+  /** Changes can be dated in the future (T-CONFIG-004): financial policies only. */
+  schedulable?: boolean;
   /** A dedicated dashboard page edits this policy instead of the generic Policies page. */
   editor?: 'branding' | 'maps';
 }
@@ -339,6 +341,7 @@ export const POLICIES = {
       'Which payment methods customers can use (D-018). Cash on delivery also needs a courier cash limit in the market. Online payment is not available yet.',
     scopes: ['PLATFORM', 'COUNTRY', 'MARKET'],
     permission: 'policies.finance.manage',
+    schedulable: true,
     schema: paymentMethods,
     fields: [{ name: 'cashOnDelivery', label: 'Cash on delivery', unit: 'flag', kind: 'bool' }],
     defaultValue: { cashOnDelivery: true },
@@ -353,6 +356,7 @@ export const POLICIES = {
       "Smallest items total the platform accepts, by market, city or delivery zone (D-011). A branch's own minimum may be higher; the higher of the two applies.",
     scopes: ['MARKET', 'CITY', 'SERVICE_AREA'],
     permission: 'policies.finance.manage',
+    schedulable: true,
     schema: orderMinimum,
     fields: [{ name: 'amount', label: 'Minimum items total', unit: 'minor_units', kind: 'money' }],
     defaultValue: null,
@@ -577,6 +581,7 @@ export const POLICIES = {
       'Most cash a courier may hold: cash collected and not yet handed in, plus the cash of deliveries in progress, plus the new delivery. Without a limit, cash deliveries are not offered or assigned (D-012).',
     scopes: ['MARKET', 'COURIER'],
     permission: 'policies.finance.manage',
+    schedulable: true,
     schema: courierCashLimit,
     fields: [{ name: 'limit', label: 'Limit', unit: 'minor_units', kind: 'money' }],
     defaultValue: null,
@@ -590,6 +595,7 @@ export const POLICIES = {
       'Cash a courier has held longer than this is flagged as overdue in the daily reconciliation (D-012: daily by default). It only flags; it never blocks a courier or records a shortage.',
     scopes: ['PLATFORM', 'COUNTRY', 'MARKET'],
     permission: 'policies.finance.manage',
+    schedulable: true,
     schema: courierCashRemittance,
     fields: [
       {

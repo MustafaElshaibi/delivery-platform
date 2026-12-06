@@ -13,6 +13,7 @@ import { formatMinor, toMinor } from '../../lib/money';
 import { hasPermission } from '../../lib/permissions';
 import { useHydrated } from '../../lib/use-hydrated';
 import {
+  cancelScheduledPolicy,
   changePolicy,
   type JsonObject,
   policyCatalogue,
@@ -335,6 +336,9 @@ function PolicyCard({
             testId="policy-effective"
           />
           {scope !== 'PLATFORM' && <Layers definition={definition} view={v} />}
+          {v.upcoming.length > 0 && (
+            <Upcoming definition={definition} view={v} scope={scope} subjectId={subjectId} />
+          )}
           <p className="text-xs text-slate-500" data-testid="policy-source">
             {v.override
               ? t.policies.setAtThis(source(scope), v.revision)
@@ -382,6 +386,109 @@ function PolicyCard({
         </>
       )}
     </article>
+  );
+}
+
+function useDateTime() {
+  const locale = useLocale();
+  const format = new Intl.DateTimeFormat(intlLocale(locale), {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
+  return (value: string) => format.format(new Date(value));
+}
+
+/** Scheduled changes at this scope that have not taken effect yet (T-CONFIG-004). */
+function Upcoming({
+  definition,
+  view,
+  scope,
+  subjectId,
+}: {
+  definition: Definition;
+  view: View;
+  scope: Scope;
+  subjectId?: string;
+}) {
+  const t = useT();
+  const describe = useDescribeError();
+  const dateTime = useDateTime();
+  const hydrated = useHydrated();
+  const queryClient = useQueryClient();
+  const cancelFn = useServerFn(cancelScheduledPolicy);
+  const [cancelling, setCancelling] = useState<number | null>(null);
+  const [reason, setReason] = useState('');
+  const cancel = useMutation({
+    mutationFn: (revision: number) =>
+      cancelFn({
+        data: {
+          key: definition.key,
+          scope,
+          subjectId,
+          revision,
+          reason,
+          expectedRevision: view.revision,
+        },
+      }),
+    onSuccess: async (result) => {
+      await queryClient.invalidateQueries({ queryKey: ['admin-policy', definition.key] });
+      if (result.ok) {
+        setCancelling(null);
+        setReason('');
+      }
+    },
+  });
+  return (
+    <div className="space-y-2 rounded-lg bg-sky-50 p-3 text-sm" data-testid="policy-upcoming">
+      <p className="font-semibold">{t.policies.upcoming}</p>
+      {cancel.data && !cancel.data.ok && <Alert>{describe(cancel.data.error)}</Alert>}
+      <ol className="space-y-2">
+        {view.upcoming.map((u) => (
+          <li key={u.revision} className="space-y-1">
+            <p className="text-xs text-slate-600">
+              {t.policies.from(dateTime(u.effectiveFrom))} ·{' '}
+              {t.policies.by(u.createdByName || t.policies.unknown)} · “{u.reason}”
+            </p>
+            {u.value ? (
+              <ValueList
+                definition={definition}
+                value={u.value}
+                view={view}
+                testId={`policy-upcoming-${u.revision}`}
+              />
+            ) : (
+              <p>{t.policies.overrideEnds}</p>
+            )}
+            {view.canEdit && cancelling !== u.revision && (
+              <Button variant="ghost" onClick={() => setCancelling(u.revision)}>
+                {t.policies.cancelScheduled}
+              </Button>
+            )}
+            {view.canEdit && cancelling === u.revision && (
+              <div className="flex flex-wrap items-end gap-2">
+                <div className="w-80">
+                  <TextField
+                    label={t.policies.cancelReason}
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                  />
+                </div>
+                <Button
+                  variant="danger"
+                  disabled={!hydrated || cancel.isPending || reason.trim().length < 3}
+                  onClick={() => cancel.mutate(u.revision)}
+                >
+                  {t.policies.confirmCancel}
+                </Button>
+                <Button variant="ghost" onClick={() => setCancelling(null)}>
+                  {t.policies.keepScheduled}
+                </Button>
+              </div>
+            )}
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 
@@ -459,6 +566,9 @@ function PolicyForm({
     ),
   );
   const [reason, setReason] = useState('');
+  // datetime-local: the reader's own clock, sent to the API as UTC.
+  const [when, setWhen] = useState('');
+  const effectiveFrom = when ? new Date(when).toISOString() : undefined;
   const [problem, setProblem] = useState<string | null>(null);
   const save = useMutation({
     mutationFn: (value: Value | null) =>
@@ -470,6 +580,7 @@ function PolicyForm({
           value,
           reason,
           expectedRevision: view.revision,
+          effectiveFrom,
         },
       }),
     onSuccess: async (result) => {
@@ -521,6 +632,18 @@ function PolicyForm({
           );
         })}
       </div>
+      {definition.schedulable && (
+        <div className="max-w-sm">
+          <TextField
+            type="datetime-local"
+            label={t.policies.effectiveFrom}
+            dir="ltr"
+            value={when}
+            onChange={(e) => setWhen(e.target.value)}
+          />
+          <p className="mt-1 text-xs text-slate-500">{t.policies.effectiveHint}</p>
+        </div>
+      )}
       <TextField
         label={t.policies.changeReason}
         value={reason}
@@ -530,7 +653,7 @@ function PolicyForm({
       {save.data && !save.data.ok && <Alert>{describe(save.data.error)}</Alert>}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={!hydrated || save.isPending || reason.trim().length < 3}>
-          {t.common.save}
+          {effectiveFrom ? t.policies.schedule : t.common.save}
         </Button>
         {view.override && (
           <Button
@@ -539,7 +662,7 @@ function PolicyForm({
             disabled={!hydrated || save.isPending || reason.trim().length < 3}
             onClick={() => save.mutate(null)}
           >
-            {t.policies.removeOverride}
+            {effectiveFrom ? t.policies.scheduleRemoval : t.policies.removeOverride}
           </Button>
         )}
       </div>
@@ -559,7 +682,6 @@ function PolicyHistory({
   subjectId?: string;
 }) {
   const t = useT();
-  const locale = useLocale();
   const describe = useDescribeError();
   const historyFn = useServerFn(policyHistory);
   const changeFn = useServerFn(changePolicy);
@@ -587,10 +709,7 @@ function PolicyHistory({
     },
   });
   const rows = history.data?.ok ? history.data.value : [];
-  const dateTime = new Intl.DateTimeFormat(intlLocale(locale), {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  });
+  const dateTime = useDateTime();
   return (
     <div className="space-y-2" data-testid="policy-history">
       {rows.length === 0 && <p className="text-sm text-slate-500">{t.policies.noChanges}</p>}
@@ -602,14 +721,19 @@ function PolicyHistory({
               <span className="font-semibold text-slate-700">
                 {t.policies.revision(r.revision)}
               </span>
-              <span>{dateTime.format(new Date(r.createdAt))}</span>
+              <span>{dateTime(r.createdAt)}</span>
+              <span className="rounded-full bg-slate-100 px-2 py-0.5">
+                {t.policies.status[r.status]}
+              </span>
+              {r.effectiveFrom && <span>{t.policies.from(dateTime(r.effectiveFrom))}</span>}
+              {r.cancelsRevision !== null && <span>{t.policies.cancels(r.cancelsRevision)}</span>}
               <span data-testid="revision-author">
                 {t.policies.by(
                   r.createdByName || (r.createdBy ? t.policies.unknown : t.policies.initialSetup),
                 )}
               </span>
               <span>“{r.reason}”</span>
-              {view.canEdit && r.revision !== view.revision && (
+              {view.canEdit && r.status === 'SUPERSEDED' && (
                 <Button
                   variant="ghost"
                   className="ms-auto"
@@ -625,7 +749,7 @@ function PolicyHistory({
                 </Button>
               )}
             </div>
-            <div className="grid gap-3 md:grid-cols-2">
+            <div className="grid gap-3 md:grid-cols-2" hidden={r.status === 'CANCELLATION'}>
               <div>
                 <p className="mb-1 text-xs text-slate-500">{t.policies.newValue}</p>
                 <ValueList
