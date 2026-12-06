@@ -201,6 +201,7 @@ model User {
   memberships    MerchantMember[]
   notifications  Notification[]
 
+  retentionHolds RetentionHold[]
   @@map("users")
 }
 
@@ -441,6 +442,7 @@ model Country {
 
   policyRevisions PolicyRevision[]
 
+  retentionHolds RetentionHold[]
   @@map("countries")
 }
 
@@ -538,6 +540,7 @@ model Market {
   additionRules      CourierAdditionRule[]
   addresses          Address[]
 
+  retentionHolds RetentionHold[]
   @@map("markets")
 }
 
@@ -1456,6 +1459,7 @@ model CourierLocationPing {
   flag       String?
 
   @@index([courierId, receivedAt])
+  @@index([receivedAt])
   @@map("courier_location_pings")
 }
 
@@ -2215,4 +2219,77 @@ model CashBlockLift {
 
   @@index([customerId, createdAt])
   @@map("cash_block_lifts")
+}
+
+// ─── Retention (module: retention; T-OPS-006, D-023, ADR-0029) ──────────────
+
+enum RetentionHoldScope {
+  PLATFORM
+  COUNTRY
+  MARKET
+  USER
+}
+
+/// Owner: retention. A legal hold: while active, nothing it covers is purged. Rows are never
+/// deleted; the only change allowed (by trigger) is releasing one.
+model RetentionHold {
+  id            String             @id @default(uuid(7)) @db.Uuid
+  /// null = every data category.
+  category      String?
+  scope         RetentionHoldScope
+  countryCode   String?            @map("country_code") @db.Char(2)
+  country       Country?           @relation(fields: [countryCode], references: [code], onDelete: Restrict)
+  marketId      String?            @map("market_id") @db.Uuid
+  market        Market?            @relation(fields: [marketId], references: [id], onDelete: Restrict)
+  userId        String?            @map("user_id") @db.Uuid
+  user          User?              @relation(fields: [userId], references: [id], onDelete: Restrict)
+  reason        String
+  createdBy     String             @map("created_by") @db.Uuid
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  releasedBy    String?            @map("released_by") @db.Uuid
+  releasedAt    DateTime?          @map("released_at") @db.Timestamptz(3)
+  releaseReason String?            @map("release_reason")
+
+  @@map("retention_holds")
+}
+
+enum RetentionRunMode {
+  DRY_RUN
+  PURGE
+}
+
+enum RetentionRunTrigger {
+  SCHEDULED
+  MANUAL
+}
+
+enum RetentionRunStatus {
+  RUNNING
+  COMPLETED
+  /// A purge that was not allowed to delete (production without legal approval): counts only.
+  BLOCKED
+  FAILED
+}
+
+/// Owner: retention. One run of one data category. Counts are rows.
+model RetentionRun {
+  id            String              @id @default(uuid(7)) @db.Uuid
+  category      String
+  mode          RetentionRunMode
+  trigger       RetentionRunTrigger
+  status        RetentionRunStatus  @default(RUNNING)
+  requestedBy   String?             @map("requested_by") @db.Uuid
+  startedAt     DateTime            @default(now()) @map("started_at") @db.Timestamptz(3)
+  finishedAt    DateTime?           @map("finished_at") @db.Timestamptz(3)
+  /// Past their period and not held, when the run started.
+  eligibleCount Int                 @default(0) @map("eligible_count")
+  /// Past their period but kept by a legal hold.
+  heldCount     Int                 @default(0) @map("held_count")
+  deletedCount  Int                 @default(0) @map("deleted_count")
+  /// Per market: days, cutoff, eligible, held, deleted.
+  details       Json                @default("[]")
+  error         String?
+
+  @@index([category, startedAt(sort: Desc)])
+  @@map("retention_runs")
 }

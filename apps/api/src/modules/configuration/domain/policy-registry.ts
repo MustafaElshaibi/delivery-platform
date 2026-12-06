@@ -43,7 +43,11 @@ export const PLATFORM_SUBJECT = '00000000-0000-0000-0000-000000000000';
 export type PolicyFamily =
   'dispatch' | 'orders' | 'customers' | 'couriers' | 'merchants' | 'platform';
 export type PolicyPermission =
-  'policies.operations.manage' | 'policies.finance.manage' | 'branding.manage' | 'maps.manage';
+  | 'policies.operations.manage'
+  | 'policies.finance.manage'
+  | 'branding.manage'
+  | 'maps.manage'
+  | 'retention.manage';
 export type FieldUnit =
   'meters' | 'seconds' | 'minutes' | 'hours' | 'days' | 'count' | 'minor_units' | 'flag' | 'none';
 
@@ -135,6 +139,7 @@ const orderAcceptance = z
   .strict()
   .refine((v) => v.reminderMinutes < v.timeoutMinutes, 'the reminder must come before the timeout');
 
+const retentionPeriod = z.object({ days: int(7, 3650) }).strict();
 const checkoutQuote = z.object({ validityMinutes: int(1, 60) }).strict();
 const merchantInvitation = z.object({ validityHours: int(1, 168) }).strict();
 const deliveryUnreachable = z
@@ -603,6 +608,19 @@ export const POLICIES = {
     ],
     defaultValue: { dueAfterHours: 24 },
     appliesTo: 'The next reconciliation and the reconciliation screen.',
+  }),
+  'retention.courier_location_pings': define({
+    key: 'retention.courier_location_pings',
+    family: 'platform',
+    title: 'Courier location history retention',
+    description:
+      'How long raw courier GPS points are kept (D-023). Older points are deleted by the nightly retention run unless a legal hold covers them. An initial technical value, not a verified legal period.',
+    scopes: ['PLATFORM', 'COUNTRY', 'MARKET'],
+    permission: 'retention.manage',
+    schema: retentionPeriod,
+    fields: [{ name: 'days', label: 'Keep for', unit: 'days', kind: 'int', min: 7, max: 3650 }],
+    defaultValue: { days: 30 },
+    appliesTo: 'The next retention run. Deleted points cannot be restored.',
   }),
   'merchant.invitation': define({
     key: 'merchant.invitation',

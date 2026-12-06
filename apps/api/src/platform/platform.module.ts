@@ -4,6 +4,7 @@ import { PrismaService } from './database/prisma.service.js';
 import { IdempotencyService } from './idempotency/idempotency.service.js';
 import { OutboxWriter } from './messaging/outbox.writer.js';
 import { RedisService } from './redis/redis.service.js';
+import { RetentionTargetRegistry } from './retention/retention-targets.js';
 import { OBJECT_STORAGE } from './storage/object-storage.js';
 import { S3ObjectStorage } from './storage/s3-object-storage.js';
 
@@ -19,6 +20,7 @@ import { S3ObjectStorage } from './storage/s3-object-storage.js';
     OutboxWriter,
     IdempotencyService,
     AuditLogService,
+    RetentionTargetRegistry,
     // Object storage port (T-STORAGE-001); the worker gets it too (cleanup job).
     { provide: OBJECT_STORAGE, useClass: S3ObjectStorage },
   ],
@@ -28,6 +30,7 @@ import { S3ObjectStorage } from './storage/s3-object-storage.js';
     OutboxWriter,
     IdempotencyService,
     AuditLogService,
+    RetentionTargetRegistry,
     OBJECT_STORAGE,
   ],
 })

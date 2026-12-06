@@ -197,8 +197,10 @@ export class PolicyAdminService {
         'You do not have permission to change this policy.',
       );
     }
-    // Financial policies need a fresh proof of identity (T-AUTH-020).
-    if (def.permission === 'policies.finance.manage') assertRecentAuth(actor.principal);
+    // Financial and retention policies need a fresh proof of identity (T-AUTH-020).
+    if (def.permission === 'policies.finance.manage' || def.permission === 'retention.manage') {
+      assertRecentAuth(actor.principal);
+    }
     const reason = input.reason.trim();
     if (reason.length < 3) {
       throw new DomainError(

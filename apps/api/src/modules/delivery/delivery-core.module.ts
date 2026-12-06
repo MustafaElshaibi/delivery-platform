@@ -11,10 +11,12 @@ import { DeliveryService } from './application/delivery.service.js';
 import { DispatchService } from './application/dispatch.service.js';
 import { FulfilmentRegistry } from './application/fulfilment-port.js';
 import { PayoutResolver } from './application/payout-resolver.js';
+import { LocationPingRetention } from './infrastructure/location-ping-retention.js';
 
 /**
  * Delivery services without HTTP controllers, shared by the API and the worker. Owns: deliveries,
- * delivery_assignments, delivery_offers, delivery_status_history, courier_payout_rules, delivery_confirmations.
+ * delivery_assignments, delivery_offers, delivery_status_history, courier_payout_rules, delivery_confirmations
+ * (and purges courier_location_pings).
  */
 @Module({
   imports: [InventoryModule, PaymentsModule, MerchantsModule, ConfigurationCoreModule, GeoModule],
@@ -26,6 +28,8 @@ import { PayoutResolver } from './application/payout-resolver.js';
     CashReconciliationService,
     DeliveryPinService,
     CashExposureService,
+    // Registers the ping purge with retention (T-OPS-006).
+    LocationPingRetention,
   ],
   exports: [
     DeliveryService,
