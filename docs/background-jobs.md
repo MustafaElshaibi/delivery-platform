@@ -44,6 +44,10 @@ PostgreSQL deadlines are the source of truth: a merchant accept after the deadli
 | `DispatchSweeper` | same | Every `DISPATCH_SWEEP_INTERVAL_SECONDS` (30): starts due deliveries, expires overdue offers, re-offers idle searches |
 | `CashReconciliationSweeper` | worker (delivery) | Every `CASH_RECONCILIATION_INTERVAL_MINUTES` (60), first run one interval after start: records the previous local day (courier's city) of every courier with cash, once (unique key; recorded days skipped). Flags overdue per policy `courier.cash_remittance`; never posts (T-SETTLEMENT-003) |
 
+## Implemented: retention (session 44b, T-OPS-006)
+
+`RetentionJob` (worker): BullMQ job scheduler `retention-nightly` on queue `retention`, concurrency 1. See [retention](retention.md).
+
 ## Planned jobs
 
 | Job | Trigger | Phase / task | Notes |
@@ -56,7 +60,7 @@ PostgreSQL deadlines are the source of truth: a merchant accept after the deadli
 | Payment reconciliation poll | Repeatable job, 1 min | P8, T-PAYMENT-005 | |
 | Ledger posting per order or payment event | Outbox consumer | P8 | Idempotent by source event |
 | Settlement generation | Repeatable, per period | P8 | D-011 |
-| Retention purges (location pings, idempotency records, processed messages, audit logs) | Nightly repeatable | P10, T-OPS-006 | D-023. Audit purge uses `app.audit_retention_purge`. |
+| Remaining retention purges (notifications, audit logs) | Nightly repeatable | P10, T-OPS-006 | D-023. Audit purge uses `app.audit_retention_purge`. |
 | Outbox housekeeping (delete `DISPATCHED` rows after 7 days) | Nightly | P10 | |
 
 ## Rules (plan §13.3)

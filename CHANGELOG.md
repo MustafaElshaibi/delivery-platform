@@ -3,6 +3,10 @@
 All notable changes are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions will follow SemVer once the API is consumed by released clients.
 
 ## [Unreleased]
+n### Added (2026-12-07, session 44b): data retention, courier location history (T-OPS-006)
+
+- Courier location pings older than 30 days (policy `retention.courier_location_pings`) are purged nightly by the worker; legal holds block purges; production deletes nothing until `RETENTION_PRODUCTION_PURGE_APPROVED=true`.
+- New admin API `/admin/retention`, Data retention page, permissions `retention.read` / `retention.manage`. Migration `20261211100000_retention`.
 
 ### Changed (2026-12-06, session 43): courier cash exposure breakdown (T-WEB-015)
 
