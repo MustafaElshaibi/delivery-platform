@@ -16,6 +16,7 @@ import {
   type ORDER_STATUSES,
   STAFF_CANCEL_REASONS,
 } from '../../server/orders.functions';
+import { CustodyCard } from '../../components/custody-card';
 
 /**
  * One order for staff (T-WEB-003): customer contact, items, payment, delivery, history and any
@@ -63,6 +64,15 @@ function OrderPage() {
             </p>
           )}
           <OrderDetail order={order.data.value} />
+          {order.data.value.delivery && hasPermission(profile, 'deliveries.manage') && (
+            <CustodyCard
+              order={order.data.value}
+              onMoved={async (message) => {
+                setNotice(message);
+                await order.refetch();
+              }}
+            />
+          )}
           {order.data.value.cancellation && <CancellationCard order={order.data.value} />}
           {hasPermission(profile, 'orders.cancel') &&
             !order.data.value.cancellation &&

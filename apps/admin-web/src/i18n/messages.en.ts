@@ -78,6 +78,10 @@ export const en = {
   },
 
   errors: {
+    DELIVERY_NOT_IN_CUSTODY:
+      'Only a delivery that was picked up and is still on its way can move to another courier.',
+    ASSIGNMENT_NOT_CURRENT: 'Another courier holds this delivery now. It was reloaded.',
+    SAME_COURIER: 'This courier already holds the delivery.',
     INCIDENT_NOT_RESOLVED: 'Resolve the incident first.',
     RESPONSIBILITY_UNDETERMINED: 'Compensation needs a determined responsible party.',
     BENEFICIARY_RESPONSIBLE: 'The responsible party cannot be compensated.',
@@ -826,6 +830,9 @@ export const en = {
   },
 
   deliveries: {
+    collectedCash: (expected: string) => `Cash the courier kept (to collect: ${expected})`,
+    deliveredLaterHelp:
+      'Use this only when the courier holding the goods handed them to the customer after all. The order is completed, the cash recorded against that courier and their pay is owed.',
     title: 'Deliveries',
     waiting: 'Waiting for a courier',
     waitingIntro:
@@ -867,6 +874,7 @@ export const en = {
       SAFETY_INCIDENT: 'Safety incident',
     } as Record<string, string>,
     resolution: {
+      DELIVERED_LATER_BY_SUPPORT: 'Delivered later',
       RETURNED_TO_STORE: 'Returned to the store',
       DISPOSED: 'Disposed of',
       LOST: 'Lost',
@@ -910,6 +918,17 @@ export const en = {
   },
 
   orders: {
+    custody: {
+      title: 'Change courier after pickup',
+      help: 'Record this only after the first courier has handed the goods to the new one. The new courier collects the cash at the door; cash the first courier holds from other orders stays with them.',
+      reason: 'Why the courier changes (recorded in the audit log)',
+      evidence: 'How the handover was verified',
+      move: 'Record the handover',
+      moved: (name: string) => `The delivery is now with ${name}.`,
+      history: 'Custody transfers',
+      from: 'From',
+      to: 'To',
+    },
     title: 'Orders',
     intro:
       'Find an order by its reference (for example #44CD3D) or the customer phone. Opening an order shows the customer contact and is recorded in the audit log.',
