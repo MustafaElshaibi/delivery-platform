@@ -46,6 +46,10 @@ export const Permission = {
   COURIER_WORK: 'courier.work',
   /** Delivery oversight: escalations and failed-delivery incidents (D-009). Operations, Support. */
   DELIVERIES_MANAGE: 'deliveries.manage',
+  /** Read compensation proposals (T-DELIVERY-014). Operations, Finance, Support. */
+  COMPENSATION_READ: 'compensation.read',
+  /** Propose, approve and reject compensation (never one's own proposal). Finance. */
+  COMPENSATION_MANAGE: 'compensation.manage',
   /** Read business policies and their history (DC-001, ADR-0012). Staff. */
   POLICIES_READ: 'policies.read',
   /** Operational policies: dispatch, orders, customers, invitations. Operations and SUPER_ADMIN. */
@@ -100,6 +104,7 @@ const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
     Permission.ORDERS_READ,
     Permission.ORDERS_CANCEL,
     Permission.CASH_BLOCK_LIFT,
+    Permission.COMPENSATION_READ,
   ],
   FINANCE: [
     Permission.USERS_READ,
@@ -110,6 +115,8 @@ const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
     Permission.COURIER_CASH_READ,
     Permission.COURIER_CASH_RECORD,
     Permission.ORDERS_READ,
+    Permission.COMPENSATION_READ,
+    Permission.COMPENSATION_MANAGE,
   ],
   SUPPORT: [
     Permission.USERS_READ,
@@ -118,6 +125,7 @@ const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
     Permission.COURIER_CASH_READ,
     Permission.ORDERS_READ,
     Permission.ORDERS_CANCEL,
+    Permission.COMPENSATION_READ,
   ],
   CUSTOMER: [Permission.ADDRESSES_OWN, Permission.ORDERS_OWN],
   COURIER: [Permission.COURIER_WORK],

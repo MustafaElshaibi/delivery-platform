@@ -4,6 +4,7 @@ import { IdentityModule } from '../identity/identity.module.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
 import { MerchantsModule } from '../merchants/merchants.module.js';
 import { PaymentsModule } from '../payments/payments.module.js';
+import { CompensationService } from './application/compensation.service.js';
 import { CourierCashService } from './application/courier-cash.service.js';
 import { CourierDeliveryService } from './application/courier-delivery.service.js';
 import { CourierWorkService } from './application/courier-work.service.js';
@@ -12,6 +13,7 @@ import { IncidentService } from './application/incident.service.js';
 import { PayoutRulesService } from './application/payout-rules.service.js';
 import { DeliveryCoreModule } from './delivery-core.module.js';
 import { ConfigurationCoreModule } from '../configuration/configuration-core.module.js';
+import { AdminCompensationController } from './presentation/compensation.controller.js';
 import {
   AdminCouriersController,
   CourierApplicationController,
@@ -59,6 +61,7 @@ import {
     AdminCourierCashController,
     AdminCashReconciliationController,
     AdminPayoutRulesController,
+    AdminCompensationController,
   ],
   providers: [
     CourierService,
@@ -67,6 +70,7 @@ import {
     IncidentService,
     CourierCashService,
     PayoutRulesService,
+    CompensationService,
   ],
   exports: [CourierService],
 })

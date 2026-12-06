@@ -1,6 +1,8 @@
 # Progress
 
-_Last updated: 2026-12-06, session 39. Latest handover: [`docs/sessions/2026-12-06-session-39.md`](docs/sessions/2026-12-06-session-39.md)_
+_Last updated: 2026-12-06, session 40. Latest handover: [`docs/sessions/2026-12-06-session-40.md`](docs/sessions/2026-12-06-session-40.md)_
+
+**Session 40:** manual compensation proposals with a four-eyes decision, API only (T-DELIVERY-014, in progress). Next: its admin screen.
 
 **Session 39:** commission by business category, promotions and the effective-rule view (T-PRICING-004, done). Next: T-PRICING-005.
 

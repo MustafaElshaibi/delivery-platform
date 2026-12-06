@@ -1831,6 +1831,17 @@ enum IncidentCause {
   SAFETY_INCIDENT
 }
 
+enum CompensationBeneficiary {
+  COURIER
+  MERCHANT
+}
+
+enum CompensationStatus {
+  PROPOSED
+  APPROVED
+  REJECTED
+}
+
 enum IncidentStatus {
   OPEN
   RESOLVED
@@ -1873,8 +1884,35 @@ model DeliveryIncident {
   resolvedAt       DateTime?           @map("resolved_at") @db.Timestamptz(3)
   createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
 
+  compensationProposals CompensationProposal[]
+
   @@index([status, createdAt])
   @@map("delivery_incidents")
+}
+
+/// Owner: delivery. A manual compensation proposed for a resolved incident (T-DELIVERY-014,
+/// D-007/D-009): decided by a different person, not posted to the ledger yet.
+model CompensationProposal {
+  id            String                  @id @default(uuid(7)) @db.Uuid
+  incidentId    String                  @map("incident_id") @db.Uuid
+  incident      DeliveryIncident        @relation(fields: [incidentId], references: [id], onDelete: Restrict)
+  beneficiary   CompensationBeneficiary
+  /// The courier's user id or the merchant id (as the ledger keys them).
+  beneficiaryId String                  @map("beneficiary_id") @db.Uuid
+  marketId      String                  @map("market_id") @db.Uuid
+  currency      String                  @db.Char(3)
+  amountMinor   BigInt                  @map("amount_minor")
+  reason        String
+  status        CompensationStatus      @default(PROPOSED)
+  proposedBy    String                  @map("proposed_by") @db.Uuid
+  proposedAt    DateTime                @default(now()) @map("proposed_at") @db.Timestamptz(3)
+  decidedBy     String?                 @map("decided_by") @db.Uuid
+  decidedAt     DateTime?               @map("decided_at") @db.Timestamptz(3)
+  decisionNote  String?                 @map("decision_note")
+
+  @@index([status, proposedAt])
+  @@index([incidentId])
+  @@map("compensation_proposals")
 }
 
 // ── Business policies (session 15; DC-001, ADR-0012) ────────────────────────

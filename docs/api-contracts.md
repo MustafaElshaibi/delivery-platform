@@ -270,6 +270,16 @@ Dispatch: without an applicable rule a delivery is not offered and is escalated 
 | GET | `/admin/cash-reconciliation?marketId` | `courier_cash.read` | Per courier: held, books, difference, open shortages, oldest cash, overdue (policy `courier.cash_remittance`) |
 | GET | `/admin/cash-reconciliation/days?marketId&date` | `courier_cash.read` | Daily records of one local day |
 
+### Compensation for failed deliveries (admin) **[Implemented, session 40, T-DELIVERY-014]**
+
+Mutations need recent authentication. Approval records a decision only: nothing is paid or posted.
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | `/admin/compensation-proposals?status` | `compensation.read` | Newest first, at most 200 |
+| POST | `/admin/delivery-incidents/:id/compensation-proposals` | `compensation.manage` | `{beneficiary: COURIER|MERCHANT (the merchant organisation), amountMinor, reason}`; 409 `INCIDENT_NOT_RESOLVED`, `COMPENSATION_EXISTS`; 422 `RESPONSIBILITY_UNDETERMINED`, `BENEFICIARY_RESPONSIBLE`, `NO_COURIER` |
+| POST | `/admin/compensation-proposals/:id/approve`, `/reject` | `compensation.manage` | `{note?}`; not the proposer (403 `FOUR_EYES_REQUIRED`); 409 `COMPENSATION_ALREADY_DECIDED` |
+
 ### Couriers, dispatch and incidents (admin) **[Implemented, session 13]**
 
 | Method | Path | Permission | Notes |
