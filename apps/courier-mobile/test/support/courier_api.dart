@@ -247,6 +247,8 @@ class CourierApi {
           'totalMinor': '$total',
           'count': earned.length,
           'deliveries': earned,
+          'additionsMinor': '0',
+          'additions': <Map<String, Object?>>[],
         }),
       );
     };
