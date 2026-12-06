@@ -255,6 +255,7 @@ export const en = {
   } as Record<string, string>,
 
   nav: {
+    retention: 'Data retention',
     overview: 'Overview',
     users: 'Users',
     merchants: 'Merchants',
@@ -1041,6 +1042,55 @@ export const en = {
     clear: 'Clear',
   },
 
+  retention: {
+    title: 'Data retention',
+    intro:
+      'How long data is kept, what a purge would remove, and legal holds. Periods are initial technical values awaiting legal review.',
+    purgeDisabled:
+      'Deleting is switched off in this environment until the legal review. Runs only count.',
+    periods: 'Effective periods',
+    category: 'Data',
+    appliesTo: 'Applies to',
+    days: 'Days kept',
+    changePeriods: 'Change periods and see their history on the Policies page',
+    runs: 'Recent runs',
+    dryRun: 'Run a dry run',
+    started: 'Started',
+    mode: 'Mode',
+    status: 'Status',
+    eligible: 'Past period',
+    held: 'Held',
+    deleted: 'Deleted',
+    holds: 'Legal holds',
+    noHolds: 'No legal holds.',
+    active: 'Active',
+    released: 'Released',
+    countryCode: 'Country code',
+    userId: 'Account ID',
+    reason: 'Reason',
+    place: 'Place hold',
+    releaseReason: 'Reason for release',
+    release: 'Release',
+    categories: {
+      courier_location_pings: 'Courier location history',
+    },
+    scopes: {
+      PLATFORM: 'Whole platform',
+      COUNTRY: 'Country',
+      MARKET: 'Market',
+      USER: 'One account',
+    },
+    modes: {
+      DRY_RUN: 'Dry run',
+      PURGE: 'Purge',
+    },
+    statuses: {
+      RUNNING: 'Running',
+      COMPLETED: 'Completed',
+      BLOCKED: 'Blocked',
+      FAILED: 'Failed',
+    },
+  },
   maps: {
     title: 'Map providers',
     intro:
@@ -1095,6 +1145,7 @@ export const en = {
   },
 
   policies: {
+    superAdmin: 'the platform administrator',
     title: 'Policies',
     intro:
       'Operational and commercial settings. A more specific scope overrides a broader one (courier → branch → merchant → delivery area → city → region → market → country → platform). Changes apply to new operations at once; orders, offers and deliveries already started keep the values they started with.',
