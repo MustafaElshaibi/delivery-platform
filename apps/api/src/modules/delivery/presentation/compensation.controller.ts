@@ -63,6 +63,21 @@ export class CompensationDto {
   @ApiProperty({ type: String, format: 'uuid', nullable: true }) decidedBy!: string | null;
   @ApiProperty({ type: Date, nullable: true }) decidedAt!: Date | null;
   @ApiProperty({ type: String, nullable: true }) decisionNote!: string | null;
+  @ApiProperty({ format: 'uuid' }) orderId!: string;
+  @ApiProperty() storeName!: string;
+  @ApiProperty() currencyExponent!: number;
+}
+
+export class CompensationCandidateDto {
+  @ApiProperty({ format: 'uuid' }) incidentId!: string;
+  @ApiProperty({ format: 'uuid' }) orderId!: string;
+  @ApiProperty() storeName!: string;
+  @ApiProperty() cause!: string;
+  @ApiProperty() responsibleParty!: string;
+  @ApiProperty() resolvedAt!: Date;
+  @ApiProperty() hasCourier!: boolean;
+  @ApiProperty() currency!: string;
+  @ApiProperty() currencyExponent!: number;
 }
 
 /** Compensation for failed deliveries (T-DELIVERY-014): proposed and decided by different people. */
@@ -79,6 +94,14 @@ export class AdminCompensationController {
   @ApiEnvelopedResponse(CompensationDto, { isArray: true })
   list(@Query() q: CompensationQuery) {
     return this.compensation.list(q.status);
+  }
+
+  @Get('compensation-candidates')
+  @RequirePermissions(Permission.COMPENSATION_READ)
+  @ApiOperation({ summary: 'Reviewed incidents compensation can be proposed for (200)' })
+  @ApiEnvelopedResponse(CompensationCandidateDto, { isArray: true })
+  candidates() {
+    return this.compensation.candidates();
   }
 
   @Post('delivery-incidents/:incidentId/compensation-proposals')

@@ -69,6 +69,11 @@ function AuthedLayout() {
               {t.nav.reconciliation}
             </Link>
           )}
+          {hasPermission(profile, 'compensation.read') && (
+            <Link to="/compensation" activeProps={active}>
+              {t.nav.compensation}
+            </Link>
+          )}
           {hasPermission(profile, 'pricing.manage') && (
             <Link to="/delivery-fees" activeProps={active}>
               {t.nav.deliveryFees}

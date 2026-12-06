@@ -1092,6 +1092,95 @@ test("Finance closes a courier's cash short; a second person approves the write-
   });
 });
 
+test('one person proposes compensation for a failed delivery; another approves it', async ({
+  page,
+}) => {
+  test.setTimeout(150_000);
+  expect(opsAccount, 'runs after the second test created the Operations account').toBeDefined();
+  const ops = opsAccount!;
+  const admin = await adminApiToken(
+    ADMIN_EMAIL,
+    ADMIN_PASSWORD,
+    await nextTotpCode(ADMIN_EMAIL, adminTotp!),
+  );
+  setSeedToken(admin);
+
+  // A delivery that failed on the way and was reviewed (seeded through the real API).
+  const branch = await seedDeliveryBranch();
+  const applicant = await courierApplicant(branch.cityId);
+  await seedApi(
+    'POST',
+    `/admin/couriers/${applicant.userId}/approve`,
+    { reason: 'Licence checked' },
+    admin,
+  );
+  const courierToken = await courierOnline(applicant);
+  const orderId = await placeOrder(branch);
+  await merchantAction(branch, orderId, 'accept', 'PLACED');
+  const deliveryId = await escalate(orderId);
+  await seedApi(
+    'POST',
+    `/admin/deliveries/${deliveryId}/assign`,
+    { courierId: applicant.userId, reason: 'E2E assignment' },
+    admin,
+  );
+  await merchantAction(branch, orderId, 'start-preparing', 'ACCEPTED');
+  await merchantAction(branch, orderId, 'ready', 'PREPARING');
+  for (const step of ['arrived', 'picked-up', 'departed'] as const) {
+    await courierStep(courierToken, deliveryId, step);
+  }
+  await seedApi(
+    'POST',
+    `/courier/deliveries/${deliveryId}/failed`,
+    { cause: 'INCORRECT_ADDRESS' },
+    courierToken,
+    { 'Idempotency-Key': `e2e-${randomInt(0, 1e9)}` },
+  );
+  const incidentId = await withDb(async (db) => {
+    const r = await db.query<{ id: string }>(
+      'SELECT id FROM delivery_incidents WHERE delivery_id = $1',
+      [deliveryId],
+    );
+    return r.rows[0]!.id;
+  });
+  await seedApi(
+    'POST',
+    `/admin/delivery-incidents/${incidentId}/resolve`,
+    { resolution: 'DISPOSED', responsibleParty: 'CUSTOMER', note: 'Wrong address given' },
+    admin,
+  );
+  // The Operations person is also given Finance, to be the second pair of eyes.
+  const opsId = await withDb(async (db) => {
+    const r = await db.query<{ id: string }>('SELECT id FROM users WHERE email = $1', [ops.email]);
+    return r.rows[0]!.id;
+  });
+  await seedApi('POST', `/admin/users/${opsId}/roles`, { role: 'FINANCE' }, admin);
+  const proposal = page.getByTestId(`compensation-${orderId}`);
+
+  await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
+  await expect(page).toHaveURL(/\/mfa\/verify$/);
+  await page.getByLabel('6-digit code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+  await page.getByRole('button', { name: 'Verify' }).click();
+  await page.getByRole('link', { name: 'Compensation' }).click();
+  await page.getByLabel('Reviewed incident').selectOption(incidentId);
+  await page.getByLabel('Who is compensated').selectOption('MERCHANT');
+  await page.getByLabel('Amount (YER)').fill('150');
+  await page.getByLabel('Reason').fill('Food prepared for a refused order');
+  await page.getByRole('button', { name: 'Send for review' }).click();
+  await expect(proposal).toContainText('150.00 YER');
+  await expect(proposal).toContainText('Waiting for another person to decide.');
+  await expect(proposal.getByRole('button', { name: 'Approve' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Sign out' }).click();
+
+  await signIn(page, ops.email, ops.password);
+  await expect(page).toHaveURL(/\/mfa\/verify$/);
+  await page.getByLabel('6-digit code').fill(await nextTotpCode(ops.email, ops.totp));
+  await page.getByRole('button', { name: 'Verify' }).click();
+  await page.getByRole('link', { name: 'Compensation' }).click();
+  await proposal.getByRole('button', { name: 'Approve' }).click();
+  await expect(proposal.locator('[data-status]')).toHaveAttribute('data-status', 'APPROVED');
+});
+
 test('an administrator finds an order by its reference and cancels it while it is prepared', async ({
   page,
 }) => {

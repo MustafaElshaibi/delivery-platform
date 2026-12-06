@@ -4,7 +4,7 @@ _Last updated: 2026-12-06, session 41. Latest handover: [`docs/sessions/2026-12-
 
 **Session 41:** zone-to-zone delivery fees, platform minimum order and the Delivery fees page (T-PRICING-005, in progress: distance fees wait for verified routing).
 
-**Session 40:** manual compensation proposals with a four-eyes decision, API only (T-DELIVERY-014, in progress). Next: its admin screen.
+**Session 40:** manual compensation proposals with a four-eyes decision, API and admin page (T-DELIVERY-014, in progress).
 
 **Session 39:** commission by business category, promotions and the effective-rule view (T-PRICING-004, done). Next: T-PRICING-005.
 
