@@ -835,9 +835,9 @@ describe('Business policies (real API + PostgreSQL)', () => {
 
     it('takes effect by the server clock with no job, and then cannot be cancelled', async () => {
       const { marketId } = await world.geography(ops);
-      await schedule(finance, marketId, hours(72), 0, inMs(1500)).expect(200);
+      await schedule(finance, marketId, hours(72), 0, inMs(4000)).expect(200);
       expect(await dueAt(marketId)).toBe(24);
-      await new Promise((r) => setTimeout(r, 2200));
+      await new Promise((r) => setTimeout(r, 4700));
       expect(await dueAt(marketId)).toBe(72);
       expect(await view(finance, KEY, 'MARKET', marketId)).toMatchObject({
         override: hours(72),
