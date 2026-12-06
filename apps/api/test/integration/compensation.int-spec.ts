@@ -122,6 +122,13 @@ describe('Compensation proposals (real API + PostgreSQL)', () => {
       .set(support)
       .expect(200);
     expect(listed.body.data.map((p: { id: string }) => p.id)).toContain(second.id);
+    const candidates = await http()
+      .get('/api/v1/admin/compensation-candidates')
+      .set(finance)
+      .expect(200);
+    expect(candidates.body.data).toContainEqual(
+      expect.objectContaining({ incidentId, responsibleParty: 'MERCHANT', hasCourier: true }),
+    );
     expect(
       await prisma.auditLog.count({
         where: { action: 'delivery.compensation_approved', resourceId: second.id },

@@ -78,6 +78,12 @@ export const en = {
   },
 
   errors: {
+    INCIDENT_NOT_RESOLVED: 'Resolve the incident first.',
+    RESPONSIBILITY_UNDETERMINED: 'Compensation needs a determined responsible party.',
+    BENEFICIARY_RESPONSIBLE: 'The responsible party cannot be compensated.',
+    COMPENSATION_EXISTS: 'This party already has a pending or approved compensation.',
+    COMPENSATION_ALREADY_DECIDED: 'This proposal is already decided.',
+    NO_COURIER: 'This delivery has no courier.',
     RECENT_AUTH_REQUIRED: 'Confirm it is you, then do it again.',
     STEP_UP_FAILED: 'That did not match.',
     COVERAGE_MISSING: 'This branch has no delivery area yet: set its coverage first.',
@@ -253,6 +259,7 @@ export const en = {
     orders: 'Orders',
     courierCash: 'Courier cash',
     reconciliation: 'Cash reconciliation',
+    compensation: 'Compensation',
     commission: 'Commission',
     courierPay: 'Courier pay',
     policies: 'Policies',
@@ -563,6 +570,39 @@ export const en = {
     notResolvable: 'Not settled here (needs the refund flow).',
   },
 
+  compensation: {
+    title: 'Compensation',
+    intro:
+      'Compensation for failed deliveries. One person proposes an amount and another approves it. Approval records the decision only: nothing is paid yet.',
+    propose: 'Propose compensation',
+    incident: 'Reviewed incident',
+    chooseIncident: 'Choose an incident',
+    noIncidents: 'No reviewed incidents to compensate.',
+    beneficiary: 'Who is compensated',
+    chooseBeneficiary: 'Choose',
+    party: {
+      COURIER: 'Courier',
+      MERCHANT: 'Merchant',
+      CUSTOMER: 'Customer',
+      PLATFORM: 'Platform',
+    } as Record<string, string>,
+    amount: (currency: string) => `Amount (${currency})`,
+    invalidAmount: 'Enter an amount greater than zero.',
+    reason: 'Reason',
+    submit: 'Send for review',
+    sent: 'Sent. Another person must approve it.',
+    proposals: 'Proposals',
+    none: 'No proposals yet.',
+    responsible: (party: string) => `Responsible: ${party}`,
+    status: {
+      PROPOSED: 'Waiting for review',
+      APPROVED: 'Approved, not paid',
+      REJECTED: 'Rejected',
+    } as Record<string, string>,
+    approve: 'Approve',
+    reject: 'Reject',
+    waitingOther: 'Waiting for another person to decide.',
+  },
   commission: {
     title: 'Commission',
     intro:

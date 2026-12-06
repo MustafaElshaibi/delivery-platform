@@ -19070,6 +19070,110 @@
         ]
       }
     },
+    "/api/v1/admin/compensation-candidates": {
+      "get": {
+        "operationId": "AdminCompensation_candidates",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CompensationCandidateDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Reviewed incidents compensation can be proposed for (200)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/admin/delivery-incidents/{incidentId}/compensation-proposals": {
       "post": {
         "operationId": "AdminCompensation_propose",
@@ -29309,6 +29413,16 @@
           "decisionNote": {
             "type": "string",
             "nullable": true
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storeName": {
+            "type": "string"
+          },
+          "currencyExponent": {
+            "type": "number"
           }
         },
         "required": [
@@ -29325,7 +29439,56 @@
           "proposedAt",
           "decidedBy",
           "decidedAt",
-          "decisionNote"
+          "decisionNote",
+          "orderId",
+          "storeName",
+          "currencyExponent"
+        ]
+      },
+      "CompensationCandidateDto": {
+        "type": "object",
+        "properties": {
+          "incidentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storeName": {
+            "type": "string"
+          },
+          "cause": {
+            "type": "string"
+          },
+          "responsibleParty": {
+            "type": "string"
+          },
+          "resolvedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "hasCourier": {
+            "type": "boolean"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "currencyExponent": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "incidentId",
+          "orderId",
+          "storeName",
+          "cause",
+          "responsibleParty",
+          "resolvedAt",
+          "hasCourier",
+          "currency",
+          "currencyExponent"
         ]
       },
       "ProposeCompensationDto": {

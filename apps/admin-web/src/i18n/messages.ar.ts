@@ -84,6 +84,12 @@ export const ar: Messages = {
   },
 
   errors: {
+    INCIDENT_NOT_RESOLVED: 'عالج الحادثة أولًا.',
+    RESPONSIBILITY_UNDETERMINED: 'يتطلب التعويض تحديد الطرف المسؤول.',
+    BENEFICIARY_RESPONSIBLE: 'لا يمكن تعويض الطرف المسؤول.',
+    COMPENSATION_EXISTS: 'لهذا الطرف تعويض معلّق أو معتمد بالفعل.',
+    COMPENSATION_ALREADY_DECIDED: 'سبق البت في هذا الاقتراح.',
+    NO_COURIER: 'لا يوجد مندوب لهذا التوصيل.',
     RECENT_AUTH_REQUIRED: 'أكّد هويتك ثم كرّر الإجراء.',
     STEP_UP_FAILED: 'القيمة غير مطابقة.',
     COVERAGE_MISSING: 'لا توجد منطقة توصيل لهذا الفرع بعد: حدّد نطاقه أولًا.',
@@ -249,6 +255,7 @@ export const ar: Messages = {
     orders: 'الطلبات',
     courierCash: 'نقد المندوبين',
     reconciliation: 'مطابقة النقد',
+    compensation: 'التعويضات',
     commission: 'العمولة',
     courierPay: 'أجور المندوبين',
     policies: 'السياسات',
@@ -556,6 +563,39 @@ export const ar: Messages = {
     notResolvable: 'لا يُسوّى هنا (يحتاج مسار الاسترداد).',
   },
 
+  compensation: {
+    title: 'التعويضات',
+    intro:
+      'تعويضات عمليات التوصيل الفاشلة. يقترح شخص المبلغ ويعتمده شخص آخر. الاعتماد يسجّل القرار فقط ولا يُدفع شيء بعد.',
+    propose: 'اقتراح تعويض',
+    incident: 'حادثة تمت مراجعتها',
+    chooseIncident: 'اختر حادثة',
+    noIncidents: 'لا توجد حوادث مراجَعة للتعويض.',
+    beneficiary: 'المستفيد من التعويض',
+    chooseBeneficiary: 'اختر',
+    party: {
+      COURIER: 'المندوب',
+      MERCHANT: 'التاجر',
+      CUSTOMER: 'العميل',
+      PLATFORM: 'المنصة',
+    } as Record<string, string>,
+    amount: (currency: string) => `المبلغ (${currency})`,
+    invalidAmount: 'أدخل مبلغًا أكبر من صفر.',
+    reason: 'السبب',
+    submit: 'إرسال للمراجعة',
+    sent: 'أُرسل. يجب أن يعتمده شخص آخر.',
+    proposals: 'الاقتراحات',
+    none: 'لا توجد اقتراحات بعد.',
+    responsible: (party: string) => `المسؤول: ${party}`,
+    status: {
+      PROPOSED: 'بانتظار المراجعة',
+      APPROVED: 'معتمد ولم يُدفع',
+      REJECTED: 'مرفوض',
+    } as Record<string, string>,
+    approve: 'اعتماد',
+    reject: 'رفض',
+    waitingOther: 'بانتظار قرار شخص آخر.',
+  },
   commission: {
     title: 'العمولة',
     intro:

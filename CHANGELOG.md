@@ -6,7 +6,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added (2026-12-06, session 40): manual compensation for failed deliveries (T-DELIVERY-014, first slice)
 
-- Finance proposes an amount for the courier or the branch of a resolved incident; a different person approves or rejects. Nothing is paid or posted. Permissions `compensation.read`, `compensation.manage`. Migration `20261207100200`.
+- Finance proposes an amount for the courier or the branch of a resolved incident; a different person approves or rejects. Nothing is paid or posted. Admin **Compensation** page and `GET /admin/compensation-candidates`. Permissions `compensation.read`, `compensation.manage`. Migration `20261207100200`.
 
 ### Added (2026-12-06, session 39): commission by business category and promotions (T-PRICING-004)
 

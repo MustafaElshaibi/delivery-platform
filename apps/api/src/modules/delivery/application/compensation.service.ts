@@ -28,12 +28,33 @@ export interface CompensationView {
   decidedBy: string | null;
   decidedAt: Date | null;
   decisionNote: string | null;
+  orderId: string;
+  storeName: string;
+  currencyExponent: number;
 }
 
-type Row = Omit<CompensationView, 'amountMinor'> & { amountMinor: bigint };
-type Actor = { principal: Principal; ctx: RequestContext };
+/** A reviewed incident that compensation can be proposed for. */
+export interface CompensationCandidate {
+  incidentId: string;
+  orderId: string;
+  storeName: string;
+  cause: string;
+  responsibleParty: string;
+  resolvedAt: Date;
+  hasCourier: boolean;
+  currency: string;
+  currencyExponent: number;
+}
 
-const view = (row: Row): CompensationView => ({ ...row, amountMinor: row.amountMinor.toString() });
+type Row = Omit<CompensationView, 'amountMinor' | 'orderId' | 'storeName' | 'currencyExponent'> & {
+  amountMinor: bigint;
+};
+const WITH_DELIVERY = {
+  incident: {
+    select: { delivery: { select: { orderId: true, storeId: true, marketId: true } } },
+  },
+} as const;
+type Actor = { principal: Principal; ctx: RequestContext };
 
 /**
  * Compensation proposals (T-DELIVERY-014): one person proposes an amount for a resolved incident,
@@ -55,8 +76,37 @@ export class CompensationService {
       where: status ? { status } : {},
       orderBy: { proposedAt: 'desc' },
       take: 200,
+      include: WITH_DELIVERY,
     });
-    return rows.map(view);
+    return this.views(this.prisma, rows);
+  }
+
+  /** Resolved incidents with a determined responsible party (newest first, 200). */
+  async candidates(): Promise<CompensationCandidate[]> {
+    const rows = await this.prisma.deliveryIncident.findMany({
+      where: { status: 'RESOLVED', responsibleParty: { not: 'UNDETERMINED' } },
+      orderBy: { resolvedAt: 'desc' },
+      take: 200,
+      include: {
+        delivery: { select: { orderId: true, storeId: true, marketId: true, courierId: true } },
+      },
+    });
+    const names = await this.merchants.storeNames(rows.map((r) => r.delivery.storeId));
+    const markets = await this.marketsOf(
+      this.prisma,
+      rows.map((r) => r.delivery.marketId),
+    );
+    return rows.map((r) => ({
+      incidentId: r.id,
+      orderId: r.delivery.orderId,
+      storeName: names.get(r.delivery.storeId) ?? '',
+      cause: r.cause,
+      responsibleParty: r.responsibleParty!,
+      resolvedAt: r.resolvedAt!,
+      hasCourier: r.delivery.courierId !== null,
+      currency: markets.get(r.delivery.marketId)?.currencyCode ?? '',
+      currencyExponent: markets.get(r.delivery.marketId)?.currencyExponent ?? 0,
+    }));
   }
 
   async propose(
@@ -115,9 +165,10 @@ export class CompensationService {
           reason,
           proposedBy: actor.principal.userId,
         },
+        include: WITH_DELIVERY,
       });
       await this.record(tx, 'proposed', row, actor);
-      return view(row);
+      return (await this.views(tx, [row]))[0]!;
     });
   }
 
@@ -159,10 +210,45 @@ export class CompensationService {
           'This proposal is already decided.',
         );
       }
-      const row = await tx.compensationProposal.findUniqueOrThrow({ where: { id } });
+      const row = await tx.compensationProposal.findUniqueOrThrow({
+        where: { id },
+        include: WITH_DELIVERY,
+      });
       await this.record(tx, status === 'APPROVED' ? 'approved' : 'rejected', row, actor);
-      return view(row);
+      return (await this.views(tx, [row]))[0]!;
     });
+  }
+
+  private async marketsOf(db: TransactionClient, ids: string[]) {
+    const found = new Map<string, { currencyCode: string; currencyExponent: number }>();
+    for (const id of new Set(ids)) {
+      const market = await this.markets.get(id, db);
+      if (market) found.set(id, market);
+    }
+    return found;
+  }
+
+  private async views(
+    db: TransactionClient,
+    rows: (Row & {
+      incident: { delivery: { orderId: string; storeId: string; marketId: string } };
+    })[],
+  ): Promise<CompensationView[]> {
+    const names = await this.merchants.storeNames(
+      rows.map((r) => r.incident.delivery.storeId),
+      db,
+    );
+    const markets = await this.marketsOf(
+      db,
+      rows.map((r) => r.marketId),
+    );
+    return rows.map(({ incident, amountMinor, ...row }) => ({
+      ...row,
+      amountMinor: amountMinor.toString(),
+      orderId: incident.delivery.orderId,
+      storeName: names.get(incident.delivery.storeId) ?? '',
+      currencyExponent: markets.get(row.marketId)?.currencyExponent ?? 0,
+    }));
   }
 
   private async record(
