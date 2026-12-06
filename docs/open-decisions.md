@@ -352,6 +352,13 @@ The owner's session-28 brief. It takes precedence over earlier proposals where t
 | **D-004 / D-017c activation** | Operations manage geography (inactive countries, regions, cities, districts, areas, zones). Finance configures market finance (currency, pricing, commission, cash limits, payouts, settlement, tax). **Commercial activation of a country or market needs SUPER_ADMIN** and passing readiness checks (geography, market, currency, time zone, pricing, cash limits, payouts, payment methods, verification providers, legal and operational items). Never activated on creation. Aden stays the intended first market. Deactivation keeps history and lets refunds, reconciliation and settlement finish. Every activation and deactivation is audited. | T-GEO-011 |
 | **International phones and addresses** | E.164 with `libphonenumber-js`; the user selects the country (a default region is only a convenience); verification, login, registration, recovery and changes all work with international numbers; SMS routing per country. Addresses: a typed, country-aware schema (country, region, city, district, street, building, floor, unit, postal code, landmark, extra, coordinates, instructions, contact phone) with per-country visibility and required fields; Yemen emphasises governorate, city, district, landmark, pin, description and contact phone; GCC fields where verified. No generic form builder; no invented statutory rules. | T-GEO-009 |
 
+## Decisions approved 2026-12-06 (session 39)
+
+| Decision | What is approved | Tasks |
+|---|---|---|
+| **D-011 category precedence** | Commission order, most specific first: branch, merchant, delivery area, city, business category, market. | T-PRICING-004 |
+| **D-011 promotions** | A temporary promotional commission replaces the standard rate at its own level only; a merchant or branch with its own agreed rate keeps it. | T-PRICING-004 |
+
 ## Still open (owner decisions)
 
 The approved architecture no longer blocks development. These remain **production-activation requirements** (session 28, item 20). Development and staging use clearly marked fixtures; production business operations are never activated on invented values.

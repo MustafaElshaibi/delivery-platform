@@ -69,6 +69,11 @@ function AuthedLayout() {
               {t.nav.reconciliation}
             </Link>
           )}
+          {hasPermission(profile, 'pricing.manage') && (
+            <Link to="/commission" activeProps={active}>
+              {t.nav.commission}
+            </Link>
+          )}
           {hasPermission(profile, 'policies.read') && (
             <Link to="/courier-pay" activeProps={active}>
               {t.nav.courierPay}

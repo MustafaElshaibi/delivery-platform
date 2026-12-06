@@ -10,8 +10,15 @@ import {
   RequirePermissions,
   RequireRecentAuth,
 } from '../../identity/identity.public.js';
+import { CommissionInspectionService } from '../application/commission-inspection.service.js';
 import { PricingRulesService } from '../application/pricing-rules.service.js';
-import { CreateCommissionRuleDto, CreateDeliveryFeeRuleDto, RuleDto } from './pricing.dto.js';
+import {
+  CreateCommissionRuleDto,
+  CreateDeliveryFeeRuleDto,
+  EffectiveCommissionDto,
+  PricingScopeOptionsDto,
+  RuleDto,
+} from './pricing.dto.js';
 
 /**
  * Versioned delivery-fee and commission rules (T-PRICING-003, D-011). Values never change: send a
@@ -23,7 +30,30 @@ import { CreateCommissionRuleDto, CreateDeliveryFeeRuleDto, RuleDto } from './pr
 @Controller('admin/pricing')
 @RequirePermissions(Permission.PRICING_MANAGE)
 export class AdminPricingController {
-  constructor(private readonly rules: PricingRulesService) {}
+  constructor(
+    private readonly rules: PricingRulesService,
+    private readonly inspection: CommissionInspectionService,
+  ) {}
+
+  @Get('scopes')
+  @ApiOperation({ summary: 'What a rule of this market can apply to, with its currency' })
+  @ApiQuery({ name: 'marketId', format: 'uuid' })
+  @ApiEnvelopedResponse(PricingScopeOptionsDto)
+  scopes(@Query('marketId', new ParseUUIDPipe()) marketId: string) {
+    return this.inspection.scopes(marketId);
+  }
+
+  @Get('commission-effective')
+  @ApiOperation({ summary: 'The commission rule that applies to a branch now, level by level' })
+  @ApiQuery({ name: 'storeId', format: 'uuid' })
+  @ApiQuery({ name: 'serviceAreaId', format: 'uuid', required: false })
+  @ApiEnvelopedResponse(EffectiveCommissionDto)
+  effective(
+    @Query('storeId', new ParseUUIDPipe()) storeId: string,
+    @Query('serviceAreaId', new ParseUUIDPipe({ optional: true })) serviceAreaId?: string,
+  ) {
+    return this.inspection.effective(storeId, serviceAreaId ?? null);
+  }
 
   @Get('rules')
   @ApiOperation({ summary: 'Delivery-fee and commission rules of a market, all versions' })
@@ -58,7 +88,11 @@ export class AdminPricingController {
     @ReqContext() ctx: RequestContext,
   ) {
     return this.rules.createCommissionRule(
-      { ...body, validFrom: body.validFrom ? new Date(body.validFrom) : undefined },
+      {
+        ...body,
+        validFrom: body.validFrom ? new Date(body.validFrom) : undefined,
+        validUntil: body.validUntil ? new Date(body.validUntil) : undefined,
+      },
       { principal, ctx },
     );
   }

@@ -1,6 +1,8 @@
 # Progress
 
-_Last updated: 2026-12-06, session 38. Latest handover: [`docs/sessions/2026-12-06-session-38.md`](docs/sessions/2026-12-06-session-38.md)_
+_Last updated: 2026-12-06, session 39. Latest handover: [`docs/sessions/2026-12-06-session-39.md`](docs/sessions/2026-12-06-session-39.md)_
+
+**Session 39:** commission by business category, promotions and the effective-rule view (T-PRICING-004, done). Next: T-PRICING-005.
 
 **Session 37:** more policy scopes (T-CONFIG-005, done, ADR-0028), on `main`; CI passed on 567e3dd (run 47567993273).
 

@@ -980,12 +980,14 @@ model InventoryReservation {
 
 // ── Pricing (Phase 4; D-011, D-003a) ─────────────────────────────────────────
 
-/// Scope of a versioned pricing rule. Precedence: STORE > MERCHANT > SERVICE_AREA > CITY > MARKET.
+/// Scope of a versioned pricing rule. Precedence: STORE > MERCHANT > SERVICE_AREA > CITY >
+/// CATEGORY > MARKET. CATEGORY (business category in a market) is for commission rules only.
 enum PricingScope {
   STORE
   MERCHANT
   SERVICE_AREA
   CITY
+  CATEGORY
   MARKET
 }
 
@@ -1026,6 +1028,10 @@ model CommissionRule {
   market     Market             @relation(fields: [marketId], references: [id], onDelete: Restrict)
   scope      PricingScope
   scopeId    String             @map("scope_id") @db.Uuid
+  /// CATEGORY scope only (scopeId is then the market).
+  storeKind  StoreKind?         @map("store_kind")
+  /// A temporary rate: has an end date, wins over the standard rate of its own scope.
+  promotional Boolean           @default(false)
   version    Int
   strategy   CommissionStrategy
   rateBps    Int?               @map("rate_bps")
@@ -1037,7 +1043,7 @@ model CommissionRule {
   createdBy  String?            @map("created_by") @db.Uuid
   createdAt  DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  @@unique([scope, scopeId, version])
+  @@unique([scope, scopeId, storeKind, version])
   @@index([marketId])
   @@map("commission_rules")
 }

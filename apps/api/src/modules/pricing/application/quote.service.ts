@@ -202,6 +202,7 @@ export class QuoteService {
       serviceAreaId: area.areaId,
       cityId: store.cityId,
       marketId: store.marketId,
+      storeKind: store.kind,
     };
     const fee = await this.rules.resolveDeliveryFee(context, market.currencyCode, at, db);
     const commission = await this.rules.resolveCommission(context, at, db);

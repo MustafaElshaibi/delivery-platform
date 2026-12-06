@@ -12,7 +12,9 @@ import type { Principal, RequestContext } from '../../identity/identity.public.j
 import { MerchantQueries } from '../../merchants/merchants.public.js';
 import { Money } from '../domain/money.js';
 import {
+  type BusinessCategory,
   type CandidateRule,
+  DELIVERY_FEE_SCOPES,
   type PricingContext,
   type PricingScope,
   PRICING_SCOPES,
@@ -41,6 +43,11 @@ export interface CommissionRuleInput extends RuleBase {
   strategy: 'PERCENTAGE' | 'FIXED';
   rateBps?: number | null;
   fixedMinor?: string | null;
+  /** Required for the CATEGORY scope (scopeId is the market), refused otherwise. */
+  storeKind?: BusinessCategory | null;
+  /** A temporary rate: needs validUntil. */
+  promotional?: boolean;
+  validUntil?: Date;
 }
 
 export interface RuleView {
@@ -54,6 +61,8 @@ export interface RuleView {
   strategy?: 'PERCENTAGE' | 'FIXED';
   rateBps?: number | null;
   fixedMinor?: string | null;
+  storeKind?: BusinessCategory | null;
+  promotional?: boolean;
   validFrom: Date;
   validUntil: Date | null;
   fixture: boolean;
@@ -144,8 +153,19 @@ export class PricingRulesService {
       if (input.rateBps != null) throw invalid('rateBps', 'not used with FIXED');
       fixedMinor = parseMinor(input.fixedMinor, 'fixedMinor');
     }
+    const storeKind = input.storeKind ?? null;
+    if ((input.scope === 'CATEGORY') !== (storeKind !== null)) {
+      throw invalid('storeKind', 'required for the CATEGORY scope and only there');
+    }
+    const promotional = input.promotional ?? false;
+    if (promotional !== (input.validUntil !== undefined)) {
+      throw invalid('validUntil', 'a promotion needs an end date; other rules are retired instead');
+    }
     return this.prisma.$transaction(async (tx) => {
       const { marketId, version, validFrom } = await this.prepare(tx, 'commission_rules', input);
+      if (input.validUntil && input.validUntil <= validFrom) {
+        throw invalid('validUntil', 'must be after validFrom');
+      }
       const row = await tx.commissionRule.create({
         data: {
           marketId,
@@ -155,7 +175,10 @@ export class PricingRulesService {
           strategy: input.strategy,
           rateBps,
           fixedMinor,
+          storeKind,
+          promotional,
           validFrom,
+          validUntil: input.validUntil ?? null,
           fixture: input.fixture ?? false,
           note: input.note?.trim() || null,
           createdBy: actor.principal.userId,
@@ -168,6 +191,9 @@ export class PricingRulesService {
         strategy: row.strategy,
         rateBps,
         fixedMinor: fixedMinor?.toString() ?? null,
+        storeKind,
+        promotional,
+        validUntil: row.validUntil?.toISOString() ?? null,
         fixture: row.fixture,
       });
       return commissionView(row);
@@ -192,7 +218,10 @@ export class PricingRulesService {
       }
       const rule = await tx.commissionRule.findUnique({ where: { id: ruleId } });
       if (!rule) throw ruleNotFound();
-      if (rule.validUntil) return commissionView(rule);
+      // A promotion has its end from the start; retiring ends it early.
+      if (rule.validUntil && !(rule.promotional && rule.validUntil > now)) {
+        return commissionView(rule);
+      }
       const end = rule.validFrom > now ? new Date(rule.validFrom.getTime() + 1) : now;
       const row = await tx.commissionRule.update({
         where: { id: ruleId },
@@ -238,7 +267,8 @@ export class PricingRulesService {
     };
     const [fees, commissions] = await Promise.all([
       db.pricingRule.count({ where }),
-      db.commissionRule.count({ where }),
+      // A promotion ends: it is not a market default.
+      db.commissionRule.count({ where: { ...where, promotional: false } }),
     ]);
     return { deliveryFee: fees > 0, commission: commissions > 0 };
   }
@@ -249,7 +279,9 @@ export class PricingRulesService {
     at: Date,
     db: TransactionClient = this.prisma,
   ): Promise<AppliedDeliveryFee> {
-    const rows = await db.pricingRule.findMany({ where: candidateFilter(context, at) });
+    const rows = await db.pricingRule.findMany({
+      where: { marketId: context.marketId, OR: scopeFilter(context), ...currentAt(at) },
+    });
     const rule = selectRule('deliveryFee', rows.map(candidate), context, at, {
       allowFixtures: this.allowFixtures,
     });
@@ -267,7 +299,9 @@ export class PricingRulesService {
     at: Date,
     db: TransactionClient = this.prisma,
   ): Promise<AppliedCommission> {
-    const rows = await db.commissionRule.findMany({ where: candidateFilter(context, at) });
+    const rows = await db.commissionRule.findMany({
+      where: { marketId: context.marketId, OR: commissionScopeFilter(context), ...currentAt(at) },
+    });
     const rule = selectRule('commission', rows.map(candidate), context, at, {
       allowFixtures: this.allowFixtures,
     });
@@ -302,13 +336,21 @@ export class PricingRulesService {
     if (validFrom.getTime() < now - MAX_BACKDATE_MS) {
       throw invalid('validFrom', 'cannot start in the past (history must not change)');
     }
+    if (table === 'pricing_rules' && input.scope === 'CATEGORY') {
+      throw invalid('scope', 'delivery fees are not set by business category');
+    }
     const marketId = await this.marketOfScope(tx, input.scope, input.scopeId);
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`${table}:${input.scope}:${input.scopeId}`}))`;
+    const storeKind = (input as CommissionRuleInput).storeKind ?? null;
+    const lock = `${table}:${input.scope}:${input.scopeId}:${storeKind ?? ''}`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lock}))`;
     const where = { scope: input.scope, scopeId: input.scopeId };
     const latest =
       table === 'pricing_rules'
         ? await tx.pricingRule.aggregate({ where, _max: { version: true } })
-        : await tx.commissionRule.aggregate({ where, _max: { version: true } });
+        : await tx.commissionRule.aggregate({
+            where: { ...where, storeKind },
+            _max: { version: true },
+          });
     return { marketId, version: (latest._max.version ?? 0) + 1, validFrom };
   }
 
@@ -333,6 +375,7 @@ export class PricingRulesService {
       case 'CITY':
         marketId = (await this.cities.get(scopeId, tx))?.marketId ?? null;
         break;
+      case 'CATEGORY':
       case 'MARKET':
         marketId = (await this.markets.get(scopeId, tx))?.id ?? null;
         break;
@@ -370,13 +413,24 @@ export class PricingRulesService {
   }
 }
 
-function candidateFilter(context: PricingContext, at: Date) {
+function scopeFilter(context: PricingContext) {
+  return DELIVERY_FEE_SCOPES.flatMap((scope) => {
+    const scopeId = scopeIdFor(context, scope);
+    return scopeId ? [{ scope, scopeId }] : [];
+  });
+}
+
+/** Every commission rule that could concern this context (category rules of its category only). */
+export function commissionScopeFilter(context: PricingContext) {
+  return PRICING_SCOPES.flatMap((scope) => {
+    const scopeId = scopeIdFor(context, scope);
+    if (!scopeId) return [];
+    return [{ scope, scopeId, storeKind: scope === 'CATEGORY' ? context.storeKind : null }];
+  });
+}
+
+function currentAt(at: Date) {
   return {
-    marketId: context.marketId,
-    OR: PRICING_SCOPES.flatMap((scope) => {
-      const scopeId = scopeIdFor(context, scope);
-      return scopeId ? [{ scope, scopeId }] : [];
-    }),
     validFrom: { lte: at },
     AND: [{ OR: [{ validUntil: null }, { validUntil: { gt: at } }] }],
   };
@@ -390,6 +444,8 @@ function candidate(row: {
   validFrom: Date;
   validUntil: Date | null;
   fixture: boolean;
+  storeKind?: BusinessCategory | null;
+  promotional?: boolean;
 }): CandidateRule {
   return {
     id: row.id,
@@ -399,6 +455,8 @@ function candidate(row: {
     validFrom: row.validFrom,
     validUntil: row.validUntil,
     fixture: row.fixture,
+    storeKind: row.storeKind ?? null,
+    promotional: row.promotional ?? false,
   };
 }
 
@@ -429,7 +487,7 @@ function deliveryView(row: {
   };
 }
 
-function commissionView(row: {
+export function commissionView(row: {
   id: string;
   marketId: string;
   scope: PricingScope;
@@ -438,6 +496,8 @@ function commissionView(row: {
   strategy: 'PERCENTAGE' | 'FIXED';
   rateBps: number | null;
   fixedMinor: bigint | null;
+  storeKind: BusinessCategory | null;
+  promotional: boolean;
   validFrom: Date;
   validUntil: Date | null;
   fixture: boolean;
@@ -453,6 +513,8 @@ function commissionView(row: {
     strategy: row.strategy,
     rateBps: row.rateBps,
     fixedMinor: row.fixedMinor?.toString() ?? null,
+    storeKind: row.storeKind,
+    promotional: row.promotional,
     validFrom: row.validFrom,
     validUntil: row.validUntil,
     fixture: row.fixture,

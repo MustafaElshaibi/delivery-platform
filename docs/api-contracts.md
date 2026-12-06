@@ -172,10 +172,12 @@ While a session's MFA state is `PENDING_VERIFICATION` or `ENROLLMENT_REQUIRED`, 
 |---|---|---|---|
 | GET | `/admin/pricing/rules?marketId` | `pricing.manage` | All versions of delivery-fee and commission rules in a market |
 | POST | `/admin/pricing/delivery-fee-rules` | `pricing.manage` | `{scope, scopeId, deliveryFeeMinor, validFrom?, fixture?, note?}`; the next version for that scope. 404 `PRICING_SCOPE_NOT_FOUND`; 422 `PRICING_FIXTURE_NOT_ALLOWED` in production |
-| POST | `/admin/pricing/commission-rules` | `pricing.manage` | `{scope, scopeId, strategy: PERCENTAGE\|FIXED, rateBps?, fixedMinor?, validFrom?, fixture?, note?}` |
+| POST | `/admin/pricing/commission-rules` | `pricing.manage` | `{scope, scopeId, storeKind?, strategy: PERCENTAGE\|FIXED, rateBps?, fixedMinor?, promotional?, validUntil?, validFrom?, fixture?, note?}`. Scope `CATEGORY`: `scopeId` is the market and `storeKind` (`RESTAURANT\|GROCERY`) is required. A promotion needs `validUntil`; retiring it ends it early |
+| GET | `/admin/pricing/scopes?marketId` | `pricing.manage` | Currency, cities, areas, merchants and branches of the market |
+| GET | `/admin/pricing/commission-effective?storeId&serviceAreaId?` | `pricing.manage` | The rule that applies to a branch now, each level with its versions (`CURRENT, SHADOWED, SCHEDULED, ENDED`) and the areas of the branch's city that have their own rule |
 | POST | `/admin/pricing/delivery-fee-rules/:id/retire`, `/admin/pricing/commission-rules/:id/retire` | `pricing.manage` | Sets `validUntil` once; values never change (new version instead) |
 
-Scopes: `STORE > MERCHANT > SERVICE_AREA > CITY > MARKET` (most specific wins; within a scope the newest valid version). No rule → 422 `PRICING_NOT_CONFIGURED` at quote time. `pricing.manage` is held by FINANCE and SUPER_ADMIN.
+Scopes: `STORE > MERCHANT > SERVICE_AREA > CITY > CATEGORY (commission only) > MARKET` (most specific wins; within a scope the newest valid version). No rule → 422 `PRICING_NOT_CONFIGURED` at quote time. `pricing.manage` is held by FINANCE and SUPER_ADMIN.
 
 ### Stores and catalog (public browse) **[Implemented]** (T-CATALOG-004)
 

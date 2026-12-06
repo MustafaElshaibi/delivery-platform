@@ -35,6 +35,7 @@ if (!process.env.DATABASE_URL) {
 const FIXTURE = {
   deliveryFeeMinor: 50000n, // 500.00 YER
   commissionRateBps: 1000, // 10 %
+  categoryCommissionBps: { RESTAURANT: 1000, GROCERY: 500 }, // evaluation examples (D-011)
   courierPayoutMinor: 60000n, // 600.00 YER per delivery
   cashLimit: { limit: { amountMinor: '20000000', currency: 'YER' } }, // 200,000.00 YER
 };
@@ -120,6 +121,18 @@ try {
       );
     }
     done.push(`${table} v${next}`);
+  }
+
+  // Category commission fixtures, only when the category never had a rule.
+  for (const [kind, bps] of Object.entries(FIXTURE.categoryCommissionBps)) {
+    const added = await db.query(
+      `INSERT INTO commission_rules (id, market_id, scope, scope_id, store_kind, version, strategy, rate_bps, fixture, note)
+       SELECT gen_random_uuid(), $1, 'CATEGORY', $1, $2::"StoreKind", 1, 'PERCENTAGE', $3, true, $4
+        WHERE NOT EXISTS (SELECT 1 FROM commission_rules
+                           WHERE market_id = $1 AND scope = 'CATEGORY' AND store_kind = $2::"StoreKind")`,
+      [market.id, kind, bps, NOTE],
+    );
+    if (added.rowCount) done.push(`commission_rules ${kind} v1`);
   }
 
   // Courier cash limit (append-only history: a new revision only when the value differs).

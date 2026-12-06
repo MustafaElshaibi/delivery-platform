@@ -49,6 +49,7 @@ describe('Pricing rules (real API + PostgreSQL)', () => {
       serviceAreaId: geo.areaId,
       cityId: geo.cityId,
       marketId: geo.marketId,
+      storeKind: 'RESTAURANT',
     };
   });
 
@@ -207,5 +208,155 @@ describe('Pricing rules (real API + PostgreSQL)', () => {
         actor,
       ),
     ).rejects.toMatchObject({ code: 'PRICING_FIXTURE_NOT_ALLOWED' });
+  });
+
+  it('ranks the category rate under local rules and runs promotions at their own level', async () => {
+    const rules = app.get(PricingRulesService);
+    const g = await world.geography(ops);
+    const s = await world.merchantWithStore(ops, g);
+    const ctx: PricingContext = {
+      storeId: s.storeId,
+      merchantId: s.merchantId,
+      serviceAreaId: g.areaId,
+      cityId: g.cityId,
+      marketId: g.marketId,
+      storeKind: 'RESTAURANT',
+    };
+    const commission = (scope: string, scopeId: string, rateBps: number, extra = {}) =>
+      http()
+        .post('/api/v1/admin/pricing/commission-rules')
+        .set(finance)
+        .send({ scope, scopeId, strategy: 'PERCENTAGE', rateBps, fixture: true, ...extra });
+    const applied = async (at = new Date(), c = ctx) => {
+      const r = await rules.resolveCommission(c, at);
+      return [r.scope, r.rateBps];
+    };
+    const soon = new Date(Date.now() + 3_600_000).toISOString();
+
+    await commission('MARKET', g.marketId, 1500).expect(201);
+    await commission('CATEGORY', g.marketId, 1000, { storeKind: 'RESTAURANT' }).expect(201);
+    const grocery = await commission('CATEGORY', g.marketId, 500, { storeKind: 'GROCERY' });
+    expect(grocery.body.data).toMatchObject({ version: 1, storeKind: 'GROCERY' });
+    expect(await applied()).toEqual(['CATEGORY', 1000]);
+    expect(await applied(new Date(), { ...ctx, storeKind: 'GROCERY' })).toEqual(['CATEGORY', 500]);
+
+    // Invalid shapes.
+    await commission('CATEGORY', g.marketId, 900).expect(400);
+    await commission('MARKET', g.marketId, 900, { storeKind: 'GROCERY' }).expect(400);
+    await commission('MARKET', g.marketId, 900, { promotional: true }).expect(400);
+    await commission('MARKET', g.marketId, 900, { validUntil: soon }).expect(400);
+    await commission('MARKET', g.marketId, 900, {
+      promotional: true,
+      validUntil: new Date(Date.now() - 1000).toISOString(),
+    }).expect(400);
+    await fee('CATEGORY', g.marketId, '1000').expect(400);
+
+    // A category promotion beats the standard category rate, even a newer one, then expires.
+    const promo = await commission('CATEGORY', g.marketId, 200, {
+      storeKind: 'RESTAURANT',
+      promotional: true,
+      validUntil: soon,
+    }).expect(201);
+    await commission('CATEGORY', g.marketId, 1100, { storeKind: 'RESTAURANT' }).expect(201);
+    expect(await applied()).toEqual(['CATEGORY', 200]);
+    expect(await applied(new Date(Date.now() + 7_200_000))).toEqual(['CATEGORY', 1100]);
+
+    // A city rate ranks above the category; a merchant's own rate is untouched by promotions.
+    const city = await commission('CITY', g.cityId, 1200).expect(201);
+    expect(await applied()).toEqual(['CITY', 1200]);
+    await http()
+      .post(`/api/v1/admin/pricing/commission-rules/${city.body.data.id}/retire`)
+      .set(finance)
+      .expect(200);
+    await commission('MERCHANT', s.merchantId, 800).expect(201);
+    expect(await applied()).toEqual(['MERCHANT', 800]);
+
+    const view = await http()
+      .get(`/api/v1/admin/pricing/commission-effective?storeId=${s.storeId}`)
+      .set(finance)
+      .expect(200);
+    expect(view.body.data.effective).toMatchObject({ scope: 'MERCHANT', rateBps: 800 });
+    const category = view.body.data.levels.find((l: { scope: string }) => l.scope === 'CATEGORY');
+    expect(category.applies).toBe(false);
+    expect(category.rules.map((r: { state: string }) => r.state)).toEqual([
+      'SHADOWED',
+      'CURRENT',
+      'SHADOWED',
+    ]);
+    await http()
+      .get(`/api/v1/admin/pricing/commission-effective?storeId=${s.storeId}`)
+      .set(ops)
+      .expect(403);
+
+    // Ending a promotion early; the database refuses to extend one.
+    await expect(
+      prisma.commissionRule.update({
+        where: { id: promo.body.data.id },
+        data: { validUntil: new Date(Date.now() + 86_400_000) },
+      }),
+    ).rejects.toThrow(/immutable/);
+    const ended = await http()
+      .post(`/api/v1/admin/pricing/commission-rules/${promo.body.data.id}/retire`)
+      .set(finance)
+      .expect(200);
+    expect(new Date(ended.body.data.validUntil).getTime()).toBeLessThan(new Date(soon).getTime());
+  });
+
+  it('the database guards category and promotion rows, and versions per category', async () => {
+    const g = await world.geography(ops);
+    const insert = (scope: string, scopeId: string, kind: string | null, promo: boolean, v = 1) =>
+      prisma.$executeRaw`INSERT INTO commission_rules
+        (id, market_id, scope, scope_id, store_kind, version, strategy, rate_bps, promotional)
+        VALUES (gen_random_uuid(), ${g.marketId}::uuid, ${scope}::"PricingScope", ${scopeId}::uuid,
+                ${kind}::"StoreKind", ${v}, 'PERCENTAGE', 100, ${promo})`;
+    await expect(insert('CATEGORY', g.marketId, null, false)).rejects.toThrow(/category_check/);
+    await expect(insert('MARKET', g.marketId, 'GROCERY', false)).rejects.toThrow(/category_check/);
+    await expect(insert('CATEGORY', g.cityId, 'GROCERY', false)).rejects.toThrow(/category_check/);
+    await expect(insert('MARKET', g.marketId, null, true)).rejects.toThrow(/promotion_check/);
+    await expect(
+      prisma.$executeRaw`INSERT INTO pricing_rules (id, market_id, scope, scope_id, version, delivery_fee_minor)
+        VALUES (gen_random_uuid(), ${g.marketId}::uuid, 'CATEGORY', ${g.marketId}::uuid, 1, 1)`,
+    ).rejects.toThrow(/no_category_check/);
+    // NULLS NOT DISTINCT: a repeated version is refused with and without a category.
+    await insert('MARKET', g.marketId, null, false, 50);
+    await expect(insert('MARKET', g.marketId, null, false, 50)).rejects.toThrow(/23505|[Uu]nique/);
+    await insert('CATEGORY', g.marketId, 'GROCERY', false);
+    await expect(insert('CATEGORY', g.marketId, 'GROCERY', false)).rejects.toThrow(
+      /23505|[Uu]nique/,
+    );
+
+    const create = () =>
+      http().post('/api/v1/admin/pricing/commission-rules').set(finance).send({
+        scope: 'CATEGORY',
+        scopeId: g.marketId,
+        storeKind: 'RESTAURANT',
+        strategy: 'PERCENTAGE',
+        rateBps: 100,
+        fixture: true,
+      });
+    const both = await Promise.all([create(), create()]);
+    expect(both.map((r) => r.body.data.version as number).sort()).toEqual([1, 2]);
+  });
+
+  it('a promotion alone is not a market default commission', async () => {
+    const g = await world.geography(ops);
+    const rules = app.get(PricingRulesService);
+    // The helper market may already have defaults: end them first.
+    await prisma.$executeRaw`UPDATE commission_rules SET valid_until = clock_timestamp()
+      WHERE market_id = ${g.marketId}::uuid AND valid_until IS NULL`;
+    await http()
+      .post('/api/v1/admin/pricing/commission-rules')
+      .set(finance)
+      .send({
+        scope: 'MARKET',
+        scopeId: g.marketId,
+        strategy: 'PERCENTAGE',
+        rateBps: 100,
+        fixture: true,
+        promotional: true,
+        validUntil: new Date(Date.now() + 3_600_000).toISOString(),
+      })
+      .expect(201);
+    expect((await rules.marketDefaults(g.marketId)).commission).toBe(false);
   });
 });

@@ -10567,6 +10567,217 @@
         "security": []
       }
     },
+    "/api/v1/admin/pricing/scopes": {
+      "get": {
+        "operationId": "AdminPricing_scopes",
+        "parameters": [
+          {
+            "name": "marketId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/PricingScopeOptionsDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "What a rule of this market can apply to, with its currency",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/pricing/commission-effective": {
+      "get": {
+        "operationId": "AdminPricing_effective",
+        "parameters": [
+          {
+            "name": "storeId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "serviceAreaId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/EffectiveCommissionDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The commission rule that applies to a branch now, level by level",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/admin/pricing/rules": {
       "get": {
         "operationId": "AdminPricing_list",
@@ -24261,6 +24472,140 @@
           "optionGroups"
         ]
       },
+      "ScopeCityDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nameEn",
+          "nameAr"
+        ]
+      },
+      "ScopeAreaDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "cityId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "cityId"
+        ]
+      },
+      "ScopeMerchantDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "ScopeStoreDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "merchantName": {
+            "type": "string"
+          },
+          "cityId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "merchantName",
+          "cityId"
+        ]
+      },
+      "PricingScopeOptionsDto": {
+        "type": "object",
+        "properties": {
+          "marketId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "marketName": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "currencyExponent": {
+            "type": "number"
+          },
+          "cities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScopeCityDto"
+            }
+          },
+          "areas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScopeAreaDto"
+            }
+          },
+          "merchants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScopeMerchantDto"
+            }
+          },
+          "stores": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScopeStoreDto"
+            }
+          }
+        },
+        "required": [
+          "marketId",
+          "marketName",
+          "currency",
+          "currencyExponent",
+          "cities",
+          "areas",
+          "merchants",
+          "stores"
+        ]
+      },
       "RuleDto": {
         "type": "object",
         "properties": {
@@ -24286,6 +24631,7 @@
               "MERCHANT",
               "SERVICE_AREA",
               "CITY",
+              "CATEGORY",
               "MARKET"
             ]
           },
@@ -24313,6 +24659,18 @@
           "fixedMinor": {
             "type": "string",
             "nullable": true
+          },
+          "storeKind": {
+            "type": "string",
+            "enum": [
+              "RESTAURANT",
+              "GROCERY",
+              null
+            ],
+            "nullable": true
+          },
+          "promotional": {
+            "type": "boolean"
           },
           "validFrom": {
             "format": "date-time",
@@ -24344,7 +24702,113 @@
           "note"
         ]
       },
-      "CreateDeliveryFeeRuleDto": {
+      "LevelRuleDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "DELIVERY_FEE",
+              "COMMISSION"
+            ]
+          },
+          "marketId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "STORE",
+              "MERCHANT",
+              "SERVICE_AREA",
+              "CITY",
+              "CATEGORY",
+              "MARKET"
+            ]
+          },
+          "scopeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "number"
+          },
+          "deliveryFeeMinor": {
+            "type": "string"
+          },
+          "strategy": {
+            "type": "string",
+            "enum": [
+              "PERCENTAGE",
+              "FIXED"
+            ]
+          },
+          "rateBps": {
+            "type": "number",
+            "nullable": true
+          },
+          "fixedMinor": {
+            "type": "string",
+            "nullable": true
+          },
+          "storeKind": {
+            "type": "string",
+            "enum": [
+              "RESTAURANT",
+              "GROCERY",
+              null
+            ],
+            "nullable": true
+          },
+          "promotional": {
+            "type": "boolean"
+          },
+          "validFrom": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "validUntil": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "fixture": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "CURRENT",
+              "SHADOWED",
+              "SCHEDULED",
+              "ENDED"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "marketId",
+          "scope",
+          "scopeId",
+          "version",
+          "validFrom",
+          "validUntil",
+          "fixture",
+          "note",
+          "state"
+        ]
+      },
+      "CommissionLevelDto": {
         "type": "object",
         "properties": {
           "scope": {
@@ -24354,14 +24818,120 @@
               "MERCHANT",
               "SERVICE_AREA",
               "CITY",
+              "CATEGORY",
               "MARKET"
-            ],
-            "description": "Precedence: STORE > MERCHANT > SERVICE_AREA > CITY > MARKET"
+            ]
           },
           "scopeId": {
             "type": "string",
+            "format": "uuid"
+          },
+          "applies": {
+            "type": "boolean",
+            "description": "This level supplies the branch's commission now"
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LevelRuleDto"
+            }
+          }
+        },
+        "required": [
+          "scope",
+          "scopeId",
+          "applies",
+          "rules"
+        ]
+      },
+      "AreaOverrideDto": {
+        "type": "object",
+        "properties": {
+          "serviceAreaId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "rule": {
+            "$ref": "#/components/schemas/RuleDto"
+          }
+        },
+        "required": [
+          "serviceAreaId",
+          "name",
+          "rule"
+        ]
+      },
+      "EffectiveCommissionDto": {
+        "type": "object",
+        "properties": {
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storeKind": {
+            "type": "string",
+            "enum": [
+              "RESTAURANT",
+              "GROCERY"
+            ]
+          },
+          "merchantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "marketId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "serviceAreaId": {
+            "type": "string",
+            "nullable": true
+          },
+          "effective": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RuleDto"
+              }
+            ]
+          },
+          "levels": {
+            "description": "Most specific first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommissionLevelDto"
+            }
+          },
+          "areaOverrides": {
+            "description": "Areas of the branch's city that have their own rule",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AreaOverrideDto"
+            }
+          }
+        },
+        "required": [
+          "storeId",
+          "storeKind",
+          "merchantId",
+          "marketId",
+          "serviceAreaId",
+          "effective",
+          "levels",
+          "areaOverrides"
+        ]
+      },
+      "CreateDeliveryFeeRuleDto": {
+        "type": "object",
+        "properties": {
+          "scopeId": {
+            "type": "string",
             "format": "uuid",
-            "description": "Id of the store, merchant, area, city or market"
+            "description": "Id of the store, merchant, area, city or market (CATEGORY: the market)"
           },
           "validFrom": {
             "type": "string",
@@ -24374,6 +24944,17 @@
           "note": {
             "type": "string",
             "nullable": true
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "STORE",
+              "MERCHANT",
+              "SERVICE_AREA",
+              "CITY",
+              "MARKET"
+            ],
+            "description": "Precedence: STORE > MERCHANT > SERVICE_AREA > CITY > MARKET"
           },
           "deliveryFeeMinor": {
             "type": "string",
@@ -24382,29 +24963,18 @@
           }
         },
         "required": [
-          "scope",
           "scopeId",
+          "scope",
           "deliveryFeeMinor"
         ]
       },
       "CreateCommissionRuleDto": {
         "type": "object",
         "properties": {
-          "scope": {
-            "type": "string",
-            "enum": [
-              "STORE",
-              "MERCHANT",
-              "SERVICE_AREA",
-              "CITY",
-              "MARKET"
-            ],
-            "description": "Precedence: STORE > MERCHANT > SERVICE_AREA > CITY > MARKET"
-          },
           "scopeId": {
             "type": "string",
             "format": "uuid",
-            "description": "Id of the store, merchant, area, city or market"
+            "description": "Id of the store, merchant, area, city or market (CATEGORY: the market)"
           },
           "validFrom": {
             "type": "string",
@@ -24417,6 +24987,36 @@
           "note": {
             "type": "string",
             "nullable": true
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "STORE",
+              "MERCHANT",
+              "SERVICE_AREA",
+              "CITY",
+              "CATEGORY",
+              "MARKET"
+            ],
+            "description": "Precedence: STORE > MERCHANT > SERVICE_AREA > CITY > CATEGORY > MARKET"
+          },
+          "storeKind": {
+            "type": "string",
+            "enum": [
+              "RESTAURANT",
+              "GROCERY",
+              null
+            ],
+            "nullable": true,
+            "description": "CATEGORY scope only"
+          },
+          "promotional": {
+            "type": "boolean",
+            "description": "Temporary rate: needs validUntil; wins over the standard rate of its scope"
+          },
+          "validUntil": {
+            "type": "string",
+            "description": "Promotions only: when the temporary rate ends"
           },
           "strategy": {
             "type": "string",
@@ -24437,8 +25037,8 @@
           }
         },
         "required": [
-          "scope",
           "scopeId",
+          "scope",
           "strategy"
         ]
       },
@@ -28070,55 +28670,6 @@
           "fixture",
           "note",
           "createdAt"
-        ]
-      },
-      "ScopeCityDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "code": {
-            "type": "string"
-          },
-          "nameEn": {
-            "type": "string"
-          },
-          "nameAr": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "code",
-          "nameEn",
-          "nameAr"
-        ]
-      },
-      "ScopeAreaDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "name": {
-            "type": "string"
-          },
-          "cityId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "active": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "cityId",
-          "active"
         ]
       },
       "PayoutScopeOptionsDto": {

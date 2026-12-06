@@ -7,6 +7,7 @@ const ctx: PricingContext = {
   serviceAreaId: 'area-1',
   cityId: 'city-1',
   marketId: 'market-1',
+  storeKind: 'RESTAURANT',
 };
 const now = new Date('2026-11-25T12:00:00Z');
 const past = new Date('2026-01-01T00:00:00Z');

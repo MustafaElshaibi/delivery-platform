@@ -5,6 +5,7 @@ import { GeoModule } from '../geo/geo.module.js';
 import { IdentityModule } from '../identity/identity.module.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
 import { MerchantsModule } from '../merchants/merchants.module.js';
+import { CommissionInspectionService } from './application/commission-inspection.service.js';
 import { PricingRulesService } from './application/pricing-rules.service.js';
 import { QuoteService } from './application/quote.service.js';
 import { AdminPricingController } from './presentation/admin-pricing.controller.js';
@@ -23,7 +24,7 @@ import { AdminPricingController } from './presentation/admin-pricing.controller.
     InventoryModule,
   ],
   controllers: [AdminPricingController],
-  providers: [PricingRulesService, QuoteService],
+  providers: [PricingRulesService, QuoteService, CommissionInspectionService],
   exports: [PricingRulesService, QuoteService],
 })
 export class PricingModule {}

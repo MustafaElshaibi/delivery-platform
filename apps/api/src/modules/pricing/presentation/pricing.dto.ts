@@ -13,18 +13,19 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
-import { PRICING_SCOPES } from '../domain/rule-selection.js';
+import {
+  BUSINESS_CATEGORIES,
+  DELIVERY_FEE_SCOPES,
+  PRICING_SCOPES,
+} from '../domain/rule-selection.js';
 
 const MINOR = /^[0-9]{1,16}$/;
 
 class RuleBaseDto {
   @ApiProperty({
-    enum: PRICING_SCOPES,
-    description: 'Precedence: STORE > MERCHANT > SERVICE_AREA > CITY > MARKET',
+    format: 'uuid',
+    description: 'Id of the store, merchant, area, city or market (CATEGORY: the market)',
   })
-  @IsIn(PRICING_SCOPES)
-  scope!: (typeof PRICING_SCOPES)[number];
-  @ApiProperty({ format: 'uuid', description: 'Id of the store, merchant, area, city or market' })
   @IsUUID()
   scopeId!: string;
   @ApiPropertyOptional({ description: 'Default now; never in the past' })
@@ -45,12 +46,44 @@ class RuleBaseDto {
 }
 
 export class CreateDeliveryFeeRuleDto extends RuleBaseDto {
+  @ApiProperty({
+    enum: DELIVERY_FEE_SCOPES,
+    description: 'Precedence: STORE > MERCHANT > SERVICE_AREA > CITY > MARKET',
+  })
+  @IsIn(DELIVERY_FEE_SCOPES)
+  scope!: (typeof DELIVERY_FEE_SCOPES)[number];
+
   @ApiProperty({ example: '50000', description: 'Minor units of the market currency' })
   @Matches(MINOR)
   deliveryFeeMinor!: string;
 }
 
 export class CreateCommissionRuleDto extends RuleBaseDto {
+  @ApiProperty({
+    enum: PRICING_SCOPES,
+    description: 'Precedence: STORE > MERCHANT > SERVICE_AREA > CITY > CATEGORY > MARKET',
+  })
+  @IsIn(PRICING_SCOPES)
+  scope!: (typeof PRICING_SCOPES)[number];
+  @ApiPropertyOptional({
+    enum: BUSINESS_CATEGORIES,
+    nullable: true,
+    description: 'CATEGORY scope only',
+  })
+  @IsOptional()
+  @IsIn(BUSINESS_CATEGORIES)
+  storeKind?: (typeof BUSINESS_CATEGORIES)[number] | null;
+  @ApiPropertyOptional({
+    description: 'Temporary rate: needs validUntil; wins over the standard rate of its scope',
+  })
+  @IsOptional()
+  @IsBoolean()
+  promotional?: boolean;
+  @ApiPropertyOptional({ description: 'Promotions only: when the temporary rate ends' })
+  @IsOptional()
+  @IsDateString()
+  validUntil?: string;
+
   @ApiProperty({ enum: ['PERCENTAGE', 'FIXED'] })
   @IsIn(['PERCENTAGE', 'FIXED'])
   strategy!: 'PERCENTAGE' | 'FIXED';
@@ -81,8 +114,79 @@ export class RuleDto {
   @ApiPropertyOptional({ enum: ['PERCENTAGE', 'FIXED'] }) strategy?: string;
   @ApiPropertyOptional({ type: Number, nullable: true }) rateBps?: number | null;
   @ApiPropertyOptional({ type: String, nullable: true }) fixedMinor?: string | null;
+  @ApiPropertyOptional({ enum: BUSINESS_CATEGORIES, nullable: true }) storeKind?: string | null;
+  @ApiPropertyOptional() promotional?: boolean;
   @ApiProperty() validFrom!: Date;
   @ApiProperty({ type: Date, nullable: true }) validUntil!: Date | null;
   @ApiProperty() fixture!: boolean;
   @ApiProperty({ type: String, nullable: true }) note!: string | null;
+}
+
+class LevelRuleDto extends RuleDto {
+  @ApiProperty({ enum: ['CURRENT', 'SHADOWED', 'SCHEDULED', 'ENDED'] }) state!: string;
+}
+
+class CommissionLevelDto {
+  @ApiProperty({ enum: PRICING_SCOPES }) scope!: string;
+  @ApiProperty({ format: 'uuid' }) scopeId!: string;
+  @ApiProperty({ description: "This level supplies the branch's commission now" })
+  applies!: boolean;
+  @ApiProperty({ type: [LevelRuleDto] }) rules!: LevelRuleDto[];
+}
+
+class AreaOverrideDto {
+  @ApiProperty({ format: 'uuid' }) serviceAreaId!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty({ type: RuleDto }) rule!: RuleDto;
+}
+
+export class EffectiveCommissionDto {
+  @ApiProperty({ format: 'uuid' }) storeId!: string;
+  @ApiProperty({ enum: BUSINESS_CATEGORIES }) storeKind!: string;
+  @ApiProperty({ format: 'uuid' }) merchantId!: string;
+  @ApiProperty({ format: 'uuid' }) marketId!: string;
+  @ApiProperty({ type: String, nullable: true }) serviceAreaId!: string | null;
+  @ApiProperty({ type: RuleDto, nullable: true }) effective!: RuleDto | null;
+  @ApiProperty({ type: [CommissionLevelDto], description: 'Most specific first' })
+  levels!: CommissionLevelDto[];
+  @ApiProperty({
+    type: [AreaOverrideDto],
+    description: "Areas of the branch's city that have their own rule",
+  })
+  areaOverrides!: AreaOverrideDto[];
+}
+
+class ScopeCityDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() nameEn!: string;
+  @ApiProperty() nameAr!: string;
+}
+
+class ScopeAreaDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty({ format: 'uuid' }) cityId!: string;
+}
+
+class ScopeMerchantDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() name!: string;
+}
+
+class ScopeStoreDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty() merchantName!: string;
+  @ApiProperty({ format: 'uuid' }) cityId!: string;
+}
+
+export class PricingScopeOptionsDto {
+  @ApiProperty({ format: 'uuid' }) marketId!: string;
+  @ApiProperty() marketName!: string;
+  @ApiProperty() currency!: string;
+  @ApiProperty() currencyExponent!: number;
+  @ApiProperty({ type: [ScopeCityDto] }) cities!: ScopeCityDto[];
+  @ApiProperty({ type: [ScopeAreaDto] }) areas!: ScopeAreaDto[];
+  @ApiProperty({ type: [ScopeMerchantDto] }) merchants!: ScopeMerchantDto[];
+  @ApiProperty({ type: [ScopeStoreDto] }) stores!: ScopeStoreDto[];
 }

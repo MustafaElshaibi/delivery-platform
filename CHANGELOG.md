@@ -4,6 +4,12 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-06, session 39): commission by business category and promotions (T-PRICING-004)
+
+- Commission rules by business category (restaurant, grocery) and temporary promotional rates with an end date.
+- Admin **Commission** page: the rate that applies to a branch and why, all versions, new rates, ending them.
+- API: `storeKind`, `promotional`, `validUntil` on commission rules; `GET /admin/pricing/scopes` and `/admin/pricing/commission-effective`. Migrations `20261207100000` and `20261207100100`.
+
 ### Added (2026-12-06, session 38): no-show review (T-ORDER-009, D-021)
 
 - A customer with 2 confirmed customer-caused failed deliveries in 30 days (policy `customer.no_show_review`) cannot place new cash orders (422 `CASH_ORDER_REVIEW_REQUIRED`) until Operations lift the block. New routes under `/admin/customers/:id/cash-block`, permission `customers.cash_block.lift`, migration `cash_block_lifts`.

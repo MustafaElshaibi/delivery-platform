@@ -67,6 +67,17 @@ describe('Aden development seed (real PostgreSQL)', () => {
     expect(market).toMatchObject({ status: 'ACTIVE', currencyCode: 'YER', countryCode: 'YE' });
     const fixtures = await prisma.pricingRule.findMany({ where: { marketId: market.id } });
     expect(fixtures.every((r) => r.fixture)).toBe(true); // never a production value
+    const category = await prisma.commissionRule.findMany({
+      where: { marketId: market.id, scope: 'CATEGORY', fixture: true },
+      orderBy: { storeKind: 'asc' },
+      select: { storeKind: true, rateBps: true },
+    });
+    expect(category).toEqual(
+      expect.arrayContaining([
+        { storeKind: 'RESTAURANT', rateBps: 1000 },
+        { storeKind: 'GROCERY', rateBps: 500 },
+      ]),
+    );
     const payouts = await prisma.courierPayoutRule.findMany({ where: { marketId: market.id } });
     expect(payouts.length).toBeGreaterThan(0);
     expect(payouts.every((r) => r.fixture)).toBe(true);
