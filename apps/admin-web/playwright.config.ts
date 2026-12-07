@@ -34,7 +34,7 @@ export default defineConfig({
       timeout: 60_000,
     },
     {
-      command: 'pnpm dev',
+      command: `pnpm exec vite dev --port ${WEB_PORT}`,
       url: `http://localhost:${WEB_PORT}/login`,
       env: {
         API_BASE_URL: `http://localhost:${API_PORT}`,

@@ -2,8 +2,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseEnv } from 'node:util';
 
-export const API_PORT = 3100;
-export const WEB_PORT = 3002;
+/** Parallel checkouts run side by side on their own ports. */
+export const API_PORT = Number(process.env.E2E_API_PORT ?? 3100);
+export const WEB_PORT = Number(process.env.E2E_WEB_PORT ?? 3002);
 export const API_URL = `http://localhost:${API_PORT}`;
 
 /**
