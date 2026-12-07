@@ -5,6 +5,7 @@ import { AuditLogService } from '../../../platform/audit/audit-log.service.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { OBJECT_STORAGE, type ObjectStorage } from '../../../platform/storage/object-storage.js';
 import { Permission, type Principal, type RequestContext } from '../../identity/identity.public.js';
+import { FileRemovalRules } from './file-removal-rules.js';
 import {
   type AllowedType,
   cleanFileName,
@@ -86,6 +87,7 @@ export class FileService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditLogService,
     @Inject(OBJECT_STORAGE) private readonly storage: ObjectStorage,
+    private readonly removal: FileRemovalRules,
   ) {}
 
   private requireStorage(): void {
@@ -342,10 +344,14 @@ export class FileService {
     const f = (await this.prisma.storedFile.findUnique({ where: { id: fileId } })) as Row | null;
     // Verification documents are kept (D-022 retention): nobody removes them here.
     if (!f || f.status !== 'READY' || f.purpose === 'MERCHANT_DOCUMENT') throw notFound();
+    // A product picture also needs a portal session and whatever its use requires.
     const allowed =
       f.purpose === 'BRANDING_ASSET'
         ? principal.permissions.has(Permission.BRANDING_MANAGE)
-        : f.ownerId === principal.userId;
+        : f.ownerId === principal.userId &&
+          (f.purpose !== 'PRODUCT_IMAGE' ||
+            (principal.permissions.has(Permission.MERCHANT_PORTAL) &&
+              (await this.removal.allows(f.purpose, f.id, principal.userId))));
     if (!allowed) throw notFound();
     const done = await this.prisma.storedFile.updateMany({
       where: { id: f.id, status: 'READY' },
