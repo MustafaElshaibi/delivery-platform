@@ -55,18 +55,19 @@ export class MembershipAccess {
     userId: string,
     storeId: string,
     capability: MerchantCapability,
-    opts: { write: boolean },
+    /** `notFound`: the caller's own 404, when it reached the store through another resource. */
+    opts: { write: boolean; notFound?: () => DomainError },
     db: TransactionClient = this.prisma,
   ): Promise<MemberContext> {
+    const notFound = opts.notFound ?? storeNotFound;
     const store = await db.store.findUnique({
       where: { id: storeId },
       select: { merchantId: true },
     });
-    if (!store) throw storeNotFound();
+    if (!store) throw notFound();
     const member = await this.load(db, userId, store.merchantId);
-    if (!member || !(member.allBranches || member.storeIds.includes(storeId)))
-      throw storeNotFound();
-    this.check(member, capability, opts.write);
+    if (!member || !(member.allBranches || member.storeIds.includes(storeId))) throw notFound();
+    this.check(member, capability, opts.write, opts.notFound);
     return member;
   }
 
@@ -123,8 +124,13 @@ export class MembershipAccess {
     };
   }
 
-  private check(member: MemberContext, capability: MerchantCapability, write: boolean): void {
-    if (member.merchantStatus === 'REJECTED') throw merchantNotFound();
+  private check(
+    member: MemberContext,
+    capability: MerchantCapability,
+    write: boolean,
+    notFound: () => DomainError = merchantNotFound,
+  ): void {
+    if (member.merchantStatus === 'REJECTED') throw notFound();
     if (!merchantAllows(member.merchantStatus, write)) {
       throw new DomainError(
         'FORBIDDEN',

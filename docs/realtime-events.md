@@ -18,6 +18,7 @@ The gateway runs in the API process at path **`/api/v1/socket`** on the API orig
 - **Session changes:**
   - `identity.sessions_revoked` disconnects that session's sockets;
   - `identity.user_suspended` disconnects all of the user's sockets (TR-A03);
+  - `merchant.member_removed` `{userId, storeIds}` makes the member's sockets leave that merchant's store rooms (they stay connected);
   - every socket is also re-checked every 5 minutes and dropped if its session is no longer valid.
 - **Limits:**
   - at most 5 concurrent sockets per user across all API instances;

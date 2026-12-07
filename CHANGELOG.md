@@ -3,6 +3,12 @@
 All notable changes are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions will follow SemVer once the API is consumed by released clients.
 
 ## [Unreleased]
+
+### Security (2026-12-07, session 45b): cross-tenant authorization (T-SEC-001)
+
+- Another merchant's order now answers 404 `ORDER_NOT_FOUND` (confirm return: `INCIDENT_NOT_FOUND`), not `STORE_NOT_FOUND`.
+- A product picture can no longer be deleted by its uploader after they lose `catalog.manage` in the branch.
+- Removing a merchant member makes their open sockets leave the store rooms (new outbox event `merchant.member_removed`).
 n### Added (2026-12-07, session 44b): data retention, courier location history (T-OPS-006)
 
 - Courier location pings older than 30 days (policy `retention.courier_location_pings`) are purged nightly by the worker; legal holds block purges; production deletes nothing until `RETENTION_PRODUCTION_PURGE_APPROVED=true`.

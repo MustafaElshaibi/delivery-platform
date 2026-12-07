@@ -1,0 +1,53 @@
+# Authorization: rules and test coverage (T-SEC-001)
+
+Roles, permissions and sessions are described in [identity-and-access.md](identity-and-access.md). This page records what the authorization tests prove, and what they do not.
+
+## Rules
+
+| Case | Answer |
+|---|---|
+| No valid session, or the account is suspended | 401 `UNAUTHENTICATED` |
+| Session lacks the permission (permissions are limited to the signing-in application) | 403 `FORBIDDEN` |
+| Resource of another customer, courier, merchant or branch | 404, with the same code as an unknown id |
+| Another courier's offer | 409 `OFFER_NOT_AVAILABLE` |
+| Member in scope whose merchant role lacks the capability | 403 `FORBIDDEN` |
+| Suspended merchant | reads allowed, writes 403 `MERCHANT_NOT_ACTIVE` |
+
+A resource reached through another one (an order through its branch) answers with the resource's own 404 (`MembershipAccess.forStore(..., { notFound })`), so ids of other tenants cannot be probed.
+
+## Suites
+
+| Suite (`apps/api/test/integration`) | Proves |
+|---|---|
+| `authorization-routes.int-spec.ts` | All 200 authenticated routes. The running app's routes and `@RequirePermissions` match the hand-written [matrix](../apps/api/test/helpers/authz-matrix.ts); no session → 401; each of 7 personas (customer, courier, merchant owner, support, finance, operations, super admin) is refused exactly where the permission is missing; a suspended customer, courier, owner and staff member get 401 on every route; permissions decided in services (role grants, staff accounts, policy changes) |
+| `authorization-ownership.int-spec.ts` | Real resources of one tenant requested by another with the same permission, with positive controls; merchant member roles and branch scope |
+| `realtime.int-spec.ts` | Server-assigned rooms; revoked sessions and removed members leave |
+
+A new authenticated route fails the first suite until it is added to the matrix. When it takes a resource id, also add an ownership row to the second.
+
+## Ownership coverage by module
+
+| Resource | Routes proven against another tenant | Not proven |
+|---|---|---|
+| Customer addresses | read, change, delete, set default, use in a quote | |
+| Customer cart, quotes, orders | cart line change/remove, quote read, order read/history/cancel, delivery code, ordering with another's quote | |
+| Account | sessions, notification read, verification confirm, lists | MFA-pending sessions per route |
+| Payments | none: cash only, no customer payment routes yet | everything, when built |
+| Merchant branches, catalog, stock, closures | every `/merchant/stores/*` route that changes or reads a branch; foreign ids under one's own branch; branch-scoped members | |
+| Merchant team and documents | list, invite, remove, list/add/download documents; OWNER/MANAGER/STAFF; rejected merchant → 404 | |
+| Merchant orders | list, read, accept, reject, prepare, ready, confirm return | |
+| Merchant settlements | none: no routes yet | everything, when built |
+| Courier offers and deliveries | accept, decline, every delivery action, current offer/delivery | a superseded courier is covered by `reassignment.int-spec.ts` only |
+| Courier location, earnings, cash | location and earnings take no id (own account only); cash is staff-only | earnings checked with no completed delivery on either side |
+| Files | courier documents, merchant documents, product pictures after removal | branding files beyond the permission check |
+| Staff (`/admin/*`) | by permission | staff are platform-wide: there is no per-market or per-city staff scope |
+
+Known realtime gaps (not fixed): a socket open when its merchant is rejected stays in the store rooms until it reconnects, and a connection racing a removal could join after the leave event. Re-syncing store rooms in the gateway's periodic session check would close both.
+
+Also outside these suites: public routes, recent-authentication (step-up) per route (`step-up.int-spec.ts` samples it), four-eyes rules (their own module suites), and the content of realtime events.
+
+## Defects found and fixed (session 45b)
+
+1. **Order existence oracle.** Another merchant's order answered 404 `STORE_NOT_FOUND` (read, accept, reject, start preparing, ready, confirm return) while an unknown id answered `ORDER_NOT_FOUND` / `INCIDENT_NOT_FOUND`.
+2. **Product pictures stayed the uploader's.** `DELETE /files/:fileId` let a removed or re-scoped member delete the picture on the merchant's product. It now needs a merchant portal session and `catalog.manage` in every branch showing it (`FileRemovalRules`).
+3. **Removed members kept live store events.** A member removed from one merchant but still a member elsewhere kept their socket in the former store rooms until reconnecting. `merchant.member_removed` now makes the sockets leave those rooms.

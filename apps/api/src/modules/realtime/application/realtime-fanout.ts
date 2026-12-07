@@ -58,6 +58,8 @@ export class RealtimeFanout implements OnModuleInit, BeforeApplicationShutdown {
     for (const action of route(event, parties)) {
       if (action.kind === 'emit') {
         this.emitter.to(action.rooms).emit(action.event, action.payload);
+      } else if (action.kind === 'leave') {
+        this.emitter.in(action.rooms).socketsLeave(action.leave);
       } else {
         this.emitter.in(action.rooms).disconnectSockets(true);
       }

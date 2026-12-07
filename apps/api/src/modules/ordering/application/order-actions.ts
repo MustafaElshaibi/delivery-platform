@@ -129,7 +129,10 @@ export class OrderActions {
     });
     if (!order) throw orderNotFound();
     // Same answer (404) for another merchant's order and for an unknown id.
-    await this.access.forStore(principal.userId, order.storeId, 'orders.handle', { write: true });
+    await this.access.forStore(principal.userId, order.storeId, 'orders.handle', {
+      write: true,
+      notFound: orderNotFound,
+    });
     const to: OrderStatus = {
       accept: 'ACCEPTED' as const,
       reject: 'REJECTED' as const,
@@ -187,7 +190,10 @@ export class OrderActions {
       },
     });
     if (!o) throw orderNotFound();
-    await this.access.forStore(principal.userId, o.storeId, 'orders.handle', { write: false });
+    await this.access.forStore(principal.userId, o.storeId, 'orders.handle', {
+      write: false,
+      notFound: orderNotFound,
+    });
     const payment = o.payments[0];
     return {
       ...summary(
