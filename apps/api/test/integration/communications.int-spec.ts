@@ -10,6 +10,7 @@ import type {
   OutboundCode,
   ProviderAdapter,
 } from '../../src/modules/communications/domain/delivery.js';
+import { MarketQueries } from '../../src/modules/geo/geo.public.js';
 import { PrismaService } from '../../src/platform/database/prisma.service.js';
 import { WorkerModule } from '../../src/worker.module.js';
 
@@ -43,7 +44,10 @@ describe('Communication provider routing (real PostgreSQL)', () => {
   });
 
   // Routes are global configuration: leave none behind for the other suites.
-  const clear = () => prisma.messageProvider.deleteMany();
+  const clear = async () => {
+    await prisma.messageProvider.deleteMany();
+    await prisma.messageOperator.deleteMany();
+  };
   beforeEach(clear);
   afterAll(async () => {
     await clear();
@@ -63,12 +67,17 @@ describe('Communication provider routing (real PostgreSQL)', () => {
     }
   }
 
-  const router = (adapters: ProviderAdapter[], nodeEnv = 'test') =>
+  const router = (
+    adapters: ProviderAdapter[],
+    nodeEnv = 'test',
+    markets: Pick<MarketQueries, 'inCountry'> = new MarketQueries(prisma),
+  ) =>
     new MessageRouter(
       prisma,
       { ...parseEnv(process.env), NODE_ENV: nodeEnv, OTP_PROVIDER: 'disabled' } as never,
       adapters,
       logger,
+      markets as MarketQueries,
       50,
     );
 
@@ -131,10 +140,76 @@ describe('Communication provider routing (real PostgreSQL)', () => {
     expect(yemen.codes).toHaveLength(1);
   });
 
+  it("falls back inside the operator's own chain with one code, ahead of the country", async () => {
+    const country = new FakeAdapter('country', 'ACCEPTED');
+    const first = new FakeAdapter('first', 'REJECTED');
+    const second = new FakeAdapter('second', 'ACCEPTED');
+    await routes(['country', 'YE']);
+    const operator = await prisma.messageOperator.create({
+      data: { country: 'YE', code: 'op-a', prefixes: ['77'] },
+    });
+    for (const [priority, adapter] of ['first', 'second'].entries()) {
+      await prisma.messageProvider.create({
+        data: {
+          code: adapter,
+          adapter,
+          enabled: true,
+          routes: { create: { channel: 'SMS', operatorId: operator.id, priority } },
+        },
+      });
+    }
+    const sent = message();
+    await expect(router([country, first, second]).send(sent)).resolves.toBe('SENT');
+    expect([...first.codes, ...second.codes]).toEqual(['123456', '123456']);
+    expect(country.codes).toHaveLength(0);
+    expect((await attempts(sent.referenceId)).map((a) => a.providerCode)).toEqual([
+      'first',
+      'second',
+    ]);
+
+    // Another operator's number takes the country chain.
+    await router([country, first, second]).send({ ...message(), target: '+967731234567' });
+    expect(country.codes).toHaveLength(1);
+  });
+
+  it("uses a market chain only while it is the country's single market", async () => {
+    const country = new FakeAdapter('country', 'ACCEPTED');
+    const market = new FakeAdapter('market', 'ACCEPTED');
+    await routes(['country', 'YE']);
+    const { id: marketId } = await prisma.market.create({
+      data: {
+        code: `route-${randomUUID().slice(0, 8)}`,
+        name: 'Routing',
+        currencyCode: 'YER',
+        countryCode: 'YE',
+        cashRoundingMinor: 100n,
+      },
+    });
+    await prisma.messageProvider.create({
+      data: {
+        code: 'market',
+        adapter: 'market',
+        enabled: true,
+        routes: { create: { channel: 'SMS', marketId, priority: 0 } },
+      },
+    });
+    const send = (ids: string[]) =>
+      router([country, market], 'test', { inCountry: () => Promise.resolve(ids) }).send(message());
+    await send([marketId]);
+    expect([market.codes.length, country.codes.length]).toEqual([1, 0]);
+    await send([marketId, randomUUID()]);
+    expect([market.codes.length, country.codes.length]).toEqual([1, 1]);
+  });
+
   it('never uses a development adapter in production', async () => {
     const dev = new FakeAdapter('dev', 'ACCEPTED', true);
     await routes(['dev', null]);
     await expect(router([dev], 'production').send(message())).resolves.toBe('FAILED');
+    // The administrator's test send names a provider and skips the chain: same rule.
+    const named = { code: 'dev', adapter: 'dev', encryptedCredentials: null };
+    await expect(
+      router([dev], 'production').sendThrough(named, message()),
+    ).resolves.toBeUndefined();
     expect(dev.codes).toHaveLength(0);
   });
 

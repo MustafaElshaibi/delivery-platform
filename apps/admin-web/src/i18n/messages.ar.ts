@@ -98,6 +98,10 @@ export const ar: Messages = {
     ADDITION_ALREADY_DECIDED: 'سبق البت في هذا الاقتراح.',
     DELIVERY_MARKET_MISMATCH: 'هذا التوصيل يتبع سوقًا آخر.',
     NO_COURIER: 'لا يوجد مندوب لهذا التوصيل.',
+    TEST_SEND_LIMIT: 'رسائل تجريبية كثيرة خلال الساعة الماضية.',
+    INVALID_PHONE: 'أدخل الرقم بالصيغة الدولية بدءًا بعلامة +.',
+    PREFIX_TAKEN: 'هذه الأرقام الأولى مسجلة لمشغل آخر.',
+    OPERATOR_CODE_TAKEN: 'اسم المشغل مستخدم من قبل.',
     RECENT_AUTH_REQUIRED: 'أكّد هويتك ثم كرّر الإجراء.',
     POLICY_NOT_SCHEDULABLE: 'لا يمكن جدولة هذه السياسة؛ غيّرها مباشرة.',
     POLICY_EFFECTIVE_DATE_INVALID: 'اختر وقتًا في المستقبل.',
@@ -1062,6 +1066,48 @@ export const ar: Messages = {
     emptyChain: 'فارغة: الحفظ يحذف هذه السلسلة.',
     saveChain: 'حفظ السلسلة',
     clear: 'مسح',
+    scope: 'تنطبق على',
+    scopes: {
+      default: 'الكل (الافتراضية)',
+      country: 'دولة',
+      market: 'سوق',
+      operator: 'مشغل هاتف محمول',
+    },
+    precedence:
+      'تُستخدم السلسلة الأكثر تحديدًا وحدها: مشغل الهاتف، ثم السوق، ثم الدولة، ثم الافتراضية.',
+    marketNote:
+      'تُستخدم سلسلة السوق فقط ما دام في دولتها سوق واحد، لأن الرسالة لا تحدد السوق الذي تتبعه.',
+    operators: 'مشغلو الهاتف المحمول',
+    operatorsNote:
+      'يُعرف المشغل من أول أرقام الرقم الوطني. الرقم المنقول إلى مشغل آخر يحتفظ بأرقامه، لذا أبقِ بديلًا في السلسلة.',
+    noOperators: 'لا يوجد مشغلون.',
+    operatorCountry: 'رمز الدولة',
+    prefixes: 'الأرقام الأولى مفصولة بفواصل',
+    addOperator: 'إضافة مشغل',
+    remove: 'حذف (مع سلسلته)',
+    health: {
+      NO_DATA: 'لا رسائل حديثة',
+      HEALTHY: 'سليم',
+      DEGRADED: 'متراجع',
+      FAILING: 'متعطل',
+    },
+    healthCounts: (accepted: number, total: number, hours: number) =>
+      `قُبلت ${accepted} من ${total} خلال ${hours} ساعة`,
+    latency: (p50: number, p95: number) => `الوسيط ${p50} م.ث، المئين 95: ${p95} م.ث`,
+    lastError: 'آخر خطأ:',
+    testTitle: 'إرسال رسالة تجريبية',
+    testNote:
+      'يرسل رمزًا غير مستخدم عبر مزود واحد حتى لو كان معطلًا. المزود الحقيقي يحتسب تكلفتها. خمس رسائل في الساعة. لا يُحفظ الرقم.',
+    testProvider: 'المزود',
+    testPhone: 'رقم الهاتف (يبدأ بـ +)',
+    testButton: 'إرسال التجربة',
+    outcomes: {
+      ACCEPTED: 'قبلها المزود (ليس دليلًا على وصولها)',
+      REJECTED: 'رفضها المزود',
+      RETRYABLE: 'لم تُرسل وقد تنجح لاحقًا',
+      UNKNOWN: 'لا رد واضحًا، وقد تصل لاحقًا',
+    },
+    took: (ms: number) => `${ms} م.ث`,
   },
 
   retention: {

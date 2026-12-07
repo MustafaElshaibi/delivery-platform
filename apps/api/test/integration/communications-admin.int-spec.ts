@@ -1,6 +1,9 @@
 import type { INestApplication } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
+import { devOtpKey } from '../../src/modules/communications/infrastructure/dev.adapter.js';
 import { PrismaService } from '../../src/platform/database/prisma.service.js';
+import { RedisService } from '../../src/platform/redis/redis.service.js';
 import { createTestApp } from '../helpers/create-test-app.js';
 import { type Auth, marketplace } from '../helpers/marketplace.js';
 
@@ -17,12 +20,14 @@ describe('Communications administration (real API + PostgreSQL)', () => {
     app = await createTestApp();
     prisma = app.get(PrismaService);
     await prisma.messageProvider.deleteMany();
+    await prisma.messageOperator.deleteMany();
     const world = marketplace(app);
     admin = await world.superAdmin();
     ops = await world.staff('OPS_ADMIN');
   });
   afterAll(async () => {
     await prisma.messageProvider.deleteMany();
+    await prisma.messageOperator.deleteMany();
     await app.close();
   });
 
@@ -70,6 +75,152 @@ describe('Communications administration (real API + PostgreSQL)', () => {
     ]);
     const cleared = await routes({ channel: 'SMS', country: 'YE', providerIds: [] }).expect(200);
     expect(cleared.body.data.routes).toEqual([]);
+  });
+
+  const addProvider = async (code: string) => {
+    const res = await http()
+      .post(`${PATH}/providers`)
+      .set(admin)
+      .send({ code, adapter: 'dev' })
+      .expect(201);
+    const providers = res.body.data.providers as Array<{ id: string; code: string }>;
+    return providers.find((p) => p.code === code)?.id as string;
+  };
+
+  it('keeps operator, market and country chains apart', async () => {
+    const id = await addProvider('dev-scopes');
+    const operators = (body: object) => http().post(`${PATH}/operators`).set(admin).send(body);
+    const made = await operators({ country: 'YE', code: 'op-a', prefixes: ['77'] }).expect(201);
+    const operatorId = made.body.data.operators[0].id as string;
+    await operators({ country: 'YE', code: 'op-b', prefixes: ['77'] }).expect(409);
+    await operators({ country: 'YE', code: 'op-b', prefixes: ['7x'] }).expect(400);
+    const market = await http()
+      .post('/api/v1/admin/geo/markets')
+      .set(admin)
+      .send({
+        code: `comm-${randomUUID().slice(0, 8)}`,
+        name: 'Comm',
+        currencyCode: 'YER',
+        countryCode: 'YE',
+        cashRoundingMinor: '100',
+      })
+      .expect(201);
+    const marketId = market.body.data.id as string;
+
+    const put = (body: object) =>
+      http()
+        .put(`${PATH}/routes`)
+        .set(admin)
+        .send({ channel: 'SMS', country: null, providerIds: [id], ...body });
+    await put({ country: 'YE', operatorId }).expect(400);
+    await put({ channel: 'EMAIL', operatorId }).expect(400);
+    await put({ operatorId: randomUUID() }).expect(404);
+    await put({ marketId: randomUUID() }).expect(404);
+    await put({ operatorId }).expect(200);
+    await put({ marketId }).expect(200);
+    await put({ country: 'YE' }).expect(200);
+    const all = await put({}).expect(200);
+    expect(all.body.data.routes).toHaveLength(4);
+    // Replacing one chain leaves the others.
+    const without = await put({ country: 'YE', providerIds: [] }).expect(200);
+    expect(without.body.data.routes).toHaveLength(3);
+    await expect(
+      prisma.messageRoute.create({
+        data: { providerId: id, channel: 'SMS', country: 'SA', operatorId, priority: 0 },
+      }),
+    ).rejects.toThrow(/message_routes_scope_check/);
+    await expect(
+      prisma.messageRoute.create({
+        data: { providerId: id, channel: 'SMS', operatorId, priority: 1 },
+      }),
+    ).rejects.toThrow(/unique|message_routes_scope_key/i);
+
+    const gone = await http().delete(`${PATH}/operators/${operatorId}`).set(admin).expect(200);
+    expect(gone.body.data.routes).toHaveLength(2);
+    await prisma.messageProvider.delete({ where: { id } });
+  });
+
+  it('reports health and latency from the recorded attempts', async () => {
+    // Attempts outlive providers, so each run needs its own name.
+    const name = `dev-health-${randomUUID().slice(0, 8)}`;
+    await addProvider(name);
+    const health = async () => {
+      const res = await http().get(PATH).set(admin).expect(200);
+      const providers = res.body.data.providers as Array<{ code: string; health: object }>;
+      return providers.find((p) => p.code === name)?.health;
+    };
+    const before = (await health()) as { attempts: number };
+    expect(before.attempts).toBe(0);
+    const attempt = (outcome: 'ACCEPTED' | 'REJECTED', latencyMs: number, ageMs: number) =>
+      prisma.messageDeliveryAttempt.create({
+        data: {
+          referenceId: randomUUID(),
+          channel: 'SMS',
+          providerCode: name,
+          adapter: 'dev',
+          outcome,
+          errorClass: outcome === 'REJECTED' ? 'HTTP_400' : null,
+          latencyMs,
+          createdAt: new Date(Date.now() - ageMs),
+        },
+      });
+    await attempt('REJECTED', 300, 2000);
+    await attempt('ACCEPTED', 100, 1000);
+    await attempt('REJECTED', 900, 48 * 3600_000); // outside the window
+    expect(await health()).toMatchObject({
+      status: 'DEGRADED',
+      attempts: 2,
+      accepted: 1,
+      rejected: 1,
+      latencyP50Ms: 100,
+      latencyP95Ms: 300,
+      lastErrorClass: 'HTTP_400',
+    });
+    await prisma.messageProvider.deleteMany({ where: { code: name } });
+  });
+
+  it('sends a limited, audited test message without keeping the number or code', async () => {
+    const providerId = await addProvider('dev-test-send');
+    const phone = '+967771234567';
+    const send = (auth: Auth | undefined, body: object = { providerId, phone }) => {
+      const req = http().post(`${PATH}/test-send`).send(body);
+      return auth ? req.set(auth) : req;
+    };
+    await send(undefined).expect(401);
+    await send(ops).expect(403);
+    const stale = await marketplace(app).staff('SUPER_ADMIN');
+    const me = await http().get('/api/v1/me').set(stale).expect(200);
+    await prisma.userSession.updateMany({
+      where: { userId: me.body.data.id as string },
+      data: { recentAuthAt: new Date(Date.now() - 24 * 3600_000) },
+    });
+    const refused = await send(stale).expect(403);
+    expect(refused.body.error.code).toBe('RECENT_AUTH_REQUIRED');
+
+    const sender = await marketplace(app).staff('SUPER_ADMIN');
+    await send(sender, { providerId, phone: '+9677' }).expect(400);
+    await send(sender, { providerId: randomUUID(), phone }).expect(404);
+    const sent = await send(sender).expect(200);
+    expect(sent.body.data).toMatchObject({ outcome: 'ACCEPTED', errorClass: null });
+
+    const [audit] = await prisma.auditLog.findMany({
+      where: { action: 'communications.test_send', resourceId: providerId },
+    });
+    const { referenceId } = audit?.metadata as { referenceId: string };
+    const redis = app.get(RedisService);
+    const code = (await redis.client.get(devOtpKey(referenceId))) as string;
+    expect(code).toMatch(/^[0-9]{6}$/);
+    const attempt = await prisma.messageDeliveryAttempt.findFirstOrThrow({
+      where: { referenceId },
+    });
+    const kept = JSON.stringify([audit?.metadata, attempt, sent.body]);
+    expect(kept).not.toContain('771234567');
+    expect(kept).not.toContain(code);
+
+    // Five an hour per administrator, even when requested at once.
+    const burst = await Promise.all(Array.from({ length: 6 }, () => send(sender)));
+    expect(burst.map((r) => r.status).sort()).toEqual([200, 200, 200, 200, 429, 429]);
+    await prisma.messageProvider.delete({ where: { id: providerId } });
   });
 
   it('needs a recent proof of identity to change providers or routes (T-AUTH-020)', async () => {

@@ -17,6 +17,7 @@ import {
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: ApiFailure };
 export type CommunicationsOverview = components['schemas']['CommunicationsOverviewDto'];
+export type TestSendResult = components['schemas']['TestSendResultDto'];
 
 interface ApiResponse<T> {
   data?: { data: T };
@@ -24,11 +25,9 @@ interface ApiResponse<T> {
   response: Response;
 }
 
-async function call(
-  request: (
-    api: Parameters<Parameters<typeof withApi>[0]>[0],
-  ) => Promise<ApiResponse<CommunicationsOverview>>,
-): Promise<Result<CommunicationsOverview>> {
+async function call<T = CommunicationsOverview>(
+  request: (api: Parameters<Parameters<typeof withApi>[0]>[0]) => Promise<ApiResponse<T>>,
+): Promise<Result<T>> {
   try {
     return await withApi(async (api) => {
       const res = await request(api);
@@ -75,9 +74,37 @@ export const setRoutes = createServerFn({ method: 'POST' })
         .string()
         .regex(/^[A-Z]{2}$/)
         .nullable(),
+      marketId: z.uuid().nullable(),
+      operatorId: z.uuid().nullable(),
       providerIds: z.array(z.uuid()).max(10),
     }),
   )
   .handler(async ({ data }) =>
     call((api) => api.PUT('/api/v1/admin/communications/routes', { body: data })),
+  );
+
+export const createOperator = createServerFn({ method: 'POST' })
+  .validator(
+    z.object({
+      country: z.string().max(2),
+      code: z.string().max(40),
+      prefixes: z.array(z.string().max(8)).max(20),
+    }),
+  )
+  .handler(async ({ data }) =>
+    call((api) => api.POST('/api/v1/admin/communications/operators', { body: data })),
+  );
+
+export const deleteOperator = createServerFn({ method: 'POST' })
+  .validator(z.object({ id: z.uuid() }))
+  .handler(async ({ data: { id } }) =>
+    call((api) =>
+      api.DELETE('/api/v1/admin/communications/operators/{id}', { params: { path: { id } } }),
+    ),
+  );
+
+export const testSend = createServerFn({ method: 'POST' })
+  .validator(z.object({ providerId: z.uuid(), phone: z.string().max(25) }))
+  .handler(async ({ data }) =>
+    call((api) => api.POST('/api/v1/admin/communications/test-send', { body: data })),
   );

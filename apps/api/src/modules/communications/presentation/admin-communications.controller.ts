@@ -1,7 +1,19 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Put,
+} from '@nestjs/common';
 import { ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import {
   ArrayMaxSize,
+  ArrayMinSize,
   ArrayUnique,
   IsArray,
   IsBoolean,
@@ -33,17 +45,46 @@ class AdapterDto {
   @ApiProperty({ type: [String] }) credentialFields!: string[];
 }
 
+class HealthDto {
+  @ApiProperty({ enum: ['NO_DATA', 'HEALTHY', 'DEGRADED', 'FAILING'] }) status!: string;
+  @ApiProperty() attempts!: number;
+  @ApiProperty() accepted!: number;
+  @ApiProperty() rejected!: number;
+  @ApiProperty() retryable!: number;
+  @ApiProperty() unknown!: number;
+  @ApiProperty({ type: Number, nullable: true }) latencyP50Ms!: number | null;
+  @ApiProperty({ type: Number, nullable: true }) latencyP95Ms!: number | null;
+  @ApiProperty({ type: String, nullable: true, format: 'date-time' }) lastAttemptAt!: string | null;
+  @ApiProperty({ type: String, nullable: true }) lastErrorClass!: string | null;
+}
+
+class OperatorDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() country!: string;
+  @ApiProperty() code!: string;
+  @ApiProperty({ type: [String] }) prefixes!: string[];
+}
+
+class RoutingMarketDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() code!: string;
+  @ApiProperty() name!: string;
+}
+
 class ProviderDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty() code!: string;
   @ApiProperty() adapter!: string;
   @ApiProperty() enabled!: boolean;
   @ApiProperty() hasCredentials!: boolean;
+  @ApiProperty({ type: HealthDto }) health!: HealthDto;
 }
 
 class RouteDto {
   @ApiProperty({ enum: CHANNELS }) channel!: string;
   @ApiProperty({ type: String, nullable: true }) country!: string | null;
+  @ApiProperty({ type: String, nullable: true, format: 'uuid' }) marketId!: string | null;
+  @ApiProperty({ type: String, nullable: true, format: 'uuid' }) operatorId!: string | null;
   @ApiProperty() priority!: number;
   @ApiProperty({ format: 'uuid' }) providerId!: string;
   @ApiProperty() providerCode!: string;
@@ -54,6 +95,9 @@ export class CommunicationsOverviewDto {
   @ApiProperty() canStoreCredentials!: boolean;
   @ApiProperty({ type: ProviderDto, isArray: true }) providers!: ProviderDto[];
   @ApiProperty({ type: RouteDto, isArray: true }) routes!: RouteDto[];
+  @ApiProperty({ type: OperatorDto, isArray: true }) operators!: OperatorDto[];
+  @ApiProperty({ type: RoutingMarketDto, isArray: true }) markets!: RoutingMarketDto[];
+  @ApiProperty() healthWindowHours!: number;
 }
 
 const CREDENTIALS = {
@@ -95,10 +139,24 @@ export class SetRoutesDto {
   @IsIn(CHANNELS)
   channel!: 'SMS' | 'EMAIL';
 
-  @ApiProperty({ type: String, nullable: true, description: 'null: the default chain' })
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'At most one of country, marketId, operatorId; none: the default chain',
+  })
   @ValidateIf((_, v) => v !== null)
   @Matches(/^[A-Z]{2}$/)
   country!: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true, format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  marketId?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true, format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  operatorId?: string | null;
 
   @ApiProperty({ type: [String], description: 'In order of preference; empty removes the chain' })
   @IsArray()
@@ -106,6 +164,41 @@ export class SetRoutesDto {
   @ArrayUnique()
   @IsUUID(undefined, { each: true })
   providerIds!: string[];
+}
+
+export class CreateOperatorDto {
+  @ApiProperty({ example: 'YE' })
+  @Matches(/^[A-Z]{2}$/)
+  country!: string;
+
+  @ApiProperty({ example: 'operator-a' })
+  @Matches(/^[a-z0-9][a-z0-9-]{1,39}$/)
+  code!: string;
+
+  @ApiProperty({ type: [String], description: 'Starts of the national number, digits only' })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(20)
+  @ArrayUnique()
+  @Matches(/^[0-9]{1,8}$/, { each: true })
+  prefixes!: string[];
+}
+
+export class TestSendDto {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  providerId!: string;
+
+  @ApiProperty({ description: 'International form, starting with +. Never stored or logged.' })
+  @IsString()
+  @Matches(/^\+[0-9 ]{6,20}$/)
+  phone!: string;
+}
+
+export class TestSendResultDto {
+  @ApiProperty({ enum: ['ACCEPTED', 'REJECTED', 'RETRYABLE', 'UNKNOWN'] }) outcome!: string;
+  @ApiProperty({ type: String, nullable: true }) errorClass!: string | null;
+  @ApiProperty() latencyMs!: number;
 }
 
 const actor = (principal: Principal, ctx: RequestContext) => ({
@@ -118,7 +211,7 @@ const actor = (principal: Principal, ctx: RequestContext) => ({
  * need a recent proof of identity (T-AUTH-020, ADR-0027).
  */
 @ApiTags('admin')
-@ApiErrorResponses(400, 401, 403, 404, 409, 422)
+@ApiErrorResponses(400, 401, 403, 404, 409, 422, 429)
 @Controller('admin/communications')
 @RequirePermissions(Permission.COMMUNICATIONS_MANAGE)
 export class AdminCommunicationsController {
@@ -165,6 +258,47 @@ export class AdminCommunicationsController {
     @Body() body: SetRoutesDto,
     @ReqContext() ctx: RequestContext,
   ) {
-    return this.admin.setRoutes(actor(principal, ctx), body);
+    return this.admin.setRoutes(actor(principal, ctx), {
+      ...body,
+      marketId: body.marketId ?? null,
+      operatorId: body.operatorId ?? null,
+    });
+  }
+
+  @RequireRecentAuth()
+  @Post('operators')
+  @ApiOperation({ summary: 'Add a mobile operator, recognised by number prefixes' })
+  @ApiEnvelopedResponse(CommunicationsOverviewDto, { status: 201 })
+  createOperator(
+    @CurrentPrincipal() principal: Principal,
+    @Body() body: CreateOperatorDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.admin.createOperator(actor(principal, ctx), body);
+  }
+
+  @RequireRecentAuth()
+  @Delete('operators/:id')
+  @ApiOperation({ summary: 'Remove a mobile operator and its chain' })
+  @ApiEnvelopedResponse(CommunicationsOverviewDto)
+  deleteOperator(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', ParseUUIDPipe) id: string,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.admin.deleteOperator(actor(principal, ctx), id);
+  }
+
+  @RequireRecentAuth()
+  @Post('test-send')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Send a test code through one provider (5 per hour per admin)' })
+  @ApiEnvelopedResponse(TestSendResultDto)
+  testSend(
+    @CurrentPrincipal() principal: Principal,
+    @Body() body: TestSendDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.admin.testSend(actor(principal, ctx), body);
   }
 }

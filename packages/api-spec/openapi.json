@@ -21836,6 +21836,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
           }
         },
         "summary": "Adapters, providers (without credentials) and routes",
@@ -21939,6 +21949,16 @@
             }
           },
           "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "429": {
             "description": "Error",
             "content": {
               "application/json": {
@@ -22067,6 +22087,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
           }
         },
         "summary": "Enable, disable or replace the credentials of a provider",
@@ -22178,9 +22208,381 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
           }
         },
         "summary": "Replace one fallback chain",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/communications/operators": {
+      "post": {
+        "operationId": "AdminCommunications_createOperator",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOperatorDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CommunicationsOverviewDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Add a mobile operator, recognised by number prefixes",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/communications/operators/{id}": {
+      "delete": {
+        "operationId": "AdminCommunications_deleteOperator",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CommunicationsOverviewDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Remove a mobile operator and its chain",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/communications/test-send": {
+      "post": {
+        "operationId": "AdminCommunications_testSend",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestSendDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/TestSendResultDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Send a test code through one provider (5 per hour per admin)",
         "tags": [
           "admin"
         ]
@@ -32715,6 +33117,64 @@
           "credentialFields"
         ]
       },
+      "HealthDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "NO_DATA",
+              "HEALTHY",
+              "DEGRADED",
+              "FAILING"
+            ]
+          },
+          "attempts": {
+            "type": "number"
+          },
+          "accepted": {
+            "type": "number"
+          },
+          "rejected": {
+            "type": "number"
+          },
+          "retryable": {
+            "type": "number"
+          },
+          "unknown": {
+            "type": "number"
+          },
+          "latencyP50Ms": {
+            "type": "number",
+            "nullable": true
+          },
+          "latencyP95Ms": {
+            "type": "number",
+            "nullable": true
+          },
+          "lastAttemptAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "lastErrorClass": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "status",
+          "attempts",
+          "accepted",
+          "rejected",
+          "retryable",
+          "unknown",
+          "latencyP50Ms",
+          "latencyP95Ms",
+          "lastAttemptAt",
+          "lastErrorClass"
+        ]
+      },
       "ProviderDto": {
         "type": "object",
         "properties": {
@@ -32733,6 +33193,9 @@
           },
           "hasCredentials": {
             "type": "boolean"
+          },
+          "health": {
+            "$ref": "#/components/schemas/HealthDto"
           }
         },
         "required": [
@@ -32740,7 +33203,8 @@
           "code",
           "adapter",
           "enabled",
-          "hasCredentials"
+          "hasCredentials",
+          "health"
         ]
       },
       "RouteDto": {
@@ -32757,6 +33221,16 @@
             "type": "string",
             "nullable": true
           },
+          "marketId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "operatorId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
           "priority": {
             "type": "number"
           },
@@ -32771,9 +33245,58 @@
         "required": [
           "channel",
           "country",
+          "marketId",
+          "operatorId",
           "priority",
           "providerId",
           "providerCode"
+        ]
+      },
+      "OperatorDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "country": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "prefixes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "country",
+          "code",
+          "prefixes"
+        ]
+      },
+      "RoutingMarketDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name"
         ]
       },
       "CommunicationsOverviewDto": {
@@ -32799,13 +33322,31 @@
             "items": {
               "$ref": "#/components/schemas/RouteDto"
             }
+          },
+          "operators": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorDto"
+            }
+          },
+          "markets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoutingMarketDto"
+            }
+          },
+          "healthWindowHours": {
+            "type": "number"
           }
         },
         "required": [
           "adapters",
           "canStoreCredentials",
           "providers",
-          "routes"
+          "routes",
+          "operators",
+          "markets",
+          "healthWindowHours"
         ]
       },
       "CreateProviderDto": {
@@ -32860,7 +33401,17 @@
           "country": {
             "type": "string",
             "nullable": true,
-            "description": "null: the default chain"
+            "description": "At most one of country, marketId, operatorId; none: the default chain"
+          },
+          "marketId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "operatorId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
           },
           "providerIds": {
             "description": "In order of preference; empty removes the chain",
@@ -32874,6 +33425,74 @@
           "channel",
           "country",
           "providerIds"
+        ]
+      },
+      "CreateOperatorDto": {
+        "type": "object",
+        "properties": {
+          "country": {
+            "type": "string",
+            "example": "YE"
+          },
+          "code": {
+            "type": "string",
+            "example": "operator-a"
+          },
+          "prefixes": {
+            "description": "Starts of the national number, digits only",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "country",
+          "code",
+          "prefixes"
+        ]
+      },
+      "TestSendResultDto": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "ACCEPTED",
+              "REJECTED",
+              "RETRYABLE",
+              "UNKNOWN"
+            ]
+          },
+          "errorClass": {
+            "type": "string",
+            "nullable": true
+          },
+          "latencyMs": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "outcome",
+          "errorClass",
+          "latencyMs"
+        ]
+      },
+      "TestSendDto": {
+        "type": "object",
+        "properties": {
+          "providerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "phone": {
+            "type": "string",
+            "description": "International form, starting with +. Never stored or logged."
+          }
+        },
+        "required": [
+          "providerId",
+          "phone"
         ]
       },
       "RetentionPeriodDto": {

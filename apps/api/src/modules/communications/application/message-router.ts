@@ -5,8 +5,11 @@ import { decryptSecret } from '../../../common/security/secret-box.js';
 import { APP_ENV } from '../../../config/config.module.js';
 import type { AppEnv } from '../../../config/env.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
+import { MarketQueries } from '../../geo/geo.public.js';
 import {
+  matchOperator,
   selectChain,
+  type Destination,
   type OutboundMessage,
   type ProviderAdapter,
   type ProviderResult,
@@ -32,6 +35,7 @@ export class MessageRouter {
     @Inject(APP_ENV) private readonly env: AppEnv,
     @Inject(PROVIDER_ADAPTERS) private readonly adapters: readonly ProviderAdapter[],
     private readonly logger: PinoLogger,
+    private readonly markets: MarketQueries,
     @Optional() @Inject(PROVIDER_TIMEOUT_MS) private readonly timeoutMs = DEFAULT_TIMEOUT_MS,
   ) {}
 
@@ -48,19 +52,7 @@ export class MessageRouter {
     for (const route of await this.chainFor(message)) {
       const adapter = this.usableAdapter(route.adapter, message);
       if (!adapter) continue;
-      const startedAt = Date.now();
-      const result = await this.attempt(adapter, message, route.encryptedCredentials);
-      await this.prisma.messageDeliveryAttempt.create({
-        data: {
-          referenceId: message.referenceId,
-          channel: message.channel,
-          providerCode: route.providerCode,
-          adapter: route.adapter,
-          outcome: result.outcome,
-          errorClass: result.errorClass?.slice(0, 64) ?? null,
-          latencyMs: Date.now() - startedAt,
-        },
-      });
+      const result = await this.handOver(adapter, route, message);
       if (result.outcome === 'ACCEPTED') return { result: 'SENT', retryable: false };
       if (result.outcome === 'UNKNOWN') return { result: 'UNKNOWN', retryable: false };
       retryable ||= result.outcome === 'RETRYABLE';
@@ -70,6 +62,63 @@ export class MessageRouter {
       'No communication provider accepted the message',
     );
     return { result: 'FAILED', retryable };
+  }
+
+  /** One named provider, no chain: the administrator's test send. The attempt is recorded. */
+  async sendThrough(
+    provider: { code: string; adapter: string; encryptedCredentials: string | null },
+    message: OutboundMessage,
+  ): Promise<(ProviderResult & { latencyMs: number }) | undefined> {
+    const adapter = this.usableAdapter(provider.adapter, message);
+    if (!adapter) return undefined;
+    const { code, adapter: key, encryptedCredentials } = provider;
+    return this.handOver(
+      adapter,
+      { providerCode: code, adapter: key, encryptedCredentials },
+      message,
+    );
+  }
+
+  private async handOver(
+    adapter: ProviderAdapter,
+    route: Pick<RouteEntry, 'providerCode' | 'adapter' | 'encryptedCredentials'>,
+    message: OutboundMessage,
+  ): Promise<ProviderResult & { latencyMs: number }> {
+    const startedAt = Date.now();
+    const result = await this.attempt(adapter, message, route.encryptedCredentials);
+    const latencyMs = Date.now() - startedAt;
+    await this.prisma.messageDeliveryAttempt.create({
+      data: {
+        referenceId: message.referenceId,
+        channel: message.channel,
+        providerCode: route.providerCode,
+        adapter: route.adapter,
+        outcome: result.outcome,
+        errorClass: result.errorClass?.slice(0, 64) ?? null,
+        latencyMs,
+      },
+    });
+    return { ...result, latencyMs };
+  }
+
+  /**
+   * Country from the number; operator from the configured prefixes; market only when the country
+   * has exactly one, because a message does not say which market its recipient belongs to.
+   */
+  private async destinationOf(message: OutboundMessage): Promise<Destination> {
+    if (message.channel !== 'SMS') return {};
+    const phone = parsePhoneNumberFromString(message.target);
+    const country = phone?.country;
+    if (!phone || !country) return {};
+    const [operators, markets] = await Promise.all([
+      this.prisma.messageOperator.findMany({ where: { country } }),
+      this.markets.inCountry(country),
+    ]);
+    return {
+      country,
+      marketId: markets.length === 1 ? markets[0] : undefined,
+      operatorId: matchOperator(operators, country, phone.nationalNumber),
+    };
   }
 
   private usableAdapter(key: string, message: OutboundMessage): ProviderAdapter | undefined {
@@ -97,17 +146,17 @@ export class MessageRouter {
         ? [{ providerCode: 'dev', adapter: 'dev', country: null, priority: 0 }]
         : [];
     }
-    const country =
-      message.channel === 'SMS' ? parsePhoneNumberFromString(message.target)?.country : undefined;
     return selectChain(
       rows.map((r) => ({
         providerCode: r.provider.code,
         adapter: r.provider.adapter,
         country: r.country,
+        marketId: r.marketId,
+        operatorId: r.operatorId,
         priority: r.priority,
         encryptedCredentials: r.provider.encryptedCredentials,
       })),
-      country,
+      await this.destinationOf(message),
     );
   }
 
