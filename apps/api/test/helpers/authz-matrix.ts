@@ -30,6 +30,7 @@ export const HOLDERS: Record<string, Persona[]> = {
   'courier.pay.manage': ['FINANCE', 'SUPER_ADMIN'],
   'courier.pay.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'courier_cash.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
+  'courier_cash.read+deliveries.manage': ['SUPPORT', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'courier_cash.record': ['FINANCE', 'SUPER_ADMIN'],
   'couriers.manage': ['OPS_ADMIN', 'SUPER_ADMIN'],
   'customers.cash_block.lift': ['OPS_ADMIN', 'SUPER_ADMIN'],
@@ -38,6 +39,7 @@ export const HOLDERS: Record<string, Persona[]> = {
   'merchants.manage': ['OPS_ADMIN', 'SUPER_ADMIN'],
   'orders.cancel': ['SUPPORT', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'orders.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
+  'orders.read+users.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'policies.finance.manage': ['FINANCE', 'SUPER_ADMIN'],
   'policies.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'pricing.manage': ['FINANCE', 'SUPER_ADMIN'],
@@ -194,6 +196,11 @@ export const ROUTES: Record<string, string[]> = {
     GET /admin/cash-reconciliation
     GET /admin/cash-reconciliation/days
   `),
+  'courier_cash.read+deliveries.manage': lines(`
+    GET /admin/directory/couriers
+    GET /admin/directory/couriers/options
+    GET /admin/directory/couriers/:courierId
+  `),
   'courier_cash.record': lines(`
     POST /admin/couriers/:courierId/cash/handovers
     POST /admin/couriers/:courierId/cash/close
@@ -297,6 +304,12 @@ export const ROUTES: Record<string, string[]> = {
     POST /admin/retention/holds/:holdId/release
   `),
   'roles.platform.manage': ['POST /admin/staff'],
-  'users.read': ['GET /admin/users/:userId', 'GET /admin/customers/:customerId/cash-block'],
+  'orders.read+users.read': ['GET /admin/directory/customers/:customerId'],
+  'users.read': lines(`
+    GET /admin/users/:userId
+    GET /admin/customers/:customerId/cash-block
+    GET /admin/directory/customers
+    GET /admin/directory/customers/options
+  `),
   'users.suspend': ['POST /admin/users/:userId/suspend', 'POST /admin/users/:userId/activate'],
 };

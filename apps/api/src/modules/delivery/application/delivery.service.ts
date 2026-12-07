@@ -67,6 +67,22 @@ export interface DeliveryIncidentSummary {
   resolution: string | null;
 }
 
+/** What makes a failed delivery count against the customer (D-021, D-009). */
+const customerFault = (since: Date) => ({
+  status: 'RESOLVED' as const,
+  responsibleParty: 'CUSTOMER' as const,
+  // Delivered after all: not a failed delivery.
+  resolution: { not: 'DELIVERED_LATER_BY_SUPPORT' as const },
+  cause: {
+    in: [
+      'CUSTOMER_UNREACHABLE' as const,
+      'INCORRECT_ADDRESS' as const,
+      'CUSTOMER_REFUSED' as const,
+    ],
+  },
+  createdAt: { gte: since },
+});
+
 /**
  * Deliveries (T-DELIVERY-003…007). Created in the order's acceptance transaction (row 7 of the
  * cross-domain matrix) with a dispatch time (D-008). Platform-courier deliveries are dispatched;
@@ -93,16 +109,22 @@ export class DeliveryService {
   ): Promise<number> {
     return db.deliveryIncident.count({
       where: {
+        ...customerFault(window.since),
         delivery: { orderId: { in: orderIds } },
-        status: 'RESOLVED',
-        responsibleParty: 'CUSTOMER',
-        // Delivered after all: not a failed delivery.
-        resolution: { not: 'DELIVERED_LATER_BY_SUPPORT' },
-        cause: { in: ['CUSTOMER_UNREACHABLE', 'INCORRECT_ADDRESS', 'CUSTOMER_REFUSED'] },
-        createdAt: { gte: window.since },
         ...(window.resolvedAfter ? { resolvedAt: { gt: window.resolvedAfter } } : {}),
       },
     });
+  }
+
+  /** The same failures across all customers, for the staff directory of blocked customers. */
+  async customerFaultFailures(
+    since: Date,
+  ): Promise<{ orderId: string; resolvedAt: Date | null }[]> {
+    const rows = await this.prisma.deliveryIncident.findMany({
+      where: customerFault(since),
+      select: { resolvedAt: true, delivery: { select: { orderId: true } } },
+    });
+    return rows.map((r) => ({ orderId: r.delivery.orderId, resolvedAt: r.resolvedAt }));
   }
 
   /** The dispatch time is computed once, here, and stored (DC-004: later policy edits keep it). */

@@ -8,6 +8,7 @@ import { CompensationService } from './application/compensation.service.js';
 import { CourierAdditionRulesService } from './application/courier-addition-rules.service.js';
 import { CourierAdditionsService } from './application/courier-additions.service.js';
 import { CourierCashService } from './application/courier-cash.service.js';
+import { CourierDirectoryService } from './application/courier-directory.service.js';
 import { CourierDeliveryService } from './application/courier-delivery.service.js';
 import { CourierWorkService } from './application/courier-work.service.js';
 import { CourierService } from './application/courier.service.js';
@@ -28,6 +29,7 @@ import {
   AdminCashReconciliationController,
   AdminCourierCashController,
 } from './presentation/courier-cash.controller.js';
+import { AdminCourierDirectoryController } from './presentation/courier-directory.controller.js';
 import { CourierDeliveriesController } from './presentation/courier-deliveries.controller.js';
 import {
   CourierEarningsController,
@@ -57,6 +59,7 @@ import {
     CourierApplicationController,
     CourierSelfController,
     AdminCouriersController,
+    AdminCourierDirectoryController,
     CourierOffersController,
     CourierEarningsController,
     CourierDeliveriesController,
@@ -79,6 +82,7 @@ import {
     CompensationService,
     CourierAdditionRulesService,
     CourierAdditionsService,
+    CourierDirectoryService,
   ],
   exports: [CourierService],
 })

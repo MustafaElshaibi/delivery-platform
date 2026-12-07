@@ -1,4 +1,5 @@
 import { Module, type Provider } from '@nestjs/common';
+import { AccountDirectory } from './application/account-directory.js';
 import { AccountQueries } from './application/account-queries.js';
 import { AccountService } from './application/account.service.js';
 import { AdminUsersService } from './application/admin-users.service.js';
@@ -28,6 +29,7 @@ const CORE_PROVIDERS: Provider[] = [
   AdminUsersService,
   MerchantAccountCommands,
   AccountQueries,
+  AccountDirectory,
   CourierAccountCommands,
   PrincipalResolver,
 ];
@@ -47,6 +49,7 @@ const CORE_PROVIDERS: Provider[] = [
     SessionService,
     MerchantAccountCommands,
     AccountQueries,
+    AccountDirectory,
     CourierAccountCommands,
     PrincipalResolver,
   ],

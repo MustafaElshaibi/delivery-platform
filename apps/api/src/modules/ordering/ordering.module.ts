@@ -13,6 +13,8 @@ import { PaymentsModule } from '../payments/payments.module.js';
 import { PricingModule } from '../pricing/pricing.module.js';
 import { CashBlockService } from './application/cash-block.service.js';
 import { AdminCashBlockController } from './presentation/admin-cash-block.controller.js';
+import { CustomerDirectoryService } from './application/customer-directory.service.js';
+import { AdminCustomerDirectoryController } from './presentation/customer-directory.controller.js';
 import { CartService } from './application/cart.service.js';
 import { CheckoutService } from './application/checkout.service.js';
 import { OrderActions } from './application/order-actions.js';
@@ -52,6 +54,7 @@ import { OrdersController } from './presentation/orders.controller.js';
     MerchantOrdersController,
     AdminOrdersController,
     AdminCashBlockController,
+    AdminCustomerDirectoryController,
   ],
   providers: [
     CartService,
@@ -62,6 +65,7 @@ import { OrdersController } from './presentation/orders.controller.js';
     OrderActions,
     StaffOrders,
     CashBlockService,
+    CustomerDirectoryService,
   ],
   exports: [OrderLifecycle],
 })
