@@ -205,6 +205,11 @@ describe('Communication provider routing (real PostgreSQL)', () => {
     const dev = new FakeAdapter('dev', 'ACCEPTED', true);
     await routes(['dev', null]);
     await expect(router([dev], 'production').send(message())).resolves.toBe('FAILED');
+    // The administrator's test send names a provider and skips the chain: same rule.
+    const named = { code: 'dev', adapter: 'dev', encryptedCredentials: null };
+    await expect(
+      router([dev], 'production').sendThrough(named, message()),
+    ).resolves.toBeUndefined();
     expect(dev.codes).toHaveLength(0);
   });
 

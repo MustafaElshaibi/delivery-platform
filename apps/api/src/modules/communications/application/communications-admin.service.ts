@@ -14,9 +14,9 @@ import { MarketQueries } from '../../geo/geo.public.js';
 import { providerHealth, type MessageChannel, type ProviderAdapter } from '../domain/delivery.js';
 import { MessageRouter, PROVIDER_ADAPTERS } from './message-router.js';
 
-/** Test sends allowed per hour: per administrator, and for the whole platform (they cost money). */
+/** Test sends allowed per hour: per administrator, and per provider account (they cost money). */
 const TEST_SENDS_PER_ACTOR = 5;
-const TEST_SENDS_TOTAL = 20;
+const TEST_SENDS_PER_PROVIDER = 20;
 const TEST_ACTION = 'communications.test_send';
 const HEALTH_WINDOW_HOURS = 24;
 
@@ -362,8 +362,8 @@ export class CommunicationsAdminService {
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('communications.test_send'))::text`;
       const recent = { action: TEST_ACTION, occurredAt: { gt: new Date(Date.now() - 3600_000) } };
       const mine = await tx.auditLog.count({ where: { ...recent, actorId: actor.userId } });
-      const all = await tx.auditLog.count({ where: recent });
-      if (mine >= TEST_SENDS_PER_ACTOR || all >= TEST_SENDS_TOTAL) {
+      const onProvider = await tx.auditLog.count({ where: { ...recent, resourceId: provider.id } });
+      if (mine >= TEST_SENDS_PER_ACTOR || onProvider >= TEST_SENDS_PER_PROVIDER) {
         throw new DomainError(
           'RATE_LIMITED',
           'TEST_SEND_LIMIT',

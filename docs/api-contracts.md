@@ -382,7 +382,7 @@ Policy keys (session 15): `dispatch.radii`, `dispatch.timing`, `dispatch.escalat
 - A chain's scope is at most one of `country`, `marketId`, `operatorId`; none is the default chain. Email has only a default chain (`ONE_SCOPE_ONLY`, `SCOPE_NOT_APPLICABLE`, 400).
 - Operators are `{country, code, prefixes}`; prefixes are the first digits of the national number (`OPERATOR_CODE_TAKEN`, `PREFIX_TAKEN`, 409). Deleting one deletes its chain.
 - The overview returns each provider's `health` over `healthWindowHours` (24): counts by outcome, median and 95th percentile latency, last error class.
-- Test send takes `{providerId, phone}` and returns `{outcome, errorClass, latencyMs}`; 5 per hour per administrator and 20 per hour in total (429 `TEST_SEND_LIMIT`).
+- Test send takes `{providerId, phone}` and returns `{outcome, errorClass, latencyMs}`; 5 per hour per administrator and 20 per hour per provider (429 `TEST_SEND_LIMIT`).
 
 ## Data retention (admin, T-OPS-006)
 
