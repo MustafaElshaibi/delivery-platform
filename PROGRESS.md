@@ -2,6 +2,8 @@
 
 _Last updated: 2026-12-06, session 43. Latest handover: [`docs/sessions/2026-12-06-session-43.md`](docs/sessions/2026-12-06-session-43.md)_
 
+**Session 46b:** courier and customer directories in the console (T-WEB-006, done); see [`docs/sessions/2026-12-08-session-46b.md`](docs/sessions/2026-12-08-session-46b.md).
+
 **Session 45b:** authorization suites for all routes and cross-tenant resources, three holes fixed (T-SEC-001, in progress; [authorization](docs/authorization.md), [note](docs/sessions/2026-12-07-session-45b.md)).
 
 **Session 45a:** Vonage and httpSMS, operator and market chains, provider health, test send (T-NOTIFY-007, in progress); see [`docs/sessions/2026-12-07-session-45a.md`](docs/sessions/2026-12-07-session-45a.md).

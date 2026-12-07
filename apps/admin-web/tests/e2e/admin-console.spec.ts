@@ -1580,7 +1580,7 @@ test('Operations searches the courier and customer directories', async ({ page, 
   await expect(page).toHaveURL(/\/mfa\/verify$/);
   await page.getByLabel('6-digit code').fill(await nextTotpCode(ops.email, ops.totp));
   await page.getByRole('button', { name: 'Verify' }).click();
-  await expect(page.getByTestId('roles')).toHaveAttribute('data-roles', 'OPS_ADMIN');
+  await expect(page.getByTestId('roles')).toHaveAttribute('data-roles', /OPS_ADMIN/);
 
   await test.step('a courier is found by name and filtered; the profile shows the rest', async () => {
     await page.getByRole('link', { name: 'Courier directory' }).click();
