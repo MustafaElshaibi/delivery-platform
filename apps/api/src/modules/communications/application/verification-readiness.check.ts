@@ -2,8 +2,8 @@ import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import { APP_ENV } from '../../../config/config.module.js';
 import type { AppEnv } from '../../../config/env.js';
 import type { TransactionClient } from '../../../platform/database/prisma.service.js';
-import { MarketReadiness } from '../../geo/geo.public.js';
-import { selectChain, type ProviderAdapter } from '../domain/delivery.js';
+import { MarketQueries, MarketReadiness } from '../../geo/geo.public.js';
+import { selectChain, type Destination, type ProviderAdapter } from '../domain/delivery.js';
 import { PROVIDER_ADAPTERS } from './message-router.js';
 
 /**
@@ -14,6 +14,7 @@ import { PROVIDER_ADAPTERS } from './message-router.js';
 export class VerificationReadinessCheck implements OnModuleInit {
   constructor(
     private readonly readiness: MarketReadiness,
+    private readonly markets: MarketQueries,
     @Inject(APP_ENV) private readonly env: AppEnv,
     @Inject(PROVIDER_ADAPTERS) private readonly adapters: readonly ProviderAdapter[],
   ) {}
@@ -23,11 +24,10 @@ export class VerificationReadinessCheck implements OnModuleInit {
   }
 
   async check(marketId: string, db: TransactionClient) {
-    const market = await db.market.findUnique({
-      where: { id: marketId },
-      select: { country: { select: { code: true } } },
-    });
-    const ok = await this.covers(db, market?.country?.code);
+    const country = (await this.markets.get(marketId, db))?.countryCode ?? undefined;
+    // As the router sees it: a market chain applies only to the sole market of its country.
+    const sole = country !== undefined && (await this.markets.inCountry(country, db)).length === 1;
+    const ok = await this.covers(db, { country, marketId: sole ? marketId : undefined });
     return [
       {
         key: 'verificationProvider',
@@ -39,7 +39,7 @@ export class VerificationReadinessCheck implements OnModuleInit {
     ];
   }
 
-  private async covers(db: TransactionClient, country: string | undefined): Promise<boolean> {
+  private async covers(db: TransactionClient, to: Destination): Promise<boolean> {
     const rows = await db.messageRoute.findMany({
       where: { channel: 'SMS' },
       include: { provider: true },
@@ -54,9 +54,11 @@ export class VerificationReadinessCheck implements OnModuleInit {
           providerCode: r.provider.code,
           adapter: r.provider.adapter,
           country: r.country,
+          marketId: r.marketId,
+          operatorId: r.operatorId,
           priority: r.priority,
         })),
-      country,
+      to,
     );
     return chain.some((route) => {
       const adapter = this.adapters.find((a) => a.key === route.adapter);

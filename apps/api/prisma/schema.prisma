@@ -536,6 +536,7 @@ model Market {
   commissionRules    CommissionRule[]
   policyRevisions    PolicyRevision[]
   cashHandovers      CourierCashHandover[]
+  messageRoutes      MessageRoute[]
   payoutRules        CourierPayoutRule[]
   additionRules      CourierAdditionRule[]
   addresses          Address[]
@@ -2217,16 +2218,34 @@ model MessageProvider {
   @@map("message_providers")
 }
 
-/// Owner: communications. Provider chain per channel; a null country is the default chain.
+/// Owner: communications. A mobile operator, recognised by the start of the national number.
+model MessageOperator {
+  id        String         @id @default(uuid(7)) @db.Uuid
+  country   String         @db.Char(2)
+  code      String
+  prefixes  String[]
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  routes    MessageRoute[]
+
+  @@unique([country, code])
+  @@map("message_operators")
+}
+
+/// Owner: communications. Provider chain per channel and scope: operator, market, country or, with
+/// all three null, the default chain.
 model MessageRoute {
   id         String           @id @default(uuid(7)) @db.Uuid
   providerId String           @map("provider_id") @db.Uuid
   channel    ChallengeChannel
   country    String?          @db.Char(2)
+  marketId   String?          @map("market_id") @db.Uuid
+  operatorId String?          @map("operator_id") @db.Uuid
   priority   Int
   provider   MessageProvider  @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  market     Market?          @relation(fields: [marketId], references: [id], onDelete: Cascade)
+  operator   MessageOperator? @relation(fields: [operatorId], references: [id], onDelete: Cascade)
 
-  @@unique([providerId, channel, country])
+  @@unique([providerId, channel, country, marketId, operatorId], map: "message_routes_scope_key")
   @@map("message_routes")
 }
 

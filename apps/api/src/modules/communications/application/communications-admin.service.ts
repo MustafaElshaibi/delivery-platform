@@ -1,12 +1,46 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { parsePhoneNumberFromString } from 'libphonenumber-js/max';
+import { randomInt, randomUUID } from 'node:crypto';
 import { DomainError } from '../../../common/errors/domain-error.js';
 import { encryptSecret } from '../../../common/security/secret-box.js';
 import { APP_ENV } from '../../../config/config.module.js';
 import type { AppEnv } from '../../../config/env.js';
 import { AuditLogService } from '../../../platform/audit/audit-log.service.js';
-import { PrismaService } from '../../../platform/database/prisma.service.js';
-import type { MessageChannel, ProviderAdapter } from '../domain/delivery.js';
-import { PROVIDER_ADAPTERS } from './message-router.js';
+import {
+  PrismaService,
+  type TransactionClient,
+} from '../../../platform/database/prisma.service.js';
+import { MarketQueries } from '../../geo/geo.public.js';
+import { providerHealth, type MessageChannel, type ProviderAdapter } from '../domain/delivery.js';
+import { MessageRouter, PROVIDER_ADAPTERS } from './message-router.js';
+
+/** Test sends allowed per hour: per administrator, and for the whole platform (they cost money). */
+const TEST_SENDS_PER_ACTOR = 5;
+const TEST_SENDS_TOTAL = 20;
+const TEST_ACTION = 'communications.test_send';
+const HEALTH_WINDOW_HOURS = 24;
+
+/** The first characters and last two digits: enough to recognise, not enough to identify. */
+const mask = (e164: string) => `${e164.slice(0, 4)}…${e164.slice(-2)}`;
+
+const NO_ATTEMPTS = {
+  status: providerHealth(0, 0),
+  attempts: 0,
+  accepted: 0,
+  rejected: 0,
+  retryable: 0,
+  unknown: 0,
+  latencyP50Ms: null,
+  latencyP95Ms: null,
+  lastAttemptAt: null,
+  lastErrorClass: null,
+};
+
+export interface RouteScope {
+  country: string | null;
+  marketId: string | null;
+  operatorId: string | null;
+}
 
 export interface Actor {
   userId: string;
@@ -16,6 +50,8 @@ export interface Actor {
 const invalid = (code: string, message: string) => new DomainError('INVALID_INPUT', code, message);
 const notFound = () =>
   new DomainError('NOT_FOUND', 'PROVIDER_NOT_FOUND', 'There is no such provider.');
+const operatorNotFound = () =>
+  new DomainError('NOT_FOUND', 'OPERATOR_NOT_FOUND', 'There is no such operator.');
 
 /**
  * Administration of providers and routes (D-019). Credentials are write-only: encrypted on the way
@@ -28,6 +64,8 @@ export class CommunicationsAdminService {
     private readonly audit: AuditLogService,
     @Inject(APP_ENV) private readonly env: AppEnv,
     @Inject(PROVIDER_ADAPTERS) private readonly adapters: readonly ProviderAdapter[],
+    private readonly router: MessageRouter,
+    private readonly markets: MarketQueries,
   ) {}
 
   private usable(): ProviderAdapter[] {
@@ -35,12 +73,21 @@ export class CommunicationsAdminService {
   }
 
   async overview() {
-    const [providers, routes] = await Promise.all([
+    const [providers, routes, operators, markets, health] = await Promise.all([
       this.prisma.messageProvider.findMany({ orderBy: { code: 'asc' } }),
       this.prisma.messageRoute.findMany({
         include: { provider: { select: { code: true } } },
-        orderBy: [{ channel: 'asc' }, { country: 'asc' }, { priority: 'asc' }],
+        orderBy: [
+          { channel: 'asc' },
+          { country: 'asc' },
+          { marketId: 'asc' },
+          { operatorId: 'asc' },
+          { priority: 'asc' },
+        ],
       }),
+      this.prisma.messageOperator.findMany({ orderBy: [{ country: 'asc' }, { code: 'asc' }] }),
+      this.markets.list(),
+      this.health(),
     ]);
     return {
       adapters: this.usable().map((a) => ({
@@ -55,15 +102,71 @@ export class CommunicationsAdminService {
         adapter: p.adapter,
         enabled: p.enabled,
         hasCredentials: p.encryptedCredentials !== null,
+        health: health.get(p.code) ?? NO_ATTEMPTS,
       })),
+      healthWindowHours: HEALTH_WINDOW_HOURS,
+      operators: operators.map((o) => ({
+        id: o.id,
+        country: o.country,
+        code: o.code,
+        prefixes: o.prefixes,
+      })),
+      markets: markets.map((m) => ({ id: m.id, code: m.code, name: m.name })),
       routes: routes.map((r) => ({
         channel: r.channel,
         country: r.country,
+        marketId: r.marketId,
+        operatorId: r.operatorId,
         priority: r.priority,
         providerId: r.providerId,
         providerCode: r.provider.code,
       })),
     };
+  }
+
+  /** Counted from the recorded delivery attempts, test sends included. */
+  private async health() {
+    const since = new Date(Date.now() - HEALTH_WINDOW_HOURS * 3600_000);
+    const rows = await this.prisma.$queryRaw<
+      Array<{
+        code: string;
+        attempts: number;
+        accepted: number;
+        rejected: number;
+        retryable: number;
+        unknown: number;
+        p50: number;
+        p95: number;
+        lastAt: Date;
+        lastError: string | null;
+      }>
+    >`
+      SELECT provider_code AS code, count(*)::int AS attempts,
+             count(*) FILTER (WHERE outcome = 'ACCEPTED')::int AS accepted,
+             count(*) FILTER (WHERE outcome = 'REJECTED')::int AS rejected,
+             count(*) FILTER (WHERE outcome = 'RETRYABLE')::int AS retryable,
+             count(*) FILTER (WHERE outcome = 'UNKNOWN')::int AS unknown,
+             percentile_disc(0.5) WITHIN GROUP (ORDER BY latency_ms)::int AS p50,
+             percentile_disc(0.95) WITHIN GROUP (ORDER BY latency_ms)::int AS p95,
+             max(created_at) AS "lastAt",
+             (array_agg(error_class ORDER BY created_at DESC, id DESC)
+                FILTER (WHERE error_class IS NOT NULL))[1] AS "lastError"
+        FROM message_delivery_attempts
+       WHERE created_at >= ${since}
+       GROUP BY provider_code`;
+    return new Map(
+      rows.map(({ code, p50, p95, lastAt, lastError, ...counts }) => [
+        code,
+        {
+          ...counts,
+          status: providerHealth(counts.attempts, counts.accepted),
+          latencyP50Ms: p50,
+          latencyP95Ms: p95,
+          lastAttemptAt: lastAt.toISOString(),
+          lastErrorClass: lastError,
+        },
+      ]),
+    );
   }
 
   private adapterFor(key: string): ProviderAdapter {
@@ -154,17 +257,28 @@ export class CommunicationsAdminService {
     return this.overview();
   }
 
-  /** Replaces one chain (a channel, for one country or the default) in the given order. */
+  /** Replaces one chain (a channel and one scope, or the default) in the given order. */
   async setRoutes(
     actor: Actor,
-    input: { channel: MessageChannel; country: string | null; providerIds: string[] },
+    input: { channel: MessageChannel; providerIds: string[] } & RouteScope,
   ) {
-    const { channel, country, providerIds } = input;
-    if (channel === 'EMAIL' && country !== null) {
-      throw invalid('COUNTRY_NOT_APPLICABLE', 'Email chains have no country.');
+    const { channel, providerIds, country, marketId, operatorId } = input;
+    const scope: RouteScope = { country, marketId, operatorId };
+    const scoped = Object.values(scope).filter((v) => v !== null).length;
+    if (scoped > 1) {
+      throw invalid('ONE_SCOPE_ONLY', 'A chain is for a country, a market or an operator.');
+    }
+    if (channel === 'EMAIL' && scoped > 0) {
+      throw invalid('SCOPE_NOT_APPLICABLE', 'Email has only a default chain.');
     }
     await this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('communications.routes'))::text`;
+      await this.lockRouting(tx);
+      if (marketId && !(await this.markets.get(marketId, tx))) {
+        throw new DomainError('NOT_FOUND', 'MARKET_NOT_FOUND', 'There is no such market.');
+      }
+      if (operatorId && !(await tx.messageOperator.count({ where: { id: operatorId } }))) {
+        throw operatorNotFound();
+      }
       const providers = await tx.messageProvider.findMany({ where: { id: { in: providerIds } } });
       if (providers.length !== providerIds.length) throw notFound();
       for (const p of providers) {
@@ -172,22 +286,114 @@ export class CommunicationsAdminService {
           throw invalid('CHANNEL_NOT_SUPPORTED', `${p.code} cannot send ${channel}.`);
         }
       }
-      await tx.messageRoute.deleteMany({ where: { channel, country } });
+      // The whole scope with its nulls: a country chain must not touch operator or market chains.
+      await tx.messageRoute.deleteMany({ where: { channel, ...scope } });
       await tx.messageRoute.createMany({
         data: providerIds.map((providerId, priority) => ({
           providerId,
           channel,
-          country,
+          ...scope,
           priority,
         })),
       });
       await this.record(tx, actor, 'communications.routes_replaced', null, {
         channel,
-        country,
+        ...scope,
         providerIds,
       });
     });
     return this.overview();
+  }
+
+  async createOperator(actor: Actor, input: { country: string; code: string; prefixes: string[] }) {
+    const { country, code, prefixes } = input;
+    await this.prisma.$transaction(async (tx) => {
+      await this.lockRouting(tx);
+      const existing = await tx.messageOperator.findMany({ where: { country } });
+      if (existing.some((o) => o.code === code)) {
+        throw new DomainError('CONFLICT', 'OPERATOR_CODE_TAKEN', 'This code is already used.');
+      }
+      if (existing.some((o) => o.prefixes.some((p) => prefixes.includes(p)))) {
+        throw new DomainError('CONFLICT', 'PREFIX_TAKEN', 'Another operator has this prefix.');
+      }
+      const created = await tx.messageOperator.create({ data: { country, code, prefixes } });
+      await this.record(tx, actor, 'communications.operator_created', created.id, {
+        country,
+        code,
+        prefixes,
+      });
+    });
+    return this.overview();
+  }
+
+  /** Removes the operator and its chain. */
+  async deleteOperator(actor: Actor, id: string) {
+    await this.prisma.$transaction(async (tx) => {
+      await this.lockRouting(tx);
+      const { count } = await tx.messageOperator.deleteMany({ where: { id } });
+      if (!count) throw operatorNotFound();
+      await this.record(tx, actor, 'communications.operator_deleted', id, {});
+    });
+    return this.overview();
+  }
+
+  /**
+   * Sends one throwaway code through one provider, which may still be disabled. The number and the
+   * code are neither stored nor returned; the audit keeps a masked number.
+   */
+  async testSend(actor: Actor, input: { providerId: string; phone: string }) {
+    const phone = parsePhoneNumberFromString(input.phone);
+    if (!phone?.isValid()) {
+      throw invalid('INVALID_PHONE', 'Enter the number in international form, starting with +.');
+    }
+    const provider = await this.prisma.messageProvider.findUnique({
+      where: { id: input.providerId },
+    });
+    if (!provider) throw notFound();
+    const adapter = this.adapterFor(provider.adapter);
+    if (!adapter.channels.includes('SMS')) {
+      throw invalid('CHANNEL_NOT_SUPPORTED', `${provider.code} cannot send SMS.`);
+    }
+    this.assertCanEnable(adapter, provider.encryptedCredentials !== null);
+
+    const referenceId = randomUUID();
+    // The audit rows are the rate-limit counter, so the limit holds across API instances.
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('communications.test_send'))::text`;
+      const recent = { action: TEST_ACTION, occurredAt: { gt: new Date(Date.now() - 3600_000) } };
+      const mine = await tx.auditLog.count({ where: { ...recent, actorId: actor.userId } });
+      const all = await tx.auditLog.count({ where: recent });
+      if (mine >= TEST_SENDS_PER_ACTOR || all >= TEST_SENDS_TOTAL) {
+        throw new DomainError(
+          'RATE_LIMITED',
+          'TEST_SEND_LIMIT',
+          'Too many test messages in the last hour.',
+        );
+      }
+      await this.record(tx, actor, TEST_ACTION, provider.id, {
+        providerCode: provider.code,
+        to: mask(phone.number),
+        referenceId,
+      });
+    });
+    // Outside the transaction: no external call while holding a lock.
+    const result = await this.router.sendThrough(provider, {
+      referenceId,
+      channel: 'SMS',
+      target: phone.number,
+      purpose: 'TEST',
+      code: String(randomInt(0, 1_000_000)).padStart(6, '0'),
+    });
+    if (!result) throw invalid('UNKNOWN_ADAPTER', 'This adapter is not available here.');
+    return {
+      outcome: result.outcome,
+      errorClass: result.errorClass ?? null,
+      latencyMs: result.latencyMs,
+    };
+  }
+
+  private async lockRouting(tx: TransactionClient): Promise<void> {
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('communications.routes'))::text`;
   }
 
   private record(

@@ -10,6 +10,7 @@ import type {
   OutboundCode,
   ProviderAdapter,
 } from '../../src/modules/communications/domain/delivery.js';
+import { MarketQueries } from '../../src/modules/geo/geo.public.js';
 import { PrismaService } from '../../src/platform/database/prisma.service.js';
 import { WorkerModule } from '../../src/worker.module.js';
 
@@ -43,7 +44,10 @@ describe('Communication provider routing (real PostgreSQL)', () => {
   });
 
   // Routes are global configuration: leave none behind for the other suites.
-  const clear = () => prisma.messageProvider.deleteMany();
+  const clear = async () => {
+    await prisma.messageProvider.deleteMany();
+    await prisma.messageOperator.deleteMany();
+  };
   beforeEach(clear);
   afterAll(async () => {
     await clear();
@@ -69,6 +73,7 @@ describe('Communication provider routing (real PostgreSQL)', () => {
       { ...parseEnv(process.env), NODE_ENV: nodeEnv, OTP_PROVIDER: 'disabled' } as never,
       adapters,
       logger,
+      new MarketQueries(prisma),
       50,
     );
 
@@ -129,6 +134,38 @@ describe('Communication provider routing (real PostgreSQL)', () => {
     await router([other, yemen]).send(message());
     expect(other.codes).toHaveLength(0);
     expect(yemen.codes).toHaveLength(1);
+  });
+
+  it("falls back inside the operator's own chain with one code, ahead of the country", async () => {
+    const country = new FakeAdapter('country', 'ACCEPTED');
+    const first = new FakeAdapter('first', 'REJECTED');
+    const second = new FakeAdapter('second', 'ACCEPTED');
+    await routes(['country', 'YE']);
+    const operator = await prisma.messageOperator.create({
+      data: { country: 'YE', code: 'op-a', prefixes: ['77'] },
+    });
+    for (const [priority, adapter] of ['first', 'second'].entries()) {
+      await prisma.messageProvider.create({
+        data: {
+          code: adapter,
+          adapter,
+          enabled: true,
+          routes: { create: { channel: 'SMS', operatorId: operator.id, priority } },
+        },
+      });
+    }
+    const sent = message();
+    await expect(router([country, first, second]).send(sent)).resolves.toBe('SENT');
+    expect([...first.codes, ...second.codes]).toEqual(['123456', '123456']);
+    expect(country.codes).toHaveLength(0);
+    expect((await attempts(sent.referenceId)).map((a) => a.providerCode)).toEqual([
+      'first',
+      'second',
+    ]);
+
+    // Another operator's number takes the country chain.
+    await router([country, first, second]).send({ ...message(), target: '+967731234567' });
+    expect(country.codes).toHaveLength(1);
   });
 
   it('never uses a development adapter in production', async () => {
