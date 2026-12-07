@@ -255,14 +255,11 @@ describe('Authorization: every route (real API + PostgreSQL)', () => {
         const before = await http().get(path).set(actors.SUPPORT).expect(200);
         for (const persona of ['SUPPORT', 'FINANCE', 'OPS_ADMIN'] as const) {
           if (persona === owner) continue;
-          const refused = await http()
-            .put(path)
-            .set(actors[persona])
-            .send({
-              value: null,
-              reason: 'authorization test',
-              expectedRevision: before.body.data.revision,
-            });
+          const refused = await http().put(path).set(actors[persona]).send({
+            value: null,
+            reason: 'authorization test',
+            expectedRevision: before.body.data.revision,
+          });
           expect([persona, refused.status]).toEqual([persona, 403]);
         }
         const after = await http().get(path).set(actors.SUPPORT).expect(200);

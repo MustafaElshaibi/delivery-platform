@@ -5,13 +5,7 @@
  */
 
 export type Persona =
-  | 'CUSTOMER'
-  | 'COURIER'
-  | 'MERCHANT'
-  | 'SUPPORT'
-  | 'FINANCE'
-  | 'OPS_ADMIN'
-  | 'SUPER_ADMIN';
+  'CUSTOMER' | 'COURIER' | 'MERCHANT' | 'SUPPORT' | 'FINANCE' | 'OPS_ADMIN' | 'SUPER_ADMIN';
 
 export const PERSONAS: Persona[] = [
   'CUSTOMER',
