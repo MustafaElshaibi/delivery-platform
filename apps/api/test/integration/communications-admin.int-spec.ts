@@ -95,7 +95,7 @@ describe('Communications administration (real API + PostgreSQL)', () => {
     await operators({ country: 'YE', code: 'op-b', prefixes: ['77'] }).expect(409);
     await operators({ country: 'YE', code: 'op-b', prefixes: ['7x'] }).expect(400);
     const market = await http()
-      .post('/api/v1/admin/markets')
+      .post('/api/v1/admin/geo/markets')
       .set(admin)
       .send({
         code: `comm-${randomUUID().slice(0, 8)}`,
@@ -141,13 +141,14 @@ describe('Communications administration (real API + PostgreSQL)', () => {
   });
 
   it('reports health and latency from the recorded attempts', async () => {
-    await addProvider('dev-health');
+    // Attempts outlive providers, so each run needs its own name.
+    const name = `dev-health-${randomUUID().slice(0, 8)}`;
+    await addProvider(name);
     const health = async () => {
       const res = await http().get(PATH).set(admin).expect(200);
       const providers = res.body.data.providers as Array<{ code: string; health: object }>;
-      return providers.find((p) => p.code === 'dev-health')?.health;
+      return providers.find((p) => p.code === name)?.health;
     };
-    // Attempts outlive providers, so earlier runs may have left rows under this name.
     const before = (await health()) as { attempts: number };
     expect(before.attempts).toBe(0);
     const attempt = (outcome: 'ACCEPTED' | 'REJECTED', latencyMs: number, ageMs: number) =>
@@ -155,7 +156,7 @@ describe('Communications administration (real API + PostgreSQL)', () => {
         data: {
           referenceId: randomUUID(),
           channel: 'SMS',
-          providerCode: 'dev-health',
+          providerCode: name,
           adapter: 'dev',
           outcome,
           errorClass: outcome === 'REJECTED' ? 'HTTP_400' : null,
@@ -175,7 +176,7 @@ describe('Communications administration (real API + PostgreSQL)', () => {
       latencyP95Ms: 300,
       lastErrorClass: 'HTTP_400',
     });
-    await prisma.messageProvider.deleteMany({ where: { code: 'dev-health' } });
+    await prisma.messageProvider.deleteMany({ where: { code: name } });
   });
 
   it('sends a limited, audited test message without keeping the number or code', async () => {

@@ -67,13 +67,17 @@ describe('Communication provider routing (real PostgreSQL)', () => {
     }
   }
 
-  const router = (adapters: ProviderAdapter[], nodeEnv = 'test') =>
+  const router = (
+    adapters: ProviderAdapter[],
+    nodeEnv = 'test',
+    markets: Pick<MarketQueries, 'inCountry'> = new MarketQueries(prisma),
+  ) =>
     new MessageRouter(
       prisma,
       { ...parseEnv(process.env), NODE_ENV: nodeEnv, OTP_PROVIDER: 'disabled' } as never,
       adapters,
       logger,
-      new MarketQueries(prisma),
+      markets as MarketQueries,
       50,
     );
 
@@ -166,6 +170,35 @@ describe('Communication provider routing (real PostgreSQL)', () => {
     // Another operator's number takes the country chain.
     await router([country, first, second]).send({ ...message(), target: '+967731234567' });
     expect(country.codes).toHaveLength(1);
+  });
+
+  it("uses a market chain only while it is the country's single market", async () => {
+    const country = new FakeAdapter('country', 'ACCEPTED');
+    const market = new FakeAdapter('market', 'ACCEPTED');
+    await routes(['country', 'YE']);
+    const { id: marketId } = await prisma.market.create({
+      data: {
+        code: `route-${randomUUID().slice(0, 8)}`,
+        name: 'Routing',
+        currencyCode: 'YER',
+        countryCode: 'YE',
+        cashRoundingMinor: 100n,
+      },
+    });
+    await prisma.messageProvider.create({
+      data: {
+        code: 'market',
+        adapter: 'market',
+        enabled: true,
+        routes: { create: { channel: 'SMS', marketId, priority: 0 } },
+      },
+    });
+    const send = (ids: string[]) =>
+      router([country, market], 'test', { inCountry: () => Promise.resolve(ids) }).send(message());
+    await send([marketId]);
+    expect([market.codes.length, country.codes.length]).toEqual([1, 0]);
+    await send([marketId, randomUUID()]);
+    expect([market.codes.length, country.codes.length]).toEqual([1, 1]);
   });
 
   it('never uses a development adapter in production', async () => {
