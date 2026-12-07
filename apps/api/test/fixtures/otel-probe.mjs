@@ -35,12 +35,26 @@ await import('reflect-metadata');
 const { NestFactory } = await import('@nestjs/core');
 const { AppModule } = await load('app.module.js');
 const { WorkerModule } = await load('worker.module.js');
+const { Controller, Get, Module } = await import('@nestjs/common');
+const { Public } = await load('platform/http/public.decorator.js');
 const { configureApp } = await load('platform/http/configure-app.js');
 const { PrismaService } = await load('platform/database/prisma.service.js');
 const { OutboxWriter } = await load('platform/messaging/outbox.writer.js');
 const { withSpan } = await load('platform/observability/tracing.js');
 
-const api = await NestFactory.create(AppModule, { abortOnError: false });
+// A route that fails unexpectedly, added outside AppModule (decorators applied by hand).
+class Boom {
+  boom() {
+    throw new Error('failed for +967771234567');
+  }
+}
+Get()(Boom.prototype, 'boom', Object.getOwnPropertyDescriptor(Boom.prototype, 'boom'));
+Controller('probe-boom')(Boom);
+Public()(Boom);
+class ProbeModule {}
+Module({ imports: [AppModule], controllers: [Boom] })(ProbeModule);
+
+const api = await NestFactory.create(ProbeModule, { abortOnError: false });
 configureApp(api, env);
 await api.listen(0, '127.0.0.1');
 const worker = await NestFactory.createApplicationContext(WorkerModule, { abortOnError: false });
@@ -53,6 +67,8 @@ const response = await fetch(
   },
 );
 await response.text();
+const failed = await fetch(`${await api.getUrl()}/api/v1/probe-boom`);
+const failure = { status: failed.status, body: await failed.json() };
 
 // An event written inside a traced operation: relay → queue → consumer continue its trace.
 const prisma = worker.get(PrismaService);
@@ -81,6 +97,7 @@ const recorded = spans.getFinishedSpans().map((span) => ({
   spanId: span.spanContext().spanId,
   parentSpanId: span.parentSpanContext?.spanId,
   attributes: span.attributes,
+  events: span.events.map((event) => event.attributes),
 }));
 const metricNames = metricExporter
   .getMetrics()
@@ -89,7 +106,14 @@ const metricNames = metricExporter
   .map((metric) => metric.descriptor.name);
 writeFileSync(
   outputFile,
-  JSON.stringify({ status: response.status, requestId, spans: recorded, metricNames }),
+  JSON.stringify({
+    status: response.status,
+    failure,
+    messageId,
+    requestId,
+    spans: recorded,
+    metricNames,
+  }),
 );
 
 await prisma.outboxMessage.deleteMany({ where: { id: messageId } });
