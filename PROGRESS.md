@@ -2,6 +2,8 @@
 
 _Last updated: 2026-12-06, session 43. Latest handover: [`docs/sessions/2026-12-06-session-43.md`](docs/sessions/2026-12-06-session-43.md)_
 
+**Session 45b:** authorization suites for all routes and cross-tenant resources, three holes fixed (T-SEC-001, in progress; [authorization](docs/authorization.md), [note](docs/sessions/2026-12-07-session-45b.md)).
+
 **Session 44 (email):** transactional email over SMTP with Mailpit in development (T-NOTIFY-004); no production email provider yet. See [`docs/sessions/2026-12-06-session-44c.md`](docs/sessions/2026-12-06-session-44c.md).
 
 **Session 44d:** scheduled changes for financial policies (T-CONFIG-004, done); see [`docs/sessions/2026-12-06-session-44d.md`](docs/sessions/2026-12-06-session-44d.md).
