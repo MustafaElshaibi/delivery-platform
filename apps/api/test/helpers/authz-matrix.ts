@@ -169,6 +169,9 @@ export const ROUTES: Record<string, string[]> = {
     POST /admin/communications/providers
     PATCH /admin/communications/providers/:id
     PUT /admin/communications/routes
+    POST /admin/communications/operators
+    DELETE /admin/communications/operators/:id
+    POST /admin/communications/test-send
   `),
   'compensation.read': lines(`
     GET /admin/compensation-candidates
