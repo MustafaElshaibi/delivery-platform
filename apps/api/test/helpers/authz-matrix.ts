@@ -1,0 +1,305 @@
+/**
+ * The authorization contract of every authenticated route (T-SEC-001, docs/authorization.md),
+ * written out by hand on purpose: it does not import the role table or the decorators, so a
+ * changed permission, a new route or a widened role fails authorization-routes.int-spec.ts.
+ */
+
+export type Persona =
+  | 'CUSTOMER'
+  | 'COURIER'
+  | 'MERCHANT'
+  | 'SUPPORT'
+  | 'FINANCE'
+  | 'OPS_ADMIN'
+  | 'SUPER_ADMIN';
+
+export const PERSONAS: Persona[] = [
+  'CUSTOMER',
+  'COURIER',
+  'MERCHANT',
+  'SUPPORT',
+  'FINANCE',
+  'OPS_ADMIN',
+  'SUPER_ADMIN',
+];
+
+/** Which personas (each signed in to their own application) hold each permission. */
+export const HOLDERS: Record<string, Persona[]> = {
+  'addresses.own': ['CUSTOMER'],
+  'orders.own': ['CUSTOMER'],
+  'courier.work': ['COURIER'],
+  'merchant.portal': ['MERCHANT'],
+  'audit.read': ['FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
+  'communications.manage': ['SUPER_ADMIN'],
+  'compensation.manage': ['FINANCE', 'SUPER_ADMIN'],
+  'compensation.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
+  'courier.pay.manage': ['FINANCE', 'SUPER_ADMIN'],
+  'courier.pay.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
+  'courier_cash.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
+  'courier_cash.record': ['FINANCE', 'SUPER_ADMIN'],
+  'couriers.manage': ['OPS_ADMIN', 'SUPER_ADMIN'],
+  'customers.cash_block.lift': ['OPS_ADMIN', 'SUPER_ADMIN'],
+  'deliveries.manage': ['SUPPORT', 'OPS_ADMIN', 'SUPER_ADMIN'],
+  'geo.manage': ['OPS_ADMIN', 'SUPER_ADMIN'],
+  'merchants.manage': ['OPS_ADMIN', 'SUPER_ADMIN'],
+  'orders.cancel': ['SUPPORT', 'OPS_ADMIN', 'SUPER_ADMIN'],
+  'orders.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
+  'policies.finance.manage': ['FINANCE', 'SUPER_ADMIN'],
+  'policies.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
+  'pricing.manage': ['FINANCE', 'SUPER_ADMIN'],
+  'retention.manage': ['SUPER_ADMIN'],
+  'retention.read': ['OPS_ADMIN', 'SUPER_ADMIN'],
+  'roles.platform.manage': ['SUPER_ADMIN'],
+  'users.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
+  'users.suspend': ['OPS_ADMIN', 'SUPER_ADMIN'],
+};
+
+const lines = (block: string) =>
+  block
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+/**
+ * Route → required permission. `-` means a session is enough and the SERVICE decides (own data,
+ * or a permission that depends on the request body).
+ */
+export const ROUTES: Record<string, string[]> = {
+  '-': lines(`
+    GET /me
+    PATCH /me
+    GET /me/sessions
+    DELETE /me/sessions/:sessionId
+    POST /me/password
+    POST /me/phone/verification
+    POST /me/phone/change
+    POST /me/email/verification
+    POST /me/email/change
+    POST /me/verifications/:challengeId/confirm
+    POST /me/mfa/totp/enroll
+    POST /me/mfa/totp/activate
+    GET /me/courier-application
+    POST /me/courier-application
+    GET /me/notifications
+    GET /me/notifications/unread-count
+    POST /me/notifications/read-all
+    POST /me/notifications/:notificationId/read
+    POST /me/merchant-invitations/accept
+    POST /auth/logout
+    POST /auth/mfa/verify
+    POST /auth/step-up
+    POST /realtime/tickets
+    POST /files/uploads
+    POST /files/:fileId/complete
+    GET /files/:fileId
+    DELETE /files/:fileId
+    POST /admin/users/:userId/roles
+    DELETE /admin/users/:userId/roles/:role
+  `),
+  'addresses.own': lines(`
+    GET /me/addresses
+    POST /me/addresses
+    GET /me/addresses/:addressId
+    PATCH /me/addresses/:addressId
+    DELETE /me/addresses/:addressId
+    POST /me/addresses/:addressId/default
+  `),
+  'orders.own': lines(`
+    GET /cart
+    DELETE /cart
+    POST /cart/items
+    PATCH /cart/items/:itemId
+    DELETE /cart/items/:itemId
+    POST /checkout/quote
+    GET /checkout/quotes/:quoteId
+    GET /orders
+    POST /orders
+    GET /orders/:orderId
+    GET /orders/:orderId/status-history
+    POST /orders/:orderId/cancel
+    GET /orders/:orderId/delivery-pin
+    POST /orders/:orderId/delivery-pin
+  `),
+  'merchant.portal': lines(`
+    GET /merchant/memberships
+    GET /merchant/stores/:storeId
+    PATCH /merchant/stores/:storeId
+    GET /merchant/stores/:storeId/coverage
+    POST /merchant/stores/:storeId/status
+    PUT /merchant/stores/:storeId/hours
+    POST /merchant/stores/:storeId/closures
+    DELETE /merchant/stores/:storeId/closures/:closureId
+    PUT /merchant/stores/:storeId/busy
+    GET /merchant/stores/:storeId/catalog
+    POST /merchant/stores/:storeId/categories
+    PATCH /merchant/stores/:storeId/categories/:categoryId
+    POST /merchant/stores/:storeId/products
+    PATCH /merchant/stores/:storeId/products/:productId
+    DELETE /merchant/stores/:storeId/products/:productId
+    PUT /merchant/stores/:storeId/products/:productId/availability
+    GET /merchant/stores/:storeId/inventory
+    POST /merchant/stores/:storeId/inventory/:itemId/adjust
+    GET /merchant/merchants/:merchantId/members
+    POST /merchant/merchants/:merchantId/invitations
+    DELETE /merchant/merchants/:merchantId/members/:memberId
+    GET /merchant/merchants/:merchantId/documents
+    POST /merchant/merchants/:merchantId/documents
+    GET /merchant/merchants/:merchantId/documents/:documentId/download
+    GET /merchant/orders
+    GET /merchant/orders/:orderId
+    POST /merchant/orders/:orderId/accept
+    POST /merchant/orders/:orderId/reject
+    POST /merchant/orders/:orderId/start-preparing
+    POST /merchant/orders/:orderId/ready
+    POST /merchant/orders/:orderId/confirm-return
+  `),
+  'courier.work': lines(`
+    GET /courier/me
+    PUT /courier/me/availability
+    POST /courier/me/location
+    GET /courier/earnings
+    GET /courier/offers/current
+    POST /courier/offers/:offerId/accept
+    POST /courier/offers/:offerId/decline
+    GET /courier/deliveries/current
+    POST /courier/deliveries/:deliveryId/arrived
+    POST /courier/deliveries/:deliveryId/picked-up
+    POST /courier/deliveries/:deliveryId/departed
+    POST /courier/deliveries/:deliveryId/delivered
+    POST /courier/deliveries/:deliveryId/failed
+    POST /courier/deliveries/:deliveryId/release
+  `),
+  'audit.read': ['GET /admin/system/storage'],
+  'communications.manage': lines(`
+    GET /admin/communications
+    POST /admin/communications/providers
+    PATCH /admin/communications/providers/:id
+    PUT /admin/communications/routes
+  `),
+  'compensation.read': lines(`
+    GET /admin/compensation-candidates
+    GET /admin/compensation-proposals
+  `),
+  'compensation.manage': lines(`
+    POST /admin/delivery-incidents/:incidentId/compensation-proposals
+    POST /admin/compensation-proposals/:id/approve
+    POST /admin/compensation-proposals/:id/reject
+  `),
+  'courier.pay.read': ['GET /admin/courier-pay-additions'],
+  'courier.pay.manage': lines(`
+    POST /admin/deliveries/:deliveryId/courier-pay-additions
+    POST /admin/courier-pay-additions/:id/approve
+    POST /admin/courier-pay-additions/:id/reject
+  `),
+  'courier_cash.read': lines(`
+    GET /admin/couriers/:courierId/cash
+    GET /admin/cash-discrepancies
+    GET /admin/cash-reconciliation
+    GET /admin/cash-reconciliation/days
+  `),
+  'courier_cash.record': lines(`
+    POST /admin/couriers/:courierId/cash/handovers
+    POST /admin/couriers/:courierId/cash/close
+    POST /admin/cash-discrepancies/:id/propose
+    POST /admin/cash-discrepancies/:id/approve
+    POST /admin/cash-discrepancies/:id/reject
+  `),
+  'couriers.manage': lines(`
+    GET /admin/couriers
+    GET /admin/couriers/:courierId
+    POST /admin/couriers/:courierId/approve
+    POST /admin/couriers/:courierId/reject
+    POST /admin/couriers/:courierId/suspend
+    POST /admin/couriers/:courierId/reinstate
+  `),
+  'customers.cash_block.lift': ['POST /admin/customers/:customerId/cash-block/lift'],
+  'deliveries.manage': lines(`
+    GET /admin/deliveries/handover-pending
+    GET /admin/deliveries/escalated
+    POST /admin/deliveries/:deliveryId/handover-confirmation
+    GET /admin/deliveries/:deliveryId/assignable-couriers
+    POST /admin/deliveries/:deliveryId/assign
+    POST /admin/deliveries/:deliveryId/reassign
+    GET /admin/deliveries/:deliveryId/custody-transfers
+    GET /admin/delivery-incidents
+    POST /admin/delivery-incidents/:incidentId/resolve
+  `),
+  'geo.manage': lines(`
+    GET /admin/geo/countries
+    POST /admin/geo/countries
+    PATCH /admin/geo/countries/:code
+    GET /admin/geo/countries/:code/regions
+    POST /admin/geo/countries/:code/regions
+    PATCH /admin/geo/regions/:regionId
+    GET /admin/geo/markets
+    POST /admin/geo/markets
+    GET /admin/geo/markets/:marketId/readiness
+    PATCH /admin/geo/markets/:marketId
+    GET /admin/geo/cities
+    POST /admin/geo/cities
+    PATCH /admin/geo/cities/:cityId
+    GET /admin/geo/cities/:cityId/service-areas
+    POST /admin/geo/cities/:cityId/service-areas
+    PATCH /admin/geo/service-areas/:areaId
+  `),
+  'merchants.manage': lines(`
+    GET /admin/merchants
+    POST /admin/merchants
+    GET /admin/merchants/:merchantId
+    POST /admin/merchants/:merchantId/status
+    POST /admin/merchants/:merchantId/stores
+    PATCH /admin/stores/:storeId/admin-settings
+    PATCH /admin/stores/:storeId/inventory-mode
+    GET /admin/stores/:storeId/coverage
+    PUT /admin/stores/:storeId/coverage
+    POST /admin/stores/:storeId/suspension
+    POST /admin/merchants/:merchantId/invitations
+    DELETE /admin/merchants/:merchantId/members/:memberId
+    GET /admin/merchants/:merchantId/documents
+    POST /admin/merchants/:merchantId/documents
+    GET /admin/merchants/:merchantId/documents/:documentId/download
+    POST /admin/merchants/:merchantId/documents/:documentId/review
+  `),
+  'orders.read': ['GET /admin/orders', 'GET /admin/orders/:orderId'],
+  'orders.cancel': ['POST /admin/orders/:orderId/cancel'],
+  'policies.read': lines(`
+    GET /admin/policies
+    GET /admin/policies/subjects/:scope
+    GET /admin/policies/:key/scopes/:scope
+    GET /admin/policies/:key/scopes/:scope/history
+    PUT /admin/policies/:key/scopes/:scope
+    POST /admin/policies/:key/scopes/:scope/scheduled/:revision/cancel
+    GET /admin/courier-addition-rules
+    GET /admin/courier-payout-rules
+    GET /admin/courier-payout-rules/scopes
+    GET /admin/maps/providers
+  `),
+  'policies.finance.manage': lines(`
+    POST /admin/courier-addition-rules
+    POST /admin/courier-addition-rules/:ruleId/retire
+    POST /admin/courier-payout-rules
+    POST /admin/courier-payout-rules/:ruleId/retire
+  `),
+  'pricing.manage': lines(`
+    GET /admin/pricing/scopes
+    GET /admin/pricing/commission-effective
+    GET /admin/pricing/rules
+    POST /admin/pricing/delivery-fee-rules
+    POST /admin/pricing/commission-rules
+    POST /admin/pricing/delivery-fee-rules/:ruleId/retire
+    POST /admin/pricing/commission-rules/:ruleId/retire
+  `),
+  'retention.read': lines(`
+    GET /admin/retention
+    POST /admin/retention/dry-runs
+    GET /admin/retention/runs
+    GET /admin/retention/holds
+  `),
+  'retention.manage': lines(`
+    POST /admin/retention/holds
+    POST /admin/retention/holds/:holdId/release
+  `),
+  'roles.platform.manage': ['POST /admin/staff'],
+  'users.read': ['GET /admin/users/:userId', 'GET /admin/customers/:customerId/cash-block'],
+  'users.suspend': ['POST /admin/users/:userId/suspend', 'POST /admin/users/:userId/activate'],
+};
