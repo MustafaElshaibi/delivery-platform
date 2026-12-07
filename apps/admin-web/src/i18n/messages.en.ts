@@ -94,6 +94,10 @@ export const en = {
     ADDITION_ALREADY_DECIDED: 'This proposal is already decided.',
     DELIVERY_MARKET_MISMATCH: 'This delivery belongs to another market.',
     NO_COURIER: 'This delivery has no courier.',
+    TEST_SEND_LIMIT: 'Too many test messages in the last hour.',
+    INVALID_PHONE: 'Enter the number in international form, starting with +.',
+    PREFIX_TAKEN: 'Another operator already has this prefix.',
+    OPERATOR_CODE_TAKEN: 'This operator name is already used.',
     RECENT_AUTH_REQUIRED: 'Confirm it is you, then do it again.',
     POLICY_NOT_SCHEDULABLE: 'This policy cannot be scheduled; change it directly.',
     POLICY_EFFECTIVE_DATE_INVALID: 'Choose a time in the future.',
@@ -1066,6 +1070,48 @@ export const en = {
     emptyChain: 'Empty: saving removes this chain.',
     saveChain: 'Save chain',
     clear: 'Clear',
+    scope: 'Applies to',
+    scopes: {
+      default: 'Everywhere (default)',
+      country: 'Country',
+      market: 'Market',
+      operator: 'Mobile operator',
+    },
+    precedence:
+      'The most specific chain is used on its own: mobile operator, then market, then country, then default.',
+    marketNote:
+      'A market chain is used only while its country has a single market, because a message does not say which market it belongs to.',
+    operators: 'Mobile operators',
+    operatorsNote:
+      'An operator is recognised by the first digits of the national number. A number moved to another operator keeps its digits, so keep a fallback in the chain.',
+    noOperators: 'No operators.',
+    operatorCountry: 'Country code',
+    prefixes: 'First digits, separated by commas',
+    addOperator: 'Add operator',
+    remove: 'Remove (with its chain)',
+    health: {
+      NO_DATA: 'No recent messages',
+      HEALTHY: 'Healthy',
+      DEGRADED: 'Degraded',
+      FAILING: 'Failing',
+    },
+    healthCounts: (accepted: number, total: number, hours: number) =>
+      `${accepted} of ${total} accepted in ${hours} hours`,
+    latency: (p50: number, p95: number) => `median ${p50} ms, 95th percentile ${p95} ms`,
+    lastError: 'Last error:',
+    testTitle: 'Send a test message',
+    testNote:
+      'Sends a throwaway code through one provider, even a disabled one. A real provider charges for it. Five per hour. The number is not stored.',
+    testProvider: 'Provider',
+    testPhone: 'Phone number (starting with +)',
+    testButton: 'Send test',
+    outcomes: {
+      ACCEPTED: 'Accepted by the provider (not proof of delivery)',
+      REJECTED: 'Rejected by the provider',
+      RETRYABLE: 'Not sent; could work later',
+      UNKNOWN: 'No clear answer; it may still arrive',
+    },
+    took: (ms: number) => `${ms} ms`,
   },
 
   retention: {
