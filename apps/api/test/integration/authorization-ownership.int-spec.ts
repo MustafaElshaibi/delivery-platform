@@ -595,6 +595,38 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
     });
   });
 
+  describe('a courier or merchant the platform has refused', () => {
+    it('a courier suspended as a courier cannot go online', async () => {
+      const c = await world.courier(ops, priced.geo.cityId, { online: true });
+      await send(ops, 'post', `/admin/couriers/${c.userId}/suspend`, {
+        reason: 'authorization test',
+      }).expect(200);
+      const res = await outcome(c.auth, 'put', '/courier/me/availability', { available: true });
+      expect([401, 403]).toContain(res.status);
+    });
+
+    it('a rejected merchant has nothing left in the portal (404)', async () => {
+      const shop = await world.merchantWithStore(ops, priced.geo);
+      await send(ops, 'post', `/admin/merchants/${shop.merchantId}/status`, {
+        status: 'SUSPENDED',
+        reason: 'authorization test',
+      }).expect(200);
+      // The state machine decides how a merchant becomes REJECTED; only the access rule matters.
+      await world.prisma.merchant.update({
+        where: { id: shop.merchantId },
+        data: { status: 'REJECTED' },
+      });
+      for (const path of [
+        `/merchant/stores/${shop.storeId}`,
+        `/merchant/stores/${shop.storeId}/catalog`,
+        `/merchant/orders?storeId=${shop.storeId}`,
+        `/merchant/merchants/${shop.merchantId}/members`,
+      ]) {
+        expect([path, (await outcome(shop.owner, 'get', path)).status]).toEqual([path, 404]);
+      }
+    });
+  });
+
   describe('a former or limited member loses what they uploaded for the merchant', () => {
     async function productImage(auth: Auth) {
       const fileId = await upload(auth, 'PRODUCT_IMAGE', 'image/png', PNG);
