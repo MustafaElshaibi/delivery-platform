@@ -1,27 +1,25 @@
-import 'reflect-metadata';
-import { NestFactory } from '@nestjs/core';
-import { Logger } from 'nestjs-pino';
 import { ConfigValidationError, parseEnv } from './config/env.js';
 import { loadLocalEnvFile } from './config/load-env-file.js';
-import { WorkerModule } from './worker.module.js';
 
 /**
- * Worker entrypoint: same codebase and business rules as the API, no HTTP server.
- * SIGTERM/SIGINT trigger graceful shutdown (relay stops, BullMQ waits for in-flight jobs).
+ * Worker entrypoint. Telemetry must start before the application is imported (instrumentation
+ * patches libraries as they load, ADR-0030), so this file stays thin and imports the rest
+ * dynamically. With OTEL_ENABLED=false no OpenTelemetry SDK is loaded at all.
  */
-async function bootstrap(): Promise<void> {
+async function start(): Promise<void> {
   loadLocalEnvFile();
-  parseEnv(process.env); // fail fast with a readable message
-
-  const app = await NestFactory.createApplicationContext(WorkerModule, {
-    bufferLogs: true,
-    abortOnError: false,
-  });
-  app.useLogger(app.get(Logger));
-  app.enableShutdownHooks();
+  const env = parseEnv(process.env); // fail fast with a readable message
+  if (env.OTEL_ENABLED) {
+    const { startTelemetry } = await import('./platform/observability/start-telemetry.js');
+    startTelemetry(env, 'worker');
+    const { monitorProcessErrors } = await import('./platform/observability/error-reporting.js');
+    monitorProcessErrors();
+  }
+  const { bootstrap } = await import('./worker.bootstrap.js');
+  await bootstrap();
 }
 
-bootstrap().catch((error: unknown) => {
+start().catch((error: unknown) => {
   console.error(error instanceof ConfigValidationError ? error.message : error);
   process.exit(1);
 });

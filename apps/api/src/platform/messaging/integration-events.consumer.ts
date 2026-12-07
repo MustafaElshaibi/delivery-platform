@@ -9,6 +9,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { APP_ENV } from '../../config/config.module.js';
 import type { AppEnv } from '../../config/env.js';
 import { PrismaService } from '../database/prisma.service.js';
+import { withJobSpan } from '../observability/tracing.js';
 import { redisOptionsFromUrl } from '../redis/redis-options.js';
 import { EventHandlerRegistry } from './event-handler.registry.js';
 import { INTEGRATION_EVENTS_QUEUE, type IntegrationEventJob } from './outbox.types.js';
@@ -75,7 +76,8 @@ export class IntegrationEventsConsumer
   onApplicationBootstrap(): void {
     this.worker = new Worker<IntegrationEventJob>(
       INTEGRATION_EVENTS_QUEUE,
-      (job: Job<IntegrationEventJob>) => this.process(job.data),
+      (job: Job<IntegrationEventJob>) =>
+        withJobSpan(INTEGRATION_EVENTS_QUEUE, job, () => this.process(job.data)),
       {
         connection: { ...redisOptionsFromUrl(this.env.REDIS_URL), maxRetriesPerRequest: null },
         concurrency: 10,

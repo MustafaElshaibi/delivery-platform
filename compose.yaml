@@ -83,6 +83,17 @@ services:
       - '127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025'
       - '127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025'
 
+  # Optional local OpenTelemetry collector (T-OPS-001): prints what it receives. Not started by
+  # infra:up. `docker compose --profile observability up -d otel-collector`
+  otel-collector:
+    image: otel/opentelemetry-collector:0.140.0
+    profiles: [observability]
+    command: ['--config=/etc/otelcol/config.yaml']
+    ports:
+      - '127.0.0.1:${OTEL_COLLECTOR_PORT:-4318}:4318'
+    volumes:
+      - ./infrastructure/docker/otel/collector.yaml:/etc/otelcol/config.yaml:ro
+
 volumes:
   pgdata:
   redisdata:

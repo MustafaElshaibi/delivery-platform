@@ -4,11 +4,14 @@ import {
   type OnApplicationBootstrap,
   type BeforeApplicationShutdown,
 } from '@nestjs/common';
+import { SpanKind } from '@opentelemetry/api';
 import { PinoLogger } from 'nestjs-pino';
 import { writeFile } from 'node:fs/promises';
 import { APP_ENV } from '../../config/config.module.js';
 import type { AppEnv } from '../../config/env.js';
 import { PrismaService } from '../database/prisma.service.js';
+import { captureError } from '../observability/error-reporting.js';
+import { traceCarrier, withSpan } from '../observability/tracing.js';
 import { INTEGRATION_EVENT_PUBLISHER, type IntegrationEventPublisher } from './publisher.js';
 import type { IntegrationEventJob } from './outbox.types.js';
 
@@ -98,12 +101,25 @@ export class OutboxRelayService implements OnApplicationBootstrap, BeforeApplica
         headers: row.headers,
         occurredAt: row.createdAt.toISOString(),
       };
-      try {
-        await this.publisher.publish(job);
-        await this.markDispatched(row);
-      } catch (error) {
-        await this.recordFailure(row, error);
-      }
+      // One span per event, continuing the trace of the request that wrote it.
+      await withSpan(
+        'outbox publish',
+        {
+          kind: SpanKind.PRODUCER,
+          carrier: row.headers,
+          attributes: { 'messaging.message.id': row.id, 'app.event_type': row.eventType },
+        },
+        async () => {
+          try {
+            // The consumer span becomes a child of this one.
+            const headers = { ...job.headers, ...traceCarrier() };
+            await this.publisher.publish({ ...job, headers });
+            await this.markDispatched(row);
+          } catch (error) {
+            await this.recordFailure(row, error);
+          }
+        },
+      );
     }
     return rows.length;
   }
@@ -250,6 +266,7 @@ export class OutboxRelayService implements OnApplicationBootstrap, BeforeApplica
       if (purged > 0) this.logger.debug({ purged }, 'Purged confirmed outbox rows');
     } catch (error) {
       this.logger.error({ err: error }, 'Outbox maintenance failed');
+      captureError(error, 'worker-loop', { loop: 'outbox-maintenance' });
     }
   }
 
@@ -260,6 +277,7 @@ export class OutboxRelayService implements OnApplicationBootstrap, BeforeApplica
         claimed = await this.relayOnce();
       } catch (error) {
         this.logger.error({ err: error }, 'Outbox relay iteration failed');
+        captureError(error, 'worker-loop', { loop: 'outbox-relay' });
       }
       await this.maintenance();
       await this.touchHeartbeat();

@@ -130,3 +130,29 @@ describe('parseEnv', () => {
     }
   });
 });
+
+describe('parseEnv: observability', () => {
+  it('keeps telemetry off by default and needs no endpoint then', () => {
+    const env = parseEnv({ ...valid, OTEL_EXPORTER_OTLP_ENDPOINT: '' });
+    expect(env.OTEL_ENABLED).toBe(false);
+    expect(env.OTEL_EXPORTER_OTLP_ENDPOINT).toBeUndefined();
+    expect(env.OTEL_TRACES_SAMPLE_RATIO).toBe(1);
+  });
+
+  it('requires an OTLP/HTTP endpoint and a sane ratio when enabled', () => {
+    const on = { ...valid, OTEL_ENABLED: 'true' };
+    expect(() => parseEnv(on)).toThrow('OTEL_EXPORTER_OTLP_ENDPOINT');
+    expect(() => parseEnv({ ...on, OTEL_EXPORTER_OTLP_ENDPOINT: 'grpc://c:4317' })).toThrow(
+      ConfigValidationError,
+    );
+    const env = parseEnv({
+      ...on,
+      OTEL_EXPORTER_OTLP_ENDPOINT: 'http://127.0.0.1:4318',
+      OTEL_TRACES_SAMPLE_RATIO: '0.25',
+    });
+    expect(env.OTEL_TRACES_SAMPLE_RATIO).toBe(0.25);
+    expect(() => parseEnv({ ...valid, OTEL_TRACES_SAMPLE_RATIO: '2' })).toThrow(
+      ConfigValidationError,
+    );
+  });
+});

@@ -8,6 +8,7 @@ import {
 import type { Server, Socket } from 'socket.io';
 import { type Principal, PrincipalResolver } from '../../identity/identity.public.js';
 import { MembershipAccess } from '../../merchants/merchants.public.js';
+import { withSpan } from '../../../platform/observability/tracing.js';
 import { rooms } from '../domain/routing.js';
 import { TicketStore } from '../infrastructure/ticket-store.js';
 
@@ -51,7 +52,7 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
 
   afterInit(server: Server): void {
     server.use((socket, next) => {
-      this.admit(socket).then(
+      withSpan('socket.io admit', {}, () => this.admit(socket)).then(
         (error) => next(error ?? undefined),
         () => next(refused('UNAVAILABLE')),
       );

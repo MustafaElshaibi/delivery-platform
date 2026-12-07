@@ -22,8 +22,8 @@ _Last updated: 2026-11-29 (session 28: owner decisions recorded, gap analysis in
 | P7 Notifications | 8 | 1 | 0 | 1 | 3 | 3 |
 | P8 Payments & settlements | 13 | 1 | 0 | 0 | 8 | 4 |
 | P9 Applications | 19 | 10 | 0 | 4 | 5 | 0 |
-| P10 Perf, security, pilot | 11 | 1 | 0 | 2 | 7 | 1 |
-| **Total** | **181** | **120** | **2** | **15** | **26** | **18** |
+| P10 Perf, security, pilot | 11 | 1 | 0 | 3 | 6 | 1 |
+| **Total** | **181** | **120** | **2** | **16** | **25** | **18** |
 
 `BLOCKED` in P2–P10 means "waiting on an upstream phase and/or an open decision"; the specific blocker is listed per task.
 
@@ -410,7 +410,7 @@ _Last updated: 2026-11-29 (session 28: owner decisions recorded, gap analysis in
 
 | ID | Title | § | Pri | Deps | Status | Acceptance (summary) |
 |---|---|---|---|---|---|---|
-| T-OPS-001 | OpenTelemetry traces/metrics + error tracker | §23.1 | P0 | Phase 1 | BLOCKED | Waits on hosting decision for exporter (D-026); in-process instrumentation can start earlier |
+| T-OPS-001 | OpenTelemetry traces/metrics + error tracker | §23.1 | P0 | Phase 1 | IN_PROGRESS | Session 46a: hosting-independent part done (`docs/observability.md`, ADR-0030): traces and metrics in API and worker, OTLP/HTTP off by default, redaction, log correlation, error-reporter port, local collector profile. Evidence: redaction.spec.ts, env.spec.ts, telemetry.int-spec.ts (6); unit 297/297, e2e 13/13, integration 425 across 48 suites (batches; telemetry re-run after its last change). Remaining: exporter backend and production export (D-026), error tracker, real collector run |
 | T-OPS-002 | Dashboards & alerts | §23.1 | P0 | 001 | BLOCKED | Alerts for queue age, 5xx, disk, backups |
 | T-OPS-003 | Staging environment & deploy pipeline | §22.2 | P0 | D-026 | BLOCKED | Deploy + rollback rehearsed. Includes choosing the production Node runtime for TanStack Start apps (Nitro adapter; bundled docs point to a nightly build). Blocker: D-026 Session 28: the production web runtime is chosen and built (srvx, ADR-0021); deployment files and runbook exist (T-OPS-010). Remaining: staging server, image publishing from CI, rehearsed deploy and rollback. |
 | T-OPS-004 | Backups & restore drill | §23.2 | P0 | 003, D-024 | IN_PROGRESS | RPO 15 min / RTO 4 h targets (D-024) proven only by a restore drill; restore never re-executes payments or payouts Session 28 (owner decisions): unblocked for tooling and local drills: PostgreSQL backups with PITR (WAL archiving), MinIO backup, encrypted off-site target, monitoring and restore runbook; targets claimed only after a drill. Session 31: pgBackRest WAL archiving and daily backups, encrypted file and settings copies, health check, runbook (ADR-0024). Evidence: `bash deploy/backup/drill.sh` passed on one machine (target-time restore: 64 tables identical, 2 files verified, API ready 40–43 s after restore start, 92 MB). Remaining: real off-site target, alert delivery, production drill; RPO/RTO not claimed. |
