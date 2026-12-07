@@ -36,7 +36,8 @@ export interface OrderParties {
 
 export type RealtimeAction =
   | { kind: 'emit'; rooms: string[]; event: string; payload: Record<string, unknown> }
-  | { kind: 'disconnect'; rooms: string[] };
+  | { kind: 'disconnect'; rooms: string[] }
+  | { kind: 'leave'; rooms: string[]; leave: string[] };
 
 /** Order statuses whose changes the outbox reports as `order.<status>`. */
 export const ORDER_STATUS_EVENTS = [
@@ -72,6 +73,7 @@ export const REALTIME_SOURCE_EVENTS = [
   ...DELIVERY_STATUS_EVENTS.map((s) => `delivery.${s}`),
   'identity.sessions_revoked',
   'identity.user_suspended',
+  'merchant.member_removed',
   'notification.created',
 ] as const;
 
@@ -95,6 +97,16 @@ function text(e: SourceEvent, key: string): string | null {
  */
 export function route(e: SourceEvent, parties: OrderParties | null): RealtimeAction[] {
   const at = e.occurredAt;
+  // A removed member's open sockets leave that merchant's store rooms (T-SEC-001). The session
+  // is only revoked when no membership is left, so this cannot wait for a reconnect.
+  if (e.eventType === 'merchant.member_removed') {
+    const userId = text(e, 'userId');
+    const ids = e.payload['storeIds'];
+    const left = Array.isArray(ids) ? ids.filter((id) => typeof id === 'string') : [];
+    return userId && left.length
+      ? [{ kind: 'leave', rooms: [rooms.user(userId)], leave: left.map(rooms.store) }]
+      : [];
+  }
   /** The order's store room and customer room, as far as they are known. */
   const orderParties = (named: string | null): string[] => {
     const storeId = named ?? parties?.storeId ?? null;

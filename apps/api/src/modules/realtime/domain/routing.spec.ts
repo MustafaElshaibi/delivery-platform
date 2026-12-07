@@ -19,9 +19,7 @@ const ev = (
   occurredAt: at,
 });
 const emits = (actions: RealtimeAction[]) =>
-  actions.map((a) =>
-    a.kind === 'emit' ? [a.event, a.rooms.slice().sort()] : ['disconnect', a.rooms],
-  );
+  actions.map((a) => (a.kind === 'emit' ? [a.event, a.rooms.slice().sort()] : [a.kind, a.rooms]));
 
 describe('realtime routing', () => {
   it('a placed order: order.created to the store, PLACED to the customer', () => {
@@ -107,6 +105,12 @@ describe('realtime routing', () => {
     expect(emits(route(ev('identity.user_suspended', { userId: 'u1' }), null))).toEqual([
       ['disconnect', ['user:u1']],
     ]);
+  });
+
+  it("a removed member's sockets leave that merchant's store rooms", () => {
+    expect(
+      route(ev('merchant.member_removed', { userId: 'u1', storeIds: ['s1', 's2'] }), null),
+    ).toEqual([{ kind: 'leave', rooms: ['user:u1'], leave: ['store:s1', 'store:s2'] }]);
   });
 
   it('malformed or unknown events produce nothing', () => {

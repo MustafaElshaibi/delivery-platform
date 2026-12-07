@@ -365,6 +365,13 @@ export class MembershipService {
       }
       await tx.merchantMember.update({ where: { id: member.id }, data: { status: 'REMOVED' } });
       await this.syncMerchantRole(tx, member.userId, actor);
+      const stores = await tx.store.findMany({ where: { merchantId }, select: { id: true } });
+      await this.outbox.append(tx, {
+        eventType: 'merchant.member_removed',
+        aggregateType: 'merchant',
+        aggregateId: merchantId,
+        payload: { userId: member.userId, storeIds: stores.map((s) => s.id) },
+      });
       await this.record(tx, actor, 'merchant.member_removed', merchantId, {
         memberId,
         userId: member.userId,

@@ -7,6 +7,7 @@ import type { IntegrationEventJob } from '../../src/platform/messaging/outbox.ty
 import { PrismaService } from '../../src/platform/database/prisma.service.js';
 import { REALTIME_PATH } from '../../src/platform/realtime/redis-io.adapter.js';
 import { RedisService } from '../../src/platform/redis/redis.service.js';
+import { RealtimeGateway } from '../../src/modules/realtime/presentation/realtime.gateway.js';
 import { RealtimeFanout } from '../../src/modules/realtime/application/realtime-fanout.js';
 import { MAX_SOCKETS_PER_USER } from '../../src/modules/realtime/presentation/realtime.gateway.js';
 import { OrderParties } from '../../src/modules/ordering/ordering.public.js';
@@ -239,6 +240,47 @@ describe('Realtime (real API + PostgreSQL + Redis)', () => {
       expect(session.revokedAt).not.toBeNull();
       await settle();
       expect(bystander.connected).toBe(true);
+    });
+
+    it('a member removed from one merchant leaves its store rooms, and stays signed in', async () => {
+      const geo = await world.geography(ops);
+      const kept = await world.merchantWithStore(ops, geo);
+      const left = await world.merchantWithStore(ops, geo);
+      // The owner of `kept` also works at `left`, so removal there revokes no session.
+      const me = await world.http().get('/api/v1/me').set(kept.owner).expect(200);
+      const userId = me.body.data.id as string;
+      await prisma.user.update({ where: { id: userId }, data: { emailVerifiedAt: new Date() } });
+      const invite = await world
+        .http()
+        .post(`/api/v1/admin/merchants/${left.merchantId}/invitations`)
+        .set(ops)
+        .send({ email: me.body.data.email, role: 'STAFF', allBranches: true })
+        .expect(201);
+      await world
+        .http()
+        .post('/api/v1/me/merchant-invitations/accept')
+        .set(kept.owner)
+        .send({ token: invite.body.data.token })
+        .expect(200);
+      const socket = await connect({ token: tokenOf(kept.owner) });
+      await settle();
+      const member = await prisma.merchantMember.findFirstOrThrow({
+        where: { merchantId: left.merchantId, userId },
+      });
+
+      await world
+        .http()
+        .delete(`/api/v1/admin/merchants/${left.merchantId}/members/${member.id}`)
+        .set(ops)
+        .expect(200);
+      await fanout.publish(await outboxJob(left.merchantId, 'merchant.member_removed'));
+      await settle();
+
+      const server = app.get(RealtimeGateway).server;
+      const [joined] = await server.in(`user:${userId}`).fetchSockets();
+      expect(joined?.rooms).toContain(`store:${kept.storeId}`);
+      expect(joined?.rooms).not.toContain(`store:${left.storeId}`);
+      expect(socket.connected).toBe(true);
     });
   });
 });
