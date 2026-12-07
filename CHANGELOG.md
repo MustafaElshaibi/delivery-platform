@@ -3,6 +3,11 @@
 All notable changes are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions will follow SemVer once the API is consumed by released clients.
 
 ## [Unreleased]
+
+### Added (2026-12-07, session 45a): SMS providers and routing (T-NOTIFY-007)
+
+- Vonage and httpSMS adapters (local stubs only so far); chains by mobile operator and market besides country and default; provider health and latency on the Messaging page; an audited, rate-limited test send.
+- New endpoints `POST /admin/communications/operators`, `DELETE …/operators/{id}`, `POST …/test-send`; the overview gains `health`, `operators`, `markets`, and routes gain `marketId`, `operatorId`. Migration `20261212100000_message_route_scopes`.
 n### Added (2026-12-07, session 44b): data retention, courier location history (T-OPS-006)
 
 - Courier location pings older than 30 days (policy `retention.courier_location_pings`) are purged nightly by the worker; legal holds block purges; production deletes nothing until `RETENTION_PRODUCTION_PURGE_APPROVED=true`.

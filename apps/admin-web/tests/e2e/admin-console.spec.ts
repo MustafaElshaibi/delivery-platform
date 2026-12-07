@@ -1491,3 +1491,51 @@ test('after pickup, custody moves to another courier and a late delivery is reco
     await expect(page.getByTestId('reassign-form')).toHaveCount(0);
   });
 });
+
+test('a super admin adds an operator chain and sends a test message', async ({ page }) => {
+  const suffix = Date.now().toString(36);
+  const provider = `dev-${suffix}`;
+  const operator = `op-${suffix}`;
+  await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
+  await page.goto('/communications');
+
+  await page.getByLabel('Name (lowercase letters, digits, hyphens)').first().fill(provider);
+  await page.getByLabel('Type').selectOption('dev');
+  await page.getByRole('button', { name: 'Add provider' }).click();
+  await expect(page.getByTestId(`health-${provider}`)).toHaveText('No recent messages');
+
+  await page.getByLabel('Country code', { exact: true }).fill('YE');
+  await page.getByLabel('Name (lowercase letters, digits, hyphens)').last().fill(operator);
+  await page.getByLabel('First digits, separated by commas').fill('77');
+  await page.getByRole('button', { name: 'Add operator' }).click();
+  await page.getByLabel('Applies to').selectOption('operator');
+  await page
+    .getByLabel('Mobile operator', { exact: true })
+    .selectOption({ label: `YE ${operator}` });
+  await page.getByLabel('Add to chain, in order').selectOption({ label: provider });
+  await page.getByRole('button', { name: 'Save chain' }).click();
+  await expect(page.getByText(`Mobile operator: YE ${operator}`)).toBeVisible();
+
+  await page.getByLabel('Provider', { exact: true }).selectOption({ label: provider });
+  await page.getByLabel('Phone number (starting with +)').fill('+967771234567');
+  await page.getByRole('button', { name: 'Send test' }).click();
+  await expect(page.getByRole('status')).toContainText('Accepted by the provider');
+  await expect(page.getByTestId(`health-${provider}`)).toContainText('1 of 1 accepted');
+
+  // Leave no routing behind: removing the operator removes its chain.
+  await page
+    .getByRole('listitem')
+    .filter({ hasText: operator })
+    .getByRole('button', { name: 'Remove (with its chain)' })
+    .click();
+  await expect(page.getByText(`Mobile operator: YE ${operator}`)).toHaveCount(0);
+
+  await page
+    .context()
+    .addCookies([
+      { name: 'dp_lang', value: 'ar', domain: 'localhost', path: '/', sameSite: 'Lax' },
+    ]);
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(page.getByRole('heading', { name: 'إرسال رسالة تجريبية' })).toBeVisible();
+});

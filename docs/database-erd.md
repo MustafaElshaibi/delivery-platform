@@ -210,4 +210,4 @@ It refuses production, and staging needs `SEED_ALLOW_STAGING=true`. It creates n
 
 ## Communications (ADR-0026)
 
-Owned by the `communications` module: `message_providers` (adapter, enabled, reserved encrypted credentials), `message_routes` (channel, optional country, priority; one default per provider and channel) and `message_delivery_attempts` (the runtime role cannot update them; never the code or the target).
+Owned by the `communications` module: `message_providers` (adapter, enabled, reserved encrypted credentials), `message_operators` (country, code, national number prefixes), `message_routes` (channel, priority and at most one scope: country, `market_id` → markets or `operator_id` → operators, CHECKed; email has none; one row per provider and chain) and `message_delivery_attempts` (the runtime role cannot update them; never the code or the target).

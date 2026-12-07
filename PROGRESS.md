@@ -2,6 +2,8 @@
 
 _Last updated: 2026-12-06, session 43. Latest handover: [`docs/sessions/2026-12-06-session-43.md`](docs/sessions/2026-12-06-session-43.md)_
 
+**Session 45a:** Vonage and httpSMS, operator and market chains, provider health, test send (T-NOTIFY-007, in progress); see [`docs/sessions/2026-12-07-session-45a.md`](docs/sessions/2026-12-07-session-45a.md).
+
 **Session 44 (email):** transactional email over SMTP with Mailpit in development (T-NOTIFY-004); no production email provider yet. See [`docs/sessions/2026-12-06-session-44c.md`](docs/sessions/2026-12-06-session-44c.md).
 
 **Session 44d:** scheduled changes for financial policies (T-CONFIG-004, done); see [`docs/sessions/2026-12-06-session-44d.md`](docs/sessions/2026-12-06-session-44d.md).

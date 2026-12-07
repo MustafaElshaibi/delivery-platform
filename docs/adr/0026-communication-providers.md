@@ -39,3 +39,13 @@ One `OtpSender` was chosen by an environment variable. A provider error was retr
 - A redelivery sends nothing once a delivery attempt for that outbox message is ACCEPTED or UNKNOWN. A crash between sending and recording can duplicate one email.
 - An invitation token and a former email address cross the outbox encrypted, with a key derived from `OTP_HMAC_SECRET`. Rotating that secret makes unsent invitation emails fail; the token returned to the inviter still works.
 - Limits: when all retries are spent, nothing resends the email (re-invite or ask for a new code), and a code challenge stays `SENDING` until it expires. Failed-job tooling is T-NOTIFY-006.
+
+## Vonage, httpSMS, operator and market chains, health, test send (fourth slice, session 45)
+
+- **Adapters** use plain HTTPS, no SDK, checked against the providers' documentation on 2026-12-07. Vonage (`POST rest.nexmo.com/sms/json`) answers 200 with a status per message part: 0 accepted; 1, 9, 10 retryable; 5, a partial failure or an unreadable answer unknown; others rejected. httpSMS (`POST api.httpsms.com/v1/messages/send`) answers 200 once the message is **queued for an Android phone**: the chain stops there although the phone may be offline or throttled (10 messages a minute by default), so a code can arrive late or never. Neither has sent a real message.
+- **One chain per message**, the most specific that has an enabled provider: operator, market, country, default. Chains are not concatenated.
+- **Operators** are administrator data (country plus national number prefixes, longest wins); none are built in. A ported number keeps its prefix (D-019: "operator where reliable").
+- **Market chains** apply only when the number's country has exactly one market, because no message carries a market. With two markets in a country they are ignored and the country chain is used; readiness follows the same rule. Carrying a market on verification requests would need an identity API change.
+- **Health** is computed from the delivery attempts of the last 24 hours, test sends included. It informs administrators; routing does not react to it. "Accepted" is not "delivered": no delivery receipts are read.
+- **Test send** goes through one named provider (enabled or not) with a throwaway code, needs step-up, and is limited using the audit rows as the counter. The audit keeps a masked number; neither number nor code is stored elsewhere or returned.
+- Still not built: WhatsApp authentication templates, cost tracking, delivery receipts.
