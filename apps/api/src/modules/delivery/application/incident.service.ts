@@ -147,6 +147,7 @@ export class IncidentService {
     if (!incident) throw notFound();
     await this.access.forStore(principal.userId, incident.delivery.storeId, 'orders.handle', {
       write: true,
+      notFound,
     });
     await this.prisma.deliveryIncident.updateMany({
       where: { id: incident.id, storeConfirmedAt: null },
