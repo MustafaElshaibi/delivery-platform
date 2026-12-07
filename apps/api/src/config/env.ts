@@ -35,6 +35,17 @@ export const envSchema = z
     /** Cron (UTC) of the nightly retention run in the worker. */
     RETENTION_SCHEDULE_CRON: z.string().min(9).max(100).default('0 1 * * *'),
     RETENTION_BATCH_SIZE: z.coerce.number().int().min(1).max(10_000).default(1000),
+    // ── Observability (T-OPS-001, ADR-0030). Off by default: nothing is loaded or sent. ──
+    OTEL_ENABLED: booleanFlag,
+    /** OTLP/HTTP base URL (`/v1/traces` and `/v1/metrics` are appended). */
+    OTEL_EXPORTER_OTLP_ENDPOINT: z.preprocess(
+      (v) => (v === '' ? undefined : v),
+      z.url({ protocol: /^https?$/ }).optional(),
+    ),
+    /** `key=value,key2=value2`; may hold an API key, so it is a secret. */
+    OTEL_EXPORTER_OTLP_HEADERS: z.string().max(4000).default(''),
+    OTEL_TRACES_SAMPLE_RATIO: z.coerce.number().min(0).max(1).default(1),
+    OTEL_METRIC_EXPORT_INTERVAL_MS: z.coerce.number().int().min(1000).max(600_000).default(60_000),
     NODE_ENV: z.enum(['development', 'test', 'staging', 'production']),
     APP_PORT: z.coerce.number().int().min(0).max(65535).default(3000),
     LOG_LEVEL: z
@@ -267,6 +278,13 @@ export const envSchema = z
         code: 'custom',
         path: ['OTP_HMAC_SECRET'],
         message: 'placeholder secrets must not be used outside local development',
+      });
+    }
+    if (env.OTEL_ENABLED && !env.OTEL_EXPORTER_OTLP_ENDPOINT) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['OTEL_EXPORTER_OTLP_ENDPOINT'],
+        message: 'required when OTEL_ENABLED is true',
       });
     }
     if (env.STORAGE_ENDPOINT && (!env.STORAGE_ACCESS_KEY || !env.STORAGE_SECRET_KEY)) {

@@ -1,6 +1,7 @@
 import { type ArgumentsHost, Catch, type ExceptionFilter } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { PinoLogger } from 'nestjs-pino';
+import { captureError } from '../observability/error-reporting.js';
 import { mapError } from './error-mapping.js';
 import { getRequestId } from './request-id.js';
 import type { ErrorEnvelope } from './envelope.js';
@@ -22,7 +23,13 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     const mapped = mapError(exception);
 
     if (mapped.unexpected) {
-      this.logger.error({ err: exception, path: req.path, method: req.method }, 'Unhandled error');
+      const requestId = getRequestId(req);
+      // The log line also carries trace_id (logger mixin).
+      this.logger.error(
+        { err: exception, path: req.path, method: req.method, requestId },
+        'Unhandled error',
+      );
+      captureError(exception, 'http', { method: req.method, requestId });
     }
 
     if (res.headersSent) {

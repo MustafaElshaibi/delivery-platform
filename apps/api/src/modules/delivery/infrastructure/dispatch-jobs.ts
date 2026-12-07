@@ -14,6 +14,8 @@ import {
   type ExternalEventHandler,
 } from '../../../platform/messaging/event-handler.registry.js';
 import type { IntegrationEventJob } from '../../../platform/messaging/outbox.types.js';
+import { captureError } from '../../../platform/observability/error-reporting.js';
+import { withJobSpan } from '../../../platform/observability/tracing.js';
 import { redisOptionsFromUrl } from '../../../platform/redis/redis-options.js';
 import { DispatchService } from '../application/dispatch.service.js';
 
@@ -123,10 +125,11 @@ export class DispatchConsumer implements OnApplicationBootstrap, BeforeApplicati
   onApplicationBootstrap(): void {
     this.worker = new Worker<DispatchJob>(
       DISPATCH_QUEUE,
-      async (job: Job<DispatchJob>) => {
-        if (job.data.kind === 'start') await this.dispatch.startDue(job.data.deliveryId);
-        else await this.dispatch.expireOffer(job.data.offerId);
-      },
+      (job: Job<DispatchJob>) =>
+        withJobSpan(DISPATCH_QUEUE, job, async () => {
+          if (job.data.kind === 'start') await this.dispatch.startDue(job.data.deliveryId);
+          else await this.dispatch.expireOffer(job.data.offerId);
+        }),
       {
         connection: { ...redisOptionsFromUrl(this.env.REDIS_URL), maxRetriesPerRequest: null },
         concurrency: 5,
@@ -173,6 +176,7 @@ export class DispatchSweeper implements OnApplicationBootstrap, BeforeApplicatio
       }
     } catch (err) {
       this.logger.error({ err }, 'Dispatch sweep failed');
+      captureError(err, 'worker-loop', { loop: 'dispatch-sweep' });
     }
   }
 

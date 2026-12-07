@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { trace } from '@opentelemetry/api';
 
 export const REQUEST_ID_HEADER = 'x-request-id';
 
@@ -20,6 +21,7 @@ export function requestIdMiddleware(
   const id = typeof inbound === 'string' && UUID_PATTERN.test(inbound) ? inbound : randomUUID();
   req.id = id;
   res.setHeader(REQUEST_ID_HEADER, id);
+  trace.getActiveSpan()?.setAttribute('app.request_id', id);
   next();
 }
 

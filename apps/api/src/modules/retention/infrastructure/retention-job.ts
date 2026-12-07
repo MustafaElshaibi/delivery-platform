@@ -8,6 +8,7 @@ import { Queue, Worker } from 'bullmq';
 import { PinoLogger } from 'nestjs-pino';
 import { APP_ENV } from '../../../config/config.module.js';
 import type { AppEnv } from '../../../config/env.js';
+import { withJobSpan } from '../../../platform/observability/tracing.js';
 import { redisOptionsFromUrl } from '../../../platform/redis/redis-options.js';
 import { RetentionService } from '../application/retention.service.js';
 
@@ -37,10 +38,11 @@ export class RetentionJob implements OnApplicationBootstrap, BeforeApplicationSh
     });
     this.worker = new Worker(
       RETENTION_QUEUE,
-      async () => {
-        // A deployment that may not delete still reports what it would (status BLOCKED).
-        await this.retention.runAll({ mode: 'PURGE', trigger: 'SCHEDULED' });
-      },
+      (job) =>
+        withJobSpan(RETENTION_QUEUE, job, async () => {
+          // A deployment that may not delete still reports what it would (status BLOCKED).
+          await this.retention.runAll({ mode: 'PURGE', trigger: 'SCHEDULED' });
+        }),
       {
         connection: { ...redisOptionsFromUrl(this.env.REDIS_URL), maxRetriesPerRequest: null },
         concurrency: 1,

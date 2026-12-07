@@ -2,6 +2,11 @@ import { MerchantsWorkerModule } from './modules/merchants/merchants-worker.modu
 import { Module } from '@nestjs/common';
 import { ConfigModule } from './config/config.module.js';
 import { LoggingModule } from './platform/logging/logging.module.js';
+import { INTEGRATION_EVENTS_QUEUE } from './platform/messaging/outbox.types.js';
+import { METRIC_QUEUE_NAMES, WorkerMetrics } from './platform/observability/worker-metrics.js';
+import { DISPATCH_QUEUE } from './modules/delivery/infrastructure/dispatch-jobs.js';
+import { ORDER_DEADLINES_QUEUE } from './modules/ordering/infrastructure/order-deadlines.js';
+import { RETENTION_QUEUE } from './modules/retention/infrastructure/retention-job.js';
 import { WorkerMessagingModule } from './platform/messaging/worker-messaging.module.js';
 import { PlatformModule } from './platform/platform.module.js';
 import { IdentityWorkerModule } from './modules/identity/identity-worker.module.js';
@@ -30,6 +35,13 @@ import { FilesWorkerModule } from './modules/files/files-worker.module.js';
     NotificationsWorkerModule,
     FilesWorkerModule,
     RetentionWorkerModule,
+  ],
+  providers: [
+    {
+      provide: METRIC_QUEUE_NAMES,
+      useValue: [INTEGRATION_EVENTS_QUEUE, DISPATCH_QUEUE, ORDER_DEADLINES_QUEUE, RETENTION_QUEUE],
+    },
+    WorkerMetrics,
   ],
 })
 export class WorkerModule {}

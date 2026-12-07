@@ -1,27 +1,25 @@
-import 'reflect-metadata';
-import { NestFactory } from '@nestjs/core';
-import type { NestExpressApplication } from '@nestjs/platform-express';
-import { Logger } from 'nestjs-pino';
-import { AppModule } from './app.module.js';
 import { ConfigValidationError, parseEnv } from './config/env.js';
 import { loadLocalEnvFile } from './config/load-env-file.js';
-import { configureApp } from './platform/http/configure-app.js';
 
-/** HTTP API entrypoint. */
-async function bootstrap(): Promise<void> {
+/**
+ * HTTP API entrypoint. Telemetry must start before the application is imported (instrumentation
+ * patches libraries as they load, ADR-0030), so this file stays thin and imports the rest
+ * dynamically. With OTEL_ENABLED=false no OpenTelemetry SDK is loaded at all.
+ */
+async function start(): Promise<void> {
   loadLocalEnvFile();
   const env = parseEnv(process.env); // fail fast with a readable message
-
-  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
-    bufferLogs: true,
-    abortOnError: false,
-  });
-  app.useLogger(app.get(Logger));
-  configureApp(app, env);
-  await app.listen(env.APP_PORT);
+  if (env.OTEL_ENABLED) {
+    const { startTelemetry } = await import('./platform/observability/start-telemetry.js');
+    startTelemetry(env, 'api');
+    const { monitorProcessErrors } = await import('./platform/observability/error-reporting.js');
+    monitorProcessErrors();
+  }
+  const { bootstrap } = await import('./api.bootstrap.js');
+  await bootstrap(env);
 }
 
-bootstrap().catch((error: unknown) => {
+start().catch((error: unknown) => {
   console.error(error instanceof ConfigValidationError ? error.message : error);
   process.exit(1);
 });

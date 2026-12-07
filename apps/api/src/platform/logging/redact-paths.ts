@@ -1,0 +1,33 @@
+/**
+ * Paths removed from every log line (plan §20.3: never log tokens, OTPs, card data, secrets).
+ * Exported for unit testing.
+ */
+export const REDACT_PATHS = [
+  'req.headers.authorization',
+  'req.headers.cookie',
+  'req.headers["x-api-key"]',
+  'res.headers["set-cookie"]',
+  '*.password',
+  '*.passwordHash',
+  '*.token',
+  '*.accessToken',
+  '*.refreshToken',
+  '*.otp',
+  '*.otpCode',
+  // Delivery confirmation codes (D-025): in the courier's request and the customer's response.
+  '*.pin',
+  '*.secret',
+  '*.cardNumber',
+  '*.cvv',
+  // Full addresses are personal data (plan §20.3): never in logs.
+  '*.details',
+  '*.district',
+  '*.street',
+  '*.building',
+  '*.floor',
+  '*.unit',
+  '*.postalCode',
+  '*.landmark',
+  '*.courierNotes',
+  '*.contactPhone',
+];

@@ -14,6 +14,8 @@ import {
   type ExternalEventHandler,
 } from '../../../platform/messaging/event-handler.registry.js';
 import type { IntegrationEventJob } from '../../../platform/messaging/outbox.types.js';
+import { captureError } from '../../../platform/observability/error-reporting.js';
+import { withJobSpan } from '../../../platform/observability/tracing.js';
 import { redisOptionsFromUrl } from '../../../platform/redis/redis-options.js';
 import { OrderLifecycle } from '../application/order-lifecycle.js';
 
@@ -87,9 +89,10 @@ export class OrderDeadlineConsumer implements OnApplicationBootstrap, BeforeAppl
   onApplicationBootstrap(): void {
     this.worker = new Worker<ExpireJob>(
       ORDER_DEADLINES_QUEUE,
-      async (job: Job<ExpireJob>) => {
-        await this.lifecycle.expireOne(job.data.orderId);
-      },
+      (job: Job<ExpireJob>) =>
+        withJobSpan(ORDER_DEADLINES_QUEUE, job, async () => {
+          await this.lifecycle.expireOne(job.data.orderId);
+        }),
       {
         connection: { ...redisOptionsFromUrl(this.env.REDIS_URL), maxRetriesPerRequest: null },
         concurrency: 5,
@@ -138,6 +141,7 @@ export class OrderDeadlineSweeper implements OnApplicationBootstrap, BeforeAppli
         this.logger.info({ expired }, 'Expired orders past their acceptance deadline');
     } catch (err) {
       this.logger.error({ err }, 'Order deadline sweep failed');
+      captureError(err, 'worker-loop', { loop: 'order-deadline-sweep' });
     }
   }
 
