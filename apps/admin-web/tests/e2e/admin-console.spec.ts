@@ -1497,7 +1497,10 @@ test('a super admin adds an operator chain and sends a test message', async ({ p
   const provider = `dev-${suffix}`;
   const operator = `op-${suffix}`;
   await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
-  await page.goto('/communications');
+  await expect(page).toHaveURL(/\/mfa\/verify$/);
+  await page.getByLabel('6-digit code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+  await page.getByRole('button', { name: 'Verify' }).click();
+  await page.getByRole('link', { name: 'Messaging' }).click();
 
   await page.getByLabel('Name (lowercase letters, digits, hyphens)').first().fill(provider);
   await page.getByLabel('Type').selectOption('dev');
@@ -1506,7 +1509,7 @@ test('a super admin adds an operator chain and sends a test message', async ({ p
 
   await page.getByLabel('Country code', { exact: true }).fill('YE');
   await page.getByLabel('Name (lowercase letters, digits, hyphens)').last().fill(operator);
-  await page.getByLabel('First digits, separated by commas').fill('77');
+  await page.getByLabel('First digits, separated by commas').fill(String(Date.now()).slice(-8));
   await page.getByRole('button', { name: 'Add operator' }).click();
   await page.getByLabel('Applies to').selectOption('operator');
   await page
@@ -1516,7 +1519,9 @@ test('a super admin adds an operator chain and sends a test message', async ({ p
   await page.getByRole('button', { name: 'Save chain' }).click();
   await expect(page.getByText(`Mobile operator: YE ${operator}`)).toBeVisible();
 
-  await page.getByLabel('Provider', { exact: true }).selectOption({ label: provider });
+  await page
+    .getByRole('combobox', { name: 'Provider', exact: true })
+    .selectOption({ label: provider });
   await page.getByLabel('Phone number (starting with +)').fill('+967771234567');
   await page.getByRole('button', { name: 'Send test' }).click();
   await expect(page.getByRole('status')).toContainText('Accepted by the provider');
