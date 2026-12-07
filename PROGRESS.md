@@ -2,6 +2,8 @@
 
 _Last updated: 2026-12-06, session 43. Latest handover: [`docs/sessions/2026-12-06-session-43.md`](docs/sessions/2026-12-06-session-43.md)_
 
+**Session 46a:** OpenTelemetry traces, metrics, redaction and error-reporter port, off by default (T-OPS-001, in progress; [observability](docs/observability.md), [note](docs/sessions/2026-12-08-session-46a.md)).
+
 **Session 45b:** authorization suites for all routes and cross-tenant resources, three holes fixed (T-SEC-001, in progress; [authorization](docs/authorization.md), [note](docs/sessions/2026-12-07-session-45b.md)).
 
 **Session 45a:** Vonage and httpSMS, operator and market chains, provider health, test send (T-NOTIFY-007, in progress); see [`docs/sessions/2026-12-07-session-45a.md`](docs/sessions/2026-12-07-session-45a.md).

@@ -97,3 +97,16 @@ Testing note: Prisma 7 loads its WASM query compiler with a dynamic `import()` o
 |---|---|---|
 | `nodemailer` | 10.6.3 | SMTP adapter (T-NOTIFY-004). 10.6.4 was released the same day and skipped (release-age rule); no exception added. Ships its own types. |
 | `axllent/mailpit` image | v1.34.1 | Development mail catcher, bound to 127.0.0.1. |
+
+## Addendum: session 46a (2026-12-08), observability
+
+| Package or image | Version | Finding |
+|---|---|---|
+| `@opentelemetry/api` | 1.10.0 | Peer of everything below. |
+| `@opentelemetry/core`, `context-async-hooks`, `resources`, `sdk-metrics`, `sdk-trace` | 3.1.2 | The 3.x line. `sdk-trace` replaces `sdk-trace-node`/`-base` 2.x, which refuse API 1.10. |
+| `@opentelemetry/instrumentation`, `instrumentation-http`, `exporter-trace-otlp-http`, `exporter-metrics-otlp-http` | 0.302.0 | Experimental line matching core 3.x. |
+| `@opentelemetry/instrumentation-express` / `-ioredis` / `-pg` | 0.74.1 / 0.74.1 / 0.79.1 | Contrib releases for instrumentation 0.302. |
+| `@opentelemetry/semantic-conventions` | 1.45.0 | |
+| `otel/opentelemetry-collector` image | 0.140.0 | Development only (compose profile `observability`). Tag confirmed to exist; the container has not been run. |
+
+All pinned exactly. No release-age exception was added; `pnpm peers check` shows no OpenTelemetry issue.

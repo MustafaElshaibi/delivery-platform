@@ -34,7 +34,7 @@ Status markers used across these docs: **[Implemented]** means verified in code 
 | [`security.md`](security.md) | `security.md`: implemented controls, threat model, privacy and retention |
 | [retention.md](retention.md) | Data retention, legal holds and purge runs |
 | [`testing.md`](testing.md) | `testing.md`: strategy, layers, plan §21.2 critical-test status |
-| [`deployment.md`](deployment.md) | `deployment.md` and `observability.md`: environments, topology, release, monitoring, backups |
+| [`deployment.md`](deployment.md) | `deployment.md` and [`observability.md`](observability.md): environments, topology, release, monitoring, backups |
 
 Related topics are combined into one file where separate files would duplicate each other, as the brief allowed.
 
