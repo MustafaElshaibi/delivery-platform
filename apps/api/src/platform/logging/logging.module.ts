@@ -4,6 +4,7 @@ import type { IncomingMessage } from 'node:http';
 import { APP_ENV } from '../../config/config.module.js';
 import type { AppEnv } from '../../config/env.js';
 import { getRequestId } from '../http/request-id.js';
+import { redactSearch } from './redact-search.js';
 
 /**
  * Paths removed from every log line (plan §20.3: never log tokens, OTPs, card data, secrets).
@@ -65,6 +66,7 @@ export class LoggingModule {
             pinoHttp: {
               level: env.LOG_LEVEL,
               redact: { paths: REDACT_PATHS, censor: '[REDACTED]' },
+              serializers: { req: redactSearch },
               // The request-id middleware runs first; reuse its value as the correlation id.
               genReqId: (req: IncomingMessage) => getRequestId(req) ?? 'unknown',
               customProps: () => ({ service }),
