@@ -31,6 +31,10 @@ import { Route as AuthedStaffRouteImport } from './routes/_authed/staff'
 import { Route as AuthedUsersRouteImport } from './routes/_authed/users'
 import { Route as MfaSetupRouteImport } from './routes/mfa.setup'
 import { Route as MfaVerifyRouteImport } from './routes/mfa.verify'
+import { Route as AuthedCourierDirectoryIndexRouteImport } from './routes/_authed/courier-directory.index'
+import { Route as AuthedCourierDirectoryCourierIdRouteImport } from './routes/_authed/courier-directory.$courierId'
+import { Route as AuthedCustomersIndexRouteImport } from './routes/_authed/customers.index'
+import { Route as AuthedCustomersCustomerIdRouteImport } from './routes/_authed/customers.$customerId'
 import { Route as AuthedGeoIndexRouteImport } from './routes/_authed/geo.index'
 import { Route as AuthedGeoCityIdRouteImport } from './routes/_authed/geo.$cityId'
 import { Route as AuthedMerchantsIndexRouteImport } from './routes/_authed/merchants.index'
@@ -148,6 +152,29 @@ const MfaVerifyRoute = MfaVerifyRouteImport.update({
   path: '/mfa/verify',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthedCourierDirectoryIndexRoute =
+  AuthedCourierDirectoryIndexRouteImport.update({
+    id: '/courier-directory/',
+    path: '/courier-directory/',
+    getParentRoute: () => AuthedRoute,
+  } as any)
+const AuthedCourierDirectoryCourierIdRoute =
+  AuthedCourierDirectoryCourierIdRouteImport.update({
+    id: '/courier-directory/$courierId',
+    path: '/courier-directory/$courierId',
+    getParentRoute: () => AuthedRoute,
+  } as any)
+const AuthedCustomersIndexRoute = AuthedCustomersIndexRouteImport.update({
+  id: '/customers/',
+  path: '/customers/',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedCustomersCustomerIdRoute =
+  AuthedCustomersCustomerIdRouteImport.update({
+    id: '/customers/$customerId',
+    path: '/customers/$customerId',
+    getParentRoute: () => AuthedRoute,
+  } as any)
 const AuthedGeoIndexRoute = AuthedGeoIndexRouteImport.update({
   id: '/geo/',
   path: '/geo/',
@@ -202,9 +229,13 @@ export interface FileRoutesByFullPath {
   '/users': typeof AuthedUsersRoute
   '/mfa/setup': typeof MfaSetupRoute
   '/mfa/verify': typeof MfaVerifyRoute
+  '/courier-directory/$courierId': typeof AuthedCourierDirectoryCourierIdRoute
+  '/customers/$customerId': typeof AuthedCustomersCustomerIdRoute
   '/geo/$cityId': typeof AuthedGeoCityIdRoute
   '/merchants/$merchantId': typeof AuthedMerchantsMerchantIdRoute
   '/orders/$orderId': typeof AuthedOrdersOrderIdRoute
+  '/courier-directory/': typeof AuthedCourierDirectoryIndexRoute
+  '/customers/': typeof AuthedCustomersIndexRoute
   '/geo/': typeof AuthedGeoIndexRoute
   '/merchants/': typeof AuthedMerchantsIndexRoute
   '/orders/': typeof AuthedOrdersIndexRoute
@@ -231,9 +262,13 @@ export interface FileRoutesByTo {
   '/mfa/setup': typeof MfaSetupRoute
   '/mfa/verify': typeof MfaVerifyRoute
   '/': typeof AuthedIndexRoute
+  '/courier-directory/$courierId': typeof AuthedCourierDirectoryCourierIdRoute
+  '/customers/$customerId': typeof AuthedCustomersCustomerIdRoute
   '/geo/$cityId': typeof AuthedGeoCityIdRoute
   '/merchants/$merchantId': typeof AuthedMerchantsMerchantIdRoute
   '/orders/$orderId': typeof AuthedOrdersOrderIdRoute
+  '/courier-directory': typeof AuthedCourierDirectoryIndexRoute
+  '/customers': typeof AuthedCustomersIndexRoute
   '/geo': typeof AuthedGeoIndexRoute
   '/merchants': typeof AuthedMerchantsIndexRoute
   '/orders': typeof AuthedOrdersIndexRoute
@@ -262,9 +297,13 @@ export interface FileRoutesById {
   '/mfa/setup': typeof MfaSetupRoute
   '/mfa/verify': typeof MfaVerifyRoute
   '/_authed/': typeof AuthedIndexRoute
+  '/_authed/courier-directory/$courierId': typeof AuthedCourierDirectoryCourierIdRoute
+  '/_authed/customers/$customerId': typeof AuthedCustomersCustomerIdRoute
   '/_authed/geo/$cityId': typeof AuthedGeoCityIdRoute
   '/_authed/merchants/$merchantId': typeof AuthedMerchantsMerchantIdRoute
   '/_authed/orders/$orderId': typeof AuthedOrdersOrderIdRoute
+  '/_authed/courier-directory/': typeof AuthedCourierDirectoryIndexRoute
+  '/_authed/customers/': typeof AuthedCustomersIndexRoute
   '/_authed/geo/': typeof AuthedGeoIndexRoute
   '/_authed/merchants/': typeof AuthedMerchantsIndexRoute
   '/_authed/orders/': typeof AuthedOrdersIndexRoute
@@ -293,9 +332,13 @@ export interface FileRouteTypes {
     | '/users'
     | '/mfa/setup'
     | '/mfa/verify'
+    | '/courier-directory/$courierId'
+    | '/customers/$customerId'
     | '/geo/$cityId'
     | '/merchants/$merchantId'
     | '/orders/$orderId'
+    | '/courier-directory/'
+    | '/customers/'
     | '/geo/'
     | '/merchants/'
     | '/orders/'
@@ -322,9 +365,13 @@ export interface FileRouteTypes {
     | '/mfa/setup'
     | '/mfa/verify'
     | '/'
+    | '/courier-directory/$courierId'
+    | '/customers/$customerId'
     | '/geo/$cityId'
     | '/merchants/$merchantId'
     | '/orders/$orderId'
+    | '/courier-directory'
+    | '/customers'
     | '/geo'
     | '/merchants'
     | '/orders'
@@ -352,9 +399,13 @@ export interface FileRouteTypes {
     | '/mfa/setup'
     | '/mfa/verify'
     | '/_authed/'
+    | '/_authed/courier-directory/$courierId'
+    | '/_authed/customers/$customerId'
     | '/_authed/geo/$cityId'
     | '/_authed/merchants/$merchantId'
     | '/_authed/orders/$orderId'
+    | '/_authed/courier-directory/'
+    | '/_authed/customers/'
     | '/_authed/geo/'
     | '/_authed/merchants/'
     | '/_authed/orders/'
@@ -524,6 +575,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MfaVerifyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authed/courier-directory/': {
+      id: '/_authed/courier-directory/'
+      path: '/courier-directory'
+      fullPath: '/courier-directory/'
+      preLoaderRoute: typeof AuthedCourierDirectoryIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/courier-directory/$courierId': {
+      id: '/_authed/courier-directory/$courierId'
+      path: '/courier-directory/$courierId'
+      fullPath: '/courier-directory/$courierId'
+      preLoaderRoute: typeof AuthedCourierDirectoryCourierIdRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/customers/': {
+      id: '/_authed/customers/'
+      path: '/customers'
+      fullPath: '/customers/'
+      preLoaderRoute: typeof AuthedCustomersIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/customers/$customerId': {
+      id: '/_authed/customers/$customerId'
+      path: '/customers/$customerId'
+      fullPath: '/customers/$customerId'
+      preLoaderRoute: typeof AuthedCustomersCustomerIdRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/geo/': {
       id: '/_authed/geo/'
       path: '/geo'
@@ -587,9 +666,13 @@ interface AuthedRouteChildren {
   AuthedStaffRoute: typeof AuthedStaffRoute
   AuthedUsersRoute: typeof AuthedUsersRoute
   AuthedIndexRoute: typeof AuthedIndexRoute
+  AuthedCourierDirectoryCourierIdRoute: typeof AuthedCourierDirectoryCourierIdRoute
+  AuthedCustomersCustomerIdRoute: typeof AuthedCustomersCustomerIdRoute
   AuthedGeoCityIdRoute: typeof AuthedGeoCityIdRoute
   AuthedMerchantsMerchantIdRoute: typeof AuthedMerchantsMerchantIdRoute
   AuthedOrdersOrderIdRoute: typeof AuthedOrdersOrderIdRoute
+  AuthedCourierDirectoryIndexRoute: typeof AuthedCourierDirectoryIndexRoute
+  AuthedCustomersIndexRoute: typeof AuthedCustomersIndexRoute
   AuthedGeoIndexRoute: typeof AuthedGeoIndexRoute
   AuthedMerchantsIndexRoute: typeof AuthedMerchantsIndexRoute
   AuthedOrdersIndexRoute: typeof AuthedOrdersIndexRoute
@@ -613,9 +696,13 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedStaffRoute: AuthedStaffRoute,
   AuthedUsersRoute: AuthedUsersRoute,
   AuthedIndexRoute: AuthedIndexRoute,
+  AuthedCourierDirectoryCourierIdRoute: AuthedCourierDirectoryCourierIdRoute,
+  AuthedCustomersCustomerIdRoute: AuthedCustomersCustomerIdRoute,
   AuthedGeoCityIdRoute: AuthedGeoCityIdRoute,
   AuthedMerchantsMerchantIdRoute: AuthedMerchantsMerchantIdRoute,
   AuthedOrdersOrderIdRoute: AuthedOrdersOrderIdRoute,
+  AuthedCourierDirectoryIndexRoute: AuthedCourierDirectoryIndexRoute,
+  AuthedCustomersIndexRoute: AuthedCustomersIndexRoute,
   AuthedGeoIndexRoute: AuthedGeoIndexRoute,
   AuthedMerchantsIndexRoute: AuthedMerchantsIndexRoute,
   AuthedOrdersIndexRoute: AuthedOrdersIndexRoute,

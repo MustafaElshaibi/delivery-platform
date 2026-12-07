@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { TransactionClient } from '../../platform/database/prisma.service.js';
+import { PrismaService, type TransactionClient } from '../../platform/database/prisma.service.js';
 import { addressLine } from './domain/address-fields.js';
 import type { Coordinates } from './domain/address-rules.js';
 
@@ -24,6 +24,8 @@ export interface AddressSnapshot {
 
 @Injectable()
 export class AddressQueries {
+  constructor(private readonly prisma: PrismaService) {}
+
   /** Returns the caller's live address as a snapshot, or null (missing, deleted, or not theirs). */
   async snapshotFor(
     tx: TransactionClient,
@@ -42,5 +44,38 @@ export class AddressQueries {
       location: { lat: row.latitude, lng: row.longitude },
       marketId: row.marketId,
     };
+  }
+
+  /** Which of these users have a live address bound to the market (staff directory). */
+  async usersWithAddressIn(marketId: string, userIds: string[]): Promise<string[]> {
+    const rows = await this.prisma.address.findMany({
+      where: { marketId, userId: { in: userIds }, deletedAt: null },
+      distinct: ['userId'],
+      select: { userId: true },
+    });
+    return rows.map((r) => r.userId);
+  }
+
+  /** Saved addresses for a staff profile view (audited by the caller): no pin, no contacts. */
+  async listForStaff(userId: string): Promise<
+    {
+      addressId: string;
+      label: string;
+      line: string;
+      marketId: string | null;
+      isDefault: boolean;
+    }[]
+  > {
+    const rows = await this.prisma.address.findMany({
+      where: { userId, deletedAt: null },
+      orderBy: { createdAt: 'desc' },
+    });
+    return rows.map((r) => ({
+      addressId: r.id,
+      label: r.label,
+      line: addressLine(r, r.details, r.countryCode),
+      marketId: r.marketId,
+      isDefault: r.isDefault,
+    }));
   }
 }

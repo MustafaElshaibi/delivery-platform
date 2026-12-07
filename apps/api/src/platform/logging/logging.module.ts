@@ -6,6 +6,7 @@ import type { AppEnv } from '../../config/env.js';
 import { getRequestId } from '../http/request-id.js';
 import { traceLogFields } from '../observability/tracing.js';
 import { REDACT_PATHS } from './redact-paths.js';
+import { redactSearch } from './redact-search.js';
 
 export { REDACT_PATHS };
 
@@ -35,6 +36,7 @@ export class LoggingModule {
             pinoHttp: {
               level: env.LOG_LEVEL,
               redact: { paths: REDACT_PATHS, censor: '[REDACTED]' },
+              serializers: { req: redactSearch },
               // The request-id middleware runs first; reuse its value as the correlation id.
               genReqId: (req: IncomingMessage) => getRequestId(req) ?? 'unknown',
               customProps: () => ({ service }),

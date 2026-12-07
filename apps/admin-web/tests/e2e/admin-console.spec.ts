@@ -1544,3 +1544,91 @@ test('a super admin adds an operator chain and sends a test message', async ({ p
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.getByRole('heading', { name: 'إرسال رسالة تجريبية' })).toBeVisible();
 });
+
+/** T-WEB-006: staff find couriers and customers; lists mask contacts, profiles show the rest. */
+test('Operations searches the courier and customer directories', async ({ page, context }) => {
+  test.setTimeout(150_000);
+  expect(opsAccount, 'runs after the second test created the Operations account').toBeDefined();
+  const ops = opsAccount!;
+  const token = await adminApiToken(
+    ADMIN_EMAIL,
+    ADMIN_PASSWORD,
+    await nextTotpCode(ADMIN_EMAIL, adminTotp!),
+  );
+  setSeedToken(token);
+  const branch = await seedDeliveryBranch();
+  const applicant = await courierApplicant(branch.cityId);
+  await seedApi(
+    'POST',
+    `/admin/couriers/${applicant.userId}/approve`,
+    { reason: 'Directory journey' },
+    token,
+  );
+  const orderId = await placeOrder(branch);
+  const customerName = `Directory ${randomInt(0, 1e9)}`;
+  const customer = await withDb(async (db) => {
+    const res = await db.query<{ id: string; phone: string }>(
+      `UPDATE users u SET display_name = $2 FROM orders o
+        WHERE o.id = $1 AND u.id = o.customer_id RETURNING u.id, u.phone`,
+      [orderId, customerName],
+    );
+    return res.rows[0]!;
+  });
+  const masked = (phone: string) => `${'*'.repeat(phone.length - 4)}${phone.slice(-4)}`;
+
+  await signIn(page, ops.email, ops.password);
+  await expect(page).toHaveURL(/\/mfa\/verify$/);
+  await page.getByLabel('6-digit code').fill(await nextTotpCode(ops.email, ops.totp));
+  await page.getByRole('button', { name: 'Verify' }).click();
+  await expect(page.getByTestId('roles')).toHaveAttribute('data-roles', /OPS_ADMIN/);
+
+  await test.step('a courier is found by name and filtered; the profile shows the rest', async () => {
+    await page.getByRole('link', { name: 'Courier directory' }).click();
+    await page.getByLabel('Name or last digits of the phone').fill(applicant.displayName);
+    await page.getByLabel('Approval status').selectOption('APPROVED');
+    await page.getByRole('button', { name: 'Search' }).click();
+    const row = page.getByTestId(`courier-row-${applicant.userId}`);
+    await expect(row).toContainText(masked(applicant.phone));
+    await expect(page.getByTestId('courier-directory')).not.toContainText(applicant.phone);
+    expect(page.url()).not.toContain(applicant.phone.slice(-4));
+    await page.getByLabel('Online').selectOption('true');
+    await page.getByRole('button', { name: 'Search' }).click();
+    await expect(page.getByText('Nobody matches.')).toBeVisible();
+    await page.getByLabel('Online').selectOption('false');
+    await page.getByRole('button', { name: 'Search' }).click();
+    await row.getByRole('link', { name: applicant.displayName }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(applicant.displayName);
+    await expect(page.getByRole('main')).toContainText(applicant.phone);
+    await expect(page.getByText('No delivery in progress.')).toBeVisible();
+    await expect(page.getByTestId('profile-cash')).toContainText('YER');
+  });
+
+  await test.step('a customer is found by the end of the phone; the profile has the address', async () => {
+    await page.getByRole('link', { name: 'Customers' }).click();
+    await page.getByLabel('Name, email or last digits of the phone').fill(customer.phone.slice(-7));
+    await page
+      .getByLabel('Market')
+      .selectOption({ label: branch.marketLabel.replace(', YER', '') });
+    await page.getByRole('button', { name: 'Search' }).click();
+    const row = page.getByTestId(`customer-row-${customer.id}`);
+    await expect(row).toContainText(masked(customer.phone));
+    const list = page.getByTestId('customer-directory');
+    await expect(list).not.toContainText(customer.phone);
+    await expect(list).not.toContainText('blue door');
+    await row.getByRole('link', { name: customerName }).click();
+    await expect(page.getByTestId('addresses')).toContainText('blue door');
+    await expect(page.getByTestId('recent-orders')).toContainText(
+      `#${orderId.replace(/-/g, '').slice(-6).toUpperCase()}`,
+    );
+    await expect(page.getByTestId('profile-cash-block')).toHaveAttribute('data-blocked', 'false');
+  });
+
+  await test.step('both directories read right to left in Arabic', async () => {
+    await context.addCookies([{ name: 'dp_lang', value: 'ar', domain: 'localhost', path: '/' }]);
+    await page.goto('/courier-directory');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(page.getByRole('heading', { name: 'دليل المناديب' })).toBeVisible();
+    await page.goto('/customers');
+    await expect(page.getByRole('heading', { name: 'العملاء' })).toBeVisible();
+  });
+});

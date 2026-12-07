@@ -194,7 +194,8 @@ export const ar: Messages = {
       'لا يمكن إلغاء الطلبات المدفوعة إلكترونيًا من هنا قبل توفر الاسترداد.',
     ORDER_STATE_CONFLICT: 'تغيّر الطلب في الأثناء. أُعيد تحميله؛ تحقق منه مجددًا.',
     ORDER_NOT_FOUND: 'هذا الطلب غير موجود.',
-    INVALID_SEARCH: 'أدخل رقم الطلب المرجعي (مثل #44CD3D) أو رقم جوال.',
+    INVALID_SEARCH:
+      'أدخل رقم الطلب المرجعي (مثل #44CD3D) أو اسمًا أو بريدًا أو آخر 4 أرقام على الأقل من الجوال.',
     PIN_NOT_AVAILABLE: 'لم يعد لهذا التوصيل رمز يمكن تأكيده. أُعيد التحميل.',
     INVALID_AMOUNT: 'أدخل مبلغًا موجبًا.',
     PAYOUT_NOT_CONFIGURED:
@@ -264,6 +265,8 @@ export const ar: Messages = {
   },
 
   nav: {
+    courierDirectory: 'دليل المناديب',
+    customers: 'العملاء',
     retention: 'الاحتفاظ بالبيانات',
     overview: 'نظرة عامة',
     users: 'المستخدمون',
@@ -457,6 +460,36 @@ export const ar: Messages = {
     noLocation: 'لا يوجد موقع بعد',
     metres: (n: number) => `${n} م`,
     kilometres: (km: string) => `${km} كم`,
+  },
+
+  directory: {
+    couriersTitle: 'دليل المناديب',
+    customersTitle: 'العملاء',
+    any: 'الكل',
+    yes: 'نعم',
+    search: 'بحث',
+    more: 'عرض المزيد',
+    none: 'لا توجد نتائج مطابقة.',
+    nothing: 'لا يوجد شيء مسجَّل.',
+    courierSearch: 'الاسم أو آخر أرقام الجوال',
+    customerSearch: 'الاسم أو البريد أو آخر أرقام الجوال',
+    market: 'السوق',
+    city: 'المدينة',
+    approval: 'حالة الاعتماد',
+    accountSuspended: 'الحساب موقوف',
+    cashOverLimit: 'النقد فوق الحد',
+    phoneVerified: 'الجوال موثَّق',
+    cashBlocked: 'الطلبات النقدية محظورة',
+    account: 'الحساب وإجراءاته',
+    currentDelivery: 'التوصيل الحالي',
+    noCurrentDelivery: 'لا يوجد توصيل جارٍ.',
+    recentDeliveries: 'آخر التوصيلات',
+    incidents: 'البلاغات',
+    cashPosition: 'الوضع النقدي',
+    recentOrders: 'آخر الطلبات',
+    addresses: 'العناوين المحفوظة',
+    defaultAddress: 'الافتراضي',
+    liftHistory: 'سجل رفع الحظر',
   },
 
   courierStatus: {

@@ -377,6 +377,19 @@ Policy keys (session 15): `dispatch.radii`, `dispatch.timing`, `dispatch.escalat
 - **Finance:** `/admin/payments`, `/admin/refunds`, `/admin/cash-collections` (reconciliation), `/admin/settlements` (create, approve, mark paid)
 - **Audit and support:** `/admin/audit-logs` (read-only), `/admin/support/tickets`, `/admin/jobs/failed` (DLQ review and retry)
 
+## Admin directories (T-WEB-006, ADR-0030)
+
+Read-only. Pages of 25, newest account first; `cursor` = the last `nextCursor` (a page may be short while it is set). `q`: a name, an email (customers), or at least the last 4 digits of a phone; shorter is 400 `INVALID_SEARCH`. Boolean filters take `true`/`false`.
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | `/admin/directory/couriers` | `deliveries.manage` + `courier_cash.read` | `q, marketId, cityId, status, online, suspended, cashOverLimit, cursor`; phone masked |
+| GET | `/admin/directory/couriers/options` | same | Markets and cities for the filters |
+| GET | `/admin/directory/couriers/:courierId` | same | Phone, current and 10 recent deliveries, 10 incidents; audited `courier.profile_viewed`. Cash comes from `/admin/couriers/:courierId/cash` |
+| GET | `/admin/directory/customers` | `users.read` | `q, marketId, phoneVerified, cashBlocked, suspended, cursor`; phone and email masked, no address |
+| GET | `/admin/directory/customers/options` | `users.read` | Markets |
+| GET | `/admin/directory/customers/:customerId` | `users.read` + `orders.read` | 10 recent orders, saved addresses, block lifts; audited `customer.profile_viewed`. Contacts and no-show count come from `/admin/users/:userId` and `.../cash-block` |
+
 ## Messaging providers (ADR-0026)
 
 `communications.manage`: `GET /admin/communications`, `POST /admin/communications/providers`, `PATCH /admin/communications/providers/{id}`, `PUT /admin/communications/routes` (replaces one chain), `POST /admin/communications/operators`, `DELETE /admin/communications/operators/{id}` and `POST /admin/communications/test-send`. All changes and the test send need step-up (403 `RECENT_AUTH_REQUIRED`, ADR-0027). Credentials are write-only.

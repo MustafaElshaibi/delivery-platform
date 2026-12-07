@@ -17,3 +17,8 @@ export { AccountQueries } from './application/account-queries.js';
 export { CourierAccountCommands } from './application/courier-account.commands.js';
 export { normalizeEmail } from './domain/identifiers.js';
 export { PrincipalResolver } from './application/principal-resolver.js';
+export {
+  AccountDirectory,
+  type AccountFilter,
+  type AccountSummary,
+} from './application/account-directory.js';

@@ -8,6 +8,11 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 - Optional OpenTelemetry traces and metrics (`OTEL_*` variables, off by default); logs gain `trace_id`/`span_id` when on. Outbox `headers` carry the trace context. No API contract change.
 
+### Added (2026-12-08, session 46b): courier and customer directories (T-WEB-006)
+
+- Admin API `/admin/directory/couriers` and `/customers` (search, filters, profiles) and the matching console pages (ADR-0030).
+- Migration `directory_search_indexes` (adds `pg_trgm`); search terms (`?q=`) are no longer written to request logs.
+
 ### Security (2026-12-07, session 45b): cross-tenant authorization (T-SEC-001)
 
 - Another merchant's order now answers 404 `ORDER_NOT_FOUND` (confirm return: `INCIDENT_NOT_FOUND`), not `STORE_NOT_FOUND`.
