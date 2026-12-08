@@ -543,6 +543,7 @@ model Market {
   policyRevisions    PolicyRevision[]
   cashHandovers      CourierCashHandover[]
   messageRoutes      MessageRoute[]
+  paymentProviderRoutes PaymentProviderRoute[]
   payoutRules        CourierPayoutRule[]
   additionRules      CourierAdditionRule[]
   addresses          Address[]
@@ -1385,6 +1386,40 @@ model Payment {
 
   @@index([orderId])
   @@map("payments")
+}
+
+/// Owner: payments. A configured code adapter, not a payment method. Credentials are write-only.
+model PaymentProviderConfig {
+  id                   String         @id @default(uuid(7)) @db.Uuid
+  providerKey          String         @map("provider_key")
+  mode                 String
+  enabled              Boolean        @default(false)
+  encryptedCredentials String?        @map("encrypted_credentials")
+  healthStatus         String         @default("UNTESTED") @map("health_status")
+  lastTestAt           DateTime?      @map("last_test_at") @db.Timestamptz(3)
+  webhookStatus        String         @default("NOT_CONFIGURED") @map("webhook_status")
+  reconciliationStatus String         @default("NOT_CONFIGURED") @map("reconciliation_status")
+  createdAt            DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  routes               PaymentProviderRoute[]
+
+  @@unique([providerKey, mode])
+  @@map("payment_provider_configs")
+}
+
+/// Owner: payments. An ordered provider chain for one method and optional geographic/currency scope.
+model PaymentProviderRoute {
+  id         String                @id @default(uuid(7)) @db.Uuid
+  providerId String                @map("provider_id") @db.Uuid
+  method     String
+  country    String?               @db.Char(2)
+  marketId   String?               @map("market_id") @db.Uuid
+  currency   String?               @db.Char(3)
+  priority   Int
+  provider   PaymentProviderConfig @relation(fields: [providerId], references: [id], onDelete: Restrict)
+  market     Market?               @relation(fields: [marketId], references: [id], onDelete: Restrict)
+
+  @@index([method, country, marketId, currency, priority])
+  @@map("payment_provider_routes")
 }
 
 // ── Couriers (Phase 6; T-DELIVERY-001/002; D-008, D-014, D-022, D-023) ─────────

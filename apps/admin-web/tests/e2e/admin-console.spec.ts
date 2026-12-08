@@ -1545,6 +1545,36 @@ test('a super admin adds an operator chain and sends a test message', async ({ p
   await expect(page.getByRole('heading', { name: 'إرسال رسالة تجريبية' })).toBeVisible();
 });
 
+test('a super admin configures a sandbox payment method', async ({ page }) => {
+  await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
+  await expect(page).toHaveURL(/\/mfa\/verify$/);
+  await page.getByLabel('6-digit code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+  await page.getByRole('button', { name: 'Verify' }).click();
+  await page.getByRole('link', { name: 'Payment providers' }).click();
+  await expect(page.getByRole('heading', { name: 'Payment providers' })).toBeVisible();
+  await page.getByLabel('Adapter').selectOption('fake-sandbox');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  const provider = page.getByTestId('payment-provider-fake-sandbox');
+  await expect(provider).toContainText('Disabled');
+  await provider.getByRole('button', { name: 'Enable' }).click();
+  await expect(provider).toContainText('Enabled');
+  await provider.getByRole('button', { name: 'Test connection' }).click();
+  await expect(provider).toContainText('HEALTHY');
+  await page.getByLabel('Country code').fill('YE');
+  await page.getByLabel('Currency').fill('YER');
+  await page.getByLabel('Ordered providers').selectOption({ label: 'fake-sandbox (SANDBOX)' });
+  await page.getByRole('button', { name: 'Save route' }).click();
+  await expect(page.getByText(/CARD YE \* YER: 0 fake-sandbox/)).toBeVisible();
+  await page
+    .context()
+    .addCookies([
+      { name: 'dp_lang', value: 'ar', domain: 'localhost', path: '/', sameSite: 'Lax' },
+    ]);
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(page.getByRole('heading', { name: 'مزودو الدفع' })).toBeVisible();
+});
+
 /** T-WEB-006: staff find couriers and customers; lists mask contacts, profiles show the rest. */
 test('Operations searches the courier and customer directories', async ({ page, context }) => {
   test.setTimeout(150_000);

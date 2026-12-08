@@ -25,6 +25,8 @@ export const HOLDERS: Record<string, Persona[]> = {
   'merchant.portal': ['MERCHANT'],
   'audit.read': ['FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'communications.manage': ['SUPER_ADMIN'],
+  'payments.providers.read': ['FINANCE', 'SUPER_ADMIN'],
+  'payments.providers.manage': ['FINANCE', 'SUPER_ADMIN'],
   'compensation.manage': ['FINANCE', 'SUPER_ADMIN'],
   'compensation.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'courier.pay.manage': ['FINANCE', 'SUPER_ADMIN'],
@@ -174,6 +176,15 @@ export const ROUTES: Record<string, string[]> = {
     POST /admin/communications/operators
     DELETE /admin/communications/operators/:id
     POST /admin/communications/test-send
+  `),
+  'payments.providers.read': lines(`
+    GET /admin/payment-providers
+  `),
+  'payments.providers.manage': lines(`
+    POST /admin/payment-providers
+    PATCH /admin/payment-providers/:id
+    PUT /admin/payment-providers/routes
+    POST /admin/payment-providers/:id/test-connection
   `),
   'compensation.read': lines(`
     GET /admin/compensation-candidates

@@ -1,0 +1,235 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { createFileRoute, redirect } from '@tanstack/react-router';
+import { useServerFn } from '@tanstack/react-start';
+import { useState } from 'react';
+import { Alert, Button, Card, TextField } from '../../components/ui';
+import { useDescribeError, useLocale } from '../../i18n/i18n';
+import { hasPermission } from '../../lib/permissions';
+import {
+  createPaymentProvider,
+  paymentOverview,
+  setPaymentRoutes,
+  testPaymentProvider,
+  updatePaymentProvider,
+  type PaymentOverview,
+} from '../../server/payment-providers.functions';
+
+export const Route = createFileRoute('/_authed/payment-providers')({
+  beforeLoad: ({ context }) => {
+    if (!hasPermission(context.profile, 'payments.providers.read')) throw redirect({ to: '/' });
+  },
+  component: PaymentProvidersPage,
+});
+const selectStyle = 'w-full rounded-md border border-slate-300 px-3 py-2 text-sm';
+function PaymentProvidersPage() {
+  const ar = useLocale() === 'ar';
+  const label = (en: string, arabic: string) => (ar ? arabic : en);
+  const describe = useDescribeError();
+  const client = useQueryClient();
+  const overviewFn = useServerFn(paymentOverview);
+  const createFn = useServerFn(createPaymentProvider);
+  const updateFn = useServerFn(updatePaymentProvider);
+  const routeFn = useServerFn(setPaymentRoutes);
+  const testFn = useServerFn(testPaymentProvider);
+  const overview = useQuery({ queryKey: ['payment-providers'], queryFn: () => overviewFn() });
+  const mutation = useMutation({
+    mutationFn: (fn: () => Promise<{ ok: boolean; value?: PaymentOverview }>) => fn(),
+    onSuccess: (r) => {
+      if (r.ok && r.value) client.setQueryData(['payment-providers'], r);
+    },
+  });
+  const [key, setKey] = useState('');
+  const [mode, setMode] = useState<'SANDBOX' | 'PRODUCTION'>('SANDBOX');
+  const [method, setMethod] = useState('CARD');
+  const [country, setCountry] = useState('');
+  const [marketId, setMarketId] = useState('');
+  const [currency, setCurrency] = useState('');
+  const [selected, setSelected] = useState<string[]>([]);
+  const [secret, setSecret] = useState('');
+  const data = overview.data?.ok ? overview.data.value : undefined;
+  const failure = overview.data && !overview.data.ok ? overview.data.error : undefined;
+  return (
+    <div className="space-y-6" dir={ar ? 'rtl' : 'ltr'}>
+      <h1 className="text-2xl font-bold">{label('Payment providers', 'مزودو الدفع')}</h1>
+      <p className="text-sm">
+        {label(
+          'Configure payment methods and ordered providers. Credentials are never shown again.',
+          'إعداد طرق الدفع والمزودين بالترتيب. لا تُعرض بيانات الاعتماد مرة أخرى.',
+        )}
+      </p>
+      {failure && <Alert>{describe(failure)}</Alert>}
+      {data && (
+        <>
+          <Card title={label('Providers', 'المزودون')}>
+            <ul className="space-y-4">
+              {data.providers.map((p) => (
+                <li
+                  key={p.id}
+                  className="border-b pb-3"
+                  data-testid={`payment-provider-${p.providerKey}`}
+                >
+                  <div className="flex flex-wrap gap-3 items-center">
+                    <bdi>{p.providerKey}</bdi>
+                    <span>{p.mode}</span>
+                    <span>{p.enabled ? label('Enabled', 'مفعّل') : label('Disabled', 'معطّل')}</span>
+                    <span>
+                      {p.hasCredentials
+                        ? label('Credentials saved', 'بيانات الاعتماد محفوظة')
+                        : label('No credentials', 'لا توجد بيانات اعتماد')}
+                    </span>
+                    <Button
+                      disabled={mutation.isPending}
+                      onClick={() =>
+                        mutation.mutate(() => updateFn({ data: { id: p.id, enabled: !p.enabled } }))
+                      }
+                    >
+                      {p.enabled ? label('Disable', 'تعطيل') : label('Enable', 'تفعيل')}
+                    </Button>
+                    <Button
+                      disabled={mutation.isPending}
+                      onClick={() => testFn({ data: { id: p.id } }).then(() => overview.refetch())}
+                    >
+                      {label('Test connection', 'اختبار الاتصال')}
+                    </Button>
+                  </div>
+                  <p className="text-sm">
+                    {label('Health', 'الحالة')}: {p.healthStatus} · {label('Webhook', 'الإشعار')}:{' '}
+                    {p.webhookStatus} · {label('Reconciliation', 'المطابقة')}:{' '}
+                    {p.reconciliationStatus}
+                  </p>
+                  <form
+                    className="flex gap-2"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      mutation.mutate(() =>
+                        updateFn({ data: { id: p.id, credentials: { secret } } }),
+                      );
+                      setSecret('');
+                    }}
+                  >
+                    <TextField
+                      label={label('Replace secret', 'استبدال السر')}
+                      type="password"
+                      value={secret}
+                      onChange={(e) => setSecret(e.target.value)}
+                    />
+                    <Button type="submit" disabled={!secret}>
+                      {label('Save', 'حفظ')}
+                    </Button>
+                  </form>
+                </li>
+              ))}
+            </ul>
+          </Card>
+          <Card title={label('Add provider', 'إضافة مزود')}>
+            <form
+              className="grid gap-3 sm:grid-cols-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                mutation.mutate(() => createFn({ data: { providerKey: key, mode } }));
+              }}
+            >
+              <label>
+                {label('Adapter', 'المحول')}
+                <select
+                  className={selectStyle}
+                  value={key}
+                  onChange={(e) => setKey(e.target.value)}
+                >
+                  <option value="" />
+                  {data.adapters.map((a) => (
+                    <option key={a.key} value={a.key}>
+                      {a.key}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {label('Mode', 'الوضع')}
+                <select
+                  className={selectStyle}
+                  value={mode}
+                  onChange={(e) => setMode(e.target.value as 'SANDBOX' | 'PRODUCTION')}
+                >
+                  <option>SANDBOX</option>
+                  <option>PRODUCTION</option>
+                </select>
+              </label>
+              <Button type="submit" disabled={!key || mutation.isPending}>
+                {label('Add', 'إضافة')}
+              </Button>
+            </form>
+          </Card>
+          <Card title={label('Method routes', 'مسارات طرق الدفع')}>
+            <ul>
+              {data.routes.map((r, i) => (
+                <li key={i}>
+                  {r.method} {r.country ?? '*'} {r.marketId ?? '*'} {r.currency ?? '*'}:{' '}
+                  {r.priority} {data.providers.find((p) => p.id === r.providerId)?.providerKey}
+                </li>
+              ))}
+            </ul>
+            <form
+              className="grid gap-3 sm:grid-cols-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                mutation.mutate(() =>
+                  routeFn({
+                    data: {
+                      method,
+                      country: country || null,
+                      marketId: marketId || null,
+                      currency: currency || null,
+                      providerIds: selected,
+                    },
+                  }),
+                );
+              }}
+            >
+              <TextField
+                label={label('Method', 'الطريقة')}
+                value={method}
+                onChange={(e) => setMethod(e.target.value.toUpperCase())}
+              />
+              <TextField
+                label={label('Country code', 'رمز البلد')}
+                value={country}
+                onChange={(e) => setCountry(e.target.value.toUpperCase())}
+              />
+              <TextField
+                label={label('Market ID', 'معرّف السوق')}
+                value={marketId}
+                onChange={(e) => setMarketId(e.target.value)}
+              />
+              <TextField
+                label={label('Currency', 'العملة')}
+                value={currency}
+                onChange={(e) => setCurrency(e.target.value.toUpperCase())}
+              />
+              <label>
+                {label('Ordered providers', 'المزودون بالترتيب')}
+                <select
+                  className={selectStyle}
+                  multiple
+                  value={selected}
+                  onChange={(e) =>
+                    setSelected(Array.from(e.target.selectedOptions, (o) => o.value))
+                  }
+                >
+                  {data.providers.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.providerKey} ({p.mode})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <Button type="submit" disabled={mutation.isPending}>
+                {label('Save route', 'حفظ المسار')}
+              </Button>
+            </form>
+          </Card>
+        </>
+      )}
+    </div>
+  );
+}

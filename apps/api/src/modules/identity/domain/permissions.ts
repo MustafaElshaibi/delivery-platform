@@ -24,6 +24,8 @@ export const Permission = {
   MAPS_MANAGE: 'maps.manage',
   /** SMS and email providers, their credentials and fallback chains (D-019). SUPER_ADMIN only. */
   COMMUNICATIONS_MANAGE: 'communications.manage',
+  PAYMENTS_PROVIDERS_READ: 'payments.providers.read',
+  PAYMENTS_PROVIDERS_MANAGE: 'payments.providers.manage',
   /** Manage one's OWN delivery addresses (customer accounts). */
   ADDRESSES_OWN: 'addresses.own',
   /** One's OWN cart, quotes and orders (customer accounts). */
@@ -117,6 +119,8 @@ const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
     Permission.RETENTION_READ,
   ],
   FINANCE: [
+    Permission.PAYMENTS_PROVIDERS_READ,
+    Permission.PAYMENTS_PROVIDERS_MANAGE,
     Permission.USERS_READ,
     Permission.AUDIT_READ,
     Permission.PRICING_MANAGE,

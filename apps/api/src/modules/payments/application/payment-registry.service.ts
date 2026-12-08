@@ -1,0 +1,284 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { DomainError } from '../../../common/errors/domain-error.js';
+import { encryptSecret } from '../../../common/security/secret-box.js';
+import { APP_ENV } from '../../../config/config.module.js';
+import type { AppEnv } from '../../../config/env.js';
+import { AuditLogService } from '../../../platform/audit/audit-log.service.js';
+import { MarketQueries } from '../../geo/geo.public.js';
+import {
+  PrismaService,
+  type TransactionClient,
+} from '../../../platform/database/prisma.service.js';
+import type { PaymentProvider } from '../domain/payment-provider.js';
+import { orderedPaymentProviders, type PaymentCapability } from '../domain/provider-routing.js';
+import { PAYMENT_PROVIDER, type ConfiguredPaymentProvider } from './payment-provider.token.js';
+
+type Actor = { userId: string; requestId?: string | null };
+type Scope = {
+  method: string;
+  country: string | null;
+  marketId: string | null;
+  currency: string | null;
+};
+const fail = (code: string) => new DomainError('INVALID_INPUT', code, code);
+
+@Injectable()
+export class PaymentRegistryService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditLogService,
+    private readonly markets: MarketQueries,
+    @Inject(APP_ENV) private readonly env: AppEnv,
+    @Inject(PAYMENT_PROVIDER) private readonly configured: ConfiguredPaymentProvider,
+  ) {}
+
+  private adapters(): PaymentProvider[] {
+    return this.configured ? [this.configured] : [];
+  }
+  private adapter(key: string): PaymentProvider {
+    const found = this.adapters().find((a) => a.key === key);
+    if (!found) throw fail('PAYMENT_ADAPTER_UNAVAILABLE');
+    return found;
+  }
+  private checkMode(key: string, mode: string): void {
+    if (mode === 'PRODUCTION' && this.adapter(key).developmentOnly)
+      throw fail('DEVELOPMENT_ADAPTER');
+    if (mode === 'PRODUCTION' && this.env.NODE_ENV !== 'production')
+      throw fail('PRODUCTION_MODE_UNAVAILABLE');
+  }
+  private seal(credentials: Record<string, unknown>): string {
+    const key = this.env.COMMUNICATION_CREDENTIALS_KEY;
+    if (!key) throw fail('CREDENTIALS_KEY_MISSING');
+    if (
+      !Object.keys(credentials).length ||
+      Object.values(credentials).some((v) => typeof v !== 'string' || !v || v.length > 200)
+    )
+      throw fail('INVALID_CREDENTIALS');
+    return encryptSecret(key, JSON.stringify(credentials));
+  }
+  private record(
+    tx: TransactionClient,
+    actor: Actor,
+    action: string,
+    id: string | null,
+    metadata: Record<string, unknown>,
+  ) {
+    return this.audit.record(
+      {
+        actorType: 'USER',
+        actorId: actor.userId,
+        requestId: actor.requestId ?? null,
+        action,
+        resourceType: 'payment_provider',
+        resourceId: id,
+        metadata,
+      },
+      tx,
+    );
+  }
+
+  async overview() {
+    const [providers, routes] = await Promise.all([
+      this.prisma.paymentProviderConfig.findMany({ orderBy: { providerKey: 'asc' } }),
+      this.prisma.paymentProviderRoute.findMany({ orderBy: { priority: 'asc' } }),
+    ]);
+    return {
+      adapters: this.adapters().map((a) => ({
+        key: a.key,
+        developmentOnly: a.developmentOnly,
+        capabilities: a.capabilities,
+      })),
+      canStoreCredentials: Boolean(this.env.COMMUNICATION_CREDENTIALS_KEY),
+      providers: providers.map((p) => ({
+        id: p.id,
+        providerKey: p.providerKey,
+        mode: p.mode,
+        enabled: p.enabled,
+        hasCredentials: p.encryptedCredentials !== null,
+        healthStatus: p.healthStatus,
+        lastTestAt: p.lastTestAt?.toISOString() ?? null,
+        webhookStatus: p.webhookStatus,
+        reconciliationStatus: p.reconciliationStatus,
+      })),
+      routes: routes.map((r) => ({
+        providerId: r.providerId,
+        method: r.method,
+        country: r.country,
+        marketId: r.marketId,
+        currency: r.currency,
+        priority: r.priority,
+      })),
+    };
+  }
+
+  async create(
+    actor: Actor,
+    input: {
+      providerKey: string;
+      mode: 'SANDBOX' | 'PRODUCTION';
+      credentials?: Record<string, unknown>;
+    },
+  ) {
+    this.adapter(input.providerKey);
+    this.checkMode(input.providerKey, input.mode);
+    const sealed = input.credentials ? this.seal(input.credentials) : null;
+    await this.prisma.$transaction(async (tx) => {
+      const p = await tx.paymentProviderConfig.create({
+        data: { providerKey: input.providerKey, mode: input.mode, encryptedCredentials: sealed },
+      });
+      await this.record(tx, actor, 'payments.provider_created', p.id, {
+        providerKey: p.providerKey,
+        mode: p.mode,
+        credentialsSet: sealed !== null,
+      });
+    });
+    return this.overview();
+  }
+
+  async update(
+    actor: Actor,
+    id: string,
+    input: {
+      enabled?: boolean;
+      credentials?: Record<string, unknown>;
+      webhookStatus?: string;
+      reconciliationStatus?: string;
+    },
+  ) {
+    await this.prisma.$transaction(async (tx) => {
+      const p = await tx.paymentProviderConfig.findUnique({ where: { id } });
+      if (!p)
+        throw new DomainError(
+          'NOT_FOUND',
+          'PAYMENT_PROVIDER_NOT_FOUND',
+          'Payment provider not found.',
+        );
+      if (input.enabled || input.credentials) {
+        this.adapter(p.providerKey);
+        this.checkMode(p.providerKey, p.mode);
+      }
+      const sealed = input.credentials ? this.seal(input.credentials) : undefined;
+      await tx.paymentProviderConfig.update({
+        where: { id },
+        data: {
+          enabled: input.enabled,
+          encryptedCredentials: sealed,
+          webhookStatus: input.webhookStatus,
+          reconciliationStatus: input.reconciliationStatus,
+        },
+      });
+      await this.record(tx, actor, 'payments.provider_updated', id, {
+        enabled: input.enabled,
+        credentialsReplaced: sealed !== undefined,
+        webhookStatus: input.webhookStatus,
+        reconciliationStatus: input.reconciliationStatus,
+      });
+    });
+    return this.overview();
+  }
+
+  async setRoutes(actor: Actor, input: Scope & { providerIds: string[] }) {
+    if (input.method === 'CASH') throw fail('CASH_HAS_NO_PROVIDER');
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('payments.routes'))::text`;
+      if (input.marketId) {
+        const market = await this.markets.get(input.marketId, tx);
+        if (!market) throw fail('MARKET_NOT_FOUND');
+        if (input.country && market.countryCode !== input.country)
+          throw fail('MARKET_COUNTRY_MISMATCH');
+        if (input.currency && market.currencyCode !== input.currency)
+          throw fail('MARKET_CURRENCY_MISMATCH');
+      }
+      const providers = await tx.paymentProviderConfig.findMany({
+        where: { id: { in: input.providerIds } },
+      });
+      if (providers.length !== input.providerIds.length) throw fail('PAYMENT_PROVIDER_NOT_FOUND');
+      for (const p of providers) {
+        this.adapter(p.providerKey);
+        this.checkMode(p.providerKey, p.mode);
+      }
+      await tx.paymentProviderRoute.deleteMany({
+        where: {
+          method: input.method,
+          country: input.country,
+          marketId: input.marketId,
+          currency: input.currency,
+        },
+      });
+      await tx.paymentProviderRoute.createMany({
+        data: input.providerIds.map((providerId, priority) => ({
+          providerId,
+          priority,
+          method: input.method,
+          country: input.country,
+          marketId: input.marketId,
+          currency: input.currency,
+        })),
+      });
+      await this.record(tx, actor, 'payments.routes_replaced', null, { ...input });
+    });
+    return this.overview();
+  }
+
+  /** New attempts only. The caller must retain the chosen provider after UNKNOWN. */
+  async resolve(input: {
+    method: string;
+    country: string;
+    marketId: string;
+    currency: string;
+    mode: 'SANDBOX' | 'PRODUCTION';
+    capability: PaymentCapability;
+  }) {
+    const routes = await this.prisma.paymentProviderRoute.findMany({
+      where: { method: input.method },
+      include: { provider: true },
+    });
+    return orderedPaymentProviders(
+      routes.map((r) => ({
+        providerId: r.providerId,
+        providerKey: r.provider.providerKey,
+        mode: r.provider.mode,
+        enabled: r.provider.enabled,
+        method: r.method,
+        country: r.country,
+        marketId: r.marketId,
+        currency: r.currency,
+        priority: r.priority,
+      })),
+      this.adapters(),
+      input,
+    );
+  }
+
+  async testConnection(actor: Actor, id: string) {
+    const p = await this.prisma.paymentProviderConfig.findUnique({ where: { id } });
+    if (!p)
+      throw new DomainError(
+        'NOT_FOUND',
+        'PAYMENT_PROVIDER_NOT_FOUND',
+        'Payment provider not found.',
+      );
+    const adapter = this.adapter(p.providerKey);
+    this.checkMode(p.providerKey, p.mode);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('payments.test_connection'))::text`;
+      const recent = {
+        action: 'payments.test_connection',
+        occurredAt: { gt: new Date(Date.now() - 3600_000) },
+      };
+      if (
+        (await tx.auditLog.count({ where: { ...recent, actorId: actor.userId } })) >= 5 ||
+        (await tx.auditLog.count({ where: { ...recent, resourceId: id } })) >= 20
+      )
+        throw new DomainError('RATE_LIMITED', 'PAYMENT_TEST_LIMIT', 'Too many tests.');
+      await this.record(tx, actor, 'payments.test_connection', id, {});
+    });
+    // Only an in-process fake is available today. No payment mutation is made by a connection test.
+    const healthy = adapter.key === 'fake-sandbox';
+    await this.prisma.paymentProviderConfig.update({
+      where: { id },
+      data: { healthStatus: healthy ? 'HEALTHY' : 'UNTESTED', lastTestAt: new Date() },
+    });
+    return { status: healthy ? 'HEALTHY' : 'UNTESTED' };
+  }
+}

@@ -25,6 +25,7 @@ import { Route as AuthedCouriersRouteImport } from './routes/_authed/couriers'
 import { Route as AuthedDeliveriesRouteImport } from './routes/_authed/deliveries'
 import { Route as AuthedDeliveryFeesRouteImport } from './routes/_authed/delivery-fees'
 import { Route as AuthedMapsRouteImport } from './routes/_authed/maps'
+import { Route as AuthedPaymentProvidersRouteImport } from './routes/_authed/payment-providers'
 import { Route as AuthedPoliciesRouteImport } from './routes/_authed/policies'
 import { Route as AuthedRetentionRouteImport } from './routes/_authed/retention'
 import { Route as AuthedStaffRouteImport } from './routes/_authed/staff'
@@ -120,6 +121,11 @@ const AuthedDeliveryFeesRoute = AuthedDeliveryFeesRouteImport.update({
 const AuthedMapsRoute = AuthedMapsRouteImport.update({
   id: '/maps',
   path: '/maps',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedPaymentProvidersRoute = AuthedPaymentProvidersRouteImport.update({
+  id: '/payment-providers',
+  path: '/payment-providers',
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedPoliciesRoute = AuthedPoliciesRouteImport.update({
@@ -223,6 +229,7 @@ export interface FileRoutesByFullPath {
   '/deliveries': typeof AuthedDeliveriesRoute
   '/delivery-fees': typeof AuthedDeliveryFeesRoute
   '/maps': typeof AuthedMapsRoute
+  '/payment-providers': typeof AuthedPaymentProvidersRoute
   '/policies': typeof AuthedPoliciesRoute
   '/retention': typeof AuthedRetentionRoute
   '/staff': typeof AuthedStaffRoute
@@ -255,6 +262,7 @@ export interface FileRoutesByTo {
   '/deliveries': typeof AuthedDeliveriesRoute
   '/delivery-fees': typeof AuthedDeliveryFeesRoute
   '/maps': typeof AuthedMapsRoute
+  '/payment-providers': typeof AuthedPaymentProvidersRoute
   '/policies': typeof AuthedPoliciesRoute
   '/retention': typeof AuthedRetentionRoute
   '/staff': typeof AuthedStaffRoute
@@ -290,6 +298,7 @@ export interface FileRoutesById {
   '/_authed/deliveries': typeof AuthedDeliveriesRoute
   '/_authed/delivery-fees': typeof AuthedDeliveryFeesRoute
   '/_authed/maps': typeof AuthedMapsRoute
+  '/_authed/payment-providers': typeof AuthedPaymentProvidersRoute
   '/_authed/policies': typeof AuthedPoliciesRoute
   '/_authed/retention': typeof AuthedRetentionRoute
   '/_authed/staff': typeof AuthedStaffRoute
@@ -326,6 +335,7 @@ export interface FileRouteTypes {
     | '/deliveries'
     | '/delivery-fees'
     | '/maps'
+    | '/payment-providers'
     | '/policies'
     | '/retention'
     | '/staff'
@@ -358,6 +368,7 @@ export interface FileRouteTypes {
     | '/deliveries'
     | '/delivery-fees'
     | '/maps'
+    | '/payment-providers'
     | '/policies'
     | '/retention'
     | '/staff'
@@ -392,6 +403,7 @@ export interface FileRouteTypes {
     | '/_authed/deliveries'
     | '/_authed/delivery-fees'
     | '/_authed/maps'
+    | '/_authed/payment-providers'
     | '/_authed/policies'
     | '/_authed/retention'
     | '/_authed/staff'
@@ -533,6 +545,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedMapsRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/payment-providers': {
+      id: '/_authed/payment-providers'
+      path: '/payment-providers'
+      fullPath: '/payment-providers'
+      preLoaderRoute: typeof AuthedPaymentProvidersRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/policies': {
       id: '/_authed/policies'
       path: '/policies'
@@ -661,6 +680,7 @@ interface AuthedRouteChildren {
   AuthedDeliveriesRoute: typeof AuthedDeliveriesRoute
   AuthedDeliveryFeesRoute: typeof AuthedDeliveryFeesRoute
   AuthedMapsRoute: typeof AuthedMapsRoute
+  AuthedPaymentProvidersRoute: typeof AuthedPaymentProvidersRoute
   AuthedPoliciesRoute: typeof AuthedPoliciesRoute
   AuthedRetentionRoute: typeof AuthedRetentionRoute
   AuthedStaffRoute: typeof AuthedStaffRoute
@@ -691,6 +711,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedDeliveriesRoute: AuthedDeliveriesRoute,
   AuthedDeliveryFeesRoute: AuthedDeliveryFeesRoute,
   AuthedMapsRoute: AuthedMapsRoute,
+  AuthedPaymentProvidersRoute: AuthedPaymentProvidersRoute,
   AuthedPoliciesRoute: AuthedPoliciesRoute,
   AuthedRetentionRoute: AuthedRetentionRoute,
   AuthedStaffRoute: AuthedStaffRoute,

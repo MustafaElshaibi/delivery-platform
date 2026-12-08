@@ -192,3 +192,9 @@ When a `STORE_FIRST_THEN_PLATFORM` order falls back to a platform courier, the c
 - **Four-eyes (D-017b):** preparer and approver are different users (checked by user id, so no role combination can bypass it). Approval records approver, time, amount, recipient and references; a material change before payout returns the settlement to `DRAFT` and voids the approval.
 - Partial payouts are separate payout rows; the settlement is `PAID` only when nothing is outstanding.
 - Courier cash exposure: a configurable per-market limit (no value approved) blocks new cash assignments; see [`delivery-lifecycle.md`](delivery-lifecycle.md#eligibility-and-ranking).
+# Payment provider registry (T-PAYMENT-006, D-018a)
+
+The payments module owns `payment_provider_configs` and `payment_provider_routes`. `CARD` is a method routed to an ordered set of adapter-backed configurations; it is distinct from the broad `ONLINE` value on historical payment records. Routes may have country, market and currency scope. The most specific matching scope wins; only enabled providers with a registered adapter and the requested capability are returned. Production excludes development-only adapters. Selection applies to new attempts only: after UNKNOWN, keep the original provider and idempotency key until status or reconciliation resolves it.
+
+Credentials are encrypted at rest with `COMMUNICATION_CREDENTIALS_KEY`, never read from the admin API. The admin registry exposes a configured flag, health and last connection test, webhook and reconciliation status. Production electronic payments remain disabled pending D-018a eligibility and settlement approval. See [ADR-0033](adr/0033-payment-provider-registry.md).
+
