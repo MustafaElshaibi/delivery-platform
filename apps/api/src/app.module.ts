@@ -22,6 +22,7 @@ import { ResponseEnvelopeInterceptor } from './platform/http/envelope.js';
 import { GlobalExceptionFilter } from './platform/http/global-exception.filter.js';
 import { LoggingModule } from './platform/logging/logging.module.js';
 import { PlatformModule } from './platform/platform.module.js';
+import { FailedJobsModule } from './platform/messaging/failed-jobs.module.js';
 import { RateLimitGuard, RateLimitModule } from './platform/rate-limit/rate-limit.js';
 
 /**
@@ -35,6 +36,7 @@ import { FilesModule } from './modules/files/files.module.js';
     ConfigModule,
     LoggingModule.forService('api'),
     PlatformModule,
+    FailedJobsModule,
     RateLimitModule,
     IdentityModule,
     CustomersModule,

@@ -1391,6 +1391,41 @@ test('data retention: dry run, then place and release a legal hold', async ({ pa
   await expect(hold).toContainText('Released');
 });
 
+test('failed jobs: review and retry an outbox event', async ({ page }) => {
+  const id = await withDb(async (db) => {
+    const result = await db.query<{ id: string }>(
+      `INSERT INTO outbox_messages (id, event_type, aggregate_type, aggregate_id, payload, status, attempts, last_error)
+       VALUES (gen_random_uuid(), 'test.failed_review', 'test', 'playwright', '{}', 'FAILED', 10, 'private provider token')
+       RETURNING id`,
+    );
+    return result.rows[0]!.id;
+  });
+  await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
+  await expect(page).toHaveURL(/\/mfa\/verify$/);
+  await page.getByLabel('6-digit code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+  await page.getByRole('button', { name: 'Verify' }).click();
+  await page.getByRole('link', { name: 'Failed jobs' }).click();
+  await expect(page.getByText(id)).toBeVisible();
+  await expect(page.getByText('private provider token')).toHaveCount(0);
+  await page
+    .getByRole('row', { name: new RegExp(id) })
+    .getByRole('button', { name: 'Details' })
+    .click();
+  await expect(page.getByText('Publish failed (details withheld)')).toBeVisible();
+  await page.getByLabel('Reason for retry').fill('Recovered after provider outage');
+  await page
+    .getByRole('row', { name: new RegExp(id) })
+    .getByRole('button', { name: 'Retry' })
+    .click();
+  await expect(page.getByText(id)).toHaveCount(0);
+  const audit = await withDb((db) =>
+    db.query(`SELECT id FROM audit_logs WHERE action = 'failed_job.retried' AND resource_id = $1`, [
+      id,
+    ]),
+  );
+  expect(audit.rowCount).toBe(1);
+});
+
 /**
  * T-DELIVERY-007 / T-WEB-007: Operations moves a picked-up order to another courier from the order
  * page (English), then records in Arabic that the new courier delivered it after a failed attempt.

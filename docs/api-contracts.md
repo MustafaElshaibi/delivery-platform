@@ -402,3 +402,17 @@ Read-only. Pages of 25, newest account first; `cursor` = the last `nextCursor` (
 ## Data retention (admin, T-OPS-006)
 
 `/admin/retention`: effective periods, dry runs, runs and legal holds. Permissions and behaviour: [retention](retention.md). Error codes: `HOLD_SUBJECT_INVALID` (400), `HOLD_SUBJECT_NOT_FOUND` and `HOLD_NOT_FOUND` (404), `HOLD_ALREADY_RELEASED` (409). Periods are the `retention.*` policies.
+# Failed jobs (T-NOTIFY-006)
+
+`operations.failed_jobs` (operations staff and super admin) is required for:
+
+| Method | Path | Result |
+|---|---|---|
+| GET | `/admin/failed-jobs?limit=20&offset=0&eventType=...&status=FAILED` | Page of failed outbox metadata |
+| GET | `/admin/failed-jobs/:jobId` | Failed outbox metadata and attempt counts |
+| POST | `/admin/failed-jobs/:jobId/retry` | `{ id, status: "PENDING" }`; body `{ reason }` |
+
+Retries are audited with actor, request ID, and reason. A repeated or concurrent retry
+returns 409 `FAILED_JOB_ALREADY_RETRIED`. Payloads, headers, and raw errors are omitted.
+If the retry queue is unavailable, the row is parked again and the API returns 503
+`FAILED_JOB_QUEUE_UNAVAILABLE`.

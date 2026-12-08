@@ -84,6 +84,7 @@ export const envSchema = z
     REDIS_URL: z.string().regex(/^rediss?:\/\//, 'must be a redis:// or rediss:// URL'),
     OUTBOX_POLL_INTERVAL_MS: z.coerce.number().int().min(50).max(60_000).default(1000),
     OUTBOX_BATCH_SIZE: z.coerce.number().int().min(1).max(500).default(50),
+    OUTBOX_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(100).default(10),
     SWAGGER_ENABLED: booleanFlag,
     /** Worker liveness file, touched by every outbox relay iteration (see src/healthcheck.ts). */
     WORKER_HEARTBEAT_FILE: optionalText(),
