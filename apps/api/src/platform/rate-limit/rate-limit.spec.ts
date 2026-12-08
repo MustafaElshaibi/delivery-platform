@@ -5,7 +5,7 @@ import type { AppEnv } from '../../config/env.js';
 import { ApiError } from '../http/api-error.js';
 import type { RedisService } from '../redis/redis.service.js';
 import { LocalRateLimiter } from './local-rate-limiter.js';
-import { RateLimitGuard } from './rate-limit.js';
+import { CourierLocationRateLimitGuard, RateLimitGuard } from './rate-limit.js';
 import { canonicalIdentifier } from './rate-limit.js';
 
 describe('LocalRateLimiter', () => {
@@ -117,5 +117,42 @@ describe('rate-limit identifier key (T-GEO-009)', () => {
     }
     expect(canonicalIdentifier('0501234567', 'SA', 'YE')).toBe('+966501234567');
     expect(canonicalIdentifier('A@B.com', 'SA', 'YE')).toBe('a@b.com');
+  });
+});
+
+describe('CourierLocationRateLimitGuard', () => {
+  const checked: string[] = [];
+  const checkCourierLocation = async (userId: string) => {
+    checked.push(userId);
+  };
+  const rateLimit = { checkCourierLocation } as unknown as RateLimitGuard;
+  const reflector = {
+    getAllAndOverride: (key: string) => key === 'dp:courier-location-rate-limit',
+  } as unknown as Reflector;
+  const guard = new CourierLocationRateLimitGuard(reflector, rateLimit);
+
+  function context(userId?: string): ExecutionContext {
+    const response = { setHeader: () => undefined };
+    return {
+      getType: () => 'http',
+      getHandler: () => undefined,
+      getClass: () => undefined,
+      switchToHttp: () => ({
+        getRequest: () => ({ principal: userId ? { userId } : undefined }),
+        getResponse: () => response,
+      }),
+    } as unknown as ExecutionContext;
+  }
+
+  beforeEach(() => checked.splice(0));
+
+  it('keys the location check by the authenticated user', async () => {
+    await expect(guard.canActivate(context('courier-1'))).resolves.toBe(true);
+    expect(checked).toEqual(['courier-1']);
+  });
+
+  it('rejects a missing principal before using the limiter', async () => {
+    await expect(guard.canActivate(context())).rejects.toMatchObject({ status: 401 });
+    expect(checked).toEqual([]);
   });
 });

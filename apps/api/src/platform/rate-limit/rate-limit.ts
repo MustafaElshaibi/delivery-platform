@@ -26,11 +26,14 @@ import { LocalRateLimiter } from './local-rate-limiter.js';
 const REDIS_TIMEOUT_MS = 150;
 const AUTH_RATE_LIMIT = 'dp:auth-rate-limit';
 const SKIP_RATE_LIMIT = 'dp:skip-rate-limit';
+const COURIER_LOCATION_RATE_LIMIT = 'dp:courier-location-rate-limit';
 
 /** Login, registration, OTP, password and MFA routes: stricter per-IP limit + 5 min block. */
 export const AuthRateLimit = () => SetMetadata(AUTH_RATE_LIMIT, true);
 /** Exempts a route (health probes). */
 export const SkipRateLimit = () => SetMetadata(SKIP_RATE_LIMIT, true);
+/** Marks the courier location endpoint for an authenticated per-courier limit. */
+export const CourierLocationRateLimit = () => SetMetadata(COURIER_LOCATION_RATE_LIMIT, true);
 
 /**
  * Fixed window + block, atomic in Redis. KEYS[1] = counter, KEYS[2] = block marker.
@@ -202,7 +205,53 @@ export class RateLimitGuard implements CanActivate {
   private unavailable(bucket: Bucket): number {
     return bucket.sensitive ? this.fallback.hit(`${bucket.name}:${bucket.key}`, bucket) : 0;
   }
+
+  /** Shares the Redis script, outage policy, error envelope and Retry-After with other buckets. */
+  async checkCourierLocation(userId: string, response: Response): Promise<void> {
+    const retryAfterMs = await this.hit({
+      name: 'courier-location',
+      key: userId,
+      limit: this.env.COURIER_LOCATION_RATE_LIMIT_PER_15_SECONDS,
+      windowMs: 15_000,
+      blockMs: 15_000,
+      sensitive: false,
+    });
+    if (retryAfterMs > 0) {
+      response.setHeader('Retry-After', Math.ceil(retryAfterMs / 1000));
+      throw new ApiError(429, ErrorCode.RATE_LIMITED, 'Too many requests. Please retry later.');
+    }
+  }
 }
 
-@Module({ providers: [RateLimitGuard], exports: [RateLimitGuard] })
+/** Runs after global authentication and permissions, when the verified principal is available. */
+@Injectable()
+export class CourierLocationRateLimitGuard implements CanActivate {
+  constructor(
+    private readonly reflector: Reflector,
+    private readonly rateLimit: RateLimitGuard,
+  ) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    if (context.getType() !== 'http') return true;
+    if (
+      !this.reflector.getAllAndOverride<boolean>(COURIER_LOCATION_RATE_LIMIT, [
+        context.getHandler(),
+        context.getClass(),
+      ])
+    )
+      return true;
+    const http = context.switchToHttp();
+    const req = http.getRequest<Request & { principal?: { userId: string } }>();
+    if (!req.principal) {
+      throw new ApiError(401, ErrorCode.UNAUTHENTICATED, 'Authentication is required.');
+    }
+    await this.rateLimit.checkCourierLocation(req.principal.userId, http.getResponse<Response>());
+    return true;
+  }
+}
+
+@Module({
+  providers: [RateLimitGuard, CourierLocationRateLimitGuard],
+  exports: [RateLimitGuard, CourierLocationRateLimitGuard],
+})
 export class RateLimitModule {}

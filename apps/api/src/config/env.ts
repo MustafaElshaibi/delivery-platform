@@ -91,6 +91,8 @@ export const envSchema = z
     // ── Rate limiting (T-FOUND-019) ──
     RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(300),
     AUTH_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(10),
+    /** Courier GPS: six reports per 15 s, allowing normal 5 s updates and a short burst. */
+    COURIER_LOCATION_RATE_LIMIT_PER_15_SECONDS: z.coerce.number().int().min(1).default(6),
 
     // ── Identity (D-002, ADR-0006) ──
     /** Base64 of a PKCS#8 PEM Ed25519 private key. Required in staging/production. */
