@@ -7,7 +7,8 @@ import { MarketQueries } from '../../geo/geo.public.js';
 import { MerchantQueries } from '../../merchants/merchants.public.js';
 import { CourierAdditionsService } from './courier-additions.service.js';
 import { DispatchService } from './dispatch.service.js';
-import { tripDistanceM } from './payout-resolver.js';
+import { tripDistance } from './payout-resolver.js';
+import { straightLineDistance } from '../../../common/geo/distance.js';
 
 /**
  * What a courier sees of an offer (D-023): before assignment only the store, the straight-line
@@ -101,11 +102,11 @@ export class CourierWorkService {
       deliveryId: d.id,
       storeName: names.get(d.storeId) ?? '',
       pickup: { lat: d.pickupLat, lng: d.pickupLng },
-      distanceToStoreM: o.distanceM,
-      tripDistanceM: tripDistanceM(
+      distanceToStoreM: straightLineDistance(o.distanceM).meters,
+      tripDistanceM: tripDistance(
         { lat: d.pickupLat, lng: d.pickupLng },
         { lat: d.dropoffLat, lng: d.dropoffLng },
-      ),
+      ).meters,
       cashToCollectMinor: d.expectedCashMinor.toString(),
       currency: d.currency,
       currencyExponent: market?.currencyExponent ?? 0,

@@ -18,7 +18,9 @@ export const MAP_CAPABILITIES = [
 export type MapCapability = (typeof MAP_CAPABILITIES)[number];
 
 export const MAP_PROVIDER_IDS = ['google', 'mapbox', 'maptiler', 'osrm', 'self_hosted'] as const;
-export type MapProviderId = (typeof MAP_PROVIDER_IDS)[number];
+/** Hidden from the admin provider catalogue; only fixtures may select it. */
+export const MAP_TEST_PROVIDER_ID = 'test' as const;
+export type MapProviderId = (typeof MAP_PROVIDER_IDS)[number] | typeof MAP_TEST_PROVIDER_ID;
 
 export const MAP_PROVIDERS: Record<
   MapProviderId,
@@ -33,6 +35,7 @@ export const MAP_PROVIDERS: Record<
   maptiler: { name: 'MapTiler', capabilities: ['tiles', 'geocoding', 'reverseGeocoding'] },
   osrm: { name: 'OSRM', capabilities: ['routing', 'travelTime'] },
   self_hosted: { name: 'Self-hosted (OSM data)', capabilities: MAP_CAPABILITIES },
+  test: { name: 'Test adapter (non-production only)', capabilities: MAP_CAPABILITIES },
 };
 
 /** The public OpenStreetMap servers are not a production service (D-020). */
@@ -69,7 +72,7 @@ export function tileUrlProblem(template: string): string | null {
 const MAX_CACHE_SECONDS = 365 * 24 * 3600;
 
 const common = {
-  provider: z.enum(MAP_PROVIDER_IDS).nullable(),
+  provider: z.enum([...MAP_PROVIDER_IDS, MAP_TEST_PROVIDER_ID]).nullable(),
   enabled: z.boolean(),
   /** The credit the provider requires; shown wherever its results are shown. */
   attribution: z.string().trim().min(1).max(300).nullable(),
