@@ -20,10 +20,10 @@ _Last updated: 2026-11-29 (session 28: owner decisions recorded, gap analysis in
 | P5 Merchant ops | 7 | 6 | 0 | 0 | 1 | 0 |
 | P6 Dispatch & delivery | 22 | 17 | 0 | 1 | 0 | 4 |
 | P7 Notifications | 8 | 3 | 0 | 1 | 2 | 2 |
-| P8 Payments & settlements | 13 | 2 | 0 | 0 | 8 | 3 |
+| P8 Payments & settlements | 13 | 2 | 0 | 1 | 8 | 2 |
 | P9 Applications | 19 | 10 | 0 | 4 | 5 | 0 |
 | P10 Perf, security, pilot | 11 | 1 | 0 | 3 | 6 | 1 |
-| **Total** | **181** | **124** | **2** | **15** | **24** | **16** |
+| **Total** | **181** | **124** | **2** | **16** | **24** | **15** |
 
 `BLOCKED` in P2–P10 means "waiting on an upstream phase and/or an open decision"; the specific blocker is listed per task.
 
@@ -373,7 +373,7 @@ _Last updated: 2026-11-29 (session 28: owner decisions recorded, gap analysis in
 | T-PAYMENT-003 | Webhook verification, idempotency, ordering | §15.2 | P1 | 002 | BLOCKED | §21.2 #4, #5 |
 | T-PAYMENT-004 | Refunds (full/partial) | §8.8 | P1 | 003 | BLOCKED | §21.2 #12 |
 | T-PAYMENT-005 | Reconciliation of unknown states | §23.3 | P1 | 003 | BLOCKED | Timeout-after-success recovered |
-| T-PAYMENT-006 | Payment provider registry, capabilities and admin management | D-018a | P1 | T-PAYMENT-002 | TODO | Methods distinct from providers; per country, market and currency; sandbox/production; encrypted credential references never returned; enable, order, test connection, health, webhook and reconciliation status |
+| T-PAYMENT-006 | Payment provider registry, capabilities and admin management | D-018a | P1 | T-PAYMENT-002 | IN_PROGRESS | Methods distinct from providers; per country, market and currency; sandbox/production; encrypted credential references never returned; enable, order, test connection, health, webhook and reconciliation status **Session 47:** partial, unverified work on local branch `claude/t-payment-006-registry` (Codex stopped at its usage limit); see docs/sessions/2026-12-09-session-47.md. |
 | T-PAYMENT-007 | Stripe adapter, test mode | D-018a | P1 | T-PAYMENT-006 | TODO | Official SDK, hosted collection, verified webhooks, amount/currency/market/order checks, idempotency, no automatic provider switch after an uncertain outcome; production needs account eligibility and the settlement model (open) |
 | T-SETTLEMENT-001 | Double-entry ledger | §14.4 | P0 | D-013 | BLOCKED | Superseded by T-LEDGER-001 (moved to Phase 6, D-013 approved); this row now covers ledger reports |
 | T-SETTLEMENT-002 | Posting rules per business event | §14.4 | P0 | 001 | BLOCKED | Idempotent posting by source event |
