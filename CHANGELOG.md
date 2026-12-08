@@ -4,6 +4,14 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-09, session 47): payment provider port (T-PAYMENT-002)
+
+- `PaymentProvider` port and a non-production `fake-sandbox` adapter (`PAYMENT_PROVIDER`, refused in production; ADR-0031). No API change.
+
+### Added (2026-12-09, session 47): courier location rate limit (T-DELIVERY-002)
+
+- `POST /courier/me/location` is limited per courier (default 6 reports per 15 s, `COURIER_LOCATION_RATE_LIMIT_PER_15_SECONDS`); excess reports return 429 `RATE_LIMITED` with `Retry-After` and are not stored.
+
 ### Added (2026-12-08, session 46a): observability (T-OPS-001)
 
 - Optional OpenTelemetry traces and metrics (`OTEL_*` variables, off by default); logs gain `trace_id`/`span_id` when on. Outbox `headers` carry the trace context. No API contract change.

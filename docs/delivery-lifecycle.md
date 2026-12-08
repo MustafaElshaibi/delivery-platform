@@ -74,6 +74,7 @@ UPDATE deliveries SET status = 'ASSIGNED', courier_id = :me, assignment_id = :ne
 - Every action also checks that the caller holds the **current** assignment (`assignment_id`); a stale action after reassignment gets `409 ASSIGNMENT_NOT_CURRENT`.
 - Pickup is allowed only when the order is `READY`. `AT_STORE` before `READY` is fine.
 - Location is accepted only from the assigned courier during an active delivery, or from an available courier (plan §16.3). Points implying more than 150 km/h or older than 2 min are stored with a flag and not used for dispatch.
+- Location reports have a per-courier Redis limit of 6 per 15 seconds by default (configurable via `COURIER_LOCATION_RATE_LIMIT_PER_15_SECONDS`), with headroom for normal 5-second reporting. Rejected reports do not change stored positions; Redis outages follow the general rate limiter's fail-open policy.
 
 ## Delivery confirmation PIN (D-025)
 

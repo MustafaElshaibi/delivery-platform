@@ -23,7 +23,11 @@ import { GlobalExceptionFilter } from './platform/http/global-exception.filter.j
 import { LoggingModule } from './platform/logging/logging.module.js';
 import { PlatformModule } from './platform/platform.module.js';
 import { FailedJobsModule } from './platform/messaging/failed-jobs.module.js';
-import { RateLimitGuard, RateLimitModule } from './platform/rate-limit/rate-limit.js';
+import {
+  CourierLocationRateLimitGuard,
+  RateLimitGuard,
+  RateLimitModule,
+} from './platform/rate-limit/rate-limit.js';
 
 /**
  * Root module of the HTTP API process (composition root).
@@ -61,6 +65,7 @@ import { FilesModule } from './modules/files/files.module.js';
     { provide: APP_GUARD, useExisting: RateLimitGuard },
     { provide: APP_GUARD, useExisting: AuthGuard },
     { provide: APP_GUARD, useExisting: PermissionsGuard },
+    { provide: APP_GUARD, useExisting: CourierLocationRateLimitGuard },
     { provide: APP_FILTER, useClass: GlobalExceptionFilter },
     { provide: APP_INTERCEPTOR, useClass: ResponseEnvelopeInterceptor },
   ],

@@ -92,6 +92,8 @@ export const envSchema = z
     // ── Rate limiting (T-FOUND-019) ──
     RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(300),
     AUTH_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(10),
+    /** Courier GPS: six reports per 15 s, allowing normal 5 s updates and a short burst. */
+    COURIER_LOCATION_RATE_LIMIT_PER_15_SECONDS: z.coerce.number().int().min(1).default(6),
 
     // ── Identity (D-002, ADR-0006) ──
     /** Base64 of a PKCS#8 PEM Ed25519 private key. Required in staging/production. */
@@ -157,6 +159,8 @@ export const envSchema = z
      * in production). Configured routes win (ADR-0026).
      */
     OTP_PROVIDER: z.enum(['dev', 'disabled']).default('disabled'),
+    /** T-PAYMENT-002: sandbox is explicitly opted into and never available in production. */
+    PAYMENT_PROVIDER: z.enum(['disabled', 'fake-sandbox']).default('disabled'),
     /** Base64 of 32 random bytes; encrypts TOTP secrets at rest (AES-256-GCM). */
     MFA_ENCRYPTION_KEY: z
       .string()
@@ -239,6 +243,13 @@ export const envSchema = z
         code: 'custom',
         path: ['OTP_PROVIDER'],
         message: 'the development OTP provider must never be used in production',
+      });
+    }
+    if (env.NODE_ENV === 'production' && env.PAYMENT_PROVIDER === 'fake-sandbox') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['PAYMENT_PROVIDER'],
+        message: 'the fake payment provider must never be used in production',
       });
     }
     if (env.SMTP_URL && !env.EMAIL_FROM) {

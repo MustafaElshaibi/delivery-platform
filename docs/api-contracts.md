@@ -238,7 +238,7 @@ All merchant routes are scoped by membership: `?storeId=` is required wherever t
 | POST / GET | `/me/courier-application` | Any signed-in account with a verified phone: `{cityId, vehicleType}` → APPLIED. 403 `PHONE_NOT_VERIFIED`, 409 `COURIER_APPLICATION_EXISTS` |
 | GET | `/courier/me` | Profile, status, availability, latest position |
 | PUT | `/courier/me/availability` | `{available}`; 403 `COURIER_NOT_APPROVED` |
-| POST | `/courier/me/location` | Per-courier rate limit (about 1 every 5 s) is **planned**. `{lat, lng, recordedAt}` while online or delivering → `{accepted, flag}` (`STALE` / `IMPLAUSIBLE_SPEED` stored, not used); 409 `COURIER_NOT_ON_DUTY`, 400 `INVALID_LOCATION_TIME` |
+| POST | `/courier/me/location` | Per-courier limit: 6 reports per 15 s by default (`COURIER_LOCATION_RATE_LIMIT_PER_15_SECONDS`); excess returns 429 `RATE_LIMITED` with `Retry-After` and is not stored. `{lat, lng, recordedAt}` while online or delivering → `{accepted, flag}` (`STALE` / `IMPLAUSIBLE_SPEED` stored, not used); 409 `COURIER_NOT_ON_DUTY`, 400 `INVALID_LOCATION_TIME` |
 | GET | `/courier/offers/current` | The pending offer or null: store, straight-line distances, cash to collect with `currencyExponent` (session 22), `secondsLeft` (server clock), and `payoutMinor`, the courier's pay fixed when offered (session 24, D-011; null only for older offers). No customer data (D-023) |
 | POST | `/courier/offers/:offerId/accept` **(I)** | Atomic; 409 `OFFER_NOT_AVAILABLE` / `DELIVERY_ALREADY_ASSIGNED` / `COURIER_HAS_ACTIVE_DELIVERY`, 403 `COURIER_NOT_ELIGIBLE`, 422 `CASH_EXPOSURE_LIMIT` (only when a limit is configured) |
 | POST | `/courier/offers/:offerId/decline` | The next courier is offered |

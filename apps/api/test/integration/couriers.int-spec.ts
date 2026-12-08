@@ -179,4 +179,44 @@ describe('Couriers (real API + PostgreSQL)', () => {
       400,
     );
   });
+
+  it('limits location reports per courier without storing excess points', async () => {
+    const firstCourier = await world.courier(ops, geo.cityId, { online: true });
+    const secondCourier = await world.courier(ops, geo.cityId, { online: true });
+    const report = (auth: Auth, lat: number) =>
+      http()
+        .post('/api/v1/courier/me/location')
+        .set(auth)
+        .send({ lat, lng: CRATER.lng, recordedAt: new Date().toISOString() });
+
+    for (let i = 0; i < 6; i += 1) {
+      await report(firstCourier.auth, CRATER.lat).expect(200);
+    }
+    const before = await world.prisma.courierLocationPing.count({
+      where: { courierId: firstCourier.userId },
+    });
+    expect(before).toBe(6);
+    const latestBefore = await world.prisma.courierLocation.findUnique({
+      where: { courierId: firstCourier.userId },
+    });
+    const excess = await report(firstCourier.auth, CRATER.lat + 0.01).expect(429);
+    expect(excess.body.error.code).toBe('RATE_LIMITED');
+    expect(Number(excess.headers['retry-after'])).toBeGreaterThan(0);
+    expect(
+      await world.prisma.courierLocationPing.count({
+        where: { courierId: firstCourier.userId },
+      }),
+    ).toBe(before);
+    expect(
+      await world.prisma.courierLocation.findUnique({
+        where: { courierId: firstCourier.userId },
+      }),
+    ).toEqual(latestBefore);
+    await report(secondCourier.auth, CRATER.lat).expect(200);
+    expect(
+      await world.prisma.courierLocationPing.count({
+        where: { courierId: secondCourier.userId },
+      }),
+    ).toBe(1);
+  });
 });

@@ -23,6 +23,7 @@ import {
   Min,
 } from 'class-validator';
 import { ApiEnvelopedResponse, ApiErrorResponses } from '../../../platform/http/openapi.js';
+import { CourierLocationRateLimit } from '../../../platform/rate-limit/rate-limit.js';
 import {
   CurrentPrincipal,
   Permission,
@@ -148,6 +149,8 @@ export class CourierSelfController {
   }
 
   @Post('location')
+  @CourierLocationRateLimit()
+  @ApiErrorResponses(429)
   @HttpCode(200)
   @ApiOperation({ summary: 'Report my position (while online or delivering)' })
   @ApiEnvelopedResponse(LocationResultDto)
