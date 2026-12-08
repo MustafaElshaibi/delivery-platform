@@ -163,6 +163,8 @@ export const envSchema = z
       .enum(['true', 'false'])
       .default('false')
       .transform((v) => v === 'true'),
+    /** T-PAYMENT-002: sandbox is explicitly opted into and never available in production. */
+    PAYMENT_PROVIDER: z.enum(['disabled', 'fake-sandbox']).default('disabled'),
     /** Base64 of 32 random bytes; encrypts TOTP secrets at rest (AES-256-GCM). */
     MFA_ENCRYPTION_KEY: z
       .string()
@@ -252,6 +254,13 @@ export const envSchema = z
         code: 'custom',
         path: ['MAPS_TEST_ADAPTER_ENABLED'],
         message: 'the test maps adapter must never be used in production',
+      });
+    }
+    if (env.NODE_ENV === 'production' && env.PAYMENT_PROVIDER === 'fake-sandbox') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['PAYMENT_PROVIDER'],
+        message: 'the fake payment provider must never be used in production',
       });
     }
     if (env.SMTP_URL && !env.EMAIL_FROM) {

@@ -20,10 +20,10 @@ _Last updated: 2026-11-29 (session 28: owner decisions recorded, gap analysis in
 | P5 Merchant ops | 7 | 6 | 0 | 0 | 1 | 0 |
 | P6 Dispatch & delivery | 22 | 17 | 0 | 1 | 0 | 4 |
 | P7 Notifications | 8 | 1 | 0 | 1 | 3 | 3 |
-| P8 Payments & settlements | 13 | 1 | 0 | 0 | 8 | 4 |
+| P8 Payments & settlements | 13 | 2 | 0 | 0 | 8 | 3 |
 | P9 Applications | 19 | 10 | 0 | 4 | 5 | 0 |
 | P10 Perf, security, pilot | 11 | 1 | 0 | 3 | 6 | 1 |
-| **Total** | **181** | **121** | **2** | **15** | **25** | **18** |
+| **Total** | **181** | **122** | **2** | **15** | **25** | **17** |
 
 `BLOCKED` in P2–P10 means "waiting on an upstream phase and/or an open decision"; the specific blocker is listed per task.
 
@@ -369,7 +369,7 @@ _Last updated: 2026-11-29 (session 28: owner decisions recorded, gap analysis in
 | ID | Title | § | Pri | Deps | Status | Acceptance (summary) |
 |---|---|---|---|---|---|---|
 | T-PAYMENT-001 | Payment aggregate & cash payment records | §8.8 | P0 | Phase 4 | BLOCKED | Superseded for cash by T-PAY-CASH-001 (Phase 4); online payment aggregate stays here |
-| T-PAYMENT-002 | Provider port + fake sandbox adapter | §15.1 | P1 | 001 | TODO | Fake clearly non-production. Unblocked by D-018a (session 15): provider registry with capabilities (T-PAYMENT-006), Stripe test mode first (T-PAYMENT-007) |
+| T-PAYMENT-002 | Provider port + fake sandbox adapter | §15.1 | P1 | 001 | DONE | Fake clearly non-production. Unblocked by D-018a (session 15): provider registry with capabilities (T-PAYMENT-006), Stripe test mode first (T-PAYMENT-007) **Session 47 (ADR-0031):** provider-independent `PaymentProvider` port (capability flags, bigint minor units + currency, attempt-derived idempotency key, typed outcomes keeping UNKNOWN distinct from DECLINED, UNSUPPORTED for missing capabilities); in-process `fake-sandbox` adapter (success, decline, timeout-then-success, unknown) opted in with `PAYMENT_PROVIDER`, refused by env validation and by the adapter in production; no money-moving route, no lifecycle change. Attempt persistence and real adapters follow in T-PAYMENT-006/007. Evidence: fake-sandbox-payment.adapter.spec.ts, env validation; unit 320, integration 48/49 suites (only the pre-existing retention timeout). |
 | T-PAYMENT-003 | Webhook verification, idempotency, ordering | §15.2 | P1 | 002 | BLOCKED | §21.2 #4, #5 |
 | T-PAYMENT-004 | Refunds (full/partial) | §8.8 | P1 | 003 | BLOCKED | §21.2 #12 |
 | T-PAYMENT-005 | Reconciliation of unknown states | §23.3 | P1 | 003 | BLOCKED | Timeout-after-success recovered |

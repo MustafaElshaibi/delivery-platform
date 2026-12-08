@@ -16,6 +16,10 @@
 
 Provider rules: verified webhook signatures, de-duplication by provider event id, forward-only state, `UNKNOWN` outcomes reconciled by a job that queries the provider, refunds as separate records (state machines in [`order-lifecycle.md`](order-lifecycle.md#3-payments-owner-payments)).
 
+### Provider port (T-PAYMENT-002, ADR-0031)
+
+The payments module now has a typed provider port and capability flags for initiate, authorize, capture, status, void, full/partial refund, webhook verification, reconciliation and settlement information. A mutating request carries an internal attempt ID, `payment-attempt:<id>` idempotency key, `bigint` minor units and currency. `UNKNOWN` means the provider may have acted; reconcile before another attempt. The `fake-sandbox` adapter is in-process and deterministic, supports initiation/status/reconciliation, and returns `UNSUPPORTED` for other operations. It is explicitly enabled with `PAYMENT_PROVIDER=fake-sandbox`; startup and the adapter refuse it in production. There are no online payment routes or durable provider attempts yet. The fake is never suitable for real money.
+
 ## 2. Financial sequencing
 
 | Phase | Financial foundation | Tasks |

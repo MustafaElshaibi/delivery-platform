@@ -1,8 +1,12 @@
 import { Module } from '@nestjs/common';
+import { APP_ENV } from '../../config/config.module.js';
+import type { AppEnv } from '../../config/env.js';
 import { LedgerModule } from '../ledger/ledger.module.js';
 import { CashPostingsService } from './application/cash-postings.service.js';
 import { CashReviewService } from './application/cash-review.service.js';
 import { PaymentsService } from './application/payments.service.js';
+import { PAYMENT_PROVIDER } from './application/payment-provider.token.js';
+import { FakeSandboxPaymentAdapter } from './infrastructure/fake-sandbox-payment.adapter.js';
 
 /**
  * Payments (T-PAY-CASH-001, D-005, D-018). Owns: payments. Cash obligations now; online payments
@@ -11,7 +15,17 @@ import { PaymentsService } from './application/payments.service.js';
  */
 @Module({
   imports: [LedgerModule],
-  providers: [PaymentsService, CashPostingsService, CashReviewService],
-  exports: [PaymentsService, CashPostingsService, CashReviewService],
+  providers: [
+    PaymentsService,
+    CashPostingsService,
+    CashReviewService,
+    {
+      provide: PAYMENT_PROVIDER,
+      inject: [APP_ENV],
+      useFactory: (env: AppEnv) =>
+        env.PAYMENT_PROVIDER === 'fake-sandbox' ? new FakeSandboxPaymentAdapter(env) : null,
+    },
+  ],
+  exports: [PaymentsService, CashPostingsService, CashReviewService, PAYMENT_PROVIDER],
 })
 export class PaymentsModule {}
