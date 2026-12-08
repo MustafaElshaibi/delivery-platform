@@ -12,6 +12,7 @@ import { PrismaService } from '../database/prisma.service.js';
 import { withJobSpan } from '../observability/tracing.js';
 import { redisOptionsFromUrl } from '../redis/redis-options.js';
 import { EventHandlerRegistry } from './event-handler.registry.js';
+import { INTEGRATION_JOB_OPTIONS } from './publisher.js';
 import { INTEGRATION_EVENTS_QUEUE, type IntegrationEventJob } from './outbox.types.js';
 import { ProcessedMessages } from './processed-messages.js';
 
@@ -84,6 +85,16 @@ export class IntegrationEventsConsumer
       },
     );
     this.worker.on('failed', (job, err) => {
+      if (job && job.attemptsMade >= (job.opts.attempts ?? INTEGRATION_JOB_OPTIONS.attempts)) {
+        void this.prisma.outboxMessage
+          .updateMany({
+            where: { id: job.data.messageId, status: 'DISPATCHED', processedAt: null },
+            data: { status: 'FAILED', lastError: 'Integration event exhausted retries' },
+          })
+          .catch(() =>
+            this.logger.error({ jobId: job.id }, 'Could not park failed integration event'),
+          );
+      }
       this.logger.warn(
         { jobId: job?.id, eventType: job?.data.eventType, attemptsMade: job?.attemptsMade, err },
         'Integration event handler failed',

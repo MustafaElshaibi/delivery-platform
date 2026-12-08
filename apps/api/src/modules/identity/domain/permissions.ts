@@ -74,6 +74,8 @@ export const Permission = {
   RETENTION_READ: 'retention.read',
   /** Change retention periods; place and release legal holds. SUPER_ADMIN only. */
   RETENTION_MANAGE: 'retention.manage',
+  /** Inspect and retry failed integration events. Operations and SUPER_ADMIN. */
+  FAILED_JOBS: 'operations.failed_jobs',
 } as const;
 
 export type PermissionValue = (typeof Permission)[keyof typeof Permission];
@@ -98,6 +100,7 @@ export type Role = PlatformRole | AccountRole | DerivedRole;
 const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
   SUPER_ADMIN: Object.values(Permission).filter((p) => !ACCOUNT_PERMISSIONS.includes(p)),
   OPS_ADMIN: [
+    Permission.FAILED_JOBS,
     Permission.USERS_READ,
     Permission.USERS_SUSPEND,
     Permission.ROLES_ACCOUNT_MANAGE,

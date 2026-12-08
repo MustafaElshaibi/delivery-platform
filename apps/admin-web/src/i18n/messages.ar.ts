@@ -268,6 +268,7 @@ export const ar: Messages = {
     courierDirectory: 'دليل المناديب',
     customers: 'العملاء',
     retention: 'الاحتفاظ بالبيانات',
+    failedJobs: 'المهام الفاشلة',
     overview: 'نظرة عامة',
     users: 'المستخدمون',
     merchants: 'التجار',
@@ -1143,6 +1144,21 @@ export const ar: Messages = {
     took: (ms: number) => `${ms} م.ث`,
   },
 
+  failedJobs: {
+    title: 'المهام الفاشلة',
+    intro: 'راجع أحداث التكامل الفاشلة وأعد المحاولة بعد معالجة السبب.',
+    eventType: 'نوع الحدث',
+    reason: 'سبب إعادة المحاولة',
+    attempts: 'المحاولات',
+    created: 'تاريخ الإنشاء',
+    action: 'الإجراء',
+    details: 'التفاصيل',
+    error: 'سبب الفشل',
+    retry: 'إعادة المحاولة',
+    empty: 'لا توجد مهام فاشلة',
+    previous: 'السابق',
+    next: 'التالي',
+  },
   retention: {
     title: 'الاحتفاظ بالبيانات',
     intro:

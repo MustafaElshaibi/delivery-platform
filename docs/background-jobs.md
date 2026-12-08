@@ -74,6 +74,14 @@ PostgreSQL deadlines are the source of truth: a merchant accept after the deadli
 
 ## Rules (plan §13.3)
 
+Operations staff and super admins can review `FAILED` outbox messages at
+`/api/v1/admin/failed-jobs` and retry one with an audited reason. The list and detail
+return metadata only: payload, headers, and provider errors are withheld because they
+may contain private data. A retry claims the row in PostgreSQL, resets its relay attempts,
+and requeues a retained failed `integration-events` job with the same outbox ID. A second
+or concurrent retry receives `FAILED_JOB_ALREADY_RETRIED`. The worker parks an integration
+event after BullMQ exhausts its attempts. `OUTBOX_MAX_ATTEMPTS` configures the relay limit.
+
 - Use exponential backoff with bounded attempts. Distinguish transient from permanent errors; permanent errors fail fast.
 - Never retry a payment or refund without the provider's idempotency key.
 - Job payloads contain IDs and minimal data. No secrets and no personal data.

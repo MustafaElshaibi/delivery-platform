@@ -24,6 +24,7 @@ import { Route as AuthedCourierPayRouteImport } from './routes/_authed/courier-p
 import { Route as AuthedCouriersRouteImport } from './routes/_authed/couriers'
 import { Route as AuthedDeliveriesRouteImport } from './routes/_authed/deliveries'
 import { Route as AuthedDeliveryFeesRouteImport } from './routes/_authed/delivery-fees'
+import { Route as AuthedFailedJobsRouteImport } from './routes/_authed/failed-jobs'
 import { Route as AuthedMapsRouteImport } from './routes/_authed/maps'
 import { Route as AuthedPoliciesRouteImport } from './routes/_authed/policies'
 import { Route as AuthedRetentionRouteImport } from './routes/_authed/retention'
@@ -115,6 +116,11 @@ const AuthedDeliveriesRoute = AuthedDeliveriesRouteImport.update({
 const AuthedDeliveryFeesRoute = AuthedDeliveryFeesRouteImport.update({
   id: '/delivery-fees',
   path: '/delivery-fees',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedFailedJobsRoute = AuthedFailedJobsRouteImport.update({
+  id: '/failed-jobs',
+  path: '/failed-jobs',
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedMapsRoute = AuthedMapsRouteImport.update({
@@ -222,6 +228,7 @@ export interface FileRoutesByFullPath {
   '/couriers': typeof AuthedCouriersRoute
   '/deliveries': typeof AuthedDeliveriesRoute
   '/delivery-fees': typeof AuthedDeliveryFeesRoute
+  '/failed-jobs': typeof AuthedFailedJobsRoute
   '/maps': typeof AuthedMapsRoute
   '/policies': typeof AuthedPoliciesRoute
   '/retention': typeof AuthedRetentionRoute
@@ -254,6 +261,7 @@ export interface FileRoutesByTo {
   '/couriers': typeof AuthedCouriersRoute
   '/deliveries': typeof AuthedDeliveriesRoute
   '/delivery-fees': typeof AuthedDeliveryFeesRoute
+  '/failed-jobs': typeof AuthedFailedJobsRoute
   '/maps': typeof AuthedMapsRoute
   '/policies': typeof AuthedPoliciesRoute
   '/retention': typeof AuthedRetentionRoute
@@ -289,6 +297,7 @@ export interface FileRoutesById {
   '/_authed/couriers': typeof AuthedCouriersRoute
   '/_authed/deliveries': typeof AuthedDeliveriesRoute
   '/_authed/delivery-fees': typeof AuthedDeliveryFeesRoute
+  '/_authed/failed-jobs': typeof AuthedFailedJobsRoute
   '/_authed/maps': typeof AuthedMapsRoute
   '/_authed/policies': typeof AuthedPoliciesRoute
   '/_authed/retention': typeof AuthedRetentionRoute
@@ -325,6 +334,7 @@ export interface FileRouteTypes {
     | '/couriers'
     | '/deliveries'
     | '/delivery-fees'
+    | '/failed-jobs'
     | '/maps'
     | '/policies'
     | '/retention'
@@ -357,6 +367,7 @@ export interface FileRouteTypes {
     | '/couriers'
     | '/deliveries'
     | '/delivery-fees'
+    | '/failed-jobs'
     | '/maps'
     | '/policies'
     | '/retention'
@@ -391,6 +402,7 @@ export interface FileRouteTypes {
     | '/_authed/couriers'
     | '/_authed/deliveries'
     | '/_authed/delivery-fees'
+    | '/_authed/failed-jobs'
     | '/_authed/maps'
     | '/_authed/policies'
     | '/_authed/retention'
@@ -524,6 +536,13 @@ declare module '@tanstack/react-router' {
       path: '/delivery-fees'
       fullPath: '/delivery-fees'
       preLoaderRoute: typeof AuthedDeliveryFeesRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/failed-jobs': {
+      id: '/_authed/failed-jobs'
+      path: '/failed-jobs'
+      fullPath: '/failed-jobs'
+      preLoaderRoute: typeof AuthedFailedJobsRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/maps': {
@@ -660,6 +679,7 @@ interface AuthedRouteChildren {
   AuthedCouriersRoute: typeof AuthedCouriersRoute
   AuthedDeliveriesRoute: typeof AuthedDeliveriesRoute
   AuthedDeliveryFeesRoute: typeof AuthedDeliveryFeesRoute
+  AuthedFailedJobsRoute: typeof AuthedFailedJobsRoute
   AuthedMapsRoute: typeof AuthedMapsRoute
   AuthedPoliciesRoute: typeof AuthedPoliciesRoute
   AuthedRetentionRoute: typeof AuthedRetentionRoute
@@ -690,6 +710,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedCouriersRoute: AuthedCouriersRoute,
   AuthedDeliveriesRoute: AuthedDeliveriesRoute,
   AuthedDeliveryFeesRoute: AuthedDeliveryFeesRoute,
+  AuthedFailedJobsRoute: AuthedFailedJobsRoute,
   AuthedMapsRoute: AuthedMapsRoute,
   AuthedPoliciesRoute: AuthedPoliciesRoute,
   AuthedRetentionRoute: AuthedRetentionRoute,

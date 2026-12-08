@@ -274,6 +274,7 @@ export const en = {
     courierDirectory: 'Courier directory',
     customers: 'Customers',
     retention: 'Data retention',
+    failedJobs: 'Failed jobs',
     overview: 'Overview',
     users: 'Users',
     merchants: 'Merchants',
@@ -1147,6 +1148,21 @@ export const en = {
     took: (ms: number) => `${ms} ms`,
   },
 
+  failedJobs: {
+    title: 'Failed jobs',
+    intro: 'Review failed integration events and retry after fixing the cause.',
+    eventType: 'Event type',
+    reason: 'Reason for retry',
+    attempts: 'Attempts',
+    created: 'Created',
+    action: 'Action',
+    details: 'Details',
+    error: 'Failure',
+    retry: 'Retry',
+    empty: 'No failed jobs',
+    previous: 'Previous',
+    next: 'Next',
+  },
   retention: {
     title: 'Data retention',
     intro:
