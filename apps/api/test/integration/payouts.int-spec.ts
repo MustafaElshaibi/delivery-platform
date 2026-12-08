@@ -1,7 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { DispatchService } from '../../src/modules/delivery/application/dispatch.service.js';
-import { tripDistanceM } from '../../src/modules/delivery/application/payout-resolver.js';
+import { tripDistance } from '../../src/modules/delivery/application/payout-resolver.js';
 import { payoutAmount } from '../../src/modules/delivery/domain/payout-rules.js';
 import { PrismaService } from '../../src/platform/database/prisma.service.js';
 import { RedisService } from '../../src/platform/redis/redis.service.js';
@@ -82,15 +82,15 @@ describe('Courier pay (real API + PostgreSQL)', () => {
       fixture: true,
     }).expect(201);
     expect(zone.body.data).toMatchObject({ version: 1, marketId: t.geo.marketId });
-    const trip = tripDistanceM(
+    const trip = tripDistance(
       { lat: t.delivery.pickupLat, lng: t.delivery.pickupLng },
       { lat: t.delivery.dropoffLat, lng: t.delivery.dropoffLng },
     );
-    expect(trip).toBeGreaterThan(1400);
-    expect(trip).toBeLessThan(1600);
+    expect(trip.meters).toBeGreaterThan(1400);
+    expect(trip.meters).toBeLessThan(1600);
     const expected = payoutAmount(
       { strategy: 'BASE_PLUS_DISTANCE', baseMinor: 40000n, perKmMinor: 10000n },
-      trip,
+      trip.meters,
     );
 
     await dispatch.startDue(t.delivery.id);
@@ -106,7 +106,7 @@ describe('Courier pay (real API + PostgreSQL)', () => {
     const view = await http().get('/api/v1/courier/offers/current').set(t.courier.auth).expect(200);
     expect(view.body.data).toMatchObject({
       payoutMinor: expected.toString(),
-      tripDistanceM: trip,
+      tripDistanceM: trip.meters,
       currencyExponent: 2,
     });
 

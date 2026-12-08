@@ -56,7 +56,7 @@ _Written in session 28 (2026-11-29) from the code and schema at commit `6dd9417`
 | Email | **Missing** | No email adapter. Codes go through the development OTP sink only (T-NOTIFY-004). |
 | SMS and WhatsApp | **Missing** | Provider routing exists with a development adapter only (ADR-0026); no real provider (T-NOTIFY-007, T-AUTH-016). |
 | Payment providers | **Missing** | Cash only; no registry or Stripe adapter (T-PAYMENT-006/007). |
-| Maps | **Partial** | PostGIS service areas and straight-line distance; no provider registry (T-GEO-010). |
+| Maps | **Partial** | PostGIS service areas, straight-line distance, map provider policy and capability ports (T-GEO-010, T-MAPS-001); no production provider adapter or verified road routing (D-020). |
 
 ## 6. Deployment, backups, retention
 

@@ -159,6 +159,11 @@ export const envSchema = z
      * in production). Configured routes win (ADR-0026).
      */
     OTP_PROVIDER: z.enum(['dev', 'disabled']).default('disabled'),
+    /** Enables the deterministic maps adapter in tests/local development only. */
+    MAPS_TEST_ADAPTER_ENABLED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((v) => v === 'true'),
     /** T-PAYMENT-002: sandbox is explicitly opted into and never available in production. */
     PAYMENT_PROVIDER: z.enum(['disabled', 'fake-sandbox']).default('disabled'),
     /** Base64 of 32 random bytes; encrypts TOTP secrets at rest (AES-256-GCM). */
@@ -243,6 +248,13 @@ export const envSchema = z
         code: 'custom',
         path: ['OTP_PROVIDER'],
         message: 'the development OTP provider must never be used in production',
+      });
+    }
+    if (env.NODE_ENV === 'production' && env.MAPS_TEST_ADAPTER_ENABLED) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['MAPS_TEST_ADAPTER_ENABLED'],
+        message: 'the test maps adapter must never be used in production',
       });
     }
     if (env.NODE_ENV === 'production' && env.PAYMENT_PROVIDER === 'fake-sandbox') {

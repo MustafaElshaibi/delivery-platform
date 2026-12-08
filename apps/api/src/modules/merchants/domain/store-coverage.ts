@@ -1,3 +1,5 @@
+import { straightLineDistance, type StraightLineDistance } from '../../../common/geo/distance.js';
+
 /**
  * Branch delivery coverage (T-GEO-008, DC-003). Pure: no NestJS, Prisma or PostGIS.
  *
@@ -50,7 +52,7 @@ export function servingArea(
 ): CoveringArea | null {
   if (
     coverage.maxDistanceMeters !== null &&
-    distanceMeters(store.location, point) > coverage.maxDistanceMeters
+    distanceMeters(store.location, point).meters > coverage.maxDistanceMeters
   ) {
     return null;
   }
@@ -69,13 +71,13 @@ export function servingArea(
 export function distanceMeters(
   a: { lat: number; lng: number },
   b: { lat: number; lng: number },
-): number {
+): StraightLineDistance {
   const rad = (d: number) => (d * Math.PI) / 180;
   const dLat = rad(b.lat - a.lat);
   const dLng = rad(b.lng - a.lng);
   const h =
     Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
-  return 2 * 6_371_008.8 * Math.asin(Math.min(1, Math.sqrt(h)));
+  return straightLineDistance(2 * 6_371_008.8 * Math.asin(Math.min(1, Math.sqrt(h))));
 }
 
 export type CoverageIssue = { field: string; issue: string };

@@ -5,7 +5,8 @@ import {
   PrismaService,
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
-import { haversineKm } from '../domain/location-rules.js';
+import { haversineDistance } from '../domain/location-rules.js';
+import { straightLineDistance, type StraightLineDistance } from '../../../common/geo/distance.js';
 import {
   PAYOUT_SCOPES,
   type PayoutContext,
@@ -22,11 +23,11 @@ export interface ResolvedPayout {
 }
 
 /** Straight-line branch → drop-off distance in whole metres (shown on offers, used for pay). */
-export function tripDistanceM(
+export function tripDistance(
   pickup: { lat: number; lng: number },
   dropoff: { lat: number; lng: number },
-): number {
-  return Math.round(haversineKm(pickup, dropoff) * 1000);
+): StraightLineDistance {
+  return straightLineDistance(Math.round(haversineDistance(pickup, dropoff).meters));
 }
 
 /**
@@ -67,7 +68,7 @@ export class PayoutResolver {
     const rule = selectPayoutRule(rows, context, at, { allowFixtures: this.allowFixtures });
     if (!rule) return null;
     return {
-      amountMinor: payoutAmount(rule, tripDistanceM(trip.pickup, trip.dropoff)),
+      amountMinor: payoutAmount(rule, tripDistance(trip.pickup, trip.dropoff).meters),
       ruleId: rule.id,
       ruleVersion: rule.version,
     };
