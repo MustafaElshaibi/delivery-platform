@@ -4,7 +4,7 @@ import { IsOptional, IsUUID } from 'class-validator';
 import { ApiEnvelopedResponse, ApiErrorResponses } from '../../../platform/http/openapi.js';
 import { Public } from '../../../platform/http/public.decorator.js';
 import { Permission, RequirePermissions } from '../../identity/identity.public.js';
-import { PolicyResolver } from '../application/policy-resolver.js';
+import { MapProviderResolver } from '../application/map-provider-resolver.js';
 import {
   MAP_CAPABILITIES,
   MAP_PROVIDER_IDS,
@@ -39,22 +39,23 @@ export class MapProviderDto {
 @ApiTags('maps')
 @Controller('maps')
 export class MapTilesController {
-  constructor(private readonly policies: PolicyResolver) {}
+  constructor(private readonly maps: MapProviderResolver) {}
 
   @Get('tiles')
   @Public()
   @ApiOperation({ summary: 'The active map tile source, if any; no sign-in needed' })
   @ApiEnvelopedResponse(MapTilesDto)
   async tiles(@Query() query: MapTilesQueryDto): Promise<MapTilesDto> {
-    const { tiles } = await this.policies.require(
-      'maps.providers',
-      query.marketId ? { marketId: query.marketId } : {},
-    );
-    if (!tiles.enabled) {
+    const result = await this.maps.tiles(query.marketId ? { marketId: query.marketId } : {});
+    if (result.status !== 'ok') {
       return { enabled: false, urlTemplate: null, attribution: null, cacheTtlSeconds: null };
     }
-    const { urlTemplate, attribution, cacheTtlSeconds } = tiles;
-    return { enabled: true, urlTemplate, attribution, cacheTtlSeconds };
+    return {
+      enabled: true,
+      urlTemplate: result.value.urlTemplate,
+      attribution: result.credit.attribution,
+      cacheTtlSeconds: result.credit.cacheTtlSeconds,
+    };
   }
 }
 

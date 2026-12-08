@@ -58,8 +58,12 @@ describe('branch coverage (T-GEO-008)', () => {
   });
 
   it('measures distance on the Earth (one degree of latitude ≈ 111 km)', () => {
-    expect(distanceMeters({ lat: 0, lng: 0 }, { lat: 1, lng: 0 })).toBeCloseTo(111_195, -2);
-    expect(distanceMeters(store.location, store.location)).toBe(0);
+    expect(distanceMeters({ lat: 0, lng: 0 }, { lat: 1, lng: 0 })).toMatchObject({
+      kind: 'STRAIGHT_LINE',
+      approximate: true,
+      meters: expect.closeTo(111_195, -2),
+    });
+    expect(distanceMeters(store.location, store.location).meters).toBe(0);
   });
 
   it('checks the shape of a setting', () => {

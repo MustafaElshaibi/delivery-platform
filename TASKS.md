@@ -19,11 +19,11 @@ _Last updated: 2026-11-29 (session 28: owner decisions recorded, gap analysis in
 | P4 Cart, pricing, orders | 15 | 12 | 0 | 1 | 0 | 2 |
 | P5 Merchant ops | 7 | 6 | 0 | 0 | 1 | 0 |
 | P6 Dispatch & delivery | 22 | 17 | 0 | 1 | 0 | 4 |
-| P7 Notifications | 8 | 1 | 0 | 1 | 3 | 3 |
+| P7 Notifications | 8 | 2 | 0 | 1 | 3 | 2 |
 | P8 Payments & settlements | 13 | 2 | 0 | 0 | 8 | 3 |
 | P9 Applications | 19 | 10 | 0 | 4 | 5 | 0 |
 | P10 Perf, security, pilot | 11 | 1 | 0 | 3 | 6 | 1 |
-| **Total** | **181** | **122** | **2** | **15** | **25** | **17** |
+| **Total** | **181** | **123** | **2** | **15** | **25** | **16** |
 
 `BLOCKED` in P2–P10 means "waiting on an upstream phase and/or an open decision"; the specific blocker is listed per task.
 
@@ -362,7 +362,7 @@ _Last updated: 2026-11-29 (session 28: owner decisions recorded, gap analysis in
 | T-NOTIFY-005 | SMS adapter | §17 | P1 | D-019 | TODO | OTP never logged. Unblocked by D-019 (session 15); built as adapters of T-NOTIFY-007 |
 | T-NOTIFY-006 | Failed-job review tooling | §13.3 | P1 | T-FOUND-009 | BLOCKED | Admin can inspect/retry DLQ |
 | T-NOTIFY-007 | Communication provider registry with fallback chains | D-019 | P1 | T-NOTIFY-001 | IN_PROGRESS | Channels vs providers; ordered chains per country, market, channel and operator; Twilio, Vonage, httpSMS, WhatsApp authentication templates; one authoritative OTP challenge across retries; health, latency and cost; no development provider in production **Session 33, first slice (ADR-0026):** `communications` module with routing by channel and country, typed outcomes, one code across fallbacks, attempt records, development adapter only. **Second slice:** admin API and page, encrypted credentials, Twilio adapter (local stub only), route-based readiness (`communications-admin.int-spec.ts`, `twilio.adapter.spec.ts`; admin page has no browser test). Remaining: Vonage, httpSMS, WhatsApp, email, market and operator routes, health and cost, test send. Provider and route changes need step-up (T-AUTH-020). Evidence: `communications.int-spec.ts`, `delivery.spec.ts` (3). **Session 45a (ADR-0026, fourth slice):** Vonage and httpSMS adapters (local stubs only), operator and market chains, provider health and latency, audited and rate-limited test send, admin page (`sms-providers.spec.ts`, `communications.int-spec.ts`, `communications-admin.int-spec.ts`, messaging browser journey). Remaining: WhatsApp templates, cost tracking, delivery receipts, a market on messages (market chains apply only to a single-market country), real delivery tests on Yemeni networks. |
-| T-MAPS-001 | Map, geocoding and routing provider abstraction | D-020 | P2 | T-GEO-006 | TODO | Presentation, tiles, geocoding, reverse geocoding, routing and travel time as separate ports; admin selection; licensing and attribution; straight-line distance never shown as road distance |
+| T-MAPS-001 | Map, geocoding and routing provider abstraction | D-020 | P2 | T-GEO-006 | DONE | Presentation, tiles, geocoding, reverse geocoding, routing and travel time as separate ports; admin selection; licensing and attribution; straight-line distance never shown as road distance **Session 47 (ADR-0032):** separate ports for presentation, tiles, geocoding, reverse geocoding, routing and travel time with typed outcomes (ok / not_configured / unavailable / unsupported); `MapProviderResolver` reads the existing per-capability `maps.providers` policy and attaches attribution and cache terms to every result; distances carry provenance (`STRAIGHT_LINE` approximate vs `ROAD` with provider and verification), and the pricing boundary accepts only verified road distance for the market. Only a null adapter and an opt-in test adapter (`MAPS_TEST_ADAPTER_ENABLED`, refused in production); no provider selected or bought (D-020). API contracts unchanged. Evidence: map-provider-resolver.spec.ts, location-rules.spec.ts, store-coverage.spec.ts, env.spec.ts, payouts/merchants integration. |
 
 ## Phase 8 — Payments & settlements
 

@@ -6,6 +6,7 @@ import {
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
 import { CityQueries } from '../../geo/geo.public.js';
+import { straightLineDistance } from '../../../common/geo/distance.js';
 import {
   AccountQueries,
   CourierAccountCommands,
@@ -39,7 +40,7 @@ export interface AssignableCourierView {
   displayName: string;
   phone: string | null;
   vehicleType: VehicleTypeValue;
-  /** Metres from the store; null when the courier has never reported a location. */
+  /** Approximate straight-line metres from the store; null without a location. */
   distanceM: number | null;
   locationAt: Date | null;
   /** Holds an offer for another delivery (a manual assignment withdraws it). */
@@ -368,6 +369,7 @@ export class CourierService {
         const contact = await this.accounts.contact(r.courierId);
         return {
           ...r,
+          distanceM: r.distanceM === null ? null : straightLineDistance(r.distanceM).meters,
           displayName: contact?.displayName ?? '',
           phone: contact?.phone ?? null,
         };

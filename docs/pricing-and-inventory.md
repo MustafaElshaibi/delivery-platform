@@ -53,7 +53,7 @@ merchantDiscounts  = Σ discounts with fundedBy = MERCHANT         (reduce merch
 platformDiscounts  = Σ discounts with fundedBy = PLATFORM         (platform expense; merchant entitlement unchanged)
 commissionBase     = itemsSubtotal − merchantDiscounts             (excludes delivery, service fees, tax)
 commission         = strategy(commissionBase)                      PERCENTAGE (bps) | FIXED, capped at commissionBase
-deliveryFee        = zone/service-area rule (distance band only when justified; straight-line, D-020)
+deliveryFee        = zone/service-area rule (road-distance strategies blocked until routing is verified, D-020)
 serviceFee         = 0 (disabled initially)
 tax                = 0 unless a confirmed requirement is configured (no invented rates)
 exactPayable       = itemsSubtotal − merchantDiscounts − platformDiscounts + deliveryFee + serviceFee + tax

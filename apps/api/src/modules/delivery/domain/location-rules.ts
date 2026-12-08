@@ -1,3 +1,5 @@
+import { straightLineDistance, type StraightLineDistance } from '../../../common/geo/distance.js';
+
 /**
  * Courier location plausibility (delivery-lifecycle.md "Courier actions"; D-008, D-020). Pure.
  * A point older than 2 minutes, or implying more than 150 km/h from the previous usable point, is
@@ -19,17 +21,17 @@ export type LocationFlag = 'STALE' | 'IMPLAUSIBLE_SPEED' | 'FUTURE' | null;
 
 const EARTH_RADIUS_KM = 6371.0088;
 
-/** Great-circle distance in km (straight line; never presented as road distance). */
-export function haversineKm(
+/** Great-circle distance in metres (straight line; never presented as road distance). */
+export function haversineDistance(
   a: { lat: number; lng: number },
   b: { lat: number; lng: number },
-): number {
+): StraightLineDistance {
   const rad = (d: number) => (d * Math.PI) / 180;
   const dLat = rad(b.lat - a.lat);
   const dLng = rad(b.lng - a.lng);
   const h =
     Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
-  return 2 * EARTH_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(h)));
+  return straightLineDistance(2 * EARTH_RADIUS_KM * 1000 * Math.asin(Math.min(1, Math.sqrt(h))));
 }
 
 /**
@@ -43,7 +45,7 @@ export function classifyFix(fix: Fix, previous: Fix | null, now: Date): Location
   if (previous) {
     const hours = (fix.recordedAt.getTime() - previous.recordedAt.getTime()) / 3_600_000;
     if (hours <= 0) return 'STALE'; // not newer than what we already use
-    const km = haversineKm(previous, fix);
+    const km = haversineDistance(previous, fix).meters / 1000;
     if (km / hours > MAX_SPEED_KMH) return 'IMPLAUSIBLE_SPEED';
   }
   return null;
