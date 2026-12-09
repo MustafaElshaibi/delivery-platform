@@ -24,6 +24,7 @@ import { Route as AuthedCourierPayRouteImport } from './routes/_authed/courier-p
 import { Route as AuthedCouriersRouteImport } from './routes/_authed/couriers'
 import { Route as AuthedDeliveriesRouteImport } from './routes/_authed/deliveries'
 import { Route as AuthedDeliveryFeesRouteImport } from './routes/_authed/delivery-fees'
+import { Route as AuthedFailedJobsRouteImport } from './routes/_authed/failed-jobs'
 import { Route as AuthedMapsRouteImport } from './routes/_authed/maps'
 import { Route as AuthedPaymentProvidersRouteImport } from './routes/_authed/payment-providers'
 import { Route as AuthedPoliciesRouteImport } from './routes/_authed/policies'
@@ -116,6 +117,11 @@ const AuthedDeliveriesRoute = AuthedDeliveriesRouteImport.update({
 const AuthedDeliveryFeesRoute = AuthedDeliveryFeesRouteImport.update({
   id: '/delivery-fees',
   path: '/delivery-fees',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedFailedJobsRoute = AuthedFailedJobsRouteImport.update({
+  id: '/failed-jobs',
+  path: '/failed-jobs',
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedMapsRoute = AuthedMapsRouteImport.update({
@@ -228,6 +234,7 @@ export interface FileRoutesByFullPath {
   '/couriers': typeof AuthedCouriersRoute
   '/deliveries': typeof AuthedDeliveriesRoute
   '/delivery-fees': typeof AuthedDeliveryFeesRoute
+  '/failed-jobs': typeof AuthedFailedJobsRoute
   '/maps': typeof AuthedMapsRoute
   '/payment-providers': typeof AuthedPaymentProvidersRoute
   '/policies': typeof AuthedPoliciesRoute
@@ -261,6 +268,7 @@ export interface FileRoutesByTo {
   '/couriers': typeof AuthedCouriersRoute
   '/deliveries': typeof AuthedDeliveriesRoute
   '/delivery-fees': typeof AuthedDeliveryFeesRoute
+  '/failed-jobs': typeof AuthedFailedJobsRoute
   '/maps': typeof AuthedMapsRoute
   '/payment-providers': typeof AuthedPaymentProvidersRoute
   '/policies': typeof AuthedPoliciesRoute
@@ -297,6 +305,7 @@ export interface FileRoutesById {
   '/_authed/couriers': typeof AuthedCouriersRoute
   '/_authed/deliveries': typeof AuthedDeliveriesRoute
   '/_authed/delivery-fees': typeof AuthedDeliveryFeesRoute
+  '/_authed/failed-jobs': typeof AuthedFailedJobsRoute
   '/_authed/maps': typeof AuthedMapsRoute
   '/_authed/payment-providers': typeof AuthedPaymentProvidersRoute
   '/_authed/policies': typeof AuthedPoliciesRoute
@@ -334,6 +343,7 @@ export interface FileRouteTypes {
     | '/couriers'
     | '/deliveries'
     | '/delivery-fees'
+    | '/failed-jobs'
     | '/maps'
     | '/payment-providers'
     | '/policies'
@@ -367,6 +377,7 @@ export interface FileRouteTypes {
     | '/couriers'
     | '/deliveries'
     | '/delivery-fees'
+    | '/failed-jobs'
     | '/maps'
     | '/payment-providers'
     | '/policies'
@@ -402,6 +413,7 @@ export interface FileRouteTypes {
     | '/_authed/couriers'
     | '/_authed/deliveries'
     | '/_authed/delivery-fees'
+    | '/_authed/failed-jobs'
     | '/_authed/maps'
     | '/_authed/payment-providers'
     | '/_authed/policies'
@@ -536,6 +548,13 @@ declare module '@tanstack/react-router' {
       path: '/delivery-fees'
       fullPath: '/delivery-fees'
       preLoaderRoute: typeof AuthedDeliveryFeesRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/failed-jobs': {
+      id: '/_authed/failed-jobs'
+      path: '/failed-jobs'
+      fullPath: '/failed-jobs'
+      preLoaderRoute: typeof AuthedFailedJobsRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/maps': {
@@ -679,6 +698,7 @@ interface AuthedRouteChildren {
   AuthedCouriersRoute: typeof AuthedCouriersRoute
   AuthedDeliveriesRoute: typeof AuthedDeliveriesRoute
   AuthedDeliveryFeesRoute: typeof AuthedDeliveryFeesRoute
+  AuthedFailedJobsRoute: typeof AuthedFailedJobsRoute
   AuthedMapsRoute: typeof AuthedMapsRoute
   AuthedPaymentProvidersRoute: typeof AuthedPaymentProvidersRoute
   AuthedPoliciesRoute: typeof AuthedPoliciesRoute
@@ -710,6 +730,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedCouriersRoute: AuthedCouriersRoute,
   AuthedDeliveriesRoute: AuthedDeliveriesRoute,
   AuthedDeliveryFeesRoute: AuthedDeliveryFeesRoute,
+  AuthedFailedJobsRoute: AuthedFailedJobsRoute,
   AuthedMapsRoute: AuthedMapsRoute,
   AuthedPaymentProvidersRoute: AuthedPaymentProvidersRoute,
   AuthedPoliciesRoute: AuthedPoliciesRoute,

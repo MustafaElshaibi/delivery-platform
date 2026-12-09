@@ -17,7 +17,7 @@ import type { IntegrationEventJob } from './outbox.types.js';
 
 /** Lease duration for claimed rows; a crashed relay's rows become claimable again after it. */
 export const OUTBOX_LEASE_SECONDS = 30;
-/** After this many failed publish attempts a row is parked as FAILED for manual review. */
+/** Default maximum failed publish attempts before parking; configurable per deployment. */
 export const OUTBOX_MAX_ATTEMPTS = 10;
 /** A dispatched row with no consumer confirmation after this long is considered lost. */
 export const OUTBOX_UNCONFIRMED_AFTER_SECONDS = 15 * 60;
@@ -222,7 +222,7 @@ export class OutboxRelayService implements OnApplicationBootstrap, BeforeApplica
 
   private async recordFailure(row: ClaimedRow, error: unknown): Promise<void> {
     const message = error instanceof Error ? error.message : String(error);
-    const exhausted = row.attempts >= OUTBOX_MAX_ATTEMPTS;
+    const exhausted = row.attempts >= this.env.OUTBOX_MAX_ATTEMPTS;
     const backoffMs = outboxBackoffMs(row.attempts);
     const updated = await this.prisma.$executeRaw`
       UPDATE outbox_messages

@@ -51,6 +51,6 @@ Business event (outbox) → worker consumer → Notification policy (who, which 
 | Redis | Outbox rows accumulate in PostgreSQL. No jobs run, and realtime stops. The API keeps accepting orders. | The relay drains the backlog when Redis returns. Alert on outbox age. |
 | Email / SMS / Push | Delivery rows go to retry, then to the DLQ | Retry manually from the admin DLQ view. The in-app record still exists. |
 | Payment provider | Payments stay `PENDING` | Reconciliation job polls the provider. Finance sees stuck payments. |
-| Maps | Couriers use the address text, landmark and phone | Fees use the stored straight-line distance |
+| Maps | Couriers use the address text, landmark and phone | Zone/service-area fees continue; road-distance fees require verified routing (D-020) |
 | PostgreSQL | The API returns 503 and readiness fails | See the restore runbook (T-OPS-004) |
 | Socket.IO | Clients resync over REST | – |

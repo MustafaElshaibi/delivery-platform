@@ -116,6 +116,11 @@ function AuthedLayout() {
               {t.nav.retention}
             </Link>
           )}
+          {hasPermission(profile, 'operations.failed_jobs') && (
+            <Link to="/failed-jobs" activeProps={active}>
+              {t.nav.failedJobs}
+            </Link>
+          )}
           {hasPermission(profile, 'geo.manage') && (
             <Link to="/geo" activeProps={active}>
               {t.nav.geography}

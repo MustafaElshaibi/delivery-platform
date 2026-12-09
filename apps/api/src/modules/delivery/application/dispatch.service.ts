@@ -8,6 +8,7 @@ import {
 import { AuditLogService } from '../../../platform/audit/audit-log.service.js';
 import { OutboxWriter } from '../../../platform/messaging/outbox.writer.js';
 import { PolicyResolver, type PolicyContext } from '../../configuration/configuration.public.js';
+import { straightLineDistance, type StraightLineDistance } from '../../../common/geo/distance.js';
 import { MerchantQueries } from '../../merchants/merchants.public.js';
 import { CashExposureService } from './cash-exposure.service.js';
 import { payoutNotConfigured } from '../domain/payout-rules.js';
@@ -17,7 +18,7 @@ import { PayoutResolver, type ResolvedPayout } from './payout-resolver.js';
 
 interface Candidate {
   courierId: string;
-  distanceM: number;
+  distance: StraightLineDistance;
 }
 
 /** Orders in these states can still receive a courier. */
@@ -208,7 +209,7 @@ export class DispatchService {
           INSERT INTO delivery_offers (id, delivery_id, courier_id, distance_m, expires_at,
                                        payout_minor, payout_rule_id, payout_rule_version)
           VALUES (gen_random_uuid(), ${deliveryId}::uuid, ${candidate.courierId}::uuid,
-                  ${candidate.distanceM}, now() + make_interval(secs => ${ttl}),
+                  ${candidate.distance.meters}, now() + make_interval(secs => ${ttl}),
                   ${payout.amountMinor}, ${payout.ruleId}::uuid, ${payout.ruleVersion})
           ON CONFLICT DO NOTHING
           RETURNING id, expires_at AS "expiresAt"`;
@@ -278,7 +279,7 @@ export class DispatchService {
     allowExpired: boolean,
   ): Promise<Candidate | null> {
     const maxAge = d.locationMaxAgeSeconds;
-    const rows = await tx.$queryRaw<Candidate[]>`
+    const rows = await tx.$queryRaw<{ courierId: string; distanceM: number }[]>`
       WITH store AS (
         SELECT extensions.ST_SetSRID(extensions.ST_MakePoint(${d.pickupLng}::float8, ${d.pickupLat}::float8), 4326)::extensions.geography AS g
       )
@@ -310,7 +311,8 @@ export class DispatchService {
                           AND a.delivery_id = ${deliveryId}::uuid AND a.status = 'RELEASED')
        ORDER BY "distanceM" ASC, cl.recorded_at DESC, cp.available_since ASC NULLS LAST, cp.user_id
        LIMIT 1`;
-    return rows[0] ?? null;
+    const row = rows[0];
+    return row ? { courierId: row.courierId, distance: straightLineDistance(row.distanceM) } : null;
   }
 
   /**

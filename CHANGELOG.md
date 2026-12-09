@@ -4,6 +4,14 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-09, session 47): failed-job review (T-NOTIFY-006)
+
+- Admin API `GET /admin/failed-jobs`, `GET /admin/failed-jobs/:id`, `POST /admin/failed-jobs/:id/retry` (permission `operations.failed_jobs`) and the Failed jobs console page. Outbox events exhausted in BullMQ are now parked as `FAILED`. New `OUTBOX_MAX_ATTEMPTS` (default 10).
+
+### Added (2026-12-09, session 47): map capability ports (T-MAPS-001)
+
+- Provider-independent ports per map capability with attribution on every result; straight-line and road distances are distinct types (ADR-0032). `MAPS_TEST_ADAPTER_ENABLED` (refused in production). No API change.
+
 ### Added (2026-12-09, session 47): payment provider port (T-PAYMENT-002)
 
 - `PaymentProvider` port and a non-production `fake-sandbox` adapter (`PAYMENT_PROVIDER`, refused in production; ADR-0031). No API change.

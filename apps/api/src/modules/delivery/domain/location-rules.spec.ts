@@ -1,4 +1,4 @@
-import { clampRecordedAt, classifyFix, haversineKm } from './location-rules.js';
+import { clampRecordedAt, classifyFix, haversineDistance } from './location-rules.js';
 
 const now = new Date('2026-11-25T12:00:00Z');
 const at = (msAgo: number) => new Date(now.getTime() - msAgo);
@@ -7,8 +7,10 @@ const CRATER = { lat: 12.7797, lng: 45.0367 };
 describe('Courier location plausibility', () => {
   it('measures straight-line distance', () => {
     // 0.01° latitude ≈ 1.11 km
-    expect(haversineKm(CRATER, { lat: CRATER.lat + 0.01, lng: CRATER.lng })).toBeCloseTo(1.112, 2);
-    expect(haversineKm(CRATER, CRATER)).toBe(0);
+    expect(
+      haversineDistance(CRATER, { lat: CRATER.lat + 0.01, lng: CRATER.lng }).meters / 1000,
+    ).toBeCloseTo(1.112, 2);
+    expect(haversineDistance(CRATER, CRATER).meters).toBe(0);
   });
 
   it('accepts a fresh first fix and plausible movement', () => {

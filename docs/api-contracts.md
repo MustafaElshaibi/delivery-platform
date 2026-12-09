@@ -406,3 +406,17 @@ Read-only. Pages of 25, newest account first; `cursor` = the last `nextCursor` (
 
 `GET /admin/payment-providers` requires `payments.providers.read`; it returns adapters with capabilities, provider configurations with `hasCredentials` but never encrypted credentials, and ordered routes. `POST /admin/payment-providers`, `PATCH /admin/payment-providers/:id`, and `PUT /admin/payment-providers/routes` require `payments.providers.manage` and recent authentication. Create takes a registered `providerKey`, `SANDBOX` or `PRODUCTION` mode, and optional write-only credentials. Update can enable, replace credentials, and set webhook/reconciliation status. Routes take `method` (for example `CARD`), nullable `country`, `marketId`, `currency`, and ordered `providerIds`. `POST /admin/payment-providers/:id/test-connection` requires manage and recent authentication, and is audited and rate limited. Errors use the standard envelope.
 
+# Failed jobs (T-NOTIFY-006)
+
+`operations.failed_jobs` (operations staff and super admin) is required for:
+
+| Method | Path | Result |
+|---|---|---|
+| GET | `/admin/failed-jobs?limit=20&offset=0&eventType=...&status=FAILED` | Page of failed outbox metadata |
+| GET | `/admin/failed-jobs/:jobId` | Failed outbox metadata and attempt counts |
+| POST | `/admin/failed-jobs/:jobId/retry` | `{ id, status: "PENDING" }`; body `{ reason }` |
+
+Retries are audited with actor, request ID, and reason. A repeated or concurrent retry
+returns 409 `FAILED_JOB_ALREADY_RETRIED`. Payloads, headers, and raw errors are omitted.
+If the retry queue is unavailable, the row is parked again and the API returns 503
+`FAILED_JOB_QUEUE_UNAVAILABLE`.

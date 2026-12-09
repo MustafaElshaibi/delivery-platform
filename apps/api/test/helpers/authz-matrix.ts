@@ -47,6 +47,7 @@ export const HOLDERS: Record<string, Persona[]> = {
   'pricing.manage': ['FINANCE', 'SUPER_ADMIN'],
   'retention.manage': ['SUPER_ADMIN'],
   'retention.read': ['OPS_ADMIN', 'SUPER_ADMIN'],
+  'operations.failed_jobs': ['OPS_ADMIN', 'SUPER_ADMIN'],
   'roles.platform.manage': ['SUPER_ADMIN'],
   'users.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'users.suspend': ['OPS_ADMIN', 'SUPER_ADMIN'],
@@ -63,6 +64,11 @@ const lines = (block: string) =>
  * or a permission that depends on the request body).
  */
 export const ROUTES: Record<string, string[]> = {
+  'operations.failed_jobs': lines(`
+    GET /admin/failed-jobs
+    GET /admin/failed-jobs/:jobId
+    POST /admin/failed-jobs/:jobId/retry
+  `),
   '-': lines(`
     GET /me
     PATCH /me

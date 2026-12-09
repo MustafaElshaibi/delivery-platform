@@ -108,6 +108,15 @@ describe('parseEnv', () => {
     ).toThrow(/SWAGGER_ENABLED/);
   });
 
+  it('refuses the maps test adapter in production', () => {
+    expect(
+      parseEnv({ ...valid, MAPS_TEST_ADAPTER_ENABLED: 'true' }).MAPS_TEST_ADAPTER_ENABLED,
+    ).toBe(true);
+    expect(() =>
+      parseEnv({ ...valid, NODE_ENV: 'production', MAPS_TEST_ADAPTER_ENABLED: 'true' }),
+    ).toThrow(/test maps adapter/);
+  });
+
   it('forbids placeholder credentials in deployed environments', () => {
     expect(() =>
       parseEnv({
