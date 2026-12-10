@@ -115,19 +115,19 @@ stateDiagram-v2
     PENDING --> UNKNOWN: provider call timed out
     UNKNOWN --> CAPTURED: reconciliation
     UNKNOWN --> FAILED: reconciliation
-    REQUIRES_ACTION --> CAPTURED: proposed (ADR-0036, D-035)
-    REQUIRES_ACTION --> UNKNOWN: proposed
-    REQUIRES_ACTION --> EXPIRED: proposed
-    UNKNOWN --> REQUIRES_ACTION: proposed
-    UNKNOWN --> PENDING: proposed
-    UNKNOWN --> EXPIRED: proposed
-    PENDING --> VOIDED: proposed (order closed before capture)
-    REQUIRES_ACTION --> VOIDED: proposed
-    UNKNOWN --> VOIDED: proposed
+    REQUIRES_ACTION --> CAPTURED: D-035 (ADR-0036)
+    REQUIRES_ACTION --> UNKNOWN: D-035
+    REQUIRES_ACTION --> EXPIRED: D-035
+    UNKNOWN --> REQUIRES_ACTION: D-035
+    UNKNOWN --> PENDING: D-035
+    UNKNOWN --> EXPIRED: D-035
+    PENDING --> VOIDED: D-035 (order closed before capture)
+    REQUIRES_ACTION --> VOIDED: D-035
+    UNKNOWN --> VOIDED: D-035
   }
 ```
 
-> The edges marked "proposed" come from the online design ([ADR-0036](adr/0036-payment-aggregate-and-lifecycle.md), [payment-lifecycle.md §2.1](payment-lifecycle.md#21-online-obligation-payments-where-method--online)). They extend the approved D-005 online set and await owner approval as **D-035**. The obligation mirrors its provider attempt, so it needs these edges; `VOIDED` here means the obligation was withdrawn because the order closed, while an `UNKNOWN` attempt keeps being reconciled.
+> The edges marked "D-035" come from the online design ([ADR-0036](adr/0036-payment-aggregate-and-lifecycle.md), [payment-lifecycle.md §2.1](payment-lifecycle.md#21-online-obligation-payments-where-method--online)). They extend the approved D-005 online set and were **approved by the owner on 2026-12-11 as D-035**. The obligation mirrors its provider attempt, so it needs these edges; `VOIDED` here means the obligation was withdrawn because the order closed, while an `UNKNOWN` attempt keeps being reconciled.
 
 - **Cash collection outcome** (`collection_outcome` on `COLLECTED`): `EXACT`, `SHORT`, `OVER`, `DISPUTED`. `expected_minor` and `collected_minor` are stored separately; `SHORT`/`OVER`/`DISPUTED` open a `cash_discrepancies` row (section 4 of the payments doc). Change returned at the door is recorded as `change_returned_minor` and does not create an overpayment.
 - **Refunds:** `REQUESTED → PROCESSING → SUCCEEDED | FAILED | UNKNOWN` (`UNKNOWN → SUCCEEDED | FAILED` by reconciliation). A refund is **never `SUCCEEDED` before provider confirmation** (online) or a recorded cash disbursement. `refunded_minor` and the derived `PARTIALLY_REFUNDED`/`REFUNDED` badge come from succeeded refunds.
