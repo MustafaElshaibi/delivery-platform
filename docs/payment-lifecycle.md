@@ -3,7 +3,7 @@
 > **Status: implementation-ready design (2026-12-11), not yet built.**
 > - Decision record: [ADR-0036](adr/0036-payment-aggregate-and-lifecycle.md).
 > - Approved inputs: D-003/D-003a, D-005, D-006, D-007, D-012, D-013, D-015, D-017b, D-018/D-018a (Stripe **test mode**), DC-001, DC-004.
-> - New owner questions: D-028 to D-034 ([open decisions](open-decisions.md#still-open-owner-decisions)).
+> - New owner questions: D-028 to D-035 ([open decisions](open-decisions.md#still-open-owner-decisions)).
 > - The posting matrix (section 8) is a development proposal. It is **not** accountant-approved and not for real money (D-013).
 > - Production card payments stay disabled (D-018a).
 >
@@ -122,6 +122,7 @@ D-005 online states: `PENDING, REQUIRES_ACTION, AUTHORIZED, CAPTURED, FAILED, EX
 - `SUCCEEDED` is never set from our own request, a client, or an admin. It is set only from a provider response or event naming the refund (`metadata.refund_id`) or from a recorded cash disbursement.
 - Until D-030 is approved, a "refund failed after success" event opens the `REFUND_FAILED_AFTER_SUCCESS` case and changes no state.
 - A `FAILED` refund keeps the ledger liability. The case `REFUND_FAILED` lets Finance propose a new refund (a new row with `supersedes_refund_id`) or a cash or bank disbursement (D-031). There is no wallet.
+- **One liability per refund chain.** The liability (P4, P8a, P9, P10 or P11b) is posted once, by the first refund of a chain. A superseding refund, or a D-031 disbursement of a failed refund, posts **nothing** when it is created. It posts only the disbursement line (P5, or the cash/bank line in 6.4) when it succeeds. The same applies after a P7 reinstatement. Posting source: the chain's root refund id for the liability; each refund's own id for its disbursement.
 
 ### 2.4 Refund proposal (`refund_requests.status`)
 
@@ -247,7 +248,7 @@ Further triggers:
 
 The trigger `refunds_counters` (AFTER INSERT OR UPDATE OF status) does three things:
 
-1. It enforces the transition table in 2.3. R6 is allowed only when the D-030 flag row exists. Until then the trigger refuses it.
+1. It enforces the transition table in 2.3. The S4 migration **omits R6**, so the trigger refuses `SUCCEEDED → FAILED`. If D-030 is approved, a new migration replaces the trigger function to add the edge. There is no runtime switch.
 2. It updates `payment_attempts` (or the cash `payments` row) as follows. The CHECKs then reject anything that would exceed captured or collected, with SQLSTATE `23514`, mapped to `409 REFUND_LIMIT_EXCEEDED`:
    - on insert, `refund_reserved_minor += amount`;
    - on → SUCCEEDED, `refunded_minor += amount`;
@@ -281,11 +282,12 @@ It runs in the same statement as the refund change, so the invariant holds **wit
 - Only the status and processing columns are updatable (trigger).
 - Retention: the payload is nulled after the new policy `retention.payment_webhook_payloads` (D-023 pattern). The row is kept as long as financial records.
 
-### 3.7 `payment_reconciliation_cases` (S5; created by S3 and S4 code paths, so its migration ships with S3)
+### 3.7 `payment_reconciliation_cases` (table ships in S1, because S1, S3 and S4 all open cases; the engine is S5)
 
 `id, kind, subject_type ('ATTEMPT','REFUND','WEBHOOK_EVENT'), subject_id, payment_id, provider_config_id, status (OPEN, ESCALATED, RESOLUTION_PROPOSED, RESOLVED), resolution NULL, check_count, next_check_at, first_seen_at, escalated_at, locked_until, lease_token, evidence jsonb (array of sanitized snapshots, capped at 50 entries), proposed_by NULL, proposed_at NULL, resolved_by NULL, resolved_at NULL, resolution_evidence jsonb NULL, version`.
 
 - **Kinds:**
+  - `REFUND_PENDING_S4` (interim, S1 only; see section 10)
   - `ATTEMPT_CREATE_UNKNOWN`
   - `ATTEMPT_UNKNOWN`
   - `REFUND_UNKNOWN`
@@ -391,7 +393,7 @@ PostgreSQL holds the deadline. A BullMQ delayed job (in the existing `ORDER_DEAD
 
 ### 4.5 Completion
 
-The `OrderFulfilmentAdapter.complete` delivered tx calls `PaymentsService.recordOnlineCompletion(tx, orderId)`. It requires the obligation `CAPTURED` and posts P3 from the effective revision totals. It asserts that the open `customer_prepayments` amount for the order equals the effective payable: captured − sum of pre-completion refunds. If they differ, it fails closed with `ONLINE_POSTING_UNSUPPORTED` (same pattern as `CASH_POSTING_UNSUPPORTED`).
+The `OrderFulfilmentAdapter.complete` delivered tx calls `PaymentsService.recordOnlineCompletion(tx, orderId)`. It requires the obligation `CAPTURED` and posts P3 from the effective revision totals. It asserts that the order's open prepayment equals the effective payable. The open prepayment is computed per order, not read from the platform-wide `customer_prepayments` balance: the PRIMARY captured amount minus every refund liability already recognised against prepayments for this order (P4/P8a), **whatever that refund's status**. A revision refund still `PROCESSING` at delivery therefore passes. If they differ, it fails closed with `ONLINE_POSTING_UNSUPPORTED` (same pattern as `CASH_POSTING_UNSUPPORTED`).
 
 ### 4.6 Online amendments (S6, D-015 / ADR-0035)
 
@@ -483,7 +485,7 @@ The refund always goes to the attempt's own provider config, even if that config
   - `GOODWILL`
   - `OTHER`
 - **Allowed** on orders that are `COMPLETED` or terminal with a PRIMARY capture. Before completion, use cancellation instead (`409 USE_CANCELLATION`).
-- **Approval:** the approver ≠ proposer by user id (service + DB CHECK). Approval creates the refund (R1) and posts P9 (after completion) or P4 (before). Everything is audited (`audit_log`) with actor, amounts and reason, and no provider secrets.
+- **Approval:** the approver ≠ proposer by user id (service + DB CHECK). Approval creates the refund (R1) and posts P9 (after completion) or P4 (before). **Exception:** a proposal that supersedes a failed refund (`supersedes_refund_id`) posts no liability, because the chain already has one (2.3). Everything is audited (`audit_log`) with actor, amounts and reason, and no provider secrets.
 - **Who bears a post-completion refund** (merchant vs platform, commission reversal) is **D-032**. Until it is decided, P9 uses the full allocation reversal of the refunded lines, and amounts not traceable to lines go to an approval-time choice of `expense_merchant_compensation`/merchant-funded. Finance must pick one; no default.
 
 ### 6.3 Limits and concurrency
@@ -573,7 +575,7 @@ There is **no route** to resolve as captured or succeeded. Those arrive only fro
 | P3 | Order completed (delivered tx) | `online.order_completed` / `payment` | `customer_prepayments` 309950; `expense_platform_discount` 15000 | `merchant_payable` 208207; `revenue_commission` 36743; `revenue_delivery_fee` 80000 | 324950 = 324950 |
 | P4 | Full refund liability before completion (cancel, reject, expiry, staff cancel) | `refund.liability` / `refund` | `customer_prepayments` 309950 | `refunds_payable` 309950 | 309950 = 309950 |
 | P5 | Refund SUCCEEDED (provider confirmed) | `refund.disbursed` / `refund` | `refunds_payable` 309950 | `payment_provider_clearing` 309950 | 309950 = 309950 |
-| P6 | Refund FAILED (definitive) | – | – | – | No posting; the liability stays in `refunds_payable` until a superseding refund or cash/bank disbursement (D-031) |
+| P6 | Refund FAILED (definitive) | – | – | – | No posting; the liability stays in `refunds_payable` until a superseding refund or cash/bank disbursement (D-031). That successor posts **no new liability**, only its own disbursement (P5 or the cash/bank line) on success |
 | P7 | Refund failed after success (**D-030**) | `reverse(P5)` (`reverses_id`) | `payment_provider_clearing` 309950 | `refunds_payable` 309950 | 309950 = 309950; the liability is reinstated |
 | P8a | Amendment removes line L2 before completion; refund 108466 = 124975 − 9434 − 7075 | `refund.liability` / `refund` | `customer_prepayments` 108466 | `refunds_payable` 108466 | 108466 = 108466 |
 | P8b | Completion after that revision (revised totals: B′ 129409, C′ 19412, Dp′ 7925, E′ 201484) | `online.order_completed` / `payment` | `customer_prepayments` 201484; `expense_platform_discount` 7925 | `merchant_payable` 109997; `revenue_commission` 19412; `revenue_delivery_fee` 80000 | 209409 = 209409; prepayments 309950 − 108466 − 201484 = 0 |
@@ -608,7 +610,7 @@ Notes:
 | Key | Scopes | Permission | Fields (range) | Default |
 |---|---|---|---|---|
 | `payment.methods` (extended) | PLATFORM, COUNTRY, MARKET | `policies.finance.manage` | `card?: bool` | absent = off |
-| `payments.online_collection` | PLATFORM, COUNTRY, MARKET | `policies.finance.manage` | `mode` enum (only `CAPTURE_AT_CHECKOUT` accepted until D-028); `paymentWindowSeconds` (1800–86400); `expiryGraceSeconds` (0–900); `maxAttemptsPerPayment` (1–5) | `CAPTURE_AT_CHECKOUT`; **window: no default (D-029)**; grace 300; attempts 3 |
+| `payments.online_collection` | PLATFORM, COUNTRY, MARKET | `policies.finance.manage` | `mode` enum (only `CAPTURE_AT_CHECKOUT` accepted until D-028); `paymentWindowSeconds` (300–86400 in the registry; the adapter also refuses a window outside the provider's verified session lifetime, section 12); `expiryGraceSeconds` (0–900); `maxAttemptsPerPayment` (1–5) | `CAPTURE_AT_CHECKOUT`; **window: no default (D-029)**; grace 300; attempts 3 |
 | `payments.webhooks` | PLATFORM | `payments.providers.manage` | `toleranceSeconds` (60–600); `maxAttempts` (3–50); `retryBaseSeconds` (5–600); `retryMaxSeconds` (60–7200); `sweepSeconds` (15–600); `unqueuedAfterSeconds` (30–3600) | 300; 10; 30; 1800; 60; 120 |
 | `payments.reconciliation` | PLATFORM, MARKET | `policies.finance.manage` | `firstDelaySeconds` (10–3600); `multiplier` (1.5–4, as a basis-points integer); `maxDelaySeconds` (300–86400); `escalateAfterChecks` (1–50); `escalateAfterSeconds` (300–604800); `attemptPendingSeconds`; `refundPendingSeconds`; `idempotencyReplayWindowSeconds` (0–43200); `providerNotFoundMinAgeSeconds` (≥ 86400); `notFoundConfirmations` (2–10); `sweepSeconds` | 60; 20000 bps (×2); 3600; 8; 21600; 3600; 172800; 3600; 172800; 3; 30 (**thresholds are D-033 proposals**) |
 | `payments.refunds` | PLATFORM, MARKET | `policies.finance.manage` | `proposalExpiryHours` (1–720) | 72 |
@@ -694,7 +696,7 @@ Each slice is one Sonnet-sized branch that follows the AGENTS.md Definition of D
 | **S1** Aggregate, tables, cash compatibility, fake end-to-end | – | – |
 | **S2** Stripe adapter + Checkout | S1 | S3, S4 |
 | **S3** Webhook inbox (+ case table) | S1 | S2, S4 |
-| **S4** Refunds (automatic + manual four-eyes) | S1 | S2, S3 (S4 opens cases: depends on S3's case migration, or S4 adds it if first; whoever merges second rebases) |
+| **S4** Refunds (automatic + manual four-eyes) | S1 | S2, S3 (the case table is already in S1) |
 | **S5** Reconciliation engine + admin queue | S3, S4 | S6 |
 | **S6** Online cancellation, amendments, completion | S4 | S5 |
 | **S7** Cash refunds (liability vs disbursement) | S4 | S5, S6 |
@@ -721,12 +723,17 @@ All slices touch `payments.module.ts`, `schema.prisma` and `permissions.ts`. Exp
   - the `payment_attempt_status` enum;
   - `payment_attempts` with all CHECKs, partial unique indexes and the guard trigger;
   - `payment_transitions` (append-only);
+  - `payment_reconciliation_cases` (section 3.7: table, partial unique index, CHECKs). S1 already opens `ATTEMPT_CREATE_UNKNOWN`, `ATTEMPT_UNKNOWN`, `UNAPPLIED_CAPTURE` and `REFUND_PENDING_S4` record-only cases;
   - policy default revisions (no window default: D-029);
   - grants.
+- **Interim safety until S6 (captured money must never be stranded):**
+  - Until S6 merges, the `payment.methods` schema refuses `card: true` outside the test environment (a `NODE_ENV=test` refinement, like the D-028 mode refusal). No real or staging market can enable online payment while closing paths cannot refund.
+  - S1's `onOrderClosed` on a `CAPTURED` obligation never throws. A throw would block the D-006 expiry job forever. It opens a `REFUND_PENDING_S4` case (escalated) and lets the order close. S4 adds the refund branch and converts open cases of that kind into automatic refunds through a one-off idempotent job keyed by `order-closed:<orderId>`.
 - **Acceptance:**
   - Cash flows are byte-for-byte unchanged (the existing suites pass).
   - An online order with the fake goes AWAITING_PAYMENT → (sync observation) CAPTURED → PLACED with the acceptance deadline from capture time. Completion posts P1 and P3.
-  - The deadline cancels with PAYMENT_EXPIRED, and a late capture is recorded UNAPPLIED (the refund is a stub case until S4).
+  - The deadline cancels with PAYMENT_EXPIRED. A late capture is recorded UNAPPLIED with an escalated `UNAPPLIED_CAPTURE` case; S4's conversion job creates its automatic refund (`unapplied:<attemptId>`).
+  - Closing a CAPTURED order opens `REFUND_PENDING_S4` and never blocks the closing path. `card: true` is refused outside tests.
   - Online stays unavailable unless `card` is on and a route exists.
 - **Tests:**
   - unit: ranking/out-of-order, `decideCapture` matrix, posting balance;
@@ -776,7 +783,6 @@ All slices touch `payments.module.ts`, `schema.prisma` and `permissions.ts`. Exp
   - a retention target.
 - **Migration `…_payment_webhook_inbox`:**
   - `payment_webhook_events` (unique, status index, update-guard trigger);
-  - `payment_reconciliation_cases` (table, partial unique index, CHECKs);
   - grants.
 - **Acceptance:**
   - 2xx is answered only after the event row and outbox row are committed.
@@ -813,7 +819,9 @@ All slices touch `payments.module.ts`, `schema.prisma` and `permissions.ts`. Exp
   - The cumulative limit is enforced by the DB.
   - Four eyes is enforced by user id.
   - A refund always uses the attempt's provider and key.
+  - A superseding refund posts no second liability: `refunds_payable` for the chain equals one liability until a disbursement succeeds.
 - **Tests:**
+  - integration (chain): refund FAILED → superseding proposal approved → SUCCEEDED; the ledger shows one liability and one disbursement; `customer_prepayments` never goes negative.
   - integration:
     - concurrent proposals approved in parallel, whose sum exceeds the capture → one succeeds, the other gets 409, and the counters are exact;
     - a raw SQL insert bypassing the service is refused by the trigger or CHECK;
@@ -836,7 +844,7 @@ All slices touch `payments.module.ts`, `schema.prisma` and `permissions.ts`. Exp
   - permission `payments.reconcile`;
   - metrics and alert rule;
   - runbook `docs/runbooks/payment-reconciliation.md`.
-- **Migration:** none, or index tuning only (the table ships in S3).
+- **Migration:** none, or index tuning only (the table ships in S1).
 - **Acceptance:**
   - UNKNOWN is never turned into FAILED without provider evidence or the four-eyes not-found path.
   - Session create is replayed only inside the window.
@@ -882,7 +890,7 @@ All slices touch `payments.module.ts`, `schema.prisma` and `permissions.ts`. Exp
 - `refunds.method='CASH'`, `refund_disbursements` (migration `…_cash_refund_disbursements`), four-eyes confirmation, postings, overpayment-suspense source (ADR-0017 follow-up).
 - **Tests:** the reserve ≤ collected limit; disbursement confirmed by a different user; no SUCCEEDED without a disbursement.
 
-**Suggested TASKS.md status text (for the manager):** "Design ready (ADR-0036, docs/payment-lifecycle.md); slices S1–S7; S1 unblocked; D-028–D-034 proposed."
+**Suggested TASKS.md status text (for the manager):** "Design ready (ADR-0036, docs/payment-lifecycle.md); slices S1–S7; S1 can start once D-035 (extra online obligation edges) is approved; D-028–D-035 proposed."
 
 ## 11. Failure and crash scenarios
 
@@ -928,4 +936,4 @@ The design stays safe if any of these differ: reconciliation looks up by stored 
 
 ## 13. Open decisions proposed
 
-D-028 to D-034 are in [open-decisions.md](open-decisions.md#still-open-owner-decisions) with recommended defaults. The accounting-review questions are listed at the end of section 8.
+D-028 to D-035 are in [open-decisions.md](open-decisions.md#still-open-owner-decisions), each with a recommended default. D-035 covers the obligation edges in 2.1 that extend the D-005 online diagram (O2–O4, O7 and O9 from `REQUIRES_ACTION`/`UNKNOWN`, `PENDING → VOIDED`). The accounting-review questions are listed at the end of section 8.

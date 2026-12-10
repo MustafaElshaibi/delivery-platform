@@ -3,7 +3,7 @@
 - **Status:** Proposed design (2026-12-11). Implementation follows the slices in [`payment-lifecycle.md`](../payment-lifecycle.md#10-implementation-slices). The design has no accounting approval (D-012/D-013). Production card payments stay disabled (D-018a).
 - **Implements:** D-005 (payment and refund states), D-006 (deadlines), D-007 (cancellation refunds), D-012 (refund liability separate from disbursement), D-015 (online amendments), D-017b (four eyes), D-018/D-018a (Stripe test mode, hosted collection), DC-001/DC-004 (configuration).
 - **Builds on:** [ADR-0005](0005-outbox-and-jobs.md)/[ADR-0008](0008-outbox-delivery-guarantees.md) (outbox), [ADR-0009](0009-ledger.md) (ledger), [ADR-0012](0012-policy-configuration.md) (policies), [ADR-0027](0027-step-up-authentication.md) (step-up), [ADR-0031](0031-payment-provider-port.md) (port), [ADR-0033](0033-payment-provider-registry.md) (registry), [ADR-0034](0034-accounting-chart-and-reports.md) (chart), [ADR-0035](0035-order-revisions-and-amendments.md) (revisions).
-- **Proposes owner decisions:** D-028 to D-034 in [`open-decisions.md`](../open-decisions.md).
+- **Proposes owner decisions:** D-028 to D-035 in [`open-decisions.md`](../open-decisions.md).
 
 ## Context
 
