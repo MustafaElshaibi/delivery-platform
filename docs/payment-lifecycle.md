@@ -934,6 +934,15 @@ The design stays safe if any of these differ: reconciliation looks up by stored 
 | Maximum webhook payload size | `PAYMENT_WEBHOOK_MAX_BYTES` | Raise the limit |
 | Account eligibility for a Yemen-based business; Connect | Production (D-018a) | Production stays disabled |
 
+## 12a. Manager review notes (Opus, 2026-12-11)
+
+The design is approved for implementation, with these binding additions to S1/S2:
+
+1. **Reusing a `CREATED`/`UNKNOWN` attempt after a failed create (4.1 step 3).** Reuse the same key only inside the provider's verified idempotency-retention window (section 12). Outside it, first search the provider by `metadata.attempt_id`. If a session is found, adopt it (A2), or expire it. Only after the provider confirms there is no open session may the attempt end (A4/A9) and a new attempt start. Never create a second payable session for one attempt.
+2. **A second capture on the same attempt.** Example: two hosted sessions bound to one attempt both paid. The attempt row keeps a single `captured_minor`. S1 must still record the extra provider payment and not drop it: store it as a reconciliation case (`STATE_CONFLICT`) with its provider reference and amount, and have S4 refund it by provider reference. Add an integration test.
+3. **Lock order with the `refunds_counters` trigger.** Services must lock the attempt row (`SELECT … FOR UPDATE`) before inserting or updating a refund. The trigger's attempt update then never takes that lock first, so it cannot deadlock against the documented order.
+4. **Interim gate.** The `card: true` refusal outside `NODE_ENV=test` is a hard requirement until S6 merges. Removing it is part of S6's acceptance.
+
 ## 13. Open decisions proposed
 
 D-028 to D-035 are in [open-decisions.md](open-decisions.md#still-open-owner-decisions), each with a recommended default. D-035 covers the obligation edges in 2.1 that extend the D-005 online diagram (O2–O4, O7 and O9 from `REQUIRES_ACTION`/`UNKNOWN`, `PENDING → VOIDED`). The accounting-review questions are listed at the end of section 8.
