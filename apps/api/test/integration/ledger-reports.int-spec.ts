@@ -145,6 +145,10 @@ describe('Ledger reports (real PostgreSQL)', () => {
     expect(seen).toHaveLength(6);
     expect(new Set(seen).size).toBe(6);
     const all = await get('/account-statement').query(query).expect(200);
+    // The five same-transaction postings really share one occurrence time, so keyset paging with
+    // limit 2 crosses page boundaries inside a group of identical timestamps.
+    const times = (all.body.data.entries as { occurredAt: string }[]).map((e) => e.occurredAt);
+    expect(times.filter((t) => t === times[1]).length).toBeGreaterThanOrEqual(5);
     expect(all.body.data.entries.map((e: { entryId: string }) => e.entryId)).toEqual(seen);
     const lines = all.body.data.entries as {
       debitMinor: string;
