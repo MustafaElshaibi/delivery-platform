@@ -1706,3 +1706,31 @@ test('Operations searches the courier and customer directories', async ({ page, 
     await expect(page.getByRole('heading', { name: 'العملاء' })).toBeVisible();
   });
 });
+
+test('a super admin reviews accounting reports', async ({ page, context }) => {
+  expect(adminTotp, 'runs after the first journey enrolled MFA').toBeDefined();
+  const marketId = await withDb(async (db) => {
+    const result = await db.query<{ id: string }>(
+      `INSERT INTO markets (id, code, name, currency_code, country_code, cash_rounding_minor, updated_at)
+       VALUES (gen_random_uuid(), $1, 'Accounting report test', 'YER', 'YE', 100, now())
+       RETURNING id`,
+      [`accounting-report-${randomInt(0, 1_000_000_000)}`],
+    );
+    return result.rows[0]!.id;
+  });
+  await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
+  await expect(page).toHaveURL(/\/mfa\/verify$/);
+  await page.getByLabel('6-digit code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+  await page.getByRole('button', { name: 'Verify' }).click();
+  await page.getByRole('link', { name: 'Accounting reports' }).click();
+  await page.getByLabel('Market ID').fill(marketId);
+  await page.getByRole('button', { name: 'Run trial balance' }).click();
+  await expect(page.getByText('Balanced: Yes')).toBeVisible();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download general ledger CSV' }).click();
+  expect((await download).suggestedFilename()).toBe('general-ledger.csv');
+  await context.addCookies([{ name: 'dp_lang', value: 'ar', domain: 'localhost', path: '/' }]);
+  await page.goto('/accounting');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(page.getByRole('heading', { name: 'التقارير المحاسبية' })).toBeVisible();
+});

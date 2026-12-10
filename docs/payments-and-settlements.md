@@ -39,6 +39,8 @@ T-PAYMENT-006 stores provider configurations and ordered method routes by countr
 
 ### Development chart of accounts (accounting review pending)
 
+See the [accounting review package](accounting-review-package.md) and [ADR-0034](adr/0034-accounting-chart-and-reports.md) for the code catalogue, report design and open principal-or-agent decision.
+
 `owner` P = platform, M = merchant, C = courier, U = customer. All accounts exist per currency and market.
 
 | Code | Owner | Normal | Meaning |

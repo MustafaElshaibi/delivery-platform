@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-10, session 47): chart of accounts and accounting reports (T-SETTLEMENT-006)
+
+- Admin API trial balance and general-ledger CSV per market and currency (permission `accounting.read`; exports audited) and the Accounting reports console page (ADR-0034). Accounting review package in `docs/accounting-review-package.md`; proposed posting rules are documentation only.
+
 ### Added (2026-12-10, session 47): payment provider registry (T-PAYMENT-006)
 
 - Admin API `/admin/payment-providers` (providers, credentials write-only, routes by method and country/market/currency, test connection; permissions `payments.providers.read` / `payments.providers.manage`, step-up on changes) and the Payment providers console page (ADR-0033).
