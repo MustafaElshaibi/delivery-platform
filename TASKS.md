@@ -63,10 +63,10 @@ _Last updated: 2026-11-29 (session 28: owner decisions recorded, gap analysis in
 - Evidence: Approvals logged in docs/open-decisions.md (approval log). Open: D-003a, D-004…D-012, D-015, D-019…D-026, D-002b, D-017b, D-018a.
 
 ### T-REQ-003 Approve order / delivery / payment state machines
-§10 · P0 · Pri P0 · Deps T-REQ-001 · **Status: BLOCKED**
+§10 · P0 · Pri P0 · Deps T-REQ-001 · **Status: TODO**
 - Desc: Finalise states/transitions and cancellation matrix.
 - Acceptance: `docs/order-lifecycle.md`, `docs/delivery-lifecycle.md` marked APPROVED.
-- Blockers: D-005, D-006, D-007, D-008, D-009.
+- Blockers: none since session 48 (D-005 to D-009 approved; D-035 approved 2026-12-11 for the online payment edges). Remaining: reconcile the docs with the code and mark them APPROVED.
 - Evidence: Revised five-domain proposal in docs/order-lifecycle.md (session 2). Blockers: approval of D-005, D-006, D-007, D-008, D-009.
 
 ### T-REQ-004 ERD and table ownership per module
@@ -75,10 +75,10 @@ _Last updated: 2026-11-29 (session 28: owner decisions recorded, gap analysis in
 - Evidence: draft written; final shape depends on D-005/D-011/D-013.
 
 ### T-REQ-005 Commission, fee and settlement model
-§14, §15.3 · P0 · Pri P0 · Deps — · **Status: BLOCKED**
+§14, §15.3 · P0 · Pri P0 · Deps — · **Status: IN_PROGRESS**
 - Acceptance: approved D-011, D-012, D-013 reflected in `docs/payments-and-settlements.md` and `docs/pricing-and-inventory.md`.
 - Blockers: owner + accountant input.
-- Evidence: D-013 ledger structure approved; custody postings proposed (docs/payments-and-settlements.md). Blockers: D-011, D-012, accountant review.
+- Evidence: D-013 ledger structure approved; custody postings proposed (docs/payments-and-settlements.md). D-011 and D-012 approved; the online posting matrix P1–P12 is in docs/payment-lifecycle.md §8 (session 48, ADR-0036). Blocker for DONE: qualified accountant review (external).
 
 ### T-REQ-006 Initial API contract index
 §11 · P0 · Pri P0 · Deps T-REQ-001 · **Status: IN_REVIEW**
@@ -368,7 +368,7 @@ _Last updated: 2026-11-29 (session 28: owner decisions recorded, gap analysis in
 
 | ID | Title | § | Pri | Deps | Status | Acceptance (summary) |
 |---|---|---|---|---|---|---|
-| T-PAYMENT-001 | Payment aggregate & cash payment records | §8.8 | P0 | Phase 4 | BLOCKED | Superseded for cash by T-PAY-CASH-001 (Phase 4); online payment aggregate stays here |
+| T-PAYMENT-001 | Payment aggregate & cash payment records | §8.8 | P0 | Phase 4 | TODO | Superseded for cash by T-PAY-CASH-001 (Phase 4); online payment aggregate stays here **Session 48:** design ready (ADR-0036, docs/payment-lifecycle.md slice S1); D-035 approved 2026-12-11 |
 | T-PAYMENT-002 | Provider port + fake sandbox adapter | §15.1 | P1 | 001 | DONE | Fake clearly non-production. Unblocked by D-018a (session 15): provider registry with capabilities (T-PAYMENT-006), Stripe test mode first (T-PAYMENT-007) **Session 47 (ADR-0031):** provider-independent `PaymentProvider` port (capability flags, bigint minor units + currency, attempt-derived idempotency key, typed outcomes keeping UNKNOWN distinct from DECLINED, UNSUPPORTED for missing capabilities); in-process `fake-sandbox` adapter (success, decline, timeout-then-success, unknown) opted in with `PAYMENT_PROVIDER`, refused by env validation and by the adapter in production; no money-moving route, no lifecycle change. Attempt persistence and real adapters follow in T-PAYMENT-006/007. Evidence: fake-sandbox-payment.adapter.spec.ts, env validation; unit 320, integration 48/49 suites (only the pre-existing retention timeout). |
 | T-PAYMENT-003 | Webhook verification, idempotency, ordering | §15.2 | P1 | 002 | BLOCKED | §21.2 #4, #5 |
 | T-PAYMENT-004 | Refunds (full/partial) | §8.8 | P1 | 003 | BLOCKED | §21.2 #12 |
