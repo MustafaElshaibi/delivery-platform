@@ -403,6 +403,30 @@ test('the branch works customer orders on the board: accept, prepare, ready, rej
   });
 });
 
+test('merchant marks an item unavailable and sees the revised order', async ({ page }) => {
+  const password = 'availability owner passphrase 1';
+  // D-015: the missing-items preference is recorded for grocery stores only.
+  const branch = await seedOrderingBranch(password, { kind: 'GROCERY' });
+  const orderId = await placeOrder(branch, {
+    quantity: 2,
+    missingItemsPolicy: 'REMOVE_AND_CONTINUE',
+  });
+  await signIn(page, branch.ownerEmail, password);
+  await page.getByRole('link', { name: branch.storeName }).click();
+  await page.getByRole('link', { name: 'Orders' }).click();
+  await page
+    .getByTestId(`order-${orderId}`)
+    .getByRole('button', { name: 'Details / reject' })
+    .click();
+  const panel = page.getByTestId('order-panel');
+  await panel
+    .getByRole('spinbutton', { name: `Unavailable quantity: ${branch.productName}` })
+    .fill('1');
+  await panel.getByRole('button', { name: 'Mark items unavailable' }).click();
+  await expect(panel.getByTestId('panel-items')).toContainText('1×');
+  await expect(panel.getByTestId('panel-total')).toHaveText('2,000.00 YER');
+});
+
 test('the board follows the courier; after a failed delivery the branch confirms the return', async ({
   page,
 }) => {

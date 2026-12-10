@@ -1253,6 +1253,8 @@ model Order {
   createdAt              DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt              DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
   items                  OrderItem[]
+  revisions              OrderRevision[]
+  amendments             OrderAmendment[]
   history                OrderStatusHistory[]
   cancellation           OrderCancellation?
   payments               Payment[]
@@ -1264,6 +1266,73 @@ model Order {
   @@index([status, acceptanceDeadline])
   @@index([marketId, customerId])
   @@map("orders")
+}
+
+/// Owner: ordering. Approved effective snapshot; the checkout order and earlier revisions remain immutable.
+model OrderRevision {
+  id                    String   @id @default(uuid(7)) @db.Uuid
+  orderId               String   @map("order_id") @db.Uuid
+  order                 Order    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  revisionNumber         Int      @map("revision_number")
+  lines                  Json     @db.JsonB
+  itemsSubtotalMinor     BigInt   @map("items_subtotal_minor")
+  merchantDiscountMinor BigInt   @map("merchant_discount_minor")
+  platformDiscountMinor BigInt   @map("platform_discount_minor")
+  commissionBaseMinor    BigInt   @map("commission_base_minor")
+  commissionMinor        BigInt   @map("commission_minor")
+  deliveryFeeMinor       BigInt   @map("delivery_fee_minor")
+  serviceFeeMinor        BigInt   @map("service_fee_minor")
+  taxMinor               BigInt   @map("tax_minor")
+  exactPayableMinor      BigInt   @map("exact_payable_minor")
+  cashRoundingMinor     BigInt   @map("cash_rounding_minor")
+  payableMinor           BigInt   @map("payable_minor")
+  reasonCode             String   @map("reason_code")
+  actorId                String   @map("actor_id") @db.Uuid
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([orderId, revisionNumber])
+  @@map("order_revisions")
+}
+
+enum OrderAmendmentStatus {
+  PENDING
+  APPROVED
+  DECLINED
+  EXPIRED
+}
+
+enum AmendmentExpiryAction {
+  CANCEL
+  REMOVE_AND_CONTINUE
+}
+
+/// Owner: ordering. One pending ASK_ME proposal per order; terminal decisions are immutable.
+model OrderAmendment {
+  id                    String                @id @default(uuid(7)) @db.Uuid
+  orderId               String                @map("order_id") @db.Uuid
+  order                 Order                 @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  status                OrderAmendmentStatus  @default(PENDING)
+  onExpiry              AmendmentExpiryAction @map("on_expiry")
+  lines                 Json                  @db.JsonB
+  unavailableItems      Json                  @map("unavailable_items") @db.JsonB
+  itemsSubtotalMinor    BigInt                @map("items_subtotal_minor")
+  merchantDiscountMinor BigInt                @map("merchant_discount_minor")
+  platformDiscountMinor BigInt                @map("platform_discount_minor")
+  commissionBaseMinor   BigInt                @map("commission_base_minor")
+  commissionMinor       BigInt                @map("commission_minor")
+  deliveryFeeMinor      BigInt                @map("delivery_fee_minor")
+  serviceFeeMinor       BigInt                @map("service_fee_minor")
+  taxMinor              BigInt                @map("tax_minor")
+  exactPayableMinor     BigInt                @map("exact_payable_minor")
+  cashRoundingMinor    BigInt                @map("cash_rounding_minor")
+  payableMinor          BigInt                @map("payable_minor")
+  deadlineAt            DateTime              @map("deadline_at") @db.Timestamptz(3)
+  decidedAt             DateTime?             @map("decided_at") @db.Timestamptz(3)
+  decidedBy             String?               @map("decided_by") @db.Uuid
+  createdAt             DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([status, deadlineAt])
+  @@map("order_amendments")
 }
 
 /// Owner: ordering. Immutable line snapshot (names and prices at order time).

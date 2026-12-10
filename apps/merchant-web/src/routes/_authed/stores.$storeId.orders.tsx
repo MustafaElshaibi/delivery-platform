@@ -18,6 +18,7 @@ import {
   confirmReturn,
   getOrder,
   listOrders,
+  markItemsUnavailable,
   orderAction,
   REJECT_REASONS,
 } from '../../server/orders.functions';
@@ -406,6 +407,26 @@ function OrderPanel({
   const hydrated = useHydrated();
   const act = useOrderAction(storeId);
   const [reason, setReason] = useState<string>('OUT_OF_STOCK');
+  const queryClient = useQueryClient();
+  const unavailableFn = useServerFn(markItemsUnavailable);
+  const [unavailable, setUnavailable] = useState<Record<string, number>>({});
+  const markUnavailable = useMutation({
+    mutationFn: () =>
+      unavailableFn({
+        data: {
+          orderId,
+          expectedStatus: 'PLACED',
+          idempotencyKey: crypto.randomUUID(),
+          items: Object.entries(unavailable)
+            .filter(([, quantity]) => quantity > 0)
+            .map(([orderItemId, unavailableQuantity]) => ({ orderItemId, unavailableQuantity })),
+        },
+      }),
+    onSettled: async () => {
+      await queryClient.invalidateQueries({ queryKey: ordersKey(storeId) });
+      await queryClient.invalidateQueries({ queryKey: orderKey(orderId) });
+    },
+  });
 
   if (detail.isPending) return <Card title={shortRef(orderId)}>{t.common.loading}</Card>;
   if (detail.isError) return <Alert>{t.orders.loadOrderFailed}</Alert>;
@@ -477,6 +498,55 @@ function OrderPanel({
               {t.orders.ifUnavailable}{' '}
               {t.orders.missingItems[o.missingItemsPolicy] ?? o.missingItemsPolicy}
             </p>
+          )}
+          {o.pendingAmendment && (
+            <p className="mt-2 rounded bg-amber-50 p-2 text-sm" data-testid="pending-amendment">
+              {t.orders.amendmentPending}{' '}
+              <Money minor={o.pendingAmendment.proposedPayableMinor} currency={currency} />
+              {' · '}
+              {formatInZone(String(o.pendingAmendment.deadlineAt), timezone, locale)}
+            </p>
+          )}
+          {o.status === 'PLACED' && !o.pendingAmendment && (
+            <div className="mt-3 space-y-2">
+              <p className="font-medium">{t.orders.markUnavailable}</p>
+              {o.items
+                .filter((item) => item.quantity > 0)
+                .map((item) => (
+                  <label key={item.orderItemId} className="flex items-center gap-2 text-sm">
+                    <span className="flex-1">{item.productName}</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={item.quantity}
+                      step={1}
+                      value={unavailable[item.orderItemId] ?? 0}
+                      aria-label={`${t.orders.unavailableQuantity}: ${item.productName}`}
+                      onChange={(e) =>
+                        setUnavailable((old) => ({
+                          ...old,
+                          [item.orderItemId]: Number(e.target.value),
+                        }))
+                      }
+                      className="w-20 rounded border p-1 text-end"
+                      dir="ltr"
+                    />
+                  </label>
+                ))}
+              {markUnavailable.data && !markUnavailable.data.ok && (
+                <Alert>{describe(markUnavailable.data.error)}</Alert>
+              )}
+              <Button
+                disabled={
+                  !hydrated ||
+                  markUnavailable.isPending ||
+                  !Object.values(unavailable).some((n) => n > 0)
+                }
+                onClick={() => markUnavailable.mutate()}
+              >
+                {t.orders.markUnavailable}
+              </Button>
+            </div>
           )}
         </div>
         <dl className="grid grid-cols-2 gap-1 text-sm">

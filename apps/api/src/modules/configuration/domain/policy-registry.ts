@@ -367,6 +367,40 @@ export const POLICIES = {
     defaultValue: null,
     appliesTo: 'Quotes and orders made after the change, including confirming an earlier quote.',
   }),
+  'ordering.amendments': define({
+    key: 'ordering.amendments',
+    family: 'orders',
+    title: 'Unavailable-item response',
+    description: 'D-027: customer response time and action when an ASK_ME amendment expires.',
+    scopes: ['MARKET'],
+    permission: 'policies.operations.manage',
+    schema: z
+      .object({
+        responseSeconds: int(30, 3600),
+        onExpiry: z.enum(['CANCEL', 'REMOVE_AND_CONTINUE']),
+      })
+      .strict(),
+    fields: [
+      {
+        name: 'responseSeconds',
+        label: 'Response time',
+        unit: 'seconds',
+        kind: 'int',
+        min: 30,
+        max: 3600,
+      },
+      {
+        name: 'onExpiry',
+        label: 'On expiry',
+        unit: 'none',
+        kind: 'choice',
+        options: ['CANCEL', 'REMOVE_AND_CONTINUE'],
+      },
+    ],
+    defaultValue: null,
+    appliesTo:
+      'New amendments in this market; each amendment snapshots its deadline and expiry action.',
+  }),
   'checkout.quote': define({
     key: 'checkout.quote',
     family: 'orders',

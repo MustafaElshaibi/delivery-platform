@@ -44,7 +44,11 @@ export const ORDER_TRANSITIONS: readonly Rule[] = [
   { from: 'PLACED', to: 'ACCEPTED', actors: ['MERCHANT'] }, // before acceptance_deadline
   { from: 'PLACED', to: 'REJECTED', actors: ['MERCHANT'] },
   { from: 'PLACED', to: 'EXPIRED', actors: ['SYSTEM'] }, // acceptance_deadline passed
-  { from: 'PLACED', to: 'CANCELLED', actors: ['CUSTOMER', 'SUPPORT', 'ADMIN'] },
+  {
+    from: 'PLACED',
+    to: 'CANCELLED',
+    actors: ['CUSTOMER', 'MERCHANT', 'SUPPORT', 'ADMIN', 'SYSTEM'],
+  }, // D-015 unavailable items
   { from: 'ACCEPTED', to: 'PREPARING', actors: ['MERCHANT'] },
   { from: 'PREPARING', to: 'READY', actors: ['MERCHANT'] },
   { from: 'ACCEPTED', to: 'CANCELLED', actors: ['SUPPORT', 'ADMIN'] },
@@ -66,15 +70,48 @@ export function isTerminal(status: OrderStatus): boolean {
   return TERMINAL_STATUSES.includes(status);
 }
 
-export function canTransition(from: OrderStatus, to: OrderStatus, actor: OrderActor): boolean {
+export const MERCHANT_UNAVAILABLE_CANCEL_REASONS = [
+  'UNAVAILABLE_CANCEL_POLICY',
+  'UNAVAILABLE_MINIMUM_NOT_MET',
+  'UNAVAILABLE_NOTHING_REMAINS',
+] as const;
+
+export function canTransition(
+  from: OrderStatus,
+  to: OrderStatus,
+  actor: OrderActor,
+  reasonCode?: string | null,
+): boolean {
+  if (
+    actor === 'MERCHANT' &&
+    from === 'PLACED' &&
+    to === 'CANCELLED' &&
+    !MERCHANT_UNAVAILABLE_CANCEL_REASONS.some((reason) => reason === reasonCode)
+  )
+    return false;
+  if (
+    actor === 'SYSTEM' &&
+    from === 'PLACED' &&
+    to === 'CANCELLED' &&
+    ![
+      'AMENDMENT_RESPONSE_TIMEOUT',
+      'UNAVAILABLE_MINIMUM_NOT_MET',
+      'UNAVAILABLE_NOTHING_REMAINS',
+    ].includes(reasonCode ?? '')
+  )
+    return false;
   return ORDER_TRANSITIONS.some((r) => r.from === from && r.to === to && r.actors.includes(actor));
 }
 
 /** Source states from which `actor` may move an order to `to` (for conditional updates). */
-export function sourcesFor(to: OrderStatus, actor: OrderActor): OrderStatus[] {
-  return ORDER_TRANSITIONS.filter((r) => r.to === to && r.actors.includes(actor)).map(
-    (r) => r.from,
-  );
+export function sourcesFor(
+  to: OrderStatus,
+  actor: OrderActor,
+  reasonCode?: string | null,
+): OrderStatus[] {
+  return ORDER_TRANSITIONS.filter(
+    (r) => r.to === to && canTransition(r.from, r.to, actor, reasonCode),
+  ).map((r) => r.from);
 }
 
 export function orderStateConflict(current: OrderStatus, to: OrderStatus): DomainError {
@@ -100,7 +137,7 @@ export function assertTransition(
   if (!ORDER_TRANSITIONS.some((r) => r.from === from && r.to === to)) {
     throw orderStateConflict(from, to);
   }
-  if (!canTransition(from, to, actor)) {
+  if (!canTransition(from, to, actor, reasonCode)) {
     throw new DomainError(
       'FORBIDDEN',
       'ORDER_ACTION_NOT_ALLOWED',
@@ -164,8 +201,8 @@ export function customerStatusOf(input: CustomerStatusInput): CustomerStatus {
   if (delivery === 'FAILED') return { customerStatus: 'DELIVERY_PROBLEM' };
   if (delivery === 'PICKED_UP' || delivery === 'EN_ROUTE') return { customerStatus: 'ON_THE_WAY' };
   if (order === 'AWAITING_PAYMENT') return { customerStatus: 'COMPLETING_PAYMENT' };
-  if (order === 'PLACED') return { customerStatus: 'WAITING_FOR_STORE' };
   if (input.pendingAmendment) return { customerStatus: 'ACTION_REQUIRED' };
+  if (order === 'PLACED') return { customerStatus: 'WAITING_FOR_STORE' };
   const courierAssigned = delivery === 'ASSIGNED' || delivery === 'AT_STORE';
   if (order === 'READY') {
     return {

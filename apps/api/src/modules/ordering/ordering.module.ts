@@ -18,6 +18,7 @@ import { AdminCustomerDirectoryController } from './presentation/customer-direct
 import { CartService } from './application/cart.service.js';
 import { CheckoutService } from './application/checkout.service.js';
 import { OrderActions } from './application/order-actions.js';
+import { OrderRevisions } from './application/order-revisions.js';
 import { OrderFulfilmentAdapter } from './application/order-fulfilment.adapter.js';
 import { OrderLifecycle } from './application/order-lifecycle.js';
 import { OrderService } from './application/order.service.js';
@@ -63,6 +64,7 @@ import { OrdersController } from './presentation/orders.controller.js';
     OrderLifecycle,
     OrderFulfilmentAdapter,
     OrderActions,
+    OrderRevisions,
     StaffOrders,
     CashBlockService,
     CustomerDirectoryService,

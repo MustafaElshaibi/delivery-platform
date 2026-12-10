@@ -320,7 +320,10 @@ export interface OrderingBranch {
  * fixture pricing (fee and commission, never used in production), approved merchant, an ACTIVE
  * branch open all week, one product, and an owner who has accepted the invitation.
  */
-export async function seedOrderingBranch(ownerPassword: string): Promise<OrderingBranch> {
+export async function seedOrderingBranch(
+  ownerPassword: string,
+  options: { kind?: 'RESTAURANT' | 'GROCERY' } = {},
+): Promise<OrderingBranch> {
   const token = await adminToken();
   const code = `ob-${randomInt(0, 1e9)}`;
   const market = await api<{ id: string }>(
@@ -397,7 +400,7 @@ export async function seedOrderingBranch(ownerPassword: string): Promise<Orderin
     `/admin/merchants/${merchant.id}/stores`,
     {
       name: storeName,
-      kind: 'RESTAURANT',
+      kind: options.kind ?? 'RESTAURANT',
       cityId: city.id,
       addressText: 'Queen Arwa Street, near the post office',
       location: CRATER,
@@ -451,6 +454,23 @@ export async function seedOrderingBranch(ownerPassword: string): Promise<Orderin
     { categoryId: category.id, name: productName, priceMinor: '150000' },
     ot,
   );
+  if (options.kind === 'GROCERY') {
+    // Grocery branches track stock (D-010): count some in so orders can reserve it.
+    const stock = await api<{ itemId: string; productId: string }[]>(
+      'GET',
+      `/merchant/stores/${store.id}/inventory`,
+      undefined,
+      ot,
+    );
+    const item = stock.find((s) => s.productId === product.id);
+    if (!item) throw new Error('No stock row for the seeded grocery product');
+    await api(
+      'POST',
+      `/merchant/stores/${store.id}/inventory/${item.itemId}/adjust`,
+      { onHand: 50, reason: 'E2E opening stock' },
+      ot,
+    );
+  }
   return {
     storeId: store.id,
     cityId: city.id,
@@ -469,7 +489,11 @@ export async function seedOrderingBranch(ownerPassword: string): Promise<Orderin
  */
 export async function placeOrder(
   branch: OrderingBranch,
-  options: { quantity?: number; notes?: string } = {},
+  options: {
+    quantity?: number;
+    notes?: string;
+    missingItemsPolicy?: 'REMOVE_AND_CONTINUE' | 'ASK_ME' | 'CANCEL_ORDER';
+  } = {},
 ): Promise<string> {
   const phone = `+96777${String(randomInt(0, 10_000_000)).padStart(7, '0')}`;
   const reg = await api<{ accessToken: string; userId: string }>('POST', '/auth/register', {
@@ -515,6 +539,7 @@ export async function placeOrder(
       addressId: address.id,
       paymentMethod: 'CASH',
       ...(options.notes ? { notes: options.notes } : {}),
+      ...(options.missingItemsPolicy ? { missingItemsPolicy: options.missingItemsPolicy } : {}),
     },
     t,
     { 'Idempotency-Key': `e2e-${randomUUID()}` },

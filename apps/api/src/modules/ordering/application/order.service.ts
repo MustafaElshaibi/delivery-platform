@@ -18,6 +18,7 @@ import { type PaymentMethodValue, QuoteService } from '../../pricing/pricing.pub
 import { isEstablishedCustomer } from '../domain/customer-standing.js';
 import { customerStatusOf, type OrderStatus } from '../domain/order-state.js';
 import { CartService } from './cart.service.js';
+import { revisionLines } from '../domain/order-revision.js';
 import { addressNotFound, CheckoutService } from './checkout.service.js';
 
 export interface PlaceOrderInput {
@@ -40,6 +41,13 @@ export interface OrderView {
   version: number;
   paymentMethod: 'CASH' | 'ONLINE';
   currency: string;
+  confirmedPayableMinor: string;
+  pendingAmendment: {
+    id: string;
+    deadlineAt: Date;
+    proposedPayableMinor: string;
+    lines: { orderItemId: string; quantity: number; lineTotalMinor: string }[];
+  } | null;
   items: {
     productId: string | null;
     variantId: string | null;
@@ -86,6 +94,7 @@ export interface OrderSummary {
   customerStatus: string;
   currency: string;
   payableMinor: string;
+  confirmedPayableMinor: string;
   createdAt: Date;
 }
 
@@ -93,6 +102,8 @@ const ACTIVE_CASH_STATUSES: OrderStatus[] = ['PLACED', 'ACCEPTED', 'PREPARING', 
 
 const orderInclude = {
   items: { orderBy: { position: 'asc' as const }, include: { options: true } },
+  revisions: { orderBy: { revisionNumber: 'desc' as const }, take: 1 },
+  amendments: { where: { status: 'PENDING' as const }, take: 1 },
   payments: { orderBy: { createdAt: 'desc' as const }, take: 1 },
 };
 
@@ -402,6 +413,7 @@ export class OrderService {
         status: true,
         currency: true,
         payableMinor: true,
+        revisions: { orderBy: { revisionNumber: 'desc' }, take: 1, select: { payableMinor: true } },
         createdAt: true,
       },
     });
@@ -415,7 +427,8 @@ export class OrderService {
       customerStatus: customerStatusOf({ order: r.status, delivery: delivery.get(r.id) })
         .customerStatus,
       currency: r.currency,
-      payableMinor: r.payableMinor.toString(),
+      payableMinor: (r.revisions[0]?.payableMinor ?? r.payableMinor).toString(),
+      confirmedPayableMinor: r.payableMinor.toString(),
       createdAt: r.createdAt,
     }));
   }
@@ -450,16 +463,30 @@ export class OrderService {
     const names = await this.merchants.storeNames([o.storeId], db);
     const delivery = (await this.deliveries.statusByOrder([o.id], db)).get(o.id);
     const payment = o.payments[0];
+    const pending = o.amendments[0];
+    const revision = o.revisions[0];
+    const effectiveLines = new Map(
+      revision ? revisionLines(revision.lines).map((l) => [l.orderItemId, l]) : [],
+    );
     return {
       id: o.id,
       storeId: o.storeId,
       storeName: names.get(o.storeId) ?? '',
       status: o.status,
-      ...customerStatusOf({ order: o.status, delivery }),
+      ...customerStatusOf({ order: o.status, delivery, pendingAmendment: Boolean(pending) }),
       deliveryStatus: delivery ?? null,
       version: o.version,
       paymentMethod: o.paymentMethod,
       currency: o.currency,
+      confirmedPayableMinor: o.payableMinor.toString(),
+      pendingAmendment: pending
+        ? {
+            id: pending.id,
+            deadlineAt: pending.deadlineAt,
+            proposedPayableMinor: pending.payableMinor.toString(),
+            lines: revisionLines(pending.lines),
+          }
+        : null,
       items: o.items.map((i) => ({
         productId: i.productId,
         variantId: i.variantId,
@@ -471,19 +498,21 @@ export class OrderService {
           name: op.name,
           priceMinor: op.priceMinor.toString(),
         })),
-        quantity: i.quantity,
+        quantity: effectiveLines.get(i.id)?.quantity ?? i.quantity,
         unitPriceMinor: i.unitPriceMinor.toString(),
-        lineTotalMinor: i.lineTotalMinor.toString(),
+        lineTotalMinor: effectiveLines.get(i.id)?.lineTotalMinor ?? i.lineTotalMinor.toString(),
       })),
       totals: {
-        itemsSubtotalMinor: o.itemsSubtotalMinor.toString(),
-        discountMinor: (o.merchantDiscountMinor + o.platformDiscountMinor).toString(),
-        deliveryFeeMinor: o.deliveryFeeMinor.toString(),
-        serviceFeeMinor: o.serviceFeeMinor.toString(),
-        taxMinor: o.taxMinor.toString(),
-        exactPayableMinor: o.exactPayableMinor.toString(),
-        cashRoundingMinor: o.cashRoundingMinor.toString(),
-        payableMinor: o.payableMinor.toString(),
+        itemsSubtotalMinor: (revision?.itemsSubtotalMinor ?? o.itemsSubtotalMinor).toString(),
+        discountMinor: revision
+          ? (revision.merchantDiscountMinor + revision.platformDiscountMinor).toString()
+          : (o.merchantDiscountMinor + o.platformDiscountMinor).toString(),
+        deliveryFeeMinor: (revision?.deliveryFeeMinor ?? o.deliveryFeeMinor).toString(),
+        serviceFeeMinor: (revision?.serviceFeeMinor ?? o.serviceFeeMinor).toString(),
+        taxMinor: (revision?.taxMinor ?? o.taxMinor).toString(),
+        exactPayableMinor: (revision?.exactPayableMinor ?? o.exactPayableMinor).toString(),
+        cashRoundingMinor: (revision?.cashRoundingMinor ?? o.cashRoundingMinor).toString(),
+        payableMinor: (revision?.payableMinor ?? o.payableMinor).toString(),
       },
       address: {
         label: o.addressLabel,

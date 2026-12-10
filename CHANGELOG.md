@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-10, session 47): partial availability before accept (T-ORDER-008)
+
+- `POST /merchant/orders/:id/unavailable-items`, `POST /orders/:id/amendment/approve|decline`, order revisions and amendments (migrations `20261215100000_order_revisions`, `20261216100000_order_amendments`), market policy `ordering.amendments` (no defaults, D-027), `confirmedPayableMinor` and `pendingAmendment` on order views, merchant portal action (ADR-0035).
+
 ### Added (2026-12-10, session 47): chart of accounts and accounting reports (T-SETTLEMENT-006)
 
 - Admin API trial balance and general-ledger CSV per market and currency (permission `accounting.read`; exports audited) and the Accounting reports console page (ADR-0034). Accounting review package in `docs/accounting-review-package.md`; proposed posting rules are documentation only.

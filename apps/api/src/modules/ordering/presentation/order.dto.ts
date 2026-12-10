@@ -85,6 +85,19 @@ const ORDER_STATUSES = [
   'FULFILLMENT_FAILED',
 ];
 
+class ProposedAmendmentLineDto {
+  @ApiProperty({ format: 'uuid' }) orderItemId!: string;
+  @ApiProperty() quantity!: number;
+  @ApiProperty() lineTotalMinor!: string;
+}
+
+export class PendingAmendmentDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() deadlineAt!: Date;
+  @ApiProperty() proposedPayableMinor!: string;
+  @ApiProperty({ type: [ProposedAmendmentLineDto] }) lines!: ProposedAmendmentLineDto[];
+}
+
 export class OrderDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ format: 'uuid' }) storeId!: string;
@@ -99,6 +112,10 @@ export class OrderDto {
   @ApiProperty() version!: number;
   @ApiProperty({ enum: ['CASH', 'ONLINE'] }) paymentMethod!: string;
   @ApiProperty({ example: 'YER' }) currency!: string;
+  @ApiProperty({ description: 'Original confirmed total before revisions' })
+  confirmedPayableMinor!: string;
+  @ApiProperty({ type: PendingAmendmentDto, nullable: true })
+  pendingAmendment!: PendingAmendmentDto | null;
   @ApiProperty({ type: [OrderItemDto] }) items!: OrderItemDto[];
   @ApiProperty({ type: OrderTotalsDto }) totals!: OrderTotalsDto;
   @ApiProperty({ type: OrderAddressDto }) address!: OrderAddressDto;
@@ -119,6 +136,7 @@ export class OrderSummaryDto {
   @ApiProperty() customerStatus!: string;
   @ApiProperty() currency!: string;
   @ApiProperty() payableMinor!: string;
+  @ApiProperty() confirmedPayableMinor!: string;
   @ApiProperty() createdAt!: Date;
 }
 

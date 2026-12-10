@@ -11,6 +11,9 @@ import { MembershipAccess } from '../../merchants/merchants.public.js';
 import { customerStatusOf, type DeliveryStatus, type OrderStatus } from '../domain/order-state.js';
 import { OrderLifecycle, type TransitionResult } from './order-lifecycle.js';
 import { orderNotFound } from './order.service.js';
+import { OrderRevisions } from './order-revisions.js';
+import { revisionLines } from '../domain/order-revision.js';
+import type { UnavailableLine } from '../domain/order-revision.js';
 
 export const REJECT_REASONS = [
   'OUT_OF_STOCK',
@@ -28,6 +31,7 @@ export interface MerchantOrderSummary {
   version: number;
   currency: string;
   payableMinor: string;
+  confirmedPayableMinor: string;
   paymentMethod: string;
   /** Units to prepare (sum of line quantities). */
   itemCount: number;
@@ -51,7 +55,9 @@ export interface MerchantOrderDetail extends MerchantOrderSummary {
   storeId: string;
   deliveryMode: string;
   missingItemsPolicy: string | null;
+  pendingAmendment: { id: string; deadlineAt: Date; proposedPayableMinor: string } | null;
   items: {
+    orderItemId: string;
     productName: string;
     variantName: string | null;
     options: { groupName: string; name: string; priceMinor: string }[];
@@ -85,7 +91,68 @@ export class OrderActions {
     private readonly lifecycle: OrderLifecycle,
     private readonly access: MembershipAccess,
     private readonly deliveries: DeliveryService,
+    private readonly revisions: OrderRevisions,
   ) {}
+
+  async unavailableItems(
+    principal: Principal,
+    orderId: string,
+    body: { expectedStatus?: OrderStatus; items: UnavailableLine[] },
+    key: string,
+    ctx: RequestContext,
+  ): Promise<TransitionResult> {
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      select: { storeId: true, version: true },
+    });
+    if (!order) throw orderNotFound();
+    await this.access.forStore(principal.userId, order.storeId, 'orders.handle', {
+      write: true,
+      notFound: orderNotFound,
+    });
+    return this.run(
+      `user:${principal.userId}`,
+      `POST /api/v1/merchant/orders/${orderId}/unavailable-items`,
+      key,
+      body,
+      (tx) =>
+        this.revisions.unavailable(
+          tx,
+          orderId,
+          principal.userId,
+          body,
+          order.version,
+          ctx.requestId ?? undefined,
+        ),
+    );
+  }
+
+  async amendmentResponse(
+    customerId: string,
+    orderId: string,
+    decision: 'approve' | 'decline',
+    body: { expectedStatus?: OrderStatus },
+    key: string,
+    ctx: RequestContext,
+  ): Promise<TransitionResult> {
+    const owned = await this.prisma.order.count({ where: { id: orderId, customerId } });
+    if (owned !== 1) throw orderNotFound();
+    return this.run(
+      `user:${customerId}`,
+      `POST /api/v1/orders/${orderId}/amendment/${decision}`,
+      key,
+      body,
+      (tx) =>
+        this.revisions.respond(
+          tx,
+          orderId,
+          customerId,
+          decision,
+          body.expectedStatus,
+          ctx.requestId ?? undefined,
+        ),
+    );
+  }
 
   /** D-007: customers cancel free of charge while the order is AWAITING_PAYMENT or PLACED. */
   async cancelByCustomer(
@@ -125,7 +192,7 @@ export class OrderActions {
   ): Promise<TransitionResult> {
     const order = await this.prisma.order.findUnique({
       where: { id: orderId },
-      select: { storeId: true },
+      select: { storeId: true, version: true },
     });
     if (!order) throw orderNotFound();
     // Same answer (404) for another merchant's order and for an unknown id.
@@ -153,6 +220,7 @@ export class OrderActions {
           note: body.note,
           requestId: ctx.requestId,
           expectedStatus: body.expectedStatus,
+          expectedVersion: action === 'accept' ? order.version : undefined,
         }),
     );
   }
@@ -168,14 +236,27 @@ export class OrderActions {
       where: { storeId, ...(status ? { status } : {}) },
       orderBy: { createdAt: 'desc' },
       take: 100,
-      include: { items: { select: { quantity: true } } },
+      include: {
+        items: { select: { quantity: true } },
+        revisions: { orderBy: { revisionNumber: 'desc' }, take: 1 },
+        amendments: { where: { status: 'PENDING' }, take: 1 },
+      },
     });
     const now = await this.dbNow();
     const ids = rows.map((o) => o.id);
     const delivery = await this.deliveries.statusByOrder(ids);
     const incidents = await this.deliveries.incidentsByOrder(ids);
     return rows.map((o) =>
-      summary(o, units(o.items), now, delivery.get(o.id), incidents.get(o.id)),
+      summary(
+        o,
+        o.revisions[0]
+          ? revisionLines(o.revisions[0].lines).reduce((n, l) => n + l.quantity, 0)
+          : units(o.items),
+        now,
+        delivery.get(o.id),
+        incidents.get(o.id),
+        o.revisions[0]?.payableMinor,
+      ),
     );
   }
 
@@ -187,6 +268,8 @@ export class OrderActions {
         items: { orderBy: { position: 'asc' }, include: { options: true } },
         payments: { orderBy: { createdAt: 'desc' }, take: 1 },
         history: { orderBy: { createdAt: 'asc' } },
+        revisions: { orderBy: { revisionNumber: 'desc' }, take: 1 },
+        amendments: { where: { status: 'PENDING' }, take: 1 },
       },
     });
     if (!o) throw orderNotFound();
@@ -195,18 +278,33 @@ export class OrderActions {
       notFound: orderNotFound,
     });
     const payment = o.payments[0];
+    const revision = o.revisions[0];
+    const effectiveLines = new Map(
+      revision ? revisionLines(revision.lines).map((l) => [l.orderItemId, l]) : [],
+    );
     return {
       ...summary(
         o,
-        units(o.items),
+        revision
+          ? revisionLines(revision.lines).reduce((n, l) => n + l.quantity, 0)
+          : units(o.items),
         await this.dbNow(),
         (await this.deliveries.statusByOrder([o.id])).get(o.id),
         (await this.deliveries.incidentsByOrder([o.id])).get(o.id),
+        revision?.payableMinor,
       ),
       storeId: o.storeId,
       deliveryMode: o.deliveryMode,
       missingItemsPolicy: o.missingItemsPolicy,
+      pendingAmendment: o.amendments[0]
+        ? {
+            id: o.amendments[0].id,
+            deadlineAt: o.amendments[0].deadlineAt,
+            proposedPayableMinor: o.amendments[0].payableMinor.toString(),
+          }
+        : null,
       items: o.items.map((i) => ({
+        orderItemId: i.id,
         productName: i.productName,
         variantName: i.variantName,
         options: i.options.map((op) => ({
@@ -214,15 +312,15 @@ export class OrderActions {
           name: op.name,
           priceMinor: op.priceMinor.toString(),
         })),
-        quantity: i.quantity,
+        quantity: effectiveLines.get(i.id)?.quantity ?? i.quantity,
         unitPriceMinor: i.unitPriceMinor.toString(),
-        lineTotalMinor: i.lineTotalMinor.toString(),
+        lineTotalMinor: effectiveLines.get(i.id)?.lineTotalMinor ?? i.lineTotalMinor.toString(),
       })),
       totals: {
-        itemsSubtotalMinor: o.itemsSubtotalMinor.toString(),
-        deliveryFeeMinor: o.deliveryFeeMinor.toString(),
-        cashRoundingMinor: o.cashRoundingMinor.toString(),
-        payableMinor: o.payableMinor.toString(),
+        itemsSubtotalMinor: (revision?.itemsSubtotalMinor ?? o.itemsSubtotalMinor).toString(),
+        deliveryFeeMinor: (revision?.deliveryFeeMinor ?? o.deliveryFeeMinor).toString(),
+        cashRoundingMinor: (revision?.cashRoundingMinor ?? o.cashRoundingMinor).toString(),
+        payableMinor: (revision?.payableMinor ?? o.payableMinor).toString(),
       },
       payment: payment
         ? {
@@ -277,6 +375,7 @@ function summary(
   now: Date,
   delivery: DeliveryStatus | undefined,
   incident?: DeliveryIncidentSummary,
+  effectivePayableMinor?: bigint,
 ): MerchantOrderSummary {
   return {
     id: o.id,
@@ -288,7 +387,8 @@ function summary(
       : null,
     version: o.version,
     currency: o.currency,
-    payableMinor: o.payableMinor.toString(),
+    payableMinor: (effectivePayableMinor ?? o.payableMinor).toString(),
+    confirmedPayableMinor: o.payableMinor.toString(),
     paymentMethod: o.paymentMethod,
     itemCount,
     placedAt: o.placedAt,

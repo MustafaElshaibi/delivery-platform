@@ -18,6 +18,7 @@ import { captureError } from '../../../platform/observability/error-reporting.js
 import { withJobSpan } from '../../../platform/observability/tracing.js';
 import { redisOptionsFromUrl } from '../../../platform/redis/redis-options.js';
 import { OrderLifecycle } from '../application/order-lifecycle.js';
+import { OrderRevisions } from '../application/order-revisions.js';
 
 export const ORDER_DEADLINES_QUEUE = 'order-deadlines';
 
@@ -119,6 +120,7 @@ export class OrderDeadlineSweeper implements OnApplicationBootstrap, BeforeAppli
 
   constructor(
     private readonly lifecycle: OrderLifecycle,
+    private readonly revisions: OrderRevisions,
     @Inject(APP_ENV) private readonly env: AppEnv,
     private readonly logger: PinoLogger,
   ) {
@@ -137,8 +139,10 @@ export class OrderDeadlineSweeper implements OnApplicationBootstrap, BeforeAppli
   async sweep(): Promise<void> {
     try {
       const expired = await this.lifecycle.expireDue();
+      const amendments = await this.revisions.expireDue();
       if (expired > 0)
         this.logger.info({ expired }, 'Expired orders past their acceptance deadline');
+      if (amendments > 0) this.logger.info({ amendments }, 'Expired pending order amendments');
     } catch (err) {
       this.logger.error({ err }, 'Order deadline sweep failed');
       captureError(err, 'worker-loop', { loop: 'order-deadline-sweep' });

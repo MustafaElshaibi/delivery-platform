@@ -1,5 +1,9 @@
 # Domain state machines and cross-domain consistency
 
+## D-015 unavailable items before acceptance
+
+While PLACED and before the snapshotted D-006 acceptance deadline, a branch member with `orders.handle` may report unavailable fixed-unit quantities. The original order and item snapshots stay immutable. REMOVE_AND_CONTINUE appends an approved revision and atomically reduces tracked reservations and the EXPECTED cash obligation; a failed minimum or empty remainder cancels with `UNAVAILABLE_MINIMUM_NOT_MET` or `UNAVAILABLE_NOTHING_REMAINS`. CANCEL_ORDER cancels with `UNAVAILABLE_CANCEL_POLICY`. ASK_ME is refused until the D-027 amendment timing decision and part 3; older orders without a preference are refused and can be rejected. Online payment adjustments await T-PAYMENT-004. Reads show the latest approved revision as effective and retain the original `confirmedPayableMinor`.
+
 > **Status: APPROVED (D-005 with corrections, D-006, D-007, D-015, D-021; session 10).** Implementation follows the phase order in [`IMPLEMENTATION_PLAN.md`](../IMPLEMENTATION_PLAN.md).
 > Five independently owned domains each keep their own state:
 >
@@ -239,3 +243,6 @@ Each cancellation records: actor, reason, previous and new state, time, inventor
 | Grocery item partially unavailable | Row 11 (D-015) |
 | Slow preparation | Admin alert at prep ETA + threshold. No automatic cancellation. |
 | Unverified phone or cash limits exceeded | `403 PHONE_NOT_VERIFIED` / `422 CASH_ORDER_LIMIT` (D-021) |
+# Pending ASK_ME amendments (T-ORDER-008)
+
+A merchant's unavailable-item report on a PLACED cash order with `ASK_ME` creates a PENDING proposal. The merchant cannot accept while it is pending. The customer's approval rechecks the remaining quantity and minimum, then records an approved revision and updates inventory and the expected cash amount atomically. Decline cancels the order. The response deadline uses the database clock and cannot outlive the D-006 acceptance deadline. The worker expires proposals with the configured market action; ordinary order expiry expires the proposal in the same transaction. All competing actions lock the order row first.

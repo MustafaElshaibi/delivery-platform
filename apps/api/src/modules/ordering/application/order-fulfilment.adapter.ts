@@ -113,21 +113,25 @@ export class OrderFulfilmentAdapter implements OrderFulfilmentPort, OnModuleInit
     });
     const o = await tx.order.findUniqueOrThrow({ where: { id: orderId } });
     if (o.paymentMethod !== 'CASH') return; // online payments: D-018a, not built
+    const revision = await tx.orderRevision.findFirst({
+      where: { orderId },
+      orderBy: { revisionNumber: 'desc' },
+    });
     await this.postings.postCashDelivered(tx, {
       orderId,
       marketId: o.marketId,
       currency: o.currency,
       deliveryMode: o.deliveryMode,
       merchantId: o.merchantId,
-      commissionBaseMinor: o.commissionBaseMinor,
-      commissionMinor: o.commissionMinor,
-      platformDiscountMinor: o.platformDiscountMinor,
-      deliveryFeeMinor: o.deliveryFeeMinor,
-      serviceFeeMinor: o.serviceFeeMinor,
-      taxMinor: o.taxMinor,
-      exactPayableMinor: o.exactPayableMinor,
-      cashRoundingMinor: o.cashRoundingMinor,
-      payableMinor: o.payableMinor,
+      commissionBaseMinor: revision?.commissionBaseMinor ?? o.commissionBaseMinor,
+      commissionMinor: revision?.commissionMinor ?? o.commissionMinor,
+      platformDiscountMinor: revision?.platformDiscountMinor ?? o.platformDiscountMinor,
+      deliveryFeeMinor: revision?.deliveryFeeMinor ?? o.deliveryFeeMinor,
+      serviceFeeMinor: revision?.serviceFeeMinor ?? o.serviceFeeMinor,
+      taxMinor: revision?.taxMinor ?? o.taxMinor,
+      exactPayableMinor: revision?.exactPayableMinor ?? o.exactPayableMinor,
+      cashRoundingMinor: revision?.cashRoundingMinor ?? o.cashRoundingMinor,
+      payableMinor: revision?.payableMinor ?? o.payableMinor,
     });
   }
 

@@ -150,6 +150,7 @@ describe('realtime routing', () => {
       expect.arrayContaining([
         'order.placed',
         'order.cancelled',
+        'order.revised',
         'order.completed',
         'delivery.delivered',
         'delivery.searching',
