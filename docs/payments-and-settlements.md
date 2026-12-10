@@ -22,6 +22,19 @@ The payments module now has a typed provider port and capability flags for initi
 
 T-PAYMENT-006 stores provider configurations and ordered method routes by country, market and currency. Configurations start disabled and hold encrypted, write-only credentials. For new attempts, the resolver selects the most specific scope with an enabled adapter supporting the requested capability. Changes require `payments.providers.manage` and recent authentication; reads use `payments.providers.read`. Connection tests are audited and rate limited. Health, webhook and reconciliation statuses are administrative records until operational integrations are built.
 
+### Online payments (design, ADR-0036)
+
+The online lifecycle is designed in [`payment-lifecycle.md`](payment-lifecycle.md) and not yet built. It covers:
+
+- the obligation, attempts, refunds and refund proposals;
+- the Stripe Checkout test-mode adapter;
+- the verified webhook inbox;
+- reconciliation;
+- online amendments;
+- the online posting matrix.
+
+Cash behaviour is unchanged by it. The online posting matrix (its §8) supersedes the §4.3 sketch below once it is implemented, and is still subject to accounting review.
+
 ## 2. Financial sequencing
 
 | Phase | Financial foundation | Tasks |

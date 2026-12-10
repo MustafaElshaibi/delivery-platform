@@ -115,8 +115,19 @@ stateDiagram-v2
     PENDING --> UNKNOWN: provider call timed out
     UNKNOWN --> CAPTURED: reconciliation
     UNKNOWN --> FAILED: reconciliation
+    REQUIRES_ACTION --> CAPTURED: proposed (ADR-0036, D-035)
+    REQUIRES_ACTION --> UNKNOWN: proposed
+    REQUIRES_ACTION --> EXPIRED: proposed
+    UNKNOWN --> REQUIRES_ACTION: proposed
+    UNKNOWN --> PENDING: proposed
+    UNKNOWN --> EXPIRED: proposed
+    PENDING --> VOIDED: proposed (order closed before capture)
+    REQUIRES_ACTION --> VOIDED: proposed
+    UNKNOWN --> VOIDED: proposed
   }
 ```
+
+> The edges marked "proposed" come from the online design ([ADR-0036](adr/0036-payment-aggregate-and-lifecycle.md), [payment-lifecycle.md §2.1](payment-lifecycle.md#21-online-obligation-payments-where-method--online)). They extend the approved D-005 online set and await owner approval as **D-035**. The obligation mirrors its provider attempt, so it needs these edges; `VOIDED` here means the obligation was withdrawn because the order closed, while an `UNKNOWN` attempt keeps being reconciled.
 
 - **Cash collection outcome** (`collection_outcome` on `COLLECTED`): `EXACT`, `SHORT`, `OVER`, `DISPUTED`. `expected_minor` and `collected_minor` are stored separately; `SHORT`/`OVER`/`DISPUTED` open a `cash_discrepancies` row (section 4 of the payments doc). Change returned at the door is recorded as `change_returned_minor` and does not create an overpayment.
 - **Refunds:** `REQUESTED → PROCESSING → SUCCEEDED | FAILED | UNKNOWN` (`UNKNOWN → SUCCEEDED | FAILED` by reconciliation). A refund is **never `SUCCEEDED` before provider confirmation** (online) or a recorded cash disbursement. `refunded_minor` and the derived `PARTIALLY_REFUNDED`/`REFUNDED` badge come from succeeded refunds.
@@ -195,7 +206,7 @@ Evaluated **top to bottom; the first matching rule wins**, so overlapping combin
 | # | Transition | Actor | Guard (source, concurrency) | Inventory | Payment | Delivery | Ledger | Tx / events | Retry & recovery |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | Place cash order | Customer (verified phone, D-021 limits) | Quote valid and unchanged (else `409 QUOTE_CHANGED`); store open; idempotency key + unique `(customer_id, idempotency_key)`; active-cash-order limit checked under a per-customer advisory lock | Reserve (`ACTIVE`, no deadline) | Cash `EXPECTED` = rounded total | – | – | Same tx; `order.placed`, acceptance timer job | Retry returns the stored response; timer recreated by sweeper |
-| 2 | Place online order | Customer | As 1 | Reserve with `expires_at = payment_deadline` | Online `PENDING` | – | – | Same tx; `payment.initiate` event | Provider call from outbox; `UNKNOWN` → reconciliation |
+| 2 | Place online order | Customer | As 1 | Reserve with `expires_at = payment_deadline` | Online `PENDING` | – | – | Same tx; no provider call | Design change ([ADR-0036](adr/0036-payment-aggregate-and-lifecycle.md)): the hosted session is created synchronously by a separate customer call, after the attempt is committed and with its idempotency key; `UNKNOWN` → reconciliation |
 | 3 | Payment captured | Provider webhook (verified, de-duplicated) | Payment `PENDING/REQUIRES_ACTION/UNKNOWN`; order `AWAITING_PAYMENT` | Clear `expires_at` | → `CAPTURED` | – | Dr provider clearing, Cr customer prepayments | Same tx; order → `PLACED`, acceptance deadline snapshotted; `order.placed` | Duplicate event = no-op |
 | 4 | Payment captured after order cancelled | Webhook | Order terminal | – | → `CAPTURED`; refund `REQUESTED` (full) | – | Capture posting; refund liability | Same tx; `refund.initiate` | Refund retried by job; never reopens the order |
 | 5 | Payment failed / expired / window passed | Webhook, sweeper | Order `AWAITING_PAYMENT`, `payment_deadline` passed (sweeper) | → `EXPIRED`/`RELEASED` | → `FAILED`/`EXPIRED` | – | – | Same tx; order → `CANCELLED (PAYMENT_FAILED)` | Sweeper idempotent |
