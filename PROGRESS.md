@@ -2,7 +2,7 @@
 
 _Last updated: 2026-12-10, session 47. Latest handover: [`docs/sessions/2026-12-09-session-47.md`](docs/sessions/2026-12-09-session-47.md)_
 
-**Session 47:** Codex-implemented, Claude-reviewed: per-courier location rate limit (T-DELIVERY-002), payment provider port (T-PAYMENT-002), map capability ports (T-MAPS-001), failed-job review (T-NOTIFY-006), all merged after a local gate (GitHub Actions blocked by billing); T-PAYMENT-006 payment provider registry (finished 2026-12-10). See [note](docs/sessions/2026-12-09-session-47.md).
+**Session 47:** Codex-implemented, Claude-reviewed: per-courier location rate limit (T-DELIVERY-002), payment provider port (T-PAYMENT-002), map capability ports (T-MAPS-001), failed-job review (T-NOTIFY-006), all merged after a local gate (GitHub Actions blocked by billing); T-PAYMENT-006 payment provider registry and T-SETTLEMENT-006 chart of accounts and accounting reports (2026-12-10). See [note](docs/sessions/2026-12-09-session-47.md).
 
 **Session 46a:** OpenTelemetry traces, metrics, redaction and error-reporter port, off by default (T-OPS-001, in progress; [observability](docs/observability.md), [note](docs/sessions/2026-12-08-session-46a.md)).
 

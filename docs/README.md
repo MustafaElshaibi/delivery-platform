@@ -27,6 +27,7 @@ Status markers used across these docs: **[Implemented]** means verified in code 
 | [`identity-and-access.md`](identity-and-access.md) | `authentication.md` and `authorization.md`: sessions, tokens, OTP, roles, access matrix |
 | [`pricing-and-inventory.md`](pricing-and-inventory.md) | `pricing.md` and `inventory.md`: money, quotes, fees, stock and reservations |
 | [`payments-and-settlements.md`](payments-and-settlements.md) | `payments.md` and `settlements.md`: providers, webhooks, refunds, ledger, cash, settlements |
+| [`accounting-review-package.md`](accounting-review-package.md) | Development chart, existing and proposed postings, worked scenarios and open accounting decisions |
 | [`integrations.md`](integrations.md) | `integrations.md` and `notifications.md`: provider research, adapters, notification pipeline, failure plans |
 | [`maps-and-geography.md`](maps-and-geography.md) | Map policy and capability ports, attribution, straight-line and road distance provenance |
 | [`background-jobs.md`](background-jobs.md) | `background-jobs.md`: outbox, BullMQ, scheduled work |

@@ -17,3 +17,5 @@ export type {
   LedgerSide,
   PostingLine,
 } from './domain/posting-rules.js';
+export { ACCOUNT_CATALOGUE, catalogueAccount } from './domain/account-catalogue.js';
+export type { AccountCode, AccountType, CatalogueAccount } from './domain/account-catalogue.js';

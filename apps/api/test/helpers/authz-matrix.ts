@@ -26,6 +26,7 @@ export const HOLDERS: Record<string, Persona[]> = {
   'audit.read': ['FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'communications.manage': ['SUPER_ADMIN'],
   'payments.providers.read': ['FINANCE', 'SUPER_ADMIN'],
+  'accounting.read': ['FINANCE', 'SUPER_ADMIN'],
   'payments.providers.manage': ['FINANCE', 'SUPER_ADMIN'],
   'compensation.manage': ['FINANCE', 'SUPER_ADMIN'],
   'compensation.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
@@ -185,6 +186,10 @@ export const ROUTES: Record<string, string[]> = {
   `),
   'payments.providers.read': lines(`
     GET /admin/payment-providers
+  `),
+  'accounting.read': lines(`
+    GET /admin/accounting/trial-balance
+    GET /admin/accounting/general-ledger.csv
   `),
   'payments.providers.manage': lines(`
     POST /admin/payment-providers

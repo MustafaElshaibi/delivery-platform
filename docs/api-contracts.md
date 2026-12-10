@@ -420,3 +420,9 @@ Retries are audited with actor, request ID, and reason. A repeated or concurrent
 returns 409 `FAILED_JOB_ALREADY_RETRIED`. Payloads, headers, and raw errors are omitted.
 If the retry queue is unavailable, the row is parked again and the API returns 503
 `FAILED_JOB_QUEUE_UNAVAILABLE`.
+
+# Accounting reports (T-SETTLEMENT-006)
+
+`GET /api/v1/admin/accounting/trial-balance?marketId=<uuid>&currency=<ISO-4217>&asOf=<ISO-8601>` requires `accounting.read` (Finance or Super Admin). The enveloped response contains account code, owner, names, classification, normal side, debit/credit totals and signed normal balance as **decimal minor-unit strings**, plus debit and credit totals and `balanced`. The cutoff is inclusive.
+
+`GET /api/v1/admin/accounting/general-ledger.csv?marketId=<uuid>&currency=<ISO-4217>&from=<ISO-8601>&to=<ISO-8601>` requires the same permission. Start is inclusive, end exclusive. The audited streamed CSV has transaction id, posted at, source type/id, account code, debit, credit and memo. Amounts use the currency exponent. CSV cells are quoted and spreadsheet formula prefixes are escaped. A market/currency mismatch returns `MARKET_NOT_FOUND`; an invalid range returns `ACCOUNTING_INVALID_RANGE`.

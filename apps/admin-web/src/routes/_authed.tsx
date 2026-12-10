@@ -141,6 +141,11 @@ function AuthedLayout() {
               {ar ? 'مزودو الدفع' : 'Payment providers'}
             </Link>
           )}
+          {hasPermission(profile, 'accounting.read') && (
+            <Link to="/accounting" activeProps={active}>
+              {ar ? 'التقارير المحاسبية' : 'Accounting reports'}
+            </Link>
+          )}
           {hasPermission(profile, 'maps.manage') && (
             <Link to="/maps" activeProps={active}>
               {t.nav.maps}

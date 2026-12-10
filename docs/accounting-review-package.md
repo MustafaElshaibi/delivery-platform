@@ -1,0 +1,55 @@
+# Accounting review package (D-012, D-013)
+
+**Development design for qualified accountant and owner review. This is not a compliance claim and is not approval for real-money production use.** Every amount below is in integer minor units. Every account is scoped to one market and currency; party accounts also have an owner. The [code catalogue](../apps/api/src/modules/ledger/domain/account-catalogue.ts) contains the authoritative English and Arabic names and normal side.
+
+## Chart of accounts
+
+| Type | Codes | Normal side |
+|---|---|---|
+| Asset | `platform_cash`, `bank_clearing`, `courier_cash_in_hand`, `payment_provider_clearing`, `merchant_receivable`, `courier_receivable`, `cash_collection_suspense`, `cash_remittance_suspense` | Debit |
+| Liability | `merchant_payable`, `courier_payable`, `refunds_payable`, `customer_prepayments`, `cash_overpayment_suspense` | Credit |
+| Revenue | `revenue_commission`, `revenue_delivery_fee`, `cash_rounding_result` | Credit |
+| Expense | `expense_courier_cost`, `expense_platform_discount`, `expense_courier_compensation`, `expense_merchant_compensation`, `expense_cash_loss`, `expense_processing_fees` | Debit |
+
+`cash_rounding_result` is a net result account: a rounding loss is a debit to the same code. Its classification and presentation need accountant review. Existing posted codes are never renamed or edited. Corrections use reversing transactions.
+
+## Rules that exist today
+
+The following are implemented development postings, not accountant-approved policy. Zero lines are omitted. `B` = commission base, `C` = commission, `Dp` = platform discount, `F` = platform-owned delivery fee, `R` = rounded cash due, `K` = cash kept by courier, `ρ` = signed rounding result.
+
+| Event | Debit | Credit |
+|---|---|---|
+| Platform-courier cash delivery | `courier_cash_in_hand` K; `expense_platform_discount` Dp; `cash_rounding_result` when ρ < 0; `cash_collection_suspense` R − K when K < R | `merchant_payable` B − C; `revenue_commission` C; `revenue_delivery_fee` F; `cash_rounding_result` when ρ > 0; `cash_overpayment_suspense` K − R when K > R |
+| Courier pay accrual at delivery | `expense_courier_cost` payout | `courier_payable` payout |
+| Courier hands cash to Finance | `platform_cash` amount | `courier_cash_in_hand` amount |
+| Cash close shortage | `cash_remittance_suspense` shortage | `courier_cash_in_hand` shortage |
+| Four-eyes finding: courier responsible | `courier_receivable` shortage | `cash_collection_suspense` or `cash_remittance_suspense` shortage |
+| Four-eyes finding: write-off | `expense_cash_loss` shortage | the same suspense account |
+
+Source keys and timing are in [payments and settlements](payments-and-settlements.md#47-implementation-session-24-t-pay-cash-003). Merchant-courier completion and courier pay additions and compensation have **no ledger posting yet**.
+
+## Proposed rules — needs accountant review; not wired into code
+
+| Event | Proposed debit | Proposed credit / decision to review |
+|---|---|---|
+| Merchant-courier cash order | `merchant_receivable` for platform commission | `revenue_commission`; merchant-owned delivery fee stays outside platform revenue. Review any platform discount reimbursement as `expense_platform_discount` / `merchant_payable`. |
+| Courier pay addition | `expense_courier_cost` or `expense_courier_compensation` | `courier_payable`; classify each reason. |
+| Merchant compensation | `expense_merchant_compensation` | `merchant_payable`. |
+| Refund approved | reversal or reduction of original revenue/payable as appropriate | `refunds_payable`; allocation requires original-line tracing. |
+| Refund disbursed | `refunds_payable` | `platform_cash`, `bank_clearing`, or `payment_provider_clearing`; provider outcome must be confirmed. |
+| Provider captured funds | `payment_provider_clearing` | `customer_prepayments` until order fulfilment; recognition timing requires review. |
+| Provider processing fee | `expense_processing_fees` | `payment_provider_clearing` or bank settlement, only on confirmed fee. |
+| Rounding | loss: `cash_rounding_result` | gain: `cash_rounding_result`; classification of net result open. |
+| Discrepancy | appropriate suspense at observed amount | corresponding custody account; later resolution requires approved evidence and reversal/adjustment. |
+
+## Worked scenarios (minor units, illustrative only)
+
+1. **Platform courier:** merchandise B 10,000, commission C 1,000, delivery fee F 2,000, no discount or rounding. Customer pays K = R = 12,000. Dr courier cash 12,000; Cr merchant payable 9,000, commission revenue 1,000, delivery revenue 2,000. Courier earns 500: Dr courier expense 500 / Cr courier payable 500. Handover 12,000: Dr platform cash / Cr courier cash 12,000.
+2. **Merchant courier (proposal):** same B/C/F, merchant owns the 2,000 delivery fee and keeps the 12,000 cash. Proposed Dr merchant receivable 1,000 / Cr commission revenue 1,000. No platform cash or delivery revenue. This flow is not implemented.
+3. **Platform-funded discount:** B 10,000, C 1,000, Dp 500, F 2,000, K = R = 11,500. Existing rule: Dr courier cash 11,500 and discount expense 500; Cr merchant payable 9,000, commission revenue 1,000, delivery revenue 2,000.
+4. **Cash shortage:** expected R 12,000, K 11,700. Existing delivery rule adds Dr collection suspense 300. If a separate remittance of 11,700 is counted as 11,500, existing close moves 200 from courier cash to remittance suspense. Neither shortage automatically becomes courier debt. Four-eyes review decides receivable or loss.
+5. **Refund (proposal):** an approved 1,000 refund first creates a 1,000 liability (`refunds_payable`) against an accountant-approved reversal of the original allocation. Confirmed payment later Dr refunds payable 1,000 / Cr bank clearing 1,000. The approval and disbursement must have distinct source keys.
+
+## Open principal-or-agent decision
+
+**Owner and qualified accountant must decide whether the platform is principal or agent for each relevant transaction component and market.** Principal treatment may require gross merchandise revenue and a corresponding cost/payable; agent treatment may recognize only commission and platform-owned delivery fees. The current development postings follow the latter presentation for cash orders, but that is not a final revenue-recognition decision. Review contracts, control of goods/service, refund responsibility, fee ownership, taxes, and timing before commercial launch. D-013 remains conditional.

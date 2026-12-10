@@ -25,6 +25,7 @@ export const Permission = {
   /** SMS and email providers, their credentials and fallback chains (D-019). SUPER_ADMIN only. */
   COMMUNICATIONS_MANAGE: 'communications.manage',
   PAYMENTS_PROVIDERS_READ: 'payments.providers.read',
+  ACCOUNTING_READ: 'accounting.read',
   PAYMENTS_PROVIDERS_MANAGE: 'payments.providers.manage',
   /** Manage one's OWN delivery addresses (customer accounts). */
   ADDRESSES_OWN: 'addresses.own',
@@ -122,6 +123,7 @@ const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
     Permission.RETENTION_READ,
   ],
   FINANCE: [
+    Permission.ACCOUNTING_READ,
     Permission.PAYMENTS_PROVIDERS_READ,
     Permission.PAYMENTS_PROVIDERS_MANAGE,
     Permission.USERS_READ,

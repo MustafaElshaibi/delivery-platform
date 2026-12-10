@@ -1,4 +1,5 @@
 import { DomainError } from '../../../common/errors/domain-error.js';
+import { ACCOUNT_CATALOGUE } from '../../ledger/account-catalogue.public.js';
 
 /**
  * Cash custody postings (T-PAY-CASH-003; D-012, D-013; docs/payments-and-settlements.md §3–§4).
@@ -26,6 +27,14 @@ export const CASH_ACCOUNTS = {
   courier_receivable: { owner: 'COURIER', normalSide: 'DEBIT' },
   expense_cash_loss: { owner: 'PLATFORM', normalSide: 'DEBIT' },
 } as const satisfies Record<string, { owner: OwnerType; normalSide: Side }>;
+
+// Existing cash postings retain their stable codes and sides; the ledger catalogue is authoritative.
+for (const [code, account] of Object.entries(CASH_ACCOUNTS)) {
+  const definition = ACCOUNT_CATALOGUE[code as keyof typeof ACCOUNT_CATALOGUE];
+  if (definition.owner !== account.owner || definition.normalSide !== account.normalSide) {
+    throw new Error(`Cash account ${code} differs from ledger catalogue`);
+  }
+}
 
 export type CashAccountCode = keyof typeof CASH_ACCOUNTS;
 

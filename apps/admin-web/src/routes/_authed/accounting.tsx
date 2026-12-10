@@ -1,0 +1,125 @@
+import { createFileRoute, redirect } from '@tanstack/react-router';
+import { useServerFn } from '@tanstack/react-start';
+import { useState } from 'react';
+import { Alert, Button, Card, TextField } from '../../components/ui';
+import { useLocale } from '../../i18n/i18n';
+import { hasPermission } from '../../lib/permissions';
+import { accountingTrialBalance, type TrialBalance } from '../../server/accounting.functions';
+
+export const Route = createFileRoute('/_authed/accounting')({
+  beforeLoad: ({ context }) => {
+    if (!hasPermission(context.profile, 'accounting.read')) throw redirect({ to: '/' });
+  },
+  component: AccountingPage,
+});
+
+function AccountingPage() {
+  const ar = useLocale() === 'ar';
+  const label = (en: string, arabic: string) => (ar ? arabic : en);
+  const report = useServerFn(accountingTrialBalance);
+  const [marketId, setMarketId] = useState('');
+  const [currency, setCurrency] = useState('YER');
+  const [from, setFrom] = useState(new Date(Date.now() - 86400000).toISOString().slice(0, 10));
+  const [to, setTo] = useState(new Date().toISOString().slice(0, 10));
+  const [balance, setBalance] = useState<TrialBalance | null>(null);
+  const [error, setError] = useState('');
+  const search = async () => {
+    setError('');
+    const result = await report({
+      data: { marketId, currency, asOf: new Date(`${to}T23:59:59.999Z`).toISOString() },
+    });
+    if (result.ok) setBalance(result.value);
+    else setError(result.error.message);
+  };
+  const download = () => {
+    const params = new URLSearchParams({
+      marketId,
+      currency,
+      from: new Date(`${from}T00:00:00Z`).toISOString(),
+      to: new Date(new Date(`${to}T00:00:00Z`).getTime() + 86_400_000).toISOString(),
+    });
+    window.location.href = `/api/accounting/csv?${params}`;
+  };
+  return (
+    <div dir={ar ? 'rtl' : 'ltr'} className="space-y-5">
+      <h1 className="text-2xl font-bold">{label('Accounting reports', 'التقارير المحاسبية')}</h1>
+      <p>
+        {label(
+          'Development reports for accounting review; not a compliance claim.',
+          'تقارير تطويرية للمراجعة المحاسبية؛ ليست إقراراً بالامتثال.',
+        )}
+      </p>
+      <Card title={label('Report scope', 'نطاق التقرير')}>
+        <div className="space-y-3">
+          <TextField
+            label={label('Market ID', 'معرف السوق')}
+            value={marketId}
+            onChange={(e) => setMarketId(e.target.value)}
+          />
+          <TextField
+            label={label('Currency', 'العملة')}
+            value={currency}
+            onChange={(e) => setCurrency(e.target.value.toUpperCase())}
+          />
+          <TextField
+            label={label('From', 'من')}
+            type="date"
+            value={from}
+            onChange={(e) => setFrom(e.target.value)}
+          />
+          <TextField
+            label={label('To', 'إلى')}
+            type="date"
+            value={to}
+            onChange={(e) => setTo(e.target.value)}
+          />
+          <div className="flex gap-2">
+            <Button onClick={search}>{label('Run trial balance', 'عرض ميزان المراجعة')}</Button>
+            <Button onClick={download}>
+              {label('Download general ledger CSV', 'تنزيل دفتر الأستاذ CSV')}
+            </Button>
+          </div>
+        </div>
+      </Card>
+      {error && <Alert>{error}</Alert>}
+      {balance && (
+        <Card title={label('Trial balance', 'ميزان المراجعة')}>
+          <p>
+            {label('Balanced', 'متوازن')}:{' '}
+            {balance.balanced ? label('Yes', 'نعم') : label('No', 'لا')}
+          </p>
+          <p>
+            {label('Debit total', 'إجمالي المدين')}: {balance.totalDebitMinor}{' '}
+            {label('minor units', 'وحدة صغرى')}
+          </p>
+          <p>
+            {label('Credit total', 'إجمالي الدائن')}: {balance.totalCreditMinor}{' '}
+            {label('minor units', 'وحدة صغرى')}
+          </p>
+          <table className="w-full text-sm">
+            <thead>
+              <tr>
+                <th>{label('Account', 'الحساب')}</th>
+                <th>{label('Debit', 'مدين')}</th>
+                <th>{label('Credit', 'دائن')}</th>
+                <th>{label('Balance', 'الرصيد')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {balance.accounts.map((account) => (
+                <tr key={`${account.code}:${account.ownerId ?? ''}`}>
+                  <td>
+                    {ar ? account.nameAr : account.nameEn} ({account.code})
+                  </td>
+                  <td>{account.debitMinor}</td>
+                  <td>{account.creditMinor}</td>
+                  <td>{account.balanceMinor}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+      )}
+    </div>
+  );
+}

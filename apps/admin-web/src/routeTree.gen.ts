@@ -13,6 +13,7 @@ import { Route as AuthedRouteImport } from './routes/_authed'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthedIndexRouteImport } from './routes/_authed/index'
+import { Route as AuthedAccountingRouteImport } from './routes/_authed/accounting'
 import { Route as AuthedBrandingRouteImport } from './routes/_authed/branding'
 import { Route as AuthedCashReconciliationRouteImport } from './routes/_authed/cash-reconciliation'
 import { Route as AuthedCommissionRouteImport } from './routes/_authed/commission'
@@ -43,6 +44,7 @@ import { Route as AuthedMerchantsIndexRouteImport } from './routes/_authed/merch
 import { Route as AuthedMerchantsMerchantIdRouteImport } from './routes/_authed/merchants.$merchantId'
 import { Route as AuthedOrdersIndexRouteImport } from './routes/_authed/orders.index'
 import { Route as AuthedOrdersOrderIdRouteImport } from './routes/_authed/orders.$orderId'
+import { Route as ApiAccountingCsvRouteImport } from './routes/api.accounting.csv'
 
 const AuthedRoute = AuthedRouteImport.update({
   id: '/_authed',
@@ -61,6 +63,11 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
 const AuthedIndexRoute = AuthedIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedAccountingRoute = AuthedAccountingRouteImport.update({
+  id: '/accounting',
+  path: '/accounting',
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedBrandingRoute = AuthedBrandingRouteImport.update({
@@ -218,11 +225,17 @@ const AuthedOrdersOrderIdRoute = AuthedOrdersOrderIdRouteImport.update({
   path: '/orders/$orderId',
   getParentRoute: () => AuthedRoute,
 } as any)
+const ApiAccountingCsvRoute = ApiAccountingCsvRouteImport.update({
+  id: '/api/accounting/csv',
+  path: '/api/accounting/csv',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthedIndexRoute
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/accounting': typeof AuthedAccountingRoute
   '/branding': typeof AuthedBrandingRoute
   '/cash-reconciliation': typeof AuthedCashReconciliationRoute
   '/commission': typeof AuthedCommissionRoute
@@ -248,6 +261,7 @@ export interface FileRoutesByFullPath {
   '/geo/$cityId': typeof AuthedGeoCityIdRoute
   '/merchants/$merchantId': typeof AuthedMerchantsMerchantIdRoute
   '/orders/$orderId': typeof AuthedOrdersOrderIdRoute
+  '/api/accounting/csv': typeof ApiAccountingCsvRoute
   '/courier-directory/': typeof AuthedCourierDirectoryIndexRoute
   '/customers/': typeof AuthedCustomersIndexRoute
   '/geo/': typeof AuthedGeoIndexRoute
@@ -257,6 +271,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/accounting': typeof AuthedAccountingRoute
   '/branding': typeof AuthedBrandingRoute
   '/cash-reconciliation': typeof AuthedCashReconciliationRoute
   '/commission': typeof AuthedCommissionRoute
@@ -283,6 +298,7 @@ export interface FileRoutesByTo {
   '/geo/$cityId': typeof AuthedGeoCityIdRoute
   '/merchants/$merchantId': typeof AuthedMerchantsMerchantIdRoute
   '/orders/$orderId': typeof AuthedOrdersOrderIdRoute
+  '/api/accounting/csv': typeof ApiAccountingCsvRoute
   '/courier-directory': typeof AuthedCourierDirectoryIndexRoute
   '/customers': typeof AuthedCustomersIndexRoute
   '/geo': typeof AuthedGeoIndexRoute
@@ -294,6 +310,7 @@ export interface FileRoutesById {
   '/_authed': typeof AuthedRouteWithChildren
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/_authed/accounting': typeof AuthedAccountingRoute
   '/_authed/branding': typeof AuthedBrandingRoute
   '/_authed/cash-reconciliation': typeof AuthedCashReconciliationRoute
   '/_authed/commission': typeof AuthedCommissionRoute
@@ -320,6 +337,7 @@ export interface FileRoutesById {
   '/_authed/geo/$cityId': typeof AuthedGeoCityIdRoute
   '/_authed/merchants/$merchantId': typeof AuthedMerchantsMerchantIdRoute
   '/_authed/orders/$orderId': typeof AuthedOrdersOrderIdRoute
+  '/api/accounting/csv': typeof ApiAccountingCsvRoute
   '/_authed/courier-directory/': typeof AuthedCourierDirectoryIndexRoute
   '/_authed/customers/': typeof AuthedCustomersIndexRoute
   '/_authed/geo/': typeof AuthedGeoIndexRoute
@@ -332,6 +350,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/reset-password'
+    | '/accounting'
     | '/branding'
     | '/cash-reconciliation'
     | '/commission'
@@ -357,6 +376,7 @@ export interface FileRouteTypes {
     | '/geo/$cityId'
     | '/merchants/$merchantId'
     | '/orders/$orderId'
+    | '/api/accounting/csv'
     | '/courier-directory/'
     | '/customers/'
     | '/geo/'
@@ -366,6 +386,7 @@ export interface FileRouteTypes {
   to:
     | '/login'
     | '/reset-password'
+    | '/accounting'
     | '/branding'
     | '/cash-reconciliation'
     | '/commission'
@@ -392,6 +413,7 @@ export interface FileRouteTypes {
     | '/geo/$cityId'
     | '/merchants/$merchantId'
     | '/orders/$orderId'
+    | '/api/accounting/csv'
     | '/courier-directory'
     | '/customers'
     | '/geo'
@@ -402,6 +424,7 @@ export interface FileRouteTypes {
     | '/_authed'
     | '/login'
     | '/reset-password'
+    | '/_authed/accounting'
     | '/_authed/branding'
     | '/_authed/cash-reconciliation'
     | '/_authed/commission'
@@ -428,6 +451,7 @@ export interface FileRouteTypes {
     | '/_authed/geo/$cityId'
     | '/_authed/merchants/$merchantId'
     | '/_authed/orders/$orderId'
+    | '/api/accounting/csv'
     | '/_authed/courier-directory/'
     | '/_authed/customers/'
     | '/_authed/geo/'
@@ -441,6 +465,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   MfaSetupRoute: typeof MfaSetupRoute
   MfaVerifyRoute: typeof MfaVerifyRoute
+  ApiAccountingCsvRoute: typeof ApiAccountingCsvRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -471,6 +496,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof AuthedIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/accounting': {
+      id: '/_authed/accounting'
+      path: '/accounting'
+      fullPath: '/accounting'
+      preLoaderRoute: typeof AuthedAccountingRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/branding': {
@@ -683,10 +715,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedOrdersOrderIdRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/api/accounting/csv': {
+      id: '/api/accounting/csv'
+      path: '/api/accounting/csv'
+      fullPath: '/api/accounting/csv'
+      preLoaderRoute: typeof ApiAccountingCsvRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 interface AuthedRouteChildren {
+  AuthedAccountingRoute: typeof AuthedAccountingRoute
   AuthedBrandingRoute: typeof AuthedBrandingRoute
   AuthedCashReconciliationRoute: typeof AuthedCashReconciliationRoute
   AuthedCommissionRoute: typeof AuthedCommissionRoute
@@ -719,6 +759,7 @@ interface AuthedRouteChildren {
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
+  AuthedAccountingRoute: AuthedAccountingRoute,
   AuthedBrandingRoute: AuthedBrandingRoute,
   AuthedCashReconciliationRoute: AuthedCashReconciliationRoute,
   AuthedCommissionRoute: AuthedCommissionRoute,
@@ -759,6 +800,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   MfaSetupRoute: MfaSetupRoute,
   MfaVerifyRoute: MfaVerifyRoute,
+  ApiAccountingCsvRoute: ApiAccountingCsvRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

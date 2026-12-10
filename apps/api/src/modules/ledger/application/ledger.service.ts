@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { catalogueAccount } from '../domain/account-catalogue.js';
 import { DomainError } from '../../../common/errors/domain-error.js';
 import {
   PrismaService,
@@ -97,6 +98,17 @@ export class LedgerService {
   /** Returns the account for (code, owner, currency, market), creating it on first use. */
   async ensureAccount(tx: TransactionClient, spec: AccountSpec): Promise<LedgerAccountView> {
     validateAccountSpec(spec);
+    const definition = catalogueAccount(spec.code);
+    if (
+      definition &&
+      (definition.owner !== spec.ownerType || definition.normalSide !== spec.normalSide)
+    ) {
+      throw new DomainError(
+        'INVALID_INPUT',
+        'LEDGER_ACCOUNT_MISMATCH',
+        'Account definition differs from the catalogue.',
+      );
+    }
     await tx.ledgerAccount.createManyAndReturn({ data: [spec], skipDuplicates: true });
     const row = await tx.ledgerAccount.findFirst({
       where: {
