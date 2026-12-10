@@ -193,6 +193,16 @@ export const ROUTES: Record<string, string[]> = {
   'accounting.read': lines(`
     GET /admin/accounting/trial-balance
     GET /admin/accounting/general-ledger.csv
+    GET /admin/accounting/ledger-reports/account-statement
+    GET /admin/accounting/ledger-reports/account-statement.csv
+    GET /admin/accounting/ledger-reports/merchants/:merchantId/statement
+    GET /admin/accounting/ledger-reports/merchants/:merchantId/statement.csv
+    GET /admin/accounting/ledger-reports/couriers/:courierId/statement
+    GET /admin/accounting/ledger-reports/couriers/:courierId/statement.csv
+    GET /admin/accounting/ledger-reports/balances/:kind
+    GET /admin/accounting/ledger-reports/balances/:kind/export.csv
+    GET /admin/accounting/ledger-reports/suspense
+    GET /admin/accounting/ledger-reports/suspense.csv
   `),
   'payments.providers.manage': lines(`
     POST /admin/payment-providers

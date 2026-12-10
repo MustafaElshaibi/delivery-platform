@@ -10,7 +10,8 @@ export function formatMinor(amount: bigint, exponent: number): string {
 
 /** Escapes spreadsheet formulas before RFC 4180 quoting. */
 export function csvCell(value: string): string {
-  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  // A plain negative number cannot be a formula, so signed amounts stay numeric.
+  const safe = /^[=+\-@\t\r]/.test(value) && !/^-\d+(\.\d+)?$/.test(value) ? `'${value}` : value;
   return `"${safe.replaceAll('"', '""')}"`;
 }
 
