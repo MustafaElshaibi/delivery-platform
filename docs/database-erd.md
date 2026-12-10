@@ -212,3 +212,7 @@ It refuses production, and staging needs `SEED_ALLOW_STAGING=true`. It creates n
 ## Communications (ADR-0026)
 
 Owned by the `communications` module: `message_providers` (adapter, enabled, reserved encrypted credentials), `message_operators` (country, code, national number prefixes), `message_routes` (channel, priority and at most one scope: country, `market_id` → markets or `operator_id` → operators, CHECKed; email has none; one row per provider and chain) and `message_delivery_attempts` (the runtime role cannot update them; never the code or the target).
+# Payment provider registry
+
+Payments owns `payment_provider_configs` (provider key, sandbox/production mode, enabled, encrypted write-only credentials, health/test/webhook/reconciliation status) and `payment_provider_routes` (payment method, optional country/market/currency scope, ordered provider IDs). CHECK constraints reject production fake-sandbox configurations, invalid modes/statuses and malformed scopes. Unique indexes protect provider and priority within a scope. Routes restrict deletion of configurations and markets.
+

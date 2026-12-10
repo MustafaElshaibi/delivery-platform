@@ -3,7 +3,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { BrandMark } from '../components/brand-mark';
 import { StepUpDialog } from '../components/step-up-dialog';
 import { Button } from '../components/ui';
-import { LanguageSwitch, useT } from '../i18n/i18n';
+import { LanguageSwitch, useLocale, useT } from '../i18n/i18n';
 import { nextStepFor } from '../lib/auth-flow';
 import { hasPermission } from '../lib/permissions';
 import { getAuthState, logout } from '../server/auth.functions';
@@ -24,6 +24,7 @@ export const Route = createFileRoute('/_authed')({
 
 function AuthedLayout() {
   const t = useT();
+  const ar = useLocale() === 'ar';
   const { profile } = Route.useRouteContext();
   const navigate = useNavigate();
   const logoutFn = useServerFn(logout);
@@ -133,6 +134,11 @@ function AuthedLayout() {
           {hasPermission(profile, 'communications.manage') && (
             <Link to="/communications" activeProps={active}>
               {t.nav.communications}
+            </Link>
+          )}
+          {hasPermission(profile, 'payments.providers.read') && (
+            <Link to="/payment-providers" activeProps={active}>
+              {ar ? 'مزودو الدفع' : 'Payment providers'}
             </Link>
           )}
           {hasPermission(profile, 'maps.manage') && (

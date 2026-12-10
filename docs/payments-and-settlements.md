@@ -20,6 +20,8 @@ Provider rules: verified webhook signatures, de-duplication by provider event id
 
 The payments module now has a typed provider port and capability flags for initiate, authorize, capture, status, void, full/partial refund, webhook verification, reconciliation and settlement information. A mutating request carries an internal attempt ID, `payment-attempt:<id>` idempotency key, `bigint` minor units and currency. `UNKNOWN` means the provider may have acted; reconcile before another attempt. The `fake-sandbox` adapter is in-process and deterministic, supports initiation/status/reconciliation, and returns `UNSUPPORTED` for other operations. It is explicitly enabled with `PAYMENT_PROVIDER=fake-sandbox`; startup and the adapter refuse it in production. There are no online payment routes or durable provider attempts yet. The fake is never suitable for real money.
 
+T-PAYMENT-006 stores provider configurations and ordered method routes by country, market and currency. Configurations start disabled and hold encrypted, write-only credentials. For new attempts, the resolver selects the most specific scope with an enabled adapter supporting the requested capability. Changes require `payments.providers.manage` and recent authentication; reads use `payments.providers.read`. Connection tests are audited and rate limited. Health, webhook and reconciliation statuses are administrative records until operational integrations are built.
+
 ## 2. Financial sequencing
 
 | Phase | Financial foundation | Tasks |
@@ -192,3 +194,9 @@ When a `STORE_FIRST_THEN_PLATFORM` order falls back to a platform courier, the c
 - **Four-eyes (D-017b):** preparer and approver are different users (checked by user id, so no role combination can bypass it). Approval records approver, time, amount, recipient and references; a material change before payout returns the settlement to `DRAFT` and voids the approval.
 - Partial payouts are separate payout rows; the settlement is `PAID` only when nothing is outstanding.
 - Courier cash exposure: a configurable per-market limit (no value approved) blocks new cash assignments; see [`delivery-lifecycle.md`](delivery-lifecycle.md#eligibility-and-ranking).
+# Payment provider registry (T-PAYMENT-006, D-018a)
+
+The payments module owns `payment_provider_configs` and `payment_provider_routes`. `CARD` is a method routed to an ordered set of adapter-backed configurations; it is distinct from the broad `ONLINE` value on historical payment records. Routes may have country, market and currency scope. The most specific matching scope wins; only enabled providers with a registered adapter and the requested capability are returned. Production excludes development-only adapters. Selection applies to new attempts only: after UNKNOWN, keep the original provider and idempotency key until status or reconciliation resolves it.
+
+Credentials are encrypted at rest with `COMMUNICATION_CREDENTIALS_KEY`, never read from the admin API. The admin registry exposes a configured flag, health and last connection test, webhook and reconciliation status. Production electronic payments remain disabled pending D-018a eligibility and settlement approval. See [ADR-0033](adr/0033-payment-provider-registry.md).
+

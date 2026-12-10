@@ -4,6 +4,11 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-10, session 47): payment provider registry (T-PAYMENT-006)
+
+- Admin API `/admin/payment-providers` (providers, credentials write-only, routes by method and country/market/currency, test connection; permissions `payments.providers.read` / `payments.providers.manage`, step-up on changes) and the Payment providers console page (ADR-0033).
+- Migration `20261214100000_payment_provider_registry` (`payment_provider_configs`, `payment_provider_routes`).
+
 ### Added (2026-12-09, session 47): failed-job review (T-NOTIFY-006)
 
 - Admin API `GET /admin/failed-jobs`, `GET /admin/failed-jobs/:id`, `POST /admin/failed-jobs/:id/retry` (permission `operations.failed_jobs`) and the Failed jobs console page. Outbox events exhausted in BullMQ are now parked as `FAILED`. New `OUTBOX_MAX_ATTEMPTS` (default 10).

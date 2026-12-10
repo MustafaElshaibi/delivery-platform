@@ -51,3 +51,7 @@ Also outside these suites: public routes, recent-authentication (step-up) per ro
 1. **Order existence oracle.** Another merchant's order answered 404 `STORE_NOT_FOUND` (read, accept, reject, start preparing, ready, confirm return) while an unknown id answered `ORDER_NOT_FOUND` / `INCIDENT_NOT_FOUND`.
 2. **Product pictures stayed the uploader's.** `DELETE /files/:fileId` let a removed or re-scoped member delete the picture on the merchant's product. It now needs a merchant portal session and `catalog.manage` in every branch showing it (`FileRemovalRules`).
 3. **Removed members kept live store events.** A member removed from one merchant but still a member elsewhere kept their socket in the former store rooms until reconnecting. `merchant.member_removed` now makes the sockets leave those rooms.
+# Payment provider registry
+
+`payments.providers.read` and `payments.providers.manage` belong to FINANCE and SUPER_ADMIN. The registry read route requires read. Create, update, route replacement and test connection require manage and recent authentication; every mutation and test is audited.
+

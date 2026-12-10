@@ -402,6 +402,10 @@ Read-only. Pages of 25, newest account first; `cursor` = the last `nextCursor` (
 ## Data retention (admin, T-OPS-006)
 
 `/admin/retention`: effective periods, dry runs, runs and legal holds. Permissions and behaviour: [retention](retention.md). Error codes: `HOLD_SUBJECT_INVALID` (400), `HOLD_SUBJECT_NOT_FOUND` and `HOLD_NOT_FOUND` (404), `HOLD_ALREADY_RELEASED` (409). Periods are the `retention.*` policies.
+# Payment provider administration
+
+`GET /admin/payment-providers` requires `payments.providers.read`; it returns adapters with capabilities, provider configurations with `hasCredentials` but never encrypted credentials, and ordered routes. `POST /admin/payment-providers`, `PATCH /admin/payment-providers/:id`, and `PUT /admin/payment-providers/routes` require `payments.providers.manage` and recent authentication. Create takes a registered `providerKey`, `SANDBOX` or `PRODUCTION` mode, and optional write-only credentials. Update can enable, replace credentials, and set webhook/reconciliation status. Routes take `method` (for example `CARD`), nullable `country`, `marketId`, `currency`, and ordered `providerIds`. `POST /admin/payment-providers/:id/test-connection` requires manage and recent authentication, and is audited and rate limited. Errors use the standard envelope.
+
 # Failed jobs (T-NOTIFY-006)
 
 `operations.failed_jobs` (operations staff and super admin) is required for:

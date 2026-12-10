@@ -29,7 +29,7 @@ export default defineConfig({
     {
       command: 'node ../api/dist/main.js',
       url: `http://localhost:${API_PORT}/api/v1/health/live`,
-      env: apiTestEnv(),
+      env: { ...apiTestEnv(), PAYMENT_PROVIDER: 'fake-sandbox' },
       reuseExistingServer: false,
       timeout: 60_000,
     },
