@@ -104,11 +104,26 @@ describe('Ledger reports (real PostgreSQL)', () => {
     await sleep(15);
     const from = new Date();
     await sleep(15);
-    // Five postings in one DB transaction share the same occurrence time (identical timestamps).
-    await prisma.$transaction(async (tx) => {
-      for (const amount of [100n, 200n, 300n, 400n, 500n])
-        await post(m.id, 'YER', cash.id, payable.id, amount, `p${amount}`, tx);
-    });
+    // One ledger transaction with five credit lines to the same account: all five entries share
+    // one occurrence time (identical timestamps), so keyset paging must order by entry id.
+    await prisma.$transaction((tx) =>
+      ledger.post(tx, {
+        kind: 'test.report',
+        sourceType: 'ledger_report_test',
+        sourceId: randomUUID(),
+        marketId: m.id,
+        description: 'same-time group',
+        lines: [
+          { accountId: cash.id, direction: 'DEBIT', currency: 'YER', amountMinor: 1500n },
+          ...[100n, 200n, 300n, 400n, 500n].map((amountMinor) => ({
+            accountId: payable.id,
+            direction: 'CREDIT' as const,
+            currency: 'YER',
+            amountMinor,
+          })),
+        ],
+      }),
+    );
     await sleep(15);
     // One debit that reduces the payable.
     await post(m.id, 'YER', payable.id, cash.id, 50n, '=formula memo');
