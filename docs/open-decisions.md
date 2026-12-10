@@ -216,6 +216,12 @@ Five independently owned domains: Ordering, Delivery, Payments, Inventory Reserv
 - Customer preference at order time: remove unavailable items and continue / ask me first / cancel if anything is unavailable.
 - Backend recomputes totals, discounts, commission and minimum-order eligibility; never raises the confirmed total without explicit approval; keeps the original snapshot and approved revisions; updates payment obligations and reservations atomically; cancels if nothing remains. "Ask me" uses an explicit pending-amendment record with a configurable response deadline. A failed minimum order never proceeds silently. Online refund adjustments use the payment workflow; no duplicate refunds or inconsistent snapshots.
 
+### D-027 Pending amendment timing: **OPEN**
+
+- D-015 approves a configurable customer response deadline, but no duration is approved. What deadline should each market use?
+- When the customer does not respond, should the order cancel or should the available items proceed, subject to the minimum order? The proposed `ordering.amendments` policy must have no default; these outcomes require an explicit market choice.
+- How should that deadline interact with the D-006 merchant acceptance deadline? In particular, may it extend acceptance, and which expiry takes precedence if both deadlines pass? No extension or precedence rule is approved.
+
 ### D-020 Maps and distance pricing: **APPROVED WITH MODIFICATIONS**
 
 - PostGIS polygons for service areas and PostGIS filtering for nearby stores and couriers. Zone/service-area delivery fees first.

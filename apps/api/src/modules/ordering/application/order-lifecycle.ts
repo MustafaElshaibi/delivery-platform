@@ -26,6 +26,8 @@ export interface TransitionInput {
   requestId?: string | null;
   /** The state the caller's screen showed; a different current state is a 409 (stale view). */
   expectedStatus?: OrderStatus;
+  /** Internal preflight version: concurrent revisions invalidate an in-flight acceptance. */
+  expectedVersion?: number;
 }
 
 export interface TransitionResult {
@@ -73,6 +75,9 @@ export class OrderLifecycle {
     if (!current) {
       throw new DomainError('NOT_FOUND', 'ORDER_NOT_FOUND', 'This order does not exist.');
     }
+    if (input.expectedVersion !== undefined && input.expectedVersion !== current.version) {
+      throw orderStateConflict(current.status, input.to);
+    }
     if (input.expectedStatus && input.expectedStatus !== current.status) {
       throw orderStateConflict(current.status, input.to);
     }
@@ -86,6 +91,24 @@ export class OrderLifecycle {
     }
     if (input.to === 'EXPIRED' && !current.deadlinePassed) {
       throw orderStateConflict(current.status, input.to);
+    }
+
+    if (
+      input.to === 'ACCEPTED' &&
+      (await tx.orderAmendment.count({ where: { orderId: input.orderId, status: 'PENDING' } }))
+    ) {
+      throw new DomainError(
+        'CONFLICT',
+        'AMENDMENT_PENDING',
+        'The customer has not answered the amendment yet.',
+      );
+    }
+    if (terminalStatus(input.to)) {
+      const [clock] = await tx.$queryRaw<{ now: Date }[]>`SELECT now() AS now`;
+      await tx.orderAmendment.updateMany({
+        where: { orderId: input.orderId, status: 'PENDING' },
+        data: { status: 'EXPIRED', decidedAt: clock!.now },
+      });
     }
 
     const terminal = isTerminal(input.to);
@@ -153,6 +176,11 @@ export class OrderLifecycle {
     const store = await this.merchants.storeContext(o.storeId, tx);
     if (!store) throw new Error(`store ${o.storeId} of order ${orderId} not found`);
     const clock = await tx.$queryRaw<{ now: Date }[]>`SELECT now() AS now`;
+    const revision = await tx.orderRevision.findFirst({
+      where: { orderId },
+      orderBy: { revisionNumber: 'desc' },
+      select: { payableMinor: true },
+    });
     await this.deliveries.createForOrder(tx, {
       orderId,
       storeId: o.storeId,
@@ -165,7 +193,8 @@ export class OrderLifecycle {
       prepTimeMinutes: o.prepTimeMinutes,
       pickup: store.location,
       dropoff: { lat: o.deliveryLat, lng: o.deliveryLng },
-      expectedCashMinor: o.paymentMethod === 'CASH' ? o.payableMinor : 0n,
+      expectedCashMinor:
+        o.paymentMethod === 'CASH' ? (revision?.payableMinor ?? o.payableMinor) : 0n,
       paymentMethod: o.paymentMethod,
       currency: o.currency,
     });
@@ -210,4 +239,8 @@ export class OrderLifecycle {
     }
     return expired;
   }
+}
+
+function terminalStatus(status: OrderStatus): boolean {
+  return ['REJECTED', 'EXPIRED', 'CANCELLED', 'FULFILLMENT_FAILED'].includes(status);
 }

@@ -17,7 +17,20 @@ import {
   ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
-import { IsIn, IsOptional, IsString, Length } from 'class-validator';
+import {
+  ArrayMinSize,
+  IsArray,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Length,
+  Max,
+  Min,
+  ValidateNested,
+} from 'class-validator';
+import { Type } from 'class-transformer';
 import { ApiEnvelopedResponse, ApiErrorResponses } from '../../../platform/http/openapi.js';
 import {
   CurrentPrincipal,
@@ -55,6 +68,28 @@ export class RejectOrderDto extends OrderActionDto {
   @ApiProperty({ enum: REJECT_REASONS }) @IsIn(REJECT_REASONS) reasonCode!: string;
 }
 
+class UnavailableOrderItemDto {
+  @ApiProperty({ format: 'uuid' }) @IsUUID() orderItemId!: string;
+  @ApiProperty({ minimum: 1, maximum: 1000 })
+  @IsInt()
+  @Min(1)
+  @Max(1000)
+  unavailableQuantity!: number;
+}
+
+export class UnavailableItemsDto {
+  @ApiPropertyOptional({ enum: ORDER_STATUSES })
+  @IsOptional()
+  @IsIn(ORDER_STATUSES)
+  expectedStatus?: OrderStatus;
+  @ApiProperty({ type: [UnavailableOrderItemDto] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => UnavailableOrderItemDto)
+  items!: UnavailableOrderItemDto[];
+}
+
 export class TransitionResultDto {
   @ApiProperty({ format: 'uuid' }) orderId!: string;
   @ApiProperty({ format: 'uuid' }) storeId!: string;
@@ -85,6 +120,7 @@ export class MerchantOrderDto {
   @ApiProperty() version!: number;
   @ApiProperty() currency!: string;
   @ApiProperty() payableMinor!: string;
+  @ApiProperty() confirmedPayableMinor!: string;
   @ApiProperty({ enum: ['CASH', 'ONLINE'] }) paymentMethod!: string;
   @ApiProperty({ description: 'Units to prepare (sum of line quantities)' }) itemCount!: number;
   @ApiProperty({ type: Date, nullable: true }) placedAt!: Date | null;
@@ -105,6 +141,7 @@ class MerchantOrderOptionDto {
 }
 
 class MerchantOrderItemDto {
+  @ApiProperty({ format: 'uuid' }) orderItemId!: string;
   @ApiProperty() productName!: string;
   @ApiProperty({ type: String, nullable: true }) variantName!: string | null;
   @ApiProperty({ type: [MerchantOrderOptionDto] }) options!: MerchantOrderOptionDto[];
@@ -133,10 +170,18 @@ class MerchantOrderHistoryDto {
   @ApiProperty() createdAt!: Date;
 }
 
+class MerchantPendingAmendmentDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() deadlineAt!: Date;
+  @ApiProperty() proposedPayableMinor!: string;
+}
+
 export class MerchantOrderDetailDto extends MerchantOrderDto {
   @ApiProperty({ format: 'uuid' }) storeId!: string;
   @ApiProperty() deliveryMode!: string;
   @ApiProperty({ type: String, nullable: true }) missingItemsPolicy!: string | null;
+  @ApiProperty({ type: MerchantPendingAmendmentDto, nullable: true })
+  pendingAmendment!: MerchantPendingAmendmentDto | null;
   @ApiProperty({ type: [MerchantOrderItemDto] }) items!: MerchantOrderItemDto[];
   @ApiProperty({ type: MerchantOrderTotalsDto }) totals!: MerchantOrderTotalsDto;
   @ApiProperty({ type: MerchantOrderPaymentDto, nullable: true })
@@ -152,6 +197,36 @@ export class MerchantOrderDetailDto extends MerchantOrderDto {
 @RequirePermissions(Permission.ORDERS_OWN)
 export class CustomerOrderActionsController {
   constructor(private readonly actions: OrderActions) {}
+
+  @Post(':orderId/amendment/approve')
+  @HttpCode(200)
+  @ApiHeader(IDEMPOTENCY)
+  @ApiOperation({ summary: 'Approve removal of unavailable items from my order' })
+  @ApiEnvelopedResponse(TransitionResultDto)
+  approveAmendment(
+    @CurrentPrincipal() p: Principal,
+    @Param('orderId', new ParseUUIDPipe()) orderId: string,
+    @Body() body: OrderActionDto,
+    @Headers('idempotency-key') key: string | undefined,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.actions.amendmentResponse(p.userId, orderId, 'approve', body, key ?? '', ctx);
+  }
+
+  @Post(':orderId/amendment/decline')
+  @HttpCode(200)
+  @ApiHeader(IDEMPOTENCY)
+  @ApiOperation({ summary: 'Decline removal of unavailable items and cancel my order' })
+  @ApiEnvelopedResponse(TransitionResultDto)
+  declineAmendment(
+    @CurrentPrincipal() p: Principal,
+    @Param('orderId', new ParseUUIDPipe()) orderId: string,
+    @Body() body: OrderActionDto,
+    @Headers('idempotency-key') key: string | undefined,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.actions.amendmentResponse(p.userId, orderId, 'decline', body, key ?? '', ctx);
+  }
 
   @Post(':orderId/cancel')
   @HttpCode(200)
@@ -176,6 +251,21 @@ export class CustomerOrderActionsController {
 @RequirePermissions(Permission.MERCHANT_PORTAL)
 export class MerchantOrdersController {
   constructor(private readonly actions: OrderActions) {}
+
+  @Post(':orderId/unavailable-items')
+  @HttpCode(200)
+  @ApiHeader(IDEMPOTENCY)
+  @ApiOperation({ summary: 'Mark fixed-unit items unavailable before acceptance (D-015)' })
+  @ApiEnvelopedResponse(TransitionResultDto)
+  unavailableItems(
+    @CurrentPrincipal() p: Principal,
+    @Param('orderId', new ParseUUIDPipe()) orderId: string,
+    @Body() body: UnavailableItemsDto,
+    @Headers('idempotency-key') key: string | undefined,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.actions.unavailableItems(p, orderId, body, key ?? '', ctx);
+  }
 
   @Get()
   @ApiOperation({ summary: "A branch's orders (newest first, 100)" })

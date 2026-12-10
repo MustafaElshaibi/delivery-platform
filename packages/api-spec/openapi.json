@@ -13877,6 +13877,264 @@
         ]
       }
     },
+    "/api/v1/orders/{orderId}/amendment/approve": {
+      "post": {
+        "operationId": "CustomerOrderActions_approveAmendment",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "8–128 chars; a retry replays the first result",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderActionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/TransitionResultDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Approve removal of unavailable items from my order",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/orders/{orderId}/amendment/decline": {
+      "post": {
+        "operationId": "CustomerOrderActions_declineAmendment",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "8–128 chars; a retry replays the first result",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderActionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/TransitionResultDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Decline removal of unavailable items and cancel my order",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
     "/api/v1/orders/{orderId}/cancel": {
       "post": {
         "operationId": "CustomerOrderActions_cancel",
@@ -14003,6 +14261,135 @@
         "summary": "Cancel my order (only before the store accepts it)",
         "tags": [
           "orders"
+        ]
+      }
+    },
+    "/api/v1/merchant/orders/{orderId}/unavailable-items": {
+      "post": {
+        "operationId": "MerchantOrders_unavailableItems",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "8–128 chars; a retry replays the first result",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnavailableItemsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/TransitionResultDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Mark fixed-unit items unavailable before acceptance (D-015)",
+        "tags": [
+          "merchant"
         ]
       }
     },
@@ -30536,6 +30923,54 @@
           "issuesLeft"
         ]
       },
+      "ProposedAmendmentLineDto": {
+        "type": "object",
+        "properties": {
+          "orderItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "lineTotalMinor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "orderItemId",
+          "quantity",
+          "lineTotalMinor"
+        ]
+      },
+      "PendingAmendmentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "deadlineAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "proposedPayableMinor": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProposedAmendmentLineDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "deadlineAt",
+          "proposedPayableMinor",
+          "lines"
+        ]
+      },
       "OrderItemOptionDto": {
         "type": "object",
         "properties": {
@@ -30776,6 +31211,19 @@
             "type": "string",
             "example": "YER"
           },
+          "confirmedPayableMinor": {
+            "type": "string",
+            "description": "Original confirmed total before revisions"
+          },
+          "pendingAmendment": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PendingAmendmentDto"
+              }
+            ]
+          },
           "items": {
             "type": "array",
             "items": {
@@ -30834,6 +31282,8 @@
           "version",
           "paymentMethod",
           "currency",
+          "confirmedPayableMinor",
+          "pendingAmendment",
           "items",
           "totals",
           "address",
@@ -30925,6 +31375,9 @@
           "payableMinor": {
             "type": "string"
           },
+          "confirmedPayableMinor": {
+            "type": "string"
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -30938,6 +31391,7 @@
           "customerStatus",
           "currency",
           "payableMinor",
+          "confirmedPayableMinor",
           "createdAt"
         ]
       },
@@ -31081,6 +31535,53 @@
           }
         }
       },
+      "UnavailableOrderItemDto": {
+        "type": "object",
+        "properties": {
+          "orderItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "unavailableQuantity": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        },
+        "required": [
+          "orderItemId",
+          "unavailableQuantity"
+        ]
+      },
+      "UnavailableItemsDto": {
+        "type": "object",
+        "properties": {
+          "expectedStatus": {
+            "type": "string",
+            "enum": [
+              "AWAITING_PAYMENT",
+              "PLACED",
+              "ACCEPTED",
+              "PREPARING",
+              "READY",
+              "COMPLETED",
+              "REJECTED",
+              "EXPIRED",
+              "CANCELLED",
+              "FULFILLMENT_FAILED"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnavailableOrderItemDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
       "MerchantDeliveryIncidentDto": {
         "type": "object",
         "properties": {
@@ -31152,6 +31653,9 @@
           "payableMinor": {
             "type": "string"
           },
+          "confirmedPayableMinor": {
+            "type": "string"
+          },
           "paymentMethod": {
             "type": "string",
             "enum": [
@@ -31192,12 +31696,34 @@
           "version",
           "currency",
           "payableMinor",
+          "confirmedPayableMinor",
           "paymentMethod",
           "itemCount",
           "placedAt",
           "acceptanceDeadline",
           "secondsToAccept",
           "notes"
+        ]
+      },
+      "MerchantPendingAmendmentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "deadlineAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "proposedPayableMinor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "deadlineAt",
+          "proposedPayableMinor"
         ]
       },
       "MerchantOrderOptionDto": {
@@ -31222,6 +31748,10 @@
       "MerchantOrderItemDto": {
         "type": "object",
         "properties": {
+          "orderItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
           "productName": {
             "type": "string"
           },
@@ -31246,6 +31776,7 @@
           }
         },
         "required": [
+          "orderItemId",
           "productName",
           "variantName",
           "options",
@@ -31386,6 +31917,9 @@
           "payableMinor": {
             "type": "string"
           },
+          "confirmedPayableMinor": {
+            "type": "string"
+          },
           "paymentMethod": {
             "type": "string",
             "enum": [
@@ -31427,6 +31961,15 @@
             "type": "string",
             "nullable": true
           },
+          "pendingAmendment": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MerchantPendingAmendmentDto"
+              }
+            ]
+          },
           "items": {
             "type": "array",
             "items": {
@@ -31465,6 +32008,7 @@
           "version",
           "currency",
           "payableMinor",
+          "confirmedPayableMinor",
           "paymentMethod",
           "itemCount",
           "placedAt",
@@ -31474,6 +32018,7 @@
           "storeId",
           "deliveryMode",
           "missingItemsPolicy",
+          "pendingAmendment",
           "items",
           "totals",
           "payment",
@@ -31932,6 +32477,19 @@
             "type": "string",
             "example": "YER"
           },
+          "confirmedPayableMinor": {
+            "type": "string",
+            "description": "Original confirmed total before revisions"
+          },
+          "pendingAmendment": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PendingAmendmentDto"
+              }
+            ]
+          },
           "items": {
             "type": "array",
             "items": {
@@ -32035,6 +32593,8 @@
           "version",
           "paymentMethod",
           "currency",
+          "confirmedPayableMinor",
+          "pendingAmendment",
           "items",
           "totals",
           "address",
@@ -35920,7 +36480,7 @@
           },
           "type": {
             "type": "string",
-            "description": "What happened; clients render the text in the user's language and must ignore types they do not know. Current types: ORDER_ACCEPTED, ORDER_REJECTED, ORDER_EXPIRED, ORDER_CANCELLED, ORDER_ON_THE_WAY, ORDER_DELIVERED, ORDER_NOT_DELIVERED, DELIVERY_ASSIGNED, DELIVERY_HANDOVER_CONFIRMED, DELIVERY_CANCELLED",
+            "description": "What happened; clients render the text in the user's language and must ignore types they do not know. Current types: ORDER_ACCEPTED, ORDER_REJECTED, ORDER_EXPIRED, ORDER_CANCELLED, ORDER_REVISED, ORDER_AMENDMENT_REQUESTED, ORDER_ON_THE_WAY, ORDER_DELIVERED, ORDER_NOT_DELIVERED, DELIVERY_ASSIGNED, DELIVERY_HANDOVER_CONFIRMED, DELIVERY_CANCELLED",
             "example": "ORDER_ACCEPTED"
           },
           "data": {

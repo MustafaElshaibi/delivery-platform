@@ -96,6 +96,28 @@ export const orderAction = createServerFn({ method: 'POST' })
     }),
   );
 
+export const markItemsUnavailable = createServerFn({ method: 'POST' })
+  .validator(
+    action.extend({
+      items: z
+        .array(
+          z.object({ orderItemId: z.uuid(), unavailableQuantity: z.number().int().positive() }),
+        )
+        .min(1),
+    }),
+  )
+  .handler(async ({ data }) =>
+    callApi((api) =>
+      api.POST('/api/v1/merchant/orders/{orderId}/unavailable-items', {
+        params: {
+          path: { orderId: data.orderId },
+          header: { 'Idempotency-Key': data.idempotencyKey },
+        },
+        body: { expectedStatus: data.expectedStatus, items: data.items },
+      }),
+    ),
+  );
+
 /** The goods of a failed delivery are back in the branch (D-009). Repeating it changes nothing. */
 export const confirmReturn = createServerFn({ method: 'POST' })
   .validator(z.object({ orderId: z.uuid() }))

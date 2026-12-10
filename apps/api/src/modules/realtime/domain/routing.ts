@@ -66,6 +66,8 @@ export const DELIVERY_STATUS_EVENTS = [
 /** Every outbox event type the realtime fan-out listens to. */
 export const REALTIME_SOURCE_EVENTS = [
   'order.placed',
+  'order.revised',
+  'order.amendment_requested',
   ...ORDER_STATUS_EVENTS.map((s) => `order.${s}`),
   'delivery.offered',
   'delivery.assigned',

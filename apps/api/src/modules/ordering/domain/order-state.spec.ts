@@ -82,7 +82,11 @@ describe('Order state machine (D-005)', () => {
       'PREPARING',
       'READY',
     ]);
-    expect(sourcesFor('CANCELLED', 'MERCHANT')).toEqual([]); // merchants reject instead
+    expect(sourcesFor('CANCELLED', 'MERCHANT')).toEqual([]);
+    expect(sourcesFor('CANCELLED', 'MERCHANT', 'UNAVAILABLE_CANCEL_POLICY')).toEqual(['PLACED']);
+    expect(codeOf(() => assertTransition('PLACED', 'CANCELLED', 'MERCHANT', 'OTHER'))).toBe(
+      'ORDER_ACTION_NOT_ALLOWED',
+    );
   });
 
   it('distinguishes stale state (409) from a wrong actor (403); terminal moves need a reason', () => {

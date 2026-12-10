@@ -35,7 +35,7 @@ A new authenticated route fails the first suite until it is added to the matrix.
 | Payments | none: cash only, no customer payment routes yet | everything, when built |
 | Merchant branches, catalog, stock, closures | every `/merchant/stores/*` route that changes or reads a branch; foreign ids under one's own branch; branch-scoped members | |
 | Merchant team and documents | list, invite, remove, list/add/download documents; OWNER/MANAGER/STAFF; rejected merchant → 404 | |
-| Merchant orders | list, read, accept, reject, prepare, ready, confirm return | |
+| Merchant orders | list, read, accept, reject, prepare, ready, confirm return; unavailable-items checks `orders.handle` and branch membership (cross-merchant 404 in `order-revisions.int-spec.ts`) | |
 | Merchant settlements | none: no routes yet | everything, when built |
 | Courier offers and deliveries | accept, decline, every delivery action, current offer/delivery | a superseded courier is covered by `reassignment.int-spec.ts` only |
 | Courier location, earnings, cash | location and earnings take no id (own account only); cash is staff-only | earnings checked with no completed delivery on either side |
@@ -55,3 +55,5 @@ Also outside these suites: public routes, recent-authentication (step-up) per ro
 
 `payments.providers.read` and `payments.providers.manage` belong to FINANCE and SUPER_ADMIN. The registry read route requires read. Create, update, route replacement and test connection require manage and recent authentication; every mutation and test is audited.
 
+| `POST /orders/:orderId/amendment/approve`, `/decline` | `ORDERS_OWN` and matching `orders.customer_id` | Customer only; stale or expired proposal is 409 |
+| `POST /merchant/orders/:orderId/unavailable-items` | `MERCHANT_PORTAL`, branch `orders.handle` membership | Merchant of the order's store; PLACED only |

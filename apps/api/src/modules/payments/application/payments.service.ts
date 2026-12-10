@@ -60,6 +60,25 @@ export class PaymentsService {
     }
   }
 
+  /** D-015: adjust an uncollected cash obligation in the same transaction as its revision. */
+  async reviseExpectedCash(
+    tx: TransactionClient,
+    orderId: string,
+    expectedMinor: bigint,
+  ): Promise<void> {
+    const changed = await tx.payment.updateMany({
+      where: { orderId, method: 'CASH', status: 'EXPECTED' },
+      data: { expectedMinor, version: { increment: 1 } },
+    });
+    if (changed.count !== 1) {
+      throw new DomainError(
+        'CONFLICT',
+        'PAYMENT_STATE_CONFLICT',
+        'The cash obligation cannot be revised.',
+      );
+    }
+  }
+
   /**
    * T-PAY-CASH-002: the courier hands the order over and records the cash kept (after any change
    * returned). Expected and collected stay separate; SHORT and OVER open a discrepancy for review

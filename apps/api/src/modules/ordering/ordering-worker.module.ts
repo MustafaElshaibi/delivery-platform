@@ -8,6 +8,7 @@ import { MerchantsModule } from '../merchants/merchants.module.js';
 import { PaymentsModule } from '../payments/payments.module.js';
 import { OrderFulfilmentAdapter } from './application/order-fulfilment.adapter.js';
 import { OrderLifecycle } from './application/order-lifecycle.js';
+import { OrderRevisions } from './application/order-revisions.js';
 import {
   OrderDeadlineConsumer,
   OrderDeadlineScheduler,
@@ -28,6 +29,7 @@ import {
   ],
   providers: [
     OrderLifecycle,
+    OrderRevisions,
     OrderFulfilmentAdapter,
     OrderDeadlineScheduler,
     OrderDeadlineConsumer,

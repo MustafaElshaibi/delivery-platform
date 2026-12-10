@@ -112,6 +112,7 @@ Nothing is deleted: cities and areas are deactivated.
 |---|---|---|
 | `orders` | ordering | UNIQUE quote, UNIQUE (customer, idempotency key); amounts and formula CHECKs as quotes; PLACED ⇒ placed_at + acceptance_deadline; terminal ⇒ closed_reason + closed_at; `orders_guard` trigger: never deleted, snapshot immutable, only D-005 transitions, version +1, accept only before / expire only after the deadline. Customer, store, market and quote FKs RESTRICT (never cascade). **Limitation:** the deadline columns themselves stay writable (needed when an online order moves into PLACED), so the trigger enforces transitions against the *stored* deadline; only `OrderService.place` and `OrderLifecycle` write them |
 | `order_items`, `order_item_options` | ordering | Immutable snapshots (names, prices, quantity 1–1000) |
+| `order_revisions` | ordering | D-015 approved effective snapshots: UNIQUE (order, revision number), order FK RESTRICT, non-negative BIGINT amounts, insert trigger limits payable to the original confirmed total, immutable UPDATE/DELETE/TRUNCATE triggers and runtime REVOKE. `lines` contains every original order item id, effective quantity and line total; the original order and item rows stay unchanged. |
 | `order_status_history` | ordering | Append-only (trigger + REVOKE) |
 | `payments` | payments | Cash and online state sets never mix (CHECK); one live obligation per order (partial unique); cash states final once they leave EXPECTED (trigger); collected amount only when COLLECTED; never deleted |
 
@@ -160,6 +161,7 @@ erDiagram
   USERS ||--o{ ORDERS : places
   STORES ||--o{ ORDERS : receives
   ORDERS ||--|{ ORDER_ITEMS : "snapshots"
+  ORDERS ||--o{ ORDER_REVISIONS : "approved revisions"
   ORDER_ITEMS ||--o{ ORDER_ITEM_OPTIONS : "snapshots"
   ORDERS ||--o{ ORDER_STATUS_HISTORY : records
   ORDERS ||--o{ DELIVERIES : "fulfilled by"
@@ -216,3 +218,6 @@ Owned by the `communications` module: `message_providers` (adapter, enabled, res
 
 Payments owns `payment_provider_configs` (provider key, sandbox/production mode, enabled, encrypted write-only credentials, health/test/webhook/reconciliation status) and `payment_provider_routes` (payment method, optional country/market/currency scope, ordered provider IDs). CHECK constraints reject production fake-sandbox configurations, invalid modes/statuses and malformed scopes. Unique indexes protect provider and priority within a scope. Routes restrict deletion of configurations and markets.
 
+# Order amendments (T-ORDER-008)
+
+`order_amendments` belongs to ordering and references `orders` with delete restriction. It stores immutable proposed lines, unavailable quantities, recomputed minor-unit totals, snapshotted `on_expiry`, deadline and decision metadata. A partial unique index permits only one `PENDING` amendment per order. A trigger rejects deletion, proposal mutation, terminal-to-any status changes and inserts whose payable exceeds the original confirmed payable. Terminal statuses are `APPROVED`, `DECLINED` and `EXPIRED`.
