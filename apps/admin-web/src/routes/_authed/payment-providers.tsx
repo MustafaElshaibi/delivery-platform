@@ -11,7 +11,6 @@ import {
   setPaymentRoutes,
   testPaymentProvider,
   updatePaymentProvider,
-  type PaymentOverview,
 } from '../../server/payment-providers.functions';
 
 export const Route = createFileRoute('/_authed/payment-providers')({
@@ -33,7 +32,7 @@ function PaymentProvidersPage() {
   const testFn = useServerFn(testPaymentProvider);
   const overview = useQuery({ queryKey: ['payment-providers'], queryFn: () => overviewFn() });
   const mutation = useMutation({
-    mutationFn: (fn: () => Promise<{ ok: boolean; value?: PaymentOverview }>) => fn(),
+    mutationFn: (fn: () => Promise<Awaited<ReturnType<typeof updatePaymentProvider>>>) => fn(),
     onSuccess: (r) => {
       if (r.ok && r.value) client.setQueryData(['payment-providers'], r);
     },
@@ -48,6 +47,7 @@ function PaymentProvidersPage() {
   const [secret, setSecret] = useState('');
   const data = overview.data?.ok ? overview.data.value : undefined;
   const failure = overview.data && !overview.data.ok ? overview.data.error : undefined;
+  const mutationFailure = mutation.data && !mutation.data.ok ? mutation.data.error : undefined;
   return (
     <div className="space-y-6" dir={ar ? 'rtl' : 'ltr'}>
       <h1 className="text-2xl font-bold">{label('Payment providers', 'مزودو الدفع')}</h1>
@@ -58,6 +58,7 @@ function PaymentProvidersPage() {
         )}
       </p>
       {failure && <Alert>{describe(failure)}</Alert>}
+      {mutationFailure && <Alert>{describe(mutationFailure)}</Alert>}
       {data && (
         <>
           <Card title={label('Providers', 'المزودون')}>

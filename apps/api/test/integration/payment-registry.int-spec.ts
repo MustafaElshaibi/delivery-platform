@@ -57,16 +57,29 @@ describe('Payment provider registry (real API and PostgreSQL)', () => {
     expect((await create()).body.error.code).toBe('RECENT_AUTH_REQUIRED');
     await prisma.userSession.updateMany({ where: { userId }, data: { recentAuthAt: new Date() } });
     const made = await create().expect(201);
+    expect((await create().expect(409)).body.error.code).toBe('PAYMENT_PROVIDER_EXISTS');
     const p = made.body.data.providers[0] as { id: string; hasCredentials: boolean };
     expect(p.hasCredentials).toBe(false);
+    expect(JSON.stringify(made.body)).not.toContain('encryptedCredentials');
     const secret = 'payment-test-secret';
     const updated = await http()
       .patch(`${path}/${p.id}`)
       .set(admin)
-      .send({ enabled: true, credentials: { secret } })
+      .send({ credentials: { secret } })
       .expect(200);
     expect(updated.body.data.providers[0].hasCredentials).toBe(true);
+    expect(updated.body.data.providers[0].enabled).toBe(false);
+    const enabled = await http()
+      .patch(`${path}/${p.id}`)
+      .set(admin)
+      .send({ enabled: true })
+      .expect(200);
+    expect(enabled.body.data.providers[0].enabled).toBe(true);
     expect(JSON.stringify(updated.body)).not.toContain(secret);
+    expect(JSON.stringify(updated.body)).not.toContain('encryptedCredentials');
+    const read = await http().get(path).set(admin).expect(200);
+    expect(JSON.stringify(read.body)).not.toContain(secret);
+    expect(JSON.stringify(read.body)).not.toContain('encryptedCredentials');
     const stored = await prisma.paymentProviderConfig.findUniqueOrThrow({ where: { id: p.id } });
     expect(stored.encryptedCredentials).toMatch(/^v1\./);
     expect(stored.encryptedCredentials).not.toContain(secret);
@@ -81,6 +94,23 @@ describe('Payment provider registry (real API and PostgreSQL)', () => {
       ]),
     );
     expect(JSON.stringify(audits.map((a) => a.metadata))).not.toContain(secret);
+    expect(JSON.stringify(test.body)).not.toContain(secret);
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      await http().post(`${path}/${p.id}/test-connection`).set(admin).expect(200);
+    }
+    const limited = await http().post(`${path}/${p.id}/test-connection`).set(admin).expect(429);
+    expect(limited.body.error.code).toBe('PAYMENT_TEST_LIMIT');
+    await prisma.userSession.updateMany({
+      where: { userId },
+      data: { recentAuthAt: new Date(Date.now() - 86_400_000) },
+    });
+    await http().patch(`${path}/${p.id}`).set(admin).send({ enabled: false }).expect(403);
+    await http()
+      .put(`${path}/routes`)
+      .set(admin)
+      .send({ method: 'CARD', country: null, marketId: null, currency: null, providerIds: [] })
+      .expect(403);
+    await prisma.userSession.updateMany({ where: { userId }, data: { recentAuthAt: new Date() } });
   });
   it('rejects production fake in the service and in the database', async () => {
     await http()
@@ -116,5 +146,9 @@ describe('Payment provider registry (real API and PostgreSQL)', () => {
       where: { method: 'CARD', country: 'YE', currency: 'YER' },
     });
     expect(rows.length).toBeLessThanOrEqual(1);
+    const audits = await prisma.auditLog.findMany({
+      where: { action: 'payments.routes_replaced' },
+    });
+    expect(audits.length).toBeGreaterThanOrEqual(2);
   });
 });

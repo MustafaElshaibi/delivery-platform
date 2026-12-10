@@ -45,5 +45,9 @@ export function apiTestEnv(): Record<string, string> {
   if (!values.DATABASE_URL) {
     throw new Error('No test configuration: create .env.test from .env.test.example');
   }
+  // The payment registry journey replaces write-only credentials in this isolated test API.
+  if (!values.COMMUNICATION_CREDENTIALS_KEY) {
+    values.COMMUNICATION_CREDENTIALS_KEY = Buffer.alloc(32, 7).toString('base64');
+  }
   return { ...values, APP_PORT: String(API_PORT), LOG_LEVEL: 'warn', NODE_ENV: 'test' };
 }

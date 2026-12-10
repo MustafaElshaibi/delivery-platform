@@ -23,6 +23,8 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     await client.end();
     throw new Error('The test database is in use by another test run.');
   }
+  await client.query('DELETE FROM payment_provider_routes');
+  await client.query('DELETE FROM payment_provider_configs');
   for (const table of [
     // Memberships reference users; merchants, branches and invitations may stay.
     'merchant_member_stores',

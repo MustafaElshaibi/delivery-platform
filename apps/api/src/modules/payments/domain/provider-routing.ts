@@ -35,18 +35,19 @@ export function orderedPaymentProviders(
       (r.marketId === null || r.marketId === input.marketId) &&
       (r.currency === null || r.currency === input.currency),
   );
+  const eligible = matches.flatMap((route) => {
+    const adapter = adapters.find((candidate) => candidate.key === route.providerKey);
+    return adapter &&
+      adapter.capabilities[input.capability] &&
+      !(input.mode === 'PRODUCTION' && adapter.developmentOnly)
+      ? [{ route, adapter }]
+      : [];
+  });
   const score = (r: PaymentRouteCandidate) =>
     Number(r.marketId !== null) * 4 + Number(r.country !== null) * 2 + Number(r.currency !== null);
-  const highest = Math.max(-1, ...matches.map(score));
-  return matches
-    .filter((r) => score(r) === highest)
-    .sort((a, b) => a.priority - b.priority)
-    .flatMap((r) => {
-      const adapter = adapters.find((a) => a.key === r.providerKey);
-      return adapter &&
-        adapter.capabilities[input.capability] &&
-        !(input.mode === 'PRODUCTION' && adapter.developmentOnly)
-        ? [adapter]
-        : [];
-    });
+  const highest = Math.max(-1, ...eligible.map(({ route }) => score(route)));
+  return eligible
+    .filter(({ route }) => score(route) === highest)
+    .sort((a, b) => a.route.priority - b.route.priority)
+    .map(({ adapter }) => adapter);
 }

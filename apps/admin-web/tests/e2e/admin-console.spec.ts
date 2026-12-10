@@ -1588,9 +1588,18 @@ test('a super admin configures a sandbox payment method', async ({ page }) => {
   await page.getByRole('link', { name: 'Payment providers' }).click();
   await expect(page.getByRole('heading', { name: 'Payment providers' })).toBeVisible();
   await page.getByLabel('Adapter').selectOption('fake-sandbox');
+  await page.getByLabel('Mode').selectOption('PRODUCTION');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await page.getByLabel('Mode').selectOption('SANDBOX');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   const provider = page.getByTestId('payment-provider-fake-sandbox');
   await expect(provider).toContainText('Disabled');
+  const paymentSecret = `payment-e2e-${randomInt(0, 1e9)}`;
+  await provider.getByLabel('Replace secret').fill(paymentSecret);
+  await provider.getByRole('button', { name: 'Save' }).click();
+  await expect(provider).toContainText('Credentials saved');
+  await expect(provider).not.toContainText(paymentSecret);
   await provider.getByRole('button', { name: 'Enable' }).click();
   await expect(provider).toContainText('Enabled');
   await provider.getByRole('button', { name: 'Test connection' }).click();

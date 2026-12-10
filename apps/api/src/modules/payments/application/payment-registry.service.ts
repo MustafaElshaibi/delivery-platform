@@ -122,16 +122,27 @@ export class PaymentRegistryService {
     this.adapter(input.providerKey);
     this.checkMode(input.providerKey, input.mode);
     const sealed = input.credentials ? this.seal(input.credentials) : null;
-    await this.prisma.$transaction(async (tx) => {
-      const p = await tx.paymentProviderConfig.create({
-        data: { providerKey: input.providerKey, mode: input.mode, encryptedCredentials: sealed },
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        const p = await tx.paymentProviderConfig.create({
+          data: { providerKey: input.providerKey, mode: input.mode, encryptedCredentials: sealed },
+        });
+        await this.record(tx, actor, 'payments.provider_created', p.id, {
+          providerKey: p.providerKey,
+          mode: p.mode,
+          credentialsSet: sealed !== null,
+        });
       });
-      await this.record(tx, actor, 'payments.provider_created', p.id, {
-        providerKey: p.providerKey,
-        mode: p.mode,
-        credentialsSet: sealed !== null,
-      });
-    });
+    } catch (error) {
+      if ((error as { code?: string } | null)?.code === 'P2002') {
+        throw new DomainError(
+          'CONFLICT',
+          'PAYMENT_PROVIDER_EXISTS',
+          'Provider already configured.',
+        );
+      }
+      throw error;
+    }
     return this.overview();
   }
 

@@ -20,6 +20,8 @@ Provider rules: verified webhook signatures, de-duplication by provider event id
 
 The payments module now has a typed provider port and capability flags for initiate, authorize, capture, status, void, full/partial refund, webhook verification, reconciliation and settlement information. A mutating request carries an internal attempt ID, `payment-attempt:<id>` idempotency key, `bigint` minor units and currency. `UNKNOWN` means the provider may have acted; reconcile before another attempt. The `fake-sandbox` adapter is in-process and deterministic, supports initiation/status/reconciliation, and returns `UNSUPPORTED` for other operations. It is explicitly enabled with `PAYMENT_PROVIDER=fake-sandbox`; startup and the adapter refuse it in production. There are no online payment routes or durable provider attempts yet. The fake is never suitable for real money.
 
+T-PAYMENT-006 stores provider configurations and ordered method routes by country, market and currency. Configurations start disabled and hold encrypted, write-only credentials. For new attempts, the resolver selects the most specific scope with an enabled adapter supporting the requested capability. Changes require `payments.providers.manage` and recent authentication; reads use `payments.providers.read`. Connection tests are audited and rate limited. Health, webhook and reconciliation statuses are administrative records until operational integrations are built.
+
 ## 2. Financial sequencing
 
 | Phase | Financial foundation | Tasks |
