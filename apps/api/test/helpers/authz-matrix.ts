@@ -124,6 +124,8 @@ export const ROUTES: Record<string, string[]> = {
     POST /orders/:orderId/cancel
     POST /orders/:orderId/amendment/approve
     POST /orders/:orderId/amendment/decline
+    POST /orders/:orderId/payment/checkout-session
+    GET /orders/:orderId/payment
     GET /orders/:orderId/delivery-pin
     POST /orders/:orderId/delivery-pin
   `),

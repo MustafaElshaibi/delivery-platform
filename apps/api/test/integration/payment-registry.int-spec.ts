@@ -12,19 +12,29 @@ describe('Payment provider registry (real API and PostgreSQL)', () => {
   let support: Auth;
   const path = '/api/v1/admin/payment-providers';
   const http = () => request(app.getHttpServer());
+  /** Payment attempts keep their provider config for life: those rows are retired, not deleted. */
+  const resetProviders = async () => {
+    await prisma.paymentProviderRoute.deleteMany();
+    await prisma.paymentProviderConfig.deleteMany({ where: { attempts: { none: {} } } });
+    const kept = await prisma.paymentProviderConfig.findMany({ select: { id: true } });
+    for (const c of kept) {
+      await prisma.paymentProviderConfig.update({
+        where: { id: c.id },
+        data: { providerKey: `retired-${c.id}`, enabled: false },
+      });
+    }
+  };
   beforeAll(async () => {
     process.env.PAYMENT_PROVIDER = 'fake-sandbox';
     app = await createTestApp();
     prisma = app.get(PrismaService);
-    await prisma.paymentProviderRoute.deleteMany();
-    await prisma.paymentProviderConfig.deleteMany();
+    await resetProviders();
     const world = marketplace(app);
     admin = await world.superAdmin();
     support = await world.staff('SUPPORT');
   });
   afterAll(async () => {
-    await prisma.paymentProviderRoute.deleteMany();
-    await prisma.paymentProviderConfig.deleteMany();
+    await resetProviders();
     await app.close();
     delete process.env.PAYMENT_PROVIDER;
   });

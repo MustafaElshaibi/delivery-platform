@@ -46,4 +46,18 @@ describe('log redaction (plan §20.3)', () => {
     expect(output).toContain('[REDACTED]');
     expect(output).toContain('login attempt');
   });
+
+  it('hides hosted payment page URLs (they carry a bearer token)', () => {
+    const { logger, lines } = captureLogger();
+    logger.info(
+      {
+        session: { actionUrl: 'https://pay.example/c/secret-session' },
+        out: { redirectUrl: 'https://pay.example/r/secret-2' },
+      },
+      'checkout',
+    );
+    const output = lines.join('');
+    expect(output).not.toContain('secret-session');
+    expect(output).not.toContain('secret-2');
+  });
 });

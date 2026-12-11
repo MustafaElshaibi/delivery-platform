@@ -19,6 +19,7 @@ import {
   StoreCoverageService,
   StoreService,
 } from '../../merchants/merchants.public.js';
+import { PaymentRegistryService } from '../../payments/payments.public.js';
 import { computeQuote, type QuoteComponents } from '../domain/quote.js';
 import { PricingRulesService } from './pricing-rules.service.js';
 
@@ -115,13 +116,10 @@ export class QuoteService {
     private readonly rules: PricingRulesService,
     private readonly policies: PolicyResolver,
     private readonly areas: ServiceAreaQueries,
+    private readonly paymentRoutes: PaymentRegistryService,
   ) {}
 
   async price(db: TransactionClient, request: QuoteRequest, at = new Date()): Promise<PricedQuote> {
-    if (request.paymentMethod !== 'CASH') {
-      // D-018a (provider selection) is deferred: only cash can be offered.
-      throw rule('PAYMENT_METHOD_UNAVAILABLE', 'Only cash payment is available for now.');
-    }
     if (request.lines.length === 0) throw rule('CART_EMPTY', 'The cart is empty.');
     const store = await this.merchants.storeContext(request.storeId, db);
     if (
@@ -147,22 +145,26 @@ export class QuoteService {
       { marketId: store.marketId },
       db,
     );
-    if (!methods.cashOnDelivery) {
-      throw rule('PAYMENT_METHOD_UNAVAILABLE', 'Cash on delivery is not available in this area.');
-    }
-    // D-012: a market takes cash orders for platform couriers only once it has a courier cash
-    // limit; otherwise the order could never be dispatched (no silent unlimited exposure).
-    const cashLimit = await this.policies.get(
-      'courier.cash_limit',
-      { marketId: store.marketId },
-      db,
-    );
-    if (!cashLimit) {
-      throw rule(
-        'PAYMENT_METHOD_UNAVAILABLE',
-        'Cash on delivery is not available in this area yet.',
-        'no courier cash limit is configured for this market',
+    if (request.paymentMethod === 'ONLINE') {
+      await this.assertOnlineAvailable(db, store.marketId, methods.card === true);
+    } else {
+      if (!methods.cashOnDelivery) {
+        throw rule('PAYMENT_METHOD_UNAVAILABLE', 'Cash on delivery is not available in this area.');
+      }
+      // D-012: a market takes cash orders for platform couriers only once it has a courier cash
+      // limit; otherwise the order could never be dispatched (no silent unlimited exposure).
+      const cashLimit = await this.policies.get(
+        'courier.cash_limit',
+        { marketId: store.marketId },
+        db,
       );
+      if (!cashLimit) {
+        throw rule(
+          'PAYMENT_METHOD_UNAVAILABLE',
+          'Cash on delivery is not available in this area yet.',
+          'no courier cash limit is configured for this market',
+        );
+      }
     }
     const view = await this.stores.view(request.storeId, db, at);
     if (!view.openNow.open) {
@@ -270,6 +272,35 @@ export class QuoteService {
       storeKind: store.kind,
       deliveryMode: store.deliveryMode,
     };
+  }
+
+  /**
+   * ADR-0036 §4.1: an online quote exists only when card payment is on for the market, Finance has
+   * set the payment window (D-029) and an enabled provider route can start a hosted payment in
+   * the current mode (SANDBOX; production stays disabled, D-018a). Otherwise it is unavailable.
+   */
+  private async assertOnlineAvailable(
+    db: TransactionClient,
+    marketId: string,
+    cardOn: boolean,
+  ): Promise<void> {
+    const unavailable = (issue: string) =>
+      rule('PAYMENT_METHOD_UNAVAILABLE', 'Online payment is not available in this area.', issue);
+    if (!cardOn) throw unavailable('card payment is off for this market');
+    const window = await this.policies.get('payments.online_collection', { marketId }, db);
+    if (!window) throw unavailable('no online payment window is configured');
+    const market = await this.markets.get(marketId, db);
+    const route = market
+      ? await this.paymentRoutes.resolveRoute({
+          method: 'CARD',
+          country: market.countryCode ?? '',
+          marketId,
+          currency: market.currencyCode,
+          mode: 'SANDBOX',
+          capability: 'initiate',
+        })
+      : null;
+    if (!route) throw unavailable('no payment provider route is available');
   }
 
   /**

@@ -93,4 +93,57 @@ describe('fake sandbox payment provider', () => {
       'FAKE_PAYMENT_PROVIDER_IN_PRODUCTION',
     );
   });
+
+  describe('hosted sessions (ADR-0036)', () => {
+    const open = () => {
+      const fake = new FakeSandboxPaymentAdapter(env);
+      fake.setDefaultScenario('session');
+      return fake;
+    };
+    const mutation = (attemptId: string) => ({
+      ...request(attemptId),
+      orderId: 'order-1',
+      returnUrls: { success: 'http://x/ok', cancel: 'http://x/no' },
+    });
+
+    it('creates a session, replays the same key to the same session, and pays only on request', async () => {
+      const fake = open();
+      const first = await fake.initiate(mutation('att-1'));
+      expect(first).toMatchObject({ kind: 'REQUIRES_ACTION' });
+      const again = await fake.initiate(mutation('att-1'));
+      expect(again).toEqual(first);
+      const ref = fake.sessionRefOf('att-1');
+      expect(await fake.status({ providerPaymentId: '', providerSessionRef: ref })).toMatchObject({
+        kind: 'REQUIRES_ACTION',
+      });
+      fake.pay(ref, { feeMinor: 100n });
+      const paid = await fake.status({ providerPaymentId: '', providerSessionRef: ref });
+      expect(paid).toMatchObject({
+        kind: 'SUCCEEDED',
+        capture: { amountMinor: 12345n, currency: 'YER', fee: { amountMinor: 100n } },
+      });
+    });
+
+    it('does not reuse a key with a different request, and ends unpaid sessions on expire', async () => {
+      const fake = open();
+      await fake.initiate(mutation('att-2'));
+      await expect(
+        fake.initiate({ ...mutation('att-2'), money: { amountMinor: 1n, currency: 'YER' } }),
+      ).rejects.toThrow();
+      const ref = fake.sessionRefOf('att-2');
+      const ended = await fake.expire({
+        ...mutation('att-2'),
+        idempotencyKey: 'expire:att-2',
+        providerSessionRef: ref,
+      });
+      expect(ended).toMatchObject({ kind: 'EXPIRED' });
+    });
+
+    it('loses the first response but keeps the session when asked to', async () => {
+      const fake = new FakeSandboxPaymentAdapter(env);
+      fake.setDefaultScenario('session-lost-response');
+      expect((await fake.initiate(mutation('att-3'))).kind).toBe('UNKNOWN');
+      expect((await fake.initiate(mutation('att-3'))).kind).toBe('REQUIRES_ACTION');
+    });
+  });
 });

@@ -364,7 +364,8 @@ Policy keys (session 15): `dispatch.radii`, `dispatch.timing`, `dispatch.escalat
 
 | Method | Path | Auth | Notes |
 |---|---|---|---|
-| POST | `/orders/:orderId/payment-intents` **(I)** | C (own) | D-018 |
+| POST | `/orders/:orderId/payment/checkout-session` **[Implemented, T-PAYMENT-001 S1]** | C (own) | ADR-0036. Starts or resumes paying for an ONLINE order at `AWAITING_PAYMENT`; returns `{ redirectUrl, expiresAt, attemptId }`. Requires an `Idempotency-Key` header (8–128 chars); the attempt state machine is the real de-duplication, so a retry returns the same open session and a lost create response is replayed with the same provider key. Errors: 404 `ORDER_NOT_FOUND`; 409 `PAYMENT_NOT_OPEN`, `PAYMENT_WINDOW_CLOSED`, `PAYMENT_IN_PROGRESS`, `PAYMENT_ATTEMPTS_EXHAUSTED`, `PAYMENT_METHOD_UNAVAILABLE`, `PAYMENT_START_REFUSED`, `PAYMENT_START_UNCERTAIN` (safe to retry), `PAYMENT_NEEDS_REVIEW`. The redirect URL is never logged or stored in an idempotency record |
+| GET | `/orders/:orderId/payment` **[Implemented, T-PAYMENT-001 S1]** | C (own) | Payment status `{ paymentId, status, currency, amountMinor, capturedMinor, paymentDeadline, attemptsRemaining, attempt }`. Never accepts a success claim and never returns the redirect URL; a live session may queue a rate-limited provider status read |
 | GET | `/payments/:paymentId` | C (own) / A | |
 | POST | `/payments/:paymentId/refunds` **(I)** | A (finance) | Audited |
 | POST | `/payments/webhooks/:provider` | sig | `@RawResponse`; deduplicated by provider event ID |

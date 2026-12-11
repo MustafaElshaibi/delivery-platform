@@ -165,8 +165,27 @@ const deliveryPinRisk = z
   })
   .strict();
 const deliveryPinCash = z.object({ atOrAbove: money }).strict();
-// Online methods and their providers arrive with the provider registry (D-018a, T-PAYMENT-006).
-const paymentMethods = z.object({ cashOnDelivery: z.boolean() }).strict();
+/**
+ * `card` absent means off, so every earlier revision still parses. Until online cancellation and
+ * refunds are complete (S6, ADR-0036 §12a 4) it can only be switched on in the test environment:
+ * no real or staging market may take card payments while closing paths cannot refund.
+ */
+const paymentMethods = z
+  .object({ cashOnDelivery: z.boolean(), card: z.boolean().optional() })
+  .strict()
+  .refine((v) => v.card !== true || process.env.NODE_ENV === 'test', {
+    message: 'card payments cannot be enabled yet (online refunds are not complete)',
+    path: ['card'],
+  });
+/** D-029: no approved payment window, so there is no default and online stays unavailable. */
+const onlineCollection = z
+  .object({
+    mode: z.enum(['CAPTURE_AT_CHECKOUT']).optional(),
+    paymentWindowSeconds: int(300, 86_400),
+    expiryGraceSeconds: int(0, 900),
+    maxAttemptsPerPayment: int(1, 5),
+  })
+  .strict();
 const customerNoShows = z.object({ noShows: int(1, 20), windowDays: int(1, 365) }).strict();
 const orderMinimum = z.object({ amount: money }).strict();
 const courierCashLimit = z.object({ limit: money }).strict();
@@ -343,15 +362,58 @@ export const POLICIES = {
     family: 'orders',
     title: 'Payment methods',
     description:
-      'Which payment methods customers can use (D-018). Cash on delivery also needs a courier cash limit in the market. Online payment is not available yet.',
+      'Which payment methods customers can use (D-018). Cash on delivery also needs a courier cash limit in the market. Card payment needs an online payment window and an enabled provider route.',
     scopes: ['PLATFORM', 'COUNTRY', 'MARKET'],
     permission: 'policies.finance.manage',
     schedulable: true,
     schema: paymentMethods,
-    fields: [{ name: 'cashOnDelivery', label: 'Cash on delivery', unit: 'flag', kind: 'bool' }],
+    fields: [
+      { name: 'cashOnDelivery', label: 'Cash on delivery', unit: 'flag', kind: 'bool' },
+      { name: 'card', label: 'Card payment (hosted page)', unit: 'flag', kind: 'bool' },
+    ],
     defaultValue: { cashOnDelivery: true },
     appliesTo:
       'Quotes and orders made after the change, including confirming an earlier quote. Placed orders keep their method.',
+  }),
+  'payments.online_collection': define({
+    key: 'payments.online_collection',
+    family: 'orders',
+    title: 'Online payment window',
+    description:
+      'How long a customer has to pay an online order, the grace period after it and the attempts allowed (ADR-0036). Capture at checkout is the only approved mode (D-028). No window is approved yet (D-029), so online payment stays unavailable until Finance sets one.',
+    scopes: ['PLATFORM', 'COUNTRY', 'MARKET'],
+    permission: 'policies.finance.manage',
+    schedulable: true,
+    schema: onlineCollection,
+    fields: [
+      {
+        name: 'paymentWindowSeconds',
+        label: 'Time to pay',
+        unit: 'seconds',
+        kind: 'int',
+        min: 300,
+        max: 86_400,
+      },
+      {
+        name: 'expiryGraceSeconds',
+        label: 'Grace after the deadline',
+        unit: 'seconds',
+        kind: 'int',
+        min: 0,
+        max: 900,
+      },
+      {
+        name: 'maxAttemptsPerPayment',
+        label: 'Payment attempts allowed',
+        unit: 'count',
+        kind: 'int',
+        min: 1,
+        max: 5,
+      },
+    ],
+    defaultValue: null,
+    appliesTo:
+      'Online orders placed after the change. Each order keeps the window, grace and attempt limit it was placed with.',
   }),
   'order.minimum': define({
     key: 'order.minimum',

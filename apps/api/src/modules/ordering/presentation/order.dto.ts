@@ -6,7 +6,10 @@ export class PlaceOrderDto {
   @IsUUID()
   quoteId!: string;
   @ApiProperty({ format: 'uuid' }) @IsUUID() addressId!: string;
-  @ApiProperty({ enum: ['CASH', 'ONLINE'], description: 'Only CASH for now (D-018a deferred)' })
+  @ApiProperty({
+    enum: ['CASH', 'ONLINE'],
+    description: 'CASH, or ONLINE where card payment is enabled (ADR-0036)',
+  })
   @IsIn(['CASH', 'ONLINE'])
   paymentMethod!: 'CASH' | 'ONLINE';
   @ApiPropertyOptional({ type: String, nullable: true, description: 'Note for the store' })

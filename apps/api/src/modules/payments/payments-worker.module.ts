@@ -1,0 +1,26 @@
+import { Module } from '@nestjs/common';
+import { WorkerMessagingModule } from '../../platform/messaging/worker-messaging.module.js';
+import { PaymentsModule } from './payments.module.js';
+import {
+  AttemptExpireHandler,
+  AttemptSyncHandler,
+  PaymentDeadlineConsumer,
+  PaymentDeadlineScheduler,
+  PaymentDeadlineSweeper,
+} from './infrastructure/payment-deadlines.js';
+
+/**
+ * Worker-side payments (T-PAYMENT-001): the payment-deadline jobs and sweep, provider session
+ * expiry and the provider status read. Provider calls run here, never inside a transaction.
+ */
+@Module({
+  imports: [WorkerMessagingModule, PaymentsModule],
+  providers: [
+    PaymentDeadlineScheduler,
+    PaymentDeadlineConsumer,
+    PaymentDeadlineSweeper,
+    AttemptExpireHandler,
+    AttemptSyncHandler,
+  ],
+})
+export class PaymentsWorkerModule {}

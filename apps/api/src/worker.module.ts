@@ -11,6 +11,8 @@ import { WorkerMessagingModule } from './platform/messaging/worker-messaging.mod
 import { PlatformModule } from './platform/platform.module.js';
 import { IdentityWorkerModule } from './modules/identity/identity-worker.module.js';
 import { DeliveryWorkerModule } from './modules/delivery/delivery-worker.module.js';
+import { PAYMENT_DEADLINES_QUEUE } from './modules/payments/infrastructure/payment-deadlines.js';
+import { PaymentsWorkerModule } from './modules/payments/payments-worker.module.js';
 import { OrderingWorkerModule } from './modules/ordering/ordering-worker.module.js';
 import { NotificationsWorkerModule } from './modules/notifications/notifications.module.js';
 import { RealtimeWorkerModule } from './modules/realtime/realtime-worker.module.js';
@@ -30,6 +32,7 @@ import { FilesWorkerModule } from './modules/files/files-worker.module.js';
     IdentityWorkerModule,
     MerchantsWorkerModule,
     OrderingWorkerModule,
+    PaymentsWorkerModule,
     DeliveryWorkerModule,
     RealtimeWorkerModule,
     NotificationsWorkerModule,
@@ -39,7 +42,13 @@ import { FilesWorkerModule } from './modules/files/files-worker.module.js';
   providers: [
     {
       provide: METRIC_QUEUE_NAMES,
-      useValue: [INTEGRATION_EVENTS_QUEUE, DISPATCH_QUEUE, ORDER_DEADLINES_QUEUE, RETENTION_QUEUE],
+      useValue: [
+        INTEGRATION_EVENTS_QUEUE,
+        DISPATCH_QUEUE,
+        ORDER_DEADLINES_QUEUE,
+        PAYMENT_DEADLINES_QUEUE,
+        RETENTION_QUEUE,
+      ],
     },
     WorkerMetrics,
   ],

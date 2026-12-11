@@ -359,6 +359,6 @@ describe('Orders (real API + PostgreSQL)', () => {
     await expect(
       prisma.$executeRaw`INSERT INTO payments (id, order_id, market_id, method, status, currency, expected_minor, updated_at)
         VALUES (${randomUUID()}::uuid, ${id}::uuid, ${geo.marketId}::uuid, 'CASH', 'CAPTURED', 'YER', 1, now())`,
-    ).rejects.toThrow(/payments_state_set_check/);
+    ).rejects.toThrow(/payments_state_set_check|payments_captured_check/);
   });
 });

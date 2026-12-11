@@ -7,6 +7,7 @@ import { InventoryModule } from '../inventory/inventory.module.js';
 import { MerchantsModule } from '../merchants/merchants.module.js';
 import { PaymentsModule } from '../payments/payments.module.js';
 import { OrderFulfilmentAdapter } from './application/order-fulfilment.adapter.js';
+import { OrderPaymentAdapter } from './application/order-payment.adapter.js';
 import { OrderLifecycle } from './application/order-lifecycle.js';
 import { OrderRevisions } from './application/order-revisions.js';
 import {
@@ -31,6 +32,7 @@ import {
     OrderLifecycle,
     OrderRevisions,
     OrderFulfilmentAdapter,
+    OrderPaymentAdapter,
     OrderDeadlineScheduler,
     OrderDeadlineConsumer,
     OrderDeadlineSweeper,

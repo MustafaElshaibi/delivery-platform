@@ -13877,6 +13877,215 @@
         ]
       }
     },
+    "/api/v1/orders/{orderId}/payment/checkout-session": {
+      "post": {
+        "operationId": "CustomerPayment_checkoutSession",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "8–128 chars. The attempt itself de-duplicates: a retry returns the same open session.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CheckoutSessionDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Start or resume paying for my online order: returns the hosted payment page (409 PAYMENT_IN_PROGRESS, PAYMENT_WINDOW_CLOSED, PAYMENT_START_UNCERTAIN)",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/api/v1/orders/{orderId}/payment": {
+      "get": {
+        "operationId": "CustomerPayment_status",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/OnlinePaymentDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The payment status of my online order (never accepts a success claim; may queue a provider status read)",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
     "/api/v1/cart": {
       "get": {
         "operationId": "Cart_get",
@@ -32359,6 +32568,134 @@
           "status"
         ]
       },
+      "CheckoutSessionDto": {
+        "type": "object",
+        "properties": {
+          "redirectUrl": {
+            "type": "string",
+            "description": "The hosted payment page. Open it; do not store, log or share it. It is the only sensitive field."
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "When the hosted session ends"
+          },
+          "attemptId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "redirectUrl",
+          "expiresAt",
+          "attemptId"
+        ]
+      },
+      "PaymentAttemptDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sequence": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "CREATED",
+              "REQUIRES_ACTION",
+              "PENDING",
+              "AUTHORIZED",
+              "CAPTURED",
+              "FAILED",
+              "EXPIRED",
+              "VOIDED",
+              "UNKNOWN"
+            ]
+          },
+          "sessionExpiresAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "failureCode": {
+            "type": "string",
+            "nullable": true,
+            "description": "A short code, never provider text"
+          }
+        },
+        "required": [
+          "id",
+          "sequence",
+          "status",
+          "sessionExpiresAt",
+          "failureCode"
+        ]
+      },
+      "OnlinePaymentDto": {
+        "type": "object",
+        "properties": {
+          "paymentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "REQUIRES_ACTION",
+              "AUTHORIZED",
+              "CAPTURED",
+              "FAILED",
+              "EXPIRED",
+              "VOIDED",
+              "UNKNOWN"
+            ],
+            "description": "Server truth only: a success page in the browser never changes it (it follows the provider)"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "amountMinor": {
+            "type": "string",
+            "description": "Minor units, as a string"
+          },
+          "capturedMinor": {
+            "type": "string",
+            "description": "Minor units, as a string"
+          },
+          "paymentDeadline": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "attemptsRemaining": {
+            "type": "number"
+          },
+          "attempt": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaymentAttemptDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "paymentId",
+          "status",
+          "currency",
+          "amountMinor",
+          "capturedMinor",
+          "paymentDeadline",
+          "attemptsRemaining",
+          "attempt"
+        ]
+      },
       "CartOptionDto": {
         "type": "object",
         "properties": {
@@ -32680,7 +33017,7 @@
               "CASH",
               "ONLINE"
             ],
-            "description": "Only CASH for now (D-018a deferred)"
+            "description": "CASH, or ONLINE where card payment is enabled (ADR-0036)"
           }
         },
         "required": [
@@ -33135,7 +33472,7 @@
               "CASH",
               "ONLINE"
             ],
-            "description": "Only CASH for now (D-018a deferred)"
+            "description": "CASH, or ONLINE where card payment is enabled (ADR-0036)"
           },
           "notes": {
             "type": "string",
