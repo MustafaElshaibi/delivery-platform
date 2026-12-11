@@ -202,6 +202,8 @@ When a `STORE_FIRST_THEN_PLATFORM` order falls back to a platform courier, the c
 - **Settled elsewhere, not here:** overpayments, disputes without a shortage, and "customer pays later".
 - **Exposure** includes unsettled remittance shortages.
 
+Ledger reports (account, merchant and courier statements, custody, receivables, payables, suspense) are read-only views over these entries: see ADR-0034 and the Ledger reports section of api-contracts.md.
+
 ## 5. Settlements
 
 > **Designed, not built** (T-SETTLEMENT-004). See [`settlement-lifecycle.md`](settlement-lifecycle.md) §4–§9 and [ADR-0038](adr/0038-posting-rules-settlements-and-payouts.md). This section summarises how the approved decisions are reflected in that design.

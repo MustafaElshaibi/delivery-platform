@@ -1747,3 +1747,36 @@ test('a super admin reviews accounting reports', async ({ page, context }) => {
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.getByRole('heading', { name: 'التقارير المحاسبية' })).toBeVisible();
 });
+
+test('a super admin runs ledger reports and downloads a CSV', async ({ page, context }) => {
+  expect(adminTotp, 'runs after the first journey enrolled MFA').toBeDefined();
+  const marketId = await withDb(async (db) => {
+    const result = await db.query<{ id: string }>(
+      `INSERT INTO markets (id, code, name, currency_code, country_code, cash_rounding_minor, updated_at)
+       VALUES (gen_random_uuid(), $1, 'Ledger report test', 'YER', 'YE', 100, now())
+       RETURNING id`,
+      [`ledger-report-${randomInt(0, 1_000_000_000)}`],
+    );
+    return result.rows[0]!.id;
+  });
+  await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
+  await expect(page).toHaveURL(/\/mfa\/verify$/);
+  await page.getByLabel('6-digit code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+  await page.getByRole('button', { name: 'Verify' }).click();
+  await page.getByRole('link', { name: 'Ledger reports' }).click();
+  await expect(page.getByRole('heading', { name: 'Ledger reports' })).toBeVisible();
+  await page.getByLabel('Report', { exact: true }).selectOption('suspense');
+  await page.getByLabel('Market ID').fill(marketId);
+  await page.getByRole('button', { name: 'Run report' }).click();
+  await expect(page.getByTestId('report-currency')).toContainText('YER');
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download CSV' }).click();
+  expect((await download).suggestedFilename()).toBe('ledger-suspense.csv');
+  await page.getByLabel('Report', { exact: true }).selectOption('custody');
+  await page.getByRole('button', { name: 'Run report' }).click();
+  await expect(page.getByText('Rows: 0')).toBeVisible();
+  await context.addCookies([{ name: 'dp_lang', value: 'ar', domain: 'localhost', path: '/' }]);
+  await page.goto('/ledger-reports');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(page.getByRole('heading', { name: 'تقارير دفتر الأستاذ' })).toBeVisible();
+});

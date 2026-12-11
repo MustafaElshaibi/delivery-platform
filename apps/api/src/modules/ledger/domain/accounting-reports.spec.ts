@@ -40,6 +40,8 @@ describe('accounting catalogue and report arithmetic', () => {
     for (const prefix of ['=', '+', '-', '@', '\t', '\r']) {
       expect(csvCell(prefix + 'cmd')).toBe(`"'${prefix}cmd"`);
     }
+    expect(csvCell('-123.45')).toBe('"-123.45"');
+    expect(csvCell('-1+cmd')).toBe('"\'-1+cmd"');
     expect(csvCell('a,"b\nc')).toBe('"a,""b\nc"');
   });
 

@@ -1,0 +1,89 @@
+import { createFileRoute } from '@tanstack/react-router';
+import { withApi } from '../server/api';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ISO = /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/;
+
+export const Route = createFileRoute('/api/ledger-reports/csv')({
+  server: {
+    handlers: {
+      GET: async ({ request }) => {
+        const p = new URL(request.url).searchParams;
+        const report = p.get('report') ?? '';
+        const marketId = p.get('marketId') ?? '';
+        const from = p.get('from') ?? '';
+        const to = p.get('to') ?? '';
+        const asOf = p.get('asOf') ?? '';
+        const partyId = p.get('partyId') ?? '';
+        const accountId = p.get('accountId') ?? undefined;
+        const code = p.get('code') ?? undefined;
+        const ownerId = p.get('ownerId') ?? undefined;
+        const includeZero = p.get('includeZero') === 'true';
+        const rangeOk = ISO.test(from) && ISO.test(to);
+        if (!UUID.test(marketId) || (ownerId !== undefined && !UUID.test(ownerId))) {
+          return new Response('Invalid report parameters', { status: 400 });
+        }
+        try {
+          return await withApi(async (api) => {
+            const query = { marketId, from, to };
+            let result;
+            if (report === 'account' && rangeOk && (accountId ?? code)) {
+              result = await api.GET(
+                '/api/v1/admin/accounting/ledger-reports/account-statement.csv',
+                { params: { query: { ...query, accountId, code, ownerId } }, parseAs: 'stream' },
+              );
+            } else if (
+              (report === 'merchant' || report === 'courier') &&
+              rangeOk &&
+              UUID.test(partyId)
+            ) {
+              result =
+                report === 'merchant'
+                  ? await api.GET(
+                      '/api/v1/admin/accounting/ledger-reports/merchants/{merchantId}/statement.csv',
+                      { params: { path: { merchantId: partyId }, query }, parseAs: 'stream' },
+                    )
+                  : await api.GET(
+                      '/api/v1/admin/accounting/ledger-reports/couriers/{courierId}/statement.csv',
+                      { params: { path: { courierId: partyId }, query }, parseAs: 'stream' },
+                    );
+            } else if (report === 'suspense' && rangeOk) {
+              result = await api.GET('/api/v1/admin/accounting/ledger-reports/suspense.csv', {
+                params: { query },
+                parseAs: 'stream',
+              });
+            } else if (
+              (report === 'custody' || report === 'receivables' || report === 'payables') &&
+              ISO.test(asOf)
+            ) {
+              result = await api.GET(
+                '/api/v1/admin/accounting/ledger-reports/balances/{kind}/export.csv',
+                {
+                  params: {
+                    path: { kind: report },
+                    query: { marketId, asOf, ownerId, includeZero },
+                  },
+                  parseAs: 'stream',
+                },
+              );
+            } else {
+              return new Response('Invalid report parameters', { status: 400 });
+            }
+            if (!result.response.ok) {
+              return new Response('Report unavailable', { status: result.response.status });
+            }
+            return new Response(result.response.body, {
+              status: 200,
+              headers: {
+                'Content-Type': result.response.headers.get('Content-Type') ?? 'text/csv',
+                'Content-Disposition': `attachment; filename="ledger-${report}.csv"`,
+              },
+            });
+          });
+        } catch {
+          return new Response('Authentication required', { status: 401 });
+        }
+      },
+    },
+  },
+});

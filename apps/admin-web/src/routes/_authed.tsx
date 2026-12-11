@@ -146,6 +146,11 @@ function AuthedLayout() {
               {ar ? 'التقارير المحاسبية' : 'Accounting reports'}
             </Link>
           )}
+          {hasPermission(profile, 'accounting.read') && (
+            <Link to="/ledger-reports" activeProps={active}>
+              {ar ? 'تقارير دفتر الأستاذ' : 'Ledger reports'}
+            </Link>
+          )}
           {hasPermission(profile, 'maps.manage') && (
             <Link to="/maps" activeProps={active}>
               {t.nav.maps}
