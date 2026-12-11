@@ -24,7 +24,14 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     throw new Error('The test database is in use by another test run.');
   }
   await client.query('DELETE FROM payment_provider_routes');
-  await client.query('DELETE FROM payment_provider_configs');
+  // Payment attempts keep their provider config for life (T-PAYMENT-001): configs that have
+  // attempts are retired (renamed and disabled), the rest are deleted.
+  await client.query(
+    'DELETE FROM payment_provider_configs c WHERE NOT EXISTS (SELECT 1 FROM payment_attempts a WHERE a.provider_config_id = c.id)',
+  );
+  await client.query(
+    "UPDATE payment_provider_configs SET provider_key = 'retired-' || id::text, enabled = false WHERE provider_key NOT LIKE 'retired-%'",
+  );
   for (const table of [
     // Memberships reference users; merchants, branches and invitations may stay.
     'merchant_member_stores',
