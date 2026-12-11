@@ -11,6 +11,7 @@ import { RefundsService, type RefundObservation } from './refunds.service.js';
 
 type Prepared =
   | { kind: 'SKIP' }
+  | { kind: 'HELD' }
   | { kind: 'UNKNOWN_NOW' }
   | {
       kind: 'CALL';
@@ -35,11 +36,12 @@ export class RefundExecutionService {
     private readonly registry: PaymentRegistryService,
   ) {}
 
-  async execute(refundId: string): Promise<'EXECUTED' | 'SKIPPED' | 'UNKNOWN'> {
+  async execute(refundId: string): Promise<'EXECUTED' | 'SKIPPED' | 'UNKNOWN' | 'HELD'> {
     // Tx 1: REQUESTED → PROCESSING (R2) and commit BEFORE calling the provider. A redelivery of
     // an already PROCESSING refund goes straight on with the same key.
     const prepared = await this.prisma.$transaction((tx) => this.prepare(tx, refundId));
     if (prepared.kind === 'SKIP') return 'SKIPPED';
+    if (prepared.kind === 'HELD') return 'HELD';
     if (prepared.kind === 'UNKNOWN_NOW') return 'UNKNOWN';
     const adapter = this.registry.adapterFor(prepared.providerKey);
     // No adapter means no call was made: leave PROCESSING so the redelivery retries.
@@ -68,6 +70,8 @@ export class RefundExecutionService {
       return { kind: 'SKIP' };
     }
     if (refund.status === 'REQUESTED') {
+      // Held, not failed: the reserve stays and the sweeper redelivers once the case is resolved.
+      if (await this.refunds.hasOpenReviewCase(tx, attempt.id)) return { kind: 'HELD' };
       const moved = await tx.refund.updateMany({
         where: { id: refund.id, status: 'REQUESTED', version: refund.version },
         data: { status: 'PROCESSING', processingStartedAt: order.now, version: { increment: 1 } },

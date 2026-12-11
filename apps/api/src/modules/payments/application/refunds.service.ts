@@ -116,6 +116,21 @@ export class RefundsService {
     return { ...chain, refund: await tx.refund.findUniqueOrThrow({ where: { id: refundId } }) };
   }
 
+  /**
+   * An unresolved review case on ANY refund of this attempt (a late success after FAILED, an
+   * ambiguous result): the released headroom may already have been paid out, so no further money
+   * is sent on this attempt until a person resolves it. Call under the attempt lock.
+   */
+  async hasOpenReviewCase(tx: TransactionClient, attemptId: string): Promise<boolean> {
+    const rows = await tx.$queryRaw<{ n: number }[]>`
+      SELECT 1 AS n FROM payment_reconciliation_cases c
+       WHERE c.subject_type = 'REFUND' AND c.status <> 'RESOLVED'
+         AND c.kind IN ('STATE_CONFLICT', 'REFUND_UNKNOWN', 'REFUND_FAILED_AFTER_SUCCESS')
+         AND c.subject_id IN (SELECT id FROM refunds WHERE attempt_id = ${attemptId}::uuid)
+       LIMIT 1`;
+    return rows.length > 0;
+  }
+
   // ── creation ────────────────────────────────────────────────────────────────
 
   /**

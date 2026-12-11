@@ -352,6 +352,12 @@ export class RefundRequestsService {
     if (request.amountMinor > refundableMinor(attempt.capturedMinor, attempt.refundReservedMinor)) {
       throw refundLimitExceeded();
     }
+    if (await this.refunds.hasOpenReviewCase(tx, attempt.id)) {
+      throw conflict(
+        'REFUND_ATTEMPT_UNDER_REVIEW',
+        'This payment has an open refund review case: resolve it before approving another refund.',
+      );
+    }
     let liability: RefundLiability;
     let supersedes: { id: string; rootRefundId: string } | undefined;
     let allocation: RefundAllocation | undefined;

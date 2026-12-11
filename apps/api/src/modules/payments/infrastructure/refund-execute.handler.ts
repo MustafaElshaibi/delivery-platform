@@ -1,4 +1,5 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
 import {
   type ExternalEventHandler,
   EventHandlerRegistry,
@@ -19,7 +20,10 @@ export class RefundExecuteHandler implements ExternalEventHandler, OnModuleInit 
   constructor(
     private readonly registry: EventHandlerRegistry,
     private readonly execution: RefundExecutionService,
-  ) {}
+    private readonly logger: PinoLogger,
+  ) {
+    this.logger.setContext(RefundExecuteHandler.name);
+  }
 
   onModuleInit(): void {
     this.registry.register(this);
@@ -28,6 +32,9 @@ export class RefundExecuteHandler implements ExternalEventHandler, OnModuleInit 
   async handle(event: IntegrationEventJob): Promise<void> {
     const id = String(event.payload.refundId ?? '');
     if (!UUID.test(id)) return;
-    await this.execution.execute(id);
+    const result = await this.execution.execute(id);
+    if (result === 'HELD') {
+      this.logger.warn({ refundId: id }, 'Refund held: its attempt has an open review case');
+    }
   }
 }

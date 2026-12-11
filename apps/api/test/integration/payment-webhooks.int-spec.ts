@@ -6,6 +6,8 @@ import { onlineWorld, type OnlineWorld } from '../helpers/online-payments.js';
 import { liveRoutes } from '../helpers/route-inventory.js';
 import { PaymentDeadlineService } from '../../src/modules/payments/payments.public.js';
 import { OnlinePaymentsService } from '../../src/modules/payments/payments.public.js';
+import { OrderLifecycle } from '../../src/modules/ordering/application/order-lifecycle.js';
+import { RefundExecutionService } from '../../src/modules/payments/application/refund-execution.service.js';
 import { WebhookApplyService } from '../../src/modules/payments/application/webhook-apply.service.js';
 import { WebhookPayloadRetention } from '../../src/modules/payments/infrastructure/webhook-payload-retention.js';
 import { WebhookApplyHandler } from '../../src/modules/payments/infrastructure/webhook-apply.handler.js';
@@ -156,6 +158,59 @@ describe('Payment webhook inbox (real API + PostgreSQL, fake sandbox provider)',
     const attempt = await attemptOf(orderId);
     return { orderId, attempt };
   }
+
+  describe('refund events (S4)', () => {
+    it('settles a refund from a signed event once, posts P5 once, and ignores a duplicate', async () => {
+      const { orderId, customer } = await w.placeOnline();
+      await w.checkout(customer, orderId).expect(200);
+      const attempt = await attemptOf(orderId);
+      w.fake.pay(w.fake.sessionRefOf(attempt.id));
+      await online.syncAttempt(attempt.id, 'SYSTEM');
+      await w.prisma.$transaction((tx) =>
+        app.get(OrderLifecycle).apply(tx, {
+          orderId,
+          to: 'REJECTED',
+          actor: { type: 'MERCHANT', id: null },
+          reasonCode: 'STORE_BUSY',
+        }),
+      );
+      const refund = await w.prisma.refund.findFirstOrThrow({ where: { orderId } });
+      w.fake.setRefundScenario(refund.id, 'pending');
+      await app.get(RefundExecutionService).execute(refund.id);
+      expect((await w.prisma.refund.findUniqueOrThrow({ where: { id: refund.id } })).status).toBe(
+        'PROCESSING',
+      );
+      const raw = JSON.stringify({
+        id: `evt_${randomUUID()}`,
+        type: 'refund.succeeded',
+        livemode: false,
+        account: ACCOUNT,
+        created: Math.floor(Date.now() / 1000),
+        data: {
+          refund_id: refund.id,
+          refund_ref: `fake-re:${refund.id}`,
+          amount_minor: refund.amountMinor.toString(),
+          currency: refund.currency,
+        },
+      });
+      await post(raw).expect(200);
+      await post(raw).expect(200); // duplicate delivery: stored once
+      const row = await eventRow(eventIdOf(raw));
+      expect(await eventCount({ providerEventId: eventIdOf(raw) })).toBe(1);
+      expect(await process_(row.id)).toBe('PROCESSED');
+      expect(await process_(row.id)).toBe('SKIPPED');
+      const done = await w.prisma.refund.findUniqueOrThrow({ where: { id: refund.id } });
+      expect(done.status).toBe('SUCCEEDED');
+      expect((await eventRow(eventIdOf(raw))).relatedRefundId).toBe(refund.id);
+      const kinds = (
+        await w.prisma.ledgerTransaction.findMany({
+          where: { sourceId: refund.id },
+          select: { kind: true },
+        })
+      ).map((k) => k.kind);
+      expect(kinds.sort()).toEqual(['refund.disbursed', 'refund.liability']);
+    });
+  });
 
   describe('refusal: nothing is stored', () => {
     it('bad or missing signature, stale timestamp, wrong environment, wrong account, bad config', async () => {

@@ -246,6 +246,91 @@ describe('Online refunds (real API + PostgreSQL, fake sandbox provider)', () => 
     });
   });
 
+  describe('open review case on the attempt', () => {
+    it('holds a new refund, refuses manual approval, and executes once after the case is resolved', async () => {
+      const { orderId, refund, attemptId } = await rejectedOrder();
+      w.fake.setRefundScenario(refund.id, 'fail');
+      await execution.execute(refund.id);
+      await w.prisma.$transaction((tx) =>
+        refunds.applyObservation(tx, refund.id, {
+          kind: 'SUCCEEDED',
+          source: 'WEBHOOK',
+          providerEventId: `evt_${randomUUID()}`,
+          providerRefundRef: `fake-re:${refund.id}`,
+        }),
+      );
+      const payment = await paymentOf(orderId);
+      const [conflict] = await casesOf(payment.id, 'STATE_CONFLICT');
+      expect(conflict).toBeDefined();
+      // A NEW automatic refund consumes the released headroom ...
+      const attempt = await w.prisma.paymentAttempt.findUniqueOrThrow({ where: { id: attemptId } });
+      const second = await w.prisma.$transaction(async (tx) => {
+        const chain = await refunds.lockChainForAttempt(tx, attemptId);
+        return refunds.createRefund(tx, chain, {
+          amountMinor: attempt.capturedMinor - 100n,
+          origin: 'AUTOMATIC',
+          reasonCode: 'ORDER_REJECTED',
+          liability: 'PREPAYMENT',
+          triggerKey: `test-held:${randomUUID()}`,
+          actor: { type: 'SYSTEM' },
+          source: 'SYSTEM',
+        });
+      });
+      // ... but it is HELD: no provider call while the review case is open.
+      const before = w.fake.providerRefunds().length;
+      expect(await execution.execute(second.refundId)).toBe('HELD');
+      expect(w.fake.providerRefunds()).toHaveLength(before);
+      expect(
+        (await w.prisma.refund.findUniqueOrThrow({ where: { id: second.refundId } })).status,
+      ).toBe('REQUESTED');
+      // A manual approval on the attempt is refused too.
+      const support = await w.world.staff('SUPPORT');
+      const financeB = await w.world.staff('FINANCE');
+      const p = await w
+        .http()
+        .post(`/api/v1/admin/orders/${orderId}/refund-requests`)
+        .set(support)
+        .set('Idempotency-Key', `k-${randomUUID()}`)
+        .send({ amountMinor: '100', reasonCode: 'GOODWILL', note: 'Customer complaint' })
+        .expect(201);
+      const refused = await w
+        .http()
+        .post(`/api/v1/admin/refund-requests/${p.body.data.id}/approve`)
+        .set(financeB)
+        .set('Idempotency-Key', `k-${randomUUID()}`)
+        .send({ expectedVersion: p.body.data.version });
+      expect([refused.status, refused.body.error.code]).toEqual([
+        409,
+        'REFUND_ATTEMPT_UNDER_REVIEW',
+      ]);
+      // A person resolves the case: the held refund then executes exactly once.
+      await w.prisma.paymentReconciliationCase.update({
+        where: { id: conflict!.id },
+        data: { status: 'RESOLVED', resolution: 'PROVIDER_CONFIRMED', resolvedAt: new Date() },
+      });
+      expect(await execution.execute(second.refundId)).toBe('EXECUTED');
+      expect(await execution.execute(second.refundId)).toBe('SKIPPED');
+      expect(w.fake.providerRefunds().filter((r) => r.refundId === second.refundId)).toHaveLength(
+        1,
+      );
+    });
+
+    it('balances the ledger: refunds_payable nets to zero after P4 and P5', async () => {
+      const { refund } = await rejectedOrder();
+      await execution.execute(refund.id);
+      const entries = await w.prisma.ledgerEntry.findMany({
+        where: { account: { code: 'refunds_payable' }, transaction: { sourceId: refund.id } },
+      });
+      expect(entries).toHaveLength(2);
+      expect(
+        entries.reduce(
+          (n, e) => n + (e.direction === 'CREDIT' ? e.amountMinor : -e.amountMinor),
+          0n,
+        ),
+      ).toBe(0n);
+    });
+  });
+
   describe('the database is the barrier', () => {
     it('refuses a refund over the captured amount, including two concurrent inserts', async () => {
       const { attemptId, orderId } = await paidOrder();
