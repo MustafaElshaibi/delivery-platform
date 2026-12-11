@@ -2,7 +2,7 @@
 
 _Last updated: 2026-12-11, session 48. Latest handover: [`docs/sessions/2026-12-11-session-48.md`](docs/sessions/2026-12-11-session-48.md)_
 
-**Session 48:** Opus-managed run with Sonnet sidebar sessions: online payment design (ADR-0036) and settlement/payout design (ADR-0038); payment aggregate S1 (T-PAYMENT-001), ledger reports (T-SETTLEMENT-001), notification templates (T-NOTIFY-002), lifecycle docs approved (T-REQ-003), deterministic admin e2e suite; D-035 to D-043 approved. Merged after a combined local gate (admin Playwright 23/23). See [note](docs/sessions/2026-12-11-session-48.md).
+**Session 48:** Opus-managed run with Sonnet sidebar sessions: online payment design (ADR-0036) and settlement/payout design (ADR-0038); payment aggregate S1 (T-PAYMENT-001), ledger reports (T-SETTLEMENT-001), notification templates (T-NOTIFY-002), lifecycle docs approved (T-REQ-003), deterministic admin e2e suite; D-035 to D-043 approved. Merged after a combined local gate (admin Playwright 23/23). Batch 4: posting-rule registry R1, Stripe test-mode adapter S2, verified webhook inbox S3 (T-PAYMENT-003 done). See [note](docs/sessions/2026-12-11-session-48.md).
 
 **Session 47:** Codex-implemented, Claude-reviewed: per-courier location rate limit (T-DELIVERY-002), payment provider port (T-PAYMENT-002), map capability ports (T-MAPS-001), failed-job review (T-NOTIFY-006), all merged after a local gate (GitHub Actions blocked by billing); T-PAYMENT-006 payment provider registry and T-SETTLEMENT-006 chart of accounts and accounting reports and T-ORDER-008 partial availability (2026-12-10; D-027 open). See [note](docs/sessions/2026-12-09-session-47.md).
 
