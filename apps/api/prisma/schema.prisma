@@ -399,6 +399,9 @@ model LedgerTransaction {
   /// Every entry's account must belong to this market (trigger); never mixes markets (D-004).
   marketId    String?            @map("market_id") @db.Uuid
   market      Market?            @relation(fields: [marketId], references: [id], onDelete: Restrict)
+  /// Posting rule that produced the lines (ADR-0038); NULL for historical rows. Never part of kind.
+  ruleKey     String?            @map("rule_key")
+  ruleVersion Int?               @map("rule_version")
   entries     LedgerEntry[]
 
   @@unique([sourceType, sourceId, kind])

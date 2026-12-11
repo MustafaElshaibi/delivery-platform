@@ -110,3 +110,9 @@ Testing note: Prisma 7 loads its WASM query compiler with a dynamic `import()` o
 | `otel/opentelemetry-collector` image | 0.140.0 | Development only (compose profile `observability`). Tag confirmed to exist; the container has not been run. |
 
 All pinned exactly. No release-age exception was added; `pnpm peers check` shows no OpenTelemetry issue.
+
+## Addendum: T-SETTLEMENT-002 R1 (2026-12-11), property tests
+
+| Package | Version | Finding |
+|---|---|---|
+| `fast-check` (devDependency of `@dp/api`) | 4.2.0 | Property tests for posting rules (ADR-0038). Newer 4.x releases exist; 4.2.0 is well past the release-age rule, so no exclusion was added. Test-only; not bundled. |

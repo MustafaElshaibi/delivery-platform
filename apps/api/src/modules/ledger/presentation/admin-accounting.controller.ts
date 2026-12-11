@@ -15,6 +15,7 @@ import {
   RequirePermissions,
 } from '../../identity/identity.public.js';
 import { AccountingReportsService } from '../application/accounting-reports.service.js';
+import { listPostingRules } from '../application/posting-rules-listing.js';
 
 class BalanceQuery {
   @ApiProperty({ format: 'uuid' }) @IsUUID() marketId!: string;
@@ -49,6 +50,35 @@ class TrialBalanceResponse {
   @ApiProperty() balanced!: boolean;
 }
 
+class RuleLineDto {
+  @ApiProperty() code!: string;
+  @ApiProperty({ nullable: true, type: String }) ownerId!: string | null;
+  @ApiProperty({ enum: ['DEBIT', 'CREDIT'] }) side!: string;
+  @ApiProperty({ description: 'Minor units, decimal string' }) amountMinor!: string;
+  @ApiProperty({ description: 'Rendered with the example currency exponent' }) amount!: string;
+}
+class RuleExampleDto {
+  @ApiProperty() name!: string;
+  @ApiProperty({ type: 'object', additionalProperties: { type: 'string' } })
+  input!: Record<string, string>;
+  @ApiProperty({ type: [RuleLineDto] }) lines!: RuleLineDto[];
+}
+class RuleReviewDto {
+  @ApiProperty({ enum: ['DEVELOPMENT', 'ACCOUNTING_APPROVED'] }) status!: string;
+  @ApiProperty({ nullable: true, type: String }) ref!: string | null;
+  @ApiProperty({ nullable: true, type: String }) date!: string | null;
+}
+class PostingRuleDto {
+  @ApiProperty() key!: string;
+  @ApiProperty() version!: number;
+  @ApiProperty({ description: 'The version a first posting uses' }) current!: boolean;
+  @ApiProperty() kind!: string;
+  @ApiProperty() sourceType!: string;
+  @ApiProperty({ type: [String] }) accounts!: string[];
+  @ApiProperty({ type: RuleReviewDto }) review!: RuleReviewDto;
+  @ApiProperty({ type: [RuleExampleDto] }) examples!: RuleExampleDto[];
+}
+
 @ApiTags('admin')
 @ApiErrorResponses(400, 401, 403, 404, 422)
 @Controller('admin/accounting')
@@ -57,6 +87,16 @@ export class AdminAccountingController {
     private readonly reports: AccountingReportsService,
     private readonly audit: AuditLogService,
   ) {}
+
+  @Get('posting-rules')
+  @RequirePermissions(Permission.ACCOUNTING_READ)
+  @ApiOperation({
+    summary: 'Posting rules and their golden examples, as running (accounting review)',
+  })
+  @ApiEnvelopedResponse(PostingRuleDto, { isArray: true })
+  postingRules() {
+    return listPostingRules();
+  }
 
   @Get('trial-balance')
   @RequirePermissions(Permission.ACCOUNTING_READ)

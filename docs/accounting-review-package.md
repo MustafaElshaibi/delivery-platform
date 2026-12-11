@@ -15,6 +15,8 @@
 
 ## Rules that exist today
 
+Each rule below is **version 1** of a code-defined posting rule in the registry (ADR-0038; `apps/api/src/modules/ledger/domain/posting-rules/`). The running rules, their versions, review status and golden examples are listed by `GET /api/v1/admin/accounting/posting-rules` (`accounting.read`), so the reviewed text is the running text. Every posting stores its rule key and version; a replay always uses the stored version. Rule keys: `cash.delivery_collected.platform_courier`, `courier.payout_accrued`, `cash.handover_received`, `cash.remittance_shortage`, `cash.discrepancy_resolved`. All are `DEVELOPMENT` until an accountant approves them in a commit that cites the approval.
+
 The following are implemented development postings, not accountant-approved policy. Zero lines are omitted. `B` = commission base, `C` = commission, `Dp` = platform discount, `F` = platform-owned delivery fee, `R` = rounded cash due, `K` = cash kept by courier, `ρ` = signed rounding result.
 
 | Event | Debit | Credit |

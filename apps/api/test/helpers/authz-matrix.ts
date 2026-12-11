@@ -211,6 +211,7 @@ export const ROUTES: Record<string, string[]> = {
     GET /admin/payment-providers
   `),
   'accounting.read': lines(`
+    GET /admin/accounting/posting-rules
     GET /admin/accounting/trial-balance
     GET /admin/accounting/general-ledger.csv
     GET /admin/accounting/ledger-reports/account-statement

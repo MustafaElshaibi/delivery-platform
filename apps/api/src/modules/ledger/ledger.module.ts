@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { PostingService } from './application/posting.service.js';
 import { LedgerService } from './application/ledger.service.js';
 import { AccountingReportsService } from './application/accounting-reports.service.js';
 import { LedgerReportsService } from './application/ledger-reports.service.js';
@@ -12,7 +13,7 @@ import { AdminAccountingController } from './presentation/admin-accounting.contr
  */
 @Module({
   controllers: [AdminAccountingController, AdminLedgerReportsController],
-  providers: [LedgerService, AccountingReportsService, LedgerReportsService],
-  exports: [LedgerService],
+  providers: [LedgerService, PostingService, AccountingReportsService, LedgerReportsService],
+  exports: [LedgerService, PostingService],
 })
 export class LedgerModule {}

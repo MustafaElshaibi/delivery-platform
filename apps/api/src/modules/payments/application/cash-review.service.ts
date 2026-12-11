@@ -4,13 +4,7 @@ import {
   PrismaService,
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
-import { LedgerService, type PostingLine } from '../../ledger/ledger.public.js';
-import {
-  CASH_ACCOUNTS,
-  type CashLine,
-  remittanceShortageLines,
-  shortageResolutionLines,
-} from '../domain/cash-postings.js';
+import { LedgerService, PostingService } from '../../ledger/ledger.public.js';
 import { oldestHeldAt } from '../domain/cash-reconciliation.js';
 import {
   assertCanDecide,
@@ -87,6 +81,7 @@ export class CashReviewService {
     private readonly payments: PaymentsService,
     private readonly postings: CashPostingsService,
     private readonly ledger: LedgerService,
+    private readonly rules: PostingService,
   ) {}
 
   async figures(
@@ -195,12 +190,12 @@ export class CashReviewService {
         },
       });
       discrepancyId = row.id;
-      await this.post(tx, {
-        kind: REVIEW_KINDS.shortage,
+      await this.rules.record(tx, {
+        rule: 'cash.remittance_shortage',
         sourceId: row.id,
         marketId: input.marketId,
         currency: input.currency,
-        lines: remittanceShortageLines(input.courierId, shortage),
+        input: { courierId: input.courierId, shortageMinor: shortage },
         description: 'Courier remittance shortage (pending review)',
       });
     }
@@ -288,12 +283,17 @@ export class CashReviewService {
     });
     if (changed.count !== 1)
       assertCanDecide({ status: 'RESOLVED', proposedBy: null }, input.actorId);
-    await this.post(tx, {
-      kind: REVIEW_KINDS.resolved,
+    await this.rules.record(tx, {
+      rule: 'cash.discrepancy_resolved',
       sourceId: d.id,
       marketId: d.marketId,
       currency: d.currency,
-      lines: shortageResolutionLines(source, d.proposedResolution!, d.courierId, amount),
+      input: {
+        source,
+        resolution: d.proposedResolution!,
+        courierId: d.courierId,
+        shortageMinor: amount,
+      },
       description:
         d.proposedResolution === 'COURIER_RESPONSIBLE'
           ? 'Cash shortage: courier responsible (approved)'
@@ -388,45 +388,6 @@ export class CashReviewService {
     if (!peek) throw notFound();
     await lockCourierCash(tx, peek.courierId);
     return (await tx.cashDiscrepancy.findUnique({ where: { id } }))!;
-  }
-
-  private async post(
-    tx: TransactionClient,
-    p: {
-      kind: string;
-      sourceId: string;
-      marketId: string;
-      currency: string;
-      lines: CashLine[];
-      description: string;
-    },
-  ): Promise<void> {
-    const lines: PostingLine[] = [];
-    for (const l of p.lines) {
-      const spec = CASH_ACCOUNTS[l.code];
-      const account = await this.ledger.ensureAccount(tx, {
-        code: l.code,
-        ownerType: spec.owner,
-        ownerId: spec.owner === 'PLATFORM' ? null : l.ownerId,
-        currency: p.currency,
-        marketId: p.marketId,
-        normalSide: spec.normalSide,
-      });
-      lines.push({
-        accountId: account.id,
-        direction: l.side,
-        amountMinor: l.amountMinor,
-        currency: p.currency,
-      });
-    }
-    await this.ledger.post(tx, {
-      kind: p.kind,
-      sourceType: 'cash_discrepancy',
-      sourceId: p.sourceId,
-      marketId: p.marketId,
-      lines,
-      description: p.description,
-    });
   }
 }
 

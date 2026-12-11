@@ -34,6 +34,8 @@ export interface PostingInput {
   lines: PostingLine[];
   description?: string;
   metadata?: LedgerMetadata;
+  /** The posting rule and version that produced the lines (PostingService only). */
+  rule?: { key: string; version: number };
 }
 
 export interface PostingResult {
@@ -51,6 +53,9 @@ export interface LedgerTransactionView {
   marketId: string | null;
   reversesId: string | null;
   reversedById: string | null;
+  /** Null for postings recorded before the registry (replayed with version 1). */
+  ruleKey: string | null;
+  ruleVersion: number | null;
   occurredAt: Date;
   lines: PostingLine[];
 }
@@ -79,6 +84,8 @@ interface TransactionHeader {
   metadata: LedgerMetadata;
   marketId: string;
   reversesId: string | null;
+  ruleKey: string | null;
+  ruleVersion: number | null;
 }
 
 /**
@@ -174,6 +181,8 @@ export class LedgerService {
         metadata: input.metadata ?? {},
         marketId: input.marketId,
         reversesId: null,
+        ruleKey: input.rule?.key ?? null,
+        ruleVersion: input.rule?.version ?? null,
       },
       lines: input.lines,
     });
@@ -224,6 +233,8 @@ export class LedgerService {
         metadata: { reason },
         marketId: original.marketId,
         reversesId: original.id,
+        ruleKey: null,
+        ruleVersion: null,
       },
       lines: reversalLines(original.lines),
       // A second reverse() with another reason is still the same reversal.
@@ -249,6 +260,8 @@ export class LedgerService {
       marketId: row.marketId,
       reversesId: row.reversesId,
       reversedById: row.reversedBy?.id ?? null,
+      ruleKey: row.ruleKey,
+      ruleVersion: row.ruleVersion,
       occurredAt: row.occurredAt,
       lines: row.entries.map((e) => ({
         accountId: e.accountId,

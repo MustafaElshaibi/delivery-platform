@@ -4,19 +4,11 @@ import {
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
 import {
-  type LedgerMetadata,
-  LedgerService,
-  type PostingLine,
-} from '../../ledger/ledger.public.js';
-import {
-  CASH_ACCOUNTS,
   type CashDeliveredInput,
-  type CashLine,
-  cashDeliveredLines,
-  handoverLines,
-  payoutAccruedLines,
+  LedgerService,
   postingRefused,
-} from '../domain/cash-postings.js';
+  PostingService,
+} from '../../ledger/ledger.public.js';
 
 /** Ledger kinds and source types of the cash custody postings (part of the duplicate barrier). */
 export const CASH_KINDS = {
@@ -37,6 +29,7 @@ export class CashPostingsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly ledger: LedgerService,
+    private readonly postings: PostingService,
   ) {}
 
   /**
@@ -60,18 +53,17 @@ export class CashPostingsService {
     if (payment.marketId !== input.marketId || payment.currency !== input.currency) {
       throw postingRefused('the payment belongs to another market or currency');
     }
-    const lines = cashDeliveredLines({
-      ...input,
-      courierId: payment.collectedBy,
-      collectedMinor: payment.collectedMinor,
-    });
-    await this.post(tx, {
-      kind: CASH_KINDS.delivered,
-      sourceType: 'payment',
+    const { orderId: _orderId, marketId, currency, ...snapshot } = input;
+    await this.postings.record(tx, {
+      rule: 'cash.delivery_collected.platform_courier',
       sourceId: payment.id,
-      marketId: input.marketId,
-      currency: input.currency,
-      lines,
+      marketId,
+      currency,
+      input: {
+        ...snapshot,
+        courierId: payment.collectedBy,
+        collectedMinor: payment.collectedMinor,
+      },
       description: 'Cash delivery collected (platform courier)',
       metadata: {
         orderId: input.orderId,
@@ -97,13 +89,12 @@ export class CashPostingsService {
     },
   ): Promise<void> {
     if (input.payoutMinor === null || input.payoutMinor === 0n) return;
-    await this.post(tx, {
-      kind: CASH_KINDS.payout,
-      sourceType: 'delivery_assignment',
+    await this.postings.record(tx, {
+      rule: 'courier.payout_accrued',
       sourceId: input.assignmentId,
       marketId: input.marketId,
       currency: input.currency,
-      lines: payoutAccruedLines(input.courierId, input.payoutMinor),
+      input: { courierId: input.courierId, payoutMinor: input.payoutMinor },
       description: 'Courier pay earned (delivered)',
       metadata: { deliveryId: input.deliveryId, courierId: input.courierId },
     });
@@ -120,13 +111,12 @@ export class CashPostingsService {
       amountMinor: bigint;
     },
   ): Promise<void> {
-    await this.post(tx, {
-      kind: CASH_KINDS.handover,
-      sourceType: 'courier_cash_handover',
+    await this.postings.record(tx, {
+      rule: 'cash.handover_received',
       sourceId: input.handoverId,
       marketId: input.marketId,
       currency: input.currency,
-      lines: handoverLines(input.courierId, input.amountMinor),
+      input: { courierId: input.courierId, amountMinor: input.amountMinor },
       description: 'Courier cash handed in',
       metadata: { courierId: input.courierId },
     });
@@ -152,48 +142,5 @@ export class CashPostingsService {
       },
       db,
     );
-  }
-
-  private async post(
-    tx: TransactionClient,
-    p: {
-      kind: string;
-      sourceType: string;
-      sourceId: string;
-      marketId: string;
-      currency: string;
-      lines: CashLine[];
-      description: string;
-      metadata: LedgerMetadata;
-    },
-  ): Promise<void> {
-    if (p.lines.length === 0) return;
-    const lines: PostingLine[] = [];
-    for (const l of p.lines) {
-      const spec = CASH_ACCOUNTS[l.code];
-      const account = await this.ledger.ensureAccount(tx, {
-        code: l.code,
-        ownerType: spec.owner,
-        ownerId: spec.owner === 'PLATFORM' ? null : l.ownerId,
-        currency: p.currency,
-        marketId: p.marketId,
-        normalSide: spec.normalSide,
-      });
-      lines.push({
-        accountId: account.id,
-        direction: l.side,
-        amountMinor: l.amountMinor,
-        currency: p.currency,
-      });
-    }
-    await this.ledger.post(tx, {
-      kind: p.kind,
-      sourceType: p.sourceType,
-      sourceId: p.sourceId,
-      marketId: p.marketId,
-      lines,
-      description: p.description,
-      metadata: p.metadata,
-    });
   }
 }
