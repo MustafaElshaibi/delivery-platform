@@ -19,6 +19,7 @@ import { RETENTION_SETTINGS, type RetentionSettings } from './retention.settings
 /** The policy holding each category's period (per platform, country or market). */
 export const RETENTION_POLICY_KEYS = {
   courier_location_pings: 'retention.courier_location_pings',
+  payment_webhook_payloads: 'retention.payment_webhook_payloads',
 } as const satisfies Record<RetentionCategory, PolicyKey>;
 
 /** Advisory lock: purge batches share it, changing a legal hold takes it exclusively. */

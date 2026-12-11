@@ -10,6 +10,8 @@ import { configureApp } from './platform/http/configure-app.js';
 export async function bootstrap(env: AppEnv): Promise<void> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bufferLogs: true,
+    // Payment webhooks are verified over the exact raw bytes (T-PAYMENT-003).
+    rawBody: true,
     abortOnError: false,
   });
   app.useLogger(app.get(Logger));

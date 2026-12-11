@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { TransactionClient } from '../database/prisma.service.js';
 
 /** Data categories that have a retention period and a purge (D-023; ADR-0029). */
-export const RETENTION_CATEGORIES = ['courier_location_pings'] as const;
+export const RETENTION_CATEGORIES = ['courier_location_pings', 'payment_webhook_payloads'] as const;
 export type RetentionCategory = (typeof RETENTION_CATEGORIES)[number];
 
 /** The period of one market; marketId null covers rows that belong to no market. */

@@ -218,6 +218,8 @@ Owned by the `communications` module: `message_providers` (adapter, enabled, res
 
 Payments owns `payment_provider_configs` (provider key, sandbox/production mode, enabled, encrypted write-only credentials, health/test/webhook/reconciliation status) and `payment_provider_routes` (payment method, optional country/market/currency scope, ordered provider IDs). CHECK constraints reject production fake-sandbox configurations, invalid modes/statuses and malformed scopes. Unique indexes protect provider and priority within a scope. Routes restrict deletion of configurations and markets.
 
+Payments also owns `payment_webhook_events` (T-PAYMENT-003, payment-lifecycle §3.6): the verified inbox, `UNIQUE (provider_config_id, provider_event_id)`, a sanitized payload (erasable only), the body sha256 and the processing columns. A trigger makes the evidence columns immutable and refuses deletes. `payment_reconciliation_cases.payment_id` is nullable for `WEBHOOK_UNMATCHED` only (CHECK).
+
 # Order amendments (T-ORDER-008)
 
 `order_amendments` belongs to ordering and references `orders` with delete restriction. It stores immutable proposed lines, unavailable quantities, recomputed minor-unit totals, snapshotted `on_expiry`, deadline and decision metadata. A partial unique index permits only one `PENDING` amendment per order. A trigger rejects deletion, proposal mutation, terminal-to-any status changes and inserts whose payable exceeds the original confirmed payable. Terminal statuses are `APPROVED`, `DECLINED` and `EXPIRED`.

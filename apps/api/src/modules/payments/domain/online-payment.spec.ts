@@ -49,6 +49,8 @@ describe('online payment domain (ADR-0036 §2, §4.2)', () => {
       expect(decideObservation('EXPIRED', 'FAILED')).toEqual({ kind: 'CONFLICT' });
       expect(decideObservation('FAILED', 'EXPIRED')).toEqual({ kind: 'CONFLICT' });
       expect(decideObservation('CAPTURED', 'EXPIRED')).toEqual({ kind: 'CONFLICT' });
+      expect(decideObservation('CAPTURED', 'PENDING')).toEqual({ kind: 'STALE' });
+      expect(decideObservation('EXPIRED', 'REQUIRES_ACTION')).toEqual({ kind: 'STALE' });
     });
 
     it('a capture is the one observation that overrides an ended attempt (A12)', () => {

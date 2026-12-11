@@ -15,7 +15,9 @@ describe('Payment provider registry (real API and PostgreSQL)', () => {
   /** Payment attempts keep their provider config for life: those rows are retired, not deleted. */
   const resetProviders = async () => {
     await prisma.paymentProviderRoute.deleteMany();
-    await prisma.paymentProviderConfig.deleteMany({ where: { attempts: { none: {} } } });
+    await prisma.paymentProviderConfig.deleteMany({
+      where: { attempts: { none: {} }, webhookEvents: { none: {} } },
+    });
     const kept = await prisma.paymentProviderConfig.findMany({ select: { id: true } });
     for (const c of kept) {
       await prisma.paymentProviderConfig.update({

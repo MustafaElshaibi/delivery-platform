@@ -99,6 +99,8 @@ export function decideObservation(
     };
   }
   if (isTerminalAttempt(current)) {
+    // §2.2: a lower-ranked (in-progress) report that arrives late is stale, not a disagreement.
+    if (observation === 'REQUIRES_ACTION' || observation === 'PENDING') return stale();
     return observation === current ? { kind: 'DUPLICATE' } : { kind: 'CONFLICT' };
   }
   if (observation === 'REQUIRES_ACTION') {

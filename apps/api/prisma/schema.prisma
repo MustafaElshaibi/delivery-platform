@@ -562,7 +562,7 @@ model Market {
 /// Owner: geo. A delivery coverage polygon inside a city. Areas may overlap; the smallest
 /// covering area is the most specific. Written and read with raw SQL (boundary is PostGIS).
 model ServiceArea {
-  id            String                                                 @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  id            String                                                 @id @default(uuid(7)) @db.Uuid
   cityId        String                                                 @map("city_id") @db.Uuid
   city          City                                                   @relation(fields: [cityId], references: [id], onDelete: Restrict)
   name          String
@@ -1537,6 +1537,8 @@ model PaymentAttempt {
   createdAt           DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt           DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
 
+  webhookEvents       PaymentWebhookEvent[]
+
   @@unique([paymentId, sequence])
   @@unique([providerConfigId, providerSessionRef])
   @@unique([providerConfigId, providerPaymentRef])
@@ -1573,8 +1575,9 @@ model PaymentReconciliationCase {
   kind               String
   subjectType        String                 @map("subject_type")
   subjectId          String                 @map("subject_id") @db.Uuid
-  paymentId          String                 @map("payment_id") @db.Uuid
-  payment            Payment                @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  /// Null only for WEBHOOK_UNMATCHED (an event that matches no payment).
+  paymentId          String?                @map("payment_id") @db.Uuid
+  payment            Payment?               @relation(fields: [paymentId], references: [id], onDelete: Restrict)
   providerConfigId   String?                @map("provider_config_id") @db.Uuid
   providerConfig     PaymentProviderConfig? @relation(fields: [providerConfigId], references: [id], onDelete: Restrict)
   status             String                 @default("OPEN")
@@ -1600,6 +1603,39 @@ model PaymentReconciliationCase {
   @@map("payment_reconciliation_cases")
 }
 
+/// Owner: payments. The verified, durable webhook inbox (ADR-0036 §3.6, T-PAYMENT-003). The payload
+/// is a sanitized allow-list projection, nulled after the retention period.
+model PaymentWebhookEvent {
+  id                String                @id @default(uuid(7)) @db.Uuid
+  providerConfigId  String                @map("provider_config_id") @db.Uuid
+  providerConfig    PaymentProviderConfig @relation(fields: [providerConfigId], references: [id], onDelete: Restrict)
+  providerKey       String                @map("provider_key")
+  providerEventId   String                @map("provider_event_id")
+  eventType         String                @map("event_type")
+  livemode          Boolean
+  providerAccountRef String?              @map("provider_account_ref")
+  providerCreatedAt DateTime?             @map("provider_created_at") @db.Timestamptz(3)
+  payload           Json?
+  payloadSha256     String                @map("payload_sha256")
+  status            String                @default("RECEIVED")
+  attempts          Int                   @default(0)
+  nextAttemptAt     DateTime              @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  lockedUntil       DateTime?             @map("locked_until") @db.Timestamptz(3)
+  leaseToken        String?               @map("lease_token")
+  processedAt       DateTime?             @map("processed_at") @db.Timestamptz(3)
+  outcomeCode       String?               @map("outcome_code")
+  lastError         String?               @map("last_error")
+  relatedAttemptId  String?               @map("related_attempt_id") @db.Uuid
+  relatedAttempt    PaymentAttempt?       @relation(fields: [relatedAttemptId], references: [id], onDelete: Restrict)
+  relatedRefundId   String?               @map("related_refund_id") @db.Uuid
+  receivedAt        DateTime              @default(now()) @map("received_at") @db.Timestamptz(3)
+  updatedAt         DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([providerConfigId, providerEventId])
+  @@index([status, nextAttemptAt])
+  @@map("payment_webhook_events")
+}
+
 /// Owner: payments. A configured code adapter, not a payment method. Credentials are write-only.
 model PaymentProviderConfig {
   id                   String         @id @default(uuid(7)) @db.Uuid
@@ -1615,6 +1651,7 @@ model PaymentProviderConfig {
   routes               PaymentProviderRoute[]
   attempts             PaymentAttempt[]
   cases                PaymentReconciliationCase[]
+  webhookEvents        PaymentWebhookEvent[]
 
   @@unique([providerKey, mode])
   @@map("payment_provider_configs")
