@@ -1472,6 +1472,8 @@ model Payment {
   refundReservedMinor BigInt                      @default(0) @map("refund_reserved_minor")
   refundedMinor       BigInt                      @default(0) @map("refunded_minor")
   attempts            PaymentAttempt[]            @relation("PaymentAttempts")
+  refunds             Refund[]
+  refundRequests      RefundRequest[]
   transitions         PaymentTransition[]
   cases               PaymentReconciliationCase[]
   createdAt           DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -1538,6 +1540,8 @@ model PaymentAttempt {
   updatedAt           DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   webhookEvents       PaymentWebhookEvent[]
+  refunds             Refund[]
+  refundRequests      RefundRequest[]
 
   @@unique([paymentId, sequence])
   @@unique([providerConfigId, providerSessionRef])
@@ -1652,6 +1656,7 @@ model PaymentProviderConfig {
   attempts             PaymentAttempt[]
   cases                PaymentReconciliationCase[]
   webhookEvents        PaymentWebhookEvent[]
+  refunds              Refund[]
 
   @@unique([providerKey, mode])
   @@map("payment_provider_configs")
@@ -2692,4 +2697,96 @@ model NotificationTemplateVersion {
 
   @@unique([templateId, version], map: "ntv_template_version_key")
   @@map("notification_template_versions")
+}
+
+enum RefundStatus {
+  REQUESTED
+  PROCESSING
+  SUCCEEDED
+  FAILED
+  UNKNOWN
+}
+
+/// Owner: payments (ADR-0036 §3.4, S4). One provider refund call (CASH is S7). Money counters live
+/// on the attempt and are moved only by the `refunds_counters` trigger; amount, attempt and
+/// provider never change (guard trigger); never deleted.
+model Refund {
+  id                  String                 @id @default(uuid(7)) @db.Uuid
+  paymentId           String                 @map("payment_id") @db.Uuid
+  payment             Payment                @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  orderId             String                 @map("order_id") @db.Uuid
+  marketId            String                 @map("market_id") @db.Uuid
+  currency            String                 @db.Char(3)
+  attemptId           String?                @map("attempt_id") @db.Uuid
+  attempt             PaymentAttempt?        @relation(fields: [attemptId], references: [id], onDelete: Restrict)
+  method              String
+  amountMinor         BigInt                 @map("amount_minor")
+  status              RefundStatus           @default(REQUESTED)
+  origin              String
+  reasonCode          String                 @map("reason_code")
+  /// Automatic de-duplication, e.g. `order-closed:<orderId>`, `unapplied:<attemptId>`.
+  triggerKey          String?                @unique @map("trigger_key")
+  refundRequestId     String?                @unique @map("refund_request_id") @db.Uuid
+  refundRequest       RefundRequest?         @relation("RequestRefund", fields: [refundRequestId], references: [id], onDelete: Restrict)
+  idempotencyKey      String                 @unique @map("idempotency_key")
+  /// The attempt's own provider config, for life: a refund is never routed elsewhere.
+  providerConfigId    String?                @map("provider_config_id") @db.Uuid
+  providerConfig      PaymentProviderConfig? @relation(fields: [providerConfigId], references: [id], onDelete: Restrict)
+  providerRefundRef   String?                @map("provider_refund_ref")
+  supersedesRefundId  String?                @unique @map("supersedes_refund_id") @db.Uuid
+  supersedes          Refund?                @relation("RefundChain", fields: [supersedesRefundId], references: [id], onDelete: Restrict)
+  successor           Refund?                @relation("RefundChain")
+  /// The first refund of the chain: it alone posts the liability.
+  rootRefundId        String                 @map("root_refund_id") @db.Uuid
+  /// Which liability posting the chain's root made (P4/P8a, P9, P10, P11b).
+  liability           String
+  failureCode         String?                @map("failure_code")
+  processingStartedAt DateTime?              @map("processing_started_at") @db.Timestamptz(3)
+  settledAt           DateTime?              @map("settled_at") @db.Timestamptz(3)
+  version             Int                    @default(0)
+  createdAt           DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([providerConfigId, providerRefundRef])
+  @@index([paymentId])
+  @@index([attemptId])
+  @@index([status, updatedAt])
+  @@map("refunds")
+}
+
+/// Owner: payments (ADR-0036 §3.5, S4). A manual refund proposal awaiting a second person.
+model RefundRequest {
+  id                 String         @id @default(uuid(7)) @db.Uuid
+  paymentId          String         @map("payment_id") @db.Uuid
+  payment            Payment        @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  attemptId          String         @map("attempt_id") @db.Uuid
+  attempt            PaymentAttempt @relation(fields: [attemptId], references: [id], onDelete: Restrict)
+  orderId            String         @map("order_id") @db.Uuid
+  marketId           String         @map("market_id") @db.Uuid
+  currency           String         @db.Char(3)
+  amountMinor        BigInt         @map("amount_minor")
+  reasonCode         String         @map("reason_code")
+  note               String
+  /// A retry after a confirmed FAILED refund: posts no second liability.
+  supersedesRefundId String?        @map("supersedes_refund_id") @db.Uuid
+  status             String         @default("PROPOSED")
+  proposedBy         String         @map("proposed_by") @db.Uuid
+  proposedAt         DateTime       @default(now()) @map("proposed_at") @db.Timestamptz(3)
+  decidedBy          String?        @map("decided_by") @db.Uuid
+  decidedAt          DateTime?      @map("decided_at") @db.Timestamptz(3)
+  decisionNote       String?        @map("decision_note")
+  /// Post-completion refunds: who bears the amount (D-032), chosen by the approver; no default.
+  allocation         Json?
+  cancelledBy        String?        @map("cancelled_by") @db.Uuid
+  cancelledAt        DateTime?      @map("cancelled_at") @db.Timestamptz(3)
+  cancelReason       String?        @map("cancel_reason")
+  refundId           String?        @unique @map("refund_id") @db.Uuid
+  version            Int            @default(0)
+  updatedAt          DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  refund             Refund?        @relation("RequestRefund")
+
+  @@index([status, proposedAt])
+  @@index([orderId])
+  @@map("refund_requests")
 }
