@@ -19,3 +19,13 @@ export type {
 } from './domain/posting-rules.js';
 export { ACCOUNT_CATALOGUE, catalogueAccount } from './domain/account-catalogue.js';
 export type { AccountCode, AccountType, CatalogueAccount } from './domain/account-catalogue.js';
+export {
+  POSTING_RULE_GATE,
+  POSTING_RULE_REGISTRY,
+  PostingService,
+  type PostingRuleGate,
+  type RecordPostingInput,
+} from './application/posting.service.js';
+export type { CashDeliveredInput } from './domain/posting-rules/cash-rules.js';
+export { postingRefused } from './domain/posting-rules/cash-rules.js';
+export { currentVersion, POSTING_RULES, ruleFor } from './domain/posting-rules/registry.js';

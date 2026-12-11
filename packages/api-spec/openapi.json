@@ -4717,6 +4717,100 @@
         "security": []
       }
     },
+    "/api/v1/admin/accounting/posting-rules": {
+      "get": {
+        "operationId": "AdminAccounting_postingRules",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PostingRuleDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Posting rules and their golden examples, as running (accounting review)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/admin/accounting/trial-balance": {
       "get": {
         "operationId": "AdminAccounting_trialBalance",
@@ -30251,6 +30345,136 @@
           "covered",
           "ambiguous",
           "markets"
+        ]
+      },
+      "RuleReviewDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "DEVELOPMENT",
+              "ACCOUNTING_APPROVED"
+            ]
+          },
+          "ref": {
+            "type": "string",
+            "nullable": true
+          },
+          "date": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "status",
+          "ref",
+          "date"
+        ]
+      },
+      "RuleLineDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "ownerId": {
+            "type": "string",
+            "nullable": true
+          },
+          "side": {
+            "type": "string",
+            "enum": [
+              "DEBIT",
+              "CREDIT"
+            ]
+          },
+          "amountMinor": {
+            "type": "string",
+            "description": "Minor units, decimal string"
+          },
+          "amount": {
+            "type": "string",
+            "description": "Rendered with the example currency exponent"
+          }
+        },
+        "required": [
+          "code",
+          "ownerId",
+          "side",
+          "amountMinor",
+          "amount"
+        ]
+      },
+      "RuleExampleDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "input": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RuleLineDto"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "input",
+          "lines"
+        ]
+      },
+      "PostingRuleDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "version": {
+            "type": "number"
+          },
+          "current": {
+            "type": "boolean",
+            "description": "The version a first posting uses"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "sourceType": {
+            "type": "string"
+          },
+          "accounts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "review": {
+            "$ref": "#/components/schemas/RuleReviewDto"
+          },
+          "examples": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RuleExampleDto"
+            }
+          }
+        },
+        "required": [
+          "key",
+          "version",
+          "current",
+          "kind",
+          "sourceType",
+          "accounts",
+          "review",
+          "examples"
         ]
       },
       "TrialBalanceAccountDto": {

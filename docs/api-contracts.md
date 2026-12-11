@@ -446,6 +446,8 @@ Errors: 400 `TEMPLATE_INVALID` (details: `field` and `issue` such as `UNKNOWN_VA
 
 `GET /api/v1/admin/accounting/trial-balance?marketId=<uuid>&currency=<ISO-4217>&asOf=<ISO-8601>` requires `accounting.read` (Finance or Super Admin). The enveloped response contains account code, owner, names, classification, normal side, debit/credit totals and signed normal balance as **decimal minor-unit strings**, plus debit and credit totals and `balanced`. The cutoff is inclusive.
 
+`GET /api/v1/admin/accounting/posting-rules` requires `accounting.read`. The enveloped response is an array of posting rules (T-SETTLEMENT-002, ADR-0038): `key`, `version`, `current` (the version a first posting uses), `kind`, `sourceType`, `accounts`, `review` (`status` `DEVELOPMENT` or `ACCOUNTING_APPROVED`, with `ref` and `date` or null) and `examples` (`name`, `input` as strings, `lines` with `code`, `ownerId`, `side`, `amountMinor` as a decimal string and `amount` rendered with the example currency exponent).
+
 `GET /api/v1/admin/accounting/general-ledger.csv?marketId=<uuid>&currency=<ISO-4217>&from=<ISO-8601>&to=<ISO-8601>` requires the same permission. Start is inclusive, end exclusive. The audited streamed CSV has transaction id, posted at, source type/id, account code, debit, credit and memo. Amounts use the currency exponent. CSV cells are quoted and spreadsheet formula prefixes are escaped. A market/currency mismatch returns `MARKET_NOT_FOUND`; an invalid range returns `ACCOUNTING_INVALID_RANGE`.
 
 ### Ledger reports (T-SETTLEMENT-001)

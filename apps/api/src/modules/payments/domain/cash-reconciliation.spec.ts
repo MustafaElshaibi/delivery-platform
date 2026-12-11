@@ -1,5 +1,4 @@
 import { DomainError } from '../../../common/errors/domain-error.js';
-import { remittanceShortageLines, shortageResolutionLines } from './cash-postings.js';
 import { dayToClose, isOverdue, localDate, oldestHeldAt } from './cash-reconciliation.js';
 import {
   assertCanDecide,
@@ -9,7 +8,6 @@ import {
 } from './cash-review.js';
 
 const at = (iso: string) => new Date(iso);
-const C = 'courier-1';
 
 describe('cash reconciliation rules (T-SETTLEMENT-003)', () => {
   const collections = [
@@ -73,20 +71,5 @@ describe('shortage review (four eyes, D-017b)', () => {
       expect.objectContaining({ code: 'DISCREPANCY_STATE_CONFLICT' }),
     );
     expect(() => assertCanDecide({ status: 'PROPOSED', proposedBy: 'a' }, 'b')).not.toThrow();
-  });
-
-  it('postings: a shortage leaves the courier into suspense; a resolution leaves suspense', () => {
-    expect(remittanceShortageLines(C, 500n)).toEqual([
-      { code: 'cash_remittance_suspense', ownerId: null, side: 'DEBIT', amountMinor: 500n },
-      { code: 'courier_cash_in_hand', ownerId: C, side: 'CREDIT', amountMinor: 500n },
-    ]);
-    expect(shortageResolutionLines('REMITTANCE', 'COURIER_RESPONSIBLE', C, 500n)).toEqual([
-      { code: 'courier_receivable', ownerId: C, side: 'DEBIT', amountMinor: 500n },
-      { code: 'cash_remittance_suspense', ownerId: null, side: 'CREDIT', amountMinor: 500n },
-    ]);
-    expect(shortageResolutionLines('COLLECTION', 'WRITE_OFF', C, 70n)).toEqual([
-      { code: 'expense_cash_loss', ownerId: null, side: 'DEBIT', amountMinor: 70n },
-      { code: 'cash_collection_suspense', ownerId: null, side: 'CREDIT', amountMinor: 70n },
-    ]);
   });
 });
