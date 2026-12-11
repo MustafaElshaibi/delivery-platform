@@ -6,11 +6,15 @@ import {
 } from '../../domain/stripe-rules.js';
 import {
   paymentIdempotencyKey,
+  providerOperationKey,
   type PaymentAttemptLookup,
   type PaymentEvidenceMetadata,
   type PaymentMutation,
   type PaymentProvider,
   type PaymentProviderOutcome,
+  type PaymentRefundOutcome,
+  type PaymentRefundRequest,
+  type PaymentRefundStatusRequest,
   type PaymentStatusRequest,
   type PaymentWebhookOutcome,
   type PaymentWebhookRequest,
@@ -19,6 +23,7 @@ import {
   StripeGatewayError,
   type StripeGateway,
   type StripePaymentIntentView,
+  type StripeRefundView,
   type StripeSessionView,
 } from './stripe-gateway.js';
 
@@ -34,8 +39,8 @@ export interface StripeAdapterSettings {
 }
 
 /**
- * Stripe hosted Checkout, TEST MODE ONLY (D-018a, ADR-0036 S2). Cards only. Refunds (S4) and
- * webhooks (S3) are not implemented here: their capability flags stay off.
+ * Stripe hosted Checkout, TEST MODE ONLY (D-018a, ADR-0036 S2). Cards only. Refunds (S4) are
+ * implemented here, test mode only; the webhook verifier belongs to the webhook adapter (S3).
  */
 export class StripePaymentAdapter implements PaymentProvider {
   readonly key = 'stripe';
@@ -47,8 +52,8 @@ export class StripePaymentAdapter implements PaymentProvider {
     capture: false,
     status: true,
     void: false,
-    refundFull: false,
-    refundPartial: false,
+    refundFull: true,
+    refundPartial: true,
     verifyWebhook: false,
     reconcile: true,
     settlementInfo: false,
@@ -191,8 +196,73 @@ export class StripePaymentAdapter implements PaymentProvider {
   async void(_input: PaymentMutation): Promise<PaymentProviderOutcome> {
     return { kind: 'UNSUPPORTED' };
   }
-  async refund(_input: PaymentMutation): Promise<PaymentProviderOutcome> {
-    return { kind: 'UNSUPPORTED' };
+  /**
+   * T-PAYMENT-004: one Stripe refund of a PaymentIntent, test mode only, with OUR idempotency key
+   * (`refund:<refundId>`) and our ids in the metadata. Only a 4xx Stripe refusal is definitive;
+   * a timeout, 5xx or any unreadable answer is UNKNOWN and never retried with a new key.
+   */
+  async refund(input: PaymentRefundRequest): Promise<PaymentRefundOutcome> {
+    if (input.idempotencyKey !== providerOperationKey('refund', input.refundId)) {
+      throw new Error('INVALID_REFUND_IDEMPOTENCY_KEY');
+    }
+    if (!input.providerPaymentRef.startsWith('pi_')) {
+      return { kind: 'FAILED', code: 'STRIPE_NO_PAYMENT_REFERENCE' };
+    }
+    const amount = toStripeAmount(input.money.amountMinor, input.money.currency);
+    if (amount === null || amount <= 0) return { kind: 'UNSUPPORTED' };
+    const gateway = await this.gateway();
+    let view: StripeRefundView;
+    try {
+      view = await gateway.createRefund({
+        idempotencyKey: input.idempotencyKey,
+        paymentIntentId: input.providerPaymentRef,
+        amount,
+        metadata: {
+          refund_id: input.refundId,
+          attempt_id: input.attemptId,
+          payment_id: input.paymentId,
+          order_id: input.orderId,
+          market_id: input.marketId,
+        },
+      });
+    } catch (error) {
+      if (error instanceof StripeGatewayError && error.kind === 'invalid_request') {
+        return { kind: 'FAILED', code: (error.code ?? 'STRIPE_REFUSED').slice(0, 64) };
+      }
+      return {
+        kind: 'UNKNOWN',
+        code: error instanceof StripeGatewayError ? error.kind : 'unknown',
+      };
+    }
+    return this.refundOutcome(view, input);
+  }
+
+  /** A status read: by Stripe's reference, else by listing the payment's refunds for our id. */
+  async refundStatus(input: PaymentRefundStatusRequest): Promise<PaymentRefundOutcome> {
+    const gateway = await this.gateway();
+    try {
+      let view: StripeRefundView | undefined;
+      if (input.providerRefundRef) {
+        view = await gateway.retrieveRefund(input.providerRefundRef);
+      } else {
+        const { refunds, exhaustive } = await gateway.listRefunds(input.providerPaymentRef);
+        view = refunds.find((r) => r.metadata['refund_id'] === input.refundId);
+        if (!view)
+          return exhaustive ? { kind: 'NOT_FOUND' } : { kind: 'UNKNOWN', code: 'INCOMPLETE_LIST' };
+      }
+      return this.refundOutcome(view, {
+        refundId: input.refundId,
+        providerPaymentRef: input.providerPaymentRef,
+      });
+    } catch (error) {
+      if (error instanceof StripeGatewayError && error.code === 'resource_missing') {
+        return { kind: 'NOT_FOUND' };
+      }
+      return {
+        kind: 'UNKNOWN',
+        code: error instanceof StripeGatewayError ? error.kind : 'unknown',
+      };
+    }
   }
   async verifyWebhook(_input: PaymentWebhookRequest): Promise<PaymentWebhookOutcome> {
     return { kind: 'UNSUPPORTED' };
@@ -212,6 +282,50 @@ export class StripePaymentAdapter implements PaymentProvider {
     if (refusal) throw new Error(refusal);
     if (this.cached?.key !== key) this.cached = { key, gateway: this.gatewayFor(key) };
     return this.cached.gateway;
+  }
+
+  /** The answer must describe exactly our refund; anything else is unreadable evidence. */
+  private refundOutcome(
+    r: StripeRefundView,
+    ours: {
+      refundId: string;
+      providerPaymentRef: string;
+      money?: { amountMinor: bigint; currency: string };
+    },
+  ): PaymentRefundOutcome {
+    if (r.livemode !== false) throw new Error('STRIPE_LIVEMODE_MISMATCH');
+    if (
+      r.metadata['refund_id'] !== ours.refundId ||
+      r.paymentIntentId !== ours.providerPaymentRef
+    ) {
+      return { kind: 'UNKNOWN', code: 'STRIPE_REFUND_MISMATCH' };
+    }
+    const amountMinor = fromStripeAmount(r.amount, r.currency);
+    if (
+      amountMinor === null ||
+      (ours.money &&
+        (amountMinor !== ours.money.amountMinor ||
+          r.currency.toUpperCase() !== ours.money.currency.toUpperCase()))
+    ) {
+      return { kind: 'UNKNOWN', code: 'STRIPE_REFUND_MISMATCH' };
+    }
+    const base = {
+      providerRefundRef: r.id,
+      amountMinor,
+      currency: r.currency.toUpperCase(),
+      livemode: false,
+    };
+    if (r.status === 'succeeded') return { kind: 'SUCCEEDED', ...base };
+    if (r.status === 'pending' || r.status === 'requires_action')
+      return { kind: 'PENDING', ...base };
+    if (r.status === 'failed' || r.status === 'canceled') {
+      return {
+        kind: 'FAILED',
+        code: (r.failureReason ?? r.status).slice(0, 64),
+        providerRefundRef: r.id,
+      };
+    }
+    return { kind: 'UNKNOWN', code: 'STRIPE_REFUND_STATE_UNEXPECTED' };
   }
 
   private assertTestMode(object: { readonly livemode: boolean }): void {

@@ -32,6 +32,25 @@ export interface StripePaymentIntentView {
   readonly fee?: { readonly amount: number; readonly currency: string };
 }
 
+export interface StripeRefundView {
+  readonly id: string;
+  /** pending | requires_action | succeeded | failed | canceled */
+  readonly status: string;
+  readonly amount: number;
+  readonly currency: string;
+  readonly paymentIntentId: string | null;
+  readonly livemode: boolean;
+  readonly metadata: Readonly<Record<string, string>>;
+  readonly failureReason: string | null;
+}
+
+export interface StripeCreateRefundParams {
+  readonly idempotencyKey: string;
+  readonly paymentIntentId: string;
+  readonly amount: number;
+  readonly metadata: Readonly<Record<string, string>>;
+}
+
 export interface StripeCreateSessionParams {
   readonly idempotencyKey: string;
   readonly amount: number;
@@ -69,6 +88,13 @@ export interface StripeGateway {
   retrieveCheckoutSession(id: string): Promise<StripeSessionView>;
   expireCheckoutSession(id: string, idempotencyKey: string): Promise<StripeSessionView>;
   retrievePaymentIntent(id: string): Promise<StripePaymentIntentView>;
+  /** Idempotent on `idempotencyKey`: Stripe returns the first refund for a replayed key. */
+  createRefund(params: StripeCreateRefundParams): Promise<StripeRefundView>;
+  retrieveRefund(id: string): Promise<StripeRefundView>;
+  /** The refunds of one PaymentIntent (`exhaustive` false when Stripe has more pages). */
+  listRefunds(
+    paymentIntentId: string,
+  ): Promise<{ refunds: StripeRefundView[]; exhaustive: boolean }>;
   /** PaymentIntents carrying `metadata.attempt_id` (Search API: eventually consistent). */
   searchPaymentIntentsByAttempt(attemptId: string): Promise<StripePaymentIntentView[]>;
   /** Open or recent sessions whose `metadata.attempt_id` matches (a session has no PI until paid). */
@@ -109,6 +135,20 @@ function intentView(p: Stripe.PaymentIntent): StripePaymentIntentView {
     livemode: p.livemode,
     metadata: { ...(p.metadata ?? {}) },
     ...(bt && typeof bt !== 'string' ? { fee: { amount: bt.fee, currency: bt.currency } } : {}),
+  };
+}
+
+function refundView(r: Stripe.Refund): StripeRefundView {
+  const pi = r.payment_intent;
+  return {
+    id: r.id,
+    status: r.status ?? 'pending',
+    amount: r.amount,
+    currency: r.currency,
+    paymentIntentId: typeof pi === 'string' ? pi : (pi?.id ?? null),
+    livemode: (r as { livemode?: boolean }).livemode ?? false,
+    metadata: { ...(r.metadata ?? {}) },
+    failureReason: r.failure_reason ?? null,
   };
 }
 
@@ -208,6 +248,25 @@ export function createStripeGateway(
           }),
         ),
       ),
+    createRefund: (p) =>
+      guard(async () =>
+        refundView(
+          await stripe.refunds.create(
+            {
+              payment_intent: p.paymentIntentId,
+              amount: p.amount,
+              metadata: { ...p.metadata },
+            },
+            { idempotencyKey: p.idempotencyKey },
+          ),
+        ),
+      ),
+    retrieveRefund: (id) => guard(async () => refundView(await stripe.refunds.retrieve(id))),
+    listRefunds: (paymentIntentId) =>
+      guard(async () => {
+        const page = await stripe.refunds.list({ payment_intent: paymentIntentId, limit: 100 });
+        return { refunds: page.data.map(refundView), exhaustive: !page.has_more };
+      }),
     searchPaymentIntentsByAttempt: (attemptId) =>
       guard(async () => {
         const found = await stripe.paymentIntents.search({

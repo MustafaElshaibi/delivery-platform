@@ -88,6 +88,53 @@ export type PaymentProviderOutcome =
   | { readonly kind: 'UNKNOWN'; readonly code: string; readonly providerPaymentId?: string }
   | { readonly kind: 'UNSUPPORTED' };
 
+/** One refund call (ADR-0036 §6.1): always the attempt's own provider config and the refund's own key. */
+export interface PaymentRefundRequest {
+  readonly refundId: string;
+  /** `refund:<refundId>`: the same key for the life of the refund. */
+  readonly idempotencyKey: string;
+  readonly attemptId: string;
+  readonly paymentId: string;
+  readonly orderId: string;
+  readonly marketId: string;
+  readonly providerConfigId: string;
+  /** The provider's reference of the payment being refunded (Stripe: `pi_…`). */
+  readonly providerPaymentRef: string;
+  readonly money: PaymentMoney;
+}
+
+export interface PaymentRefundStatusRequest {
+  readonly refundId: string;
+  readonly providerPaymentRef: string;
+  /** Absent when the create response was lost: the adapter then lists by our metadata. */
+  readonly providerRefundRef?: string;
+}
+
+/**
+ * What the provider says about a refund. `SUCCEEDED` and `FAILED` are definitive evidence;
+ * `PENDING` waits for a webhook; `UNKNOWN` (timeout, 5xx, unreadable) is never a failure;
+ * `NOT_FOUND` only comes from a status read.
+ */
+export type PaymentRefundOutcome =
+  | {
+      readonly kind: 'SUCCEEDED';
+      readonly providerRefundRef: string;
+      readonly amountMinor: bigint;
+      readonly currency: string;
+      readonly livemode: boolean;
+    }
+  | {
+      readonly kind: 'PENDING';
+      readonly providerRefundRef: string;
+      readonly amountMinor: bigint;
+      readonly currency: string;
+      readonly livemode: boolean;
+    }
+  | { readonly kind: 'FAILED'; readonly code: string; readonly providerRefundRef?: string }
+  | { readonly kind: 'UNKNOWN'; readonly code: string }
+  | { readonly kind: 'NOT_FOUND' }
+  | { readonly kind: 'UNSUPPORTED' };
+
 export interface PaymentStatusRequest {
   readonly providerPaymentId: string;
   readonly providerSessionRef?: string;
@@ -127,7 +174,9 @@ export interface PaymentProvider {
   expire(
     input: PaymentMutation & { readonly providerSessionRef: string },
   ): Promise<PaymentProviderOutcome>;
-  refund(input: PaymentMutation): Promise<PaymentProviderOutcome>;
+  /** Idempotent on `input.idempotencyKey`: the same key never creates a second provider refund. */
+  refund(input: PaymentRefundRequest): Promise<PaymentRefundOutcome>;
+  refundStatus(input: PaymentRefundStatusRequest): Promise<PaymentRefundOutcome>;
   verifyWebhook(input: PaymentWebhookRequest): Promise<PaymentWebhookOutcome>;
   reconcile(input: PaymentStatusRequest): Promise<PaymentProviderOutcome>;
   /**
