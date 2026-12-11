@@ -422,6 +422,26 @@ returns 409 `FAILED_JOB_ALREADY_RETRIED`. Payloads, headers, and raw errors are 
 If the retry queue is unavailable, the row is parked again and the API returns 503
 `FAILED_JOB_QUEUE_UNAVAILABLE`.
 
+# Notification templates (T-NOTIFY-002, ADR-0037)
+
+Keys, channels and variables are defined in code; administrators write text. `notifications.templates.read` and `.manage` (operations staff and super admin) and `notifications.templates.publish` (super admin only; with recent authentication, ADR-0027) are required:
+
+| Method | Path | Permission | Result |
+|---|---|---|---|
+| GET | `/admin/notification-templates/catalog` | read | Keys with channels, variables (`sensitive`, `optional`, `required`, sample), built-in text, and channel limits |
+| GET | `/admin/notification-templates?key&channel` | read | Templates with all versions (newest first) and the markets for scope pickers |
+| GET | `/admin/notification-templates/:id` | read | One template with its versions |
+| POST | `/admin/notification-templates/preview` | read | `{valid, issues, title, body}`: checks a text and renders it with sample values only; stores nothing |
+| PUT | `/admin/notification-templates/draft` | manage | Creates the slot if needed and creates or replaces its one draft. Body `{key, channel, locale: ar\|en, scope: GLOBAL\|COUNTRY\|MARKET, country?, marketId?, title?, body}` |
+| PUT | `/admin/notification-templates/:id/versions/:version/whatsapp-approval` | manage | `{status, providerTemplateName?}`: records the WhatsApp provider's approval (WhatsApp templates only) |
+| POST | `/admin/notification-templates/:id/versions/:version/publish` | publish | Publishes a draft; the published version is archived in the same transaction |
+| POST | `/admin/notification-templates/:id/versions/:version/archive` | publish | Archives a draft or the published version (the built-in text applies again) |
+| POST | `/admin/notification-templates/:id/versions/:version/rollback` | publish | Publishes a new version copied from an archived one (`sourceVersion`); history is kept |
+
+Errors: 400 `TEMPLATE_INVALID` (details: `field` and `issue` such as `UNKNOWN_VARIABLE:name`, `SENSITIVE_ON_LOCK_SCREEN:name`, `SYNTAX`, `TOO_LONG:limit`, `MISSING_REQUIRED_VARIABLE:code`, `TITLE_REQUIRED`, `TITLE_NOT_ALLOWED`), 400 `TEMPLATE_KEY_UNKNOWN`, `TEMPLATE_CHANNEL_NOT_ALLOWED`, `SCOPE_INVALID`, `NOT_A_WHATSAPP_TEMPLATE`, `PROVIDER_TEMPLATE_NAME_REQUIRED`; 404 `TEMPLATE_NOT_FOUND`, `MARKET_NOT_FOUND`; 409 `VERSION_NOT_DRAFT`, `VERSION_ALREADY_PUBLISHED`, `VERSION_IS_DRAFT`, `VERSION_ARCHIVED`, `TEMPLATE_CHANGED`; 403 `RECENT_AUTH_REQUIRED` for publish, archive and rollback without a recent confirmation. Audit actions: `notification_template.draft_saved`, `.published`, `.archived`, `.rolled_back`, `.whatsapp_approval_set`.
+
+`GET /me/notifications` items may carry `text: {ar, en}` (each `{title, body}` or null) when an administrator published a global in-app template for the type; absent means the app renders its own wording.
+
 # Accounting reports (T-SETTLEMENT-006)
 
 `GET /api/v1/admin/accounting/trial-balance?marketId=<uuid>&currency=<ISO-4217>&asOf=<ISO-8601>` requires `accounting.read` (Finance or Super Admin). The enveloped response contains account code, owner, names, classification, normal side, debit/credit totals and signed normal balance as **decimal minor-unit strings**, plus debit and credit totals and `balanced`. The cutoff is inclusive.

@@ -206,6 +206,18 @@ export class MarketQueries {
     return rows.map((r) => r.id);
   }
 
+  /** The market's default language (`ar`, `en`, …) and country, for message text (T-NOTIFY-002). */
+  async languageOf(
+    marketId: string,
+    db: TransactionClient = this.prisma,
+  ): Promise<{ defaultLanguage: string; countryCode: string | null } | null> {
+    const m = await db.market.findUnique({
+      where: { id: marketId },
+      select: { defaultLanguage: true, countryCode: true },
+    });
+    return m;
+  }
+
   async get(marketId: string, db: TransactionClient = this.prisma): Promise<MarketInfo | null> {
     const m = await db.market.findUnique({
       where: { id: marketId },

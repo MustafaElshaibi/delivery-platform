@@ -22,6 +22,16 @@ export class NotificationsQueryDto {
   limit?: number;
 }
 
+export class NotificationTextDto {
+  @ApiProperty({ type: String, nullable: true }) title!: string | null;
+  @ApiProperty() body!: string;
+}
+
+export class NotificationTextsDto {
+  @ApiProperty({ type: NotificationTextDto, nullable: true }) ar!: NotificationTextDto | null;
+  @ApiProperty({ type: NotificationTextDto, nullable: true }) en!: NotificationTextDto | null;
+}
+
 export class NotificationDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
 
@@ -43,6 +53,13 @@ export class NotificationDto {
   @ApiProperty({ format: 'date-time' }) createdAt!: Date;
 
   @ApiProperty({ type: String, format: 'date-time', nullable: true }) readAt!: Date | null;
+
+  @ApiPropertyOptional({
+    type: NotificationTextsDto,
+    description:
+      'Text written by an administrator for this type (T-NOTIFY-002), per language. Absent: render your own wording',
+  })
+  text?: NotificationTextsDto;
 }
 
 export class NotificationPageDto {

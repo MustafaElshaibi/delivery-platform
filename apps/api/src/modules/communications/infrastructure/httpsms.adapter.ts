@@ -1,6 +1,6 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import type { OutboundMessage, ProviderAdapter, ProviderResult } from '../domain/delivery.js';
-import { codeText, httpFailure, postToProvider } from './sms-http.js';
+import { smsText, httpFailure, postToProvider } from './sms-http.js';
 
 /** Overridden only by tests (a local stub). Never configurable from the environment or the API. */
 export const HTTPSMS_BASE_URL = Symbol('HTTPSMS_BASE_URL');
@@ -33,7 +33,7 @@ export class HttpSmsAdapter implements ProviderAdapter {
       body: JSON.stringify({
         from,
         to: message.target,
-        content: codeText(message.code),
+        content: smsText(message),
         request_id: message.referenceId,
       }),
     });

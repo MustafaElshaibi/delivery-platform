@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { DomainError } from '../../../common/errors/domain-error.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
 import type { NotificationApp } from '../domain/notification-policy.js';
+import { KEY_OF_NOTIFICATION_TYPE, templateKey } from '../domain/template-registry.js';
+import { pickRendered, TemplateResolver } from './template-resolver.js';
 
 /** Who is asking: the account and the application its session belongs to (DC-002). */
 export interface NotificationReader {
@@ -15,6 +17,11 @@ export interface NotificationView {
   data: Record<string, string>;
   createdAt: Date;
   readAt: Date | null;
+  /**
+   * Administrator-written text per language, when a published in-app template covers this type
+   * (T-NOTIFY-002); absent means the app renders its own wording as before.
+   */
+  text?: Record<'ar' | 'en', { title: string | null; body: string } | null>;
 }
 
 export interface NotificationPage {
@@ -60,7 +67,40 @@ const view = (row: {
  */
 @Injectable()
 export class NotificationService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly templates: TemplateResolver,
+  ) {}
+
+  /** Adds the published template text; any lookup problem leaves the built-in rendering. */
+  private async withText(items: NotificationView[]): Promise<NotificationView[]> {
+    const keys = [...new Set(items.flatMap((i) => KEY_OF_NOTIFICATION_TYPE.get(i.type) ?? []))];
+    if (keys.length === 0) return items;
+    let published: Awaited<ReturnType<TemplateResolver['publishedGlobal']>>;
+    try {
+      published = await this.templates.publishedGlobal('IN_APP', keys);
+    } catch {
+      return items;
+    }
+    if (published.size === 0) return items;
+    return items.map((item) => {
+      const key = KEY_OF_NOTIFICATION_TYPE.get(item.type);
+      const def = key ? templateKey(key) : undefined;
+      const rows = key ? published.get(key) : undefined;
+      if (!key || !def || !rows) return item;
+      const values = {
+        orderRef: item.data['orderId']?.slice(0, 8).toUpperCase(),
+        deliveryRef: item.data['deliveryId']?.slice(0, 8).toUpperCase(),
+        reasonCode: item.data['reasonCode'],
+      };
+      const one = (requestedLocale: 'ar' | 'en') => {
+        const r = pickRendered(def, { key, channel: 'IN_APP', values, requestedLocale }, rows);
+        return r ? { title: r.title, body: r.body } : null;
+      };
+      const text = { ar: one('ar'), en: one('en') };
+      return text.ar || text.en ? { ...item, text } : item;
+    });
+  }
 
   /** Newest first, keyset-paginated on (created_at, id). */
   async list(
@@ -98,7 +138,7 @@ export class NotificationService {
     ]);
     const page = rows.slice(0, limit);
     return {
-      items: page.map(view),
+      items: await this.withText(page.map(view)),
       nextCursor: rows.length > limit ? (page.at(-1)?.id ?? null) : null,
       unreadCount,
     };
@@ -119,7 +159,8 @@ export class NotificationService {
     });
     const row = await this.prisma.notification.findFirst({ where, select });
     if (!row) throw notFound();
-    return view(row);
+    const [item] = await this.withText([view(row)]);
+    return item as NotificationView;
   }
 
   /** Marks every unread notification of this account and application read. */
