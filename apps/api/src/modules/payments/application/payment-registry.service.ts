@@ -10,6 +10,7 @@ import {
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
 import type { PaymentProvider } from '../domain/payment-provider.js';
+import { isStripeTestSecretKey } from '../domain/stripe-rules.js';
 import { orderedPaymentProviders, type PaymentCapability } from '../domain/provider-routing.js';
 import { PAYMENT_PROVIDER, type ConfiguredPaymentProvider } from './payment-provider.token.js';
 
@@ -43,10 +44,15 @@ export class PaymentRegistryService {
   private checkMode(key: string, mode: string): void {
     if (mode === 'PRODUCTION' && this.adapter(key).developmentOnly)
       throw fail('DEVELOPMENT_ADAPTER');
+    // Stripe is test mode only until production eligibility is verified (D-018a, S2).
+    if (mode === 'PRODUCTION' && this.adapter(key).testModeOnly)
+      throw fail('TEST_MODE_ONLY_ADAPTER');
     if (mode === 'PRODUCTION' && this.env.NODE_ENV !== 'production')
       throw fail('PRODUCTION_MODE_UNAVAILABLE');
   }
-  private seal(credentials: Record<string, unknown>): string {
+  private seal(providerKey: string, credentials: Record<string, unknown>): string {
+    if (providerKey === 'stripe' && !isStripeTestSecretKey(credentials['secretKey']))
+      throw fail('STRIPE_TEST_KEY_REQUIRED');
     const key = this.env.COMMUNICATION_CREDENTIALS_KEY;
     if (!key) throw fail('CREDENTIALS_KEY_MISSING');
     if (
@@ -121,7 +127,7 @@ export class PaymentRegistryService {
   ) {
     this.adapter(input.providerKey);
     this.checkMode(input.providerKey, input.mode);
-    const sealed = input.credentials ? this.seal(input.credentials) : null;
+    const sealed = input.credentials ? this.seal(input.providerKey, input.credentials) : null;
     try {
       await this.prisma.$transaction(async (tx) => {
         const p = await tx.paymentProviderConfig.create({
@@ -168,7 +174,7 @@ export class PaymentRegistryService {
         this.adapter(p.providerKey);
         this.checkMode(p.providerKey, p.mode);
       }
-      const sealed = input.credentials ? this.seal(input.credentials) : undefined;
+      const sealed = input.credentials ? this.seal(p.providerKey, input.credentials) : undefined;
       await tx.paymentProviderConfig.update({
         where: { id },
         data: {

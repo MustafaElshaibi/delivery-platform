@@ -113,6 +113,18 @@ describe('payment provider routing for new attempts', () => {
       ).map((a) => a.key),
     ).toEqual(['capable']);
   });
+  it('refuses test-mode-only adapters in production', () => {
+    const stripe = { ...adapter('stripe'), testModeOnly: true };
+    expect(
+      orderedPaymentProviders([route('stripe', 0, { mode: 'PRODUCTION' })], [stripe], {
+        ...input,
+        mode: 'PRODUCTION',
+      }),
+    ).toEqual([]);
+    expect(
+      orderedPaymentProviders([route('stripe', 0)], [stripe], input).map((a) => a.key),
+    ).toEqual(['stripe']);
+  });
   it('refuses development adapters in production', () => {
     expect(
       orderedPaymentProviders([route('fake', 0, { mode: 'PRODUCTION' })], [adapter('fake', true)], {

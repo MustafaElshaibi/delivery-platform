@@ -110,3 +110,11 @@ Testing note: Prisma 7 loads its WASM query compiler with a dynamic `import()` o
 | `otel/opentelemetry-collector` image | 0.140.0 | Development only (compose profile `observability`). Tag confirmed to exist; the container has not been run. |
 
 All pinned exactly. No release-age exception was added; `pnpm peers check` shows no OpenTelemetry issue.
+
+## Addendum: T-PAYMENT-007 (2026-12-11), Stripe SDK
+
+| Package | Version | Reason |
+|---|---|---|
+| `stripe` | **23.2.0** (exact pin, `apps/api`) | Official SDK for the test-mode Checkout adapter. Published 2026-11-19, so it is older than the release-age minimum without any exclusion. npm `latest` was 23.3.0 (2026-12-08), too new. Default API version of this SDK: `2026-11-18.endive`. `pnpm peers check`: no stripe findings; the only open item is the existing `openapi-typescript` wanting TypeScript 5.x. |
+
+The SDK is used only inside `payments/infrastructure/stripe/stripe-gateway.ts`, with `maxNetworkRetries: 0` (the payment service owns retry policy) and telemetry off.

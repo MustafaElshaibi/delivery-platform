@@ -39,7 +39,7 @@ export function orderedPaymentProviders(
     const adapter = adapters.find((candidate) => candidate.key === route.providerKey);
     return adapter &&
       adapter.capabilities[input.capability] &&
-      !(input.mode === 'PRODUCTION' && adapter.developmentOnly)
+      !(input.mode === 'PRODUCTION' && (adapter.developmentOnly || adapter.testModeOnly))
       ? [{ route, adapter }]
       : [];
   });

@@ -14,6 +14,10 @@ import { PaymentsService } from './application/payments.service.js';
 import { PAYMENT_PROVIDER } from './application/payment-provider.token.js';
 import { FakeSandboxPaymentAdapter } from './infrastructure/fake-sandbox-payment.adapter.js';
 import { PaymentRegistryService } from './application/payment-registry.service.js';
+import { PrismaService } from '../../platform/database/prisma.service.js';
+import { RegistryStripeCredentials } from './infrastructure/stripe/stripe-credentials.db.js';
+import { createStripeGateway } from './infrastructure/stripe/stripe-gateway.js';
+import { StripePaymentAdapter } from './infrastructure/stripe/stripe-payment.adapter.js';
 import { AdminPaymentProvidersController } from './presentation/admin-payment-providers.controller.js';
 
 /**
@@ -35,9 +39,21 @@ import { AdminPaymentProvidersController } from './presentation/admin-payment-pr
     PaymentDeadlineService,
     {
       provide: PAYMENT_PROVIDER,
-      inject: [APP_ENV],
-      useFactory: (env: AppEnv) =>
-        env.PAYMENT_PROVIDER === 'fake-sandbox' ? new FakeSandboxPaymentAdapter(env) : null,
+      inject: [APP_ENV, PrismaService],
+      useFactory: (env: AppEnv, prisma: PrismaService) => {
+        if (env.PAYMENT_PROVIDER === 'fake-sandbox') return new FakeSandboxPaymentAdapter(env);
+        if (
+          env.PAYMENT_PROVIDER === 'stripe' &&
+          StripePaymentAdapter.registrationAllowed(env.NODE_ENV, env.PAYMENTS_PRODUCTION_ENABLED)
+        ) {
+          return new StripePaymentAdapter(
+            new RegistryStripeCredentials(prisma, env.COMMUNICATION_CREDENTIALS_KEY),
+            (key) => createStripeGateway(key),
+            { nodeEnv: env.NODE_ENV, productionEnabled: env.PAYMENTS_PRODUCTION_ENABLED },
+          );
+        }
+        return null;
+      },
     },
   ],
   exports: [

@@ -1,0 +1,86 @@
+import type { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { APP_ENV } from '../../src/config/config.module.js';
+import type { AppEnv } from '../../src/config/env.js';
+import { PAYMENT_PROVIDER } from '../../src/modules/payments/application/payment-provider.token.js';
+import { RegistryStripeCredentials } from '../../src/modules/payments/infrastructure/stripe/stripe-credentials.db.js';
+import { PrismaService } from '../../src/platform/database/prisma.service.js';
+import { createTestApp } from '../helpers/create-test-app.js';
+import { type Auth, marketplace } from '../helpers/marketplace.js';
+
+describe('Stripe adapter registration (real API and PostgreSQL, no Stripe calls)', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let admin: Auth;
+  const path = '/api/v1/admin/payment-providers';
+  const http = () => request(app.getHttpServer());
+  const reset = async () => {
+    await prisma.paymentProviderRoute.deleteMany();
+    await prisma.paymentProviderConfig.deleteMany({ where: { attempts: { none: {} } } });
+  };
+  beforeAll(async () => {
+    process.env.PAYMENT_PROVIDER = 'stripe';
+    app = await createTestApp();
+    prisma = app.get(PrismaService);
+    await reset();
+    admin = await marketplace(app).superAdmin();
+    await prisma.userSession.updateMany({ data: { recentAuthAt: new Date() } });
+  });
+  afterAll(async () => {
+    await reset();
+    await app.close();
+    delete process.env.PAYMENT_PROVIDER;
+  });
+
+  it('registers stripe as a test-mode-only adapter', async () => {
+    const adapter = app.get(PAYMENT_PROVIDER) as { key: string; testModeOnly: boolean } | null;
+    expect(adapter).toMatchObject({ key: 'stripe', testModeOnly: true });
+    const overview = await http().get(path).set(admin).expect(200);
+    expect(overview.body.data.adapters).toEqual(
+      expect.arrayContaining([expect.objectContaining({ key: 'stripe' })]),
+    );
+  });
+
+  it('refuses PRODUCTION mode and non-test keys, and never returns the key', async () => {
+    const production = await http()
+      .post(path)
+      .set(admin)
+      .send({ providerKey: 'stripe', mode: 'PRODUCTION' });
+    expect(production.body.error.code).toBe('TEST_MODE_ONLY_ADAPTER');
+
+    const made = await http()
+      .post(path)
+      .set(admin)
+      .send({ providerKey: 'stripe', mode: 'SANDBOX' })
+      .expect(201);
+    const row = (made.body.data.providers as { id: string; providerKey: string }[]).find(
+      (x) => x.providerKey === 'stripe',
+    );
+    const id = row!.id;
+    for (const secretKey of ['sk_live_abcdefghijklmnop', 'rk_test_abcdefghijklmnop', 'nonsense']) {
+      const refused = await http()
+        .patch(`${path}/${id}`)
+        .set(admin)
+        .send({ credentials: { secretKey } });
+      expect(refused.body.error.code).toBe('STRIPE_TEST_KEY_REQUIRED');
+    }
+    const key = 'sk_test_integration_key_value';
+    const ok = await http()
+      .patch(`${path}/${id}`)
+      .set(admin)
+      .send({ credentials: { secretKey: key } })
+      .expect(200);
+    expect(JSON.stringify(ok.body)).not.toContain(key);
+    expect(
+      (ok.body.data.providers as { id: string; hasCredentials: boolean }[]).find((x) => x.id === id)
+        ?.hasCredentials,
+    ).toBe(true);
+
+    const env = app.get<AppEnv>(APP_ENV);
+    const stored = await prisma.paymentProviderConfig.findUniqueOrThrow({ where: { id } });
+    expect(stored.encryptedCredentials).not.toContain(key);
+    const source = new RegistryStripeCredentials(prisma, env.COMMUNICATION_CREDENTIALS_KEY);
+    expect(await source.secretKey()).toBe(key);
+    expect(await new RegistryStripeCredentials(prisma, undefined).secretKey()).toBeNull();
+  });
+});
