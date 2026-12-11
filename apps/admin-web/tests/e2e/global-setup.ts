@@ -55,6 +55,13 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   await client.query(
     'DELETE FROM notifications WHERE user_id NOT IN (SELECT customer_id FROM orders UNION SELECT user_id FROM courier_profiles UNION SELECT user_id FROM retention_holds WHERE user_id IS NOT NULL)',
   );
+  // Device tokens and their push deliveries belong to the users removed below (T-NOTIFY-003).
+  await client.query(
+    'DELETE FROM push_deliveries WHERE device_token_id IN (SELECT id FROM device_tokens WHERE user_id NOT IN (SELECT customer_id FROM orders UNION SELECT user_id FROM courier_profiles UNION SELECT user_id FROM retention_holds WHERE user_id IS NOT NULL))',
+  );
+  await client.query(
+    'DELETE FROM device_tokens WHERE user_id NOT IN (SELECT customer_id FROM orders UNION SELECT user_id FROM courier_profiles UNION SELECT user_id FROM retention_holds WHERE user_id IS NOT NULL)',
+  );
   await client.query(
     'DELETE FROM users WHERE id NOT IN (SELECT customer_id FROM orders UNION SELECT user_id FROM courier_profiles UNION SELECT user_id FROM retention_holds WHERE user_id IS NOT NULL)',
   );
