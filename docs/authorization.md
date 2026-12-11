@@ -56,4 +56,5 @@ Also outside these suites: public routes, recent-authentication (step-up) per ro
 `payments.providers.read` and `payments.providers.manage` belong to FINANCE and SUPER_ADMIN. The registry read route requires read. Create, update, route replacement and test connection require manage and recent authentication; every mutation and test is audited.
 
 | `POST /orders/:orderId/amendment/approve`, `/decline` | `ORDERS_OWN` and matching `orders.customer_id` | Customer only; stale or expired proposal is 409 |
+| `POST /orders/:orderId/payment/checkout-session`, `GET /orders/:orderId/payment` | `ORDERS_OWN` and matching `orders.customer_id` | Customer only; another customer's order is 404 (T-PAYMENT-001). The browser's success page is never trusted: only provider-confirmed captures change state |
 | `POST /merchant/orders/:orderId/unavailable-items` | `MERCHANT_PORTAL`, branch `orders.handle` membership | Merchant of the order's store; PLACED only |

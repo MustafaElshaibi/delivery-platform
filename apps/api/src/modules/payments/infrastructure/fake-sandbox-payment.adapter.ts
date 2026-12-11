@@ -257,7 +257,8 @@ export class FakeSandboxPaymentAdapter implements PaymentProvider {
     const paid = s.paid!;
     return {
       kind: 'SUCCEEDED',
-      providerPaymentId: s.paymentRef,
+      // A second paid tab surfaces as a different provider payment on the same session.
+      providerPaymentId: s.extraPaymentRefs.at(-1) ?? s.paymentRef,
       capture: {
         amountMinor: paid.amountMinor,
         currency: paid.currency,

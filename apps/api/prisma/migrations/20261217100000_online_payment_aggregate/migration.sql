@@ -427,3 +427,10 @@ ALTER TABLE "payment_reconciliation_cases"
 CREATE UNIQUE INDEX "payment_reconciliation_cases_one_open" ON "payment_reconciliation_cases"
     ("kind", "subject_type", "subject_id") WHERE "status" <> 'RESOLVED';
 REVOKE DELETE, TRUNCATE ON "payment_reconciliation_cases" FROM app_runtime;
+
+-- An online order that is cancelled or expires while unpaid was never placed: it keeps NULL
+-- placement times (ADR-0036 §3.1; orders_guard still allows only AWAITING_PAYMENT -> CANCELLED).
+ALTER TABLE "orders" DROP CONSTRAINT "orders_placed_check",
+    ADD CONSTRAINT "orders_placed_check" CHECK (
+        "status" IN ('AWAITING_PAYMENT', 'CANCELLED')
+        OR ("placed_at" IS NOT NULL AND "acceptance_deadline" IS NOT NULL));

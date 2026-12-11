@@ -914,6 +914,7 @@ describe('Business policies (real API + PostgreSQL)', () => {
         'courier.cash_remittance',
         'order.minimum',
         'payment.methods',
+        'payments.online_collection',
       ]);
     });
 

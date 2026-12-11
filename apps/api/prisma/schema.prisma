@@ -1528,6 +1528,7 @@ model PaymentAttempt {
   lastProviderEventAt DateTime?             @map("last_provider_event_at") @db.Timestamptz(3)
   /// Rate limit of the return-page provider read (payment.sync_requested).
   syncRequestedAt     DateTime?             @map("sync_requested_at") @db.Timestamptz(3)
+  expireRequestedAt   DateTime?             @map("expire_requested_at") @db.Timestamptz(3)
   version             Int                   @default(0)
   createdAt           DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt           DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
