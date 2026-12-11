@@ -1,9 +1,8 @@
+import type { MappedWebhook, WebhookEventAdapter } from '../application/webhook-adapter.port.js';
 import {
-  type MappedWebhook,
   type ParsedWebhookEvent,
   projectAllowed,
   type SignatureCheck,
-  type WebhookEventAdapter,
   type WebhookProjection,
 } from '../domain/webhook-event.js';
 import { verifyWebhookSignature } from './webhook-signing.js';

@@ -66,13 +66,13 @@ export class WebhookApplyService {
     if (!event) return 'SKIPPED';
 
     const adapter = this.adapters.get(event.provider_key);
-    if (!adapter || event.payload === null || typeof event.payload !== 'object') {
-      await this.finish(
-        tx,
-        event.id,
-        'IGNORED',
-        event.payload === null ? 'PAYLOAD_ERASED' : 'NO_ADAPTER',
-      );
+    if (event.payload === null || typeof event.payload !== 'object') {
+      // Evidence that may still move money is never silently dropped: a person decides.
+      await this.kill(tx, event, 'PAYLOAD_ERASED');
+      return 'DEAD';
+    }
+    if (!adapter) {
+      await this.finish(tx, event.id, 'IGNORED', 'NO_ADAPTER');
       return 'IGNORED';
     }
     const projection: WebhookProjection = projectAllowed(event.payload as Record<string, unknown>);
@@ -87,27 +87,19 @@ export class WebhookApplyService {
       return 'IGNORED';
     }
 
+    // The attempt is looked up outside the savepoint: a lookup failure aborts the transaction.
+    const attempt = await this.findAttempt(tx, event.provider_config_id, mapped.match);
+    if (!attempt) return this.retryOrDie(tx, event, 'UNMATCHED_ATTEMPT');
+
     await tx.$executeRawUnsafe('SAVEPOINT webhook_apply');
+    let result: Awaited<ReturnType<OnlinePaymentsService['applyProviderObservation']>>;
     try {
-      const attempt = await this.findAttempt(tx, event.provider_config_id, mapped.match);
-      if (!attempt) {
-        await tx.$executeRawUnsafe('RELEASE SAVEPOINT webhook_apply');
-        return this.retryOrDie(tx, event, 'UNMATCHED_ATTEMPT');
-      }
-      const result = await this.online.applyProviderObservation(tx, attempt, {
+      result = await this.online.applyProviderObservation(tx, attempt, {
         ...mapped.observation,
         source: 'WEBHOOK',
         providerEventId: event.provider_event_id,
       });
       await tx.$executeRawUnsafe('RELEASE SAVEPOINT webhook_apply');
-      await this.finish(
-        tx,
-        event.id,
-        'PROCESSED',
-        result.captureRole === 'UNAPPLIED' ? 'UNAPPLIED' : result.outcome,
-        attempt,
-      );
-      return 'PROCESSED';
     } catch (error) {
       await tx.$executeRawUnsafe('ROLLBACK TO SAVEPOINT webhook_apply');
       this.logger.warn(
@@ -116,6 +108,14 @@ export class WebhookApplyService {
       );
       return this.retryOrDie(tx, event, `ERROR:${errorClass(error)}`);
     }
+    await this.finish(
+      tx,
+      event.id,
+      'PROCESSED',
+      result.captureRole === 'UNAPPLIED' ? 'UNAPPLIED' : result.outcome,
+      attempt,
+    );
+    return 'PROCESSED';
   }
 
   /** Our own metadata first, then the provider's references: always inside the same config. */
@@ -173,27 +173,7 @@ export class WebhookApplyService {
     const settings = await this.policies.require('payments.webhooks', {}, tx);
     const attempts = event.attempts + 1;
     if (attempts >= settings.maxAttempts) {
-      await tx.$executeRaw`
-        UPDATE payment_webhook_events
-           SET status = 'DEAD', attempts = ${attempts}, last_error = ${reason},
-               locked_until = NULL, lease_token = NULL, updated_at = now()
-         WHERE id = ${event.id}::uuid`;
-      await tx.$executeRaw`
-        INSERT INTO payment_reconciliation_cases
-          (id, kind, subject_type, subject_id, payment_id, provider_config_id, status,
-           escalated_at, evidence, updated_at)
-        VALUES (uuidv7(), 'WEBHOOK_UNMATCHED', 'WEBHOOK_EVENT', ${event.id}::uuid, NULL,
-                ${event.provider_config_id}::uuid, 'ESCALATED', now(),
-                ${JSON.stringify([
-                  {
-                    type: 'WEBHOOK_UNMATCHED',
-                    ref: event.provider_event_id,
-                    reason,
-                    eventType: event.event_type,
-                    at: new Date().toISOString(),
-                  },
-                ])}::jsonb, now())
-        ON CONFLICT (kind, subject_type, subject_id) WHERE status <> 'RESOLVED' DO NOTHING`;
+      await this.kill(tx, event, reason, attempts);
       return 'DEAD';
     }
     const delay = webhookBackoffSeconds(
@@ -209,6 +189,36 @@ export class WebhookApplyService {
              locked_until = NULL, lease_token = NULL, updated_at = now()
        WHERE id = ${event.id}::uuid`;
     return status;
+  }
+
+  /** DEAD plus an escalated WEBHOOK_UNMATCHED case: a person decides what the event meant. */
+  private async kill(
+    tx: TransactionClient,
+    event: ClaimedEvent,
+    reason: string,
+    attempts: number = event.attempts,
+  ): Promise<void> {
+    await tx.$executeRaw`
+      UPDATE payment_webhook_events
+         SET status = 'DEAD', attempts = ${attempts}, last_error = ${reason},
+             locked_until = NULL, lease_token = NULL, updated_at = now()
+       WHERE id = ${event.id}::uuid`;
+    await tx.$executeRaw`
+      INSERT INTO payment_reconciliation_cases
+        (id, kind, subject_type, subject_id, payment_id, provider_config_id, status,
+         escalated_at, evidence, updated_at)
+      VALUES (uuidv7(), 'WEBHOOK_UNMATCHED', 'WEBHOOK_EVENT', ${event.id}::uuid, NULL,
+              ${event.provider_config_id}::uuid, 'ESCALATED', now(),
+              ${JSON.stringify([
+                {
+                  type: 'WEBHOOK_UNMATCHED',
+                  ref: event.provider_event_id,
+                  reason,
+                  eventType: event.event_type,
+                  at: new Date().toISOString(),
+                },
+              ])}::jsonb, now())
+      ON CONFLICT (kind, subject_type, subject_id) WHERE status <> 'RESOLVED' DO NOTHING`;
   }
 
   /**

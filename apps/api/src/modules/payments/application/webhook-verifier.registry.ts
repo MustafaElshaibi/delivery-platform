@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { WebhookEventAdapter } from '../domain/webhook-event.js';
+import type { WebhookEventAdapter } from './webhook-adapter.port.js';
 
 /**
  * The per-adapter webhook port (T-PAYMENT-003). An adapter registers its signature scheme and

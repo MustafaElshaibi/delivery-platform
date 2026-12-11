@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { WorkerMessagingModule } from '../../platform/messaging/worker-messaging.module.js';
+import { ConfigurationCoreModule } from '../configuration/configuration.public.js';
 import { PaymentsModule } from './payments.module.js';
 import {
   AttemptExpireHandler,
@@ -16,7 +17,7 @@ import { WebhookApplyHandler } from './infrastructure/webhook-apply.handler.js';
  * expiry and the provider status read. Provider calls run here, never inside a transaction.
  */
 @Module({
-  imports: [WorkerMessagingModule, PaymentsModule],
+  imports: [WorkerMessagingModule, PaymentsModule, ConfigurationCoreModule],
   providers: [
     PaymentDeadlineScheduler,
     PaymentDeadlineConsumer,

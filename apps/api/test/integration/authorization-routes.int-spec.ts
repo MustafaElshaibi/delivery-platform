@@ -1,6 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { HOLDERS, type Persona, PERSONAS, ROUTES } from '../helpers/authz-matrix.js';
+import { HOLDERS, type Persona, PERSONAS, PUBLIC_ROUTES, ROUTES } from '../helpers/authz-matrix.js';
 import { createTestApp } from '../helpers/create-test-app.js';
 import { type Auth, marketplace, PASSWORD } from '../helpers/marketplace.js';
 import { liveRoutes } from '../helpers/route-inventory.js';
@@ -80,6 +80,13 @@ describe('Authorization: every route (real API + PostgreSQL)', () => {
       .map((r) => `${r.route} ${r.permission}`);
     const expected = matrix.map((r) => `${r.route} ${r.permission}`);
     expect(live.sort()).toEqual(expected.sort());
+  });
+
+  it('the public routes are exactly the listed ones (a new @Public() route must be added on purpose)', () => {
+    const live = liveRoutes(app)
+      .filter((r) => r.isPublic)
+      .map((r) => r.route);
+    expect(live.sort()).toEqual([...PUBLIC_ROUTES].sort());
   });
 
   it('every authenticated route refuses a request without a session', async () => {

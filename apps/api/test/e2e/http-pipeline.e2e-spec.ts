@@ -1,4 +1,4 @@
-import { Body, Controller, Get, type INestApplication, Post } from '@nestjs/common';
+import { Body, Controller, Get, type INestApplication, Post, Req } from '@nestjs/common';
 import { Type } from 'class-transformer';
 import { IsInt, IsString, Max, Min, MinLength, ValidateNested } from 'class-validator';
 import request from 'supertest';
@@ -30,6 +30,12 @@ class ProbeController {
   @Post('echo')
   echo(@Body() body: ProbeBodyDto) {
     return { name: body.name, count: body.items.length };
+  }
+
+  /** The raw bytes a webhook signature is computed over (rawBody: true). */
+  @Post('raw')
+  raw(@Req() req: { rawBody?: Buffer }) {
+    return { length: req.rawBody?.length ?? null, text: req.rawBody?.toString('utf8') ?? null };
   }
 
   @Get('domain-conflict')
@@ -177,5 +183,40 @@ describe('HTTP pipeline (e2e)', () => {
       .set('Origin', 'https://evil.example')
       .set('Access-Control-Request-Method', 'GET');
     expect(denied.headers['access-control-allow-origin']).toBeUndefined();
+  });
+
+  describe('raw body and body limits (T-PAYMENT-003)', () => {
+    const server = () => request(app.getHttpServer());
+
+    it('keeps the exact bytes of a JSON body for signature checks', async () => {
+      const raw = '{ "a" :1,\n "b":"\\u00df"  }';
+      const res = await server()
+        .post('/api/v1/__probe/raw')
+        .set('content-type', 'application/json')
+        .send(raw)
+        .expect(201);
+      expect(res.body.data).toEqual({ length: Buffer.byteLength(raw), text: raw });
+    });
+
+    it('an ordinary route still refuses a body over 100 kB', async () => {
+      const big = JSON.stringify({ pad: 'a'.repeat(150_000) });
+      await server()
+        .post('/api/v1/__probe/raw')
+        .set('content-type', 'application/json')
+        .send(big)
+        .expect(413);
+    });
+
+    it('the webhook route admits up to PAYMENT_WEBHOOK_MAX_BYTES and refuses more', async () => {
+      const path = '/api/v1/payments/webhooks/fake-sandbox/0195f3c2-7a2b-7c1d-8e9f-0123456789ab';
+      const post = (pad: number) =>
+        server()
+          .post(path)
+          .set('content-type', 'application/json')
+          .send(JSON.stringify({ pad: 'a'.repeat(pad) }));
+      // 150 kB passes the parser (it is refused later, by the signature or the config lookup)
+      expect((await post(150_000)).status).not.toBe(413);
+      expect((await post(300_000)).status).toBe(413);
+    });
   });
 });

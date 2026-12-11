@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
+import { metrics } from '@opentelemetry/api';
 import { PinoLogger } from 'nestjs-pino';
 import { decryptSecret } from '../../../common/security/secret-box.js';
 import { APP_ENV } from '../../../config/config.module.js';
@@ -18,6 +19,10 @@ export const WEBHOOK_RECEIVED_EVENT = 'payment.webhook_received';
 const rejected = () =>
   new ApiError(400, ErrorCode.VALIDATION_FAILED, 'The webhook was not accepted.');
 const unknownConfig = () => new ApiError(404, ErrorCode.NOT_FOUND, 'Not found.');
+
+const refusals = metrics.getMeter('delivery-platform').createCounter('payments.webhook.refused', {
+  description: 'Payment webhooks refused before storage, by reason class',
+});
 
 export type WebhookRefusal =
   | 'UNKNOWN_CONFIG'
@@ -60,6 +65,7 @@ export class WebhookInboxService {
   }): Promise<'new' | 'duplicate'> {
     const refuse = (reason: WebhookRefusal, status: ApiError): never => {
       // Config id and reason class only: never the header, the body or the secret.
+      refusals.add(1, { reason, provider: input.providerKey.slice(0, 32) });
       this.logger.warn({ configId: input.configId, reason }, 'Payment webhook refused');
       throw status;
     };

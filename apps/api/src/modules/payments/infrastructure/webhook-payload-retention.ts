@@ -11,7 +11,8 @@ import {
 /**
  * Payment webhook payloads (D-023, ADR-0036 §3.6). The projection is erased (set to NULL) after
  * the period; the event row, its hash and its outcome are kept as long as financial records.
- * Events carry no market, so the platform period applies to all of them.
+ * Only finished events (PROCESSED, IGNORED, DEAD) are erased: evidence that may still move money
+ * is never erased before it is handled. Events carry no market, so the platform period applies to all of them.
  */
 @Injectable()
 export class WebhookPayloadRetention implements RetentionTarget, OnModuleInit {
@@ -36,7 +37,8 @@ export class WebhookPayloadRetention implements RetentionTarget, OnModuleInit {
         FROM payment_webhook_events e
        CROSS JOIN LATERAL (
              SELECT retention_hold_active(${this.category}, NULL, NULL, NULL) AS held) h
-       WHERE e.payload IS NOT NULL AND e.received_at < ${cutoff}::timestamptz`;
+       WHERE e.payload IS NOT NULL AND e.status IN ('PROCESSED', 'IGNORED', 'DEAD')
+         AND e.received_at < ${cutoff}::timestamptz`;
     return [{ marketId: null, eligible: rows[0]?.eligible ?? 0, held: rows[0]?.held ?? 0 }];
   }
 
@@ -50,7 +52,8 @@ export class WebhookPayloadRetention implements RetentionTarget, OnModuleInit {
     const rows = await tx.$queryRaw<{ deleted: number }[]>`
       WITH doomed AS (
         SELECT id FROM payment_webhook_events
-         WHERE payload IS NOT NULL AND received_at < ${cutoff}::timestamptz
+         WHERE payload IS NOT NULL AND status IN ('PROCESSED', 'IGNORED', 'DEAD')
+           AND received_at < ${cutoff}::timestamptz
            AND NOT retention_hold_active(${this.category}, NULL, NULL, NULL)
          ORDER BY received_at
          LIMIT ${limit}

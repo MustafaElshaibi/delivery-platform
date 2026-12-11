@@ -368,3 +368,32 @@ export const ROUTES: Record<string, string[]> = {
   `),
   'users.suspend': ['POST /admin/users/:userId/suspend', 'POST /admin/users/:userId/activate'],
 };
+
+/**
+ * Every `@Public()` route, written out by hand: a new public route must be added here on purpose.
+ * The payment webhook is public but gated by the provider signature over the raw body
+ * (T-PAYMENT-003; its own refusals are asserted in payment-webhooks.int-spec.ts).
+ */
+export const PUBLIC_ROUTES: string[] = [
+  'GET /address-rules/:country',
+  'GET /branding',
+  'GET /categories',
+  'GET /coverage',
+  'GET /health/live',
+  'GET /health/ready',
+  'GET /maps/tiles',
+  'GET /phone-countries',
+  'GET /products/:productId',
+  'GET /stores',
+  'GET /stores/:storeId',
+  'GET /stores/:storeId/products',
+  'POST /auth/login',
+  'POST /auth/password-reset/confirm',
+  'POST /auth/password-reset/request',
+  'POST /auth/refresh',
+  'POST /auth/register',
+  'POST /merchant-invitations/accept',
+  'POST /merchant-invitations/existing-account/accept',
+  'POST /merchant-invitations/existing-account/code',
+  'POST /payments/webhooks/:providerKey/:configId',
+];

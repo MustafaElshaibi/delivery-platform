@@ -8,6 +8,14 @@ import { PaymentDeadlineService } from '../../src/modules/payments/payments.publ
 import { OnlinePaymentsService } from '../../src/modules/payments/payments.public.js';
 import { WebhookApplyService } from '../../src/modules/payments/application/webhook-apply.service.js';
 import { WebhookPayloadRetention } from '../../src/modules/payments/infrastructure/webhook-payload-retention.js';
+import { WebhookApplyHandler } from '../../src/modules/payments/infrastructure/webhook-apply.handler.js';
+import { dispatchIntegrationEvent } from '../../src/platform/messaging/integration-events.consumer.js';
+import { EventHandlerRegistry } from '../../src/platform/messaging/event-handler.registry.js';
+import type { IntegrationEventJob } from '../../src/platform/messaging/outbox.types.js';
+import { ProcessedMessages } from '../../src/platform/messaging/processed-messages.js';
+import { Test } from '@nestjs/testing';
+import { WorkerModule } from '../../src/worker.module.js';
+import { PaymentWebhookSweeper } from '../../src/modules/payments/infrastructure/payment-webhook-sweeper.js';
 import { signWebhookPayload } from '../../src/modules/payments/infrastructure/webhook-signing.js';
 
 /**
@@ -75,6 +83,16 @@ describe('Payment webhook inbox (real API + PostgreSQL, fake sandbox provider)',
       },
     });
   const eventCount = (where: object = {}) => w.prisma.paymentWebhookEvent.count({ where });
+  const ageReceived = (id: string) =>
+    w.withOwner(async (db) => {
+      await db.query('BEGIN');
+      await db.query("SET LOCAL session_replication_role = 'replica'");
+      await db.query(
+        "UPDATE payment_webhook_events SET received_at = now() - interval '400 days' WHERE id = $1",
+        [id],
+      );
+      await db.query('COMMIT');
+    });
   const process_ = (id: string) => w.prisma.$transaction((tx) => apply.process(tx, id));
 
   /** A fake-provider event for an attempt; PII fields are included on purpose. */
@@ -455,6 +473,52 @@ describe('Payment webhook inbox (real API + PostgreSQL, fake sandbox provider)',
     });
   });
 
+  describe('the worker process', () => {
+    it('resolves the payments worker graph (handler, sweeper and their dependencies)', async () => {
+      const moduleRef = await Test.createTestingModule({ imports: [WorkerModule] }).compile();
+      expect(moduleRef.get(WebhookApplyHandler, { strict: false })).toBeDefined();
+      expect(moduleRef.get(PaymentWebhookSweeper, { strict: false })).toBeDefined();
+      await moduleRef.close();
+    }, 60_000);
+  });
+
+  describe('through the real outbox consumer path', () => {
+    it('a redelivered payment.webhook_received message applies once (processed_messages marker)', async () => {
+      const { orderId, attempt } = await paid();
+      const raw = body(attempt);
+      await post(raw);
+      const row = await eventRow(eventIdOf(raw));
+      const message = await w.prisma.outboxMessage.findFirstOrThrow({
+        where: { eventType: 'payment.webhook_received', aggregateId: row.id },
+      });
+      const job: IntegrationEventJob = {
+        messageId: message.id,
+        eventType: message.eventType,
+        aggregateType: message.aggregateType,
+        aggregateId: message.aggregateId,
+        aggregateVersion: null,
+        occurredAt: message.createdAt.toISOString(),
+        payload: message.payload as Record<string, unknown>,
+        headers: {},
+      };
+      const registry = new EventHandlerRegistry();
+      new WebhookApplyHandler(registry, apply).onModuleInit();
+      const processed = new ProcessedMessages(w.prisma);
+      expect(await dispatchIntegrationEvent(job, registry, processed)).toBe(1);
+      expect(await dispatchIntegrationEvent(job, registry, processed)).toBe(0); // marker: no-op
+      expect((await orderRow(orderId)).status).toBe('PLACED');
+      expect(await eventRow(eventIdOf(raw))).toMatchObject({
+        status: 'PROCESSED',
+        outcomeCode: 'APPLIED',
+      });
+      expect(
+        await w.prisma.paymentTransition.count({
+          where: { subjectId: attempt.id, toStatus: 'CAPTURED' },
+        }),
+      ).toBe(1);
+    });
+  });
+
   describe('sweep', () => {
     it('re-queues an event that was stored but never queued or processed, once, and it then applies', async () => {
       const { orderId, attempt } = await paid();
@@ -506,20 +570,13 @@ describe('Payment webhook inbox (real API + PostgreSQL, fake sandbox provider)',
       ).rejects.toThrow();
     });
 
-    it('the payload is nulled after the retention period; the row and its hash stay', async () => {
+    it('the payload of a finished event is nulled after the retention period; the row and its hash stay', async () => {
       const { attempt } = await paid();
       const raw = body(attempt);
       await post(raw);
       const row = await eventRow(eventIdOf(raw));
-      await w.withOwner(async (db) => {
-        await db.query('BEGIN');
-        await db.query("SET LOCAL session_replication_role = 'replica'");
-        await db.query(
-          "UPDATE payment_webhook_events SET received_at = now() - interval '400 days' WHERE id = $1",
-          [row.id],
-        );
-        await db.query('COMMIT');
-      });
+      expect(await process_(row.id)).toBe('PROCESSED');
+      await ageReceived(row.id);
       const target = app.get(WebhookPayloadRetention);
       const rules = [
         { marketId: null, countryCode: null, cutoff: new Date(Date.now() - 90 * 86_400_000) },
@@ -530,10 +587,30 @@ describe('Payment webhook inbox (real API + PostgreSQL, fake sandbox provider)',
       const after = await eventRow(eventIdOf(raw));
       expect(after.payload).toBeNull();
       expect(after.payloadSha256).toBe(row.payloadSha256);
-      expect(after.status).toBe('RECEIVED');
-      // An erased, unprocessed event is closed as evidence instead of being applied blindly.
-      expect(await process_(row.id)).toBe('IGNORED');
-      expect((await eventRow(eventIdOf(raw))).outcomeCode).toBe('PAYLOAD_ERASED');
+      expect(after.status).toBe('PROCESSED');
+    });
+
+    it('an unprocessed event is never erased; one found erased becomes DEAD with a case', async () => {
+      const { attempt } = await paid();
+      const raw = body(attempt);
+      await post(raw);
+      const row = await eventRow(eventIdOf(raw));
+      await ageReceived(row.id);
+      const target = app.get(WebhookPayloadRetention);
+      const rules = [
+        { marketId: null, countryCode: null, cutoff: new Date(Date.now() - 90 * 86_400_000) },
+      ];
+      await w.prisma.$transaction((tx) => target.deleteBatch(rules, 1000, tx));
+      expect((await eventRow(eventIdOf(raw))).payload).not.toBeNull();
+      await w.withOwner((db) =>
+        db.query('UPDATE payment_webhook_events SET payload = NULL WHERE id = $1', [row.id]),
+      );
+      expect(await process_(row.id)).toBe('DEAD');
+      const cases = await w.prisma.paymentReconciliationCase.findMany({
+        where: { subjectId: row.id },
+      });
+      expect(cases.map((c) => [c.kind, c.status])).toEqual([['WEBHOOK_UNMATCHED', 'ESCALATED']]);
+      expect((await eventRow(eventIdOf(raw))).lastError).toBe('PAYLOAD_ERASED');
     });
   });
 });
