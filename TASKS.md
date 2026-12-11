@@ -63,10 +63,10 @@ _Last updated: 2026-11-29 (session 28: owner decisions recorded, gap analysis in
 - Evidence: Approvals logged in docs/open-decisions.md (approval log). Open: D-003a, D-004…D-012, D-015, D-019…D-026, D-002b, D-017b, D-018a.
 
 ### T-REQ-003 Approve order / delivery / payment state machines
-§10 · P0 · Pri P0 · Deps T-REQ-001 · **Status: TODO**
+§10 · P0 · Pri P0 · Deps T-REQ-001 · **Status: DONE**
 - Desc: Finalise states/transitions and cancellation matrix.
 - Acceptance: `docs/order-lifecycle.md`, `docs/delivery-lifecycle.md` marked APPROVED.
-- Blockers: none since session 48 (D-005 to D-009 approved; D-035 approved 2026-12-11 for the online payment edges). Remaining: reconcile the docs with the code and mark them APPROVED.
+- Blockers: none since session 48 (D-005 to D-009 approved; D-035 approved 2026-12-11 for the online payment edges). **Session 48:** `order-lifecycle.md` and `delivery-lifecycle.md` reconciled with the code, DB guards and D-005 to D-010, D-015, D-035, and marked APPROVED (2026-12-11). Still open: D-027 (ASK_ME implemented conservatively), online order path and reservation EXPIRED (T-PAYMENT-*), settlements/payouts (T-SETTLEMENT-*). Test gaps and a proposed `inventory_reservations` status-guard trigger are listed in `docs/sessions/2026-12-11-t-req-003-findings.md` (follow-up).
 - Evidence: Revised five-domain proposal in docs/order-lifecycle.md (session 2). Blockers: approval of D-005, D-006, D-007, D-008, D-009.
 
 ### T-REQ-004 ERD and table ownership per module
