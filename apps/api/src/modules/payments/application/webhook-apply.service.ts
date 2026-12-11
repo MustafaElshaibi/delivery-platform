@@ -14,6 +14,8 @@ import {
   type WebhookProjection,
 } from '../domain/webhook-event.js';
 import { OnlinePaymentsService } from './online-payments.service.js';
+import { RefundsService } from './refunds.service.js';
+import type { MappedWebhook } from './webhook-adapter.port.js';
 import { WEBHOOK_EVENT_AGGREGATE, WEBHOOK_RECEIVED_EVENT } from './webhook-inbox.service.js';
 import { WebhookVerifierRegistry } from './webhook-verifier.registry.js';
 
@@ -46,6 +48,7 @@ export class WebhookApplyService {
     private readonly prisma: PrismaService,
     private readonly adapters: WebhookVerifierRegistry,
     private readonly online: OnlinePaymentsService,
+    private readonly refunds: RefundsService,
     private readonly policies: PolicyResolver,
     private readonly outbox: OutboxWriter,
     private readonly logger: PinoLogger,
@@ -87,6 +90,8 @@ export class WebhookApplyService {
       return 'IGNORED';
     }
 
+    if (mapped.kind === 'REFUND') return this.processRefund(tx, event, mapped);
+
     // The attempt is looked up outside the savepoint: a lookup failure aborts the transaction.
     const attempt = await this.findAttempt(tx, event.provider_config_id, mapped.match);
     if (!attempt) return this.retryOrDie(tx, event, 'UNMATCHED_ATTEMPT');
@@ -115,6 +120,51 @@ export class WebhookApplyService {
       result.captureRole === 'UNAPPLIED' ? 'UNAPPLIED' : result.outcome,
       attempt,
     );
+    return 'PROCESSED';
+  }
+
+  /** S4: evidence about a refund goes through the one function that may settle it. */
+  private async processRefund(
+    tx: TransactionClient,
+    event: ClaimedEvent,
+    mapped: Extract<MappedWebhook, { kind: 'REFUND' }>,
+  ): Promise<WebhookOutcome> {
+    const scope = { providerConfigId: event.provider_config_id };
+    const { refundId, providerRefundRef } = mapped.match;
+    let refund =
+      refundId && UUID.test(refundId)
+        ? await tx.refund.findFirst({ where: { id: refundId, ...scope }, select: { id: true } })
+        : null;
+    if (!refund && providerRefundRef) {
+      refund = await tx.refund.findFirst({
+        where: { providerRefundRef, ...scope },
+        select: { id: true },
+      });
+    }
+    // The provider may report before our own response was stored: retried until it matches.
+    if (!refund) return this.retryOrDie(tx, event, 'UNMATCHED_ATTEMPT');
+    await tx.$executeRawUnsafe('SAVEPOINT webhook_refund_apply');
+    try {
+      await this.refunds.applyObservation(tx, refund.id, {
+        ...mapped.observation,
+        source: 'WEBHOOK',
+        providerEventId: event.provider_event_id,
+      });
+      await tx.$executeRawUnsafe('RELEASE SAVEPOINT webhook_refund_apply');
+    } catch (error) {
+      await tx.$executeRawUnsafe('ROLLBACK TO SAVEPOINT webhook_refund_apply');
+      this.logger.warn(
+        { eventId: event.id, errorClass: errorClass(error) },
+        'Refund webhook processing failed; will retry',
+      );
+      return this.retryOrDie(tx, event, `ERROR:${errorClass(error)}`);
+    }
+    await tx.$executeRaw`
+      UPDATE payment_webhook_events
+         SET status = 'PROCESSED', processed_at = now(), outcome_code = 'REFUND',
+             related_refund_id = ${refund.id}::uuid, locked_until = NULL, lease_token = NULL,
+             last_error = NULL, updated_at = now()
+       WHERE id = ${event.id}::uuid`;
     return 'PROCESSED';
   }
 

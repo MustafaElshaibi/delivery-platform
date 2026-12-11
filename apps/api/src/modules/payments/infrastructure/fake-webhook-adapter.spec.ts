@@ -59,6 +59,37 @@ describe('fake webhook adapter', () => {
     });
   });
 
+  it('maps refund events to refund observations matched by our id or the provider reference', () => {
+    const parsed = parseFakeEvent(
+      Buffer.from(
+        JSON.stringify({
+          id: 'evt_r',
+          type: 'refund.succeeded',
+          livemode: false,
+          data: { refund_id: 'rid', refund_ref: 're_1', amount_minor: '900', currency: 'YER' },
+        }),
+      ),
+    )!;
+    expect(
+      adapter.toObservation({
+        eventType: parsed.eventType,
+        livemode: parsed.livemode,
+        accountRef: parsed.accountRef,
+        projection: parsed.projection,
+      }),
+    ).toEqual({
+      kind: 'REFUND',
+      match: { refundId: 'rid', providerRefundRef: 're_1' },
+      observation: {
+        kind: 'SUCCEEDED',
+        providerRefundRef: 're_1',
+        amountMinor: 900n,
+        currency: 'YER',
+        livemode: false,
+      },
+    });
+  });
+
   it('ignores unhandled types and rejects non-events', () => {
     expect(
       adapter.toObservation({

@@ -8,6 +8,12 @@ import { CashPostingsService } from './application/cash-postings.service.js';
 import { CashReviewService } from './application/cash-review.service.js';
 import { OnlinePaymentsService } from './application/online-payments.service.js';
 import { OnlinePostingsService } from './application/online-postings.service.js';
+import { RefundBackfillService } from './application/refund-backfill.service.js';
+import { RefundExecutionService } from './application/refund-execution.service.js';
+import { RefundPostingsService } from './application/refund-postings.service.js';
+import { RefundRequestsService } from './application/refund-requests.service.js';
+import { RefundsService } from './application/refunds.service.js';
+import { AdminRefundsController } from './presentation/admin-refunds.controller.js';
 import { OrderPaymentRegistry } from './application/order-payment.port.js';
 import { PaymentDeadlineService } from './application/payment-deadline.service.js';
 import { CustomerPaymentController } from './presentation/customer-payment.controller.js';
@@ -36,6 +42,7 @@ import { AdminPaymentProvidersController } from './presentation/admin-payment-pr
   imports: [LedgerModule, GeoModule, ConfigurationCoreModule],
   controllers: [
     AdminPaymentProvidersController,
+    AdminRefundsController,
     CustomerPaymentController,
     PaymentWebhooksController,
   ],
@@ -46,6 +53,11 @@ import { AdminPaymentProvidersController } from './presentation/admin-payment-pr
     CashReviewService,
     OrderPaymentRegistry,
     OnlinePostingsService,
+    RefundPostingsService,
+    RefundsService,
+    RefundExecutionService,
+    RefundRequestsService,
+    RefundBackfillService,
     OnlinePaymentsService,
     PaymentDeadlineService,
     WebhookVerifierRegistry,
@@ -81,6 +93,10 @@ import { AdminPaymentProvidersController } from './presentation/admin-payment-pr
     OrderPaymentRegistry,
     OnlinePaymentsService,
     OnlinePostingsService,
+    RefundsService,
+    RefundExecutionService,
+    RefundRequestsService,
+    RefundBackfillService,
     PaymentDeadlineService,
     WebhookVerifierRegistry,
     WebhookApplyService,

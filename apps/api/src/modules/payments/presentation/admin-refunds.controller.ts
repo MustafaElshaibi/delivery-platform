@@ -1,0 +1,240 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+} from '@nestjs/common';
+import {
+  ApiHeader,
+  ApiOperation,
+  ApiProperty,
+  ApiPropertyOptional,
+  ApiQuery,
+  ApiTags,
+} from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import {
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Length,
+  Matches,
+  Min,
+  ValidateNested,
+} from 'class-validator';
+import { ApiError } from '../../../platform/http/api-error.js';
+import { ErrorCode } from '../../../platform/http/error-codes.js';
+import { ApiEnvelopedResponse, ApiErrorResponses } from '../../../platform/http/openapi.js';
+import {
+  CurrentPrincipal,
+  Permission,
+  type Principal,
+  ReqContext,
+  type RequestContext,
+  RequirePermissions,
+  RequireRecentAuth,
+} from '../../identity/identity.public.js';
+import { MANUAL_REASONS } from '../domain/refunds.js';
+import { RefundRequestsService } from '../application/refund-requests.service.js';
+
+const STATUSES = ['PROPOSED', 'APPROVED', 'REJECTED', 'CANCELLED'] as const;
+const KEY_PATTERN = /^[A-Za-z0-9_\-:.]{8,128}$/;
+const IDEMPOTENCY = {
+  name: 'Idempotency-Key',
+  required: true,
+  description: '8–128 chars; a retry replays the first result',
+};
+const MINOR = /^[0-9]{1,16}$/;
+
+function keyOf(key: string | undefined): string {
+  if (!key || !KEY_PATTERN.test(key)) {
+    throw new ApiError(400, ErrorCode.VALIDATION_FAILED, 'Invalid Idempotency-Key header.', [
+      { field: 'Idempotency-Key', issue: 'must be 8-128 characters of [A-Za-z0-9_-:.]' },
+    ]);
+  }
+  return key;
+}
+
+class ProposeRefundDto {
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: "Defaults to the order's own captured payment attempt",
+  })
+  @IsOptional()
+  @IsUUID()
+  attemptId?: string;
+  @ApiProperty({ example: '50000', description: 'Minor units of the payment currency' })
+  @IsString()
+  @Matches(/^[1-9][0-9]{0,15}$/)
+  amountMinor!: string;
+  @ApiProperty({ enum: MANUAL_REASONS })
+  @IsIn(MANUAL_REASONS)
+  reasonCode!: (typeof MANUAL_REASONS)[number];
+  @ApiProperty({ description: '3–1000 characters' })
+  @IsString()
+  @Length(3, 1000)
+  note!: string;
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'A retry of a FAILED refund: repeats its amount and posts no second liability',
+  })
+  @IsOptional()
+  @IsUUID()
+  supersedesRefundId?: string;
+}
+
+class AllocationDto {
+  @ApiProperty() @IsString() @Matches(MINOR) merchantPayableReversalMinor!: string;
+  @ApiProperty() @IsString() @Matches(MINOR) commissionReversalMinor!: string;
+  @ApiProperty() @IsString() @Matches(MINOR) deliveryFeeReversalMinor!: string;
+  @ApiProperty() @IsString() @Matches(MINOR) platformDiscountReversalMinor!: string;
+  @ApiProperty() @IsString() @Matches(MINOR) platformAbsorbedMinor!: string;
+}
+
+class ApproveRefundDto {
+  @ApiProperty() @IsInt() @Min(0) expectedVersion!: number;
+  @ApiPropertyOptional() @IsOptional() @IsString() @Length(0, 500) note?: string;
+  @ApiPropertyOptional({
+    type: AllocationDto,
+    description:
+      'Required after completion: who bears the refund (D-032). Debits must equal the refund plus the discount reversal.',
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => AllocationDto)
+  allocation?: AllocationDto;
+}
+
+class RejectRefundDto {
+  @ApiProperty() @IsInt() @Min(0) expectedVersion!: number;
+  @ApiProperty({ description: '3–500 characters' }) @IsString() @Length(3, 500) note!: string;
+}
+
+class CancelRefundDto {
+  @ApiProperty() @IsInt() @Min(0) expectedVersion!: number;
+}
+
+class RefundRequestsQuery {
+  @IsOptional() @IsIn(STATUSES) status?: (typeof STATUSES)[number];
+  @IsOptional() @IsUUID() orderId?: string;
+}
+
+export class RefundRequestDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ format: 'uuid' }) orderId!: string;
+  @ApiProperty({ format: 'uuid' }) paymentId!: string;
+  @ApiProperty({ format: 'uuid' }) attemptId!: string;
+  @ApiProperty() currency!: string;
+  @ApiProperty() amountMinor!: string;
+  @ApiProperty({ enum: MANUAL_REASONS }) reasonCode!: string;
+  @ApiProperty() note!: string;
+  @ApiProperty({ enum: STATUSES }) status!: string;
+  @ApiProperty({ type: String, format: 'uuid', nullable: true }) supersedesRefundId!: string | null;
+  @ApiProperty({ format: 'uuid' }) proposedBy!: string;
+  @ApiProperty() proposedAt!: Date;
+  @ApiProperty({ type: String, format: 'uuid', nullable: true }) decidedBy!: string | null;
+  @ApiProperty({ type: Date, nullable: true }) decidedAt!: Date | null;
+  @ApiProperty({ type: String, nullable: true }) decisionNote!: string | null;
+  @ApiProperty({ type: String, format: 'uuid', nullable: true }) refundId!: string | null;
+  @ApiProperty() version!: number;
+}
+
+/**
+ * Manual refunds with four eyes (ADR-0036 §6.2, T-PAYMENT-004). Proposing and deciding need
+ * recent authentication (step-up); the decider is never the proposer, whatever their role.
+ */
+@ApiTags('admin')
+@ApiErrorResponses(400, 401, 403, 404, 409, 422)
+@Controller('admin')
+export class AdminRefundsController {
+  constructor(private readonly requests: RefundRequestsService) {}
+
+  @Get('refund-requests')
+  @RequirePermissions(Permission.PAYMENTS_READ)
+  @ApiOperation({ summary: 'Manual refund proposals (newest first, at most 200)' })
+  @ApiQuery({ name: 'status', required: false, enum: STATUSES })
+  @ApiEnvelopedResponse(RefundRequestDto, { isArray: true })
+  list(@Query() q: RefundRequestsQuery) {
+    return this.requests.list(q.status, q.orderId);
+  }
+
+  @Post('orders/:orderId/refund-requests')
+  @RequirePermissions(Permission.REFUNDS_PROPOSE)
+  @RequireRecentAuth()
+  @ApiHeader(IDEMPOTENCY)
+  @ApiOperation({
+    summary:
+      'Propose a manual refund of a completed or closed order (nothing is refunded until a different person approves; 409 USE_CANCELLATION, REFUND_LIMIT_EXCEEDED)',
+  })
+  @ApiEnvelopedResponse(RefundRequestDto, { status: 201 })
+  propose(
+    @CurrentPrincipal() principal: Principal,
+    @Param('orderId', new ParseUUIDPipe()) orderId: string,
+    @Body() body: ProposeRefundDto,
+    @Headers('idempotency-key') key: string | undefined,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.requests.propose(orderId, body, keyOf(key), { principal, ctx });
+  }
+
+  @Post('refund-requests/:id/approve')
+  @HttpCode(200)
+  @RequirePermissions(Permission.REFUNDS_APPROVE)
+  @RequireRecentAuth()
+  @ApiHeader(IDEMPOTENCY)
+  @ApiOperation({
+    summary:
+      'Approve (never the proposer): creates the refund; the provider call follows. 409 REFUND_LIMIT_EXCEEDED, 422 ALLOCATION_REQUIRED after completion',
+  })
+  @ApiEnvelopedResponse(RefundRequestDto)
+  approve(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: ApproveRefundDto,
+    @Headers('idempotency-key') key: string | undefined,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.requests.approve(id, body, keyOf(key), { principal, ctx });
+  }
+
+  @Post('refund-requests/:id/reject')
+  @HttpCode(200)
+  @RequirePermissions(Permission.REFUNDS_APPROVE)
+  @RequireRecentAuth()
+  @ApiHeader(IDEMPOTENCY)
+  @ApiOperation({ summary: 'Reject (never the proposer; a note is required)' })
+  @ApiEnvelopedResponse(RefundRequestDto)
+  reject(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: RejectRefundDto,
+    @Headers('idempotency-key') key: string | undefined,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.requests.reject(id, body, keyOf(key), { principal, ctx });
+  }
+
+  @Post('refund-requests/:id/cancel')
+  @HttpCode(200)
+  @RequirePermissions(Permission.REFUNDS_PROPOSE)
+  @RequireRecentAuth()
+  @ApiHeader(IDEMPOTENCY)
+  @ApiOperation({ summary: 'Cancel an open proposal (the proposer, or anyone who may approve)' })
+  @ApiEnvelopedResponse(RefundRequestDto)
+  cancel(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: CancelRefundDto,
+    @Headers('idempotency-key') key: string | undefined,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.requests.cancel(id, body, keyOf(key), { principal, ctx });
+  }
+}

@@ -28,6 +28,9 @@ export const HOLDERS: Record<string, Persona[]> = {
   'payments.providers.read': ['FINANCE', 'SUPER_ADMIN'],
   'accounting.read': ['FINANCE', 'SUPER_ADMIN'],
   'payments.providers.manage': ['FINANCE', 'SUPER_ADMIN'],
+  'payments.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
+  'refunds.propose': ['SUPPORT', 'FINANCE', 'SUPER_ADMIN'],
+  'refunds.approve': ['FINANCE', 'SUPER_ADMIN'],
   'compensation.manage': ['FINANCE', 'SUPER_ADMIN'],
   'compensation.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'courier.pay.manage': ['FINANCE', 'SUPER_ADMIN'],
@@ -230,6 +233,17 @@ export const ROUTES: Record<string, string[]> = {
     PATCH /admin/payment-providers/:id
     PUT /admin/payment-providers/routes
     POST /admin/payment-providers/:id/test-connection
+  `),
+  'payments.read': lines(`
+    GET /admin/refund-requests
+  `),
+  'refunds.propose': lines(`
+    POST /admin/orders/:orderId/refund-requests
+    POST /admin/refund-requests/:id/cancel
+  `),
+  'refunds.approve': lines(`
+    POST /admin/refund-requests/:id/approve
+    POST /admin/refund-requests/:id/reject
   `),
   'compensation.read': lines(`
     GET /admin/compensation-candidates

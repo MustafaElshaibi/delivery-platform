@@ -16,6 +16,8 @@ export {
   type OnlinePaymentView,
   type ProviderObservation,
 } from './application/online-payments.service.js';
+export { RefundsService } from './application/refunds.service.js';
+export { RefundBackfillService } from './application/refund-backfill.service.js';
 export { OnlinePostingsService } from './application/online-postings.service.js';
 export {
   type LockedOrder,

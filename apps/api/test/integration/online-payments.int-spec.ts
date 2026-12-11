@@ -338,7 +338,13 @@ describe('Online payments (real API + PostgreSQL, fake sandbox provider)', () =>
     expect((await orderRow(orderId)).status).toBe('CANCELLED');
     const cases = await openCases((await paymentOf(orderId)).id);
     expect(cases.map((c) => [c.kind, c.status])).toEqual([['UNAPPLIED_CAPTURE', 'ESCALATED']]);
-    expect(await w.prisma.ledgerTransaction.count({ where: { sourceId: attempt.id } })).toBe(0); // S1 posts nothing for an unapplied capture (P10/P11a are S4)
+    // S4: the money is booked as a refund liability (P10, or P11a when unidentified) and refunded.
+    expect(
+      await w.prisma.ledgerTransaction.count({
+        where: { sourceId: attempt.id, kind: { startsWith: 'online.unapplied' } },
+      }),
+    ).toBe(1);
+    expect(await w.prisma.refund.count({ where: { attemptId: attempt.id } })).toBe(1);
   });
 
   it('a capture racing the deadline ends in exactly one consistent state', async () => {
@@ -362,7 +368,7 @@ describe('Online payments (real API + PostgreSQL, fake sandbox provider)', () =>
     }
   });
 
-  it('closing a captured order opens REFUND_PENDING_S4 and never throws', async () => {
+  it('closing a captured order creates one automatic refund and never throws', async () => {
     const { orderId, customer } = await w.placeOnline();
     await w.checkout(customer, orderId).expect(200);
     const attempt = await attemptOf(orderId);
@@ -379,8 +385,16 @@ describe('Online payments (real API + PostgreSQL, fake sandbox provider)', () =>
     expect((await orderRow(orderId)).status).toBe('REJECTED');
     const payment = await paymentOf(orderId);
     expect(payment.status).toBe('CAPTURED');
-    const cases = await openCases(payment.id);
-    expect(cases.map((c) => [c.kind, c.status])).toEqual([['REFUND_PENDING_S4', 'ESCALATED']]);
+    expect(await openCases(payment.id)).toEqual([]);
+    const refunds = await w.prisma.refund.findMany({ where: { paymentId: payment.id } });
+    expect(refunds).toHaveLength(1);
+    expect(refunds[0]).toMatchObject({
+      status: 'REQUESTED',
+      origin: 'AUTOMATIC',
+      liability: 'PREPAYMENT',
+      amountMinor: payment.capturedMinor,
+      triggerKey: `order-closed:${orderId}`,
+    });
   });
 
   it('holds no database lock or open transaction while the provider is called', async () => {

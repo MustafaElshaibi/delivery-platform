@@ -6,6 +6,8 @@ export interface LockedOrder {
   status: string;
   version: number;
   customerId: string;
+  /** The order's merchant (post-completion refund allocation, P9). */
+  merchantId: string;
   marketId: string;
   currency: string;
   /** Null for cash orders. */
