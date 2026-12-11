@@ -13,7 +13,7 @@ import { AccountQueries, type RequestContext } from '../../identity/identity.pub
 import { InventoryService, unitKey } from '../../inventory/inventory.public.js';
 import { DeliveryService } from '../../delivery/delivery.public.js';
 import { MerchantQueries } from '../../merchants/merchants.public.js';
-import { PaymentsService } from '../../payments/payments.public.js';
+import { OnlinePaymentsService, PaymentsService } from '../../payments/payments.public.js';
 import { type PaymentMethodValue, QuoteService } from '../../pricing/pricing.public.js';
 import { isEstablishedCustomer } from '../domain/customer-standing.js';
 import { customerStatusOf, type OrderStatus } from '../domain/order-state.js';
@@ -128,6 +128,7 @@ export class OrderService {
     private readonly accounts: AccountQueries,
     private readonly inventory: InventoryService,
     private readonly payments: PaymentsService,
+    private readonly onlinePayments: OnlinePaymentsService,
     private readonly merchants: MerchantQueries,
     private readonly deliveries: DeliveryService,
     private readonly policies: PolicyResolver,
@@ -263,16 +264,27 @@ export class OrderService {
     const now = clock[0]!.now;
     const minutes = (m: number) => new Date(now.getTime() + m * 60_000);
     const c = priced.components;
-    const acceptance = await this.policies.require(
-      'order.acceptance',
-      {
-        marketId: priced.marketId,
-        cityId: priced.cityId,
-        merchantId: priced.merchantId,
-        storeId: priced.storeId,
-      },
-      tx,
-    );
+    const online = priced.paymentMethod === 'ONLINE';
+    // Cash orders are PLACED at once. An online order waits for a confirmed capture
+    // (AWAITING_PAYMENT, D-005/D-006): its acceptance deadline starts when it is paid.
+    const acceptance = online
+      ? null
+      : await this.policies.require(
+          'order.acceptance',
+          {
+            marketId: priced.marketId,
+            cityId: priced.cityId,
+            merchantId: priced.merchantId,
+            storeId: priced.storeId,
+          },
+          tx,
+        );
+    const window = online
+      ? await this.policies.require('payments.online_collection', { marketId: priced.marketId }, tx)
+      : null;
+    const paymentDeadline = window
+      ? new Date(now.getTime() + window.paymentWindowSeconds * 1000)
+      : null;
 
     const order = await tx.order.create({
       data: {
@@ -282,7 +294,7 @@ export class OrderService {
         marketId: priced.marketId,
         quoteId,
         idempotencyKey,
-        status: 'PLACED',
+        status: online ? 'AWAITING_PAYMENT' : 'PLACED',
         paymentMethod: priced.paymentMethod,
         currency: priced.currency,
         addressId: address.addressId,
@@ -317,10 +329,14 @@ export class OrderService {
         commissionStrategy: priced.commissionRule.strategy,
         commissionRateBps: priced.commissionRule.rateBps,
         commissionFixedMinor: priced.commissionRule.fixedMinor,
-        placedAt: now,
-        // Stored on the order (DC-004): later policy edits never move these deadlines.
-        acceptanceDeadline: minutes(acceptance.timeoutMinutes),
-        reminderAt: minutes(acceptance.reminderMinutes),
+        ...(acceptance
+          ? {
+              placedAt: now,
+              // Stored on the order (DC-004): later policy edits never move these deadlines.
+              acceptanceDeadline: minutes(acceptance.timeoutMinutes),
+              reminderAt: minutes(acceptance.reminderMinutes),
+            }
+          : { paymentDeadline }),
       },
     });
 
@@ -353,7 +369,7 @@ export class OrderService {
       data: {
         orderId: order.id,
         fromStatus: null,
-        toStatus: 'PLACED',
+        toStatus: online ? 'AWAITING_PAYMENT' : 'PLACED',
         actorType: 'CUSTOMER',
         actorId: customerId,
         requestId: ctx.requestId ?? null,
@@ -365,7 +381,8 @@ export class OrderService {
       await this.inventory.reserve(tx, {
         orderId: order.id,
         // Cash orders are PLACED at once: no payment window, so the reservation has no deadline.
-        expiresAt: null,
+        // An online order holds its stock only until its payment deadline.
+        expiresAt: paymentDeadline,
         lines: priced.catalogLines.map((l) => {
           const item = items.get(unitKey(l.productId, l.variantId));
           if (!item) {
@@ -376,26 +393,43 @@ export class OrderService {
       });
     }
 
-    await this.payments.createCashObligation(tx, {
-      orderId: order.id,
-      marketId: priced.marketId,
-      currency: priced.currency,
-      expectedMinor: c.payable.minor,
-    });
-    await this.carts.clear(customerId, tx);
-    await this.outbox.append(tx, {
-      eventType: 'order.placed',
-      aggregateType: 'order',
-      aggregateId: order.id,
-      aggregateVersion: BigInt(order.version),
-      payload: {
+    if (online && window && paymentDeadline) {
+      // The obligation is the exact payable (no cash rounding, D-003a), frozen for life.
+      await this.onlinePayments.createOnlineObligation(tx, {
         orderId: order.id,
-        storeId: order.storeId,
-        acceptanceDeadline: order.acceptanceDeadline?.toISOString() ?? null,
-        reminderAt: order.reminderAt?.toISOString() ?? null,
-      },
-      headers: ctx.requestId ? { requestId: ctx.requestId } : {},
-    });
+        marketId: priced.marketId,
+        currency: priced.currency,
+        expectedMinor: c.exactPayable.minor,
+        paymentDeadline,
+        expiryGraceSeconds: window.expiryGraceSeconds,
+        maxAttempts: window.maxAttemptsPerPayment,
+        actorId: customerId,
+        requestId: ctx.requestId ?? null,
+      });
+    } else {
+      await this.payments.createCashObligation(tx, {
+        orderId: order.id,
+        marketId: priced.marketId,
+        currency: priced.currency,
+        expectedMinor: c.payable.minor,
+      });
+    }
+    await this.carts.clear(customerId, tx);
+    if (!online) {
+      await this.outbox.append(tx, {
+        eventType: 'order.placed',
+        aggregateType: 'order',
+        aggregateId: order.id,
+        aggregateVersion: BigInt(order.version),
+        payload: {
+          orderId: order.id,
+          storeId: order.storeId,
+          acceptanceDeadline: order.acceptanceDeadline?.toISOString() ?? null,
+          reminderAt: order.reminderAt?.toISOString() ?? null,
+        },
+        headers: ctx.requestId ? { requestId: ctx.requestId } : {},
+      });
+    }
 
     return this.view(order.id, customerId, tx);
   }

@@ -11,7 +11,38 @@ import {
   type PaymentWebhookRequest,
 } from '../domain/payment-provider.js';
 
-export type SandboxScenario = 'success' | 'decline' | 'timeout-then-success' | 'unknown';
+/**
+ * - `success`, `decline`, `timeout-then-success`, `unknown`: the original instant results.
+ * - `session`: hosted collection (ADR-0036): initiate returns a session and a URL; money moves
+ *   only when a test calls `pay`, and the outcome is read back through `status`.
+ * - `session-lost-response`: the session is created but the first response is lost (UNKNOWN);
+ *   replaying the same idempotency key returns the same session.
+ */
+export type SandboxScenario =
+  'success' | 'decline' | 'timeout-then-success' | 'unknown' | 'session' | 'session-lost-response';
+
+type SessionStatus = 'OPEN' | 'PROCESSING' | 'PAID' | 'EXPIRED';
+
+interface FakeSession {
+  ref: string;
+  paymentRef: string;
+  attemptId: string;
+  paymentId: string;
+  orderId: string | undefined;
+  marketId: string;
+  amountMinor: bigint;
+  currency: string;
+  status: SessionStatus;
+  url: string;
+  expiresAt: Date | undefined;
+  paid?: { amountMinor: bigint; currency: string; feeMinor: bigint; feeCurrency: string };
+  /** Test hook: the metadata echoed back on the capture (default: ours). */
+  metadataOverride?: { attemptId?: string };
+  /** Additional payments made through the same session (a second paid tab). */
+  extraPaymentRefs: string[];
+}
+
+export type FakeOperation = 'initiate' | 'status' | 'expire';
 
 /** In-process test fixture only. State is deliberately ephemeral; never use for real payments. */
 @Injectable()
@@ -37,6 +68,16 @@ export class FakeSandboxPaymentAdapter implements PaymentProvider {
   >();
   private readonly statuses = new Map<string, PaymentProviderOutcome>();
   private readonly scenarios = new Map<string, SandboxScenario>();
+  private readonly sessions = new Map<string, FakeSession>();
+  private readonly sessionByKey = new Map<string, { fingerprint: string; ref: string }>();
+  private defaultScenario: SandboxScenario = 'success';
+
+  /** Every provider call, in order (tests assert on it). */
+  readonly calls: { op: FakeOperation | string; key: string }[] = [];
+  /** Test hook awaited at the start of every call (e.g. to prove no DB lock is held). */
+  beforeCall: ((op: string) => Promise<void>) | undefined;
+  /** Test hook: makes `expire` ambiguous (a timeout) instead of answering. */
+  expireAmbiguous = false;
 
   constructor(@Inject(APP_ENV) private readonly env: AppEnv) {
     this.assertNonProduction();
@@ -51,8 +92,67 @@ export class FakeSandboxPaymentAdapter implements PaymentProvider {
     this.scenarios.set(attemptId, scenario);
   }
 
+  /** Test-only: the scenario of every attempt without its own. */
+  setDefaultScenario(scenario: SandboxScenario): void {
+    this.assertNonProduction();
+    this.defaultScenario = scenario;
+  }
+
+  /** Test-only: the customer paid in the hosted page (optionally a different amount or fee). */
+  pay(
+    sessionRef: string,
+    options: {
+      amountMinor?: bigint;
+      currency?: string;
+      feeMinor?: bigint;
+      feeCurrency?: string;
+      attemptIdInMetadata?: string;
+    } = {},
+  ): void {
+    this.assertNonProduction();
+    const s = this.session(sessionRef);
+    if (s.status === 'PAID') {
+      s.extraPaymentRefs.push(`fake-pi:${s.attemptId}:extra${s.extraPaymentRefs.length + 1}`);
+      return;
+    }
+    s.status = 'PAID';
+    s.paid = {
+      amountMinor: options.amountMinor ?? s.amountMinor,
+      currency: options.currency ?? s.currency,
+      feeMinor: options.feeMinor ?? 0n,
+      feeCurrency: options.feeCurrency ?? s.currency,
+    };
+    if (options.attemptIdInMetadata) {
+      s.metadataOverride = { attemptId: options.attemptIdInMetadata };
+    }
+  }
+
+  /** Test-only: the provider is processing the payment. */
+  process(sessionRef: string): void {
+    this.assertNonProduction();
+    this.session(sessionRef).status = 'PROCESSING';
+  }
+
+  /** Test-only: the hosted session ended unpaid. */
+  endSession(sessionRef: string): void {
+    this.assertNonProduction();
+    const s = this.session(sessionRef);
+    if (s.status !== 'PAID') s.status = 'EXPIRED';
+  }
+
+  sessionRefOf(attemptId: string): string {
+    return `fake-cs:${attemptId}`;
+  }
+
+  /** Test-only: how many payments the provider holds for a session (1 normally). */
+  paymentsOf(sessionRef: string): string[] {
+    const s = this.session(sessionRef);
+    return s.status === 'PAID' ? [s.paymentRef, ...s.extraPaymentRefs] : [];
+  }
+
   async initiate(input: PaymentMutation): Promise<PaymentProviderOutcome> {
     this.assertNonProduction();
+    await this.enter('initiate', input.idempotencyKey);
     if (input.idempotencyKey !== paymentIdempotencyKey(input.attemptId)) {
       throw new Error('INVALID_PAYMENT_IDEMPOTENCY_KEY');
     }
@@ -71,13 +171,16 @@ export class FakeSandboxPaymentAdapter implements PaymentProvider {
       input.money.amountMinor.toString(),
       input.money.currency,
     ].join(':');
+    const scenario = this.scenarios.get(input.attemptId) ?? this.defaultScenario;
+    if (scenario === 'session' || scenario === 'session-lost-response') {
+      return this.initiateSession(input, fingerprint, scenario);
+    }
     const previous = this.attempts.get(input.idempotencyKey);
     if (previous) {
       if (previous.fingerprint !== fingerprint) throw new Error('PAYMENT_IDEMPOTENCY_CONFLICT');
       return previous.result;
     }
     const providerPaymentId = `fake:${input.attemptId}`;
-    const scenario = this.scenarios.get(input.attemptId) ?? 'success';
     const result: PaymentProviderOutcome =
       scenario === 'decline'
         ? { kind: 'DECLINED', code: 'SANDBOX_DECLINE' }
@@ -92,11 +195,98 @@ export class FakeSandboxPaymentAdapter implements PaymentProvider {
     return result;
   }
 
+  private initiateSession(
+    input: PaymentMutation,
+    fingerprint: string,
+    scenario: SandboxScenario,
+  ): PaymentProviderOutcome {
+    const previous = this.sessionByKey.get(input.idempotencyKey);
+    if (previous) {
+      if (previous.fingerprint !== fingerprint) throw new Error('PAYMENT_IDEMPOTENCY_CONFLICT');
+      return this.openOutcome(this.session(previous.ref));
+    }
+    const ref = this.sessionRefOf(input.attemptId);
+    const session: FakeSession = {
+      ref,
+      paymentRef: `fake-pi:${input.attemptId}`,
+      attemptId: input.attemptId,
+      paymentId: input.paymentId,
+      orderId: input.orderId,
+      marketId: input.marketId,
+      amountMinor: input.money.amountMinor,
+      currency: input.money.currency,
+      status: 'OPEN',
+      url: `https://fake-pay.invalid/pay/${ref}`,
+      expiresAt: input.expiresAt,
+      extraPaymentRefs: [],
+    };
+    this.sessions.set(ref, session);
+    this.sessionByKey.set(input.idempotencyKey, { fingerprint, ref });
+    // The create call "times out" once: the session exists, but we never saw the response.
+    return scenario === 'session-lost-response'
+      ? { kind: 'UNKNOWN', code: 'SANDBOX_TIMEOUT' }
+      : this.openOutcome(session);
+  }
+
+  private openOutcome(s: FakeSession): PaymentProviderOutcome {
+    return {
+      kind: 'REQUIRES_ACTION',
+      providerPaymentId: s.paymentRef,
+      providerSessionRef: s.ref,
+      actionUrl: s.url,
+      ...(s.expiresAt ? { actionExpiresAt: s.expiresAt } : {}),
+    };
+  }
+
   async status(input: PaymentStatusRequest): Promise<PaymentProviderOutcome> {
     this.assertNonProduction();
+    await this.enter('status', input.providerSessionRef ?? input.providerPaymentId);
+    const session = input.providerSessionRef
+      ? this.sessions.get(input.providerSessionRef)
+      : undefined;
+    if (session) return this.sessionOutcome(session);
     return (
       this.statuses.get(input.providerPaymentId) ?? { kind: 'UNKNOWN', code: 'SANDBOX_NOT_FOUND' }
     );
+  }
+
+  private sessionOutcome(s: FakeSession): PaymentProviderOutcome {
+    if (s.status === 'OPEN') return this.openOutcome(s);
+    if (s.status === 'PROCESSING') return { kind: 'PROCESSING', providerPaymentId: s.paymentRef };
+    if (s.status === 'EXPIRED') return { kind: 'EXPIRED' };
+    const paid = s.paid!;
+    return {
+      kind: 'SUCCEEDED',
+      providerPaymentId: s.paymentRef,
+      capture: {
+        amountMinor: paid.amountMinor,
+        currency: paid.currency,
+        livemode: false,
+        account: null,
+        metadata: {
+          attemptId: s.metadataOverride?.attemptId ?? s.attemptId,
+          paymentId: s.paymentId,
+          ...(s.orderId ? { orderId: s.orderId } : {}),
+          marketId: s.marketId,
+        },
+        ...(paid.feeMinor > 0n
+          ? { fee: { amountMinor: paid.feeMinor, currency: paid.feeCurrency } }
+          : {}),
+      },
+    };
+  }
+
+  async expire(
+    input: PaymentMutation & { providerSessionRef: string },
+  ): Promise<PaymentProviderOutcome> {
+    this.assertNonProduction();
+    await this.enter('expire', input.idempotencyKey);
+    if (this.expireAmbiguous) throw new Error('SANDBOX_TIMEOUT');
+    const s = this.sessions.get(input.providerSessionRef);
+    if (!s) return { kind: 'UNKNOWN', code: 'SANDBOX_NOT_FOUND' };
+    // A paid session cannot be expired: report the payment so it is applied normally (§4.4).
+    if (s.status === 'OPEN') s.status = 'EXPIRED';
+    return this.sessionOutcome(s);
   }
 
   async reconcile(input: PaymentStatusRequest): Promise<PaymentProviderOutcome> {
@@ -122,6 +312,17 @@ export class FakeSandboxPaymentAdapter implements PaymentProvider {
   async verifyWebhook(_input: PaymentWebhookRequest): Promise<PaymentWebhookOutcome> {
     this.assertNonProduction();
     return { kind: 'UNSUPPORTED' };
+  }
+
+  private async enter(op: FakeOperation, key: string): Promise<void> {
+    this.calls.push({ op, key });
+    if (this.beforeCall) await this.beforeCall(op);
+  }
+
+  private session(ref: string): FakeSession {
+    const s = this.sessions.get(ref);
+    if (!s) throw new Error('FAKE_SESSION_NOT_FOUND');
+    return s;
   }
 
   private assertNonProduction(): void {

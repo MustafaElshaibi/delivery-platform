@@ -84,6 +84,11 @@ export class PaymentsService {
    * returned). Expected and collected stay separate; SHORT and OVER open a discrepancy for review
    * (D-012) and never count as fully paid, never become courier debt automatically.
    */
+  /** True when the order is paid online: its courier collects nothing at the door. */
+  async isOnlineOrder(tx: TransactionClient, orderId: string): Promise<boolean> {
+    return (await tx.payment.count({ where: { orderId, method: 'ONLINE' } })) > 0;
+  }
+
   async recordCashCollection(
     tx: TransactionClient,
     input: {

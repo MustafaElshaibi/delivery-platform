@@ -8,4 +8,21 @@ export {
   REVIEW_KINDS,
   type Resolution,
 } from './application/cash-review.service.js';
+export {
+  CREATE_REPLAY_WINDOW_SECONDS,
+  OnlinePaymentsService,
+  type ApplyResult,
+  type CheckoutSession,
+  type OnlinePaymentView,
+  type ProviderObservation,
+} from './application/online-payments.service.js';
+export { OnlinePostingsService } from './application/online-postings.service.js';
+export {
+  type LockedOrder,
+  type OrderPaymentPort,
+  OrderPaymentRegistry,
+  type PaymentCancelReason,
+} from './application/order-payment.port.js';
+export { PaymentDeadlineService } from './application/payment-deadline.service.js';
+export { PaymentRegistryService } from './application/payment-registry.service.js';
 export { dayToClose, isOverdue } from './domain/cash-reconciliation.js';

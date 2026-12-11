@@ -41,6 +41,7 @@ CREATE TABLE "payment_attempts" (
     "provider_status" TEXT,
     "last_provider_event_at" TIMESTAMPTZ(3),
     "sync_requested_at" TIMESTAMPTZ(3),
+    "expire_requested_at" TIMESTAMPTZ(3),
     "version" INTEGER NOT NULL DEFAULT 0,
     "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMPTZ(3) NOT NULL,

@@ -5,6 +5,11 @@ import { LedgerModule } from '../ledger/ledger.module.js';
 import { GeoModule } from '../geo/geo.module.js';
 import { CashPostingsService } from './application/cash-postings.service.js';
 import { CashReviewService } from './application/cash-review.service.js';
+import { OnlinePaymentsService } from './application/online-payments.service.js';
+import { OnlinePostingsService } from './application/online-postings.service.js';
+import { OrderPaymentRegistry } from './application/order-payment.port.js';
+import { PaymentDeadlineService } from './application/payment-deadline.service.js';
+import { CustomerPaymentController } from './presentation/customer-payment.controller.js';
 import { PaymentsService } from './application/payments.service.js';
 import { PAYMENT_PROVIDER } from './application/payment-provider.token.js';
 import { FakeSandboxPaymentAdapter } from './infrastructure/fake-sandbox-payment.adapter.js';
@@ -18,12 +23,16 @@ import { AdminPaymentProvidersController } from './presentation/admin-payment-pr
  */
 @Module({
   imports: [LedgerModule, GeoModule],
-  controllers: [AdminPaymentProvidersController],
+  controllers: [AdminPaymentProvidersController, CustomerPaymentController],
   providers: [
     PaymentRegistryService,
     PaymentsService,
     CashPostingsService,
     CashReviewService,
+    OrderPaymentRegistry,
+    OnlinePostingsService,
+    OnlinePaymentsService,
+    PaymentDeadlineService,
     {
       provide: PAYMENT_PROVIDER,
       inject: [APP_ENV],
@@ -37,6 +46,10 @@ import { AdminPaymentProvidersController } from './presentation/admin-payment-pr
     CashReviewService,
     PAYMENT_PROVIDER,
     PaymentRegistryService,
+    OrderPaymentRegistry,
+    OnlinePaymentsService,
+    OnlinePostingsService,
+    PaymentDeadlineService,
   ],
 })
 export class PaymentsModule {}

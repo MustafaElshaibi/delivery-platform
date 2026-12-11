@@ -8,7 +8,7 @@ import { OutboxWriter } from '../../../platform/messaging/outbox.writer.js';
 import { DeliveryService } from '../../delivery/delivery.public.js';
 import { InventoryService } from '../../inventory/inventory.public.js';
 import { MerchantQueries } from '../../merchants/merchants.public.js';
-import { PaymentsService } from '../../payments/payments.public.js';
+import { OnlinePaymentsService, PaymentsService } from '../../payments/payments.public.js';
 import {
   assertTransition,
   isTerminal,
@@ -54,6 +54,7 @@ export class OrderLifecycle {
     private readonly prisma: PrismaService,
     private readonly inventory: InventoryService,
     private readonly payments: PaymentsService,
+    private readonly onlinePayments: OnlinePaymentsService,
     private readonly outbox: OutboxWriter,
     private readonly deliveries: DeliveryService,
     private readonly merchants: MerchantQueries,
@@ -142,6 +143,12 @@ export class OrderLifecycle {
       const reason = input.reasonCode ?? input.to;
       await this.inventory.release(tx, input.orderId, reason);
       await this.payments.voidCash(tx, input.orderId, reason);
+      // Online: void or expire the obligation; a captured order is flagged for the refund
+      // flow (S4) and never blocks the cancellation.
+      await this.onlinePayments.onOrderClosed(tx, input.orderId, {
+        to: input.to,
+        reasonCode: reason,
+      });
     }
 
     if (input.to === 'ACCEPTED') await this.createDelivery(tx, input.orderId);

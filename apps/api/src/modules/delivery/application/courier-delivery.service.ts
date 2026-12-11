@@ -260,20 +260,23 @@ export class CourierDeliveryService {
         courierId,
         pin: body.pin,
       });
-      const collected = parseMinor(body.collectedMinor, 'collectedMinor');
-      if (collected === null) {
+      const online = await this.payments.isOnlineOrder(tx, ref.orderId);
+      const collected = online ? null : parseMinor(body.collectedMinor, 'collectedMinor');
+      if (!online && collected === null) {
         throw new DomainError('INVALID_INPUT', 'VALIDATION_FAILED', 'Enter the cash collected.', [
           { field: 'collectedMinor', issue: 'required for cash deliveries' },
         ]);
       }
-      const recorded = await this.payments.recordCashCollection(tx, {
-        orderId: ref.orderId,
-        courierId,
-        collectedMinor: collected,
-        changeReturnedMinor: parseMinor(body.changeReturnedMinor, 'changeReturnedMinor'),
-        disputed: body.disputed === true,
-      });
-      collectionOutcome = recorded.outcome;
+      if (collected !== null) {
+        const recorded = await this.payments.recordCashCollection(tx, {
+          orderId: ref.orderId,
+          courierId,
+          collectedMinor: collected,
+          changeReturnedMinor: parseMinor(body.changeReturnedMinor, 'changeReturnedMinor'),
+          disputed: body.disputed === true,
+        });
+        collectionOutcome = recorded.outcome;
+      }
     }
 
     const version = d.version + 1;

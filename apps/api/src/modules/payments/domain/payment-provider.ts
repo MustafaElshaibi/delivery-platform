@@ -28,6 +28,29 @@ export interface PaymentMutation {
   readonly paymentId: string;
   readonly marketId: string;
   readonly money: PaymentMoney;
+  /** Hosted collection (ADR-0036): the order, for metadata and evidence. */
+  readonly orderId?: string;
+  /** Where the hosted page sends the customer back to (allow-listed base URL, no secrets). */
+  readonly returnUrls?: { readonly success: string; readonly cancel: string };
+  /** The hosted session must not outlive the order's payment deadline. */
+  readonly expiresAt?: Date;
+}
+
+/** Operation key for expire, void, capture and refund calls (ADR-0036 §9.3). */
+export function providerOperationKey(
+  op: 'expire' | 'void' | 'capture' | 'refund',
+  id: string,
+): string {
+  if (!id) throw new Error('PAYMENT_OPERATION_ID_REQUIRED');
+  return `${op}:${id}`;
+}
+
+/** The ids a provider echoes back (our metadata) so a capture can be matched to its attempt. */
+export interface PaymentEvidenceMetadata {
+  readonly attemptId?: string;
+  readonly paymentId?: string;
+  readonly orderId?: string;
+  readonly marketId?: string;
 }
 
 export function paymentIdempotencyKey(attemptId: string): string {
@@ -36,18 +59,37 @@ export function paymentIdempotencyKey(attemptId: string): string {
 }
 
 export type PaymentProviderOutcome =
-  | { readonly kind: 'SUCCEEDED'; readonly providerPaymentId: string }
+  | {
+      readonly kind: 'SUCCEEDED';
+      readonly providerPaymentId: string;
+      /** What the provider reports it collected (hosted collection); absent for legacy results. */
+      readonly capture?: {
+        readonly amountMinor: bigint;
+        readonly currency: string;
+        readonly livemode: boolean;
+        readonly account: string | null;
+        readonly metadata: PaymentEvidenceMetadata;
+        readonly fee?: { readonly amountMinor: bigint; readonly currency: string };
+      };
+    }
   | {
       readonly kind: 'REQUIRES_ACTION';
       readonly providerPaymentId: string;
       readonly actionUrl: string;
+      readonly providerSessionRef?: string;
+      readonly actionExpiresAt?: Date;
     }
+  /** The provider is processing the payment (no money confirmed yet). */
+  | { readonly kind: 'PROCESSING'; readonly providerPaymentId: string }
+  /** The provider confirms the hosted session ended with no payment. */
+  | { readonly kind: 'EXPIRED' }
   | { readonly kind: 'DECLINED'; readonly code: string }
   | { readonly kind: 'UNKNOWN'; readonly code: string; readonly providerPaymentId?: string }
   | { readonly kind: 'UNSUPPORTED' };
 
 export interface PaymentStatusRequest {
   readonly providerPaymentId: string;
+  readonly providerSessionRef?: string;
 }
 
 export interface PaymentWebhookRequest {
@@ -69,6 +111,10 @@ export interface PaymentProvider {
   capture(input: PaymentMutation): Promise<PaymentProviderOutcome>;
   status(input: PaymentStatusRequest): Promise<PaymentProviderOutcome>;
   void(input: PaymentMutation): Promise<PaymentProviderOutcome>;
+  /** Ends an unpaid hosted session (key `expire:<attemptId>`); a paid session reports SUCCEEDED. */
+  expire(
+    input: PaymentMutation & { readonly providerSessionRef: string },
+  ): Promise<PaymentProviderOutcome>;
   refund(input: PaymentMutation): Promise<PaymentProviderOutcome>;
   verifyWebhook(input: PaymentWebhookRequest): Promise<PaymentWebhookOutcome>;
   reconcile(input: PaymentStatusRequest): Promise<PaymentProviderOutcome>;

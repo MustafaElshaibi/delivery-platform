@@ -28,10 +28,11 @@ export class MarketReadinessChecks implements OnModuleInit {
     return [
       {
         key: 'paymentMethods',
-        ok: methods.cashOnDelivery,
-        message: methods.cashOnDelivery
-          ? 'A payment method is available'
-          : 'No payment method is available: turn on cash on delivery (D-018)',
+        ok: methods.cashOnDelivery || methods.card === true,
+        message:
+          methods.cashOnDelivery || methods.card === true
+            ? 'A payment method is available'
+            : 'No payment method is available: turn on cash on delivery or card payment (D-018)',
       },
       {
         key: 'cashLimit',

@@ -164,6 +164,11 @@ export const envSchema = z
       .enum(['true', 'false'])
       .default('false')
       .transform((v) => v === 'true'),
+    /**
+     * Allow-listed base URL the hosted payment page returns the customer to (ADR-0036 §9.1). The
+     * return pages never report success; the status always follows the provider.
+     */
+    PAYMENT_RETURN_BASE_URL: z.preprocess((v) => (v === '' ? undefined : v), z.url().optional()),
     /** T-PAYMENT-002: sandbox is explicitly opted into and never available in production. */
     PAYMENT_PROVIDER: z.enum(['disabled', 'fake-sandbox']).default('disabled'),
     /** Base64 of 32 random bytes; encrypts TOTP secrets at rest (AES-256-GCM). */

@@ -21,6 +21,7 @@ const adapter = (key: string, developmentOnly = false): PaymentProvider => ({
   capture: async () => ({ kind: 'UNSUPPORTED' }),
   status: async () => ({ kind: 'UNSUPPORTED' }),
   void: async () => ({ kind: 'UNSUPPORTED' }),
+  expire: async () => ({ kind: 'UNSUPPORTED' }),
   refund: async () => ({ kind: 'UNSUPPORTED' }),
   verifyWebhook: async () => ({ kind: 'UNSUPPORTED' }),
   reconcile: async () => ({ kind: 'UNSUPPORTED' }),

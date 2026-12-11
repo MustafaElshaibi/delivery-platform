@@ -261,6 +261,36 @@ export class PaymentRegistryService {
     );
   }
 
+  /**
+   * The first eligible route for a NEW attempt, with the config row it belongs to (the attempt
+   * is bound to that config for life). Null when no enabled route can take the payment.
+   */
+  async resolveRoute(input: {
+    method: string;
+    country: string;
+    marketId: string;
+    currency: string;
+    mode: 'SANDBOX' | 'PRODUCTION';
+    capability: PaymentCapability;
+  }): Promise<{
+    configId: string;
+    adapter: PaymentProvider;
+    mode: 'SANDBOX' | 'PRODUCTION';
+  } | null> {
+    const [adapter] = await this.resolve(input);
+    if (!adapter) return null;
+    const config = await this.prisma.paymentProviderConfig.findUnique({
+      where: { providerKey_mode: { providerKey: adapter.key, mode: input.mode } },
+      select: { id: true },
+    });
+    return config ? { configId: config.id, adapter, mode: input.mode } : null;
+  }
+
+  /** The adapter for a stored provider key (reads, expiry and reconciliation of old attempts). */
+  adapterFor(key: string): PaymentProvider | null {
+    return this.adapters().find((a) => a.key === key) ?? null;
+  }
+
   async testConnection(actor: Actor, id: string) {
     const p = await this.prisma.paymentProviderConfig.findUnique({ where: { id } });
     if (!p)

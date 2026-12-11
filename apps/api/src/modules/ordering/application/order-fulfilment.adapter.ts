@@ -8,7 +8,7 @@ import {
 } from '../../delivery/delivery.public.js';
 import { PolicyResolver } from '../../configuration/configuration.public.js';
 import { AccountQueries } from '../../identity/identity.public.js';
-import { CashPostingsService } from '../../payments/payments.public.js';
+import { CashPostingsService, OnlinePostingsService } from '../../payments/payments.public.js';
 import { isEstablishedCustomer } from '../domain/customer-standing.js';
 import { OrderLifecycle } from './order-lifecycle.js';
 
@@ -22,6 +22,7 @@ export class OrderFulfilmentAdapter implements OrderFulfilmentPort, OnModuleInit
     private readonly registry: FulfilmentRegistry,
     private readonly lifecycle: OrderLifecycle,
     private readonly postings: CashPostingsService,
+    private readonly onlinePostings: OnlinePostingsService,
     private readonly policies: PolicyResolver,
     private readonly accounts: AccountQueries,
   ) {}
@@ -102,7 +103,7 @@ export class OrderFulfilmentAdapter implements OrderFulfilmentPort, OnModuleInit
 
   /**
    * Delivered: the order is COMPLETED and, in the same transaction, the cash delivery is recorded
-   * in the books from the order's financial snapshot (T-PAY-CASH-003; payments §4.1).
+   * in the books from the order's financial snapshot (cash: T-PAY-CASH-003; online: P3).
    */
   async complete(tx: TransactionClient, orderId: string, _actorId: string | null): Promise<void> {
     await this.lifecycle.apply(tx, {
@@ -112,12 +113,11 @@ export class OrderFulfilmentAdapter implements OrderFulfilmentPort, OnModuleInit
       reasonCode: 'DELIVERED',
     });
     const o = await tx.order.findUniqueOrThrow({ where: { id: orderId } });
-    if (o.paymentMethod !== 'CASH') return; // online payments: D-018a, not built
     const revision = await tx.orderRevision.findFirst({
       where: { orderId },
       orderBy: { revisionNumber: 'desc' },
     });
-    await this.postings.postCashDelivered(tx, {
+    const snapshot = {
       orderId,
       marketId: o.marketId,
       currency: o.currency,
@@ -132,7 +132,9 @@ export class OrderFulfilmentAdapter implements OrderFulfilmentPort, OnModuleInit
       exactPayableMinor: revision?.exactPayableMinor ?? o.exactPayableMinor,
       cashRoundingMinor: revision?.cashRoundingMinor ?? o.cashRoundingMinor,
       payableMinor: revision?.payableMinor ?? o.payableMinor,
-    });
+    };
+    if (o.paymentMethod === 'CASH') await this.postings.postCashDelivered(tx, snapshot);
+    else await this.onlinePostings.postCompleted(tx, snapshot);
   }
 
   async fail(
