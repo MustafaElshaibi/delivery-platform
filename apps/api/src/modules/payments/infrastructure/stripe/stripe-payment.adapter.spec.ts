@@ -46,7 +46,7 @@ async function open(adapter: StripePaymentAdapter, attemptId = 'att-1') {
 }
 
 describe('StripePaymentAdapter', () => {
-  it('declares test-mode-only capabilities; refunds and webhooks are off', () => {
+  it('declares test-mode-only capabilities; refunds on, webhook verifier off', () => {
     const { adapter } = build();
     expect(adapter.key).toBe('stripe');
     expect(adapter.testModeOnly).toBe(true);
@@ -55,8 +55,8 @@ describe('StripePaymentAdapter', () => {
       initiate: true,
       status: true,
       reconcile: true,
-      refundFull: false,
-      refundPartial: false,
+      refundFull: true,
+      refundPartial: true,
       verifyWebhook: false,
     });
   });
@@ -331,9 +331,8 @@ describe('StripePaymentAdapter', () => {
     });
   });
 
-  it('does not support the operations that belong to later slices', async () => {
+  it('does not support webhooks here (the inbox owns them)', async () => {
     const { adapter } = build();
-    expect(await adapter.refund(request())).toEqual({ kind: 'UNSUPPORTED' });
     expect(await adapter.verifyWebhook({ payload: new Uint8Array(), signature: '' })).toEqual({
       kind: 'UNSUPPORTED',
     });

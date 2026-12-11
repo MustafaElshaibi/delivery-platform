@@ -4,6 +4,7 @@ import type {
   WebhookMatch,
   WebhookProjection,
 } from '../domain/webhook-event.js';
+import type { RefundObservationKind } from '../domain/refunds.js';
 import type { ProviderObservation } from './online-payments.service.js';
 
 export type MappedWebhook =
@@ -11,6 +12,22 @@ export type MappedWebhook =
       readonly kind: 'OBSERVATION';
       readonly match: WebhookMatch;
       readonly observation: Omit<ProviderObservation, 'source' | 'providerEventId'>;
+    }
+  /** What the provider says about one refund (S4); matched by our refund id or its provider reference. */
+  | {
+      readonly kind: 'REFUND';
+      readonly match: {
+        readonly refundId?: string;
+        readonly providerRefundRef?: string;
+      };
+      readonly observation: {
+        readonly kind: RefundObservationKind;
+        readonly providerRefundRef?: string;
+        readonly amountMinor?: bigint;
+        readonly currency?: string;
+        readonly livemode: boolean;
+        readonly failureCode?: string;
+      };
     }
   /** A well-formed event this platform does not act on (stored for evidence). */
   | { readonly kind: 'IGNORED' };

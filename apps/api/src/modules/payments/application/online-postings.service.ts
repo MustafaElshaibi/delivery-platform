@@ -60,7 +60,7 @@ export class OnlinePostingsService {
 
   /**
    * P3 at COMPLETED. The open prepayment is computed per order: the PRIMARY captured amount minus
-   * the refund liability already reserved against it (never the platform-wide balance).
+   * the prepayment refund liability already booked against it (never the platform-wide balance).
    */
   async postCompleted(
     tx: TransactionClient,
@@ -82,9 +82,15 @@ export class OnlinePostingsService {
     if (payment.marketId !== input.marketId || payment.currency !== input.currency) {
       throw onlinePostingRefused('the payment belongs to another market or currency');
     }
+    // The refund liability already booked against the prepayment: the root refunds (P4/P8a) of
+    // this attempt in ANY status. A superseding retry never books it twice, and a refund reserved
+    // for another liability (an unapplied capture) never reduces this order's prepayment.
+    const [booked] = await tx.$queryRaw<{ total: bigint }[]>`
+      SELECT COALESCE(SUM(amount_minor), 0)::bigint AS total FROM refunds
+       WHERE attempt_id = ${attempt.id}::uuid AND liability = 'PREPAYMENT' AND root_refund_id = id`;
     const lines = orderCompletedLines({
       ...input,
-      openPrepaymentMinor: attempt.capturedMinor - attempt.refundReservedMinor,
+      openPrepaymentMinor: attempt.capturedMinor - (booked?.total ?? 0n),
     });
     await this.post(tx, {
       kind: ONLINE_KINDS.orderCompleted,

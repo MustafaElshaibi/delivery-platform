@@ -44,7 +44,10 @@ export type CaseKind =
   | 'UNAPPLIED_CAPTURE'
   | 'AMOUNT_MISMATCH'
   | 'STATE_CONFLICT'
-  | 'FEE_CURRENCY_MISMATCH';
+  | 'FEE_CURRENCY_MISMATCH'
+  | 'REFUND_UNKNOWN'
+  | 'REFUND_FAILED'
+  | 'REFUND_FAILED_AFTER_SUCCESS';
 
 /** One sanitized evidence entry: ids, codes and amounts only (no names, URLs or card data). */
 export interface CaseEvidence {
@@ -66,13 +69,18 @@ export async function openCase(
   tx: TransactionClient,
   c: {
     kind: CaseKind;
+    /** The attempt, or (with `refundId`) the attempt the refund belongs to. */
     attemptId: string;
+    /** Makes the refund the case's subject (REFUND_UNKNOWN, REFUND_FAILED, …). */
+    refundId?: string;
     paymentId: string;
     providerConfigId: string | null;
     status: 'OPEN' | 'ESCALATED';
     evidence: CaseEvidence;
   },
 ): Promise<void> {
+  const subjectType = c.refundId ? 'REFUND' : 'ATTEMPT';
+  const subjectId = c.refundId ?? c.attemptId;
   const entry = JSON.stringify([{ ...c.evidence, at: new Date().toISOString() }]);
   const key = JSON.stringify([
     c.evidence.ref ? { type: c.evidence.type, ref: c.evidence.ref } : { type: c.evidence.type },
@@ -81,7 +89,7 @@ export async function openCase(
     INSERT INTO payment_reconciliation_cases AS pc
       (id, kind, subject_type, subject_id, payment_id, provider_config_id, status, escalated_at,
        evidence, updated_at)
-    VALUES (uuidv7(), ${c.kind}, 'ATTEMPT', ${c.attemptId}::uuid, ${c.paymentId}::uuid,
+    VALUES (uuidv7(), ${c.kind}, ${subjectType}, ${subjectId}::uuid, ${c.paymentId}::uuid,
             ${c.providerConfigId}::uuid, ${c.status},
             CASE WHEN ${c.status} = 'ESCALATED' THEN now() END, ${entry}::jsonb, now())
     ON CONFLICT (kind, subject_type, subject_id) WHERE status <> 'RESOLVED'
@@ -92,4 +100,25 @@ export async function openCase(
         ELSE pc.evidence END,
       version = pc.version + 1,
       updated_at = now()`;
+}
+
+/**
+ * Closes the open cases of one subject (e.g. a REFUND_UNKNOWN once the provider answered). Only
+ * provider evidence or the case's own outcome may call this: it never resolves a case by guess.
+ */
+export async function resolveCases(
+  tx: TransactionClient,
+  c: {
+    subjectType: 'ATTEMPT' | 'REFUND';
+    subjectId: string;
+    kinds: CaseKind[];
+    resolution: 'PROVIDER_CONFIRMED' | 'REFUNDED' | 'INFORMATIONAL_CLOSED';
+  },
+): Promise<void> {
+  await tx.$executeRaw`
+    UPDATE payment_reconciliation_cases
+       SET status = 'RESOLVED', resolution = ${c.resolution}, resolved_at = now(),
+           updated_at = now(), version = version + 1
+     WHERE subject_type = ${c.subjectType} AND subject_id = ${c.subjectId}::uuid
+       AND kind = ANY(${c.kinds}::text[]) AND status <> 'RESOLVED'`;
 }

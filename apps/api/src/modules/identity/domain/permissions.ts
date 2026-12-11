@@ -27,6 +27,12 @@ export const Permission = {
   PAYMENTS_PROVIDERS_READ: 'payments.providers.read',
   ACCOUNTING_READ: 'accounting.read',
   PAYMENTS_PROVIDERS_MANAGE: 'payments.providers.manage',
+  /** Payment, attempt and refund views and the refund proposal list (ADR-0036 §9.2). */
+  PAYMENTS_READ: 'payments.read',
+  /** Propose a manual refund (step-up; never decides one's own proposal). */
+  REFUNDS_PROPOSE: 'refunds.propose',
+  /** Approve or reject a manual refund proposal (step-up; a different person than the proposer). */
+  REFUNDS_APPROVE: 'refunds.approve',
   /** Manage one's OWN delivery addresses (customer accounts). */
   ADDRESSES_OWN: 'addresses.own',
   /** One's OWN cart, quotes and orders (customer accounts). */
@@ -125,6 +131,7 @@ const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
     Permission.COURIER_CASH_READ,
     Permission.ORDERS_READ,
     Permission.ORDERS_CANCEL,
+    Permission.PAYMENTS_READ,
     Permission.CASH_BLOCK_LIFT,
     Permission.COMPENSATION_READ,
     Permission.COURIER_PAY_READ,
@@ -134,6 +141,9 @@ const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
     Permission.ACCOUNTING_READ,
     Permission.PAYMENTS_PROVIDERS_READ,
     Permission.PAYMENTS_PROVIDERS_MANAGE,
+    Permission.PAYMENTS_READ,
+    Permission.REFUNDS_PROPOSE,
+    Permission.REFUNDS_APPROVE,
     Permission.USERS_READ,
     Permission.AUDIT_READ,
     Permission.PRICING_MANAGE,
@@ -148,6 +158,8 @@ const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
     Permission.COURIER_PAY_MANAGE,
   ],
   SUPPORT: [
+    Permission.PAYMENTS_READ,
+    Permission.REFUNDS_PROPOSE,
     Permission.USERS_READ,
     Permission.DELIVERIES_MANAGE,
     Permission.POLICIES_READ,

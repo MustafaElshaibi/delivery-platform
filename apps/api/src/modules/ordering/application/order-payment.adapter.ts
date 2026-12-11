@@ -38,6 +38,7 @@ export class OrderPaymentAdapter implements OrderPaymentPort, OnModuleInit {
         status: string;
         version: number;
         customerId: string;
+        merchantId: string;
         marketId: string;
         currency: string;
         paymentDeadline: Date | null;
@@ -45,7 +46,7 @@ export class OrderPaymentAdapter implements OrderPaymentPort, OnModuleInit {
         now: Date;
       }[]
     >`
-      SELECT o.status, o.version, o.customer_id AS "customerId", o.market_id AS "marketId",
+      SELECT o.status, o.version, o.customer_id AS "customerId", o.merchant_id AS "merchantId", o.market_id AS "marketId",
              o.currency, o.payment_deadline AS "paymentDeadline",
              COALESCE(
                (SELECT r.payable_minor FROM order_revisions r
@@ -59,6 +60,7 @@ export class OrderPaymentAdapter implements OrderPaymentPort, OnModuleInit {
       status: r.status,
       version: r.version,
       customerId: r.customerId,
+      merchantId: r.merchantId,
       marketId: r.marketId,
       currency: r.currency,
       paymentDeadline: r.paymentDeadline,

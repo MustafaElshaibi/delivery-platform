@@ -55,6 +55,8 @@ export function parseFakeEvent(rawBody: Buffer): ParsedWebhookEvent | null {
       paymentId: text(data.payment_id),
       orderId: text(data.order_id),
       marketId: text(data.market_id),
+      refundRef: text(data.refund_ref),
+      refundId: text(data.refund_id),
     }),
   };
 }
@@ -82,6 +84,29 @@ function mapFake(event: {
     ...(str('orderId') ? { orderId: str('orderId')! } : {}),
     ...(str('marketId') ? { marketId: str('marketId')! } : {}),
   };
+  const refundKinds = {
+    'refund.succeeded': 'SUCCEEDED',
+    'refund.failed': 'FAILED',
+    'refund.pending': 'PENDING',
+  } as const;
+  if (event.eventType in refundKinds) {
+    const amount = str('amountMinor');
+    return {
+      kind: 'REFUND',
+      match: {
+        ...(str('refundId') ? { refundId: str('refundId')! } : {}),
+        ...(str('refundRef') ? { providerRefundRef: str('refundRef')! } : {}),
+      },
+      observation: {
+        kind: refundKinds[event.eventType as keyof typeof refundKinds],
+        ...(str('refundRef') ? { providerRefundRef: str('refundRef')! } : {}),
+        ...(amount && MINOR.test(amount) ? { amountMinor: BigInt(amount) } : {}),
+        ...(str('currency') ? { currency: str('currency')! } : {}),
+        livemode: event.livemode,
+        ...(str('failureCode') ? { failureCode: str('failureCode')! } : {}),
+      },
+    };
+  }
   switch (event.eventType) {
     case 'payment.captured': {
       const amount = str('amountMinor');

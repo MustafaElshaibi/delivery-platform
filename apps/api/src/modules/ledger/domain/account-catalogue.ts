@@ -7,6 +7,8 @@ export interface CatalogueAccount {
   normalSide: LedgerSide;
   nameEn: string;
   nameAr: string;
+  /** Not yet reviewed by the accountant (docs/payment-lifecycle.md §8 question 4). */
+  proposed?: true;
 }
 
 /** D-012 development chart. Codes already used by cash postings are permanent. */
@@ -94,6 +96,14 @@ export const ACCOUNT_CATALOGUE = {
     normalSide: 'CREDIT',
     nameEn: 'Customer prepayments',
     nameAr: 'دفعات العملاء المقدمة',
+  },
+  unapplied_provider_receipts: {
+    owner: 'PLATFORM',
+    type: 'LIABILITY',
+    normalSide: 'CREDIT',
+    nameEn: 'Unapplied provider receipts',
+    nameAr: 'مقبوضات المزود غير المطبقة',
+    proposed: true,
   },
   cash_overpayment_suspense: {
     owner: 'PLATFORM',

@@ -30,7 +30,7 @@ describe('fake sandbox payment provider', () => {
       initiate: true,
       status: true,
       reconcile: true,
-      refundFull: false,
+      refundFull: true,
       verifyWebhook: false,
     });
     expect(await fake.capture(request('a'))).toEqual({ kind: 'UNSUPPORTED' });

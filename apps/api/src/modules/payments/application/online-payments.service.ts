@@ -25,7 +25,8 @@ import {
   providerOperationKey,
 } from '../domain/payment-provider.js';
 import { OnlinePostingsService } from './online-postings.service.js';
-import { OrderPaymentRegistry } from './order-payment.port.js';
+import { RefundsService } from './refunds.service.js';
+import { type LockedOrder, OrderPaymentRegistry } from './order-payment.port.js';
 import { PaymentRegistryService } from './payment-registry.service.js';
 import { openCase, recordTransition, type TransitionSource } from './payment-records.js';
 
@@ -104,6 +105,7 @@ export class OnlinePaymentsService {
     private readonly orders: OrderPaymentRegistry,
     private readonly registry: PaymentRegistryService,
     private readonly postings: OnlinePostingsService,
+    private readonly refunds: RefundsService,
     private readonly outbox: OutboxWriter,
     private readonly markets: MarketQueries,
     @Inject(APP_ENV) private readonly env: AppEnv,
@@ -614,7 +616,7 @@ export class OnlinePaymentsService {
     tx: TransactionClient,
     attempt: Attempt,
     payment: Payment,
-    order: { status: string; now: Date },
+    order: LockedOrder,
     obs: ProviderObservation,
     attemptEnded: boolean,
     refs: { providerSessionRef: string | null; providerPaymentRef: string | null },
@@ -656,8 +658,8 @@ export class OnlinePaymentsService {
 
     if (decision.role === 'UNAPPLIED') {
       // Recorded on the attempt and in a case; the order and the obligation are never touched.
-      // (Its automatic refund and ledger lines P10/P11a arrive with S4.)
-      await this.moveAttempt(
+      // Its ledger lines (P10/P11a) and automatic refund follow below (S4).
+      const moved = await this.moveAttempt(
         tx,
         attempt,
         'CAPTURED',
@@ -684,6 +686,44 @@ export class OnlinePaymentsService {
           reason: decision.reason,
         },
       });
+      if (obs.fee && !feeUsable) {
+        await openCase(tx, {
+          kind: 'FEE_CURRENCY_MISMATCH',
+          attemptId: attempt.id,
+          paymentId: payment.id,
+          providerConfigId: attempt.providerConfigId,
+          status: 'OPEN',
+          evidence: {
+            type: 'FEE_CURRENCY',
+            currency: obs.fee.currency,
+            amountMinor: obs.fee.amountMinor.toString(),
+          },
+        });
+      }
+      if (obs.currency !== undefined && obs.currency.toUpperCase() !== attempt.currency) {
+        // No FX engine (D-004): neither booked nor refunded automatically. Finance decides.
+        await openCase(tx, {
+          kind: decision.caseKind,
+          attemptId: attempt.id,
+          paymentId: payment.id,
+          providerConfigId: attempt.providerConfigId,
+          status: 'ESCALATED',
+          evidence: {
+            type: 'UNAPPLIED_FOREIGN_CURRENCY',
+            ref: evidenceRef,
+            currency: obs.currency.toUpperCase(),
+            amountMinor: amountMinor.toString(),
+          },
+        });
+      } else {
+        await this.refunds.refundUnapplied(
+          tx,
+          { order, payment, attempt: moved },
+          {
+            identified: decision.reason === 'LATE_CAPTURE' || decision.reason === 'SECOND_CAPTURE',
+          },
+        );
+      }
       return { outcome: 'ANOMALY', attemptStatus: 'CAPTURED', captureRole: 'UNAPPLIED' };
     }
 
@@ -841,10 +881,10 @@ export class OnlinePaymentsService {
   // ── 4.3 The order ended ────────────────────────────────────────────────────
 
   /**
-   * Called by ordering inside `OrderLifecycle.apply`, after it locked and moved the order. Void or
-   * expire only (refunds arrive in S4). It NEVER throws for money that was already captured: a
-   * throw would block the D-006 expiry job forever, so it records a `REFUND_PENDING_S4` case and
-   * lets the order close.
+   * Called by ordering inside `OrderLifecycle.apply`, after it locked and moved the order. Voids or
+   * expires an open obligation; for captured money it creates the automatic refund. It NEVER throws
+   * for money that was already captured: a throw would block the D-006 expiry job forever, so a
+   * failure leaves a `REFUND_PENDING_S4` case that the backfill converts.
    */
   async onOrderClosed(
     tx: TransactionClient,
@@ -857,16 +897,8 @@ export class OnlinePaymentsService {
     const payment = await tx.payment.findUniqueOrThrow({ where: { id: found.id } });
     const reason = cause.reasonCode ?? cause.to;
     if (payment.status === 'CAPTURED') {
-      if (payment.primaryAttemptId) {
-        await openCase(tx, {
-          kind: 'REFUND_PENDING_S4',
-          attemptId: payment.primaryAttemptId,
-          paymentId: payment.id,
-          providerConfigId: null,
-          status: 'ESCALATED',
-          evidence: { type: 'ORDER_CLOSED_AFTER_CAPTURE', reason },
-        });
-      }
+      // The money is refunded in this very transaction (never throws; see RefundsService).
+      await this.refunds.refundOnOrderClosed(tx, payment, cause);
       return;
     }
     if (!OPEN_OBLIGATION_STATUSES.includes(payment.status as ObligationStatus)) return;

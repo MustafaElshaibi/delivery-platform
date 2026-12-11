@@ -3,9 +3,13 @@ import { APP_ENV } from '../../../config/config.module.js';
 import type { AppEnv } from '../../../config/env.js';
 import {
   paymentIdempotencyKey,
+  providerOperationKey,
   type PaymentMutation,
   type PaymentProvider,
   type PaymentProviderOutcome,
+  type PaymentRefundOutcome,
+  type PaymentRefundRequest,
+  type PaymentRefundStatusRequest,
   type PaymentStatusRequest,
   type PaymentWebhookOutcome,
   type PaymentWebhookRequest,
@@ -42,7 +46,25 @@ interface FakeSession {
   extraPaymentRefs: string[];
 }
 
-export type FakeOperation = 'initiate' | 'status' | 'expire';
+export type FakeOperation = 'initiate' | 'status' | 'expire' | 'refund' | 'refund-status';
+
+/**
+ * How the next refund of a given refund id behaves: `success` (default), `pending` (confirmed
+ * later by `settleRefund`), `fail` (definitive refusal), `timeout` (never created, response
+ * lost), `timeout-after-create` (created at the provider, the first response is lost).
+ */
+export type FakeRefundScenario =
+  'success' | 'pending' | 'fail' | 'timeout' | 'timeout-after-create';
+
+interface FakeRefund {
+  ref: string;
+  refundId: string;
+  paymentRef: string;
+  amountMinor: bigint;
+  currency: string;
+  status: 'PENDING' | 'SUCCEEDED' | 'FAILED';
+  fingerprint: string;
+}
 
 /** In-process test fixture only. State is deliberately ephemeral; never use for real payments. */
 @Injectable()
@@ -55,8 +77,8 @@ export class FakeSandboxPaymentAdapter implements PaymentProvider {
     capture: false,
     status: true,
     void: false,
-    refundFull: false,
-    refundPartial: false,
+    refundFull: true,
+    refundPartial: true,
     verifyWebhook: false,
     reconcile: true,
     settlementInfo: false,
@@ -71,11 +93,16 @@ export class FakeSandboxPaymentAdapter implements PaymentProvider {
   private readonly sessions = new Map<string, FakeSession>();
   private readonly sessionByKey = new Map<string, { fingerprint: string; ref: string }>();
   private defaultScenario: SandboxScenario = 'success';
+  private readonly refundScenarios = new Map<string, FakeRefundScenario>();
+  private readonly refundsByKey = new Map<string, FakeRefund>();
+  private readonly refundLostResponse = new Set<string>();
 
   /** Every provider call, in order (tests assert on it). */
   readonly calls: { op: FakeOperation | string; key: string }[] = [];
   /** Test hook awaited at the start of every call (e.g. to prove no DB lock is held). */
   beforeCall: ((op: string) => Promise<void>) | undefined;
+  /** Test hook: makes `refund` ambiguous (a timeout, nothing created) for every refund. */
+  refundAmbiguous = false;
   /** Test hook: makes `expire` ambiguous (a timeout) instead of answering. */
   expireAmbiguous = false;
 
@@ -306,9 +333,101 @@ export class FakeSandboxPaymentAdapter implements PaymentProvider {
     this.assertNonProduction();
     return { kind: 'UNSUPPORTED' };
   }
-  async refund(_input: PaymentMutation): Promise<PaymentProviderOutcome> {
+  /** Test-only: how the refund with this id behaves (set before it is first requested). */
+  setRefundScenario(refundId: string, scenario: FakeRefundScenario): void {
     this.assertNonProduction();
-    return { kind: 'UNSUPPORTED' };
+    this.refundScenarios.set(refundId, scenario);
+  }
+
+  /** Test-only: the provider settles a pending refund. */
+  settleRefund(refundRef: string, result: 'SUCCEEDED' | 'FAILED'): void {
+    this.assertNonProduction();
+    const r = [...this.refundsByKey.values()].find((x) => x.ref === refundRef);
+    if (!r) throw new Error('FAKE_REFUND_NOT_FOUND');
+    r.status = result;
+  }
+
+  /** Test-only: distinct refunds the provider holds (never more than one per idempotency key). */
+  providerRefunds(): { ref: string; refundId: string; amountMinor: bigint; status: string }[] {
+    return [...this.refundsByKey.values()].map((r) => ({
+      ref: r.ref,
+      refundId: r.refundId,
+      amountMinor: r.amountMinor,
+      status: r.status,
+    }));
+  }
+
+  async refund(input: PaymentRefundRequest): Promise<PaymentRefundOutcome> {
+    this.assertNonProduction();
+    await this.enter('refund', input.idempotencyKey);
+    if (input.idempotencyKey !== providerOperationKey('refund', input.refundId)) {
+      throw new Error('INVALID_REFUND_IDEMPOTENCY_KEY');
+    }
+    if (this.refundAmbiguous) throw new Error('SANDBOX_TIMEOUT');
+    const fingerprint = [
+      input.providerPaymentRef,
+      input.money.amountMinor.toString(),
+      input.money.currency,
+    ].join(':');
+    const previous = this.refundsByKey.get(input.idempotencyKey);
+    if (previous) {
+      if (previous.fingerprint !== fingerprint) throw new Error('REFUND_IDEMPOTENCY_CONFLICT');
+      return this.refundOutcome(previous);
+    }
+    const scenario = this.refundScenarios.get(input.refundId) ?? 'success';
+    if (scenario === 'timeout') throw new Error('SANDBOX_TIMEOUT');
+    const session = [...this.sessions.values()].find(
+      (x) =>
+        x.paymentRef === input.providerPaymentRef ||
+        x.extraPaymentRefs.includes(input.providerPaymentRef),
+    );
+    const captured = session?.paid?.amountMinor ?? 0n;
+    const already = [...this.refundsByKey.values()]
+      .filter((r) => r.paymentRef === input.providerPaymentRef && r.status !== 'FAILED')
+      .reduce((a, r) => a + r.amountMinor, 0n);
+    // The provider's own limit: it never refunds more than it collected.
+    if (scenario === 'fail' || already + input.money.amountMinor > captured) {
+      return {
+        kind: 'FAILED',
+        code: scenario === 'fail' ? 'SANDBOX_REFUND_REFUSED' : 'amount_too_large',
+      };
+    }
+    const refund: FakeRefund = {
+      ref: `fake-re:${input.refundId}`,
+      refundId: input.refundId,
+      paymentRef: input.providerPaymentRef,
+      amountMinor: input.money.amountMinor,
+      currency: input.money.currency,
+      status: scenario === 'pending' ? 'PENDING' : 'SUCCEEDED',
+      fingerprint,
+    };
+    this.refundsByKey.set(input.idempotencyKey, refund);
+    if (scenario === 'timeout-after-create') {
+      this.refundLostResponse.add(input.idempotencyKey);
+      throw new Error('SANDBOX_TIMEOUT');
+    }
+    return this.refundOutcome(refund);
+  }
+
+  async refundStatus(input: PaymentRefundStatusRequest): Promise<PaymentRefundOutcome> {
+    this.assertNonProduction();
+    await this.enter('refund-status', input.providerRefundRef ?? input.refundId);
+    const found = [...this.refundsByKey.values()].find((r) =>
+      input.providerRefundRef ? r.ref === input.providerRefundRef : r.refundId === input.refundId,
+    );
+    return found ? this.refundOutcome(found) : { kind: 'NOT_FOUND' };
+  }
+
+  private refundOutcome(r: FakeRefund): PaymentRefundOutcome {
+    if (r.status === 'FAILED')
+      return { kind: 'FAILED', code: 'SANDBOX_REFUND_FAILED', providerRefundRef: r.ref };
+    return {
+      kind: r.status,
+      providerRefundRef: r.ref,
+      amountMinor: r.amountMinor,
+      currency: r.currency,
+      livemode: false,
+    };
   }
   async verifyWebhook(_input: PaymentWebhookRequest): Promise<PaymentWebhookOutcome> {
     this.assertNonProduction();
