@@ -69,6 +69,26 @@ minimum order      = per store, on itemsSubtotal; MINIMUM_ORDER_NOT_MET below it
 - **Order creation** re-prices inside the creation transaction and compares with the quote. Any difference, or an expired quote, gives `409 QUOTE_CHANGED` with a fresh quote.
 - **Settlement-input snapshot** stored on the order: commission strategy, rule id and version, bps or fixed amount, computed commission; each discount with `funded_by`; delivery fee and owner; rounding; market.
 
+## Financial model (D-011, D-012, D-013; T-REQ-005)
+
+The model and its configuration structure are approved (D-011, D-012, D-013 and the session 28/39/41/42 decisions). **No commercial value is approved**, and **no posting rule has accounting approval**. The settlement side is designed in [`settlement-lifecycle.md`](settlement-lifecycle.md) ([ADR-0038](adr/0038-posting-rules-settlements-and-payouts.md)). Its §11 maps every element to where it is configured and where it is snapshotted.
+
+| Element | Approved model | Configured in | Snapshotted at |
+|---|---|---|---|
+| **Commission** | Percentage primary, fixed allowed. Base = products and options after merchant-funded discounts; delivery, service fees and taxes excluded. Never above the merchant entitlement. Reversed proportionally on approved refunds | `commission_rules`. **Precedence:** branch > merchant > delivery area > city > business category > market. A promotional rule replaces the standard rate of its own level only. Effective dates | Order creation (rule id, version, strategy, rate or fixed amount, computed value); order revisions |
+| **Delivery fee** | Paid by the customer unless an approved promotion covers it. Platform-courier fees are platform revenue; merchant-courier fees belong to the merchant. A `STORE_FIRST_THEN_PLATFORM` fallback never raises the confirmed total | `pricing_rules`. **Precedence:** branch > merchant > zone pair > service area > city > market. Zone-based first; distance only with verified routing | Order creation; the actual fee owner at dispatch (delivery mode plus an audited ownership change) |
+| **Discounts and promotions** | The funding source is recorded. Merchant-funded discounts reduce merchant earnings and the commission base. Platform-funded discounts are a platform expense and do not reduce the base | **Not built:** order totals exist, but no promotion entity with `funded_by` yet (a T-PRICING follow-up, needed before non-zero discounts in production) | Order creation (per-line allocation by largest remainder) |
+| **Courier earnings** | Independent of the delivery fee. Base + distance + approved additions. Shown before acceptance; never reduced retroactively. Merchant couriers are paid by their merchant | `courier_pay_rules` (zone > city > market); `courier_addition_rules`; manual bonuses and adjustments (four eyes) | Acceptance (pay); calculation or approval (additions) |
+| **Compensation** | Reason-, stage- and responsibility-based; never automatic; four eyes; immutable ledger adjustments | Manual proposals (built). Calculated strategies wait for approved rates | Approval |
+| **Settlement and payouts** | Pilot schedules: merchant weekly, courier earnings weekly, cash remittance daily. Payables and receivables offset by approved rules. Four-eyes payouts | Market policies `settlement.*` (effective-dated; values await D-037); payout methods and fee bearer (D-041) | Settlement run (policy revision); payout preparation (destination version, fee bearer) |
+| **Posting rules** | Balanced, immutable, idempotent, per market and currency (D-013) | Code registry, versioned. Never administrator-authored | Event (rule version on the ledger transaction) |
+
+**Effective dates.** Effective dates (rule `validFrom`/`validUntil`, policy `effectiveFrom`, T-CONFIG-004) change only operations that start after them (DC-004).
+
+**Fixtures.** Development fixtures are rows with `fixture = true` and illustrative amounts. They are ignored by pricing outside development and refused by production readiness. Restaurants 10% and groceries 5% are **evaluation examples only** (session 28).
+
+**ERP integration** is prepared, not chosen: stable account codes, source references, rule versions and an incremental export design are in `settlement-lifecycle.md` §11.
+
 ## Inventory (D-010, approved)
 
 ### Modes

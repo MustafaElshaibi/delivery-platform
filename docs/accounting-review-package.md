@@ -42,6 +42,8 @@ Source keys and timing are in [payments and settlements](payments-and-settlement
 | Rounding | loss: `cash_rounding_result` | gain: `cash_rounding_result`; classification of net result open. |
 | Discrepancy | appropriate suspense at observed amount | corresponding custody account; later resolution requires approved evidence and reversal/adjustment. |
 
+The full proposed matrix for these and the settlement events (normalisation, payouts, collections, adjustment templates), with balanced examples and the review questions, is in [settlement-lifecycle.md §3 and §12](settlement-lifecycle.md#3-posting-matrix-non-online-events) (ADR-0038).
+
 ## Worked scenarios (minor units, illustrative only)
 
 1. **Platform courier:** merchandise B 10,000, commission C 1,000, delivery fee F 2,000, no discount or rounding. Customer pays K = R = 12,000. Dr courier cash 12,000; Cr merchant payable 9,000, commission revenue 1,000, delivery revenue 2,000. Courier earns 500: Dr courier expense 500 / Cr courier payable 500. Handover 12,000: Dr platform cash / Cr courier cash 12,000.
