@@ -1253,6 +1253,7 @@ export const en = {
     release: 'Release',
     categories: {
       courier_location_pings: 'Courier location history',
+      payment_webhook_payloads: 'Payment webhook payloads',
     },
     scopes: {
       PLATFORM: 'Whole platform',

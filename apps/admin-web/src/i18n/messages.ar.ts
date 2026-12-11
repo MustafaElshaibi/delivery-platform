@@ -1254,6 +1254,7 @@ export const ar: Messages = {
     release: 'رفع الحجز',
     categories: {
       courier_location_pings: 'سجل مواقع المندوبين',
+      payment_webhook_payloads: 'محتوى إشعارات الدفع',
     },
     scopes: {
       PLATFORM: 'المنصة كلها',

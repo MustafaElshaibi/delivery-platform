@@ -171,6 +171,8 @@ export const envSchema = z
     PAYMENT_RETURN_BASE_URL: z.preprocess((v) => (v === '' ? undefined : v), z.url().optional()),
     /** T-PAYMENT-002: sandbox is explicitly opted into and never available in production. */
     PAYMENT_PROVIDER: z.enum(['disabled', 'fake-sandbox']).default('disabled'),
+    /** T-PAYMENT-003: largest accepted webhook body (default 256 KiB); larger bodies are refused. */
+    PAYMENT_WEBHOOK_MAX_BYTES: z.coerce.number().int().min(1024).max(2_097_152).default(262_144),
     /** Base64 of 32 random bytes; encrypts TOTP secrets at rest (AES-256-GCM). */
     MFA_ENCRYPTION_KEY: z
       .string()

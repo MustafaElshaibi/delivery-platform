@@ -26,3 +26,12 @@ export {
 export { PaymentDeadlineService } from './application/payment-deadline.service.js';
 export { PaymentRegistryService } from './application/payment-registry.service.js';
 export { dayToClose, isOverdue } from './domain/cash-reconciliation.js';
+export { WebhookVerifierRegistry } from './application/webhook-verifier.registry.js';
+export {
+  projectAllowed,
+  type MappedWebhook,
+  type ParsedWebhookEvent,
+  type SignatureCheck,
+  type WebhookEventAdapter,
+  type WebhookProjection,
+} from './domain/webhook-event.js';

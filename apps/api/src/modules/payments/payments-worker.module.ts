@@ -8,6 +8,8 @@ import {
   PaymentDeadlineScheduler,
   PaymentDeadlineSweeper,
 } from './infrastructure/payment-deadlines.js';
+import { PaymentWebhookSweeper } from './infrastructure/payment-webhook-sweeper.js';
+import { WebhookApplyHandler } from './infrastructure/webhook-apply.handler.js';
 
 /**
  * Worker-side payments (T-PAYMENT-001): the payment-deadline jobs and sweep, provider session
@@ -21,6 +23,8 @@ import {
     PaymentDeadlineSweeper,
     AttemptExpireHandler,
     AttemptSyncHandler,
+    WebhookApplyHandler,
+    PaymentWebhookSweeper,
   ],
 })
 export class PaymentsWorkerModule {}

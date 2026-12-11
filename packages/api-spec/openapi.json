@@ -27791,7 +27791,8 @@
             "in": "query",
             "schema": {
               "enum": [
-                "courier_location_pings"
+                "courier_location_pings",
+                "payment_webhook_payloads"
               ],
               "type": "string"
             }
@@ -40838,7 +40839,8 @@
           "category": {
             "type": "string",
             "enum": [
-              "courier_location_pings"
+              "courier_location_pings",
+              "payment_webhook_payloads"
             ]
           },
           "marketId": {
@@ -40936,7 +40938,8 @@
           "category": {
             "type": "string",
             "enum": [
-              "courier_location_pings"
+              "courier_location_pings",
+              "payment_webhook_payloads"
             ]
           },
           "mode": {
@@ -41018,7 +41021,8 @@
           "category": {
             "type": "string",
             "enum": [
-              "courier_location_pings"
+              "courier_location_pings",
+              "payment_webhook_payloads"
             ],
             "description": "Default: all"
           }
@@ -41106,7 +41110,8 @@
           "category": {
             "type": "string",
             "enum": [
-              "courier_location_pings"
+              "courier_location_pings",
+              "payment_webhook_payloads"
             ],
             "description": "Default: all"
           },

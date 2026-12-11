@@ -45,6 +45,7 @@ export type PolicyFamily =
 export type PolicyPermission =
   | 'policies.operations.manage'
   | 'policies.finance.manage'
+  | 'payments.providers.manage'
   | 'branding.manage'
   | 'maps.manage'
   | 'retention.manage';
@@ -184,6 +185,16 @@ const onlineCollection = z
     paymentWindowSeconds: int(300, 86_400),
     expiryGraceSeconds: int(0, 900),
     maxAttemptsPerPayment: int(1, 5),
+  })
+  .strict();
+const paymentWebhooks = z
+  .object({
+    toleranceSeconds: int(60, 600),
+    maxAttempts: int(3, 50),
+    retryBaseSeconds: int(5, 600),
+    retryMaxSeconds: int(60, 7200),
+    sweepSeconds: int(15, 600),
+    unqueuedAfterSeconds: int(30, 3600),
   })
   .strict();
 const customerNoShows = z.object({ noShows: int(1, 20), windowDays: int(1, 365) }).strict();
@@ -710,6 +721,88 @@ export const POLICIES = {
     ],
     defaultValue: { dueAfterHours: 24 },
     appliesTo: 'The next reconciliation and the reconciliation screen.',
+  }),
+  'payments.webhooks': define({
+    key: 'payments.webhooks',
+    family: 'platform',
+    title: 'Payment webhook handling',
+    description:
+      'How strictly and how patiently payment provider webhooks are handled (ADR-0036 §5). Signature, environment and account checks cannot be switched off; the time tolerance is bounded.',
+    scopes: ['PLATFORM'],
+    permission: 'payments.providers.manage',
+    schema: paymentWebhooks,
+    fields: [
+      {
+        name: 'toleranceSeconds',
+        label: 'Signature time tolerance',
+        unit: 'seconds',
+        kind: 'int',
+        min: 60,
+        max: 600,
+      },
+      {
+        name: 'maxAttempts',
+        label: 'Attempts before an event is dead',
+        unit: 'count',
+        kind: 'int',
+        min: 3,
+        max: 50,
+      },
+      {
+        name: 'retryBaseSeconds',
+        label: 'First retry delay',
+        unit: 'seconds',
+        kind: 'int',
+        min: 5,
+        max: 600,
+      },
+      {
+        name: 'retryMaxSeconds',
+        label: 'Longest retry delay',
+        unit: 'seconds',
+        kind: 'int',
+        min: 60,
+        max: 7200,
+      },
+      {
+        name: 'sweepSeconds',
+        label: 'Recovery sweep interval',
+        unit: 'seconds',
+        kind: 'int',
+        min: 15,
+        max: 600,
+      },
+      {
+        name: 'unqueuedAfterSeconds',
+        label: 'Re-queue events not picked up after',
+        unit: 'seconds',
+        kind: 'int',
+        min: 30,
+        max: 3600,
+      },
+    ],
+    defaultValue: {
+      toleranceSeconds: 300,
+      maxAttempts: 10,
+      retryBaseSeconds: 30,
+      retryMaxSeconds: 1800,
+      sweepSeconds: 60,
+      unqueuedAfterSeconds: 120,
+    },
+    appliesTo: 'Webhooks received after the change.',
+  }),
+  'retention.payment_webhook_payloads': define({
+    key: 'retention.payment_webhook_payloads',
+    family: 'platform',
+    title: 'Payment webhook payload retention',
+    description:
+      'How long the sanitized provider event payload is kept; afterwards only the event row and its hash remain (D-023). An initial technical value, not a verified legal period.',
+    scopes: ['PLATFORM'],
+    permission: 'retention.manage',
+    schema: retentionPeriod,
+    fields: [{ name: 'days', label: 'Keep for', unit: 'days', kind: 'int', min: 7, max: 3650 }],
+    defaultValue: { days: 90 },
+    appliesTo: 'The next retention run. Erased payloads cannot be restored.',
   }),
   'retention.courier_location_pings': define({
     key: 'retention.courier_location_pings',

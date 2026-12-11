@@ -7,6 +7,7 @@
 | Category | Table (owner) | Default | Age measured by | Policy key |
 |---|---|---|---|---|
 | `courier_location_pings` | `courier_location_pings` (delivery) | 30 days (7–3650) | `received_at` (server clock) | `retention.courier_location_pings` |
+| `payment_webhook_payloads` | `payment_webhook_events.payload` (payments) | 90 days (7–3650), PLATFORM scope only (events carry no market) | `received_at` | `retention.payment_webhook_payloads` — the payload is set to NULL (erased); the event row, its sha256 and its outcome are kept |
 
 Financial, audit and order history rows have no purge. The latest courier position and delivery records are not touched.
 

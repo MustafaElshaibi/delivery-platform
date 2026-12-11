@@ -189,6 +189,27 @@ const AR: Record<string, PolicyTexts> = {
     appliesTo: 'المطابقة التالية وشاشة المطابقة.',
     fields: { dueAfterHours: 'يُسلَّم خلال' },
   },
+  'payments.webhooks': {
+    title: 'معالجة إشعارات الدفع (Webhooks)',
+    description:
+      'مدى صرامة ومدى صبر النظام في معالجة إشعارات مزوّد الدفع (ADR-0036). فحص التوقيع والبيئة والحساب لا يمكن إيقافه، وتفاوت الوقت محدود.',
+    appliesTo: 'الإشعارات المستلمة بعد التغيير.',
+    fields: {
+      toleranceSeconds: 'تفاوت وقت التوقيع',
+      maxAttempts: 'المحاولات قبل اعتبار الحدث ميتًا',
+      retryBaseSeconds: 'مهلة إعادة المحاولة الأولى',
+      retryMaxSeconds: 'أطول مهلة لإعادة المحاولة',
+      sweepSeconds: 'فاصل المسح الاستردادي',
+      unqueuedAfterSeconds: 'إعادة الإدراج في الطابور إن لم يُلتقط بعد',
+    },
+  },
+  'retention.payment_webhook_payloads': {
+    title: 'مدة الاحتفاظ بمحتوى إشعارات الدفع',
+    description:
+      'المدة التي يُحفظ فيها محتوى حدث المزوّد المنقّى؛ بعدها يبقى سجل الحدث وبصمته فقط (D-023). قيمة فنية أولية وليست مدة قانونية معتمدة.',
+    appliesTo: 'التشغيل التالي. لا يمكن استعادة المحتوى المحذوف.',
+    fields: { days: 'مدة الحفظ' },
+  },
   'retention.courier_location_pings': {
     title: 'مدة الاحتفاظ بسجل مواقع المندوبين',
     description:
