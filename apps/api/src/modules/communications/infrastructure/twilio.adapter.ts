@@ -1,6 +1,6 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import type { OutboundMessage, ProviderAdapter, ProviderResult } from '../domain/delivery.js';
-import { codeText, postToProvider } from './sms-http.js';
+import { smsText, postToProvider } from './sms-http.js';
 
 /** Overridden only by tests (a local stub). Never configurable from the environment or the API. */
 export const TWILIO_BASE_URL = Symbol('TWILIO_BASE_URL');
@@ -39,7 +39,7 @@ export class TwilioAdapter implements ProviderAdapter {
         body: new URLSearchParams({
           To: message.target,
           [from.startsWith('MG') ? 'MessagingServiceSid' : 'From']: from,
-          Body: codeText(message.code),
+          Body: smsText(message),
         }),
       },
     );

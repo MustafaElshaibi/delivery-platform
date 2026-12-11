@@ -19,6 +19,11 @@ export interface OutboundCode {
   target: string;
   purpose: string;
   code: string;
+  /**
+   * The text to send when a published template covers this message (T-NOTIFY-002). Absent: the
+   * adapter sends its built-in text.
+   */
+  text?: string | undefined;
 }
 
 /** An email that is not a verification code (T-NOTIFY-004). */

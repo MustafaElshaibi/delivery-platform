@@ -68,6 +68,14 @@ const NOTICES: Record<AccountNotice, { ar: TitleAndLine; en: TitleAndLine }> = {
   },
 };
 
+/** Text of one language written by an administrator (T-NOTIFY-002); replaces the built-in block. */
+export interface EmailTextOverride {
+  title: string;
+  /** One paragraph per line. */
+  body: string;
+}
+export type EmailOverrides = Partial<Record<'ar' | 'en', EmailTextOverride>>;
+
 function blocks(template: EmailTemplate, brand: EmailBrand): { ar: Block; en: Block } {
   switch (template.kind) {
     case 'code': {
@@ -155,8 +163,25 @@ const htmlBlock = (b: Block, lang: 'ar' | 'en', brandName: string) =>
 const textBlock = (b: Block, brandName: string) =>
   [b.title, ...b.lines, b.value, b.link, brandName].filter(Boolean).join('\n');
 
-export function renderEmail(template: EmailTemplate, brand: EmailBrand): RenderedEmail {
-  const { ar, en } = blocks(template, brand);
+/**
+ * Each language is its own block, so a template published for one language replaces only that
+ * block; without overrides the output is exactly the built-in email.
+ */
+export function renderEmail(
+  template: EmailTemplate,
+  brand: EmailBrand,
+  overrides: EmailOverrides = {},
+): RenderedEmail {
+  const built = blocks(template, brand);
+  const replace = (block: Block, override: EmailTextOverride | undefined): Block =>
+    override
+      ? {
+          title: override.title,
+          lines: override.body.split(/\r?\n/).filter((line) => line.trim().length > 0),
+        }
+      : block;
+  const ar = replace(built.ar, overrides.ar);
+  const en = replace(built.en, overrides.en);
   const support = brand.supportEmail;
   return {
     subject: oneLine(`${ar.title} | ${en.title} - ${brand.nameEn}`),

@@ -79,6 +79,12 @@ export const Permission = {
   RETENTION_MANAGE: 'retention.manage',
   /** Inspect and retry failed integration events. Operations and SUPER_ADMIN. */
   FAILED_JOBS: 'operations.failed_jobs',
+  /** See notification templates, the registry of keys and variables, and previews (T-NOTIFY-002). */
+  NOTIFICATION_TEMPLATES_READ: 'notifications.templates.read',
+  /** Write template drafts and record WhatsApp approvals. Operations and SUPER_ADMIN. */
+  NOTIFICATION_TEMPLATES_MANAGE: 'notifications.templates.manage',
+  /** Publish, archive and roll back templates; needs step-up. SUPER_ADMIN only. */
+  NOTIFICATION_TEMPLATES_PUBLISH: 'notifications.templates.publish',
 } as const;
 
 export type PermissionValue = (typeof Permission)[keyof typeof Permission];
@@ -104,6 +110,8 @@ const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
   SUPER_ADMIN: Object.values(Permission).filter((p) => !ACCOUNT_PERMISSIONS.includes(p)),
   OPS_ADMIN: [
     Permission.FAILED_JOBS,
+    Permission.NOTIFICATION_TEMPLATES_READ,
+    Permission.NOTIFICATION_TEMPLATES_MANAGE,
     Permission.USERS_READ,
     Permission.USERS_SUSPEND,
     Permission.ROLES_ACCOUNT_MANAGE,

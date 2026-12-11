@@ -49,7 +49,7 @@ CREATE TABLE "notification_template_versions" (
     CONSTRAINT "ntv_body_check" CHECK (char_length("body") BETWEEN 1 AND 5000),
     CONSTRAINT "ntv_title_check" CHECK ("title" IS NULL OR char_length("title") BETWEEN 1 AND 150),
     CONSTRAINT "ntv_whatsapp_check" CHECK ("whatsapp_approval" IN ('NOT_SUBMITTED', 'PENDING', 'APPROVED', 'REJECTED')),
-    CONSTRAINT "ntv_whatsapp_name_check" CHECK ("whatsapp_template_name" IS NULL OR "whatsapp_template_name" ~ '^[a-z0-9_]{1,512}$'),
+    CONSTRAINT "ntv_whatsapp_name_check" CHECK ("whatsapp_template_name" IS NULL OR "whatsapp_template_name" ~ '^[a-z0-9_]{1,255}$'),
     CONSTRAINT "ntv_lifecycle_check" CHECK (
         ("status" = 'DRAFT' AND "published_at" IS NULL AND "archived_at" IS NULL)
         OR ("status" = 'PUBLISHED' AND "published_at" IS NOT NULL AND "archived_at" IS NULL)

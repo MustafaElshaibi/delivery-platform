@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
+import { TemplatesCoreModule } from '../notifications/notifications.public.js';
 import { ConfigurationCoreModule } from '../configuration/configuration.public.js';
 import { MarketQueries } from '../geo/geo.public.js';
+import { EmailTemplateText } from './application/email-template-text.js';
 import { MessageRouter, PROVIDER_ADAPTERS } from './application/message-router.js';
 import { TransactionalEmail } from './application/transactional-email.js';
 import type { ProviderAdapter } from './domain/delivery.js';
@@ -12,13 +14,14 @@ import { VonageAdapter } from './infrastructure/vonage.adapter.js';
 
 /** Owns communication providers, routes and delivery attempts (D-019, ADR-0026). */
 @Module({
-  imports: [ConfigurationCoreModule],
+  imports: [ConfigurationCoreModule, TemplatesCoreModule],
   providers: [
     DevProviderAdapter,
     TwilioAdapter,
     VonageAdapter,
     HttpSmsAdapter,
     SmtpAdapter,
+    EmailTemplateText,
     {
       provide: PROVIDER_ADAPTERS,
       inject: [DevProviderAdapter, TwilioAdapter, VonageAdapter, HttpSmsAdapter, SmtpAdapter],

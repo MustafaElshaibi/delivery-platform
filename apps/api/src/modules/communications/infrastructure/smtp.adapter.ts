@@ -1,10 +1,11 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { createTransport } from 'nodemailer';
 import { APP_ENV } from '../../../config/config.module.js';
 import type { AppEnv } from '../../../config/env.js';
 import { PolicyResolver } from '../../configuration/configuration.public.js';
 import type { OutboundMessage, ProviderAdapter, ProviderResult } from '../domain/delivery.js';
-import { renderEmail } from '../domain/email-templates.js';
+import { EmailTemplateText } from '../application/email-template-text.js';
+import { renderEmail, type EmailTemplate } from '../domain/email-templates.js';
 import { classifySmtpError, type SmtpFailure } from '../domain/smtp-outcome.js';
 
 interface SmtpSettings {
@@ -31,6 +32,7 @@ export class SmtpAdapter implements ProviderAdapter {
   constructor(
     @Inject(APP_ENV) private readonly env: AppEnv,
     private readonly policies: PolicyResolver,
+    @Optional() private readonly texts?: EmailTemplateText,
   ) {}
 
   async send(
@@ -42,12 +44,13 @@ export class SmtpAdapter implements ProviderAdapter {
     // A database hiccup here means nothing was sent yet, so it may be tried again.
     const brand = await this.policies.require('platform.branding', {}).catch(() => undefined);
     if (!brand) return { outcome: 'RETRYABLE', errorClass: 'BRANDING_UNAVAILABLE' };
-    const email = renderEmail(
+    const template: EmailTemplate =
       'template' in message
         ? message.template
-        : { kind: 'code', purpose: message.purpose, code: message.code },
-      brand,
-    );
+        : { kind: 'code', purpose: message.purpose, code: message.code };
+    // Published template text, per language; without it the built-in email is sent unchanged.
+    const overrides = (await this.texts?.overridesFor(template, brand)) ?? {};
+    const email = renderEmail(template, brand, overrides);
     const transport = createTransport({
       host: settings.host,
       port: settings.port,

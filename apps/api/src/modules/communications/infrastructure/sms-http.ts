@@ -3,6 +3,10 @@ import type { ProviderResult } from '../domain/delivery.js';
 /** One segment in UCS-2, Arabic and English. */
 export const codeText = (code: string) => `رمز وصّل: ${code}\nWassel code: ${code}`;
 
+/** The message text: the published template's, or the built-in one. */
+export const smsText = (message: { code: string; text?: string | undefined }) =>
+  message.text ?? codeText(message.code);
+
 /** Connection errors that prove nothing was sent. Anything else may have reached the provider. */
 const NOT_SENT = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN']);
 

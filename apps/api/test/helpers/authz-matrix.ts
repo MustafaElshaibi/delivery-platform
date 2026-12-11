@@ -49,6 +49,9 @@ export const HOLDERS: Record<string, Persona[]> = {
   'retention.manage': ['SUPER_ADMIN'],
   'retention.read': ['OPS_ADMIN', 'SUPER_ADMIN'],
   'operations.failed_jobs': ['OPS_ADMIN', 'SUPER_ADMIN'],
+  'notifications.templates.read': ['OPS_ADMIN', 'SUPER_ADMIN'],
+  'notifications.templates.manage': ['OPS_ADMIN', 'SUPER_ADMIN'],
+  'notifications.templates.publish': ['SUPER_ADMIN'],
   'roles.platform.manage': ['SUPER_ADMIN'],
   'users.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'users.suspend': ['OPS_ADMIN', 'SUPER_ADMIN'],
@@ -69,6 +72,21 @@ export const ROUTES: Record<string, string[]> = {
     GET /admin/failed-jobs
     GET /admin/failed-jobs/:jobId
     POST /admin/failed-jobs/:jobId/retry
+  `),
+  'notifications.templates.read': lines(`
+    GET /admin/notification-templates/catalog
+    GET /admin/notification-templates
+    GET /admin/notification-templates/:id
+    POST /admin/notification-templates/preview
+  `),
+  'notifications.templates.manage': lines(`
+    PUT /admin/notification-templates/draft
+    PUT /admin/notification-templates/:id/versions/:version/whatsapp-approval
+  `),
+  'notifications.templates.publish': lines(`
+    POST /admin/notification-templates/:id/versions/:version/publish
+    POST /admin/notification-templates/:id/versions/:version/archive
+    POST /admin/notification-templates/:id/versions/:version/rollback
   `),
   '-': lines(`
     GET /me

@@ -94,7 +94,7 @@ const deliveryKey = (key: string, description: string): TemplateKeyDef => ({
   key,
   description,
   channels: APP_CHANNELS,
-  variables: [ORDER_REF],
+  variables: [DELIVERY_REF],
 });
 
 const CODE_LINE = {

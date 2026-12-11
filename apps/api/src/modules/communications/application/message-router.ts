@@ -5,7 +5,9 @@ import { decryptSecret } from '../../../common/security/secret-box.js';
 import { APP_ENV } from '../../../config/config.module.js';
 import type { AppEnv } from '../../../config/env.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
+import { PolicyResolver } from '../../configuration/configuration.public.js';
 import { MarketQueries } from '../../geo/geo.public.js';
+import { TemplateResolver } from '../../notifications/notifications.public.js';
 import {
   matchOperator,
   selectChain,
@@ -37,6 +39,8 @@ export class MessageRouter {
     private readonly logger: PinoLogger,
     private readonly markets: MarketQueries,
     @Optional() @Inject(PROVIDER_TIMEOUT_MS) private readonly timeoutMs = DEFAULT_TIMEOUT_MS,
+    @Optional() private readonly templates?: TemplateResolver,
+    @Optional() private readonly policies?: PolicyResolver,
   ) {}
 
   async send(message: OutboundMessage): Promise<RoutedResult> {
@@ -49,7 +53,9 @@ export class MessageRouter {
    */
   async dispatch(message: OutboundMessage): Promise<{ result: RoutedResult; retryable: boolean }> {
     let retryable = false;
-    for (const route of await this.chainFor(message)) {
+    const destination = await this.destinationOf(message);
+    message = await this.withTemplateText(message, destination);
+    for (const route of await this.chainFor(message, destination)) {
       const adapter = this.usableAdapter(route.adapter, message);
       if (!adapter) continue;
       const result = await this.handOver(adapter, route, message);
@@ -128,7 +134,31 @@ export class MessageRouter {
     return adapter;
   }
 
-  private async chainFor(message: OutboundMessage): Promise<RouteEntry[]> {
+  /**
+   * A published `auth.otp` template for this country or market (T-NOTIFY-002); without one, or on
+   * any problem, the message keeps its built-in text. The text is made once, so every provider
+   * in the chain sends the same words.
+   */
+  private async withTemplateText(
+    message: OutboundMessage,
+    destination: Destination,
+  ): Promise<OutboundMessage> {
+    if (!this.templates || message.channel !== 'SMS' || !('code' in message)) return message;
+    const brand = await this.policies?.require('platform.branding', {}).catch(() => undefined);
+    const rendered = await this.templates.render({
+      key: 'auth.otp',
+      channel: 'SMS',
+      values: { code: message.code, platformName: brand?.nameEn },
+      marketId: destination.marketId,
+      country: destination.country,
+    });
+    return rendered ? { ...message, text: rendered.body } : message;
+  }
+
+  private async chainFor(
+    message: OutboundMessage,
+    destination: Destination,
+  ): Promise<RouteEntry[]> {
     const rows = await this.prisma.messageRoute.findMany({
       where: { channel: message.channel, provider: { enabled: true } },
       include: { provider: true },
@@ -156,7 +186,7 @@ export class MessageRouter {
         priority: r.priority,
         encryptedCredentials: r.provider.encryptedCredentials,
       })),
-      await this.destinationOf(message),
+      destination,
     );
   }
 
