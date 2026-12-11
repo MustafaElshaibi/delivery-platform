@@ -87,6 +87,10 @@ Legend: **Auth** column values are `public`, `C` (customer), `M` (merchant membe
 | GET | `/me/notifications?before&limit` | any session | **[Implemented, session 24]** In-app notifications of this account **in this application** (DC-002), newest first: `{items: [{id, type, data, createdAt, readAt}], nextCursor, unreadCount}`. `limit` 1–50 (default 20); `before` is the previous page's `nextCursor` (400 `INVALID_CURSOR` if it is not one of yours). `type` is a code (clients render the text and skip unknown types); `data` holds ids and codes only. See ADR-0015 |
 | GET | `/me/notifications/unread-count` | any session | **[Implemented]** `{count}` |
 | POST | `/me/notifications/:notificationId/read` | any session | **[Implemented]** Idempotent (keeps the first read time). Another account's or another application's notification: 404 `NOTIFICATION_NOT_FOUND` |
+| GET | `/me/device-tokens` | any session | **[Implemented, T-NOTIFY-003]** `{items: [{id, app, platform, locale, tokenHint, lastSeenAt}]}`: your active push devices in this application. The token is never returned in full (`tokenHint` is its last six characters). See ADR-0039 |
+| POST | `/me/device-tokens` | any session | **[Implemented]** Body `{token (20–4096 chars), platform: ANDROID\|IOS\|WEB, locale?: ar\|en}`. Idempotent upsert by token: the same token again refreshes it; a token another account held moves to you. Returns the device. Ending the session (logout, password reset, admin revoke) revokes its tokens |
+| PUT | `/me/device-tokens/:deviceTokenId` | any session | **[Implemented]** Body `{token}`: replaces the token of one of your devices (the provider rotated it), keeping the id. Another account's device or a revoked one: 404 `DEVICE_TOKEN_NOT_FOUND` |
+| DELETE | `/me/device-tokens/:deviceTokenId` | any session | **[Implemented]** Stops push on that device; revoking again is a no-op. Another account's device: 404 `DEVICE_TOKEN_NOT_FOUND` |
 | POST | `/me/notifications/read-all` | any session | **[Implemented]** `{updated}` |
 | – | `/me/devices` | – | **[Planned]** T-NOTIFY-003 |
 

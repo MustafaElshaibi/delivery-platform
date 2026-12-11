@@ -31,7 +31,7 @@ A new authenticated route fails the first suite until it is added to the matrix.
 |---|---|---|
 | Customer addresses | read, change, delete, set default, use in a quote | |
 | Customer cart, quotes, orders | cart line change/remove, quote read, order read/history/cancel, delivery code, ordering with another's quote | |
-| Account | sessions, notification read, verification confirm, lists | MFA-pending sessions per route |
+| Account | sessions, notification read, own push device tokens (T-NOTIFY-003), verification confirm, lists | MFA-pending sessions per route |
 | Payments | none: cash only, no customer payment routes yet | everything, when built |
 | Merchant branches, catalog, stock, closures | every `/merchant/stores/*` route that changes or reads a branch; foreign ids under one's own branch; branch-scoped members | |
 | Merchant team and documents | list, invite, remove, list/add/download documents; OWNER/MANAGER/STAFF; rejected merchant → 404 | |

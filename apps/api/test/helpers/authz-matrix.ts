@@ -107,6 +107,10 @@ export const ROUTES: Record<string, string[]> = {
     GET /me/notifications/unread-count
     POST /me/notifications/read-all
     POST /me/notifications/:notificationId/read
+    GET /me/device-tokens
+    POST /me/device-tokens
+    PUT /me/device-tokens/:deviceTokenId
+    DELETE /me/device-tokens/:deviceTokenId
     POST /me/merchant-invitations/accept
     POST /auth/logout
     POST /auth/mfa/verify

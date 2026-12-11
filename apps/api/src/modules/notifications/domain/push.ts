@@ -1,0 +1,125 @@
+/**
+ * Pure rules of the push channel (T-NOTIFY-003, ADR-0039): the text shown when no template is
+ * published, the payload, and what each provider outcome means. No Nest, Prisma or SDK imports.
+ *
+ * Lock-screen safety (plan §17.3): the payload carries a type, ids and a short reference, never
+ * a name, address, phone number, amount or code.
+ */
+import type { TemplateLocale } from './template-registry.js';
+
+/** What the adapter is asked to send (one device). */
+export interface PushMessage {
+  token: string;
+  title: string;
+  body: string;
+  /** String values only (the provider's `data` map); ids and the type, never personal data. */
+  data: Readonly<Record<string, string>>;
+  /** Stable per (notification, device): lets a provider that supports it de-duplicate. */
+  idempotencyKey: string;
+}
+
+export type PushOutcome =
+  | { status: 'SENT'; providerMessageId: string }
+  /** The token is unregistered or malformed at the provider: revoke it, do not retry. */
+  | { status: 'INVALID_TOKEN'; code: string }
+  /** Network, quota, 5xx, an unreachable provider: retry later. */
+  | { status: 'TRANSIENT'; code: string }
+  /** The provider refuses this message for good (bad payload, wrong credential): do not retry. */
+  | { status: 'REJECTED'; code: string };
+
+/**
+ * Maps a firebase-admin messaging error code (`messaging/<code>`) to an outcome. The codes are
+ * those of `MessagingErrorCode` in firebase-admin 14.6. An unknown code is treated as transient:
+ * retrying a few times is cheaper than losing a notification, and the retries are bounded.
+ */
+export function classifyFcmErrorCode(rawCode: string): Exclude<PushOutcome, { status: 'SENT' }> {
+  const code = rawCode.replace(/^messaging\//, '');
+  switch (code) {
+    case 'registration-token-not-registered':
+    case 'invalid-registration-token':
+    case 'invalid-recipient':
+    case 'installation-id-not-registered':
+      return { status: 'INVALID_TOKEN', code };
+    case 'invalid-argument':
+    case 'invalid-payload':
+    case 'invalid-data-payload-key':
+    case 'payload-size-limit-exceeded':
+    case 'invalid-options':
+    case 'invalid-package-name':
+    case 'mismatched-credential':
+    case 'third-party-auth-error':
+    case 'authentication-error':
+      return { status: 'REJECTED', code };
+    default:
+      // server-unavailable, internal-error, message-rate-exceeded, device-message-rate-exceeded,
+      // unknown-error and anything new.
+      return { status: 'TRANSIENT', code };
+  }
+}
+
+interface BuiltInPush {
+  title: Record<TemplateLocale, string>;
+  body: Record<TemplateLocale, string>;
+}
+
+/** Wording used until an administrator publishes a PUSH template for the key (ADR-0037 §8). */
+const BUILT_IN: Record<string, BuiltInPush> = {
+  ORDER_ACCEPTED: pair('تم قبول طلبك', 'Your order was accepted', 'Order accepted.'),
+  ORDER_REJECTED: pair('تم رفض طلبك', 'Your order was declined', 'Order declined.'),
+  ORDER_EXPIRED: pair('انتهت مهلة طلبك', 'Your order expired', 'Order expired.'),
+  ORDER_CANCELLED: pair('تم إلغاء طلبك', 'Your order was cancelled', 'Order cancelled.'),
+  ORDER_REVISED: pair('عدّل المتجر طلبك', 'The store revised your order', 'Order revised.'),
+  ORDER_AMENDMENT_REQUESTED: pair(
+    'المتجر يطلب موافقتك',
+    'The store needs your approval',
+    'Approval needed.',
+  ),
+  ORDER_ON_THE_WAY: pair('طلبك في الطريق', 'Your order is on its way', 'On its way.'),
+  ORDER_DELIVERED: pair('تم تسليم طلبك', 'Your order was delivered', 'Order delivered.'),
+  ORDER_NOT_DELIVERED: pair(
+    'تعذّر تسليم طلبك',
+    'Your order could not be delivered',
+    'Delivery failed.',
+  ),
+  DELIVERY_ASSIGNED: pair('توصيل جديد', 'New delivery assigned', 'Delivery assigned.'),
+  DELIVERY_HANDOVER_CONFIRMED: pair(
+    'تم تأكيد التسليم',
+    'Handover confirmed',
+    'Handover confirmed.',
+  ),
+  DELIVERY_CANCELLED: pair('أُلغي التوصيل', 'Delivery cancelled', 'Delivery cancelled.'),
+};
+
+function pair(ar: string, en: string, enBody: string): BuiltInPush {
+  return { title: { ar, en }, body: { ar: ar + '.', en: enBody } };
+}
+
+const GENERIC: BuiltInPush = pair('إشعار جديد', 'New notification', 'Open the app for details.');
+
+export function builtInPushText(
+  type: string,
+  locale: TemplateLocale,
+): { title: string; body: string } {
+  const text = BUILT_IN[type] ?? GENERIC;
+  return { title: text.title[locale], body: text.body[locale] };
+}
+
+/** The data map: the type and ids only. Everything else stays in the app (fetched after sign-in). */
+export function pushData(
+  notificationId: string,
+  type: string,
+  data: Readonly<Record<string, unknown>>,
+): Record<string, string> {
+  const out: Record<string, string> = { notificationId, type };
+  for (const key of ['orderId', 'deliveryId'] as const) {
+    const value = data[key];
+    if (typeof value === 'string' && value.length > 0) out[key] = value;
+  }
+  return out;
+}
+
+/** `…` plus the last six characters: enough to tell two devices apart, useless to an attacker. */
+export const tokenHint = (token: string): string => `…${token.slice(-6)}`;
+
+export const normalizeLocale = (value: string | null | undefined): TemplateLocale =>
+  value?.toLowerCase().startsWith('en') ? 'en' : 'ar';

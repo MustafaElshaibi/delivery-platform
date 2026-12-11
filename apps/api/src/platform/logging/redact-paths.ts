@@ -16,6 +16,13 @@ export const REDACT_PATHS = [
   '*.otpCode',
   // Delivery confirmation codes (D-025): in the courier's request and the customer's response.
   '*.pin',
+  // Push tokens and the Firebase credential (T-NOTIFY-003).
+  '*.deviceToken',
+  '*.fcmToken',
+  '*.registrationToken',
+  '*.FIREBASE_SERVICE_ACCOUNT_JSON',
+  '*.serviceAccount',
+  '*.private_key',
   '*.secret',
   '*.cardNumber',
   '*.cvv',
