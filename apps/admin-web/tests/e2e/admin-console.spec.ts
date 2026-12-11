@@ -1765,14 +1765,14 @@ test('a super admin runs ledger reports and downloads a CSV', async ({ page, con
   await page.getByRole('button', { name: 'Verify' }).click();
   await page.getByRole('link', { name: 'Ledger reports' }).click();
   await expect(page.getByRole('heading', { name: 'Ledger reports' })).toBeVisible();
-  await page.getByLabel('Report', { exact: true }).selectOption('suspense');
+  await page.getByRole('combobox', { name: 'Report', exact: true }).selectOption('suspense');
   await page.getByLabel('Market ID').fill(marketId);
   await page.getByRole('button', { name: 'Run report' }).click();
   await expect(page.getByTestId('report-currency')).toContainText('YER');
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download CSV' }).click();
   expect((await download).suggestedFilename()).toBe('ledger-suspense.csv');
-  await page.getByLabel('Report', { exact: true }).selectOption('custody');
+  await page.getByRole('combobox', { name: 'Report', exact: true }).selectOption('custody');
   await page.getByRole('button', { name: 'Run report' }).click();
   await expect(page.getByText('Rows: 0')).toBeVisible();
   await context.addCookies([{ name: 'dp_lang', value: 'ar', domain: 'localhost', path: '/' }]);
@@ -1798,17 +1798,17 @@ test('a super admin drafts, previews, publishes and rolls back a notification te
   await page.getByRole('link', { name: 'Notification templates' }).click();
   await expect(page.getByRole('heading', { name: 'Notification templates' })).toBeVisible();
 
-  await page.getByLabel('Message', { exact: true }).selectOption('auth.otp');
-  await page.getByLabel('Channel', { exact: true }).selectOption('SMS');
-  await page.getByLabel('Language', { exact: true }).selectOption('en');
-  await page.getByLabel('Applies to', { exact: true }).selectOption('COUNTRY');
+  await page.getByRole('combobox', { name: 'Message', exact: true }).selectOption('auth.otp');
+  await page.getByRole('combobox', { name: 'Channel', exact: true }).selectOption('SMS');
+  await page.getByRole('combobox', { name: 'Language', exact: true }).selectOption('en');
+  await page.getByRole('combobox', { name: 'Applies to', exact: true }).selectOption('COUNTRY');
   await page.getByLabel('Country code', { exact: true }).fill(country);
   await expect(page.getByTestId('template-state')).toContainText('built-in text is used');
   await expect(page.getByTestId('template-built-in')).toContainText('Wassel code');
   await expect(page.getByTestId('template-variables')).toContainText('{{code}}');
 
   // A variable the platform does not offer is refused in the preview and cannot be saved.
-  const text = page.getByLabel('Text', { exact: true });
+  const text = page.getByRole('textbox', { name: 'Text', exact: true });
   await text.fill('{{constructor}} {{code}}');
   await page.getByRole('button', { name: 'Preview' }).click();
   await expect(page.getByTestId('template-issues')).toContainText('Unknown variable: constructor');
