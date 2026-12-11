@@ -549,6 +549,7 @@ model Market {
   addresses          Address[]
 
   retentionHolds RetentionHold[]
+  notificationTemplates NotificationTemplate[]
   @@map("markets")
 }
 
@@ -2461,4 +2462,53 @@ model RetentionRun {
 
   @@index([category, startedAt(sort: Desc)])
   @@map("retention_runs")
+}
+
+// ─── Notification templates (module: notifications; T-NOTIFY-002, ADR-0037) ─
+// The registry of keys and variables is code. These tables hold the administrators' text.
+
+/// Owner: notifications. One (key, channel, locale, scope) slot. Never changed or deleted.
+model NotificationTemplate {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  key       String
+  channel   String
+  locale    String
+  /// GLOBAL, COUNTRY or MARKET; the matching id column is set (CHECK).
+  scope     String
+  country   String?  @db.Char(2)
+  marketId  String?  @map("market_id") @db.Uuid
+  createdBy String?  @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  market    Market?  @relation(fields: [marketId], references: [id], onDelete: Restrict)
+  versions  NotificationTemplateVersion[]
+
+  /// Identity uniqueness is a COALESCE expression index in the migration (NULL scope ids).
+  @@index([key, channel, locale])
+  @@map("notification_templates")
+}
+
+/// Owner: notifications. Append-only versions: DRAFT → PUBLISHED → ARCHIVED. Published and
+/// archived content is immutable (trigger); one PUBLISHED and one DRAFT per template (partial
+/// unique indexes in the migration).
+model NotificationTemplateVersion {
+  id                   String               @id @default(uuid(7)) @db.Uuid
+  templateId           String               @map("template_id") @db.Uuid
+  version              Int
+  status               String               @default("DRAFT")
+  title                String?
+  body                 String
+  /// The version this one was copied from (rollback), when it was.
+  sourceVersion        Int?                 @map("source_version")
+  /// WhatsApp only: the external approval, separate from publishing.
+  whatsappApproval     String               @default("NOT_SUBMITTED") @map("whatsapp_approval")
+  whatsappTemplateName String?              @map("whatsapp_template_name")
+  createdBy            String?              @map("created_by") @db.Uuid
+  createdAt            DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  publishedBy          String?              @map("published_by") @db.Uuid
+  publishedAt          DateTime?            @map("published_at") @db.Timestamptz(3)
+  archivedAt           DateTime?            @map("archived_at") @db.Timestamptz(3)
+  template             NotificationTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict)
+
+  @@unique([templateId, version], map: "ntv_template_version_key")
+  @@map("notification_template_versions")
 }
