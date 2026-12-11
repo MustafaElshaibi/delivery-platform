@@ -3,6 +3,9 @@ import { GeoModule } from '../geo/geo.module.js';
 import { IdentityModule } from '../identity/identity.module.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
 import { MerchantsModule } from '../merchants/merchants.module.js';
+import { LedgerModule } from '../ledger/ledger.module.js';
+import { AccrualBackfillService } from './application/accrual-backfill.service.js';
+import { AccrualPostingService } from './application/accrual-posting.service.js';
 import { PaymentsModule } from '../payments/payments.module.js';
 import { CompensationService } from './application/compensation.service.js';
 import { CourierAdditionRulesService } from './application/courier-addition-rules.service.js';
@@ -52,6 +55,7 @@ import {
     MerchantsModule,
     InventoryModule,
     PaymentsModule,
+    LedgerModule,
     DeliveryCoreModule,
     ConfigurationCoreModule,
   ],
@@ -72,6 +76,8 @@ import {
     AdminCourierAdditionsController,
   ],
   providers: [
+    AccrualPostingService,
+    AccrualBackfillService,
     CourierService,
     CourierWorkService,
     CourierDeliveryService,

@@ -18,6 +18,7 @@ import {
   wholeMinutes,
 } from '../domain/courier-additions.js';
 import type { PayoutContext } from '../domain/payout-rules.js';
+import { AccrualPostingService } from './accrual-posting.service.js';
 import { CourierAdditionRulesService } from './courier-addition-rules.service.js';
 
 export type AdditionKindValue = AdditionRuleKind | ManualAdditionKind;
@@ -66,8 +67,9 @@ interface DeliveryFacts {
  * transaction as the event that earns them (waiting time at pickup; failed delivery and return
  * trip when support resolves an incident that is not the courier's fault) from the Finance-entered
  * rate in force; with no rate nothing is added. Manual bonuses and adjustments are proposed by one
- * person and decided by another. Nothing is posted to the ledger yet (T-SETTLEMENT-006, owner
- * decision: record only); the courier sees approved additions in the earnings view.
+ * person and decided by another. An addition is posted to the ledger (N7, D-040) in the same
+ * transaction that makes it approved: at creation for calculated rows, at approval for manual
+ * ones; a rejection posts nothing. The courier sees approved additions in the earnings view.
  */
 @Injectable()
 export class CourierAdditionsService {
@@ -78,6 +80,7 @@ export class CourierAdditionsService {
     private readonly markets: MarketQueries,
     private readonly outbox: OutboxWriter,
     private readonly audit: AuditLogService,
+    private readonly accruals: AccrualPostingService,
   ) {}
 
   /**
@@ -265,6 +268,7 @@ export class CourierAdditionsService {
         where: { id },
         include: WITH_DELIVERY,
       });
+      if (status === 'APPROVED') await this.accruals.postAddition(tx, row);
       await this.record(tx, status === 'APPROVED' ? 'approved' : 'rejected', row, actor);
       return (await this.views(tx, [row]))[0]!;
     });
@@ -328,6 +332,7 @@ export class CourierAdditionsService {
       where: { deliveryId: facts.id, kind },
       include: WITH_DELIVERY,
     });
+    await this.accruals.postAddition(tx, row);
     await this.audit.record(
       {
         actorType: 'SYSTEM',

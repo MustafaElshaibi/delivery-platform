@@ -229,4 +229,71 @@ describe('PostingService (real PostgreSQL, runtime role)', () => {
         VALUES (${randomUUID()}::uuid, 'x.y', 'z', ${randomUUID()}, ${marketId}::uuid, 'only.key')`,
     ).rejects.toThrow(/ledger_transactions_rule_chk/);
   });
+  describe('N1 and N6 share one collection per payment (R2)', () => {
+    const merchant = randomUUID();
+    const courier = randomUUID();
+    const platform = {
+      deliveryMode: 'PLATFORM_ONLY',
+      merchantId: merchant,
+      courierId: courier,
+      commissionBaseMinor: 244950n,
+      commissionMinor: 36743n,
+      platformDiscountMinor: 15000n,
+      deliveryFeeMinor: 80000n,
+      serviceFeeMinor: 0n,
+      taxMinor: 0n,
+      exactPayableMinor: 309950n,
+      cashRoundingMinor: 50n,
+      payableMinor: 310000n,
+      collectedMinor: 310000n,
+    };
+    const { courierId: _c, collectedMinor: _k, ...rest } = platform;
+    const merchantCourier = { ...rest, deliveryMode: 'STORE_ONLY' };
+    const post = (rule: string, sourceId: string, input: unknown) =>
+      prisma.$transaction((tx) =>
+        service.record(tx, { rule, sourceId, marketId, currency: 'YER', input }),
+      );
+
+    it('a second collection for one payment conflicts, whichever rule posted first', async () => {
+      const source = randomUUID();
+      await post('cash.delivery_collected.platform_courier', source, platform);
+      await expect(
+        post('cash.delivery_collected.merchant_courier', source, merchantCourier),
+      ).rejects.toMatchObject({ code: 'LEDGER_POSTING_CONFLICT' });
+
+      const other = randomUUID();
+      const first = await post('cash.delivery_collected.merchant_courier', other, merchantCourier);
+      expect(first).toMatchObject({ replayed: false });
+      await expect(
+        post('cash.delivery_collected.platform_courier', other, platform),
+      ).rejects.toMatchObject({ code: 'LEDGER_POSTING_CONFLICT' });
+      // The same rule replays.
+      expect(
+        await post('cash.delivery_collected.merchant_courier', other, merchantCourier),
+      ).toMatchObject({ replayed: true });
+    });
+
+    it('N6 posts the receivable and the discount payable with the rule columns', async () => {
+      const source = randomUUID();
+      await post('cash.delivery_collected.merchant_courier', source, merchantCourier);
+      const row = await prisma.ledgerTransaction.findFirstOrThrow({
+        where: { sourceType: 'payment', sourceId: source },
+        include: { entries: { include: { account: true } } },
+      });
+      expect(row).toMatchObject({
+        ruleKey: 'cash.delivery_collected.merchant_courier',
+        ruleVersion: 1,
+      });
+      const byCode = Object.fromEntries(
+        row.entries.map((e) => [`${e.account.code}:${e.direction}`, e.amountMinor]),
+      );
+      expect(byCode).toEqual({
+        'merchant_receivable:DEBIT': 36793n,
+        'expense_platform_discount:DEBIT': 15000n,
+        'revenue_commission:CREDIT': 36743n,
+        'merchant_payable:CREDIT': 15000n,
+        'cash_rounding_result:CREDIT': 50n,
+      });
+    });
+  });
 });

@@ -1,13 +1,23 @@
 import fc from 'fast-check';
 import { ZodError } from 'zod';
 import {
+  CASH_DELIVERED_MERCHANT_COURIER,
   CASH_DELIVERED_PLATFORM_COURIER,
   CASH_DISCREPANCY_RESOLVED,
   CASH_HANDOVER_RECEIVED,
   CASH_REMITTANCE_SHORTAGE,
   COURIER_PAYOUT_ACCRUED,
   type CashDeliveredInput,
+  type MerchantCourierDeliveredInput,
 } from './cash-rules.js';
+import {
+  additionRuleKey,
+  compensationRuleKey,
+  COMPENSATION_ACCRUED_COURIER,
+  COMPENSATION_ACCRUED_MERCHANT,
+  COURIER_ADDITION_ACCRUED_COMPENSATION,
+  COURIER_ADDITION_ACCRUED_COST,
+} from './accrual-rules.js';
 import { currentVersion, POSTING_RULES, ruleFor, validatePostingRegistry } from './registry.js';
 import { defineRule, type AnyPostingRule, type RuleLine } from './rule.js';
 import { lineProblems, registryProblems } from './validate.js';
@@ -181,7 +191,45 @@ const deliveredInput = fc
     };
   });
 
+/** Merchant courier snapshot; ρ may exceed the commission, so C + ρ < 0 occurs. */
+const merchantCourierInput = fc
+  .record({
+    b: fc.bigInt({ min: 1n, max: 10n ** 12n }),
+    f: amount,
+    cFrac: fc.bigInt({ min: 0n, max: 10_000n }),
+    dFrac: fc.bigInt({ min: 0n, max: 10_000n }),
+    rho: fc.bigInt({ min: -50n, max: 50n }),
+    noCommission: fc.boolean(),
+  })
+  .map(({ b, f, cFrac, dFrac, rho, noCommission }): MerchantCourierDeliveredInput => {
+    const c = noCommission ? 0n : (b * cFrac) / 10_000n;
+    const dp = ((b + f) * dFrac) / 10_000n;
+    const exact = b - dp + f;
+    const payable = exact + rho < 0n ? exact : exact + rho;
+    return {
+      deliveryMode: 'STORE_ONLY',
+      merchantId: 'm',
+      commissionBaseMinor: b,
+      commissionMinor: c,
+      platformDiscountMinor: dp,
+      deliveryFeeMinor: f,
+      serviceFeeMinor: 0n,
+      taxMinor: 0n,
+      exactPayableMinor: exact,
+      cashRoundingMinor: payable - exact,
+      payableMinor: payable,
+    };
+  });
+
+const accrualInput = (owner: string) =>
+  fc.record({ [owner]: fc.constant('x'), amountMinor: amount });
+
 const propertyCases: [AnyPostingRule, fc.Arbitrary<unknown>][] = [
+  [CASH_DELIVERED_MERCHANT_COURIER as AnyPostingRule, merchantCourierInput],
+  [COURIER_ADDITION_ACCRUED_COST as AnyPostingRule, accrualInput('courierId')],
+  [COURIER_ADDITION_ACCRUED_COMPENSATION as AnyPostingRule, accrualInput('courierId')],
+  [COMPENSATION_ACCRUED_MERCHANT as AnyPostingRule, accrualInput('beneficiaryId')],
+  [COMPENSATION_ACCRUED_COURIER as AnyPostingRule, accrualInput('beneficiaryId')],
   [CASH_DELIVERED_PLATFORM_COURIER as AnyPostingRule, deliveredInput],
   [
     COURIER_PAYOUT_ACCRUED as AnyPostingRule,
@@ -220,5 +268,87 @@ describe.each(propertyCases)('properties of $key', (rule, arb) => {
       }),
       { numRuns: 1000 },
     );
+  });
+});
+
+describe('merchant courier cash rule (N6, N6′)', () => {
+  const ex = CASH_DELIVERED_MERCHANT_COURIER.examples[0]!.input as MerchantCourierDeliveredInput;
+  const refused = expect.objectContaining({ code: 'CASH_POSTING_UNSUPPORTED' });
+  const lines = (i: Partial<MerchantCourierDeliveredInput>) =>
+    CASH_DELIVERED_MERCHANT_COURIER.build({ ...ex, ...i });
+
+  it('N1 and N6 share kind and source, so one collection per payment', () => {
+    expect(CASH_DELIVERED_MERCHANT_COURIER.kind).toBe(CASH_DELIVERED_PLATFORM_COURIER.kind);
+    expect(CASH_DELIVERED_MERCHANT_COURIER.sourceType).toBe(
+      CASH_DELIVERED_PLATFORM_COURIER.sourceType,
+    );
+    expect(CASH_DELIVERED_MERCHANT_COURIER.key).not.toBe(CASH_DELIVERED_PLATFORM_COURIER.key);
+  });
+
+  it('is registered', () => {
+    expect(ruleFor('cash.delivery_collected.merchant_courier', 1)).toBe(
+      CASH_DELIVERED_MERCHANT_COURIER,
+    );
+  });
+
+  it('N6: the platform is owed C + ρ and owes Dp (51793 = 51793)', () => {
+    const l = lines({});
+    expect(sum(l, 'DEBIT')).toBe(51793n);
+    expect(l.find((x) => x.code === 'merchant_receivable')!.amountMinor).toBe(36793n);
+  });
+
+  it('N6′: a rounding loss reduces the receivable (C − 40)', () => {
+    const l = lines({
+      deliveryFeeMinor: 79990n,
+      exactPayableMinor: 309940n,
+      cashRoundingMinor: -40n,
+      payableMinor: 309900n,
+    });
+    expect(l.find((x) => x.code === 'merchant_receivable')!.amountMinor).toBe(36703n);
+    expect(sum(l, 'DEBIT')).toBe(51743n);
+  });
+
+  it('C + ρ < 0 credits the merchant instead of a negative receivable, merged with Dp', () => {
+    const l = lines({
+      commissionMinor: 10n,
+      cashRoundingMinor: -40n,
+      payableMinor: 309910n,
+    });
+    expect(l.some((x) => x.code === 'merchant_receivable')).toBe(false);
+    expect(l.filter((x) => x.code === 'merchant_payable')).toEqual([
+      { code: 'merchant_payable', ownerId: 'merchant-1', side: 'CREDIT', amountMinor: 15030n },
+    ]);
+    expect(sum(l, 'DEBIT')).toBe(sum(l, 'CREDIT'));
+  });
+
+  it('refuses a platform-courier mode, fees and an inconsistent snapshot', () => {
+    expect(() => lines({ deliveryMode: 'PLATFORM_ONLY' as never })).toThrow(ZodError);
+    expect(() => lines({ serviceFeeMinor: 1n })).toThrow(refused);
+    expect(() => lines({ payableMinor: 1n })).toThrow(refused);
+    expect(() => lines({ commissionMinor: 999999n })).toThrow(refused);
+  });
+});
+
+describe('accrual rules (N7, N8; D-040)', () => {
+  it('classifies failed-delivery pay as compensation and every other addition as cost', () => {
+    expect(additionRuleKey('FAILED_DELIVERY')).toBe('courier.addition_accrued.compensation');
+    for (const kind of ['WAITING_TIME', 'RETURN_TRIP', 'BONUS', 'ADJUSTMENT']) {
+      expect(additionRuleKey(kind)).toBe('courier.addition_accrued.cost');
+    }
+    expect(compensationRuleKey('MERCHANT')).toBe('compensation.accrued.merchant');
+    expect(compensationRuleKey('COURIER')).toBe('compensation.accrued.courier');
+  });
+
+  it('the variants of one event share kind and source (one posting per row)', () => {
+    expect(COURIER_ADDITION_ACCRUED_COST.kind).toBe(COURIER_ADDITION_ACCRUED_COMPENSATION.kind);
+    expect(COMPENSATION_ACCRUED_MERCHANT.sourceType).toBe(COMPENSATION_ACCRUED_COURIER.sourceType);
+    expect(ruleFor('courier.addition_accrued.cost', 1)).toBe(COURIER_ADDITION_ACCRUED_COST);
+  });
+
+  it('zero posts nothing and a negative amount is refused', () => {
+    expect(COURIER_ADDITION_ACCRUED_COST.build({ courierId: 'c', amountMinor: 0n })).toEqual([]);
+    expect(() =>
+      COMPENSATION_ACCRUED_MERCHANT.build({ beneficiaryId: 'm', amountMinor: -1n }),
+    ).toThrow(expect.objectContaining({ code: 'CASH_POSTING_UNSUPPORTED' }));
   });
 });
