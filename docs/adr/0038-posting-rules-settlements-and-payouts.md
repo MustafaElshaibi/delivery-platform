@@ -49,7 +49,7 @@ The owner requires the following:
 2. **The idempotency key never changes; the version is recorded beside it.**
    - The existing `kind`/`source_type` strings are permanent (for example `cash.delivery_collected`/`payment`), and the version is never part of `kind`.
    - An additive migration gives `ledger_transactions` two nullable columns, `rule_key` and `rule_version`. Historical rows stay `NULL`.
-   - The rule version is resolved from the source event's stored snapshot, or else from the version current when the event was first recorded. This makes a replay after a deploy produce the same lines instead of `LEDGER_POSTING_CONFLICT`.
+   - A replay happens only when a posting for the key already exists (posting is atomic with the event), so it is rebuilt with that transaction's `rule_version`; a first posting uses the current version. A replay after a deploy therefore produces the same lines instead of `LEDGER_POSTING_CONFLICT`. Business tables need no rule-version column.
    - The existing cash builders become version 1 of their rules, with golden tests proving they emit exactly today's lines.
 3. **Posting stays in the business transaction.**
    - `PostingService.record(tx, eventType, sourceId, input)` (ledger public API) validates the input, builds the lines, ensures the accounts and posts.
@@ -75,7 +75,7 @@ The owner requires the following:
    - The time window is only a label. A statement takes every *unclaimed* entry of its party's settlement accounts with `occurred_at ≤ cutoff`.
    - `occurred_at` is the posting transaction's start time. An entry that commits after a statement was built is therefore not lost: the next statement takes it.
    - An exclusion constraint (`btree_gist`) on (party, market, stream, period range) keeps live statement periods from overlapping.
-   - Settlement's own postings (normalisation and payouts) are claimed by the statement that caused them, in the same transaction.
+   - Settlement's own postings (normalisation, payouts and collections) are claimed by the statement that caused them, in the same transaction. A bank return's reversal is left unclaimed, so the next statement makes the amount payable again.
 7. **There are three separate streams.**
    - **Merchant settlement:** `merchant_payable` and `merchant_receivable`.
    - **Courier earnings:** `courier_payable`. `courier_receivable` joins only if D-038 is approved.
@@ -90,7 +90,7 @@ The owner requires the following:
 9. **Payout reservations are enforced in the database.**
    - Each statement has counters: `payable_minor`, `reserved_minor` (live payouts: `PREPARED`, `APPROVED`, `PROCESSING`, `UNKNOWN`) and `paid_minor`.
    - A trigger maintains the counters from payout transitions, with `CHECK (reserved_minor + paid_minor <= payable_minor)`.
-   - Services lock the statement rows (id order) before inserting a payout.
+   - Every payout transition (insert, approve, cancel, expire, execute, outcome) locks the allocated statement rows (id order) before the payout row, because the counter trigger updates statements. A destination change locks only the destination; approval and execution re-check the hash instead of being cancelled synchronously.
    - UNKNOWN keeps its reservation. A retry is a new payout, allowed only after the first is proven `FAILED`.
    - An approval is bound to a hash of statement allocations, amount, currency and destination version. Any difference invalidates it.
 10. **Outstanding balances are carried forward explicitly.** When a later statement is built, an approved statement's unreserved remainder becomes a `BROUGHT_FORWARD` line in it, and the old statement becomes `CARRIED_FORWARD`.
@@ -148,7 +148,7 @@ The owner requires the following:
 ## Consequences
 
 - Existing ledger rows and kinds are unchanged. Additions are two nullable columns, new tables, `btree_gist` and new triggers.
-- The ledger becomes the only source of eligible balances. The reconciliation invariant is: for each party, market and stream, ledger balance = Σ outstanding of open statements + Σ unclaimed entries. A nightly job checks it.
+- The ledger becomes the only source of eligible balances. The reconciliation invariant, checked nightly per party, market and stream, uses the combined signed position (payable minus receivable): it equals Σ outstanding of open statements + Σ period nets of drafts + Σ unclaimed entries ([`settlement-lifecycle.md` §4.5](../settlement-lifecycle.md#45-worked-example-merchant-m-platform-courier-weekly)).
 - Approved compensation and courier pay additions get postings from slice R3 onward. Rows approved earlier are back-posted by a gated, idempotent job (D-040).
 - Payment slices keep building P1–P12 as pure builders. Slice R7 registers them in the registry without changing their kinds.
 - Every amount, schedule and fee bearer remains configuration. Production stays blocked by D-012/D-013 accounting review and the environment flags.

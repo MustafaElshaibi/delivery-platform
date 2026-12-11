@@ -104,11 +104,8 @@ interface PostingRule<I> {
 ### 2.3 Versioning and replay
 
 - **Ledger columns.** `ledger_transactions` gains `rule_key text NULL` and `rule_version int NULL`, with `CHECK ((rule_key IS NULL) = (rule_version IS NULL))`. Historical rows stay `NULL`. The columns are written at insert only (the ledger is append-only).
-- **Version resolution:**
-  1. If the source event stores a `posting_rule_version` in its snapshot, that version is used. New events created after the registry lands store it: orders at creation, assignments at acceptance, additions and compensation at approval, payouts at preparation.
-  2. Otherwise, the version `currentVersion(key)` had when the event was first recorded, which `PostingService` looks up from an existing posting for the same source.
-  3. Otherwise, the current version.
-- **Replay** of the same `(source_type, source_id, kind)` must reproduce the same lines. A replay that resolves to a different version is `LEDGER_POSTING_CONFLICT`, as today. A test deploys v2 between a first post and its replay to prove the stored version wins.
+- **Version resolution.** A posting is atomic with its business event, so a replay happens only when a posting for the same `(source_type, source_id, kind)` already exists. `PostingService` then rebuilds the lines with **that transaction's** `rule_key`/`rule_version`. With no prior posting, it uses `currentVersion(key)`. No business table needs a rule-version column.
+- **Replay** must reproduce the same lines: identical lines return `replayed: true`; different lines are `LEDGER_POSTING_CONFLICT`, as today. A test deploys v2 between a first post and its replay to prove the stored version wins. A historical posting with `NULL` rule columns is replayed with version 1 of its rule (the golden tests prove v1 equals the old builders).
 - **Migration of existing code.** `payments/domain/cash-postings.ts` and the review postings become version 1 of:
   - `cash.delivery_collected.platform_courier`;
   - `courier.payout_accrued`;
@@ -362,9 +359,16 @@ At approval, the position is moved into one account so that the ledger and the s
 | Week 2: order C delivered (N1 Cr 208207); refund of order A's line L2 (N9 Dr 98210) | → 193204 | S2: claims Cr 208207 and Dr 98210 (period net 109997); carries S1's 83207 (S1 → `CARRIED_FORWARD` when S2 is approved); net 193204 |
 | Payout X2 193204 confirmed | Dr 193204 → 0 | S2 `PAID` |
 
-Reconciliation invariant at every step: the ledger balance = Σ outstanding of open statements (approved, not carried) + Σ unclaimed entries.
+**Reconciliation invariant** (checked nightly, section 7.4), per party, market and stream:
 
-- After X1: 83207 = 83207 + 0.
+- **L** = the party's signed ledger position over the stream accounts. Merchant: `merchant_payable` (Cr − Dr) − `merchant_receivable` (Dr − Cr). Courier earnings: `courier_payable` (Cr − Dr), minus `courier_receivable` (Dr − Cr) only under D-038.
+- **Open statements** are non-voided statements that are not yet carried by an *approved* carrier. A source whose carrier is still a draft counts here. Each counts its signed outstanding: `net − paid + collected`.
+- **Drafts** (`DRAFT`, `PENDING_APPROVAL`) count `period_net_minor` only, never their brought-forward (it is still counted on its source).
+- **Unclaimed** entries count their signed effect.
+
+**L = Σ open outstanding + Σ draft period nets + Σ unclaimed effects.** In addition, for every statement, Σ effects of its `PERIOD` claims = `period_net_minor`, and its lines match its claims one to one.
+
+- After X1: L 83207 = S1 outstanding 83207 + 0.
 - Before S2: 193204 = 83207 + (208207 − 98210).
 
 If X2 had been UNKNOWN when week 3 was built, S2 would stay in `PAYOUT_UNKNOWN`, uncarried. Week 3 would build S3 from its own entries only.
@@ -397,7 +401,7 @@ stateDiagram-v2
   PROCESSING --> UNKNOWN: timeout or unclear evidence (reservation kept)
   UNKNOWN --> SUCCEEDED: provider evidence, or second-person evidence
   UNKNOWN --> FAILED: provider evidence, or "not found" four eyes
-  SUCCEEDED --> RETURNED: proposed (D-036); bank return evidence, reverse(N12)
+  SUCCEEDED --> RETURNED: proposed (D-036); bank return evidence, reverse(N12), due again via the next statement
 ```
 
 - **Preparation.**
@@ -407,7 +411,7 @@ stateDiagram-v2
   - `amount_minor` = Σ allocations, enforced by a deferred trigger.
   - Cash payouts must be a multiple of the market's cash increment (D-043). A remainder stays outstanding and is carried.
 - **Approval hash.** SHA-256 over: payout id, party, market, currency, method, amount, allocations (statement id and amount), destination id and version. Approval re-computes it. A different value cancels the payout with `MATERIAL_CHANGE`.
-- **Destination changes.** A new destination version, or a retirement, cancels that party's `PREPARED` and `APPROVED` payouts on the old version in the same transaction.
+- **Destination changes.** A new destination version, or a retirement, does not touch payouts synchronously (that would lock destination → payouts → statements, against the canonical order). Instead, approval, `mark-sent` and execution re-compute the approval hash and check that the destination version is still the verified one. On a mismatch, that transaction cancels the payout with `MATERIAL_CHANGE` and releases its reservation. A `PROCESSING` payout is already in flight and is reconciled normally.
 - **Four eyes.** `approved_by ≠ prepared_by` is checked by user id in the service and by a CHECK. It cannot be bypassed through any role (D-017b).
 - **Retry.** A retry is a new payout with a new id and key, possible only once the reservation is released (FAILED or CANCELLED). A payout's UNKNOWN keeps its reservation, so a second payout cannot be over-allocated.
 
@@ -453,7 +457,7 @@ stateDiagram-v2
 - **Choice.** A statement with `receivable_minor > 0` is either:
   - carried into the next statement (the default; it nets against later payables), or
   - collected.
-- **Collection flow.** Finance records the receipt (`settlement_collections`, `RECORDED`, channel, reference, evidence). A different person confirms it (`CONFIRMED`, step-up), which posts N15 and adds to `collected_minor` (CHECK ≤ receivable).
+- **Collection flow.** Finance records the receipt (`settlement_collections`, `RECORDED`, channel, reference, evidence). A different person confirms it (`CONFIRMED`, step-up). That transaction locks the statement, posts N15, claims N15's `merchant_receivable` entry for the same statement (`OWN_POSTING`, so the next statement never counts it again) and adds to `collected_minor` (CHECK ≤ receivable).
 - **Policy.** When to ask a merchant to pay instead of carrying is D-042 (thresholds only; no amount seeded).
 
 ### 5.5 Payout destinations
@@ -485,7 +489,7 @@ All tables use `uuid(7)` ids, `timestamptz(3)`, `BIGINT` minor units, `char(3)` 
 
 `settlement_runs`:
 
-- `market_id`, `stream` (`MERCHANT`, `COURIER_EARNINGS`), `cutoff_at`, `trigger` (`SCHEDULED`, `MANUAL`);
+- `market_id`, `stream` (`text` with `CHECK (stream IN ('MERCHANT','COURIER_EARNINGS'))`, not a Postgres enum, so the `btree_gist` exclusion constraint needs no enum operator class), `cutoff_at`, `trigger` (`SCHEDULED`, `MANUAL`);
 - `policy_revision_id` (nullable for manual), `requested_by`;
 - `status` (`PENDING`, `BUILDING`, `DONE`, `FAILED`), `lease_until`;
 - `statement_count`, `skipped` (jsonb: party ids with an open draft);
@@ -543,7 +547,7 @@ All tables use `uuid(7)` ids, `timestamptz(3)`, `BIGINT` minor units, `char(3)` 
 
 | Table | Key | Insert trigger checks | Delete |
 |---|---|---|---|
-| `settlement_entry_claims` (`ledger_entry_id`, `statement_id`, `claim_type` `PERIOD`/`OWN_POSTING`) | **PK `ledger_entry_id`** (FK `ledger_entries`) | The entry's account has the statement's owner id, a code in the stream's codes, and the same market and currency. `PERIOD`: statement is `DRAFT` and entry `occurred_at ≤ period_end`. `OWN_POSTING`: the entry's transaction kind is `settlement.normalised` or `payout.settled` (or its reversal), and its source is this statement or one of its payouts | Only while the statement's status is `VOIDED` (the void transaction updates the status first, then deletes) |
+| `settlement_entry_claims` (`ledger_entry_id`, `statement_id`, `claim_type` `PERIOD`/`OWN_POSTING`) | **PK `ledger_entry_id`** (FK `ledger_entries`) | The entry's account has the statement's owner id, a code in the stream's codes, and the same market and currency. `PERIOD`: statement is `DRAFT` and entry `occurred_at ≤ period_end`. `OWN_POSTING`: the entry's transaction kind is `settlement.normalised`, `payout.settled` or `settlement.collection_received`, and its source is this statement, one of its payouts or one of its collections. A **reversal** of `payout.settled` (a bank return) is **not** claimed here: it stays unclaimed and the next statement takes it as a `PERIOD` line | Only while the statement's status is `VOIDED` (the void transaction updates the status first, then deletes) |
 | `settlement_carries` (`from_statement_id`, `to_statement_id`, `amount_minor` signed ≠ 0) | **PK `from_statement_id`** | `from` belongs to the same party, stream, market and currency, is in `APPROVED`/`PARTIALLY_PAID`/`PAYOUT_FAILED`, has `reserved_minor = 0`, and the amount equals its remainder. `to` is `DRAFT` | Only when `to` is `VOIDED` |
 | `settlement_payout_allocations` (`payout_id`, `statement_id`, `amount_minor > 0`) | PK (`payout_id`, `statement_id`) | Statement payable side, same party, market and currency, no pending carry row; deferred check Σ = payout amount | Never |
 
@@ -553,7 +557,8 @@ All tables use `uuid(7)` ids, `timestamptz(3)`, `BIGINT` minor units, `char(3)` 
 - `AFTER UPDATE OF status` on `settlement_payouts`:
   - a release (to `REJECTED`, `EXPIRED`, `CANCELLED`, `FAILED`) subtracts from reserved;
   - `SUCCEEDED` moves reserved to paid;
-  - `RETURNED` subtracts from paid.
+  - `RETURNED` changes no counter (the returned amount is due again through the next statement, see section 5.1).
+- **Lock order for every payout transition** (insert, approve, cancel, expire, execute, outcome, return): first the payout's allocated statements by id ascending, then the payout. The counter trigger updates statements, so taking the payout first would invert the order (the same lesson as payment-lifecycle §12a item 3).
 - The statement CHECKs then fail any over-allocation, **even if the service has a bug**.
 - `settlement_carries` insert blocks payouts on its source: the allocation trigger checks that no carry row exists. Once the carrying statement is approved, the source is `CARRIED_FORWARD`, which refuses allocations by status.
 
@@ -612,8 +617,8 @@ Within settlement:
 
 - Settlement never locks order, delivery, courier or payment rows. The business transactions that post to stream accounts never lock settlement rows. So the two cannot deadlock.
 - The claims FK takes `FOR KEY SHARE` on immutable ledger entries, which never conflicts.
-- Destination changes lock the destination, then the affected payouts by id. A preparer locks statements, then inserts the payout, then reads the destination `FOR SHARE`. The two paths take the payout lock in the same relative order, after the destination is decided.
-- **Destination conflicts.** A destination change while a payout is being prepared is serialised by the `FOR SHARE`/`FOR UPDATE` on the destination row: the preparer reads the destination *before* inserting.
+- **Every payout transition** locks the allocated statements (id ascending) before the payout, because the counter trigger updates the statements. This includes the expiry job, which locks per payout instead of using one bulk update.
+- **Destinations.** A destination change locks only the destination row. A preparer or approver locks statements, then the payout, then reads the destination `FOR SHARE` and checks its version. The two paths never wait on each other in opposite orders. A change that commits after a payout was approved is caught by the hash re-check at the next step (section 5.1).
 
 ### 7.2 Idempotency keys
 
@@ -649,9 +654,9 @@ All events carry minimal payloads (ids only); notifications and realtime follow 
 |---|---|---|
 | `SettlementScheduler` | Every 60 s | `INSERT … ON CONFLICT DO NOTHING` on runs |
 | `SettlementRunBuilder` | Outbox plus a sweep of `PENDING` or stale `BUILDING` runs | Run row `SKIP LOCKED` plus lease; per-party advisory lock |
-| `PayoutProposalExpiry` | Hourly | Conditional update `WHERE status = 'PREPARED' AND expires_at < now()` |
+| `PayoutProposalExpiry` | Hourly | Per payout: lock its statements (id order), then the payout; expire only if still `PREPARED` and `expires_at < now()` |
 | `PayoutReconciliationJob` | `settlement.reconciliation.sweepSeconds` | Case `SKIP LOCKED` plus lease |
-| `SettlementLedgerReconciliation` | Nightly per market | Read-only. Checks the invariant of section 4.5 per party and stream. A mismatch opens a case and alerts (metric `settlement_ledger_mismatch_total`). Nothing is auto-corrected |
+| `SettlementLedgerReconciliation` | Nightly per market | Read-only. Checks the invariant of section 4.5 (combined signed position) per party and stream. A mismatch opens a case and alerts (metric `settlement_ledger_mismatch_total`). Nothing is auto-corrected |
 | `postings:backfill-accruals` (command, D-040) | Once per environment, by an operator | Idempotent by ledger key; dry-run first |
 
 ## 8. Configuration, permissions and gates
@@ -751,10 +756,10 @@ Errors use stable codes:
 | X4 | A draft is voided | Status `VOIDED`, then claims and carries deleted in the same tx. The next build reclaims the entries. The voided snapshot stays for audit |
 | X5 | Approval tx crashes after the normalisation posting | Rolled back together. The retry reposts with the same key (`settlement.normalised` / statement id) |
 | X6 | Two payouts prepared concurrently on one statement | Statement row lock serialises them. The second sees the updated `reserved_minor`. If a bug skipped the lock, the CHECK `reserved + paid ≤ payable` fails the second |
-| X7 | Destination changed after approval, before execution | The destination tx cancels the approved payout (`MATERIAL_CHANGE`) and releases its reservation. Execution re-checks the hash and refuses |
+| X7 | Destination changed after approval, before execution | The destination tx touches no payout. Execution (or `mark-sent`) re-checks the hash, sees the new version, cancels the payout (`MATERIAL_CHANGE`) and releases its reservation. A new proposal is needed |
 | X8 | Crash after `APPROVED → PROCESSING`, before the provider call | Outbox redelivery calls `initiate(payout:<id>)`. The provider de-duplicates. The stale-processing sweep opens a case if nothing happens |
 | X9 | Provider accepted, response lost | `UNKNOWN`, reservation kept. Reconciliation reads `status(payout:<id>)`. A **new** payout cannot over-allocate. No retry with a new key |
-| X10 | Provider reports success, then the bank returns the funds days later | Case `RETURN_REPORTED`. With evidence and four eyes (D-036): `SUCCEEDED → RETURNED`, `reverse(N12)`, `paid_minor` reduced, statement re-derived, outstanding payable again |
+| X10 | Provider reports success, then the bank returns the funds days later | Case `RETURN_REPORTED`. With evidence and four eyes (D-036): `SUCCEEDED → RETURNED` and `reverse(N12)`. The original statement (possibly `PAID` or `CARRIED_FORWARD`) is not touched. The reversal entry stays unclaimed, so the next statement takes it as a period line and the amount is payable again |
 | X11 | Manual transfer recorded as sent, confirmer cannot find it | Stays `PROCESSING`/`UNKNOWN`. Only evidence moves it. "Not found" needs the minimum age, repeated checks and four eyes. Never auto-failed |
 | X12 | The same person tries to execute and confirm, or prepare and approve | `FOUR_EYES_REQUIRED` from the service; CHECK violation if bypassed |
 | X13 | An entry from market A claimed by a statement of market B (bug) | Claim trigger refuses: account market ≠ statement market. Ledger transactions already never mix markets |
@@ -865,6 +870,7 @@ Each slice is one Sonnet-sized branch under the AGENTS.md Definition of Done, re
 
 - **Files:** `payout.service.ts`; `payout-destination.service.ts`; `collection.service.ts`; domain hash and state; controllers; Pino redaction; `PAYOUT_DETAILS_KEY` config.
 - **Migration** `…_settlement_payouts`: destinations, payouts, allocations, collections, cases, counter triggers.
+- **Ledger API need:** `LedgerService.post` (through `PostingService`) must return the created entry ids in line order, so each per-allocation payout line can be claimed for its statement. Add it in R1 if it is missing.
 - **Acceptance:**
   - reservation enforced in the DB;
   - UNKNOWN keeps the reservation;
@@ -927,7 +933,7 @@ Each slice is one Sonnet-sized branch under the AGENTS.md Definition of Done, re
 | Compensation | Manual proposals (✅ T-DELIVERY-014); calculated strategies not built (rates not approved) | – | Approval | `compensation_proposals` |
 | Settlement schedules | `settlement.*_schedule` policies (R5) | Market (effective-dated) | Run creation | `settlement_runs.policy_revision_id` |
 | Payout method, fee bearer, destination | `settlement.payouts` policy; `payout_destinations` (R6) | Market; party | Payout preparation | `settlement_payouts` (method, destination version, fee bearer, hash) |
-| Posting rules | Code registry (R1) | – | Event creation (version) | `ledger_transactions.rule_key`/`rule_version` |
+| Posting rules | Code registry (R1) | – | First posting of the event (version) | `ledger_transactions.rule_key`/`rule_version` |
 
 **Fixtures.**
 
