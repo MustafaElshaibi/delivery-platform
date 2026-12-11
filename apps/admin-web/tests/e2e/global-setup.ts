@@ -25,9 +25,9 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   }
   await client.query('DELETE FROM payment_provider_routes');
   // Payment attempts keep their provider config for life (T-PAYMENT-001): configs that have
-  // attempts are retired (renamed and disabled), the rest are deleted.
+  // attempts or webhook events are retired (renamed and disabled), the rest are deleted.
   await client.query(
-    'DELETE FROM payment_provider_configs c WHERE NOT EXISTS (SELECT 1 FROM payment_attempts a WHERE a.provider_config_id = c.id)',
+    'DELETE FROM payment_provider_configs c WHERE NOT EXISTS (SELECT 1 FROM payment_attempts a WHERE a.provider_config_id = c.id) AND NOT EXISTS (SELECT 1 FROM payment_webhook_events w WHERE w.provider_config_id = c.id)',
   );
   await client.query(
     "UPDATE payment_provider_configs SET provider_key = 'retired-' || id::text, enabled = false WHERE provider_key NOT LIKE 'retired-%'",

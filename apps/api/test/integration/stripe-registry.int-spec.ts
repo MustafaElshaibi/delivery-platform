@@ -16,7 +16,20 @@ describe('Stripe adapter registration (real API and PostgreSQL, no Stripe calls)
   const http = () => request(app.getHttpServer());
   const reset = async () => {
     await prisma.paymentProviderRoute.deleteMany();
-    await prisma.paymentProviderConfig.deleteMany({ where: { attempts: { none: {} } } });
+    // Configs with attempts or webhook events are kept for life: retire them, delete the rest.
+    await prisma.paymentProviderConfig.deleteMany({
+      where: { attempts: { none: {} }, webhookEvents: { none: {} } },
+    });
+    const kept = await prisma.paymentProviderConfig.findMany({
+      where: { NOT: { providerKey: { startsWith: 'retired-' } } },
+      select: { id: true },
+    });
+    for (const c of kept) {
+      await prisma.paymentProviderConfig.update({
+        where: { id: c.id },
+        data: { providerKey: `retired-${c.id}`, enabled: false },
+      });
+    }
   };
   beforeAll(async () => {
     process.env.PAYMENT_PROVIDER = 'stripe';
