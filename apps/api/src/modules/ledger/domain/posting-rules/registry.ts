@@ -1,3 +1,4 @@
+import { ACCRUAL_RULES } from './accrual-rules.js';
 import { CASH_RULES } from './cash-rules.js';
 import type { AnyPostingRule } from './rule.js';
 import { assertRegistryValid } from './validate.js';
@@ -7,7 +8,10 @@ import { assertRegistryValid } from './validate.js';
  * only lookups. Later slices append their rules here (R2 merchant courier, R3 accruals, R8
  * adjustments, R9 online P1–P12); an existing (key, version) is never edited.
  */
-export const POSTING_RULES: readonly AnyPostingRule[] = Object.freeze([...CASH_RULES]);
+export const POSTING_RULES: readonly AnyPostingRule[] = Object.freeze([
+  ...CASH_RULES,
+  ...ACCRUAL_RULES,
+]);
 
 export function ruleFor(
   key: string,

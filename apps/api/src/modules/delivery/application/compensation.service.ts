@@ -9,6 +9,7 @@ import { OutboxWriter } from '../../../platform/messaging/outbox.writer.js';
 import { MarketQueries } from '../../geo/geo.public.js';
 import { MerchantQueries } from '../../merchants/merchants.public.js';
 import type { Principal, RequestContext } from '../../identity/identity.public.js';
+import { AccrualPostingService } from './accrual-posting.service.js';
 import { assertCompensable, type CompensationBeneficiaryValue } from '../domain/compensation.js';
 
 export type CompensationStatusValue = 'PROPOSED' | 'APPROVED' | 'REJECTED';
@@ -58,8 +59,8 @@ type Actor = { principal: Principal; ctx: RequestContext };
 
 /**
  * Compensation proposals (T-DELIVERY-014): one person proposes an amount for a resolved incident,
- * a different one approves or rejects. Approval records an authorised decision only: nothing is
- * paid or posted to the ledger until the posting rules are reviewed (D-013, T-SETTLEMENT-006).
+ * a different one approves or rejects. Approval posts the accrual (N8, D-040) in the same
+ * transaction; a rejection posts nothing. Nothing is paid here: payment is a settlement payout.
  */
 @Injectable()
 export class CompensationService {
@@ -69,6 +70,7 @@ export class CompensationService {
     private readonly merchants: MerchantQueries,
     private readonly outbox: OutboxWriter,
     private readonly audit: AuditLogService,
+    private readonly accruals: AccrualPostingService,
   ) {}
 
   async list(status?: CompensationStatusValue): Promise<CompensationView[]> {
@@ -214,6 +216,7 @@ export class CompensationService {
         where: { id },
         include: WITH_DELIVERY,
       });
+      if (status === 'APPROVED') await this.accruals.postCompensation(tx, row);
       await this.record(tx, status === 'APPROVED' ? 'approved' : 'rejected', row, actor);
       return (await this.views(tx, [row]))[0]!;
     });

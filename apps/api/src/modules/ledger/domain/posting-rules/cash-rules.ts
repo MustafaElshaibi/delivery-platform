@@ -211,6 +211,154 @@ export const CASH_DELIVERED_PLATFORM_COURIER = defineRule({
   ],
 });
 
+/** What the platform knows about a delivered cash order whose courier is the merchant's own (N6). */
+const merchantCourierDeliveredSchema = z.strictObject({
+  /** The actual mode: PLATFORM_ONLY never reaches this rule. */
+  deliveryMode: z.enum(['STORE_ONLY', 'STORE_FIRST_THEN_PLATFORM']),
+  merchantId: id,
+  commissionBaseMinor: minor,
+  commissionMinor: minor,
+  platformDiscountMinor: minor,
+  /** F belongs to the merchant (its courier) and is not a platform revenue. */
+  deliveryFeeMinor: minor,
+  serviceFeeMinor: minor,
+  taxMinor: minor,
+  exactPayableMinor: minor,
+  cashRoundingMinor: minor,
+  payableMinor: minor,
+});
+export type MerchantCourierDeliveredInput = z.infer<typeof merchantCourierDeliveredSchema>;
+
+/**
+ * N6 (settlement-lifecycle §3.1, §3.2): cash delivered by the merchant's own courier. The merchant
+ * keeps the cash (D-012: the platform never records that custody), so the platform is owed the
+ * commission and the rounding result, and owes the merchant the platform-funded discount:
+ *   Dr merchant_receivable C + ρ; Dr expense_platform_discount Dp;
+ *   Cr revenue_commission C; Cr merchant_payable Dp;
+ *   rounding ρ: Cr cash_rounding_result when ρ > 0, Dr when ρ < 0.
+ * C + ρ is the receivable. When it is negative (no commission and a rounding loss) the rule posts
+ * Cr merchant_payable |C + ρ| instead of a negative receivable (§3.2), merged with the discount
+ * credit. Fails closed like the platform-courier rule.
+ */
+function merchantCourierDeliveredLines(i: MerchantCourierDeliveredInput): RuleLine[] {
+  if (i.serviceFeeMinor !== 0n || i.taxMinor !== 0n) {
+    throw postingRefused('service fees and taxes have no approved accounts');
+  }
+  const nonNegative = [
+    i.commissionBaseMinor,
+    i.commissionMinor,
+    i.platformDiscountMinor,
+    i.deliveryFeeMinor,
+    i.exactPayableMinor,
+    i.payableMinor,
+  ];
+  if (nonNegative.some((v) => v < 0n)) throw postingRefused('negative amount in the snapshot');
+  if (i.commissionMinor > i.commissionBaseMinor) {
+    throw postingRefused('commission exceeds its base');
+  }
+  if (
+    i.exactPayableMinor !== i.commissionBaseMinor - i.platformDiscountMinor + i.deliveryFeeMinor ||
+    i.payableMinor !== i.exactPayableMinor + i.cashRoundingMinor
+  ) {
+    throw postingRefused('the order totals do not add up');
+  }
+  const rho = i.cashRoundingMinor;
+  const owed = i.commissionMinor + rho; // C + ρ
+  return [
+    ...line('merchant_receivable', i.merchantId, 'DEBIT', owed > 0n ? owed : 0n),
+    ...line('expense_platform_discount', null, 'DEBIT', i.platformDiscountMinor),
+    ...line('cash_rounding_result', null, 'DEBIT', rho < 0n ? -rho : 0n),
+    ...line('revenue_commission', null, 'CREDIT', i.commissionMinor),
+    ...line(
+      'merchant_payable',
+      i.merchantId,
+      'CREDIT',
+      i.platformDiscountMinor + (owed < 0n ? -owed : 0n),
+    ),
+    ...line('cash_rounding_result', null, 'CREDIT', rho > 0n ? rho : 0n),
+  ];
+}
+
+const merchantWorked: MerchantCourierDeliveredInput = {
+  deliveryMode: 'STORE_ONLY',
+  merchantId: M,
+  commissionBaseMinor: 244950n,
+  commissionMinor: 36743n,
+  platformDiscountMinor: 15000n,
+  deliveryFeeMinor: 80000n,
+  serviceFeeMinor: 0n,
+  taxMinor: 0n,
+  exactPayableMinor: 309950n,
+  cashRoundingMinor: 50n,
+  payableMinor: 310000n,
+};
+
+/** Shares kind and source with the platform-courier rule: one collection per payment (§2.1). */
+export const CASH_DELIVERED_MERCHANT_COURIER = defineRule({
+  key: 'cash.delivery_collected.merchant_courier',
+  version: 1,
+  kind: 'cash.delivery_collected',
+  sourceType: 'payment',
+  accounts: [
+    'merchant_receivable',
+    'expense_platform_discount',
+    'cash_rounding_result',
+    'revenue_commission',
+    'merchant_payable',
+  ],
+  review: { status: 'DEVELOPMENT' },
+  input: merchantCourierDeliveredSchema,
+  build: merchantCourierDeliveredLines,
+  examples: [
+    {
+      name: 'N6: worked example, merchant courier: 51793 = 51793',
+      input: merchantWorked,
+      currencyExponent: 2,
+      lines: [
+        { code: 'merchant_receivable', ownerId: M, side: 'DEBIT', amountMinor: 36793n },
+        { code: 'expense_platform_discount', ownerId: null, side: 'DEBIT', amountMinor: 15000n },
+        { code: 'revenue_commission', ownerId: null, side: 'CREDIT', amountMinor: 36743n },
+        { code: 'merchant_payable', ownerId: M, side: 'CREDIT', amountMinor: 15000n },
+        { code: 'cash_rounding_result', ownerId: null, side: 'CREDIT', amountMinor: 50n },
+      ],
+    },
+    {
+      name: "N6': rounding loss of 40 (F 79990): 51743 = 51743",
+      input: {
+        ...merchantWorked,
+        deliveryFeeMinor: 79990n,
+        exactPayableMinor: 309940n,
+        cashRoundingMinor: -40n,
+        payableMinor: 309900n,
+      },
+      currencyExponent: 2,
+      lines: [
+        { code: 'merchant_receivable', ownerId: M, side: 'DEBIT', amountMinor: 36703n },
+        { code: 'expense_platform_discount', ownerId: null, side: 'DEBIT', amountMinor: 15000n },
+        { code: 'cash_rounding_result', ownerId: null, side: 'DEBIT', amountMinor: 40n },
+        { code: 'revenue_commission', ownerId: null, side: 'CREDIT', amountMinor: 36743n },
+        { code: 'merchant_payable', ownerId: M, side: 'CREDIT', amountMinor: 15000n },
+      ],
+    },
+    {
+      name: 'C + rho < 0: no commission and a rounding loss of 40 credits the merchant, not a negative receivable',
+      input: {
+        ...merchantWorked,
+        commissionMinor: 0n,
+        platformDiscountMinor: 0n,
+        exactPayableMinor: 324950n,
+        cashRoundingMinor: -40n,
+        payableMinor: 324910n,
+      },
+      currencyExponent: 2,
+      lines: [
+        { code: 'cash_rounding_result', ownerId: null, side: 'DEBIT', amountMinor: 40n },
+        { code: 'merchant_payable', ownerId: M, side: 'CREDIT', amountMinor: 40n },
+      ],
+    },
+  ],
+});
+
 /** Courier pay earned at delivery (§4.1): Dr expense_courier_cost / Cr courier_payable. */
 export const COURIER_PAYOUT_ACCRUED = defineRule({
   key: 'courier.payout_accrued',
@@ -357,6 +505,7 @@ export const CASH_DISCREPANCY_RESOLVED = defineRule({
 
 export const CASH_RULES = [
   CASH_DELIVERED_PLATFORM_COURIER,
+  CASH_DELIVERED_MERCHANT_COURIER,
   COURIER_PAYOUT_ACCRUED,
   CASH_HANDOVER_RECEIVED,
   CASH_REMITTANCE_SHORTAGE,
