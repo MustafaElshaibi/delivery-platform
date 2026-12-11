@@ -15,6 +15,8 @@ allowBuilds:
   msgpackr-extract: true
   # Install-time telemetry pulled in by swagger-ui-dist; not needed.
   '@scarf/scarf': false
+  '@firebase/util': false
+  protobufjs: false
 
 # Pinned below the latest release to satisfy pnpm's minimumReleaseAge supply-chain policy
 # (a release must be at least a day old). Revisit when bumping dependencies.

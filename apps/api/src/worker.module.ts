@@ -4,6 +4,7 @@ import { ConfigModule } from './config/config.module.js';
 import { LoggingModule } from './platform/logging/logging.module.js';
 import { INTEGRATION_EVENTS_QUEUE } from './platform/messaging/outbox.types.js';
 import { METRIC_QUEUE_NAMES, WorkerMetrics } from './platform/observability/worker-metrics.js';
+import { PUSH_QUEUE } from './modules/notifications/infrastructure/push-queue.js';
 import { DISPATCH_QUEUE } from './modules/delivery/infrastructure/dispatch-jobs.js';
 import { ORDER_DEADLINES_QUEUE } from './modules/ordering/infrastructure/order-deadlines.js';
 import { RETENTION_QUEUE } from './modules/retention/infrastructure/retention-job.js';
@@ -44,6 +45,7 @@ import { FilesWorkerModule } from './modules/files/files-worker.module.js';
       provide: METRIC_QUEUE_NAMES,
       useValue: [
         INTEGRATION_EVENTS_QUEUE,
+        PUSH_QUEUE,
         DISPATCH_QUEUE,
         ORDER_DEADLINES_QUEUE,
         PAYMENT_DEADLINES_QUEUE,

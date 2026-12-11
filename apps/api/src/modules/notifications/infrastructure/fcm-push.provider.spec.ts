@@ -1,0 +1,63 @@
+import { FcmPushProvider, type FcmMessagingClient } from './fcm-push.provider.js';
+
+const message = {
+  token: 't'.repeat(40),
+  title: 'T',
+  body: 'B',
+  data: { notificationId: 'n1', type: 'ORDER_ACCEPTED' },
+  idempotencyKey: 'n1:d1',
+};
+
+const withClient = (send: FcmMessagingClient['send']) =>
+  new FcmPushProvider('{"project_id":"x"}', () => Promise.resolve({ send }));
+
+describe('FcmPushProvider (against a stubbed SDK client)', () => {
+  it('is inert without credentials and never builds a client', async () => {
+    let built = 0;
+    const provider = new FcmPushProvider(undefined, () => {
+      built += 1;
+      return Promise.resolve({ send: () => Promise.resolve('x') });
+    });
+    expect(provider.isConfigured()).toBe(false);
+    expect(await provider.send(message)).toEqual({ status: 'REJECTED', code: 'NOT_CONFIGURED' });
+    expect(built).toBe(0);
+  });
+
+  it('sends a notification plus the data map and returns the provider id', async () => {
+    const calls: Parameters<FcmMessagingClient['send']>[0][] = [];
+    const outcome = await withClient((m) => {
+      calls.push(m);
+      return Promise.resolve('projects/x/messages/1');
+    }).send(message);
+    expect(outcome).toEqual({ status: 'SENT', providerMessageId: 'projects/x/messages/1' });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({
+      token: message.token,
+      notification: { title: 'T', body: 'B' },
+      data: message.data,
+    });
+  });
+
+  it('maps SDK error codes to outcomes', async () => {
+    const fail = (code: string) =>
+      withClient(() => Promise.reject(Object.assign(new Error('x'), { code }))).send(message);
+    expect(await fail('messaging/registration-token-not-registered')).toEqual({
+      status: 'INVALID_TOKEN',
+      code: 'registration-token-not-registered',
+    });
+    expect((await fail('messaging/server-unavailable')).status).toBe('TRANSIENT');
+    expect((await fail('messaging/invalid-argument')).status).toBe('REJECTED');
+  });
+
+  it('treats a network failure as transient and an unreadable credential as rejected', async () => {
+    expect(await withClient(() => Promise.reject(new Error('ECONNRESET'))).send(message)).toEqual({
+      status: 'TRANSIENT',
+      code: 'TRANSPORT_ERROR',
+    });
+    const broken = new FcmPushProvider('not json', () => {
+      JSON.parse('not json');
+      return Promise.resolve({ send: () => Promise.resolve('x') });
+    });
+    expect(await broken.send(message)).toEqual({ status: 'REJECTED', code: 'INVALID_CREDENTIALS' });
+  });
+});

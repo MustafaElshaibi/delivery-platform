@@ -18,6 +18,7 @@ Plan §3.1 asks for pinned, stable and mutually compatible versions. The version
 | NestJS | **12.6.0**, ESM-only | Current major. A spike (Nest 12, Jest 30, ts-jest ESM, Supertest) passed. |
 | Jest / ts-jest | 30.5.2 / 29.4.15, run with `node --experimental-vm-modules` | Required for ESM. The plan mandates Jest. |
 | Prisma | **7.10.1** (`prisma`, `@prisma/client`, `@prisma/adapter-pg`) | npm's `latest` tag points to `8.0.0-rc.35`, a release candidate. 7.10.1 is the newest stable release. Prisma 7 uses driver adapters and `prisma.config.ts`, and does not load `.env` automatically. |
+| firebase-admin | **14.6.0** (T-NOTIFY-003, ADR-0039) | Official FCM SDK for the push adapter. Installed at the version that passes the minimum release age. Its install scripts (`@firebase/util`, `protobufjs`) are not allow-listed (`allowBuilds: false`); neither is needed. `pnpm peers check` reports only the existing `openapi-typescript` / TypeScript 6 peer, nothing from firebase-admin. |
 | BullMQ | **5.81.6** (with ioredis 5.11.1) | BullMQ 6, released 2026-07, made the Redis client pluggable and changed its connection API. 5.x is the mature, well-documented line. Upgrading to 6 is a separate task once its migration guide has been reviewed. |
 | Validation | `class-validator` 0.15 + `class-transformer` 0.5 | `nestjs-zod` 5.6 does not support Nest 12. `@nestjs/swagger` 12 natively reads class-validator DTOs. Zod remains in use for environment validation and in the web apps. |
 | Logging | `nestjs-pino` 5.3.2 / `pino` 10 | Supports Nest 12 |

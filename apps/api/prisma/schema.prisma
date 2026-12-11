@@ -200,6 +200,7 @@ model User {
   recoveryCodes  MfaRecoveryCode[]
   memberships    MerchantMember[]
   notifications  Notification[]
+  deviceTokens   DeviceToken[]
 
   retentionHolds RetentionHold[]
 
@@ -2409,6 +2410,65 @@ model Notification {
   @@unique([sourceMessageId, userId, app, type])
   @@index([userId, app, createdAt(sort: Desc), id(sort: Desc)])
   @@map("notifications")
+}
+
+/// What a push token belongs to (the platform decides the provider's payload options).
+enum DevicePlatform {
+  ANDROID
+  IOS
+  WEB
+}
+
+/// How one push delivery ended. Only final outcomes are stored; a retry leaves no row.
+enum PushDeliveryStatus {
+  SENT
+  /// The provider is not configured (no credentials): nothing was sent.
+  SKIPPED
+  /// The provider refused the message for good, or transient errors outlived every retry.
+  FAILED
+  /// The token is unregistered or invalid at the provider and was revoked.
+  TOKEN_REVOKED
+}
+
+/// Owner: notifications (T-NOTIFY-003, ADR-0039). A push token of one app installation. The token
+/// is a secret: never logged, never returned in full. `session_id` ties it to the sign-in that
+/// registered it (no foreign key: sessions belong to identity), so ending the session revokes it.
+model DeviceToken {
+  id            String         @id @default(uuid(7)) @db.Uuid
+  userId        String         @map("user_id") @db.Uuid
+  user          User           @relation(fields: [userId], references: [id], onDelete: Restrict)
+  app           ClientType
+  platform      DevicePlatform
+  token         String         @unique
+  locale        String         @default("ar")
+  sessionId     String?        @map("session_id") @db.Uuid
+  lastSeenAt    DateTime       @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  revokedAt     DateTime?      @map("revoked_at") @db.Timestamptz(3)
+  revokedReason String?        @map("revoked_reason")
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deliveries    PushDelivery[]
+
+  @@index([userId, app, revokedAt])
+  @@index([sessionId])
+  @@map("device_tokens")
+}
+
+/// Owner: notifications. The final outcome of pushing one notification to one device token; the
+/// unique pair makes the worker job idempotent (a redelivered job never pushes twice).
+model PushDelivery {
+  id                String             @id @default(uuid(7)) @db.Uuid
+  notificationId    String             @map("notification_id") @db.Uuid
+  deviceTokenId     String             @map("device_token_id") @db.Uuid
+  deviceToken       DeviceToken        @relation(fields: [deviceTokenId], references: [id], onDelete: Restrict)
+  status            PushDeliveryStatus
+  /// Provider error code or `NOT_CONFIGURED`; never the token or the message text.
+  errorCode         String?            @map("error_code")
+  providerMessageId String?            @map("provider_message_id")
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([notificationId, deviceTokenId])
+  @@map("push_deliveries")
 }
 
 // ─── Files (module: files; T-STORAGE-001, ADR-0022) ─────────────────────────
