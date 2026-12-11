@@ -206,6 +206,17 @@ test('super admin creates staff who sets a password and gets least privilege', a
     });
     await expect(page.getByLabel('Platform name (English)')).toHaveValue(/Wassel/);
     const logo = page.getByTestId('logo-logoLightFileId');
+    // An earlier run leaves a logo behind, so its <img> is visible before the upload even starts.
+    // Wait for the upload to be completed instead (the server function name is base64url in the
+    // URL), otherwise "Save" can race with the in-flight upload.
+    const uploadCompleted = page.waitForResponse((r) => {
+      const fn = r.url().split('/_serverFn/')[1];
+      return (
+        r.request().method() === 'POST' &&
+        fn !== undefined &&
+        Buffer.from(fn, 'base64url').toString().includes('completeUpload')
+      );
+    });
     await logo.getByLabel(/Upload/).setInputFiles({
       name: 'wassel.png',
       mimeType: 'image/png',
@@ -214,6 +225,8 @@ test('super admin creates staff who sets a password and gets least privilege', a
         'base64',
       ),
     });
+    await uploadCompleted;
+    await expect(logo.getByLabel(/Upload/)).toBeEnabled();
     await expect(logo.getByRole('img')).toBeVisible({ timeout: 15_000 });
     await page.getByLabel('Platform name (English)').fill('Wassel E2E');
     await page.getByLabel('Reason for the change').fill('E2E branding check');

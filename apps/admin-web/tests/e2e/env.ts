@@ -49,5 +49,12 @@ export function apiTestEnv(): Record<string, string> {
   if (!values.COMMUNICATION_CREDENTIALS_KEY) {
     values.COMMUNICATION_CREDENTIALS_KEY = Buffer.alloc(32, 7).toString('base64');
   }
+  // The buckets are bucket-level shared state: every API integration suite (and every parallel
+  // checkout) re-applies its own CORS origins to the shared test buckets, which silently breaks
+  // the console's browser upload here ("The upload failed"). The e2e run owns its buckets.
+  if (values.STORAGE_ENDPOINT) {
+    values.STORAGE_PUBLIC_BUCKET = `wassel-e2e-public-${API_PORT}`;
+    values.STORAGE_PRIVATE_BUCKET = `wassel-e2e-private-${API_PORT}`;
+  }
   return { ...values, APP_PORT: String(API_PORT), LOG_LEVEL: 'warn', NODE_ENV: 'test' };
 }
