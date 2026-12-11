@@ -4,6 +4,7 @@
 > - **Approved:** D-003/D-003a (money), D-004 (markets), D-012 (custody models, discrepancies, posting principles), D-013 (ledger), D-017b (four-eyes payouts), D-018 (cash-first, provider interfaces, sandbox), D-024 (recovery must not duplicate money movements).
 > - **Development posting rules** below are approved for implementation and tests. The **final chart of accounts, classification, compensation policies and settlement procedures need qualified accounting review before real-money production use** (D-013 condition).
 > - **Deferred:** real online provider (D-018a). Commission rates, fees, payout rates and cash limits are configuration with no approved values.
+> - **T-REQ-005 (2026-12-11):** the commission, fee and settlement model is reflected here and in [`pricing-and-inventory.md`](pricing-and-inventory.md#financial-model-d-011-d-012-d-013-t-req-005). Posting rules, statements and payouts are designed in [`settlement-lifecycle.md`](settlement-lifecycle.md) ([ADR-0038](adr/0038-posting-rules-settlements-and-payouts.md)). The **qualified accounting review is still outstanding**; nothing here claims it.
 >
 > Sources: plan §8.8, §8.9, §10.4, §10.5, §14.4, §15. Ledger engine: [ADR-0009](adr/0009-ledger.md).
 
@@ -203,12 +204,31 @@ When a `STORE_FIRST_THEN_PLATFORM` order falls back to a platform courier, the c
 
 ## 5. Settlements
 
-- **Schedules (pilot defaults, configurable):** merchant settlement weekly; courier earnings weekly; courier cash remittance and reconciliation daily.
-- A period produces one settlement per party, market and currency from ledger balances at the cutoff (`UNIQUE (party, market, currency, period)`). Statement totals equal the ledger movements of the period (reconciliation test).
-- Merchant net = `merchant_payable` − `merchant_receivable` (offset under the approved settlement rule); a negative net is an amount the merchant owes the platform.
-- **Four-eyes (D-017b):** preparer and approver are different users (checked by user id, so no role combination can bypass it). Approval records approver, time, amount, recipient and references; a material change before payout returns the settlement to `DRAFT` and voids the approval.
-- Partial payouts are separate payout rows; the settlement is `PAID` only when nothing is outstanding.
-- Courier cash exposure: a configurable per-market limit (no value approved) blocks new cash assignments; see [`delivery-lifecycle.md`](delivery-lifecycle.md#eligibility-and-ranking).
+> **Designed, not built** (T-SETTLEMENT-004). See [`settlement-lifecycle.md`](settlement-lifecycle.md) §4–§9 and [ADR-0038](adr/0038-posting-rules-settlements-and-payouts.md). This section summarises how the approved decisions are reflected in that design.
+
+- **Streams.** There are three streams, each settled on its own:
+  - **merchant settlement:** `merchant_payable` and `merchant_receivable`;
+  - **courier earnings:** `courier_payable`;
+  - **courier cash remittance:** `courier_cash_in_hand`, through the §4.8 close.
+
+  Cash in hand is never netted against earnings. A reviewed courier debt is deducted from earnings only per case, if D-038 is approved.
+- **Schedules (D-011 pilot defaults: weekly merchant, weekly courier, daily remittance)** are market policies with a required time zone (`settlement.merchant_schedule`, `settlement.courier_schedule`), effective-dated. No values are seeded until D-037; without a schedule, a market has manual statements only.
+- **Eligible balances come from the ledger.** A statement claims each ledger entry of the party's stream accounts **once**, enforced by a primary key on the entry. An exclusion constraint keeps statement periods from overlapping. A late-committed entry goes to the next statement. Statement lines are an immutable snapshot, and the approval is bound to their hash. The invariant, checked nightly: ledger balance = Σ outstanding of open statements + Σ unclaimed entries.
+- **Offset (D-012 "receivables and payables offset through approved settlement rules").** At statement approval, the merchant's position is moved into one account (`settlement.normalised`); the merchant then either is owed money or owes it. A merchant who owes the platform is carried forward or collected (D-042).
+- **Four eyes (D-017b), step-up on every step:**
+  - statement submit / approve;
+  - payout prepare / approve;
+  - manual payout execute / confirm (D-039);
+  - payout destination propose / verify;
+  - collection record / confirm;
+  - adjustment propose / approve.
+
+  Each pair is checked by user id in the service and by CHECK constraints. Approval is bound to a hash of the amount, the allocations and the destination version; any material change cancels it.
+- **Partial payouts.** A payout allocates amounts over approved statements. Database counters (`reserved + paid ≤ payable`) prevent over-allocation, even with concurrent requests. An unpaid remainder is carried into the next statement (D-036 proposes `PARTIALLY_PAID` and `CARRIED_FORWARD`).
+- **No completed payout before confirmation.** A provider status, a verified webhook, or a second person with evidence confirms a payout. Only then are `payout.settled` lines posted. UNKNOWN keeps its reservation and is reconciled. "Not found" needs age, repeated checks and four eyes. A retry is a new payout, allowed only after the first is proven failed.
+- **Real money stays disabled.** `SETTLEMENT_PAYOUTS_PRODUCTION_ENABLED=false` (default) keeps production payouts at `APPROVED`. Market activation readiness fails while any posting rule it uses is unreviewed (`DEVELOPMENT`).
+- **Posting rules (T-SETTLEMENT-002).** Every posting goes through a code registry of versioned rules ([`settlement-lifecycle.md` §2](settlement-lifecycle.md#2-posting-rule-registry)); administrators cannot author them. The non-online matrix is in its §3. The online P1–P12 are unchanged.
+
 # Payment provider registry (T-PAYMENT-006, D-018a)
 
 The payments module owns `payment_provider_configs` and `payment_provider_routes`. `CARD` is a method routed to an ordered set of adapter-backed configurations; it is distinct from the broad `ONLINE` value on historical payment records. Routes may have country, market and currency scope. The most specific matching scope wins; only enabled providers with a registered adapter and the requested capability are returned. Production excludes development-only adapters. Selection applies to new attempts only: after UNKNOWN, keep the original provider and idempotency key until status or reconciliation resolves it.

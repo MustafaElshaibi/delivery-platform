@@ -28,6 +28,7 @@ Status markers used across these docs: **[Implemented]** means verified in code 
 | [`pricing-and-inventory.md`](pricing-and-inventory.md) | `pricing.md` and `inventory.md`: money, quotes, fees, stock and reservations |
 | [`payments-and-settlements.md`](payments-and-settlements.md) | `payments.md` and `settlements.md`: providers, webhooks, refunds, ledger, cash, settlements |
 | [`payment-lifecycle.md`](payment-lifecycle.md) | Online payment design (ADR-0036): obligation and attempts, Stripe Checkout, webhook inbox, refunds, reconciliation, online posting matrix, implementation slices |
+| [`settlement-lifecycle.md`](settlement-lifecycle.md) | Posting-rule registry, non-online posting matrix, settlement statements, payouts and collections, tables and constraints, implementation slices (ADR-0038) |
 | [`accounting-review-package.md`](accounting-review-package.md) | Development chart, existing and proposed postings, worked scenarios and open accounting decisions |
 | [`integrations.md`](integrations.md) | `integrations.md` and `notifications.md`: provider research, adapters, notification pipeline, failure plans |
 | [`maps-and-geography.md`](maps-and-geography.md) | Map policy and capability ports, attribution, straight-line and road distance provenance |

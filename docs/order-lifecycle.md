@@ -212,7 +212,7 @@ stateDiagram-v2
 
 ## 5. Settlement and payouts (owner: ledger)
 
-> **Designed, not built (T-SETTLEMENT-\*).** There are no `settlements` or `payouts` tables yet. What exists today is the immutable ledger ([ADR-0009](adr/0009-ledger.md)), cash custody postings, courier cash handovers, the discrepancy review and the daily cash reconciliation (section 5a). The two diagrams below are the approved target.
+> **Designed, not built (T-SETTLEMENT-\*).** There are no `settlements` or `payouts` tables yet. What exists today is the immutable ledger ([ADR-0009](adr/0009-ledger.md)), cash custody postings, courier cash handovers, the discrepancy review and the daily cash reconciliation (section 5a). The two diagrams below are the approved target. The detailed design ([`settlement-lifecycle.md`](settlement-lifecycle.md) §4–§5, [ADR-0038](adr/0038-posting-rules-settlements-and-payouts.md)) adds proposed states and edges for partial payouts, carried balances, cancellation and bank returns (**D-036, open**).
 
 ```mermaid
 stateDiagram-v2
