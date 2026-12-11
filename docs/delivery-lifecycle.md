@@ -1,6 +1,8 @@
 # Delivery lifecycle: dispatch, assignment, pickup, delivery, failure, reassignment
 
-> **Status: APPROVED (D-008, D-009, D-012 exposure rules, D-014, D-020, D-023 access rules, D-025; session 10).** Implementation: Phase 6 (T-DELIVERY-*). Fixes TR-A09, TR-A10, TR-A17.
+> **Status: APPROVED on 2026-12-11 (T-REQ-003)** against D-008, D-009, D-012 (exposure rules), D-014, D-020, D-023 (access rules), D-025 and D-010 (reservation commit at pickup), reconciled with the code and `deliveries_guard` as of that date. Implementation: Phase 6 (T-DELIVERY-*). Fixes TR-A09, TR-A10, TR-A17.
+>
+> **Conditions still open:** **D-027** (pending-amendment timing) touches this domain only indirectly: an amendment blocks acceptance, so no delivery exists while one is pending. Compensation and responsibility policies (D-007, D-009) and merchant couriers (T-DELIVERY-011) remain unapproved or unbuilt. The values below marked as defaults are configuration, not approved commercial values.
 >
 > **Implemented in session 13** for platform couriers: onboarding, availability and location, deliveries at acceptance, dispatch (candidates, sequential offers, expiry, escalation), atomic acceptance with eligibility and exposure re-checks, courier actions with cash collection, failed deliveries with incidents and resolution. Implementation notes, where this document left a detail open:
 > - **Radius:** the search widens from 3 km to 5 km only when nobody eligible is found at the smaller radius; the "configured maximum" is unset until approved.
@@ -23,10 +25,10 @@
 
 | Setting | Default |
 |---|---|
-| Dispatch start | After merchant acceptance, at `dispatch_at = accepted_at + prep_estimate − courier_arrival_estimate` (never before acceptance) |
+| Dispatch start | After merchant acceptance, at `dispatch_at = accepted_at + max(0, prep_estimate − lead_time)`, lead time default 10 min (policy `dispatch.timing`; never before acceptance); moves to now when the branch marks the order `READY` earlier |
 | Offer strategy | Sequential; **one active offer per delivery** |
 | Offer TTL | 45 s |
-| Search radius | 3 km → 5 km → configured maximum |
+| Search radius | 3 km → 5 km → 8 km (default maximum; policy `dispatch.*`, ADR-0012) |
 | Max location age for automatic selection | 2 min |
 | Active deliveries per courier | 1 (MVP) |
 | Escalation | After 5 unsuccessful offers **or** 5 min of searching, whichever comes first |
@@ -59,14 +61,39 @@ UPDATE deliveries SET status = 'ASSIGNED', courier_id = :me, assignment_id = :ne
  WHERE id = :deliveryId AND status = 'SEARCHING' AND courier_id IS NULL;  -- 0 rows → rollback, 409 DELIVERY_ALREADY_ASSIGNED
 -- + order still READY/ACCEPTED/PREPARING (not terminal) checked in the same tx
 -- + courier pay copied from the offer to the assignment (D-011, ADR-0016; never recomputed)
--- partial unique indexes: one ACCEPTED offer per delivery; one PENDING offer per delivery;
+-- partial unique indexes: one PENDING offer per delivery; one ACTIVE assignment per delivery;
 --                         one active delivery per courier
+-- (a "one ACCEPTED offer per delivery" index was dropped: a later courier may accept a new offer after a release)
 ```
 
 - The offer must belong to that delivery **and** that courier.
 - **Expired offers** fail the `expires_at > now()` check; client clocks do not matter.
 - **Offer expiry** runs from a BullMQ delayed job, with the database sweeper as the safety net. Expiry moves the offer to `EXPIRED` and the dispatcher creates the next offer.
 - **Escalation** sets `escalated_at`, alerts operations and enables manual assignment. Manual assignment goes through the same transaction and the same eligibility checks (an admin can override only the ranking, never eligibility).
+
+## Transitions, actors and side effects
+
+Edges are enforced by `DELIVERY_EDGES` (`delivery-state.ts`) and the `deliveries_guard` trigger; every change appends `delivery_status_history` in the same transaction; creation, cancellation and dispatch-due also write `delivery.*` outbox events. Courier actions and staff actions lock **the order first, then the delivery**.
+
+| From → To | Actor | Guard | Side effects |
+|---|---|---|---|
+| (create) `PENDING` | system, in the order's `ACCEPTED` transaction | order `PLACED` and not expired | `dispatch_at` and expected cash snapshotted |
+| `PENDING → SEARCHING` | system (job `dispatch-now-<id>`, sweeper), staff (manual) | `dispatch_at <= now()` or order `READY` | first offer created; courier pay snapshotted on the offer |
+| `SEARCHING → ASSIGNED` | courier (accept offer), staff (manual assign) | offer `PENDING` and `expires_at > now()`; order not terminal; courier eligible, row locked, no active delivery; cash exposure within limit | assignment `ACTIVE` with pay copied; PIN confirmation created; other offers withdrawn |
+| `ASSIGNED → AT_STORE` | assigned courier | current assignment, `expectedStatus` | – |
+| `ASSIGNED`/`AT_STORE → SEARCHING` | courier (release), support (unresponsive courier) | before pickup | assignment `RELEASED`, PIN superseded, new offer cycle |
+| `AT_STORE → PICKED_UP` | assigned courier | **order `READY`** (`409 ORDER_NOT_READY` otherwise) | reservations `COMMITTED` (movement `SALE`) |
+| `PICKED_UP → EN_ROUTE` | assigned courier | – | customer live location enabled; unreachable wait clock starts |
+| `EN_ROUTE → DELIVERED` | assigned courier (PIN when required, cash amount recorded) | PIN confirmed; current assignment | cash `COLLECTED`, discrepancy if not exact, custody postings, assignment `COMPLETED`, pay accrued, order `COMPLETED` |
+| `PICKED_UP`/`EN_ROUTE → FAILED` | assigned courier, support | cause recorded; D-009 contact attempts and wait for `CUSTOMER_UNREACHABLE` | incident `OPEN`; courier keeps the assignment; cash stays `EXPECTED`; order stays `READY` |
+| `FAILED → RETURNED` | support (after store confirms receipt) | incident resolution `RETURNED_TO_STORE` | assignment closed; order `FULFILLMENT_FAILED`; nothing returns to sellable stock automatically |
+| `FAILED` (resolved `DISPOSED`/`LOST`) | support | incident `OPEN` | delivery stays `FAILED`; cash `NOT_COLLECTED`; order `FULFILLMENT_FAILED` |
+| `FAILED` (resolved `DELIVERED_LATER_BY_SUPPORT`) | support | incident `OPEN`; cash kept by the courier recorded | delivery stays `FAILED`; assignment `COMPLETED`; pay accrued; order `COMPLETED` |
+| `PENDING`/`SEARCHING`/`ASSIGNED`/`AT_STORE → CANCELLED` | system, in a staff order cancellation | order cancel; refused from `PICKED_UP` (`409 DELIVERY_ALREADY_PICKED_UP`) | offers `WITHDRAWN`, assignment `CANCELLED`, PIN superseded, courier told |
+
+- **Terminal:** `DELIVERED`, `RETURNED`, `CANCELLED`. After `FAILED` the only delivery edge is `RETURNED`.
+- **Races.** Cancel vs pickup: both lock the order first; whichever commits second sees the other's state (`DELIVERY_ALREADY_PICKED_UP` or `ORDER_NOT_READY`). Two acceptances: conditional update on `status='SEARCHING' AND courier_id IS NULL`. Accept vs offer TTL: `expires_at > now()` inside the same update; the expiry job and sweeper only mark the offer `EXPIRED` and create the next one. Stale courier actions after release or reassignment: `409 ASSIGNMENT_NOT_CURRENT`.
+- **Late events never reopen an order:** a courier action on a cancelled order returns `409` (`ASSIGNMENT_NOT_CURRENT` or `DELIVERY_STATE_CONFLICT`), and `orders_guard` has no edge out of a terminal order.
 
 ## Courier actions
 
