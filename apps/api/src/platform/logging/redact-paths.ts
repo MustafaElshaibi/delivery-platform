@@ -20,6 +20,8 @@ export const REDACT_PATHS = [
   '*.cardNumber',
   '*.cvv',
   // Hosted payment pages are bearer links (ADR-0036): never in logs.
+  '*.secretKey',
+  '*.apiKey',
   '*.actionUrl',
   '*.redirectUrl',
   // Full addresses are personal data (plan §20.3): never in logs.

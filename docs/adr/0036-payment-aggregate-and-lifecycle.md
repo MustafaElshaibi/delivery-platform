@@ -128,3 +128,30 @@ Throughout, cash behaviour must stay unchanged.
 - New permissions, all engineering choices pending confirmation: `payments.read`, `refunds.propose`, `refunds.approve`, `payments.reconcile`.
 - Stripe facts this design depends on are listed for verification in S2. They include Checkout expiry bounds, idempotency-key retention, currency exponents and fee currency. Nothing in the design is correct only if those facts hold, because reconciliation always looks up by reference before any replay.
 - Real-money use still needs D-018a production eligibility, the settlement model (Stripe Connect or not) and accounting approval of the posting matrix.
+
+## Addendum: S2 results, Stripe adapter (T-PAYMENT-007, 2026-12-11)
+
+Test mode only. Hosted Checkout (`ui_mode: hosted_page`, `mode: payment`), cards only (`allowed_payment_method_types: ['card']`; this SDK version has no `payment_method_types` create parameter), our key `payment-attempt:<id>`, `metadata` and `payment_intent_data.metadata` = `attempt_id`, `payment_id`, `order_id`, `market_id`. The adapter and registry refuse use unless the config mode is SANDBOX, the key starts with `sk_test_`, every response has `livemode=false`, and (when `NODE_ENV=production`) `PAYMENTS_PRODUCTION_ENABLED` is on; PRODUCTION mode for Stripe is always refused (`TEST_MODE_ONLY_ADAPTER`).
+
+Consequences found while implementing:
+- An open Checkout Session has **no PaymentIntent** until the customer pays. The port's `REQUIRES_ACTION.providerPaymentId` is therefore optional (S1 stored it as the payment reference, which would have stored a `cs_` id there). Search by PaymentIntent metadata cannot find an unpaid session, so `findByAttempt` lists sessions by creation time and filters on `metadata.attempt_id` (consistent), and uses the Search API only for paid intents.
+- `PaymentProvider.findByAttempt` (optional) implements §12a 1 at adapter level (`FOUND`, `NONE`, `INCONCLUSIVE`). **Wiring it into the "after the replay window" branch of `OnlinePaymentsService` is not done in S2** (that branch still opens `ATTEMPT_CREATE_UNKNOWN`); it belongs to the service owner (S1/S5).
+- A session cannot outlive the payment deadline, but Stripe's minimum is 30 minutes: the adapter clamps `expires_at` into [now+31 min, now+23 h 59 min]; the deadline job still expires the session at the deadline.
+
+### §12 verification (sources: Stripe docs read 2026-12-11)
+
+| Fact | Result |
+|---|---|
+| `expires_at` range | **Verified**: 30 minutes to 24 hours after creation (API reference, create Checkout Session). |
+| Idempotency retention | **Verified**: keys are removed once at least 24 hours old; max key length 255; a reused key with different parameters errors. `idempotencyReplayWindowSeconds` must stay below 24 h. |
+| Decline inside Checkout leaves the session open | **Not verified** (docs fetched do not state it). Adapter maps an open session to `REQUIRES_ACTION` regardless; the live suite does not exercise a decline. |
+| Manual capture in Checkout | **Verified**: `payment_intent_data.capture_method=manual`; card authorizations last 7 days (Visa merchant-initiated 5 days). D-028 stays off; not implemented. |
+| PaymentIntent metadata from `payment_intent_data.metadata` | **Not verified against the live API**; the request is built that way (asserted against the SDK's wire format) and the adapter reads attribution from the PaymentIntent. If it were absent the capture is reported with empty metadata and S1 refuses it (identity check), never applies it. |
+| Search API | **Verified**: normally searchable within 1 minute, not a read-after-write API, unavailable to businesses in India; syntax `metadata['key']:'value'`. Treated as eventually consistent; failure gives `INCONCLUSIVE`. |
+| YER presentment and exponent | **Not verified**: the currency page text did not include the list. YER is `UNSUPPORTED`. Supported table: USD, EUR, GBP, AED, SAR (2 digits), JPY, KRW (0), BHD, KWD, OMR (3, amount must end in 0). The 3-digit rule and the lists come from Stripe's published currency rules as known to the implementer; the docs fetch did not reproduce them, so **re-confirm before widening the table**. Other currencies are refused. |
+| Fees and balance transactions in the settlement currency | **Not verified**; the adapter reports the fee in the balance transaction's own currency and S1 refuses a fee in another currency (`FEE_CURRENCY_MISMATCH` path). |
+| `refund.failed` after succeeded | **Not verified**: docs say a refund "can fail" and name the event, but not a succeeded→failed transition. S4. |
+| Webhook tolerance | Documented default is 5 minutes (relayed from a summarised page; confirm). Payload size limit: not stated. S3. |
+| Eligibility of a Yemen-based business; Connect | **Not eligible as far as the docs show**: Yemen is not on Stripe's supported-country list. Production stays disabled. Needs an owner decision (D-018a). |
+
+An optional live suite (`stripe-live.spec.ts`) runs only when `STRIPE_TEST_SECRET_KEY` is set; it creates and expires an unpaid session, moving no money.

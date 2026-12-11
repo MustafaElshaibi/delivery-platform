@@ -170,7 +170,15 @@ export const envSchema = z
      */
     PAYMENT_RETURN_BASE_URL: z.preprocess((v) => (v === '' ? undefined : v), z.url().optional()),
     /** T-PAYMENT-002: sandbox is explicitly opted into and never available in production. */
-    PAYMENT_PROVIDER: z.enum(['disabled', 'fake-sandbox']).default('disabled'),
+    PAYMENT_PROVIDER: z.enum(['disabled', 'fake-sandbox', 'stripe']).default('disabled'),
+    /**
+     * T-PAYMENT-007: Stripe is TEST MODE ONLY. In production the adapter is not registered unless
+     * this is on (it stays off until eligibility, currencies, legal and settlement are verified).
+     */
+    PAYMENTS_PRODUCTION_ENABLED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((v) => v === 'true'),
     /** Base64 of 32 random bytes; encrypts TOTP secrets at rest (AES-256-GCM). */
     MFA_ENCRYPTION_KEY: z
       .string()

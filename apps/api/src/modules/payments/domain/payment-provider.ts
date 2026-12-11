@@ -74,7 +74,8 @@ export type PaymentProviderOutcome =
     }
   | {
       readonly kind: 'REQUIRES_ACTION';
-      readonly providerPaymentId: string;
+      /** Absent while the provider has no payment object yet (Stripe: until the customer pays). */
+      readonly providerPaymentId?: string;
       readonly actionUrl: string;
       readonly providerSessionRef?: string;
       readonly actionExpiresAt?: Date;
@@ -102,9 +103,20 @@ export type PaymentWebhookOutcome =
   | { readonly kind: 'INVALID' }
   | { readonly kind: 'UNSUPPORTED' };
 
+/** What the provider holds for one of our attempts, found by our own metadata (§12a 1). */
+export type PaymentAttemptLookup =
+  /** One entry per provider session/payment bound to the attempt (normally exactly one). */
+  | { readonly kind: 'FOUND'; readonly outcomes: readonly PaymentProviderOutcome[] }
+  /** The provider confirms it holds nothing for the attempt: a new attempt may start. */
+  | { readonly kind: 'NONE' }
+  /** The search could not give a definitive answer (eventual consistency, truncation). */
+  | { readonly kind: 'INCONCLUSIVE' };
+
 export interface PaymentProvider {
   readonly key: string;
   readonly developmentOnly: boolean;
+  /** True for an adapter that must never be configured or used in PRODUCTION mode (Stripe, S2). */
+  readonly testModeOnly?: boolean;
   readonly capabilities: PaymentProviderCapabilities;
   initiate(input: PaymentMutation): Promise<PaymentProviderOutcome>;
   authorize(input: PaymentMutation): Promise<PaymentProviderOutcome>;
@@ -118,4 +130,12 @@ export interface PaymentProvider {
   refund(input: PaymentMutation): Promise<PaymentProviderOutcome>;
   verifyWebhook(input: PaymentWebhookRequest): Promise<PaymentWebhookOutcome>;
   reconcile(input: PaymentStatusRequest): Promise<PaymentProviderOutcome>;
+  /**
+   * Looks the attempt up by our metadata (`attempt_id`) when no provider reference was stored,
+   * e.g. after a create whose response was lost and whose idempotency window has passed.
+   */
+  findByAttempt?(input: {
+    readonly attemptId: string;
+    readonly createdAfter: Date;
+  }): Promise<PaymentAttemptLookup>;
 }
