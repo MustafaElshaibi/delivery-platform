@@ -53,6 +53,8 @@ Also outside these suites: public routes, recent-authentication (step-up) per ro
 3. **Removed members kept live store events.** A member removed from one merchant but still a member elsewhere kept their socket in the former store rooms until reconnecting. `merchant.member_removed` now makes the sockets leave those rooms.
 # Payment provider registry
 
+`notifications.templates.read` and `notifications.templates.manage` belong to OPS_ADMIN and SUPER_ADMIN (preview, draft and WhatsApp approval records). `notifications.templates.publish` belongs to SUPER_ADMIN only; publish, archive and rollback also need recent authentication (T-NOTIFY-002, ADR-0037).
+
 `payments.providers.read` and `payments.providers.manage` belong to FINANCE and SUPER_ADMIN. The registry read route requires read. Create, update, route replacement and test connection require manage and recent authentication; every mutation and test is audited.
 
 | `POST /orders/:orderId/amendment/approve`, `/decline` | `ORDERS_OWN` and matching `orders.customer_id` | Customer only; stale or expired proposal is 409 |

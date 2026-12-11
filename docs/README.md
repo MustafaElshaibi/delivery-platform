@@ -29,7 +29,7 @@ Status markers used across these docs: **[Implemented]** means verified in code 
 | [`payments-and-settlements.md`](payments-and-settlements.md) | `payments.md` and `settlements.md`: providers, webhooks, refunds, ledger, cash, settlements |
 | [`payment-lifecycle.md`](payment-lifecycle.md) | Online payment design (ADR-0036): obligation and attempts, Stripe Checkout, webhook inbox, refunds, reconciliation, online posting matrix, implementation slices |
 | [`accounting-review-package.md`](accounting-review-package.md) | Development chart, existing and proposed postings, worked scenarios and open accounting decisions |
-| [`integrations.md`](integrations.md) | `integrations.md` and `notifications.md`: provider research, adapters, notification pipeline, failure plans |
+| [`integrations.md`](integrations.md) | `integrations.md` and `notifications.md`: provider research, adapters, notification pipeline, failure plans (versioned message templates: [ADR-0037](adr/0037-notification-templates.md)) |
 | [`maps-and-geography.md`](maps-and-geography.md) | Map policy and capability ports, attribution, straight-line and road distance provenance |
 | [`background-jobs.md`](background-jobs.md) | `background-jobs.md`: outbox, BullMQ, scheduled work |
 | [`client-apps.md`](client-apps.md) | `frontend-architecture.md` and `mobile-architecture.md` |

@@ -27,6 +27,7 @@ import { Route as AuthedDeliveriesRouteImport } from './routes/_authed/deliverie
 import { Route as AuthedDeliveryFeesRouteImport } from './routes/_authed/delivery-fees'
 import { Route as AuthedFailedJobsRouteImport } from './routes/_authed/failed-jobs'
 import { Route as AuthedMapsRouteImport } from './routes/_authed/maps'
+import { Route as AuthedNotificationTemplatesRouteImport } from './routes/_authed/notification-templates'
 import { Route as AuthedPaymentProvidersRouteImport } from './routes/_authed/payment-providers'
 import { Route as AuthedPoliciesRouteImport } from './routes/_authed/policies'
 import { Route as AuthedRetentionRouteImport } from './routes/_authed/retention'
@@ -136,6 +137,12 @@ const AuthedMapsRoute = AuthedMapsRouteImport.update({
   path: '/maps',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedNotificationTemplatesRoute =
+  AuthedNotificationTemplatesRouteImport.update({
+    id: '/notification-templates',
+    path: '/notification-templates',
+    getParentRoute: () => AuthedRoute,
+  } as any)
 const AuthedPaymentProvidersRoute = AuthedPaymentProvidersRouteImport.update({
   id: '/payment-providers',
   path: '/payment-providers',
@@ -249,6 +256,7 @@ export interface FileRoutesByFullPath {
   '/delivery-fees': typeof AuthedDeliveryFeesRoute
   '/failed-jobs': typeof AuthedFailedJobsRoute
   '/maps': typeof AuthedMapsRoute
+  '/notification-templates': typeof AuthedNotificationTemplatesRoute
   '/payment-providers': typeof AuthedPaymentProvidersRoute
   '/policies': typeof AuthedPoliciesRoute
   '/retention': typeof AuthedRetentionRoute
@@ -285,6 +293,7 @@ export interface FileRoutesByTo {
   '/delivery-fees': typeof AuthedDeliveryFeesRoute
   '/failed-jobs': typeof AuthedFailedJobsRoute
   '/maps': typeof AuthedMapsRoute
+  '/notification-templates': typeof AuthedNotificationTemplatesRoute
   '/payment-providers': typeof AuthedPaymentProvidersRoute
   '/policies': typeof AuthedPoliciesRoute
   '/retention': typeof AuthedRetentionRoute
@@ -324,6 +333,7 @@ export interface FileRoutesById {
   '/_authed/delivery-fees': typeof AuthedDeliveryFeesRoute
   '/_authed/failed-jobs': typeof AuthedFailedJobsRoute
   '/_authed/maps': typeof AuthedMapsRoute
+  '/_authed/notification-templates': typeof AuthedNotificationTemplatesRoute
   '/_authed/payment-providers': typeof AuthedPaymentProvidersRoute
   '/_authed/policies': typeof AuthedPoliciesRoute
   '/_authed/retention': typeof AuthedRetentionRoute
@@ -364,6 +374,7 @@ export interface FileRouteTypes {
     | '/delivery-fees'
     | '/failed-jobs'
     | '/maps'
+    | '/notification-templates'
     | '/payment-providers'
     | '/policies'
     | '/retention'
@@ -400,6 +411,7 @@ export interface FileRouteTypes {
     | '/delivery-fees'
     | '/failed-jobs'
     | '/maps'
+    | '/notification-templates'
     | '/payment-providers'
     | '/policies'
     | '/retention'
@@ -438,6 +450,7 @@ export interface FileRouteTypes {
     | '/_authed/delivery-fees'
     | '/_authed/failed-jobs'
     | '/_authed/maps'
+    | '/_authed/notification-templates'
     | '/_authed/payment-providers'
     | '/_authed/policies'
     | '/_authed/retention'
@@ -596,6 +609,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedMapsRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/notification-templates': {
+      id: '/_authed/notification-templates'
+      path: '/notification-templates'
+      fullPath: '/notification-templates'
+      preLoaderRoute: typeof AuthedNotificationTemplatesRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/payment-providers': {
       id: '/_authed/payment-providers'
       path: '/payment-providers'
@@ -740,6 +760,7 @@ interface AuthedRouteChildren {
   AuthedDeliveryFeesRoute: typeof AuthedDeliveryFeesRoute
   AuthedFailedJobsRoute: typeof AuthedFailedJobsRoute
   AuthedMapsRoute: typeof AuthedMapsRoute
+  AuthedNotificationTemplatesRoute: typeof AuthedNotificationTemplatesRoute
   AuthedPaymentProvidersRoute: typeof AuthedPaymentProvidersRoute
   AuthedPoliciesRoute: typeof AuthedPoliciesRoute
   AuthedRetentionRoute: typeof AuthedRetentionRoute
@@ -773,6 +794,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedDeliveryFeesRoute: AuthedDeliveryFeesRoute,
   AuthedFailedJobsRoute: AuthedFailedJobsRoute,
   AuthedMapsRoute: AuthedMapsRoute,
+  AuthedNotificationTemplatesRoute: AuthedNotificationTemplatesRoute,
   AuthedPaymentProvidersRoute: AuthedPaymentProvidersRoute,
   AuthedPoliciesRoute: AuthedPoliciesRoute,
   AuthedRetentionRoute: AuthedRetentionRoute,

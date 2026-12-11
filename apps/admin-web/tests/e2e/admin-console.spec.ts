@@ -1734,3 +1734,89 @@ test('a super admin reviews accounting reports', async ({ page, context }) => {
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.getByRole('heading', { name: 'التقارير المحاسبية' })).toBeVisible();
 });
+
+/**
+ * T-NOTIFY-002: a super administrator writes a text for the sign-in code SMS of one country,
+ * previews it (a refused variable, then a valid text), publishes two versions, rolls back to the
+ * first, and sees the page in Arabic (right to left). Each step is audited.
+ */
+test('a super admin drafts, previews, publishes and rolls back a notification template', async ({
+  page,
+}) => {
+  const letters = () => String.fromCharCode(65 + randomInt(26));
+  const country = `${letters()}${letters()}`;
+  await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
+  await expect(page).toHaveURL(/\/mfa\/verify$/);
+  await page.getByLabel('6-digit code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+  await page.getByRole('button', { name: 'Verify' }).click();
+  await page.getByRole('link', { name: 'Notification templates' }).click();
+  await expect(page.getByRole('heading', { name: 'Notification templates' })).toBeVisible();
+
+  await page.getByLabel('Message', { exact: true }).selectOption('auth.otp');
+  await page.getByLabel('Channel', { exact: true }).selectOption('SMS');
+  await page.getByLabel('Language', { exact: true }).selectOption('en');
+  await page.getByLabel('Applies to', { exact: true }).selectOption('COUNTRY');
+  await page.getByLabel('Country code', { exact: true }).fill(country);
+  await expect(page.getByTestId('template-state')).toContainText('built-in text is used');
+  await expect(page.getByTestId('template-built-in')).toContainText('Wassel code');
+  await expect(page.getByTestId('template-variables')).toContainText('{{code}}');
+
+  // A variable the platform does not offer is refused in the preview and cannot be saved.
+  const text = page.getByLabel('Text', { exact: true });
+  await text.fill('{{constructor}} {{code}}');
+  await page.getByRole('button', { name: 'Preview' }).click();
+  await expect(page.getByTestId('template-issues')).toContainText('Unknown variable: constructor');
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.getByRole('alert')).toBeVisible();
+
+  const version = (n: number) => page.getByTestId(`version-${n.toString()}`);
+  await text.fill('Your Wassel code is {{code}}');
+  await page.getByRole('button', { name: 'Preview' }).click();
+  await expect(page.getByTestId('template-preview')).toHaveText('Your Wassel code is 123456');
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.getByTestId('version-status-1')).toHaveText('Draft');
+  await version(1).getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(page.getByTestId('version-status-1')).toHaveText('Published');
+  await expect(page.getByTestId('template-state')).toContainText('Version 1 is published');
+
+  await text.fill('Wassel: use {{code}} to sign in');
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.getByTestId('version-status-2')).toHaveText('Draft');
+  await version(2).getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(page.getByTestId('version-status-2')).toHaveText('Published');
+  await expect(page.getByTestId('version-status-1')).toHaveText('Archived');
+
+  // Rolling back publishes a new version copied from version 1; nothing is rewritten.
+  await version(1).getByRole('button', { name: 'Publish again (rollback)' }).click();
+  await expect(page.getByTestId('version-status-3')).toHaveText('Published');
+  await expect(version(3)).toContainText('copied from version 1');
+  await expect(version(3)).toContainText('Your Wassel code is {{code}}');
+  await expect(page.getByTestId('version-status-2')).toHaveText('Archived');
+
+  const audit = await withDb((db) =>
+    db.query<{ action: string }>(
+      `SELECT a.action FROM audit_logs a JOIN notification_templates t ON t.id::text = a.resource_id
+        WHERE t.country = $1 ORDER BY a.occurred_at`,
+      [country],
+    ),
+  );
+  expect(audit.rows.map((r) => r.action)).toEqual([
+    'notification_template.draft_saved',
+    'notification_template.published',
+    'notification_template.draft_saved',
+    'notification_template.published',
+    'notification_template.rolled_back',
+  ]);
+
+  // Take it out of use again, then look at the page in Arabic.
+  await version(3).getByRole('button', { name: 'Archive' }).click();
+  await expect(page.getByTestId('template-state')).toContainText('built-in text is used');
+  await page
+    .context()
+    .addCookies([
+      { name: 'dp_lang', value: 'ar', domain: 'localhost', path: '/', sameSite: 'Lax' },
+    ]);
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(page.getByRole('heading', { name: 'قوالب الإشعارات' })).toBeVisible();
+});

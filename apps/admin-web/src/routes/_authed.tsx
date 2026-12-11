@@ -121,6 +121,11 @@ function AuthedLayout() {
               {t.nav.failedJobs}
             </Link>
           )}
+          {hasPermission(profile, 'notifications.templates.read') && (
+            <Link to="/notification-templates" activeProps={active}>
+              {t.nav.notificationTemplates}
+            </Link>
+          )}
           {hasPermission(profile, 'geo.manage') && (
             <Link to="/geo" activeProps={active}>
               {t.nav.geography}

@@ -10,7 +10,7 @@ import {
   Put,
   Query,
 } from '@nestjs/common';
-import { ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiProperty, ApiPropertyOptional, ApiQuery, ApiTags } from '@nestjs/swagger';
 import {
   IsIn,
   IsOptional,
@@ -226,6 +226,8 @@ export class AdminNotificationTemplatesController {
   @Get()
   @RequirePermissions(Permission.NOTIFICATION_TEMPLATES_READ)
   @ApiOperation({ summary: 'Templates with all their versions' })
+  @ApiQuery({ name: 'key', required: false })
+  @ApiQuery({ name: 'channel', required: false, enum: TEMPLATE_CHANNELS })
   @ApiEnvelopedResponse(TemplateListDto)
   list(@Query('key') key?: string, @Query('channel') channel?: string) {
     return this.templates.list({
