@@ -41,6 +41,8 @@ export interface RefundObservation {
   currency?: string;
   livemode?: boolean;
   failureCode?: string;
+  /** Only for the four-eyes "not found" resolution (§7.4): who decided, and why. */
+  decidedBy?: { userId: string; reasonCode: string };
 }
 
 export interface RefundApplyResult {
@@ -422,9 +424,11 @@ export class RefundsService {
       paymentId: payment.id,
       from: refund.status,
       to,
-      actor: { type: 'PROVIDER' },
+      actor: obs.decidedBy ? { type: 'USER', id: obs.decidedBy.userId } : { type: 'PROVIDER' },
       source: obs.source,
-      reasonCode: to === 'SUCCEEDED' ? 'PROVIDER_SUCCEEDED' : 'PROVIDER_FAILED',
+      reasonCode:
+        obs.decidedBy?.reasonCode ??
+        (to === 'SUCCEEDED' ? 'PROVIDER_SUCCEEDED' : 'PROVIDER_FAILED'),
       providerEventId: obs.providerEventId ?? null,
     });
     // The attempt's counters moved with the status (refunds_counters trigger).

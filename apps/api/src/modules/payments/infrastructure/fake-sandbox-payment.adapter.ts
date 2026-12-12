@@ -4,6 +4,7 @@ import type { AppEnv } from '../../../config/env.js';
 import {
   paymentIdempotencyKey,
   providerOperationKey,
+  type PaymentAttemptLookup,
   type PaymentMutation,
   type PaymentProvider,
   type PaymentProviderOutcome,
@@ -21,9 +22,16 @@ import {
  *   only when a test calls `pay`, and the outcome is read back through `status`.
  * - `session-lost-response`: the session is created but the first response is lost (UNKNOWN);
  *   replaying the same idempotency key returns the same session.
+ * - `session-create-timeout`: the create times out and nothing was created (UNKNOWN).
  */
 export type SandboxScenario =
-  'success' | 'decline' | 'timeout-then-success' | 'unknown' | 'session' | 'session-lost-response';
+  | 'success'
+  | 'decline'
+  | 'timeout-then-success'
+  | 'unknown'
+  | 'session'
+  | 'session-lost-response'
+  | 'session-create-timeout';
 
 type SessionStatus = 'OPEN' | 'PROCESSING' | 'PAID' | 'EXPIRED';
 
@@ -46,7 +54,7 @@ interface FakeSession {
   extraPaymentRefs: string[];
 }
 
-export type FakeOperation = 'initiate' | 'status' | 'expire' | 'refund' | 'refund-status';
+export type FakeOperation = 'initiate' | 'status' | 'expire' | 'refund' | 'refund-status' | 'find';
 
 /**
  * How the next refund of a given refund id behaves: `success` (default), `pending` (confirmed
@@ -105,6 +113,8 @@ export class FakeSandboxPaymentAdapter implements PaymentProvider {
   refundAmbiguous = false;
   /** Test hook: makes `expire` ambiguous (a timeout) instead of answering. */
   expireAmbiguous = false;
+  /** Test hook: `findByAttempt` cannot give a definitive answer (eventual consistency). */
+  lookupInconclusive = false;
 
   constructor(@Inject(APP_ENV) private readonly env: AppEnv) {
     this.assertNonProduction();
@@ -199,7 +209,10 @@ export class FakeSandboxPaymentAdapter implements PaymentProvider {
       input.money.currency,
     ].join(':');
     const scenario = this.scenarios.get(input.attemptId) ?? this.defaultScenario;
-    if (scenario === 'session' || scenario === 'session-lost-response') {
+    if (scenario === 'session-create-timeout' && !this.sessionByKey.has(input.idempotencyKey)) {
+      return { kind: 'UNKNOWN', code: 'SANDBOX_TIMEOUT' };
+    }
+    if (scenario.startsWith('session')) {
       return this.initiateSession(input, fingerprint, scenario);
     }
     const previous = this.attempts.get(input.idempotencyKey);
@@ -315,6 +328,19 @@ export class FakeSandboxPaymentAdapter implements PaymentProvider {
     // A paid session cannot be expired: report the payment so it is applied normally (§4.4).
     if (s.status === 'OPEN') s.status = 'EXPIRED';
     return this.sessionOutcome(s);
+  }
+
+  async findByAttempt(input: {
+    attemptId: string;
+    createdAfter: Date;
+  }): Promise<PaymentAttemptLookup> {
+    this.assertNonProduction();
+    await this.enter('find', input.attemptId);
+    if (this.lookupInconclusive) return { kind: 'INCONCLUSIVE' };
+    const found = [...this.sessions.values()].filter((s) => s.attemptId === input.attemptId);
+    return found.length > 0
+      ? { kind: 'FOUND', outcomes: found.map((s) => this.sessionOutcome(s)) }
+      : { kind: 'NONE' };
   }
 
   async reconcile(input: PaymentStatusRequest): Promise<PaymentProviderOutcome> {

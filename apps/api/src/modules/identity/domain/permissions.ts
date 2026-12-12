@@ -35,6 +35,8 @@ export const Permission = {
   REFUNDS_PROPOSE: 'refunds.propose',
   /** Approve or reject a manual refund proposal (step-up; a different person than the proposer). */
   REFUNDS_APPROVE: 'refunds.approve',
+  /** Recheck reconciliation cases and propose or approve "not found" (step-up, four eyes). */
+  PAYMENTS_RECONCILE: 'payments.reconcile',
   /** Manage one's OWN delivery addresses (customer accounts). */
   ADDRESSES_OWN: 'addresses.own',
   /** One's OWN cart, quotes and orders (customer accounts). */
@@ -147,6 +149,7 @@ const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
     Permission.PAYMENTS_READ,
     Permission.REFUNDS_PROPOSE,
     Permission.REFUNDS_APPROVE,
+    Permission.PAYMENTS_RECONCILE,
     Permission.USERS_READ,
     Permission.AUDIT_READ,
     Permission.PRICING_MANAGE,

@@ -32,6 +32,7 @@ export const HOLDERS: Record<string, Persona[]> = {
   'payments.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'refunds.propose': ['SUPPORT', 'FINANCE', 'SUPER_ADMIN'],
   'refunds.approve': ['FINANCE', 'SUPER_ADMIN'],
+  'payments.reconcile': ['FINANCE', 'SUPER_ADMIN'],
   'compensation.manage': ['FINANCE', 'SUPER_ADMIN'],
   'compensation.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'courier.pay.manage': ['FINANCE', 'SUPER_ADMIN'],
@@ -252,6 +253,14 @@ export const ROUTES: Record<string, string[]> = {
   `),
   'payments.read': lines(`
     GET /admin/refund-requests
+    GET /admin/payment-cases
+    GET /admin/payment-cases/:id
+  `),
+  'payments.reconcile': lines(`
+    POST /admin/payment-cases/:id/recheck
+    POST /admin/payment-cases/:id/propose-resolution
+    POST /admin/payment-cases/:id/approve-resolution
+    POST /admin/payment-cases/:id/reject-resolution
   `),
   'refunds.propose': lines(`
     POST /admin/orders/:orderId/refund-requests

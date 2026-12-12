@@ -47,6 +47,8 @@ Known realtime gaps (not fixed): a socket open when its merchant is rejected sta
 
 Refund permissions (T-PAYMENT-004 S4): `payments.read` (FINANCE, SUPPORT, OPS_ADMIN) lists proposals; `refunds.propose` (FINANCE, SUPPORT) proposes and cancels one's own; `refunds.approve` (FINANCE) approves, rejects and cancels any. SUPER_ADMIN holds all. Four eyes is by user id: the proposer can never decide, whatever their role (service check plus a `refund_requests` CHECK). Every mutation needs a recent sign-in and an `Idempotency-Key`; all are in the authorization matrix (`authz-matrix.ts`).
 
+Reconciliation permissions (T-PAYMENT-005 S5): `payments.read` lists and reads cases; `payments.reconcile` (FINANCE, SUPER_ADMIN) rechecks, proposes, approves and rejects, always with a recent sign-in. "Not found at the provider" needs two different users (service check plus a table CHECK); no route can mark a payment or refund as succeeded.
+
 Public routes: `POST /payments/webhooks/:providerKey/:configId` (T-PAYMENT-003) is `@Public()` and gated only by the provider signature over the raw body; `payment-webhooks.int-spec.ts` asserts that it is marked public, refuses an unsigned request with 400 (never 401) and stores nothing for a refused one.
 
 Also outside these suites: other public routes, recent-authentication (step-up) per route (`step-up.int-spec.ts` samples it), four-eyes rules (their own module suites), and the content of realtime events.

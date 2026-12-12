@@ -7,6 +7,7 @@ import {
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
 import { OutboxWriter } from '../../../platform/messaging/outbox.writer.js';
+import { PolicyResolver } from '../../configuration/configuration.public.js';
 import { MarketQueries } from '../../geo/geo.public.js';
 import {
   type AttemptStatus,
@@ -20,7 +21,9 @@ import {
   OPEN_OBLIGATION_STATUSES,
 } from '../domain/online-payment.js';
 import {
+  type PaymentAttemptLookup,
   type PaymentEvidenceMetadata,
+  type PaymentMutation,
   type PaymentProviderOutcome,
   providerOperationKey,
 } from '../domain/payment-provider.js';
@@ -28,16 +31,19 @@ import { OnlinePostingsService } from './online-postings.service.js';
 import { RefundsService } from './refunds.service.js';
 import { type LockedOrder, OrderPaymentRegistry } from './order-payment.port.js';
 import { PaymentRegistryService } from './payment-registry.service.js';
-import { openCase, recordTransition, type TransitionSource } from './payment-records.js';
+import {
+  openCase,
+  recordTransition,
+  resolveCases,
+  type TransitionSource,
+} from './payment-records.js';
 
-/**
- * How long after its creation an attempt without a stored session may still be replayed with its
- * original idempotency key (docs/payment-lifecycle.md §9.1 `idempotencyReplayWindowSeconds`,
- * default 3600; must stay below the provider's key retention, §12). Outside it the attempt is
- * never replayed and no second session is ever created for it (§12a 1): it becomes a case.
- */
-export const CREATE_REPLAY_WINDOW_SECONDS = 3600;
 const SYNC_MIN_INTERVAL_SECONDS = 10;
+/** Slack for the provider search: its clock and ours need not agree. */
+const LOOKUP_CLOCK_SLACK_MS = 300_000;
+
+/** What a metadata search for an attempt with no stored reference answered (§12a 1). */
+export type AttemptLookupResult = 'FOUND' | 'NONE' | 'INCONCLUSIVE' | 'ERROR';
 
 export interface ProviderObservation {
   kind: ObservationKind;
@@ -89,6 +95,14 @@ const notFound = () =>
   new DomainError('NOT_FOUND', 'ORDER_NOT_FOUND', 'This order does not exist.');
 const conflict = (code: string, message: string) => new DomainError('CONFLICT', code, message);
 
+interface TransitionContext {
+  source: TransitionSource;
+  requestId?: string | null;
+  providerEventId?: string | null;
+  /** The admin who approved a resolution. */
+  actorId?: string | null;
+}
+
 type Attempt = NonNullable<Awaited<ReturnType<TransactionClient['paymentAttempt']['findUnique']>>>;
 type Payment = NonNullable<Awaited<ReturnType<TransactionClient['payment']['findUnique']>>>;
 
@@ -108,6 +122,7 @@ export class OnlinePaymentsService {
     private readonly refunds: RefundsService,
     private readonly outbox: OutboxWriter,
     private readonly markets: MarketQueries,
+    private readonly policies: PolicyResolver,
     @Inject(APP_ENV) private readonly env: AppEnv,
   ) {}
 
@@ -172,7 +187,8 @@ export class OnlinePaymentsService {
     customerId: string,
     ctx: { requestId?: string | null } = {},
   ): Promise<CheckoutSession> {
-    for (let round = 0; round < 2; round += 1) {
+    // At most: one stored-session expiry or one metadata search, then the new attempt.
+    for (let round = 0; round < 3; round += 1) {
       // Tx A: decide what to do and commit the attempt BEFORE any provider call.
       const step = await this.prisma.$transaction((tx) =>
         this.prepareAttempt(tx, orderId, customerId, ctx.requestId ?? null),
@@ -182,6 +198,25 @@ export class OnlinePaymentsService {
         // The session ran out its provider expiry: end it at the provider (no tx open) so a new
         // attempt can only start after the provider confirms the old one is over.
         await this.expireAttempt(step.attemptId);
+        continue;
+      }
+      if (step.kind === 'LOOKUP') {
+        // §12a 1: the replay window has passed. Search by our metadata, never create.
+        const found = await this.lookupAttempt(step.attemptId, 'API');
+        if (found === 'NONE') {
+          await this.prisma.$transaction((tx) =>
+            this.endAttemptNotAtProvider(tx, step.attemptId, {
+              source: 'API',
+              reasonCode: 'PROVIDER_HOLDS_NOTHING',
+              requestId: ctx.requestId ?? null,
+            }),
+          );
+        } else if (found !== 'FOUND') {
+          throw conflict(
+            'PAYMENT_NEEDS_REVIEW',
+            'We are confirming the status of your payment. Please check again shortly.',
+          );
+        }
         continue;
       }
       // Outside any transaction: the provider call.
@@ -243,6 +278,7 @@ export class OnlinePaymentsService {
   ): Promise<
     | { kind: 'READY'; session: CheckoutSession }
     | { kind: 'EXPIRE_FIRST'; attemptId: string }
+    | { kind: 'LOOKUP'; attemptId: string }
     | { kind: 'INITIATE'; attempt: Attempt; paymentDeadline: Date }
   > {
     const port = this.orders.get();
@@ -282,7 +318,12 @@ export class OnlinePaymentsService {
       }
       if ((live.status === 'CREATED' || live.status === 'UNKNOWN') && !live.providerSessionRef) {
         const ageSeconds = (order.now.getTime() - live.createdAt.getTime()) / 1000;
-        if (ageSeconds < CREATE_REPLAY_WINDOW_SECONDS) {
+        const settings = await this.policies.require(
+          'payments.reconciliation',
+          { marketId: order.marketId },
+          tx,
+        );
+        if (ageSeconds < settings.idempotencyReplayWindowSeconds) {
           // §12a 1: reuse the SAME key inside the replay window; the provider returns the same
           // session, never a second one.
           return { kind: 'INITIATE', attempt: live, paymentDeadline: payment.paymentDeadline };
@@ -295,10 +336,7 @@ export class OnlinePaymentsService {
           status: 'OPEN',
           evidence: { type: 'REPLAY_WINDOW_PASSED', reason: 'NO_SESSION_STORED' },
         });
-        throw conflict(
-          'PAYMENT_NEEDS_REVIEW',
-          'We are confirming the status of your payment. Please check again shortly.',
-        );
+        return { kind: 'LOOKUP', attemptId: live.id };
       }
       throw conflict('PAYMENT_IN_PROGRESS', 'A payment is already in progress for this order.');
     }
@@ -472,6 +510,170 @@ export class OnlinePaymentsService {
     return { kind: 'UNCERTAIN' };
   }
 
+  // ── Recovery of an attempt whose create outcome is unknown (§7.2, §12a 1) ──
+
+  /** Applies the outcome of a replayed session create (same key, inside the window only). */
+  async applyCreateOutcome(attemptId: string, outcome: PaymentProviderOutcome): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const attempt = await tx.paymentAttempt.findUniqueOrThrow({ where: { id: attemptId } });
+      const payment = await tx.payment.findUniqueOrThrow({ where: { id: attempt.paymentId } });
+      await this.finishAttempt(tx, attemptId, outcome, payment.paymentDeadline ?? new Date(), null);
+    });
+  }
+
+  /** The create request of an attempt, exactly as first sent (same key, same amount). */
+  createRequest(attempt: Attempt, paymentDeadline: Date): PaymentMutation {
+    return {
+      attemptId: attempt.id,
+      idempotencyKey: attempt.idempotencyKey,
+      paymentId: attempt.paymentId,
+      marketId: attempt.marketId,
+      orderId: attempt.orderId,
+      money: { amountMinor: attempt.amountMinor, currency: attempt.currency },
+      returnUrls: this.returnUrls(attempt.orderId),
+      expiresAt: paymentDeadline,
+    };
+  }
+
+  /**
+   * Searches the ORIGINAL provider by `metadata.attempt_id` (no transaction open) and applies what
+   * it holds. NONE changes nothing here: only the caller may decide that the attempt is over.
+   */
+  async lookupAttempt(attemptId: string, source: TransitionSource): Promise<AttemptLookupResult> {
+    const attempt = await this.prisma.paymentAttempt.findUnique({ where: { id: attemptId } });
+    if (!attempt) return 'INCONCLUSIVE';
+    const adapter = this.registry.adapterFor(attempt.providerKey);
+    if (!adapter?.findByAttempt) return 'INCONCLUSIVE';
+    let lookup: PaymentAttemptLookup;
+    try {
+      lookup = await adapter.findByAttempt({
+        attemptId,
+        createdAfter: new Date(attempt.createdAt.getTime() - LOOKUP_CLOCK_SLACK_MS),
+      });
+    } catch {
+      return 'ERROR';
+    }
+    if (lookup.kind !== 'FOUND') return lookup.kind;
+    const outcomes = lookup.outcomes;
+    await this.prisma.$transaction((tx) => this.adoptFound(tx, attemptId, outcomes, source));
+    await this.expireIfOrderClosed(attemptId);
+    return 'FOUND';
+  }
+
+  private async adoptFound(
+    tx: TransactionClient,
+    attemptId: string,
+    outcomes: readonly PaymentProviderOutcome[],
+    source: TransitionSource,
+  ): Promise<void> {
+    const { attempt, payment } = await this.lockAttemptChain(tx, attemptId);
+    if (outcomes.length > 1) {
+      // One attempt must never have two provider objects: a person looks, whatever applies.
+      await openCase(tx, {
+        kind: 'STATE_CONFLICT',
+        attemptId,
+        paymentId: payment.id,
+        providerConfigId: attempt.providerConfigId,
+        status: 'ESCALATED',
+        evidence: { type: 'MULTIPLE_PROVIDER_OBJECTS', reason: String(outcomes.length) },
+      });
+    }
+    const rank = ['SUCCEEDED', 'PROCESSING', 'REQUIRES_ACTION', 'EXPIRED'];
+    const observations = [...outcomes]
+      .sort((a, b) => rank.indexOf(a.kind) - rank.indexOf(b.kind))
+      .map((o) => this.observationFrom(o, source))
+      .filter((o): o is ProviderObservation => o !== null);
+    if (observations.length === 0) return;
+    if (attempt.status === 'CREATED') {
+      // The provider holds an object, so the create was at least sent: A3 before the evidence.
+      const ctx = { source, requestId: null };
+      await this.moveAttempt(tx, attempt, 'UNKNOWN', {}, 'FOUND_AT_PROVIDER', ctx);
+      await this.mirrorObligation(tx, payment, 'UNKNOWN', ctx);
+    }
+    for (const obs of observations) await this.applyProviderObservation(tx, attemptId, obs);
+  }
+
+  /** A session found open for an order that can no longer be paid is ended at the provider. */
+  async expireIfOrderClosed(attemptId: string): Promise<void> {
+    const open = await this.prisma.$transaction(async (tx) => {
+      const attempt = await tx.paymentAttempt.findUnique({ where: { id: attemptId } });
+      if (!attempt || attempt.status !== 'REQUIRES_ACTION') return false;
+      const order = await this.orders.get().lockOrder(tx, attempt.orderId);
+      return !(
+        order.status === 'AWAITING_PAYMENT' &&
+        order.paymentDeadline &&
+        order.now.getTime() < order.paymentDeadline.getTime()
+      );
+    });
+    if (open) await this.expireAttempt(attemptId);
+  }
+
+  /**
+   * A4/A9 for an attempt the provider holds nothing for: either the metadata search said so when a
+   * new attempt is wanted (§12a 1), or two people approved it (§7.4). Never used on a timeout. Does
+   * nothing (false) when the attempt moved on or holds a provider reference.
+   */
+  async endAttemptNotAtProvider(
+    tx: TransactionClient,
+    attemptId: string,
+    how: {
+      source: TransitionSource;
+      reasonCode: string;
+      requestId?: string | null;
+      actorId?: string;
+    },
+  ): Promise<boolean> {
+    const { order, attempt, payment } = await this.lockAttemptChain(tx, attemptId);
+    if (!['CREATED', 'UNKNOWN', 'PENDING'].includes(attempt.status)) return false;
+    if (attempt.providerSessionRef || attempt.providerPaymentRef) return false;
+    const ctx = {
+      source: how.source,
+      requestId: how.requestId ?? null,
+      actorId: how.actorId ?? null,
+    };
+    await this.moveAttempt(
+      tx,
+      attempt,
+      'FAILED',
+      { lastFailureCode: how.reasonCode.slice(0, 64) },
+      how.reasonCode,
+      ctx,
+    );
+    await this.mirrorObligation(tx, payment, 'FAILED', ctx);
+    await this.closeAttemptCases(tx, attemptId);
+    if (order.status === 'AWAITING_PAYMENT' && attempt.sequence >= (payment.maxAttempts ?? 1)) {
+      await this.orders.get().cancelForPayment(tx, attempt.orderId, 'PAYMENT_FAILED');
+    }
+    return true;
+  }
+
+  private async lockAttemptChain(
+    tx: TransactionClient,
+    attemptId: string,
+  ): Promise<{ order: LockedOrder; attempt: Attempt; payment: Payment }> {
+    const first = await tx.paymentAttempt.findUniqueOrThrow({
+      where: { id: attemptId },
+      select: { orderId: true, paymentId: true },
+    });
+    const order = await this.orders.get().lockOrder(tx, first.orderId);
+    await this.lockPayment(tx, first.paymentId);
+    await this.lockAttempt(tx, attemptId);
+    return {
+      order,
+      attempt: await tx.paymentAttempt.findUniqueOrThrow({ where: { id: attemptId } }),
+      payment: await tx.payment.findUniqueOrThrow({ where: { id: first.paymentId } }),
+    };
+  }
+
+  private async closeAttemptCases(tx: TransactionClient, attemptId: string): Promise<void> {
+    await resolveCases(tx, {
+      subjectType: 'ATTEMPT',
+      subjectId: attemptId,
+      kinds: ['ATTEMPT_CREATE_UNKNOWN', 'ATTEMPT_UNKNOWN'],
+      resolution: 'PROVIDER_CONFIRMED',
+    });
+  }
+
   // ── 4.2 The one function that applies provider evidence ────────────────────
 
   /**
@@ -567,7 +769,7 @@ export class OnlinePaymentsService {
     };
 
     if (target === 'CAPTURED') {
-      return this.applyCapture(
+      const captured = await this.applyCapture(
         tx,
         attempt,
         payment,
@@ -577,6 +779,8 @@ export class OnlinePaymentsService {
         refs,
         ctx,
       );
+      if (captured.attemptStatus === 'CAPTURED') await this.closeAttemptCases(tx, attempt.id);
+      return captured;
     }
     attempt = await this.moveAttempt(
       tx,
@@ -592,6 +796,7 @@ export class OnlinePaymentsService {
       ctx,
     );
     payment = await this.mirrorObligation(tx, payment, target, ctx);
+    await this.closeAttemptCases(tx, attempt.id);
     const port = this.orders.get();
     if (
       order.status === 'AWAITING_PAYMENT' &&
@@ -815,7 +1020,7 @@ export class OnlinePaymentsService {
       feeCurrency?: string;
     },
     reasonCode: string,
-    ctx: { source: TransitionSource; requestId?: string | null; providerEventId?: string | null },
+    ctx: TransitionContext,
   ): Promise<Attempt> {
     const terminal = isTerminalAttempt(to);
     const result = await tx.paymentAttempt.updateMany({
@@ -837,7 +1042,13 @@ export class OnlinePaymentsService {
       from: attempt.status,
       to,
       actor: {
-        type: ctx.source === 'API' ? 'USER' : ctx.source === 'SYSTEM' ? 'SYSTEM' : 'PROVIDER',
+        type:
+          ctx.source === 'API' || ctx.source === 'ADMIN'
+            ? 'USER'
+            : ctx.source === 'SYSTEM'
+              ? 'SYSTEM'
+              : 'PROVIDER',
+        id: ctx.actorId ?? null,
       },
       source: ctx.source,
       reasonCode,
@@ -852,7 +1063,7 @@ export class OnlinePaymentsService {
     tx: TransactionClient,
     payment: Payment,
     attemptTo: AttemptStatus,
-    ctx: { source: TransitionSource; requestId?: string | null; providerEventId?: string | null },
+    ctx: TransitionContext,
   ): Promise<Payment> {
     const target = obligationAfterAttempt(attemptTo, payment.status as ObligationStatus);
     if (!target) return payment;
@@ -869,7 +1080,10 @@ export class OnlinePaymentsService {
       paymentId: payment.id,
       from: payment.status,
       to: target,
-      actor: { type: ctx.source === 'SYSTEM' ? 'SYSTEM' : 'PROVIDER' },
+      actor: {
+        type: ctx.source === 'SYSTEM' ? 'SYSTEM' : ctx.source === 'ADMIN' ? 'USER' : 'PROVIDER',
+        id: ctx.actorId ?? null,
+      },
       source: ctx.source,
       reasonCode: `ATTEMPT_${attemptTo}`,
       providerEventId: ctx.providerEventId ?? null,
@@ -1051,7 +1265,7 @@ export class OnlinePaymentsService {
   }
 
   /** Maps a provider answer to an observation; null when it is not definitive evidence. */
-  private observationFrom(
+  observationFrom(
     outcome: PaymentProviderOutcome,
     source: TransitionSource,
   ): ProviderObservation | null {
@@ -1076,6 +1290,8 @@ export class OnlinePaymentsService {
           source,
           providerPaymentRef: outcome.providerPaymentId,
           ...(outcome.providerSessionRef ? { providerSessionRef: outcome.providerSessionRef } : {}),
+          actionUrl: outcome.actionUrl,
+          ...(outcome.actionExpiresAt ? { actionExpiresAt: outcome.actionExpiresAt } : {}),
         };
       case 'PROCESSING':
         return { kind: 'PENDING', source, providerPaymentRef: outcome.providerPaymentId };

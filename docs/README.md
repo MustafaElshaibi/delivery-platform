@@ -50,5 +50,6 @@ Related topics are combined into one file where separate files would duplicate e
   - [`mobile-apps-on-phone.md`](runbooks/mobile-apps-on-phone.md): build the customer and courier apps and test them on an Android phone (USB or Wi-Fi)
   - [`deploy-vps.md`](runbooks/deploy-vps.md): deploy on a VPS
   - [`backup-and-restore.md`](runbooks/backup-and-restore.md): backups, restore and the drill
+  - [`payment-reconciliation.md`](runbooks/payment-reconciliation.md): unconfirmed payments and refunds, escalated cases
   - [`outbox-and-queues.md`](runbooks/outbox-and-queues.md): background jobs and the outbox
 - [`sessions/`](sessions/): per-session handover notes (read the newest first)
