@@ -409,7 +409,10 @@ describe('Ledger (real PostgreSQL, runtime role)', () => {
         await expect(
           owner.query('DELETE FROM ledger_transactions WHERE id = $1', [transactionId]),
         ).rejects.toThrow(immutable);
-        await expect(owner.query('TRUNCATE ledger_entries')).rejects.toThrow(immutable);
+        // Settlement's foreign keys refuse a plain TRUNCATE before any trigger runs, so CASCADE
+        // is what proves the trigger itself stops the owner.
+        await expect(owner.query('TRUNCATE ledger_entries')).rejects.toThrow(/cannot truncate/);
+        await expect(owner.query('TRUNCATE ledger_entries CASCADE')).rejects.toThrow(immutable);
 
         // Second line of defence: even with the append guard switched off (owner only, rolled
         // back), an entry added to a committed transaction trips the per-entry balance check.
