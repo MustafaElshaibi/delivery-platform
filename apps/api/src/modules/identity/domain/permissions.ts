@@ -26,6 +26,8 @@ export const Permission = {
   COMMUNICATIONS_MANAGE: 'communications.manage',
   PAYMENTS_PROVIDERS_READ: 'payments.providers.read',
   ACCOUNTING_READ: 'accounting.read',
+  /** Settlement runs and statements, read-only (ADR-0038). Finance and SUPER_ADMIN. */
+  SETTLEMENTS_READ: 'settlements.read',
   PAYMENTS_PROVIDERS_MANAGE: 'payments.providers.manage',
   /** Payment, attempt and refund views and the refund proposal list (ADR-0036 §9.2). */
   PAYMENTS_READ: 'payments.read',
@@ -139,6 +141,7 @@ const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
   ],
   FINANCE: [
     Permission.ACCOUNTING_READ,
+    Permission.SETTLEMENTS_READ,
     Permission.PAYMENTS_PROVIDERS_READ,
     Permission.PAYMENTS_PROVIDERS_MANAGE,
     Permission.PAYMENTS_READ,

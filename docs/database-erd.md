@@ -128,6 +128,18 @@ Ledger accounts and transactions also carry `market_id` (triggers: account curre
 
 All three are immutable: the runtime role has SELECT and INSERT only, and triggers reject UPDATE, DELETE and TRUNCATE for every role. Only DDL by the table owner or a superuser (in practice, a migration) can disable the triggers; the runtime role cannot (tested). Rows are never deleted, including in the test database.
 
+## Implemented: settlement statements (T-SETTLEMENT-004 R4; migration `settlement_statements`; ADR-0038)
+
+| Table | Owner | Key constraints |
+|---|---|---|
+| `settlement_runs` | settlement | UNIQUE `(market_id, stream, cutoff_at)`. Forward-only status; identity immutable; no delete |
+| `settlement_statements` | settlement | Exclusion constraint (`btree_gist`): live periods of one party, market and stream never overlap. Partial UNIQUE: one DRAFT/PENDING_APPROVAL per party. CHECKs for totals, sides, counters, four eyes and state. A trigger allows only the §4.1 edges and freezes the snapshot; counters move only from nested triggers (R6) |
+| `settlement_statement_lines` | settlement | Immutable for every role; written only by the transaction that built the statement; each equals its claim or carry |
+| `settlement_entry_claims` | settlement | PRIMARY KEY `ledger_entry_id` (FK `ledger_entries`, the documented cross-module reference); party, stream, market and currency trigger; DELETE only for a VOIDED statement |
+| `settlement_carries` | settlement | PRIMARY KEY `from_statement_id`; the amount is the source's whole remainder; DELETE only when the target is VOIDED |
+
+The runtime role has no DELETE on runs or statements, and only SELECT and INSERT on lines. A deferred trigger checks at commit that a new statement's lines, totals, claims and carries agree.
+
 ## Implemented: in-app notifications (session 24; migration `notifications`; ADR-0015)
 
 | Table | Owner | Key constraints |

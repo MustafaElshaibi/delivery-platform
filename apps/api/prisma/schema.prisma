@@ -411,14 +411,15 @@ model LedgerTransaction {
 
 /// Owner: ledger. Amounts are positive minor units; the side carries the sign.
 model LedgerEntry {
-  id            String            @id @default(uuid(7)) @db.Uuid
-  transactionId String            @map("transaction_id") @db.Uuid
-  accountId     String            @map("account_id") @db.Uuid
-  direction     LedgerSide
-  amountMinor   BigInt            @map("amount_minor")
-  currency      String            @db.Char(3)
-  transaction   LedgerTransaction @relation(fields: [transactionId], references: [id], onDelete: Restrict)
-  account       LedgerAccount     @relation(fields: [accountId, currency], references: [id, currency], onDelete: Restrict)
+  id              String                @id @default(uuid(7)) @db.Uuid
+  transactionId   String                @map("transaction_id") @db.Uuid
+  accountId       String                @map("account_id") @db.Uuid
+  direction       LedgerSide
+  amountMinor     BigInt                @map("amount_minor")
+  currency        String                @db.Char(3)
+  transaction     LedgerTransaction     @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+  account         LedgerAccount         @relation(fields: [accountId, currency], references: [id, currency], onDelete: Restrict)
+  settlementClaim SettlementEntryClaim?
 
   @@index([transactionId])
   @@index([accountId])
@@ -520,43 +521,46 @@ model Currency {
 /// Owner: geo. An operating market / settlement regime (D-004). Two markets may share a currency
 /// code (e.g. YER) and are still settled separately; financial rows carry the market.
 model Market {
-  id                 String                @id @default(uuid(7)) @db.Uuid
+  id                    String                 @id @default(uuid(7)) @db.Uuid
   /// Stable slug, e.g. `aden-yer`.
-  code               String                @unique
-  name               String
-  currencyCode       String                @map("currency_code") @db.Char(3)
-  currency           Currency              @relation(fields: [currencyCode], references: [code], onDelete: Restrict)
+  code                  String                 @unique
+  name                  String
+  currencyCode          String                 @map("currency_code") @db.Char(3)
+  currency              Currency               @relation(fields: [currencyCode], references: [code], onDelete: Restrict)
   /// Country of the settlement regime (D-004). Required for new and updated rows (NOT VALID
   /// CHECK); set once, then fixed.
-  countryCode        String?               @map("country_code") @db.Char(2)
-  country            Country?              @relation(fields: [countryCode], references: [code], onDelete: Restrict)
+  countryCode           String?                @map("country_code") @db.Char(2)
+  country               Country?               @relation(fields: [countryCode], references: [code], onDelete: Restrict)
   /// Cash payable rounding increment in minor units (D-003a; e.g. 100 = whole rials).
-  cashRoundingMinor  BigInt                @map("cash_rounding_minor")
+  cashRoundingMinor     BigInt                 @map("cash_rounding_minor")
   /// Languages the apps offer this market's customers, and the one used otherwise (T-GEO-009).
-  languages          String[]              @default(["ar", "en"])
-  defaultLanguage    String                @default("ar") @map("default_language") @db.Char(2)
-  status             GeoStatus             @default(INACTIVE)
-  createdAt          DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt          DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
-  cities             City[]
-  merchants          Merchant[]
-  ledgerAccounts     LedgerAccount[]
-  ledgerTransactions LedgerTransaction[]
-  pricingRules       PricingRule[]
-  priceQuotes        PriceQuote[]
-  orders             Order[]
-  commissionRules    CommissionRule[]
-  policyRevisions    PolicyRevision[]
-  cashHandovers      CourierCashHandover[]
-  messageRoutes      MessageRoute[]
+  languages             String[]               @default(["ar", "en"])
+  defaultLanguage       String                 @default("ar") @map("default_language") @db.Char(2)
+  status                GeoStatus              @default(INACTIVE)
+  createdAt             DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
+  cities                City[]
+  merchants             Merchant[]
+  ledgerAccounts        LedgerAccount[]
+  ledgerTransactions    LedgerTransaction[]
+  pricingRules          PricingRule[]
+  priceQuotes           PriceQuote[]
+  orders                Order[]
+  commissionRules       CommissionRule[]
+  policyRevisions       PolicyRevision[]
+  cashHandovers         CourierCashHandover[]
+  messageRoutes         MessageRoute[]
   paymentProviderRoutes PaymentProviderRoute[]
-  payoutRules        CourierPayoutRule[]
-  additionRules      CourierAdditionRule[]
-  addresses          Address[]
+  payoutRules           CourierPayoutRule[]
+  additionRules         CourierAdditionRule[]
+  addresses             Address[]
 
   retentionHolds RetentionHold[]
 
   notificationTemplates NotificationTemplate[]
+  settlementRuns        SettlementRun[]
+  settlementStatements  SettlementStatement[]
+
   @@map("markets")
 }
 
@@ -1046,25 +1050,25 @@ model PricingRule {
 /// Owner: pricing. Merchant commission (D-011): percentage (basis points) or fixed, computed once on
 /// the order's commission base and capped at it. Same versioning and immutability as PricingRule.
 model CommissionRule {
-  id         String             @id @default(uuid(7)) @db.Uuid
-  marketId   String             @map("market_id") @db.Uuid
-  market     Market             @relation(fields: [marketId], references: [id], onDelete: Restrict)
-  scope      PricingScope
-  scopeId    String             @map("scope_id") @db.Uuid
+  id          String             @id @default(uuid(7)) @db.Uuid
+  marketId    String             @map("market_id") @db.Uuid
+  market      Market             @relation(fields: [marketId], references: [id], onDelete: Restrict)
+  scope       PricingScope
+  scopeId     String             @map("scope_id") @db.Uuid
   /// CATEGORY scope only (scopeId is then the market).
-  storeKind  StoreKind?         @map("store_kind")
+  storeKind   StoreKind?         @map("store_kind")
   /// A temporary rate: has an end date, wins over the standard rate of its own scope.
-  promotional Boolean           @default(false)
-  version    Int
-  strategy   CommissionStrategy
-  rateBps    Int?               @map("rate_bps")
-  fixedMinor BigInt?            @map("fixed_minor")
-  validFrom  DateTime           @default(now()) @map("valid_from") @db.Timestamptz(3)
-  validUntil DateTime?          @map("valid_until") @db.Timestamptz(3)
-  fixture    Boolean            @default(false)
-  note       String?
-  createdBy  String?            @map("created_by") @db.Uuid
-  createdAt  DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  promotional Boolean            @default(false)
+  version     Int
+  strategy    CommissionStrategy
+  rateBps     Int?               @map("rate_bps")
+  fixedMinor  BigInt?            @map("fixed_minor")
+  validFrom   DateTime           @default(now()) @map("valid_from") @db.Timestamptz(3)
+  validUntil  DateTime?          @map("valid_until") @db.Timestamptz(3)
+  fixture     Boolean            @default(false)
+  note        String?
+  createdBy   String?            @map("created_by") @db.Uuid
+  createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@unique([scope, scopeId, storeKind, version])
   @@index([marketId])
@@ -1282,22 +1286,22 @@ model OrderRevision {
   id                    String   @id @default(uuid(7)) @db.Uuid
   orderId               String   @map("order_id") @db.Uuid
   order                 Order    @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  revisionNumber         Int      @map("revision_number")
-  lines                  Json     @db.JsonB
-  itemsSubtotalMinor     BigInt   @map("items_subtotal_minor")
+  revisionNumber        Int      @map("revision_number")
+  lines                 Json     @db.JsonB
+  itemsSubtotalMinor    BigInt   @map("items_subtotal_minor")
   merchantDiscountMinor BigInt   @map("merchant_discount_minor")
   platformDiscountMinor BigInt   @map("platform_discount_minor")
-  commissionBaseMinor    BigInt   @map("commission_base_minor")
-  commissionMinor        BigInt   @map("commission_minor")
-  deliveryFeeMinor       BigInt   @map("delivery_fee_minor")
-  serviceFeeMinor        BigInt   @map("service_fee_minor")
-  taxMinor               BigInt   @map("tax_minor")
-  exactPayableMinor      BigInt   @map("exact_payable_minor")
+  commissionBaseMinor   BigInt   @map("commission_base_minor")
+  commissionMinor       BigInt   @map("commission_minor")
+  deliveryFeeMinor      BigInt   @map("delivery_fee_minor")
+  serviceFeeMinor       BigInt   @map("service_fee_minor")
+  taxMinor              BigInt   @map("tax_minor")
+  exactPayableMinor     BigInt   @map("exact_payable_minor")
   cashRoundingMinor     BigInt   @map("cash_rounding_minor")
-  payableMinor           BigInt   @map("payable_minor")
-  reasonCode             String   @map("reason_code")
-  actorId                String   @map("actor_id") @db.Uuid
-  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  payableMinor          BigInt   @map("payable_minor")
+  reasonCode            String   @map("reason_code")
+  actorId               String   @map("actor_id") @db.Uuid
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@unique([orderId, revisionNumber])
   @@map("order_revisions")
@@ -1333,7 +1337,7 @@ model OrderAmendment {
   serviceFeeMinor       BigInt                @map("service_fee_minor")
   taxMinor              BigInt                @map("tax_minor")
   exactPayableMinor     BigInt                @map("exact_payable_minor")
-  cashRoundingMinor    BigInt                @map("cash_rounding_minor")
+  cashRoundingMinor     BigInt                @map("cash_rounding_minor")
   payableMinor          BigInt                @map("payable_minor")
   deadlineAt            DateTime              @map("deadline_at") @db.Timestamptz(3)
   decidedAt             DateTime?             @map("decided_at") @db.Timestamptz(3)
@@ -1442,23 +1446,23 @@ model OrderCancellation {
 /// Owner: payments. One payment obligation per order and method (cash: the amount the courier
 /// collects). Expected and collected amounts are separate (D-005, D-012).
 model Payment {
-  id                  String             @id @default(uuid(7)) @db.Uuid
-  orderId             String             @map("order_id") @db.Uuid
-  order               Order              @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  marketId            String             @map("market_id") @db.Uuid
+  id                  String                      @id @default(uuid(7)) @db.Uuid
+  orderId             String                      @map("order_id") @db.Uuid
+  order               Order                       @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  marketId            String                      @map("market_id") @db.Uuid
   method              PaymentMethod
   status              PaymentStatus
-  currency            String             @db.Char(3)
-  expectedMinor       BigInt             @map("expected_minor")
-  collectedMinor      BigInt?            @map("collected_minor")
-  changeReturnedMinor BigInt?            @map("change_returned_minor")
-  collectionOutcome   CollectionOutcome? @map("collection_outcome")
-  collectedAt         DateTime?          @map("collected_at") @db.Timestamptz(3)
+  currency            String                      @db.Char(3)
+  expectedMinor       BigInt                      @map("expected_minor")
+  collectedMinor      BigInt?                     @map("collected_minor")
+  changeReturnedMinor BigInt?                     @map("change_returned_minor")
+  collectionOutcome   CollectionOutcome?          @map("collection_outcome")
+  collectedAt         DateTime?                   @map("collected_at") @db.Timestamptz(3)
   /// Courier who collected the cash (custody, D-012).
-  collectedBy         String?            @map("collected_by") @db.Uuid
+  collectedBy         String?                     @map("collected_by") @db.Uuid
   discrepancies       CashDiscrepancy[]
-  version             Int                @default(0)
-  statusReason        String?            @map("status_reason")
+  version             Int                         @default(0)
+  statusReason        String?                     @map("status_reason")
   /// ONLINE only (ADR-0036): CAPTURE_AT_CHECKOUT or AUTHORIZE_THEN_CAPTURE_AT_ACCEPTANCE.
   collectionMode      String?                     @map("collection_mode")
   /// ONLINE only; equals orders.payment_deadline.
@@ -1477,8 +1481,8 @@ model Payment {
   refundRequests      RefundRequest[]
   transitions         PaymentTransition[]
   cases               PaymentReconciliationCase[]
-  createdAt           DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt           DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdAt           DateTime                    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime                    @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@unique([orderId, method])
   @@index([orderId])
@@ -1540,9 +1544,9 @@ model PaymentAttempt {
   createdAt           DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt           DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  webhookEvents       PaymentWebhookEvent[]
-  refunds             Refund[]
-  refundRequests      RefundRequest[]
+  webhookEvents  PaymentWebhookEvent[]
+  refunds        Refund[]
+  refundRequests RefundRequest[]
 
   @@unique([paymentId, sequence])
   @@unique([providerConfigId, providerSessionRef])
@@ -1611,30 +1615,30 @@ model PaymentReconciliationCase {
 /// Owner: payments. The verified, durable webhook inbox (ADR-0036 §3.6, T-PAYMENT-003). The payload
 /// is a sanitized allow-list projection, nulled after the retention period.
 model PaymentWebhookEvent {
-  id                String                @id @default(uuid(7)) @db.Uuid
-  providerConfigId  String                @map("provider_config_id") @db.Uuid
-  providerConfig    PaymentProviderConfig @relation(fields: [providerConfigId], references: [id], onDelete: Restrict)
-  providerKey       String                @map("provider_key")
-  providerEventId   String                @map("provider_event_id")
-  eventType         String                @map("event_type")
-  livemode          Boolean
-  providerAccountRef String?              @map("provider_account_ref")
-  providerCreatedAt DateTime?             @map("provider_created_at") @db.Timestamptz(3)
-  payload           Json?
-  payloadSha256     String                @map("payload_sha256")
-  status            String                @default("RECEIVED")
-  attempts          Int                   @default(0)
-  nextAttemptAt     DateTime              @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
-  lockedUntil       DateTime?             @map("locked_until") @db.Timestamptz(3)
-  leaseToken        String?               @map("lease_token")
-  processedAt       DateTime?             @map("processed_at") @db.Timestamptz(3)
-  outcomeCode       String?               @map("outcome_code")
-  lastError         String?               @map("last_error")
-  relatedAttemptId  String?               @map("related_attempt_id") @db.Uuid
-  relatedAttempt    PaymentAttempt?       @relation(fields: [relatedAttemptId], references: [id], onDelete: Restrict)
-  relatedRefundId   String?               @map("related_refund_id") @db.Uuid
-  receivedAt        DateTime              @default(now()) @map("received_at") @db.Timestamptz(3)
-  updatedAt         DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id                 String                @id @default(uuid(7)) @db.Uuid
+  providerConfigId   String                @map("provider_config_id") @db.Uuid
+  providerConfig     PaymentProviderConfig @relation(fields: [providerConfigId], references: [id], onDelete: Restrict)
+  providerKey        String                @map("provider_key")
+  providerEventId    String                @map("provider_event_id")
+  eventType          String                @map("event_type")
+  livemode           Boolean
+  providerAccountRef String?               @map("provider_account_ref")
+  providerCreatedAt  DateTime?             @map("provider_created_at") @db.Timestamptz(3)
+  payload            Json?
+  payloadSha256      String                @map("payload_sha256")
+  status             String                @default("RECEIVED")
+  attempts           Int                   @default(0)
+  nextAttemptAt      DateTime              @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  lockedUntil        DateTime?             @map("locked_until") @db.Timestamptz(3)
+  leaseToken         String?               @map("lease_token")
+  processedAt        DateTime?             @map("processed_at") @db.Timestamptz(3)
+  outcomeCode        String?               @map("outcome_code")
+  lastError          String?               @map("last_error")
+  relatedAttemptId   String?               @map("related_attempt_id") @db.Uuid
+  relatedAttempt     PaymentAttempt?       @relation(fields: [relatedAttemptId], references: [id], onDelete: Restrict)
+  relatedRefundId    String?               @map("related_refund_id") @db.Uuid
+  receivedAt         DateTime              @default(now()) @map("received_at") @db.Timestamptz(3)
+  updatedAt          DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@unique([providerConfigId, providerEventId])
   @@index([status, nextAttemptAt])
@@ -1643,16 +1647,16 @@ model PaymentWebhookEvent {
 
 /// Owner: payments. A configured code adapter, not a payment method. Credentials are write-only.
 model PaymentProviderConfig {
-  id                   String         @id @default(uuid(7)) @db.Uuid
-  providerKey          String         @map("provider_key")
+  id                   String                      @id @default(uuid(7)) @db.Uuid
+  providerKey          String                      @map("provider_key")
   mode                 String
-  enabled              Boolean        @default(false)
-  encryptedCredentials String?        @map("encrypted_credentials")
-  healthStatus         String         @default("UNTESTED") @map("health_status")
-  lastTestAt           DateTime?      @map("last_test_at") @db.Timestamptz(3)
-  webhookStatus        String         @default("NOT_CONFIGURED") @map("webhook_status")
-  reconciliationStatus String         @default("NOT_CONFIGURED") @map("reconciliation_status")
-  createdAt            DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  enabled              Boolean                     @default(false)
+  encryptedCredentials String?                     @map("encrypted_credentials")
+  healthStatus         String                      @default("UNTESTED") @map("health_status")
+  lastTestAt           DateTime?                   @map("last_test_at") @db.Timestamptz(3)
+  webhookStatus        String                      @default("NOT_CONFIGURED") @map("webhook_status")
+  reconciliationStatus String                      @default("NOT_CONFIGURED") @map("reconciliation_status")
+  createdAt            DateTime                    @default(now()) @map("created_at") @db.Timestamptz(3)
   routes               PaymentProviderRoute[]
   attempts             PaymentAttempt[]
   cases                PaymentReconciliationCase[]
@@ -1807,39 +1811,39 @@ enum OfferStatus {
 /// Owner: delivery. One delivery per order (created when the store accepts). Pickup and drop-off
 /// points are snapshots; the courier sees customer details only during the current assignment.
 model Delivery {
-  id                String                  @id @default(uuid(7)) @db.Uuid
-  orderId           String                  @map("order_id") @db.Uuid
-  order             Order                   @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  storeId           String                  @map("store_id") @db.Uuid
-  marketId          String                  @map("market_id") @db.Uuid
+  id                String                    @id @default(uuid(7)) @db.Uuid
+  orderId           String                    @map("order_id") @db.Uuid
+  order             Order                     @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  storeId           String                    @map("store_id") @db.Uuid
+  marketId          String                    @map("market_id") @db.Uuid
   /// Delivery zone of the drop-off, copied from the order (courier pay by zone, D-011). Null for
   /// deliveries created before it was stored: their pay falls back to the city, then the market.
-  serviceAreaId     String?                 @map("service_area_id") @db.Uuid
+  serviceAreaId     String?                   @map("service_area_id") @db.Uuid
   mode              DeliveryMode
-  status            DeliveryStatus          @default(PENDING)
-  version           Int                     @default(0)
-  courierId         String?                 @map("courier_id") @db.Uuid
-  courier           CourierProfile?         @relation(fields: [courierId], references: [userId], onDelete: Restrict)
-  assignmentId      String?                 @map("assignment_id") @db.Uuid
+  status            DeliveryStatus            @default(PENDING)
+  version           Int                       @default(0)
+  courierId         String?                   @map("courier_id") @db.Uuid
+  courier           CourierProfile?           @relation(fields: [courierId], references: [userId], onDelete: Restrict)
+  assignmentId      String?                   @map("assignment_id") @db.Uuid
   /// D-008: when to start searching (never before acceptance).
-  dispatchAt        DateTime                @map("dispatch_at") @db.Timestamptz(3)
-  searchingSince    DateTime?               @map("searching_since") @db.Timestamptz(3)
-  offersMade        Int                     @default(0) @map("offers_made")
-  escalatedAt       DateTime?               @map("escalated_at") @db.Timestamptz(3)
-  escalationReason  String?                 @map("escalation_reason")
-  pickupLat         Float                   @map("pickup_lat")
-  pickupLng         Float                   @map("pickup_lng")
-  dropoffLat        Float                   @map("dropoff_lat")
-  dropoffLng        Float                   @map("dropoff_lng")
+  dispatchAt        DateTime                  @map("dispatch_at") @db.Timestamptz(3)
+  searchingSince    DateTime?                 @map("searching_since") @db.Timestamptz(3)
+  offersMade        Int                       @default(0) @map("offers_made")
+  escalatedAt       DateTime?                 @map("escalated_at") @db.Timestamptz(3)
+  escalationReason  String?                   @map("escalation_reason")
+  pickupLat         Float                     @map("pickup_lat")
+  pickupLng         Float                     @map("pickup_lng")
+  dropoffLat        Float                     @map("dropoff_lat")
+  dropoffLng        Float                     @map("dropoff_lng")
   /// Cash the courier must collect (cash orders; 0 online). Counts toward exposure (D-012).
-  expectedCashMinor BigInt                  @map("expected_cash_minor")
-  currency          String                  @db.Char(3)
+  expectedCashMinor BigInt                    @map("expected_cash_minor")
+  currency          String                    @db.Char(3)
   /// D-025: the handover needs the customer's PIN (online orders, or cash at or above the
   /// market's threshold). Decided once when the delivery is created (DC-004).
-  pinRequired       Boolean                 @default(false) @map("pin_required")
-  closedReason      String?                 @map("closed_reason")
-  createdAt         DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt         DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
+  pinRequired       Boolean                   @default(false) @map("pin_required")
+  closedReason      String?                   @map("closed_reason")
+  createdAt         DateTime                  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(3)
   assignments       DeliveryAssignment[]
   payAdditions      CourierPayAddition[]
   offers            DeliveryOffer[]
@@ -1916,23 +1920,23 @@ enum CourierAdditionStatus {
 /// like payout rules; Finance enters every amount (no built-in rates). WAITING_TIME uses
 /// per_minute_minor after grace_minutes (optional cap_minor); the others use fixed_minor.
 model CourierAdditionRule {
-  id             String                @id @default(uuid(7)) @db.Uuid
-  marketId       String                @map("market_id") @db.Uuid
-  market         Market                @relation(fields: [marketId], references: [id], onDelete: Restrict)
+  id             String               @id @default(uuid(7)) @db.Uuid
+  marketId       String               @map("market_id") @db.Uuid
+  market         Market               @relation(fields: [marketId], references: [id], onDelete: Restrict)
   kind           CourierAdditionKind
   scope          PayoutScope
-  scopeId        String                @map("scope_id") @db.Uuid
+  scopeId        String               @map("scope_id") @db.Uuid
   version        Int
-  fixedMinor     BigInt?               @map("fixed_minor")
-  perMinuteMinor BigInt?               @map("per_minute_minor")
-  graceMinutes   Int?                  @map("grace_minutes")
-  capMinor       BigInt?               @map("cap_minor")
-  validFrom      DateTime              @default(now()) @map("valid_from") @db.Timestamptz(3)
-  validUntil     DateTime?             @map("valid_until") @db.Timestamptz(3)
-  fixture        Boolean               @default(false)
+  fixedMinor     BigInt?              @map("fixed_minor")
+  perMinuteMinor BigInt?              @map("per_minute_minor")
+  graceMinutes   Int?                 @map("grace_minutes")
+  capMinor       BigInt?              @map("cap_minor")
+  validFrom      DateTime             @default(now()) @map("valid_from") @db.Timestamptz(3)
+  validUntil     DateTime?            @map("valid_until") @db.Timestamptz(3)
+  fixture        Boolean              @default(false)
   note           String?
-  createdBy      String?               @map("created_by") @db.Uuid
-  createdAt      DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy      String?              @map("created_by") @db.Uuid
+  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
   additions      CourierPayAddition[]
 
   @@unique([kind, scope, scopeId, version])
@@ -1945,30 +1949,30 @@ model CourierAdditionRule {
 /// proposals decided by a second person (four eyes). Append-only; nothing posts to the ledger yet
 /// (T-SETTLEMENT-006). Reductions are not supported: amounts are positive.
 model CourierPayAddition {
-  id            String                @id @default(uuid(7)) @db.Uuid
-  deliveryId    String                @map("delivery_id") @db.Uuid
-  delivery      Delivery              @relation(fields: [deliveryId], references: [id], onDelete: Restrict)
-  assignmentId  String                @map("assignment_id") @db.Uuid
-  assignment    DeliveryAssignment    @relation(fields: [assignmentId], references: [id], onDelete: Restrict)
-  courierId     String                @map("courier_id") @db.Uuid
-  courier       CourierProfile        @relation(fields: [courierId], references: [userId], onDelete: Restrict)
-  marketId      String                @map("market_id") @db.Uuid
-  currency      String                @db.Char(3)
-  kind          CourierAdditionKind
-  amountMinor   BigInt                @map("amount_minor")
-  ruleId        String?               @map("rule_id") @db.Uuid
-  rule          CourierAdditionRule?  @relation(fields: [ruleId], references: [id], onDelete: Restrict)
-  ruleVersion   Int?                  @map("rule_version")
+  id           String                @id @default(uuid(7)) @db.Uuid
+  deliveryId   String                @map("delivery_id") @db.Uuid
+  delivery     Delivery              @relation(fields: [deliveryId], references: [id], onDelete: Restrict)
+  assignmentId String                @map("assignment_id") @db.Uuid
+  assignment   DeliveryAssignment    @relation(fields: [assignmentId], references: [id], onDelete: Restrict)
+  courierId    String                @map("courier_id") @db.Uuid
+  courier      CourierProfile        @relation(fields: [courierId], references: [userId], onDelete: Restrict)
+  marketId     String                @map("market_id") @db.Uuid
+  currency     String                @db.Char(3)
+  kind         CourierAdditionKind
+  amountMinor  BigInt                @map("amount_minor")
+  ruleId       String?               @map("rule_id") @db.Uuid
+  rule         CourierAdditionRule?  @relation(fields: [ruleId], references: [id], onDelete: Restrict)
+  ruleVersion  Int?                  @map("rule_version")
   /// What the amount was calculated from (minutes waited, grace, cap), for the audit trail.
-  details       Json?
-  reason        String?
-  status        CourierAdditionStatus @default(APPROVED)
+  details      Json?
+  reason       String?
+  status       CourierAdditionStatus @default(APPROVED)
   /// Null for calculated rows; the proposer for manual ones.
-  proposedBy    String?               @map("proposed_by") @db.Uuid
-  createdAt     DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
-  decidedBy     String?               @map("decided_by") @db.Uuid
-  decidedAt     DateTime?             @map("decided_at") @db.Timestamptz(3)
-  decisionNote  String?               @map("decision_note")
+  proposedBy   String?               @map("proposed_by") @db.Uuid
+  createdAt    DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  decidedBy    String?               @map("decided_by") @db.Uuid
+  decidedAt    DateTime?             @map("decided_at") @db.Timestamptz(3)
+  decisionNote String?               @map("decision_note")
 
   @@index([courierId, createdAt])
   @@index([deliveryId])
@@ -1978,23 +1982,23 @@ model CourierPayAddition {
 
 /// Every courier who held the delivery, with how it ended (release, completion, cancellation).
 model DeliveryAssignment {
-  id                String                @id @default(uuid(7)) @db.Uuid
-  deliveryId        String                @map("delivery_id") @db.Uuid
-  delivery          Delivery              @relation(fields: [deliveryId], references: [id], onDelete: Restrict)
-  courierId         String                @map("courier_id") @db.Uuid
-  courier           CourierProfile        @relation(fields: [courierId], references: [userId], onDelete: Restrict)
-  offerId           String?               @map("offer_id") @db.Uuid
-  status            AssignmentStatus      @default(ACTIVE)
+  id                String                   @id @default(uuid(7)) @db.Uuid
+  deliveryId        String                   @map("delivery_id") @db.Uuid
+  delivery          Delivery                 @relation(fields: [deliveryId], references: [id], onDelete: Restrict)
+  courierId         String                   @map("courier_id") @db.Uuid
+  courier           CourierProfile           @relation(fields: [courierId], references: [userId], onDelete: Restrict)
+  offerId           String?                  @map("offer_id") @db.Uuid
+  status            AssignmentStatus         @default(ACTIVE)
   /// Courier pay for this delivery, fixed at acceptance (D-011): copied from the offer the courier
   /// saw, or resolved at manual assignment. Never changed afterwards (trigger); null only for
   /// assignments made before payout rules existed.
-  payoutMinor       BigInt?               @map("payout_minor")
-  payoutRuleId      String?               @map("payout_rule_id") @db.Uuid
-  payoutRule        CourierPayoutRule?    @relation(fields: [payoutRuleId], references: [id], onDelete: Restrict)
-  payoutRuleVersion Int?                  @map("payout_rule_version")
-  assignedAt        DateTime              @default(now()) @map("assigned_at") @db.Timestamptz(3)
-  endedAt           DateTime?             @map("ended_at") @db.Timestamptz(3)
-  endReason         String?               @map("end_reason")
+  payoutMinor       BigInt?                  @map("payout_minor")
+  payoutRuleId      String?                  @map("payout_rule_id") @db.Uuid
+  payoutRule        CourierPayoutRule?       @relation(fields: [payoutRuleId], references: [id], onDelete: Restrict)
+  payoutRuleVersion Int?                     @map("payout_rule_version")
+  assignedAt        DateTime                 @default(now()) @map("assigned_at") @db.Timestamptz(3)
+  endedAt           DateTime?                @map("ended_at") @db.Timestamptz(3)
+  endReason         String?                  @map("end_reason")
   confirmation      DeliveryConfirmation?
   payAdditions      CourierPayAddition[]
   transferredOut    DeliveryCustodyTransfer? @relation("CustodyFrom")
@@ -2358,35 +2362,35 @@ enum PolicyScope {
 /// most specific scope wins (COURIER > STORE > CITY > MARKET > PLATFORM). Never updated or
 /// deleted; a rollback is a new revision. subject_id is the nil UUID for PLATFORM.
 model PolicyRevision {
-  id            String          @id @default(uuid(7)) @db.Uuid
-  key           String
-  scope         PolicyScope
-  subjectId     String          @map("subject_id") @db.Uuid
-  countryCode   String?         @map("country_code") @db.Char(2)
-  country       Country?        @relation(fields: [countryCode], references: [code], onDelete: Restrict)
-  regionId      String?         @map("region_id") @db.Uuid
-  region        Region?         @relation(fields: [regionId], references: [id], onDelete: Restrict)
-  serviceAreaId String?         @map("service_area_id") @db.Uuid
-  serviceArea   ServiceArea?    @relation(fields: [serviceAreaId], references: [id], onDelete: Restrict)
-  merchantId    String?         @map("merchant_id") @db.Uuid
-  merchant      Merchant?       @relation(fields: [merchantId], references: [id], onDelete: Restrict)
-  marketId      String?         @map("market_id") @db.Uuid
-  market        Market?         @relation(fields: [marketId], references: [id], onDelete: Restrict)
-  cityId        String?         @map("city_id") @db.Uuid
-  city          City?           @relation(fields: [cityId], references: [id], onDelete: Restrict)
-  storeId       String?         @map("store_id") @db.Uuid
-  store         Store?          @relation(fields: [storeId], references: [id], onDelete: Restrict)
-  courierId     String?         @map("courier_id") @db.Uuid
-  courier       CourierProfile? @relation(fields: [courierId], references: [userId], onDelete: Restrict)
-  revision      Int
-  value         Json?
-  reason        String
-  createdBy     String?         @map("created_by") @db.Uuid
-  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  id              String          @id @default(uuid(7)) @db.Uuid
+  key             String
+  scope           PolicyScope
+  subjectId       String          @map("subject_id") @db.Uuid
+  countryCode     String?         @map("country_code") @db.Char(2)
+  country         Country?        @relation(fields: [countryCode], references: [code], onDelete: Restrict)
+  regionId        String?         @map("region_id") @db.Uuid
+  region          Region?         @relation(fields: [regionId], references: [id], onDelete: Restrict)
+  serviceAreaId   String?         @map("service_area_id") @db.Uuid
+  serviceArea     ServiceArea?    @relation(fields: [serviceAreaId], references: [id], onDelete: Restrict)
+  merchantId      String?         @map("merchant_id") @db.Uuid
+  merchant        Merchant?       @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  marketId        String?         @map("market_id") @db.Uuid
+  market          Market?         @relation(fields: [marketId], references: [id], onDelete: Restrict)
+  cityId          String?         @map("city_id") @db.Uuid
+  city            City?           @relation(fields: [cityId], references: [id], onDelete: Restrict)
+  storeId         String?         @map("store_id") @db.Uuid
+  store           Store?          @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  courierId       String?         @map("courier_id") @db.Uuid
+  courier         CourierProfile? @relation(fields: [courierId], references: [userId], onDelete: Restrict)
+  revision        Int
+  value           Json?
+  reason          String
+  createdBy       String?         @map("created_by") @db.Uuid
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   /// Scheduled change: applies from this instant (T-CONFIG-004). NULL = at once.
-  effectiveFrom DateTime?       @map("effective_from") @db.Timestamptz(3)
+  effectiveFrom   DateTime?       @map("effective_from") @db.Timestamptz(3)
   /// Cancellation of a pending scheduled revision of the same key and subject.
-  cancelsRevision Int?          @map("cancels_revision")
+  cancelsRevision Int?            @map("cancels_revision")
 
   @@unique([key, scope, subjectId, revision])
   @@unique([key, scope, subjectId, cancelsRevision])
@@ -2715,17 +2719,17 @@ model RetentionRun {
 
 /// Owner: notifications. One (key, channel, locale, scope) slot. Never changed or deleted.
 model NotificationTemplate {
-  id        String   @id @default(uuid(7)) @db.Uuid
+  id        String                        @id @default(uuid(7)) @db.Uuid
   key       String
   channel   String
   locale    String
   /// GLOBAL, COUNTRY or MARKET; the matching id column is set (CHECK).
   scope     String
-  country   String?  @db.Char(2)
-  marketId  String?  @map("market_id") @db.Uuid
-  createdBy String?  @map("created_by") @db.Uuid
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  market    Market?  @relation(fields: [marketId], references: [id], onDelete: Restrict)
+  country   String?                       @db.Char(2)
+  marketId  String?                       @map("market_id") @db.Uuid
+  createdBy String?                       @map("created_by") @db.Uuid
+  createdAt DateTime                      @default(now()) @map("created_at") @db.Timestamptz(3)
+  market    Market?                       @relation(fields: [marketId], references: [id], onDelete: Restrict)
   versions  NotificationTemplateVersion[]
 
   /// Identity uniqueness is a COALESCE expression index in the migration (NULL scope ids).
@@ -2844,9 +2848,149 @@ model RefundRequest {
   version            Int            @default(0)
   updatedAt          DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  refund             Refund?        @relation("RequestRefund")
+  refund Refund? @relation("RequestRefund")
 
   @@index([status, proposedAt])
   @@index([orderId])
   @@map("refund_requests")
+}
+
+// ─── Settlement statements (T-SETTLEMENT-004 R4, ADR-0038) ──────────────────
+// CHECKs, the exclusion constraint, partial unique indexes and triggers are hand-written SQL in
+// migration settlement_statements (settlement-lifecycle §6).
+
+/// Owner: settlement. One build of a market's stream up to a cutoff.
+model SettlementRun {
+  id               String                @id @default(uuid(7)) @db.Uuid
+  marketId         String                @map("market_id") @db.Uuid
+  market           Market                @relation(fields: [marketId], references: [id], onDelete: Restrict)
+  /// MERCHANT | COURIER_EARNINGS (text + CHECK for the btree_gist constraint).
+  stream           String
+  cutoffAt         DateTime              @map("cutoff_at") @db.Timestamptz(3)
+  /// SCHEDULED | MANUAL
+  trigger          String
+  /// Schedule policy revision used; NULL for a manual run.
+  policyRevisionId String?               @map("policy_revision_id") @db.Uuid
+  requestedBy      String?               @map("requested_by") @db.Uuid
+  /// PENDING | BUILDING | DONE | FAILED
+  status           String                @default("PENDING")
+  leaseUntil       DateTime?             @map("lease_until") @db.Timestamptz(3)
+  statementCount   Int                   @default(0) @map("statement_count")
+  /// Party ids skipped because they had an open draft.
+  skipped          Json                  @default("[]")
+  createdAt        DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  statements       SettlementStatement[]
+
+  @@unique([marketId, stream, cutoffAt])
+  @@map("settlement_runs")
+}
+
+/// Owner: settlement. Immutable snapshot of one party's stream up to a cutoff.
+model SettlementStatement {
+  id                         String                    @id @default(uuid(7)) @db.Uuid
+  runId                      String                    @map("run_id") @db.Uuid
+  run                        SettlementRun             @relation(fields: [runId], references: [id], onDelete: Restrict)
+  stream                     String
+  /// MERCHANT | COURIER
+  partyType                  String                    @map("party_type")
+  /// Merchant id or courier user id (polymorphic: no FK).
+  partyId                    String                    @map("party_id") @db.Uuid
+  marketId                   String                    @map("market_id") @db.Uuid
+  market                     Market                    @relation(fields: [marketId], references: [id], onDelete: Restrict)
+  currency                   String                    @db.Char(3)
+  /// `-infinity` for a party's first statement. A Date cannot hold it: never select this field
+  /// through the client; read it with SQL (NULLIF(period_start, '-infinity')).
+  periodStart                DateTime                  @default(dbgenerated("'-infinity'::timestamp with time zone")) @map("period_start") @db.Timestamptz(3)
+  periodEnd                  DateTime                  @map("period_end") @db.Timestamptz(3)
+  status                     String                    @default("DRAFT")
+  broughtForwardMinor        BigInt                    @map("brought_forward_minor")
+  periodNetMinor             BigInt                    @map("period_net_minor")
+  netMinor                   BigInt                    @map("net_minor")
+  payableMinor               BigInt                    @map("payable_minor")
+  receivableMinor            BigInt                    @map("receivable_minor")
+  reservedMinor              BigInt                    @default(0) @map("reserved_minor")
+  paidMinor                  BigInt                    @default(0) @map("paid_minor")
+  collectedMinor             BigInt                    @default(0) @map("collected_minor")
+  contentHash                String                    @map("content_hash")
+  lineCount                  Int                       @map("line_count")
+  submittedBy                String?                   @map("submitted_by") @db.Uuid
+  submittedAt                DateTime?                 @map("submitted_at") @db.Timestamptz(3)
+  approvedBy                 String?                   @map("approved_by") @db.Uuid
+  approvedAt                 DateTime?                 @map("approved_at") @db.Timestamptz(3)
+  approvedHash               String?                   @map("approved_hash")
+  normalisationTransactionId String?                   @map("normalisation_transaction_id") @db.Uuid
+  carriedToStatementId       String?                   @map("carried_to_statement_id") @db.Uuid
+  carriedTo                  SettlementStatement?      @relation("CarriedTo", fields: [carriedToStatementId], references: [id], onDelete: Restrict)
+  carriedFrom                SettlementStatement[]     @relation("CarriedTo")
+  voidedBy                   String?                   @map("voided_by") @db.Uuid
+  voidReason                 String?                   @map("void_reason")
+  returnedReason             String?                   @map("returned_reason")
+  version                    Int                       @default(1)
+  /// DB transaction that built the statement; lines and period claims belong to it.
+  createdTxid                BigInt                    @default(dbgenerated("txid_current()")) @map("created_txid")
+  createdAt                  DateTime                  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lines                      SettlementStatementLine[] @relation("StatementLines")
+  carriedFromLines           SettlementStatementLine[] @relation("CarriedFromLines")
+  claims                     SettlementEntryClaim[]
+  carryOut                   SettlementCarry?          @relation("CarryFrom")
+  carriesIn                  SettlementCarry[]         @relation("CarryTo")
+
+  @@index([partyId, stream, marketId])
+  @@index([marketId, stream, status])
+  @@index([runId])
+  @@map("settlement_statements")
+}
+
+/// Owner: settlement. Append-only snapshot lines.
+model SettlementStatementLine {
+  id                     String               @id @default(uuid(7)) @db.Uuid
+  statementId            String               @map("statement_id") @db.Uuid
+  statement              SettlementStatement  @relation("StatementLines", fields: [statementId], references: [id], onDelete: Restrict)
+  lineNo                 Int                  @map("line_no")
+  /// ENTRY | BROUGHT_FORWARD
+  lineType               String               @map("line_type")
+  ledgerEntryId          String?              @map("ledger_entry_id") @db.Uuid
+  ledgerTransactionId    String?              @map("ledger_transaction_id") @db.Uuid
+  occurredAt             DateTime?            @map("occurred_at") @db.Timestamptz(3)
+  kind                   String?
+  sourceType             String?              @map("source_type")
+  sourceId               String?              @map("source_id")
+  orderId                String?              @map("order_id") @db.Uuid
+  accountCode            String               @map("account_code")
+  side                   LedgerSide
+  amountMinor            BigInt               @map("amount_minor")
+  /// Signed effect on the party: positive = the platform owes the party more.
+  effectMinor            BigInt               @map("effect_minor")
+  carriedFromStatementId String?              @map("carried_from_statement_id") @db.Uuid
+  carriedFrom            SettlementStatement? @relation("CarriedFromLines", fields: [carriedFromStatementId], references: [id], onDelete: Restrict)
+
+  @@unique([statementId, lineNo])
+  @@map("settlement_statement_lines")
+}
+
+/// Owner: settlement. A ledger entry belongs to at most one live statement (the primary key). The
+/// FK into the ledger's table is the documented module exception (ADR-0038).
+model SettlementEntryClaim {
+  ledgerEntryId String              @id @map("ledger_entry_id") @db.Uuid
+  ledgerEntry   LedgerEntry         @relation(fields: [ledgerEntryId], references: [id], onDelete: Restrict)
+  statementId   String              @map("statement_id") @db.Uuid
+  statement     SettlementStatement @relation(fields: [statementId], references: [id], onDelete: Restrict)
+  /// PERIOD | OWN_POSTING
+  claimType     String              @map("claim_type")
+
+  @@index([statementId])
+  @@map("settlement_entry_claims")
+}
+
+/// Owner: settlement. A statement's unpaid remainder rolled into a later statement, at most once.
+model SettlementCarry {
+  fromStatementId String              @id @map("from_statement_id") @db.Uuid
+  from            SettlementStatement @relation("CarryFrom", fields: [fromStatementId], references: [id], onDelete: Restrict)
+  toStatementId   String              @map("to_statement_id") @db.Uuid
+  to              SettlementStatement @relation("CarryTo", fields: [toStatementId], references: [id], onDelete: Restrict)
+  /// Signed remainder, never zero.
+  amountMinor     BigInt              @map("amount_minor")
+
+  @@index([toStatementId])
+  @@map("settlement_carries")
 }

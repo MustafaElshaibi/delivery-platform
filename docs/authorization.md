@@ -19,7 +19,7 @@ A resource reached through another one (an order through its branch) answers wit
 
 | Suite (`apps/api/test/integration`) | Proves |
 |---|---|
-| `authorization-routes.int-spec.ts` | All 200 authenticated routes. The running app's routes and `@RequirePermissions` match the hand-written [matrix](../apps/api/test/helpers/authz-matrix.ts); no session → 401; each of 7 personas (customer, courier, merchant owner, support, finance, operations, super admin) is refused exactly where the permission is missing; a suspended customer, courier, owner and staff member get 401 on every route; permissions decided in services (role grants, staff accounts, policy changes) |
+| `authorization-routes.int-spec.ts` | Every authenticated route. The running app's routes and `@RequirePermissions` match the hand-written [matrix](../apps/api/test/helpers/authz-matrix.ts); no session → 401; each of 7 personas (customer, courier, merchant owner, support, finance, operations, super admin) is refused exactly where the permission is missing; a suspended customer, courier, owner and staff member get 401 on every route; permissions decided in services (role grants, staff accounts, policy changes) |
 | `authorization-ownership.int-spec.ts` | Real resources of one tenant requested by another with the same permission, with positive controls; merchant member roles and branch scope |
 | `realtime.int-spec.ts` | Server-assigned rooms; revoked sessions and removed members leave |
 
@@ -36,7 +36,8 @@ A new authenticated route fails the first suite until it is added to the matrix.
 | Merchant branches, catalog, stock, closures | every `/merchant/stores/*` route that changes or reads a branch; foreign ids under one's own branch; branch-scoped members | |
 | Merchant team and documents | list, invite, remove, list/add/download documents; OWNER/MANAGER/STAFF; rejected merchant → 404 | |
 | Merchant orders | list, read, accept, reject, prepare, ready, confirm return; unavailable-items checks `orders.handle` and branch membership (cross-merchant 404 in `order-revisions.int-spec.ts`) | |
-| Merchant settlements | none: no routes yet | everything, when built |
+| Merchant settlement statements | list and read (T-SETTLEMENT-004 R4, `settlement-statements.int-spec.ts`): another merchant's path and statement id, a draft, a MANAGER without `settlements.view` | |
+| Courier earnings statements | list and read: another courier's statement and a merchant statement by id (same suite) | |
 | Courier offers and deliveries | accept, decline, every delivery action, current offer/delivery | a superseded courier is covered by `reassignment.int-spec.ts` only |
 | Courier location, earnings, cash | location and earnings take no id (own account only); cash is staff-only | earnings checked with no completed delivery on either side |
 | Files | courier documents, merchant documents, product pictures after removal | branding files beyond the permission check |
@@ -64,3 +65,6 @@ Also outside these suites: other public routes, recent-authentication (step-up) 
 | `POST /orders/:orderId/amendment/approve`, `/decline` | `ORDERS_OWN` and matching `orders.customer_id` | Customer only; stale or expired proposal is 409 |
 | `POST /orders/:orderId/payment/checkout-session`, `GET /orders/:orderId/payment` | `ORDERS_OWN` and matching `orders.customer_id` | Customer only; another customer's order is 404 (T-PAYMENT-001). The browser's success page is never trusted: only provider-confirmed captures change state |
 | `POST /merchant/orders/:orderId/unavailable-items` | `MERCHANT_PORTAL`, branch `orders.handle` membership | Merchant of the order's store; PLACED only |
+| `GET /merchant/merchants/:merchantId/settlements`, `/:statementId` | `MERCHANT_PORTAL`, membership with `settlements.view` | Merchant OWNER; another merchant is 404; drafts and voided statements are invisible |
+| `GET /courier/earnings/statements`, `/:statementId` | `COURIER_WORK`, party = the signed-in courier | Own statements only; another courier's is 404 |
+| `GET /admin/settlements/*` | `SETTLEMENTS_READ` (`settlements.read`) | Finance and SUPER_ADMIN |

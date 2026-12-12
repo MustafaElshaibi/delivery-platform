@@ -27,6 +27,7 @@ export const HOLDERS: Record<string, Persona[]> = {
   'communications.manage': ['SUPER_ADMIN'],
   'payments.providers.read': ['FINANCE', 'SUPER_ADMIN'],
   'accounting.read': ['FINANCE', 'SUPER_ADMIN'],
+  'settlements.read': ['FINANCE', 'SUPER_ADMIN'],
   'payments.providers.manage': ['FINANCE', 'SUPER_ADMIN'],
   'payments.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'refunds.propose': ['SUPPORT', 'FINANCE', 'SUPER_ADMIN'],
@@ -173,6 +174,8 @@ export const ROUTES: Record<string, string[]> = {
     PUT /merchant/stores/:storeId/products/:productId/availability
     GET /merchant/stores/:storeId/inventory
     POST /merchant/stores/:storeId/inventory/:itemId/adjust
+    GET /merchant/merchants/:merchantId/settlements
+    GET /merchant/merchants/:merchantId/settlements/:statementId
     GET /merchant/merchants/:merchantId/members
     POST /merchant/merchants/:merchantId/invitations
     DELETE /merchant/merchants/:merchantId/members/:memberId
@@ -193,6 +196,8 @@ export const ROUTES: Record<string, string[]> = {
     PUT /courier/me/availability
     POST /courier/me/location
     GET /courier/earnings
+    GET /courier/earnings/statements
+    GET /courier/earnings/statements/:statementId
     GET /courier/offers/current
     POST /courier/offers/:offerId/accept
     POST /courier/offers/:offerId/decline
@@ -216,6 +221,13 @@ export const ROUTES: Record<string, string[]> = {
   `),
   'payments.providers.read': lines(`
     GET /admin/payment-providers
+  `),
+  'settlements.read': lines(`
+    GET /admin/settlements/runs
+    GET /admin/settlements/statements
+    GET /admin/settlements/statements/:statementId
+    GET /admin/settlements/statements/:statementId/lines
+    GET /admin/settlements/statements/:statementId/lines.csv
   `),
   'accounting.read': lines(`
     GET /admin/accounting/posting-rules
