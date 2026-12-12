@@ -1,6 +1,6 @@
 # Posting rules, settlement statements and payouts (design)
 
-> **Status: proposed design, 2026-12-11. Nothing here is built yet.**
+> **Status: design of 2026-12-11.** Slices R1–R3 are built; R4 (runs, statements, claims, carries, read APIs; section 10) is built. Approval, payouts and the UI are not.
 >
 > - **Decisions:** [ADR-0038](adr/0038-posting-rules-settlements-and-payouts.md).
 > - **Tasks:** T-SETTLEMENT-002 (posting rules), T-SETTLEMENT-004 (statements and payouts) and T-REQ-005 (commission, fee and settlement model).

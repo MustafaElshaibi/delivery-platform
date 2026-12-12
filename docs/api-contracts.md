@@ -232,7 +232,7 @@ All merchant routes are scoped by membership: `?storeId=` is required wherever t
 | PATCH | `/merchant/inventory/:inventoryItemId` | Body `{ delta or setTo, reason }`; creates a movement |
 | GET / PATCH | `/merchant/stores/:id` ➕, `/merchant/stores/:id/hours` ➕, `/merchant/stores/:id/status` ➕ (pause or busy) | |
 | CRUD | `/merchant/members` ➕ | Owner only |
-| GET | `/merchant/settlements` | Finance permission |
+| GET | `/merchant/merchants/:merchantId/settlements` (and `/:statementId`) | **[Implemented, T-SETTLEMENT-004 R4]** The merchant's own statements; see [Settlement statements](#settlement-statements-t-settlement-004-r4) |
 | POST | `/merchant/uploads` ➕ | Presigned URL |
 
 ### Courier **[Implemented, session 13]** (T-DELIVERY-001…007; permission `courier.work`)
@@ -384,7 +384,7 @@ Policy keys (session 15): `dispatch.radii`, `dispatch.timing`, `dispatch.escalat
 - **Directory:** `/admin/merchants`, `/admin/stores`, `/admin/couriers` (including approve and suspend), `/admin/customers`, `/admin/users/:id/roles`, `/admin/users/:id/suspend`
 - **Configuration:** `/admin/geo/*` (implemented, see above), `/admin/pricing-rules`, `/admin/commission-rules`
 - **Operations:** `/admin/orders` (search, detail, status override with reason), `/admin/dispatch/queue`, `/admin/deliveries/:id/assign`
-- **Finance:** `/admin/payments`, `/admin/refunds`, `/admin/cash-collections` (reconciliation), `/admin/settlements` (create, approve, mark paid)
+- **Finance:** `/admin/payments`, `/admin/refunds`, `/admin/cash-collections` (reconciliation), `/admin/settlements` (read views implemented, see [Settlement statements](#settlement-statements-t-settlement-004-r4); approve and pay are later slices)
 - **Audit and support:** `/admin/audit-logs` (read-only), `/admin/support/tickets`, `/admin/jobs/failed` (DLQ review and retry)
 
 ## Admin directories (T-WEB-006, ADR-0030)
@@ -473,3 +473,18 @@ CSV exports carry a row type column (`OPENING`/`ENTRY`/`CLOSING`, or `ACCOUNT`/`
 # T-ORDER-008 pending amendments
 
 For `ASK_ME` cash orders, `POST /api/v1/merchant/orders/:orderId/unavailable-items` creates a pending proposal when the market has an explicit `ordering.amendments` policy. It returns 409 `AMENDMENT_POLICY_NOT_CONFIGURED` otherwise. While pending, further availability changes and acceptance return 409 `AMENDMENT_PENDING`. `GET /api/v1/orders/:orderId` includes `pendingAmendment` with its id, deadline, proposed payable and effective lines; merchant detail includes the id, deadline and proposed payable. The customer can `POST /api/v1/orders/:orderId/amendment/approve` or `/decline` with `Idempotency-Key` and optional `expectedStatus`. Both require order ownership. A missing or elapsed proposal returns 409. Approval applies a revision; decline cancels with `AMENDMENT_DECLINED`.
+
+## Settlement statements (T-SETTLEMENT-004 R4)
+
+**[Implemented]** read APIs only ([design](settlement-lifecycle.md#4-settlement-statements), ADR-0038). No route creates a run, voids, approves or pays a statement yet: manual runs and voids are application services until slice R5, and nothing here moves money. All amounts are decimal minor-unit strings with the currency's `exponent`. A statement's `netMinor` is signed (positive: the platform owes the party); `periodStart` is null for a party's first statement. Lists are newest first with an id `cursor` and `limit` (1-200, default 50); lines are paged by `afterLine`/`limit`.
+
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| GET | `/admin/settlements/runs?marketId&stream` | A (`settlements.read`: Finance, Super Admin) | Runs with status, statement count and the parties skipped for an open draft |
+| GET | `/admin/settlements/statements?marketId&stream&status&partyId&runId` | A (`settlements.read`) | Every status, with actors, `contentHash` and `version` |
+| GET | `/admin/settlements/statements/:statementId` | A (`settlements.read`) | 404 `SETTLEMENT_STATEMENT_NOT_FOUND` |
+| GET | `/admin/settlements/statements/:statementId/lines` (+ `lines.csv`) | A (`settlements.read`) | Immutable lines in line order; `postedBeforePeriod` marks a late-committing entry. The CSV is audited (`settlement.statement_exported`) |
+| GET | `/merchant/merchants/:merchantId/settlements` | M (`settlements.view`: OWNER) | Not a member: 404 `MERCHANT_NOT_FOUND`; another role: 403. Only statements that can no longer change (never DRAFT, PENDING_APPROVAL or VOIDED) |
+| GET | `/merchant/merchants/:merchantId/settlements/:statementId` | M (`settlements.view`) | `{statement, lines, nextAfterLine}`; another party's or a draft statement is 404 |
+| GET | `/courier/earnings/statements` (and `/:statementId`) | K (`courier.work`) | The signed-in courier's own `COURIER_EARNINGS` statements, same visibility rule |
+
