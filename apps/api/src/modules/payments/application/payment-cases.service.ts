@@ -556,13 +556,7 @@ export class PaymentCaseService {
       const write = await prepare();
       await this.prisma.$transaction(async (tx) => {
         await write(tx);
-        await this.idempotency.complete(
-          begun.recordId,
-          begun.leaseToken,
-          200,
-          { caseId: id },
-          tx,
-        );
+        await this.idempotency.complete(begun.recordId, begun.leaseToken, 200, { caseId: id }, tx);
       });
     } catch (error) {
       await this.idempotency.release(begun.recordId, begun.leaseToken);

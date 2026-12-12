@@ -54,8 +54,7 @@ interface FakeSession {
   extraPaymentRefs: string[];
 }
 
-export type FakeOperation =
-  'initiate' | 'status' | 'expire' | 'refund' | 'refund-status' | 'find';
+export type FakeOperation = 'initiate' | 'status' | 'expire' | 'refund' | 'refund-status' | 'find';
 
 /**
  * How the next refund of a given refund id behaves: `success` (default), `pending` (confirmed

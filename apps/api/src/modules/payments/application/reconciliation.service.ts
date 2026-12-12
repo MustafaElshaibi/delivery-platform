@@ -69,9 +69,11 @@ export interface CheckReport {
   version: number;
 }
 
-const checks = metrics.getMeter('delivery-platform').createCounter('payments.reconciliation.checks', {
-  description: 'Reconciliation checks by what the provider answered',
-});
+const checks = metrics
+  .getMeter('delivery-platform')
+  .createCounter('payments.reconciliation.checks', {
+    description: 'Reconciliation checks by what the provider answered',
+  });
 
 /**
  * The reconciliation engine (ADR-0036 §7, T-PAYMENT-005): claims one case with a lease, reads the
@@ -147,8 +149,7 @@ export class ReconciliationService {
     for (const a of due) {
       await this.prisma.$transaction((tx) =>
         openCase(tx, {
-          kind:
-            a.status !== 'PENDING' && !a.has_ref ? 'ATTEMPT_CREATE_UNKNOWN' : 'ATTEMPT_UNKNOWN',
+          kind: a.status !== 'PENDING' && !a.has_ref ? 'ATTEMPT_CREATE_UNKNOWN' : 'ATTEMPT_UNKNOWN',
           attemptId: a.id,
           paymentId: a.payment_id,
           providerConfigId: a.config_id,
@@ -344,10 +345,7 @@ export class ReconciliationService {
     return this.attemptProbeAfter(claim, snapshotOf(outcome));
   }
 
-  private async attemptProbeAfter(
-    claim: ClaimedCase,
-    snapshot?: ProviderSnapshot,
-  ): Promise<Probe> {
+  private async attemptProbeAfter(claim: ClaimedCase, snapshot?: ProviderSnapshot): Promise<Probe> {
     const attempt = await this.prisma.paymentAttempt.findUniqueOrThrow({
       where: { id: claim.subjectId },
     });
@@ -516,7 +514,12 @@ export class ReconciliationService {
   }
 
   private report(result: CheckResult, row: { status: string; version: number }): CheckReport {
-    return { result, resolved: row.status === 'RESOLVED', status: row.status, version: row.version };
+    return {
+      result,
+      resolved: row.status === 'RESOLVED',
+      status: row.status,
+      version: row.version,
+    };
   }
 
   private async transition(
