@@ -189,6 +189,25 @@ const AR: Record<string, PolicyTexts> = {
     appliesTo: 'المطابقة التالية وشاشة المطابقة.',
     fields: { dueAfterHours: 'يُسلَّم خلال' },
   },
+  'payments.reconciliation': {
+    title: 'مطابقة المدفوعات غير المؤكدة',
+    description:
+      'كيف يتحقق النظام من نتائج الدفع والاسترداد غير المؤكدة لدى المزوّد ومتى يُبلَّغ شخص (ADR-0036). القيم أولية بانتظار D-033. لا شيء هنا يسجّل مبلغًا على أنه مدفوع أو مسترد.',
+    appliesTo: 'الفحص التالي لكل حالة مفتوحة.',
+    fields: {
+      firstDelaySeconds: 'أول فحص بعد',
+      multiplierBps: 'معامل التباعد (بنقاط الأساس)',
+      maxDelaySeconds: 'أطول فاصل بين فحصين',
+      escalateAfterChecks: 'التصعيد بعد عدد من الفحوص',
+      escalateAfterSeconds: 'التصعيد بعد عمر',
+      attemptPendingSeconds: 'أقصى مدة لبقاء الدفع قيد المعالجة',
+      refundPendingSeconds: 'أقصى انتظار لتأكيد الاسترداد',
+      idempotencyReplayWindowSeconds: 'مهلة إعادة إرسال طلب المزوّد',
+      providerNotFoundMinAgeSeconds: 'يمكن اقتراح «غير موجود» بعد',
+      notFoundConfirmations: 'عدد نتائج «غير موجود» المطلوبة',
+      sweepSeconds: 'فاصل دورة الفحص',
+    },
+  },
   'payments.webhooks': {
     title: 'معالجة إشعارات الدفع (Webhooks)',
     description:

@@ -9,6 +9,8 @@ import {
   PaymentDeadlineScheduler,
   PaymentDeadlineSweeper,
 } from './infrastructure/payment-deadlines.js';
+import { PaymentReconciliationJob } from './infrastructure/payment-reconciliation.job.js';
+import { ReconciliationMetrics } from './infrastructure/reconciliation-metrics.js';
 import { PaymentRefundSweeper } from './infrastructure/payment-refund-sweeper.js';
 import { RefundExecuteHandler } from './infrastructure/refund-execute.handler.js';
 import { PaymentWebhookSweeper } from './infrastructure/payment-webhook-sweeper.js';
@@ -16,7 +18,8 @@ import { WebhookApplyHandler } from './infrastructure/webhook-apply.handler.js';
 
 /**
  * Worker-side payments (T-PAYMENT-001): the payment-deadline jobs and sweep, provider session
- * expiry and the provider status read. Provider calls run here, never inside a transaction.
+ * expiry, the provider status read and reconciliation (T-PAYMENT-005). Provider calls run here,
+ * never inside a transaction.
  */
 @Module({
   imports: [WorkerMessagingModule, PaymentsModule, ConfigurationCoreModule],
@@ -30,6 +33,8 @@ import { WebhookApplyHandler } from './infrastructure/webhook-apply.handler.js';
     PaymentWebhookSweeper,
     RefundExecuteHandler,
     PaymentRefundSweeper,
+    PaymentReconciliationJob,
+    ReconciliationMetrics,
   ],
 })
 export class PaymentsWorkerModule {}

@@ -13,6 +13,9 @@ import { RefundExecutionService } from './application/refund-execution.service.j
 import { RefundPostingsService } from './application/refund-postings.service.js';
 import { RefundRequestsService } from './application/refund-requests.service.js';
 import { RefundsService } from './application/refunds.service.js';
+import { PaymentCaseService } from './application/payment-cases.service.js';
+import { ReconciliationService } from './application/reconciliation.service.js';
+import { AdminPaymentCasesController } from './presentation/admin-payment-cases.controller.js';
 import { AdminRefundsController } from './presentation/admin-refunds.controller.js';
 import { OrderPaymentRegistry } from './application/order-payment.port.js';
 import { PaymentDeadlineService } from './application/payment-deadline.service.js';
@@ -41,6 +44,7 @@ import { AdminPaymentProvidersController } from './presentation/admin-payment-pr
 @Module({
   imports: [LedgerModule, GeoModule, ConfigurationCoreModule],
   controllers: [
+    AdminPaymentCasesController,
     AdminPaymentProvidersController,
     AdminRefundsController,
     CustomerPaymentController,
@@ -65,6 +69,8 @@ import { AdminPaymentProvidersController } from './presentation/admin-payment-pr
     WebhookApplyService,
     WebhookAdaptersBootstrap,
     WebhookPayloadRetention,
+    ReconciliationService,
+    PaymentCaseService,
     {
       provide: PAYMENT_PROVIDER,
       inject: [APP_ENV, PrismaService],
@@ -100,6 +106,7 @@ import { AdminPaymentProvidersController } from './presentation/admin-payment-pr
     PaymentDeadlineService,
     WebhookVerifierRegistry,
     WebhookApplyService,
+    ReconciliationService,
   ],
 })
 export class PaymentsModule {}

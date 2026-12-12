@@ -36,13 +36,6 @@ export type ManualReason = (typeof MANUAL_REASONS)[number];
 /** Outbox event that starts the provider call (`payments.refund-execute`). */
 export const REFUND_REQUESTED_EVENT = 'refund.requested';
 
-/**
- * A refund create is replayed with its own key only inside this window since the call was first
- * committed (§7.2, §12: below the provider's key retention). Outside it the refund is never
- * created again: it becomes UNKNOWN and reconciliation reads the provider.
- */
-export const REFUND_REPLAY_WINDOW_SECONDS = 3600;
-
 /** Manual proposals older than this are cancelled by the system (`payments.refunds.proposalExpiryHours`, default 72). */
 export const PROPOSAL_EXPIRY_HOURS = 72;
 

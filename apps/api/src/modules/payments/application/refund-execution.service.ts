@@ -3,8 +3,8 @@ import {
   PrismaService,
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
+import { PolicyResolver } from '../../configuration/configuration.public.js';
 import { providerOperationKey, type PaymentRefundOutcome } from '../domain/payment-provider.js';
-import { REFUND_REPLAY_WINDOW_SECONDS } from '../domain/refunds.js';
 import { openCase, recordTransition, type TransitionSource } from './payment-records.js';
 import { PaymentRegistryService } from './payment-registry.service.js';
 import { RefundsService, type RefundObservation } from './refunds.service.js';
@@ -34,6 +34,7 @@ export class RefundExecutionService {
     private readonly prisma: PrismaService,
     private readonly refunds: RefundsService,
     private readonly registry: PaymentRegistryService,
+    private readonly policies: PolicyResolver,
   ) {}
 
   async execute(refundId: string): Promise<'EXECUTED' | 'SKIPPED' | 'UNKNOWN' | 'HELD'> {
@@ -90,7 +91,12 @@ export class RefundExecutionService {
     } else {
       const startedAt = refund.processingStartedAt ?? refund.updatedAt;
       const ageSeconds = (order.now.getTime() - startedAt.getTime()) / 1000;
-      if (ageSeconds >= REFUND_REPLAY_WINDOW_SECONDS) {
+      const settings = await this.policies.require(
+        'payments.reconciliation',
+        { marketId: payment.marketId },
+        tx,
+      );
+      if (ageSeconds >= settings.idempotencyReplayWindowSeconds) {
         // §7.2: a refund create is never replayed outside the window. Reconciliation reads it.
         await this.markUnknown(tx, refundId, 'REPLAY_WINDOW_PASSED', 'SYSTEM');
         return { kind: 'UNKNOWN_NOW' };
@@ -201,10 +207,11 @@ export class RefundExecutionService {
   }
 
   /**
-   * A provider read of a refund in flight (PROCESSING or UNKNOWN), applied through the one
-   * function. Only definitive evidence changes anything; not-found or an error changes nothing.
+   * A provider READ of a refund in flight (PROCESSING or UNKNOWN): by its reference, else by our id
+   * among the payment's refunds. It never creates one. `null` when there is nothing to ask with;
+   * a failed call throws.
    */
-  async syncRefund(refundId: string, source: TransitionSource = 'SYNC') {
+  async readRefund(refundId: string): Promise<PaymentRefundOutcome | null> {
     const refund = await this.prisma.refund.findUnique({
       where: { id: refundId },
       include: { attempt: true },
@@ -217,18 +224,28 @@ export class RefundExecutionService {
     }
     const adapter = this.registry.adapterFor(refund.attempt.providerKey);
     if (!adapter) return null;
-    let outcome: PaymentRefundOutcome;
+    return adapter.refundStatus({
+      refundId,
+      providerPaymentRef: refund.attempt.providerPaymentRef,
+      ...(refund.providerRefundRef ? { providerRefundRef: refund.providerRefundRef } : {}),
+    });
+  }
+
+  /** Applies a status read. Only definitive evidence changes anything; otherwise `null`. */
+  async applyRead(refundId: string, outcome: PaymentRefundOutcome, source: TransitionSource) {
+    // UNSUPPORTED on a read is not evidence that the refund failed: it changes nothing.
+    const obs = outcome.kind === 'UNSUPPORTED' ? null : this.observationFrom(outcome, source);
+    if (!obs) return null;
+    return this.prisma.$transaction((tx) => this.refunds.applyObservation(tx, refundId, obs));
+  }
+
+  async syncRefund(refundId: string, source: TransitionSource = 'SYNC') {
+    let outcome: PaymentRefundOutcome | null;
     try {
-      outcome = await adapter.refundStatus({
-        refundId,
-        providerPaymentRef: refund.attempt.providerPaymentRef,
-        ...(refund.providerRefundRef ? { providerRefundRef: refund.providerRefundRef } : {}),
-      });
+      outcome = await this.readRefund(refundId);
     } catch {
       return null;
     }
-    const obs = this.observationFrom(outcome, source);
-    if (!obs) return null;
-    return this.prisma.$transaction((tx) => this.refunds.applyObservation(tx, refundId, obs));
+    return outcome ? this.applyRead(refundId, outcome, source) : null;
   }
 }
