@@ -3,6 +3,7 @@ import { PostingService } from './application/posting.service.js';
 import { LedgerService } from './application/ledger.service.js';
 import { AccountingReportsService } from './application/accounting-reports.service.js';
 import { LedgerReportsService } from './application/ledger-reports.service.js';
+import { LedgerSettlementReader } from './application/ledger-settlement-reader.js';
 import { AdminLedgerReportsController } from './presentation/admin-ledger-reports.controller.js';
 import { AdminAccountingController } from './presentation/admin-accounting.controller.js';
 
@@ -13,7 +14,13 @@ import { AdminAccountingController } from './presentation/admin-accounting.contr
  */
 @Module({
   controllers: [AdminAccountingController, AdminLedgerReportsController],
-  providers: [LedgerService, PostingService, AccountingReportsService, LedgerReportsService],
-  exports: [LedgerService, PostingService],
+  providers: [
+    LedgerService,
+    PostingService,
+    LedgerSettlementReader,
+    AccountingReportsService,
+    LedgerReportsService,
+  ],
+  exports: [LedgerService, PostingService, LedgerSettlementReader],
 })
 export class LedgerModule {}
