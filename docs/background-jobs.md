@@ -57,6 +57,10 @@ PostgreSQL deadlines are the source of truth: a merchant accept after the deadli
 
 `RetentionJob` (worker): BullMQ job scheduler `retention-nightly` on queue `retention`, concurrency 1. See [retention](retention.md).
 
+## Implemented: payment reconciliation (T-PAYMENT-005, ADR-0036)
+
+`PaymentReconciliationJob` (worker): every `payments.reconciliation.sweepSeconds` it opens cases for stuck attempts and refunds, then checks due cases. Cases are claimed with `SKIP LOCKED` and a 300 s lease, so several workers give one check per case; the provider is called outside any transaction. See the [runbook](runbooks/payment-reconciliation.md).
+
 ## Planned jobs
 
 | Job | Trigger | Phase / task | Notes |
@@ -66,7 +70,6 @@ PostgreSQL deadlines are the source of truth: a merchant accept after the deadli
 | Reservation expiry (online payment window) | Delayed job plus sweeper | P4/P8 | D-010 |
 | Courier heartbeat timeout (auto-release before pickup) | Repeatable job, 30 s | P6 | |
 | Notification channel sends | Outbox consumer, then per-channel jobs | P7 | Retries and DLQ |
-| Payment reconciliation poll | Repeatable job, 1 min | P8, T-PAYMENT-005 | |
 | Ledger posting per order or payment event | Outbox consumer | P8 | Idempotent by source event |
 | Settlement generation | Repeatable, per period | P8 | D-011 |
 | Remaining retention purges (notifications, audit logs) | Nightly repeatable | P10, T-OPS-006 | D-023. Audit purge uses `app.audit_retention_purge`. |

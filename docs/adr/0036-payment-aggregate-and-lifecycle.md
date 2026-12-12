@@ -155,3 +155,17 @@ Consequences found while implementing:
 | Eligibility of a Yemen-based business; Connect | **Not eligible as far as the docs show**: Yemen is not on Stripe's supported-country list. Production stays disabled. Needs an owner decision (D-018a). |
 
 An optional live suite (`stripe-live.spec.ts`) runs only when `STRIPE_TEST_SECRET_KEY` is set; it creates and expires an unpaid session, moving no money.
+
+## Addendum: S5 results, reconciliation (T-PAYMENT-005, 2026-12-12)
+
+Choices made while implementing, each on the cautious side of the design:
+
+- **Only checkout (§12a 1) and a four-eyes approval end an attempt on "nothing found".** A `NONE` answer in the job only counts towards the not-found confirmations.
+- **"Not found" also requires that no provider reference was ever stored.** An object the provider once named cannot be declared missing.
+- **Confirmations** are the unbroken trailing run of not-found checks, counting entries at least one hour apart. Any other answer restarts the run.
+- **Rejecting a proposal** also needs a user other than the proposer. A new "pending" answer from the provider withdraws an open proposal.
+- **Refund reconciliation is read-only.** Creating a refund stays with the execution service, which respects the S4 refund-review hold and never creates outside the replay window.
+- **Fixed on the way:** the S2 §12a 1 branch opened `ATTEMPT_CREATE_UNKNOWN` inside a transaction that the following refusal rolled back; the case is now committed first.
+
+Known limits: a replayed Stripe session create can differ in `expires_at` near the payment deadline, so the provider may refuse the reused key; the attempt then stays `UNKNOWN` until the metadata search after the window. Refund mismatch cases on already-terminal refunds have no resolution route yet.
+
