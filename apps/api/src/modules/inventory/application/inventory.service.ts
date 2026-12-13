@@ -198,9 +198,12 @@ export class InventoryService {
     });
   }
 
-  /** Goods still usable (rejection, expiry, early cancellation). */
+  /**
+   * Goods still usable (rejection, expiry, early cancellation). An unpaid order closed because
+   * its payment window passed ends its reservations as EXPIRED instead of RELEASED (D-010).
+   */
   release(tx: TransactionClient, orderId: string, reason: string): Promise<number> {
-    return this.close(tx, orderId, 'RELEASED', reason);
+    return this.close(tx, orderId, reason === 'PAYMENT_EXPIRED' ? 'EXPIRED' : 'RELEASED', reason);
   }
 
   /** Goods left the store at pickup. */
@@ -261,21 +264,27 @@ export class InventoryService {
   private async close(
     tx: TransactionClient,
     orderId: string,
-    to: 'RELEASED' | 'COMMITTED' | 'WRITTEN_OFF',
+    to: 'RELEASED' | 'EXPIRED' | 'COMMITTED' | 'WRITTEN_OFF',
     reason: string | null,
   ): Promise<number> {
     const active = await tx.inventoryReservation.findMany({
       where: { orderId, status: 'ACTIVE' },
       orderBy: { itemId: 'asc' },
     });
+    // EXPIRED and RELEASED both return the goods to sale; the others take them off the shelf.
+    const stockStays = to === 'RELEASED' || to === 'EXPIRED';
+    // A row whose deadline has not passed on the database clock is released instead: the guard
+    // would refuse EXPIRED, and a status label must never block the order cancellation.
+    const [clock] = await tx.$queryRaw<{ now: Date }[]>`SELECT now() AS now`;
     let closed = 0;
     for (const r of active) {
+      const passed = r.expiresAt !== null && r.expiresAt <= clock!.now;
       const changed = await tx.inventoryReservation.updateMany({
         where: { id: r.id, status: 'ACTIVE' },
-        data: { status: to, expiresAt: null },
+        data: { status: to === 'EXPIRED' && !passed ? 'RELEASED' : to, expiresAt: null },
       });
       if (changed.count !== 1) continue;
-      const onHandDelta = to === 'RELEASED' ? 0 : -r.quantity;
+      const onHandDelta = stockStays ? 0 : -r.quantity;
       await tx.$executeRaw`UPDATE inventory_items
                               SET reserved = reserved - ${r.quantity}, on_hand = on_hand + ${onHandDelta},
                                   version = version + 1, updated_at = now()
@@ -283,7 +292,7 @@ export class InventoryService {
       await tx.inventoryMovement.create({
         data: {
           itemId: r.itemId,
-          type: to === 'RELEASED' ? 'RELEASE' : to === 'COMMITTED' ? 'SALE' : 'WRITE_OFF',
+          type: stockStays ? 'RELEASE' : to === 'COMMITTED' ? 'SALE' : 'WRITE_OFF',
           onHandDelta,
           reservedDelta: -r.quantity,
           reason,

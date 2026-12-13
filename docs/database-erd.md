@@ -58,7 +58,7 @@ Nothing is deleted: cities and areas are deactivated.
 | `categories`, `products`, `product_variants`, `product_option_groups`, `product_options` | catalog | Composite FKs keep a product's category in its branch and a variant on its product; prices 0–10^15; selection rules CHECK; products soft-deleted |
 | `inventory_items` | inventory | One per sellable unit (partial unique indexes); CHECK `0 ≤ reserved ≤ on_hand` |
 | `inventory_movements` | inventory | Append-only (REVOKE + trigger) |
-| `inventory_reservations` | inventory | UNIQUE (order, item); quantity > 0; `expires_at` only while awaiting payment |
+| `inventory_reservations` | inventory | UNIQUE (order, item); quantity > 0; `expires_at` only while awaiting payment; status edges guarded by trigger, rows never deleted |
 
 ## Implemented: pricing rules (session 12; migration `pricing_rules`)
 

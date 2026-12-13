@@ -4,7 +4,7 @@
 >
 > **Conditions still open:** **D-027** (pending-amendment timing) has no approved duration, no expiry-outcome default and no precedence rule against the D-006 deadline. The code implements the conservative reading described in [§1 Order revisions](#order-revisions-and-amendments-d-015) and is not final until the owner confirms. Compensation rates (D-007, D-009), accounting approval of the chart of accounts (D-013 conditions; the chart itself is built, ADR-0034) and online providers (D-018a) are also still open; code reads them from configuration.
 >
-> **Implementation status.** Built: cash ordering, delivery, cash custody and shortage review, reservations (commit, release, write-off, partial release), D-015 revisions and ASK_ME amendments, staff cancellation of cash orders. **Designed, not built:** the online order path (`AWAITING_PAYMENT`, the payment window, late events; quotes refuse `ONLINE` today), reservation `EXPIRED`, and settlements/payouts (section 5, T-SETTLEMENT-\*). Sections marked "designed" are approved design, not behaviour you can call.
+> **Implementation status.** Built: cash ordering, delivery, cash custody and shortage review, reservations (commit, release, expiry, write-off, partial release), D-015 revisions and ASK_ME amendments, staff cancellation of cash orders. **Designed, not built:** the online order path (`AWAITING_PAYMENT`, the payment window, late events; quotes refuse `ONLINE` today), and settlements/payouts (section 5, T-SETTLEMENT-\*). Sections marked "designed" are approved design, not behaviour you can call.
 >
 > Implementation follows the phase order in [`IMPLEMENTATION_PLAN.md`](../IMPLEMENTATION_PLAN.md).
 > Five independently owned domains each keep their own state:
@@ -190,7 +190,7 @@ stateDiagram-v2
   [*] --> ACTIVE: order created (reserve atomically)
   ACTIVE --> COMMITTED: delivery PICKED_UP (stock leaves the store)
   ACTIVE --> RELEASED: rejected / expired / cancelled with goods usable, or partial quantity reduced to zero
-  ACTIVE --> EXPIRED: order still AWAITING_PAYMENT when payment_deadline passed (designed, not built)
+  ACTIVE --> EXPIRED: order still AWAITING_PAYMENT when payment_deadline passed
   ACTIVE --> WRITTEN_OFF: cancelled after preparation, goods unusable (reason)
 ```
 
@@ -201,9 +201,9 @@ stateDiagram-v2
 | `ACTIVE → RELEASED` | Reject, acceptance expiry, customer cancel, staff cancel with `RELEASE`; movement `RELEASE` | `OrderLifecycle.apply`, `staff-orders.ts` |
 | `ACTIVE → WRITTEN_OFF` | Staff cancel of an `ACCEPTED`/`PREPARING`/`READY` order with `WRITE_OFF` (reason); movement `WRITE_OFF` | `staff-orders.ts` |
 | partial release | D-015 removal; movement `RELEASE_PARTIAL`, quantity reduced (`RELEASED` at zero) | `order-revisions.ts` |
-| `ACTIVE → EXPIRED` | Payment window passed on an `AWAITING_PAYMENT` order | **Not built** (online path) |
+| `ACTIVE → EXPIRED` | Payment window passed on an `AWAITING_PAYMENT` order (order cancelled `PAYMENT_EXPIRED`); movement `RELEASE` | `InventoryService.release` via `OrderLifecycle.apply` |
 
-`COMMITTED`, `RELEASED`, `EXPIRED` and `WRITTEN_OFF` are terminal. Only `ACTIVE` reservations change (conditional update on `status='ACTIVE'`). There is no database trigger on the status edge, only CHECKs (`quantity > 0`, `reserved <= on_hand`, non-negative) and immutable movements. Goods returned after a failed delivery are **not** un-committed: stock only comes back through a manual adjustment with a reason (D-009, D-010).
+`COMMITTED`, `RELEASED`, `EXPIRED` and `WRITTEN_OFF` are terminal. Only `ACTIVE` reservations change (conditional update on `status='ACTIVE'`). The `inventory_reservations_guard` trigger enforces the same edges: a row starts `ACTIVE`, a terminal row is frozen, `EXPIRED` needs a passed `expires_at`, a quantity never grows and rows are never deleted. CHECKs (`quantity > 0`, `reserved <= on_hand`, non-negative) and immutable movements also apply. Goods returned after a failed delivery are **not** un-committed: stock only comes back through a manual adjustment with a reason (D-009, D-010).
 
 - **The reservation deadline follows the order.** Only reservations of orders still `AWAITING_PAYMENT` have an `expires_at` (the payment window). When the order becomes `PLACED`, `expires_at` is cleared in the same transaction. The sweeper's condition joins the order: `reservation.status='ACTIVE' AND expires_at < now() AND order.status='AWAITING_PAYMENT'`. A reservation is never released because an old deadline passed after payment succeeded or the store accepted.
 - **Partial change (D-015):** removing an unavailable quantity releases only that part (`reserved -= qty`, movement `RELEASE_PARTIAL`, reservation quantity reduced, history kept).

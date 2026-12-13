@@ -125,7 +125,7 @@ INSERT INTO inventory_movements (type 'RESERVE', …);
 | Scenario | Handling |
 |---|---|
 | Two customers buy the last unit | Conditional update: exactly one succeeds, the other gets `INSUFFICIENT_STOCK` (concurrency test) |
-| Payment window passes on an unpaid online order | Sweeper: reservation `EXPIRED`, order `CANCELLED (PAYMENT_FAILED)` |
+| Payment window passes on an unpaid online order | Sweeper: reservation `EXPIRED`, order `CANCELLED (PAYMENT_EXPIRED)` |
 | Payment succeeded or store accepted | Reservation deadline cleared; it can no longer expire |
 | Cancelled after preparation | Explicit release (usable) or write-off (reason) |
 | Merchant lowers stock below reserved | Rejected; the UI shows the reserved quantity |
