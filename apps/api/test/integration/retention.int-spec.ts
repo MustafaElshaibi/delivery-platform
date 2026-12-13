@@ -136,6 +136,14 @@ describe('Data retention (real API + PostgreSQL)', () => {
     expect(runs.body.data[0].id).toBe(res.body.data[0].id);
   });
 
+  it('a dry run of every category completes each run', async () => {
+    const res = await http().post('/api/v1/admin/retention/dry-runs').set(ops).send({}).expect(201);
+    expect(res.body.data.length).toBeGreaterThanOrEqual(2);
+    for (const run of res.body.data) {
+      expect(run).toMatchObject({ mode: 'DRY_RUN', status: 'COMPLETED', deletedCount: 0 });
+    }
+  });
+
   it('production without legal approval is blocked: counted, nothing deleted', async () => {
     const id = await ping(randomUUID(), 40 * DAY);
     settings.purgeAllowed = false;
