@@ -273,11 +273,15 @@ export class InventoryService {
     });
     // EXPIRED and RELEASED both return the goods to sale; the others take them off the shelf.
     const stockStays = to === 'RELEASED' || to === 'EXPIRED';
+    // A row whose deadline has not passed on the database clock is released instead: the guard
+    // would refuse EXPIRED, and a status label must never block the order cancellation.
+    const [clock] = await tx.$queryRaw<{ now: Date }[]>`SELECT now() AS now`;
     let closed = 0;
     for (const r of active) {
+      const passed = r.expiresAt !== null && r.expiresAt <= clock!.now;
       const changed = await tx.inventoryReservation.updateMany({
         where: { id: r.id, status: 'ACTIVE' },
-        data: { status: to, expiresAt: null },
+        data: { status: to === 'EXPIRED' && !passed ? 'RELEASED' : to, expiresAt: null },
       });
       if (changed.count !== 1) continue;
       const onHandDelta = stockStays ? 0 : -r.quantity;

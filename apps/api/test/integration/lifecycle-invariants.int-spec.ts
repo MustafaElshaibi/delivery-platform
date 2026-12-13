@@ -380,6 +380,8 @@ describe('Order lifecycle invariants (real API + PostgreSQL + Redis)', () => {
       }
       expect((await snapshot(orderId)).status).toBe(from);
     }
+    // Leave no impossible combination behind for later suites (closed order, cash expected).
+    await force("UPDATE payments SET status = 'VOIDED' WHERE order_id = $1", [orderId]);
   });
 
   it('a late expiry job leaves accepted and cancelled orders alone', async () => {

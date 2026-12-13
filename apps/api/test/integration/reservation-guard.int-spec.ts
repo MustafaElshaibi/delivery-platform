@@ -235,6 +235,19 @@ describe('Inventory reservation guard and expiry (real API + PostgreSQL)', () =>
     expect((await item()).reserved).toBe(before.reserved);
   });
 
+  it('releases, and still cancels, if a reservation deadline has not passed', async () => {
+    const before = await item();
+    const { orderId } = await place('ONLINE');
+    await w.ageWindow(orderId, 3600);
+    await force(
+      "UPDATE inventory_reservations SET expires_at = now() + interval '1 hour' WHERE order_id = $1",
+      [orderId],
+    );
+    expect(await deadlines.runDeadline(orderId)).toBe('CANCELLED');
+    expect((await reservationOf(orderId)).status).toBe('RELEASED');
+    expect((await item()).reserved).toBe(before.reserved);
+  });
+
   it('releases, not expires, on a failed payment or a customer cancel while unpaid', async () => {
     const before = await item();
     const failed = await place('ONLINE');
