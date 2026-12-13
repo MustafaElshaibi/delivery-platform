@@ -468,6 +468,7 @@ export const en = {
     customerPays: 'Customer pays',
     payment: 'Payment',
     cashOnDelivery: 'Cash on delivery',
+    paidOnline: 'Online payment',
     paymentStatus: {
       EXPECTED: 'expected',
       COLLECTED: 'collected',
@@ -477,6 +478,9 @@ export const en = {
       REQUIRES_ACTION: 'needs action',
       AUTHORIZED: 'authorized',
       CAPTURED: 'paid',
+      FAILED: 'failed',
+      EXPIRED: 'expired',
+      UNKNOWN: 'being checked',
     } as Record<string, string>,
     deliveryRow: 'Delivery',
     yourCourier: 'Your courier',

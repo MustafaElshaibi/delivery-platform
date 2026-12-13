@@ -183,8 +183,6 @@ export const en = {
     HANDOVER_ALREADY_CONFIRMED: 'This handover is already confirmed.',
     DELIVERY_ALREADY_PICKED_UP:
       'The courier already has the goods. Handle it as a failed delivery instead.',
-    ONLINE_CANCELLATION_UNSUPPORTED:
-      'Online-paid orders cannot be cancelled here until refunds exist.',
     ORDER_STATE_CONFLICT: 'The order changed meanwhile. It was reloaded; check it again.',
     ORDER_NOT_FOUND: 'This order does not exist.',
     INVALID_SEARCH:
@@ -1032,6 +1030,13 @@ export const en = {
       COLLECTED: 'Cash collected',
       VOIDED: 'Voided',
       NOT_COLLECTED: 'Not collected',
+      PENDING: 'Online payment not started',
+      REQUIRES_ACTION: 'Waiting for the customer to pay',
+      AUTHORIZED: 'Online payment authorised',
+      CAPTURED: 'Paid online',
+      FAILED: 'Online payment failed',
+      EXPIRED: 'Online payment expired',
+      UNKNOWN: 'Online payment being checked',
     } as Record<string, string>,
     actor: {
       CUSTOMER: 'Customer',
@@ -1050,7 +1055,7 @@ export const en = {
     } as Record<string, string>,
     cancelTitle: 'Cancel this order',
     cancelHelp:
-      'Cancels the delivery too (a courier holding it is released), voids the cash to collect and records why. After pickup, handle it as a failed delivery instead.',
+      'Cancels the delivery too (a courier holding it is released), voids the cash to collect (a captured online payment is refunded automatically) and records why. After pickup, handle it as a failed delivery instead.',
     reasonLabel: 'Reason',
     choose: 'Choose…',
     noteLabel: 'What happened and who asked (recorded in the audit log)',
@@ -1061,13 +1066,17 @@ export const en = {
     cancel: 'Cancel order',
     cancelled: (ref: string) => `Order ${ref} cancelled.`,
     cannotCancel: 'This order cannot be cancelled here.',
-    onlineNotYet: 'Online-paid orders cannot be cancelled here until refunds exist.',
     cancellation: 'Cancellation record',
     disposition: {
       RELEASED: 'Goods back on sale',
       WRITTEN_OFF: 'Goods removed from stock',
     } as Record<string, string>,
-    cashVoided: 'Cash to collect voided',
+    paymentConsequence: {
+      CASH_VOIDED: 'Cash to collect voided',
+      ONLINE_VOIDED: 'Online payment voided: nothing was taken',
+      ONLINE_REFUND_REQUESTED: 'Online payment: refund to the customer requested',
+      ONLINE_PENDING_RECONCILIATION: 'Online payment: to be resolved by finance',
+    } as Record<string, string>,
     responsible: 'Responsible party',
     compensationReview: 'Compensation: no policy yet, to be reviewed',
     party: {

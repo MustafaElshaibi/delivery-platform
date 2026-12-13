@@ -1376,6 +1376,7 @@ test('an administrator finds an order by its reference and cancels it while it i
     await expect(page.getByTestId('order-status')).toHaveAttribute('data-status', 'CANCELLED');
     await expect(page.getByTestId('delivery-status')).toHaveAttribute('data-status', 'CANCELLED');
     await expect(page.getByTestId('cancellation')).toContainText('Goods removed from stock');
+    await expect(page.getByTestId('payment-consequence')).toHaveText('Cash to collect voided');
     await expect(page.getByTestId('payment-status')).toContainText('Voided');
     await expect(page.getByTestId('cancel-order')).toHaveCount(0);
   });

@@ -575,7 +575,7 @@ function OrderPanel({
           </dd>
           <dt className="text-slate-500">{t.orders.payment}</dt>
           <dd className="text-end">
-            {o.paymentMethod === 'CASH' ? t.orders.cashOnDelivery : o.paymentMethod}
+            {o.paymentMethod === 'CASH' ? t.orders.cashOnDelivery : t.orders.paidOnline}
             {o.payment &&
               o.payment.status !== 'EXPECTED' &&
               ` (${t.orders.paymentStatus[o.payment.status] ?? o.payment.status})`}
