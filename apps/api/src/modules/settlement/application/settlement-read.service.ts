@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '../../../generated/prisma/client.js';
+import { Prisma, type SettlementRun } from '../../../generated/prisma/client.js';
+import { DomainError } from '../../../common/errors/domain-error.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { csvRow, formatMinor } from '../../ledger/ledger.public.js';
 import {
@@ -7,7 +8,7 @@ import {
   type PartyType,
   type StatementStatus,
 } from '../domain/statement.js';
-import { statementNotFound } from './statement-builder.service.js';
+import { statementNotFound } from './statement-lock.js';
 
 export const DEFAULT_PAGE = 50;
 export const MAX_PAGE = 200;
@@ -121,6 +122,19 @@ function statementView(r: StatementRow) {
 }
 export type StatementView = ReturnType<typeof statementView>;
 
+const runView = (r: SettlementRun) => ({
+  id: r.id,
+  marketId: r.marketId,
+  stream: r.stream,
+  cutoffAt: r.cutoffAt.toISOString(),
+  trigger: r.trigger,
+  requestedBy: r.requestedBy,
+  status: r.status,
+  statementCount: r.statementCount,
+  skippedPartyIds: r.skipped as string[],
+  createdAt: r.createdAt.toISOString(),
+});
+
 const pageSize = (limit: number | undefined) => Math.min(limit ?? DEFAULT_PAGE, MAX_PAGE);
 
 /** Read-only statement and run queries. Callers enforce who may see which party. */
@@ -139,19 +153,14 @@ export class SettlementReadService {
       orderBy: { id: 'desc' },
       take: limit + 1,
     });
-    const items = rows.slice(0, limit).map((r) => ({
-      id: r.id,
-      marketId: r.marketId,
-      stream: r.stream,
-      cutoffAt: r.cutoffAt.toISOString(),
-      trigger: r.trigger,
-      requestedBy: r.requestedBy,
-      status: r.status,
-      statementCount: r.statementCount,
-      skippedPartyIds: r.skipped as string[],
-      createdAt: r.createdAt.toISOString(),
-    }));
+    const items = rows.slice(0, limit).map(runView);
     return { items, nextCursor: rows.length > limit ? (items.at(-1)?.id ?? null) : null };
+  }
+
+  async run(id: string) {
+    const run = await this.prisma.settlementRun.findUnique({ where: { id } });
+    if (!run) throw new DomainError('NOT_FOUND', 'SETTLEMENT_RUN_NOT_FOUND', 'Run not found.');
+    return runView(run);
   }
 
   async statements(filter: StatementFilter) {

@@ -28,6 +28,8 @@ export const HOLDERS: Record<string, Persona[]> = {
   'payments.providers.read': ['FINANCE', 'SUPER_ADMIN'],
   'accounting.read': ['FINANCE', 'SUPER_ADMIN'],
   'settlements.read': ['FINANCE', 'SUPER_ADMIN'],
+  'settlements.prepare': ['FINANCE', 'SUPER_ADMIN'],
+  'settlements.approve': ['FINANCE', 'SUPER_ADMIN'],
   'payments.providers.manage': ['FINANCE', 'SUPER_ADMIN'],
   'payments.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'refunds.propose': ['SUPPORT', 'FINANCE', 'SUPER_ADMIN'],
@@ -229,6 +231,15 @@ export const ROUTES: Record<string, string[]> = {
     GET /admin/settlements/statements/:statementId
     GET /admin/settlements/statements/:statementId/lines
     GET /admin/settlements/statements/:statementId/lines.csv
+  `),
+  'settlements.prepare': lines(`
+    POST /admin/settlements/runs
+    POST /admin/settlements/statements/:statementId/submit
+    POST /admin/settlements/statements/:statementId/void
+  `),
+  'settlements.approve': lines(`
+    POST /admin/settlements/statements/:statementId/approve
+    POST /admin/settlements/statements/:statementId/return
   `),
   'accounting.read': lines(`
     GET /admin/accounting/posting-rules

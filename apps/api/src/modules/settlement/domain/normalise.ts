@@ -11,15 +11,19 @@ export interface NormalisationLine {
  * The offset a merchant statement needs at approval (settlement-lifecycle §4.4, N11): it moves the
  * whole position into `merchant_payable` (net ≥ 0) or `merchant_receivable` (net < 0).
  * `payableMinor` is the statement's attributable merchant_payable (Cr − Dr) and `receivableMinor`
- * its merchant_receivable (Dr − Cr). Pure: approval (slice R5) posts it.
+ * its merchant_receivable (Dr − Cr). The result is what leaves the account that must end at zero:
+ * positive = Dr payable / Cr receivable, negative = the reverse, zero = nothing to post.
  */
+export function normalisationOffset(payableMinor: bigint, receivableMinor: bigint): bigint {
+  return payableMinor - receivableMinor < 0n ? payableMinor : receivableMinor;
+}
+
+/** The two lines of the offset (the rule `settlement.normalised.merchant` posts the same). */
 export function normalisationLines(
   payableMinor: bigint,
   receivableMinor: bigint,
 ): NormalisationLine[] {
-  const netNegative = payableMinor - receivableMinor < 0n;
-  // The amount that has to leave the account which must end at zero.
-  const move = netNegative ? payableMinor : receivableMinor;
+  const move = normalisationOffset(payableMinor, receivableMinor);
   if (move === 0n) return [];
   const amountMinor = move < 0n ? -move : move;
   // Positive: debit payable, credit receivable (both accounts shrink). Negative: the reverse.
