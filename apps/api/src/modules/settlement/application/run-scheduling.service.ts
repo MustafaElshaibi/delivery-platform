@@ -58,9 +58,13 @@ export class RunSchedulingService {
    * Builds runs left PENDING (a lost event) or BUILDING with an expired lease (a crash). A FAILED
    * run is retried only by its event, so a permanent error cannot loop.
    */
-  async resumeRuns(limit = 20): Promise<{ resumed: number; failures: unknown[] }> {
+  async resumeRuns(
+    limit = 20,
+    marketId?: string,
+  ): Promise<{ resumed: number; failures: unknown[] }> {
     const stale = await this.prisma.settlementRun.findMany({
       where: {
+        marketId,
         OR: [{ status: 'PENDING' }, { status: 'BUILDING', leaseUntil: { lt: new Date() } }],
       },
       orderBy: { id: 'asc' },

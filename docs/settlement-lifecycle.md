@@ -156,7 +156,7 @@ The [accounting review package](accounting-review-package.md) links to it, so th
 | Cash refund after completion | `refund.liability.post_completion` (= P9 lines) | `refund.liability` / `refund` | payment S4/S7 (D-032) | T-PAYMENT-004 |
 | Cash refund disbursed | `refund.disbursed.cash` | `refund.disbursed` / `refund` | payment S7 | T-PAYMENT-004 |
 | Overpayment refund | `refund.liability.overpayment` | `refund.liability` / `refund` | payment S7 | T-PAYMENT-004 |
-| Statement normalisation (offset) | `settlement.normalised.merchant` | `settlement.normalised` / `settlement_statement` | R5 | T-SETTLEMENT-004 |
+| Statement normalisation (offset) | `settlement.normalised.merchant` | `settlement.normalised` / `settlement_statement` | ✅ (R5) | T-SETTLEMENT-004 |
 | Payout confirmed | `payout.settled.{bank,cash,provider}` | `payout.settled` / `settlement_payout` | R6 | T-SETTLEMENT-004 |
 | Payout returned after success (D-036) | `reverse(payout.settled)` | reversal | R7 | T-SETTLEMENT-004 |
 | Payout fee | `payout.fee.platform` | `payout.fee` / `settlement_payout` | R7 (D-041) | T-SETTLEMENT-004 |

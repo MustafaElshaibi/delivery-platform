@@ -232,7 +232,7 @@ All merchant routes are scoped by membership: `?storeId=` is required wherever t
 | PATCH | `/merchant/inventory/:inventoryItemId` | Body `{ delta or setTo, reason }`; creates a movement |
 | GET / PATCH | `/merchant/stores/:id` ➕, `/merchant/stores/:id/hours` ➕, `/merchant/stores/:id/status` ➕ (pause or busy) | |
 | CRUD | `/merchant/members` ➕ | Owner only |
-| GET | `/merchant/merchants/:merchantId/settlements` (and `/:statementId`) | **[Implemented, T-SETTLEMENT-004 R4]** The merchant's own statements; see [Settlement statements](#settlement-statements-t-settlement-004-r4) |
+| GET | `/merchant/merchants/:merchantId/settlements` (and `/:statementId`) | **[Implemented, T-SETTLEMENT-004 R4]** The merchant's own statements; see [Settlement statements](#settlement-statements-t-settlement-004-r4-r5) |
 | POST | `/merchant/uploads` ➕ | Presigned URL |
 
 ### Courier **[Implemented, session 13]** (T-DELIVERY-001…007; permission `courier.work`)
@@ -390,7 +390,7 @@ Policy keys (session 15): `dispatch.radii`, `dispatch.timing`, `dispatch.escalat
 - **Directory:** `/admin/merchants`, `/admin/stores`, `/admin/couriers` (including approve and suspend), `/admin/customers`, `/admin/users/:id/roles`, `/admin/users/:id/suspend`
 - **Configuration:** `/admin/geo/*` (implemented, see above), `/admin/pricing-rules`, `/admin/commission-rules`
 - **Operations:** `/admin/orders` (search, detail, status override with reason), `/admin/dispatch/queue`, `/admin/deliveries/:id/assign`
-- **Finance:** `/admin/payments`, `/admin/refunds`, `/admin/cash-collections` (reconciliation), `/admin/settlements` (read views implemented, see [Settlement statements](#settlement-statements-t-settlement-004-r4); approve and pay are later slices)
+- **Finance:** `/admin/payments`, `/admin/refunds`, `/admin/cash-collections` (reconciliation), `/admin/settlements` (runs, review and approval implemented, see [Settlement statements](#settlement-statements-t-settlement-004-r4-r5); payouts and collections are later slices)
 - **Audit and support:** `/admin/audit-logs` (read-only), `/admin/support/tickets`, `/admin/jobs/failed` (DLQ review and retry)
 
 ## Admin directories (T-WEB-006, ADR-0030)

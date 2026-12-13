@@ -542,16 +542,33 @@ describe('Settlement approval, carry and schedules (real PostgreSQL)', () => {
       actorId: randomUUID(),
     });
     expect((await runsOf(m.id))[0]).toMatchObject({ status: 'PENDING' });
-    let found = 0;
-    // Other suites' pending runs may be ahead of this one.
-    while ((await runsOf(m.id))[0]!.status !== 'DONE' && found++ < 20) {
-      await scheduling.resumeRuns(200);
-    }
+    expect(await scheduling.resumeRuns(20, m.id)).toEqual({ resumed: 1, failures: [] });
     expect((await runsOf(m.id))[0]).toMatchObject({ id: runId, status: 'DONE' });
     expect(await statementsOf(merchantId)).toHaveLength(1);
   });
 
   // ── Routes ────────────────────────────────────────────────────────────────────────────────────
+
+  it('finance sets a schedule through the policy API; the time zone is required', async () => {
+    const world = marketplace(app);
+    const finance = await world.staff('FINANCE');
+    const m = await market();
+    const url = `/api/v1/admin/policies/settlement.merchant_schedule/scopes/MARKET?subjectId=${m.id}`;
+    // D-037 for Aden: weekly, Saturday 00:00, built an hour later.
+    const value = { ...schedule, minimumPayoutMinor: '0' };
+    const put = (body: object) => world.http().put(url).set(finance).send(body);
+
+    const missing = { ...value, timeZone: undefined };
+    await put({ value: missing, reason: 'no zone', expectedRevision: 0 }).expect(400);
+    await put({ value, reason: 'D-037', expectedRevision: 0 }).expect(200);
+    await put({
+      value: { ...value, frequency: 'DAILY' },
+      reason: 'daily from later',
+      expectedRevision: 1,
+      effectiveFrom: new Date(Date.now() + 3_600_000).toISOString(),
+    }).expect(200);
+    expect(await prisma.policyRevision.count({ where: { subjectId: m.id } })).toBe(2);
+  });
 
   it('admin routes: run, submit, four eyes on approve, void', async () => {
     const world = marketplace(app);
