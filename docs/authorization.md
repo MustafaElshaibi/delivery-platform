@@ -70,3 +70,5 @@ Also outside these suites: other public routes, recent-authentication (step-up) 
 | `GET /merchant/merchants/:merchantId/settlements`, `/:statementId` | `MERCHANT_PORTAL`, membership with `settlements.view` | Merchant OWNER; another merchant is 404; drafts and voided statements are invisible |
 | `GET /courier/earnings/statements`, `/:statementId` | `COURIER_WORK`, party = the signed-in courier | Own statements only; another courier's is 404 |
 | `GET /admin/settlements/*` | `SETTLEMENTS_READ` (`settlements.read`) | Finance and SUPER_ADMIN |
+| `POST /admin/settlements/runs`, `/statements/:statementId/submit`, `/void` | `SETTLEMENTS_PREPARE` (`settlements.prepare`), recent sign-in | Finance and SUPER_ADMIN |
+| `POST /admin/settlements/statements/:statementId/approve`, `/return` | `SETTLEMENTS_APPROVE` (`settlements.approve`), recent sign-in | Finance and SUPER_ADMIN; never the submitter (user id in the service, and a CHECK) |

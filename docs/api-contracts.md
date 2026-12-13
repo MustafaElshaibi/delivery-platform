@@ -480,12 +480,17 @@ CSV exports carry a row type column (`OPENING`/`ENTRY`/`CLOSING`, or `ACCOUNT`/`
 
 For `ASK_ME` cash orders, `POST /api/v1/merchant/orders/:orderId/unavailable-items` creates a pending proposal when the market has an explicit `ordering.amendments` policy. It returns 409 `AMENDMENT_POLICY_NOT_CONFIGURED` otherwise. While pending, further availability changes and acceptance return 409 `AMENDMENT_PENDING`. `GET /api/v1/orders/:orderId` includes `pendingAmendment` with its id, deadline, proposed payable and effective lines; merchant detail includes the id, deadline and proposed payable. The customer can `POST /api/v1/orders/:orderId/amendment/approve` or `/decline` with `Idempotency-Key` and optional `expectedStatus`. Both require order ownership. A missing or elapsed proposal returns 409. Approval applies a revision; decline cancels with `AMENDMENT_DECLINED`.
 
-## Settlement statements (T-SETTLEMENT-004 R4)
+## Settlement statements (T-SETTLEMENT-004 R4, R5)
 
-**[Implemented]** read APIs only ([design](settlement-lifecycle.md#4-settlement-statements), ADR-0038). No route creates a run, voids, approves or pays a statement yet: manual runs and voids are application services until slice R5, and nothing here moves money. All amounts are decimal minor-unit strings with the currency's `exponent`. A statement's `netMinor` is signed (positive: the platform owes the party); `periodStart` is null for a party's first statement. Lists are newest first with an id `cursor` and `limit` (1-200, default 50); lines are paged by `afterLine`/`limit`.
+**[Implemented]** reads (R4) and Finance's run, submit, approve, return and void (R5) ([design](settlement-lifecycle.md#4-settlement-statements), ADR-0038). No route pays or collects (R6): nothing here moves money. All amounts are decimal minor-unit strings with the currency's `exponent`. A statement's `netMinor` is signed (positive: the platform owes the party); `periodStart` is null for a party's first statement. Lists are newest first with an id `cursor` and `limit` (1-200, default 50); lines are paged by `afterLine`/`limit`.
 
 | Method | Path | Auth | Notes |
 |---|---|---|---|
+| POST | `/admin/settlements/runs` | A (`settlements.prepare`, recent sign-in) | `{marketId, stream, cutoffAt}` (ISO 8601 with offset, not in the future). 201 with the run, `PENDING`; the worker builds it. 409 `SETTLEMENT_RUN_EXISTS` for the same market, stream and cutoff |
+| POST | `/admin/settlements/statements/:statementId/submit` | A (`settlements.prepare`, recent sign-in) | `{expectedVersion, expectedHash}`; DRAFT to PENDING_APPROVAL |
+| POST | `/admin/settlements/statements/:statementId/approve` | A (`settlements.approve`, recent sign-in) | `{expectedVersion, expectedHash}`; not the submitter (403 `FOUR_EYES_REQUIRED`). Posts the merchant offset, completes carries; a zero net becomes PAID |
+| POST | `/admin/settlements/statements/:statementId/return` | A (`settlements.approve`, recent sign-in) | `{expectedVersion, expectedHash, reason}`; not the submitter; back to DRAFT |
+| POST | `/admin/settlements/statements/:statementId/void` | A (`settlements.prepare`, recent sign-in) | `{expectedVersion, expectedHash, reason}`; DRAFT only; releases claims and carries |
 | GET | `/admin/settlements/runs?marketId&stream` | A (`settlements.read`: Finance, Super Admin) | Runs with status, statement count and the parties skipped for an open draft |
 | GET | `/admin/settlements/statements?marketId&stream&status&partyId&runId` | A (`settlements.read`) | Every status, with actors, `contentHash` and `version` |
 | GET | `/admin/settlements/statements/:statementId` | A (`settlements.read`) | 404 `SETTLEMENT_STATEMENT_NOT_FOUND` |
@@ -494,3 +499,4 @@ For `ASK_ME` cash orders, `POST /api/v1/merchant/orders/:orderId/unavailable-ite
 | GET | `/merchant/merchants/:merchantId/settlements/:statementId` | M (`settlements.view`) | `{statement, lines, nextAfterLine}`; another party's or a draft statement is 404 |
 | GET | `/courier/earnings/statements` (and `/:statementId`) | K (`courier.work`) | The signed-in courier's own `COURIER_EARNINGS` statements, same visibility rule |
 
+The action routes answer with the updated statement. A stale `expectedVersion` is 409 `SETTLEMENT_VERSION_CONFLICT`, another `expectedHash` 409 `SETTLEMENT_HASH_MISMATCH`, a wrong state 409 `SETTLEMENT_NOT_DRAFT` or `SETTLEMENT_NOT_PENDING_APPROVAL`; the version and hash make a repeated request harmless, so these routes take no `Idempotency-Key`. Schedules are the policies `settlement.merchant_schedule` and `settlement.courier_schedule` (`frequency`, `weekday` 1 = Monday … 7 = Sunday, `dayOfMonth`, `cutoffLocalTime`, `timeZone` required, `generationDelayMinutes`, optional `minimumPayoutMinor`), changed through the policy API with `policies.finance.manage` and optionally `effectiveFrom`; no dashboard page edits them yet.
