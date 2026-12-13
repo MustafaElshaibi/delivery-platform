@@ -97,7 +97,9 @@ export class RefundBackfillService {
           const reasonCode = evidence?.reason?.split(':')[0] ?? null;
           const reason = automaticReasonForClose(order.status, reasonCode);
           if (reason === 'FULFILMENT_FAILED') return false;
-          const left = attempt.capturedMinor - attempt.refundReservedMinor;
+          const reserveFree = attempt.capturedMinor - attempt.refundReservedMinor;
+          const unbooked = await this.refunds.openPrepaymentMinor(tx, attempt);
+          const left = reserveFree < unbooked ? reserveFree : unbooked;
           if (left > 0n) {
             const r = await this.refunds.createRefund(tx, chain, {
               amountMinor: left,

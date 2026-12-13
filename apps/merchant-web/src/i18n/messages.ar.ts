@@ -470,6 +470,7 @@ export const ar: Messages = {
     customerPays: 'يدفع العميل',
     payment: 'الدفع',
     cashOnDelivery: 'نقدًا عند الاستلام',
+    paidOnline: 'دفع إلكتروني',
     paymentStatus: {
       EXPECTED: 'متوقع',
       COLLECTED: 'تم التحصيل',
@@ -479,6 +480,9 @@ export const ar: Messages = {
       REQUIRES_ACTION: 'يحتاج إجراءً',
       AUTHORIZED: 'مُعتمد',
       CAPTURED: 'مدفوع',
+      FAILED: 'فشل',
+      EXPIRED: 'انتهت المهلة',
+      UNKNOWN: 'قيد التحقق',
     },
     deliveryRow: 'التوصيل',
     yourCourier: 'مندوبك',

@@ -12,6 +12,7 @@ export {
   OnlinePaymentsService,
   type ApplyResult,
   type CheckoutSession,
+  type ClosingConsequence,
   type OnlinePaymentView,
   type ProviderObservation,
 } from './application/online-payments.service.js';

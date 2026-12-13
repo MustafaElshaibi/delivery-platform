@@ -211,7 +211,9 @@ function CancellationCard({ order }: { order: Order }) {
           {t.orders.reason[c.reasonCode] ?? c.reasonCode} · <bdi>“{c.note}”</bdi>
         </li>
         <li>{t.orders.disposition[c.inventoryDisposition] ?? c.inventoryDisposition}</li>
-        <li>{t.orders.cashVoided}</li>
+        <li data-testid="payment-consequence">
+          {t.orders.paymentConsequence[c.paymentConsequence] ?? c.paymentConsequence}
+        </li>
         <li>
           {t.orders.responsible}: {t.orders.party[c.responsibleParty] ?? c.responsibleParty}
         </li>

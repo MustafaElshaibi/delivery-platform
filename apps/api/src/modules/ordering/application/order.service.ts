@@ -13,7 +13,11 @@ import { AccountQueries, type RequestContext } from '../../identity/identity.pub
 import { InventoryService, unitKey } from '../../inventory/inventory.public.js';
 import { DeliveryService } from '../../delivery/delivery.public.js';
 import { MerchantQueries } from '../../merchants/merchants.public.js';
-import { OnlinePaymentsService, PaymentsService } from '../../payments/payments.public.js';
+import {
+  OnlinePaymentsService,
+  PaymentsService,
+  RefundsService,
+} from '../../payments/payments.public.js';
 import { type PaymentMethodValue, QuoteService } from '../../pricing/pricing.public.js';
 import { isEstablishedCustomer } from '../domain/customer-standing.js';
 import { customerStatusOf, type OrderStatus } from '../domain/order-state.js';
@@ -129,6 +133,7 @@ export class OrderService {
     private readonly inventory: InventoryService,
     private readonly payments: PaymentsService,
     private readonly onlinePayments: OnlinePaymentsService,
+    private readonly refunds: RefundsService,
     private readonly merchants: MerchantQueries,
     private readonly deliveries: DeliveryService,
     private readonly policies: PolicyResolver,
@@ -453,13 +458,17 @@ export class OrderService {
     });
     const names = await this.merchants.storeNames(rows.map((r) => r.storeId));
     const delivery = await this.deliveries.statusByOrder(rows.map((r) => r.id));
+    const refunds = await this.refunds.statusByOrder(rows.map((r) => r.id));
     return rows.map((r) => ({
       id: r.id,
       storeId: r.storeId,
       storeName: names.get(r.storeId) ?? '',
       status: r.status,
-      customerStatus: customerStatusOf({ order: r.status, delivery: delivery.get(r.id) })
-        .customerStatus,
+      customerStatus: customerStatusOf({
+        order: r.status,
+        delivery: delivery.get(r.id),
+        refund: refunds.get(r.id),
+      }).customerStatus,
       currency: r.currency,
       payableMinor: (r.revisions[0]?.payableMinor ?? r.payableMinor).toString(),
       confirmedPayableMinor: r.payableMinor.toString(),
@@ -507,7 +516,12 @@ export class OrderService {
       storeId: o.storeId,
       storeName: names.get(o.storeId) ?? '',
       status: o.status,
-      ...customerStatusOf({ order: o.status, delivery, pendingAmendment: Boolean(pending) }),
+      ...customerStatusOf({
+        order: o.status,
+        delivery,
+        pendingAmendment: Boolean(pending),
+        refund: (await this.refunds.statusByOrder([o.id], db)).get(o.id),
+      }),
       deliveryStatus: delivery ?? null,
       version: o.version,
       paymentMethod: o.paymentMethod,

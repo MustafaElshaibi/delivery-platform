@@ -54,7 +54,9 @@ export function automaticReasonForClose(to: string, reasonCode: string | null): 
   if (to === 'EXPIRED') return 'ORDER_EXPIRED';
   if (
     reasonCode &&
-    /^STAFF|CUSTOMER_ASKED_SUPPORT|STORE_CANNOT_FULFIL|NO_COURIER/.test(reasonCode)
+    /^(STAFF|CUSTOMER_ASKED_SUPPORT$|STORE_CANNOT_FULFIL$|NO_COURIER|DUPLICATE_ORDER$|SUSPECTED_FRAUD$|OTHER$)/.test(
+      reasonCode,
+    )
   ) {
     return 'STAFF_CANCELLATION';
   }

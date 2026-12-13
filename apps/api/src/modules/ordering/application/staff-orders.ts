@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { APP_ENV } from '../../../config/config.module.js';
 import type { AppEnv } from '../../../config/env.js';
 import { DomainError } from '../../../common/errors/domain-error.js';
+import type { CancellationPaymentConsequence } from '../../../generated/prisma/client.js';
 import { AuditLogService } from '../../../platform/audit/audit-log.service.js';
 import {
   PrismaService,
@@ -18,7 +19,12 @@ import {
 import { MarketQueries } from '../../geo/geo.public.js';
 import { InventoryService } from '../../inventory/inventory.public.js';
 import { MerchantQueries } from '../../merchants/merchants.public.js';
-import { PaymentsService } from '../../payments/payments.public.js';
+import {
+  type ClosingConsequence,
+  OnlinePaymentsService,
+  PaymentsService,
+  RefundsService,
+} from '../../payments/payments.public.js';
 import {
   customerStatusOf,
   type DeliveryStatus,
@@ -108,6 +114,12 @@ export interface StaffOrderFilter {
 const PAGE = 50;
 const REF = /^[0-9a-f-]{4,36}$/;
 
+const CONSEQUENCE: Record<ClosingConsequence, CancellationPaymentConsequence> = {
+  VOIDED: 'ONLINE_VOIDED',
+  REFUND_REQUESTED: 'ONLINE_REFUND_REQUESTED',
+  PENDING_RECONCILIATION: 'ONLINE_PENDING_RECONCILIATION',
+};
+
 const invalid = (field: string, issue: string, code = 'VALIDATION_FAILED') =>
   new DomainError('INVALID_INPUT', code, 'Some fields are not valid.', [{ field, issue }]);
 
@@ -116,8 +128,8 @@ const invalid = (field: string, issue: string, code = 'VALIDATION_FAILED') =>
  * row 10). Listing shows no customer contact; opening one order does and is audited (D-023).
  * Cancellation after acceptance is one transaction: the order (locked first), the delivery
  * (offers withdrawn, courier released, PIN void; refused after pickup), the stock (released or
- * written off, an explicit choice), the cash obligation (voided), the D-007 record and the audit.
- * Online orders are refused until refunds exist (fail closed).
+ * written off, an explicit choice), the payment, the D-007 record and the audit. A cash obligation
+ * is voided; an online one is voided or expired if unpaid, or refunded if captured (ADR-0036 §4.3).
  */
 @Injectable()
 export class StaffOrders {
@@ -129,6 +141,8 @@ export class StaffOrders {
     private readonly deliveries: DeliveryService,
     private readonly inventory: InventoryService,
     private readonly payments: PaymentsService,
+    private readonly onlinePayments: OnlinePaymentsService,
+    private readonly refunds: RefundsService,
     private readonly merchants: MerchantQueries,
     private readonly audit: AuditLogService,
     private readonly markets: MarketQueries,
@@ -196,13 +210,18 @@ export class StaffOrders {
     const names = await this.merchants.storeNames([...new Set(page.map((r) => r.storeId))]);
     const delivery = await this.deliveries.statusByOrder(page.map((r) => r.id));
     const exponents = await this.exponentsOf(page.map((r) => r.marketId));
+    const refunds = await this.refunds.statusByOrder(page.map((r) => r.id));
     return {
       items: page.map((r) => {
         const d = delivery.get(r.id) as DeliveryStatus | undefined;
         return {
           id: r.id,
           status: r.status,
-          customerStatus: customerStatusOf({ order: r.status, delivery: d }).customerStatus,
+          customerStatus: customerStatusOf({
+            order: r.status,
+            delivery: d,
+            refund: refunds.get(r.id),
+          }).customerStatus,
           deliveryStatus: d ?? null,
           storeId: r.storeId,
           storeName: names.get(r.storeId) ?? '',
@@ -272,7 +291,6 @@ export class StaffOrders {
       // What the console may offer; the cancel route re-checks everything under lock.
       canCancel:
         STAFF_CANCELLABLE.includes(order.status) &&
-        order.paymentMethod === 'CASH' &&
         (deliveryStatus === null || DELIVERY_BEFORE_PICKUP.includes(deliveryStatus)),
       inventoryChoiceNeeded: !NOT_PREPARED.includes(order.status),
     };
@@ -321,14 +339,6 @@ export class StaffOrders {
       select: { paymentMethod: true },
     });
     if (!order) throw orderNotFound();
-    if (order.paymentMethod !== 'CASH') {
-      // Refunds do not exist yet: never void or abandon an online payment silently.
-      throw new DomainError(
-        'RULE_VIOLATION',
-        'ONLINE_CANCELLATION_UNSUPPORTED',
-        'Online-paid orders cannot be cancelled here until refunds exist.',
-      );
-    }
     const note = body.note.trim();
     const actorType = principal.roles.some((r) => r === 'SUPER_ADMIN' || r === 'OPS_ADMIN')
       ? 'ADMIN'
@@ -361,7 +371,16 @@ export class StaffOrders {
         await this.inventory.release(tx, orderId, `STAFF_CANCEL:${body.reasonCode}`);
       }
       await this.payments.voidCash(tx, orderId, body.reasonCode);
+      // apply() did this for an order that was never accepted; a captured payment is refunded.
+      await this.onlinePayments.onOrderClosed(tx, orderId, {
+        to: 'CANCELLED',
+        reasonCode: body.reasonCode,
+      });
     }
+    const paymentConsequence: CancellationPaymentConsequence =
+      order.paymentMethod === 'CASH'
+        ? 'CASH_VOIDED'
+        : CONSEQUENCE[await this.onlinePayments.closingConsequence(tx, orderId)];
     await tx.orderCancellation.create({
       data: {
         orderId,
@@ -371,7 +390,7 @@ export class StaffOrders {
         reasonCode: body.reasonCode,
         note,
         inventoryDisposition: body.inventory === 'WRITE_OFF' ? 'WRITTEN_OFF' : 'RELEASED',
-        paymentConsequence: 'CASH_VOIDED',
+        paymentConsequence,
         deliveryId: delivery?.deliveryId ?? null,
         deliveryStatus: delivery?.status ?? null,
         courierId: delivery?.courierId ?? null,
@@ -391,6 +410,7 @@ export class StaffOrders {
           from: moved.from,
           reasonCode: body.reasonCode,
           inventory: body.inventory,
+          paymentConsequence,
           deliveryStatus: delivery?.status ?? null,
           courierId: delivery?.courierId ?? null,
         },

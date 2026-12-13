@@ -187,6 +187,9 @@ class AppStrings {
   String get stDeliveryProblem => _t(_K.stDeliveryProblem);
   String get stActionRequired => _t(_K.stActionRequired);
   String get stCompletingPayment => _t(_K.stCompletingPayment);
+  String get stRefundPending => _t(_K.stRefundPending);
+  String get stRefundDone => _t(_K.stRefundDone);
+  String get stRefundFailed => _t(_K.stRefundFailed);
   String get errCartFull => _t(_K.errCartFull);
   String get errInvalidSelection => _t(_K.errInvalidSelection);
   String get errItemUnavailable => _t(_K.errItemUnavailable);
@@ -276,6 +279,9 @@ class AppStrings {
     'DELIVERY_PROBLEM' => _t(_K.stDeliveryProblem),
     'ACTION_REQUIRED' => _t(_K.stActionRequired),
     'COMPLETING_PAYMENT' => _t(_K.stCompletingPayment),
+    'CANCELLED_REFUND_PENDING' => _t(_K.stRefundPending),
+    'CANCELLED_REFUND_SUCCEEDED' => _t(_K.stRefundDone),
+    'CANCELLED_REFUND_FAILED' => _t(_K.stRefundFailed),
     _ => customerStatus,
   };
 
@@ -459,6 +465,9 @@ enum _K {
   stDeliveryProblem,
   stActionRequired,
   stCompletingPayment,
+  stRefundPending,
+  stRefundDone,
+  stRefundFailed,
   errCartFull,
   errInvalidSelection,
   errItemUnavailable,
@@ -656,6 +665,9 @@ const _ar = <_K, String>{
   _K.stDeliveryProblem: 'مشكلة في التوصيل',
   _K.stActionRequired: 'مطلوب إجراء منك',
   _K.stCompletingPayment: 'جارٍ إتمام الدفع',
+  _K.stRefundPending: 'ملغي: جارٍ رد المبلغ',
+  _K.stRefundDone: 'ملغي: تم رد المبلغ',
+  _K.stRefundFailed: 'ملغي: تعذّر رد المبلغ، سنتابع الأمر',
   _K.errCartFull: 'وصلت سلتك إلى الحد الأقصى من المنتجات.',
   _K.errInvalidSelection: 'اختر الخيارات المطلوبة.',
   _K.errItemUnavailable: 'أحد المنتجات لم يعد متوفرًا.',
@@ -862,6 +874,9 @@ const _en = <_K, String>{
   _K.stDeliveryProblem: 'Delivery problem',
   _K.stActionRequired: 'Action needed',
   _K.stCompletingPayment: 'Completing payment',
+  _K.stRefundPending: 'Cancelled: refund in progress',
+  _K.stRefundDone: 'Cancelled: refunded',
+  _K.stRefundFailed: 'Cancelled: the refund failed, we are following up',
   _K.errCartFull: 'Your cart is full.',
   _K.errInvalidSelection: 'Choose the required options.',
   _K.errItemUnavailable: 'An item is no longer available.',

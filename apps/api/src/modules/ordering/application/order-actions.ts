@@ -8,7 +8,13 @@ import { hashRequest } from '../../../platform/idempotency/request-hash.js';
 import type { Principal, RequestContext } from '../../identity/identity.public.js';
 import { type DeliveryIncidentSummary, DeliveryService } from '../../delivery/delivery.public.js';
 import { MembershipAccess } from '../../merchants/merchants.public.js';
-import { customerStatusOf, type DeliveryStatus, type OrderStatus } from '../domain/order-state.js';
+import { RefundsService } from '../../payments/payments.public.js';
+import {
+  customerStatusOf,
+  type DeliveryStatus,
+  type OrderStatus,
+  type RefundStatus,
+} from '../domain/order-state.js';
 import { OrderLifecycle, type TransitionResult } from './order-lifecycle.js';
 import { orderNotFound } from './order.service.js';
 import { OrderRevisions } from './order-revisions.js';
@@ -92,6 +98,7 @@ export class OrderActions {
     private readonly access: MembershipAccess,
     private readonly deliveries: DeliveryService,
     private readonly revisions: OrderRevisions,
+    private readonly refunds: RefundsService,
   ) {}
 
   async unavailableItems(
@@ -246,6 +253,7 @@ export class OrderActions {
     const ids = rows.map((o) => o.id);
     const delivery = await this.deliveries.statusByOrder(ids);
     const incidents = await this.deliveries.incidentsByOrder(ids);
+    const refunds = await this.refunds.statusByOrder(ids);
     return rows.map((o) =>
       summary(
         o,
@@ -256,6 +264,7 @@ export class OrderActions {
         delivery.get(o.id),
         incidents.get(o.id),
         o.revisions[0]?.payableMinor,
+        refunds.get(o.id),
       ),
     );
   }
@@ -292,6 +301,7 @@ export class OrderActions {
         (await this.deliveries.statusByOrder([o.id])).get(o.id),
         (await this.deliveries.incidentsByOrder([o.id])).get(o.id),
         revision?.payableMinor,
+        (await this.refunds.statusByOrder([o.id])).get(o.id),
       ),
       storeId: o.storeId,
       deliveryMode: o.deliveryMode,
@@ -376,11 +386,12 @@ function summary(
   delivery: DeliveryStatus | undefined,
   incident?: DeliveryIncidentSummary,
   effectivePayableMinor?: bigint,
+  refund?: RefundStatus,
 ): MerchantOrderSummary {
   return {
     id: o.id,
     status: o.status,
-    customerStatus: customerStatusOf({ order: o.status, delivery }).customerStatus,
+    customerStatus: customerStatusOf({ order: o.status, delivery, refund }).customerStatus,
     deliveryStatus: delivery ?? null,
     deliveryIncident: incident
       ? { cause: incident.cause, open: incident.open, returnConfirmed: incident.returnConfirmed }

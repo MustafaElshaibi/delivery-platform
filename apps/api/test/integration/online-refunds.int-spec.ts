@@ -262,28 +262,7 @@ describe('Online refunds (real API + PostgreSQL, fake sandbox provider)', () => 
       const payment = await paymentOf(orderId);
       const [conflict] = await casesOf(payment.id, 'STATE_CONFLICT');
       expect(conflict).toBeDefined();
-      // A NEW automatic refund consumes the released headroom ...
-      const attempt = await w.prisma.paymentAttempt.findUniqueOrThrow({ where: { id: attemptId } });
-      const second = await w.prisma.$transaction(async (tx) => {
-        const chain = await refunds.lockChainForAttempt(tx, attemptId);
-        return refunds.createRefund(tx, chain, {
-          amountMinor: attempt.capturedMinor - 100n,
-          origin: 'AUTOMATIC',
-          reasonCode: 'ORDER_REJECTED',
-          liability: 'PREPAYMENT',
-          triggerKey: `test-held:${randomUUID()}`,
-          actor: { type: 'SYSTEM' },
-          source: 'SYSTEM',
-        });
-      });
-      // ... but it is HELD: no provider call while the review case is open.
-      const before = w.fake.providerRefunds().length;
-      expect(await execution.execute(second.refundId)).toBe('HELD');
-      expect(w.fake.providerRefunds()).toHaveLength(before);
-      expect(
-        (await w.prisma.refund.findUniqueOrThrow({ where: { id: second.refundId } })).status,
-      ).toBe('REQUESTED');
-      // A manual approval on the attempt is refused too.
+      // A manual approval on the attempt is refused while the case is open.
       const support = await w.world.staff('SUPPORT');
       const financeB = await w.world.staff('FINANCE');
       const p = await w
@@ -303,6 +282,29 @@ describe('Online refunds (real API + PostgreSQL, fake sandbox provider)', () => 
         409,
         'REFUND_ATTEMPT_UNDER_REVIEW',
       ]);
+      // A retry of the failed refund (superseding it, so no second liability, D-031) takes the
+      // released headroom (the whole of it: a retry has the same amount) ...
+      const attempt = await w.prisma.paymentAttempt.findUniqueOrThrow({ where: { id: attemptId } });
+      const second = await w.prisma.$transaction(async (tx) => {
+        const chain = await refunds.lockChainForAttempt(tx, attemptId);
+        return refunds.createRefund(tx, chain, {
+          amountMinor: attempt.capturedMinor,
+          origin: 'AUTOMATIC',
+          reasonCode: 'ORDER_REJECTED',
+          liability: 'PREPAYMENT',
+          triggerKey: `test-held:${randomUUID()}`,
+          supersedes: { id: refund.id, rootRefundId: refund.id },
+          actor: { type: 'SYSTEM' },
+          source: 'SYSTEM',
+        });
+      });
+      // ... but it is HELD: no provider call while the review case is open.
+      const before = w.fake.providerRefunds().length;
+      expect(await execution.execute(second.refundId)).toBe('HELD');
+      expect(w.fake.providerRefunds()).toHaveLength(before);
+      expect(
+        (await w.prisma.refund.findUniqueOrThrow({ where: { id: second.refundId } })).status,
+      ).toBe('REQUESTED');
       // A person resolves the case: the held refund then executes exactly once.
       await w.prisma.paymentReconciliationCase.update({
         where: { id: conflict!.id },

@@ -190,8 +190,6 @@ export const ar: Messages = {
     HANDOVER_EXCEEDS_HELD_CASH: 'هذا أكثر مما يحمله المندوب.',
     HANDOVER_ALREADY_CONFIRMED: 'تم تأكيد هذا التسليم مسبقًا.',
     DELIVERY_ALREADY_PICKED_UP: 'المندوب استلم البضاعة. عالِجها كتوصيل متعثر بدلًا من ذلك.',
-    ONLINE_CANCELLATION_UNSUPPORTED:
-      'لا يمكن إلغاء الطلبات المدفوعة إلكترونيًا من هنا قبل توفر الاسترداد.',
     ORDER_STATE_CONFLICT: 'تغيّر الطلب في الأثناء. أُعيد تحميله؛ تحقق منه مجددًا.',
     ORDER_NOT_FOUND: 'هذا الطلب غير موجود.',
     INVALID_SEARCH:
@@ -1027,6 +1025,13 @@ export const ar: Messages = {
       EXPECTED: 'نقد للتحصيل',
       COLLECTED: 'تم تحصيل النقد',
       VOIDED: 'أُلغي',
+      PENDING: 'لم يبدأ الدفع الإلكتروني',
+      REQUIRES_ACTION: 'بانتظار دفع العميل',
+      AUTHORIZED: 'الدفع الإلكتروني مُعتمد',
+      CAPTURED: 'مدفوع إلكترونيًا',
+      FAILED: 'فشل الدفع الإلكتروني',
+      EXPIRED: 'انتهت مهلة الدفع الإلكتروني',
+      UNKNOWN: 'جارٍ التحقق من الدفع الإلكتروني',
       NOT_COLLECTED: 'لم يُحصَّل',
     } as Record<string, string>,
     actor: {
@@ -1046,7 +1051,7 @@ export const ar: Messages = {
     } as Record<string, string>,
     cancelTitle: 'إلغاء هذا الطلب',
     cancelHelp:
-      'يُلغى التوصيل أيضًا (ويُعفى المندوب الذي يتولاه)، ويُلغى النقد المطلوب تحصيله ويُسجَّل السبب. بعد الاستلام تُعالَج الحالة كتوصيل متعثر بدلًا من ذلك.',
+      'يُلغى التوصيل أيضًا (ويُعفى المندوب الذي يتولاه)، ويُلغى النقد المطلوب تحصيله (ويُسترد الدفع الإلكتروني المحصَّل تلقائيًا) ويُسجَّل السبب. بعد الاستلام تُعالَج الحالة كتوصيل متعثر بدلًا من ذلك.',
     reasonLabel: 'السبب',
     choose: 'اختر…',
     noteLabel: 'ماذا حدث ومن طلب ذلك (يُسجَّل في سجل التدقيق)',
@@ -1057,13 +1062,17 @@ export const ar: Messages = {
     cancel: 'إلغاء الطلب',
     cancelled: (ref: string) => `أُلغي الطلب ${ref}.`,
     cannotCancel: 'لا يمكن إلغاء هذا الطلب من هنا.',
-    onlineNotYet: 'لا يمكن إلغاء الطلبات المدفوعة إلكترونيًا من هنا قبل توفر الاسترداد.',
     cancellation: 'سجل الإلغاء',
     disposition: {
       RELEASED: 'عادت البضاعة للبيع',
       WRITTEN_OFF: 'حُذفت البضاعة من المخزون',
     } as Record<string, string>,
-    cashVoided: 'أُلغي النقد المطلوب تحصيله',
+    paymentConsequence: {
+      CASH_VOIDED: 'أُلغي النقد المطلوب تحصيله',
+      ONLINE_VOIDED: 'أُلغي الدفع الإلكتروني: لم يُخصم أي مبلغ',
+      ONLINE_REFUND_REQUESTED: 'الدفع الإلكتروني: طُلب رد المبلغ إلى العميل',
+      ONLINE_PENDING_RECONCILIATION: 'الدفع الإلكتروني: بانتظار تسوية القسم المالي',
+    } as Record<string, string>,
     responsible: 'الطرف المسؤول',
     compensationReview: 'التعويض: لا توجد سياسة بعد، للمراجعة',
     party: {
