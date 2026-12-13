@@ -11,6 +11,7 @@ import {
   type PolicyKey,
   type PolicyScope,
   type PolicyValue,
+  SCOPE_PRECEDENCE,
   type ScopedValue,
   subjectIn,
 } from '../domain/policy-registry.js';
@@ -19,6 +20,15 @@ export interface ResolvedPolicy<K extends PolicyKey> {
   value: PolicyValue<K> | null;
   /** Where the value comes from; null = the registry default (no revision exists). */
   source: { scope: PolicyScope; subjectId: string } | null;
+}
+
+export interface PolicyRevisionAt<K extends PolicyKey> {
+  revisionId: string;
+  rank: number;
+  revision: number;
+  effectiveAt: Date;
+  /** Null = the override was removed. */
+  value: PolicyValue<K> | null;
 }
 
 /**
@@ -107,6 +117,54 @@ export class PolicyResolver {
       value: parsed as PolicyValue<K>,
       source: { scope: hit.scope, subjectId: hit.subjectId },
     };
+  }
+
+  /**
+   * Every revision (past and scheduled, cancelled ones excluded) that can apply to this context,
+   * for callers that must know which value was in force at each instant. `rank` grows with
+   * specificity; `effectiveAt` is when the revision takes effect.
+   */
+  async timeline<K extends PolicyKey>(
+    key: K,
+    ctx: PolicyContext,
+    db: TransactionClient = this.prisma,
+  ): Promise<PolicyRevisionAt<K>[]> {
+    const def = POLICIES[key];
+    const expanded = await this.expand(def.scopes, ctx, db);
+    const pairs = def.scopes
+      .map((scope) => ({ scope, subjectId: subjectIn(scope, expanded) }))
+      .filter((p): p is { scope: PolicyScope; subjectId: string } => p.subjectId !== undefined);
+    if (pairs.length === 0) return [];
+    const scopeList = pairs.map((p) => p.scope);
+    const subjectList = pairs.map((p) => p.subjectId);
+    const rows = await db.$queryRaw<
+      {
+        revisionId: string;
+        scope: PolicyScope;
+        revision: number;
+        effectiveAt: Date;
+        value: unknown;
+      }[]
+    >`
+      SELECT r.id::text AS "revisionId", r.scope::text AS scope, r.revision,
+             coalesce(r.effective_from, r.created_at) AS "effectiveAt", r.value
+        FROM policy_revisions r
+        JOIN unnest(${scopeList}::text[], ${subjectList}::uuid[]) AS want(scope, subject_id)
+          ON want.scope = r.scope::text AND want.subject_id = r.subject_id
+       WHERE r.key = ${key}
+         AND r.cancels_revision IS NULL
+         AND NOT EXISTS (
+               SELECT 1 FROM policy_revisions c
+                WHERE c.key = r.key AND c.scope = r.scope AND c.subject_id = r.subject_id
+                  AND c.cancels_revision = r.revision)`;
+    const schema = def.schema as { parse: (v: unknown) => unknown };
+    return rows.map((r) => ({
+      revisionId: r.revisionId,
+      rank: SCOPE_PRECEDENCE.length - SCOPE_PRECEDENCE.indexOf(r.scope),
+      revision: r.revision,
+      effectiveAt: r.effectiveAt,
+      value: r.value === null ? null : (schema.parse(r.value) as PolicyValue<K>),
+    }));
   }
 
   /**
