@@ -85,13 +85,22 @@ describe('policy texts', () => {
     resolve(__dirname, '../../../api/src/modules/configuration/domain/policy-registry.ts'),
     'utf8',
   );
-  const keys = [...registry.matchAll(/^\s+key: '([a-z_.]+)'/gm)].map((m) => m[1]!);
+  // Policies built by a helper (the settlement schedules) share one field list, declared once.
+  const helperKeys = [...registry.matchAll(/^\s+'([a-z_.]+)': \w+Policy\(/gm)].map((m) => m[1]!);
+  const keys = [
+    ...[...registry.matchAll(/^\s+key: '([a-z_.]+)'/gm)].map((m) => m[1]!),
+    ...helperKeys,
+  ];
   const fields = [...registry.matchAll(/name: '([A-Za-z]+)'/g)].map((m) => m[1]!);
 
   it('every policy of the API registry has Arabic texts for itself and each field', () => {
     expect(keys.length).toBeGreaterThanOrEqual(9);
     expect(Object.keys(ARABIC_POLICY_TEXTS).sort()).toEqual([...keys].sort());
-    const arabicFields = Object.values(ARABIC_POLICY_TEXTS).flatMap((p) => Object.keys(p.fields));
+    const fieldsOf = (key: string) => Object.keys(ARABIC_POLICY_TEXTS[key]!.fields).sort();
+    for (const key of helperKeys) expect(fieldsOf(key)).toEqual(fieldsOf(helperKeys[0]!));
+    const arabicFields = Object.entries(ARABIC_POLICY_TEXTS)
+      .filter(([key]) => !helperKeys.slice(1).includes(key))
+      .flatMap(([, p]) => Object.keys(p.fields));
     expect(arabicFields.sort()).toEqual([...fields].sort());
   });
 

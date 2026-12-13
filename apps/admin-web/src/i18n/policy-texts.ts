@@ -196,6 +196,34 @@ const AR: Record<string, PolicyTexts> = {
     appliesTo: 'المطابقة التالية وشاشة المطابقة.',
     fields: { dueAfterHours: 'يُسلَّم خلال' },
   },
+  'settlement.merchant_schedule': {
+    title: 'جدول تسوية التجار',
+    description: 'متى تُقفل فترة كشف تسوية التاجر ومتى يُنشأ الكشف. المنطقة الزمنية مطلوبة.',
+    appliesTo: 'مواعيد الإقفال من لحظة سريان التغيير. تحتفظ الدورات المنشأة سابقًا بمواعيدها.',
+    fields: {
+      frequency: 'التكرار',
+      weekday: 'يوم الأسبوع (1 = الاثنين)',
+      dayOfMonth: 'يوم الشهر',
+      cutoffLocalTime: 'وقت الإقفال (HH:mm)',
+      timeZone: 'المنطقة الزمنية',
+      generationDelayMinutes: 'إنشاء الكشف بعد الإقفال بـ',
+      minimumPayoutMinor: 'الحد الأدنى للدفع',
+    },
+  },
+  'settlement.courier_schedule': {
+    title: 'جدول أرباح المناديب',
+    description: 'متى تُقفل فترة كشف أرباح المندوب ومتى يُنشأ الكشف. المنطقة الزمنية مطلوبة.',
+    appliesTo: 'مواعيد الإقفال من لحظة سريان التغيير. تحتفظ الدورات المنشأة سابقًا بمواعيدها.',
+    fields: {
+      frequency: 'التكرار',
+      weekday: 'يوم الأسبوع (1 = الاثنين)',
+      dayOfMonth: 'يوم الشهر',
+      cutoffLocalTime: 'وقت الإقفال (HH:mm)',
+      timeZone: 'المنطقة الزمنية',
+      generationDelayMinutes: 'إنشاء الكشف بعد الإقفال بـ',
+      minimumPayoutMinor: 'الحد الأدنى للدفع',
+    },
+  },
   'payments.reconciliation': {
     title: 'مطابقة المدفوعات غير المؤكدة',
     description:
