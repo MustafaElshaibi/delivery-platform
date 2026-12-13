@@ -64,7 +64,9 @@ describe('Online orders end to end (real API + PostgreSQL, fake sandbox provider
       .expect(200);
     await w
       .http()
-      .post(`/api/v1/merchant/stores/${store.storeId}/inventory/${stock.body.data[0].itemId}/adjust`)
+      .post(
+        `/api/v1/merchant/stores/${store.storeId}/inventory/${stock.body.data[0].itemId}/adjust`,
+      )
       .set(store.owner)
       .send({ onHand: 500, reason: 'Delivery received' })
       .expect(201);
@@ -90,8 +92,7 @@ describe('Online orders end to end (real API + PostgreSQL, fake sandbox provider
     });
   const paymentOf = (orderId: string) =>
     w.prisma.payment.findFirstOrThrow({ where: { orderId, method: 'ONLINE' } });
-  const orderOf = (orderId: string) =>
-    w.prisma.order.findUniqueOrThrow({ where: { id: orderId } });
+  const orderOf = (orderId: string) => w.prisma.order.findUniqueOrThrow({ where: { id: orderId } });
   const refundsOf = (orderId: string) =>
     w.prisma.refund.findMany({ where: { orderId }, orderBy: { createdAt: 'asc' } });
   const openCases = async (orderId: string) =>
@@ -160,7 +161,8 @@ describe('Online orders end to end (real API + PostgreSQL, fake sandbox provider
   async function advance(orderId: string, to: 'ACCEPTED' | 'PREPARING' | 'READY') {
     for (const step of ['accept', 'start-preparing', 'ready']) {
       await merchant(orderId, step).expect(200);
-      if ({ accept: 'ACCEPTED', 'start-preparing': 'PREPARING', ready: 'READY' }[step] === to) return;
+      if ({ accept: 'ACCEPTED', 'start-preparing': 'PREPARING', ready: 'READY' }[step] === to)
+        return;
     }
   }
   const complete = (orderId: string) =>
@@ -305,11 +307,7 @@ describe('Online orders end to end (real API + PostgreSQL, fake sandbox provider
       await staffCancel(p.orderId).expect(200);
       await expectClosed(p, 'STAFF_CANCELLATION');
       expect(await consequenceOf(p.orderId)).toBe('ONLINE_REFUND_REQUESTED');
-      const view = await w
-        .http()
-        .get(`/api/v1/admin/orders/${p.orderId}`)
-        .set(support)
-        .expect(200);
+      const view = await w.http().get(`/api/v1/admin/orders/${p.orderId}`).set(support).expect(200);
       expect(view.body.data.cancellation.paymentConsequence).toBe('ONLINE_REFUND_REQUESTED');
       expect(view.body.data.customerStatus).toBe('CANCELLED_REFUND_PENDING');
     });
@@ -388,6 +386,29 @@ describe('Online orders end to end (real API + PostgreSQL, fake sandbox provider
     });
   });
 
+  describe('FULFILLMENT_FAILED (D-009): no automatic refund, a per-incident decision', () => {
+    it('keeps the money and accepts a manual proposal', async () => {
+      const p = await paid();
+      await advance(p.orderId, 'READY');
+      await w.prisma.$transaction((tx) =>
+        app.get(OrderFulfilmentAdapter).fail(tx, p.orderId, 'CUSTOMER_UNREACHABLE', null),
+      );
+      expect((await orderOf(p.orderId)).status).toBe('FULFILLMENT_FAILED');
+      expect(await refundsOf(p.orderId)).toEqual([]);
+      expect(await openCases(p.orderId)).toEqual([]);
+      expect((await paymentOf(p.orderId)).status).toBe('CAPTURED');
+      expect(await prepayment(p.orderId)).toBe(p.captured);
+      expect(await statusFor(p.customer, p.orderId)).toBe('DELIVERY_FAILED');
+      await w
+        .http()
+        .post(`/api/v1/admin/orders/${p.orderId}/refund-requests`)
+        .set(support)
+        .set('Idempotency-Key', key())
+        .send({ amountMinor: '100', reasonCode: 'FULFILMENT_FAILED', note: 'Not delivered' })
+        .expect(201);
+    });
+  });
+
   // ── amendments ──────────────────────────────────────────────────────────────
 
   describe('D-015 amendments on a paid order', () => {
@@ -425,6 +446,10 @@ describe('Online orders end to end (real API + PostgreSQL, fake sandbox provider
     it('a refund that cannot be booked rolls the whole revision back', async () => {
       const p = await paid(2);
       const before = await orderOf(p.orderId);
+      const reserved = async () =>
+        (await w.prisma.inventoryItem.findFirstOrThrow({ where: { productId: grocery.productId } }))
+          .reserved;
+      const reservedBefore = await reserved();
       const postings = app.get(RefundPostingsService);
       const original = postings.liability;
       postings.liability = () => Promise.reject(new Error('LEDGER_DOWN'));
@@ -434,6 +459,7 @@ describe('Online orders end to end (real API + PostgreSQL, fake sandbox provider
         postings.liability = original;
       }
       expect((await orderOf(p.orderId)).version).toBe(before.version);
+      expect(await reserved()).toBe(reservedBefore);
       expect(await w.prisma.orderRevision.count({ where: { orderId: p.orderId } })).toBe(0);
       expect(await refundsOf(p.orderId)).toEqual([]);
       expect((await attemptOf(p.orderId)).refundReservedMinor).toBe(0n);

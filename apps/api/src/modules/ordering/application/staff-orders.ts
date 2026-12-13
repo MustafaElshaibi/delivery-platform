@@ -217,8 +217,11 @@ export class StaffOrders {
         return {
           id: r.id,
           status: r.status,
-          customerStatus: customerStatusOf({ order: r.status, delivery: d, refund: refunds.get(r.id) })
-            .customerStatus,
+          customerStatus: customerStatusOf({
+            order: r.status,
+            delivery: d,
+            refund: refunds.get(r.id),
+          }).customerStatus,
           deliveryStatus: d ?? null,
           storeId: r.storeId,
           storeName: names.get(r.storeId) ?? '',

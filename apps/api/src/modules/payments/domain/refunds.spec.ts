@@ -42,9 +42,13 @@ describe('refund rules (ADR-0036 §2.3)', () => {
     expect(automaticReasonForClose('REJECTED', 'STORE_REJECTED')).toBe('ORDER_REJECTED');
     expect(automaticReasonForClose('EXPIRED', 'ACCEPTANCE_TIMEOUT')).toBe('ORDER_EXPIRED');
     expect(automaticReasonForClose('CANCELLED', 'CUSTOMER_REQUEST')).toBe('ORDER_CANCELLED');
-    expect(automaticReasonForClose('CANCELLED', 'CUSTOMER_ASKED_SUPPORT')).toBe(
-      'STAFF_CANCELLATION',
-    );
+    for (const staff of ['CUSTOMER_ASKED_SUPPORT', 'DUPLICATE_ORDER', 'SUSPECTED_FRAUD', 'OTHER']) {
+      expect(automaticReasonForClose('CANCELLED', staff)).toBe('STAFF_CANCELLATION');
+    }
+    for (const other of ['UNAVAILABLE_NOTHING_REMAINS', 'AMENDMENT_DECLINED']) {
+      expect(automaticReasonForClose('CANCELLED', other)).toBe('ORDER_CANCELLED');
+    }
+    expect(automaticReasonForClose('REJECTED', 'OTHER')).toBe('ORDER_REJECTED');
   });
 
   it('checks that a post-completion allocation balances', () => {
