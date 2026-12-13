@@ -19,6 +19,7 @@ import {
   COURIER_ADDITION_ACCRUED_COST,
 } from './accrual-rules.js';
 import { currentVersion, POSTING_RULES, ruleFor, validatePostingRegistry } from './registry.js';
+import { SETTLEMENT_NORMALISED_MERCHANT } from './settlement-rules.js';
 import { defineRule, type AnyPostingRule, type RuleLine } from './rule.js';
 import { lineProblems, registryProblems } from './validate.js';
 import { z } from 'zod';
@@ -225,6 +226,13 @@ const accrualInput = (owner: string) =>
   fc.record({ [owner]: fc.constant('x'), amountMinor: amount });
 
 const propertyCases: [AnyPostingRule, fc.Arbitrary<unknown>][] = [
+  [
+    SETTLEMENT_NORMALISED_MERCHANT as AnyPostingRule,
+    fc.record({
+      merchantId: fc.constant('m'),
+      offsetMinor: fc.bigInt({ min: -(10n ** 12n), max: 10n ** 12n }),
+    }),
+  ],
   [CASH_DELIVERED_MERCHANT_COURIER as AnyPostingRule, merchantCourierInput],
   [COURIER_ADDITION_ACCRUED_COST as AnyPostingRule, accrualInput('courierId')],
   [COURIER_ADDITION_ACCRUED_COMPENSATION as AnyPostingRule, accrualInput('courierId')],
