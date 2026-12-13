@@ -89,6 +89,23 @@ export class LedgerSettlementReader {
       ORDER BY t.occurred_at, e.id`;
   }
 
+  /** The entries a posting made on one owner's accounts, to claim a settlement posting. */
+  async entryIdsOfTransaction(
+    db: TransactionClient,
+    scope: SettlementScope,
+    ownerId: string,
+    transactionId: string,
+  ): Promise<string[]> {
+    const rows = await db.$queryRaw<{ id: string }[]>`
+      SELECT e.id::text AS id
+      FROM ledger_entries e
+      JOIN ledger_accounts a ON a.id = e.account_id
+      WHERE e.transaction_id = ${transactionId}::uuid AND a.owner_id = ${ownerId}::uuid
+        AND ${accounts(scope)}
+      ORDER BY e.id`;
+    return rows.map((r) => r.id);
+  }
+
   /** Signed position per owner over the whole books. */
   positions(db: TransactionClient, scope: SettlementScope): Promise<OwnerAmount[]> {
     return this.sum(db, scope, Prisma.sql`TRUE`);

@@ -2,6 +2,7 @@ import { ACCRUAL_RULES } from './accrual-rules.js';
 import { CASH_RULES } from './cash-rules.js';
 import { ONLINE_REFUND_RULES } from './online-refund-rules.js';
 import type { AnyPostingRule } from './rule.js';
+import { SETTLEMENT_RULES } from './settlement-rules.js';
 import { assertRegistryValid } from './validate.js';
 
 /**
@@ -13,6 +14,7 @@ export const POSTING_RULES: readonly AnyPostingRule[] = Object.freeze([
   ...CASH_RULES,
   ...ACCRUAL_RULES,
   ...ONLINE_REFUND_RULES,
+  ...SETTLEMENT_RULES,
 ]);
 
 export function ruleFor(

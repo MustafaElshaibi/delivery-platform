@@ -140,6 +140,8 @@ All three are immutable: the runtime role has SELECT and INSERT only, and trigge
 
 The runtime role has no DELETE on runs or statements, and only SELECT and INSERT on lines. A deferred trigger checks at commit that a new statement's lines, totals, claims and carries agree.
 
+Slice R5 adds no table or column: approval writes `OWN_POSTING` claims, `normalisation_transaction_id` and the `CARRIED_FORWARD` edge the R4 guards already allow.
+
 ## Implemented: in-app notifications (session 24; migration `notifications`; ADR-0015)
 
 | Table | Owner | Key constraints |

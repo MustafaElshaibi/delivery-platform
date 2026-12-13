@@ -915,6 +915,8 @@ describe('Business policies (real API + PostgreSQL)', () => {
         'order.minimum',
         'payment.methods',
         'payments.online_collection',
+        'settlement.courier_schedule',
+        'settlement.merchant_schedule',
       ]);
     });
 

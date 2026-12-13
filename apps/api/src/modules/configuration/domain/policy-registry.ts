@@ -86,7 +86,7 @@ export interface PolicyDefinition<T> {
   /** Changes can be dated in the future (T-CONFIG-004): financial policies only. */
   schedulable?: boolean;
   /** A dedicated dashboard page edits this policy instead of the generic Policies page. */
-  editor?: 'branding' | 'maps';
+  editor?: 'branding' | 'maps' | 'settlement';
 }
 
 const int = (min: number, max: number) => z.number().int().min(min).max(max);
@@ -136,6 +136,81 @@ const customerCashOrders = z
     (v) => v.establishedActiveOrders >= v.newActiveOrders,
     'established customers cannot get fewer active orders than new ones',
   );
+
+const isIanaZone = (zone: string): boolean => {
+  // Intl also accepts fixed offsets ("+03:00"), which are not zones with a calendar of changes.
+  if (!/^[A-Za-z]/.test(zone)) return false;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: zone });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/** When settlement statements are built (settlement-lifecycle §4.6, §8.1; D-037). */
+const settlementSchedule = z
+  .object({
+    frequency: z.enum(['DAILY', 'WEEKLY', 'MONTHLY', 'MANUAL']),
+    weekday: int(1, 7).optional(),
+    dayOfMonth: int(1, 28).optional(),
+    cutoffLocalTime: z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/, 'HH:mm'),
+    timeZone: z.string().max(64).refine(isIanaZone, 'an IANA time zone'),
+    generationDelayMinutes: int(0, 1440),
+    minimumPayoutMinor: z
+      .string()
+      .regex(/^(0|[1-9][0-9]{0,14})$/, 'whole minor units, at most 15 digits')
+      .optional(),
+  })
+  .strict()
+  .refine((v) => v.frequency !== 'WEEKLY' || v.weekday !== undefined, {
+    path: ['weekday'],
+    message: 'required for a weekly schedule (1 = Monday … 7 = Sunday)',
+  })
+  .refine((v) => v.frequency !== 'MONTHLY' || v.dayOfMonth !== undefined, {
+    path: ['dayOfMonth'],
+    message: 'required for a monthly schedule',
+  });
+
+const settlementScheduleFields: readonly FieldSpec[] = [
+  {
+    name: 'frequency',
+    label: 'Frequency',
+    unit: 'none',
+    kind: 'choice',
+    options: ['DAILY', 'WEEKLY', 'MONTHLY', 'MANUAL'],
+  },
+  { name: 'weekday', label: 'Weekday (1 = Monday)', unit: 'none', kind: 'int', min: 1, max: 7 },
+  { name: 'dayOfMonth', label: 'Day of month', unit: 'none', kind: 'int', min: 1, max: 28 },
+  { name: 'cutoffLocalTime', label: 'Cutoff time (HH:mm)', unit: 'none', kind: 'text' },
+  { name: 'timeZone', label: 'Time zone', unit: 'none', kind: 'text' },
+  {
+    name: 'generationDelayMinutes',
+    label: 'Build after the cutoff',
+    unit: 'minutes',
+    kind: 'int',
+    min: 0,
+    max: 1440,
+  },
+  { name: 'minimumPayoutMinor', label: 'Minimum payout', unit: 'minor_units', kind: 'text' },
+];
+
+const settlementSchedulePolicy = (key: string, family: PolicyFamily, title: string) =>
+  define({
+    key,
+    family,
+    title,
+    description:
+      'When statements are built from the ledger. Without a schedule a market has manual runs only (D-037); nothing is seeded. The minimum payout applies to payouts, not to statements.',
+    scopes: ['PLATFORM', 'MARKET'],
+    permission: 'policies.finance.manage',
+    schedulable: true,
+    editor: 'settlement',
+    schema: settlementSchedule,
+    fields: settlementScheduleFields,
+    defaultValue: null,
+    appliesTo: 'Cutoffs from the moment the change takes effect. Runs already created keep theirs.',
+  });
 
 const orderAcceptance = z
   .object({ timeoutMinutes: int(2, 120), reminderMinutes: int(1, 60) })
@@ -700,6 +775,16 @@ export const POLICIES = {
     },
     appliesTo: 'Orders accepted after the change.',
   }),
+  'settlement.merchant_schedule': settlementSchedulePolicy(
+    'settlement.merchant_schedule',
+    'merchants',
+    'Merchant settlement schedule',
+  ),
+  'settlement.courier_schedule': settlementSchedulePolicy(
+    'settlement.courier_schedule',
+    'couriers',
+    'Courier earnings schedule',
+  ),
   'courier.cash_limit': define({
     key: 'courier.cash_limit',
     family: 'couriers',

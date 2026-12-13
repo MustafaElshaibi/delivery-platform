@@ -71,7 +71,7 @@ export class PolicyDefinitionDto {
   @ApiProperty({ description: 'Changes can be dated in the future' }) schedulable!: boolean;
   @ApiProperty({
     required: false,
-    enum: ['branding', 'maps'],
+    enum: ['branding', 'maps', 'settlement'],
     description: 'Edited on a dedicated page, not the generic Policies page',
   })
   editor?: string;

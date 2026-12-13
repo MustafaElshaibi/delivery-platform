@@ -1,6 +1,6 @@
 # Posting rules, settlement statements and payouts (design)
 
-> **Status: design of 2026-12-11.** Slices R1–R3 are built; R4 (runs, statements, claims, carries, read APIs; section 10) is built. Approval, payouts and the UI are not.
+> **Status: design of 2026-12-11.** Slices R1–R3 are built; R4 (runs, statements, claims, carries, read APIs) and R5 (approval, normalisation, carry, schedules; section 10) are built. Payouts and the UI are not.
 >
 > - **Decisions:** [ADR-0038](adr/0038-posting-rules-settlements-and-payouts.md).
 > - **Tasks:** T-SETTLEMENT-002 (posting rules), T-SETTLEMENT-004 (statements and payouts) and T-REQ-005 (commission, fee and settlement model).
@@ -156,7 +156,7 @@ The [accounting review package](accounting-review-package.md) links to it, so th
 | Cash refund after completion | `refund.liability.post_completion` (= P9 lines) | `refund.liability` / `refund` | payment S4/S7 (D-032) | T-PAYMENT-004 |
 | Cash refund disbursed | `refund.disbursed.cash` | `refund.disbursed` / `refund` | payment S7 | T-PAYMENT-004 |
 | Overpayment refund | `refund.liability.overpayment` | `refund.liability` / `refund` | payment S7 | T-PAYMENT-004 |
-| Statement normalisation (offset) | `settlement.normalised.merchant` | `settlement.normalised` / `settlement_statement` | R5 | T-SETTLEMENT-004 |
+| Statement normalisation (offset) | `settlement.normalised.merchant` | `settlement.normalised` / `settlement_statement` | ✅ (R5) | T-SETTLEMENT-004 |
 | Payout confirmed | `payout.settled.{bank,cash,provider}` | `payout.settled` / `settlement_payout` | R6 | T-SETTLEMENT-004 |
 | Payout returned after success (D-036) | `reverse(payout.settled)` | reversal | R7 | T-SETTLEMENT-004 |
 | Payout fee | `payout.fee.platform` | `payout.fee` / `settlement_payout` | R7 (D-041) | T-SETTLEMENT-004 |
@@ -849,6 +849,16 @@ Each slice is one Sonnet-sized branch under the AGENTS.md Definition of Done, re
   - authorization matrix, including merchant membership and courier ownership.
 
 ### R5: Approval, normalisation, carry, schedules
+
+**Built.** Choices made while building it (reversible unless stated):
+
+- **Weekday** is ISO: 1 = Monday, so D-037's Saturday is 6.
+- **DST:** a wall time in a gap becomes the instant the clock jumps to; a repeated wall time is its first occurrence.
+- **Effective dating:** a cutoff is generated only if the schedule revision in force at that instant produced it, so a new or changed schedule never creates an earlier cutoff. Only the latest due cutoff is created after an outage.
+- **Net zero:** approval moves the statement on to `PAID`.
+- **Return** needs `settlements.approve` and a person other than the submitter.
+- **Manual runs** through the API are queued (`settlement.run_requested`) and built by the worker. A `FAILED` run is retried only by its event, not by the sweep.
+- **No migration:** the R4 constraints and triggers already cover the R5 transitions.
 
 - **Files:** `statement-approval.service.ts`; `settlement-scheduler.ts`; `run-builder.job.ts`; policy definitions; worker registration.
 - **Acceptance:**

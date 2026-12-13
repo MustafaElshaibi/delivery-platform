@@ -1,6 +1,17 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, IsUUID, Max, Min } from 'class-validator';
+import {
+  IsIn,
+  IsInt,
+  IsISO8601,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Length,
+  Matches,
+  Max,
+  Min,
+} from 'class-validator';
 import { MAX_PAGE } from '../application/settlement-read.service.js';
 import { STATEMENT_STATUSES, STREAMS } from '../domain/statement.js';
 
@@ -54,6 +65,35 @@ export class LinesQuery {
   @Min(1)
   @Max(MAX_PAGE)
   limit?: number;
+}
+
+export class CreateRunDto {
+  @ApiProperty({ format: 'uuid' }) @IsUUID() marketId!: string;
+  @ApiProperty({ enum: STREAMS }) @IsIn(STREAMS) stream!: (typeof STREAMS)[number];
+  @ApiProperty({
+    format: 'date-time',
+    description: 'Entries up to this instant (inclusive) are claimed; not later than now',
+  })
+  @IsISO8601({ strict: true, strictSeparator: true })
+  @Matches(/(Z|[+-][0-9]{2}:[0-9]{2})$/, { message: 'cutoffAt needs a time zone offset' })
+  cutoffAt!: string;
+}
+
+/** An action is bound to the version and content hash the caller read. */
+export class StatementActionDto {
+  @ApiProperty({ minimum: 1 }) @IsInt() @Min(1) @Max(2_147_483_647) expectedVersion!: number;
+
+  @ApiProperty({ description: 'The contentHash of the statement' })
+  @IsString()
+  @Matches(/^[0-9a-f]{64}$/)
+  expectedHash!: string;
+}
+
+export class StatementReasonDto extends StatementActionDto {
+  @ApiProperty({ minLength: 3, maxLength: 500 })
+  @IsString()
+  @Length(3, 500)
+  reason!: string;
 }
 
 export class SettlementRunDto {

@@ -1,10 +1,20 @@
 import { Injectable } from '@nestjs/common';
 import { DomainError } from '../../../common/errors/domain-error.js';
 import { AuditLogService } from '../../../platform/audit/audit-log.service.js';
-import { PrismaService } from '../../../platform/database/prisma.service.js';
+import {
+  PrismaService,
+  type TransactionClient,
+} from '../../../platform/database/prisma.service.js';
 import { OutboxWriter } from '../../../platform/messaging/outbox.writer.js';
 import { LedgerSettlementReader, type SettlementScope } from '../../ledger/ledger.public.js';
 import { contentHash } from '../domain/hash.js';
+import {
+  assertUnchanged,
+  lockParty,
+  lockStatements,
+  reasonOf,
+  statementNotFound,
+} from './statement-lock.js';
 import {
   effectOf,
   OPEN_DRAFT_STATUSES,
@@ -15,6 +25,7 @@ import {
 } from '../domain/statement.js';
 
 export const STATEMENT_READY_EVENT = 'settlement.statement_ready';
+export const RUN_REQUESTED_EVENT = 'settlement.run_requested';
 
 export interface ManualRunInput {
   marketId: string;
@@ -49,22 +60,22 @@ const LEASE_MS = 5 * 60_000;
 const PARTY_ATTEMPTS = 3;
 const TX = { maxWait: 10_000, timeout: 60_000 };
 
-export const statementNotFound = () =>
-  new DomainError('NOT_FOUND', 'SETTLEMENT_STATEMENT_NOT_FOUND', 'Statement not found.');
-
 /** A lost race on a claim, the open-draft index or the period constraint: try the party again. */
 function isConflict(error: unknown): boolean {
   const e = error as { code?: string; message?: string };
   return e.code === 'P2002' || /23505|23P01/.test(e.message ?? '');
 }
 
-const lockKey = (stream: string, partyId: string, marketId: string) =>
-  `settlement:${stream}:${partyId}:${marketId}`;
+/** Where a remainder is held after normalisation, so approving the carrier can offset it. */
+const carryAccount = (stream: Stream, remainderMinor: bigint) => {
+  if (stream === 'COURIER_EARNINGS') return 'courier_payable';
+  return remainderMinor > 0n ? 'merchant_payable' : 'merchant_receivable';
+};
 
 /**
  * Builds statements from the ledger (settlement-lifecycle §4.2), one transaction per party, and
- * voids drafts. A manual run builds synchronously; the scheduler, the run job and carries are
- * slice R5.
+ * voids drafts. A statement claims the unclaimed entries up to the cutoff and brings forward the
+ * remainders of earlier approved statements.
  */
 @Injectable()
 export class StatementBuilderService {
@@ -75,7 +86,13 @@ export class StatementBuilderService {
     private readonly audit: AuditLogService,
   ) {}
 
+  /** Creates a manual run and builds it here. The API queues it instead (createRun). */
   async requestManualRun(input: ManualRunInput): Promise<RunResult> {
+    return this.buildRun(await this.createRun(input));
+  }
+
+  /** Records a manual run and asks the worker to build it (`settlement.run_requested`). */
+  async createRun(input: ManualRunInput): Promise<string> {
     if (!STREAMS.includes(input.stream)) {
       throw new DomainError('INVALID_INPUT', 'SETTLEMENT_STREAM_INVALID', 'Unknown stream.');
     }
@@ -131,9 +148,15 @@ export class StatementBuilderService {
         },
         tx,
       );
+      await this.outbox.append(tx, {
+        eventType: RUN_REQUESTED_EVENT,
+        aggregateType: 'settlement_run',
+        aggregateId: created.id,
+        payload: { runId: created.id },
+      });
       return created;
     });
-    return this.buildRun(run.id);
+    return run.id;
   }
 
   /**
@@ -175,7 +198,7 @@ export class StatementBuilderService {
     };
     const skipped: string[] = [];
     try {
-      const parties = await this.ledger.ownersWithUnclaimed(this.prisma, scope, run.cutoffAt);
+      const parties = await this.partiesToBuild(run.cutoffAt, stream, scope);
       for (const partyId of parties) {
         const outcome = await this.buildPartyWithRetry(run, stream, scope, partyId);
         if (outcome === 'SKIPPED') skipped.push(partyId);
@@ -201,26 +224,15 @@ export class StatementBuilderService {
 
   /** Voids a DRAFT and releases everything it claimed; the snapshot stays for audit. */
   async voidStatement(input: VoidInput): Promise<void> {
-    const reason = input.reason.trim();
-    if (reason.length < 3 || reason.length > 500) {
-      throw new DomainError(
-        'INVALID_INPUT',
-        'SETTLEMENT_REASON_REQUIRED',
-        'A reason is required.',
-        [{ field: 'reason', issue: '3–500 characters' }],
-      );
-    }
+    const reason = reasonOf(input.reason);
     const party = await this.prisma.settlementStatement.findUnique({
       where: { id: input.statementId },
       select: { stream: true, partyId: true, marketId: true },
     });
     if (!party) throw statementNotFound();
-    const key = lockKey(party.stream, party.partyId, party.marketId);
     await this.prisma.$transaction(async (tx) => {
-      // Same order as the builder: the party lock, then the statement row.
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))::text`;
-      await tx.$queryRaw`
-        SELECT id::text FROM settlement_statements WHERE id = ${input.statementId}::uuid FOR UPDATE`;
+      await lockParty(tx, party.stream, party.partyId, party.marketId);
+      await lockStatements(tx, [input.statementId]);
       const current = await tx.settlementStatement.findUniqueOrThrow({
         where: { id: input.statementId },
         select: { status: true, version: true, contentHash: true },
@@ -232,20 +244,7 @@ export class StatementBuilderService {
           'Only a draft statement can be voided.',
         );
       }
-      if (current.version !== input.expectedVersion) {
-        throw new DomainError(
-          'CONFLICT',
-          'SETTLEMENT_VERSION_CONFLICT',
-          'The statement changed since it was read.',
-        );
-      }
-      if (current.contentHash !== input.expectedHash) {
-        throw new DomainError(
-          'CONFLICT',
-          'SETTLEMENT_HASH_MISMATCH',
-          'The statement content differs from what was read.',
-        );
-      }
+      assertUnchanged(current, input);
       // updateMany returns no row: the client cannot read period_start back when it is -infinity.
       await tx.settlementStatement.updateMany({
         where: { id: input.statementId },
@@ -273,6 +272,43 @@ export class StatementBuilderService {
     }, TX);
   }
 
+  /** Parties with unclaimed entries up to the cutoff, or a remainder to bring forward. */
+  private async partiesToBuild(
+    cutoff: Date,
+    stream: Stream,
+    scope: SettlementScope,
+  ): Promise<string[]> {
+    const unclaimed = await this.ledger.ownersWithUnclaimed(this.prisma, scope, cutoff);
+    const carryable = await this.carryable(this.prisma, stream, scope, cutoff);
+    return [...new Set([...unclaimed, ...carryable.map((c) => c.partyId)])].sort();
+  }
+
+  /**
+   * Approved statements with a remainder that no later statement holds: nothing reserved by a
+   * payout and no carry row (a draft carrier holds its source until it is voided). The database
+   * trigger on carries checks the same rules.
+   */
+  private carryable(
+    db: TransactionClient,
+    stream: Stream,
+    scope: SettlementScope,
+    cutoff: Date,
+    partyId: string | null = null,
+  ) {
+    return db.$queryRaw<{ id: string; partyId: string; remainderMinor: bigint }[]>`
+      SELECT id, "partyId", "remainderMinor" FROM (
+        SELECT s.id::text AS id, s.party_id::text AS "partyId",
+          (CASE WHEN s.net_minor >= 0 THEN s.payable_minor - s.paid_minor
+                ELSE -(s.receivable_minor - s.collected_minor) END)::bigint AS "remainderMinor"
+        FROM settlement_statements s
+        WHERE s.stream = ${stream} AND s.market_id = ${scope.marketId}::uuid
+          AND s.currency = ${scope.currency} AND s.period_end < ${cutoff}
+          AND s.status IN ('APPROVED', 'PARTIALLY_PAID', 'PAYOUT_FAILED') AND s.reserved_minor = 0
+          AND (${partyId}::uuid IS NULL OR s.party_id = ${partyId}::uuid)
+          AND NOT EXISTS (SELECT 1 FROM settlement_carries c WHERE c.from_statement_id = s.id)
+      ) r WHERE "remainderMinor" <> 0 ORDER BY id`;
+  }
+
   private async buildPartyWithRetry(
     run: { id: string; cutoffAt: Date },
     stream: Stream,
@@ -294,9 +330,8 @@ export class StatementBuilderService {
     scope: SettlementScope,
     partyId: string,
   ): Promise<PartyOutcome> {
-    const key = lockKey(stream, partyId, scope.marketId);
     return this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))::text`;
+      await lockParty(tx, stream, partyId, scope.marketId);
       const open = await tx.settlementStatement.count({
         where: {
           stream,
@@ -314,10 +349,29 @@ export class StatementBuilderService {
       const start = latest?.start ?? null;
       if (start && start >= run.cutoffAt) return 'NOTHING';
 
+      const found = await this.carryable(tx, stream, scope, run.cutoffAt, partyId);
+      if (found.length > 0) {
+        await lockStatements(
+          tx,
+          found.map((c) => c.id),
+        );
+      }
       const entries = await this.ledger.unclaimedEntries(tx, scope, partyId, run.cutoffAt);
-      if (entries.length === 0) return 'NOTHING';
-      const lines = entries.map((e, index) => ({
+      if (entries.length === 0 && found.length === 0) return 'NOTHING';
+
+      // Brought-forward remainders first, then the period's entries.
+      const carried = found.map((c, index) => ({
         lineNo: index + 1,
+        lineType: 'BROUGHT_FORWARD' as const,
+        ledgerEntryId: null,
+        accountCode: carryAccount(stream, c.remainderMinor),
+        side: c.remainderMinor > 0n ? ('CREDIT' as const) : ('DEBIT' as const),
+        amountMinor: c.remainderMinor > 0n ? c.remainderMinor : -c.remainderMinor,
+        effectMinor: c.remainderMinor,
+        carriedFromStatementId: c.id,
+      }));
+      const periodLines = entries.map((e, index) => ({
+        lineNo: carried.length + index + 1,
         lineType: 'ENTRY' as const,
         ledgerEntryId: e.entryId,
         ledgerTransactionId: e.transactionId,
@@ -332,6 +386,7 @@ export class StatementBuilderService {
         effectMinor: effectOf(e.side, e.amountMinor),
         carriedFromStatementId: null,
       }));
+      const lines = [...carried, ...periodLines];
 
       const statement = await tx.settlementStatement.create({
         data: {
@@ -349,9 +404,16 @@ export class StatementBuilderService {
         },
         select: { id: true },
       });
-      // Claims before lines: the line guard checks each line against its claim.
+      // Carries and claims before lines: the line guard checks each line against them.
+      await tx.settlementCarry.createMany({
+        data: carried.map((l) => ({
+          fromStatementId: l.carriedFromStatementId,
+          toStatementId: statement.id,
+          amountMinor: l.effectMinor,
+        })),
+      });
       await tx.settlementEntryClaim.createMany({
-        data: lines.map((l) => ({
+        data: periodLines.map((l) => ({
           ledgerEntryId: l.ledgerEntryId,
           statementId: statement.id,
           claimType: 'PERIOD',

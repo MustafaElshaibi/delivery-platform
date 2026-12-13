@@ -437,8 +437,19 @@ describe('Settlement statements (real PostgreSQL)', () => {
     await approve(first!.id);
     await build(m.id, 'COURIER_EARNINGS');
     const [, second] = await statementsOf(courierId);
-    expect(second).toMatchObject({ netMinor: 40n, lineCount: 1 });
-    const [late] = await linesOf(second!.id);
+    // The approved first statement is unpaid, so its 100 is brought forward beside the late 40.
+    expect(second).toMatchObject({
+      broughtForwardMinor: 100n,
+      periodNetMinor: 40n,
+      netMinor: 140n,
+      lineCount: 2,
+    });
+    const [brought, late] = await linesOf(second!.id);
+    expect(brought).toMatchObject({
+      lineType: 'BROUGHT_FORWARD',
+      effectMinor: 100n,
+      carriedFromStatementId: first!.id,
+    });
     expect(late!.ledgerTransactionId).toBe(lateTransaction);
     // It happened before this period began.
     expect(late!.occurredAt!.getTime()).toBeLessThanOrEqual(first!.periodEnd.getTime());
