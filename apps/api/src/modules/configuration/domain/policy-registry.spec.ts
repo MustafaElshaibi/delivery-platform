@@ -50,19 +50,11 @@ describe('policy registry (ADR-0012)', () => {
     expect(limit.safeParse({ limit: { amountMinor: 5000, currency: 'YER' } }).success).toBe(false);
   });
 
-  it('refuses card payment outside the test environment (no production provider yet)', () => {
+  it('accepts card payment as an optional market switch (online closing paths exist, S6)', () => {
     const methods = POLICIES['payment.methods'].schema;
-    const previous = process.env.NODE_ENV;
-    try {
-      process.env.NODE_ENV = 'production';
-      expect(methods.safeParse({ cashOnDelivery: true, card: true }).success).toBe(false);
-      expect(methods.safeParse({ cashOnDelivery: true, card: false }).success).toBe(true);
-      expect(methods.safeParse({ cashOnDelivery: true }).success).toBe(true);
-      process.env.NODE_ENV = 'test';
-      expect(methods.safeParse({ cashOnDelivery: true, card: true }).success).toBe(true);
-    } finally {
-      process.env.NODE_ENV = previous;
-    }
+    expect(methods.safeParse({ cashOnDelivery: true, card: true }).success).toBe(true);
+    expect(methods.safeParse({ cashOnDelivery: true }).success).toBe(true);
+    expect(methods.safeParse({ cashOnDelivery: true, card: 'yes' }).success).toBe(false);
   });
 
   it('online collection has no default and rejects out-of-range windows', () => {

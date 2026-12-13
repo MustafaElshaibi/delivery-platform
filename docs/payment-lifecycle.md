@@ -381,6 +381,8 @@ It runs in the same statement as the refund change, so the invariant holds **wit
 
 `CancellationPaymentConsequence` gains `ONLINE_VOIDED`, `ONLINE_REFUND_REQUESTED` and `ONLINE_PENDING_RECONCILIATION`. S6 removes `ONLINE_CANCELLATION_UNSUPPORTED`.
 
+**As built (S6).** Two rules keep a prepayment from being booked twice. A `FAILED` refund releases its reserve but keeps its liability (D-031), so (1) the closing refund is the smaller of `captured − refund_reserved` and `captured − booked PREPAYMENT root liabilities`, and (2) any new `PREPAYMENT` chain above the unbooked prepayment is refused (`409 REFUND_LIMIT_EXCEEDED`); only a superseding refund retries the failed amount. The amendment refund is `unbooked prepayment − new payable`, which equals the payable difference. Completion (P8b) is `OnlinePostingsService.postCompleted`; there is no separate `recordOnlineCompletion`. The customer status takes the least settled refund of the order (the latest one of each chain): `FAILED`, else pending, else `SUCCEEDED`.
+
 ### 4.4 Payment deadline
 
 PostgreSQL holds the deadline. A BullMQ delayed job (in the existing `ORDER_DEADLINES_QUEUE` pattern) and the ~30 s sweep handle it:
@@ -941,7 +943,7 @@ The design is approved for implementation, with these binding additions to S1/S2
 1. **Reusing a `CREATED`/`UNKNOWN` attempt after a failed create (4.1 step 3).** Reuse the same key only inside the provider's verified idempotency-retention window (section 12). Outside it, first search the provider by `metadata.attempt_id`. If a session is found, adopt it (A2), or expire it. Only after the provider confirms there is no open session may the attempt end (A4/A9) and a new attempt start. Never create a second payable session for one attempt.
 2. **A second capture on the same attempt.** Example: two hosted sessions bound to one attempt both paid. The attempt row keeps a single `captured_minor`. S1 must still record the extra provider payment and not drop it: store it as a reconciliation case (`STATE_CONFLICT`) with its provider reference and amount, and have S4 refund it by provider reference. Add an integration test.
 3. **Lock order with the `refunds_counters` trigger.** Services must lock the attempt row (`SELECT … FOR UPDATE`) before inserting or updating a refund. The trigger's attempt update then never takes that lock first, so it cannot deadlock against the documented order.
-4. **Interim gate.** The `card: true` refusal outside `NODE_ENV=test` is a hard requirement until S6 merges. Removing it is part of S6's acceptance.
+4. **Interim gate.** The `card: true` refusal outside `NODE_ENV=test` is a hard requirement until S6 merges. Removing it is part of S6's acceptance. **Lifted in S6.** Production charges are still impossible without `PAYMENTS_PRODUCTION_ENABLED`: in a production deployment both the fake and the Stripe adapter are refused, so `ONLINE` stays unavailable.
 
 ## 13. Open decisions proposed
 
