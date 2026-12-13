@@ -1411,6 +1411,12 @@ enum InventoryDisposition {
 enum CancellationPaymentConsequence {
   /// The cash obligation was voided; nothing had been collected.
   CASH_VOIDED
+  /// The unpaid online obligation was voided, expired or failed; nothing was captured (ADR-0036 §4.3).
+  ONLINE_VOIDED
+  /// The money had been captured: an automatic refund was created in the cancellation.
+  ONLINE_REFUND_REQUESTED
+  /// An attempt or a refund is still unresolved: Finance or the reconciliation jobs finish it.
+  ONLINE_PENDING_RECONCILIATION
 }
 
 /// Owner: ordering. What D-007 requires every staff cancellation to record beyond the history

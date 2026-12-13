@@ -57,6 +57,7 @@ export interface LockedChain {
 }
 
 const conflict = (code: string, message: string) => new DomainError('CONFLICT', code, message);
+const minBigint = (a: bigint, b: bigint) => (a < b ? a : b);
 export const refundLimitExceeded = () =>
   conflict('REFUND_LIMIT_EXCEEDED', 'This refund would exceed the amount that was paid.');
 
@@ -190,6 +191,11 @@ export class RefundsService {
       });
       return { refundId: existing.id, created: false };
     }
+    // A prepayment can be turned into a liability only once, whatever the refunds' status: a FAILED
+    // refund releases its reserve but keeps its liability (D-031), so the reserve alone is not enough.
+    if (input.liability === 'PREPAYMENT' && !input.supersedes) {
+      if ((await this.openPrepaymentMinor(tx, attempt)) < 0n) throw refundLimitExceeded();
+    }
     await recordTransition(tx, {
       subjectType: 'REFUND',
       subjectId: id,
@@ -226,6 +232,76 @@ export class RefundsService {
   }
 
   /**
+   * The captured money not yet booked as a refund liability: captured − the root PREPAYMENT refunds
+   * (P4/P8a) in ANY status. The same figure completion posts from (P3/P8b). Call under the locks.
+   */
+  async openPrepaymentMinor(tx: TransactionClient, attempt: Attempt): Promise<bigint> {
+    const [booked] = await tx.$queryRaw<{ total: bigint }[]>`
+      SELECT COALESCE(SUM(amount_minor), 0)::bigint AS total FROM refunds
+       WHERE attempt_id = ${attempt.id}::uuid AND liability = 'PREPAYMENT' AND root_refund_id = id`;
+    return attempt.capturedMinor - (booked?.total ?? 0n);
+  }
+
+  /**
+   * An approved amendment lowered the payable of a paid order (§4.6, D-015): one automatic refund of
+   * the difference, keyed `revision:<revisionId>`, with P8a, in the revision's transaction. Unlike
+   * an order close it THROWS: the revision and its refund commit together or not at all. The caller
+   * holds the order lock and the payment lock.
+   */
+  async refundOnRevision(
+    tx: TransactionClient,
+    attemptId: string,
+    revisionId: string,
+    newPayableMinor: bigint,
+  ): Promise<void> {
+    const chain = await this.lockChainForAttempt(tx, attemptId);
+    if (chain.attempt.status !== 'CAPTURED') {
+      throw conflict('PAYMENT_STATE_CONFLICT', 'The payment is not captured.');
+    }
+    const amount = (await this.openPrepaymentMinor(tx, chain.attempt)) - newPayableMinor;
+    if (amount < 0n) {
+      throw conflict('REVISION_TOTAL_INCREASE', 'The revised total exceeds the paid amount.');
+    }
+    if (amount === 0n) return;
+    await this.createRefund(tx, chain, {
+      amountMinor: amount,
+      origin: 'AUTOMATIC',
+      reasonCode: 'AMENDMENT_REDUCTION',
+      liability: 'PREPAYMENT',
+      triggerKey: `revision:${revisionId}`,
+      actor: { type: 'SYSTEM' },
+      source: 'SYSTEM',
+    });
+  }
+
+  /**
+   * One refund state per order for the customer-facing projection (order-lifecycle §6): the latest
+   * refund of each chain, then the least settled one — FAILED, else any not yet succeeded, else
+   * SUCCEEDED. Orders without a refund are absent.
+   */
+  async statusByOrder(
+    orderIds: readonly string[],
+    db: TransactionClient = this.prisma,
+  ): Promise<Map<string, RefundStatus>> {
+    const out = new Map<string, RefundStatus>();
+    if (orderIds.length === 0) return out;
+    const rows = await db.refund.findMany({
+      where: { orderId: { in: [...orderIds] } },
+      select: { orderId: true, rootRefundId: true, status: true },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    const chains = new Map<string, { orderId: string; status: RefundStatus }>();
+    for (const r of rows) chains.set(r.rootRefundId, r);
+    for (const { orderId, status } of chains.values()) {
+      const current = out.get(orderId);
+      if (current === undefined || status === 'FAILED' || current === 'SUCCEEDED') {
+        out.set(orderId, status);
+      }
+    }
+    return out;
+  }
+
+  /**
    * The order closed with money captured (§4.3): one automatic refund of the remaining refundable
    * amount, keyed `order-closed:<orderId>`, in the closing transaction. It NEVER throws: a throw
    * would block the D-006 expiry job forever, so a failure rolls back to a savepoint and leaves an
@@ -245,9 +321,11 @@ export class RefundsService {
       'refund_on_close',
       async () => {
         const chain = await this.lockChainForAttempt(tx, payment.primaryAttemptId!);
-        const amount = refundableMinor(
-          chain.attempt.capturedMinor,
-          chain.attempt.refundReservedMinor,
+        // Never more than is still reserved-free AND still an unbooked prepayment: a FAILED
+        // amendment refund already has its liability and is retried by Finance (D-031).
+        const amount = minBigint(
+          refundableMinor(chain.attempt.capturedMinor, chain.attempt.refundReservedMinor),
+          await this.openPrepaymentMinor(tx, chain.attempt),
         );
         if (amount <= 0n) return;
         await this.createRefund(tx, chain, {

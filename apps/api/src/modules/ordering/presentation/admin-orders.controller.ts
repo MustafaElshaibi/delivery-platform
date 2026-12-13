@@ -136,7 +136,15 @@ class StaffCancellationDto {
   @ApiProperty({ enum: STAFF_CANCEL_REASONS }) reasonCode!: string;
   @ApiProperty() note!: string;
   @ApiProperty({ enum: ['RELEASED', 'WRITTEN_OFF'] }) inventoryDisposition!: string;
-  @ApiProperty({ enum: ['CASH_VOIDED'] }) paymentConsequence!: string;
+  @ApiProperty({
+    enum: [
+      'CASH_VOIDED',
+      'ONLINE_VOIDED',
+      'ONLINE_REFUND_REQUESTED',
+      'ONLINE_PENDING_RECONCILIATION',
+    ],
+  })
+  paymentConsequence!: string;
   @ApiProperty({ type: String, nullable: true, enum: DELIVERY_STATUSES })
   deliveryStatus!: string | null;
   @ApiProperty({ type: String, format: 'uuid', nullable: true }) courierId!: string | null;

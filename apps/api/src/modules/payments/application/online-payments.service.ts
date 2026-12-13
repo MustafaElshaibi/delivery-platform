@@ -112,6 +112,9 @@ type Payment = NonNullable<Awaited<ReturnType<TransactionClient['payment']['find
  * attempt. A provider is NEVER called inside a database transaction: attempts are committed
  * first, the provider call runs between transactions, and its outcome is applied in a second one.
  */
+/** The money side of a closed online order. */
+export type ClosingConsequence = 'VOIDED' | 'REFUND_REQUESTED' | 'PENDING_RECONCILIATION';
+
 @Injectable()
 export class OnlinePaymentsService {
   constructor(
@@ -1174,6 +1177,51 @@ export class OnlinePaymentsService {
       aggregateId: payment.id,
       payload: { orderId, paymentId: payment.id },
     });
+  }
+
+  // ── 4.6 Online amendments ──────────────────────────────────────────────────
+
+  /**
+   * Ordering created a revision of a paid order (it holds the order lock): refund the payable
+   * difference in the same transaction. Fails closed when there is no captured payment.
+   */
+  async onRevisionApproved(
+    tx: TransactionClient,
+    orderId: string,
+    revisionId: string,
+    newPayableMinor: bigint,
+  ): Promise<void> {
+    const found = await tx.payment.findFirst({ where: { orderId, method: 'ONLINE' } });
+    if (found) await this.lockPayment(tx, found.id);
+    const payment = found && (await tx.payment.findUniqueOrThrow({ where: { id: found.id } }));
+    if (!payment || payment.status !== 'CAPTURED' || !payment.primaryAttemptId) {
+      throw conflict('PAYMENT_STATE_CONFLICT', 'This order has no captured payment to adjust.');
+    }
+    await this.refunds.refundOnRevision(tx, payment.primaryAttemptId, revisionId, newPayableMinor);
+  }
+
+  /**
+   * What closing this online order did to its money, for the staff cancellation record (D-007).
+   * Read after `onOrderClosed`, in the same transaction.
+   */
+  async closingConsequence(tx: TransactionClient, orderId: string): Promise<ClosingConsequence> {
+    const payment = await tx.payment.findFirst({ where: { orderId, method: 'ONLINE' } });
+    if (!payment) return 'PENDING_RECONCILIATION';
+    if (payment.status === 'CAPTURED') {
+      const refunded = await tx.refund.count({ where: { triggerKey: `order-closed:${orderId}` } });
+      if (refunded > 0) return 'REFUND_REQUESTED';
+      // No closing refund: it failed to be created, or an earlier refund of this order FAILED and
+      // already holds the liability. Either way a person or the backfill still has to act.
+      return 'PENDING_RECONCILIATION';
+    }
+    const open = await tx.paymentReconciliationCase.count({
+      where: {
+        paymentId: payment.id,
+        status: { not: 'RESOLVED' },
+        kind: { in: ['ATTEMPT_CREATE_UNKNOWN', 'ATTEMPT_UNKNOWN'] },
+      },
+    });
+    return open > 0 ? 'PENDING_RECONCILIATION' : 'VOIDED';
   }
 
   /** Appends `payment.attempt_expire_requested` once per attempt (de-duplicated on the row). */

@@ -8,7 +8,7 @@ import { OutboxWriter } from '../../../platform/messaging/outbox.writer.js';
 import { PolicyResolver } from '../../configuration/configuration.public.js';
 import { InventoryService, unitKey } from '../../inventory/inventory.public.js';
 import { MerchantQueries } from '../../merchants/merchants.public.js';
-import { PaymentsService } from '../../payments/payments.public.js';
+import { OnlinePaymentsService, PaymentsService } from '../../payments/payments.public.js';
 import {
   computeOrderRevision,
   revisionLines,
@@ -29,6 +29,7 @@ export class OrderRevisions {
     private readonly merchants: MerchantQueries,
     private readonly inventory: InventoryService,
     private readonly payments: PaymentsService,
+    private readonly onlinePayments: OnlinePaymentsService,
     private readonly outbox: OutboxWriter,
   ) {}
 
@@ -74,14 +75,6 @@ export class OrderRevisions {
         revisions: { orderBy: { revisionNumber: 'desc' }, take: 1 },
       },
     });
-    if (order.paymentMethod !== 'CASH') {
-      // TODO T-PAYMENT-004: online adjustment must run through the refund workflow.
-      throw new DomainError(
-        'CONFLICT',
-        'ONLINE_REVISION_UNSUPPORTED',
-        'Online payment adjustments are not available yet.',
-      );
-    }
     const amendmentPolicy =
       order.missingItemsPolicy === 'ASK_ME' && !options?.applyAsk
         ? await this.policies.get('ordering.amendments', { marketId: order.marketId }, tx)
@@ -142,8 +135,9 @@ export class OrderRevisions {
         rateBps: order.commissionRateBps,
         fixedMinor: order.commissionFixedMinor,
       },
-      paymentMethod: 'CASH' as const,
-      cashRoundingMinor: market.cashRoundingMinor,
+      // Online pays the exact total; only cash is rounded to the market increment (D-003a).
+      paymentMethod: order.paymentMethod,
+      cashRoundingMinor: order.paymentMethod === 'CASH' ? market.cashRoundingMinor : 0n,
       minimumOrderMinor: minimum,
     };
     let result = computeOrderRevision(
@@ -255,7 +249,7 @@ export class OrderRevisions {
       return { orderId, storeId: order.storeId, from: 'PLACED', to: 'PLACED', version };
     }
     const revisionNumber = (order.revisions[0]?.revisionNumber ?? 0) + 1;
-    await tx.orderRevision.create({
+    const revision = await tx.orderRevision.create({
       data: {
         orderId,
         revisionNumber,
@@ -306,7 +300,12 @@ export class OrderRevisions {
           reason: 'UNAVAILABLE_ITEMS_REMOVED',
         });
     }
-    await this.payments.reviseExpectedCash(tx, orderId, c.payable.minor);
+    // The money follows in this same transaction: a failure rolls the whole revision back.
+    if (order.paymentMethod === 'CASH') {
+      await this.payments.reviseExpectedCash(tx, orderId, c.payable.minor);
+    } else {
+      await this.onlinePayments.onRevisionApproved(tx, orderId, revision.id, c.payable.minor);
+    }
     const version = locked.version + 1;
     await tx.order.update({ where: { id: orderId }, data: { version } });
     await tx.orderStatusHistory.create({

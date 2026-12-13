@@ -39720,7 +39720,10 @@
           "paymentConsequence": {
             "type": "string",
             "enum": [
-              "CASH_VOIDED"
+              "CASH_VOIDED",
+              "ONLINE_VOIDED",
+              "ONLINE_REFUND_REQUESTED",
+              "ONLINE_PENDING_RECONCILIATION"
             ]
           },
           "deliveryStatus": {
