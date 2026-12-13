@@ -381,6 +381,15 @@ describe('Online orders end to end (real API + PostgreSQL, fake sandbox provider
       }
       const other = await w.world.customer();
       await customerCancel(other, p.orderId).expect(404);
+      await w.http().get(`/api/v1/orders/${p.orderId}`).set(other.auth).expect(404);
+      // The owner of another store can neither revise (which would refund) nor reject.
+      const items = [{ orderItemId: p.itemId, unavailableQuantity: 1 }];
+      expect([403, 404]).toContain(
+        (await restaurant(p.orderId, 'unavailable-items', { items })).status,
+      );
+      expect([403, 404]).toContain(
+        (await restaurant(p.orderId, 'reject', { reasonCode: 'TOO_BUSY' })).status,
+      );
       expect((await orderOf(p.orderId)).status).toBe('PLACED');
       expect(await refundsOf(p.orderId)).toEqual([]);
     });
