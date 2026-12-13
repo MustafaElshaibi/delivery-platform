@@ -51,6 +51,13 @@ const AR: Record<string, PolicyTexts> = {
     appliesTo: 'الطلبات المقدَّمة بعد التغيير. المهل القائمة محفوظة في كل طلب.',
     fields: { timeoutMinutes: 'ينتهي الطلب بعد', reminderMinutes: 'تذكير الفرع بعد' },
   },
+  'ordering.amendments': {
+    title: 'الرد على الأصناف غير المتوفرة',
+    description:
+      'مهلة رد العميل والإجراء المتخذ عند انتهاء مهلة التعديل الذي ينتظر موافقته (D-027).',
+    appliesTo: 'التعديلات الجديدة في هذا السوق؛ يحتفظ كل تعديل بمهلته وإجراء انتهائها.',
+    fields: { responseSeconds: 'مهلة الرد', onExpiry: 'عند انتهاء المهلة' },
+  },
   'checkout.quote': {
     title: 'صلاحية عرض السعر',
     description: 'المدة التي يمكن خلالها تأكيد عرض سعر الدفع.',
