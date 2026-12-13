@@ -30,6 +30,13 @@ async function clearIdentityData(prisma: PrismaService): Promise<void> {
   await prisma.refreshToken.deleteMany();
   await prisma.userSession.deleteMany();
   await prisma.userRoleGrant.deleteMany();
+  // Push devices of those accounts (and their deliveries) go too: a run stopped half-way leaves them.
+  await prisma.$executeRawUnsafe(
+    'DELETE FROM push_deliveries WHERE notification_id IN (SELECT id FROM notifications WHERE user_id NOT IN (SELECT customer_id FROM orders UNION SELECT user_id FROM courier_profiles UNION SELECT user_id FROM retention_holds WHERE user_id IS NOT NULL)) OR device_token_id IN (SELECT id FROM device_tokens WHERE user_id NOT IN (SELECT customer_id FROM orders UNION SELECT user_id FROM courier_profiles UNION SELECT user_id FROM retention_holds WHERE user_id IS NOT NULL))',
+  );
+  await prisma.$executeRawUnsafe(
+    'DELETE FROM device_tokens WHERE user_id NOT IN (SELECT customer_id FROM orders UNION SELECT user_id FROM courier_profiles UNION SELECT user_id FROM retention_holds WHERE user_id IS NOT NULL)',
+  );
   // Notifications of accounts this cleanup removes (the rest are kept with their account).
   await prisma.$executeRawUnsafe(
     'DELETE FROM notifications WHERE user_id NOT IN (SELECT customer_id FROM orders UNION SELECT user_id FROM courier_profiles UNION SELECT user_id FROM retention_holds WHERE user_id IS NOT NULL)',
