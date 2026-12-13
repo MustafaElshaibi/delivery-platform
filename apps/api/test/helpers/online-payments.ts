@@ -69,12 +69,20 @@ export async function onlineWorld(app: INestApplication) {
   }
 
   /** A new customer's cart, address and ONLINE quote (the raw supertest response). */
-  async function quoteOnline(customer?: Awaited<ReturnType<typeof world.customer>>) {
+  async function quoteOnline(
+    customer?: Awaited<ReturnType<typeof world.customer>>,
+    cart: { quantity?: number; store?: { storeId: string; productId: string } } = {},
+  ) {
     const c = customer ?? (await world.customer());
     await http()
       .post('/api/v1/cart/items')
       .set(c.auth)
-      .send({ storeId: shop.storeId, productId, quantity: 1, replaceCart: true })
+      .send({
+        storeId: cart.store?.storeId ?? shop.storeId,
+        productId: cart.store?.productId ?? productId,
+        quantity: cart.quantity ?? 1,
+        replaceCart: true,
+      })
       .expect(201);
     const addressId = await address(c);
     const quote = await http()
@@ -85,13 +93,25 @@ export async function onlineWorld(app: INestApplication) {
   }
 
   /** Places an ONLINE order (AWAITING_PAYMENT). */
-  async function placeOnline(customer?: Awaited<ReturnType<typeof world.customer>>) {
-    const { c, addressId, quote } = await quoteOnline(customer);
+  async function placeOnline(
+    customer?: Awaited<ReturnType<typeof world.customer>>,
+    cart: {
+      quantity?: number;
+      missingItemsPolicy?: string;
+      store?: { storeId: string; productId: string };
+    } = {},
+  ) {
+    const { c, addressId, quote } = await quoteOnline(customer, cart);
     const res = await http()
       .post('/api/v1/orders')
       .set(c.auth)
       .set('Idempotency-Key', `k-${randomUUID()}`)
-      .send({ quoteId: quote.body.data.quoteId, addressId, paymentMethod: 'ONLINE' })
+      .send({
+        quoteId: quote.body.data.quoteId,
+        addressId,
+        paymentMethod: 'ONLINE',
+        ...(cart.missingItemsPolicy ? { missingItemsPolicy: cart.missingItemsPolicy } : {}),
+      })
       .expect(201);
     return { customer: c, orderId: res.body.data.id as string, order: res.body.data };
   }
