@@ -32,7 +32,7 @@ Only customers (before acceptance), merchants (reject), and the system (expiry) 
      - `RELEASE` puts the goods back on sale;
      - `WRITE_OFF` removes prepared, spoiled or damaged goods.
      Before acceptance only `RELEASE` is allowed (also a database CHECK).
-   - **Cash:** the obligation is voided. Online-paid orders are refused (`ONLINE_CANCELLATION_UNSUPPORTED`) until refunds exist, rather than abandoning a payment.
+   - **Cash:** the obligation is voided. **Online** (since S6, [ADR-0036](0036-payment-aggregate-and-lifecycle.md) §6): an unpaid obligation is voided; captured money gets the automatic refund in the same transaction. The record holds `ONLINE_VOIDED`, `ONLINE_REFUND_REQUESTED` or `ONLINE_PENDING_RECONCILIATION` (an unresolved attempt, or a closing refund that could not be created).
    - **Record:** a row in the new `order_cancellations` table (owner: ordering) holds:
      - the previous state, actor, reason code and note;
      - the inventory disposition and the payment consequence;
@@ -63,6 +63,5 @@ Only customers (before acceptance), merchants (reject), and the system (expiry) 
 - The reference search scans order ids, bounded by its limit. That is enough for the pilot; an indexed reference column would replace it at scale.
 - Compensation and financial responsibility are recorded as "to review", never decided automatically. Amounts wait for an approved compensation policy (D-007).
 - Not built:
-  - cancellation of online-paid orders (needs refunds, T-PAYMENT-004);
   - reassignment after pickup with custody transfer (T-DELIVERY-007);
   - step-up authentication (T-AUTH-020).

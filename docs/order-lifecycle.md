@@ -95,7 +95,7 @@ Every transition appends `order_status_history` (previous/new state, actor, reas
 
 ### Order revisions and amendments (D-015)
 
-Built in T-ORDER-007/008 ([ADR-0035](adr/0035-order-revisions-and-amendments.md)). Revisions and amendments exist only **while the order is `PLACED`**, before acceptance and before the snapshotted acceptance deadline. Cash orders only: online adjustments are refused (`ONLINE_REVISION_UNSUPPORTED`) until T-PAYMENT-004.
+Built in T-ORDER-007/008 ([ADR-0035](adr/0035-order-revisions-and-amendments.md)). Revisions and amendments exist only **while the order is `PLACED`**, before acceptance and before the snapshotted acceptance deadline. Since S6 they apply to cash and online-paid orders. A cash revision lowers the amount to collect (rounded to the market increment). An online revision keeps the exact payable and refunds the difference in the same transaction (`revision:<revisionId>`, [payment-lifecycle §4.6](payment-lifecycle.md)).
 
 - The original item snapshot is immutable. An approved change appends an `order_revisions` row (effective lines, recomputed totals, commission, rounding). Reads show the latest revision as effective and keep the original `confirmedPayableMinor`. A proposal can never exceed the confirmed total (DB check).
 - A branch member with `orders.handle` reports unavailable fixed-unit quantities and the order's `missing_items_policy` decides:
