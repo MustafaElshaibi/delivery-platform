@@ -232,7 +232,7 @@ All merchant routes are scoped by membership: `?storeId=` is required wherever t
 | PATCH | `/merchant/inventory/:inventoryItemId` | Body `{ delta or setTo, reason }`; creates a movement |
 | GET / PATCH | `/merchant/stores/:id` ➕, `/merchant/stores/:id/hours` ➕, `/merchant/stores/:id/status` ➕ (pause or busy) | |
 | CRUD | `/merchant/members` ➕ | Owner only |
-| GET | `/merchant/merchants/:merchantId/settlements` (and `/:statementId`) | **[Implemented, T-SETTLEMENT-004 R4]** The merchant's own statements; see [Settlement statements](#settlement-statements-t-settlement-004-r4-r5) |
+| GET | `/merchant/merchants/:merchantId/settlements` (and `/:statementId`) | **[Implemented, T-SETTLEMENT-004 R4, R6]** The merchant's own statements; see [Settlement statements](#settlement-statements-t-settlement-004-r4-r5) |
 | POST | `/merchant/uploads` ➕ | Presigned URL |
 
 ### Courier **[Implemented, session 13]** (T-DELIVERY-001…007; permission `courier.work`)
@@ -390,7 +390,7 @@ Policy keys (session 15): `dispatch.radii`, `dispatch.timing`, `dispatch.escalat
 - **Directory:** `/admin/merchants`, `/admin/stores`, `/admin/couriers` (including approve and suspend), `/admin/customers`, `/admin/users/:id/roles`, `/admin/users/:id/suspend`
 - **Configuration:** `/admin/geo/*` (implemented, see above), `/admin/pricing-rules`, `/admin/commission-rules`
 - **Operations:** `/admin/orders` (search, detail, status override with reason), `/admin/dispatch/queue`, `/admin/deliveries/:id/assign`
-- **Finance:** `/admin/payments`, `/admin/refunds`, `/admin/cash-collections` (reconciliation), `/admin/settlements` (runs, review and approval implemented, see [Settlement statements](#settlement-statements-t-settlement-004-r4-r5); payouts and collections are later slices)
+- **Finance:** `/admin/payments`, `/admin/refunds`, `/admin/cash-collections` (reconciliation), `/admin/settlements` (runs, review and approval implemented, see [Settlement statements](#settlement-statements-t-settlement-004-r4-r5); payouts and collections too, see [below](#payouts-destinations-and-collections-t-settlement-004-r6))
 - **Audit and support:** `/admin/audit-logs` (read-only), `/admin/support/tickets`, `/admin/jobs/failed` (DLQ review and retry)
 
 ## Admin directories (T-WEB-006, ADR-0030)
@@ -482,7 +482,7 @@ For `ASK_ME` cash orders, `POST /api/v1/merchant/orders/:orderId/unavailable-ite
 
 ## Settlement statements (T-SETTLEMENT-004 R4, R5)
 
-**[Implemented]** reads (R4) and Finance's run, submit, approve, return and void (R5) ([design](settlement-lifecycle.md#4-settlement-statements), ADR-0038). No route pays or collects (R6): nothing here moves money. All amounts are decimal minor-unit strings with the currency's `exponent`. A statement's `netMinor` is signed (positive: the platform owes the party); `periodStart` is null for a party's first statement. Lists are newest first with an id `cursor` and `limit` (1-200, default 50); lines are paged by `afterLine`/`limit`.
+**[Implemented]** reads (R4) and Finance's run, submit, approve, return and void (R5) ([design](settlement-lifecycle.md#4-settlement-statements), ADR-0038). Payouts and collections are [below](#payouts-destinations-and-collections-t-settlement-004-r6). All amounts are decimal minor-unit strings with the currency's `exponent`. A statement's `netMinor` is signed (positive: the platform owes the party); `periodStart` is null for a party's first statement. Lists are newest first with an id `cursor` and `limit` (1-200, default 50); lines are paged by `afterLine`/`limit`.
 
 | Method | Path | Auth | Notes |
 |---|---|---|---|
@@ -500,3 +500,29 @@ For `ASK_ME` cash orders, `POST /api/v1/merchant/orders/:orderId/unavailable-ite
 | GET | `/courier/earnings/statements` (and `/:statementId`) | K (`courier.work`) | The signed-in courier's own `COURIER_EARNINGS` statements, same visibility rule |
 
 The action routes answer with the updated statement. A stale `expectedVersion` is 409 `SETTLEMENT_VERSION_CONFLICT`, another `expectedHash` 409 `SETTLEMENT_HASH_MISMATCH`, a wrong state 409 `SETTLEMENT_NOT_DRAFT` or `SETTLEMENT_NOT_PENDING_APPROVAL`; the version and hash make a repeated request harmless, so these routes take no `Idempotency-Key`. Schedules are the policies `settlement.merchant_schedule` and `settlement.courier_schedule` (`frequency`, `weekday` 1 = Monday … 7 = Sunday, `dayOfMonth`, `cutoffLocalTime`, `timeZone` required, `generationDelayMinutes`, optional `minimumPayoutMinor`), changed through the policy API with `policies.finance.manage` and optionally `effectiveFrom`; no dashboard page edits them yet.
+
+## Payouts, destinations and collections (T-SETTLEMENT-004 R6)
+
+**[Implemented]** ([design](settlement-lifecycle.md#5-payouts-and-collections)). Manual only: the system records and posts what people did and sends no money. Reads need `settlements.read`. Every `POST` needs its own permission, a recent sign-in (403 `RECENT_AUTH_REQUIRED`) and an `Idempotency-Key`. Four-eyes pairs are checked by user id, for every role (403 `FOUR_EYES_REQUIRED`). All paths are under `/api/v1/admin/settlements`.
+
+| Method | Path | Permission | Body and result |
+|---|---|---|---|
+| GET | `/payouts?marketId&partyId&status`, `/payouts/:payoutId` | `settlements.read` | Payouts with `allocations`, `maskedDestination`, `approvalHash`, `version` |
+| POST | `/payouts` | `payouts.propose` | `{partyType, partyId, marketId, method, destinationId, allocations[] or amountMinor, retryOfPayoutId?}`; 201. `amountMinor` fills the oldest statements first |
+| POST | `/payouts/:id/approve` | `payouts.approve` | `{expectedVersion, expectedHash}`; not the preparer |
+| POST | `/payouts/:id/reject` | `payouts.approve` | `{expectedVersion, reason}`; not the preparer |
+| POST | `/payouts/:id/cancel` | `payouts.propose` | `{expectedVersion, reason}`; before sending |
+| POST | `/payouts/:id/mark-sent` | `payouts.execute` | `{expectedVersion, externalReference}` |
+| POST | `/payouts/:id/confirm` | `payouts.execute` | `{expectedVersion, evidenceReference}`; not the sender; posts N12/N13 |
+| POST | `/payouts/:id/report-failed` | `payouts.execute` | `{expectedVersion, evidenceReference, failureCode?}`; not the sender |
+| POST | `/payouts/:id/report-unknown` | `payouts.execute` | `{expectedVersion}`; the amount stays reserved |
+| GET | `/destinations?marketId&partyId` | `settlements.read` | Masked only |
+| POST | `/destinations` | `payout_destinations.manage` | `{partyType, partyId, marketId, method, details:{name, bankName?, accountNumber?, iban?, phone?}}`; 201. Details are never returned |
+| POST | `/destinations/:id/verify`, `/reject`, `/retire` | `payout_destinations.manage` | `verify`: not the proposer. `reject`, `retire`: `{reason}` |
+| GET | `/collections?statementId&status` | `settlements.read` | Recorded receipts |
+| POST | `/collections` | `payouts.execute` | `{statementId, amountMinor, channel, externalReference}`; 201 |
+| POST | `/collections/:id/confirm`, `/reject` | `payouts.execute` | `confirm`: not the recorder; posts N15. `reject`: `{reason}` |
+
+Errors (stable codes): `PAYOUT_METHOD_NOT_ENABLED`, `PAYOUT_DESTINATION_NOT_VERIFIED`, `PAYOUT_DESTINATION_INVALID`, `PAYOUT_DETAILS_KEY_MISSING` (503), `PAYOUT_CASH_INCREMENT`, `PAYOUT_BELOW_MINIMUM`, `PAYOUT_ABOVE_MAXIMUM`, `PAYOUT_OVER_ALLOCATED`, `PAYOUT_ALLOCATION_INVALID`, `PAYOUT_ALLOCATION_MISMATCH`, `PAYOUT_STATEMENT_NOT_PAYABLE`, `PAYOUT_OUTCOME_UNKNOWN`, `PAYOUT_RETRY_NOT_ALLOWED`, `PAYOUT_STATE`, `PAYOUT_VERSION_CONFLICT`, `PAYOUT_HASH_MISMATCH`, `PAYOUT_EXPIRED`, `PAYOUT_MATERIAL_CHANGE` (409: the payout was cancelled and released), `PAYOUTS_DISABLED`, `COLLECTION_NOT_ALLOWED`, `COLLECTION_EXCEEDS_RECEIVABLE`, `COLLECTION_STATE`.
+
+The merchant and courier statement detail (`…/settlements/:statementId`, `…/earnings/statements/:statementId`) also returns `payouts`: only sent ones (`PROCESSING`, `UNKNOWN`, `SUCCEEDED`, `FAILED`, `RETURNED`), with this statement's amount and the masked destination. Policies: `settlement.payouts` (`methods`, empty by default; `proposalExpiryHours`; `feeBearer` `PLATFORM`; optional `maxSinglePayoutMinor`) and `settlement.reconciliation`.

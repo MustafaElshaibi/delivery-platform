@@ -1,6 +1,6 @@
 # Posting rules, settlement statements and payouts (design)
 
-> **Status: design of 2026-12-11.** Slices R1–R3 are built; R4 (runs, statements, claims, carries, read APIs) and R5 (approval, normalisation, carry, schedules; section 10) are built. Payouts and the UI are not.
+> **Status: design of 2026-12-11.** Slices R1–R3 are built; R4 (runs, statements, claims, carries, read APIs) R5 (approval, normalisation, carry, schedules) and R6 (manual payouts and collections; section 10) are built. The provider port, reconciliation, adjustments and the UI are not.
 >
 > - **Decisions:** [ADR-0038](adr/0038-posting-rules-settlements-and-payouts.md).
 > - **Tasks:** T-SETTLEMENT-002 (posting rules), T-SETTLEMENT-004 (statements and payouts) and T-REQ-005 (commission, fee and settlement model).
@@ -877,6 +877,20 @@ Each slice is one Sonnet-sized branch under the AGENTS.md Definition of Done, re
   - two scheduler instances → one run.
 
 ### R6: Payouts (manual) and collections (needs D-039)
+
+**Built** (migration `20270102100000_settlement_payouts`, tests `settlement-payouts.int-spec.ts`). Every rule stays `DEVELOPMENT`. Choices made while building it, where this design was silent or in conflict; the safer reading was taken:
+
+- **Statement edges:** `PAYOUT_PROCESSING → APPROVED` was added (the §4.1 precedence needs it when the only payout is cancelled, rejected or expired; the diagram omits it). An `UNKNOWN` change steps through `PAYOUT_PROCESSING`.
+- **Locks:** every payout transition takes the party advisory lock, the statements by id, the payout, then the destination `FOR SHARE`.
+- **Unknown outcome:** no new payout touches a `PAYOUT_UNKNOWN` statement, even with headroom (service and trigger).
+- **Manual failure:** `report-failed` needs a person other than the sender, also from `PROCESSING`. From `UNKNOWN` it also needs the age `settlement.reconciliation.notFoundMinAgeSeconds` since sending (default 172800, the D-033 payments value). That policy has only this field; R7 extends it.
+- **Evidence** is a required text reference. `evidence_file_id` exists but no route accepts it: the files module has no private purpose for it yet.
+- **Production gate:** `mark-sent` and collection confirmation are refused. Recording the outcome of a payout already sent is not, and `cancel` still works (it moves no money and releases the reservation).
+- **Limits:** `minimumPayoutMinor` of the schedule policy and `maxSinglePayoutMinor` are enforced at prepare.
+- **Destinations:** details are required for `CASH` too, so proposing any destination needs `PAYOUT_DETAILS_KEY` (stricter than §8.3). That the party exists is not checked against merchants or couriers.
+- **Collections** are refused while the statement is being carried.
+- **Events:** only the §7.3 payout events are written; no handler sends notifications yet.
+- `settlement_payout_cases` is created but unused until R7.
 
 - **Files:** `payout.service.ts`; `payout-destination.service.ts`; `collection.service.ts`; domain hash and state; controllers; Pino redaction; `PAYOUT_DETAILS_KEY` config.
 - **Migration** `…_settlement_payouts`: destinations, payouts, allocations, collections, cases, counter triggers.
