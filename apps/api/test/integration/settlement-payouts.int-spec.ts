@@ -627,7 +627,8 @@ describe('Settlement payouts and collections (real PostgreSQL)', () => {
     );
     expect(confirmers.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
     expect(await settled(id)).toBe(1);
-    expect((await statement(s.id)).collectedMinor).toBe(300n);
+    // Nothing left to pay or collect (§4.1).
+    expect(await statement(s.id)).toMatchObject({ status: 'PAID', collectedMinor: 300n });
     await consistent(m.id);
 
     // The next statement does not count the receipt again.
@@ -741,7 +742,9 @@ describe('Settlement payouts and collections (real PostgreSQL)', () => {
     expect(row.encryptedDetails).not.toContain('SECRET55443322');
 
     // A stale sign-in is refused (step-up).
-    const me = await world.http().get('/api/v1/me').set(a).expect(200);
+    // A session of its own: the shared one stays usable for later tests.
+    const old = await world.staff('FINANCE');
+    const me = await world.http().get('/api/v1/me').set(old).expect(200);
     await prisma.userSession.updateMany({
       where: { userId: me.body.data.id as string },
       data: { recentAuthAt: new Date(Date.now() - 24 * 3600_000) },
@@ -759,7 +762,7 @@ describe('Settlement payouts and collections (real PostgreSQL)', () => {
     ];
     expect(mutations).toHaveLength(15);
     for (const path of mutations) {
-      const stale = await call(a, path);
+      const stale = await call(old, path);
       expect([path, stale.status, stale.body.error?.code]).toEqual([
         path,
         403,
