@@ -32,6 +32,14 @@ export const Permission = {
   SETTLEMENTS_PREPARE: 'settlements.prepare',
   /** Approve or return a submitted statement (step-up; never one's own). Finance, SUPER_ADMIN. */
   SETTLEMENTS_APPROVE: 'settlements.approve',
+  /** Prepare and cancel payouts (step-up). Finance, SUPER_ADMIN. */
+  PAYOUTS_PROPOSE: 'payouts.propose',
+  /** Approve or reject a payout (step-up; never one's own). Finance, SUPER_ADMIN. */
+  PAYOUTS_APPROVE: 'payouts.approve',
+  /** Record a payout sent and its outcome; record and confirm collections (step-up). */
+  PAYOUTS_EXECUTE: 'payouts.execute',
+  /** Propose, verify and retire payout destinations (step-up; verify never one's own). */
+  PAYOUT_DESTINATIONS_MANAGE: 'payout_destinations.manage',
   PAYMENTS_PROVIDERS_MANAGE: 'payments.providers.manage',
   /** Payment, attempt and refund views and the refund proposal list (ADR-0036 §9.2). */
   PAYMENTS_READ: 'payments.read',
@@ -150,6 +158,10 @@ const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
     Permission.SETTLEMENTS_READ,
     Permission.SETTLEMENTS_PREPARE,
     Permission.SETTLEMENTS_APPROVE,
+    Permission.PAYOUTS_PROPOSE,
+    Permission.PAYOUTS_APPROVE,
+    Permission.PAYOUTS_EXECUTE,
+    Permission.PAYOUT_DESTINATIONS_MANAGE,
     Permission.PAYMENTS_PROVIDERS_READ,
     Permission.PAYMENTS_PROVIDERS_MANAGE,
     Permission.PAYMENTS_READ,

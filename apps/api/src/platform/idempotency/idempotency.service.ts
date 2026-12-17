@@ -56,6 +56,8 @@ export class IdempotencyService {
   async execute<T>(
     request: IdempotencyRequest,
     work: (tx: TransactionClient) => Promise<IdempotentResult<T>>,
+    /** For work that waits on row locks longer than the defaults allow. */
+    transaction?: { maxWait?: number; timeout?: number },
   ): Promise<IdempotentResult<T> & { replayed: boolean }> {
     const begun = await this.begin(request);
     if (begun.kind === 'replay') {
@@ -66,7 +68,7 @@ export class IdempotencyService {
         const outcome = await work(tx);
         await this.complete(begun.recordId, begun.leaseToken, outcome.status, outcome.body, tx);
         return outcome;
-      });
+      }, transaction);
       return { ...result, replayed: false };
     } catch (error) {
       await this.release(begun.recordId, begun.leaseToken);

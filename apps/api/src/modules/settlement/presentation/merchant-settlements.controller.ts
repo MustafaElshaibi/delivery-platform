@@ -8,13 +8,10 @@ import {
   RequirePermissions,
 } from '../../identity/identity.public.js';
 import { MembershipAccess } from '../../merchants/merchants.public.js';
+import { PayoutReadService } from '../application/payout-read.service.js';
 import { SettlementReadService } from '../application/settlement-read.service.js';
-import {
-  LinesQuery,
-  PageQuery,
-  PartyStatementDetailDto,
-  PartyStatementPageDto,
-} from './settlement.dto.js';
+import { PartyStatementWithPayoutsDto } from './payout.dto.js';
+import { LinesQuery, PageQuery, PartyStatementPageDto } from './settlement.dto.js';
 
 /**
  * A merchant's own statements. Membership and the `settlements.view` capability (OWNER) are
@@ -28,6 +25,7 @@ export class MerchantSettlementsController {
   constructor(
     private readonly reads: SettlementReadService,
     private readonly access: MembershipAccess,
+    private readonly payouts: PayoutReadService,
   ) {}
 
   @Get()
@@ -44,7 +42,7 @@ export class MerchantSettlementsController {
 
   @Get(':statementId')
   @ApiOperation({ summary: 'One statement of my merchant with a page of its lines' })
-  @ApiEnvelopedResponse(PartyStatementDetailDto)
+  @ApiEnvelopedResponse(PartyStatementWithPayoutsDto)
   async detail(
     @CurrentPrincipal() principal: Principal,
     @Param('merchantId', ParseUUIDPipe) merchantId: string,
@@ -52,7 +50,8 @@ export class MerchantSettlementsController {
     @Query() query: LinesQuery,
   ) {
     await this.authorize(principal, merchantId);
-    return this.reads.partyStatement('MERCHANT', merchantId, statementId, query);
+    const found = await this.reads.partyStatement('MERCHANT', merchantId, statementId, query);
+    return { ...found, payouts: await this.payouts.partyPayouts(statementId) };
   }
 
   private authorize(principal: Principal, merchantId: string) {
