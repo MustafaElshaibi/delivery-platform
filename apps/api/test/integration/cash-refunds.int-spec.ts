@@ -431,6 +431,34 @@ describe('Cash refunds (real API + PostgreSQL)', () => {
     const viaCash = await propose(support, t.orderId, OVER, { supersedesRefundId: failed.id });
     expect([viaCash.status, viaCash.body.error.code]).toEqual([409, code]);
     expect(await prisma.refund.count({ where: { orderId, method: 'CASH' } })).toBe(0);
+
+    // The trigger refuses it too: a CASH row superseding the failed card refund.
+    const payment = await cashPayment(t.orderId);
+    const proposal = await prisma.refundRequest.create({
+      data: {
+        paymentId: payment.id,
+        method: 'CASH',
+        orderId: t.orderId,
+        marketId: t.marketId,
+        currency: payment.currency,
+        amountMinor: OVER,
+        reasonCode: 'CASH_OVERPAYMENT_KEPT',
+        note: 'raw insert',
+        supersedesRefundId: failed.id,
+        proposedBy: payment.id,
+      },
+    });
+    await expect(
+      prisma.$executeRaw`
+        INSERT INTO refunds (id, payment_id, order_id, market_id, currency, method, amount_minor,
+               origin, reason_code, refund_request_id, idempotency_key, supersedes_refund_id,
+               root_refund_id, liability, updated_at)
+        SELECT x.id, ${payment.id}::uuid, ${t.orderId}::uuid, ${t.marketId}::uuid,
+               ${payment.currency}, 'CASH', ${OVER}::bigint, 'MANUAL', 'CASH_OVERPAYMENT_KEPT',
+               ${proposal.id}::uuid, 'refund:' || x.id::text, ${failed.id}::uuid,
+               ${failed.rootRefundId}::uuid, 'CASH_OVERPAYMENT', now()
+          FROM (SELECT uuidv7() AS id) x`,
+    ).rejects.toThrow(/superseding cash refund/);
   });
 
   it('the database enforces the limits, the states and four eyes without the service', async () => {
@@ -473,6 +501,39 @@ describe('Cash refunds (real API + PostgreSQL)', () => {
     const succeed = () => prisma.$executeRaw`
       UPDATE refunds SET status = 'SUCCEEDED', settled_at = now() WHERE id = ${refundId}::uuid`;
     await expect(succeed()).rejects.toThrow(/needs its disbursement/);
+    const recorder = await userId(financeA);
+    const raw = async (data: Record<string, unknown>) =>
+      prisma.refundDisbursement.create({
+        data: {
+          refundId,
+          marketId: t.marketId,
+          currency: payment.currency,
+          channel: 'CASH_HANDOVER',
+          amountMinor: OVER,
+          paidMinor: 10000n,
+          roundingMinor: 50n,
+          incrementMinor: 100n,
+          evidenceFileId: await evidence(financeA),
+          recordedBy: recorder,
+          ...data,
+        },
+      });
+    for (const evidenceFileId of [
+      await evidence(financeB),
+      await evidence(financeA, 'COURIER_DOCUMENT'),
+    ]) {
+      await expect(raw({ evidenceFileId })).rejects.toThrow(/own finished private upload/);
+    }
+    // Another increment than the market's, a paid amount off the increment, a rounded transfer.
+    await expect(raw({ incrementMinor: 500n, paidMinor: 10000n })).rejects.toThrow(
+      /market's cash increment/,
+    );
+    await expect(raw({ paidMinor: 9999n, roundingMinor: 49n })).rejects.toThrow(
+      /refund_disbursements_rounding_check/,
+    );
+    await expect(raw({ channel: 'BANK_TRANSFER' })).rejects.toThrow(
+      /refund_disbursements_rounding_check/,
+    );
     await record(financeA, refundId);
     // Recorded is not confirmed.
     await expect(succeed()).rejects.toThrow(/needs its disbursement/);
