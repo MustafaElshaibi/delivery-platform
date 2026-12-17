@@ -201,6 +201,25 @@ export const envSchema = z
         .optional(),
     ),
     /**
+     * T-SETTLEMENT-004 R6: base64 of 32 bytes; encrypts payout destination details. Required to
+     * propose a destination; unset: none can be saved.
+     */
+    PAYOUT_DETAILS_KEY: z.preprocess(
+      (v) => (v === '' ? undefined : v),
+      z
+        .string()
+        .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be base64 of 32 bytes')
+        .optional(),
+    ),
+    /**
+     * Production gate for money movement (settlement-lifecycle §8.3): while false, payouts stay
+     * APPROVED and collections cannot be confirmed in production. No effect elsewhere.
+     */
+    SETTLEMENT_PAYOUTS_PRODUCTION_ENABLED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((v) => v === 'true'),
+    /**
      * Email without a configured provider route (T-NOTIFY-004): Mailpit in development, e.g.
      * smtp://127.0.0.1:1025. smtps:// for implicit TLS. Production always requires TLS.
      */

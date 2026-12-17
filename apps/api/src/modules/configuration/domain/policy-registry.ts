@@ -212,6 +212,27 @@ const settlementSchedulePolicy = (key: string, family: PolicyFamily, title: stri
     appliesTo: 'Cutoffs from the moment the change takes effect. Runs already created keep theirs.',
   });
 
+const settlementPayouts = z
+  .object({
+    methods: z
+      .array(z.enum(['BANK_TRANSFER', 'CASH', 'PROVIDER']))
+      .max(3)
+      .refine((v) => new Set(v).size === v.length, 'each method once')
+      // R7 adds the provider port; until then no payout can be executed through one.
+      .refine((v) => !v.includes('PROVIDER'), 'provider payouts are not available yet'),
+    proposalExpiryHours: int(1, 720),
+    /** D-041: the platform bears payout fees. */
+    feeBearer: z.literal('PLATFORM'),
+    maxSinglePayoutMinor: z
+      .string()
+      .regex(/^[1-9][0-9]{0,14}$/, 'whole minor units, at most 15 digits')
+      .optional(),
+  })
+  .strict();
+const settlementReconciliation = z
+  .object({ notFoundMinAgeSeconds: int(86_400, 2_592_000) })
+  .strict();
+
 const orderAcceptance = z
   .object({ timeoutMinutes: int(2, 120), reminderMinutes: int(1, 60) })
   .strict()
@@ -785,6 +806,68 @@ export const POLICIES = {
     'couriers',
     'Courier earnings schedule',
   ),
+  'settlement.payouts': define({
+    key: 'settlement.payouts',
+    family: 'merchants',
+    title: 'Settlement payouts',
+    description:
+      'How approved statements are paid. No method is enabled until set, so nothing can be paid. The platform bears payout fees (D-041).',
+    scopes: ['PLATFORM', 'MARKET'],
+    permission: 'policies.finance.manage',
+    schedulable: true,
+    editor: 'settlement',
+    schema: settlementPayouts,
+    fields: [
+      {
+        name: 'methods',
+        label: 'Allowed methods',
+        unit: 'none',
+        kind: 'choice',
+        options: ['BANK_TRANSFER', 'CASH'],
+      },
+      {
+        name: 'proposalExpiryHours',
+        label: 'A proposal expires after',
+        unit: 'hours',
+        kind: 'int',
+        min: 1,
+        max: 720,
+      },
+      {
+        name: 'feeBearer',
+        label: 'Fees borne by',
+        unit: 'none',
+        kind: 'choice',
+        options: ['PLATFORM'],
+      },
+      { name: 'maxSinglePayoutMinor', label: 'Largest single payout', unit: 'none', kind: 'text' },
+    ],
+    defaultValue: { methods: [], proposalExpiryHours: 72, feeBearer: 'PLATFORM' },
+    appliesTo: 'Payouts prepared after the change.',
+  }),
+  'settlement.reconciliation': define({
+    key: 'settlement.reconciliation',
+    family: 'platform',
+    title: 'Payout reconciliation',
+    description:
+      'A sent payout with an unclear outcome may be recorded as failed only after this age, with evidence, by a second person. The default is the development value proposed for payments (D-033).',
+    scopes: ['PLATFORM', 'MARKET'],
+    permission: 'policies.finance.manage',
+    editor: 'settlement',
+    schema: settlementReconciliation,
+    fields: [
+      {
+        name: 'notFoundMinAgeSeconds',
+        label: 'An unclear payout may fail after',
+        unit: 'seconds',
+        kind: 'int',
+        min: 86400,
+        max: 2592000,
+      },
+    ],
+    defaultValue: { notFoundMinAgeSeconds: 172_800 },
+    appliesTo: 'The next outcome recorded.',
+  }),
   'courier.cash_limit': define({
     key: 'courier.cash_limit',
     family: 'couriers',

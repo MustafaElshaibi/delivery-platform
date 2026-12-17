@@ -30,7 +30,11 @@ export interface PostingRuleListing {
 
 /** Bigints are rendered as decimal strings; everything else as its JSON text. */
 const text = (v: unknown): string =>
-  typeof v === 'bigint' ? v.toString() : typeof v === 'string' ? v : JSON.stringify(v);
+  typeof v === 'bigint'
+    ? v.toString()
+    : typeof v === 'string'
+      ? v
+      : JSON.stringify(v, (_, x: unknown) => (typeof x === 'bigint' ? x.toString() : x));
 
 /** The running rules, for accounting review (settlement-lifecycle §2.5). */
 export function listPostingRules(

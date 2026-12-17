@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { catalogueAccount } from '../domain/account-catalogue.js';
 import { DomainError } from '../../../common/errors/domain-error.js';
+import { orderedUuids } from '../../../common/ids/ordered-uuid.js';
 import {
   PrismaService,
   type TransactionClient,
@@ -42,6 +43,11 @@ export interface PostingResult {
   transactionId: string;
   /** True when an identical posting already existed and nothing new was written. */
   replayed: boolean;
+  /**
+   * The ids of the entries this call wrote, in the order of its lines. Absent on a replay: nothing
+   * was written.
+   */
+  entryIds?: string[];
 }
 
 export interface LedgerTransactionView {
@@ -352,10 +358,11 @@ export class LedgerService {
     });
     const inserted = created[0];
     if (inserted) {
+      const entryIds = orderedUuids(lines.length);
       await tx.ledgerEntry.createMany({
-        data: lines.map((l) => ({ ...l, transactionId: inserted.id })),
+        data: lines.map((l, i) => ({ ...l, id: entryIds[i]!, transactionId: inserted.id })),
       });
-      return { transactionId: inserted.id, replayed: false };
+      return { transactionId: inserted.id, replayed: false, entryIds };
     }
 
     const existing = await tx.ledgerTransaction.findUnique({
