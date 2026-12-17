@@ -200,6 +200,14 @@ export class MarketQueries {
     });
   }
 
+  /** Every market with the country it settles in, in code order (one query). */
+  async listWithCountry(): Promise<{ id: string; code: string; countryCode: string | null }[]> {
+    return this.prisma.market.findMany({
+      orderBy: { code: 'asc' },
+      select: { id: true, code: true, countryCode: true },
+    });
+  }
+
   /** Ids of the markets settling in a country, whatever their status. */
   async inCountry(countryCode: string, db: TransactionClient = this.prisma): Promise<string[]> {
     const rows = await db.market.findMany({ where: { countryCode }, select: { id: true } });

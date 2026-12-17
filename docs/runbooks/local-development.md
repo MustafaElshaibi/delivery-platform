@@ -202,6 +202,21 @@ codes are listed, use the one with the most seconds left (the newest).
 
 Integration and browser tests share the test database and hold a lock: run one suite at a time.
 
+## Reset the test database (destructive, test databases only)
+
+Integration and browser runs leave rows behind (markets, accounts, orders, audit and ledger rows),
+so the test database only grows and whole-table work such as the retention report gets slower.
+
+```powershell
+pnpm --filter @dp/api db:test:reset
+```
+
+It drops the database named in `.env.test`, creates it again with the same owner and applies every
+migration (`ENV_FILE` selects another env file). Rows in append-only tables cannot be deleted, so
+recreating is the only way to clear them. It refuses when `NODE_ENV` is `production`, when a
+database name does not contain `_test`, when the two URLs name different databases, and while an
+integration run is using that database. Redis and file storage are not touched.
+
 ## Schema drift
 
 `pnpm --filter @dp/api db:drift` replays every migration into a throwaway shadow database
