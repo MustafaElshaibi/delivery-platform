@@ -567,7 +567,7 @@ model Market {
 /// Owner: geo. A delivery coverage polygon inside a city. Areas may overlap; the smallest
 /// covering area is the most specific. Written and read with raw SQL (boundary is PostGIS).
 model ServiceArea {
-  id            String                                                 @id @default(uuid(7)) @db.Uuid
+  id            String                                                 @id @default(dbgenerated("uuidv7()")) @db.Uuid
   cityId        String                                                 @map("city_id") @db.Uuid
   city          City                                                   @relation(fields: [cityId], references: [id], onDelete: Restrict)
   name          String
@@ -1621,7 +1621,7 @@ model PaymentReconciliationCase {
 /// Owner: payments. The verified, durable webhook inbox (ADR-0036 §3.6, T-PAYMENT-003). The payload
 /// is a sanitized allow-list projection, nulled after the retention period.
 model PaymentWebhookEvent {
-  id                 String                @id @default(uuid(7)) @db.Uuid
+  id                 String                @id @default(dbgenerated("uuidv7()")) @db.Uuid
   providerConfigId   String                @map("provider_config_id") @db.Uuid
   providerConfig     PaymentProviderConfig @relation(fields: [providerConfigId], references: [id], onDelete: Restrict)
   providerKey        String                @map("provider_key")
@@ -1643,6 +1643,7 @@ model PaymentWebhookEvent {
   relatedAttemptId   String?               @map("related_attempt_id") @db.Uuid
   relatedAttempt     PaymentAttempt?       @relation(fields: [relatedAttemptId], references: [id], onDelete: Restrict)
   relatedRefundId    String?               @map("related_refund_id") @db.Uuid
+  relatedRefund      Refund?               @relation(fields: [relatedRefundId], references: [id], onDelete: Restrict)
   receivedAt         DateTime              @default(now()) @map("received_at") @db.Timestamptz(3)
   updatedAt          DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -1653,7 +1654,7 @@ model PaymentWebhookEvent {
 
 /// Owner: payments. A configured code adapter, not a payment method. Credentials are write-only.
 model PaymentProviderConfig {
-  id                   String                      @id @default(uuid(7)) @db.Uuid
+  id                   String                      @id @default(dbgenerated("uuidv7()")) @db.Uuid
   providerKey          String                      @map("provider_key")
   mode                 String
   enabled              Boolean                     @default(false)
@@ -1675,7 +1676,7 @@ model PaymentProviderConfig {
 
 /// Owner: payments. An ordered provider chain for one method and optional geographic/currency scope.
 model PaymentProviderRoute {
-  id         String                @id @default(uuid(7)) @db.Uuid
+  id         String                @id @default(dbgenerated("uuidv7()")) @db.Uuid
   providerId String                @map("provider_id") @db.Uuid
   method     String
   country    String?               @db.Char(2)
@@ -1685,7 +1686,7 @@ model PaymentProviderRoute {
   provider   PaymentProviderConfig @relation(fields: [providerId], references: [id], onDelete: Restrict)
   market     Market?               @relation(fields: [marketId], references: [id], onDelete: Restrict)
 
-  @@index([method, country, marketId, currency, priority])
+  @@index([method, country, marketId, currency, priority], map: "payment_provider_routes_method_country_market_id_currency_prior")
   @@map("payment_provider_routes")
 }
 
@@ -2725,7 +2726,7 @@ model RetentionRun {
 
 /// Owner: notifications. One (key, channel, locale, scope) slot. Never changed or deleted.
 model NotificationTemplate {
-  id        String                        @id @default(uuid(7)) @db.Uuid
+  id        String                        @id @default(dbgenerated("uuidv7()")) @db.Uuid
   key       String
   channel   String
   locale    String
@@ -2739,7 +2740,7 @@ model NotificationTemplate {
   versions  NotificationTemplateVersion[]
 
   /// Identity uniqueness is a COALESCE expression index in the migration (NULL scope ids).
-  @@index([key, channel, locale])
+  @@index([key, channel, locale], map: "notification_templates_lookup_idx")
   @@map("notification_templates")
 }
 
@@ -2747,7 +2748,7 @@ model NotificationTemplate {
 /// archived content is immutable (trigger); one PUBLISHED and one DRAFT per template (partial
 /// unique indexes in the migration).
 model NotificationTemplateVersion {
-  id                   String               @id @default(uuid(7)) @db.Uuid
+  id                   String               @id @default(dbgenerated("uuidv7()")) @db.Uuid
   templateId           String               @map("template_id") @db.Uuid
   version              Int
   status               String               @default("DRAFT")
@@ -2763,7 +2764,7 @@ model NotificationTemplateVersion {
   publishedBy          String?              @map("published_by") @db.Uuid
   publishedAt          DateTime?            @map("published_at") @db.Timestamptz(3)
   archivedAt           DateTime?            @map("archived_at") @db.Timestamptz(3)
-  template             NotificationTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  template             NotificationTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict, map: "ntv_template_id_fkey")
 
   @@unique([templateId, version], map: "ntv_template_version_key")
   @@map("notification_template_versions")
@@ -2808,6 +2809,10 @@ model Refund {
   successor           Refund?                @relation("RefundChain")
   /// The first refund of the chain: it alone posts the liability.
   rootRefundId        String                 @map("root_refund_id") @db.Uuid
+  rootRefund          Refund                 @relation("RefundRoot", fields: [rootRefundId], references: [id], onDelete: Restrict)
+  chainRefunds        Refund[]               @relation("RefundRoot")
+  createdFor          RefundRequest?         @relation("RequestCreatedRefund")
+  webhookEvents       PaymentWebhookEvent[]
   /// Which liability posting the chain's root made (P4/P8a, P9, P10, P11b).
   liability           String
   failureCode         String?                @map("failure_code")
@@ -2851,6 +2856,8 @@ model RefundRequest {
   cancelledAt        DateTime?      @map("cancelled_at") @db.Timestamptz(3)
   cancelReason       String?        @map("cancel_reason")
   refundId           String?        @unique @map("refund_id") @db.Uuid
+  /// The refund the approval created (the request side of the link).
+  createdRefund      Refund?        @relation("RequestCreatedRefund", fields: [refundId], references: [id], onDelete: Restrict)
   version            Int            @default(0)
   updatedAt          DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
 

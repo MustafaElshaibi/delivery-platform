@@ -99,6 +99,9 @@ jobs:
             -c "CREATE ROLE app_runtime NOLOGIN" \
             -c "CREATE ROLE dp_app LOGIN PASSWORD 'ci-only-app-password' IN ROLE app_runtime"
 
+      - name: Prisma schema matches the migrations (drift check, throwaway shadow database)
+        run: pnpm --filter @dp/api db:drift
+
       - name: Apply migrations to the test database
         run: pnpm --filter @dp/api exec prisma migrate deploy
 
