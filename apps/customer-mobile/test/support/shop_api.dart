@@ -135,6 +135,7 @@ class ShopApi {
                 'customerStatus': 'WAITING_FOR_STORE',
                 'currency': 'YER',
                 'payableMinor': '260000',
+                'confirmedPayableMinor': '260000',
                 'createdAt': '2026-11-27T10:00:00.000Z',
               },
           ]),
@@ -334,6 +335,8 @@ class ShopApi {
     'version': 1,
     'paymentMethod': 'CASH',
     'currency': 'YER',
+    'confirmedPayableMinor': '260000',
+    'pendingAmendment': null,
     'items': [
       {
         'productId': productId,

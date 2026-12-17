@@ -1,6 +1,8 @@
 # Progress
 
-_Last updated: 2026-12-11, session 48. Latest handover: [`docs/sessions/2026-12-11-session-48.md`](docs/sessions/2026-12-11-session-48.md)_
+_Last updated: 2026-12-16, session 49. Latest handover: [`docs/sessions/2026-12-16-session-49.md`](docs/sessions/2026-12-16-session-49.md)_
+
+**Session 49:** customer app test fake updated with `confirmedPayableMinor` and `pendingAmendment`; customer app tests 55/55 again. GitHub Actions still blocked by billing since 2026-12-06. See [note](docs/sessions/2026-12-16-session-49.md).
 
 **Session 48:** Opus-managed run with Sonnet sidebar sessions: online payment design (ADR-0036) and settlement/payout design (ADR-0038); payment aggregate S1 (T-PAYMENT-001), ledger reports (T-SETTLEMENT-001), notification templates (T-NOTIFY-002), lifecycle docs approved (T-REQ-003), deterministic admin e2e suite; D-035 to D-043 approved. Merged after a combined local gate (admin Playwright 23/23). Batch 4: posting-rule registry R1, Stripe test-mode adapter S2, verified webhook inbox S3 (T-PAYMENT-003 done). Batch 5: refunds S4 (T-PAYMENT-004 done), push and device tokens (T-NOTIFY-003 done), settlement R2 and R3. Batch 6: payment reconciliation S5 (T-PAYMENT-005 done) and settlement foundation R4. Batch 7: settlement R5, online orders end to end (S6, card gate kept), T-REQ-003 follow-ups. See [note](docs/sessions/2026-12-11-session-48.md).
 
