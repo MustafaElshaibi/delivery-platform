@@ -576,6 +576,10 @@ export class PayoutService {
     );
     await tx.$queryRaw`
       SELECT id::text FROM settlement_payouts WHERE id = ${payoutId}::uuid FOR UPDATE`;
+    await tx.$queryRaw`
+      SELECT d.id::text FROM payout_destinations d
+      JOIN settlement_payouts p ON p.destination_id = d.id
+      WHERE p.id = ${payoutId}::uuid FOR SHARE OF d`;
     return tx.settlementPayout.findUniqueOrThrow({
       where: { id: payoutId },
       include: { allocations: { orderBy: { statementId: 'asc' } } },

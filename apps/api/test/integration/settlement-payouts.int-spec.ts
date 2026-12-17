@@ -7,6 +7,7 @@ import { PolicyResolver } from '../../src/modules/configuration/configuration.pu
 import { LedgerService, PostingService } from '../../src/modules/ledger/ledger.public.js';
 import { CollectionService } from '../../src/modules/settlement/application/collection.service.js';
 import { PayoutDestinationService } from '../../src/modules/settlement/application/payout-destination.service.js';
+import { PayoutReadService } from '../../src/modules/settlement/application/payout-read.service.js';
 import {
   type PreparePayoutInput,
   PayoutService,
@@ -253,6 +254,9 @@ describe('Settlement payouts and collections (real PostgreSQL)', () => {
     await consistent(m.id);
 
     const x1 = await prepare(terms(o, 150_000n));
+    // A party sees nothing of a payout until it is sent, then only the mask.
+    const seenByParty = () => app.get(PayoutReadService).partyPayouts(s1.id);
+    expect(await seenByParty()).toEqual([]);
     expect(await statement(s1.id)).toMatchObject({
       status: 'PAYOUT_PROCESSING',
       reservedMinor: 150_000n,
@@ -260,6 +264,9 @@ describe('Settlement payouts and collections (real PostgreSQL)', () => {
     await consistent(m.id);
     await approve(x1);
     await send(x1);
+    expect(await seenByParty()).toEqual([
+      expect.objectContaining({ amountMinor: '150000', maskedDestination: '••••7766' }),
+    ]);
     await consistent(m.id);
     await confirm(x1);
     expect(await statement(s1.id)).toMatchObject({
@@ -282,11 +289,14 @@ describe('Settlement payouts and collections (real PostgreSQL)', () => {
     await consistent(m.id);
   });
 
-  it('pays two statements with equal amounts, claiming one debit line for each', async () => {
-    const o = await owed(500n);
+  it.each([
+    ['equal', 500n, 500n],
+    ['unequal', 300n, 700n],
+  ])('claims the right debit line per statement (%s amounts)', async (_, first, second) => {
+    const o = await owed(first);
     // A live payout keeps S1 from being carried into S2; cancelling it leaves both payable.
     const hold = await prepare(terms(o, 100n));
-    await post(o.m.id, CASH, payableOf(o.partyId), 500n);
+    await post(o.m.id, CASH, payableOf(o.partyId), second);
     const s2 = await approvedStatement(o.m.id, o.partyId);
     const holdStep = await step(hold);
     await inTx((tx) => payouts.cancel(tx, { ...holdStep, reason: 'not needed' }, user()));
@@ -296,8 +306,8 @@ describe('Settlement payouts and collections (real PostgreSQL)', () => {
       ...terms(o, 0n),
       amountMinor: undefined,
       allocations: [
-        { statementId: o.s.id, amountMinor: 500n },
-        { statementId: s2.id, amountMinor: 500n },
+        { statementId: o.s.id, amountMinor: first },
+        { statementId: s2.id, amountMinor: second },
       ],
     });
     await approve(id);
@@ -309,6 +319,14 @@ describe('Settlement payouts and collections (real PostgreSQL)', () => {
     });
     expect(claims.map((c) => c.statementId).sort()).toEqual([o.s.id, s2.id].sort());
     expect(new Set(claims.map((c) => c.ledgerEntryId)).size).toBe(2);
+    const entries = await prisma.ledgerEntry.findMany({
+      where: { id: { in: claims.map((c) => c.ledgerEntryId) } },
+    });
+    const amountOf = (statementId: string) => {
+      const claim = claims.find((c) => c.statementId === statementId)!;
+      return entries.find((e) => e.id === claim.ledgerEntryId)!.amountMinor;
+    };
+    expect([amountOf(o.s.id), amountOf(s2.id)]).toEqual([first, second]);
     expect((await statement(o.s.id)).status).toBe('PAID');
     expect((await statement(s2.id)).status).toBe('PAID');
     await consistent(o.m.id);
@@ -345,8 +363,15 @@ describe('Settlement payouts and collections (real PostgreSQL)', () => {
       });
     };
     await expect(raw(o.s.id, 1_001n)).rejects.toThrow(/settlement_statements_\w*check/);
-    // Another party's statement, in another market.
-    await expect(raw(other.s.id, 10n)).rejects.toThrow(/one party, stream, market and currency/);
+    // Another party in the same market, and the same party in another market.
+    const neighbour = randomUUID();
+    await post(o.m.id, CASH, payableOf(neighbour), 100n);
+    const sameMarket = await approvedStatement(o.m.id, neighbour);
+    await post(other.m.id, CASH, payableOf(o.partyId), 100n);
+    const sameParty = await approvedStatement(other.m.id, o.partyId);
+    const mismatch = /one party, stream, market and currency/;
+    await expect(raw(sameMarket.id, 10n)).rejects.toThrow(mismatch);
+    await expect(raw(sameParty.id, 10n)).rejects.toThrow(mismatch);
     // The service refuses the same.
     await expect(
       prepare({
@@ -502,6 +527,63 @@ describe('Settlement payouts and collections (real PostgreSQL)', () => {
     await consistent(o.m.id);
   });
 
+  it('takes no second payout of a statement with an unknown one, even with room left', async () => {
+    const o = await owed(1_000n);
+    const { id } = await sent(o, 400n);
+    const unknown = await step(id);
+    await inTx((tx) => payouts.reportUnknown(tx, unknown, user()));
+    await expect(
+      prepare({
+        ...terms(o, 0n),
+        amountMinor: undefined,
+        allocations: [{ statementId: o.s.id, amountMinor: 100n }],
+      }),
+    ).rejects.toMatchObject({ code: 'PAYOUT_OUTCOME_UNKNOWN' });
+    await expect(
+      inTx(async (tx) => {
+        const second = randomUUID();
+        await tx.$executeRaw`
+          INSERT INTO settlement_payouts (id, party_type, party_id, market_id, currency, stream,
+            amount_minor, method, destination_id, destination_version, approval_hash,
+            prepared_by, expires_at, idempotency_key)
+          VALUES (${second}::uuid, 'MERCHANT', ${o.partyId}::uuid, ${o.m.id}::uuid, 'YER',
+            'MERCHANT', 100, 'BANK_TRANSFER', ${o.destinationId}::uuid, 1,
+            ${'a'.repeat(64)}, ${randomUUID()}::uuid, now() + interval '1 day',
+            ${`payout:${second}`})`;
+        await tx.$executeRaw`
+          INSERT INTO settlement_payout_allocations (payout_id, statement_id, amount_minor)
+          VALUES (${second}::uuid, ${o.s.id}::uuid, 100)`;
+      }),
+    ).rejects.toThrow(/without an unknown payout/);
+  });
+
+  it('lets no super admin act as both people', async () => {
+    const o = await owed(1_000n);
+    const root = await world.superAdmin();
+    const call = (path: string, body: object = {}) =>
+      world
+        .http()
+        .post(`/api/v1/admin/settlements/${path}`)
+        .set(root)
+        .set('Idempotency-Key', `k-${randomUUID()}`)
+        .send(body);
+    const proposed = await call('destinations', {
+      partyType: 'MERCHANT',
+      partyId: randomUUID(),
+      marketId: o.m.id,
+      method: 'BANK_TRANSFER',
+      details: BANK,
+    }).expect(201);
+    const verified = await call(`destinations/${proposed.body.data.id as string}/verify`);
+    expect([verified.status, verified.body.error.code]).toEqual([403, 'FOUR_EYES_REQUIRED']);
+    const made = await call('payouts', { ...terms(o, 0n), amountMinor: '100' }).expect(201);
+    const own = await call(`payouts/${made.body.data.id as string}/approve`, {
+      expectedVersion: made.body.data.version,
+      expectedHash: made.body.data.approvalHash,
+    });
+    expect([own.status, own.body.error.code]).toEqual([403, 'FOUR_EYES_REQUIRED']);
+  });
+
   it('posts once when confirmed twice, in turn or in parallel', async () => {
     const o = await owed(1_000n);
     const first = await sent(o, 400n);
@@ -636,8 +718,9 @@ describe('Settlement payouts and collections (real PostgreSQL)', () => {
     expect(done.body.data).toMatchObject({ status: 'SUCCEEDED', maskedDestination: '••••3322' });
 
     for (const path of ['payouts', 'destinations', 'collections']) {
-      const res = await world.http().get(`${base}/${path}?marketId=${o.m.id}`).set(a);
-      expect(res.status).toBe(path === 'collections' ? 400 : 200);
+      const filter = path === 'collections' ? '' : `?marketId=${o.m.id}`;
+      const res = await world.http().get(`${base}/${path}${filter}`).set(a);
+      expect(res.status).toBe(200);
       seen.push(res.body);
     }
 
@@ -663,7 +746,25 @@ describe('Settlement payouts and collections (real PostgreSQL)', () => {
       where: { userId: me.body.data.id as string },
       data: { recentAuthAt: new Date(Date.now() - 24 * 3600_000) },
     });
-    const stale = await call(a, 'payouts', request);
-    expect([stale.status, stale.body.error.code]).toEqual([403, 'RECENT_AUTH_REQUIRED']);
+    const id = randomUUID();
+    const mutations = [
+      'payouts',
+      ...['approve', 'reject', 'cancel', 'mark-sent', 'confirm']
+        .concat('report-failed', 'report-unknown')
+        .map((action) => `payouts/${id}/${action}`),
+      'destinations',
+      ...['verify', 'reject', 'retire'].map((action) => `destinations/${id}/${action}`),
+      'collections',
+      ...['confirm', 'reject'].map((action) => `collections/${id}/${action}`),
+    ];
+    expect(mutations).toHaveLength(15);
+    for (const path of mutations) {
+      const stale = await call(a, path);
+      expect([path, stale.status, stale.body.error?.code]).toEqual([
+        path,
+        403,
+        'RECENT_AUTH_REQUIRED',
+      ]);
+    }
   });
 });
