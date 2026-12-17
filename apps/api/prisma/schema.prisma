@@ -560,6 +560,8 @@ model Market {
   notificationTemplates NotificationTemplate[]
   settlementRuns        SettlementRun[]
   settlementStatements  SettlementStatement[]
+  payoutDestinations    PayoutDestination[]
+  settlementPayouts     SettlementPayout[]
 
   @@map("markets")
 }
@@ -2893,53 +2895,55 @@ model SettlementRun {
 
 /// Owner: settlement. Immutable snapshot of one party's stream up to a cutoff.
 model SettlementStatement {
-  id                         String                    @id @default(uuid(7)) @db.Uuid
-  runId                      String                    @map("run_id") @db.Uuid
-  run                        SettlementRun             @relation(fields: [runId], references: [id], onDelete: Restrict)
+  id                         String                       @id @default(uuid(7)) @db.Uuid
+  runId                      String                       @map("run_id") @db.Uuid
+  run                        SettlementRun                @relation(fields: [runId], references: [id], onDelete: Restrict)
   stream                     String
   /// MERCHANT | COURIER
-  partyType                  String                    @map("party_type")
+  partyType                  String                       @map("party_type")
   /// Merchant id or courier user id (polymorphic: no FK).
-  partyId                    String                    @map("party_id") @db.Uuid
-  marketId                   String                    @map("market_id") @db.Uuid
-  market                     Market                    @relation(fields: [marketId], references: [id], onDelete: Restrict)
-  currency                   String                    @db.Char(3)
+  partyId                    String                       @map("party_id") @db.Uuid
+  marketId                   String                       @map("market_id") @db.Uuid
+  market                     Market                       @relation(fields: [marketId], references: [id], onDelete: Restrict)
+  currency                   String                       @db.Char(3)
   /// `-infinity` for a party's first statement. A Date cannot hold it: never select this field
   /// through the client; read it with SQL (NULLIF(period_start, '-infinity')).
-  periodStart                DateTime                  @default(dbgenerated("'-infinity'::timestamp with time zone")) @map("period_start") @db.Timestamptz(3)
-  periodEnd                  DateTime                  @map("period_end") @db.Timestamptz(3)
-  status                     String                    @default("DRAFT")
-  broughtForwardMinor        BigInt                    @map("brought_forward_minor")
-  periodNetMinor             BigInt                    @map("period_net_minor")
-  netMinor                   BigInt                    @map("net_minor")
-  payableMinor               BigInt                    @map("payable_minor")
-  receivableMinor            BigInt                    @map("receivable_minor")
-  reservedMinor              BigInt                    @default(0) @map("reserved_minor")
-  paidMinor                  BigInt                    @default(0) @map("paid_minor")
-  collectedMinor             BigInt                    @default(0) @map("collected_minor")
-  contentHash                String                    @map("content_hash")
-  lineCount                  Int                       @map("line_count")
-  submittedBy                String?                   @map("submitted_by") @db.Uuid
-  submittedAt                DateTime?                 @map("submitted_at") @db.Timestamptz(3)
-  approvedBy                 String?                   @map("approved_by") @db.Uuid
-  approvedAt                 DateTime?                 @map("approved_at") @db.Timestamptz(3)
-  approvedHash               String?                   @map("approved_hash")
-  normalisationTransactionId String?                   @map("normalisation_transaction_id") @db.Uuid
-  carriedToStatementId       String?                   @map("carried_to_statement_id") @db.Uuid
-  carriedTo                  SettlementStatement?      @relation("CarriedTo", fields: [carriedToStatementId], references: [id], onDelete: Restrict)
-  carriedFrom                SettlementStatement[]     @relation("CarriedTo")
-  voidedBy                   String?                   @map("voided_by") @db.Uuid
-  voidReason                 String?                   @map("void_reason")
-  returnedReason             String?                   @map("returned_reason")
-  version                    Int                       @default(1)
+  periodStart                DateTime                     @default(dbgenerated("'-infinity'::timestamp with time zone")) @map("period_start") @db.Timestamptz(3)
+  periodEnd                  DateTime                     @map("period_end") @db.Timestamptz(3)
+  status                     String                       @default("DRAFT")
+  broughtForwardMinor        BigInt                       @map("brought_forward_minor")
+  periodNetMinor             BigInt                       @map("period_net_minor")
+  netMinor                   BigInt                       @map("net_minor")
+  payableMinor               BigInt                       @map("payable_minor")
+  receivableMinor            BigInt                       @map("receivable_minor")
+  reservedMinor              BigInt                       @default(0) @map("reserved_minor")
+  paidMinor                  BigInt                       @default(0) @map("paid_minor")
+  collectedMinor             BigInt                       @default(0) @map("collected_minor")
+  contentHash                String                       @map("content_hash")
+  lineCount                  Int                          @map("line_count")
+  submittedBy                String?                      @map("submitted_by") @db.Uuid
+  submittedAt                DateTime?                    @map("submitted_at") @db.Timestamptz(3)
+  approvedBy                 String?                      @map("approved_by") @db.Uuid
+  approvedAt                 DateTime?                    @map("approved_at") @db.Timestamptz(3)
+  approvedHash               String?                      @map("approved_hash")
+  normalisationTransactionId String?                      @map("normalisation_transaction_id") @db.Uuid
+  carriedToStatementId       String?                      @map("carried_to_statement_id") @db.Uuid
+  carriedTo                  SettlementStatement?         @relation("CarriedTo", fields: [carriedToStatementId], references: [id], onDelete: Restrict)
+  carriedFrom                SettlementStatement[]        @relation("CarriedTo")
+  voidedBy                   String?                      @map("voided_by") @db.Uuid
+  voidReason                 String?                      @map("void_reason")
+  returnedReason             String?                      @map("returned_reason")
+  version                    Int                          @default(1)
   /// DB transaction that built the statement; lines and period claims belong to it.
-  createdTxid                BigInt                    @default(dbgenerated("txid_current()")) @map("created_txid")
-  createdAt                  DateTime                  @default(now()) @map("created_at") @db.Timestamptz(3)
-  lines                      SettlementStatementLine[] @relation("StatementLines")
-  carriedFromLines           SettlementStatementLine[] @relation("CarriedFromLines")
+  createdTxid                BigInt                       @default(dbgenerated("txid_current()")) @map("created_txid")
+  createdAt                  DateTime                     @default(now()) @map("created_at") @db.Timestamptz(3)
+  lines                      SettlementStatementLine[]    @relation("StatementLines")
+  carriedFromLines           SettlementStatementLine[]    @relation("CarriedFromLines")
   claims                     SettlementEntryClaim[]
-  carryOut                   SettlementCarry?          @relation("CarryFrom")
-  carriesIn                  SettlementCarry[]         @relation("CarryTo")
+  carryOut                   SettlementCarry?             @relation("CarryFrom")
+  carriesIn                  SettlementCarry[]            @relation("CarryTo")
+  allocations                SettlementPayoutAllocation[]
+  collections                SettlementCollection[]
 
   @@index([partyId, stream, marketId])
   @@index([marketId, stream, status])
@@ -2999,4 +3003,144 @@ model SettlementCarry {
 
   @@index([toStatementId])
   @@map("settlement_carries")
+}
+
+/// Owner: settlement. Where a party is paid. Details are encrypted (PAYOUT_DETAILS_KEY) and
+/// write-only; a change is a new version verified by a second person.
+model PayoutDestination {
+  id               String             @id @default(uuid(7)) @db.Uuid
+  /// MERCHANT | COURIER
+  partyType        String             @map("party_type")
+  partyId          String             @map("party_id") @db.Uuid
+  marketId         String             @map("market_id") @db.Uuid
+  market           Market             @relation(fields: [marketId], references: [id], onDelete: Restrict)
+  currency         String             @db.Char(3)
+  /// BANK_TRANSFER | CASH | PROVIDER
+  method           String
+  version          Int
+  /// PENDING_VERIFICATION | VERIFIED | REJECTED | RETIRED
+  status           String             @default("PENDING_VERIFICATION")
+  encryptedDetails String             @map("encrypted_details")
+  maskedDetails    String             @map("masked_details")
+  proposedBy       String             @map("proposed_by") @db.Uuid
+  verifiedBy       String?            @map("verified_by") @db.Uuid
+  verifiedAt       DateTime?          @map("verified_at") @db.Timestamptz(3)
+  closedBy         String?            @map("closed_by") @db.Uuid
+  closedAt         DateTime?          @map("closed_at") @db.Timestamptz(3)
+  closeReason      String?            @map("close_reason")
+  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  payouts          SettlementPayout[]
+
+  @@unique([partyType, partyId, marketId, method, version], map: "payout_destinations_party_method_version_key")
+  @@map("payout_destinations")
+}
+
+/// Owner: settlement. A four-eyes payout over approved statements; posted only on confirmation.
+model SettlementPayout {
+  id                  String                       @id @default(uuid(7)) @db.Uuid
+  partyType           String                       @map("party_type")
+  partyId             String                       @map("party_id") @db.Uuid
+  marketId            String                       @map("market_id") @db.Uuid
+  market              Market                       @relation(fields: [marketId], references: [id], onDelete: Restrict)
+  currency            String                       @db.Char(3)
+  stream              String
+  amountMinor         BigInt                       @map("amount_minor")
+  method              String
+  destinationId       String                       @map("destination_id") @db.Uuid
+  destination         PayoutDestination            @relation(fields: [destinationId], references: [id], onDelete: Restrict)
+  destinationVersion  Int                          @map("destination_version")
+  status              String                       @default("PREPARED")
+  approvalHash        String                       @map("approval_hash")
+  preparedBy          String                       @map("prepared_by") @db.Uuid
+  approvedBy          String?                      @map("approved_by") @db.Uuid
+  approvedAt          DateTime?                    @map("approved_at") @db.Timestamptz(3)
+  executedBy          String?                      @map("executed_by") @db.Uuid
+  confirmedBy         String?                      @map("confirmed_by") @db.Uuid
+  closedBy            String?                      @map("closed_by") @db.Uuid
+  closeReason         String?                      @map("close_reason")
+  expiresAt           DateTime                     @map("expires_at") @db.Timestamptz(3)
+  processingAt        DateTime?                    @map("processing_at") @db.Timestamptz(3)
+  outcomeAt           DateTime?                    @map("outcome_at") @db.Timestamptz(3)
+  unknownSince        DateTime?                    @map("unknown_since") @db.Timestamptz(3)
+  idempotencyKey      String                       @unique @map("idempotency_key")
+  providerConfigId    String?                      @map("provider_config_id") @db.Uuid
+  providerRef         String?                      @map("provider_ref")
+  externalReference   String?                      @map("external_reference")
+  evidenceReference   String?                      @map("evidence_reference")
+  evidenceFileId      String?                      @map("evidence_file_id") @db.Uuid
+  failureCode         String?                      @map("failure_code")
+  feeMinor            BigInt                       @default(0) @map("fee_minor")
+  feeBearer           String                       @default("PLATFORM") @map("fee_bearer")
+  ledgerTransactionId String?                      @unique @map("ledger_transaction_id") @db.Uuid
+  retryOfPayoutId     String?                      @unique @map("retry_of_payout_id") @db.Uuid
+  retryOf             SettlementPayout?            @relation("PayoutRetry", fields: [retryOfPayoutId], references: [id], onDelete: Restrict)
+  retriedBy           SettlementPayout?            @relation("PayoutRetry")
+  version             Int                          @default(1)
+  createdTxid         BigInt                       @default(dbgenerated("txid_current()")) @map("created_txid")
+  createdAt           DateTime                     @default(now()) @map("created_at") @db.Timestamptz(3)
+  allocations         SettlementPayoutAllocation[]
+  cases               SettlementPayoutCase[]
+
+  @@index([partyId, stream, marketId])
+  @@index([marketId, status])
+  @@index([status, expiresAt])
+  @@map("settlement_payouts")
+}
+
+/// Owner: settlement. Append-only: what a payout reserves on each statement.
+model SettlementPayoutAllocation {
+  payoutId    String              @map("payout_id") @db.Uuid
+  payout      SettlementPayout    @relation(fields: [payoutId], references: [id], onDelete: Restrict)
+  statementId String              @map("statement_id") @db.Uuid
+  statement   SettlementStatement @relation(fields: [statementId], references: [id], onDelete: Restrict)
+  amountMinor BigInt              @map("amount_minor")
+
+  @@id([payoutId, statementId])
+  @@index([statementId])
+  @@map("settlement_payout_allocations")
+}
+
+/// Owner: settlement. Money received from a merchant who owes the platform (D-042).
+model SettlementCollection {
+  id                  String              @id @default(uuid(7)) @db.Uuid
+  statementId         String              @map("statement_id") @db.Uuid
+  statement           SettlementStatement @relation(fields: [statementId], references: [id], onDelete: Restrict)
+  amountMinor         BigInt              @map("amount_minor")
+  /// BANK_TRANSFER | CASH
+  channel             String
+  externalReference   String              @map("external_reference")
+  evidenceFileId      String?             @map("evidence_file_id") @db.Uuid
+  /// RECORDED | CONFIRMED | REJECTED
+  status              String              @default("RECORDED")
+  recordedBy          String              @map("recorded_by") @db.Uuid
+  confirmedBy         String?             @map("confirmed_by") @db.Uuid
+  rejectedBy          String?             @map("rejected_by") @db.Uuid
+  rejectReason        String?             @map("reject_reason")
+  decidedAt           DateTime?           @map("decided_at") @db.Timestamptz(3)
+  ledgerTransactionId String?             @unique @map("ledger_transaction_id") @db.Uuid
+  createdAt           DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([statementId])
+  @@map("settlement_collections")
+}
+
+/// Owner: settlement. Payout outcomes needing evidence or a person (used from R7).
+model SettlementPayoutCase {
+  id             String           @id @default(uuid(7)) @db.Uuid
+  payoutId       String           @map("payout_id") @db.Uuid
+  payout         SettlementPayout @relation(fields: [payoutId], references: [id], onDelete: Restrict)
+  kind           String
+  status         String           @default("OPEN")
+  checks         Int              @default(0)
+  nextCheckAt    DateTime?        @map("next_check_at") @db.Timestamptz(3)
+  leaseUntil     DateTime?        @map("lease_until") @db.Timestamptz(3)
+  proposedBy     String?          @map("proposed_by") @db.Uuid
+  approvedBy     String?          @map("approved_by") @db.Uuid
+  resolution     String?
+  evidenceFileId String?          @map("evidence_file_id") @db.Uuid
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  resolvedAt     DateTime?        @map("resolved_at") @db.Timestamptz(3)
+
+  @@index([payoutId])
+  @@map("settlement_payout_cases")
 }
