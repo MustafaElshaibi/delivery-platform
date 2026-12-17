@@ -64,7 +64,9 @@ export const refundLimitExceeded = () =>
 /** Maps the database's own refusal of an over-limit refund (and nothing else) to a clean 409. */
 function mapRefundDbError(error: unknown): never {
   const text = error instanceof Error ? `${error.message} ${JSON.stringify(error)}` : String(error);
-  if (text.includes('payment_attempts_counters_check')) throw refundLimitExceeded();
+  if (/payment_attempts_counters_check|payments_refund_counters_check/.test(text)) {
+    throw refundLimitExceeded();
+  }
   throw error;
 }
 

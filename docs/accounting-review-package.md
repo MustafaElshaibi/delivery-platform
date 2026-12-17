@@ -15,7 +15,7 @@
 
 ## Rules that exist today
 
-Each rule below is **version 1** of a code-defined posting rule in the registry (ADR-0038; `apps/api/src/modules/ledger/domain/posting-rules/`). The running rules, their versions, review status and golden examples are listed by `GET /api/v1/admin/accounting/posting-rules` (`accounting.read`), so the reviewed text is the running text. Every posting stores its rule key and version; a replay always uses the stored version. Rule keys: `cash.delivery_collected.platform_courier`, `courier.payout_accrued`, `cash.handover_received`, `cash.remittance_shortage`, `cash.discrepancy_resolved`. All are `DEVELOPMENT` until an accountant approves them in a commit that cites the approval. `settlement.normalised.merchant` (N11, statement approval: offsets a merchant's payable against their receivable; [§4.4](settlement-lifecycle.md#44-normalisation-at-approval-n11)) is also `DEVELOPMENT` and awaits review.
+Each rule below is **version 1** of a code-defined posting rule in the registry (ADR-0038; `apps/api/src/modules/ledger/domain/posting-rules/`). The running rules, their versions, review status and golden examples are listed by `GET /api/v1/admin/accounting/posting-rules` (`accounting.read`), so the reviewed text is the running text. Every posting stores its rule key and version; a replay always uses the stored version. Rule keys: `cash.delivery_collected.platform_courier`, `courier.payout_accrued`, `cash.handover_received`, `cash.remittance_shortage`, `cash.discrepancy_resolved`, `refund.liability.cash_overpayment`, `refund.disbursed.cash`. All are `DEVELOPMENT` until an accountant approves them in a commit that cites the approval. `settlement.normalised.merchant` (N11, statement approval: offsets a merchant's payable against their receivable; [§4.4](settlement-lifecycle.md#44-normalisation-at-approval-n11)) is also `DEVELOPMENT` and awaits review.
 
 The following are implemented development postings, not accountant-approved policy. Zero lines are omitted. `B` = commission base, `C` = commission, `Dp` = platform discount, `F` = platform-owned delivery fee, `R` = rounded cash due, `K` = cash kept by courier, `ρ` = signed rounding result.
 
@@ -27,6 +27,11 @@ The following are implemented development postings, not accountant-approved poli
 | Cash close shortage | `cash_remittance_suspense` shortage | `courier_cash_in_hand` shortage |
 | Four-eyes finding: courier responsible | `courier_receivable` shortage | `cash_collection_suspense` or `cash_remittance_suspense` shortage |
 | Four-eyes finding: write-off | `expense_cash_loss` shortage | the same suspense account |
+| Cash overpayment refund approved (S7) | `cash_overpayment_suspense` A | `refunds_payable` A |
+| Cash refund confirmed, handover | `refunds_payable` A; `cash_rounding_result` ρ | `platform_cash` A + ρ |
+| Cash refund confirmed, bank transfer | `refunds_payable` A | `bank_clearing` A |
+
+**Cash refund examples (minor units, cash increment 100):** A = 10000: handover 10000, ρ = 0. A = 9950: handover 10000, ρ = 50 (rounding loss, D-043); bank transfer 9950 exactly. Review questions: whether the rounding loss belongs in `cash_rounding_result`; whether an overpayment left unclaimed should ever leave suspense (no rule exists).
 
 Source keys and timing are in [payments and settlements](payments-and-settlements.md#47-implementation-session-24-t-pay-cash-003). Merchant-courier completion and courier pay additions and compensation have **no ledger posting yet**.
 

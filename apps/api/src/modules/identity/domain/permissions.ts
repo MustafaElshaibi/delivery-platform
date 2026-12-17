@@ -39,6 +39,11 @@ export const Permission = {
   REFUNDS_PROPOSE: 'refunds.propose',
   /** Approve or reject a manual refund proposal (step-up; a different person than the proposer). */
   REFUNDS_APPROVE: 'refunds.approve',
+  /**
+   * Record and decide the payment of a cash refund (handover or bank transfer, ADR-0036 §6.4;
+   * step-up; nobody confirms what they recorded). Finance, SUPER_ADMIN.
+   */
+  REFUNDS_DISBURSE: 'refunds.disburse',
   /** Recheck reconciliation cases and propose or approve "not found" (step-up, four eyes). */
   PAYMENTS_RECONCILE: 'payments.reconcile',
   /** Manage one's OWN delivery addresses (customer accounts). */
@@ -155,6 +160,7 @@ const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
     Permission.PAYMENTS_READ,
     Permission.REFUNDS_PROPOSE,
     Permission.REFUNDS_APPROVE,
+    Permission.REFUNDS_DISBURSE,
     Permission.PAYMENTS_RECONCILE,
     Permission.USERS_READ,
     Permission.AUDIT_READ,

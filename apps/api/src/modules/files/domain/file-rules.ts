@@ -3,7 +3,7 @@
  */
 
 export type FilePurposeValue =
-  'BRANDING_ASSET' | 'COURIER_DOCUMENT' | 'PRODUCT_IMAGE' | 'MERCHANT_DOCUMENT';
+  'BRANDING_ASSET' | 'COURIER_DOCUMENT' | 'PRODUCT_IMAGE' | 'MERCHANT_DOCUMENT' | 'REFUND_EVIDENCE';
 export type FileStatusValue = 'PENDING' | 'READY' | 'REJECTED' | 'EXPIRED' | 'DELETED';
 
 const MiB = 1024 * 1024;
@@ -53,6 +53,13 @@ export const PURPOSES: Record<FilePurposeValue, PurposeRules> = {
     maxBytes: 10 * MiB,
     contentTypes: ['image/png', 'image/jpeg', 'application/pdf'],
     folder: 'merchant-documents',
+  },
+  // Proof that a cash refund was paid (ADR-0036 §6.4): read only through the payments module.
+  REFUND_EVIDENCE: {
+    isPublic: false,
+    maxBytes: 10 * MiB,
+    contentTypes: ['image/png', 'image/jpeg', 'application/pdf'],
+    folder: 'refund-evidence',
   },
 };
 

@@ -59,6 +59,12 @@ export class RefundExecutionService {
   }
 
   private async prepare(tx: TransactionClient, refundId: string): Promise<Prepared> {
+    // A cash refund has no attempt and no provider: it is paid by a disbursement (S7).
+    const method = await tx.refund.findUnique({
+      where: { id: refundId },
+      select: { method: true },
+    });
+    if (method?.method === 'CASH') return { kind: 'SKIP' };
     const { order, payment, attempt, refund } = await this.refunds.lockChainForRefund(tx, refundId);
     if (refund.status !== 'REQUESTED' && refund.status !== 'PROCESSING') return { kind: 'SKIP' };
     if (!attempt.providerPaymentRef) {

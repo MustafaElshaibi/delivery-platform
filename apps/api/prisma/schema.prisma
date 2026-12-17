@@ -2496,6 +2496,7 @@ enum FilePurpose {
   COURIER_DOCUMENT
   PRODUCT_IMAGE
   MERCHANT_DOCUMENT
+  REFUND_EVIDENCE
 }
 
 /// PENDING: upload URL issued · READY: checked and stored · REJECTED: content refused at
@@ -2534,6 +2535,9 @@ model StoredFile {
   deletedById     String?     @map("deleted_by_id") @db.Uuid
   createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  /// Cash refund disbursements this file is the evidence of (owner: payments).
+  refundDisbursements RefundDisbursement[]
 
   @@index([ownerId, purpose])
   @@index([status, uploadExpiresAt])
@@ -2813,6 +2817,7 @@ model Refund {
   chainRefunds        Refund[]               @relation("RefundRoot")
   createdFor          RefundRequest?         @relation("RequestCreatedRefund")
   webhookEvents       PaymentWebhookEvent[]
+  disbursement        RefundDisbursement?
   /// Which liability posting the chain's root made (P4/P8a, P9, P10, P11b).
   liability           String
   failureCode         String?                @map("failure_code")
@@ -2829,13 +2834,15 @@ model Refund {
   @@map("refunds")
 }
 
-/// Owner: payments (ADR-0036 §3.5, S4). A manual refund proposal awaiting a second person.
+/// Owner: payments (ADR-0036 §3.5, S4; CASH: S7). A manual refund proposal awaiting a second person.
 model RefundRequest {
-  id                 String         @id @default(uuid(7)) @db.Uuid
-  paymentId          String         @map("payment_id") @db.Uuid
-  payment            Payment        @relation(fields: [paymentId], references: [id], onDelete: Restrict)
-  attemptId          String         @map("attempt_id") @db.Uuid
-  attempt            PaymentAttempt @relation(fields: [attemptId], references: [id], onDelete: Restrict)
+  id                 String          @id @default(uuid(7)) @db.Uuid
+  paymentId          String          @map("payment_id") @db.Uuid
+  payment            Payment         @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  /// PROVIDER (online, against an attempt) or CASH (against the collected cash payment).
+  method             String          @default("PROVIDER")
+  attemptId          String?         @map("attempt_id") @db.Uuid
+  attempt            PaymentAttempt? @relation(fields: [attemptId], references: [id], onDelete: Restrict)
   orderId            String         @map("order_id") @db.Uuid
   marketId           String         @map("market_id") @db.Uuid
   currency           String         @db.Char(3)
@@ -3006,4 +3013,39 @@ model SettlementCarry {
 
   @@index([toStatementId])
   @@map("settlement_carries")
+}
+
+/// Owner: payments (ADR-0036 §6.4, S7). How one CASH refund (the liability) was actually paid back:
+/// recorded by one person, confirmed or rejected by another. Forward-only, never deleted.
+model RefundDisbursement {
+  id              String     @id @default(uuid(7)) @db.Uuid
+  refundId        String     @unique @map("refund_id") @db.Uuid
+  refund          Refund     @relation(fields: [refundId], references: [id], onDelete: Restrict)
+  marketId        String     @map("market_id") @db.Uuid
+  currency        String     @db.Char(3)
+  channel         String
+  /// The refund amount (what the liability is reduced by).
+  amountMinor     BigInt     @map("amount_minor")
+  /// What the customer receives: rounded up to the cash increment for a handover (D-043).
+  paidMinor       BigInt     @map("paid_minor")
+  /// paidMinor - amountMinor, the platform's rounding loss.
+  roundingMinor   BigInt     @map("rounding_minor")
+  /// The market cash increment applied (1 for a bank transfer).
+  incrementMinor  BigInt     @map("increment_minor")
+  evidenceFileId  String     @map("evidence_file_id") @db.Uuid
+  evidenceFile    StoredFile @relation(fields: [evidenceFileId], references: [id], onDelete: Restrict)
+  status          String     @default("RECORDED")
+  recordedBy      String     @map("recorded_by") @db.Uuid
+  recordedAt      DateTime   @default(now()) @map("recorded_at") @db.Timestamptz(3)
+  confirmedBy     String?    @map("confirmed_by") @db.Uuid
+  confirmedAt     DateTime?  @map("confirmed_at") @db.Timestamptz(3)
+  rejectedBy      String?    @map("rejected_by") @db.Uuid
+  rejectedAt      DateTime?  @map("rejected_at") @db.Timestamptz(3)
+  rejectionReason String?    @map("rejection_reason")
+  version         Int        @default(0)
+  updatedAt       DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([status, recordedAt])
+  @@index([marketId, status])
+  @@map("refund_disbursements")
 }

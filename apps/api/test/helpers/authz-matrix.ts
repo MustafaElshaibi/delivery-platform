@@ -34,6 +34,7 @@ export const HOLDERS: Record<string, Persona[]> = {
   'payments.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'refunds.propose': ['SUPPORT', 'FINANCE', 'SUPER_ADMIN'],
   'refunds.approve': ['FINANCE', 'SUPER_ADMIN'],
+  'refunds.disburse': ['FINANCE', 'SUPER_ADMIN'],
   'payments.reconcile': ['FINANCE', 'SUPER_ADMIN'],
   'compensation.manage': ['FINANCE', 'SUPER_ADMIN'],
   'compensation.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
@@ -263,6 +264,7 @@ export const ROUTES: Record<string, string[]> = {
     POST /admin/payment-providers/:id/test-connection
   `),
   'payments.read': lines(`
+    GET /admin/cash-refunds
     GET /admin/refund-requests
     GET /admin/payment-cases
     GET /admin/payment-cases/:id
@@ -274,12 +276,19 @@ export const ROUTES: Record<string, string[]> = {
     POST /admin/payment-cases/:id/reject-resolution
   `),
   'refunds.propose': lines(`
+    POST /admin/orders/:orderId/cash-refund-requests
     POST /admin/orders/:orderId/refund-requests
     POST /admin/refund-requests/:id/cancel
   `),
   'refunds.approve': lines(`
     POST /admin/refund-requests/:id/approve
     POST /admin/refund-requests/:id/reject
+  `),
+  'refunds.disburse': lines(`
+    GET /admin/refund-disbursements/:id/evidence
+    POST /admin/refunds/:refundId/disbursement
+    POST /admin/refund-disbursements/:id/confirm
+    POST /admin/refund-disbursements/:id/reject
   `),
   'compensation.read': lines(`
     GET /admin/compensation-candidates

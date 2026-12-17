@@ -277,7 +277,108 @@ export const REFUND_DISBURSED = defineRule({
   ],
 });
 
+/**
+ * S7 cash refund liability (§6.4, ADR-0017): the overpayment a courier kept leaves suspense and is
+ * owed to the customer. Dr cash_overpayment_suspense / Cr refunds_payable.
+ */
+export const REFUND_LIABILITY_CASH_OVERPAYMENT = defineRule({
+  key: 'refund.liability.cash_overpayment',
+  version: 1,
+  kind: 'refund.liability',
+  sourceType: 'refund',
+  accounts: ['cash_overpayment_suspense', 'refunds_payable'],
+  review: { status: 'DEVELOPMENT' },
+  input: simple,
+  build: (i: Simple): RuleLine[] => [
+    ...line('cash_overpayment_suspense', null, 'DEBIT', i.amountMinor),
+    ...line('refunds_payable', i.customerId, 'CREDIT', i.amountMinor),
+  ],
+  examples: [
+    {
+      name: 'cash overpayment owed back to the customer (10000)',
+      input: { customerId: C, amountMinor: 10000n },
+      currencyExponent: 2,
+      lines: [
+        { code: 'cash_overpayment_suspense', ownerId: null, side: 'DEBIT', amountMinor: 10000n },
+        { code: 'refunds_payable', ownerId: C, side: 'CREDIT', amountMinor: 10000n },
+      ],
+    },
+  ],
+});
+
+const cashDisbursedSchema = z.strictObject({
+  customerId: id,
+  /** The refund amount: what the liability is reduced by. */
+  amountMinor: positive,
+  channel: z.enum(['CASH_HANDOVER', 'BANK_TRANSFER']),
+  /** Handover rounded up to the cash increment (D-043); zero for a bank transfer. */
+  roundingMinor: nonNegative,
+});
+type CashDisbursed = z.infer<typeof cashDisbursedSchema>;
+
+/**
+ * S7 cash refund paid (§6.4, D-043): Dr refunds_payable (and cash_rounding_result for what was
+ * rounded up) / Cr platform_cash or bank_clearing. Same ledger kind as P5, so one refund is
+ * disbursed once, whatever paid it.
+ */
+export const REFUND_DISBURSED_CASH = defineRule({
+  key: 'refund.disbursed.cash',
+  version: 1,
+  kind: 'refund.disbursed',
+  sourceType: 'refund',
+  accounts: ['refunds_payable', 'cash_rounding_result', 'platform_cash', 'bank_clearing'],
+  review: { status: 'DEVELOPMENT' },
+  input: cashDisbursedSchema,
+  build: (i: CashDisbursed): RuleLine[] => {
+    if (i.channel === 'BANK_TRANSFER' && i.roundingMinor !== 0n) {
+      throw refused('a bank transfer is exact');
+    }
+    return [
+      ...line('refunds_payable', i.customerId, 'DEBIT', i.amountMinor),
+      ...line('cash_rounding_result', null, 'DEBIT', i.roundingMinor),
+      ...line(
+        i.channel === 'CASH_HANDOVER' ? 'platform_cash' : 'bank_clearing',
+        null,
+        'CREDIT',
+        i.amountMinor + i.roundingMinor,
+      ),
+    ];
+  },
+  examples: [
+    {
+      name: 'cash handover, exact multiple (10000)',
+      input: { customerId: C, amountMinor: 10000n, channel: 'CASH_HANDOVER', roundingMinor: 0n },
+      currencyExponent: 2,
+      lines: [
+        { code: 'refunds_payable', ownerId: C, side: 'DEBIT', amountMinor: 10000n },
+        { code: 'platform_cash', ownerId: null, side: 'CREDIT', amountMinor: 10000n },
+      ],
+    },
+    {
+      name: 'cash handover rounded up (9950 owed, 10000 handed, increment 100)',
+      input: { customerId: C, amountMinor: 9950n, channel: 'CASH_HANDOVER', roundingMinor: 50n },
+      currencyExponent: 2,
+      lines: [
+        { code: 'refunds_payable', ownerId: C, side: 'DEBIT', amountMinor: 9950n },
+        { code: 'cash_rounding_result', ownerId: null, side: 'DEBIT', amountMinor: 50n },
+        { code: 'platform_cash', ownerId: null, side: 'CREDIT', amountMinor: 10000n },
+      ],
+    },
+    {
+      name: 'bank transfer, exact (9950)',
+      input: { customerId: C, amountMinor: 9950n, channel: 'BANK_TRANSFER', roundingMinor: 0n },
+      currencyExponent: 2,
+      lines: [
+        { code: 'refunds_payable', ownerId: C, side: 'DEBIT', amountMinor: 9950n },
+        { code: 'bank_clearing', ownerId: null, side: 'CREDIT', amountMinor: 9950n },
+      ],
+    },
+  ],
+});
+
 export const ONLINE_REFUND_RULES = [
+  REFUND_LIABILITY_CASH_OVERPAYMENT,
+  REFUND_DISBURSED_CASH,
   REFUND_LIABILITY_PREPAYMENT,
   REFUND_LIABILITY_COMPLETED,
   REFUND_LIABILITY_UNAPPLIED_RECEIPT,

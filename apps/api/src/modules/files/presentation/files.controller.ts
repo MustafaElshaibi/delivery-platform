@@ -105,7 +105,9 @@ export class FilesController {
       "the courier's own (private, PNG/JPEG/PDF, 10 MiB). PRODUCT_IMAGE needs merchant.portal " +
       '(public, PNG/JPEG/WebP, 5 MiB; attached to a product with catalog.manage). ' +
       'MERCHANT_DOCUMENT (private, PNG/JPEG/PDF, 10 MiB) is for merchant owners and ' +
-      'merchants.manage; it is read only through the merchant document routes. Images are ' +
+      'merchants.manage; it is read only through the merchant document routes. ' +
+      'REFUND_EVIDENCE (private, same types) needs refunds.disburse and is read only through the ' +
+      'refund disbursement routes. Images are ' +
       'stored without identifying metadata and at most 8192 px a side. The URL lives 10 minutes.',
   })
   @ApiEnvelopedResponse(UploadTicketDto, { status: 201 })
