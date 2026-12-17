@@ -1,0 +1,36 @@
+# The `image` job of .github/workflows/ci.yml on Woodpecker: every image builds, nothing is pushed.
+# Privileged because the step runs its own Docker daemon (the repository must be Trusted > Security);
+# its data is in the workspace, which Woodpecker deletes with the job.
+when:
+  - event: pull_request
+  - event: push
+    branch: main
+  - event: manual
+
+depends_on: [backend]
+
+steps:
+  - name: docker images
+    image: docker:29-dind@sha256:13e787938caa6db4659ffe840640dddf1c406e2cff139d315df75c3407345ca5
+    privileged: true
+    commands:
+      - dind dockerd --host=unix:///var/run/docker.sock --data-root=/woodpecker/docker-data > /tmp/dockerd.log 2>&1 &
+      - for i in $(seq 1 60); do docker info > /dev/null 2>&1 && break; sleep 1; done
+      - docker info > /dev/null 2>&1 || (tail -30 /tmp/dockerd.log && exit 1)
+      - docker build --progress=plain -f apps/api/Dockerfile --target runtime -t delivery-platform/api:ci .
+      - docker build --progress=plain -f infrastructure/docker/web/Dockerfile --build-arg APP=admin-web -t delivery-platform/admin-web:ci .
+      - docker build --progress=plain -f infrastructure/docker/web/Dockerfile --build-arg APP=merchant-web -t delivery-platform/merchant-web:ci .
+      - docker build --progress=plain -t wassel-postgres-backup:ci infrastructure/docker/backup
+
+  # The deployment files (ADR-0021) stay valid: each topology must resolve from the templates.
+  - name: deployment compose files
+    image: docker:29-dind@sha256:13e787938caa6db4659ffe840640dddf1c406e2cff139d315df75c3407345ca5
+    commands:
+      - cd deploy
+      - cp .env.example .env
+      - for f in env/*.env.example; do cp "$f" "$(echo "$f" | sed 's/\.example$//')"; done
+      - docker compose -f compose.yaml -f compose.data.yaml config --quiet
+      - docker compose -f compose.yaml config --quiet
+      - DATA_BIND_IP=10.0.0.2 docker compose -f compose.data.yaml -f compose.data.expose.yaml config --quiet
+      - docker compose -f compose.yaml -f compose.data.yaml -f compose.backup.yaml -f compose.backup-files.yaml --profile backup config --quiet
+      - docker compose -f compose.yaml -f compose.backup-files.yaml --profile backup config --quiet
