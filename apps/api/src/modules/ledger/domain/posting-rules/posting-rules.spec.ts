@@ -226,6 +226,28 @@ const accrualInput = (owner: string) =>
   fc.record({ [owner]: fc.constant('x'), amountMinor: amount });
 
 const propertyCases: [AnyPostingRule, fc.Arbitrary<unknown>][] = [
+  ...(['payout.settled.bank', 'payout.settled.cash'] as const).map(
+    (key): [AnyPostingRule, fc.Arbitrary<unknown>] => [
+      ruleFor(key, 1)!,
+      fc.record({
+        party: fc.constantFrom('MERCHANT', 'COURIER'),
+        partyId: fc.constant('p'),
+        allocationsMinor: fc.array(fc.bigInt({ min: 1n, max: 10n ** 12n }), {
+          minLength: 1,
+          maxLength: 50,
+        }),
+      }),
+    ],
+  ),
+  ...(['settlement.collection_received.bank', 'settlement.collection_received.cash'] as const).map(
+    (key): [AnyPostingRule, fc.Arbitrary<unknown>] => [
+      ruleFor(key, 1)!,
+      fc.record({
+        merchantId: fc.constant('m'),
+        amountMinor: fc.bigInt({ min: 1n, max: 10n ** 12n }),
+      }),
+    ],
+  ),
   [
     SETTLEMENT_NORMALISED_MERCHANT as AnyPostingRule,
     fc.record({

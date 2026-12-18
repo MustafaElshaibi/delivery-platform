@@ -7,13 +7,10 @@ import {
   type Principal,
   RequirePermissions,
 } from '../../identity/identity.public.js';
+import { PayoutReadService } from '../application/payout-read.service.js';
 import { SettlementReadService } from '../application/settlement-read.service.js';
-import {
-  LinesQuery,
-  PageQuery,
-  PartyStatementDetailDto,
-  PartyStatementPageDto,
-} from './settlement.dto.js';
+import { PartyStatementWithPayoutsDto } from './payout.dto.js';
+import { LinesQuery, PageQuery, PartyStatementPageDto } from './settlement.dto.js';
 
 /** A courier's own earnings statements: the party is always the signed-in courier. */
 @ApiTags('courier')
@@ -21,7 +18,10 @@ import {
 @Controller('courier/earnings/statements')
 @RequirePermissions(Permission.COURIER_WORK)
 export class CourierEarningsController {
-  constructor(private readonly reads: SettlementReadService) {}
+  constructor(
+    private readonly reads: SettlementReadService,
+    private readonly payouts: PayoutReadService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'My earnings statements (approved onwards), newest first' })
@@ -32,12 +32,13 @@ export class CourierEarningsController {
 
   @Get(':statementId')
   @ApiOperation({ summary: 'One of my statements with a page of its lines' })
-  @ApiEnvelopedResponse(PartyStatementDetailDto)
-  detail(
+  @ApiEnvelopedResponse(PartyStatementWithPayoutsDto)
+  async detail(
     @CurrentPrincipal() principal: Principal,
     @Param('statementId', ParseUUIDPipe) statementId: string,
     @Query() query: LinesQuery,
   ) {
-    return this.reads.partyStatement('COURIER', principal.userId, statementId, query);
+    const found = await this.reads.partyStatement('COURIER', principal.userId, statementId, query);
+    return { ...found, payouts: await this.payouts.partyPayouts(statementId) };
   }
 }

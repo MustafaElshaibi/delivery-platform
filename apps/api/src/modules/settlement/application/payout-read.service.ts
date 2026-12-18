@@ -1,0 +1,225 @@
+import { Injectable } from '@nestjs/common';
+import { DomainError } from '../../../common/errors/domain-error.js';
+import type { Prisma } from '../../../generated/prisma/client.js';
+import { PrismaService } from '../../../platform/database/prisma.service.js';
+import { DEFAULT_PAGE, MAX_PAGE, type Page } from './settlement-read.service.js';
+
+export interface PayoutFilter extends Page {
+  marketId?: string;
+  partyId?: string;
+  status?: string;
+}
+export interface DestinationFilter extends Page {
+  marketId?: string;
+  partyId?: string;
+}
+export interface CollectionFilter extends Page {
+  statementId?: string;
+  status?: string;
+}
+
+const PAYOUT = {
+  destination: { select: { maskedDetails: true } },
+  allocations: {
+    select: { statementId: true, amountMinor: true },
+    orderBy: { statementId: 'asc' },
+  },
+} satisfies Prisma.SettlementPayoutInclude;
+
+type PayoutRow = Prisma.SettlementPayoutGetPayload<{ include: typeof PAYOUT }>;
+
+const iso = (d: Date | null) => d?.toISOString() ?? null;
+
+function payoutView(p: PayoutRow) {
+  return {
+    id: p.id,
+    partyType: p.partyType,
+    partyId: p.partyId,
+    marketId: p.marketId,
+    currency: p.currency,
+    stream: p.stream,
+    amountMinor: p.amountMinor.toString(),
+    method: p.method,
+    status: p.status,
+    version: p.version,
+    approvalHash: p.approvalHash,
+    destinationId: p.destinationId,
+    destinationVersion: p.destinationVersion,
+    maskedDestination: p.destination.maskedDetails,
+    allocations: p.allocations.map((a) => ({
+      statementId: a.statementId,
+      amountMinor: a.amountMinor.toString(),
+    })),
+    preparedBy: p.preparedBy,
+    approvedBy: p.approvedBy,
+    executedBy: p.executedBy,
+    confirmedBy: p.confirmedBy,
+    expiresAt: p.expiresAt.toISOString(),
+    processingAt: iso(p.processingAt),
+    outcomeAt: iso(p.outcomeAt),
+    externalReference: p.externalReference,
+    evidenceReference: p.evidenceReference,
+    failureCode: p.failureCode,
+    closeReason: p.closeReason,
+    ledgerTransactionId: p.ledgerTransactionId,
+    retryOfPayoutId: p.retryOfPayoutId,
+    createdAt: p.createdAt.toISOString(),
+  };
+}
+
+// Never `encryptedDetails`: only the mask leaves the service.
+const DESTINATION = {
+  id: true,
+  partyType: true,
+  partyId: true,
+  marketId: true,
+  currency: true,
+  method: true,
+  version: true,
+  status: true,
+  maskedDetails: true,
+  proposedBy: true,
+  verifiedBy: true,
+  closeReason: true,
+  createdAt: true,
+} satisfies Prisma.PayoutDestinationSelect;
+
+type DestinationRow = Prisma.PayoutDestinationGetPayload<{ select: typeof DESTINATION }>;
+
+const destinationView = (d: DestinationRow) => ({ ...d, createdAt: d.createdAt.toISOString() });
+
+type CollectionRow = Prisma.SettlementCollectionGetPayload<object>;
+
+const collectionView = (c: CollectionRow) => ({
+  id: c.id,
+  statementId: c.statementId,
+  amountMinor: c.amountMinor.toString(),
+  channel: c.channel,
+  externalReference: c.externalReference,
+  status: c.status,
+  recordedBy: c.recordedBy,
+  confirmedBy: c.confirmedBy,
+  rejectReason: c.rejectReason,
+  ledgerTransactionId: c.ledgerTransactionId,
+  createdAt: c.createdAt.toISOString(),
+  decidedAt: iso(c.decidedAt),
+});
+
+const sizeOf = (limit: number | undefined) => Math.min(limit ?? DEFAULT_PAGE, MAX_PAGE);
+
+function pageOf<R extends { id: string }, V>(rows: R[], limit: number, view: (r: R) => V) {
+  const items = rows.slice(0, limit);
+  return {
+    items: items.map(view),
+    nextCursor: rows.length > limit ? (items.at(-1)?.id ?? null) : null,
+  };
+}
+
+const before = (cursor: string | undefined) => (cursor ? { id: { lt: cursor } } : {});
+
+/** Read-only payout, destination and collection queries, newest first. */
+@Injectable()
+export class PayoutReadService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async payouts(filter: PayoutFilter) {
+    const limit = sizeOf(filter.limit);
+    const rows = await this.prisma.settlementPayout.findMany({
+      where: {
+        marketId: filter.marketId,
+        partyId: filter.partyId,
+        status: filter.status,
+        ...before(filter.cursor),
+      },
+      include: PAYOUT,
+      orderBy: { id: 'desc' },
+      take: limit + 1,
+    });
+    return pageOf(rows, limit, payoutView);
+  }
+
+  async payout(id: string) {
+    const row = await this.prisma.settlementPayout.findUnique({
+      where: { id },
+      include: PAYOUT,
+    });
+    if (!row) throw new DomainError('NOT_FOUND', 'PAYOUT_NOT_FOUND', 'Payout not found.');
+    return payoutView(row);
+  }
+
+  async destinations(filter: DestinationFilter) {
+    const limit = sizeOf(filter.limit);
+    const rows = await this.prisma.payoutDestination.findMany({
+      where: { marketId: filter.marketId, partyId: filter.partyId, ...before(filter.cursor) },
+      select: DESTINATION,
+      orderBy: { id: 'desc' },
+      take: limit + 1,
+    });
+    return pageOf(rows, limit, destinationView);
+  }
+
+  async destination(id: string) {
+    const row = await this.prisma.payoutDestination.findUniqueOrThrow({
+      where: { id },
+      select: DESTINATION,
+    });
+    return destinationView(row);
+  }
+
+  async collections(filter: CollectionFilter) {
+    const limit = sizeOf(filter.limit);
+    const rows = await this.prisma.settlementCollection.findMany({
+      where: {
+        statementId: filter.statementId,
+        status: filter.status,
+        ...before(filter.cursor),
+      },
+      orderBy: { id: 'desc' },
+      take: limit + 1,
+    });
+    return pageOf(rows, limit, collectionView);
+  }
+
+  async collection(id: string) {
+    const row = await this.prisma.settlementCollection.findUniqueOrThrow({ where: { id } });
+    return collectionView(row);
+  }
+
+  /**
+   * What a party sees of the payouts on its own statement (already authorized): only those that
+   * were sent, with the masked destination.
+   */
+  async partyPayouts(statementId: string) {
+    const rows = await this.prisma.settlementPayoutAllocation.findMany({
+      where: {
+        statementId,
+        payout: { status: { in: ['PROCESSING', 'UNKNOWN', 'SUCCEEDED', 'FAILED', 'RETURNED'] } },
+      },
+      select: {
+        amountMinor: true,
+        payout: {
+          select: {
+            id: true,
+            status: true,
+            method: true,
+            amountMinor: true,
+            processingAt: true,
+            outcomeAt: true,
+            destination: { select: { maskedDetails: true } },
+          },
+        },
+      },
+      orderBy: { payoutId: 'asc' },
+    });
+    return rows.map(({ amountMinor, payout }) => ({
+      id: payout.id,
+      status: payout.status,
+      method: payout.method,
+      amountMinor: amountMinor.toString(),
+      totalAmountMinor: payout.amountMinor.toString(),
+      maskedDestination: payout.destination.maskedDetails,
+      sentAt: iso(payout.processingAt),
+      outcomeAt: iso(payout.outcomeAt),
+    }));
+  }
+}

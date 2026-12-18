@@ -98,6 +98,7 @@ The owner requires the following:
     - It happens only when the old statement has no live payout.
     - A partial unique index lets a statement be carried once.
     - `CARRIED_FORWARD` and `PARTIALLY_PAID` extend the D-005 settlement states. They are proposed in D-036.
+    - **Engineering choice under D-036 (R6):** a statement may also go `PAYOUT_PROCESSING → APPROVED`, when its only live payout is rejected, expired or cancelled with nothing paid. The derived status needs it; the design diagram omitted it.
 11. **A completed payout is posted only on authoritative confirmation.**
     - Provider payouts are confirmed by the provider's status or a verified webhook.
     - Manual payouts are confirmed by a different person than the one who recorded the transfer, with evidence (D-039).

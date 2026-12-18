@@ -72,3 +72,7 @@ Also outside these suites: other public routes, recent-authentication (step-up) 
 | `GET /admin/settlements/*` | `SETTLEMENTS_READ` (`settlements.read`) | Finance and SUPER_ADMIN |
 | `POST /admin/settlements/runs`, `/statements/:statementId/submit`, `/void` | `SETTLEMENTS_PREPARE` (`settlements.prepare`), recent sign-in | Finance and SUPER_ADMIN |
 | `POST /admin/settlements/statements/:statementId/approve`, `/return` | `SETTLEMENTS_APPROVE` (`settlements.approve`), recent sign-in | Finance and SUPER_ADMIN; never the submitter (user id in the service, and a CHECK) |
+| `POST /admin/settlements/payouts`, `/:payoutId/cancel` | `PAYOUTS_PROPOSE` (`payouts.propose`), recent sign-in | Finance and SUPER_ADMIN; cancelling an approved payout also needs `payouts.approve` |
+| `POST /admin/settlements/payouts/:payoutId/approve`, `/reject` | `PAYOUTS_APPROVE` (`payouts.approve`), recent sign-in | Finance and SUPER_ADMIN; never the preparer |
+| `POST /admin/settlements/payouts/:payoutId/mark-sent`, `/confirm`, `/report-failed`, `/report-unknown`; `POST /admin/settlements/collections*` | `PAYOUTS_EXECUTE` (`payouts.execute`), recent sign-in | Finance and SUPER_ADMIN; outcome never by the sender, collection never confirmed by its recorder |
+| `POST /admin/settlements/destinations*` | `PAYOUT_DESTINATIONS_MANAGE` (`payout_destinations.manage`), recent sign-in | Finance and SUPER_ADMIN; never verified by the proposer |

@@ -138,6 +138,18 @@ All three are immutable: the runtime role has SELECT and INSERT only, and trigge
 | `settlement_entry_claims` | settlement | PRIMARY KEY `ledger_entry_id` (FK `ledger_entries`, the documented cross-module reference); party, stream, market and currency trigger; DELETE only for a VOIDED statement |
 | `settlement_carries` | settlement | PRIMARY KEY `from_statement_id`; the amount is the source's whole remainder; DELETE only when the target is VOIDED |
 
+## Implemented: payouts and collections (T-SETTLEMENT-004 R6; migration `settlement_payouts`)
+
+| Table | Owner | Key constraints |
+|---|---|---|
+| `payout_destinations` | settlement | Encrypted details and mask. Born pending; details immutable; four-eyes CHECK; one verified version per party, market and method |
+| `settlement_payouts` | settlement | Born PREPARED to a verified destination; forward-only transition trigger; four-eyes, state and evidence CHECKs; one retry per payout; deferred sum equals allocations |
+| `settlement_payout_allocations` | settlement | PRIMARY KEY `(payout_id, statement_id)`; written only with their payout; same party, stream, market and currency; reserve and release counters by trigger |
+| `settlement_collections` | settlement | Never above the outstanding receivable; four-eyes CHECK; confirmed amounts counted by trigger |
+| `settlement_payout_cases` | settlement | Created for R7; unused |
+
+No row of these tables is deleted. The migration also adds the `PAYOUT_PROCESSING → APPROVED` statement edge and lets claims cover `payout.settled` and `settlement.collection_received` lines.
+
 The runtime role has no DELETE on runs or statements, and only SELECT and INSERT on lines. A deferred trigger checks at commit that a new statement's lines, totals, claims and carries agree.
 
 Slice R5 adds no table or column: approval writes `OWN_POSTING` claims, `normalisation_transaction_id` and the `CARRIED_FORWARD` edge the R4 guards already allow.
