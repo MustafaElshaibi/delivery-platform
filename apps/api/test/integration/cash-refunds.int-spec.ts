@@ -176,6 +176,25 @@ describe('Cash refunds (real API + PostgreSQL)', () => {
   };
   const refundRow = (id: string) => prisma.refund.findUniqueOrThrow({ where: { id } });
 
+  /** A proposal written straight into the table, for the database's own barriers. */
+  async function rawProposal(orderId: string, data: Record<string, unknown> = {}) {
+    const payment = await cashPayment(orderId);
+    return prisma.refundRequest.create({
+      data: {
+        paymentId: payment.id,
+        method: 'CASH',
+        orderId,
+        marketId: payment.marketId,
+        currency: payment.currency,
+        amountMinor: 1n,
+        reasonCode: 'CASH_OVERPAYMENT_KEPT',
+        note: 'raw insert',
+        proposedBy: payment.id,
+        ...data,
+      },
+    });
+  }
+
   beforeAll(async () => {
     process.env.PAYMENT_PROVIDER = 'fake-sandbox';
     process.env.PAYMENT_RETURN_BASE_URL = 'http://localhost:3000';
@@ -422,6 +441,23 @@ describe('Cash refunds (real API + PostgreSQL)', () => {
     await app.get(RefundExecutionService).execute(failed.id);
     expect((await refundRow(failed.id)).status).toBe('FAILED');
 
+    const card = await prisma.payment.findFirstOrThrow({ where: { orderId, method: 'ONLINE' } });
+    await expect(
+      prisma.refundRequest.create({
+        data: {
+          paymentId: card.id,
+          method: 'CASH',
+          orderId,
+          marketId: card.marketId,
+          currency: card.currency,
+          amountMinor: 1n,
+          reasonCode: 'CASH_OVERPAYMENT_KEPT',
+          note: 'raw insert',
+          proposedBy: card.id,
+        },
+      }),
+    ).rejects.toThrow(/belongs to the order's cash payment/);
+
     const code = 'CASH_REFUND_FOR_FAILED_PROVIDER_REFUND_NOT_APPROVED';
     const onOrder = await propose(support, orderId, failed.amountMinor, {
       supersedesRefundId: failed.id,
@@ -546,6 +582,169 @@ describe('Cash refunds (real API + PostgreSQL)', () => {
       prisma.$executeRaw`DELETE FROM refund_disbursements WHERE refund_id = ${refundId}::uuid`,
     ).rejects.toThrow(/permission denied for table refund_disbursements/);
     expect((await refundRow(refundId)).status).toBe('PROCESSING');
+  });
+
+  it('the database ties a proposal’s method to its attempt, reason and allocation', async () => {
+    const t = await delivered();
+    for (const data of [
+      { method: 'PROVIDER', reasonCode: 'OTHER' },
+      { attemptId: randomUUID() },
+      { allocation: { platformMinor: '1' } },
+      { reasonCode: 'OTHER' },
+      { method: 'PROVIDER', attemptId: randomUUID() },
+    ]) {
+      await expect(rawProposal(t.orderId, data)).rejects.toThrow(/refund_requests_method_check/);
+    }
+    for (const column of ['collected_minor', 'expected_minor']) {
+      await expect(
+        prisma.$executeRawUnsafe(
+          `UPDATE payments SET ${column} = ${column} + 1 WHERE order_id = $1::uuid AND method = 'CASH'`,
+          t.orderId,
+        ),
+      ).rejects.toThrow(/collected cash amounts are final/);
+    }
+  });
+
+  it('the database keeps a cash refund to recorded, then confirmed or rejected', async () => {
+    const t = await delivered();
+    const refundId = await liability(t.orderId, OVER);
+    const move = (status: string) =>
+      prisma.$executeRawUnsafe(
+        `UPDATE refunds SET status = '${status}', settled_at = now() WHERE id = $1::uuid`,
+        refundId,
+      );
+    for (const status of ['FAILED', 'UNKNOWN', 'SUCCEEDED']) {
+      await expect(move(status)).rejects.toThrow(/needs its disbursement/);
+    }
+    const d = (await record(financeA, refundId)).body.data;
+    // Recorded, not rejected: the refund cannot fail, and cash is never UNKNOWN.
+    for (const status of ['FAILED', 'UNKNOWN']) {
+      await expect(move(status)).rejects.toThrow(/needs its disbursement/);
+    }
+    const rejectRaw = (by: string, reason: string) => prisma.$executeRaw`
+      UPDATE refund_disbursements
+         SET status = 'REJECTED', rejected_by = ${by}::uuid, rejected_at = now(),
+             rejection_reason = ${reason}
+       WHERE id = ${d.id}::uuid`;
+    await expect(rejectRaw(await userId(financeA), 'Not there')).rejects.toThrow(
+      /refund_disbursements_four_eyes_check/,
+    );
+    await expect(rejectRaw(await userId(financeB), ' no ')).rejects.toThrow(
+      /refund_disbursements_decision_check/,
+    );
+  });
+
+  it('a failed cash refund has one successor, also when two retries race', async () => {
+    const t = await delivered();
+    const failedId = await liability(t.orderId, OVER);
+    const d = (await record(financeA, failedId)).body.data;
+    await rejectDisbursement(financeB, d.id).expect(200);
+    const failed = await refundRow(failedId);
+
+    // Two people propose the retry at once: one open retry, then one successor.
+    const proposals = await Promise.all(
+      [support, financeA].map((auth) =>
+        propose(auth, t.orderId, OVER, { supersedesRefundId: failedId }),
+      ),
+    );
+    expect(proposals.map((r) => r.status).sort()).toEqual([201, 409]);
+    const retryId = proposals.find((r) => r.status === 201)!.body.data.id as string;
+    const results = await Promise.all([approve(financeB, retryId), approve(superAdmin, retryId)]);
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    const successors = () => prisma.refund.count({ where: { supersedesRefundId: failedId } });
+    expect(await successors()).toBe(1);
+
+    // Straight into the table: the unique index refuses a second successor.
+    const proposal = await rawProposal(t.orderId, {
+      amountMinor: OVER,
+      supersedesRefundId: failedId,
+    });
+    await expect(
+      prisma.$executeRaw`
+        INSERT INTO refunds (id, payment_id, order_id, market_id, currency, method, amount_minor,
+               origin, reason_code, refund_request_id, idempotency_key, supersedes_refund_id,
+               root_refund_id, liability, updated_at)
+        SELECT x.id, ${failed.paymentId}::uuid, ${t.orderId}::uuid, ${t.marketId}::uuid,
+               ${failed.currency}, 'CASH', ${OVER}::bigint, 'MANUAL', 'CASH_OVERPAYMENT_KEPT',
+               ${proposal.id}::uuid, 'refund:' || x.id::text, ${failedId}::uuid,
+               ${failed.rootRefundId}::uuid, 'CASH_OVERPAYMENT', now()
+          FROM (SELECT uuidv7() AS id) x`,
+    ).rejects.toThrow(/supersedes_refund_id/);
+    expect(await successors()).toBe(1);
+  });
+
+  it('two people recording, or confirming against rejecting, leave one outcome', async () => {
+    const t = await delivered();
+    const refundId = await liability(t.orderId, OVER);
+    const recorded = await Promise.all([record(financeA, refundId), record(financeB, refundId)]);
+    const winners = recorded.filter((r) => r.status < 300);
+    expect(winners).toHaveLength(1);
+    expect(recorded.find((r) => r.status >= 300)!.body.error.code).toBe('DISBURSEMENT_EXISTS');
+    const d = winners[0]!.body.data;
+
+    const [confirmed, rejected] = await Promise.all([
+      confirm(superAdmin, d.id),
+      rejectDisbursement(superAdmin, d.id),
+    ]);
+    expect([confirmed.status, rejected.status].sort()).toEqual([200, 409]);
+    const paid = confirmed.status === 200;
+    expect((await refundRow(refundId)).status).toBe(paid ? 'SUCCEEDED' : 'FAILED');
+    expect(await counters(t.orderId)).toEqual(paid ? [OVER, OVER] : [0n, 0n]);
+    expect(await postingsOf(refundId)).toEqual(
+      paid ? ['refund.disbursed', 'refund.liability'] : ['refund.liability'],
+    );
+  });
+
+  it('one receipt never backs two payments', async () => {
+    const t = await delivered(10000n);
+    const first = await liability(t.orderId, 4000n);
+    const second = await liability(t.orderId, 6000n);
+    const evidenceFileId = await evidence(financeA);
+    const body = { channel: 'BANK_TRANSFER', evidenceFileId };
+    await post(financeA, `/admin/refunds/${first}/disbursement`, body).expect(201);
+    const again = await post(financeA, `/admin/refunds/${second}/disbursement`, body);
+    expect([again.status, again.body.error.code]).toEqual([422, 'EVIDENCE_NOT_ATTACHABLE']);
+    await expect(
+      prisma.refundDisbursement.create({
+        data: {
+          refundId: second,
+          marketId: t.marketId,
+          currency: (await cashPayment(t.orderId)).currency,
+          channel: 'BANK_TRANSFER',
+          amountMinor: 6000n,
+          paidMinor: 6000n,
+          roundingMinor: 0n,
+          incrementMinor: 1n,
+          evidenceFileId,
+          recordedBy: await userId(financeA),
+        },
+      }),
+    ).rejects.toThrow(/evidence_file_id|Unique constraint/);
+  });
+
+  it('shows the evidence only through the audited payments route', async () => {
+    const t = await delivered();
+    const refundId = await liability(t.orderId, OVER);
+    const d = (await record(financeA, refundId)).body.data;
+    const { evidenceFileId } = await prisma.refundDisbursement.findUniqueOrThrow({
+      where: { id: d.id },
+    });
+    const url = `/api/v1/admin/refund-disbursements/${d.id}/evidence`;
+    await http().get(url).set(support).expect(403);
+    const link = await http().get(url).set(financeB).expect(200);
+    expect(link.body.data.url).toEqual(expect.any(String));
+    expect(
+      await prisma.auditLog.count({
+        where: {
+          action: 'file.viewed',
+          resourceId: evidenceFileId,
+          actorId: await userId(financeB),
+        },
+      }),
+    ).toBe(1);
+    for (const auth of [financeA, financeB, superAdmin]) {
+      await http().get(`/api/v1/files/${evidenceFileId}`).set(auth).expect(404);
+    }
   });
 
   it('keeps markets apart', async () => {

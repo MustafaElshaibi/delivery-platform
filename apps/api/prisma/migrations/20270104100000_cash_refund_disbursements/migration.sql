@@ -38,6 +38,9 @@ CREATE TABLE "refund_disbursements" (
 -- CreateIndex
 CREATE UNIQUE INDEX "refund_disbursements_refund_id_key" ON "refund_disbursements"("refund_id");
 
+-- CreateIndex: one receipt never backs two disbursements.
+CREATE UNIQUE INDEX "refund_disbursements_evidence_file_id_key" ON "refund_disbursements"("evidence_file_id");
+
 -- CreateIndex
 CREATE INDEX "refund_disbursements_status_recorded_at_idx" ON "refund_disbursements"("status", "recorded_at");
 
@@ -381,3 +384,19 @@ CREATE TRIGGER "refund_disbursements_guard" BEFORE INSERT OR UPDATE OR DELETE ON
 CREATE TRIGGER "refund_disbursements_no_truncate" BEFORE TRUNCATE ON "refund_disbursements"
     FOR EACH STATEMENT EXECUTE FUNCTION "order_records_immutable"();
 REVOKE DELETE, TRUNCATE ON "refund_disbursements" FROM app_runtime;
+
+-- The cash overpayment limit is computed from these two amounts, so they are frozen once the
+-- cash is collected.
+CREATE FUNCTION "payments_cash_amounts_guard"() RETURNS trigger
+    LANGUAGE plpgsql AS $$
+BEGIN
+    IF OLD."method" = 'CASH' AND OLD."status" = 'COLLECTED'
+       AND (NEW."collected_minor" IS DISTINCT FROM OLD."collected_minor"
+            OR NEW."expected_minor" IS DISTINCT FROM OLD."expected_minor") THEN
+        RAISE EXCEPTION 'collected cash amounts are final' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+CREATE TRIGGER "payments_cash_amounts_guard" BEFORE UPDATE ON "payments"
+    FOR EACH ROW EXECUTE FUNCTION "payments_cash_amounts_guard"();

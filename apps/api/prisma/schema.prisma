@@ -2537,7 +2537,7 @@ model StoredFile {
   updatedAt       DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   /// Cash refund disbursements this file is the evidence of (owner: payments).
-  refundDisbursements RefundDisbursement[]
+  refundDisbursement  RefundDisbursement?
 
   @@index([ownerId, purpose])
   @@index([status, uploadExpiresAt])
@@ -3032,7 +3032,7 @@ model RefundDisbursement {
   roundingMinor   BigInt     @map("rounding_minor")
   /// The market cash increment applied (1 for a bank transfer).
   incrementMinor  BigInt     @map("increment_minor")
-  evidenceFileId  String     @map("evidence_file_id") @db.Uuid
+  evidenceFileId  String     @unique @map("evidence_file_id") @db.Uuid
   evidenceFile    StoredFile @relation(fields: [evidenceFileId], references: [id], onDelete: Restrict)
   status          String     @default("RECORDED")
   recordedBy      String     @map("recorded_by") @db.Uuid

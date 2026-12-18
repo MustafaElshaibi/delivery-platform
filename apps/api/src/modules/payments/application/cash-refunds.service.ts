@@ -447,7 +447,11 @@ export class CashRefundsService {
     if (refund.status !== 'REQUESTED') {
       throw conflict('REFUND_STATE_CONFLICT', 'This refund is not waiting to be paid.');
     }
+    // One receipt never backs two payments (also a unique index).
     if (
+      (await tx.refundDisbursement.findUnique({
+        where: { evidenceFileId: input.evidenceFileId },
+      })) ||
       !(await this.files.isAttachable(
         'REFUND_EVIDENCE',
         input.evidenceFileId,

@@ -373,9 +373,9 @@ export class RefundRequestsService {
     const first = await tx.refundRequest.findUnique({ where: { id } });
     if (!first) throw notFound();
     const locked =
-      first.attemptId === null
+      first.method === 'CASH'
         ? { cash: await this.cashRefunds.lockCashChain(tx, first.orderId) }
-        : { chain: await this.refunds.lockChainForAttempt(tx, first.attemptId) };
+        : { chain: await this.refunds.lockChainForAttempt(tx, first.attemptId!) };
     await tx.$queryRaw`SELECT id FROM refund_requests WHERE id = ${id}::uuid FOR UPDATE`;
     return { ...locked, request: await tx.refundRequest.findUniqueOrThrow({ where: { id } }) };
   }
