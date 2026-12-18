@@ -22,6 +22,8 @@ variables:
     OTP_PROVIDER: dev
     # Test-only key for a throwaway database: 32 bytes of 0x01, as in env.spec.ts.
     MFA_ENCRYPTION_KEY: AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=
+    # Test-only payout destination key (T-SETTLEMENT-004 R6): 32 bytes of 0x02.
+    PAYOUT_DETAILS_KEY: AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=
     RATE_LIMIT_PER_MINUTE: '100000'
     AUTH_RATE_LIMIT_PER_MINUTE: '100000'
     STORAGE_ENDPOINT: http://storage:8333
@@ -91,6 +93,8 @@ steps:
         -c "CREATE DATABASE delivery_test OWNER dp"
         -c "CREATE ROLE app_runtime NOLOGIN"
         -c "CREATE ROLE dp_app LOGIN PASSWORD 'ci-only-app-password' IN ROLE app_runtime"
+      # schema.prisma matches the migrations (throwaway shadow database, as in ci.yml).
+      - pnpm --filter @dp/api db:drift
       - pnpm --filter @dp/api exec prisma migrate deploy
 
   - name: e2e tests
