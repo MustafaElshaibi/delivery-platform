@@ -296,6 +296,26 @@ describe('Stripe webhooks (real API, inbox and consumer path; no Stripe calls)',
     ).toBe(0);
   });
 
+  it('a signed capture for another amount is UNAPPLIED with a case; the order is not placed', async () => {
+    const { orderId, attempt } = await checkedOut();
+    const paymentIntent = stub.pay(attempt.providerSessionRef!);
+    const completed = event('checkout.session.completed', {
+      ...sessionObject(attempt, paymentIntent),
+      amount_total: Number(attempt.amountMinor) + 100,
+    });
+    await post(completed.raw).expect(200);
+    expect(await work(completed.id)).toMatchObject({
+      status: 'PROCESSED',
+      outcomeCode: 'UNAPPLIED',
+    });
+    expect(await orderStatus(orderId)).toBe('AWAITING_PAYMENT');
+    expect(
+      await w.prisma.paymentReconciliationCase.count({
+        where: { subjectId: attempt.id, kind: 'AMOUNT_MISMATCH' },
+      }),
+    ).toBe(1);
+  });
+
   it('acknowledges an unknown type and a decline, and changes nothing', async () => {
     const { orderId, attempt } = await checkedOut();
     const unknown = event('customer.created', { id: 'cus_1', email: 'ali@example.com' });
