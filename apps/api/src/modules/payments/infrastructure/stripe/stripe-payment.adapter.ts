@@ -26,11 +26,17 @@ import {
   type StripeRefundView,
   type StripeSessionView,
 } from './stripe-gateway.js';
+import { parseStripeEvent } from './stripe-events.js';
+import { verifyStripeSignature } from './stripe-webhook.adapter.js';
 
 /** Where the adapter gets the (decrypted, never logged) SANDBOX secret key. */
 export interface StripeCredentialSource {
   secretKey(): Promise<string | null>;
+  webhookSigningSecret(): Promise<string | null>;
 }
+
+/** Inside the shared WEBHOOK_TOLERANCE_* range; the inbox uses the `payments.webhooks` policy. */
+const PORT_TOLERANCE_SECONDS = 300;
 
 export interface StripeAdapterSettings {
   readonly nodeEnv: string;
@@ -40,7 +46,8 @@ export interface StripeAdapterSettings {
 
 /**
  * Stripe hosted Checkout, TEST MODE ONLY (D-018a, ADR-0036 S2). Cards only. Refunds (S4) are
- * implemented here, test mode only; the webhook verifier belongs to the webhook adapter (S3).
+ * implemented here, test mode only. Webhooks arrive through the S3 inbox
+ * (`StripeWebhookAdapter`); `verifyWebhook` is the same check and parser behind the provider port.
  */
 export class StripePaymentAdapter implements PaymentProvider {
   readonly key = 'stripe';
@@ -54,7 +61,7 @@ export class StripePaymentAdapter implements PaymentProvider {
     void: false,
     refundFull: true,
     refundPartial: true,
-    verifyWebhook: false,
+    verifyWebhook: true,
     reconcile: true,
     settlementInfo: false,
   } as const;
@@ -186,7 +193,7 @@ export class StripePaymentAdapter implements PaymentProvider {
     return exhaustive && !searchFailed ? { kind: 'NONE' } : { kind: 'INCONCLUSIVE' };
   }
 
-  // Not implemented in S2 (webhooks S3, refunds S4); the capability flags above are off.
+  // Not implemented: the capability flags above are off.
   async authorize(_input: PaymentMutation): Promise<PaymentProviderOutcome> {
     return { kind: 'UNSUPPORTED' };
   }
@@ -264,8 +271,34 @@ export class StripePaymentAdapter implements PaymentProvider {
       };
     }
   }
-  async verifyWebhook(_input: PaymentWebhookRequest): Promise<PaymentWebhookOutcome> {
-    return { kind: 'UNSUPPORTED' };
+
+  /**
+   * The provider-port form of the check. The evidence path is the inbox's `StripeWebhookAdapter`
+   * (it stores the event and applies it); nothing calls this in the platform today.
+   */
+  async verifyWebhook(input: PaymentWebhookRequest): Promise<PaymentWebhookOutcome> {
+    const refusal = stripeUsageRefusal({
+      configMode: 'SANDBOX',
+      nodeEnv: this.settings.nodeEnv,
+      productionEnabled: this.settings.productionEnabled,
+    });
+    const secret = refusal ? null : await this.credentials.webhookSigningSecret();
+    if (secret === null) return { kind: 'UNSUPPORTED' };
+    const rawBody = Buffer.from(input.payload);
+    const now = (this.settings.now ?? (() => new Date()))();
+    const check = verifyStripeSignature({
+      rawBody,
+      signatureHeader: input.signature,
+      secret,
+      toleranceSeconds: PORT_TOLERANCE_SECONDS,
+      nowSeconds: Math.floor(now.getTime() / 1000),
+    });
+    const event = check === 'VALID' ? parseStripeEvent(rawBody) : null;
+    if (!event || event.livemode !== false) return { kind: 'INVALID' };
+    const p = event.projection;
+    const reference = p['paymentRef'] ?? p['objectId'];
+    if (typeof reference !== 'string' || !reference) return { kind: 'INVALID' };
+    return { kind: 'VERIFIED', eventId: event.eventId, providerPaymentId: reference };
   }
 
   // ── internals ────────────────────────────────────────────────────────────────

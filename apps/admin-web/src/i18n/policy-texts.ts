@@ -224,6 +224,25 @@ const AR: Record<string, PolicyTexts> = {
       minimumPayoutMinor: 'الحد الأدنى للدفع',
     },
   },
+  'settlement.payouts': {
+    title: 'دفعات التسوية',
+    description:
+      'كيف تُدفع الكشوف المعتمدة. لا طريقة مفعّلة حتى تُضبط، فلا يمكن دفع شيء. تتحمل المنصة رسوم التحويل (D-041).',
+    appliesTo: 'الدفعات التي تُجهَّز بعد التغيير.',
+    fields: {
+      methods: 'الطرق المسموحة',
+      proposalExpiryHours: 'تنتهي صلاحية الاقتراح بعد',
+      feeBearer: 'من يتحمل الرسوم',
+      maxSinglePayoutMinor: 'أكبر دفعة واحدة',
+    },
+  },
+  'settlement.reconciliation': {
+    title: 'مطابقة الدفعات غير المؤكدة',
+    description:
+      'الدفعة المرسلة ذات النتيجة غير الواضحة لا تُسجَّل فاشلة إلا بعد هذا العمر، مع دليل، ومن شخص ثانٍ. القيمة الافتراضية أولية (D-033).',
+    appliesTo: 'تسجيل النتيجة التالي.',
+    fields: { notFoundMinAgeSeconds: 'يجوز تسجيل الفشل بعد' },
+  },
   'payments.reconciliation': {
     title: 'مطابقة المدفوعات غير المؤكدة',
     description:

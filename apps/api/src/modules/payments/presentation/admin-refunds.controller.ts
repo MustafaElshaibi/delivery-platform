@@ -41,19 +41,20 @@ import {
   RequirePermissions,
   RequireRecentAuth,
 } from '../../identity/identity.public.js';
+import { CASH_OVERPAYMENT_REASON } from '../domain/cash-refunds.js';
 import { MANUAL_REASONS } from '../domain/refunds.js';
 import { RefundRequestsService } from '../application/refund-requests.service.js';
 
 const STATUSES = ['PROPOSED', 'APPROVED', 'REJECTED', 'CANCELLED'] as const;
 const KEY_PATTERN = /^[A-Za-z0-9_\-:.]{8,128}$/;
-const IDEMPOTENCY = {
+export const IDEMPOTENCY = {
   name: 'Idempotency-Key',
   required: true,
   description: '8–128 chars; a retry replays the first result',
 };
 const MINOR = /^[0-9]{1,16}$/;
 
-function keyOf(key: string | undefined): string {
+export function keyOf(key: string | undefined): string {
   if (!key || !KEY_PATTERN.test(key)) {
     throw new ApiError(400, ErrorCode.VALIDATION_FAILED, 'Invalid Idempotency-Key header.', [
       { field: 'Idempotency-Key', issue: 'must be 8-128 characters of [A-Za-z0-9_-:.]' },
@@ -84,6 +85,28 @@ class ProposeRefundDto {
   @ApiPropertyOptional({
     format: 'uuid',
     description: 'A retry of a FAILED refund: repeats its amount and posts no second liability',
+  })
+  @IsOptional()
+  @IsUUID()
+  supersedesRefundId?: string;
+}
+
+class ProposeCashRefundDto {
+  @ApiProperty({
+    example: '10000',
+    description: 'Minor units; at most the overpayment the courier kept and handed in',
+  })
+  @IsString()
+  @Matches(/^[1-9][0-9]{0,15}$/)
+  amountMinor!: string;
+  @ApiProperty({ description: '3–1000 characters' })
+  @IsString()
+  @Length(3, 1000)
+  note!: string;
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'A retry of a FAILED cash refund: repeats its amount and posts no second liability',
   })
   @IsOptional()
   @IsUUID()
@@ -130,10 +153,12 @@ export class RefundRequestDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ format: 'uuid' }) orderId!: string;
   @ApiProperty({ format: 'uuid' }) paymentId!: string;
-  @ApiProperty({ format: 'uuid' }) attemptId!: string;
+  @ApiProperty({ enum: ['PROVIDER', 'CASH'] }) method!: string;
+  @ApiProperty({ type: String, format: 'uuid', nullable: true, description: 'Null for CASH' })
+  attemptId!: string | null;
   @ApiProperty() currency!: string;
   @ApiProperty() amountMinor!: string;
-  @ApiProperty({ enum: MANUAL_REASONS }) reasonCode!: string;
+  @ApiProperty({ enum: [...MANUAL_REASONS, CASH_OVERPAYMENT_REASON] }) reasonCode!: string;
   @ApiProperty() note!: string;
   @ApiProperty({ enum: STATUSES }) status!: string;
   @ApiProperty({ type: String, format: 'uuid', nullable: true }) supersedesRefundId!: string | null;
@@ -182,6 +207,25 @@ export class AdminRefundsController {
     @ReqContext() ctx: RequestContext,
   ) {
     return this.requests.propose(orderId, body, keyOf(key), { principal, ctx });
+  }
+
+  @Post('orders/:orderId/cash-refund-requests')
+  @RequirePermissions(Permission.REFUNDS_PROPOSE)
+  @RequireRecentAuth()
+  @ApiHeader(IDEMPOTENCY)
+  @ApiOperation({
+    summary:
+      'Propose a cash refund of the overpayment a courier kept (decided by a different person on the refund-requests routes; 409 CASH_REFUND_NOT_ALLOWED, CASH_OVERPAYMENT_NOT_IN_BOOKS, CASH_OVERPAYMENT_NOT_HANDED_IN, REFUND_LIMIT_EXCEEDED, CASH_REFUND_FOR_FAILED_PROVIDER_REFUND_NOT_APPROVED)',
+  })
+  @ApiEnvelopedResponse(RefundRequestDto, { status: 201 })
+  proposeCash(
+    @CurrentPrincipal() principal: Principal,
+    @Param('orderId', new ParseUUIDPipe()) orderId: string,
+    @Body() body: ProposeCashRefundDto,
+    @Headers('idempotency-key') key: string | undefined,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.requests.proposeCash(orderId, body, keyOf(key), { principal, ctx });
   }
 
   @Post('refund-requests/:id/approve')

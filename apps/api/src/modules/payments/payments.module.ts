@@ -4,6 +4,9 @@ import type { AppEnv } from '../../config/env.js';
 import { LedgerModule } from '../ledger/ledger.module.js';
 import { GeoModule } from '../geo/geo.module.js';
 import { ConfigurationCoreModule } from '../configuration/configuration.public.js';
+import { FilesModule } from '../files/files.public.js';
+import { CashRefundsService } from './application/cash-refunds.service.js';
+import { AdminCashRefundsController } from './presentation/admin-cash-refunds.controller.js';
 import { CashPostingsService } from './application/cash-postings.service.js';
 import { CashReviewService } from './application/cash-review.service.js';
 import { OnlinePaymentsService } from './application/online-payments.service.js';
@@ -42,8 +45,9 @@ import { AdminPaymentProvidersController } from './presentation/admin-payment-pr
  * ledger (T-PAY-CASH-003) through CashPostingsService.
  */
 @Module({
-  imports: [LedgerModule, GeoModule, ConfigurationCoreModule],
+  imports: [LedgerModule, GeoModule, ConfigurationCoreModule, FilesModule],
   controllers: [
+    AdminCashRefundsController,
     AdminPaymentCasesController,
     AdminPaymentProvidersController,
     AdminRefundsController,
@@ -61,6 +65,7 @@ import { AdminPaymentProvidersController } from './presentation/admin-payment-pr
     RefundsService,
     RefundExecutionService,
     RefundRequestsService,
+    CashRefundsService,
     RefundBackfillService,
     OnlinePaymentsService,
     PaymentDeadlineService,

@@ -13,7 +13,7 @@ const live = secretKey?.startsWith('sk_test_') ? describe : describe.skip;
 
 live('Stripe live test mode', () => {
   const adapter = new StripePaymentAdapter(
-    { secretKey: async () => secretKey ?? null },
+    { secretKey: async () => secretKey ?? null, webhookSigningSecret: async () => null },
     (key) => createStripeGateway(key),
     { nodeEnv: 'test', productionEnabled: false },
   );

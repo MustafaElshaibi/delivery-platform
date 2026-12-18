@@ -306,6 +306,8 @@ export class StatementBuilderService {
           AND s.status IN ('APPROVED', 'PARTIALLY_PAID', 'PAYOUT_FAILED') AND s.reserved_minor = 0
           AND (${partyId}::uuid IS NULL OR s.party_id = ${partyId}::uuid)
           AND NOT EXISTS (SELECT 1 FROM settlement_carries c WHERE c.from_statement_id = s.id)
+          AND NOT EXISTS (SELECT 1 FROM settlement_collections col
+                          WHERE col.statement_id = s.id AND col.status = 'RECORDED')
       ) r WHERE "remainderMinor" <> 0 ORDER BY id`;
   }
 

@@ -1,6 +1,6 @@
 # Online payment lifecycle: aggregate, Stripe, webhooks, refunds, reconciliation
 
-> **Status: implementation-ready design (2026-12-11), not yet built.**
+> **Status: design of 2026-12-11; slices S1 to S7 built (S7 notes in §6.4).**
 > - Decision record: [ADR-0036](adr/0036-payment-aggregate-and-lifecycle.md).
 > - Approved inputs: D-003/D-003a, D-005, D-006, D-007, D-012, D-013, D-015, D-017b, D-018/D-018a (Stripe **test mode**), DC-001, DC-004.
 > - New owner questions: D-028 to D-035 ([open decisions](open-decisions.md#still-open-owner-decisions)).
@@ -114,7 +114,7 @@ D-005 online states: `PENDING, REQUIRES_ACTION, AUTHORIZED, CAPTURED, FAILED, EX
 |---|---|---|---|---|
 | R1 | – | `REQUESTED` | Automatic rule (section 6.1) or approved proposal (2.4) | `refund_reserved += amount` (CHECK `≤ captured`) |
 | R2 | `REQUESTED` | `PROCESSING` | Refund job claims it and commits **before** calling the provider | – |
-| R3 | `PROCESSING`, `UNKNOWN` | `SUCCEEDED` | Provider confirms succeeded (response, webhook, or reconciliation evidence); cash: disbursement recorded | `refunded += amount` |
+| R3 | `PROCESSING`, `UNKNOWN` | `SUCCEEDED` | Provider confirms succeeded (response, webhook, or reconciliation evidence); cash: disbursement **confirmed** by a second person (§6.4; recording it is R2) | `refunded += amount` |
 | R4 | `REQUESTED`, `PROCESSING`, `UNKNOWN` | `FAILED` | Provider definitively refuses or reports failed; cash: disbursement cancelled before handover | `refund_reserved -= amount` |
 | R5 | `PROCESSING` | `UNKNOWN` | Timeout or ambiguous outcome (case `REFUND_UNKNOWN`) | – (reserve kept) |
 | R6 | `SUCCEEDED` | `FAILED` | **Proposed D-030 only.** Provider later reports that the refund failed | `refunded -= amount`, `refund_reserved -= amount`; reverse the disbursement posting |
@@ -420,8 +420,8 @@ The `OrderFulfilmentAdapter.complete` delivered tx calls `PaymentsService.record
   - no authentication cookie or session.
 - **Steps:**
   1. **Config:** load the config by id and require `provider_key` to match. Unknown → `404` (no detail). Disabled configs are **accepted** (DC-004).
-  2. **Verify:** `adapter.verifyWebhook({payload: rawBody, signatureHeader, secret, toleranceSeconds})`. Tolerance comes from `payments.webhooks.toleranceSeconds`, bounded 60–600 (it can never be turned off). Invalid → `400`. A metric and a sanitized warn log record the config id and reason class, never the header or body.
-  3. **Environment:** `livemode` must match the config mode. In a non-production deployment a PRODUCTION config cannot exist (ADR-0033 plus the env flag). A mismatch → `400` and a metric.
+  2. **Verify:** the provider's `WebhookEventAdapter.verify({rawBody, signatureHeader, secret, toleranceSeconds})`, registered in `WebhookVerifierRegistry`. Tolerance comes from `payments.webhooks.toleranceSeconds`, bounded 60–600 (it can never be turned off). Invalid → `400`. A metric and a sanitized warn log record the config id and reason class, never the header or body.
+  3. **Environment:** `livemode` must match the config mode. A `testModeOnly` adapter (Stripe) also refuses every PRODUCTION config. In a non-production deployment a PRODUCTION config cannot exist (ADR-0033 plus the env flag). A mismatch → `400` and a metric.
   4. **Account:** if the config has `expectedAccountRef`, the event's account must equal it.
   5. **Persist** in one tx: `INSERT … ON CONFLICT (provider_config_id, provider_event_id) DO NOTHING`. On insert, also append outbox `payment.webhook_received` (aggregate `payment_webhook_event`).
   6. **Respond** `200 {received:true}` for new and duplicate events alike. Return `5xx` only when persistence failed, so the provider retries.
@@ -502,6 +502,19 @@ Cash refunds cover an overpayment kept by the courier, or a failed provider refu
 - A `refunds` row with `method='CASH'` is the **liability** (R1, Dr suspense or prepayments / Cr `refunds_payable`).
 - Disbursement is a separate `refund_disbursements` row: `refund_id UNIQUE`, channel (`CASH_HANDOVER`, `BANK_TRANSFER`), `recorded_by`, `confirmed_by ≠ recorded_by`, evidence file id (private storage), amount = refund amount.
 - Only a confirmed disbursement moves the refund to `SUCCEEDED` and posts Dr `refunds_payable` / Cr `platform_cash` or `bank_clearing`.
+
+**As built (S7, migration `20270104100000_cash_refund_disbursements`).**
+
+- **Only source:** the overpayment a courier kept (`collection_outcome = 'OVER'`), manual, with four eyes, through `refund_requests` (`method='CASH'`, reason `CASH_OVERPAYMENT_KEPT`, no attempt, no allocation). It is not automatic. Proposing and approving require all of:
+  - the delivery posting exists (the overpayment is in `cash_overpayment_suspense`);
+  - the courier's handovers cover this collection, oldest cash first;
+  - the amount is at most `collected − expected − every root cash refund of the payment` (failed ones included: they keep their liability).
+- **States:** recording a disbursement moves the refund `REQUESTED → PROCESSING`; confirming it, `SUCCEEDED`; rejecting it, `FAILED` (R4: reserve released, liability kept in `refunds_payable`). A new cash proposal with `supersedesRefundId` retries a failed cash refund, posting no second liability. No reconciliation case is opened: the queue is for provider evidence, and failed cash refunds are listed by `GET /admin/cash-refunds?status=FAILED`.
+- **Four eyes:** the confirmer or rejecter is never the recorder; the approver is never the proposer. Approver and recorder may be the same person.
+- **Amounts (D-043):** `amount_minor` equals the refund; `paid_minor = amount_minor + rounding_minor`. A handover is rounded up to `markets.cash_rounding_minor` (snapshotted); the difference is debited to `cash_rounding_result`. A bank transfer is exact. Counters move by the refund amount.
+- **Database barriers:** the triggers require the matching disbursement state for every cash refund transition, the overpayment limit under a lock on the payment row, the recorder's own finished private evidence, and a superseding cash refund only of a failed **cash** refund.
+- **D-031 (open):** repaying a failed provider refund in cash is refused with `409 CASH_REFUND_FOR_FAILED_PROVIDER_REFUND_NOT_APPROVED` and by the trigger. **D-032 (open):** no refund of goods on a completed cash order.
+- **Not built:** the `cash_discrepancies` `OVERPAYMENT_KEPT` row stays `OPEN` (its resolutions cover shortages only); no customer-supplied bank details (the evidence file carries the proof).
 
 ## 7. Reconciliation
 
@@ -647,6 +660,7 @@ Provider secrets live in the encrypted, write-only config credentials (ADR-0033)
 | `refunds.propose` | SUPER_ADMIN, FINANCE, SUPPORT | Propose a manual refund (step-up) |
 | `refunds.approve` | SUPER_ADMIN, FINANCE | Approve or reject (step-up, ≠ proposer) |
 | `payments.reconcile` | SUPER_ADMIN, FINANCE | Recheck; propose and approve "not found" (step-up, four eyes) |
+| `refunds.disburse` | SUPER_ADMIN, FINANCE | S7: record, confirm and reject a cash refund's disbursement (step-up; never deciding one's own record) and read its evidence |
 | `orders.own` (existing) | CUSTOMER | Start or resume payment, read own payment status |
 
 The authorization matrix suites get entries for every new route (`docs/authorization.md`).
@@ -773,6 +787,29 @@ All slices touch `payments.module.ts`, `schema.prisma` and `permissions.ts`. Exp
   - webhook signatures with the SDK's offline test-header helper: valid, wrong secret, outside tolerance, altered body;
   - an optional live test-mode suite gated by `STRIPE_TEST_SECRET_KEY` (skipped and reported as skipped when absent).
 
+**As built (webhook verification, T-PAYMENT-007).**
+
+- `stripe-webhook.adapter.ts` implements the S3 port (header `stripe-signature`) with the SDK's `webhooks.constructEvent` on the raw bytes. The SDK only refuses old timestamps, so the adapter also refuses future ones and a tolerance outside 60–600. SDK error text is never logged. `stripe-events.ts` is the pure, SDK-free parser and mapper. It is registered when `PAYMENT_PROVIDER=stripe`, under the payment adapter's production rule. `StripePaymentAdapter.verifyWebhook` uses the same check (fixed 300 s) and `capabilities.verifyWebhook` is true.
+- **Credentials:** `webhookSigningSecret` (`whsec_` plus at least 16 characters, else `STRIPE_WEBHOOK_SECRET_INVALID`) is a field of the sealed, write-only config credentials, next to `secretKey`. Replacing credentials replaces all fields: a replacement that leaves out a signing secret the config already has is refused (`STRIPE_WEBHOOK_SECRET_REQUIRED`), so a key rotation cannot silently disable webhooks. No migration.
+- **One endpoint per environment:** each environment needs its own Stripe test account or webhook endpoint. Events for payments this environment does not know are retried until `DEAD` and open `WEBHOOK_UNMATCHED` cases.
+- **Account:** Stripe sends `account` only on Connect events, which this platform does not use. `expectedAccountRef` is therefore refused for a Stripe config at write time (`STRIPE_ACCOUNT_REF_UNSUPPORTED`); the inbox still refuses an event naming a different account.
+- **Mapping:**
+
+| Stripe event | Effect |
+|---|---|
+| `checkout.session.completed` | `paid` → captured (`amount_total`, with the PaymentIntent reference); `unpaid` → processing |
+| `checkout.session.expired` | expired |
+| `payment_intent.succeeded` | captured (`amount_received`) |
+| `payment_intent.canceled` | ignored: `checkout.session.expired` is the authoritative end of a hosted session, and expired-then-canceled would open a routine `STATE_CONFLICT` |
+| `payment_intent.payment_failed` | ignored: a decline inside a hosted session does not end the attempt |
+| `refund.created`, `refund.updated`, `refund.failed`, `charge.refund.updated` | refund evidence by `status`, matched by `metadata.refund_id` or the `re_` reference |
+| `charge.refunded` | ignored: it names no single refund; the `refund.*` events do |
+| anything else | stored, `IGNORED`, answered 200 |
+
+- **Limitations (test mode):**
+  - **Production blocker:** events carry no processing fee, and a capture applied from a webhook is terminal, so the P2 fee line is **not posted** when the webhook arrives before a status read. It must be settled before production.
+  - Not run against Stripe: verified with SDK-signed fixtures only. The live suite (`stripe-live.spec.ts`) stays skipped without `STRIPE_TEST_SECRET_KEY`, and does not receive webhooks.
+
 ### S3: Verified durable webhook inbox (T-PAYMENT-003)
 
 - **Files:**
@@ -891,6 +928,7 @@ All slices touch `payments.module.ts`, `schema.prisma` and `permissions.ts`. Exp
 
 - `refunds.method='CASH'`, `refund_disbursements` (migration `…_cash_refund_disbursements`), four-eyes confirmation, postings, overpayment-suspense source (ADR-0017 follow-up).
 - **Tests:** the reserve ≤ collected limit; disbursement confirmed by a different user; no SUCCEEDED without a disbursement.
+- **Built:** see "As built" in §6.4.
 
 **Suggested TASKS.md status text (for the manager):** "Design ready (ADR-0036, docs/payment-lifecycle.md); slices S1–S7; S1 can start once D-035 (extra online obligation edges) is approved; D-028–D-035 proposed."
 
@@ -932,7 +970,7 @@ The design stays safe if any of these differ: reconciliation looks up by stored 
 | YER is a supported presentment currency, and its Stripe exponent matches ours; GCC three-decimal currencies need amounts ending in 0 | Amount conversion; `UNSUPPORTED` for unverified currencies | Refuse the currency (no fallback route) |
 | Fees and balance transactions are in the account's settlement currency | P2 currency check | `FEE_CURRENCY_MISMATCH` case |
 | A refund can move from succeeded to failed (`refund.failed`) | D-030 | Edge never used |
-| The webhook signature scheme and default tolerance (believed 300 s), the SDK helper for offline test signatures | S3 tests without keys | Implement HMAC verification as documented |
+| The webhook signature scheme and default tolerance (believed 300 s), the SDK helper for offline test signatures. **Checked in the pinned SDK (23.2.0):** default 300 s, one-sided check, `generateTestHeaderString` exists; not checked live | S3 tests without keys | Implement HMAC verification as documented |
 | Maximum webhook payload size | `PAYMENT_WEBHOOK_MAX_BYTES` | Raise the limit |
 | Account eligibility for a Yemen-based business; Connect | Production (D-018a) | Production stays disabled |
 

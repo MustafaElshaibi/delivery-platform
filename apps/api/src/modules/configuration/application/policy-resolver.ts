@@ -22,6 +22,11 @@ export interface ResolvedPolicy<K extends PolicyKey> {
   source: { scope: PolicyScope; subjectId: string } | null;
 }
 
+interface Subject {
+  scope: PolicyScope;
+  subjectId: string;
+}
+
 export interface PolicyRevisionAt<K extends PolicyKey> {
   revisionId: string;
   rank: number;
@@ -107,6 +112,35 @@ export class PolicyResolver {
       db,
       at,
     );
+    return this.effectiveValue(key, latest);
+  }
+
+  /**
+   * resolve for many contexts at one instant with a single query, in the order given. Contexts
+   * are taken as given: the caller supplies the geographic parents (no lookup per context).
+   */
+  async resolveMany<K extends PolicyKey>(
+    key: K,
+    contexts: readonly PolicyContext[],
+    db: TransactionClient = this.prisma,
+  ): Promise<ResolvedPolicy<K>[]> {
+    const def = POLICIES[key];
+    const wanted = contexts.map((ctx) => this.subjects(def.scopes, ctx));
+    const distinct = new Map(wanted.flat().map((p) => [`${p.scope} ${p.subjectId}`, p]));
+    const latest = await this.latestOf(key, [...distinct.values()], db);
+    return wanted.map((pairs) =>
+      this.effectiveValue(
+        key,
+        latest.filter((r) => pairs.some((p) => p.scope === r.scope && p.subjectId === r.subjectId)),
+      ),
+    );
+  }
+
+  private effectiveValue<K extends PolicyKey>(
+    key: K,
+    latest: readonly ScopedValue[],
+  ): ResolvedPolicy<K> {
+    const def = POLICIES[key];
     const hit = pickEffective(def.scopes, latest);
     if (!hit) {
       return { value: def.defaultValue as PolicyValue<K> | null, source: null };
@@ -178,9 +212,21 @@ export class PolicyResolver {
     db: TransactionClient = this.prisma,
     at?: Date,
   ): Promise<ScopedValue[]> {
-    const pairs = scopes
+    return this.latestOf(key, this.subjects(scopes, ctx), db, at);
+  }
+
+  private subjects(scopes: readonly PolicyScope[], ctx: PolicyContext): Subject[] {
+    return scopes
       .map((scope) => ({ scope, subjectId: subjectIn(scope, ctx) }))
-      .filter((p): p is { scope: PolicyScope; subjectId: string } => p.subjectId !== undefined);
+      .filter((p): p is Subject => p.subjectId !== undefined);
+  }
+
+  private async latestOf(
+    key: string,
+    pairs: readonly Subject[],
+    db: TransactionClient,
+    at?: Date,
+  ): Promise<ScopedValue[]> {
     if (pairs.length === 0) return [];
     const scopeList = pairs.map((p) => p.scope);
     const subjectList = pairs.map((p) => p.subjectId);

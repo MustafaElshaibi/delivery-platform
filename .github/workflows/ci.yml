@@ -56,6 +56,7 @@ jobs:
       OTP_HMAC_SECRET: ci-only-otp-hmac-secret-0123456789abcdef
       OTP_PROVIDER: dev
       MFA_ENCRYPTION_KEY: Y2ktb25seS1tZmEta2V5LTAxMjM0NTY3ODlhYmNkZWY=
+      PAYOUT_DETAILS_KEY: Y2ktb25seS1wYXlvdXQtZGV0YWlscy1rZXktMzJieXQ=
       RATE_LIMIT_PER_MINUTE: '100000'
       AUTH_RATE_LIMIT_PER_MINUTE: '100000'
       # Object storage (T-STORAGE-001): SeaweedFS started below, CI-only keys and buckets.
@@ -98,6 +99,9 @@ jobs:
             -c "CREATE DATABASE delivery_test OWNER dp" \
             -c "CREATE ROLE app_runtime NOLOGIN" \
             -c "CREATE ROLE dp_app LOGIN PASSWORD 'ci-only-app-password' IN ROLE app_runtime"
+
+      - name: Prisma schema matches the migrations (drift check, throwaway shadow database)
+        run: pnpm --filter @dp/api db:drift
 
       - name: Apply migrations to the test database
         run: pnpm --filter @dp/api exec prisma migrate deploy

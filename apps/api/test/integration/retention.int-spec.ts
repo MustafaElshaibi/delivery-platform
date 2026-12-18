@@ -1,14 +1,19 @@
 import type { INestApplication } from '@nestjs/common';
 import { Queue } from 'bullmq';
 import { randomUUID } from 'node:crypto';
+import pg from 'pg';
 import type { PinoLogger } from 'nestjs-pino';
 import { APP_ENV } from '../../src/config/config.module.js';
 import type { AppEnv } from '../../src/config/env.js';
+import { PolicyResolver } from '../../src/modules/configuration/configuration.public.js';
 import {
   RETENTION_SETTINGS,
   type RetentionSettings,
 } from '../../src/modules/retention/application/retention.settings.js';
-import { RetentionService } from '../../src/modules/retention/application/retention.service.js';
+import {
+  RETENTION_POLICY_KEYS,
+  RetentionService,
+} from '../../src/modules/retention/application/retention.service.js';
 import {
   RETENTION_QUEUE,
   RetentionJob,
@@ -210,6 +215,94 @@ describe('Data retention (real API + PostgreSQL)', () => {
     const run = await purge();
     expect(detail(run, geo.marketId)).toMatchObject({ eligible: 1, held: 0 });
     expect(await remaining([id])).toEqual([]);
+  });
+
+  const newMarket = async () => {
+    const code = `rt-${randomUUID().slice(0, 8)}`;
+    const res = await http()
+      .post('/api/v1/admin/geo/markets')
+      .set(ops)
+      .send({
+        code,
+        name: code,
+        currencyCode: 'YER',
+        countryCode: 'YE',
+        cashRoundingMinor: '100',
+      })
+      .expect(201);
+    return res.body.data.id as string;
+  };
+
+  it('reads the periods of every market with a number of queries that does not grow', async () => {
+    const statements = async () => {
+      // Every statement Prisma sends goes through the driver's query method.
+      const client = pg.Client.prototype as unknown as { query: (...args: unknown[]) => unknown };
+      const original = client.query;
+      let queries = 0;
+      client.query = function (this: unknown, ...args) {
+        queries += 1;
+        return original.apply(this, args);
+      };
+      try {
+        const periods = await retention.effective();
+        return { queries, periods };
+      } finally {
+        client.query = original;
+      }
+    };
+    const before = await statements();
+    for (let i = 0; i < 5; i++) await newMarket();
+    const after = await statements();
+
+    expect(after.periods).toHaveLength(before.periods.length + 5 * 2); // two categories
+    expect(before.queries).toBeGreaterThan(0);
+    expect(after.queries).toBe(before.queries);
+    expect(after.queries).toBeLessThanOrEqual(3); // the markets, then one per category
+  });
+
+  it('batched periods match the one-at-a-time resolution, scheduled changes included', async () => {
+    const overridden = await newMarket();
+    const scheduled = await newMarket();
+    const set = (marketId: string, body: object) =>
+      http()
+        .put(
+          `/api/v1/admin/policies/retention.courier_location_pings/scopes/MARKET?subjectId=${marketId}`,
+        )
+        .set(admin)
+        .send({ reason: 'Batch resolution test', expectedRevision: 0, ...body })
+        .expect(200);
+    await set(overridden, { value: { days: 11 } });
+    // Retention periods cannot be scheduled through the API; resolution honours the date anyway.
+    await prisma.policyRevision.create({
+      data: {
+        key: RETENTION_POLICY_KEYS.courier_location_pings,
+        scope: 'MARKET',
+        subjectId: scheduled,
+        marketId: scheduled,
+        revision: 1,
+        value: { days: 12 },
+        reason: 'Batch resolution test',
+        effectiveFrom: new Date(Date.now() + DAY * 1000),
+      },
+    });
+
+    const periods = await retention.effective(['courier_location_pings']);
+    const of = (marketId: string) => periods.find((p) => p.marketId === marketId);
+    expect(of(overridden)).toMatchObject({ days: 11, source: 'MARKET' });
+    expect(of(scheduled)).toMatchObject({ days: 30, source: null }); // not yet in effect
+
+    const policies = app.get(PolicyResolver);
+    for (const period of periods) {
+      const one = await policies.resolve(RETENTION_POLICY_KEYS.courier_location_pings, {
+        marketId: period.marketId ?? undefined,
+        countryCode: period.countryCode,
+      });
+      expect([period.marketId, period.days, period.source]).toEqual([
+        period.marketId,
+        one.value?.days,
+        one.source?.scope ?? null,
+      ]);
+    }
   });
 
   it('concurrent runs with small batches delete every row exactly once', async () => {

@@ -1,6 +1,8 @@
 # Progress
 
-_Last updated: 2026-12-16, session 49. Latest handover: [`docs/sessions/2026-12-16-session-49.md`](docs/sessions/2026-12-16-session-49.md)_
+_Last updated: 2026-12-18, session 50. Latest handover: [`docs/sessions/2026-12-18-session-50.md`](docs/sessions/2026-12-18-session-50.md)_
+
+**Session 50:** settlement payouts and collections (R6, T-SETTLEMENT-004), cash refunds (S7, T-PAYMENT-004), Stripe webhook verification (T-PAYMENT-007), Prisma drift fix with a `db:drift` check, Redis adapter shutdown fix, retention batching; each financial change Opus-reviewed and repaired. 141 of 181 tasks done (recounted from the task records). GitHub Actions still blocked by billing; local gate. See [note](docs/sessions/2026-12-18-session-50.md).
 
 **Session 49:** customer app test fake updated with `confirmedPayableMinor` and `pendingAmendment`; customer app tests 55/55 again. GitHub Actions still blocked by billing since 2026-12-06. See [note](docs/sessions/2026-12-16-session-49.md).
 

@@ -33,6 +33,15 @@ export const REDACT_PATHS = [
   '*.redirectUrl',
   // Full addresses are personal data (plan §20.3): never in logs.
   '*.details',
+  // Payout destinations (T-SETTLEMENT-004 R6): bank details are never logged.
+  'details',
+  'req.body.details',
+  'accountNumber',
+  '*.accountNumber',
+  'iban',
+  '*.iban',
+  'encryptedDetails',
+  '*.encryptedDetails',
   '*.district',
   '*.street',
   '*.building',

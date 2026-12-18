@@ -55,4 +55,121 @@ export const SETTLEMENT_NORMALISED_MERCHANT = defineRule({
   ],
 });
 
-export const SETTLEMENT_RULES = [SETTLEMENT_NORMALISED_MERCHANT] as const;
+/**
+ * N12/N13: a confirmed manual payout (R6). One debit line per statement allocation, so each line
+ * can be claimed by its statement, and one credit to the account the money left.
+ */
+const payoutInput = z.strictObject({
+  party: z.enum(['MERCHANT', 'COURIER']),
+  partyId: z.string().min(1),
+  /** In allocation order; the debit lines keep it. */
+  allocationsMinor: z.array(z.bigint().positive()).min(1).max(50),
+});
+type PayoutInput = z.infer<typeof payoutInput>;
+
+const payoutLines = (source: 'bank_clearing' | 'platform_cash', p: PayoutInput) => {
+  const payable = p.party === 'MERCHANT' ? 'merchant_payable' : 'courier_payable';
+  const total = p.allocationsMinor.reduce((sum, amount) => sum + amount, 0n);
+  return [
+    ...p.allocationsMinor.flatMap((amount) => line(payable, p.partyId, 'DEBIT', amount)),
+    ...line(source, null, 'CREDIT', total),
+  ];
+};
+
+export const PAYOUT_SETTLED_BANK = defineRule<PayoutInput>({
+  key: 'payout.settled.bank',
+  version: 1,
+  kind: 'payout.settled',
+  sourceType: 'settlement_payout',
+  accounts: ['merchant_payable', 'courier_payable', 'bank_clearing'],
+  review: { status: 'DEVELOPMENT' },
+  input: payoutInput,
+  build: (p) => payoutLines('bank_clearing', p),
+  examples: [
+    {
+      name: 'N12: partial bank payout of 150000 to a merchant',
+      input: { party: 'MERCHANT', partyId: M, allocationsMinor: [150_000n] },
+      currencyExponent: 2,
+      lines: [
+        { code: 'merchant_payable', ownerId: M, side: 'DEBIT', amountMinor: 150_000n },
+        { code: 'bank_clearing', ownerId: null, side: 'CREDIT', amountMinor: 150_000n },
+      ],
+    },
+    {
+      name: 'N12: two statements, equal amounts, one line each',
+      input: { party: 'MERCHANT', partyId: M, allocationsMinor: [500n, 500n] },
+      currencyExponent: 2,
+      lines: [
+        { code: 'merchant_payable', ownerId: M, side: 'DEBIT', amountMinor: 500n },
+        { code: 'merchant_payable', ownerId: M, side: 'DEBIT', amountMinor: 500n },
+        { code: 'bank_clearing', ownerId: null, side: 'CREDIT', amountMinor: 1000n },
+      ],
+    },
+  ],
+});
+
+export const PAYOUT_SETTLED_CASH = defineRule<PayoutInput>({
+  key: 'payout.settled.cash',
+  version: 1,
+  kind: 'payout.settled',
+  sourceType: 'settlement_payout',
+  accounts: ['merchant_payable', 'courier_payable', 'platform_cash'],
+  review: { status: 'DEVELOPMENT' },
+  input: payoutInput,
+  build: (p) => payoutLines('platform_cash', p),
+  examples: [
+    {
+      name: 'N13: courier earnings paid in cash at the office',
+      input: { party: 'COURIER', partyId: 'courier-1', allocationsMinor: [65_000n] },
+      currencyExponent: 2,
+      lines: [
+        { code: 'courier_payable', ownerId: 'courier-1', side: 'DEBIT', amountMinor: 65_000n },
+        { code: 'platform_cash', ownerId: null, side: 'CREDIT', amountMinor: 65_000n },
+      ],
+    },
+  ],
+});
+
+/** N15: money received from a merchant who owes the platform (R6, D-042). */
+const collectionInput = z.strictObject({
+  merchantId: z.string().min(1),
+  amountMinor: z.bigint().positive(),
+});
+
+const collectionRule = (channel: 'bank' | 'cash', into: 'bank_clearing' | 'platform_cash') =>
+  defineRule({
+    key: `settlement.collection_received.${channel}`,
+    version: 1,
+    kind: 'settlement.collection_received',
+    sourceType: 'settlement_collection',
+    accounts: [into, 'merchant_receivable'],
+    review: { status: 'DEVELOPMENT' },
+    input: collectionInput,
+    // The receivable line is second: its entry is claimed by the statement.
+    build: ({ merchantId, amountMinor }) => [
+      ...line(into, null, 'DEBIT', amountMinor),
+      ...line('merchant_receivable', merchantId, 'CREDIT', amountMinor),
+    ],
+    examples: [
+      {
+        name: `N15: 21793 collected by ${channel}`,
+        input: { merchantId: M, amountMinor: 21_793n },
+        currencyExponent: 2,
+        lines: [
+          { code: into, ownerId: null, side: 'DEBIT', amountMinor: 21_793n },
+          { code: 'merchant_receivable', ownerId: M, side: 'CREDIT', amountMinor: 21_793n },
+        ],
+      },
+    ],
+  });
+
+export const COLLECTION_RECEIVED_BANK = collectionRule('bank', 'bank_clearing');
+export const COLLECTION_RECEIVED_CASH = collectionRule('cash', 'platform_cash');
+
+export const SETTLEMENT_RULES = [
+  SETTLEMENT_NORMALISED_MERCHANT,
+  PAYOUT_SETTLED_BANK,
+  PAYOUT_SETTLED_CASH,
+  COLLECTION_RECEIVED_BANK,
+  COLLECTION_RECEIVED_CASH,
+] as const;

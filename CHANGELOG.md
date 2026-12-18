@@ -4,6 +4,22 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-18, session 50): settlement payouts and collections (T-SETTLEMENT-004 R6)
+
+- Payout destinations, manual payouts and collections under `/api/v1/admin/settlements` (16 routes), four eyes and step-up on every mutation, postings N12, N13, N15 (development rules), migration `20270102100000_settlement_payouts`, env `PAYOUT_DETAILS_KEY` and `SETTLEMENT_PAYOUTS_PRODUCTION_ENABLED`. Merchant and courier statement details include payouts (masked destination); `PartyStatementDetailDto` is replaced by `PartyStatementWithPayoutsDto`.
+
+### Added (2026-12-18, session 50): cash refunds (T-PAYMENT-004 S7)
+
+- `POST /admin/orders/:orderId/cash-refund-requests`, `GET /admin/cash-refunds`, `POST /admin/refunds/:refundId/disbursement`, `POST /admin/refund-disbursements/:id/confirm|reject`, `GET /admin/refund-disbursements/:id/evidence`; permission `refunds.disburse`; migration `20270104100000_cash_refund_disbursements`. Refund proposal views include `method`; `attemptId` may be null for cash.
+
+### Added (2026-12-18, session 50): Stripe webhook verification (T-PAYMENT-007)
+
+- Stripe events are verified and processed by the webhook inbox. Stripe credentials take a `webhookSigningSecret` (`whsec_`); new error codes `STRIPE_WEBHOOK_SECRET_INVALID`, `STRIPE_WEBHOOK_SECRET_REQUIRED`, `STRIPE_ACCOUNT_REF_UNSUPPORTED`.
+
+### Fixed (2026-12-18, session 50): schema drift and test stability
+
+- `schema.prisma` now matches the migrations (three refund foreign keys kept); `pnpm --filter @dp/api db:drift` checks it in CI. The realtime Redis adapter waits for pending replies on shutdown. Retention resolves its periods in a fixed number of queries. `pnpm --filter @dp/api db:test:reset` recreates a `*_test` database.
+
 ### Added (2026-12-10, session 47): partial availability before accept (T-ORDER-008)
 
 - `POST /merchant/orders/:id/unavailable-items`, `POST /orders/:id/amendment/approve|decline`, order revisions and amendments (migrations `20261215100000_order_revisions`, `20261216100000_order_amendments`), market policy `ordering.amendments` (no defaults, D-027), `confirmedPayableMinor` and `pendingAmendment` on order views, merchant portal action (ADR-0035).
