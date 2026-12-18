@@ -8,7 +8,7 @@ import { type Auth, CRATER, marketplace } from './marketplace.js';
 import { ordering } from './ordering.js';
 
 /** The settings an online-payment suite needs, in one call (test fixtures only). */
-export async function onlineWorld(app: INestApplication) {
+export async function onlineWorld(app: INestApplication, options: { currency?: string } = {}) {
   const prisma = app.get(PrismaService);
   const fake = app.get<FakeSandboxPaymentAdapter>(PAYMENT_PROVIDER);
   const world = marketplace(app);
@@ -17,7 +17,7 @@ export async function onlineWorld(app: INestApplication) {
   const ops = await world.staff('OPS_ADMIN');
   const finance = await world.staff('FINANCE');
   const superAdmin = await world.superAdmin();
-  const { geo, shop, productId } = await order.pricedShop(ops);
+  const { geo, shop, productId } = await order.pricedShop(ops, options.currency);
 
   /** Card payment on, a payment window and an enabled fake route for this market. */
   async function enableOnline(

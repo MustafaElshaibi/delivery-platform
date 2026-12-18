@@ -47,6 +47,22 @@ describe('log redaction (plan §20.3)', () => {
     expect(output).toContain('login attempt');
   });
 
+  it('hides payout destination details', () => {
+    const { logger, lines } = captureLogger();
+    logger.info(
+      {
+        req: { body: { details: { accountNumber: 'ACCT-SECRET-1' } } },
+        dto: { accountNumber: 'ACCT-SECRET-2', iban: 'IBAN-SECRET-3' },
+        row: { encryptedDetails: 'v1.SECRET-4' },
+      },
+      'destination',
+    );
+    const output = lines.join('');
+    for (const secret of ['SECRET-1', 'SECRET-2', 'SECRET-3', 'SECRET-4']) {
+      expect(output).not.toContain(secret);
+    }
+  });
+
   it('hides hosted payment page URLs (they carry a bearer token)', () => {
     const { logger, lines } = captureLogger();
     logger.info(

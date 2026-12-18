@@ -116,7 +116,10 @@ export class WebhookInboxService {
     // A PRODUCTION config cannot receive events outside a production deployment, and the event's
     // livemode must match the config (F15). Both are invariants, not policy.
     const production = config.mode === 'PRODUCTION';
-    if ((production && this.env.NODE_ENV !== 'production') || event.livemode !== production) {
+    if (
+      (production && (adapter.testModeOnly || this.env.NODE_ENV !== 'production')) ||
+      event.livemode !== production
+    ) {
       return refuse('ENVIRONMENT_MISMATCH', rejected());
     }
     if (credentials.expectedAccountRef && event.accountRef !== credentials.expectedAccountRef) {

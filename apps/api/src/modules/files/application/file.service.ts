@@ -67,6 +67,9 @@ const notFound = () => new DomainError('NOT_FOUND', 'FILE_NOT_FOUND', 'File not 
 const forbidden = () =>
   new DomainError('FORBIDDEN', 'FORBIDDEN', 'You do not have permission to do this.');
 
+/** Purposes that only their owning module reads; kept, never removed here. */
+const MODULE_OWNED: ReadonlySet<string> = new Set(['MERCHANT_DOCUMENT', 'REFUND_EVIDENCE']);
+
 /**
  * Files (T-STORAGE-001, ADR-0022). Upload in three steps, so the bytes never pass through the API
  * on the way in and are always checked before anyone can use them:
@@ -80,6 +83,7 @@ const forbidden = () =>
  * courier who uploads it, and Operations (`couriers.manage`) may read it (audited, D-023).
  * MERCHANT_DOCUMENT is only uploaded here: the merchants module decides who reads it, so the
  * uploader gets no read or delete right of their own (a removed member keeps nothing).
+ * REFUND_EVIDENCE works the same way: finance evidence, read (audited) only through payments.
  */
 @Injectable()
 export class FileService {
@@ -115,6 +119,8 @@ export class FileService {
           principal.permissions.has(Permission.MERCHANT_PORTAL) ||
           principal.permissions.has(Permission.MERCHANTS_MANAGE)
         );
+      case 'REFUND_EVIDENCE':
+        return principal.permissions.has(Permission.REFUNDS_DISBURSE);
     }
   }
 
@@ -129,6 +135,7 @@ export class FileService {
       case 'PRODUCT_IMAGE':
         return f.ownerId === principal.userId ? 'own' : null; // public at its URL anyway
       case 'MERCHANT_DOCUMENT':
+      case 'REFUND_EVIDENCE':
         return null;
     }
   }
@@ -278,7 +285,7 @@ export class FileService {
     ctx: RequestContext,
   ): Promise<FileView> {
     const f = (await this.prisma.storedFile.findUniqueOrThrow({ where: { id: fileId } })) as Row;
-    if (f.purpose !== 'MERCHANT_DOCUMENT') return this.view(principal, fileId, ctx);
+    if (!MODULE_OWNED.has(f.purpose)) return this.view(principal, fileId, ctx);
     return this.toView(f, null, null);
   }
 
@@ -306,7 +313,7 @@ export class FileService {
       (Row & { status: FileStatusValue }) | null;
     if (!f || f.status === 'DELETED') throw notFound();
     const access =
-      f.createdById === principal.userId && f.purpose !== 'MERCHANT_DOCUMENT'
+      f.createdById === principal.userId && !MODULE_OWNED.has(f.purpose)
         ? 'own'
         : this.readAccess(principal, f);
     if (!access) throw notFound(); // no existence leak
@@ -343,7 +350,7 @@ export class FileService {
     this.requireStorage();
     const f = (await this.prisma.storedFile.findUnique({ where: { id: fileId } })) as Row | null;
     // Verification documents are kept (D-022 retention): nobody removes them here.
-    if (!f || f.status !== 'READY' || f.purpose === 'MERCHANT_DOCUMENT') throw notFound();
+    if (!f || f.status !== 'READY' || MODULE_OWNED.has(f.purpose)) throw notFound();
     // A product picture also needs a portal session and whatever its use requires.
     const allowed =
       f.purpose === 'BRANDING_ASSET'

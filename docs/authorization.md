@@ -47,6 +47,8 @@ Known realtime gaps (not fixed): a socket open when its merchant is rejected sta
 
 Refund permissions (T-PAYMENT-004 S4): `payments.read` (FINANCE, SUPPORT, OPS_ADMIN) lists proposals; `refunds.propose` (FINANCE, SUPPORT) proposes and cancels one's own; `refunds.approve` (FINANCE) approves, rejects and cancels any. SUPER_ADMIN holds all. Four eyes is by user id: the proposer can never decide, whatever their role (service check plus a `refund_requests` CHECK). Every mutation needs a recent sign-in and an `Idempotency-Key`; all are in the authorization matrix (`authz-matrix.ts`).
 
+Cash refund permissions (T-PAYMENT-004 S7): proposing and deciding use `refunds.propose` / `refunds.approve` as above; `payments.read` lists cash refunds; `refunds.disburse` (FINANCE, SUPER_ADMIN) records, confirms and rejects the payment, reads its evidence and uploads `REFUND_EVIDENCE`. Nobody confirms or rejects what they recorded (service check plus a CHECK). Every mutation needs a recent sign-in and an `Idempotency-Key`. Evidence files are private and readable only through the disbursement route (audited).
+
 Reconciliation permissions (T-PAYMENT-005 S5): `payments.read` lists and reads cases; `payments.reconcile` (FINANCE, SUPER_ADMIN) rechecks, proposes, approves and rejects, always with a recent sign-in. "Not found at the provider" needs two different users (service check plus a table CHECK); no route can mark a payment or refund as succeeded.
 
 Public routes: `POST /payments/webhooks/:providerKey/:configId` (T-PAYMENT-003) is `@Public()` and gated only by the provider signature over the raw body; `payment-webhooks.int-spec.ts` asserts that it is marked public, refuses an unsigned request with 400 (never 401) and stores nothing for a refused one.
@@ -72,3 +74,7 @@ Also outside these suites: other public routes, recent-authentication (step-up) 
 | `GET /admin/settlements/*` | `SETTLEMENTS_READ` (`settlements.read`) | Finance and SUPER_ADMIN |
 | `POST /admin/settlements/runs`, `/statements/:statementId/submit`, `/void` | `SETTLEMENTS_PREPARE` (`settlements.prepare`), recent sign-in | Finance and SUPER_ADMIN |
 | `POST /admin/settlements/statements/:statementId/approve`, `/return` | `SETTLEMENTS_APPROVE` (`settlements.approve`), recent sign-in | Finance and SUPER_ADMIN; never the submitter (user id in the service, and a CHECK) |
+| `POST /admin/settlements/payouts`, `/:payoutId/cancel` | `PAYOUTS_PROPOSE` (`payouts.propose`), recent sign-in | Finance and SUPER_ADMIN; cancelling an approved payout also needs `payouts.approve` |
+| `POST /admin/settlements/payouts/:payoutId/approve`, `/reject` | `PAYOUTS_APPROVE` (`payouts.approve`), recent sign-in | Finance and SUPER_ADMIN; never the preparer |
+| `POST /admin/settlements/payouts/:payoutId/mark-sent`, `/confirm`, `/report-failed`, `/report-unknown`; `POST /admin/settlements/collections*` | `PAYOUTS_EXECUTE` (`payouts.execute`), recent sign-in | Finance and SUPER_ADMIN; outcome never by the sender, collection never confirmed by its recorder |
+| `POST /admin/settlements/destinations*` | `PAYOUT_DESTINATIONS_MANAGE` (`payout_destinations.manage`), recent sign-in | Finance and SUPER_ADMIN; never verified by the proposer |

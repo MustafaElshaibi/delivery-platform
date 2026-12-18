@@ -444,6 +444,15 @@ The accounting-review questions raised by this design are in [settlement-lifecyc
 
 ---
 
+### Raised during payout and cash refund reviews (2026-12-18): **OPEN**
+
+Nothing here is implemented as a business rule. Until you decide, the code keeps the conservative behaviour named in each row.
+
+| ID | Question | Recommended default | Blocks |
+|---|---|---|---|
+| **D-044** Cancelling an approved cash refund | A cash refund becomes a liability once a second person approves it ([payment-lifecycle §6.4](payment-lifecycle.md#64-cash-refunds-s7-d-012)). Today it cannot be cancelled before any money moves: an approval made in error can only be closed by recording a disbursement and then rejecting it, and the liability stays in `refunds_payable`. Should an approved cash refund be cancellable before handover, and who decides? | **Allow a four-eyes cancel of a cash refund that has no recorded disbursement**, with a reason. It reverses the liability posting, and the overpayment returns to suspense. Until you decide, no cancel exists | Correcting approvals made in error |
+| **D-045** Unattached refund evidence | Cash refund receipts (`REFUND_EVIDENCE`, private storage) may hold customer details. An upload that is never attached to a disbursement is kept indefinitely, and nobody can delete it. How long should unattached evidence be kept? | **Delete unattached evidence after 30 days** with a retention job (D-023 pattern). Attached evidence follows financial record retention. Until you decide, nothing is deleted | Retention of personal data (D-023) |
+
 ## Engineering decisions taken without approval (reversible; recorded as ADRs)
 
 | ID | Decision |

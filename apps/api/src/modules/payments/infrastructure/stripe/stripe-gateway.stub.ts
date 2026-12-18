@@ -36,6 +36,8 @@ export class StripeGatewayStub implements StripeGateway {
   private readonly byKey = new Map<string, { fingerprint: string; id: string }>();
   private failures: { op: Op; kind: StripeErrorKind; afterEffect: boolean }[] = [];
   private seq = 0;
+  /** Appended to every id: references are unique in a database that outlives the stub. */
+  idSuffix = '';
   livemode = false;
   /** Make the search API fail (unavailable region / outage). */
   searchUnavailable = false;
@@ -61,7 +63,7 @@ export class StripeGatewayStub implements StripeGateway {
         throw new StripeGatewayError('idempotency', null, 400);
       return this.view(previous.id);
     }
-    const id = `cs_test_${++this.seq}`;
+    const id = `cs_test_${++this.seq}${this.idSuffix}`;
     this.sessions.set(id, {
       id,
       url: `https://checkout.stripe.test/c/pay/${id}`,
@@ -123,7 +125,7 @@ export class StripeGatewayStub implements StripeGateway {
     if (taken + p.amount > pi.amountReceived) {
       throw new StripeGatewayError('invalid_request', 'charge_already_refunded', 400);
     }
-    const id = `re_test_${++this.seq}`;
+    const id = `re_test_${++this.seq}${this.idSuffix}`;
     this.refunds.set(id, {
       id,
       status: this.refundStatusOnCreate,
@@ -193,7 +195,7 @@ export class StripeGatewayStub implements StripeGateway {
     options: { amountReceived?: number; asynchronous?: boolean } = {},
   ): string {
     const s = this.mutable(sessionId);
-    const piId = `pi_test_${++this.seq}`;
+    const piId = `pi_test_${++this.seq}${this.idSuffix}`;
     this.intents.set(piId, {
       id: piId,
       status: options.asynchronous ? 'processing' : 'succeeded',

@@ -23,5 +23,7 @@ export default defineConfig({
   // restricted runtime role (DATABASE_URL). See docs/adr/0007-database-roles.md.
   datasource: {
     url: process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL,
+    // Set only by scripts/db-drift.mjs: the throwaway database the migrations are replayed into.
+    shadowDatabaseUrl: process.env.SHADOW_DATABASE_URL,
   },
 });
