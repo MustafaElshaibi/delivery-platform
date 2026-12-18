@@ -36,6 +36,8 @@ export interface WebhookEventAdapter {
   readonly providerKey: string;
   /** Name of the request header that carries the signature. */
   readonly signatureHeader: string;
+  /** True: the inbox refuses PRODUCTION configs and any event that is not test mode. */
+  readonly testModeOnly?: boolean;
   /** Constant-time check of the exact raw bytes. Tolerance is mandatory and already bounded. */
   verify(input: {
     rawBody: Buffer;

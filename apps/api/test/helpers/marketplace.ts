@@ -74,7 +74,7 @@ export function marketplace(app: INestApplication) {
    * never production) and a fixture courier cash limit. Suites that need other fees add newer rule
    * versions, which win.
    */
-  async function configureMarket(marketId: string) {
+  async function configureMarket(marketId: string, currency = 'YER') {
     const auth = await finance();
     await http()
       .post('/api/v1/admin/pricing/delivery-fee-rules')
@@ -103,23 +103,23 @@ export function marketplace(app: INestApplication) {
         fixture: true,
       })
       .expect(201);
-    await marketCashLimit(auth, marketId);
+    await marketCashLimit(auth, marketId, currency);
   }
 
   /**
-   * Active market (YER, cash rounding 100) configured for activation, active city and an active
+   * Active market (YER by default, cash rounding 100) configured for activation, active city and an active
    * service area.
    */
-  async function geography(ops: Auth) {
+  async function geography(ops: Auth, currencyCode = 'YER') {
     const code = `t-${rand()}`;
     const market = await http()
       .post('/api/v1/admin/geo/markets')
       .set(ops)
-      .send({ code, name: code, currencyCode: 'YER', countryCode: 'YE', cashRoundingMinor: '100' })
+      .send({ code, name: code, currencyCode, countryCode: 'YE', cashRoundingMinor: '100' })
       .expect(201);
     const marketId = market.body.data.id as string;
     const regionId = await newRegion(http, ops);
-    await configureMarket(marketId);
+    await configureMarket(marketId, currencyCode);
     await http()
       .patch(`/api/v1/admin/geo/markets/${marketId}`)
       .set(await superAdmin())
@@ -305,14 +305,14 @@ export function marketplace(app: INestApplication) {
    * A fixture courier cash limit for a market (D-012): without one the market takes no cash
    * orders. Test value only; production limits are entered by Finance.
    */
-  async function marketCashLimit(financeAuth: Auth, marketId: string) {
+  async function marketCashLimit(financeAuth: Auth, marketId: string, currency = 'YER') {
     const path = `/api/v1/admin/policies/courier.cash_limit/scopes/MARKET?subjectId=${marketId}`;
     const current = await http().get(path).set(financeAuth).expect(200);
     await http()
       .put(path)
       .set(financeAuth)
       .send({
-        value: { limit: { amountMinor: '100000000', currency: 'YER' } },
+        value: { limit: { amountMinor: '100000000', currency } },
         reason: 'Integration test limit',
         expectedRevision: current.body.data.revision,
       })
