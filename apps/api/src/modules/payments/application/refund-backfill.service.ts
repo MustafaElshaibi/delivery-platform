@@ -141,7 +141,7 @@ export class RefundBackfillService {
     return this.prisma.$transaction(async (tx) => {
       const due = await tx.$queryRaw<{ id: string }[]>`
         SELECT id::text AS id FROM refunds
-         WHERE status = 'REQUESTED'
+         WHERE status = 'REQUESTED' AND method = 'PROVIDER'
            AND updated_at < now() - make_interval(secs => ${REDISPATCH_AFTER_SECONDS}::double precision)
          ORDER BY updated_at LIMIT ${limit} FOR UPDATE SKIP LOCKED`;
       for (const { id } of due) {

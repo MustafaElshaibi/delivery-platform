@@ -1,6 +1,6 @@
 # Online payment lifecycle: aggregate, Stripe, webhooks, refunds, reconciliation
 
-> **Status: implementation-ready design (2026-12-11), not yet built.**
+> **Status: design of 2026-12-11; slices S1 to S7 built (S7 notes in §6.4).**
 > - Decision record: [ADR-0036](adr/0036-payment-aggregate-and-lifecycle.md).
 > - Approved inputs: D-003/D-003a, D-005, D-006, D-007, D-012, D-013, D-015, D-017b, D-018/D-018a (Stripe **test mode**), DC-001, DC-004.
 > - New owner questions: D-028 to D-035 ([open decisions](open-decisions.md#still-open-owner-decisions)).
@@ -114,7 +114,7 @@ D-005 online states: `PENDING, REQUIRES_ACTION, AUTHORIZED, CAPTURED, FAILED, EX
 |---|---|---|---|---|
 | R1 | – | `REQUESTED` | Automatic rule (section 6.1) or approved proposal (2.4) | `refund_reserved += amount` (CHECK `≤ captured`) |
 | R2 | `REQUESTED` | `PROCESSING` | Refund job claims it and commits **before** calling the provider | – |
-| R3 | `PROCESSING`, `UNKNOWN` | `SUCCEEDED` | Provider confirms succeeded (response, webhook, or reconciliation evidence); cash: disbursement recorded | `refunded += amount` |
+| R3 | `PROCESSING`, `UNKNOWN` | `SUCCEEDED` | Provider confirms succeeded (response, webhook, or reconciliation evidence); cash: disbursement **confirmed** by a second person (§6.4; recording it is R2) | `refunded += amount` |
 | R4 | `REQUESTED`, `PROCESSING`, `UNKNOWN` | `FAILED` | Provider definitively refuses or reports failed; cash: disbursement cancelled before handover | `refund_reserved -= amount` |
 | R5 | `PROCESSING` | `UNKNOWN` | Timeout or ambiguous outcome (case `REFUND_UNKNOWN`) | – (reserve kept) |
 | R6 | `SUCCEEDED` | `FAILED` | **Proposed D-030 only.** Provider later reports that the refund failed | `refunded -= amount`, `refund_reserved -= amount`; reverse the disbursement posting |
@@ -503,6 +503,19 @@ Cash refunds cover an overpayment kept by the courier, or a failed provider refu
 - Disbursement is a separate `refund_disbursements` row: `refund_id UNIQUE`, channel (`CASH_HANDOVER`, `BANK_TRANSFER`), `recorded_by`, `confirmed_by ≠ recorded_by`, evidence file id (private storage), amount = refund amount.
 - Only a confirmed disbursement moves the refund to `SUCCEEDED` and posts Dr `refunds_payable` / Cr `platform_cash` or `bank_clearing`.
 
+**As built (S7, migration `20270104100000_cash_refund_disbursements`).**
+
+- **Only source:** the overpayment a courier kept (`collection_outcome = 'OVER'`), manual, with four eyes, through `refund_requests` (`method='CASH'`, reason `CASH_OVERPAYMENT_KEPT`, no attempt, no allocation). It is not automatic. Proposing and approving require all of:
+  - the delivery posting exists (the overpayment is in `cash_overpayment_suspense`);
+  - the courier's handovers cover this collection, oldest cash first;
+  - the amount is at most `collected − expected − every root cash refund of the payment` (failed ones included: they keep their liability).
+- **States:** recording a disbursement moves the refund `REQUESTED → PROCESSING`; confirming it, `SUCCEEDED`; rejecting it, `FAILED` (R4: reserve released, liability kept in `refunds_payable`). A new cash proposal with `supersedesRefundId` retries a failed cash refund, posting no second liability. No reconciliation case is opened: the queue is for provider evidence, and failed cash refunds are listed by `GET /admin/cash-refunds?status=FAILED`.
+- **Four eyes:** the confirmer or rejecter is never the recorder; the approver is never the proposer. Approver and recorder may be the same person.
+- **Amounts (D-043):** `amount_minor` equals the refund; `paid_minor = amount_minor + rounding_minor`. A handover is rounded up to `markets.cash_rounding_minor` (snapshotted); the difference is debited to `cash_rounding_result`. A bank transfer is exact. Counters move by the refund amount.
+- **Database barriers:** the triggers require the matching disbursement state for every cash refund transition, the overpayment limit under a lock on the payment row, the recorder's own finished private evidence, and a superseding cash refund only of a failed **cash** refund.
+- **D-031 (open):** repaying a failed provider refund in cash is refused with `409 CASH_REFUND_FOR_FAILED_PROVIDER_REFUND_NOT_APPROVED` and by the trigger. **D-032 (open):** no refund of goods on a completed cash order.
+- **Not built:** the `cash_discrepancies` `OVERPAYMENT_KEPT` row stays `OPEN` (its resolutions cover shortages only); no customer-supplied bank details (the evidence file carries the proof).
+
 ## 7. Reconciliation
 
 ### 7.1 Opening cases
@@ -647,6 +660,7 @@ Provider secrets live in the encrypted, write-only config credentials (ADR-0033)
 | `refunds.propose` | SUPER_ADMIN, FINANCE, SUPPORT | Propose a manual refund (step-up) |
 | `refunds.approve` | SUPER_ADMIN, FINANCE | Approve or reject (step-up, ≠ proposer) |
 | `payments.reconcile` | SUPER_ADMIN, FINANCE | Recheck; propose and approve "not found" (step-up, four eyes) |
+| `refunds.disburse` | SUPER_ADMIN, FINANCE | S7: record, confirm and reject a cash refund's disbursement (step-up; never deciding one's own record) and read its evidence |
 | `orders.own` (existing) | CUSTOMER | Start or resume payment, read own payment status |
 
 The authorization matrix suites get entries for every new route (`docs/authorization.md`).
@@ -891,6 +905,7 @@ All slices touch `payments.module.ts`, `schema.prisma` and `permissions.ts`. Exp
 
 - `refunds.method='CASH'`, `refund_disbursements` (migration `…_cash_refund_disbursements`), four-eyes confirmation, postings, overpayment-suspense source (ADR-0017 follow-up).
 - **Tests:** the reserve ≤ collected limit; disbursement confirmed by a different user; no SUCCEEDED without a disbursement.
+- **Built:** see "As built" in §6.4.
 
 **Suggested TASKS.md status text (for the manager):** "Design ready (ADR-0036, docs/payment-lifecycle.md); slices S1–S7; S1 can start once D-035 (extra online obligation edges) is approved; D-028–D-035 proposed."
 

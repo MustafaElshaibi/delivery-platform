@@ -97,6 +97,8 @@ Nothing is deleted: cities and areas are deactivated.
 | `payments` (new columns) | payments | `collection_outcome`, `collected_at`, `collected_by` set exactly when COLLECTED (CHECK) |
 | `cash_discrepancies` | payments | Courier, market, currency on every row (backfilled from the payment); exactly one source: a payment, or none for COURIER_REMITTANCE_SHORTAGE (CHECK; reason and recorder required); four-eyes review OPEN ⇄ PROPOSED → RESOLVED with resolver ≠ proposer (CHECK); recorded facts immutable and RESOLVED final (trigger `cash_discrepancies_guard`); never deleted (ADR-0017) |
 | `courier_cash_reconciliations` | payments | One per courier, market and local business day (unique); append-only (trigger, UPDATE/DELETE/TRUNCATE revoked); flags only |
+| `refund_disbursements` | payments | S7. One per cash refund (`refund_id` unique): channel, refund amount, paid amount, rounding and increment (CHECK: handover rounded up, transfer exact), evidence file, recorder, confirmer or rejecter (CHECK never the recorder), RECORDED → CONFIRMED or REJECTED only (trigger); one evidence file backs one disbursement (unique); never deleted. A trigger on `payments` freezes a collected cash payment's `collected_minor` and `expected_minor` |
+| `refunds`, `refund_requests`, `payments` (S7) | payments | `refunds.method='CASH'` (no attempt, liability `CASH_OVERPAYMENT`), `refund_requests.method` with nullable `attempt_id`; cash counters on `payments` (`refunded ≤ reserved ≤ collected`); triggers cap cash refunds at the overpayment and tie each cash state to the disbursement's |
 
 ## Implemented: business policies and cash handovers (session 15; migrations `policy_revisions`, `courier_cash_handovers`; ADR-0012)
 

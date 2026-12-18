@@ -17,9 +17,11 @@ import {
   type RefundAllocation,
   type RefundLiability,
 } from '../domain/refunds.js';
+import { CASH_OVERPAYMENT_REASON } from '../domain/cash-refunds.js';
+import { type CashChain, CashRefundsService } from './cash-refunds.service.js';
 import { OrderPaymentRegistry } from './order-payment.port.js';
 import { recordTransition } from './payment-records.js';
-import { RefundsService, refundLimitExceeded } from './refunds.service.js';
+import { type LockedChain, RefundsService, refundLimitExceeded } from './refunds.service.js';
 
 export type RefundRequestStatus = 'PROPOSED' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
 
@@ -27,7 +29,9 @@ export interface RefundRequestView {
   id: string;
   orderId: string;
   paymentId: string;
-  attemptId: string;
+  method: 'PROVIDER' | 'CASH';
+  /** Null for a cash proposal. */
+  attemptId: string | null;
   currency: string;
   amountMinor: string;
   reasonCode: string;
@@ -53,6 +57,8 @@ export interface AllocationInput {
 
 type Request = NonNullable<Awaited<ReturnType<TransactionClient['refundRequest']['findUnique']>>>;
 type Actor = { principal: Principal; ctx: RequestContext };
+/** Exactly one of `chain` (provider) and `cash` is set, by the proposal's method. */
+type LockedRequest = { request: Request; chain?: LockedChain; cash?: CashChain };
 
 const notFound = () =>
   new DomainError('NOT_FOUND', 'REFUND_REQUEST_NOT_FOUND', 'This refund proposal does not exist.');
@@ -63,6 +69,7 @@ function view(r: Request): RefundRequestView {
     id: r.id,
     orderId: r.orderId,
     paymentId: r.paymentId,
+    method: r.method as 'PROVIDER' | 'CASH',
     attemptId: r.attemptId,
     currency: r.currency,
     amountMinor: r.amountMinor.toString(),
@@ -94,6 +101,7 @@ export class RefundRequestsService {
     private readonly orders: OrderPaymentRegistry,
     private readonly refunds: RefundsService,
     private readonly audit: AuditLogService,
+    private readonly cashRefunds: CashRefundsService,
   ) {}
 
   async list(status?: RefundRequestStatus, orderId?: string): Promise<RefundRequestView[]> {
@@ -124,6 +132,26 @@ export class RefundRequestsService {
       input,
       201,
       (tx) => this.proposeInTx(tx, orderId, input, actor),
+    );
+  }
+
+  /**
+   * A cash refund of the overpayment a courier kept (§6.4, S7): the same four eyes, decided on the
+   * same routes. Nothing is owed until a different person approves.
+   */
+  proposeCash(
+    orderId: string,
+    input: { amountMinor: string; note: string; supersedesRefundId?: string },
+    key: string,
+    actor: Actor,
+  ): Promise<RefundRequestView> {
+    return this.once(
+      actor,
+      `POST /api/v1/admin/orders/${orderId}/cash-refund-requests`,
+      key,
+      input,
+      201,
+      (tx) => this.proposeCashInTx(tx, orderId, input, actor),
     );
   }
 
@@ -257,6 +285,36 @@ export class RefundRequestsService {
     return view(row);
   }
 
+  private async proposeCashInTx(
+    tx: TransactionClient,
+    orderId: string,
+    input: { amountMinor: string; note: string; supersedesRefundId?: string },
+    actor: Actor,
+  ): Promise<RefundRequestView> {
+    const amountMinor = BigInt(input.amountMinor);
+    const { payment } = await this.cashRefunds.lockCashChain(tx, orderId);
+    await this.cashRefunds.assertRefundable(tx, payment, {
+      amountMinor,
+      supersedesRefundId: input.supersedesRefundId ?? null,
+    });
+    const row = await tx.refundRequest.create({
+      data: {
+        paymentId: payment.id,
+        method: 'CASH',
+        orderId: payment.orderId,
+        marketId: payment.marketId,
+        currency: payment.currency,
+        amountMinor,
+        reasonCode: CASH_OVERPAYMENT_REASON,
+        note: input.note.trim(),
+        supersedesRefundId: input.supersedesRefundId ?? null,
+        proposedBy: actor.principal.userId,
+      },
+    });
+    await this.record(tx, 'PROPOSED', null, row, actor);
+    return view(row);
+  }
+
   /** A superseding refund continues ONE failed refund; never while its chain is under review. */
   private async assertSupersedable(
     tx: TransactionClient,
@@ -310,18 +368,16 @@ export class RefundRequestsService {
 
   // ── approve ─────────────────────────────────────────────────────────────────
 
-  private async lockRequest(
-    tx: TransactionClient,
-    id: string,
-  ): Promise<{
-    request: Request;
-    chain: Awaited<ReturnType<RefundsService['lockChainForAttempt']>>;
-  }> {
+  /** Takes the money locks of the proposal's method, then the proposal. */
+  private async lockRequest(tx: TransactionClient, id: string): Promise<LockedRequest> {
     const first = await tx.refundRequest.findUnique({ where: { id } });
     if (!first) throw notFound();
-    const chain = await this.refunds.lockChainForAttempt(tx, first.attemptId);
+    const locked =
+      first.method === 'CASH'
+        ? { cash: await this.cashRefunds.lockCashChain(tx, first.orderId) }
+        : { chain: await this.refunds.lockChainForAttempt(tx, first.attemptId!) };
     await tx.$queryRaw`SELECT id FROM refund_requests WHERE id = ${id}::uuid FOR UPDATE`;
-    return { request: await tx.refundRequest.findUniqueOrThrow({ where: { id } }), chain };
+    return { ...locked, request: await tx.refundRequest.findUniqueOrThrow({ where: { id } }) };
   }
 
   private open(request: Request, expectedVersion: number): void {
@@ -339,7 +395,7 @@ export class RefundRequestsService {
     input: { expectedVersion: number; note?: string; allocation?: AllocationInput },
     actor: Actor,
   ): Promise<RefundRequestView> {
-    const { request, chain } = await this.lockRequest(tx, id);
+    const { request, chain, cash } = await this.lockRequest(tx, id);
     this.open(request, input.expectedVersion);
     if (request.proposedBy === actor.principal.userId) {
       throw new DomainError(
@@ -348,7 +404,8 @@ export class RefundRequestsService {
         'A different person must decide your proposal.',
       );
     }
-    const { order, attempt } = chain;
+    if (cash) return this.approveCash(tx, request, cash, input, actor);
+    const { order, attempt } = chain!;
     if (request.amountMinor > refundableMinor(attempt.capturedMinor, attempt.refundReservedMinor)) {
       throw refundLimitExceeded();
     }
@@ -394,7 +451,7 @@ export class RefundRequestsService {
     } else {
       liability = 'PREPAYMENT';
     }
-    const created = await this.refunds.createRefund(tx, chain, {
+    const created = await this.refunds.createRefund(tx, chain!, {
       amountMinor: request.amountMinor,
       origin: 'MANUAL',
       reasonCode: request.reasonCode as ManualReason,
@@ -406,22 +463,65 @@ export class RefundRequestsService {
       source: 'ADMIN',
       requestId: actor.ctx.requestId ?? null,
     });
+    return this.markApproved(tx, request, created.refundId, input.note, actor, {
+      ...(allocation ? { allocation: input.allocation as unknown as object } : {}),
+    });
+  }
+
+  private async approveCash(
+    tx: TransactionClient,
+    request: Request,
+    cash: CashChain,
+    input: { note?: string; allocation?: AllocationInput },
+    actor: Actor,
+  ): Promise<RefundRequestView> {
+    if (input.allocation) {
+      throw new DomainError(
+        'INVALID_INPUT',
+        'ALLOCATION_NOT_APPLICABLE',
+        "An overpayment refund has no allocation: it is the customer's own money.",
+      );
+    }
+    const { supersedes } = await this.cashRefunds.assertRefundable(tx, cash.payment, {
+      amountMinor: request.amountMinor,
+      supersedesRefundId: request.supersedesRefundId,
+      exceptRequestId: request.id,
+    });
+    const refundId = await this.cashRefunds.createRefund(tx, cash, {
+      amountMinor: request.amountMinor,
+      refundRequestId: request.id,
+      ...(supersedes ? { supersedes } : {}),
+      actorId: actor.principal.userId,
+      requestId: actor.ctx.requestId ?? null,
+    });
+    return this.markApproved(tx, request, refundId, input.note, actor);
+  }
+
+  private async markApproved(
+    tx: TransactionClient,
+    request: Request,
+    refundId: string,
+    note: string | undefined,
+    actor: Actor,
+    extra: { allocation?: object } = {},
+  ): Promise<RefundRequestView> {
+    const { id } = request;
     const updated = await tx.refundRequest.updateMany({
       where: { id, status: 'PROPOSED', version: request.version },
       data: {
         status: 'APPROVED',
         decidedBy: actor.principal.userId,
         decidedAt: new Date(),
-        decisionNote: input.note?.trim() || null,
-        refundId: created.refundId,
-        ...(allocation ? { allocation: input.allocation as unknown as object } : {}),
+        decisionNote: note?.trim() || null,
+        refundId,
+        ...extra,
         version: { increment: 1 },
       },
     });
     if (updated.count !== 1)
       throw conflict('REFUND_REQUEST_NOT_OPEN', 'This proposal was already decided.');
     const row = await tx.refundRequest.findUniqueOrThrow({ where: { id } });
-    await this.record(tx, 'APPROVED', 'PROPOSED', row, actor, { refundId: created.refundId });
+    await this.record(tx, 'APPROVED', 'PROPOSED', row, actor, { refundId });
     return view(row);
   }
 
@@ -558,6 +658,7 @@ export class RefundRequestsService {
         requestId: actor.ctx.requestId ?? null,
         metadata: {
           orderId: row.orderId,
+          method: row.method,
           attemptId: row.attemptId,
           amountMinor: row.amountMinor.toString(),
           currency: row.currency,

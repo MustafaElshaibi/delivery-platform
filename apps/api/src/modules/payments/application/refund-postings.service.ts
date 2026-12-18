@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { TransactionClient } from '../../../platform/database/prisma.service.js';
 import { PostingService } from '../../ledger/ledger.public.js';
+import type { DisbursementChannel } from '../domain/cash-refunds.js';
 import type { RefundAllocation, RefundLiability } from '../domain/refunds.js';
 
 interface Where {
@@ -15,7 +16,7 @@ interface Where {
  * registry (docs/payment-lifecycle.md §8), always in the caller's transaction. Idempotent through
  * the ledger's permanent (source_type, source_id, kind) key. Development rules (D-012/D-013).
  * The liability of a refund chain is posted ONCE, by the chain's root refund; a superseding refund
- * posts only its own disbursement.
+ * posts only its own disbursement. Cash refunds (S7) post their own liability and disbursement.
  */
 @Injectable()
 export class RefundPostingsService {
@@ -76,6 +77,49 @@ export class RefundPostingsService {
       currency: p.currency,
       input: { customerId: p.customerId, amountMinor: p.amountMinor },
       description: 'Online refund paid back',
+      metadata: { orderId: p.orderId, paymentId: p.paymentId },
+    });
+  }
+
+  /** S7: the kept overpayment leaves suspense and is owed to the customer. */
+  async cashLiability(
+    tx: TransactionClient,
+    p: Where & { rootRefundId: string; customerId: string; amountMinor: bigint },
+  ): Promise<void> {
+    await this.posting.record(tx, {
+      rule: 'refund.liability.cash_overpayment',
+      sourceId: p.rootRefundId,
+      marketId: p.marketId,
+      currency: p.currency,
+      input: { customerId: p.customerId, amountMinor: p.amountMinor },
+      description: 'Cash overpayment refund liability',
+      metadata: { orderId: p.orderId, paymentId: p.paymentId },
+    });
+  }
+
+  /** S7: a second person confirmed the handover or transfer. */
+  async cashDisbursed(
+    tx: TransactionClient,
+    p: Where & {
+      refundId: string;
+      customerId: string;
+      amountMinor: bigint;
+      channel: DisbursementChannel;
+      roundingMinor: bigint;
+    },
+  ): Promise<void> {
+    await this.posting.record(tx, {
+      rule: 'refund.disbursed.cash',
+      sourceId: p.refundId,
+      marketId: p.marketId,
+      currency: p.currency,
+      input: {
+        customerId: p.customerId,
+        amountMinor: p.amountMinor,
+        channel: p.channel,
+        roundingMinor: p.roundingMinor,
+      },
+      description: 'Cash refund paid back',
       metadata: { orderId: p.orderId, paymentId: p.paymentId },
     });
   }
