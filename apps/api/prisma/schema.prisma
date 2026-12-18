@@ -2539,7 +2539,7 @@ model StoredFile {
   updatedAt       DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   /// Cash refund disbursements this file is the evidence of (owner: payments).
-  refundDisbursement  RefundDisbursement?
+  refundDisbursement RefundDisbursement?
 
   @@index([ownerId, purpose])
   @@index([status, uploadExpiresAt])
@@ -2845,30 +2845,30 @@ model RefundRequest {
   method             String          @default("PROVIDER")
   attemptId          String?         @map("attempt_id") @db.Uuid
   attempt            PaymentAttempt? @relation(fields: [attemptId], references: [id], onDelete: Restrict)
-  orderId            String         @map("order_id") @db.Uuid
-  marketId           String         @map("market_id") @db.Uuid
-  currency           String         @db.Char(3)
-  amountMinor        BigInt         @map("amount_minor")
-  reasonCode         String         @map("reason_code")
+  orderId            String          @map("order_id") @db.Uuid
+  marketId           String          @map("market_id") @db.Uuid
+  currency           String          @db.Char(3)
+  amountMinor        BigInt          @map("amount_minor")
+  reasonCode         String          @map("reason_code")
   note               String
   /// A retry after a confirmed FAILED refund: posts no second liability.
-  supersedesRefundId String?        @map("supersedes_refund_id") @db.Uuid
-  status             String         @default("PROPOSED")
-  proposedBy         String         @map("proposed_by") @db.Uuid
-  proposedAt         DateTime       @default(now()) @map("proposed_at") @db.Timestamptz(3)
-  decidedBy          String?        @map("decided_by") @db.Uuid
-  decidedAt          DateTime?      @map("decided_at") @db.Timestamptz(3)
-  decisionNote       String?        @map("decision_note")
+  supersedesRefundId String?         @map("supersedes_refund_id") @db.Uuid
+  status             String          @default("PROPOSED")
+  proposedBy         String          @map("proposed_by") @db.Uuid
+  proposedAt         DateTime        @default(now()) @map("proposed_at") @db.Timestamptz(3)
+  decidedBy          String?         @map("decided_by") @db.Uuid
+  decidedAt          DateTime?       @map("decided_at") @db.Timestamptz(3)
+  decisionNote       String?         @map("decision_note")
   /// Post-completion refunds: who bears the amount (D-032), chosen by the approver; no default.
   allocation         Json?
-  cancelledBy        String?        @map("cancelled_by") @db.Uuid
-  cancelledAt        DateTime?      @map("cancelled_at") @db.Timestamptz(3)
-  cancelReason       String?        @map("cancel_reason")
-  refundId           String?        @unique @map("refund_id") @db.Uuid
+  cancelledBy        String?         @map("cancelled_by") @db.Uuid
+  cancelledAt        DateTime?       @map("cancelled_at") @db.Timestamptz(3)
+  cancelReason       String?         @map("cancel_reason")
+  refundId           String?         @unique @map("refund_id") @db.Uuid
   /// The refund the approval created (the request side of the link).
-  createdRefund      Refund?        @relation("RequestCreatedRefund", fields: [refundId], references: [id], onDelete: Restrict)
-  version            Int            @default(0)
-  updatedAt          DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdRefund      Refund?         @relation("RequestCreatedRefund", fields: [refundId], references: [id], onDelete: Restrict)
+  version            Int             @default(0)
+  updatedAt          DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   refund Refund? @relation("RequestRefund")
 
@@ -3157,6 +3157,7 @@ model SettlementPayoutCase {
 
   @@index([payoutId])
   @@map("settlement_payout_cases")
+}
 
 /// Owner: payments (ADR-0036 §6.4, S7). How one CASH refund (the liability) was actually paid back:
 /// recorded by one person, confirmed or rejected by another. Forward-only, never deleted.
