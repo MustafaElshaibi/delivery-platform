@@ -20,7 +20,8 @@ variables:
     SWAGGER_ENABLED: 'false'
     OTP_HMAC_SECRET: ci-only-otp-hmac-secret-0123456789abcdef
     OTP_PROVIDER: dev
-    MFA_ENCRYPTION_KEY: Y2ktb25seS1tZmEta2V5LTAxMjM0NTY3ODlhYmNkZWY=
+    # Test-only key for a throwaway database: 32 bytes of 0x01, as in env.spec.ts.
+    MFA_ENCRYPTION_KEY: AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=
     RATE_LIMIT_PER_MINUTE: '100000'
     AUTH_RATE_LIMIT_PER_MINUTE: '100000'
     STORAGE_ENDPOINT: http://storage:8333
