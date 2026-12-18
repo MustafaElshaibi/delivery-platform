@@ -272,6 +272,10 @@ export class StripePaymentAdapter implements PaymentProvider {
     }
   }
 
+  /**
+   * The provider-port form of the check. The evidence path is the inbox's `StripeWebhookAdapter`
+   * (it stores the event and applies it); nothing calls this in the platform today.
+   */
   async verifyWebhook(input: PaymentWebhookRequest): Promise<PaymentWebhookOutcome> {
     const refusal = stripeUsageRefusal({
       configMode: 'SANDBOX',
@@ -293,11 +297,8 @@ export class StripePaymentAdapter implements PaymentProvider {
     if (!event || event.livemode !== false) return { kind: 'INVALID' };
     const p = event.projection;
     const reference = p['paymentRef'] ?? p['objectId'];
-    return {
-      kind: 'VERIFIED',
-      eventId: event.eventId,
-      providerPaymentId: typeof reference === 'string' ? reference : '',
-    };
+    if (typeof reference !== 'string' || !reference) return { kind: 'INVALID' };
+    return { kind: 'VERIFIED', eventId: event.eventId, providerPaymentId: reference };
   }
 
   // ── internals ────────────────────────────────────────────────────────────────

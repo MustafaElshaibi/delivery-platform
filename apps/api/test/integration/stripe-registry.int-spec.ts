@@ -96,4 +96,37 @@ describe('Stripe adapter registration (real API and PostgreSQL, no Stripe calls)
     expect(await source.secretKey()).toBe(key);
     expect(await new RegistryStripeCredentials(prisma, undefined).secretKey()).toBeNull();
   });
+
+  it('guards Stripe webhook credentials: format, no silent drop on rotation, no account ref', async () => {
+    const id = (
+      await prisma.paymentProviderConfig.findFirstOrThrow({
+        where: { providerKey: 'stripe', mode: 'SANDBOX' },
+      })
+    ).id; // left by the previous test
+    const secretKey = 'sk_test_integration_key_value';
+    const replace = (credentials: Record<string, string>) =>
+      http().patch(`${path}/${id}`).set(admin).send({ credentials });
+    for (const webhookSigningSecret of ['whsec_short', 'notwhsec_aaaaaaaaaaaaaaaaaaaa']) {
+      const refused = await replace({ secretKey, webhookSigningSecret });
+      expect(refused.body.error.code).toBe('STRIPE_WEBHOOK_SECRET_INVALID');
+    }
+    const refusedAccount = await replace({
+      secretKey,
+      webhookSigningSecret: 'whsec_aaaaaaaaaaaaaaaaaaaa',
+      expectedAccountRef: 'acct_1',
+    });
+    expect(refusedAccount.body.error.code).toBe('STRIPE_ACCOUNT_REF_UNSUPPORTED');
+
+    await replace({ secretKey }).expect(200); // nothing to preserve yet
+    await replace({ secretKey, webhookSigningSecret: 'whsec_aaaaaaaaaaaaaaaaaaaa' }).expect(200);
+    const dropped = await replace({ secretKey: 'sk_test_rotated_key_value_1' });
+    expect(dropped.body.error.code).toBe('STRIPE_WEBHOOK_SECRET_REQUIRED');
+    await replace({
+      secretKey: 'sk_test_rotated_key_value_1',
+      webhookSigningSecret: 'whsec_bbbbbbbbbbbbbbbbbbbb',
+    }).expect(200);
+    const env = app.get<AppEnv>(APP_ENV);
+    const source = new RegistryStripeCredentials(prisma, env.COMMUNICATION_CREDENTIALS_KEY);
+    expect(await source.webhookSigningSecret()).toBe('whsec_bbbbbbbbbbbbbbbbbbbb');
+  });
 });

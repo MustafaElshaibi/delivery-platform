@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { DomainError } from '../../../common/errors/domain-error.js';
-import { encryptSecret } from '../../../common/security/secret-box.js';
+import { decryptSecret, encryptSecret } from '../../../common/security/secret-box.js';
 import { APP_ENV } from '../../../config/config.module.js';
 import type { AppEnv } from '../../../config/env.js';
 import { AuditLogService } from '../../../platform/audit/audit-log.service.js';
@@ -50,15 +50,15 @@ export class PaymentRegistryService {
     if (mode === 'PRODUCTION' && this.env.NODE_ENV !== 'production')
       throw fail('PRODUCTION_MODE_UNAVAILABLE');
   }
-  private seal(providerKey: string, credentials: Record<string, unknown>): string {
+  private seal(
+    providerKey: string,
+    credentials: Record<string, unknown>,
+    existingSealed: string | null = null,
+  ): string {
     if (providerKey === 'stripe' && !isStripeTestSecretKey(credentials['secretKey']))
       throw fail('STRIPE_TEST_KEY_REQUIRED');
-    const signingSecret = credentials['webhookSigningSecret'];
-    if (providerKey === 'stripe' && signingSecret !== undefined) {
-      if (typeof signingSecret !== 'string' || !signingSecret.startsWith('whsec_'))
-        throw fail('STRIPE_WEBHOOK_SECRET_INVALID');
-    }
     const key = this.env.COMMUNICATION_CREDENTIALS_KEY;
+    if (providerKey === 'stripe') this.checkStripeWebhookCredentials(credentials, existingSealed);
     if (!key) throw fail('CREDENTIALS_KEY_MISSING');
     if (
       !Object.keys(credentials).length ||
@@ -66,6 +66,34 @@ export class PaymentRegistryService {
     )
       throw fail('INVALID_CREDENTIALS');
     return encryptSecret(key, JSON.stringify(credentials));
+  }
+  /**
+   * Stripe webhook credentials (T-PAYMENT-007). Replacing credentials replaces every field, so a
+   * key rotation that drops the signing secret would silently stop all webhooks: refused. A
+   * non-Connect Stripe account never sends `account`, so an expected account would refuse every
+   * event: refused too.
+   */
+  private checkStripeWebhookCredentials(
+    credentials: Record<string, unknown>,
+    existingSealed: string | null,
+  ): void {
+    const secret = credentials['webhookSigningSecret'];
+    if (secret !== undefined) {
+      if (typeof secret !== 'string' || !/^whsec_.{16,}$/.test(secret))
+        throw fail('STRIPE_WEBHOOK_SECRET_INVALID');
+    } else if (existingSealed && this.env.COMMUNICATION_CREDENTIALS_KEY) {
+      try {
+        const existing = JSON.parse(
+          decryptSecret(this.env.COMMUNICATION_CREDENTIALS_KEY, existingSealed),
+        ) as Record<string, unknown>;
+        if (existing['webhookSigningSecret']) throw fail('STRIPE_WEBHOOK_SECRET_REQUIRED');
+      } catch (error) {
+        if (error instanceof DomainError) throw error;
+        // Unreadable existing credentials: nothing to preserve.
+      }
+    }
+    if (credentials['expectedAccountRef'] !== undefined)
+      throw fail('STRIPE_ACCOUNT_REF_UNSUPPORTED');
   }
   private record(
     tx: TransactionClient,
@@ -179,7 +207,9 @@ export class PaymentRegistryService {
         this.adapter(p.providerKey);
         this.checkMode(p.providerKey, p.mode);
       }
-      const sealed = input.credentials ? this.seal(p.providerKey, input.credentials) : undefined;
+      const sealed = input.credentials
+        ? this.seal(p.providerKey, input.credentials, p.encryptedCredentials)
+        : undefined;
       await tx.paymentProviderConfig.update({
         where: { id },
         data: {
