@@ -32,9 +32,9 @@ export function ordering(world: World) {
       .expect(200);
   }
 
-  async function pricedShop(ops: Auth) {
+  async function pricedShop(ops: Auth, currency = 'YER') {
     const finance = await world.staff('FINANCE');
-    const geo = await world.geography(ops);
+    const geo = await world.geography(ops, currency);
     await http()
       .post('/api/v1/admin/pricing/delivery-fee-rules')
       .set(finance)
@@ -53,7 +53,7 @@ export function ordering(world: World) {
       .expect(201);
     // Policies of this test market (ADR-0012): a fixture cash limit (cash deliveries need one,
     // D-012) and a lead time equal to the 15-min preparation, so the search starts at acceptance.
-    await world.marketCashLimit(finance, geo.marketId);
+    await world.marketCashLimit(finance, geo.marketId, currency);
     await setPolicy(ops, 'dispatch.timing', 'MARKET', geo.marketId, {
       leadTimeMinutes: 15,
       offerTtlSeconds: 45,

@@ -53,6 +53,11 @@ export class PaymentRegistryService {
   private seal(providerKey: string, credentials: Record<string, unknown>): string {
     if (providerKey === 'stripe' && !isStripeTestSecretKey(credentials['secretKey']))
       throw fail('STRIPE_TEST_KEY_REQUIRED');
+    const signingSecret = credentials['webhookSigningSecret'];
+    if (providerKey === 'stripe' && signingSecret !== undefined) {
+      if (typeof signingSecret !== 'string' || !signingSecret.startsWith('whsec_'))
+        throw fail('STRIPE_WEBHOOK_SECRET_INVALID');
+    }
     const key = this.env.COMMUNICATION_CREDENTIALS_KEY;
     if (!key) throw fail('CREDENTIALS_KEY_MISSING');
     if (

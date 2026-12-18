@@ -420,8 +420,8 @@ The `OrderFulfilmentAdapter.complete` delivered tx calls `PaymentsService.record
   - no authentication cookie or session.
 - **Steps:**
   1. **Config:** load the config by id and require `provider_key` to match. Unknown → `404` (no detail). Disabled configs are **accepted** (DC-004).
-  2. **Verify:** `adapter.verifyWebhook({payload: rawBody, signatureHeader, secret, toleranceSeconds})`. Tolerance comes from `payments.webhooks.toleranceSeconds`, bounded 60–600 (it can never be turned off). Invalid → `400`. A metric and a sanitized warn log record the config id and reason class, never the header or body.
-  3. **Environment:** `livemode` must match the config mode. In a non-production deployment a PRODUCTION config cannot exist (ADR-0033 plus the env flag). A mismatch → `400` and a metric.
+  2. **Verify:** the provider's `WebhookEventAdapter.verify({rawBody, signatureHeader, secret, toleranceSeconds})`, registered in `WebhookVerifierRegistry`. Tolerance comes from `payments.webhooks.toleranceSeconds`, bounded 60–600 (it can never be turned off). Invalid → `400`. A metric and a sanitized warn log record the config id and reason class, never the header or body.
+  3. **Environment:** `livemode` must match the config mode. A `testModeOnly` adapter (Stripe) also refuses every PRODUCTION config. In a non-production deployment a PRODUCTION config cannot exist (ADR-0033 plus the env flag). A mismatch → `400` and a metric.
   4. **Account:** if the config has `expectedAccountRef`, the event's account must equal it.
   5. **Persist** in one tx: `INSERT … ON CONFLICT (provider_config_id, provider_event_id) DO NOTHING`. On insert, also append outbox `payment.webhook_received` (aggregate `payment_webhook_event`).
   6. **Respond** `200 {received:true}` for new and duplicate events alike. Return `5xx` only when persistence failed, so the provider retries.
@@ -787,6 +787,29 @@ All slices touch `payments.module.ts`, `schema.prisma` and `permissions.ts`. Exp
   - webhook signatures with the SDK's offline test-header helper: valid, wrong secret, outside tolerance, altered body;
   - an optional live test-mode suite gated by `STRIPE_TEST_SECRET_KEY` (skipped and reported as skipped when absent).
 
+**As built (webhook verification, T-PAYMENT-007).**
+
+- `stripe-webhook.adapter.ts` implements the S3 port (header `stripe-signature`) with the SDK's `webhooks.constructEvent` on the raw bytes. The SDK only refuses old timestamps, so the adapter also refuses future ones and a tolerance outside 60–600. SDK error text is never logged. `stripe-events.ts` is the pure, SDK-free parser and mapper. It is registered when `PAYMENT_PROVIDER=stripe`, under the payment adapter's production rule. `StripePaymentAdapter.verifyWebhook` uses the same check (fixed 300 s) and `capabilities.verifyWebhook` is true.
+- **Credentials:** `webhookSigningSecret` (must start with `whsec_`) is a field of the sealed, write-only config credentials, next to `secretKey`. Replacing credentials replaces all fields, so send both. No migration.
+- **Account:** Stripe sends `account` only on Connect events, which this platform does not use. Leave `expectedAccountRef` unset for Stripe: when it is set, an event without that account is refused.
+- **Mapping:**
+
+| Stripe event | Effect |
+|---|---|
+| `checkout.session.completed` | `paid` → captured (`amount_total`, with the PaymentIntent reference); `unpaid` → processing |
+| `checkout.session.expired` | expired |
+| `payment_intent.succeeded` | captured (`amount_received`) |
+| `payment_intent.canceled` | failed |
+| `payment_intent.payment_failed` | ignored: a decline inside a hosted session does not end the attempt |
+| `refund.created`, `refund.updated`, `refund.failed`, `charge.refund.updated` | refund evidence by `status`, matched by `metadata.refund_id` or the `re_` reference |
+| `charge.refunded` | ignored: it names no single refund; the `refund.*` events do |
+| anything else | stored, `IGNORED`, answered 200 |
+
+- **Limitations (test mode):**
+  - Events carry no processing fee, and a capture applied from a webhook is terminal, so the P2 fee line is **not posted** when the webhook arrives before a status read. To settle before production.
+  - If Stripe sends `payment_intent.canceled` for an attempt already `EXPIRED`, the forward-only rule opens an escalated `STATE_CONFLICT` case. Whether Stripe does this needs the live run.
+  - Not run against Stripe: verified with SDK-signed fixtures only. The live suite (`stripe-live.spec.ts`) stays skipped without `STRIPE_TEST_SECRET_KEY`, and does not receive webhooks.
+
 ### S3: Verified durable webhook inbox (T-PAYMENT-003)
 
 - **Files:**
@@ -947,7 +970,7 @@ The design stays safe if any of these differ: reconciliation looks up by stored 
 | YER is a supported presentment currency, and its Stripe exponent matches ours; GCC three-decimal currencies need amounts ending in 0 | Amount conversion; `UNSUPPORTED` for unverified currencies | Refuse the currency (no fallback route) |
 | Fees and balance transactions are in the account's settlement currency | P2 currency check | `FEE_CURRENCY_MISMATCH` case |
 | A refund can move from succeeded to failed (`refund.failed`) | D-030 | Edge never used |
-| The webhook signature scheme and default tolerance (believed 300 s), the SDK helper for offline test signatures | S3 tests without keys | Implement HMAC verification as documented |
+| The webhook signature scheme and default tolerance (believed 300 s), the SDK helper for offline test signatures. **Checked in the pinned SDK (23.2.0):** default 300 s, one-sided check, `generateTestHeaderString` exists; not checked live | S3 tests without keys | Implement HMAC verification as documented |
 | Maximum webhook payload size | `PAYMENT_WEBHOOK_MAX_BYTES` | Raise the limit |
 | Account eligibility for a Yemen-based business; Connect | Production (D-018a) | Production stays disabled |
 

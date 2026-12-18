@@ -11,7 +11,10 @@ function build(
 ) {
   const keys: string[] = [];
   const adapter = new StripePaymentAdapter(
-    { secretKey: async () => (options.key === undefined ? KEY : options.key) },
+    {
+      secretKey: async () => (options.key === undefined ? KEY : options.key),
+      webhookSigningSecret: async () => null,
+    },
     (k) => {
       keys.push(k);
       return stub;
@@ -46,7 +49,7 @@ async function open(adapter: StripePaymentAdapter, attemptId = 'att-1') {
 }
 
 describe('StripePaymentAdapter', () => {
-  it('declares test-mode-only capabilities; refunds on, webhook verifier off', () => {
+  it('declares test-mode-only capabilities; refunds and webhook verification on', () => {
     const { adapter } = build();
     expect(adapter.key).toBe('stripe');
     expect(adapter.testModeOnly).toBe(true);
@@ -57,7 +60,7 @@ describe('StripePaymentAdapter', () => {
       reconcile: true,
       refundFull: true,
       refundPartial: true,
-      verifyWebhook: false,
+      verifyWebhook: true,
     });
   });
 
@@ -328,13 +331,6 @@ describe('StripePaymentAdapter', () => {
       expect(await adapter.findByAttempt({ attemptId: 'zzz', createdAfter: since })).toEqual({
         kind: 'INCONCLUSIVE',
       });
-    });
-  });
-
-  it('does not support webhooks here (the inbox owns them)', async () => {
-    const { adapter } = build();
-    expect(await adapter.verifyWebhook({ payload: new Uint8Array(), signature: '' })).toEqual({
-      kind: 'UNSUPPORTED',
     });
   });
 });
