@@ -1561,8 +1561,10 @@ test('a super admin adds an operator chain and sends a test message', async ({ p
   await page.getByLabel('First digits, separated by commas').fill(String(Date.now()).slice(-8));
   await page.getByRole('button', { name: 'Add operator' }).click();
   await page.getByLabel('Applies to').selectOption('operator');
+  // By role, not label: the <label> wraps the <select>, so its text includes the options and
+  // an exact label match stops matching once an operator exists.
   await page
-    .getByLabel('Mobile operator', { exact: true })
+    .getByRole('combobox', { name: 'Mobile operator', exact: true })
     .selectOption({ label: `YE ${operator}` });
   await page.getByLabel('Add to chain, in order').selectOption({ label: provider });
   await page.getByRole('button', { name: 'Save chain' }).click();
