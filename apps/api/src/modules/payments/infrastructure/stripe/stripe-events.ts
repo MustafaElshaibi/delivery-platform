@@ -203,12 +203,8 @@ export function mapStripeEvent(event: {
       return captured();
     case 'checkout.session.expired':
       return { kind: 'OBSERVATION', match, observation: { kind: 'EXPIRED', ...refs } };
-    case 'payment_intent.canceled':
-      return {
-        kind: 'OBSERVATION',
-        match,
-        observation: { kind: 'FAILED', ...refs, ...(failureCode ? { failureCode } : {}) },
-      };
+    // `payment_intent.canceled` is evidence only: `checkout.session.expired` is the authoritative
+    // end of a hosted session, and an expired-then-canceled sequence would open a STATE_CONFLICT.
     // `payment_intent.payment_failed` fires on every decline inside a still-open hosted session,
     // which does not end the attempt (ADR-0036 §12). `charge.refunded` names no single refund of
     // ours; the `refund.*` events do. Both are stored as evidence only.

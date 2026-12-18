@@ -776,8 +776,9 @@ All slices touch `payments.module.ts`, `schema.prisma` and `permissions.ts`. Exp
 **As built (webhook verification, T-PAYMENT-007).**
 
 - `stripe-webhook.adapter.ts` implements the S3 port (header `stripe-signature`) with the SDK's `webhooks.constructEvent` on the raw bytes. The SDK only refuses old timestamps, so the adapter also refuses future ones and a tolerance outside 60–600. SDK error text is never logged. `stripe-events.ts` is the pure, SDK-free parser and mapper. It is registered when `PAYMENT_PROVIDER=stripe`, under the payment adapter's production rule. `StripePaymentAdapter.verifyWebhook` uses the same check (fixed 300 s) and `capabilities.verifyWebhook` is true.
-- **Credentials:** `webhookSigningSecret` (must start with `whsec_`) is a field of the sealed, write-only config credentials, next to `secretKey`. Replacing credentials replaces all fields, so send both. No migration.
-- **Account:** Stripe sends `account` only on Connect events, which this platform does not use. Leave `expectedAccountRef` unset for Stripe: when it is set, an event without that account is refused.
+- **Credentials:** `webhookSigningSecret` (`whsec_` plus at least 16 characters, else `STRIPE_WEBHOOK_SECRET_INVALID`) is a field of the sealed, write-only config credentials, next to `secretKey`. Replacing credentials replaces all fields: a replacement that leaves out a signing secret the config already has is refused (`STRIPE_WEBHOOK_SECRET_REQUIRED`), so a key rotation cannot silently disable webhooks. No migration.
+- **One endpoint per environment:** each environment needs its own Stripe test account or webhook endpoint. Events for payments this environment does not know are retried until `DEAD` and open `WEBHOOK_UNMATCHED` cases.
+- **Account:** Stripe sends `account` only on Connect events, which this platform does not use. `expectedAccountRef` is therefore refused for a Stripe config at write time (`STRIPE_ACCOUNT_REF_UNSUPPORTED`); the inbox still refuses an event naming a different account.
 - **Mapping:**
 
 | Stripe event | Effect |
@@ -785,15 +786,14 @@ All slices touch `payments.module.ts`, `schema.prisma` and `permissions.ts`. Exp
 | `checkout.session.completed` | `paid` → captured (`amount_total`, with the PaymentIntent reference); `unpaid` → processing |
 | `checkout.session.expired` | expired |
 | `payment_intent.succeeded` | captured (`amount_received`) |
-| `payment_intent.canceled` | failed |
+| `payment_intent.canceled` | ignored: `checkout.session.expired` is the authoritative end of a hosted session, and expired-then-canceled would open a routine `STATE_CONFLICT` |
 | `payment_intent.payment_failed` | ignored: a decline inside a hosted session does not end the attempt |
 | `refund.created`, `refund.updated`, `refund.failed`, `charge.refund.updated` | refund evidence by `status`, matched by `metadata.refund_id` or the `re_` reference |
 | `charge.refunded` | ignored: it names no single refund; the `refund.*` events do |
 | anything else | stored, `IGNORED`, answered 200 |
 
 - **Limitations (test mode):**
-  - Events carry no processing fee, and a capture applied from a webhook is terminal, so the P2 fee line is **not posted** when the webhook arrives before a status read. To settle before production.
-  - If Stripe sends `payment_intent.canceled` for an attempt already `EXPIRED`, the forward-only rule opens an escalated `STATE_CONFLICT` case. Whether Stripe does this needs the live run.
+  - **Production blocker:** events carry no processing fee, and a capture applied from a webhook is terminal, so the P2 fee line is **not posted** when the webhook arrives before a status read. It must be settled before production.
   - Not run against Stripe: verified with SDK-signed fixtures only. The live suite (`stripe-live.spec.ts`) stays skipped without `STRIPE_TEST_SECRET_KEY`, and does not receive webhooks.
 
 ### S3: Verified durable webhook inbox (T-PAYMENT-003)

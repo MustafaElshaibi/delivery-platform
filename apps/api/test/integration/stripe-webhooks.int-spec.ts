@@ -2,6 +2,10 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { randomBytes, randomUUID } from 'node:crypto';
 import Stripe from 'stripe';
+import { PinoLogger } from 'nestjs-pino';
+import { WebhookInboxService } from '../../src/modules/payments/application/webhook-inbox.service.js';
+import { PolicyResolver } from '../../src/modules/configuration/configuration.public.js';
+import { OutboxWriter } from '../../src/platform/messaging/outbox.writer.js';
 import { AppModule } from '../../src/app.module.js';
 import { encryptSecret } from '../../src/common/security/secret-box.js';
 import { APP_ENV } from '../../src/config/config.module.js';
@@ -316,6 +320,102 @@ describe('Stripe webhooks (real API, inbox and consumer path; no Stripe calls)',
     ).toBe(1);
   });
 
+  it('PaymentIntent succeeded before the session completed: one capture, no case', async () => {
+    const { orderId, attempt } = await checkedOut();
+    const paymentIntent = stub.pay(attempt.providerSessionRef!);
+    const succeeded = event('payment_intent.succeeded', {
+      id: paymentIntent,
+      status: 'succeeded',
+      amount_received: Number(attempt.amountMinor),
+      currency: attempt.currency.toLowerCase(),
+      metadata: metadata(attempt),
+    });
+    const completed = event('checkout.session.completed', sessionObject(attempt, paymentIntent));
+    await post(succeeded.raw).expect(200);
+    await post(completed.raw).expect(200);
+    expect(await work(succeeded.id)).toMatchObject({ outcomeCode: 'APPLIED' });
+    expect(await work(completed.id)).toMatchObject({ outcomeCode: 'DUPLICATE' });
+    expect(await orderStatus(orderId)).toBe('PLACED');
+    expect(
+      await w.prisma.paymentTransition.count({
+        where: { subjectId: attempt.id, toStatus: 'CAPTURED' },
+      }),
+    ).toBe(1);
+    expect(
+      await w.prisma.paymentReconciliationCase.count({ where: { subjectId: attempt.id } }),
+    ).toBe(0);
+  });
+
+  it('session expired, then the PaymentIntent canceled: no case, nothing changes', async () => {
+    const { orderId, attempt } = await checkedOut();
+    const expired = event('checkout.session.expired', {
+      id: attempt.providerSessionRef,
+      metadata: metadata(attempt),
+    });
+    await post(expired.raw).expect(200);
+    expect(await work(expired.id)).toMatchObject({ outcomeCode: 'APPLIED' });
+    expect((await attemptOf(orderId)).status).toBe('EXPIRED');
+    const canceled = event('payment_intent.canceled', {
+      id: 'pi_canceled_after_expiry',
+      status: 'canceled',
+      cancellation_reason: 'automatic',
+      metadata: metadata(attempt),
+    });
+    await post(canceled.raw).expect(200);
+    expect(await work(canceled.id)).toMatchObject({ status: 'IGNORED' });
+    expect((await attemptOf(orderId)).status).toBe('EXPIRED');
+    expect(
+      await w.prisma.paymentReconciliationCase.count({ where: { subjectId: attempt.id } }),
+    ).toBe(0);
+  });
+
+  it('a PRODUCTION Stripe config refuses even a signed live event in a production deployment', async () => {
+    const config = await w.prisma.paymentProviderConfig.create({
+      data: {
+        providerKey: 'stripe',
+        mode: 'PRODUCTION',
+        enabled: false,
+        encryptedCredentials: encryptSecret(
+          process.env.COMMUNICATION_CREDENTIALS_KEY!,
+          JSON.stringify({
+            secretKey: 'sk_test_integration_key_value',
+            webhookSigningSecret: SECRET,
+          }),
+        ),
+      },
+    });
+    try {
+      const env = { ...app.get<AppEnv>(APP_ENV), NODE_ENV: 'production' } as AppEnv;
+      const logger = {
+        setContext: () => undefined,
+        warn: () => undefined,
+      } as unknown as PinoLogger;
+      const inbox = new WebhookInboxService(
+        w.prisma,
+        app.get(WebhookVerifierRegistry),
+        app.get(PolicyResolver),
+        app.get(OutboxWriter),
+        logger,
+        env,
+      );
+      const live = event('checkout.session.completed', { id: 'cs_live_1' }, { livemode: true });
+      await expect(
+        inbox.receive({
+          providerKey: 'stripe',
+          configId: config.id,
+          rawBody: Buffer.from(live.raw),
+          signatureOf: () =>
+            Stripe.webhooks.generateTestHeaderString({ payload: live.raw, secret: SECRET }),
+        }),
+      ).rejects.toMatchObject({ status: 400 });
+      expect(
+        await w.prisma.paymentWebhookEvent.count({ where: { providerConfigId: config.id } }),
+      ).toBe(0);
+    } finally {
+      await w.prisma.paymentProviderConfig.delete({ where: { id: config.id } });
+    }
+  });
+
   it('acknowledges an unknown type and a decline, and changes nothing', async () => {
     const { orderId, attempt } = await checkedOut();
     const unknown = event('customer.created', { id: 'cus_1', email: 'ali@example.com' });
@@ -375,6 +475,27 @@ describe('Stripe webhooks (real API, inbox and consumer path; no Stripe calls)',
     expect((await w.prisma.refund.findUniqueOrThrow({ where: { id: refund.id } })).status).toBe(
       'SUCCEEDED',
     );
+    // Stripe later reports the settled refund as failed: money moved, a person decides (D-030).
+    const failed = event('refund.failed', {
+      id: sent.providerRefundRef,
+      object: 'refund',
+      status: 'failed',
+      failure_reason: 'unknown',
+      amount: Number(sent.amountMinor),
+      currency: sent.currency.toLowerCase(),
+      payment_intent: paymentIntent,
+      metadata: { ...metadata(attempt), refund_id: sent.id },
+    });
+    await post(failed.raw).expect(200);
+    expect(await work(failed.id)).toMatchObject({ status: 'PROCESSED' });
+    expect((await w.prisma.refund.findUniqueOrThrow({ where: { id: refund.id } })).status).toBe(
+      'SUCCEEDED',
+    );
+    expect(
+      await w.prisma.paymentReconciliationCase.count({
+        where: { kind: 'REFUND_FAILED_AFTER_SUCCESS', subjectId: refund.id },
+      }),
+    ).toBe(1);
     // A settled refund never reopens the order.
     expect(await orderStatus(orderId)).toBe('CANCELLED');
   });

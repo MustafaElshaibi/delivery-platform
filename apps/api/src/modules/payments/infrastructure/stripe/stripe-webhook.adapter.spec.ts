@@ -139,7 +139,7 @@ describe('Stripe event projection and mapping', () => {
     });
   });
 
-  it('payment intents: succeeded captures, canceled fails, a decline ends nothing', () => {
+  it('payment intents: succeeded captures; canceled and a decline are evidence only', () => {
     const intent = {
       id: 'pi_1',
       status: 'succeeded',
@@ -154,7 +154,7 @@ describe('Stripe event projection and mapping', () => {
     });
     expect(
       map(event('payment_intent.canceled', { ...intent, cancellation_reason: 'abandoned' })),
-    ).toMatchObject({ observation: { kind: 'FAILED', failureCode: 'abandoned' } });
+    ).toEqual({ kind: 'IGNORED' });
     expect(map(event('payment_intent.payment_failed', intent))).toEqual({ kind: 'IGNORED' });
   });
 
@@ -230,6 +230,11 @@ describe('StripePaymentAdapter.verifyWebhook', () => {
     expect(await call(build(), live)).toEqual({ kind: 'INVALID' });
     expect(await call(build(), raw, 'garbage')).toEqual({ kind: 'INVALID' });
     expect(await call(build(), raw, sign(raw, NOW - 3600))).toEqual({ kind: 'INVALID' });
+  });
+
+  it('is invalid without a payment reference', async () => {
+    const none = event('customer.created', { id: '' });
+    expect(await call(build(), none)).toEqual({ kind: 'INVALID' });
   });
 
   it('is unsupported without a secret or in production without the flag', async () => {
