@@ -192,6 +192,7 @@ codes are listed, use the one with the most seconds left (the newest).
 | Goal | Command |
 |---|---|
 | Lint, format, types | `pnpm lint`, `pnpm format:check`, `pnpm typecheck` |
+| `schema.prisma` matches the migrations | `pnpm --filter @dp/api db:drift` (see [Schema drift](#schema-drift)) |
 | API unit and HTTP tests | `pnpm test:unit`, `pnpm test:e2e` |
 | API integration tests (real PostgreSQL, Redis, storage) | `pnpm test:integration` |
 | Console unit tests | `pnpm --filter @dp/admin-web test`, `pnpm --filter @dp/merchant-web test` |
@@ -200,6 +201,34 @@ codes are listed, use the one with the most seconds left (the newest).
 | After an API change | `pnpm openapi:export`, then `pnpm mobile:generate` for the Dart client |
 
 Integration and browser tests share the test database and hold a lock: run one suite at a time.
+
+## Reset the test database (destructive, test databases only)
+
+Integration and browser runs leave rows behind (markets, accounts, orders, audit and ledger rows),
+so the test database only grows and whole-table work such as the retention report gets slower.
+
+```powershell
+pnpm --filter @dp/api db:test:reset
+```
+
+It drops the database named in `.env.test`, creates it again with the same owner and applies every
+migration (`ENV_FILE` selects another env file). Rows in append-only tables cannot be deleted, so
+recreating is the only way to clear them. It refuses when `NODE_ENV` is `production`, when a
+database name does not contain `_test`, when the two URLs name different databases, and while an
+integration run is using that database. Redis and file storage are not touched.
+
+## Schema drift
+
+`pnpm --filter @dp/api db:drift` replays every migration into a throwaway shadow database
+(`<database>_drift_shadow_<pid>`, created and dropped by the script) and compares the result with
+`schema.prisma`. It never reads or changes the database in `.env`; it only needs that server and a
+role with `CREATEDB` (`MIGRATION_DATABASE_URL`). CI runs it on every change.
+
+Run it after editing the schema or writing a migration. A failure prints the SQL that
+`prisma migrate dev` would generate next. The migrations are what production has, so normally fix
+`schema.prisma` (a missing relation, a `map:` name, a `dbgenerated(…)` default) until the output is
+empty. There is no ignore list: Prisma already leaves out what it cannot express (CHECK
+constraints, triggers, partial and expression indexes).
 
 ## Upgrading an existing local volume (sessions 1–2 → 3)
 

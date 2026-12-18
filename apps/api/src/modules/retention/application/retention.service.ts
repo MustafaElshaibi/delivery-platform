@@ -82,18 +82,17 @@ export class RetentionService {
   async effective(
     categories: readonly RetentionCategory[] = RETENTION_CATEGORIES,
   ): Promise<EffectiveRetention[]> {
-    const markets = [];
-    for (const { id } of await this.markets.list()) {
-      const info = await this.markets.get(id);
-      if (info) markets.push(info);
-    }
+    // A fixed number of queries however many markets there are: one for them, one per category.
+    const markets = [null, ...(await this.markets.listWithCountry())];
+    const contexts = markets.map((market) => ({
+      marketId: market?.id,
+      countryCode: market?.countryCode,
+    }));
     const out: EffectiveRetention[] = [];
     for (const category of categories) {
-      for (const market of [null, ...markets]) {
-        const resolved = await this.policies.resolve(RETENTION_POLICY_KEYS[category], {
-          marketId: market?.id,
-          countryCode: market?.countryCode,
-        });
+      const periods = await this.policies.resolveMany(RETENTION_POLICY_KEYS[category], contexts);
+      for (const [index, market] of markets.entries()) {
+        const resolved = periods[index]!;
         if (!resolved.value) throw new Error(`no retention period for ${category}`);
         out.push({
           category,
