@@ -708,7 +708,7 @@ Every route gets authorization-matrix entries (`docs/authorization.md`). Four ey
 
 | Gate | Effect |
 |---|---|
-| Environment `SETTLEMENT_PAYOUTS_PRODUCTION_ENABLED` (default `false`) | In production: payouts cannot leave `APPROVED`, collections cannot be confirmed, `PROVIDER` is refused. Statements may still be built for review |
+| Environment `SETTLEMENT_PAYOUTS_PRODUCTION_ENABLED` (default `false`) | In production: payouts cannot be sent (cancel stays allowed: no money moves, the reservation is released), collections cannot be confirmed, `PROVIDER` is refused. Statements may still be built for review |
 | Rule review status | `PostingService` refuses a `DEVELOPMENT` rule in production **for markets activated after this gate ships**. Market financial activation (T-GEO-011 readiness) fails while any rule used by the market's enabled methods is `DEVELOPMENT` |
 | Fixture rows | Readiness fails if an active market resolves a `fixture = true` pricing, commission, payout or addition rule (pricing already skips fixtures outside development) |
 | `PAYOUT_PROVIDER=fake-sandbox` | Refused at startup in production |
@@ -883,12 +883,16 @@ Each slice is one Sonnet-sized branch under the AGENTS.md Definition of Done, re
 - **Statement edges:** `PAYOUT_PROCESSING → APPROVED` was added (the §4.1 precedence needs it when the only payout is cancelled, rejected or expired; the diagram omits it). An `UNKNOWN` change steps through `PAYOUT_PROCESSING`.
 - **Locks:** every payout transition takes the party advisory lock, the statements by id, the payout, then the destination `FOR SHARE`.
 - **Unknown outcome:** no new payout touches a `PAYOUT_UNKNOWN` statement, even with headroom (service and trigger).
-- **Manual failure:** `report-failed` needs a person other than the sender, also from `PROCESSING`. From `UNKNOWN` it also needs the age `settlement.reconciliation.notFoundMinAgeSeconds` since sending (default 172800, the D-033 payments value). That policy has only this field; R7 extends it.
+- **Manual failure:** `report-failed` needs a person other than the sender, also from `PROCESSING`. From `UNKNOWN` it also needs the age `settlement.reconciliation.notFoundMinAgeSeconds` since the outcome became unknown (`unknown_since`) (default 172800, the D-033 payments value). That policy has only this field; R7 extends it.
 - **Evidence** is a required text reference. `evidence_file_id` exists but no route accepts it: the files module has no private purpose for it yet.
 - **Production gate:** `mark-sent` and collection confirmation are refused. Recording the outcome of a payout already sent is not, and `cancel` still works (it moves no money and releases the reservation).
 - **Limits:** `minimumPayoutMinor` of the schedule policy and `maxSinglePayoutMinor` are enforced at prepare.
 - **Destinations:** details are required for `CASH` too, so proposing any destination needs `PAYOUT_DETAILS_KEY` (stricter than §8.3). That the party exists is not checked against merchants or couriers.
-- **Collections** are refused while the statement is being carried.
+- **Collections** are refused while the statement is being carried, and a statement with a `RECORDED` collection is not carried (builder and trigger).
+- **Sending:** `mark-sent` is recorded **before** the transfer or handover is made, so that a payout can no longer be cancelled once money is moving.
+- **Cancelling** an `APPROVED` payout needs `payouts.approve` as well.
+- **Returns:** no edge to `RETURNED` yet; R7 adds it with four eyes and the N18 reversal.
+- **Triggers** also require: nothing left to pay, collect or in flight for `PAID`; a verified destination to approve and send; and no settlement posting claimed as a period line.
 - **Events:** only the §7.3 payout events are written; no handler sends notifications yet.
 - `settlement_payout_cases` is created but unused until R7.
 

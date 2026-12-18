@@ -17608,7 +17608,7 @@
             }
           }
         },
-        "summary": "Cancel a payout that was not sent; its amount is released",
+        "summary": "Cancel an unsent payout (an approved one also needs payouts.approve)",
         "tags": [
           "admin"
         ]
@@ -17747,7 +17747,7 @@
             }
           }
         },
-        "summary": "Record the transfer or cash handover as sent",
+        "summary": "Record as sent, BEFORE making the transfer or cash handover",
         "tags": [
           "admin"
         ]

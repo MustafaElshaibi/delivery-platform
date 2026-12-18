@@ -15,6 +15,7 @@ import {
 import { SettlementInvariantService } from '../../src/modules/settlement/application/settlement-invariant.service.js';
 import { StatementApprovalService } from '../../src/modules/settlement/application/statement-approval.service.js';
 import { StatementBuilderService } from '../../src/modules/settlement/application/statement-builder.service.js';
+import type { Stream } from '../../src/modules/settlement/domain/statement.js';
 import { PayoutExpiryJob } from '../../src/modules/settlement/infrastructure/payout-expiry.job.js';
 import { AuditLogService } from '../../src/platform/audit/audit-log.service.js';
 import {
@@ -31,14 +32,17 @@ import { ordering } from '../helpers/ordering.js';
  * collections against real PostgreSQL. Ledger rows are immutable, so each test has its own market.
  */
 
-type Owner = 'PLATFORM' | 'MERCHANT';
+type Owner = 'PLATFORM' | 'MERCHANT' | 'COURIER';
 type Account = [code: string, ownerType: Owner, ownerId: string | null];
 const CASH: Account = ['platform_cash', 'PLATFORM', null];
 const payableOf = (id: string): Account => ['merchant_payable', 'MERCHANT', id];
 const receivableOf = (id: string): Account => ['merchant_receivable', 'MERCHANT', id];
+const earningsOf = (id: string): Account => ['courier_payable', 'COURIER', id];
 const DEBIT_NORMAL = new Set(['platform_cash', 'merchant_receivable']);
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const user = () => ({ userId: randomUUID() });
+const loserCode = (results: PromiseSettledResult<unknown>[]) =>
+  (results.find((r) => r.status === 'rejected')?.reason as { code?: string } | undefined)?.code;
 const BANK = { name: 'Test Holder', bankName: 'Test Bank', accountNumber: 'ACCT99887766' };
 
 describe('Settlement payouts and collections (real PostgreSQL)', () => {
@@ -132,18 +136,18 @@ describe('Settlement payouts and collections (real PostgreSQL)', () => {
       omit: { periodStart: true },
     });
 
-  async function consistent(marketId: string) {
-    const report = await invariant.check(marketId, 'MERCHANT');
+  async function consistent(marketId: string, stream: Stream = 'MERCHANT') {
+    const report = await invariant.check(marketId, stream);
     expect(report.mismatches).toEqual([]);
     expect(report.statementIds).toEqual([]);
   }
 
   /** Builds and approves; returns the party's newest statement. */
-  async function approvedStatement(marketId: string, partyId: string) {
+  async function approvedStatement(marketId: string, partyId: string, stream: Stream = 'MERCHANT') {
     await sleep(5);
     await builder.requestManualRun({
       marketId,
-      stream: 'MERCHANT',
+      stream,
       cutoffAt: new Date(),
       actorId: randomUUID(),
     });
@@ -299,7 +303,7 @@ describe('Settlement payouts and collections (real PostgreSQL)', () => {
     await post(o.m.id, CASH, payableOf(o.partyId), second);
     const s2 = await approvedStatement(o.m.id, o.partyId);
     const holdStep = await step(hold);
-    await inTx((tx) => payouts.cancel(tx, { ...holdStep, reason: 'not needed' }, user()));
+    await inTx((tx) => payouts.cancel(tx, { ...holdStep, reason: 'not needed' }, user(), true));
     expect((await statement(o.s.id)).status).toBe('APPROVED');
 
     const id = await prepare({
@@ -339,6 +343,7 @@ describe('Settlement payouts and collections (real PostgreSQL)', () => {
       prepare(terms(o, 1_000n)),
     ]);
     expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(loserCode(results)).toBe('PAYOUT_OVER_ALLOCATED');
     expect((await statement(o.s.id)).reservedMinor).toBe(1_000n);
   });
 
@@ -591,6 +596,7 @@ describe('Settlement payouts and collections (real PostgreSQL)', () => {
     const once = () => inTx((tx) => payouts.confirm(tx, input, user()));
     const parallel = await Promise.allSettled([once(), once()]);
     expect(parallel.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(loserCode(parallel)).toBe('PAYOUT_STATE');
     await expect(once()).rejects.toMatchObject({ code: 'PAYOUT_STATE' });
     expect(await settled(first.id)).toBe(1);
     expect((await statement(o.s.id)).paidMinor).toBe(400n);
@@ -664,6 +670,282 @@ describe('Settlement payouts and collections (real PostgreSQL)', () => {
     await expect(
       inTx((tx) => gatedCollections.confirm(tx, randomUUID(), user())),
     ).rejects.toMatchObject({ code: 'PAYOUTS_DISABLED' });
+  });
+
+  /** Runs SQL as the owner with triggers off, to age timestamps the guards freeze. */
+  async function asOwner(sql: string, id: string) {
+    const owner = new pg.Client({ connectionString: process.env['MIGRATION_DATABASE_URL'] });
+    await owner.connect();
+    try {
+      await owner.query('BEGIN');
+      await owner.query("SET LOCAL session_replication_role = 'replica'");
+      await owner.query(sql, [id]);
+      await owner.query('COMMIT');
+    } finally {
+      await owner.end();
+    }
+  }
+  const forcePaid = (id: string) =>
+    prisma.$executeRaw`
+      UPDATE settlement_statements SET status = 'PAID', version = version + 1
+      WHERE id = ${id}::uuid`;
+
+  it('refuses PAID while anything is left to pay, to collect or in flight', async () => {
+    const refused = /paid only when nothing is left/;
+    const o = await owed(1_000n);
+    await expect(forcePaid(o.s.id)).rejects.toThrow(refused); // not paid
+    await prepare(terms(o, 1_000n)); // fully reserved, PAYOUT_PROCESSING
+    await expect(forcePaid(o.s.id)).rejects.toThrow(refused);
+    const m = await market();
+    const debtor = randomUUID();
+    await post(m.id, receivableOf(debtor), CASH, 300n);
+    const s = await approvedStatement(m.id, debtor);
+    await expect(forcePaid(s.id)).rejects.toThrow(refused); // not collected
+  });
+
+  it('has no RETURNED edge yet, and needs a verified destination to approve and send', async () => {
+    const o = await owed(1_000n);
+    const paid = await pay(o, 100n);
+    await expect(
+      prisma.$executeRaw`
+        UPDATE settlement_payouts SET status = 'RETURNED', version = version + 1
+        WHERE id = ${paid}::uuid`,
+    ).rejects.toThrow(/SUCCEEDED -> RETURNED is not allowed/);
+
+    const prepared = await prepare(terms(o, 100n));
+    const approved = await prepare(terms(o, 100n));
+    await approve(approved);
+    await inTx((tx) => destinations.retire(tx, o.destinationId, 'account closed', user()));
+    const refused = /approved and sent only to a verified destination/;
+    await expect(
+      prisma.$executeRaw`
+        UPDATE settlement_payouts SET status = 'APPROVED', approved_by = ${randomUUID()}::uuid,
+          approved_at = now(), version = version + 1 WHERE id = ${prepared}::uuid`,
+    ).rejects.toThrow(refused);
+    await expect(
+      prisma.$executeRaw`
+        UPDATE settlement_payouts SET status = 'PROCESSING', executed_by = ${randomUUID()}::uuid,
+          processing_at = now(), external_reference = 'raw', version = version + 1
+        WHERE id = ${approved}::uuid`,
+    ).rejects.toThrow(refused);
+  });
+
+  it('needs the approval permission to cancel an approved payout', async () => {
+    const o = await owed(1_000n);
+    const id = await prepare(terms(o, 100n));
+    await approve(id);
+    const input = { ...(await step(id)), reason: 'changed our mind' };
+    await expect(inTx((tx) => payouts.cancel(tx, input, user(), false))).rejects.toMatchObject({
+      code: 'PAYOUT_CANCEL_NEEDS_APPROVER',
+    });
+    await inTx((tx) => payouts.cancel(tx, input, user(), true));
+    expect((await payout(id)).status).toBe('CANCELLED');
+  });
+
+  it('measures the failure age from when the outcome became unknown', async () => {
+    const o = await owed(1_000n);
+    const { id } = await sent(o, 100n);
+    const unknown = await step(id);
+    await inTx((tx) => payouts.reportUnknown(tx, unknown, user()));
+    await asOwner(
+      "UPDATE settlement_payouts SET processing_at = now() - interval '40 days' WHERE id = $1",
+      id,
+    );
+    await expect(fail(id)).rejects.toMatchObject({ code: 'PAYOUT_OUTCOME_UNKNOWN' });
+    await asOwner(
+      "UPDATE settlement_payouts SET unknown_since = now() - interval '40 days' WHERE id = $1",
+      id,
+    );
+    await fail(id);
+    expect((await payout(id)).status).toBe('FAILED');
+  });
+
+  it('refuses a payout that differs from its allocations, and a later allocation', async () => {
+    const o = await owed(1_000n);
+    const id = randomUUID();
+    const allocation = (tx: TransactionClient, payoutId: string) => tx.$executeRaw`
+      INSERT INTO settlement_payout_allocations (payout_id, statement_id, amount_minor)
+      VALUES (${payoutId}::uuid, ${o.s.id}::uuid, 50)`;
+    await expect(
+      inTx(async (tx) => {
+        await tx.$executeRaw`
+          INSERT INTO settlement_payouts (id, party_type, party_id, market_id, currency, stream,
+            amount_minor, method, destination_id, destination_version, approval_hash,
+            prepared_by, expires_at, idempotency_key)
+          VALUES (${id}::uuid, 'MERCHANT', ${o.partyId}::uuid, ${o.m.id}::uuid, 'YER',
+            'MERCHANT', 100, 'BANK_TRANSFER', ${o.destinationId}::uuid, 1,
+            ${'a'.repeat(64)}, ${randomUUID()}::uuid, now() + interval '1 day',
+            ${`payout:${id}`})`;
+        await allocation(tx, id);
+      }),
+    ).rejects.toThrow(/differs from its allocations/);
+    const earlier = await prepare(terms(o, 100n));
+    const another = await approvedSecond(o);
+    await expect(
+      inTx(
+        async (tx) => tx.$executeRaw`
+        INSERT INTO settlement_payout_allocations (payout_id, statement_id, amount_minor)
+        VALUES (${earlier}::uuid, ${another}::uuid, 50)`,
+      ),
+    ).rejects.toThrow(/only when their payout is prepared/);
+  });
+
+  /** A later approved statement of the same merchant (the first is held by a live payout). */
+  async function approvedSecond(o: Owed): Promise<string> {
+    await post(o.m.id, CASH, payableOf(o.partyId), 500n);
+    return (await approvedStatement(o.m.id, o.partyId)).id;
+  }
+
+  it('claims only the statement\u2019s own payout line, once, and never as a period line', async () => {
+    const o = await owed(1_000n);
+    const id = await prepare(terms(o, 300n));
+    const other = await approvedSecond(o);
+    // A hand-made posting under the payout's name: two debits of the amount, and a credit.
+    const entries = await inTx(async (tx) => {
+      const account = await ledger.ensureAccount(tx, {
+        code: 'merchant_payable',
+        ownerType: 'MERCHANT',
+        ownerId: o.partyId,
+        marketId: o.m.id,
+        currency: 'YER',
+        normalSide: 'CREDIT',
+      });
+      const line = (direction: 'DEBIT' | 'CREDIT', amountMinor: bigint) => ({
+        accountId: account.id,
+        direction,
+        currency: 'YER',
+        amountMinor,
+      });
+      const posted = await ledger.post(tx, {
+        kind: 'payout.settled',
+        sourceType: 'settlement_payout',
+        sourceId: id,
+        marketId: o.m.id,
+        lines: [line('DEBIT', 300n), line('DEBIT', 300n), line('CREDIT', 600n)],
+      });
+      return tx.ledgerEntry.findMany({
+        where: { transactionId: posted.transactionId },
+        orderBy: { id: 'asc' },
+      });
+    });
+    const [first, second] = entries.filter((e) => e.direction === 'DEBIT');
+    const credit = entries.find((e) => e.direction === 'CREDIT')!;
+    const claim = (entryId: string, statementId: string, claimType = 'OWN_POSTING') =>
+      prisma.settlementEntryClaim.create({
+        data: { ledgerEntryId: entryId, statementId, claimType },
+      });
+    const notTheLine = /not the payout line of this statement/;
+    await expect(claim(first!.id, other)).rejects.toThrow(notTheLine);
+    await expect(claim(credit.id, o.s.id)).rejects.toThrow(notTheLine);
+    await expect(claim(first!.id, o.s.id, 'PERIOD')).rejects.toThrow(/never a period line/);
+    await claim(first!.id, o.s.id);
+    await expect(claim(second!.id, o.s.id)).rejects.toThrow(notTheLine);
+  });
+
+  it('takes a reversed payout posting as a period line of the next statement', async () => {
+    const o = await owed(1_000n);
+    const id = await pay(o, 1_000n);
+    const transactionId = (await payout(id)).ledgerTransactionId!;
+    await inTx((tx) => ledger.reverse(tx, { transactionId, reason: 'returned by the bank' }));
+    const next = await approvedStatement(o.m.id, o.partyId);
+    expect(next).toMatchObject({ periodNetMinor: 1_000n });
+    await consistent(o.m.id);
+  });
+
+  it('does not carry a statement with an undecided collection', async () => {
+    const m = await market();
+    const partyId = randomUUID();
+    await post(m.id, receivableOf(partyId), CASH, 300n);
+    const s = await approvedStatement(m.id, partyId);
+    const collectionId = await inTx((tx) =>
+      collections.record(
+        tx,
+        { statementId: s.id, amountMinor: 300n, channel: 'CASH', externalReference: 'RCPT-2' },
+        user(),
+      ),
+    );
+    await post(m.id, CASH, payableOf(partyId), 100n);
+    const next = await approvedStatement(m.id, partyId);
+    expect(next).toMatchObject({ netMinor: 100n });
+    expect((await statement(s.id)).status).toBe('APPROVED');
+    await expect(
+      prisma.$executeRaw`
+        INSERT INTO settlement_carries (from_statement_id, to_statement_id, amount_minor)
+        VALUES (${s.id}::uuid, ${next.id}::uuid, -300)`,
+    ).rejects.toThrow(/undecided collection/);
+    await consistent(m.id);
+    await inTx((tx) => collections.confirm(tx, collectionId, user()));
+    expect((await statement(s.id)).status).toBe('PAID');
+    await consistent(m.id);
+  });
+
+  it('pays courier earnings in cash end to end', async () => {
+    const ops = await world.staff('OPS_ADMIN');
+    const geo = await world.geography(ops);
+    const courier = await world.courier(ops, geo.cityId);
+    const marketId = geo.marketId;
+    await ordering(world).setPolicy(finance, 'settlement.payouts', 'MARKET', marketId, {
+      methods: ['CASH'],
+      proposalExpiryHours: 72,
+      feeBearer: 'PLATFORM',
+    });
+    const me = await world.http().get('/api/v1/me').set(courier.auth).expect(200);
+    const partyId = me.body.data.id as string;
+    await post(marketId, CASH, earningsOf(partyId), 65_000n);
+    const s = await approvedStatement(marketId, partyId, 'COURIER_EARNINGS');
+    const destinationId = await inTx((tx) =>
+      destinations.propose(
+        tx,
+        {
+          partyType: 'COURIER',
+          partyId,
+          marketId,
+          method: 'CASH',
+          details: { name: 'Courier', phone: '+967700001234' },
+        },
+        user(),
+      ),
+    );
+    await inTx((tx) => destinations.verify(tx, destinationId, user()));
+    const id = await prepare({
+      partyType: 'COURIER',
+      partyId,
+      marketId,
+      method: 'CASH',
+      destinationId,
+      amountMinor: 65_000n,
+    });
+    await approve(id);
+    await send(id);
+    await consistent(marketId, 'COURIER_EARNINGS');
+    await confirm(id);
+    expect((await statement(s.id)).status).toBe('PAID');
+    await consistent(marketId, 'COURIER_EARNINGS');
+
+    const [claim] = await prisma.settlementEntryClaim.findMany({
+      where: { statementId: s.id, claimType: 'OWN_POSTING' },
+    });
+    const entry = await prisma.ledgerEntry.findUniqueOrThrow({
+      where: { id: claim!.ledgerEntryId },
+      include: { account: true },
+    });
+    expect([entry.account.code, entry.direction, entry.amountMinor]).toEqual([
+      'courier_payable',
+      'DEBIT',
+      65_000n,
+    ]);
+    const view = await world
+      .http()
+      .get(`/api/v1/courier/earnings/statements/${s.id}`)
+      .set(courier.auth)
+      .expect(200);
+    expect(view.body.data.payouts).toEqual([
+      expect.objectContaining({
+        status: 'SUCCEEDED',
+        amountMinor: '65000',
+        maskedDestination: '••••1234',
+      }),
+    ]);
   });
 
   it('serves the admin routes and never reveals destination details', async () => {

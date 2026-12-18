@@ -249,16 +249,27 @@ export class PayoutService {
     await this.release(tx, payout, 'REJECTED', actor, reason);
   }
 
-  /** PREPARED or APPROVED → CANCELLED; the reservation is released. */
+  /**
+   * PREPARED or APPROVED → CANCELLED; the reservation is released. Undoing an approval needs the
+   * approval permission, which the caller states.
+   */
   async cancel(
     tx: TransactionClient,
     input: PayoutStep & { reason: string },
     actor: Actor,
+    mayCancelApproved: boolean,
   ): Promise<void> {
     const reason = reasonOf(input.reason);
     const payout = await this.locked(tx, input.payoutId);
     if (payout.status !== 'PREPARED' && payout.status !== 'APPROVED') {
       throw wrongState('A payout that was sent cannot be cancelled.');
+    }
+    if (payout.status === 'APPROVED' && !mayCancelApproved) {
+      throw new DomainError(
+        'FORBIDDEN',
+        'PAYOUT_CANCEL_NEEDS_APPROVER',
+        'Cancelling an approved payout needs the approval permission.',
+      );
     }
     this.assertVersion(payout, input);
     await this.release(tx, payout, 'CANCELLED', actor, reason);
@@ -356,7 +367,7 @@ export class PayoutService {
         { marketId: payout.marketId },
         tx,
       );
-      if (now.getTime() - payout.processingAt!.getTime() < notFoundMinAgeSeconds * 1000) {
+      if (now.getTime() - payout.unknownSince!.getTime() < notFoundMinAgeSeconds * 1000) {
         throw invalid(
           'PAYOUT_OUTCOME_UNKNOWN',
           'This outcome is unclear and too recent to be recorded as failed.',

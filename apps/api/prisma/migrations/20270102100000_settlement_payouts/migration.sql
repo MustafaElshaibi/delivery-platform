@@ -339,10 +339,16 @@ BEGIN
     ELSIF OLD."status" IN ('PROCESSING', 'UNKNOWN') AND NEW."status" = 'FAILED' THEN
         allowed := ARRAY['confirmed_by', 'outcome_at', 'evidence_reference', 'evidence_file_id',
             'failure_code'];
-    ELSIF OLD."status" = 'SUCCEEDED' AND NEW."status" = 'RETURNED' THEN
-        allowed := ARRAY['outcome_at', 'evidence_reference', 'evidence_file_id'];
     ELSE
         RAISE EXCEPTION 'payout transition % -> % is not allowed', OLD."status", NEW."status"
+            USING ERRCODE = 'check_violation';
+    END IF;
+    -- Approving and sending need the destination the terms name to be verified still.
+    IF NEW."status" IN ('APPROVED', 'PROCESSING') AND NOT EXISTS (
+        SELECT 1 FROM "payout_destinations" d
+         WHERE d."id" = OLD."destination_id" AND d."version" = OLD."destination_version"
+           AND d."status" = 'VERIFIED') THEN
+        RAISE EXCEPTION 'a payout is approved and sent only to a verified destination'
             USING ERRCODE = 'check_violation';
     END IF;
     allowed := allowed || ARRAY['status', 'version'];
@@ -440,7 +446,6 @@ BEGIN
           FROM "settlement_payout_allocations" a
          WHERE a."payout_id" = NEW."id" AND s."id" = a."statement_id";
     END IF;
-    -- RETURNED changes no counter: the returned amount is due again through the next statement.
     PERFORM set_config('settlement.counter_update', '', true);
     RETURN NULL;
 END;
@@ -582,6 +587,13 @@ BEGIN
         RAISE EXCEPTION 'statement transition % -> % is not allowed', OLD."status", NEW."status"
             USING ERRCODE = 'check_violation';
     END IF;
+    -- Every edge into PAID: nothing left to pay, to collect or in flight.
+    IF NEW."status" = 'PAID' AND OLD."status" <> 'PAID' AND NOT (
+        NEW."paid_minor" = NEW."payable_minor" AND NEW."collected_minor" = NEW."receivable_minor"
+        AND NEW."reserved_minor" = 0) THEN
+        RAISE EXCEPTION 'a statement is paid only when nothing is left to pay or collect'
+            USING ERRCODE = 'check_violation';
+    END IF;
     IF NEW."status" <> OLD."status" THEN
         allowed := allowed || ARRAY['status', 'version'];
     END IF;
@@ -642,6 +654,12 @@ BEGIN
             USING ERRCODE = 'check_violation';
     END IF;
     IF NEW."claim_type" = 'PERIOD' THEN
+        -- A settlement's own posting is claimed by its statement only, so it is never counted
+        -- twice. A reversal (kind ledger.reversal, a returned payout) is taken as a period line.
+        IF en."kind" IN ('payout.settled', 'settlement.collection_received', 'settlement.normalised') THEN
+            RAISE EXCEPTION 'a settlement posting is never a period line'
+                USING ERRCODE = 'check_violation';
+        END IF;
         -- No lower bound: a late-committing entry from before the period is taken by the next one.
         IF st."status" <> 'DRAFT' OR st."created_txid" <> txid_current()
            OR en."occurred_at" > st."period_end" THEN
@@ -673,6 +691,59 @@ BEGIN
         END IF;
     ELSE
         RAISE EXCEPTION 'not a posting of this statement' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+-- Carries: the R4 checks, and no carry while a collection is undecided.
+CREATE OR REPLACE FUNCTION "settlement_carries_guard"() RETURNS trigger
+    LANGUAGE plpgsql AS $$
+DECLARE
+    src record;
+    dst record;
+    remainder bigint;
+BEGIN
+    IF TG_OP = 'UPDATE' THEN
+        RAISE EXCEPTION 'carries are never changed' USING ERRCODE = 'insufficient_privilege';
+    END IF;
+    IF TG_OP = 'DELETE' THEN
+        IF NOT EXISTS (SELECT 1 FROM "settlement_statements"
+                        WHERE "id" = OLD."to_statement_id" AND "status" = 'VOIDED') THEN
+            RAISE EXCEPTION 'only a voided statement releases its carries'
+                USING ERRCODE = 'check_violation';
+        END IF;
+        RETURN OLD;
+    END IF;
+    SELECT * INTO src FROM "settlement_statements" WHERE "id" = NEW."from_statement_id" FOR UPDATE;
+    SELECT * INTO dst FROM "settlement_statements" WHERE "id" = NEW."to_statement_id" FOR SHARE;
+    IF src."id" IS NULL OR dst."id" IS NULL THEN
+        RAISE EXCEPTION 'carry between unknown statements' USING ERRCODE = 'foreign_key_violation';
+    END IF;
+    IF src."party_id" <> dst."party_id" OR src."stream" <> dst."stream"
+       OR src."market_id" <> dst."market_id" OR src."currency" <> dst."currency" THEN
+        RAISE EXCEPTION 'a carry stays within one party, stream, market and currency'
+            USING ERRCODE = 'check_violation';
+    END IF;
+    IF src."status" NOT IN ('APPROVED', 'PARTIALLY_PAID', 'PAYOUT_FAILED') OR src."reserved_minor" <> 0 THEN
+        RAISE EXCEPTION 'only an approved remainder with no live payout is carried'
+            USING ERRCODE = 'check_violation';
+    END IF;
+    -- A receipt awaiting confirmation could no longer be confirmed once the remainder moved.
+    IF EXISTS (SELECT 1 FROM "settlement_collections" col
+                WHERE col."statement_id" = src."id" AND col."status" = 'RECORDED') THEN
+        RAISE EXCEPTION 'a statement with an undecided collection is not carried'
+            USING ERRCODE = 'check_violation';
+    END IF;
+    IF dst."status" <> 'DRAFT' OR dst."created_txid" <> txid_current()
+       OR dst."period_end" <= src."period_end" THEN
+        RAISE EXCEPTION 'a remainder is carried into a later statement while it is built'
+            USING ERRCODE = 'check_violation';
+    END IF;
+    remainder := CASE WHEN src."net_minor" >= 0 THEN src."payable_minor" - src."paid_minor"
+                      ELSE -(src."receivable_minor" - src."collected_minor") END;
+    IF NEW."amount_minor" <> remainder THEN
+        RAISE EXCEPTION 'a carry equals the source''s whole remainder' USING ERRCODE = 'check_violation';
     END IF;
     RETURN NEW;
 END;

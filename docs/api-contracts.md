@@ -511,8 +511,8 @@ The action routes answer with the updated statement. A stale `expectedVersion` i
 | POST | `/payouts` | `payouts.propose` | `{partyType, partyId, marketId, method, destinationId, allocations[] or amountMinor, retryOfPayoutId?}`; 201. `amountMinor` fills the oldest statements first |
 | POST | `/payouts/:id/approve` | `payouts.approve` | `{expectedVersion, expectedHash}`; not the preparer |
 | POST | `/payouts/:id/reject` | `payouts.approve` | `{expectedVersion, reason}`; not the preparer |
-| POST | `/payouts/:id/cancel` | `payouts.propose` | `{expectedVersion, reason}`; before sending |
-| POST | `/payouts/:id/mark-sent` | `payouts.execute` | `{expectedVersion, externalReference}` |
+| POST | `/payouts/:id/cancel` | `payouts.propose` | `{expectedVersion, reason}`; before sending. An approved payout also needs `payouts.approve` (403 `PAYOUT_CANCEL_NEEDS_APPROVER`) |
+| POST | `/payouts/:id/mark-sent` | `payouts.execute` | `{expectedVersion, externalReference}`. Record it **before** making the transfer or handover |
 | POST | `/payouts/:id/confirm` | `payouts.execute` | `{expectedVersion, evidenceReference}`; not the sender; posts N12/N13 |
 | POST | `/payouts/:id/report-failed` | `payouts.execute` | `{expectedVersion, evidenceReference, failureCode?}`; not the sender |
 | POST | `/payouts/:id/report-unknown` | `payouts.execute` | `{expectedVersion}`; the amount stays reserved |

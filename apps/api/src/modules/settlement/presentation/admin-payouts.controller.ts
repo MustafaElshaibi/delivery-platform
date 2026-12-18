@@ -232,7 +232,7 @@ export class AdminPayoutsController {
   @RequirePermissions(Permission.PAYOUTS_PROPOSE)
   @RequireRecentAuth()
   @ApiHeader(HEADER)
-  @ApiOperation({ summary: 'Cancel a payout that was not sent; its amount is released' })
+  @ApiOperation({ summary: 'Cancel an unsent payout (an approved one also needs payouts.approve)' })
   @ApiEnvelopedResponse(PayoutDto)
   cancel(
     @Param('payoutId', ParseUUIDPipe) payoutId: string,
@@ -242,7 +242,10 @@ export class AdminPayoutsController {
     @Headers('idempotency-key') key: string | undefined,
   ) {
     const m = this.mutation(`payouts/${payoutId}/cancel`, principal, context, key, body);
-    return this.step(m, payoutId, (tx) => this.payouts.cancel(tx, { payoutId, ...body }, m.actor));
+    const approver = principal.permissions.has(Permission.PAYOUTS_APPROVE);
+    return this.step(m, payoutId, (tx) =>
+      this.payouts.cancel(tx, { payoutId, ...body }, m.actor, approver),
+    );
   }
 
   @Post('payouts/:payoutId/mark-sent')
@@ -250,7 +253,7 @@ export class AdminPayoutsController {
   @RequirePermissions(Permission.PAYOUTS_EXECUTE)
   @RequireRecentAuth()
   @ApiHeader(HEADER)
-  @ApiOperation({ summary: 'Record the transfer or cash handover as sent' })
+  @ApiOperation({ summary: 'Record as sent, BEFORE making the transfer or cash handover' })
   @ApiEnvelopedResponse(PayoutDto)
   markSent(
     @Param('payoutId', ParseUUIDPipe) payoutId: string,
