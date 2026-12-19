@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, useId, useRef, useState } from 'react';
 import { useDescribeError, useLocale, useT } from '../i18n/i18n';
 import {
   type ActionRow,
@@ -148,6 +148,7 @@ export function MarketSelect({
 }) {
   const t = useT();
   const describe = useDescribeError();
+  const id = useId();
   const subjects = useServerFn(policySubjects);
   const markets = useQuery({
     queryKey: ['admin-policy-subjects', 'MARKET'],
@@ -155,14 +156,14 @@ export function MarketSelect({
   });
   return (
     <div>
-      <label htmlFor="fin-market" className="mb-1 block text-sm font-medium">
+      <label htmlFor={id} className="mb-1 block text-sm font-medium">
         {t.finance.common.market}
       </label>
       {markets.data && !markets.data.ok ? (
         <Alert>{describe(markets.data.error)}</Alert>
       ) : (
         <select
-          id="fin-market"
+          id={id}
           value={value ?? ''}
           onChange={(e) => onChange(e.target.value || undefined)}
           className="w-full max-w-md rounded-md border border-slate-300 px-3 py-2"

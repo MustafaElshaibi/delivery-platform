@@ -39,6 +39,7 @@ export const Route = createFileRoute('/_authed/finance/statements/$statementId')
 
 function StatementDetail() {
   const t = useT();
+  const [notice, setNotice] = useState('');
   const describe = useDescribeError();
   const { statementId } = Route.useParams();
   const { profile } = Route.useRouteContext();
@@ -147,6 +148,11 @@ function StatementDetail() {
           </p>
         )}
       </Card>
+      {notice && (
+        <p role="status" className="text-sm text-emerald-700" data-testid="payout-prepared">
+          {notice}
+        </p>
+      )}
       <Card title={t.finance.statements.actions}>
         {actions.length === 0 ? (
           <p className="text-sm text-slate-500">{t.finance.statements.noActions}</p>
@@ -154,9 +160,19 @@ function StatementDetail() {
           <div className="flex flex-wrap items-start gap-3">
             {actions.map((a) =>
               a.action === 'payout.prepare' ? (
-                <PrepareButton key={a.action} statement={s} left={left} />
+                <PrepareButton
+                  key={a.action}
+                  statement={s}
+                  left={left}
+                  onDone={() => setNotice(t.finance.payouts.prepared)}
+                />
               ) : a.action === 'collection.record' ? (
-                <CollectionButton key={a.action} statement={s} left={recLeft} />
+                <CollectionButton
+                  key={a.action}
+                  statement={s}
+                  left={recLeft}
+                  onDone={() => setNotice(t.finance.collections.recorded)}
+                />
               ) : (
                 <ActionButton key={a.action} spec={a} target={target} viewerId={profile.id} />
               ),
@@ -323,7 +339,15 @@ function Lines({ statement }: { statement: Statement }) {
 
 const METHODS = ['BANK_TRANSFER', 'CASH', 'PROVIDER'] as const;
 
-function PrepareButton({ statement, left }: { statement: Statement; left: bigint }) {
+function PrepareButton({
+  statement,
+  left,
+  onDone,
+}: {
+  statement: Statement;
+  left: bigint;
+  onDone: () => void;
+}) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [method, setMethod] = useState<(typeof METHODS)[number]>('BANK_TRANSFER');
@@ -332,7 +356,7 @@ function PrepareButton({ statement, left }: { statement: Statement; left: bigint
     formatMinor(left.toString(), statement.exponent).replace(/,/g, ''),
   );
   const [localError, setLocalError] = useState('');
-  const [done, setDone] = useState(false);
+
   const fetchDestinations = useServerFn(finDestinations);
   const destinations = useQuery({
     queryKey: [FIN, 'destinations-for', statement.marketId, statement.partyId],
@@ -345,16 +369,9 @@ function PrepareButton({ statement, left }: { statement: Statement; left: bigint
     ? destinations.data.value.items.filter((d) => d.status === 'VERIFIED' && d.method === method)
     : [];
   const act = useFinanceAct(() => {
-    setDone(true);
+    onDone();
     setOpen(false);
   });
-  if (done) {
-    return (
-      <p role="status" className="text-sm text-emerald-700" data-testid="payout-prepared">
-        {t.finance.payouts.prepared}
-      </p>
-    );
-  }
   if (!open) {
     return (
       <Button data-testid="act-payout.prepare" onClick={() => setOpen(true)}>
@@ -451,7 +468,15 @@ function PrepareButton({ statement, left }: { statement: Statement; left: bigint
   );
 }
 
-function CollectionButton({ statement, left }: { statement: Statement; left: bigint }) {
+function CollectionButton({
+  statement,
+  left,
+  onDone,
+}: {
+  statement: Statement;
+  left: bigint;
+  onDone: () => void;
+}) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState(
@@ -460,18 +485,11 @@ function CollectionButton({ statement, left }: { statement: Statement; left: big
   const [channel, setChannel] = useState('');
   const [reference, setReference] = useState('');
   const [localError, setLocalError] = useState('');
-  const [done, setDone] = useState(false);
+
   const act = useFinanceAct(() => {
-    setDone(true);
+    onDone();
     setOpen(false);
   });
-  if (done) {
-    return (
-      <p role="status" className="text-sm text-emerald-700">
-        {t.finance.collections.recorded}
-      </p>
-    );
-  }
   if (!open) {
     return (
       <Button data-testid="act-collection.record" onClick={() => setOpen(true)}>

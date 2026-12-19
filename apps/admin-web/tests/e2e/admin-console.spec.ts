@@ -15,6 +15,17 @@ import {
   api as seedApi,
   setSeedToken,
 } from './delivery-seed';
+import {
+  confirmStepUp,
+  createFinanceStaff,
+  type FinanceStaff,
+  type FinanceWorld,
+  financeSignIn,
+  localNow,
+  makeStale,
+  seedFinanceWorld,
+  waitForStatement,
+} from './finance-seed';
 import { latestResetCode, signIn } from './helpers';
 
 // The tests share the super administrator's authenticator, enrolled by the first test.
@@ -1868,4 +1879,293 @@ test('a super admin drafts, previews, publishes and rolls back a notification te
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.getByRole('heading', { name: 'قوالب الإشعارات' })).toBeVisible();
+});
+
+/**
+ * R10 Finance journeys. Two Finance staff (A and B) work in two browsers on a seeded market:
+ * 1,000.00 YER is owed to one merchant. Every pair of steps needs two different people.
+ */
+let finA: FinanceStaff | undefined;
+let finB: FinanceStaff | undefined;
+let finWorld: FinanceWorld | undefined;
+let finStatementId: string | undefined;
+
+/** Clicks until the page reacts: a click before hydration does nothing. */
+async function openForm(page: import('@playwright/test').Page, button: string, form: string) {
+  await expect(async () => {
+    await page.getByTestId(button).click();
+    await expect(page.getByTestId(form)).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+}
+
+async function openStatement(page: import('@playwright/test').Page, id: string) {
+  await page.goto(`/finance/statements/${id}`);
+  await expect(page.getByTestId('statement-net')).toBeVisible();
+}
+
+test('Finance: a statement needs two people, then a partial payout is paid in two steps', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(420_000);
+  expect(adminTotp, 'runs after the first journey enrolled MFA').toBeDefined();
+  const admin = await adminApiToken(
+    ADMIN_EMAIL,
+    ADMIN_PASSWORD,
+    await nextTotpCode(ADMIN_EMAIL, adminTotp!),
+  );
+  setSeedToken(admin);
+  finWorld = await seedFinanceWorld(admin);
+  finA = await createFinanceStaff('a');
+  finB = await createFinanceStaff('b');
+  const world = finWorld;
+  const a = finA;
+  const b = finB;
+  const pageB = await (await browser.newContext({ storageState: undefined })).newPage();
+  await pageB
+    .context()
+    .addCookies([{ name: 'dp_lang', value: 'en', domain: 'localhost', path: '/' }]);
+
+  await test.step('A builds a statement with a manual run (after confirming identity)', async () => {
+    await financeSignIn(page, a);
+    await makeStale(a.email);
+    await page.getByRole('link', { name: 'Finance' }).click();
+    await page.getByLabel('Market', { exact: true }).selectOption({ label: world.marketLabel });
+    await expect(page.getByTestId('act-run.create')).toBeVisible();
+    await page.getByLabel('Cutoff (date and time)').fill(localNow());
+    await page.getByTestId('act-run.create').click();
+    await confirmStepUp(page, a);
+    await page.getByTestId('act-run.create').click();
+    await expect(page.getByText('The run was queued')).toBeVisible();
+    finStatementId = await waitForStatement(world.merchantId);
+    await openStatement(page, finStatementId);
+    await expect(page.getByTestId('status').first()).toHaveAttribute('data-status', 'DRAFT');
+    await expect(page.getByTestId('statement-net')).toContainText('1,000.00 YER');
+  });
+
+  await test.step('A submits it; A cannot approve it, B can', async () => {
+    await page.getByTestId('act-statement.submit').click();
+    await page.getByTestId('submit-statement.submit').click();
+    await expect(page.getByTestId('status').first()).toHaveAttribute(
+      'data-status',
+      'PENDING_APPROVAL',
+    );
+    const note = page.getByTestId('four-eyes-statement.approve');
+    await expect(note).toContainText('A different person must approve it');
+    await expect(note.getByRole('button', { name: 'Approve' })).toBeDisabled();
+
+    await financeSignIn(pageB, b);
+    await openStatement(pageB, finStatementId!);
+    await expect(pageB.getByTestId('four-eyes-statement.approve')).toHaveCount(0);
+    await pageB.getByTestId('act-statement.approve').click();
+    await pageB.getByTestId('submit-statement.approve').click();
+    await expect(pageB.getByTestId('status').first()).toHaveAttribute('data-status', 'APPROVED');
+  });
+
+  await test.step('A proposes a payout destination; B verifies it; details stay masked', async () => {
+    await page.goto(`/finance/destinations?marketId=${world.marketId}`);
+    await openForm(page, 'act-destination.propose', 'form-destination.propose');
+    const form = page.getByTestId('form-destination.propose');
+    await form.getByLabel('Market', { exact: true }).selectOption({ label: world.marketLabel });
+    await form.getByLabel('Party ID').fill(world.merchantId);
+    await form.getByLabel('Account holder name').fill('E2E Holder');
+    await form.getByLabel('Bank name').fill('E2E Bank');
+    await form.getByLabel('Account number').fill('ACCT99887766');
+    await page.getByTestId('submit-destination.propose').click();
+    await expect(page.getByTestId('destination-proposed')).toBeVisible();
+    const row = page.getByTestId('destinations-table').getByRole('row').nth(1);
+    await expect(row).toContainText('Waiting for verification');
+    await expect(row.getByTestId('four-eyes-destination.verify')).toContainText(
+      'A different person must verify it',
+    );
+    await expect(page.locator('body')).not.toContainText('ACCT99887766');
+
+    await pageB.goto(`/finance/destinations?marketId=${world.marketId}`);
+    const rowB = pageB.getByTestId('destinations-table').getByRole('row').nth(1);
+    await rowB.getByTestId('act-destination.verify').click();
+    await rowB.getByTestId('submit-destination.verify').click();
+    await expect(rowB).toContainText('Verified');
+    await expect(pageB.locator('body')).not.toContainText('ACCT99887766');
+  });
+
+  await test.step('A prepares a partial payout of 400.00; B approves; A records it sent; B confirms', async () => {
+    await openStatement(page, finStatementId!);
+    await page.getByTestId('act-payout.prepare').click();
+    await page.getByTestId('prepare-destination').selectOption({ index: 1 });
+    await page.getByTestId('prepare-amount').fill('400');
+    await page.getByTestId('submit-payout.prepare').click();
+    await expect(page.getByTestId('payout-prepared')).toBeVisible();
+    await expect(page.getByTestId('statement-reserved')).toContainText('400.00 YER');
+    await expect(page.getByTestId('statement-outstanding')).toContainText('600.00 YER');
+
+    await page.getByTestId('statement-related').getByRole('link').first().click();
+    await expect(page.getByTestId('payout-amount')).toContainText('400.00 YER');
+    await expect(page.getByTestId('four-eyes-payout.approve')).toContainText(
+      'You prepared this payout',
+    );
+    const payoutUrl = page.url();
+    await pageB.goto(payoutUrl);
+    await pageB.getByTestId('act-payout.approve').click();
+    await pageB.getByTestId('submit-payout.approve').click();
+    await expect(pageB.getByTestId('status').first()).toHaveAttribute('data-status', 'APPROVED');
+
+    await page.reload();
+    await page.getByTestId('act-payout.markSent').click();
+    await page.getByLabel('Bank reference').fill('TR-1001');
+    await page.getByTestId('submit-payout.markSent').click();
+    await expect(page.getByTestId('status').first()).toHaveAttribute('data-status', 'PROCESSING');
+    await expect(page.getByTestId('four-eyes-payout.confirm')).toContainText(
+      'A different person must confirm it arrived',
+    );
+    await expect(page.getByTestId('waiting-confirm')).toBeVisible();
+
+    await pageB.reload();
+    await pageB.getByTestId('act-payout.confirm').click();
+    await pageB.getByLabel(/Evidence reference/).fill('LINE-77');
+    await pageB.getByTestId('submit-payout.confirm').click();
+    await expect(pageB.getByTestId('status').first()).toHaveAttribute('data-status', 'SUCCEEDED');
+  });
+
+  await test.step('the statement is partly paid: 400.00 paid, 600.00 outstanding', async () => {
+    await openStatement(page, finStatementId!);
+    await expect(page.getByTestId('status').first()).toHaveAttribute(
+      'data-status',
+      'PARTIALLY_PAID',
+    );
+    await expect(page.getByTestId('statement-paid')).toContainText('400.00 YER');
+    await expect(page.getByTestId('statement-outstanding')).toContainText('600.00 YER');
+  });
+
+  await test.step('the console is Arabic and right to left', async () => {
+    await page
+      .context()
+      .addCookies([{ name: 'dp_lang', value: 'ar', domain: 'localhost', path: '/' }]);
+    await openStatement(page, finStatementId!);
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(page.getByRole('heading', { name: 'المالية' })).toBeVisible();
+    await expect(page.getByTestId('statement-paid')).toContainText('400.00');
+    await page
+      .context()
+      .addCookies([{ name: 'dp_lang', value: 'en', domain: 'localhost', path: '/' }]);
+  });
+  await pageB.context().close();
+});
+
+test('Finance: an UNKNOWN payout blocks a second payment until the outcome is confirmed', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  expect(finA && finB && finWorld && finStatementId, 'runs after the partial payout').toBeTruthy();
+  const a = finA!;
+  const b = finB!;
+  const pageB = await (await browser.newContext()).newPage();
+  await pageB
+    .context()
+    .addCookies([{ name: 'dp_lang', value: 'en', domain: 'localhost', path: '/' }]);
+  await financeSignIn(page, a);
+  await financeSignIn(pageB, b);
+  await openStatement(page, finStatementId!);
+
+  await test.step('A prepares 300.00, B approves, A records it sent and reports the outcome unknown', async () => {
+    await page.getByTestId('act-payout.prepare').click();
+    await page.getByTestId('prepare-destination').selectOption({ index: 1 });
+    await page.getByTestId('prepare-amount').fill('300');
+    await page.getByTestId('submit-payout.prepare').click();
+    await expect(page.getByTestId('payout-prepared')).toBeVisible();
+    const preparedId = await withDb(async (db) => {
+      const r = await db.query<{ id: string }>(
+        `SELECT p.id FROM settlement_payouts p
+           JOIN settlement_payout_allocations a ON a.payout_id = p.id
+          WHERE a.statement_id = $1 AND p.status = 'PREPARED'`,
+        [finStatementId],
+      );
+      return r.rows[0]!.id;
+    });
+    await page.goto(`/finance/payouts/${preparedId}`);
+    await expect(page.getByTestId('status').first()).toHaveAttribute('data-status', 'PREPARED');
+    const payoutUrl = page.url();
+    await pageB.goto(payoutUrl);
+    await pageB.getByTestId('act-payout.approve').click();
+    await pageB.getByTestId('submit-payout.approve').click();
+    await expect(pageB.getByTestId('status').first()).toHaveAttribute('data-status', 'APPROVED');
+    await page.reload();
+    await page.getByTestId('act-payout.markSent').click();
+    await page.getByLabel('Bank reference').fill('TR-1002');
+    await page.getByTestId('submit-payout.markSent').click();
+    await expect(page.getByTestId('status').first()).toHaveAttribute('data-status', 'PROCESSING');
+    await page.getByTestId('act-payout.reportUnknown').click();
+    await page.getByTestId('submit-payout.reportUnknown').click();
+    await expect(page.getByTestId('status').first()).toHaveAttribute('data-status', 'UNKNOWN');
+    await expect(page.getByTestId('unknown-banner')).toContainText('do not pay again');
+  });
+
+  await test.step('the case is listed and the statement offers no new payout', async () => {
+    await page.getByRole('link', { name: 'Cases' }).click();
+    await expect(page.getByTestId('cases-table')).toContainText('Outcome unknown');
+    await openStatement(page, finStatementId!);
+    await expect(page.getByTestId('status').first()).toHaveAttribute(
+      'data-status',
+      'PAYOUT_UNKNOWN',
+    );
+    await expect(page.getByTestId('act-payout.prepare')).toHaveCount(0);
+  });
+
+  await test.step('B confirms with evidence; the statement is paid 700.00 of 1,000.00', async () => {
+    await pageB.reload();
+    await pageB.getByTestId('act-payout.confirm').click();
+    await pageB.getByLabel(/Evidence reference/).fill('LINE-88');
+    await pageB.getByTestId('submit-payout.confirm').click();
+    await expect(pageB.getByTestId('status').first()).toHaveAttribute('data-status', 'SUCCEEDED');
+    await openStatement(page, finStatementId!);
+    await expect(page.getByTestId('status').first()).toHaveAttribute(
+      'data-status',
+      'PARTIALLY_PAID',
+    );
+    await expect(page.getByTestId('statement-paid')).toContainText('700.00 YER');
+    await expect(page.getByTestId('statement-outstanding')).toContainText('300.00 YER');
+  });
+  await pageB.context().close();
+});
+
+test('Finance: an adjustment is proposed by one person and approved by another', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(240_000);
+  expect(finA && finB && finWorld, 'runs after the partial payout').toBeTruthy();
+  const a = finA!;
+  const b = finB!;
+  const world = finWorld!;
+  const pageB = await (await browser.newContext()).newPage();
+  await pageB
+    .context()
+    .addCookies([{ name: 'dp_lang', value: 'en', domain: 'localhost', path: '/' }]);
+  await financeSignIn(page, a);
+  await financeSignIn(pageB, b);
+
+  await page.goto(`/finance/adjustments?marketId=${world.marketId}`);
+  await openForm(page, 'act-adjustment.propose', 'form-adjustment.propose');
+  const form = page.getByTestId('form-adjustment.propose');
+  await form.getByTestId('adjustment-kind').selectOption('MERCHANT_GOODWILL_CREDIT');
+  await form.getByLabel('Market', { exact: true }).selectOption({ label: world.marketLabel });
+  await form.getByTestId('adjustment-party').fill(world.merchantId);
+  await form.getByTestId('adjustment-amount').fill('50');
+  await form.getByTestId('adjustment-reason').fill('Goodwill for a late payout');
+  await page.getByTestId('submit-adjustment.propose').click();
+  await expect(page.getByTestId('adjustment-proposed')).toBeVisible();
+  const row = page.getByTestId('adjustments-table').getByRole('row').nth(1);
+  await expect(row).toContainText('Waiting for approval');
+  await expect(row).toContainText('50.00 YER');
+  await expect(row.getByTestId('four-eyes-adjustment.approve')).toContainText(
+    'A different person must approve it',
+  );
+
+  await pageB.goto(`/finance/adjustments?marketId=${world.marketId}`);
+  const rowB = pageB.getByTestId('adjustments-table').getByRole('row').nth(1);
+  await rowB.getByTestId('act-adjustment.approve').click();
+  await rowB.getByTestId('submit-adjustment.approve').click();
+  await expect(rowB).toContainText('Approved and posted');
+  await expect(rowB).toContainText('claims the posting');
+  await pageB.context().close();
 });
