@@ -197,6 +197,8 @@ function Related({ statement, viewerId }: { statement: Statement; viewerId: stri
       // The API filters by statement; pages are followed until there are no more.
       const items: Payout[] = [];
       let cursor: string | undefined;
+      // 100 pages of 50 is far above any real statement; the cap only stops a runaway loop
+      // (a cursor that never ends), it is not a limit users should meet.
       for (let page = 0; page < 100; page += 1) {
         const r = await fetchPayouts({ data: { statementId: statement.id, cursor } });
         if (!r.ok) return r;

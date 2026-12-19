@@ -9,6 +9,10 @@ export type NamedPartyType = 'MERCHANT' | 'COURIER';
  * modules' public contracts only (merchants, identity), one batched lookup per party type per
  * page. A party that cannot be found has no name (null); nothing but the name is ever returned
  * (no phone, e-mail, address or account details).
+ *
+ * The COURIER lookup trusts the party type it is given: it reads the account's display name by
+ * id. Settlement validates courier parties through `CourierDirectory` when they are created, so a
+ * COURIER party id is a courier account; an id that is not found simply has no name.
  */
 @Injectable()
 export class PartyNames {
