@@ -2,10 +2,12 @@ import 'package:dp_api_client/dp_api_client.dart';
 import 'package:dp_mobile_core/dp_mobile_core.dart';
 import 'package:dp_mobile_core/formatting.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/providers.dart';
+import '../../core/routing/gate.dart';
 import '../../shared/widgets/async_view.dart';
 
 typedef Earnings = EarningsDto;
@@ -68,6 +70,16 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            Card(
+              child: ListTile(
+                key: const Key('open-statements'),
+                leading: const Icon(Icons.receipt_long_outlined),
+                title: Text(AppStrings.of(context).statements.entry),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.push(Routes.statements),
+              ),
+            ),
+            const SizedBox(height: 8),
             SegmentedButton<EarningsPeriod>(
               key: const Key('earnings-period'),
               segments: [
