@@ -1,6 +1,8 @@
 # Progress
 
-_Last updated: 2026-12-19, session 51. Latest handover: [`docs/sessions/2026-12-19-session-51.md`](docs/sessions/2026-12-19-session-51.md)_
+_Last updated: 2026-12-19, session 52. Latest handover: [`docs/sessions/2026-12-19-session-52.md`](docs/sessions/2026-12-19-session-52.md)_
+
+**Session 52:** online payment postings P1–P3 moved into the posting-rule registry, P3m and P12 registered (R9, T-SETTLEMENT-002); admin finance console and merchant statements (R10; T-WEB-005, T-WEB-008 done). 143 of 181 tasks done. New owner questions D-055 to D-057. See [note](docs/sessions/2026-12-19-session-52.md).
 
 **Session 51 (R10):** finance UI: admin-web `/finance` console and merchant-web owner statements view (T-WEB-008, T-WEB-005, T-SETTLEMENT-004 R10), no API change. See [note](docs/sessions/2026-12-19-session-51-r10.md).
 
