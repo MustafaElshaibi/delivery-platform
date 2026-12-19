@@ -505,6 +505,8 @@ For `ASK_ME` cash orders, `POST /api/v1/merchant/orders/:orderId/unavailable-ite
 | GET | `/merchant/merchants/:merchantId/settlements/:statementId` | M (`settlements.view`) | `{statement, lines, nextAfterLine}`; another party's or a draft statement is 404 |
 | GET | `/courier/earnings/statements` (and `/:statementId`) | K (`courier.work`) | The signed-in courier's own `COURIER_EARNINGS` statements, same visibility rule |
 
+**Party names (R11):** the admin `StatementDto`, `PayoutDto`, `DestinationDto` and `AdjustmentDto` carry `partyName`, the party's display name or `null` when unknown (never contact details); merchant and courier views are unchanged.
+
 The action routes answer with the updated statement. A stale `expectedVersion` is 409 `SETTLEMENT_VERSION_CONFLICT`, another `expectedHash` 409 `SETTLEMENT_HASH_MISMATCH`, a wrong state 409 `SETTLEMENT_NOT_DRAFT` or `SETTLEMENT_NOT_PENDING_APPROVAL`; the version and hash make a repeated request harmless, so these routes take no `Idempotency-Key`. Schedules are the policies `settlement.merchant_schedule` and `settlement.courier_schedule` (`frequency`, `weekday` 1 = Monday … 7 = Sunday, `dayOfMonth`, `cutoffLocalTime`, `timeZone` required, `generationDelayMinutes`, optional `minimumPayoutMinor`), changed through the policy API with `policies.finance.manage` and optionally `effectiveFrom`; no dashboard page edits them yet.
 
 ## Payouts, destinations and collections (T-SETTLEMENT-004 R6)
@@ -513,7 +515,7 @@ The action routes answer with the updated statement. A stale `expectedVersion` i
 
 | Method | Path | Permission | Body and result |
 |---|---|---|---|
-| GET | `/payouts?marketId&partyId&status`, `/payouts/:payoutId` | `settlements.read` | Payouts with `allocations`, `maskedDestination`, `approvalHash`, `version` |
+| GET | `/payouts?marketId&partyId&statementId&status`, `/payouts/:payoutId` | `settlements.read` | Payouts with `allocations`, `maskedDestination`, `approvalHash`, `version`, `partyName`. `statementId` (uuid) keeps only payouts with an allocation to that statement |
 | POST | `/payouts` | `payouts.propose` | `{partyType, partyId, marketId, method, destinationId, allocations[] or amountMinor, retryOfPayoutId?}`; 201. `amountMinor` fills the oldest statements first |
 | POST | `/payouts/:id/approve` | `payouts.approve` | `{expectedVersion, expectedHash}`; not the preparer |
 | POST | `/payouts/:id/reject` | `payouts.approve` | `{expectedVersion, reason}`; not the preparer |

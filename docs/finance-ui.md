@@ -161,6 +161,11 @@ Questions for you: G1 (API change or fallback), G3 (API field or helper), and wh
 ## As built: repairs and recorded follow-ups (R10 review)
 
 - **Currency digits** come from the platform's data (each market's policy view, loaded once in the Finance layout), never from a table in the UI. Typed amounts go through `amountToMinor`, which refuses an unknown exponent, zero and too many decimals. Display falls back to raw minor units with "(minor units)".
-- **Follow-up m2 (needs an API change, not done):** the statement page's "related payouts" card is built from the first 50 payouts and filtered client side. A statement with more than 50 payouts (or collections) would not list them all. Fix: a `statementId` filter on `GET /admin/settlements/payouts`, as `GET collections` already has.
 - Merchant statement lines page with "Load more" and "Showing N of M" (`lineCount`); the admin lines table already did.
 - Four-eyes blocking applies only to actions whose spec names a `firstActor`; the payout approval of a "not found" or a return is blocked only for the proposer of the open case of that kind.
+
+## As built: party names and the statement filter (R11)
+
+- Admin read DTOs `StatementDto`, `PayoutDto`, `DestinationDto` and `AdjustmentDto` carry an additive `partyName: string | null` (G1 resolved). Names come from `MerchantQueries.merchantNames` and `AccountDirectory.displayNames` through the ledger's `PartyNames` service: one lookup per party type per page; an unknown party is `null`; nothing but the name is returned. Merchant and courier statement views are unchanged. Collections and cases carry no party, so they have no name.
+- The UI shows the name with the short id and a copy button (`PartyRef`); with no name it shows the id alone.
+- `GET /admin/settlements/payouts` takes an optional `statementId` (uuid): only payouts with an allocation to that statement (the allocation table is already indexed by statement id; no migration). The statement page asks for its payouts with it and follows pages until done. Follow-up m2 is closed.

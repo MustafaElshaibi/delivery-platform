@@ -140,6 +140,7 @@ export const finPayouts = createServerFn({ method: 'GET' })
     z.object({
       marketId: uuid.optional(),
       partyId: uuid.optional(),
+      statementId: uuid.optional(),
       status: z.enum(PAYOUT_STATUSES).optional(),
       cursor,
     }),

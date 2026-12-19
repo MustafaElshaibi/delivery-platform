@@ -18233,6 +18233,16 @@
                 "RETURNED"
               ]
             }
+          },
+          {
+            "name": "statementId",
+            "required": false,
+            "in": "query",
+            "description": "Only payouts with an allocation to this statement",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -39569,6 +39579,11 @@
             "format": "uuid",
             "nullable": true
           },
+          "partyName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Display name of the party; null when unknown"
+          },
           "amountMinor": {
             "type": "string",
             "description": "Minor units; a reversal shows the total of the original debits"
@@ -39646,6 +39661,7 @@
           "ruleVersion",
           "partyType",
           "partyId",
+          "partyName",
           "amountMinor",
           "reversesTransactionId",
           "reason",
@@ -43899,6 +43915,11 @@
             "type": "string",
             "format": "uuid"
           },
+          "partyName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Display name of the party; null when unknown"
+          },
           "reservedMinor": {
             "type": "string"
           },
@@ -43965,6 +43986,7 @@
           "runId",
           "partyType",
           "partyId",
+          "partyName",
           "reservedMinor",
           "contentHash",
           "version",
@@ -44284,6 +44306,11 @@
             "type": "string",
             "format": "uuid"
           },
+          "partyName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Display name of the party; null when unknown"
+          },
           "marketId": {
             "type": "string",
             "format": "uuid"
@@ -44456,6 +44483,7 @@
           "id",
           "partyType",
           "partyId",
+          "partyName",
           "marketId",
           "currency",
           "stream",
@@ -44749,6 +44777,11 @@
             "type": "string",
             "format": "uuid"
           },
+          "partyName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Display name of the party; null when unknown"
+          },
           "marketId": {
             "type": "string",
             "format": "uuid"
@@ -44797,6 +44830,7 @@
           "id",
           "partyType",
           "partyId",
+          "partyName",
           "marketId",
           "currency",
           "method",

@@ -59,6 +59,15 @@ export class AccountDirectory {
     return new Set(rows.map((r) => r.id));
   }
 
+  /** Display names only (for staff screens that name a party); no contact details. */
+  async displayNames(ids: string[]): Promise<Map<string, string>> {
+    const rows = await this.prisma.user.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, displayName: true },
+    });
+    return new Map(rows.flatMap((u) => (u.displayName ? [[u.id, u.displayName] as const] : [])));
+  }
+
   async summaries(ids: string[]): Promise<Map<string, AccountSummary>> {
     const rows = await this.prisma.user.findMany({
       where: { id: { in: ids } },

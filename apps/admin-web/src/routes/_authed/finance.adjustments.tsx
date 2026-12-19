@@ -8,7 +8,7 @@ import {
   Alert,
   Button,
   Card,
-  IdRef,
+  PartyRef,
   ListState,
   MarketSelect,
   EvidenceUpload,
@@ -118,7 +118,9 @@ function AdjustmentsPage() {
                       </div>
                     )}
                   </td>
-                  <td className="py-2">{a.partyId ? <IdRef id={a.partyId} /> : '—'}</td>
+                  <td className="py-2">
+                    {a.partyId ? <PartyRef id={a.partyId} name={a.partyName} /> : '—'}
+                  </td>
                   <td className="py-2 text-end">
                     <Money minor={a.amountMinor} currency={a.currency} />
                   </td>

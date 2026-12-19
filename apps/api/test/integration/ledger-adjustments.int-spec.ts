@@ -379,6 +379,43 @@ describe('Ledger adjustments (real PostgreSQL)', () => {
     }
   });
 
+  it('names the party of a merchant and a courier adjustment, and only the name', async () => {
+    const merchantId = await merchant();
+    const courierId = await courier();
+    const merchantAdjustment = await propose(goodwill(merchantId));
+    const courierAdjustment = await propose({
+      kind: 'COURIER_GOODWILL_CREDIT',
+      marketId: geo.marketId,
+      partyId: courierId,
+      amountMinor: 1500n,
+      reason: 'Courier goodwill',
+    });
+    const [merchantRow, courierUser] = await Promise.all([
+      prisma.merchant.findUniqueOrThrow({ where: { id: merchantId } }),
+      prisma.user.findUniqueOrThrow({ where: { id: courierId } }),
+    ]);
+    const list = await world
+      .http()
+      .get(`/api/v1/admin/ledger/adjustments?marketId=${geo.marketId}&limit=100`)
+      .set(finance)
+      .expect(200);
+    const item = (id: string) =>
+      list.body.data.items.find((a: { id: string }) => a.id === id) as {
+        partyName: string | null;
+      };
+    expect(item(merchantAdjustment).partyName).toBe(merchantRow.name);
+    expect(item(courierAdjustment).partyName).toBe(courierUser.displayName);
+    const one = await world
+      .http()
+      .get(`/api/v1/admin/ledger/adjustments/${courierAdjustment}`)
+      .set(finance)
+      .expect(200);
+    expect(one.body.data.partyName).toBe(courierUser.displayName);
+    for (const value of [courierUser.phone, courierUser.email]) {
+      if (value) expect(JSON.stringify(list.body)).not.toContain(value);
+    }
+  });
+
   it('attaches only the proposer’s finished adjustment evidence, and checks it again at approval', async () => {
     const merchantId = await merchant();
     const proposer = user();

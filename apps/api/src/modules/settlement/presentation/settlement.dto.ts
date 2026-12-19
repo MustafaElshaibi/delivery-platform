@@ -148,6 +148,12 @@ export class StatementDto extends PartyStatementDto {
   @ApiProperty({ format: 'uuid' }) runId!: string;
   @ApiProperty({ enum: ['MERCHANT', 'COURIER'] }) partyType!: string;
   @ApiProperty({ format: 'uuid' }) partyId!: string;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'Display name of the party; null when unknown',
+  })
+  partyName!: string | null;
   @ApiProperty() reservedMinor!: string;
   @ApiProperty({ description: 'SHA-256 over the statement lines' }) contentHash!: string;
   @ApiProperty() version!: number;

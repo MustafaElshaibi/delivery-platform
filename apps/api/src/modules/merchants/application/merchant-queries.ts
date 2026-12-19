@@ -94,6 +94,18 @@ export class MerchantQueries {
     }));
   }
 
+  /** Merchant names for staff finance lists (one query for a page). */
+  async merchantNames(
+    merchantIds: readonly string[],
+    db: TransactionClient = this.prisma,
+  ): Promise<Map<string, string>> {
+    const rows = await db.merchant.findMany({
+      where: { id: { in: [...new Set(merchantIds)] } },
+      select: { id: true, name: true },
+    });
+    return new Map(rows.map((r) => [r.id, r.name]));
+  }
+
   /** Branch names for lists (orders, receipts). */
   async storeNames(
     storeIds: readonly string[],

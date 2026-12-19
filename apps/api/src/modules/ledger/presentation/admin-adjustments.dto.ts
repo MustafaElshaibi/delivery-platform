@@ -108,6 +108,12 @@ export class AdjustmentDto {
   @ApiProperty({ nullable: true, type: Number }) ruleVersion!: number | null;
   @ApiProperty({ enum: PARTY_TYPES, nullable: true, type: String }) partyType!: string | null;
   @NullableId() partyId!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'Display name of the party; null when unknown',
+  })
+  partyName!: string | null;
   @ApiProperty({ description: 'Minor units; a reversal shows the total of the original debits' })
   amountMinor!: string;
   @NullableId() reversesTransactionId!: string | null;

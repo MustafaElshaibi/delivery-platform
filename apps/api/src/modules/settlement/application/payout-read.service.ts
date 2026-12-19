@@ -2,12 +2,15 @@ import { Injectable } from '@nestjs/common';
 import { DomainError } from '../../../common/errors/domain-error.js';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
+import { PartyNames } from '../../ledger/ledger.public.js';
 import { DEFAULT_PAGE, MAX_PAGE, type Page } from './settlement-read.service.js';
 
 export interface PayoutFilter extends Page {
   marketId?: string;
   partyId?: string;
   status?: string;
+  /** Only payouts allocated (in part) to this statement. */
+  statementId?: string;
 }
 export interface DestinationFilter extends Page {
   marketId?: string;
@@ -31,11 +34,12 @@ type PayoutRow = Prisma.SettlementPayoutGetPayload<{ include: typeof PAYOUT }>;
 
 const iso = (d: Date | null) => d?.toISOString() ?? null;
 
-function payoutView(p: PayoutRow) {
+function payoutView(p: PayoutRow, names: ReadonlyMap<string, string>) {
   return {
     id: p.id,
     partyType: p.partyType,
     partyId: p.partyId,
+    partyName: PartyNames.nameOf(names, p),
     marketId: p.marketId,
     currency: p.currency,
     stream: p.stream,
@@ -111,7 +115,11 @@ const DESTINATION = {
 
 type DestinationRow = Prisma.PayoutDestinationGetPayload<{ select: typeof DESTINATION }>;
 
-const destinationView = (d: DestinationRow) => ({ ...d, createdAt: d.createdAt.toISOString() });
+const destinationView = (d: DestinationRow, names: ReadonlyMap<string, string>) => ({
+  ...d,
+  partyName: PartyNames.nameOf(names, d),
+  createdAt: d.createdAt.toISOString(),
+});
 
 type CollectionRow = Prisma.SettlementCollectionGetPayload<object>;
 
@@ -135,7 +143,7 @@ const sizeOf = (limit: number | undefined) => Math.min(limit ?? DEFAULT_PAGE, MA
 function pageOf<R extends { id: string }, V>(rows: R[], limit: number, view: (r: R) => V) {
   const items = rows.slice(0, limit);
   return {
-    items: items.map(view),
+    items: items.map((r) => view(r)),
     nextCursor: rows.length > limit ? (items.at(-1)?.id ?? null) : null,
   };
 }
@@ -145,7 +153,10 @@ const before = (cursor: string | undefined) => (cursor ? { id: { lt: cursor } } 
 /** Read-only payout, destination and collection queries, newest first. */
 @Injectable()
 export class PayoutReadService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly partyNames: PartyNames,
+  ) {}
 
   async payouts(filter: PayoutFilter) {
     const limit = sizeOf(filter.limit);
@@ -154,13 +165,17 @@ export class PayoutReadService {
         marketId: filter.marketId,
         partyId: filter.partyId,
         status: filter.status,
+        ...(filter.statementId
+          ? { allocations: { some: { statementId: filter.statementId } } }
+          : {}),
         ...before(filter.cursor),
       },
       include: PAYOUT,
       orderBy: { id: 'desc' },
       take: limit + 1,
     });
-    return pageOf(rows, limit, payoutView);
+    const names = await this.partyNames.lookup(rows.slice(0, limit));
+    return pageOf(rows, limit, (p) => payoutView(p, names));
   }
 
   async payout(id: string) {
@@ -169,7 +184,7 @@ export class PayoutReadService {
       include: PAYOUT,
     });
     if (!row) throw new DomainError('NOT_FOUND', 'PAYOUT_NOT_FOUND', 'Payout not found.');
-    return payoutView(row);
+    return payoutView(row, await this.partyNames.lookup([row]));
   }
 
   async destinations(filter: DestinationFilter) {
@@ -180,7 +195,8 @@ export class PayoutReadService {
       orderBy: { id: 'desc' },
       take: limit + 1,
     });
-    return pageOf(rows, limit, destinationView);
+    const names = await this.partyNames.lookup(rows.slice(0, limit));
+    return pageOf(rows, limit, (d) => destinationView(d, names));
   }
 
   async destination(id: string) {
@@ -188,7 +204,7 @@ export class PayoutReadService {
       where: { id },
       select: DESTINATION,
     });
-    return destinationView(row);
+    return destinationView(row, await this.partyNames.lookup([row]));
   }
 
   async collections(filter: CollectionFilter) {

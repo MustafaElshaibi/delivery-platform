@@ -8,7 +8,7 @@ import {
   Alert,
   Button,
   Card,
-  IdRef,
+  PartyRef,
   ListState,
   MarketSelect,
   StatusBadge,
@@ -64,7 +64,7 @@ function DestinationsPage() {
               {list.items.map((d) => (
                 <tr key={d.id} data-testid={`destination-${d.id}`} className="align-top">
                   <td className="py-2">
-                    <IdRef id={d.partyId} />
+                    <PartyRef id={d.partyId} name={d.partyName} />
                   </td>
                   <td className="py-2">{t.finance.method[d.method] ?? d.method}</td>
                   <td className="py-2">

@@ -3,7 +3,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import {
   Card,
-  IdRef,
+  PartyRef,
   ListState,
   MarketSelect,
   Money,
@@ -103,7 +103,7 @@ function PayoutsPage() {
               {list.items.map((p) => (
                 <tr key={p.id} data-testid={`payout-${p.id}`}>
                   <td className="py-2">
-                    <IdRef id={p.partyId} />
+                    <PartyRef id={p.partyId} name={p.partyName} />
                   </td>
                   <td className="py-2">{t.finance.method[p.method] ?? p.method}</td>
                   <td className="py-2">
