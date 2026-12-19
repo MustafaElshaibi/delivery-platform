@@ -17,6 +17,8 @@ export interface PayoutReconciliationSettings {
   processingStaleSeconds: number;
   notFoundConfirmations: number;
   sweepSeconds: number;
+  /** A provider call that has not answered by then counts as UNKNOWN. */
+  providerTimeoutSeconds: number;
 }
 
 /** The kinds a provider read can answer; every other kind needs a person. */

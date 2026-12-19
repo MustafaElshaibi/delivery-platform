@@ -19,6 +19,7 @@ import {
   shouldEscalate,
 } from '../domain/payout-reconciliation.js';
 import { CHECKABLE, openPayoutCase } from './payout-cases.js';
+import { withDeadline } from './payout-provider-call.js';
 import { PayoutProviderService } from './payout-provider.service.js';
 import type { ConfiguredPayoutProvider } from './payout-provider.token.js';
 import { PAYOUT_PROVIDER } from './payout-provider.token.js';
@@ -159,21 +160,22 @@ export class PayoutReconciliationService {
     payoutId: string,
     now: Date,
   ): Promise<boolean> {
-    const marked = await db.settlementPayoutCase.updateMany({
-      where: { id: caseId, status: 'OPEN', escalatedAt: null },
-      data: { escalatedAt: now },
-    });
-    if (marked.count !== 1) return false;
-    const write = async (tx: TransactionClient) =>
-      this.outbox.append(tx, {
+    // The mark and the notice are one transaction: neither can exist without the other.
+    const run = async (tx: TransactionClient): Promise<boolean> => {
+      const marked = await tx.settlementPayoutCase.updateMany({
+        where: { id: caseId, status: 'OPEN', escalatedAt: null },
+        data: { escalatedAt: now },
+      });
+      if (marked.count !== 1) return false;
+      await this.outbox.append(tx, {
         eventType: PAYOUT_CASE_ESCALATED,
         aggregateType: 'settlement_payout',
         aggregateId: payoutId,
         payload: { payoutId, caseId },
       });
-    if ('$transaction' in db) await db.$transaction(write);
-    else await write(db);
-    return true;
+      return true;
+    };
+    return '$transaction' in db ? db.$transaction(run) : run(db);
   }
 
   // ── claiming (a short statement, a lease, SKIP LOCKED) ──────────────────────────────────────
@@ -233,11 +235,15 @@ export class PayoutReconciliationService {
     let code: string | undefined;
     try {
       if (!this.adapter) throw new Error('NO_ADAPTER');
-      outcome = await this.adapter.status({
-        payoutId: payout.id,
-        idempotencyKey: payout.idempotencyKey,
-        providerRef: payout.providerRef ?? undefined,
-      });
+      const settings = await this.settingsFor(payout.marketId);
+      outcome = await withDeadline(
+        this.adapter.status({
+          payoutId: payout.id,
+          idempotencyKey: payout.idempotencyKey,
+          providerRef: payout.providerRef ?? undefined,
+        }),
+        settings.providerTimeoutSeconds,
+      );
     } catch {
       code = 'READ_FAILED';
     }
@@ -260,8 +266,9 @@ export class PayoutReconciliationService {
         if (current.status === 'OPEN') {
           const settings = await this.settingsFor(payout.marketId, tx);
           const checks = current.checks + 1;
-          await tx.settlementPayoutCase.update({
-            where: { id: claim.id },
+          // Only the holder of the lease writes back; a lost lease means someone else owns the case.
+          await tx.settlementPayoutCase.updateMany({
+            where: { id: claim.id, leaseToken: claim.token },
             data: {
               checks,
               leaseUntil: null,
@@ -321,7 +328,7 @@ export class PayoutReconciliationService {
     }
     const due = await tx.settlementPayoutCase.updateMany({
       where: { payoutId: payout.id, status: 'OPEN', kind: { in: [...CHECKABLE] } },
-      data: { nextCheckAt: now, leaseUntil: null, leaseToken: null },
+      data: { nextCheckAt: now },
     });
     if (due.count === 0) {
       await this.provider.openCheckCase(
@@ -366,7 +373,7 @@ export class PayoutReconciliationService {
     );
     if (refusal) {
       throw invalid(
-        `PAYOUT_${refusal}`,
+        refusal === 'PAYOUT_TOO_YOUNG' ? refusal : `PAYOUT_${refusal}`,
         refusal === 'PAYOUT_TOO_YOUNG'
           ? 'The payout is too recent to be recorded as not found.'
           : 'Not enough separate "not found" answers from the provider yet.',

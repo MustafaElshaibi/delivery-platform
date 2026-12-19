@@ -321,6 +321,17 @@ export const envSchema = z
         message: 'the fake payout provider must never be used in production',
       });
     }
+    if (
+      env.NODE_ENV === 'staging' &&
+      env.PAYOUT_PROVIDER === 'fake-sandbox' &&
+      !env.PAYOUT_WEBHOOK_SECRET
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['PAYOUT_WEBHOOK_SECRET'],
+        message: 'required when the fake payout provider runs outside development',
+      });
+    }
     if (env.SMTP_URL && !env.EMAIL_FROM) {
       ctx.addIssue({ code: 'custom', path: ['EMAIL_FROM'], message: 'required with SMTP_URL' });
     }

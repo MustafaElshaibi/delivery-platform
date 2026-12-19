@@ -243,6 +243,7 @@ const settlementReconciliation = z
     processingStaleSeconds: int(300, 604_800).default(3600),
     notFoundConfirmations: int(2, 10).default(3),
     sweepSeconds: int(10, 600).default(30),
+    providerTimeoutSeconds: int(1, 120).default(15),
   })
   .strict();
 
@@ -941,6 +942,14 @@ export const POLICIES = {
         min: 10,
         max: 600,
       },
+      {
+        name: 'providerTimeoutSeconds',
+        label: 'A provider call counts as unknown after',
+        unit: 'seconds',
+        kind: 'int',
+        min: 1,
+        max: 120,
+      },
     ],
     defaultValue: {
       notFoundMinAgeSeconds: 172_800,
@@ -952,6 +961,7 @@ export const POLICIES = {
       processingStaleSeconds: 3600,
       notFoundConfirmations: 3,
       sweepSeconds: 30,
+      providerTimeoutSeconds: 15,
     },
     appliesTo: 'The next check of each open payout case and the next outcome recorded.',
   }),

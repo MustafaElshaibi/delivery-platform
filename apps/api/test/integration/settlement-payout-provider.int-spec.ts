@@ -1,11 +1,13 @@
 import type { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { parseEnv } from '../../src/config/env.js';
+import { type AppEnv, ConfigValidationError, parseEnv } from '../../src/config/env.js';
+import { ErrorCode } from '../../src/platform/http/error-codes.js';
 import { LedgerService } from '../../src/modules/ledger/ledger.public.js';
 import { PayoutDestinationService } from '../../src/modules/settlement/application/payout-destination.service.js';
 import { PAYOUT_PROVIDER } from '../../src/modules/settlement/application/payout-provider.token.js';
 import { PayoutProviderService } from '../../src/modules/settlement/application/payout-provider.service.js';
 import { PayoutReconciliationService } from '../../src/modules/settlement/application/payout-reconciliation.service.js';
+import { PayoutExecuteHandler } from '../../src/modules/settlement/infrastructure/payout-execute.handler.js';
 import { PayoutReturnService } from '../../src/modules/settlement/application/payout-return.service.js';
 import { PayoutWebhookApplyService } from '../../src/modules/settlement/application/payout-webhook-apply.service.js';
 import { PayoutWebhookInboxService } from '../../src/modules/settlement/application/payout-webhook-inbox.service.js';
@@ -239,8 +241,35 @@ describe('Settlement provider payouts (fake sandbox, real PostgreSQL)', () => {
     const c = await prisma.settlementPayoutCase.findFirstOrThrow({
       where: { payoutId, status: 'OPEN', kind: { in: ['UNKNOWN_OUTCOME', 'PROCESSING_STALE'] } },
     });
-    return reconciliation.check({ id: c.id, payoutId, kind: c.kind, token: randomUUID() }, now);
+    const token = randomUUID();
+    await prisma.settlementPayoutCase.update({
+      where: { id: c.id },
+      data: { leaseToken: token, leaseUntil: new Date(Date.now() + 60_000) },
+    });
+    return reconciliation.check({ id: c.id, payoutId, kind: c.kind, token }, now);
   }
+
+  /** Runs `work` with part of the shared environment changed, then puts it back. */
+  async function withEnv<T>(patch: Partial<AppEnv>, work: () => Promise<T>): Promise<T> {
+    const env = (payouts as unknown as { env: Record<string, unknown> }).env;
+    const saved = Object.fromEntries(Object.keys(patch).map((k) => [k, env[k]]));
+    Object.assign(env, patch);
+    try {
+      return await work();
+    } finally {
+      Object.assign(env, saved);
+    }
+  }
+
+  const issuesOf = (source: Record<string, string | undefined>): string[] => {
+    try {
+      parseEnv(source);
+      return [];
+    } catch (err) {
+      if (err instanceof ConfigValidationError) return err.issues;
+      throw err;
+    }
+  };
 
   const countOf = (sourceId: string, kind: string) =>
     prisma.ledgerTransaction.count({ where: { sourceId, kind } });
@@ -313,15 +342,26 @@ describe('Settlement provider payouts (fake sandbox, real PostgreSQL)', () => {
     ).rejects.toMatchObject({ code: 'PAYOUT_FEE_ALREADY_RECORDED' });
   });
 
-  it('X8: a crash after PROCESSING, before the call, is redelivered with the same key', async () => {
+  it('X8: a crash after the call mark, before the call, is redelivered and calls once with the same key', async () => {
     const o = await owed(5_000n);
     const { id } = await processing(o, 5_000n);
-    // Delivery 1 never reached the provider (crash); deliveries 2 and 3 are normal.
+    provider.beforeProviderCall = async () => {
+      throw new Error('crash before the call');
+    };
+    try {
+      await expect(execute(id)).rejects.toThrow('crash before the call');
+    } finally {
+      provider.beforeProviderCall = undefined;
+    }
+    // The mark is committed, the provider heard nothing, the money is still reserved.
+    expect((await payout(id)).providerCallAt).not.toBeNull();
+    expect(fake.initiateCount(keyOf(id))).toBe(0);
+    expect(await statement(o.s.id)).toMatchObject({ reservedMinor: 5_000n });
     expect(await execute(id)).toBe('CALLED');
     expect(await execute(id)).toBe('SKIPPED');
     expect(await execute(id)).toBe('SKIPPED');
     expect(fake.initiateCount(keyOf(id))).toBe(1);
-    expect(await statement(o.s.id)).toMatchObject({ reservedMinor: 5_000n });
+    expect(await payout(id)).toMatchObject({ status: 'PROCESSING' });
   });
 
   it('X8: a crash between the provider call and its recording calls again with the same key', async () => {
@@ -412,9 +452,11 @@ describe('Settlement provider payouts (fake sandbox, real PostgreSQL)', () => {
     const { id } = await processing(o, 20_000n);
     fake.inject('AMOUNT_MISMATCH');
     await execute(id);
+    // The provider's answer to the call already paid a different amount: one case, nothing posted.
+    expect((await casesOf(id)).map((c) => c.kind)).toEqual(['AMOUNT_MISMATCH']);
     fake.settle(keyOf(id));
     const evt = await receive(keyOf(id));
-    expect(await applyWebhook(evt.eventId)).toBe('CASE_OPENED');
+    expect(await applyWebhook(evt.eventId)).toBe('IGNORED');
     expect(await payout(id)).toMatchObject({ status: 'PROCESSING' });
     const cases = await casesOf(id);
     expect(cases).toEqual([
@@ -434,10 +476,14 @@ describe('Settlement provider payouts (fake sandbox, real PostgreSQL)', () => {
     const raw = Buffer.from(signed.body);
     const receiveWith = (signature: string, providerKey = 'fake-sandbox') =>
       inbox.receive({ providerKey, rawBody: raw, signatureOf: () => signature });
-    await expect(receiveWith('t=1,v1=00')).rejects.toBeDefined();
+    await expect(receiveWith('t=1,v1=00')).rejects.toMatchObject({
+      code: ErrorCode.VALIDATION_FAILED,
+    });
     const old = fake.sign(Math.floor(Date.now() / 1000) - 86_400, signed.body);
-    await expect(receiveWith(old)).rejects.toBeDefined();
-    await expect(receiveWith(signed.signature, 'other-provider')).rejects.toBeDefined();
+    await expect(receiveWith(old)).rejects.toMatchObject({ code: ErrorCode.VALIDATION_FAILED });
+    await expect(receiveWith(signed.signature, 'other-provider')).rejects.toMatchObject({
+      code: ErrorCode.NOT_FOUND,
+    });
     expect(
       await prisma.payoutWebhookEvent.count({ where: { providerEventId: signed.eventId } }),
     ).toBe(0);
@@ -470,16 +516,20 @@ describe('Settlement provider payouts (fake sandbox, real PostgreSQL)', () => {
     const proposer = user();
     const propose = async (actor = proposer, evidenceReference = 'BANK-RETURN-1') =>
       inTx(async (tx) => returns.propose(tx, { ...(await step(id)), evidenceReference }, actor));
-    await expect(propose(proposer, '   ')).rejects.toBeDefined();
+    await expect(propose(proposer, '   ')).rejects.toMatchObject({
+      code: 'PAYOUT_EVIDENCE_REQUIRED',
+    });
     await propose();
     await expect(
       inTx(async (tx) => returns.approve(tx, await step(id), proposer)),
     ).rejects.toMatchObject({ code: 'FOUR_EYES_REQUIRED' });
+    // The database refuses the same person twice, even with valid evidence and a real reversal id.
     await expect(
       prisma.$executeRaw`UPDATE settlement_payouts SET status = 'RETURNED', returned_at = now(),
           return_proposed_by = ${proposer.userId}::uuid, return_approved_by = ${proposer.userId}::uuid,
-          return_evidence_reference = 'x', version = version + 1 WHERE id = ${id}::uuid`,
-    ).rejects.toThrow();
+          return_evidence_reference = 'BANK-RETURN-1', return_ledger_transaction_id = ledger_transaction_id,
+          version = version + 1 WHERE id = ${id}::uuid`,
+    ).rejects.toThrow(/settlement_payouts_return_check/);
 
     const approver = user();
     await inTx(async (tx) => returns.approve(tx, await step(id), approver));
@@ -503,7 +553,7 @@ describe('Settlement provider payouts (fake sandbox, real PostgreSQL)', () => {
     await consistent(o.m.id);
     // A repeat of the report after RETURNED changes nothing.
     const late = await receive(keyOf(id));
-    expect(['IGNORED', 'CASE_OPENED']).toContain(await applyWebhook(late.eventId));
+    expect(await applyWebhook(late.eventId)).toBe('IGNORED');
     expect(await payout(id)).toMatchObject({ status: 'RETURNED' });
   });
 
@@ -529,18 +579,20 @@ describe('Settlement provider payouts (fake sandbox, real PostgreSQL)', () => {
         ),
       );
     await expect(propose(new Date(Date.now() + HOUR))).rejects.toMatchObject({
-      code: 'PAYOUT_PAYOUT_TOO_YOUNG',
+      code: 'PAYOUT_TOO_YOUNG',
     });
     // Old enough but no spaced checks yet.
     await expect(propose(new Date(base))).rejects.toMatchObject({
-      code: expect.stringContaining('PAYOUT_'),
+      code: 'PAYOUT_NOT_ENOUGH_NOT_FOUND_CHECKS',
     });
 
     // Three "not found" answers, each more than an hour after the last.
     const first = await readAt(id, new Date(base));
     const second = await readAt(id, new Date(base + 30 * 60_000));
     expect([first, second]).toEqual(['NOT_FOUND', 'NOT_FOUND']);
-    await expect(propose(new Date(base + 31 * 60_000))).rejects.toBeDefined();
+    await expect(propose(new Date(base + 31 * 60_000))).rejects.toMatchObject({
+      code: 'PAYOUT_NOT_ENOUGH_NOT_FOUND_CHECKS',
+    });
     await readAt(id, new Date(base + 2 * HOUR));
     await readAt(id, new Date(base + 4 * HOUR));
     expect(await payout(id)).toMatchObject({ status: 'UNKNOWN' });
@@ -583,7 +635,7 @@ describe('Settlement provider payouts (fake sandbox, real PostgreSQL)', () => {
           new Date(base + 5 * HOUR),
         ),
       ),
-    ).rejects.toBeDefined();
+    ).rejects.toMatchObject({ code: 'PAYOUT_NOT_ENOUGH_NOT_FOUND_CHECKS' });
     expect(await statement(o.s.id)).toMatchObject({ reservedMinor: 13_000n });
   });
 
@@ -607,6 +659,42 @@ describe('Settlement provider payouts (fake sandbox, real PostgreSQL)', () => {
     expect(fake.initiateCount(keyOf(id))).toBe(calls);
     expect(await countOf(id, 'payout.settled')).toBe(1);
     await consistent(o.m.id);
+  });
+
+  it('X15: after a restore the execute message is replayed: a sent payout is not sent twice, an unsent one once', async () => {
+    // The handler lives in the worker module: build it over the same service, as the worker does.
+    const handler = new PayoutExecuteHandler({ register: () => undefined } as never, provider, {
+      setContext: () => undefined,
+      warn: () => undefined,
+    } as never);
+    const replay = async (payoutId: string) => {
+      const row = await prisma.outboxMessage.findFirstOrThrow({
+        where: { aggregateId: payoutId, eventType: 'payout.execute_requested' },
+      });
+      await handler.handle({
+        messageId: row.id,
+        eventType: row.eventType,
+        aggregateType: row.aggregateType,
+        aggregateId: row.aggregateId,
+        aggregateVersion: null,
+        payload: row.payload as Record<string, unknown>,
+        headers: {},
+        occurredAt: row.createdAt.toISOString(),
+      });
+    };
+    const sentBefore = await owed(8_500n);
+    const a = await processing(sentBefore, 8_500n);
+    await execute(a.id);
+    await replay(a.id);
+    await replay(a.id);
+    expect(fake.initiateCount(keyOf(a.id))).toBe(1);
+
+    const unsent = await owed(8_600n);
+    const b = await processing(unsent, 8_600n);
+    await replay(b.id);
+    await replay(b.id);
+    expect(fake.initiateCount(keyOf(b.id))).toBe(1);
+    expect(await payout(b.id)).toMatchObject({ status: 'PROCESSING' });
   });
 
   it('cancels at the call mark when the destination changed after the send, before any call', async () => {
@@ -671,28 +759,54 @@ describe('Settlement provider payouts (fake sandbox, real PostgreSQL)', () => {
     await consistent(o.m.id);
   });
 
-  it('refuses provider payouts in production and the fake adapter outside development', async () => {
+  it('refuses provider payouts in production, and the fake provider outside development', async () => {
     expect(() => new FakeSandboxPayoutAdapter({ NODE_ENV: 'production' })).toThrow(
       'FAKE_PAYOUT_PROVIDER_IN_PRODUCTION',
     );
-    const production = {
-      ...process.env,
-      NODE_ENV: 'production',
-      PAYOUT_PROVIDER: 'fake-sandbox',
-    } as NodeJS.ProcessEnv;
-    expect(() => parseEnv(production)).toThrow();
+    expect(() => new FakeSandboxPayoutAdapter({ NODE_ENV: 'staging' })).toThrow(
+      'FAKE_PAYOUT_PROVIDER_NEEDS_SECRET',
+    );
+    expect(
+      () =>
+        new FakeSandboxPayoutAdapter({
+          NODE_ENV: 'staging',
+          PAYOUT_WEBHOOK_SECRET: 'a-private-staging-secret',
+        }),
+    ).not.toThrow();
 
-    const o = await owed(1_500n);
-    const id = await prepare(terms(o, 1_500n));
-    const guard = payouts as unknown as { env: { NODE_ENV: string } };
-    const original = guard.env.NODE_ENV;
-    guard.env.NODE_ENV = 'production';
-    try {
-      await expect(prepare(terms(o, 1_500n))).rejects.toBeDefined();
-    } finally {
-      guard.env.NODE_ENV = original;
-    }
-    expect(await payout(id)).toMatchObject({ status: 'PREPARED' });
+    // The environment schema: only the fake-sandbox setting adds the issue, and at its own path.
+    const base = { ...process.env, NODE_ENV: 'production' } as Record<string, string | undefined>;
+    const disabled = issuesOf({ ...base, PAYOUT_PROVIDER: 'disabled' });
+    const fakeInProduction = issuesOf({ ...base, PAYOUT_PROVIDER: 'fake-sandbox' });
+    expect(disabled.filter((i) => i.startsWith('PAYOUT_PROVIDER:'))).toEqual([]);
+    expect(fakeInProduction.filter((i) => i.startsWith('PAYOUT_PROVIDER:'))).toHaveLength(1);
+    const staging = {
+      ...process.env,
+      NODE_ENV: 'staging',
+      PAYOUT_PROVIDER: 'fake-sandbox',
+    } as Record<string, string | undefined>;
+    delete staging['PAYOUT_WEBHOOK_SECRET'];
+    expect(issuesOf(staging).filter((i) => i.startsWith('PAYOUT_WEBHOOK_SECRET:'))).toHaveLength(1);
+
+    // A party with plenty of headroom: the refusal is the provider rule, not a lack of money.
+    const o = await owed(50_000n);
+    const approved = await prepare(terms(o, 1_500n));
+    await approve(approved);
+    const production = {
+      NODE_ENV: 'production',
+      SETTLEMENT_PAYOUTS_PRODUCTION_ENABLED: true,
+    } as const;
+    await withEnv(production, async () => {
+      await expect(prepare(terms(o, 1_500n))).rejects.toMatchObject({
+        code: 'PAYOUT_PROVIDER_NOT_AVAILABLE',
+      });
+      await expect(requestExecution(approved)).rejects.toMatchObject({
+        code: 'PAYOUT_PROVIDER_NOT_AVAILABLE',
+      });
+    });
+    expect(await payout(approved)).toMatchObject({ status: 'APPROVED', executedBy: null });
+    // Outside production the same terms are accepted: the refusal above was the environment.
+    expect(await prepare(terms(o, 1_500n))).toBeDefined();
   });
 
   it('the manual routes refuse a provider payout, and the send step needs its own state', async () => {
@@ -706,8 +820,274 @@ describe('Settlement provider payouts (fake sandbox, real PostgreSQL)', () => {
     ).rejects.toMatchObject({ code: 'PAYOUT_USE_EXECUTE' });
     await expect(
       inTx(async (tx) => payouts.reportUnknown(tx, await step(id), user())),
-    ).rejects.toBeDefined();
+    ).rejects.toMatchObject({ code: 'PAYOUT_STATE' });
     await requestExecution(id);
+    await expect(
+      inTx(async (tx) => payouts.reportUnknown(tx, await step(id), user())),
+    ).rejects.toMatchObject({ code: 'PAYOUT_PROVIDER_OUTCOME' });
     await expect(requestExecution(id)).rejects.toMatchObject({ code: 'PAYOUT_STATE' });
+  });
+
+  const applyAnswer = (id: string, outcome: Parameters<PayoutProviderService['applyOutcome']>[2]) =>
+    inTx((tx) => provider.applyOutcome(tx, id, outcome, 'WEBHOOK'));
+
+  it('a verified answer with another provider reference never releases the reservation', async () => {
+    const o = await owed(11_000n);
+    const { id } = await processing(o, 11_000n);
+    await execute(id);
+    expect(
+      await applyAnswer(id, {
+        kind: 'FAILED',
+        providerRef: 'other-ref',
+        code: 'INSUFFICIENT_FUNDS',
+      }),
+    ).toBe('CASE_OPENED');
+    expect(await payout(id)).toMatchObject({ status: 'PROCESSING', failureCode: null });
+    expect(await statement(o.s.id)).toMatchObject({ reservedMinor: 11_000n });
+    expect((await casesOf(id)).map((c) => c.kind)).toEqual(['CONTRADICTORY_EVIDENCE']);
+
+    const p = await owed(11_100n);
+    const q = await processing(p, 11_100n);
+    await execute(q.id);
+    expect(await applyAnswer(q.id, { kind: 'UNKNOWN', providerRef: 'other-ref', code: 'X' })).toBe(
+      'CASE_OPENED',
+    );
+    expect(await payout(q.id)).toMatchObject({ status: 'PROCESSING' });
+    await consistent(o.m.id);
+  });
+
+  it('money in flight: a decline on a repeated call is UNKNOWN, an accepted answer after release opens a case', async () => {
+    const o = await owed(14_000n);
+    const { id } = await processing(o, 14_000n);
+    provider.beforeProviderCall = async () => {
+      throw new Error('crash before the call');
+    };
+    try {
+      await expect(execute(id)).rejects.toThrow('crash before the call');
+    } finally {
+      provider.beforeProviderCall = undefined;
+    }
+    // The first call may have reached the provider before the crash: a decline proves nothing.
+    fake.inject('DECLINE');
+    await execute(id);
+    expect(await payout(id)).toMatchObject({ status: 'UNKNOWN', failureCode: null });
+    expect(await statement(o.s.id)).toMatchObject({ reservedMinor: 14_000n });
+
+    // A payout declined on its first call is FAILED; a later "accepted" answer is not ignored.
+    const p = await owed(14_100n);
+    const q = await processing(p, 14_100n);
+    fake.inject('DECLINE');
+    await execute(q.id);
+    expect(await payout(q.id)).toMatchObject({ status: 'FAILED' });
+    expect(fake.has(keyOf(q.id))).toBe(false);
+    expect(await applyAnswer(q.id, { kind: 'ACCEPTED', providerRef: 'late-ref' })).toBe(
+      'CASE_OPENED',
+    );
+    expect((await casesOf(q.id)).map((c) => c.kind)).toEqual(['CONTRADICTORY_EVIDENCE']);
+    expect(await payout(q.id)).toMatchObject({ status: 'FAILED' });
+    // The provider remembers a decline: the same key gets the same answer again.
+    const again = await fake.initiate({
+      payoutId: q.id,
+      idempotencyKey: keyOf(q.id),
+      marketId: p.m.id,
+      money: { amountMinor: 14_100n, currency: 'YER' },
+      destination: { destinationId: p.destinationId, version: 1, details: {} },
+    });
+    expect(again).toMatchObject({ kind: 'DECLINED' });
+  });
+
+  it('two deliveries at once call the provider with one key and decide once', async () => {
+    const o = await owed(15_000n);
+    const { id } = await processing(o, 15_000n);
+    fake.inject('DECLINE');
+    const results = await Promise.all([execute(id), execute(id)]);
+    expect(results).toContain('CALLED');
+    expect(await payout(id)).toMatchObject({ status: 'FAILED' });
+    expect(fake.initiateCount(keyOf(id))).toBeLessThanOrEqual(2);
+    expect(await statement(o.s.id)).toMatchObject({ reservedMinor: 0n });
+    expect(await countOf(id, 'payout.settled')).toBe(0);
+    expect((await casesOf(id)).filter((c) => c.kind === 'CONTRADICTORY_EVIDENCE')).toEqual([]);
+    await consistent(o.m.id);
+
+    const p = await owed(15_100n);
+    const q = await processing(p, 15_100n);
+    const results2 = await Promise.all([execute(q.id), execute(q.id)]);
+    expect(results2).toContain('CALLED');
+    expect(fake.initiateCount(keyOf(q.id))).toBeLessThanOrEqual(2);
+    expect(await payout(q.id)).toMatchObject({ status: 'PROCESSING' });
+  });
+
+  it('a webhook and a status read for the same payout at once give one outcome and one posting', async () => {
+    const o = await owed(16_000n);
+    const { id } = await processing(o, 16_000n);
+    await execute(id);
+    fake.settle(keyOf(id), { feeMinor: 100n });
+    const evt = await receive(keyOf(id));
+    await reconciliation.openStuckCases(new Date(Date.now() + 2 * DAY));
+    const [webhook, read] = await Promise.all([
+      applyWebhook(evt.eventId),
+      readAt(id, new Date(Date.now() + 2 * DAY + HOUR)),
+    ]);
+    expect([webhook, read]).toEqual(
+      expect.arrayContaining([expect.stringMatching(/^(APPLIED|IGNORED|CONFIRMED)$/)]),
+    );
+    expect(await payout(id)).toMatchObject({ status: 'SUCCEEDED' });
+    expect(await countOf(id, 'payout.settled')).toBe(1);
+    expect(await countOf(id, 'payout.fee')).toBe(1);
+    expect(await statement(o.s.id)).toMatchObject({ status: 'PAID', paidMinor: 16_000n });
+    await consistent(o.m.id);
+  });
+
+  it('after the call mark a changed destination is never re-sent: the payout becomes UNKNOWN', async () => {
+    const o = await owed(17_000n);
+    const { id } = await processing(o, 17_000n);
+    provider.beforeProviderCall = async () => {
+      throw new Error('crash before the call');
+    };
+    try {
+      await expect(execute(id)).rejects.toThrow('crash before the call');
+    } finally {
+      provider.beforeProviderCall = undefined;
+    }
+    await inTx((tx) => destinations.retire(tx, o.destinationId, 'account closed', user()));
+    await execute(id);
+    expect(fake.initiateCount(keyOf(id))).toBe(0);
+    expect(await payout(id)).toMatchObject({ status: 'UNKNOWN' });
+    expect(await statement(o.s.id)).toMatchObject({ reservedMinor: 17_000n });
+  });
+
+  it('a payout that was never called can be cancelled by another person, never one that was', async () => {
+    const o = await owed(18_000n);
+    const executor = user();
+    const { id } = await processing(o, 18_000n, executor);
+    const cancel = (actor: { userId: string }, reason = 'Execute message lost') =>
+      inTx(async (tx) => provider.cancelUnsent(tx, { ...(await step(id)), reason }, actor));
+    await expect(cancel(executor)).rejects.toMatchObject({ code: 'FOUR_EYES_REQUIRED' });
+    await expect(cancel(user(), 'x')).rejects.toMatchObject({ code: 'REASON_REQUIRED' });
+    await cancel(user());
+    expect(await payout(id)).toMatchObject({
+      status: 'CANCELLED',
+      failureCode: 'UNSENT_CANCELLED',
+    });
+    expect(await statement(o.s.id)).toMatchObject({ reservedMinor: 0n });
+    expect(await execute(id)).toBe('SKIPPED');
+    expect(fake.initiateCount(keyOf(id))).toBe(0);
+
+    const p = await owed(18_100n);
+    const sent = await processing(p, 18_100n);
+    await execute(sent.id);
+    await expect(
+      inTx(async (tx) =>
+        provider.cancelUnsent(tx, { ...(await step(sent.id)), reason: 'Changed my mind' }, user()),
+      ),
+    ).rejects.toMatchObject({ code: 'PAYOUT_CALL_STARTED' });
+  });
+
+  it('the fee needs another person than the sender, is at most the payout, and a bad provider fee opens a case', async () => {
+    const o = await owed(19_000n);
+    const executor = user();
+    const { id } = await processing(o, 19_000n, executor);
+    await execute(id);
+    fake.settle(keyOf(id));
+    await applyWebhook((await receive(keyOf(id))).eventId);
+    const record = (actor: { userId: string }, feeMinor: bigint) =>
+      inTx(async (tx) =>
+        payouts.recordFee(tx, { ...(await step(id)), feeMinor, reference: 'BANK-FEE-1' }, actor),
+      );
+    await expect(record(executor, 100n)).rejects.toMatchObject({ code: 'FOUR_EYES_REQUIRED' });
+    await expect(record(user(), 19_001n)).rejects.toMatchObject({ code: 'PAYOUT_FEE_INVALID' });
+    await expect(
+      prisma.$executeRaw`UPDATE settlement_payouts SET fee_minor = 10, fee_reference = 'BANK-FEE-1',
+          fee_confirmed_by = executed_by, fee_ledger_transaction_id = ledger_transaction_id,
+          version = version + 1 WHERE id = ${id}::uuid`,
+    ).rejects.toThrow(/settlement_payouts_fee_check/);
+    expect(await countOf(id, 'payout.fee')).toBe(0);
+
+    const p = await owed(19_100n);
+    const q = await processing(p, 19_100n);
+    await execute(q.id);
+    fake.settle(keyOf(q.id), { feeMinor: 19_101n });
+    expect(await applyWebhook((await receive(keyOf(q.id))).eventId)).toBe('APPLIED');
+    expect(await payout(q.id)).toMatchObject({ status: 'SUCCEEDED', feeMinor: 0n });
+    expect(await countOf(q.id, 'payout.fee')).toBe(0);
+    expect((await casesOf(q.id)).map((c) => c.kind)).toEqual(['CONTRADICTORY_EVIDENCE']);
+  });
+
+  it('a cash payout is never returned through a bank', async () => {
+    const m = await market();
+    const partyId = randomUUID();
+    await post(m.id, CASH, payableOf(partyId), 10_000n);
+    const s = await approvedStatement(m.id, partyId);
+    const destinationId = await inTx(async (tx) => {
+      const d = await destinations.propose(
+        tx,
+        {
+          partyType: 'MERCHANT',
+          partyId,
+          marketId: m.id,
+          method: 'CASH',
+          details: { name: 'Cash Receiver' },
+        },
+        user(),
+      );
+      return d;
+    });
+    await inTx((tx) => destinations.verify(tx, destinationId, user()));
+    const id = await prepare({
+      partyType: 'MERCHANT',
+      partyId,
+      marketId: m.id,
+      method: 'CASH',
+      destinationId,
+      amountMinor: 10_000n,
+    });
+    await approve(id);
+    const sender = user();
+    await inTx(async (tx) =>
+      payouts.markSent(tx, { ...(await step(id)), externalReference: 'REF-CASH' }, sender),
+    );
+    await inTx(async (tx) =>
+      payouts.confirm(tx, { ...(await step(id)), evidenceReference: 'SIGNED-RECEIPT-1' }, user()),
+    );
+    expect(await payout(id)).toMatchObject({ status: 'SUCCEEDED', method: 'CASH' });
+    await expect(
+      inTx(async (tx) =>
+        returns.propose(tx, { ...(await step(id)), evidenceReference: 'BANK-RETURN-9' }, user()),
+      ),
+    ).rejects.toMatchObject({ code: 'PAYOUT_CASH_NOT_RETURNABLE' });
+    await expect(
+      prisma.$executeRaw`UPDATE settlement_payouts SET status = 'RETURNED', returned_at = now(),
+          return_proposed_by = gen_random_uuid(), return_approved_by = gen_random_uuid(),
+          return_evidence_reference = 'BANK-RETURN-9',
+          return_ledger_transaction_id = ledger_transaction_id, version = version + 1
+        WHERE id = ${id}::uuid`,
+    ).rejects.toThrow(/cash payout is not returned/);
+    expect(await statement(s.id)).toMatchObject({ paidMinor: 10_000n });
+  });
+
+  it('only the holder of the lease writes a check back, and a recheck never takes a held lease', async () => {
+    const o = await owed(21_000n);
+    const { id } = await processing(o, 21_000n);
+    fake.inject('TIMEOUT_AFTER_ACCEPTANCE');
+    await execute(id);
+    const c = await prisma.settlementPayoutCase.findFirstOrThrow({
+      where: { payoutId: id, kind: 'UNKNOWN_OUTCOME' },
+    });
+    const holder = randomUUID();
+    await prisma.settlementPayoutCase.update({
+      where: { id: c.id },
+      data: { leaseToken: holder, leaseUntil: new Date(Date.now() + 60_000) },
+    });
+    await reconciliation.check(
+      { id: c.id, payoutId: id, kind: c.kind, token: randomUUID() },
+      new Date(Date.now() + HOUR),
+    );
+    const afterStale = await prisma.settlementPayoutCase.findUniqueOrThrow({ where: { id: c.id } });
+    expect(afterStale).toMatchObject({ checks: 0, leaseToken: holder });
+
+    await inTx((tx) => reconciliation.recheck(tx, { payoutId: id }, user()));
+    expect(
+      await prisma.settlementPayoutCase.findUniqueOrThrow({ where: { id: c.id } }),
+    ).toMatchObject({ leaseToken: holder });
   });
 });

@@ -100,8 +100,6 @@ export type PayoutWebhookResult =
 
 export interface PayoutProvider {
   readonly key: string;
-  /** True for an adapter that must never be configured or used in a production deployment. */
-  readonly developmentOnly: boolean;
   readonly capabilities: PayoutProviderCapabilities;
   /** The request header that carries the webhook signature. */
   readonly signatureHeader: string;

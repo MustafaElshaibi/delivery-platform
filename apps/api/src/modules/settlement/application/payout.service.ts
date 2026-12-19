@@ -403,7 +403,7 @@ export class PayoutService {
    */
   private async postFee(
     tx: TransactionClient,
-    payout: Pick<LockedPayout, 'id' | 'marketId' | 'currency' | 'method'>,
+    payout: Pick<LockedPayout, 'id' | 'marketId' | 'currency' | 'method' | 'amountMinor'>,
     fee: NonNullable<SettleInput['fee']>,
   ): Promise<Record<string, bigint | string | undefined>> {
     if (payout.method === 'CASH') {
@@ -411,6 +411,9 @@ export class PayoutService {
     }
     if (fee.amountMinor <= 0n || fee.amountMinor > 1_000_000_000_000_000n) {
       throw invalid('PAYOUT_FEE_INVALID', 'The fee must be a positive amount of minor units.');
+    }
+    if (fee.amountMinor > payout.amountMinor) {
+      throw invalid('PAYOUT_FEE_INVALID', 'The fee cannot be more than the payout.');
     }
     const feeReference = textOf(fee.reference, 'feeReference');
     const posted = await this.posting.record(tx, {
@@ -445,6 +448,10 @@ export class PayoutService {
       throw wrongState('A fee is recorded for a payout that succeeded.');
     }
     this.assertVersion(payout, input);
+    // The person who records the fee did not send the payout (four eyes, as for outcomes).
+    if (payout.executedBy === actor.userId) {
+      throw fourEyesRequired('A person other than the sender records the fee.');
+    }
     if (payout.feeLedgerTransactionId) {
       throw new DomainError(
         'CONFLICT',
