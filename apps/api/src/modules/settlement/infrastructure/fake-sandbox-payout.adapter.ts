@@ -60,7 +60,6 @@ export interface FakeCall {
  */
 export class FakeSandboxPayoutAdapter implements PayoutProvider {
   readonly key = FAKE_PAYOUT_PROVIDER_KEY;
-  readonly developmentOnly = true;
   readonly capabilities = {
     initiate: true,
     status: true,
@@ -73,11 +72,17 @@ export class FakeSandboxPayoutAdapter implements PayoutProvider {
   readonly calls: FakeCall[] = [];
   private readonly payouts = new Map<string, FakePayout>();
   private readonly faults: FakePayoutFault[] = [];
+  /** Keys the provider declined: a repeat of the same key gets the same answer. */
+  private readonly declined = new Map<string, string>();
   private statusErrors = 0;
   private readonly secret: string;
 
   constructor(env: Pick<AppEnv, 'NODE_ENV' | 'PAYOUT_WEBHOOK_SECRET'>) {
     if (env.NODE_ENV === 'production') throw new Error('FAKE_PAYOUT_PROVIDER_IN_PRODUCTION');
+    // The built-in secret is public: only development and tests may use it.
+    if (!env.PAYOUT_WEBHOOK_SECRET && env.NODE_ENV !== 'development' && env.NODE_ENV !== 'test') {
+      throw new Error('FAKE_PAYOUT_PROVIDER_NEEDS_SECRET');
+    }
     this.secret = env.PAYOUT_WEBHOOK_SECRET ?? DEFAULT_SECRET;
   }
 
@@ -177,8 +182,12 @@ export class FakeSandboxPayoutAdapter implements PayoutProvider {
     const existing = this.payouts.get(input.idempotencyKey);
     if (existing) return Promise.resolve(this.outcomeOf(existing));
     const fault = this.faults.shift();
-    if (fault === 'DECLINE')
+    const earlier = this.declined.get(input.idempotencyKey);
+    if (earlier) return Promise.resolve({ kind: 'DECLINED', code: earlier });
+    if (fault === 'DECLINE') {
+      this.declined.set(input.idempotencyKey, 'DESTINATION_REFUSED');
       return Promise.resolve({ kind: 'DECLINED', code: 'DESTINATION_REFUSED' });
+    }
     if (fault === 'TIMEOUT_BEFORE_ACCEPTANCE') {
       return Promise.resolve({ kind: 'UNKNOWN', code: 'TIMEOUT' });
     }

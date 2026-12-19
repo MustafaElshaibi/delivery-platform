@@ -127,7 +127,7 @@ export class PayoutWebhookInboxService {
   }): Promise<'new' | 'duplicate'> {
     const refuse = (reason: PayoutWebhookRefusal, status: ApiError): never => {
       // Provider key and reason class only: never the header or the body.
-      refusals.add(1, { reason, provider: input.providerKey.slice(0, 32) });
+      refusals.add(1, { reason });
       this.logger.warn({ reason }, 'Payout webhook refused');
       throw status;
     };

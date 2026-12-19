@@ -48,6 +48,7 @@ import {
   PayoutDto,
   PayoutOutcomeDto,
   PayoutPageDto,
+  EvidenceLinkDto,
   PayoutReasonDto,
   PayoutsQuery,
   PayoutStepDto,
@@ -388,6 +389,44 @@ export class AdminPayoutsController {
         m.actor,
       ),
     );
+  }
+
+  @Post('payouts/:payoutId/cancel-unsent')
+  @HttpCode(200)
+  @RequirePermissions(Permission.PAYOUTS_APPROVE)
+  @RequireRecentAuth()
+  @ApiHeader(HEADER)
+  @ApiOperation({
+    summary: 'Cancel a provider payout whose provider call was never started (another person)',
+  })
+  @ApiEnvelopedResponse(PayoutDto)
+  cancelUnsent(
+    @Param('payoutId', ParseUUIDPipe) payoutId: string,
+    @CurrentPrincipal() principal: Principal,
+    @Body() body: PayoutReasonDto,
+    @ReqContext() context: RequestContext,
+    @Headers('idempotency-key') key: string | undefined,
+  ) {
+    const m = this.mutation(`payouts/${payoutId}/cancel-unsent`, principal, context, key, body);
+    return this.step(m, payoutId, (tx) =>
+      this.provider.cancelUnsent(tx, { payoutId, ...body }, m.actor),
+    );
+  }
+
+  @Get('payouts/:payoutId/return-evidence')
+  @RequirePermissions(Permission.PAYOUTS_RECONCILE)
+  @RequireRecentAuth()
+  @ApiOperation({ summary: 'A 5-minute link to the return evidence file (audited)' })
+  @ApiEnvelopedResponse(EvidenceLinkDto)
+  returnEvidence(
+    @Param('payoutId', ParseUUIDPipe) payoutId: string,
+    @CurrentPrincipal() principal: Principal,
+    @ReqContext() context: RequestContext,
+  ) {
+    return this.returns.evidence(payoutId, {
+      userId: principal.userId,
+      requestId: context.requestId,
+    });
   }
 
   @Post('payouts/:payoutId/recheck')

@@ -251,6 +251,7 @@ export const ROUTES: Record<string, string[]> = {
   'payouts.approve': lines(`
     POST /admin/settlements/payouts/:payoutId/approve
     POST /admin/settlements/payouts/:payoutId/reject
+    POST /admin/settlements/payouts/:payoutId/cancel-unsent
   `),
   'payouts.execute': lines(`
     POST /admin/settlements/payouts/:payoutId/mark-sent
@@ -269,6 +270,7 @@ export const ROUTES: Record<string, string[]> = {
     POST /admin/settlements/payouts/:payoutId/not-found/approve
     POST /admin/settlements/payouts/:payoutId/return/propose
     POST /admin/settlements/payouts/:payoutId/return/approve
+    GET /admin/settlements/payouts/:payoutId/return-evidence
   `),
   'payout_destinations.manage': lines(`
     POST /admin/settlements/destinations

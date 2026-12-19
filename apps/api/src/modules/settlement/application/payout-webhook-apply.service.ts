@@ -29,7 +29,7 @@ export class PayoutWebhookApplyService {
     else if (!payoutId) result = 'UNMATCHED';
     else result = await this.provider.applyOutcome(tx, payoutId, outcome, 'WEBHOOK');
     await tx.payoutWebhookEvent.update({
-      where: { id: eventId },
+      where: { id: eventId, providerKey: event.provider_key },
       data: { processedAt: new Date(), outcome: result },
     });
     return result;

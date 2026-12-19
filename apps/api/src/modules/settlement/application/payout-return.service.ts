@@ -1,13 +1,16 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { DomainError } from '../../../common/errors/domain-error.js';
-import type { TransactionClient } from '../../../platform/database/prisma.service.js';
+import { AuditLogService } from '../../../platform/audit/audit-log.service.js';
+import {
+  PrismaService,
+  type TransactionClient,
+} from '../../../platform/database/prisma.service.js';
 import { FileQueries } from '../../files/files.public.js';
 import { LedgerService } from '../../ledger/ledger.public.js';
 import { openPayoutCase } from './payout-cases.js';
 import { PAYOUT_EVENTS, PayoutService, type PayoutStep } from './payout.service.js';
 import { type Actor, assertPayoutsEnabled, fourEyesRequired } from './settlement-actor.js';
 import type { AppEnv } from '../../../config/env.js';
-import { Inject } from '@nestjs/common';
 import { APP_ENV } from '../../../config/config.module.js';
 
 const wrongState = (message: string) => new DomainError('CONFLICT', 'PAYOUT_STATE', message);
@@ -34,8 +37,36 @@ export class PayoutReturnService {
     private readonly payouts: PayoutService,
     private readonly ledger: LedgerService,
     private readonly files: FileQueries,
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditLogService,
     @Inject(APP_ENV) private readonly env: AppEnv,
   ) {}
+
+  /** A 5-minute link to the return evidence file of a payout (audited, never a public URL). */
+  async evidence(
+    payoutId: string,
+    actor: { userId: string; requestId?: string | null },
+  ): Promise<{ url: string; expiresAt: Date }> {
+    const proposal = await this.prisma.settlementPayoutCase.findFirst({
+      where: { payoutId, kind: 'RETURN_REPORTED', evidenceFileId: { not: null } },
+      orderBy: { id: 'desc' },
+      select: { evidenceFileId: true },
+    });
+    if (!proposal?.evidenceFileId) {
+      throw new DomainError('NOT_FOUND', 'PAYOUT_EVIDENCE_NOT_FOUND', 'There is no evidence file.');
+    }
+    const link = await this.files.privateDownload('PAYOUT_EVIDENCE', proposal.evidenceFileId);
+    await this.audit.record({
+      actorType: 'USER',
+      actorId: actor.userId,
+      action: 'file.viewed',
+      resourceType: 'stored_file',
+      resourceId: proposal.evidenceFileId,
+      requestId: actor.requestId ?? null,
+      metadata: { purpose: 'PAYOUT_EVIDENCE', payoutId },
+    });
+    return link;
+  }
 
   /** Records the bank's return evidence for a succeeded payout. A provider report may have opened the case. */
   async propose(
@@ -44,10 +75,18 @@ export class PayoutReturnService {
     actor: Actor,
     now: Date = new Date(),
   ): Promise<void> {
+    assertPayoutsEnabled(this.env);
     const evidenceReference = evidenceText(input.evidenceReference);
     const payout = await this.payouts.locked(tx, input.payoutId);
     if (payout.status !== 'SUCCEEDED') {
       throw wrongState('Only a payout that succeeded can be returned.');
+    }
+    if (payout.method === 'CASH') {
+      throw new DomainError(
+        'RULE_VIOLATION',
+        'PAYOUT_CASH_NOT_RETURNABLE',
+        'A cash payout is not returned.',
+      );
     }
     this.payouts.assertVersion(payout, input);
     if (
@@ -106,6 +145,13 @@ export class PayoutReturnService {
     const payout = await this.payouts.locked(tx, input.payoutId);
     if (payout.status !== 'SUCCEEDED' || !payout.ledgerTransactionId) {
       throw wrongState('Only a payout that succeeded can be returned.');
+    }
+    if (payout.method === 'CASH') {
+      throw new DomainError(
+        'RULE_VIOLATION',
+        'PAYOUT_CASH_NOT_RETURNABLE',
+        'A cash payout is not returned.',
+      );
     }
     this.payouts.assertVersion(payout, input);
     const proposal = await tx.settlementPayoutCase.findFirst({

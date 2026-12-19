@@ -92,15 +92,18 @@ ALTER TABLE "settlement_payouts"
         ("fee_minor" > 0) = ("fee_ledger_transaction_id" IS NOT NULL)
         AND ("fee_minor" = 0
              OR ("status" IN ('SUCCEEDED', 'RETURNED') AND "method" <> 'CASH'
-                 AND "fee_minor" <= 1000000000000000
+                 AND "fee_minor" <= 1000000000000000 AND "fee_minor" <= "amount_minor"
                  AND length(btrim(coalesce("fee_reference", ''))) >= 3))
-        AND ("fee_confirmed_by" IS NULL OR "fee_minor" > 0)),
+        -- A person who records the fee is not the person who sent the payout (four eyes).
+        AND ("fee_confirmed_by" IS NULL
+             OR ("fee_minor" > 0 AND "fee_confirmed_by" IS DISTINCT FROM "executed_by"))),
     -- A return is proposed by one person and approved by another, with evidence (D-036).
     ADD CONSTRAINT "settlement_payouts_return_check" CHECK (
         (("status" = 'RETURNED') = ("returned_at" IS NOT NULL))
         AND (("status" = 'RETURNED') = ("return_ledger_transaction_id" IS NOT NULL))
         AND (("status" = 'RETURNED') = ("return_proposed_by" IS NOT NULL))
         AND (("status" = 'RETURNED') = ("return_approved_by" IS NOT NULL))
+        AND ("status" <> 'RETURNED' OR "method" <> 'CASH')
         AND ("status" <> 'RETURNED'
              OR ("return_approved_by" <> "return_proposed_by"
                  AND (length(btrim(coalesce("return_evidence_reference", ''))) >= 3
@@ -180,6 +183,7 @@ BEGIN
        OR NEW."payout_id" <> OLD."payout_id" OR NEW."kind" <> OLD."kind"
        OR NEW."created_at" <> OLD."created_at"
        OR (OLD."proposed_by" IS NOT NULL AND NEW."proposed_by" IS DISTINCT FROM OLD."proposed_by")
+       OR (OLD."approved_by" IS NOT NULL AND NEW."approved_by" IS DISTINCT FROM OLD."approved_by")
        OR NEW."checks" < OLD."checks" THEN
         RAISE EXCEPTION 'a payout case is only moved forward' USING ERRCODE = 'check_violation';
     END IF;
@@ -286,6 +290,9 @@ BEGIN
         END IF;
         allowed := ARRAY['fee_minor', 'fee_reference', 'fee_confirmed_by', 'fee_ledger_transaction_id'];
     ELSIF OLD."status" = 'SUCCEEDED' AND NEW."status" = 'RETURNED' THEN
+        IF OLD."method" = 'CASH' THEN
+            RAISE EXCEPTION 'a cash payout is not returned through a bank' USING ERRCODE = 'check_violation';
+        END IF;
         allowed := ARRAY['returned_at', 'return_proposed_by', 'return_approved_by',
             'return_evidence_reference', 'return_evidence_file_id', 'return_ledger_transaction_id'];
     ELSE
