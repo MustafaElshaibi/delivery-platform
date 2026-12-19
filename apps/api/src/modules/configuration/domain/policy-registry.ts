@@ -217,9 +217,9 @@ const settlementPayouts = z
     methods: z
       .array(z.enum(['BANK_TRANSFER', 'CASH', 'PROVIDER']))
       .max(3)
-      .refine((v) => new Set(v).size === v.length, 'each method once')
-      // R7 adds the provider port; until then no payout can be executed through one.
-      .refine((v) => !v.includes('PROVIDER'), 'provider payouts are not available yet'),
+      // PROVIDER is allowed here but a payout is only prepared through a configured provider, never
+      // in production (D-041: only after an official API is verified).
+      .refine((v) => new Set(v).size === v.length, 'each method once'),
     proposalExpiryHours: int(1, 720),
     /** D-041: the platform bears payout fees. */
     feeBearer: z.literal('PLATFORM'),
@@ -836,7 +836,7 @@ export const POLICIES = {
         label: 'Allowed methods',
         unit: 'none',
         kind: 'choice',
-        options: ['BANK_TRANSFER', 'CASH'],
+        options: ['BANK_TRANSFER', 'CASH', 'PROVIDER'],
       },
       {
         name: 'proposalExpiryHours',

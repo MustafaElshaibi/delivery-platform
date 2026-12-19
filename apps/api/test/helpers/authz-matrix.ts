@@ -497,4 +497,5 @@ export const PUBLIC_ROUTES: string[] = [
   'POST /merchant-invitations/existing-account/accept',
   'POST /merchant-invitations/existing-account/code',
   'POST /payments/webhooks/:providerKey/:configId',
+  'POST /settlements/payout-webhooks/:providerKey',
 ];

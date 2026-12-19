@@ -891,7 +891,7 @@ Each slice is one Sonnet-sized branch under the AGENTS.md Definition of Done, re
 - **Collections** are refused while the statement is being carried, and a statement with a `RECORDED` collection is not carried (builder and trigger).
 - **Sending:** `mark-sent` is recorded **before** the transfer or handover is made, so that a payout can no longer be cancelled once money is moving.
 - **Cancelling** an `APPROVED` payout needs `payouts.approve` as well.
-- **Returns:** no edge to `RETURNED` yet; R7 adds it with four eyes and the N18 reversal.
+- **Returns:** R7 added the `SUCCEEDED→RETURNED` edge (four eyes, reversal).
 - **Triggers** also require: nothing left to pay, collect or in flight for `PAID`; a verified destination to approve and send; and no settlement posting claimed as a period line.
 - **Events:** only the §7.3 payout events are written; no handler sends notifications yet.
 - `settlement_payout_cases` is created but unused until R7.
@@ -921,6 +921,16 @@ Each slice is one Sonnet-sized branch under the AGENTS.md Definition of Done, re
 - **Files:** `payout-provider.ts`; `fake-sandbox-payout.adapter.ts`; the execute handler; `PayoutReconciliationJob`; the payout webhook inbox (reuse the ADR-0036 S3 pattern); returns (D-036); N14.
 - **Acceptance:** the crash scenarios X8–X11 and X15 are covered; "not found" needs age, confirmations and four eyes; `PROVIDER` is refused in production and the fake is refused at startup.
 - **Tests:** a fault-injecting fake (timeout after acceptance, duplicate webhook, late success after UNKNOWN, amount mismatch); a return reversal restores the outstanding.
+
+**R7 built** (migration `20270106100000_settlement_payout_provider`; evidence `settlement-payout-provider.int-spec.ts`, 17 tests). Deviations from the design above, each deliberate:
+
+- **Provider identity** is `provider_key` (`fake-sandbox`), not a provider-config table; the webhook inbox is unique on (`provider_key`, `provider_event_id`); the secret is env `PAYOUT_WEBHOOK_SECRET`, the timestamp tolerance is `payments.webhooks`.
+- **Call mark:** `provider_call_at` is committed before `initiate`. Before it, a changed destination or terms cancels the payout at execution (`PROCESSING→CANCELLED`, DB-guarded); after it a payout is never cancelled, only reconciled.
+- **RETURNED changes no counter** (design §6.5, X10). The reversal entry stays unclaimed and the next statement takes it as a period line, so the amount is due again. `reverse(payout.settled)` is allowed; R8 must not forbid it in the database.
+- **Cases:** escalation is the column `escalated_at`, not a status. `AMOUNT_MISMATCH` and `CONTRADICTORY_EVIDENCE` cases post nothing and have no resolution route yet (open). `recheck` only makes the case due; the job reads the provider.
+- **"Not found"** needs `providerCallAt` age ≥ `notFoundMinAgeSeconds`, `notFoundConfirmations` answers at least an hour apart, a proposal, and an approver who is neither the proposer nor the sender (`payouts.reconcile`).
+- **Fee (N14):** one fee per payout, never for cash, recorded by one person with `payouts.execute` or taken from the provider's confirmed report; no claim. `payout.settled.provider` credits `bank_clearing` (accounting question: a separate provider clearing account?).
+- **Not built:** the T-GEO-011 rule-status readiness check; a private download route for `PAYOUT_EVIDENCE` files; a webhook sweeper (the outbox gives durability). `PROVIDER` is allowed in the policy but `prepare` refuses it in production and without `PAYOUT_PROVIDER=fake-sandbox`; startup refuses the fake in production.
 
 ### R8: Adjustments
 

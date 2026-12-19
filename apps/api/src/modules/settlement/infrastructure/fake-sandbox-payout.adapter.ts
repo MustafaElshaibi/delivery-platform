@@ -1,4 +1,4 @@
-import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { AppEnv } from '../../../config/env.js';
 import {
   type PayoutInitiateRequest,
@@ -74,7 +74,6 @@ export class FakeSandboxPayoutAdapter implements PayoutProvider {
   private readonly payouts = new Map<string, FakePayout>();
   private readonly faults: FakePayoutFault[] = [];
   private statusErrors = 0;
-  private eventSeq = 0;
   private readonly secret: string;
 
   constructor(env: Pick<AppEnv, 'NODE_ENV' | 'PAYOUT_WEBHOOK_SECRET'>) {
@@ -135,7 +134,7 @@ export class FakeSandboxPayoutAdapter implements PayoutProvider {
     options: { eventId?: string; type?: string; nowSeconds?: number } = {},
   ): { body: string; signature: string; eventId: string } {
     const p = this.require(key);
-    const eventId = options.eventId ?? `evt_fake_${(this.eventSeq += 1)}`;
+    const eventId = options.eventId ?? `evt_fake_${randomUUID()}`;
     const type =
       options.type ??
       {
