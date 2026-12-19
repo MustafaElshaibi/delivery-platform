@@ -1,6 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import type { TransactionClient } from '../../../platform/database/prisma.service.js';
-import { PostingService, onlinePostingRefused } from '../../ledger/ledger.public.js';
+import {
+  PostingService,
+  onlinePostingRefused,
+  type OnlineCompletedRuleInput,
+} from '../../ledger/ledger.public.js';
 import type { OnlineCompletedInput } from '../domain/online-postings.js';
 
 /**
@@ -96,7 +100,7 @@ export class OnlinePostingsService {
         taxMinor: input.taxMinor,
         exactPayableMinor: input.exactPayableMinor,
         openPrepaymentMinor: attempt.capturedMinor - (booked?.total ?? 0n),
-      },
+      } satisfies OnlineCompletedRuleInput,
       description: 'Online order completed',
       metadata: { orderId: input.orderId, attemptId: attempt.id },
     });

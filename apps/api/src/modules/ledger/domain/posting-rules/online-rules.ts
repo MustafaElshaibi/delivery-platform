@@ -99,7 +99,9 @@ const completedSchema = z.strictObject({
   /** The PRIMARY captured amount still held as a prepayment for this order. */
   openPrepaymentMinor: minor,
 });
-type Completed = z.infer<typeof completedSchema>;
+/** The business input of P3 and P3m; the order-side caller is typed against it. */
+export type OnlineCompletedRuleInput = z.infer<typeof completedSchema>;
+type Completed = OnlineCompletedRuleInput;
 
 /** Guards shared by P3 and P3m: fail closed on anything the rules do not cover yet. */
 function assertCompletable(i: Completed): void {

@@ -334,6 +334,7 @@ describe('PostingService (real PostgreSQL, runtime role)', () => {
       kind: string,
       sourceType: string,
       sourceId: string,
+      description: string,
       lines: {
         code: string;
         owner: 'PLATFORM' | 'MERCHANT';
@@ -365,7 +366,14 @@ describe('PostingService (real PostgreSQL, runtime role)', () => {
             currency: 'YER',
           });
         }
-        await ledger.post(tx, { kind, sourceType, sourceId, marketId, lines: posted });
+        await ledger.post(tx, {
+          kind,
+          sourceType,
+          sourceId,
+          marketId,
+          lines: posted,
+          description,
+        });
       });
 
     it('P1, P2 and P3 post their golden lines and write the rule columns', async () => {
@@ -399,14 +407,24 @@ describe('PostingService (real PostgreSQL, runtime role)', () => {
 
     it('a payment posted before the change replays after it, and a new one writes identical lines', async () => {
       const oldSource = randomUUID();
-      await legacy('online.order_completed', 'payment', oldSource, [
+      await legacy('online.order_completed', 'payment', oldSource, 'Online order completed', [
         { code: 'customer_prepayments', owner: 'PLATFORM', side: 'DEBIT', amount: 309950n },
         { code: 'expense_platform_discount', owner: 'PLATFORM', side: 'DEBIT', amount: 15000n },
         { code: 'merchant_payable', owner: 'MERCHANT', side: 'CREDIT', amount: 208207n },
         { code: 'revenue_commission', owner: 'PLATFORM', side: 'CREDIT', amount: 36743n },
         { code: 'revenue_delivery_fee', owner: 'PLATFORM', side: 'CREDIT', amount: 80000n },
       ]);
-      const replay = await post('online.order_completed.platform_courier', oldSource, completed);
+      const replay = await prisma.$transaction((tx) =>
+        service.record(tx, {
+          rule: 'online.order_completed.platform_courier',
+          sourceId: oldSource,
+          marketId,
+          currency: 'YER',
+          input: completed,
+          description: 'Online order completed',
+          metadata: { orderId: 'o', attemptId: 'a' },
+        }),
+      );
       expect(replay?.replayed).toBe(true); // identical lines: not a conflict, no second posting
       const before = await entriesOf('payment', oldSource, 'online.order_completed');
       expect(before.row).toMatchObject({ ruleKey: null, ruleVersion: null });
@@ -415,6 +433,60 @@ describe('PostingService (real PostgreSQL, runtime role)', () => {
       await post('online.order_completed.platform_courier', newSource, completed);
       const after = await entriesOf('payment', newSource, 'online.order_completed');
       expect(after.lines).toEqual(before.lines);
+    });
+
+    it('pre-change P1 and P2 rows replay with the production descriptions: no second posting', async () => {
+      const attempt = randomUUID();
+      await legacy('online.captured', 'payment_attempt', attempt, 'Online payment captured', [
+        { code: 'payment_provider_clearing', owner: 'PLATFORM', side: 'DEBIT', amount: 309950n },
+        { code: 'customer_prepayments', owner: 'PLATFORM', side: 'CREDIT', amount: 309950n },
+      ]);
+      await legacy(
+        'online.provider_fee',
+        'payment_attempt',
+        attempt,
+        'Online payment provider fee',
+        [
+          { code: 'expense_processing_fees', owner: 'PLATFORM', side: 'DEBIT', amount: 9300n },
+          { code: 'payment_provider_clearing', owner: 'PLATFORM', side: 'CREDIT', amount: 9300n },
+        ],
+      );
+      const meta = { orderId: 'o', paymentId: 'p' };
+      const again = (rule: string, input: unknown, description: string) =>
+        prisma.$transaction((tx) =>
+          service.record(tx, {
+            rule,
+            sourceId: attempt,
+            marketId,
+            currency: 'YER',
+            input,
+            description,
+            metadata: meta,
+          }),
+        );
+      expect(
+        (await again('online.captured', { capturedMinor: 309950n }, 'Online payment captured'))
+          ?.replayed,
+      ).toBe(true);
+      expect(
+        (await again('online.provider_fee', { feeMinor: 9300n }, 'Online payment provider fee'))
+          ?.replayed,
+      ).toBe(true);
+      expect(await prisma.ledgerTransaction.count({ where: { sourceId: attempt } })).toBe(2);
+    });
+
+    it('P1 refuses a currency that differs from the market (a webhook capture would roll back)', async () => {
+      await expect(
+        prisma.$transaction((tx) =>
+          service.record(tx, {
+            rule: 'online.captured',
+            sourceId: randomUUID(),
+            marketId,
+            currency: 'USD',
+            input: { capturedMinor: 100n },
+          }),
+        ),
+      ).rejects.toMatchObject({ code: 'LEDGER_CURRENCY_MISMATCH' });
     });
 
     it('P3 and P3m are alternatives for one payment; P3m credits the merchant B − C + F', async () => {

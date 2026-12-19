@@ -118,6 +118,15 @@ describe('online posting rules (T-SETTLEMENT-002 R9; payment-lifecycle §8)', ()
     );
     expect(total(lines, 'DEBIT')).toBe(total(lines, 'CREDIT'));
     // It differs from P3 only by moving F from revenue to the merchant's payable.
+    const p3 = ONLINE_ORDER_COMPLETED_PLATFORM_COURIER.build(example);
+    const moved = p3
+      .filter((l) => l.code !== 'revenue_delivery_fee')
+      .map((l) =>
+        l.code === 'merchant_payable'
+          ? { ...l, amountMinor: l.amountMinor + example.deliveryFeeMinor }
+          : l,
+      );
+    expect(linesText(lines)).toBe(linesText(moved));
     expect(() => ONLINE_ORDER_COMPLETED_MERCHANT_COURIER.build(example)).toThrow(
       'cannot be recorded',
     );
@@ -141,8 +150,15 @@ describe('online posting rules (T-SETTLEMENT-002 R9; payment-lifecycle §8)', ()
       'CREDIT payment_provider_clearing - 300650\nDEBIT bank_clearing - 300650',
     );
     expect(() => PROVIDER_PAYOUT_SETTLED.build({ netPayoutMinor: 0n })).toThrow();
-    // 309950 captured − 9300 fee − 300650 paid out leaves the clearing account at zero.
-    expect(309950n - 9300n - 300650n).toBe(0n);
+    // P1 + P2 + P12 leave the clearing account at zero: 309950 captured − 9300 fee − 300650 paid.
+    const clearing = [
+      ...ONLINE_CAPTURED.build({ capturedMinor: 309950n }),
+      ...ONLINE_PROVIDER_FEE.build({ feeMinor: 9300n }),
+      ...PROVIDER_PAYOUT_SETTLED.build({ netPayoutMinor: 300650n }),
+    ]
+      .filter((l) => l.code === 'payment_provider_clearing')
+      .reduce((s, l) => s + (l.side === 'DEBIT' ? l.amountMinor : -l.amountMinor), 0n);
+    expect(clearing).toBe(0n);
   });
 
   it('rejects a non-bigint amount', () => {
