@@ -4,7 +4,12 @@ import { callApi } from './call';
 
 /** The owner's own statements, read only (T-WEB-005). The API checks membership and capability. */
 const ofMerchant = z.object({ merchantId: z.uuid(), cursor: z.string().max(512).optional() });
-const ofStatement = z.object({ merchantId: z.uuid(), statementId: z.uuid() });
+const ofStatement = z.object({
+  merchantId: z.uuid(),
+  statementId: z.uuid(),
+  /** The nextAfterLine of the previous page of lines. */
+  afterLine: z.number().int().min(0).optional(),
+});
 
 export const listSettlements = createServerFn({ method: 'GET' })
   .validator(ofMerchant)
@@ -24,7 +29,10 @@ export const getSettlement = createServerFn({ method: 'GET' })
   .handler(async ({ data }) =>
     callApi((api) =>
       api.GET('/api/v1/merchant/merchants/{merchantId}/settlements/{statementId}', {
-        params: { path: data },
+        params: {
+          path: { merchantId: data.merchantId, statementId: data.statementId },
+          query: data.afterLine === undefined ? {} : { afterLine: data.afterLine },
+        },
       }),
     ),
   );

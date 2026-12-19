@@ -157,3 +157,10 @@ Vitest (admin): `formatMinor`/`toMinor` for exponents 0, 2, 3 and 16-digit limit
 | G9 | Schedules and settlement policies have no dashboard page (api-contracts). | Out of scope for R10; the existing generic Policies page edits them if its texts cover the keys. | Check in stage 2; not part of this slice. |
 
 Questions for you: G1 (API change or fallback), G3 (API field or helper), and whether the Cases tab should be a separate top-level tab (as above) or only a filter on Payouts.
+
+## As built: repairs and recorded follow-ups (R10 review)
+
+- **Currency digits** come from the platform's data (each market's policy view, loaded once in the Finance layout), never from a table in the UI. Typed amounts go through `amountToMinor`, which refuses an unknown exponent, zero and too many decimals. Display falls back to raw minor units with "(minor units)".
+- **Follow-up m2 (needs an API change, not done):** the statement page's "related payouts" card is built from the first 50 payouts and filtered client side. A statement with more than 50 payouts (or collections) would not list them all. Fix: a `statementId` filter on `GET /admin/settlements/payouts`, as `GET collections` already has.
+- Merchant statement lines page with "Load more" and "Showing N of M" (`lineCount`); the admin lines table already did.
+- Four-eyes blocking applies only to actions whose spec names a `firstActor`; the payout approval of a "not found" or a return is blocked only for the proposer of the open case of that kind.

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  amountToMinor,
   buildBody,
   exponentMap,
   moneyText,
@@ -195,5 +196,23 @@ describe('evidence files', () => {
     expect(buildBody('payout.confirm', row, { reference: 'LINE-1', evidenceFileId: 'f1' })).toEqual(
       { expectedVersion: 3, evidenceReference: 'LINE-1' },
     );
+  });
+});
+
+describe('typed amounts never guess the currency digits', () => {
+  it('uses the exponent given: 3 digits for KWD, 0 for JPY, 2 for YER', () => {
+    expect(amountToMinor('1.5', 3)).toBe('1500');
+    expect(amountToMinor('150', 0)).toBe('150');
+    expect(amountToMinor('12.50', 2)).toBe('1250');
+  });
+  it('refuses an unknown exponent, zero, and too many decimals', () => {
+    expect(amountToMinor('1.5', undefined)).toBeNull();
+    expect(amountToMinor('1.5', null)).toBeNull();
+    expect(amountToMinor('0', 2)).toBeNull();
+    expect(amountToMinor('1.5', 0)).toBeNull();
+    expect(amountToMinor('0.0001', 3)).toBeNull();
+  });
+  it('labels amounts without a known currency as minor units', () => {
+    expect(moneyText('40000', '', null)).toBe('40000 (minor units)');
   });
 });

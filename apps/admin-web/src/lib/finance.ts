@@ -3,7 +3,7 @@
  * the four-eyes check, which actions a payout or statement offers, and currency digits.
  * The API enforces all of it; this only decides what to show.
  */
-import { formatMinor } from './money';
+import { formatMinor, toMinor } from './money';
 
 /**
  * "12,345.67 YER". The digits come from the platform's currency data (the markets list), never
@@ -16,8 +16,18 @@ export function moneyText(
   exponent: number | null | undefined,
 ): string {
   return exponent === null || exponent === undefined
-    ? `${minor} ${currency} (minor units)`
+    ? `${[minor, currency].filter(Boolean).join(' ')} (minor units)`
     : `${formatMinor(minor, exponent)} ${currency}`;
+}
+
+/**
+ * A typed money amount to whole minor units. Never guesses the digits: without a known exponent,
+ * or for zero or an amount with too many decimals, it returns null.
+ */
+export function amountToMinor(input: string, exponent: number | null | undefined): string | null {
+  if (typeof exponent !== 'number') return null;
+  const minor = toMinor(input, exponent);
+  return minor && minor !== '0' ? minor : null;
 }
 
 /** Currency code to minor-unit digits, from market rows. */

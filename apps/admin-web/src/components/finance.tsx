@@ -5,6 +5,7 @@ import { useDescribeError, useLocale, useT } from '../i18n/i18n';
 import {
   type ActionRow,
   type ActionSpec,
+  amountToMinor,
   buildBody,
   exponentMap,
   moneyText,
@@ -14,7 +15,6 @@ import {
   shortId,
   STALE_CODES,
 } from '../lib/finance';
-import { toMinor } from '../lib/money';
 import { askStepUp } from '../lib/step-up';
 import { type ApiFailure } from '../server/api';
 import { completeUpload } from '../server/files.functions';
@@ -43,7 +43,9 @@ export function useMarketMoney(marketId: string | undefined) {
       view({ data: { key: 'courier.cash_limit', scope: 'MARKET', subjectId: marketId as string } }),
   });
   const v = q.data?.ok ? q.data.value : null;
-  return v?.currency ? { currency: v.currency, exponent: v.currencyExponent ?? 0 } : null;
+  return v?.currency && typeof v.currencyExponent === 'number'
+    ? { currency: v.currency, exponent: v.currencyExponent }
+    : null;
 }
 
 /**
@@ -337,6 +339,7 @@ export function useFinList<T>(
   enabled = true,
 ) {
   const describe = useDescribeError();
+  const t = useT();
   const query = useInfiniteQuery({
     queryKey: [FIN, ...key],
     enabled,
@@ -357,7 +360,7 @@ export function useFinList<T>(
       query.error instanceof FinanceError
         ? describe(query.error.failure)
         : query.error
-          ? String(query.error.message)
+          ? t.common.unexpected('UNEXPECTED')
           : '',
     hasMore: Boolean(query.hasNextPage),
     loadMore: () => void query.fetchNextPage(),
@@ -480,6 +483,7 @@ export function ActionButton({
   const [fee, setFee] = useState('');
   const [evidenceFileId, setEvidenceFileId] = useState<string | null>(null);
   const [localError, setLocalError] = useState('');
+  const knownDigits = useCurrencyExponents();
   const need = needsInput(spec.action);
   const needFile = NEEDS_EVIDENCE_FILE.has(spec.action);
   const mutation = useFinanceAct(() => {
@@ -491,7 +495,7 @@ export function ActionButton({
   });
   const label = t.finance.actions[spec.action] ?? spec.action;
   const blocked =
-    sameActor(viewerId, target.firstActorId) ||
+    (Boolean(spec.firstActor) && sameActor(viewerId, target.firstActorId)) ||
     (extraBlockedBy ?? []).some((id) => sameActor(viewerId, id));
   if (blocked) {
     return (
@@ -524,8 +528,10 @@ export function ActionButton({
     if (needFile && !evidenceFileId) return setLocalError(t.finance.evidence.required);
     let feeMinor: string | undefined;
     if (need.fee) {
-      const minor = currency ? toMinor(fee, exponent ?? 2) : null;
-      if (!minor || minor === '0') return setLocalError(t.finance.payouts.amountInvalid);
+      const digits = exponent ?? (currency ? knownDigits.get(currency) : undefined);
+      if (typeof digits !== 'number') return setLocalError(t.finance.payouts.digitsUnknown);
+      const minor = amountToMinor(fee, digits);
+      if (!minor) return setLocalError(t.finance.payouts.amountInvalid);
       feeMinor = minor;
     }
     mutation.run(
