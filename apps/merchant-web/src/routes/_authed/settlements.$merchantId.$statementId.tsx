@@ -161,12 +161,7 @@ function StatementPage() {
         </p>
         {moreError && <Alert>{moreError}</Alert>}
         {next !== null && (
-          <Button
-            variant="ghost"
-            data-testid="lines-more"
-            disabled={moreBusy}
-            onClick={loadMore}
-          >
+          <Button variant="ghost" data-testid="lines-more" disabled={moreBusy} onClick={loadMore}>
             {t.settlements.moreLines}
           </Button>
         )}
