@@ -296,4 +296,159 @@ describe('PostingService (real PostgreSQL, runtime role)', () => {
       });
     });
   });
+
+  describe('online rules (R9): same lines as the pre-registry builders', () => {
+    const M = randomUUID();
+    const completed = {
+      deliveryMode: 'PLATFORM_ONLY',
+      merchantId: M,
+      commissionBaseMinor: 244950n,
+      commissionMinor: 36743n,
+      platformDiscountMinor: 15000n,
+      deliveryFeeMinor: 80000n,
+      serviceFeeMinor: 0n,
+      taxMinor: 0n,
+      exactPayableMinor: 309950n,
+      openPrepaymentMinor: 309950n,
+    };
+    const post = (rule: string, sourceId: string, input: unknown) =>
+      prisma.$transaction((tx) =>
+        service.record(tx, { rule, sourceId, marketId, currency: 'YER', input }),
+      );
+    const entriesOf = async (sourceType: string, sourceId: string, kind: string) => {
+      const row = await prisma.ledgerTransaction.findFirstOrThrow({
+        where: { sourceType, sourceId, kind },
+        include: { entries: { include: { account: true } } },
+      });
+      return {
+        row,
+        lines: row.entries
+          .map(
+            (e) => `${e.direction} ${e.account.code} ${e.account.ownerId ?? '-'} ${e.amountMinor}`,
+          )
+          .sort(),
+      };
+    };
+    /** What the pre-R9 `OnlinePostingsService` wrote: LedgerService.post, no rule columns. */
+    const legacy = (
+      kind: string,
+      sourceType: string,
+      sourceId: string,
+      lines: {
+        code: string;
+        owner: 'PLATFORM' | 'MERCHANT';
+        side: 'DEBIT' | 'CREDIT';
+        amount: bigint;
+      }[],
+    ) =>
+      prisma.$transaction(async (tx) => {
+        const posted = [];
+        for (const l of lines) {
+          const normalSide: 'DEBIT' | 'CREDIT' =
+            l.code === 'merchant_payable' ||
+            l.code === 'customer_prepayments' ||
+            l.code.startsWith('revenue')
+              ? 'CREDIT'
+              : 'DEBIT';
+          const account = await ledger.ensureAccount(tx, {
+            code: l.code as never,
+            ownerType: l.owner,
+            ownerId: l.owner === 'PLATFORM' ? null : M,
+            currency: 'YER',
+            marketId,
+            normalSide,
+          });
+          posted.push({
+            accountId: account.id,
+            direction: l.side,
+            amountMinor: l.amount,
+            currency: 'YER',
+          });
+        }
+        await ledger.post(tx, { kind, sourceType, sourceId, marketId, lines: posted });
+      });
+
+    it('P1, P2 and P3 post their golden lines and write the rule columns', async () => {
+      const attempt = randomUUID();
+      const payment = randomUUID();
+      await post('online.captured', attempt, { capturedMinor: 309950n });
+      await post('online.provider_fee', attempt, { feeMinor: 9300n });
+      await post('online.order_completed.platform_courier', payment, completed);
+      const p1 = await entriesOf('payment_attempt', attempt, 'online.captured');
+      expect(p1.lines).toEqual([
+        'CREDIT customer_prepayments - 309950',
+        'DEBIT payment_provider_clearing - 309950',
+      ]);
+      expect(p1.row).toMatchObject({ ruleKey: 'online.captured', ruleVersion: 1 });
+      expect((await entriesOf('payment_attempt', attempt, 'online.provider_fee')).lines).toEqual([
+        'CREDIT payment_provider_clearing - 9300',
+        'DEBIT expense_processing_fees - 9300',
+      ]);
+      const p3 = await entriesOf('payment', payment, 'online.order_completed');
+      expect(p3.lines).toEqual(
+        [
+          `CREDIT merchant_payable ${M} 208207`,
+          'CREDIT revenue_commission - 36743',
+          'CREDIT revenue_delivery_fee - 80000',
+          'DEBIT customer_prepayments - 309950',
+          'DEBIT expense_platform_discount - 15000',
+        ].sort(),
+      );
+      expect(p3.row.ruleKey).toBe('online.order_completed.platform_courier');
+    });
+
+    it('a payment posted before the change replays after it, and a new one writes identical lines', async () => {
+      const oldSource = randomUUID();
+      await legacy('online.order_completed', 'payment', oldSource, [
+        { code: 'customer_prepayments', owner: 'PLATFORM', side: 'DEBIT', amount: 309950n },
+        { code: 'expense_platform_discount', owner: 'PLATFORM', side: 'DEBIT', amount: 15000n },
+        { code: 'merchant_payable', owner: 'MERCHANT', side: 'CREDIT', amount: 208207n },
+        { code: 'revenue_commission', owner: 'PLATFORM', side: 'CREDIT', amount: 36743n },
+        { code: 'revenue_delivery_fee', owner: 'PLATFORM', side: 'CREDIT', amount: 80000n },
+      ]);
+      const replay = await post('online.order_completed.platform_courier', oldSource, completed);
+      expect(replay?.replayed).toBe(true); // identical lines: not a conflict, no second posting
+      const before = await entriesOf('payment', oldSource, 'online.order_completed');
+      expect(before.row).toMatchObject({ ruleKey: null, ruleVersion: null });
+
+      const newSource = randomUUID();
+      await post('online.order_completed.platform_courier', newSource, completed);
+      const after = await entriesOf('payment', newSource, 'online.order_completed');
+      expect(after.lines).toEqual(before.lines);
+    });
+
+    it('P3 and P3m are alternatives for one payment; P3m credits the merchant B − C + F', async () => {
+      const payment = randomUUID();
+      const merchantCourier = { ...completed, deliveryMode: 'STORE_ONLY' };
+      await post('online.order_completed.merchant_courier', payment, merchantCourier);
+      expect((await entriesOf('payment', payment, 'online.order_completed')).lines).toEqual(
+        [
+          `CREDIT merchant_payable ${M} 288207`,
+          'CREDIT revenue_commission - 36743',
+          'DEBIT customer_prepayments - 309950',
+          'DEBIT expense_platform_discount - 15000',
+        ].sort(),
+      );
+      await expect(
+        post('online.order_completed.platform_courier', payment, completed),
+      ).rejects.toMatchObject({ code: 'LEDGER_POSTING_CONFLICT' });
+    });
+
+    it('P3 still refuses a merchant-courier order (P3m is not wired)', async () => {
+      await expect(
+        post('online.order_completed.platform_courier', randomUUID(), {
+          ...completed,
+          deliveryMode: 'STORE_ONLY',
+        }),
+      ).rejects.toMatchObject({ code: 'ONLINE_POSTING_UNSUPPORTED' });
+    });
+
+    it('P12 posts Dr bank_clearing / Cr payment_provider_clearing', async () => {
+      const source = randomUUID();
+      await post('provider.payout_settled', source, { netPayoutMinor: 300650n });
+      expect((await entriesOf('provider_payout', source, 'provider.payout_settled')).lines).toEqual(
+        ['CREDIT payment_provider_clearing - 300650', 'DEBIT bank_clearing - 300650'],
+      );
+    });
+  });
 });
