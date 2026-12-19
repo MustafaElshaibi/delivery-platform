@@ -1,0 +1,179 @@
+import { describe, expect, it } from 'vitest';
+import {
+  buildBody,
+  currencyExponent,
+  moneyText,
+  needsInput,
+  payableLeft,
+  payoutActions,
+  receivableLeft,
+  sameActor,
+  statementActions,
+} from '../../src/lib/finance';
+import { toMinor } from '../../src/lib/money';
+import { ar } from '../../src/i18n/messages.ar';
+import { en } from '../../src/i18n/messages.en';
+
+describe('money in the finance pages', () => {
+  it('formats with the currency digits and never as a float', () => {
+    expect(moneyText('1234567', 'YER')).toBe('12,345.67 YER');
+    expect(moneyText('1234567', 'OMR')).toBe('1,234.567 OMR');
+    expect(moneyText('1234567', 'JPY')).toBe('1,234,567 JPY');
+    expect(moneyText('9007199254740993', 'YER')).toBe('90,071,992,547,409.93 YER');
+    expect(moneyText('-50', 'YER', 2)).toBe('-0.50 YER');
+  });
+  it('shows raw minor units for an unknown currency instead of guessing', () => {
+    expect(currencyExponent('XXX')).toBeNull();
+    expect(moneyText('500', 'XXX')).toBe('500 XXX (minor units)');
+  });
+  it('typed amounts convert exactly for 0, 2 and 3 digits', () => {
+    expect(toMinor('12.50', 2)).toBe('1250');
+    expect(toMinor('12.5', 3)).toBe('12500');
+    expect(toMinor('12', 0)).toBe('12');
+    expect(toMinor('12.5', 0)).toBeNull();
+    expect(toMinor('0.001', 2)).toBeNull();
+  });
+  it('outstanding amounts use exact integers and never go negative', () => {
+    expect(payableLeft({ payableMinor: '1000', reservedMinor: '300', paidMinor: '200' })).toBe(
+      500n,
+    );
+    expect(payableLeft({ payableMinor: '100', reservedMinor: '300', paidMinor: '0' })).toBe(0n);
+    expect(receivableLeft({ receivableMinor: '90071992547409930', collectedMinor: '1' })).toBe(
+      90071992547409929n,
+    );
+  });
+});
+
+describe('four eyes', () => {
+  it('blocks the first person from the second step only', () => {
+    expect(sameActor('u1', 'u1')).toBe(true);
+    expect(sameActor('u1', 'u2')).toBe(false);
+    expect(sameActor('u1', null)).toBe(false);
+    expect(sameActor('u1', undefined)).toBe(false);
+  });
+  it('names the first actor of each pair', () => {
+    const approve = payoutActions('PREPARED', 'BANK_TRANSFER').find(
+      (a) => a.action === 'payout.approve',
+    );
+    expect(approve?.firstActor).toBe('preparedBy');
+    const confirm = payoutActions('PROCESSING', 'BANK_TRANSFER').find(
+      (a) => a.action === 'payout.confirm',
+    );
+    expect(confirm?.firstActor).toBe('executedBy');
+    const st = statementActions('PENDING_APPROVAL', { payableLeft: false, receivableLeft: false });
+    expect(st.find((a) => a.action === 'statement.approve')?.firstActor).toBe('submittedBy');
+  });
+  it('every four-eyes action has a note in both languages', () => {
+    const actions = [
+      ...['PREPARED', 'APPROVED', 'PROCESSING', 'UNKNOWN', 'SUCCEEDED'].flatMap((s) =>
+        ['BANK_TRANSFER', 'PROVIDER'].flatMap((m) => payoutActions(s, m)),
+      ),
+      ...statementActions('PENDING_APPROVAL', { payableLeft: false, receivableLeft: false }),
+    ].filter((a) => a.firstActor);
+    expect(actions.length).toBeGreaterThan(0);
+    for (const a of actions) {
+      expect(en.finance.fourEyes[a.action], a.action).toBeTruthy();
+      expect(ar.finance.fourEyes[a.action], a.action).toBeTruthy();
+    }
+  });
+});
+
+describe('actions per status', () => {
+  const names = (status: string, method = 'BANK_TRANSFER') =>
+    payoutActions(status, method).map((a) => a.action);
+  it('PREPARED: approve, reject, cancel', () => {
+    expect(names('PREPARED')).toEqual(['payout.approve', 'payout.reject', 'payout.cancel']);
+  });
+  it('APPROVED: record sent for manual, execute for provider', () => {
+    expect(names('APPROVED')).toEqual(['payout.markSent', 'payout.cancel']);
+    expect(names('APPROVED', 'PROVIDER')).toEqual(['payout.execute', 'payout.cancel']);
+    expect(payoutActions('APPROVED', 'CASH')[1]?.alsoPermission).toBe('payouts.approve');
+  });
+  it('PROCESSING manual: confirm, fail or unknown; provider: recheck', () => {
+    expect(names('PROCESSING')).toEqual([
+      'payout.confirm',
+      'payout.reportFailed',
+      'payout.reportUnknown',
+    ]);
+    expect(names('PROCESSING', 'PROVIDER')).toEqual(['payout.recheck', 'payout.cancelUnsent']);
+  });
+  it('UNKNOWN never offers report-unknown again; provider adds not-found', () => {
+    expect(names('UNKNOWN')).toEqual(['payout.confirm', 'payout.reportFailed']);
+    expect(names('UNKNOWN', 'PROVIDER')).toEqual([
+      'payout.recheck',
+      'payout.notFoundPropose',
+      'payout.notFoundApprove',
+    ]);
+  });
+  it('SUCCEEDED: fee and return, but not for cash', () => {
+    expect(names('SUCCEEDED')).toEqual(['payout.fee', 'payout.returnPropose']);
+    expect(names('SUCCEEDED', 'CASH')).toEqual([]);
+  });
+  it('closed payouts offer nothing', () => {
+    for (const s of ['FAILED', 'CANCELLED', 'REJECTED', 'EXPIRED', 'RETURNED']) {
+      expect(names(s)).toEqual([]);
+    }
+  });
+  it('statements: draft, pending, approved with amounts left', () => {
+    const none = { payableLeft: false, receivableLeft: false };
+    expect(statementActions('DRAFT', none).map((a) => a.action)).toEqual([
+      'statement.submit',
+      'statement.void',
+    ]);
+    expect(
+      statementActions('APPROVED', { payableLeft: true, receivableLeft: false }).map(
+        (a) => a.action,
+      ),
+    ).toEqual(['payout.prepare']);
+    expect(
+      statementActions('APPROVED', { payableLeft: false, receivableLeft: true }).map(
+        (a) => a.action,
+      ),
+    ).toEqual(['collection.record']);
+    expect(statementActions('PAID', { payableLeft: true, receivableLeft: true })).toEqual([]);
+    expect(statementActions('VOIDED', none)).toEqual([]);
+  });
+});
+
+describe('request bodies', () => {
+  it('statement approve sends the version and hash it was shown', () => {
+    expect(buildBody('statement.approve', { version: 3, contentHash: 'abc' }, {})).toEqual({
+      expectedVersion: 3,
+      expectedHash: 'abc',
+    });
+  });
+  it('payout approve uses the approval hash; reject sends a reason without a hash', () => {
+    expect(buildBody('payout.approve', { version: 1, approvalHash: 'h' }, {})).toEqual({
+      expectedVersion: 1,
+      expectedHash: 'h',
+    });
+    expect(
+      buildBody('payout.reject', { version: 1, approvalHash: 'h' }, { reason: ' no ' }),
+    ).toEqual({
+      expectedVersion: 1,
+      reason: 'no',
+    });
+  });
+  it('mark-sent, confirm and fee carry their references', () => {
+    expect(buildBody('payout.markSent', { version: 2 }, { reference: 'TR-1' })).toEqual({
+      expectedVersion: 2,
+      externalReference: 'TR-1',
+    });
+    expect(buildBody('payout.confirm', { version: 3 }, { reference: 'LINE-9' })).toEqual({
+      expectedVersion: 3,
+      evidenceReference: 'LINE-9',
+    });
+    expect(buildBody('payout.fee', { version: 4 }, { reference: 'F1', feeMinor: '250' })).toEqual({
+      expectedVersion: 4,
+      reference: 'F1',
+      feeMinor: '250',
+    });
+  });
+  it('destination and collection steps send no version', () => {
+    expect(buildBody('destination.verify', { version: 9 }, {})).toEqual({});
+    expect(buildBody('collection.confirm', { version: 9 }, {})).toEqual({});
+    expect(needsInput('destination.reject').reason).toBe(true);
+    expect(needsInput('payout.confirm').reference).toBe(true);
+    expect(needsInput('payout.fee').fee).toBe(true);
+  });
+});
