@@ -51,6 +51,23 @@ Source keys and timing are in [payments and settlements](payments-and-settlement
 
 The full proposed matrix for these and the settlement events (normalisation, payouts, collections, adjustment templates), with balanced examples and the review questions, is in [settlement-lifecycle.md §3 and §12](settlement-lifecycle.md#3-posting-matrix-non-online-events) (ADR-0038).
 
+## Authorised adjustment templates (T-SETTLEMENT-002 R8; DEVELOPMENT rules, not accountant-approved)
+
+Each template is a registry rule (`adjustment.<template>`, kind the same, source `ledger_adjustment`), proposed by one person, approved by another, with a reason and optional private evidence. The running rules and their golden examples are listed by `GET /admin/accounting/posting-rules`.
+
+| Template | Debit | Credit | Status |
+|---|---|---|---|
+| `COMMISSION_UNDERCHARGED` | `merchant_payable` | `revenue_commission` | Enabled by default |
+| `COMMISSION_OVERCHARGED` | `revenue_commission` | `merchant_payable` | Enabled by default |
+| `MERCHANT_GOODWILL_CREDIT` | `expense_merchant_compensation` | `merchant_payable` | Enabled by default |
+| `COURIER_GOODWILL_CREDIT` | `expense_courier_compensation` | `courier_payable` | Enabled by default |
+| `COURIER_RECEIVABLE_RECOVERY` | `courier_payable` | `courier_receivable` | Off by default; per case, only where `settlement.courier_receivable_offset` is on, and only up to the courier's receivable (D-038) |
+| `COURIER_PAY_REDUCTION` | `courier_payable` | `expense_courier_cost` | Cannot be enabled: reductions are not approved |
+| `MERCHANT_RECEIVABLE_WRITE_OFF` | none | `merchant_receivable` | No rule: the debit account is not decided (settlement-lifecycle §12, question 7) |
+| `REVERSAL` | mirror of the original | mirror of the original | Any non-reversal posting except `settlement.*` and `payout.*`; a reversal is never reversed |
+
+Questions for the accountant: the classification of goodwill as compensation expense (merchant and courier), whether commission corrections belong in `revenue_commission` in the current period, and the write-off account.
+
 ## Worked scenarios (minor units, illustrative only)
 
 1. **Platform courier:** merchandise B 10,000, commission C 1,000, delivery fee F 2,000, no discount or rounding. Customer pays K = R = 12,000. Dr courier cash 12,000; Cr merchant payable 9,000, commission revenue 1,000, delivery revenue 2,000. Courier earns 500: Dr courier expense 500 / Cr courier payable 500. Handover 12,000: Dr platform cash / Cr courier cash 12,000.

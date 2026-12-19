@@ -532,3 +532,23 @@ The action routes answer with the updated statement. A stale `expectedVersion` i
 Errors (stable codes): `PAYOUT_METHOD_NOT_ENABLED`, `PAYOUT_DESTINATION_NOT_VERIFIED`, `PAYOUT_DESTINATION_INVALID`, `PAYOUT_DETAILS_KEY_MISSING` (503), `PAYOUT_CASH_INCREMENT`, `PAYOUT_BELOW_MINIMUM`, `PAYOUT_ABOVE_MAXIMUM`, `PAYOUT_OVER_ALLOCATED`, `PAYOUT_ALLOCATION_INVALID`, `PAYOUT_ALLOCATION_MISMATCH`, `PAYOUT_STATEMENT_NOT_PAYABLE`, `PAYOUT_OUTCOME_UNKNOWN`, `PAYOUT_RETRY_NOT_ALLOWED`, `PAYOUT_STATE`, `PAYOUT_VERSION_CONFLICT`, `PAYOUT_HASH_MISMATCH`, `PAYOUT_EXPIRED`, `PAYOUT_MATERIAL_CHANGE` (409: the payout was cancelled and released), `PAYOUTS_DISABLED`, `COLLECTION_NOT_ALLOWED`, `COLLECTION_EXCEEDS_RECEIVABLE`, `COLLECTION_STATE`.
 
 The merchant and courier statement detail (`…/settlements/:statementId`, `…/earnings/statements/:statementId`) also returns `payouts`: only sent ones (`PROCESSING`, `UNKNOWN`, `SUCCEEDED`, `FAILED`, `RETURNED`), with this statement's amount and the masked destination. Policies: `settlement.payouts` (`methods`, empty by default; `proposalExpiryHours`; `feeBearer` `PLATFORM`; optional `maxSinglePayoutMinor`) and `settlement.reconciliation`.
+
+## Ledger adjustments (T-SETTLEMENT-002 R8)
+
+`/api/v1/admin/ledger/adjustments`. An adjustment is a template posting or a manual reversal, **proposed** by one person and **approved** by another; nothing is posted until the approval. Every write needs a recent sign-in and an `Idempotency-Key`. Amounts are whole minor units as strings.
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | `/?status&marketId&partyId&cursor&limit` | `accounting.read` | Newest first |
+| GET | `/:adjustmentId` | `accounting.read` | `version` and `approvalHash` to approve against |
+| POST | `/` | `ledger.adjustments.propose` | `{kind, reason, marketId?, partyId?, amountMinor?, reversesTransactionId?, evidenceFileId?}`; 201. `kind` is a template (`marketId`, `partyId`, `amountMinor` required) or `REVERSAL` (`reversesTransactionId` required). Only kinds listed by policy `ledger.adjustments` |
+| POST | `/:adjustmentId/approve` | `ledger.adjustments.approve` | `{expectedVersion, expectedHash}`; not the proposer; posts once; 200 |
+| POST | `/:adjustmentId/reject` | `ledger.adjustments.approve` | `{expectedVersion, reason}`; not the proposer; 200 |
+
+Kinds: `COMMISSION_UNDERCHARGED`, `COMMISSION_OVERCHARGED`, `MERCHANT_GOODWILL_CREDIT`, `COURIER_GOODWILL_CREDIT`, `COURIER_RECEIVABLE_RECOVERY`, `REVERSAL`. `COURIER_PAY_REDUCTION` and `MERCHANT_RECEIVABLE_WRITE_OFF` exist but cannot be enabled. `evidenceFileId` is a finished private `REFUND_EVIDENCE` upload of the proposer (no dedicated purpose yet).
+
+Policies: `ledger.adjustments` (PLATFORM: `proposalExpiryHours` 1–720, default 72; `enabledTemplates`, default the commission and goodwill templates plus `REVERSAL`) and `settlement.courier_receivable_offset` (MARKET: `enabled`, default `false`; D-038).
+
+Statuses: `PROPOSED` → `APPROVED` | `REJECTED` | `EXPIRED` (forward only; an expired proposal is closed by the hourly worker job and cannot be approved).
+
+Errors (stable codes): `ADJUSTMENT_NOT_FOUND`, `ADJUSTMENT_STATE` (already decided), `ADJUSTMENT_VERSION_CONFLICT`, `ADJUSTMENT_HASH_MISMATCH`, `ADJUSTMENT_EXPIRED`, `ADJUSTMENT_RULE_CHANGED`, `FOUR_EYES_REQUIRED`, `ADJUSTMENT_TEMPLATE_DISABLED`, `ADJUSTMENT_TEMPLATE_GATED`, `ADJUSTMENT_TERMS_REQUIRED`, `ADJUSTMENT_AMOUNT_INVALID`, `ADJUSTMENT_REASON_REQUIRED`, `ADJUSTMENT_PARTY_NOT_FOUND`, `EVIDENCE_NOT_ATTACHABLE`, `ADJUSTMENT_COURIER_OFFSET_DISABLED`, `ADJUSTMENT_ABOVE_RECEIVABLE`, `ADJUSTMENT_REVERSAL_OF_REVERSAL`, `ADJUSTMENT_ALREADY_REVERSED`, `ADJUSTMENT_REVERSAL_PENDING`, `ADJUSTMENT_SETTLEMENT_OWNED`, `ADJUSTMENT_ALREADY_POSTED`, `LEDGER_TRANSACTION_NOT_FOUND`.

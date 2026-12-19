@@ -204,7 +204,7 @@ Every row below was checked by a script: Σ debit = Σ credit. Zero lines are om
 | N14 | Payout fee confirmed, borne by the platform (D-041) | `payout.fee` / `settlement_payout` | `expense_processing_fees` 500 | `bank_clearing` 500 | ✓ |
 | N15 | **Collection confirmed** from a merchant who owes 21793 (second person, evidence) | `settlement.collection_received` / `settlement_collection` | `bank_clearing` 21793 (or `platform_cash`) | `merchant_receivable` 21793 | ✓ |
 | N16 | Adjustment template `COMMISSION_UNDERCHARGED` (four eyes) | `adjustment.commission_undercharged` / `ledger_adjustment` | `merchant_payable` 1000 | `revenue_commission` 1000 | ✓; `COMMISSION_OVERCHARGED` is the mirror |
-| N17 | Courier receivable recovered from earnings (**only if D-038 approved**; per case, four eyes) | `adjustment.courier_receivable_recovery` / `ledger_adjustment` | `courier_payable` 5000 | `courier_receivable` 5000 | ✓ |
+| N17 | Courier receivable recovered from earnings (D-038 approved: per case, four eyes, only where the market's offset policy is on, up to the reviewed receivable) | `adjustment.courier_receivable_recovery` / `ledger_adjustment` | `courier_payable` 5000 | `courier_receivable` 5000 | ✓ |
 | N18 | Payout returned by the bank after success (D-036) | `reverse(N12)` | `bank_clearing` 150000 | `merchant_payable` 150000 | ✓; the outstanding is restored |
 
 **Other events: no posting, by design.**
@@ -668,8 +668,8 @@ All events carry minimal payloads (ids only); notifications and realtime follow 
 | `settlement.merchant_schedule`, `settlement.courier_schedule` | PLATFORM, MARKET | `policies.finance.manage` | `frequency` (`DAILY`/`WEEKLY`/`MONTHLY`/`MANUAL`); `weekday` (1–7, WEEKLY); `dayOfMonth` (1–28, MONTHLY); `cutoffLocalTime` (`HH:mm`); `timeZone` (IANA, **required**, validated with `Intl`); `generationDelayMinutes` (0–1440); `minimumPayoutMinor` (decimal string, ≥ 0) | **None seeded.** Without a policy a market is `MANUAL` only. D-037 proposes the Aden values |
 | `settlement.payouts` | PLATFORM, MARKET | `policies.finance.manage` | `methods` ⊆ {`BANK_TRANSFER`, `CASH`, `PROVIDER`}; `proposalExpiryHours` (1–720); `feeBearer` (only `PLATFORM` accepted until D-041); `maxSinglePayoutMinor` (optional) | methods: none (no payouts until set); 72 h |
 | `settlement.reconciliation` | PLATFORM, MARKET | `policies.finance.manage` | As `payments.reconciliation` (D-033 shape), plus `processingStaleSeconds` | Same proposals as D-033 |
-| `settlement.courier_receivable_offset` | MARKET | `policies.finance.manage` | `enabled` (`true` refused until D-038) | `false` |
-| `ledger.adjustments` | PLATFORM | `policies.finance.manage` | `proposalExpiryHours`; `enabledTemplates` (refuses templates gated by an open decision) | 72 h; the commission and goodwill templates |
+| `settlement.courier_receivable_offset` | MARKET | `policies.finance.manage` | `enabled` (D-038 approved: `true` allowed; it only permits a per-case, four-eyes `COURIER_RECEIVABLE_RECOVERY` adjustment, never an automatic deduction) | `false` |
+| `ledger.adjustments` | PLATFORM | `policies.finance.manage` | `proposalExpiryHours`; `enabledTemplates` (refuses templates gated by an open decision: `COURIER_PAY_REDUCTION`, `MERCHANT_RECEIVABLE_WRITE_OFF`; `REVERSAL` is listed here too) | 72 h; the commission and goodwill templates and `REVERSAL` |
 
 Existing keys used: `courier.cash_remittance` (ADR-0017), the pricing and commission rule tables, courier pay rules and addition rules (Finance).
 
@@ -922,7 +922,17 @@ Each slice is one Sonnet-sized branch under the AGENTS.md Definition of Done, re
 - **Acceptance:** the crash scenarios X8–X11 and X15 are covered; "not found" needs age, confirmations and four eyes; `PROVIDER` is refused in production and the fake is refused at startup.
 - **Tests:** a fault-injecting fake (timeout after acceptance, duplicate webhook, late success after UNKNOWN, amount mismatch); a return reversal restores the outstanding.
 
-### R8: Adjustments
+### R8: Adjustments (built, session 51)
+
+**As built (deviations and details):**
+
+- The claim path needed no settlement code: an approved adjustment's entries on `merchant_payable`, `merchant_receivable` and `courier_payable` are ordinary unclaimed ledger entries, taken as `PERIOD` lines by the party's next statement. The `courier_receivable` entry of a recovery is in no stream (`STREAM_SPECS`), by design.
+- `REVERSAL` is listed in `enabledTemplates` (default on) so the policy can switch manual reversals off.
+- A rejection is a decision too: `rejected_by <> proposed_by` (CHECK).
+- `ledger_adjustments.amount_minor` of a reversal is the sum of the original's debit lines (information only; `party_*` are null).
+- Courier recovery cap: the open proposals count against the courier's receivable when proposing; the books are re-read under a party advisory lock (`ledger.adjustment:COURIER:<id>:<market>`) at approval.
+- Evidence: `evidence_file_id` is validated as a finished private `REFUND_EVIDENCE` upload of the proposer. A dedicated file purpose is an open question.
+- Expiry: an approval after `expires_at` is refused; the hourly worker job (`AdjustmentExpiryJob`, in `LedgerWorkerModule`) closes the row.
 
 - **Files:** `ledger/domain/posting-rules/adjustment-rules.ts`; `ledger/application/adjustment.service.ts`; the controller; the policy `ledger.adjustments`.
 - **Acceptance:** only enabled templates; four eyes plus step-up; a reversal of a settlement-owned posting refused; an approved adjustment is claimed by the next statement.
