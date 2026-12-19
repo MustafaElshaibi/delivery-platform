@@ -151,8 +151,9 @@ The [accounting review package](accounting-review-package.md) links to it, so th
 | Courier cash handover / close shortage / review | `cash.handover_received`, `cash.remittance_shortage`, `cash.discrepancy_resolved.*` | existing | ✅ | T-SETTLEMENT-003 |
 | Courier pay addition | `courier.addition_accrued.{cost,compensation}` | `courier.addition_accrued` / `courier_pay_addition` | R3 (D-040) | T-DELIVERY-012 |
 | Compensation | `compensation.accrued.{merchant,courier}` | `compensation.accrued` / `compensation_proposal` | R3 (D-040) | T-DELIVERY-014 |
-| Online P1–P12 | `online.*`, `refund.*`, `provider.payout_settled` | per payment-lifecycle §8 | payment slices; registered in R9 | T-PAYMENT-001…005 |
-| Online completion, merchant courier | `online.order_completed.merchant_courier` (P3m, section 3.3) | `online.order_completed` / `payment` | proposed to payment S6 | T-PAYMENT, T-DELIVERY-011 |
+| Online P1–P3, P8b, P12 | `online.captured`, `online.provider_fee`, `online.order_completed.platform_courier`, `provider.payout_settled` | per payment-lifecycle §8 | ✅ registered in R9 (P12 not wired: no provider payout feed) | T-PAYMENT-001…005 |
+| Online P4, P5, P8a, P9–P11 | `refund.liability.*`, `refund.disbursed`, `online.unapplied_*` | per payment-lifecycle §8 | ✅ registered with the payment slices | T-PAYMENT-004 |
+| Online completion, merchant courier | `online.order_completed.merchant_courier` (P3m, section 3.3) | `online.order_completed` / `payment` | rule registered in R9, not wired (as N6) | T-PAYMENT, T-DELIVERY-011 |
 | Cash refund after completion | `refund.liability.post_completion` (= P9 lines) | `refund.liability` / `refund` | payment S4/S7 (D-032) | T-PAYMENT-004 |
 | Cash refund disbursed | `refund.disbursed.cash` | `refund.disbursed` / `refund` | payment S7 | T-PAYMENT-004 |
 | Overpayment refund | `refund.liability.overpayment` | `refund.liability` / `refund` | payment S7 | T-PAYMENT-004 |
@@ -955,6 +956,7 @@ Each slice is one Sonnet-sized branch under the AGENTS.md Definition of Done, re
 
 - **Files:** wrap the payment slices' P1–P12 builders as rules (same kinds and sources); add P3m.
 - **Acceptance:** golden tests per P-row; no change to payment code paths except the call site.
+- **Built (session 52):** P1, P2, P3 (and P8b), P12 and P3m are in `online-rules.ts`; P4–P11 were already rules. P6 posts nothing and P7 is `LedgerService.reverse`. `OnlinePostingsService` calls `PostingService.record`. P3m and P12 are registered but not wired (see TASKS.md T-SETTLEMENT-002).
 
 ### R10: Finance UI
 
