@@ -1,4 +1,5 @@
 import type { Messages } from './messages.en';
+import { settlementsAr } from './settlements.ar';
 
 /** Arabic plural forms: 1, 2, 3–10, then 11 and more (and 0). */
 function plural(n: number, one: string, two: string, few: string, many: string): string {
@@ -10,6 +11,7 @@ function plural(n: number, one: string, two: string, few: string, many: string):
 
 /** Arabic texts of the merchant portal; the default language (NFR-13). */
 export const ar: Messages = {
+  settlements: settlementsAr,
   common: {
     otherLanguage: 'English',
     pageNotFound: 'الصفحة غير موجودة',

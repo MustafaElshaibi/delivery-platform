@@ -469,6 +469,16 @@ Nothing here is implemented as a business rule. Until you decide, the code keeps
 | **D-053** Fake payout provider outside development | May the fake payout provider run on a staging server? | **Yes, only with its own webhook secret set**, never in production | Staging setup |
 | **D-054** Reconciliation timings | `settlement.reconciliation` uses the development values proposed in D-033 (check cadence, escalation after N checks or seconds, "not found" minimum age and confirmations). | **Keep the D-033 values** until operations sets its own | Production payouts |
 
+### Raised during the online posting rules review (2026-12-19): **OPEN**
+
+Nothing here is implemented as a business rule. Until you decide, the code keeps the conservative behaviour named in each row.
+
+| ID | Question | Recommended default | Blocks |
+|---|---|---|---|
+| **D-055** Production posting gate and captured money | Online captures (P1, P2) and completions (P3) now go through the posting-rule registry. When a production gate is switched on, a market whose rules are not approved would refuse a capture, although the provider has already taken the customer's money. May the gate ever refuse a capture? | **Never refuse money already taken.** Captures and provider fees always post; the gate applies to business postings that can wait (completion, settlement, adjustments) | Switching on the production posting gate |
+| **D-056** Online orders delivered by the merchant's own courier (P3m) | The draft rule credits the merchant with the goods, less commission, plus the delivery fee, and books no gross sale or delivery revenue for the platform (agent model). It keeps P3's check that the prepayment equals the order total, with no service fee or tax. Is that the right accounting? | **Agent model as drafted**, confirmed by the accountant before the rule is wired (it is registered but nothing posts it) | Wiring P3m (payment S6 / T-DELIVERY-011) |
+| **D-057** Provider payouts to the platform (P12) | When a payment provider pays the platform, is the payout recorded net of its fees (as drafted) or gross with a separate fee line, and which reference identifies it? | **Decide with the provider choice (D-018a).** P12 stays registered and unused until then | P12, any provider payout feed |
+
 ## Engineering decisions taken without approval (reversible; recorded as ADRs)
 
 | ID | Decision |

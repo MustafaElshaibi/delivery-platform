@@ -141,6 +141,12 @@ function AuthedLayout() {
               {t.nav.communications}
             </Link>
           )}
+          {(hasPermission(profile, 'settlements.read') ||
+            hasPermission(profile, 'accounting.read')) && (
+            <Link to="/finance" activeProps={active}>
+              {t.finance.nav}
+            </Link>
+          )}
           {hasPermission(profile, 'payments.providers.read') && (
             <Link to="/payment-providers" activeProps={active}>
               {ar ? 'مزودو الدفع' : 'Payment providers'}

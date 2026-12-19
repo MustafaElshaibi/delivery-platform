@@ -28,6 +28,10 @@ export {
 } from './application/posting.service.js';
 export type { CashDeliveredInput } from './domain/posting-rules/cash-rules.js';
 export { postingRefused } from './domain/posting-rules/cash-rules.js';
+export {
+  onlinePostingRefused,
+  type OnlineCompletedRuleInput,
+} from './domain/posting-rules/online-rules.js';
 export { currentVersion, POSTING_RULES, ruleFor } from './domain/posting-rules/registry.js';
 export { additionRuleKey, compensationRuleKey } from './domain/posting-rules/accrual-rules.js';
 export {

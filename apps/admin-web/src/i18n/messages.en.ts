@@ -3,7 +3,10 @@
  * every key (the compiler and `tests/unit/i18n.test.ts` check it). Functions take the values a
  * text includes.
  */
+import { financeEn, financeErrorsEn } from './finance.en';
+
 export const en = {
+  finance: financeEn,
   common: {
     otherLanguage: 'العربية',
     pageNotFound: 'Page not found',
@@ -78,6 +81,7 @@ export const en = {
   },
 
   errors: {
+    ...financeErrorsEn,
     DELIVERY_NOT_IN_CUSTODY:
       'Only a delivery that was picked up and is still on its way can move to another courier.',
     ASSIGNMENT_NOT_CURRENT: 'Another courier holds this delivery now. It was reloaded.',

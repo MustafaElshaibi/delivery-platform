@@ -4,6 +4,14 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Changed (2026-12-19, session 52): online postings through the rule registry (T-SETTLEMENT-002 R9)
+
+- Online capture (P1), provider fee (P2) and completion (P3, P8b) are posted through `PostingService` registry rules with the same lines; P3m (merchant courier) and P12 (provider payout) are registered as development rules and not posted yet. The accounting review listing includes them.
+
+### Added (2026-12-19, session 52): finance console and merchant statements (R10)
+
+- Admin web `/finance`: statements and runs, payouts, destinations (masked), collections, adjustments, cases, posting rules, with four-eyes notes, step-up and evidence upload. Merchant web: read-only statements for owners. No API change.
+
 ### Added (2026-12-19, session 51): payout provider port and reconciliation (T-SETTLEMENT-004 R7)
 
 - Provider payouts through a `PayoutProvider` port with a fake test adapter (`PAYOUT_PROVIDER=fake-sandbox`, refused in production; `PAYOUT_WEBHOOK_SECRET` required outside development and test), an execute worker, a payout webhook `POST /api/v1/settlements/payout-webhooks/:providerKey` (excluded from OpenAPI, like payment webhooks), a reconciliation job, "not found" with four eyes, returns of bank payouts (D-036) and the payout fee (N14). New admin routes include `/payouts/:payoutId/fee`, `/return/propose`, `/return/approve`, `/return-evidence` and `/cancel-unsent`; file purpose `PAYOUT_EVIDENCE`; migration `20270106100000_settlement_payout_provider`.

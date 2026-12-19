@@ -3,6 +3,8 @@ import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { Alert, Button, Card, TextField } from '../../components/ui';
 import { useLocale } from '../../i18n/i18n';
+import { useCurrencyExponents } from '../../components/finance';
+import { moneyText } from '../../lib/finance';
 import { hasPermission } from '../../lib/permissions';
 import { accountingTrialBalance, type TrialBalance } from '../../server/accounting.functions';
 
@@ -14,6 +16,7 @@ export const Route = createFileRoute('/_authed/accounting')({
 });
 
 function AccountingPage() {
+  const digits = useCurrencyExponents();
   const ar = useLocale() === 'ar';
   const label = (en: string, arabic: string) => (ar ? arabic : en);
   const report = useServerFn(accountingTrialBalance);
@@ -89,12 +92,16 @@ function AccountingPage() {
             {balance.balanced ? label('Yes', 'نعم') : label('No', 'لا')}
           </p>
           <p>
-            {label('Debit total', 'إجمالي المدين')}: {balance.totalDebitMinor}{' '}
-            {label('minor units', 'وحدة صغرى')}
+            {label('Debit total', 'إجمالي المدين')}:{' '}
+            <bdi dir="ltr">
+              {moneyText(balance.totalDebitMinor, balance.currency, digits.get(balance.currency))}
+            </bdi>
           </p>
           <p>
-            {label('Credit total', 'إجمالي الدائن')}: {balance.totalCreditMinor}{' '}
-            {label('minor units', 'وحدة صغرى')}
+            {label('Credit total', 'إجمالي الدائن')}:{' '}
+            <bdi dir="ltr">
+              {moneyText(balance.totalCreditMinor, balance.currency, digits.get(balance.currency))}
+            </bdi>
           </p>
           <table className="w-full text-sm">
             <thead>
@@ -111,9 +118,33 @@ function AccountingPage() {
                   <td>
                     {ar ? account.nameAr : account.nameEn} ({account.code})
                   </td>
-                  <td>{account.debitMinor}</td>
-                  <td>{account.creditMinor}</td>
-                  <td>{account.balanceMinor}</td>
+                  <td>
+                    <bdi dir="ltr">
+                      {moneyText(
+                        account.debitMinor,
+                        balance.currency,
+                        digits.get(balance.currency),
+                      )}
+                    </bdi>
+                  </td>
+                  <td>
+                    <bdi dir="ltr">
+                      {moneyText(
+                        account.creditMinor,
+                        balance.currency,
+                        digits.get(balance.currency),
+                      )}
+                    </bdi>
+                  </td>
+                  <td>
+                    <bdi dir="ltr">
+                      {moneyText(
+                        account.balanceMinor,
+                        balance.currency,
+                        digits.get(balance.currency),
+                      )}
+                    </bdi>
+                  </td>
                 </tr>
               ))}
             </tbody>
