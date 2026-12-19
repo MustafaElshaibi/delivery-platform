@@ -37,3 +37,4 @@ export {
   type UnclaimedEntry,
 } from './application/ledger-settlement-reader.js';
 export { csvRow, formatMinor } from './domain/report-format.js';
+export { AdjustmentService } from './application/adjustment.service.js';

@@ -229,6 +229,30 @@ const settlementPayouts = z
       .optional(),
   })
   .strict();
+/**
+ * What `ledger.adjustments` may enable. Mirrors ENABLEABLE_KINDS of ledger/domain/adjustment.ts (a
+ * test keeps them equal). A pay reduction and a merchant write-off are not listed: the first waits
+ * for an approved reduction rule (D-011), the second has no approved account.
+ */
+const ENABLEABLE_ADJUSTMENTS = [
+  'COMMISSION_UNDERCHARGED',
+  'COMMISSION_OVERCHARGED',
+  'MERCHANT_GOODWILL_CREDIT',
+  'COURIER_GOODWILL_CREDIT',
+  'COURIER_RECEIVABLE_RECOVERY',
+  'REVERSAL',
+] as const;
+const ledgerAdjustments = z
+  .object({
+    proposalExpiryHours: int(1, 720),
+    enabledTemplates: z
+      .array(z.enum(ENABLEABLE_ADJUSTMENTS))
+      .max(ENABLEABLE_ADJUSTMENTS.length)
+      .refine((v) => new Set(v).size === v.length, 'each template once'),
+  })
+  .strict();
+/** D-038 (approved): courier debt is never deducted automatically; this only allows a per-case adjustment. */
+const settlementCourierReceivableOffset = z.object({ enabled: z.boolean() }).strict();
 // R7 added the cadence and the not-found rules; every new field has a default so a revision saved
 // with only notFoundMinAgeSeconds (R6) still reads. The values are the payment ones proposed in
 // D-033 (development values, nothing here approves a business rule).
@@ -954,6 +978,59 @@ export const POLICIES = {
       sweepSeconds: 30,
     },
     appliesTo: 'The next check of each open payout case and the next outcome recorded.',
+  }),
+  'ledger.adjustments': define({
+    key: 'ledger.adjustments',
+    family: 'platform',
+    title: 'Ledger adjustments',
+    description:
+      'Which authorised adjustments Finance may propose (a second person approves each one) and how long a proposal stays open. A courier-recovery adjustment also needs the courier receivable offset enabled for the market. Pay reductions and merchant write-offs cannot be enabled yet.',
+    scopes: ['PLATFORM'],
+    permission: 'policies.finance.manage',
+    editor: 'settlement',
+    schema: ledgerAdjustments,
+    fields: [
+      {
+        name: 'proposalExpiryHours',
+        label: 'A proposal expires after',
+        unit: 'hours',
+        kind: 'int',
+        min: 1,
+        max: 720,
+      },
+      {
+        name: 'enabledTemplates',
+        label: 'Enabled adjustments',
+        unit: 'none',
+        kind: 'choice',
+        options: ENABLEABLE_ADJUSTMENTS,
+      },
+    ],
+    defaultValue: {
+      proposalExpiryHours: 72,
+      enabledTemplates: [
+        'COMMISSION_UNDERCHARGED',
+        'COMMISSION_OVERCHARGED',
+        'MERCHANT_GOODWILL_CREDIT',
+        'COURIER_GOODWILL_CREDIT',
+        'REVERSAL',
+      ],
+    },
+    appliesTo: 'Proposals made, and approvals given, after the change.',
+  }),
+  'settlement.courier_receivable_offset': define({
+    key: 'settlement.courier_receivable_offset',
+    family: 'couriers',
+    title: 'Courier debt recovery from earnings',
+    description:
+      'Whether Finance may propose a per-case adjustment that recovers a reviewed courier debt from earnings (D-038). Debt is never deducted automatically; each case needs two people. Off by default.',
+    scopes: ['MARKET'],
+    permission: 'policies.finance.manage',
+    editor: 'settlement',
+    schema: settlementCourierReceivableOffset,
+    fields: [{ name: 'enabled', label: 'Allow recovery adjustments', unit: 'flag', kind: 'bool' }],
+    defaultValue: { enabled: false },
+    appliesTo: 'Recovery adjustments proposed or approved after the change.',
   }),
   'courier.cash_limit': define({
     key: 'courier.cash_limit',

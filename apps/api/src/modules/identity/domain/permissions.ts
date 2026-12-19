@@ -42,6 +42,10 @@ export const Permission = {
   PAYOUTS_RECONCILE: 'payouts.reconcile',
   /** Propose, verify and retire payout destinations (step-up; verify never one's own). */
   PAYOUT_DESTINATIONS_MANAGE: 'payout_destinations.manage',
+  /** Propose a ledger adjustment or manual reversal (step-up). Finance, SUPER_ADMIN. */
+  LEDGER_ADJUSTMENTS_PROPOSE: 'ledger.adjustments.propose',
+  /** Approve or reject a ledger adjustment (step-up; never one's own). Finance, SUPER_ADMIN. */
+  LEDGER_ADJUSTMENTS_APPROVE: 'ledger.adjustments.approve',
   PAYMENTS_PROVIDERS_MANAGE: 'payments.providers.manage',
   /** Payment, attempt and refund views and the refund proposal list (ADR-0036 §9.2). */
   PAYMENTS_READ: 'payments.read',
@@ -170,6 +174,8 @@ const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
     Permission.PAYOUTS_EXECUTE,
     Permission.PAYOUTS_RECONCILE,
     Permission.PAYOUT_DESTINATIONS_MANAGE,
+    Permission.LEDGER_ADJUSTMENTS_PROPOSE,
+    Permission.LEDGER_ADJUSTMENTS_APPROVE,
     Permission.PAYMENTS_PROVIDERS_READ,
     Permission.PAYMENTS_PROVIDERS_MANAGE,
     Permission.PAYMENTS_READ,

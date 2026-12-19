@@ -35,6 +35,8 @@ export const HOLDERS: Record<string, Persona[]> = {
   'payouts.execute': ['FINANCE', 'SUPER_ADMIN'],
   'payouts.reconcile': ['FINANCE', 'SUPER_ADMIN'],
   'payout_destinations.manage': ['FINANCE', 'SUPER_ADMIN'],
+  'ledger.adjustments.propose': ['FINANCE', 'SUPER_ADMIN'],
+  'ledger.adjustments.approve': ['FINANCE', 'SUPER_ADMIN'],
   'payments.providers.manage': ['FINANCE', 'SUPER_ADMIN'],
   'payments.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'refunds.propose': ['SUPPORT', 'FINANCE', 'SUPER_ADMIN'],
@@ -283,7 +285,16 @@ export const ROUTES: Record<string, string[]> = {
     POST /admin/settlements/statements/:statementId/approve
     POST /admin/settlements/statements/:statementId/return
   `),
+  'ledger.adjustments.propose': lines(`
+    POST /admin/ledger/adjustments
+  `),
+  'ledger.adjustments.approve': lines(`
+    POST /admin/ledger/adjustments/:adjustmentId/approve
+    POST /admin/ledger/adjustments/:adjustmentId/reject
+  `),
   'accounting.read': lines(`
+    GET /admin/ledger/adjustments
+    GET /admin/ledger/adjustments/:adjustmentId
     GET /admin/accounting/posting-rules
     GET /admin/accounting/trial-balance
     GET /admin/accounting/general-ledger.csv
