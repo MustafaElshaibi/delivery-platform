@@ -14,7 +14,7 @@ export interface ProposeDestinationInput {
   partyType: PartyType;
   partyId: string;
   marketId: string;
-  method: 'BANK_TRANSFER' | 'CASH';
+  method: 'BANK_TRANSFER' | 'CASH' | 'PROVIDER';
   details: DestinationDetails;
 }
 

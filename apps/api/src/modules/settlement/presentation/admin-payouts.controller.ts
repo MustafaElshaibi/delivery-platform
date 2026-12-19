@@ -28,7 +28,10 @@ import {
 } from '../../identity/identity.public.js';
 import { CollectionService } from '../application/collection.service.js';
 import { PayoutDestinationService } from '../application/payout-destination.service.js';
+import { PayoutProviderService } from '../application/payout-provider.service.js';
 import { PayoutReadService } from '../application/payout-read.service.js';
+import { PayoutReconciliationService } from '../application/payout-reconciliation.service.js';
+import { PayoutReturnService } from '../application/payout-return.service.js';
 import { PayoutService, type StepResult } from '../application/payout.service.js';
 import type { Actor } from '../application/settlement-actor.js';
 import {
@@ -41,6 +44,7 @@ import {
   DestinationPageDto,
   DestinationsQuery,
   FailPayoutDto,
+  NotFoundProposalDto,
   PayoutDto,
   PayoutOutcomeDto,
   PayoutPageDto,
@@ -49,7 +53,9 @@ import {
   PayoutStepDto,
   PreparePayoutDto,
   ProposeDestinationDto,
+  ProposeReturnDto,
   RecordCollectionDto,
+  RecordFeeDto,
   SendPayoutDto,
 } from './payout.dto.js';
 
@@ -87,6 +93,9 @@ export class AdminPayoutsController {
     private readonly payouts: PayoutService,
     private readonly destinations: PayoutDestinationService,
     private readonly collections: CollectionService,
+    private readonly provider: PayoutProviderService,
+    private readonly reconciliation: PayoutReconciliationService,
+    private readonly returns: PayoutReturnService,
     private readonly reads: PayoutReadService,
     private readonly idempotency: IdempotencyService,
   ) {}
@@ -324,6 +333,159 @@ export class AdminPayoutsController {
     return this.step(m, payoutId, (tx) =>
       this.payouts.reportUnknown(tx, { payoutId, ...body }, m.actor),
     );
+  }
+
+  // ── provider payouts, reconciliation and returns (R7) ───────────────────────
+
+  @Post('payouts/:payoutId/execute')
+  @HttpCode(200)
+  @RequirePermissions(Permission.PAYOUTS_EXECUTE)
+  @RequireRecentAuth()
+  @ApiHeader(HEADER)
+  @ApiOperation({
+    summary: 'Send a provider payout: the worker calls the provider, never this request',
+  })
+  @ApiEnvelopedResponse(PayoutDto)
+  execute(
+    @Param('payoutId', ParseUUIDPipe) payoutId: string,
+    @CurrentPrincipal() principal: Principal,
+    @Body() body: PayoutStepDto,
+    @ReqContext() context: RequestContext,
+    @Headers('idempotency-key') key: string | undefined,
+  ) {
+    const m = this.mutation(`payouts/${payoutId}/execute`, principal, context, key, body);
+    return this.step(m, payoutId, (tx) =>
+      this.provider.requestExecution(tx, { payoutId, ...body }, m.actor),
+    );
+  }
+
+  @Post('payouts/:payoutId/fee')
+  @HttpCode(200)
+  @RequirePermissions(Permission.PAYOUTS_EXECUTE)
+  @RequireRecentAuth()
+  @ApiHeader(HEADER)
+  @ApiOperation({
+    summary: 'Record the confirmed fee of a succeeded payout (the platform bears it)',
+  })
+  @ApiEnvelopedResponse(PayoutDto)
+  recordFee(
+    @Param('payoutId', ParseUUIDPipe) payoutId: string,
+    @CurrentPrincipal() principal: Principal,
+    @Body() body: RecordFeeDto,
+    @ReqContext() context: RequestContext,
+    @Headers('idempotency-key') key: string | undefined,
+  ) {
+    const m = this.mutation(`payouts/${payoutId}/fee`, principal, context, key, body);
+    return this.step(m, payoutId, (tx) =>
+      this.payouts.recordFee(
+        tx,
+        {
+          payoutId,
+          expectedVersion: body.expectedVersion,
+          feeMinor: BigInt(body.feeMinor),
+          reference: body.reference,
+        },
+        m.actor,
+      ),
+    );
+  }
+
+  @Post('payouts/:payoutId/recheck')
+  @HttpCode(200)
+  @RequirePermissions(Permission.PAYOUTS_RECONCILE)
+  @RequireRecentAuth()
+  @ApiHeader(HEADER)
+  @ApiOperation({ summary: 'Ask the worker to read the provider about this payout now' })
+  @ApiEnvelopedResponse(PayoutDto)
+  recheck(
+    @Param('payoutId', ParseUUIDPipe) payoutId: string,
+    @CurrentPrincipal() principal: Principal,
+    @ReqContext() context: RequestContext,
+    @Headers('idempotency-key') key: string | undefined,
+  ) {
+    const m = this.mutation(`payouts/${payoutId}/recheck`, principal, context, key, {});
+    return this.step(m, payoutId, (tx) => this.reconciliation.recheck(tx, { payoutId }, m.actor));
+  }
+
+  @Post('payouts/:payoutId/not-found/propose')
+  @HttpCode(200)
+  @RequirePermissions(Permission.PAYOUTS_RECONCILE)
+  @RequireRecentAuth()
+  @ApiHeader(HEADER)
+  @ApiOperation({
+    summary: 'Propose that the provider holds nothing for this payout (age and repeated checks)',
+  })
+  @ApiEnvelopedResponse(PayoutDto)
+  proposeNotFound(
+    @Param('payoutId', ParseUUIDPipe) payoutId: string,
+    @CurrentPrincipal() principal: Principal,
+    @Body() body: NotFoundProposalDto,
+    @ReqContext() context: RequestContext,
+    @Headers('idempotency-key') key: string | undefined,
+  ) {
+    const m = this.mutation(`payouts/${payoutId}/not-found/propose`, principal, context, key, body);
+    return this.step(m, payoutId, (tx) =>
+      this.reconciliation.proposeNotFound(tx, { payoutId, ...body }, m.actor),
+    );
+  }
+
+  @Post('payouts/:payoutId/not-found/approve')
+  @HttpCode(200)
+  @RequirePermissions(Permission.PAYOUTS_RECONCILE)
+  @RequireRecentAuth()
+  @ApiHeader(HEADER)
+  @ApiOperation({ summary: 'Approve a "not found" proposal (not its proposer): the payout fails' })
+  @ApiEnvelopedResponse(PayoutDto)
+  approveNotFound(
+    @Param('payoutId', ParseUUIDPipe) payoutId: string,
+    @CurrentPrincipal() principal: Principal,
+    @Body() body: PayoutStepDto,
+    @ReqContext() context: RequestContext,
+    @Headers('idempotency-key') key: string | undefined,
+  ) {
+    const m = this.mutation(`payouts/${payoutId}/not-found/approve`, principal, context, key, body);
+    return this.step(m, payoutId, (tx) =>
+      this.reconciliation.approveNotFound(tx, { payoutId, ...body }, m.actor),
+    );
+  }
+
+  @Post('payouts/:payoutId/return/propose')
+  @HttpCode(200)
+  @RequirePermissions(Permission.PAYOUTS_RECONCILE)
+  @RequireRecentAuth()
+  @ApiHeader(HEADER)
+  @ApiOperation({ summary: 'Propose that the bank returned a succeeded payout, with evidence' })
+  @ApiEnvelopedResponse(PayoutDto)
+  proposeReturn(
+    @Param('payoutId', ParseUUIDPipe) payoutId: string,
+    @CurrentPrincipal() principal: Principal,
+    @Body() body: ProposeReturnDto,
+    @ReqContext() context: RequestContext,
+    @Headers('idempotency-key') key: string | undefined,
+  ) {
+    const m = this.mutation(`payouts/${payoutId}/return/propose`, principal, context, key, body);
+    return this.step(m, payoutId, (tx) => this.returns.propose(tx, { payoutId, ...body }, m.actor));
+  }
+
+  @Post('payouts/:payoutId/return/approve')
+  @HttpCode(200)
+  @RequirePermissions(Permission.PAYOUTS_RECONCILE)
+  @RequireRecentAuth()
+  @ApiHeader(HEADER)
+  @ApiOperation({
+    summary:
+      'Approve a return (not its proposer): reverses the payout posting, due again next statement',
+  })
+  @ApiEnvelopedResponse(PayoutDto)
+  approveReturn(
+    @Param('payoutId', ParseUUIDPipe) payoutId: string,
+    @CurrentPrincipal() principal: Principal,
+    @Body() body: PayoutStepDto,
+    @ReqContext() context: RequestContext,
+    @Headers('idempotency-key') key: string | undefined,
+  ) {
+    const m = this.mutation(`payouts/${payoutId}/return/approve`, principal, context, key, body);
+    return this.step(m, payoutId, (tx) => this.returns.approve(tx, { payoutId, ...body }, m.actor));
   }
 
   // ── destinations ────────────────────────────────────────────────────────────

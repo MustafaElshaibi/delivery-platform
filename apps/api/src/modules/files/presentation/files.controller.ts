@@ -107,7 +107,8 @@ export class FilesController {
       'MERCHANT_DOCUMENT (private, PNG/JPEG/PDF, 10 MiB) is for merchant owners and ' +
       'merchants.manage; it is read only through the merchant document routes. ' +
       'REFUND_EVIDENCE (private, same types) needs refunds.disburse and is read only through the ' +
-      'refund disbursement routes. Images are ' +
+      'refund disbursement routes. PAYOUT_EVIDENCE (private, same types) needs payouts.reconcile ' +
+      'and is read only through settlement. Images are ' +
       'stored without identifying metadata and at most 8192 px a side. The URL lives 10 minutes.',
   })
   @ApiEnvelopedResponse(UploadTicketDto, { status: 201 })

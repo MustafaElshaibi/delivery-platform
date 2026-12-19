@@ -226,7 +226,7 @@ const accrualInput = (owner: string) =>
   fc.record({ [owner]: fc.constant('x'), amountMinor: amount });
 
 const propertyCases: [AnyPostingRule, fc.Arbitrary<unknown>][] = [
-  ...(['payout.settled.bank', 'payout.settled.cash'] as const).map(
+  ...(['payout.settled.bank', 'payout.settled.provider', 'payout.settled.cash'] as const).map(
     (key): [AnyPostingRule, fc.Arbitrary<unknown>] => [
       ruleFor(key, 1)!,
       fc.record({

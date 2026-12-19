@@ -22,6 +22,7 @@ import { PageQuery, PartyStatementDetailDto } from './settlement.dto.js';
 
 const MINOR = /^[1-9][0-9]{0,14}$/;
 const MANUAL_METHODS = ['BANK_TRANSFER', 'CASH'] as const;
+const DESTINATION_METHODS = ['BANK_TRANSFER', 'CASH', 'PROVIDER'] as const;
 const PARTY_TYPES = ['MERCHANT', 'COURIER'] as const;
 
 export class PayoutsQuery extends PageQuery {
@@ -69,9 +70,9 @@ export class ProposeDestinationDto {
   @IsUUID()
   partyId!: string;
   @ApiProperty({ format: 'uuid' }) @IsUUID() marketId!: string;
-  @ApiProperty({ enum: MANUAL_METHODS })
-  @IsIn(MANUAL_METHODS)
-  method!: (typeof MANUAL_METHODS)[number];
+  @ApiProperty({ enum: DESTINATION_METHODS })
+  @IsIn(DESTINATION_METHODS)
+  method!: (typeof DESTINATION_METHODS)[number];
   @ApiProperty({ type: DestinationDetailsDto })
   @IsObject()
   @IsNotEmptyObject()
@@ -152,6 +153,39 @@ export class FailPayoutDto extends PayoutOutcomeDto {
   failureCode?: string;
 }
 
+export class RecordFeeDto extends PayoutStepDto {
+  @ApiProperty({
+    description: 'The confirmed fee in minor units (provider data or bank statement)',
+  })
+  @IsString()
+  @Matches(MINOR)
+  feeMinor!: string;
+
+  @ApiProperty({ description: 'The provider report or the bank statement line' })
+  @IsString()
+  @Length(3, 200)
+  reference!: string;
+}
+
+export class NotFoundProposalDto extends PayoutStepDto {
+  @ApiProperty({ minLength: 3, maxLength: 500 }) @IsString() @Length(3, 500) reason!: string;
+}
+
+export class ProposeReturnDto extends PayoutStepDto {
+  @ApiProperty({ description: 'The bank return notice or statement line' })
+  @IsString()
+  @Length(3, 200)
+  evidenceReference!: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'A finished PAYOUT_EVIDENCE upload by the same account',
+  })
+  @IsOptional()
+  @IsUUID()
+  evidenceFileId?: string;
+}
+
 export class RecordCollectionDto {
   @ApiProperty({ format: 'uuid' }) @IsUUID() statementId!: string;
   @ApiProperty({ description: 'Minor units' }) @IsString() @Matches(MINOR) amountMinor!: string;
@@ -170,6 +204,32 @@ const Id = () => ApiProperty({ format: 'uuid' });
 const NullableId = () => ApiProperty({ format: 'uuid', nullable: true, type: String });
 const NullableText = () => ApiProperty({ nullable: true, type: String });
 const NullableTime = () => ApiProperty({ format: 'date-time', nullable: true, type: String });
+
+export class PayoutCaseDto {
+  @Id() id!: string;
+  @ApiProperty({
+    enum: [
+      'UNKNOWN_OUTCOME',
+      'PROCESSING_STALE',
+      'AMOUNT_MISMATCH',
+      'NOT_FOUND_PROPOSED',
+      'RETURN_REPORTED',
+      'CONTRADICTORY_EVIDENCE',
+    ],
+  })
+  kind!: string;
+  @ApiProperty({ enum: ['OPEN', 'RESOLVED'] }) status!: string;
+  @ApiProperty() checks!: number;
+  @NullableTime() nextCheckAt!: string | null;
+  @NullableTime() escalatedAt!: string | null;
+  @NullableId() proposedBy!: string | null;
+  @NullableId() approvedBy!: string | null;
+  @NullableText() resolution!: string | null;
+  @NullableText() observedAmountMinor!: string | null;
+  @NullableText() observedCurrency!: string | null;
+  @ApiProperty({ format: 'date-time' }) createdAt!: string;
+  @NullableTime() resolvedAt!: string | null;
+}
 
 export class PayoutDto {
   @Id() id!: string;
@@ -200,6 +260,16 @@ export class PayoutDto {
   @NullableText() closeReason!: string | null;
   @NullableId() ledgerTransactionId!: string | null;
   @NullableId() retryOfPayoutId!: string | null;
+  @NullableText() providerKey!: string | null;
+  @NullableText() providerRef!: string | null;
+  @NullableTime() unknownSince!: string | null;
+  @ApiProperty({ description: 'Minor units; 0 until a fee is confirmed' }) feeMinor!: string;
+  @NullableText() feeReference!: string | null;
+  @NullableId() feeLedgerTransactionId!: string | null;
+  @NullableTime() returnedAt!: string | null;
+  @NullableText() returnEvidenceReference!: string | null;
+  @NullableId() returnLedgerTransactionId!: string | null;
+  @ApiProperty({ type: [PayoutCaseDto] }) cases!: PayoutCaseDto[];
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
 }
 

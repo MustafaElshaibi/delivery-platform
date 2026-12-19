@@ -38,6 +38,8 @@ export const Permission = {
   PAYOUTS_APPROVE: 'payouts.approve',
   /** Record a payout sent and its outcome; record and confirm collections (step-up). */
   PAYOUTS_EXECUTE: 'payouts.execute',
+  /** Recheck a provider payout; propose and approve "not found" and returns (step-up; four eyes). */
+  PAYOUTS_RECONCILE: 'payouts.reconcile',
   /** Propose, verify and retire payout destinations (step-up; verify never one's own). */
   PAYOUT_DESTINATIONS_MANAGE: 'payout_destinations.manage',
   PAYMENTS_PROVIDERS_MANAGE: 'payments.providers.manage',
@@ -166,6 +168,7 @@ const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
     Permission.PAYOUTS_PROPOSE,
     Permission.PAYOUTS_APPROVE,
     Permission.PAYOUTS_EXECUTE,
+    Permission.PAYOUTS_RECONCILE,
     Permission.PAYOUT_DESTINATIONS_MANAGE,
     Permission.PAYMENTS_PROVIDERS_READ,
     Permission.PAYMENTS_PROVIDERS_MANAGE,

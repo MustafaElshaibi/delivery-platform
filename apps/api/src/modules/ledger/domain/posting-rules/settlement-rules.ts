@@ -108,6 +108,33 @@ export const PAYOUT_SETTLED_BANK = defineRule<PayoutInput>({
   ],
 });
 
+/**
+ * N12 for a payout a provider confirmed (R7, D-041). Same lines as the bank rule: the provider's
+ * balance is not a separate account in the chart, so the money leaves `bank_clearing`. Whether a
+ * provider needs its own clearing account is an accounting-review question.
+ */
+export const PAYOUT_SETTLED_PROVIDER = defineRule<PayoutInput>({
+  key: 'payout.settled.provider',
+  version: 1,
+  kind: 'payout.settled',
+  sourceType: 'settlement_payout',
+  accounts: ['merchant_payable', 'courier_payable', 'bank_clearing'],
+  review: { status: 'DEVELOPMENT' },
+  input: payoutInput,
+  build: (p) => payoutLines('bank_clearing', p),
+  examples: [
+    {
+      name: 'N12: a provider paid 150000 to a merchant',
+      input: { party: 'MERCHANT', partyId: M, allocationsMinor: [150_000n] },
+      currencyExponent: 2,
+      lines: [
+        { code: 'merchant_payable', ownerId: M, side: 'DEBIT', amountMinor: 150_000n },
+        { code: 'bank_clearing', ownerId: null, side: 'CREDIT', amountMinor: 150_000n },
+      ],
+    },
+  ],
+});
+
 export const PAYOUT_SETTLED_CASH = defineRule<PayoutInput>({
   key: 'payout.settled.cash',
   version: 1,
@@ -125,6 +152,36 @@ export const PAYOUT_SETTLED_CASH = defineRule<PayoutInput>({
       lines: [
         { code: 'courier_payable', ownerId: 'courier-1', side: 'DEBIT', amountMinor: 65_000n },
         { code: 'platform_cash', ownerId: null, side: 'CREDIT', amountMinor: 65_000n },
+      ],
+    },
+  ],
+});
+
+/**
+ * N14: the fee of a confirmed payout, borne by the platform (R7, D-041). Posted only from a
+ * confirmed fee (provider data or a bank statement line), never an estimate. Both accounts are the
+ * platform's, so no statement claims it. Whether the platform bears it is D-041.
+ */
+export const PAYOUT_FEE_PLATFORM = defineRule({
+  key: 'payout.fee.platform',
+  version: 1,
+  kind: 'payout.fee',
+  sourceType: 'settlement_payout',
+  accounts: ['expense_processing_fees', 'bank_clearing'],
+  review: { status: 'DEVELOPMENT' },
+  input: z.strictObject({ amountMinor: z.bigint().positive() }),
+  build: ({ amountMinor }) => [
+    ...line('expense_processing_fees', null, 'DEBIT', amountMinor),
+    ...line('bank_clearing', null, 'CREDIT', amountMinor),
+  ],
+  examples: [
+    {
+      name: 'N14: a payout fee of 500',
+      input: { amountMinor: 500n },
+      currencyExponent: 2,
+      lines: [
+        { code: 'expense_processing_fees', ownerId: null, side: 'DEBIT', amountMinor: 500n },
+        { code: 'bank_clearing', ownerId: null, side: 'CREDIT', amountMinor: 500n },
       ],
     },
   ],
@@ -169,7 +226,9 @@ export const COLLECTION_RECEIVED_CASH = collectionRule('cash', 'platform_cash');
 export const SETTLEMENT_RULES = [
   SETTLEMENT_NORMALISED_MERCHANT,
   PAYOUT_SETTLED_BANK,
+  PAYOUT_SETTLED_PROVIDER,
   PAYOUT_SETTLED_CASH,
+  PAYOUT_FEE_PLATFORM,
   COLLECTION_RECEIVED_BANK,
   COLLECTION_RECEIVED_CASH,
 ] as const;

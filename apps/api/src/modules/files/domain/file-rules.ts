@@ -3,7 +3,12 @@
  */
 
 export type FilePurposeValue =
-  'BRANDING_ASSET' | 'COURIER_DOCUMENT' | 'PRODUCT_IMAGE' | 'MERCHANT_DOCUMENT' | 'REFUND_EVIDENCE';
+  | 'BRANDING_ASSET'
+  | 'COURIER_DOCUMENT'
+  | 'PRODUCT_IMAGE'
+  | 'MERCHANT_DOCUMENT'
+  | 'REFUND_EVIDENCE'
+  | 'PAYOUT_EVIDENCE';
 export type FileStatusValue = 'PENDING' | 'READY' | 'REJECTED' | 'EXPIRED' | 'DELETED';
 
 const MiB = 1024 * 1024;
@@ -60,6 +65,13 @@ export const PURPOSES: Record<FilePurposeValue, PurposeRules> = {
     maxBytes: 10 * MiB,
     contentTypes: ['image/png', 'image/jpeg', 'application/pdf'],
     folder: 'refund-evidence',
+  },
+  // The bank's return evidence for a payout (D-036, settlement R7): read only through settlement.
+  PAYOUT_EVIDENCE: {
+    isPublic: false,
+    maxBytes: 10 * MiB,
+    contentTypes: ['image/png', 'image/jpeg', 'application/pdf'],
+    folder: 'payout-evidence',
   },
 };
 

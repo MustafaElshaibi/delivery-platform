@@ -703,14 +703,14 @@ describe('Settlement payouts and collections (real PostgreSQL)', () => {
     await expect(forcePaid(s.id)).rejects.toThrow(refused); // not collected
   });
 
-  it('has no RETURNED edge yet, and needs a verified destination to approve and send', async () => {
+  it('refuses a bare RETURNED, and needs a verified destination to approve and send', async () => {
     const o = await owed(1_000n);
     const paid = await pay(o, 100n);
     await expect(
       prisma.$executeRaw`
         UPDATE settlement_payouts SET status = 'RETURNED', version = version + 1
         WHERE id = ${paid}::uuid`,
-    ).rejects.toThrow(/SUCCEEDED -> RETURNED is not allowed/);
+    ).rejects.toThrow(/settlement_payouts_return_check/);
 
     const prepared = await prepare(terms(o, 100n));
     const approved = await prepare(terms(o, 100n));

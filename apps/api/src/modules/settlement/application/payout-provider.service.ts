@@ -1,0 +1,348 @@
+import { Inject, Injectable, Optional } from '@nestjs/common';
+import { DomainError } from '../../../common/errors/domain-error.js';
+import { decryptSecret } from '../../../common/security/secret-box.js';
+import { APP_ENV } from '../../../config/config.module.js';
+import type { AppEnv } from '../../../config/env.js';
+import {
+  PrismaService,
+  type TransactionClient,
+} from '../../../platform/database/prisma.service.js';
+import { PolicyResolver } from '../../configuration/configuration.public.js';
+import { type PayoutProviderOutcome, sanitizeProviderText } from '../domain/payout-provider.js';
+import { openPayoutCase } from './payout-cases.js';
+import type { ConfiguredPayoutProvider } from './payout-provider.token.js';
+import { PAYOUT_PROVIDER } from './payout-provider.token.js';
+import {
+  type LockedPayout,
+  PAYOUT_EVENTS,
+  PayoutService,
+  type PayoutStep,
+  type StepResult,
+} from './payout.service.js';
+import { type Actor, assertPayoutsEnabled } from './settlement-actor.js';
+
+/** Where an outcome came from; the answer is applied the same way whichever it is. */
+export type OutcomeSource = 'EXECUTE' | 'STATUS' | 'WEBHOOK';
+export type ApplyResult = 'APPLIED' | 'IGNORED' | 'CASE_OPENED';
+
+const invalid = (code: string, message: string) => new DomainError('RULE_VIOLATION', code, message);
+const wrongState = (message: string) => new DomainError('CONFLICT', 'PAYOUT_STATE', message);
+
+/**
+ * Provider payouts (settlement-lifecycle §5.2): the request that writes `payout.execute_requested`,
+ * the worker's provider call (always OUTSIDE a database transaction, always under `payout:<id>`),
+ * and the one function that applies what a provider says, whether from the call, a status read or
+ * a webhook. It never guesses: UNKNOWN keeps the reservation, a contradiction opens a case, and
+ * money is posted only for a SUCCEEDED answer that matches the payout.
+ */
+@Injectable()
+export class PayoutProviderService {
+  /** Test hook: runs right after the provider answered, before the outcome is committed. */
+  afterProviderCall: ((payoutId: string) => Promise<void>) | undefined;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly payouts: PayoutService,
+    private readonly policies: PolicyResolver,
+    @Inject(APP_ENV) private readonly env: AppEnv,
+    @Optional() @Inject(PAYOUT_PROVIDER) private readonly provider: ConfiguredPayoutProvider = null,
+  ) {}
+
+  /**
+   * APPROVED → PROCESSING for a PROVIDER payout, with `payout.execute_requested` written in the
+   * same transaction. The terms and the verified destination are re-checked first (X7).
+   */
+  async requestExecution(
+    tx: TransactionClient,
+    input: PayoutStep,
+    actor: Actor,
+  ): Promise<StepResult> {
+    assertPayoutsEnabled(this.env);
+    const payout = await this.payouts.locked(tx, input.payoutId);
+    if (payout.status !== 'APPROVED') throw wrongState('Only an approved payout can be sent.');
+    if (payout.method !== 'PROVIDER') {
+      throw invalid('PAYOUT_NOT_PROVIDER', 'Only a provider payout is executed by the system.');
+    }
+    if (this.env.NODE_ENV === 'production' || !this.provider) {
+      throw invalid(
+        'PAYOUT_PROVIDER_NOT_AVAILABLE',
+        'Provider payouts are not available in this environment.',
+      );
+    }
+    this.payouts.assertVersion(payout, input);
+    if (await this.payouts.cancelIfChanged(tx, payout, actor)) return { materialChange: true };
+    await this.payouts.move(tx, payout.id, {
+      status: 'PROCESSING',
+      executedBy: actor.userId,
+      processingAt: new Date(),
+      providerKey: this.provider.key,
+    });
+    await this.payouts.event(tx, PAYOUT_EVENTS.EXECUTE_REQUESTED, payout.id);
+    await this.payouts.record(tx, actor, payout.id, 'settlement.payout_execute_requested');
+    return { materialChange: false };
+  }
+
+  /**
+   * The `settlement.payout-execute` handler's work. Transaction 1 re-checks the terms and marks the
+   * provider call (so a payout that was ever sent is never cancelled, only reconciled) and commits;
+   * the call follows with the same key on every delivery; transaction 2 applies the answer.
+   */
+  async execute(payoutId: string): Promise<'CALLED' | 'SKIPPED' | 'CANCELLED'> {
+    const prepared = await this.prisma.$transaction((tx) => this.prepareCall(tx, payoutId), {
+      maxWait: 10_000,
+      timeout: 60_000,
+    });
+    if (prepared.kind !== 'CALL') return prepared.kind === 'CANCELLED' ? 'CANCELLED' : 'SKIPPED';
+    const adapter = this.provider;
+    // No adapter means no call was made: throw so the delivery is retried.
+    if (!adapter) throw new Error('PAYOUT_PROVIDER_ADAPTER_MISSING');
+    let outcome: PayoutProviderOutcome;
+    try {
+      outcome = await adapter.initiate(prepared.request);
+    } catch {
+      outcome = { kind: 'UNKNOWN', code: 'PROVIDER_ERROR' };
+    }
+    if (this.afterProviderCall) await this.afterProviderCall(payoutId);
+    await this.prisma.$transaction((tx) => this.applyOutcome(tx, payoutId, outcome, 'EXECUTE'), {
+      maxWait: 10_000,
+      timeout: 60_000,
+    });
+    return 'CALLED';
+  }
+
+  private async prepareCall(tx: TransactionClient, payoutId: string) {
+    const payout = await this.payouts.locked(tx, payoutId);
+    if (payout.method !== 'PROVIDER' || payout.status !== 'PROCESSING' || payout.providerRef) {
+      return { kind: 'SKIP' as const };
+    }
+    if (!payout.providerCallAt) {
+      // Nothing was ever sent: a changed destination still cancels the payout (X7, §5.1).
+      if (await this.payouts.cancelIfChanged(tx, payout, null))
+        return { kind: 'CANCELLED' as const };
+      await this.payouts.move(tx, payout.id, { providerCallAt: new Date() });
+    }
+    const destination = await tx.payoutDestination.findUniqueOrThrow({
+      where: { id: payout.destinationId },
+      select: { id: true, version: true, encryptedDetails: true },
+    });
+    const key = this.env.PAYOUT_DETAILS_KEY;
+    if (!key) throw new Error('PAYOUT_DETAILS_KEY_MISSING');
+    const details = JSON.parse(decryptSecret(key, destination.encryptedDetails)) as Record<
+      string,
+      string
+    >;
+    return {
+      kind: 'CALL' as const,
+      request: {
+        payoutId: payout.id,
+        idempotencyKey: payout.idempotencyKey,
+        marketId: payout.marketId,
+        money: { amountMinor: payout.amountMinor, currency: payout.currency },
+        destination: { destinationId: destination.id, version: destination.version, details },
+      },
+    };
+  }
+
+  /**
+   * Applies what the provider said to a payout, under the §7.1 locks. Idempotent: a duplicate or
+   * late answer changes nothing. The provider's answer can only move a payout forward; one that
+   * contradicts what is already decided opens a case and leaves the books alone.
+   */
+  async applyOutcome(
+    tx: TransactionClient,
+    payoutId: string,
+    outcome: PayoutProviderOutcome,
+    source: OutcomeSource,
+    now: Date = new Date(),
+  ): Promise<ApplyResult> {
+    const payout = await this.payouts.locked(tx, payoutId);
+    if (payout.method !== 'PROVIDER') return 'IGNORED';
+    const live = payout.status === 'PROCESSING' || payout.status === 'UNKNOWN';
+    const decided = !live && payout.status !== 'APPROVED' && payout.status !== 'PREPARED';
+
+    switch (outcome.kind) {
+      case 'ACCEPTED': {
+        if (!live) return 'IGNORED';
+        return this.accepted(tx, payout, outcome.providerRef, now);
+      }
+      case 'SUCCEEDED': {
+        if (decided) return this.lateSuccess(tx, payout, outcome);
+        if (!live) return 'IGNORED';
+        if (this.refMismatch(payout, outcome.providerRef)) {
+          return this.contradiction(tx, payout, 'The provider reference differs.', now);
+        }
+        if (outcome.amountMinor !== payout.amountMinor || outcome.currency !== payout.currency) {
+          await openPayoutCase(tx, {
+            payoutId: payout.id,
+            kind: 'AMOUNT_MISMATCH',
+            observedAmountMinor: outcome.amountMinor,
+            observedCurrency: outcome.currency,
+          });
+          await this.bindRef(tx, payout, outcome.providerRef);
+          await this.payouts.record(tx, null, payout.id, 'settlement.payout_amount_mismatch', {
+            observedAmountMinor: outcome.amountMinor.toString(),
+          });
+          return 'CASE_OPENED';
+        }
+        await this.payouts.settle(tx, payout, {
+          confirmedBy: null,
+          providerRef: payout.providerRef ? undefined : outcome.providerRef,
+          fee: outcome.feeMinor
+            ? { amountMinor: outcome.feeMinor, reference: `provider:${outcome.providerRef}` }
+            : undefined,
+          actor: null,
+        });
+        return 'APPLIED';
+      }
+      case 'FAILED': {
+        if (payout.status === 'SUCCEEDED' || payout.status === 'RETURNED') {
+          return this.contradiction(
+            tx,
+            payout,
+            'The provider reports a failure after success.',
+            now,
+          );
+        }
+        if (!live) return 'IGNORED';
+        await this.payouts.failFromProvider(
+          tx,
+          payout,
+          sanitizeProviderText(outcome.code),
+          null,
+          payout.providerRef ? undefined : outcome.providerRef,
+        );
+        return 'APPLIED';
+      }
+      case 'DECLINED': {
+        // Only the initiate call can decline, and only before the provider accepted anything.
+        if (source !== 'EXECUTE' || !live || payout.providerRef) return 'IGNORED';
+        await this.payouts.failFromProvider(tx, payout, sanitizeProviderText(outcome.code), null);
+        return 'APPLIED';
+      }
+      case 'RETURNED': {
+        if (payout.status === 'RETURNED') return 'IGNORED';
+        if (payout.status !== 'SUCCEEDED') {
+          return this.contradiction(
+            tx,
+            payout,
+            'The provider reports a return before success.',
+            now,
+          );
+        }
+        const opened = await openPayoutCase(tx, { payoutId: payout.id, kind: 'RETURN_REPORTED' });
+        return opened ? 'CASE_OPENED' : 'IGNORED';
+      }
+      case 'UNKNOWN': {
+        if (payout.status !== 'PROCESSING') return 'IGNORED';
+        await this.payouts.markUnknown(
+          tx,
+          payout,
+          null,
+          payout.providerRef || !payout.providerCallAt ? undefined : outcome.providerRef,
+        );
+        await this.openCheckCase(tx, payout, 'UNKNOWN_OUTCOME', now);
+        return 'APPLIED';
+      }
+      case 'NOT_FOUND':
+      case 'UNSUPPORTED':
+        return 'IGNORED';
+    }
+  }
+
+  private async accepted(
+    tx: TransactionClient,
+    payout: LockedPayout,
+    providerRef: string,
+    now: Date,
+  ): Promise<ApplyResult> {
+    if (this.refMismatch(payout, providerRef)) {
+      return this.contradiction(tx, payout, 'The provider reference differs.', now);
+    }
+    if (payout.status === 'UNKNOWN') {
+      // The provider holds it and has not finished: back to PROCESSING, reservation untouched.
+      await this.payouts.move(tx, payout.id, {
+        status: 'PROCESSING',
+        providerRef: payout.providerRef ? undefined : providerRef,
+      });
+      await this.payouts.finish(tx, payout);
+      await this.payouts.record(tx, null, payout.id, 'settlement.payout_provider_pending');
+      return 'APPLIED';
+    }
+    if (payout.providerRef) return 'IGNORED';
+    await this.bindRef(tx, payout, providerRef);
+    return 'APPLIED';
+  }
+
+  /** A paid answer for a payout that was decided without payment: books stay, a person is told. */
+  private async lateSuccess(
+    tx: TransactionClient,
+    payout: LockedPayout,
+    outcome: Extract<PayoutProviderOutcome, { kind: 'SUCCEEDED' }>,
+  ): Promise<ApplyResult> {
+    if (payout.status === 'SUCCEEDED' || payout.status === 'RETURNED') {
+      if (outcome.amountMinor === payout.amountMinor && outcome.currency === payout.currency) {
+        return 'IGNORED'; // a duplicate or late repeat
+      }
+    }
+    const opened = await openPayoutCase(tx, {
+      payoutId: payout.id,
+      kind: 'CONTRADICTORY_EVIDENCE',
+      observedAmountMinor: outcome.amountMinor,
+      observedCurrency: outcome.currency,
+    });
+    if (opened) {
+      await this.payouts.record(tx, null, payout.id, 'settlement.payout_contradictory_evidence', {
+        status: payout.status,
+      });
+    }
+    return opened ? 'CASE_OPENED' : 'IGNORED';
+  }
+
+  private async contradiction(
+    tx: TransactionClient,
+    payout: LockedPayout,
+    note: string,
+    _now: Date,
+  ): Promise<ApplyResult> {
+    const opened = await openPayoutCase(tx, {
+      payoutId: payout.id,
+      kind: 'CONTRADICTORY_EVIDENCE',
+      evidenceReference: note,
+    });
+    if (opened) {
+      await this.payouts.record(tx, null, payout.id, 'settlement.payout_contradictory_evidence', {
+        status: payout.status,
+      });
+    }
+    return opened ? 'CASE_OPENED' : 'IGNORED';
+  }
+
+  private refMismatch(payout: LockedPayout, providerRef: string | undefined): boolean {
+    return Boolean(payout.providerRef && providerRef && payout.providerRef !== providerRef);
+  }
+
+  /** Stores the provider's reference once; it never changes afterwards (DB guard). */
+  private async bindRef(tx: TransactionClient, payout: LockedPayout, providerRef: string) {
+    if (payout.providerRef || !payout.providerCallAt) return;
+    await this.payouts.move(tx, payout.id, { providerRef });
+  }
+
+  /** A checkable case for the reconciliation job, first look after the policy's first delay. */
+  async openCheckCase(
+    tx: TransactionClient,
+    payout: Pick<LockedPayout, 'id' | 'marketId'>,
+    kind: 'UNKNOWN_OUTCOME' | 'PROCESSING_STALE',
+    now: Date,
+  ): Promise<boolean> {
+    const settings = await this.policies.require(
+      'settlement.reconciliation',
+      { marketId: payout.marketId },
+      tx,
+    );
+    return openPayoutCase(tx, {
+      payoutId: payout.id,
+      kind,
+      nextCheckAt: new Date(now.getTime() + settings.firstDelaySeconds * 1000),
+    });
+  }
+}
