@@ -299,6 +299,18 @@ export const financeEn = {
     payoutsOfStatement: 'Payouts and collections',
     none: 'None',
   },
+  evidence: {
+    attach: 'Attach evidence file',
+    attachOptional: 'Attach evidence file (optional)',
+    uploading: 'Uploading…',
+    attached: 'Attached',
+    remove: 'Remove',
+    required: 'Attach the evidence file first.',
+    wrongType: 'Only PNG, JPEG or PDF files are accepted.',
+    tooLarge: 'The file is larger than 10 MB.',
+    failed: 'The upload failed. Try again.',
+    rules: 'PNG, JPEG or PDF, up to 10 MB.',
+  },
   payouts: {
     title: 'Payouts',
     empty: 'No payouts here yet. Prepare one from an approved statement.',

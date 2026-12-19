@@ -11,6 +11,7 @@ import {
   IdRef,
   ListState,
   MarketSelect,
+  EvidenceUpload,
   Money,
   StatusBadge,
   TextField,
@@ -183,6 +184,7 @@ function ProposeForm({ defaultMarketId }: { defaultMarketId?: string }) {
   const [amount, setAmount] = useState('');
   const [reverses, setReverses] = useState('');
   const [reason, setReason] = useState('');
+  const [evidenceFileId, setEvidenceFileId] = useState<string | null>(null);
   const [localError, setLocalError] = useState('');
   const [done, setDone] = useState(false);
   const money = useMarketMoney(marketId);
@@ -192,6 +194,7 @@ function ProposeForm({ defaultMarketId }: { defaultMarketId?: string }) {
     setAmount('');
     setReason('');
     setReverses('');
+    setEvidenceFileId(null);
   });
   if (!open) {
     return (
@@ -231,6 +234,7 @@ function ProposeForm({ defaultMarketId }: { defaultMarketId?: string }) {
               kind,
               reason: reason.trim(),
               reversesTransactionId: reverses.trim(),
+              ...(evidenceFileId ? { evidenceFileId } : {}),
             });
           }
           const minor = money ? toMinor(amount, money.exponent) : null;
@@ -245,6 +249,7 @@ function ProposeForm({ defaultMarketId }: { defaultMarketId?: string }) {
             marketId,
             partyId: partyId.trim(),
             amountMinor: minor,
+            ...(evidenceFileId ? { evidenceFileId } : {}),
           });
         }}
       >
@@ -297,6 +302,9 @@ function ProposeForm({ defaultMarketId }: { defaultMarketId?: string }) {
             onChange={(e) => setReason(e.target.value)}
             data-testid="adjustment-reason"
           />
+          <div className="mt-3">
+            <EvidenceUpload purpose="LEDGER_ADJUSTMENT_EVIDENCE" onChange={setEvidenceFileId} />
+          </div>
         </div>
         {(localError || act.error) && (
           <div className="sm:col-span-2">

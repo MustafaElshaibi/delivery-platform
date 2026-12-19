@@ -1,4 +1,5 @@
 import { createFileRoute, Link, Outlet, redirect } from '@tanstack/react-router';
+import { useCurrencyExponents } from '../../components/finance';
 import { useT } from '../../i18n/i18n';
 import { hasPermission } from '../../lib/permissions';
 
@@ -20,6 +21,7 @@ export const Route = createFileRoute('/_authed/finance')({
 
 function FinanceLayout() {
   const t = useT();
+  useCurrencyExponents(); // loads the currency digits once for every tab
   const { profile } = Route.useRouteContext();
   const settle = hasPermission(profile, 'settlements.read');
   const account = hasPermission(profile, 'accounting.read');

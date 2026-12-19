@@ -291,6 +291,18 @@ export const financeAr: typeof financeEn = {
     payoutsOfStatement: 'عمليات الصرف والتحصيل',
     none: 'لا شيء',
   },
+  evidence: {
+    attach: 'إرفاق ملف الإثبات',
+    attachOptional: 'إرفاق ملف الإثبات (اختياري)',
+    uploading: 'جارٍ الرفع…',
+    attached: 'تم الإرفاق',
+    remove: 'إزالة',
+    required: 'أرفق ملف الإثبات أولاً.',
+    wrongType: 'تُقبل ملفات PNG أو JPEG أو PDF فقط.',
+    tooLarge: 'حجم الملف أكبر من 10 ميغابايت.',
+    failed: 'فشل الرفع. حاول مرة أخرى.',
+    rules: 'PNG أو JPEG أو PDF، حتى 10 ميغابايت.',
+  },
   payouts: {
     title: 'عمليات الصرف',
     empty: 'لا عمليات صرف هنا بعد. أعدّ واحدة من كشف معتمد.',

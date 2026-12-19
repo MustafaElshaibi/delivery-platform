@@ -217,6 +217,27 @@ export const finReturnEvidence = createServerFn({ method: 'GET' })
       ) as Promise<Result<{ url: string }>>,
   );
 
+/** Evidence files (T-STORAGE-001): the BFF starts the upload; the browser PUTs to storage. */
+export const EVIDENCE_PURPOSES = ['PAYOUT_EVIDENCE', 'LEDGER_ADJUSTMENT_EVIDENCE'] as const;
+export const EVIDENCE_FILE_TYPES = ['image/png', 'image/jpeg', 'application/pdf'] as const;
+export const EVIDENCE_MAX_BYTES = 10 * 1024 * 1024;
+
+export const finStartEvidenceUpload = createServerFn({ method: 'POST' })
+  .validator(
+    z.object({
+      purpose: z.enum(EVIDENCE_PURPOSES),
+      contentType: z.enum(EVIDENCE_FILE_TYPES),
+      sizeBytes: z.number().int().min(1).max(EVIDENCE_MAX_BYTES),
+      fileName: z.string().max(255).optional(),
+    }),
+  )
+  .handler(
+    async ({ data }): Promise<Result<{ fileId: string; uploadUrl: string }>> =>
+      call((api) => api.POST('/api/v1/files/uploads', { body: data })) as Promise<
+        Result<{ fileId: string; uploadUrl: string }>
+      >,
+  );
+
 /**
  * Every write the finance pages can make. `idem` marks the routes that take an Idempotency-Key
  * (payouts, destinations, collections, adjustments); statement actions rely on version + hash.

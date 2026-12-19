@@ -2152,6 +2152,15 @@ test('Finance: an adjustment is proposed by one person and approved by another',
   await form.getByTestId('adjustment-party').fill(world.merchantId);
   await form.getByTestId('adjustment-amount').fill('50');
   await form.getByTestId('adjustment-reason').fill('Goodwill for a late payout');
+  // An evidence file goes straight to storage; the form then carries only its id.
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+    'base64',
+  );
+  await form
+    .getByTestId('evidence-input')
+    .setInputFiles({ name: 'goodwill.png', mimeType: 'image/png', buffer: png });
+  await expect(form.getByTestId('evidence-attached')).toContainText('goodwill.png');
   await page.getByTestId('submit-adjustment.propose').click();
   await expect(page.getByTestId('adjustment-proposed')).toBeVisible();
   const row = page.getByTestId('adjustments-table').getByRole('row').nth(1);

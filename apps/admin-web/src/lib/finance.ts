@@ -5,31 +5,26 @@
  */
 import { formatMinor } from './money';
 
-/** Minor-unit digits per currency (D-003a: 0, 2 or 3). Unknown codes return null. */
-const EXPONENTS: Record<string, number> = {
-  YER: 2,
-  SAR: 2,
-  AED: 2,
-  USD: 2,
-  EUR: 2,
-  EGP: 2,
-  OMR: 3,
-  KWD: 3,
-  BHD: 3,
-  JOD: 3,
-  JPY: 0,
-};
-
-export function currencyExponent(currency: string): number | null {
-  return EXPONENTS[currency] ?? null;
+/**
+ * "12,345.67 YER". The digits come from the platform's currency data (the markets list), never
+ * from a copy in the UI: when they are not known the raw minor units are shown, so nothing is
+ * misread by a factor of ten.
+ */
+export function moneyText(
+  minor: string,
+  currency: string,
+  exponent: number | null | undefined,
+): string {
+  return exponent === null || exponent === undefined
+    ? `${minor} ${currency} (minor units)`
+    : `${formatMinor(minor, exponent)} ${currency}`;
 }
 
-/** "12,345.67 YER"; an unknown currency shows raw minor units so nothing is misread. */
-export function moneyText(minor: string, currency: string, exponent?: number | null): string {
-  const digits = exponent ?? currencyExponent(currency);
-  return digits === null
-    ? `${minor} ${currency} (minor units)`
-    : `${formatMinor(minor, digits)} ${currency}`;
+/** Currency code to minor-unit digits, from market rows. */
+export function exponentMap(
+  markets: readonly { currencyCode: string; currencyExponent: number }[],
+): Map<string, number> {
+  return new Map(markets.map((m) => [m.currencyCode, m.currencyExponent]));
 }
 
 /** True when the second step of a pair must wait for someone else. */
@@ -281,7 +276,7 @@ export interface ActionRow {
 export function buildBody(
   action: string,
   row: ActionRow,
-  input: { reason?: string; reference?: string; feeMinor?: string },
+  input: { reason?: string; reference?: string; feeMinor?: string; evidenceFileId?: string },
 ): Record<string, unknown> {
   const spec = ACTION_FIELDS[action] ?? {};
   const body: Record<string, unknown> = {};
@@ -293,8 +288,14 @@ export function buildBody(
   if (spec.reason) body.reason = (input.reason ?? '').trim();
   if (spec.ref) body[spec.ref] = (input.reference ?? '').trim();
   if (spec.fee) body.feeMinor = input.feeMinor ?? '';
+  if (input.evidenceFileId && action === 'payout.returnPropose') {
+    body.evidenceFileId = input.evidenceFileId;
+  }
   return body;
 }
+
+/** The returned-payout proposal needs an evidence file (D-046 evidence rules). */
+export const NEEDS_EVIDENCE_FILE = new Set(['payout.returnPropose']);
 
 /** True when the form needs text before it may be sent. */
 export function needsInput(action: string): { reason: boolean; reference: boolean; fee: boolean } {

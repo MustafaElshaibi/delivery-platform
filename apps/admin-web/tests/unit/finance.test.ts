@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildBody,
-  currencyExponent,
+  exponentMap,
   moneyText,
   needsInput,
   payableLeft,
@@ -16,15 +16,23 @@ import { en } from '../../src/i18n/messages.en';
 
 describe('money in the finance pages', () => {
   it('formats with the currency digits and never as a float', () => {
-    expect(moneyText('1234567', 'YER')).toBe('12,345.67 YER');
-    expect(moneyText('1234567', 'OMR')).toBe('1,234.567 OMR');
-    expect(moneyText('1234567', 'JPY')).toBe('1,234,567 JPY');
-    expect(moneyText('9007199254740993', 'YER')).toBe('90,071,992,547,409.93 YER');
+    expect(moneyText('1234567', 'YER', 2)).toBe('12,345.67 YER');
+    expect(moneyText('1234567', 'OMR', 3)).toBe('1,234.567 OMR');
+    expect(moneyText('1234567', 'JPY', 0)).toBe('1,234,567 JPY');
+    expect(moneyText('9007199254740993', 'YER', 2)).toBe('90,071,992,547,409.93 YER');
     expect(moneyText('-50', 'YER', 2)).toBe('-0.50 YER');
   });
-  it('shows raw minor units for an unknown currency instead of guessing', () => {
-    expect(currencyExponent('XXX')).toBeNull();
-    expect(moneyText('500', 'XXX')).toBe('500 XXX (minor units)');
+  it('takes the digits from the markets data, so any configured currency works', () => {
+    const digits = exponentMap([
+      { currencyCode: 'QAR', currencyExponent: 2 },
+      { currencyCode: 'KWD', currencyExponent: 3 },
+    ]);
+    expect(moneyText('12345', 'QAR', digits.get('QAR'))).toBe('123.45 QAR');
+    expect(moneyText('12345', 'KWD', digits.get('KWD'))).toBe('12.345 KWD');
+  });
+  it('shows raw minor units when the digits are unknown instead of guessing', () => {
+    expect(moneyText('500', 'XXX', undefined)).toBe('500 XXX (minor units)');
+    expect(moneyText('500', 'XXX', null)).toBe('500 XXX (minor units)');
   });
   it('typed amounts convert exactly for 0, 2 and 3 digits', () => {
     expect(toMinor('12.50', 2)).toBe('1250');
@@ -175,5 +183,17 @@ describe('request bodies', () => {
     expect(needsInput('destination.reject').reason).toBe(true);
     expect(needsInput('payout.confirm').reference).toBe(true);
     expect(needsInput('payout.fee').fee).toBe(true);
+  });
+});
+
+describe('evidence files', () => {
+  it('a returned-payout proposal carries its evidence file id; other actions never do', () => {
+    const row = { id: 'p1', version: 3 };
+    expect(
+      buildBody('payout.returnPropose', row, { reference: 'LINE-1', evidenceFileId: 'f1' }),
+    ).toEqual({ expectedVersion: 3, evidenceReference: 'LINE-1', evidenceFileId: 'f1' });
+    expect(buildBody('payout.confirm', row, { reference: 'LINE-1', evidenceFileId: 'f1' })).toEqual(
+      { expectedVersion: 3, evidenceReference: 'LINE-1' },
+    );
   });
 });

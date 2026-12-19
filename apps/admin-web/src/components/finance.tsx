@@ -6,7 +6,9 @@ import {
   type ActionRow,
   type ActionSpec,
   buildBody,
+  exponentMap,
   moneyText,
+  NEEDS_EVIDENCE_FILE,
   needsInput,
   sameActor,
   shortId,
@@ -15,7 +17,15 @@ import {
 import { toMinor } from '../lib/money';
 import { askStepUp } from '../lib/step-up';
 import { type ApiFailure } from '../server/api';
-import { finAct, type Page, type Result } from '../server/finance.functions';
+import { completeUpload } from '../server/files.functions';
+import {
+  EVIDENCE_FILE_TYPES,
+  EVIDENCE_MAX_BYTES,
+  finAct,
+  finStartEvidenceUpload,
+  type Page,
+  type Result,
+} from '../server/finance.functions';
 import { policySubjects, policyView } from '../server/policies.functions';
 import { Alert, Button, Card, TextField } from './ui';
 
@@ -36,6 +46,138 @@ export function useMarketMoney(marketId: string | undefined) {
   return v?.currency ? { currency: v.currency, exponent: v.currencyExponent ?? 0 } : null;
 }
 
+/**
+ * Currency digits from the platform's own data, loaded once and shared by every amount: each
+ * market's policy view carries its currency and minor-unit digits (the same source the cash pages
+ * use; the Finance role cannot read the geography list). Unknown currencies stay as raw minor units.
+ */
+export function useCurrencyExponents(): Map<string, number> {
+  const subjects = useServerFn(policySubjects);
+  const view = useServerFn(policyView);
+  const q = useQuery({
+    queryKey: [FIN, 'currency-digits'],
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const list = await subjects({ data: { scope: 'MARKET' } });
+      if (!list.ok) return [];
+      const views = await Promise.all(
+        list.value.map((m) =>
+          view({ data: { key: 'courier.cash_limit', scope: 'MARKET', subjectId: m.id } }),
+        ),
+      );
+      return views.flatMap((v) =>
+        v.ok && v.value.currency && typeof v.value.currencyExponent === 'number'
+          ? [{ currencyCode: v.value.currency, currencyExponent: v.value.currencyExponent }]
+          : [],
+      );
+    },
+  });
+  return exponentMap(q.data ?? []);
+}
+
+/**
+ * Attaches an evidence file: the bytes go from the browser straight to private storage, the
+ * server only starts and finishes the upload. Reports the finished file id (or null when removed).
+ */
+export function EvidenceUpload({
+  purpose,
+  required,
+  onChange,
+}: {
+  purpose: 'PAYOUT_EVIDENCE' | 'LEDGER_ADJUSTMENT_EVIDENCE';
+  required?: boolean;
+  onChange: (fileId: string | null) => void;
+}) {
+  const t = useT();
+  const describe = useDescribeError();
+  const startFn = useServerFn(finStartEvidenceUpload);
+  const completeFn = useServerFn(completeUpload);
+  const [name, setName] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const pick = async (file: File) => {
+    setError('');
+    if (!(EVIDENCE_FILE_TYPES as readonly string[]).includes(file.type)) {
+      return setError(t.finance.evidence.wrongType);
+    }
+    if (file.size > EVIDENCE_MAX_BYTES) return setError(t.finance.evidence.tooLarge);
+    setBusy(true);
+    try {
+      const ticket = await startFn({
+        data: {
+          purpose,
+          contentType: file.type as (typeof EVIDENCE_FILE_TYPES)[number],
+          sizeBytes: file.size,
+          fileName: file.name.slice(0, 255),
+        },
+      });
+      if (!ticket.ok) return setError(describe(ticket.error));
+      const put = await fetch(ticket.value.uploadUrl, {
+        method: 'PUT',
+        body: file,
+        headers: { 'Content-Type': file.type },
+      });
+      if (!put.ok) return setError(t.finance.evidence.failed);
+      const done = await completeFn({ data: { fileId: ticket.value.fileId } });
+      if (!done.ok) return setError(describe(done.error));
+      setName(file.name);
+      onChange(ticket.value.fileId);
+    } catch {
+      setError(t.finance.evidence.failed);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="space-y-1 text-sm" data-testid="evidence-upload">
+      {name ? (
+        <p>
+          <span data-testid="evidence-attached">
+            {t.finance.evidence.attached}: <bdi dir="ltr">{name}</bdi>
+          </span>{' '}
+          <button
+            type="button"
+            className="underline"
+            onClick={() => {
+              setName(null);
+              onChange(null);
+            }}
+          >
+            {t.finance.evidence.remove}
+          </button>
+        </p>
+      ) : (
+        <label className="block cursor-pointer underline">
+          {busy
+            ? t.finance.evidence.uploading
+            : required
+              ? t.finance.evidence.attach
+              : t.finance.evidence.attachOptional}
+          <input
+            type="file"
+            className="sr-only"
+            data-testid="evidence-input"
+            aria-label={t.finance.evidence.attach}
+            accept={EVIDENCE_FILE_TYPES.join(',')}
+            disabled={busy}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) void pick(file);
+              e.target.value = '';
+            }}
+          />
+        </label>
+      )}
+      <p className="text-xs text-slate-500">{t.finance.evidence.rules}</p>
+      {error && (
+        <p role="alert" className="text-xs text-red-700">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function Money({
   minor,
   currency,
@@ -45,9 +187,10 @@ export function Money({
   currency: string;
   exponent?: number | null;
 }) {
+  const known = useCurrencyExponents();
   return (
     <bdi dir="ltr" data-testid="money">
-      {moneyText(minor, currency, exponent)}
+      {moneyText(minor, currency, exponent ?? known.get(currency))}
     </bdi>
   );
 }
@@ -335,13 +478,16 @@ export function ActionButton({
   const [reason, setReason] = useState('');
   const [reference, setReference] = useState('');
   const [fee, setFee] = useState('');
+  const [evidenceFileId, setEvidenceFileId] = useState<string | null>(null);
   const [localError, setLocalError] = useState('');
   const need = needsInput(spec.action);
+  const needFile = NEEDS_EVIDENCE_FILE.has(spec.action);
   const mutation = useFinanceAct(() => {
     setOpen(false);
     setReason('');
     setReference('');
     setFee('');
+    setEvidenceFileId(null);
   });
   const label = t.finance.actions[spec.action] ?? spec.action;
   const blocked =
@@ -375,6 +521,7 @@ export function ActionButton({
     if (need.reference && reference.trim().length < 3) {
       return setLocalError(t.finance.payouts.evidenceLabel);
     }
+    if (needFile && !evidenceFileId) return setLocalError(t.finance.evidence.required);
     let feeMinor: string | undefined;
     if (need.fee) {
       const minor = currency ? toMinor(fee, exponent ?? 2) : null;
@@ -388,6 +535,7 @@ export function ActionButton({
         reason,
         reference,
         feeMinor,
+        evidenceFileId: evidenceFileId ?? undefined,
       }),
     );
   };
@@ -418,6 +566,9 @@ export function ActionButton({
           value={reference}
           onChange={(e) => setReference(e.target.value)}
         />
+      )}
+      {needFile && (
+        <EvidenceUpload purpose="PAYOUT_EVIDENCE" required onChange={setEvidenceFileId} />
       )}
       {need.fee && (
         <TextField
