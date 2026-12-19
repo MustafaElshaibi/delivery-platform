@@ -31,17 +31,17 @@
 
 ## 1. Concepts and ownership
 
-| Concept | Meaning | Owner (module) |
-|---|---|---|
-| **Posting rule** | A code-defined, versioned, pure function: event input → balanced ledger lines | `ledger` (registry); the business module supplies the input |
-| **Business event** | Something that moves money or an obligation: a delivery, an approval, a payout confirmation | The module that owns the event (ordering, delivery, payments, settlement) |
-| **Stream** | A family of party accounts settled together. `MERCHANT` = `merchant_payable` + `merchant_receivable`. `COURIER_EARNINGS` = `courier_payable` (+ `courier_receivable` only under D-038). Courier cash remittance (`courier_cash_in_hand`) is **not** a stream: the existing close (T-SETTLEMENT-003) handles it | `settlement` |
-| **Statement** | An immutable snapshot of one party's stream in one market and currency up to a cutoff. It claims ledger entries | `settlement` |
-| **Claim** | A row that assigns one ledger entry to one live statement (at most one) | `settlement` |
-| **Carry** | A row that rolls an approved statement's unpaid remainder (positive or negative) into a later statement | `settlement` |
-| **Payout** | A proposal to pay a party an amount, allocated across approved statements; four-eyes approved; executed manually or by a provider; posted only on confirmation | `settlement` |
-| **Collection** | Money received from a merchant who owes the platform (negative position) | `settlement` |
-| **Adjustment** | A four-eyes, template-based ledger correction, or a reversal of a named transaction | `ledger` |
+| Concept            | Meaning                                                                                                                                                                                                                                                                                                        | Owner (module)                                                            |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| **Posting rule**   | A code-defined, versioned, pure function: event input → balanced ledger lines                                                                                                                                                                                                                                  | `ledger` (registry); the business module supplies the input               |
+| **Business event** | Something that moves money or an obligation: a delivery, an approval, a payout confirmation                                                                                                                                                                                                                    | The module that owns the event (ordering, delivery, payments, settlement) |
+| **Stream**         | A family of party accounts settled together. `MERCHANT` = `merchant_payable` + `merchant_receivable`. `COURIER_EARNINGS` = `courier_payable` (+ `courier_receivable` only under D-038). Courier cash remittance (`courier_cash_in_hand`) is **not** a stream: the existing close (T-SETTLEMENT-003) handles it | `settlement`                                                              |
+| **Statement**      | An immutable snapshot of one party's stream in one market and currency up to a cutoff. It claims ledger entries                                                                                                                                                                                                | `settlement`                                                              |
+| **Claim**          | A row that assigns one ledger entry to one live statement (at most one)                                                                                                                                                                                                                                        | `settlement`                                                              |
+| **Carry**          | A row that rolls an approved statement's unpaid remainder (positive or negative) into a later statement                                                                                                                                                                                                        | `settlement`                                                              |
+| **Payout**         | A proposal to pay a party an amount, allocated across approved statements; four-eyes approved; executed manually or by a provider; posted only on confirmation                                                                                                                                                 | `settlement`                                                              |
+| **Collection**     | Money received from a merchant who owes the platform (negative position)                                                                                                                                                                                                                                       | `settlement`                                                              |
+| **Adjustment**     | A four-eyes, template-based ledger correction, or a reversal of a named transaction                                                                                                                                                                                                                            | `ledger`                                                                  |
 
 The new `settlement` module owns `settlement_*`, `payout_destinations` and the payout case tables. It uses the ledger only through `ledger.public.ts`:
 
@@ -76,7 +76,8 @@ interface PostingRule<I> {
   readonly kind: string; // ledger kind: part of the permanent idempotency key
   readonly sourceType: string; // ledger source_type: part of the key
   readonly accounts: readonly AccountCode[]; // the only codes the rule may emit
-  readonly review: { status: 'DEVELOPMENT' } | { status: 'ACCOUNTING_APPROVED'; ref: string; date: string };
+  readonly review:
+    { status: 'DEVELOPMENT' } | { status: 'ACCOUNTING_APPROVED'; ref: string; date: string };
   readonly input: ZodType<I>; // amounts as bigint, ids, market, currency
   build(input: I): RuleLine[]; // pure; zero lines omitted
   readonly examples: readonly GoldenExample<I>[]; // input → exact lines
@@ -143,69 +144,70 @@ The [accounting review package](accounting-review-package.md) links to it, so th
 
 ### 2.6 Event catalogue
 
-| Event | Rule key(s) | Kind / source | Built? | Owning task |
-|---|---|---|---|---|
-| Cash delivery, platform courier | `cash.delivery_collected.platform_courier` | `cash.delivery_collected` / `payment` | ✅ (v1 = today) | T-PAY-CASH-003 |
-| Cash delivery, merchant courier | `cash.delivery_collected.merchant_courier` | same kind and source (one collection per payment) | rule in R2, wiring in T-DELIVERY-011 | T-DELIVERY-011 |
-| Courier pay at delivery | `courier.payout_accrued` | `courier.payout_accrued` / `delivery_assignment` | ✅ | T-DELIVERY-010 |
-| Courier cash handover / close shortage / review | `cash.handover_received`, `cash.remittance_shortage`, `cash.discrepancy_resolved.*` | existing | ✅ | T-SETTLEMENT-003 |
-| Courier pay addition | `courier.addition_accrued.{cost,compensation}` | `courier.addition_accrued` / `courier_pay_addition` | R3 (D-040) | T-DELIVERY-012 |
-| Compensation | `compensation.accrued.{merchant,courier}` | `compensation.accrued` / `compensation_proposal` | R3 (D-040) | T-DELIVERY-014 |
-| Online P1–P12 | `online.*`, `refund.*`, `provider.payout_settled` | per payment-lifecycle §8 | payment slices; registered in R9 | T-PAYMENT-001…005 |
-| Online completion, merchant courier | `online.order_completed.merchant_courier` (P3m, section 3.3) | `online.order_completed` / `payment` | proposed to payment S6 | T-PAYMENT, T-DELIVERY-011 |
-| Cash refund after completion | `refund.liability.post_completion` (= P9 lines) | `refund.liability` / `refund` | payment S4/S7 (D-032) | T-PAYMENT-004 |
-| Cash refund disbursed | `refund.disbursed.cash` | `refund.disbursed` / `refund` | payment S7 | T-PAYMENT-004 |
-| Overpayment refund | `refund.liability.overpayment` | `refund.liability` / `refund` | payment S7 | T-PAYMENT-004 |
-| Statement normalisation (offset) | `settlement.normalised.merchant` | `settlement.normalised` / `settlement_statement` | ✅ (R5) | T-SETTLEMENT-004 |
-| Payout confirmed | `payout.settled.{bank,cash,provider}` | `payout.settled` / `settlement_payout` | R6 | T-SETTLEMENT-004 |
-| Payout returned after success (D-036) | `reverse(payout.settled)` | reversal | R7 | T-SETTLEMENT-004 |
-| Payout fee | `payout.fee.platform` | `payout.fee` / `settlement_payout` | R7 (D-041) | T-SETTLEMENT-004 |
-| Collection from a merchant | `settlement.collection_received.{bank,cash}` | `settlement.collection_received` / `settlement_collection` | R6 | T-SETTLEMENT-004 |
-| Authorised adjustment | `adjustment.<template>` | `adjustment.<template>` / `ledger_adjustment` | R8 | T-SETTLEMENT-002 |
-| Manual reversal | `LedgerService.reverse` | `ledger.reversal` / existing | R8 (four-eyes wrapper) | T-SETTLEMENT-002 |
+| Event                                           | Rule key(s)                                                                                                    | Kind / source                                              | Built?                                                       | Owning task               |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------ | ------------------------- |
+| Cash delivery, platform courier                 | `cash.delivery_collected.platform_courier`                                                                     | `cash.delivery_collected` / `payment`                      | ✅ (v1 = today)                                              | T-PAY-CASH-003            |
+| Cash delivery, merchant courier                 | `cash.delivery_collected.merchant_courier`                                                                     | same kind and source (one collection per payment)          | rule in R2, wiring in T-DELIVERY-011                         | T-DELIVERY-011            |
+| Courier pay at delivery                         | `courier.payout_accrued`                                                                                       | `courier.payout_accrued` / `delivery_assignment`           | ✅                                                           | T-DELIVERY-010            |
+| Courier cash handover / close shortage / review | `cash.handover_received`, `cash.remittance_shortage`, `cash.discrepancy_resolved.*`                            | existing                                                   | ✅                                                           | T-SETTLEMENT-003          |
+| Courier pay addition                            | `courier.addition_accrued.{cost,compensation}`                                                                 | `courier.addition_accrued` / `courier_pay_addition`        | R3 (D-040)                                                   | T-DELIVERY-012            |
+| Compensation                                    | `compensation.accrued.{merchant,courier}`                                                                      | `compensation.accrued` / `compensation_proposal`           | R3 (D-040)                                                   | T-DELIVERY-014            |
+| Online P1–P3, P8b, P12                          | `online.captured`, `online.provider_fee`, `online.order_completed.platform_courier`, `provider.payout_settled` | per payment-lifecycle §8                                   | ✅ registered in R9 (P12 not wired: no provider payout feed) | T-PAYMENT-001…005         |
+| Online P4, P5, P8a, P9–P11                      | `refund.liability.*`, `refund.disbursed`, `online.unapplied_*`                                                 | per payment-lifecycle §8                                   | ✅ registered with the payment slices                        | T-PAYMENT-004             |
+| Online completion, merchant courier             | `online.order_completed.merchant_courier` (P3m, section 3.3)                                                   | `online.order_completed` / `payment`                       | rule registered in R9, not wired (as N6)                     | T-PAYMENT, T-DELIVERY-011 |
+| Cash refund after completion                    | `refund.liability.post_completion` (= P9 lines)                                                                | `refund.liability` / `refund`                              | payment S4/S7 (D-032)                                        | T-PAYMENT-004             |
+| Cash refund disbursed                           | `refund.disbursed.cash`                                                                                        | `refund.disbursed` / `refund`                              | payment S7                                                   | T-PAYMENT-004             |
+| Overpayment refund                              | `refund.liability.overpayment`                                                                                 | `refund.liability` / `refund`                              | payment S7                                                   | T-PAYMENT-004             |
+| Statement normalisation (offset)                | `settlement.normalised.merchant`                                                                               | `settlement.normalised` / `settlement_statement`           | ✅ (R5)                                                      | T-SETTLEMENT-004          |
+| Payout confirmed                                | `payout.settled.{bank,cash,provider}`                                                                          | `payout.settled` / `settlement_payout`                     | R6                                                           | T-SETTLEMENT-004          |
+| Payout returned after success (D-036)           | `reverse(payout.settled)`                                                                                      | reversal                                                   | R7                                                           | T-SETTLEMENT-004          |
+| Payout fee                                      | `payout.fee.platform`                                                                                          | `payout.fee` / `settlement_payout`                         | R7 (D-041)                                                   | T-SETTLEMENT-004          |
+| Collection from a merchant                      | `settlement.collection_received.{bank,cash}`                                                                   | `settlement.collection_received` / `settlement_collection` | R6                                                           | T-SETTLEMENT-004          |
+| Authorised adjustment                           | `adjustment.<template>`                                                                                        | `adjustment.<template>` / `ledger_adjustment`              | R8                                                           | T-SETTLEMENT-002          |
+| Manual reversal                                 | `LedgerService.reverse`                                                                                        | `ledger.reversal` / existing                               | R8 (four-eyes wrapper)                                       | T-SETTLEMENT-002          |
 
 ## 3. Posting matrix (non-online events)
 
 **Example values** (the [§4 order](payments-and-settlements.md#4-posting-rules-and-worked-examples), market ADEN, YER, exponent 2, cash increment 100):
 
-| Value | Minor units |
-|---|---|
-| Items after merchant discounts (B) | 244950 |
-| Commission (C) | 36743 |
-| Platform discount (Dp) | 15000 |
-| Delivery fee (F) | 80000 |
-| Exact payable (E) | 309950 |
-| Cash payable (R) | 310000 |
-| Rounding (ρ) | +50 |
-| Courier pay | 60000 |
-| Merchant share (B − C) | 208207 |
+| Value                              | Minor units |
+| ---------------------------------- | ----------- |
+| Items after merchant discounts (B) | 244950      |
+| Commission (C)                     | 36743       |
+| Platform discount (Dp)             | 15000       |
+| Delivery fee (F)                   | 80000       |
+| Exact payable (E)                  | 309950      |
+| Cash payable (R)                   | 310000      |
+| Rounding (ρ)                       | +50         |
+| Courier pay                        | 60000       |
+| Merchant share (B − C)             | 208207      |
 
 Every row below was checked by a script: Σ debit = Σ credit. Zero lines are omitted.
 
 ### 3.1 Matrix
 
-| # | Event (in which transaction) | Kind / source | Debit | Credit | Check |
-|---|---|---|---|---|---|
-| N1 | Cash delivered, platform courier (built; the delivered tx) | `cash.delivery_collected` / `payment` | `courier_cash_in_hand` 310000; `expense_platform_discount` 15000 | `merchant_payable` 208207; `revenue_commission` 36743; `revenue_delivery_fee` 80000; `cash_rounding_result` 50 | 325000 = 325000 |
-| N2 | Courier pay earned (built; delivered tx) | `courier.payout_accrued` / `delivery_assignment` | `expense_courier_cost` 60000 | `courier_payable` 60000 | ✓ |
-| N3 | Courier cash handed in (built; handover tx) | `cash.handover_received` / `courier_cash_handover` | `platform_cash` 310000 | `courier_cash_in_hand` 310000 | ✓ |
-| N4 | Close with a shortage of 5000 (built) | `cash.remittance_shortage` / `cash_discrepancy` | `cash_remittance_suspense` 5000 | `courier_cash_in_hand` 5000 | ✓ |
-| N5 | Shortage review approved (built): courier responsible, or write-off | `cash.discrepancy_resolved` / `cash_discrepancy` | `courier_receivable` 5000, or `expense_cash_loss` 5000 | `cash_remittance_suspense` 5000 | ✓ |
-| N6 | Cash delivered, **merchant courier** (delivered tx, T-DELIVERY-011). F belongs to the merchant; the merchant keeps the cash; the platform is owed C + ρ and owes Dp | `cash.delivery_collected` / `payment` | `merchant_receivable` 36793 (C + ρ); `expense_platform_discount` 15000 | `revenue_commission` 36743; `cash_rounding_result` 50; `merchant_payable` 15000 | 51793 = 51793 |
-| N6′ | Same with a rounding loss (F 79990 → E 309940, R 309900, ρ −40) | same | `merchant_receivable` 36703 (C − 40); `cash_rounding_result` 40; `expense_platform_discount` 15000 | `revenue_commission` 36743; `merchant_payable` 15000 | 51743 = 51743 |
-| N7 | Courier pay addition approved (calculated additions are approved at creation; manual ones at four-eyes approval). Waiting time 5000 | `courier.addition_accrued` / `courier_pay_addition` | `expense_courier_cost` 5000 (failed-delivery pay: `expense_courier_compensation`, D-040) | `courier_payable` 5000 | ✓ |
-| N8 | Compensation approved (four eyes, T-DELIVERY-014): merchant 25000 | `compensation.accrued` / `compensation_proposal` | `expense_merchant_compensation` 25000 (courier: `expense_courier_compensation`) | `merchant_payable` 25000 (courier: `courier_payable`) | ✓ |
-| N9 | Cash refund of line L2 after completion, merchant-caused (payment S4/S7; who bears it is D-032). Same lines as P9 | `refund.liability` / `refund` | `merchant_payable` 98210; `revenue_commission` 17331 | `expense_platform_discount` 7075; `refunds_payable` 108466 | 115541 = 115541 |
-| N9d | That refund paid in cash, second-person confirmation (S7) | `refund.disbursed` / `refund` | `refunds_payable` 108466 | `platform_cash` 108466 | ✓ (cash rounding of the disbursement: D-043) |
-| N10 | Overpayment kept by the courier, refund approved (S7) | `refund.liability` / `refund` | `cash_overpayment_suspense` 10000 | `refunds_payable` 10000 | ✓; then N9d-style disbursement |
-| N11 | **Statement normalisation** at approval (section 4.4): merchant-courier merchant with payable 15000 and receivable 36793 in the statement | `settlement.normalised` / `settlement_statement` | `merchant_payable` 15000 | `merchant_receivable` 15000 | ✓; the position is now receivable 21793 |
-| N12 | **Payout confirmed**, bank (one debit line per statement allocation; section 5.1). Partial payout 150000 | `payout.settled` / `settlement_payout` | `merchant_payable` 150000 | `bank_clearing` 150000 | ✓ |
-| N13 | Courier earnings paid in cash at the office (pay 60000 + addition 5000) | `payout.settled` / `settlement_payout` | `courier_payable` 65000 | `platform_cash` 65000 | ✓ |
-| N14 | Payout fee confirmed, borne by the platform (D-041) | `payout.fee` / `settlement_payout` | `expense_processing_fees` 500 | `bank_clearing` 500 | ✓ |
-| N15 | **Collection confirmed** from a merchant who owes 21793 (second person, evidence) | `settlement.collection_received` / `settlement_collection` | `bank_clearing` 21793 (or `platform_cash`) | `merchant_receivable` 21793 | ✓ |
-| N16 | Adjustment template `COMMISSION_UNDERCHARGED` (four eyes) | `adjustment.commission_undercharged` / `ledger_adjustment` | `merchant_payable` 1000 | `revenue_commission` 1000 | ✓; `COMMISSION_OVERCHARGED` is the mirror |
-| N17 | Courier receivable recovered from earnings (D-038 approved: per case, four eyes, only where the market's offset policy is on, up to the reviewed receivable) | `adjustment.courier_receivable_recovery` / `ledger_adjustment` | `courier_payable` 5000 | `courier_receivable` 5000 | ✓ |
-| N18 | Payout returned by the bank after success (D-036) | `reverse(N12)` | `bank_clearing` 150000 | `merchant_payable` 150000 | ✓; the outstanding is restored |
+| #   | Event (in which transaction)                                                                                                                                        | Kind / source                                                  | Debit                                                                                              | Credit                                                                                                         | Check                                        |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| N1  | Cash delivered, platform courier (built; the delivered tx)                                                                                                          | `cash.delivery_collected` / `payment`                          | `courier_cash_in_hand` 310000; `expense_platform_discount` 15000                                   | `merchant_payable` 208207; `revenue_commission` 36743; `revenue_delivery_fee` 80000; `cash_rounding_result` 50 | 325000 = 325000                              |
+| N2  | Courier pay earned (built; delivered tx)                                                                                                                            | `courier.payout_accrued` / `delivery_assignment`               | `expense_courier_cost` 60000                                                                       | `courier_payable` 60000                                                                                        | ✓                                            |
+| N3  | Courier cash handed in (built; handover tx)                                                                                                                         | `cash.handover_received` / `courier_cash_handover`             | `platform_cash` 310000                                                                             | `courier_cash_in_hand` 310000                                                                                  | ✓                                            |
+| N4  | Close with a shortage of 5000 (built)                                                                                                                               | `cash.remittance_shortage` / `cash_discrepancy`                | `cash_remittance_suspense` 5000                                                                    | `courier_cash_in_hand` 5000                                                                                    | ✓                                            |
+| N5  | Shortage review approved (built): courier responsible, or write-off                                                                                                 | `cash.discrepancy_resolved` / `cash_discrepancy`               | `courier_receivable` 5000, or `expense_cash_loss` 5000                                             | `cash_remittance_suspense` 5000                                                                                | ✓                                            |
+| N6  | Cash delivered, **merchant courier** (delivered tx, T-DELIVERY-011). F belongs to the merchant; the merchant keeps the cash; the platform is owed C + ρ and owes Dp | `cash.delivery_collected` / `payment`                          | `merchant_receivable` 36793 (C + ρ); `expense_platform_discount` 15000                             | `revenue_commission` 36743; `cash_rounding_result` 50; `merchant_payable` 15000                                | 51793 = 51793                                |
+| N6′ | Same with a rounding loss (F 79990 → E 309940, R 309900, ρ −40)                                                                                                     | same                                                           | `merchant_receivable` 36703 (C − 40); `cash_rounding_result` 40; `expense_platform_discount` 15000 | `revenue_commission` 36743; `merchant_payable` 15000                                                           | 51743 = 51743                                |
+| N7  | Courier pay addition approved (calculated additions are approved at creation; manual ones at four-eyes approval). Waiting time 5000                                 | `courier.addition_accrued` / `courier_pay_addition`            | `expense_courier_cost` 5000 (failed-delivery pay: `expense_courier_compensation`, D-040)           | `courier_payable` 5000                                                                                         | ✓                                            |
+| N8  | Compensation approved (four eyes, T-DELIVERY-014): merchant 25000                                                                                                   | `compensation.accrued` / `compensation_proposal`               | `expense_merchant_compensation` 25000 (courier: `expense_courier_compensation`)                    | `merchant_payable` 25000 (courier: `courier_payable`)                                                          | ✓                                            |
+| N9  | Cash refund of line L2 after completion, merchant-caused (payment S4/S7; who bears it is D-032). Same lines as P9                                                   | `refund.liability` / `refund`                                  | `merchant_payable` 98210; `revenue_commission` 17331                                               | `expense_platform_discount` 7075; `refunds_payable` 108466                                                     | 115541 = 115541                              |
+| N9d | That refund paid in cash, second-person confirmation (S7)                                                                                                           | `refund.disbursed` / `refund`                                  | `refunds_payable` 108466                                                                           | `platform_cash` 108466                                                                                         | ✓ (cash rounding of the disbursement: D-043) |
+| N10 | Overpayment kept by the courier, refund approved (S7)                                                                                                               | `refund.liability` / `refund`                                  | `cash_overpayment_suspense` 10000                                                                  | `refunds_payable` 10000                                                                                        | ✓; then N9d-style disbursement               |
+| N11 | **Statement normalisation** at approval (section 4.4): merchant-courier merchant with payable 15000 and receivable 36793 in the statement                           | `settlement.normalised` / `settlement_statement`               | `merchant_payable` 15000                                                                           | `merchant_receivable` 15000                                                                                    | ✓; the position is now receivable 21793      |
+| N12 | **Payout confirmed**, bank (one debit line per statement allocation; section 5.1). Partial payout 150000                                                            | `payout.settled` / `settlement_payout`                         | `merchant_payable` 150000                                                                          | `bank_clearing` 150000                                                                                         | ✓                                            |
+| N13 | Courier earnings paid in cash at the office (pay 60000 + addition 5000)                                                                                             | `payout.settled` / `settlement_payout`                         | `courier_payable` 65000                                                                            | `platform_cash` 65000                                                                                          | ✓                                            |
+| N14 | Payout fee confirmed, borne by the platform (D-041)                                                                                                                 | `payout.fee` / `settlement_payout`                             | `expense_processing_fees` 500                                                                      | `bank_clearing` 500                                                                                            | ✓                                            |
+| N15 | **Collection confirmed** from a merchant who owes 21793 (second person, evidence)                                                                                   | `settlement.collection_received` / `settlement_collection`     | `bank_clearing` 21793 (or `platform_cash`)                                                         | `merchant_receivable` 21793                                                                                    | ✓                                            |
+| N16 | Adjustment template `COMMISSION_UNDERCHARGED` (four eyes)                                                                                                           | `adjustment.commission_undercharged` / `ledger_adjustment`     | `merchant_payable` 1000                                                                            | `revenue_commission` 1000                                                                                      | ✓; `COMMISSION_OVERCHARGED` is the mirror    |
+| N17 | Courier receivable recovered from earnings (D-038 approved: per case, four eyes, only where the market's offset policy is on, up to the reviewed receivable)        | `adjustment.courier_receivable_recovery` / `ledger_adjustment` | `courier_payable` 5000                                                                             | `courier_receivable` 5000                                                                                      | ✓                                            |
+| N18 | Payout returned by the bank after success (D-036)                                                                                                                   | `reverse(N12)`                                                 | `bank_clearing` 150000                                                                             | `merchant_payable` 150000                                                                                      | ✓; the outstanding is restored               |
 
 **Other events: no posting, by design.**
 
@@ -217,15 +219,15 @@ Every row below was checked by a script: Σ debit = Σ credit. Zero lines are om
 
 **Adjustment templates (R8; each is a registry rule, four eyes, reason and optional evidence):**
 
-| Template | Debit | Credit | Notes |
-|---|---|---|---|
-| `COMMISSION_UNDERCHARGED` / `COMMISSION_OVERCHARGED` | `merchant_payable` / `revenue_commission` | `revenue_commission` / `merchant_payable` | Merchant stream |
-| `MERCHANT_GOODWILL_CREDIT` | `expense_merchant_compensation` | `merchant_payable` | |
-| `COURIER_GOODWILL_CREDIT` | `expense_courier_compensation` | `courier_payable` | |
-| `COURIER_PAY_REDUCTION` | `courier_payable` | `expense_courier_cost` | Disabled until reductions are approved (D-011 session 42: "reductions are later") |
-| `COURIER_RECEIVABLE_RECOVERY` | `courier_payable` | `courier_receivable` | D-038; disabled by default |
-| `MERCHANT_RECEIVABLE_WRITE_OFF` | (account to be decided) | `merchant_receivable` | Disabled: no approved expense account (section 12, question 7) |
-| `REVERSAL` | `LedgerService.reverse(transactionId)` | | Only a posting made by an adjustment (`sourceType` `ledger_adjustment`), never a reversal. Every other posting, settlement-owned ones included, is refused (allow-list); business postings reverse only through their own workflows. Takes the party locks of the original; refused if it would drive a receivable below zero |
+| Template                                             | Debit                                     | Credit                                    | Notes                                                                                                                                                                                                                                                                                                                         |
+| ---------------------------------------------------- | ----------------------------------------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `COMMISSION_UNDERCHARGED` / `COMMISSION_OVERCHARGED` | `merchant_payable` / `revenue_commission` | `revenue_commission` / `merchant_payable` | Merchant stream                                                                                                                                                                                                                                                                                                               |
+| `MERCHANT_GOODWILL_CREDIT`                           | `expense_merchant_compensation`           | `merchant_payable`                        |                                                                                                                                                                                                                                                                                                                               |
+| `COURIER_GOODWILL_CREDIT`                            | `expense_courier_compensation`            | `courier_payable`                         |                                                                                                                                                                                                                                                                                                                               |
+| `COURIER_PAY_REDUCTION`                              | `courier_payable`                         | `expense_courier_cost`                    | Disabled until reductions are approved (D-011 session 42: "reductions are later")                                                                                                                                                                                                                                             |
+| `COURIER_RECEIVABLE_RECOVERY`                        | `courier_payable`                         | `courier_receivable`                      | D-038; disabled by default                                                                                                                                                                                                                                                                                                    |
+| `MERCHANT_RECEIVABLE_WRITE_OFF`                      | (account to be decided)                   | `merchant_receivable`                     | Disabled: no approved expense account (section 12, question 7)                                                                                                                                                                                                                                                                |
+| `REVERSAL`                                           | `LedgerService.reverse(transactionId)`    |                                           | Only a posting made by an adjustment (`sourceType` `ledger_adjustment`), never a reversal. Every other posting, settlement-owned ones included, is refused (allow-list); business postings reverse only through their own workflows. Takes the party locks of the original; refused if it would drive a receivable below zero |
 
 ### 3.2 Merchant-courier cash (N6): coordination with T-DELIVERY-011
 
@@ -238,25 +240,25 @@ Every row below was checked by a script: Σ debit = Σ credit. Zero lines are om
 
 P3 assumes a platform courier. With a merchant courier, the platform still holds the online money, but F belongs to the merchant.
 
-| # | Event | Kind / source | Debit | Credit | Check |
-|---|---|---|---|---|---|
+| #   | Event                                    | Kind / source                        | Debit                                                            | Credit                                                            | Check           |
+| --- | ---------------------------------------- | ------------------------------------ | ---------------------------------------------------------------- | ----------------------------------------------------------------- | --------------- |
 | P3m | Online order completed, merchant courier | `online.order_completed` / `payment` | `customer_prepayments` 309950; `expense_platform_discount` 15000 | `merchant_payable` 288207 (B − C + F); `revenue_commission` 36743 | 324950 = 324950 |
 
 It shares P3's kind, so one completion posting per payment. It belongs to payment slice S6 or T-DELIVERY-011, whichever lands second. It is listed for accounting review.
 
 ### 3.4 Timing and atomicity
 
-| Event | Transaction it posts in | Lock order inside it (existing order first) |
-|---|---|---|
-| N1, N2, N6, P3, P3m | The courier's `delivered` tx | order → delivery → courier (existing) → ledger inserts |
-| N3, N4, N5 | Handover, close and review txs (existing) | courier cash row → discrepancy |
-| N7 | Addition creation (calculated) or approval (manual) | delivery → addition |
-| N8 | Compensation approval | incident → proposal |
-| N9, N9d, N10 | Refund liability and disbursement confirmation (payment S4/S7) | per payment-lifecycle §6.3 |
-| N11 | Statement approval | statement (section 7.1) |
-| N12, N13, N14, N18 | Payout outcome transaction | statements (id order) → payout |
-| N15 | Collection confirmation | statement → collection |
-| N16, N17 | Adjustment approval | adjustment row |
+| Event               | Transaction it posts in                                        | Lock order inside it (existing order first)            |
+| ------------------- | -------------------------------------------------------------- | ------------------------------------------------------ |
+| N1, N2, N6, P3, P3m | The courier's `delivered` tx                                   | order → delivery → courier (existing) → ledger inserts |
+| N3, N4, N5          | Handover, close and review txs (existing)                      | courier cash row → discrepancy                         |
+| N7                  | Addition creation (calculated) or approval (manual)            | delivery → addition                                    |
+| N8                  | Compensation approval                                          | incident → proposal                                    |
+| N9, N9d, N10        | Refund liability and disbursement confirmation (payment S4/S7) | per payment-lifecycle §6.3                             |
+| N11                 | Statement approval                                             | statement (section 7.1)                                |
+| N12, N13, N14, N18  | Payout outcome transaction                                     | statements (id order) → payout                         |
+| N15                 | Collection confirmation                                        | statement → collection                                 |
+| N16, N17            | Adjustment approval                                            | adjustment row                                         |
 
 ## 4. Settlement statements
 
@@ -294,6 +296,7 @@ stateDiagram-v2
   6. else `APPROVED`.
 
   A trigger refuses any other transition. A PREPARED or APPROVED payout keeps the statement in `PAYOUT_PROCESSING` so that it cannot be carried.
+
 - **No material change after approval.** Lines are immutable from creation. Approval is bound to `content_hash`. A late entry never changes a statement: it goes to the next one. Corrections are adjustments (N16), which a later statement claims.
 - **Return vs void.** "Return" (`PENDING_APPROVAL → DRAFT`) is the D-005 "material change" edge: the approver disagrees. Fixing it means voiding and rebuilding, which picks up any correcting adjustment.
 
@@ -310,6 +313,7 @@ A **run** (`settlement_runs`) is created by the scheduler or manually (section 4
    - `−(receivable − collected)` (held in `merchant_receivable`).
 
    A statement with a `PREPARED`, `APPROVED`, `PROCESSING` or `UNKNOWN` payout is not carried. It waits.
+
 6. If there are no claims and no carries, write nothing (no empty statements), except for a manual run that asks for one.
 7. Insert the line snapshot and the totals (section 6.3), plus `content_hash` = SHA-256 over the canonical lines (line number, type, entry id, code, side, amount, carried-from id).
 8. Write the outbox event `settlement.statement_ready`.
@@ -338,13 +342,13 @@ At approval, the position is moved into one account so that the ledger and the s
 - Let `p` = the statement's attributable `merchant_payable` (Cr − Dr of its claimed lines, plus carried remainders held there).
 - Let `r` = its attributable `merchant_receivable` (Dr − Cr, plus carried remainders held there).
 
-| Case | Lines |
-|---|---|
-| net ≥ 0 and r > 0 | Dr `merchant_payable` r / Cr `merchant_receivable` r |
+| Case              | Lines                                                        |
+| ----------------- | ------------------------------------------------------------ |
+| net ≥ 0 and r > 0 | Dr `merchant_payable` r / Cr `merchant_receivable` r         |
 | net ≥ 0 and r < 0 | Dr `merchant_receivable` \|r\| / Cr `merchant_payable` \|r\| |
-| net < 0 and p > 0 | Dr `merchant_payable` p / Cr `merchant_receivable` p |
+| net < 0 and p > 0 | Dr `merchant_payable` p / Cr `merchant_receivable` p         |
 | net < 0 and p < 0 | Dr `merchant_receivable` \|p\| / Cr `merchant_payable` \|p\| |
-| otherwise | no posting |
+| otherwise         | no posting                                                   |
 
 - The posting's entries are claimed by the same statement (`claim_type = OWN_POSTING`), so they never reach another statement.
 - The courier earnings stream has a single account (unless D-038), so it needs no normalisation.
@@ -352,17 +356,17 @@ At approval, the position is moved into one account so that the ledger and the s
 
 ### 4.5 Worked example (merchant M, platform courier, weekly)
 
-| Step | Ledger (merchant_payable of M) | Statement |
-|---|---|---|
-| Week 1: order A delivered (N1) + compensation (N8) | Cr 208207, Cr 25000 → balance 233207 | S1 claims both: period net 233207, payable 233207. Approved; no normalisation (no receivable) |
-| Payout X1 150000 prepared, approved, confirmed (N12) | Dr 150000 → 83207 | S1 paid 150000 → `PARTIALLY_PAID` |
-| Week 2: order C delivered (N1 Cr 208207); refund of order A's line L2 (N9 Dr 98210) | → 193204 | S2: claims Cr 208207 and Dr 98210 (period net 109997); carries S1's 83207 (S1 → `CARRIED_FORWARD` when S2 is approved); net 193204 |
-| Payout X2 193204 confirmed | Dr 193204 → 0 | S2 `PAID` |
+| Step                                                                                | Ledger (merchant_payable of M)       | Statement                                                                                                                          |
+| ----------------------------------------------------------------------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Week 1: order A delivered (N1) + compensation (N8)                                  | Cr 208207, Cr 25000 → balance 233207 | S1 claims both: period net 233207, payable 233207. Approved; no normalisation (no receivable)                                      |
+| Payout X1 150000 prepared, approved, confirmed (N12)                                | Dr 150000 → 83207                    | S1 paid 150000 → `PARTIALLY_PAID`                                                                                                  |
+| Week 2: order C delivered (N1 Cr 208207); refund of order A's line L2 (N9 Dr 98210) | → 193204                             | S2: claims Cr 208207 and Dr 98210 (period net 109997); carries S1's 83207 (S1 → `CARRIED_FORWARD` when S2 is approved); net 193204 |
+| Payout X2 193204 confirmed                                                          | Dr 193204 → 0                        | S2 `PAID`                                                                                                                          |
 
 **Reconciliation invariant** (checked nightly, section 7.4), per party, market and stream:
 
 - **L** = the party's signed ledger position over the stream accounts. Merchant: `merchant_payable` (Cr − Dr) − `merchant_receivable` (Dr − Cr). Courier earnings: `courier_payable` (Cr − Dr), minus `courier_receivable` (Dr − Cr) only under D-038.
-- **Open statements** are non-voided statements that are not yet carried by an *approved* carrier. A source whose carrier is still a draft counts here. Each counts its signed outstanding: `net − paid + collected`.
+- **Open statements** are non-voided statements that are not yet carried by an _approved_ carrier. A source whose carrier is still a draft counts here. Each counts its signed outstanding: `net − paid + collected`.
 - **Drafts** (`DRAFT`, `PENDING_APPROVAL`) count `period_net_minor` only, never their brought-forward (it is still counted on its source).
 - **Unclaimed** entries count their signed effect.
 
@@ -417,11 +421,11 @@ stateDiagram-v2
 
 ### 5.2 Execution
 
-| Method | `APPROVED → PROCESSING` | Outcome |
-|---|---|---|
-| `BANK_TRANSFER` (manual) | `payouts.execute` holder records "sent" with the bank reference (`executed_by`) | `SUCCEEDED`: a different person (`confirmed_by ≠ executed_by`, D-039) confirms with evidence (private file id, bank reference). `FAILED`: evidence of rejection. `UNKNOWN`: the executor or confirmer cannot tell (for example, the bank portal timed out) |
-| `CASH` (handover at an office) | Executor records the handover started | `SUCCEEDED`: confirmer ≠ executor, with the signed receipt as evidence |
-| `PROVIDER` (future adapter) | Transaction writes `payout.execute_requested`. Worker calls `PayoutProvider.initiate` with `payout:<id>` | Provider status or a verified webhook. Timeout → `UNKNOWN`. Declined before acceptance → `FAILED` |
+| Method                         | `APPROVED → PROCESSING`                                                                                  | Outcome                                                                                                                                                                                                                                                    |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BANK_TRANSFER` (manual)       | `payouts.execute` holder records "sent" with the bank reference (`executed_by`)                          | `SUCCEEDED`: a different person (`confirmed_by ≠ executed_by`, D-039) confirms with evidence (private file id, bank reference). `FAILED`: evidence of rejection. `UNKNOWN`: the executor or confirmer cannot tell (for example, the bank portal timed out) |
+| `CASH` (handover at an office) | Executor records the handover started                                                                    | `SUCCEEDED`: confirmer ≠ executor, with the signed receipt as evidence                                                                                                                                                                                     |
+| `PROVIDER` (future adapter)    | Transaction writes `payout.execute_requested`. Worker calls `PayoutProvider.initiate` with `payout:<id>` | Provider status or a verified webhook. Timeout → `UNKNOWN`. Declined before acceptance → `FAILED`                                                                                                                                                          |
 
 - **The `PayoutProvider` port** (`settlement/domain/payout-provider.ts`), on the ADR-0031 pattern:
   - `initiate`, `status`, `verifyWebhook`;
@@ -497,19 +501,19 @@ All tables use `uuid(7)` ids, `timestamptz(3)`, `BIGINT` minor units, `char(3)` 
 
 ### 6.3 `settlement_statements`
 
-| Column | Notes |
-|---|---|
-| `run_id`, `stream`, `party_type` (`MERCHANT`/`COURIER`), `party_id`, `market_id`, `currency` | `CHECK ((stream = 'MERCHANT') = (party_type = 'MERCHANT'))`; the currency must equal the market's (trigger) |
-| `period_start`, `period_end` | `period_start` may be `-infinity`; `CHECK (period_start < period_end)` |
-| `status` | Section 4.1 states |
-| `brought_forward_minor`, `period_net_minor`, `net_minor` | Signed; `CHECK (net_minor = brought_forward_minor + period_net_minor)`; \|x\| ≤ 10^15 |
-| `payable_minor`, `receivable_minor` | `CHECK (payable_minor = GREATEST(net_minor, 0) AND receivable_minor = GREATEST(-net_minor, 0))` |
-| `reserved_minor`, `paid_minor`, `collected_minor` | ≥ 0; `CHECK (reserved_minor + paid_minor <= payable_minor)`, `CHECK (collected_minor <= receivable_minor)`; maintained **only** by triggers on payouts and collections |
-| `content_hash`, `line_count` | Set at insert; immutable |
-| `submitted_by`, `submitted_at`, `approved_by`, `approved_at`, `approved_hash` | `CHECK (approved_by IS NULL OR approved_by <> submitted_by)`; `CHECK (approved_hash IS NULL OR approved_hash = content_hash)` |
-| `normalisation_transaction_id` | Set at approval |
-| `carried_to_statement_id`, `voided_by`, `void_reason`, `returned_reason` | |
-| `version` | Optimistic concurrency for the admin actions |
+| Column                                                                                       | Notes                                                                                                                                                                  |
+| -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `run_id`, `stream`, `party_type` (`MERCHANT`/`COURIER`), `party_id`, `market_id`, `currency` | `CHECK ((stream = 'MERCHANT') = (party_type = 'MERCHANT'))`; the currency must equal the market's (trigger)                                                            |
+| `period_start`, `period_end`                                                                 | `period_start` may be `-infinity`; `CHECK (period_start < period_end)`                                                                                                 |
+| `status`                                                                                     | Section 4.1 states                                                                                                                                                     |
+| `brought_forward_minor`, `period_net_minor`, `net_minor`                                     | Signed; `CHECK (net_minor = brought_forward_minor + period_net_minor)`; \|x\| ≤ 10^15                                                                                  |
+| `payable_minor`, `receivable_minor`                                                          | `CHECK (payable_minor = GREATEST(net_minor, 0) AND receivable_minor = GREATEST(-net_minor, 0))`                                                                        |
+| `reserved_minor`, `paid_minor`, `collected_minor`                                            | ≥ 0; `CHECK (reserved_minor + paid_minor <= payable_minor)`, `CHECK (collected_minor <= receivable_minor)`; maintained **only** by triggers on payouts and collections |
+| `content_hash`, `line_count`                                                                 | Set at insert; immutable                                                                                                                                               |
+| `submitted_by`, `submitted_at`, `approved_by`, `approved_at`, `approved_hash`                | `CHECK (approved_by IS NULL OR approved_by <> submitted_by)`; `CHECK (approved_hash IS NULL OR approved_hash = content_hash)`                                          |
+| `normalisation_transaction_id`                                                               | Set at approval                                                                                                                                                        |
+| `carried_to_statement_id`, `voided_by`, `void_reason`, `returned_reason`                     |                                                                                                                                                                        |
+| `version`                                                                                    | Optimistic concurrency for the admin actions                                                                                                                           |
 
 **Constraints and triggers:**
 
@@ -522,6 +526,7 @@ All tables use `uuid(7)` ids, `timestamptz(3)`, `BIGINT` minor units, `char(3)` 
   ```
 
   It needs `CREATE EXTENSION IF NOT EXISTS btree_gist SCHEMA extensions` (migration R4; the migration role already creates `postgis` and `pg_trgm` there).
+
 - **One open draft:** `UNIQUE (stream, party_id, market_id) WHERE status IN ('DRAFT','PENDING_APPROVAL')`.
 - **Transition trigger.** `BEFORE UPDATE`:
   - only the section 4.1 edges;
@@ -545,11 +550,11 @@ All tables use `uuid(7)` ids, `timestamptz(3)`, `BIGINT` minor units, `char(3)` 
 
 ### 6.5 Allocation tables (the duplicate barrier)
 
-| Table | Key | Insert trigger checks | Delete |
-|---|---|---|---|
+| Table                                                                                              | Key                                            | Insert trigger checks                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Delete                                                                                                      |
+| -------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
 | `settlement_entry_claims` (`ledger_entry_id`, `statement_id`, `claim_type` `PERIOD`/`OWN_POSTING`) | **PK `ledger_entry_id`** (FK `ledger_entries`) | The entry's account has the statement's owner id, a code in the stream's codes, and the same market and currency. `PERIOD`: statement is `DRAFT` and entry `occurred_at ≤ period_end`. `OWN_POSTING`: the entry's transaction kind is `settlement.normalised`, `payout.settled` or `settlement.collection_received`, and its source is this statement, one of its payouts or one of its collections. A **reversal** of `payout.settled` (a bank return) is **not** claimed here: it stays unclaimed and the next statement takes it as a `PERIOD` line | Only while the statement's status is `VOIDED` (the void transaction updates the status first, then deletes) |
-| `settlement_carries` (`from_statement_id`, `to_statement_id`, `amount_minor` signed ≠ 0) | **PK `from_statement_id`** | `from` belongs to the same party, stream, market and currency, is in `APPROVED`/`PARTIALLY_PAID`/`PAYOUT_FAILED`, has `reserved_minor = 0`, and the amount equals its remainder. `to` is `DRAFT` | Only when `to` is `VOIDED` |
-| `settlement_payout_allocations` (`payout_id`, `statement_id`, `amount_minor > 0`) | PK (`payout_id`, `statement_id`) | Statement payable side, same party, market and currency, no pending carry row; deferred check Σ = payout amount | Never |
+| `settlement_carries` (`from_statement_id`, `to_statement_id`, `amount_minor` signed ≠ 0)           | **PK `from_statement_id`**                     | `from` belongs to the same party, stream, market and currency, is in `APPROVED`/`PARTIALLY_PAID`/`PAYOUT_FAILED`, has `reserved_minor = 0`, and the amount equals its remainder. `to` is `DRAFT`                                                                                                                                                                                                                                                                                                                                                       | Only when `to` is `VOIDED`                                                                                  |
+| `settlement_payout_allocations` (`payout_id`, `statement_id`, `amount_minor > 0`)                  | PK (`payout_id`, `statement_id`)               | Statement payable side, same party, market and currency, no pending carry row; deferred check Σ = payout amount                                                                                                                                                                                                                                                                                                                                                                                                                                        | Never                                                                                                       |
 
 **Counter triggers.**
 
@@ -564,21 +569,21 @@ All tables use `uuid(7)` ids, `timestamptz(3)`, `BIGINT` minor units, `char(3)` 
 
 ### 6.6 `settlement_payouts`
 
-| Column | Notes |
-|---|---|
-| `party_type`, `party_id`, `market_id`, `currency`, `stream` | Must match every allocated statement (trigger) |
-| `amount_minor` | > 0, ≤ 10^15 |
-| `method` (`BANK_TRANSFER`, `CASH`, `PROVIDER`), `destination_id`, `destination_version` | FK to `payout_destinations`; the destination is `VERIFIED` at prepare and approve (service) |
-| `status` | Section 5.1; forward-only trigger |
-| `approval_hash` | Set at prepare |
-| `prepared_by`, `approved_by`, `executed_by`, `confirmed_by` | `CHECK (approved_by <> prepared_by)`, `CHECK (confirmed_by <> executed_by)` (D-039) |
-| `expires_at`, `processing_at`, `outcome_at`, `unknown_since` | |
-| `idempotency_key` | `UNIQUE`, `'payout:' || id` |
-| `provider_config_id`, `provider_ref` | `UNIQUE (provider_config_id, provider_ref) WHERE provider_ref IS NOT NULL` |
-| `external_reference`, `evidence_file_id`, `failure_code` | Evidence is required for manual `SUCCEEDED`, `FAILED` and `RETURNED` (CHECK by status) |
-| `fee_minor`, `fee_bearer` | ≥ 0; `fee_bearer` is only `PLATFORM` until D-041 |
-| `ledger_transaction_id` | `UNIQUE`; NOT NULL iff status ∈ (`SUCCEEDED`, `RETURNED`) |
-| `retry_of_payout_id` | `UNIQUE` (a failed payout is retried by at most one direct successor; more need a fresh proposal) |
+| Column                                                                                  | Notes                                                                                             |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `party_type`, `party_id`, `market_id`, `currency`, `stream`                             | Must match every allocated statement (trigger)                                                    |
+| `amount_minor`                                                                          | > 0, ≤ 10^15                                                                                      |
+| `method` (`BANK_TRANSFER`, `CASH`, `PROVIDER`), `destination_id`, `destination_version` | FK to `payout_destinations`; the destination is `VERIFIED` at prepare and approve (service)       |
+| `status`                                                                                | Section 5.1; forward-only trigger                                                                 |
+| `approval_hash`                                                                         | Set at prepare                                                                                    |
+| `prepared_by`, `approved_by`, `executed_by`, `confirmed_by`                             | `CHECK (approved_by <> prepared_by)`, `CHECK (confirmed_by <> executed_by)` (D-039)               |
+| `expires_at`, `processing_at`, `outcome_at`, `unknown_since`                            |                                                                                                   |
+| `idempotency_key`                                                                       | `UNIQUE`, `'payout:'                                                                              |     | id` |
+| `provider_config_id`, `provider_ref`                                                    | `UNIQUE (provider_config_id, provider_ref) WHERE provider_ref IS NOT NULL`                        |
+| `external_reference`, `evidence_file_id`, `failure_code`                                | Evidence is required for manual `SUCCEEDED`, `FAILED` and `RETURNED` (CHECK by status)            |
+| `fee_minor`, `fee_bearer`                                                               | ≥ 0; `fee_bearer` is only `PLATFORM` until D-041                                                  |
+| `ledger_transaction_id`                                                                 | `UNIQUE`; NOT NULL iff status ∈ (`SUCCEEDED`, `RETURNED`)                                         |
+| `retry_of_payout_id`                                                                    | `UNIQUE` (a failed payout is retried by at most one direct successor; more need a fresh proposal) |
 
 `settlement_payout_cases` mirrors `payment_reconciliation_cases`:
 
@@ -597,6 +602,7 @@ All tables use `uuid(7)` ids, `timestamptz(3)`, `BIGINT` minor units, `char(3)` 
   - `ledger_transaction_id UNIQUE`.
 
   A counter trigger keeps `collected_minor` up to date.
+
 - `payout_destinations`: section 5.5. `UNIQUE (party_type, party_id, market_id, method) WHERE status = 'VERIFIED'`, and `CHECK (verified_by <> proposed_by)`.
 
 **Database roles (ADR-0007).** The runtime role gets SELECT, INSERT and UPDATE on the state tables, SELECT and INSERT on the snapshot tables, and DELETE only on `settlement_entry_claims` and `settlement_carries` (guarded by triggers).
@@ -622,73 +628,73 @@ Within settlement:
 
 ### 7.2 Idempotency keys
 
-| Where | Key | Lifetime |
-|---|---|---|
-| Admin mutations | `Idempotency-Key` header (existing, 72 h) | |
-| Scheduled run | `settlement_runs UNIQUE (market_id, stream, cutoff_at)` | Permanent |
-| Entry allocation | `settlement_entry_claims` PK | Permanent (released only by a void) |
-| Carry | `settlement_carries` PK | Permanent (released only by a void) |
-| Provider payout | `payout:<payoutId>` | Payout life; no new key after UNKNOWN |
-| Payout webhook | `(provider_config_id, provider_event_id)` UNIQUE, reusing the ADR-0036 inbox pattern | Permanent |
-| Ledger | `(source_type, source_id, kind)`; the sources are statement, payout, collection, adjustment, addition and compensation ids | Permanent |
-| Backfill (D-040) | Same ledger key; reruns are no-ops | Permanent |
+| Where            | Key                                                                                                                        | Lifetime                              |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| Admin mutations  | `Idempotency-Key` header (existing, 72 h)                                                                                  |                                       |
+| Scheduled run    | `settlement_runs UNIQUE (market_id, stream, cutoff_at)`                                                                    | Permanent                             |
+| Entry allocation | `settlement_entry_claims` PK                                                                                               | Permanent (released only by a void)   |
+| Carry            | `settlement_carries` PK                                                                                                    | Permanent (released only by a void)   |
+| Provider payout  | `payout:<payoutId>`                                                                                                        | Payout life; no new key after UNKNOWN |
+| Payout webhook   | `(provider_config_id, provider_event_id)` UNIQUE, reusing the ADR-0036 inbox pattern                                       | Permanent                             |
+| Ledger           | `(source_type, source_id, kind)`; the sources are statement, payout, collection, adjustment, addition and compensation ids | Permanent                             |
+| Backfill (D-040) | Same ledger key; reruns are no-ops                                                                                         | Permanent                             |
 
 ### 7.3 Outbox events
 
 All events carry minimal payloads (ids only); notifications and realtime follow the ADR-0015 patterns.
 
-| Event | Written by | Handler |
-|---|---|---|
-| `settlement.run_requested` | Scheduler, manual run | `settlement.run-build` (transactional per party, resumable) |
-| `settlement.statement_ready` | Builder | Finance in-app notification |
-| `settlement.statement_approved` | Approval | Party notification (merchant OWNER, courier): statement available |
-| `payout.prepared`, `payout.approved` | Payout transitions | Finance queue notifications |
-| `payout.execute_requested` | `APPROVED → PROCESSING` (provider) | `settlement.payout-execute` (external: provider call, then an outcome tx) |
-| `payout.succeeded`, `payout.failed`, `payout.unknown`, `payout.returned` | Outcome txs | Party and Finance notifications |
-| `payout.webhook_received` | Payout webhook endpoint (R7) | `settlement.payout-webhook-apply` |
-| `ledger.adjustment_approved` | Adjustment approval | Audit and Finance notification |
+| Event                                                                    | Written by                         | Handler                                                                   |
+| ------------------------------------------------------------------------ | ---------------------------------- | ------------------------------------------------------------------------- |
+| `settlement.run_requested`                                               | Scheduler, manual run              | `settlement.run-build` (transactional per party, resumable)               |
+| `settlement.statement_ready`                                             | Builder                            | Finance in-app notification                                               |
+| `settlement.statement_approved`                                          | Approval                           | Party notification (merchant OWNER, courier): statement available         |
+| `payout.prepared`, `payout.approved`                                     | Payout transitions                 | Finance queue notifications                                               |
+| `payout.execute_requested`                                               | `APPROVED → PROCESSING` (provider) | `settlement.payout-execute` (external: provider call, then an outcome tx) |
+| `payout.succeeded`, `payout.failed`, `payout.unknown`, `payout.returned` | Outcome txs                        | Party and Finance notifications                                           |
+| `payout.webhook_received`                                                | Payout webhook endpoint (R7)       | `settlement.payout-webhook-apply`                                         |
+| `ledger.adjustment_approved`                                             | Adjustment approval                | Audit and Finance notification                                            |
 
 ### 7.4 Worker jobs
 
-| Job | Cadence | Claim |
-|---|---|---|
-| `SettlementScheduler` | Every 60 s | `INSERT … ON CONFLICT DO NOTHING` on runs |
-| `SettlementRunBuilder` | Outbox plus a sweep of `PENDING` or stale `BUILDING` runs | Run row `SKIP LOCKED` plus lease; per-party advisory lock |
-| `PayoutProposalExpiry` | Hourly | Per payout: lock its statements (id order), then the payout; expire only if still `PREPARED` and `expires_at < now()` |
-| `PayoutReconciliationJob` | `settlement.reconciliation.sweepSeconds` | Case `SKIP LOCKED` plus lease |
-| `SettlementLedgerReconciliation` | Nightly per market | Read-only. Checks the invariant of section 4.5 (combined signed position) per party and stream. A mismatch opens a case and alerts (metric `settlement_ledger_mismatch_total`). Nothing is auto-corrected |
-| `postings:backfill-accruals` (command, D-040) | Once per environment, by an operator | Idempotent by ledger key; dry-run first |
+| Job                                           | Cadence                                                   | Claim                                                                                                                                                                                                     |
+| --------------------------------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SettlementScheduler`                         | Every 60 s                                                | `INSERT … ON CONFLICT DO NOTHING` on runs                                                                                                                                                                 |
+| `SettlementRunBuilder`                        | Outbox plus a sweep of `PENDING` or stale `BUILDING` runs | Run row `SKIP LOCKED` plus lease; per-party advisory lock                                                                                                                                                 |
+| `PayoutProposalExpiry`                        | Hourly                                                    | Per payout: lock its statements (id order), then the payout; expire only if still `PREPARED` and `expires_at < now()`                                                                                     |
+| `PayoutReconciliationJob`                     | `settlement.reconciliation.sweepSeconds`                  | Case `SKIP LOCKED` plus lease                                                                                                                                                                             |
+| `SettlementLedgerReconciliation`              | Nightly per market                                        | Read-only. Checks the invariant of section 4.5 (combined signed position) per party and stream. A mismatch opens a case and alerts (metric `settlement_ledger_mismatch_total`). Nothing is auto-corrected |
+| `postings:backfill-accruals` (command, D-040) | Once per environment, by an operator                      | Idempotent by ledger key; dry-run first                                                                                                                                                                   |
 
 ## 8. Configuration, permissions and gates
 
 ### 8.1 Policy keys (ADR-0012 registry; typed zod, revisions, audit, optimistic concurrency, `effectiveFrom`)
 
-| Key | Scopes | Permission | Fields (range) | Default |
-|---|---|---|---|---|
+| Key                                                           | Scopes           | Permission                | Fields (range)                                                                                                                                                                                                                                                               | Default                                                                                     |
+| ------------------------------------------------------------- | ---------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | `settlement.merchant_schedule`, `settlement.courier_schedule` | PLATFORM, MARKET | `policies.finance.manage` | `frequency` (`DAILY`/`WEEKLY`/`MONTHLY`/`MANUAL`); `weekday` (1–7, WEEKLY); `dayOfMonth` (1–28, MONTHLY); `cutoffLocalTime` (`HH:mm`); `timeZone` (IANA, **required**, validated with `Intl`); `generationDelayMinutes` (0–1440); `minimumPayoutMinor` (decimal string, ≥ 0) | **None seeded.** Without a policy a market is `MANUAL` only. D-037 proposes the Aden values |
-| `settlement.payouts` | PLATFORM, MARKET | `policies.finance.manage` | `methods` ⊆ {`BANK_TRANSFER`, `CASH`, `PROVIDER`}; `proposalExpiryHours` (1–720); `feeBearer` (only `PLATFORM` accepted until D-041); `maxSinglePayoutMinor` (optional) | methods: none (no payouts until set); 72 h |
-| `settlement.reconciliation` | PLATFORM, MARKET | `policies.finance.manage` | As `payments.reconciliation` (D-033 shape), plus `processingStaleSeconds` | Same proposals as D-033 |
-| `settlement.courier_receivable_offset` | MARKET | `policies.finance.manage` | `enabled` (D-038 approved: `true` allowed; it only permits a per-case, four-eyes `COURIER_RECEIVABLE_RECOVERY` adjustment, never an automatic deduction) | `false` |
-| `ledger.adjustments` | PLATFORM | `policies.finance.manage` | `proposalExpiryHours`; `enabledTemplates` (refuses templates gated by an open decision: `COURIER_PAY_REDUCTION`, `MERCHANT_RECEIVABLE_WRITE_OFF`; `REVERSAL` is listed here too) | 72 h; the commission and goodwill templates and `REVERSAL` |
+| `settlement.payouts`                                          | PLATFORM, MARKET | `policies.finance.manage` | `methods` ⊆ {`BANK_TRANSFER`, `CASH`, `PROVIDER`}; `proposalExpiryHours` (1–720); `feeBearer` (only `PLATFORM` accepted until D-041); `maxSinglePayoutMinor` (optional)                                                                                                      | methods: none (no payouts until set); 72 h                                                  |
+| `settlement.reconciliation`                                   | PLATFORM, MARKET | `policies.finance.manage` | As `payments.reconciliation` (D-033 shape), plus `processingStaleSeconds`                                                                                                                                                                                                    | Same proposals as D-033                                                                     |
+| `settlement.courier_receivable_offset`                        | MARKET           | `policies.finance.manage` | `enabled` (D-038 approved: `true` allowed; it only permits a per-case, four-eyes `COURIER_RECEIVABLE_RECOVERY` adjustment, never an automatic deduction)                                                                                                                     | `false`                                                                                     |
+| `ledger.adjustments`                                          | PLATFORM         | `policies.finance.manage` | `proposalExpiryHours`; `enabledTemplates` (refuses templates gated by an open decision: `COURIER_PAY_REDUCTION`, `MERCHANT_RECEIVABLE_WRITE_OFF`; `REVERSAL` is listed here too)                                                                                             | 72 h; the commission and goodwill templates and `REVERSAL`                                  |
 
 Existing keys used: `courier.cash_remittance` (ADR-0017), the pricing and commission rule tables, courier pay rules and addition rules (Finance).
 
 ### 8.2 Permissions (engineering choice, reversible; D-017 pattern)
 
-| Permission | Roles | Used for |
-|---|---|---|
-| `settlements.read` | SUPER_ADMIN, FINANCE | Runs, statements, lines, payouts, cases, CSV |
-| `settlements.prepare` | SUPER_ADMIN, FINANCE | Manual run, submit, void (step-up) |
-| `settlements.approve` | SUPER_ADMIN, FINANCE | Approve or return a statement (≠ submitter, step-up) |
-| `payouts.propose` | SUPER_ADMIN, FINANCE | Prepare or cancel a payout (step-up) |
-| `payouts.approve` | SUPER_ADMIN, FINANCE | Approve or reject (≠ preparer, step-up) |
-| `payouts.execute` | SUPER_ADMIN, FINANCE | Record sent; confirm, fail or mark unknown (confirm ≠ executor, step-up); record and confirm collections |
-| `payouts.reconcile` | SUPER_ADMIN, FINANCE | Recheck; propose and approve "not found" and returns (four eyes, step-up) |
-| `payout_destinations.manage` | SUPER_ADMIN, FINANCE | Propose, verify (≠ proposer), retire (step-up); masked view only |
-| `ledger.adjustments.propose` / `.approve` | SUPER_ADMIN, FINANCE | Templates and reversals (four eyes, step-up) |
-| `accounting.read` (existing) | SUPER_ADMIN, FINANCE | Posting-rule registry listing |
-| Merchant portal capability `settlements.view` | Merchant OWNER (membership capability) | The merchant's own statements and payouts, read-only, masked destination |
-| `courier.work` (existing) | COURIER | The courier's own earnings statements and payouts, read-only |
+| Permission                                    | Roles                                  | Used for                                                                                                 |
+| --------------------------------------------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `settlements.read`                            | SUPER_ADMIN, FINANCE                   | Runs, statements, lines, payouts, cases, CSV                                                             |
+| `settlements.prepare`                         | SUPER_ADMIN, FINANCE                   | Manual run, submit, void (step-up)                                                                       |
+| `settlements.approve`                         | SUPER_ADMIN, FINANCE                   | Approve or return a statement (≠ submitter, step-up)                                                     |
+| `payouts.propose`                             | SUPER_ADMIN, FINANCE                   | Prepare or cancel a payout (step-up)                                                                     |
+| `payouts.approve`                             | SUPER_ADMIN, FINANCE                   | Approve or reject (≠ preparer, step-up)                                                                  |
+| `payouts.execute`                             | SUPER_ADMIN, FINANCE                   | Record sent; confirm, fail or mark unknown (confirm ≠ executor, step-up); record and confirm collections |
+| `payouts.reconcile`                           | SUPER_ADMIN, FINANCE                   | Recheck; propose and approve "not found" and returns (four eyes, step-up)                                |
+| `payout_destinations.manage`                  | SUPER_ADMIN, FINANCE                   | Propose, verify (≠ proposer), retire (step-up); masked view only                                         |
+| `ledger.adjustments.propose` / `.approve`     | SUPER_ADMIN, FINANCE                   | Templates and reversals (four eyes, step-up)                                                             |
+| `accounting.read` (existing)                  | SUPER_ADMIN, FINANCE                   | Posting-rule registry listing                                                                            |
+| Merchant portal capability `settlements.view` | Merchant OWNER (membership capability) | The merchant's own statements and payouts, read-only, masked destination                                 |
+| `courier.work` (existing)                     | COURIER                                | The courier's own earnings statements and payouts, read-only                                             |
 
 Every route gets authorization-matrix entries (`docs/authorization.md`). Four eyes are checked by user id in the service **and** by CHECK constraints.
 
@@ -706,13 +712,15 @@ Every route gets authorization-matrix entries (`docs/authorization.md`). Four ey
 
 ### 8.3 Production gates
 
-| Gate | Effect |
-|---|---|
-| Environment `SETTLEMENT_PAYOUTS_PRODUCTION_ENABLED` (default `false`) | In production: payouts cannot be sent (cancel stays allowed: no money moves, the reservation is released), collections cannot be confirmed, `PROVIDER` is refused. Statements may still be built for review |
-| Rule review status | `PostingService` refuses a `DEVELOPMENT` rule in production **for markets activated after this gate ships**. Market financial activation (T-GEO-011 readiness) fails while any rule used by the market's enabled methods is `DEVELOPMENT` |
-| Fixture rows | Readiness fails if an active market resolves a `fixture = true` pricing, commission, payout or addition rule (pricing already skips fixtures outside development) |
-| `PAYOUT_PROVIDER=fake-sandbox` | Refused at startup in production |
-| `PAYOUT_DETAILS_KEY` | Required when any payout method other than `CASH` is enabled |
+| Gate                                                                  | Effect                                                                                                                                                                                                                                    |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Environment `SETTLEMENT_PAYOUTS_PRODUCTION_ENABLED` (default `false`) | In production: payouts cannot be sent (cancel stays allowed: no money moves, the reservation is released), collections cannot be confirmed, `PROVIDER` is refused. Statements may still be built for review                               |
+| Rule review status                                                    | `PostingService` refuses a `DEVELOPMENT` rule in production **for markets activated after this gate ships**. Market financial activation (T-GEO-011 readiness) fails while any rule used by the market's enabled methods is `DEVELOPMENT` |
+| Fixture rows                                                          | Readiness fails if an active market resolves a `fixture = true` pricing, commission, payout or addition rule (pricing already skips fixtures outside development)                                                                         |
+| `PAYOUT_PROVIDER=fake-sandbox`                                        | Refused at startup in production                                                                                                                                                                                                          |
+| `PAYOUT_DETAILS_KEY`                                                  | Required when any payout method other than `CASH` is enabled                                                                                                                                                                              |
+
+**Open owner question (R9).** Since R9, P1, P2 and P3 post through `PostingService.record`, so they get the market-currency check and, once a production posting gate is bound, the rule-review refusal. A market without approved online rules would then roll back the transaction of a provider-webhook capture of money that is already captured (the provider has the money; the platform books would not). Decide before binding the gate: for example, exempt capture and fee postings (P1, P2, P5), or hold the market's online methods off until its rules are approved. The gate stays a seam that allows everything until then.
 
 No code, document or UI claims accounting approval. `ACCOUNTING_APPROVED` is set only by a reviewed commit that cites the approval reference.
 
@@ -748,27 +756,27 @@ Errors use stable codes:
 
 ## 9. Crash and UNKNOWN scenarios
 
-| # | Scenario | Expected outcome |
-|---|---|---|
-| X1 | A delivery tx starts before the cutoff and commits after the statement was built | Entry unclaimed. The next statement claims it, with a "posted before this period" marker. The reconciliation invariant holds throughout |
-| X2 | Two builders (scheduled and manual) for the same party at once | Advisory lock serialises them. The second sees the open draft and skips. The PK on claims and the exclusion constraint are the backstop |
-| X3 | Builder crashes mid-run | Per-party transactions. Committed parties are done; the run lease expires and the sweep resumes the rest. Parties with an open draft are skipped |
-| X4 | A draft is voided | Status `VOIDED`, then claims and carries deleted in the same tx. The next build reclaims the entries. The voided snapshot stays for audit |
-| X5 | Approval tx crashes after the normalisation posting | Rolled back together. The retry reposts with the same key (`settlement.normalised` / statement id) |
-| X6 | Two payouts prepared concurrently on one statement | Statement row lock serialises them. The second sees the updated `reserved_minor`. If a bug skipped the lock, the CHECK `reserved + paid ≤ payable` fails the second |
-| X7 | Destination changed after approval, before execution | The destination tx touches no payout. Execution (or `mark-sent`) re-checks the hash, sees the new version, cancels the payout (`MATERIAL_CHANGE`) and releases its reservation. A new proposal is needed |
-| X8 | Crash after `APPROVED → PROCESSING`, before the provider call | Outbox redelivery calls `initiate(payout:<id>)`. The provider de-duplicates. The stale-processing sweep opens a case if nothing happens |
-| X9 | Provider accepted, response lost | `UNKNOWN`, reservation kept. Reconciliation reads `status(payout:<id>)`. A **new** payout cannot over-allocate. No retry with a new key |
-| X10 | Provider reports success, then the bank returns the funds days later | Case `RETURN_REPORTED`. With evidence and four eyes (D-036): `SUCCEEDED → RETURNED` and `reverse(N12)`. The original statement (possibly `PAID` or `CARRIED_FORWARD`) is not touched. The reversal entry stays unclaimed, so the next statement takes it as a period line and the amount is payable again |
-| X11 | Manual transfer recorded as sent, confirmer cannot find it | Stays `PROCESSING`/`UNKNOWN`. Only evidence moves it. "Not found" needs the minimum age, repeated checks and four eyes. Never auto-failed |
-| X12 | The same person tries to execute and confirm, or prepare and approve | `FOUR_EYES_REQUIRED` from the service; CHECK violation if bypassed |
-| X13 | An entry from market A claimed by a statement of market B (bug) | Claim trigger refuses: account market ≠ statement market. Ledger transactions already never mix markets |
-| X14 | Posting replay after a rule version deploy | The stored or first-recorded version is used. The same lines give `replayed: true`; different lines give `LEDGER_POSTING_CONFLICT` and an alert, never a second posting |
-| X15 | Database restored from backup (D-024) | Ledger keys, run uniqueness, claims PK and payout keys prevent re-posting. Payouts that were `PROCESSING`/`UNKNOWN` at the restore point are swept into cases and resolved from provider or bank evidence before any new execution. Restores never re-execute payouts |
-| X16 | A refund (N9) after the merchant was fully paid | `merchant_payable` goes negative. The next statement has a negative net: carried, normalised into `merchant_receivable`, or collected (D-042). No payout is reversed |
-| X17 | A cash payout amount not a multiple of the increment | Refused at prepare (D-043). The remainder stays outstanding |
-| X18 | Production with the payout gate off | Statements build and approve. Payouts stop at `APPROVED` with `PAYOUTS_DISABLED`. No money moves |
-| X19 | Redis down | Scheduler and builder are DB-driven (runs, sweeps). Outbox events wait. No settlement state lives in Redis |
+| #   | Scenario                                                                         | Expected outcome                                                                                                                                                                                                                                                                                          |
+| --- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| X1  | A delivery tx starts before the cutoff and commits after the statement was built | Entry unclaimed. The next statement claims it, with a "posted before this period" marker. The reconciliation invariant holds throughout                                                                                                                                                                   |
+| X2  | Two builders (scheduled and manual) for the same party at once                   | Advisory lock serialises them. The second sees the open draft and skips. The PK on claims and the exclusion constraint are the backstop                                                                                                                                                                   |
+| X3  | Builder crashes mid-run                                                          | Per-party transactions. Committed parties are done; the run lease expires and the sweep resumes the rest. Parties with an open draft are skipped                                                                                                                                                          |
+| X4  | A draft is voided                                                                | Status `VOIDED`, then claims and carries deleted in the same tx. The next build reclaims the entries. The voided snapshot stays for audit                                                                                                                                                                 |
+| X5  | Approval tx crashes after the normalisation posting                              | Rolled back together. The retry reposts with the same key (`settlement.normalised` / statement id)                                                                                                                                                                                                        |
+| X6  | Two payouts prepared concurrently on one statement                               | Statement row lock serialises them. The second sees the updated `reserved_minor`. If a bug skipped the lock, the CHECK `reserved + paid ≤ payable` fails the second                                                                                                                                       |
+| X7  | Destination changed after approval, before execution                             | The destination tx touches no payout. Execution (or `mark-sent`) re-checks the hash, sees the new version, cancels the payout (`MATERIAL_CHANGE`) and releases its reservation. A new proposal is needed                                                                                                  |
+| X8  | Crash after `APPROVED → PROCESSING`, before the provider call                    | Outbox redelivery calls `initiate(payout:<id>)`. The provider de-duplicates. The stale-processing sweep opens a case if nothing happens                                                                                                                                                                   |
+| X9  | Provider accepted, response lost                                                 | `UNKNOWN`, reservation kept. Reconciliation reads `status(payout:<id>)`. A **new** payout cannot over-allocate. No retry with a new key                                                                                                                                                                   |
+| X10 | Provider reports success, then the bank returns the funds days later             | Case `RETURN_REPORTED`. With evidence and four eyes (D-036): `SUCCEEDED → RETURNED` and `reverse(N12)`. The original statement (possibly `PAID` or `CARRIED_FORWARD`) is not touched. The reversal entry stays unclaimed, so the next statement takes it as a period line and the amount is payable again |
+| X11 | Manual transfer recorded as sent, confirmer cannot find it                       | Stays `PROCESSING`/`UNKNOWN`. Only evidence moves it. "Not found" needs the minimum age, repeated checks and four eyes. Never auto-failed                                                                                                                                                                 |
+| X12 | The same person tries to execute and confirm, or prepare and approve             | `FOUR_EYES_REQUIRED` from the service; CHECK violation if bypassed                                                                                                                                                                                                                                        |
+| X13 | An entry from market A claimed by a statement of market B (bug)                  | Claim trigger refuses: account market ≠ statement market. Ledger transactions already never mix markets                                                                                                                                                                                                   |
+| X14 | Posting replay after a rule version deploy                                       | The stored or first-recorded version is used. The same lines give `replayed: true`; different lines give `LEDGER_POSTING_CONFLICT` and an alert, never a second posting                                                                                                                                   |
+| X15 | Database restored from backup (D-024)                                            | Ledger keys, run uniqueness, claims PK and payout keys prevent re-posting. Payouts that were `PROCESSING`/`UNKNOWN` at the restore point are swept into cases and resolved from provider or bank evidence before any new execution. Restores never re-execute payouts                                     |
+| X16 | A refund (N9) after the merchant was fully paid                                  | `merchant_payable` goes negative. The next statement has a negative net: carried, normalised into `merchant_receivable`, or collected (D-042). No payout is reversed                                                                                                                                      |
+| X17 | A cash payout amount not a multiple of the increment                             | Refused at prepare (D-043). The remainder stays outstanding                                                                                                                                                                                                                                               |
+| X18 | Production with the payout gate off                                              | Statements build and approve. Payouts stop at `APPROVED` with `PAYOUTS_DISABLED`. No money moves                                                                                                                                                                                                          |
+| X19 | Redis down                                                                       | Scheduler and builder are DB-driven (runs, sweeps). Outbox events wait. No settlement state lives in Redis                                                                                                                                                                                                |
 
 ## 10. Implementation slices
 
@@ -778,18 +786,18 @@ Each slice is one Sonnet-sized branch under the AGENTS.md Definition of Done, re
 - Migrations are timestamped after `20261214100000`.
 - No slice edits P1–P12 builders that the payment slices own. R9 only wraps them.
 
-| Slice | After | Parallel with |
-|---|---|---|
-| **R1** Registry, `PostingService`, ledger rule columns, cash builders as v1 | Payment S1 merged (both touch `payments/application`), T-SETTLEMENT-001 merged (both touch `ledger.module.ts`) | – |
-| **R2** Merchant-courier cash rule (N6) | R1 | R3, R4, R8 |
-| **R3** Addition and compensation postings + gated backfill | R1, **D-040** | R2, R4, R8 |
-| **R4** Settlement module: runs, statements, lines, claims, carries, build, read APIs | R1 | R2, R3, R8 |
-| **R5** Statement approval (four eyes), normalisation, carry completion, scheduler | R4 | R8 |
-| **R6** Destinations, payouts (manual), reservations, confirmation, collections | R5, **D-039** | R8 |
-| **R7** Payout provider port, fake adapter, execution worker, reconciliation, returns, production gate | R6 | R9 |
-| **R8** Adjustments (templates, reversal, four eyes) | R1 | R2–R7 |
-| **R9** Register P1–P12 and P3m in the registry | R1, payment S6 | R7, R10 |
-| **R10** Finance UI (admin web) and merchant/courier statement views | R6 (and R7 for case screens) | R9 |
+| Slice                                                                                                 | After                                                                                                          | Parallel with |
+| ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------- |
+| **R1** Registry, `PostingService`, ledger rule columns, cash builders as v1                           | Payment S1 merged (both touch `payments/application`), T-SETTLEMENT-001 merged (both touch `ledger.module.ts`) | –             |
+| **R2** Merchant-courier cash rule (N6)                                                                | R1                                                                                                             | R3, R4, R8    |
+| **R3** Addition and compensation postings + gated backfill                                            | R1, **D-040**                                                                                                  | R2, R4, R8    |
+| **R4** Settlement module: runs, statements, lines, claims, carries, build, read APIs                  | R1                                                                                                             | R2, R3, R8    |
+| **R5** Statement approval (four eyes), normalisation, carry completion, scheduler                     | R4                                                                                                             | R8            |
+| **R6** Destinations, payouts (manual), reservations, confirmation, collections                        | R5, **D-039**                                                                                                  | R8            |
+| **R7** Payout provider port, fake adapter, execution worker, reconciliation, returns, production gate | R6                                                                                                             | R9            |
+| **R8** Adjustments (templates, reversal, four eyes)                                                   | R1                                                                                                             | R2–R7         |
+| **R9** Register P1–P12 and P3m in the registry                                                        | R1, payment S6                                                                                                 | R7, R10       |
+| **R10** Finance UI (admin web) and merchant/courier statement views                                   | R6 (and R7 for case screens)                                                                                   | R9            |
 
 ### R1: Posting-rule registry (T-SETTLEMENT-002)
 
@@ -955,6 +963,7 @@ Each slice is one Sonnet-sized branch under the AGENTS.md Definition of Done, re
 
 - **Files:** wrap the payment slices' P1–P12 builders as rules (same kinds and sources); add P3m.
 - **Acceptance:** golden tests per P-row; no change to payment code paths except the call site.
+- **Built (session 52):** P1, P2, P3 (and P8b), P12 and P3m are in `online-rules.ts`; P4–P11 were already rules. P6 posts nothing and P7 is `LedgerService.reverse`. `OnlinePostingsService` calls `PostingService.record`. P3m and P12 are registered but not wired (see TASKS.md T-SETTLEMENT-002).
 
 ### R10: Finance UI
 
@@ -972,19 +981,19 @@ Each slice is one Sonnet-sized branch under the AGENTS.md Definition of Done, re
 
 ## 11. Financial model and snapshot boundaries (T-REQ-005)
 
-| Element | Where it is configured (built?) | Scopes and precedence | Snapshotted at | Snapshot location |
-|---|---|---|---|---|
-| Commission (percentage or fixed; category; promotional; effective dates) | `commission_rules` (✅ T-PRICING-004) | Branch > merchant > delivery area > city > category > market (D-011, session 39); a promotion replaces its own level only | Quote → order creation; recomputed on amendment | `orders` commission columns (rule id, version, strategy, bps or fixed, amount); `order_revisions` |
-| Delivery fee (zone, zone pair; distance later) | `pricing_rules` (✅ T-PRICING-003/005) | Branch > merchant > zone pair > service area > city > market (session 41) | Quote → order creation | `orders.delivery_fee_*`; actual fee owner at dispatch (`deliveries.mode`, ownership changes) |
-| Minimum order | `order.minimum` policy plus branch minimum (✅) | The higher applies (session 41) | Checked at quote and order creation | Not stored (a gate) |
-| Discounts (merchant- or platform-funded promotions) | **Not built**: totals exist (`merchant_discount_minor`, `platform_discount_minor`), but there is no promotion entity with a funding source | – | Order creation | Order totals; per-line allocation by largest remainder |
-| Cash rounding | `markets.cash_rounding_minor` (✅) | Market | Order creation | `orders.cash_rounding_minor` |
-| Courier earnings (fixed, zone, base + distance) | `courier_pay_rules` (✅ ADR-0016) | Zone > city > market | Offer → acceptance | `delivery_assignments` pay snapshot (rule id and version) |
-| Courier additions (waiting, failed delivery, return trip, bonus, adjustment) | `courier_addition_rules`, manual rows (✅ T-DELIVERY-012) | Rule scope per ADR-0016 | Calculation or approval | `courier_pay_additions` (rule id, version, details) |
-| Compensation | Manual proposals (✅ T-DELIVERY-014); calculated strategies not built (rates not approved) | – | Approval | `compensation_proposals` |
-| Settlement schedules | `settlement.*_schedule` policies (R5) | Market (effective-dated) | Run creation | `settlement_runs.policy_revision_id` |
-| Payout method, fee bearer, destination | `settlement.payouts` policy; `payout_destinations` (R6) | Market; party | Payout preparation | `settlement_payouts` (method, destination version, fee bearer, hash) |
-| Posting rules | Code registry (R1) | – | First posting of the event (version) | `ledger_transactions.rule_key`/`rule_version` |
+| Element                                                                      | Where it is configured (built?)                                                                                                            | Scopes and precedence                                                                                                     | Snapshotted at                                  | Snapshot location                                                                                 |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Commission (percentage or fixed; category; promotional; effective dates)     | `commission_rules` (✅ T-PRICING-004)                                                                                                      | Branch > merchant > delivery area > city > category > market (D-011, session 39); a promotion replaces its own level only | Quote → order creation; recomputed on amendment | `orders` commission columns (rule id, version, strategy, bps or fixed, amount); `order_revisions` |
+| Delivery fee (zone, zone pair; distance later)                               | `pricing_rules` (✅ T-PRICING-003/005)                                                                                                     | Branch > merchant > zone pair > service area > city > market (session 41)                                                 | Quote → order creation                          | `orders.delivery_fee_*`; actual fee owner at dispatch (`deliveries.mode`, ownership changes)      |
+| Minimum order                                                                | `order.minimum` policy plus branch minimum (✅)                                                                                            | The higher applies (session 41)                                                                                           | Checked at quote and order creation             | Not stored (a gate)                                                                               |
+| Discounts (merchant- or platform-funded promotions)                          | **Not built**: totals exist (`merchant_discount_minor`, `platform_discount_minor`), but there is no promotion entity with a funding source | –                                                                                                                         | Order creation                                  | Order totals; per-line allocation by largest remainder                                            |
+| Cash rounding                                                                | `markets.cash_rounding_minor` (✅)                                                                                                         | Market                                                                                                                    | Order creation                                  | `orders.cash_rounding_minor`                                                                      |
+| Courier earnings (fixed, zone, base + distance)                              | `courier_pay_rules` (✅ ADR-0016)                                                                                                          | Zone > city > market                                                                                                      | Offer → acceptance                              | `delivery_assignments` pay snapshot (rule id and version)                                         |
+| Courier additions (waiting, failed delivery, return trip, bonus, adjustment) | `courier_addition_rules`, manual rows (✅ T-DELIVERY-012)                                                                                  | Rule scope per ADR-0016                                                                                                   | Calculation or approval                         | `courier_pay_additions` (rule id, version, details)                                               |
+| Compensation                                                                 | Manual proposals (✅ T-DELIVERY-014); calculated strategies not built (rates not approved)                                                 | –                                                                                                                         | Approval                                        | `compensation_proposals`                                                                          |
+| Settlement schedules                                                         | `settlement.*_schedule` policies (R5)                                                                                                      | Market (effective-dated)                                                                                                  | Run creation                                    | `settlement_runs.policy_revision_id`                                                              |
+| Payout method, fee bearer, destination                                       | `settlement.payouts` policy; `payout_destinations` (R6)                                                                                    | Market; party                                                                                                             | Payout preparation                              | `settlement_payouts` (method, destination version, fee bearer, hash)                              |
+| Posting rules                                                                | Code registry (R1)                                                                                                                         | –                                                                                                                         | First posting of the event (version)            | `ledger_transactions.rule_key`/`rule_version`                                                     |
 
 **Fixtures.**
 
