@@ -930,7 +930,8 @@ Each slice is one Sonnet-sized branch under the AGENTS.md Definition of Done, re
 - **Cases:** escalation is the column `escalated_at`, not a status. `AMOUNT_MISMATCH` and `CONTRADICTORY_EVIDENCE` cases post nothing and have no resolution route yet (open). `recheck` only makes the case due; the job reads the provider.
 - **"Not found"** needs `providerCallAt` age ≥ `notFoundMinAgeSeconds`, `notFoundConfirmations` answers at least an hour apart, a proposal, and an approver who is neither the proposer nor the sender (`payouts.reconcile`).
 - **Fee (N14):** one fee per payout, at most the payout amount, never for cash, recorded by a person other than the sender (service and CHECK) or taken from the provider's confirmed report (an unusable provider fee is left out and opens a case); no claim. A cash payout is never returned (service and DB guard). `payout.settled.provider` credits `bank_clearing` (accounting question: a separate provider clearing account?).
-- **Not built:** the T-GEO-011 rule-status readiness check; a private download route for `PAYOUT_EVIDENCE` files; a webhook sweeper (the outbox gives durability). `PROVIDER` is allowed in the policy but `prepare` refuses it in production and without `PAYOUT_PROVIDER=fake-sandbox`; startup refuses the fake in production.
+- **Evidence read:** `GET /payouts/:id/return-evidence` returns an audited 5-minute link to the private `PAYOUT_EVIDENCE` file (`payouts.reconcile`; no behavioural test yet, it needs SeaweedFS).
+- **Not built:** the T-GEO-011 rule-status readiness check; a webhook sweeper (the outbox gives durability). `PROVIDER` is allowed in the policy but `prepare` refuses it in production and without `PAYOUT_PROVIDER=fake-sandbox`; startup refuses the fake in production.
 
 ### R8: Adjustments
 
