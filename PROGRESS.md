@@ -1,6 +1,8 @@
 # Progress
 
-_Last updated: 2026-12-18, session 50. Latest handover: [`docs/sessions/2026-12-18-session-50.md`](docs/sessions/2026-12-18-session-50.md)_
+_Last updated: 2026-12-19, session 51. Latest handover: [`docs/sessions/2026-12-19-session-51.md`](docs/sessions/2026-12-19-session-51.md)_
+
+**Session 51:** payout provider port, fake adapter, reconciliation, returns and payout fee (R7, T-SETTLEMENT-004); ledger adjustments with four eyes (R8, T-SETTLEMENT-002); both Opus-reviewed and repaired. New owner questions D-046 to D-054. Local gate (GitHub Actions blocked by billing). See [note](docs/sessions/2026-12-19-session-51.md).
 
 **Session 50:** settlement payouts and collections (R6, T-SETTLEMENT-004), cash refunds (S7, T-PAYMENT-004), Stripe webhook verification (T-PAYMENT-007), Prisma drift fix with a `db:drift` check, Redis adapter shutdown fix, retention batching; each financial change Opus-reviewed and repaired. 141 of 181 tasks done (recounted from the task records). GitHub Actions still blocked by billing; local gate. See [note](docs/sessions/2026-12-18-session-50.md).
 

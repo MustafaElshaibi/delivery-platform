@@ -404,6 +404,9 @@ model LedgerTransaction {
   ruleKey     String?            @map("rule_key")
   ruleVersion Int?               @map("rule_version")
   entries     LedgerEntry[]
+  /// The adjustment that produced this transaction, and any proposals to reverse it (R8).
+  adjustment          LedgerAdjustment?  @relation("AdjustmentPosting")
+  adjustmentsReversing LedgerAdjustment[] @relation("AdjustmentReverses")
 
   @@unique([sourceType, sourceId, kind])
   @@map("ledger_transactions")
@@ -562,6 +565,7 @@ model Market {
   settlementStatements  SettlementStatement[]
   payoutDestinations    PayoutDestination[]
   settlementPayouts     SettlementPayout[]
+  ledgerAdjustments     LedgerAdjustment[]
 
   @@map("markets")
 }
@@ -2499,6 +2503,8 @@ enum FilePurpose {
   PRODUCT_IMAGE
   MERCHANT_DOCUMENT
   REFUND_EVIDENCE
+  PAYOUT_EVIDENCE
+  LEDGER_ADJUSTMENT_EVIDENCE
 }
 
 /// PENDING: upload URL issued · READY: checked and stored · REJECTED: content refused at
@@ -3051,49 +3057,63 @@ model PayoutDestination {
 
 /// Owner: settlement. A four-eyes payout over approved statements; posted only on confirmation.
 model SettlementPayout {
-  id                  String                       @id @default(uuid(7)) @db.Uuid
-  partyType           String                       @map("party_type")
-  partyId             String                       @map("party_id") @db.Uuid
-  marketId            String                       @map("market_id") @db.Uuid
-  market              Market                       @relation(fields: [marketId], references: [id], onDelete: Restrict)
-  currency            String                       @db.Char(3)
-  stream              String
-  amountMinor         BigInt                       @map("amount_minor")
-  method              String
-  destinationId       String                       @map("destination_id") @db.Uuid
-  destination         PayoutDestination            @relation(fields: [destinationId], references: [id], onDelete: Restrict)
-  destinationVersion  Int                          @map("destination_version")
-  status              String                       @default("PREPARED")
-  approvalHash        String                       @map("approval_hash")
-  preparedBy          String                       @map("prepared_by") @db.Uuid
-  approvedBy          String?                      @map("approved_by") @db.Uuid
-  approvedAt          DateTime?                    @map("approved_at") @db.Timestamptz(3)
-  executedBy          String?                      @map("executed_by") @db.Uuid
-  confirmedBy         String?                      @map("confirmed_by") @db.Uuid
-  closedBy            String?                      @map("closed_by") @db.Uuid
-  closeReason         String?                      @map("close_reason")
-  expiresAt           DateTime                     @map("expires_at") @db.Timestamptz(3)
-  processingAt        DateTime?                    @map("processing_at") @db.Timestamptz(3)
-  outcomeAt           DateTime?                    @map("outcome_at") @db.Timestamptz(3)
-  unknownSince        DateTime?                    @map("unknown_since") @db.Timestamptz(3)
-  idempotencyKey      String                       @unique @map("idempotency_key")
-  providerConfigId    String?                      @map("provider_config_id") @db.Uuid
-  providerRef         String?                      @map("provider_ref")
-  externalReference   String?                      @map("external_reference")
-  evidenceReference   String?                      @map("evidence_reference")
-  evidenceFileId      String?                      @map("evidence_file_id") @db.Uuid
-  failureCode         String?                      @map("failure_code")
-  feeMinor            BigInt                       @default(0) @map("fee_minor")
-  feeBearer           String                       @default("PLATFORM") @map("fee_bearer")
-  ledgerTransactionId String?                      @unique @map("ledger_transaction_id") @db.Uuid
-  retryOfPayoutId     String?                      @unique @map("retry_of_payout_id") @db.Uuid
-  retryOf             SettlementPayout?            @relation("PayoutRetry", fields: [retryOfPayoutId], references: [id], onDelete: Restrict)
-  retriedBy           SettlementPayout?            @relation("PayoutRetry")
-  version             Int                          @default(1)
-  createdTxid         BigInt                       @default(dbgenerated("txid_current()")) @map("created_txid")
-  createdAt           DateTime                     @default(now()) @map("created_at") @db.Timestamptz(3)
-  allocations         SettlementPayoutAllocation[]
-  cases               SettlementPayoutCase[]
+  id                        String                       @id @default(uuid(7)) @db.Uuid
+  partyType                 String                       @map("party_type")
+  partyId                   String                       @map("party_id") @db.Uuid
+  marketId                  String                       @map("market_id") @db.Uuid
+  market                    Market                       @relation(fields: [marketId], references: [id], onDelete: Restrict)
+  currency                  String                       @db.Char(3)
+  stream                    String
+  amountMinor               BigInt                       @map("amount_minor")
+  method                    String
+  destinationId             String                       @map("destination_id") @db.Uuid
+  destination               PayoutDestination            @relation(fields: [destinationId], references: [id], onDelete: Restrict)
+  destinationVersion        Int                          @map("destination_version")
+  status                    String                       @default("PREPARED")
+  approvalHash              String                       @map("approval_hash")
+  preparedBy                String                       @map("prepared_by") @db.Uuid
+  approvedBy                String?                      @map("approved_by") @db.Uuid
+  approvedAt                DateTime?                    @map("approved_at") @db.Timestamptz(3)
+  executedBy                String?                      @map("executed_by") @db.Uuid
+  confirmedBy               String?                      @map("confirmed_by") @db.Uuid
+  closedBy                  String?                      @map("closed_by") @db.Uuid
+  closeReason               String?                      @map("close_reason")
+  expiresAt                 DateTime                     @map("expires_at") @db.Timestamptz(3)
+  processingAt              DateTime?                    @map("processing_at") @db.Timestamptz(3)
+  outcomeAt                 DateTime?                    @map("outcome_at") @db.Timestamptz(3)
+  unknownSince              DateTime?                    @map("unknown_since") @db.Timestamptz(3)
+  idempotencyKey            String                       @unique @map("idempotency_key")
+  providerConfigId          String?                      @map("provider_config_id") @db.Uuid
+  providerRef               String?                      @map("provider_ref")
+  externalReference         String?                      @map("external_reference")
+  evidenceReference         String?                      @map("evidence_reference")
+  evidenceFileId            String?                      @map("evidence_file_id") @db.Uuid
+  failureCode               String?                      @map("failure_code")
+  feeMinor                  BigInt                       @default(0) @map("fee_minor")
+  feeBearer                 String                       @default("PLATFORM") @map("fee_bearer")
+  ledgerTransactionId       String?                      @unique @map("ledger_transaction_id") @db.Uuid
+  /// R7: the payout provider that holds a PROVIDER payout (no real adapter exists yet).
+  providerKey               String?                      @map("provider_key")
+  /// R7: set (and committed) right before the first provider call. Until then a payout whose
+  /// terms changed may still be cancelled; afterwards it is only ever reconciled.
+  providerCallAt            DateTime?                    @map("provider_call_at") @db.Timestamptz(3)
+  feeReference              String?                      @map("fee_reference")
+  feeConfirmedBy            String?                      @map("fee_confirmed_by") @db.Uuid
+  feeLedgerTransactionId    String?                      @unique @map("fee_ledger_transaction_id") @db.Uuid
+  returnedAt                DateTime?                    @map("returned_at") @db.Timestamptz(3)
+  returnProposedBy          String?                      @map("return_proposed_by") @db.Uuid
+  returnApprovedBy          String?                      @map("return_approved_by") @db.Uuid
+  returnEvidenceReference   String?                      @map("return_evidence_reference")
+  returnEvidenceFileId      String?                      @map("return_evidence_file_id") @db.Uuid
+  returnLedgerTransactionId String?                      @unique @map("return_ledger_transaction_id") @db.Uuid
+  retryOfPayoutId           String?                      @unique @map("retry_of_payout_id") @db.Uuid
+  retryOf                   SettlementPayout?            @relation("PayoutRetry", fields: [retryOfPayoutId], references: [id], onDelete: Restrict)
+  retriedBy                 SettlementPayout?            @relation("PayoutRetry")
+  version                   Int                          @default(1)
+  createdTxid               BigInt                       @default(dbgenerated("txid_current()")) @map("created_txid")
+  createdAt                 DateTime                     @default(now()) @map("created_at") @db.Timestamptz(3)
+  allocations               SettlementPayoutAllocation[]
+  cases                     SettlementPayoutCase[]
 
   @@index([partyId, stream, marketId])
   @@index([marketId, status])
@@ -3140,23 +3160,68 @@ model SettlementCollection {
 
 /// Owner: settlement. Payout outcomes needing evidence or a person (used from R7).
 model SettlementPayoutCase {
-  id             String           @id @default(uuid(7)) @db.Uuid
-  payoutId       String           @map("payout_id") @db.Uuid
-  payout         SettlementPayout @relation(fields: [payoutId], references: [id], onDelete: Restrict)
-  kind           String
-  status         String           @default("OPEN")
-  checks         Int              @default(0)
-  nextCheckAt    DateTime?        @map("next_check_at") @db.Timestamptz(3)
-  leaseUntil     DateTime?        @map("lease_until") @db.Timestamptz(3)
-  proposedBy     String?          @map("proposed_by") @db.Uuid
-  approvedBy     String?          @map("approved_by") @db.Uuid
-  resolution     String?
-  evidenceFileId String?          @map("evidence_file_id") @db.Uuid
-  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
-  resolvedAt     DateTime?        @map("resolved_at") @db.Timestamptz(3)
+  id                  String                      @id @default(uuid(7)) @db.Uuid
+  payoutId            String                      @map("payout_id") @db.Uuid
+  payout              SettlementPayout            @relation(fields: [payoutId], references: [id], onDelete: Restrict)
+  kind                String
+  status              String                      @default("OPEN")
+  checks              Int                         @default(0)
+  nextCheckAt         DateTime?                   @map("next_check_at") @db.Timestamptz(3)
+  leaseUntil          DateTime?                   @map("lease_until") @db.Timestamptz(3)
+  proposedBy          String?                     @map("proposed_by") @db.Uuid
+  approvedBy          String?                     @map("approved_by") @db.Uuid
+  resolution          String?
+  evidenceFileId      String?                     @map("evidence_file_id") @db.Uuid
+  /// R7: the claim token of the job that holds the lease.
+  leaseToken          String?                     @map("lease_token") @db.Uuid
+  /// R7: escalation is a mark, not a status, so one open case per kind stays enforceable.
+  escalatedAt         DateTime?                   @map("escalated_at") @db.Timestamptz(3)
+  proposedAt          DateTime?                   @map("proposed_at") @db.Timestamptz(3)
+  evidenceReference   String?                     @map("evidence_reference")
+  observedAmountMinor BigInt?                     @map("observed_amount_minor")
+  observedCurrency    String?                     @map("observed_currency") @db.Char(3)
+  createdAt           DateTime                    @default(now()) @map("created_at") @db.Timestamptz(3)
+  resolvedAt          DateTime?                   @map("resolved_at") @db.Timestamptz(3)
+  checkLog            SettlementPayoutCaseCheck[]
 
   @@index([payoutId])
+  @@index([status, nextCheckAt])
   @@map("settlement_payout_cases")
+}
+
+/// Owner: settlement (R7). Append-only: what one provider read of a payout answered.
+model SettlementPayoutCaseCheck {
+  id        String               @id @default(uuid(7)) @db.Uuid
+  caseId    String               @map("case_id") @db.Uuid
+  case      SettlementPayoutCase @relation(fields: [caseId], references: [id], onDelete: Restrict)
+  /// CONFIRMED | PENDING | NOT_FOUND | INCONCLUSIVE | ERROR | MISMATCH
+  result    String
+  code      String?
+  checkedAt DateTime             @map("checked_at") @db.Timestamptz(3)
+
+  @@index([caseId, checkedAt])
+  @@map("settlement_payout_case_checks")
+}
+
+/// Owner: settlement (R7, ADR-0036 S3 pattern). A verified payout-provider event, stored once per
+/// provider event id and applied by `settlement.payout-webhook-apply`. Only an allow-listed
+/// projection is kept, never the raw body.
+model PayoutWebhookEvent {
+  id                String    @id @default(uuid(7)) @db.Uuid
+  providerKey       String    @map("provider_key")
+  providerEventId   String    @map("provider_event_id")
+  eventType         String    @map("event_type")
+  livemode          Boolean
+  providerCreatedAt DateTime? @map("provider_created_at") @db.Timestamptz(3)
+  payload           Json
+  payloadSha256     String    @map("payload_sha256")
+  receivedAt        DateTime  @default(now()) @map("received_at") @db.Timestamptz(3)
+  processedAt       DateTime? @map("processed_at") @db.Timestamptz(3)
+  outcome           String?
+
+  @@unique([providerKey, providerEventId], map: "payout_webhook_events_provider_event_key")
+  @@index([processedAt, receivedAt])
+  @@map("payout_webhook_events")
 }
 
 /// Owner: payments (ADR-0036 §6.4, S7). How one CASH refund (the liability) was actually paid back:
@@ -3192,4 +3257,45 @@ model RefundDisbursement {
   @@index([status, recordedAt])
   @@index([marketId, status])
   @@map("refund_disbursements")
+}
+
+/// Owner: ledger (R8, settlement-lifecycle §6.1). An authorised adjustment of the books: a template
+/// posting or a manual reversal, proposed by one person and approved by another. Exactly one of
+/// template or reverses_transaction_id is set. Forward-only; never deleted.
+model LedgerAdjustment {
+  id                    String             @id @default(uuid(7)) @db.Uuid
+  marketId              String             @map("market_id") @db.Uuid
+  market                Market             @relation(fields: [marketId], references: [id], onDelete: Restrict)
+  currency              String             @db.Char(3)
+  /// A template name, or null for a reversal.
+  template              String?
+  ruleVersion           Int?               @map("rule_version")
+  /// MERCHANT | COURIER; null for a reversal.
+  partyType             String?            @map("party_type")
+  partyId               String?            @map("party_id") @db.Uuid
+  /// A template's amount, or a reversal's total of debit lines (information only).
+  amountMinor           BigInt             @map("amount_minor")
+  reversesTransactionId String?            @map("reverses_transaction_id") @db.Uuid
+  reversesTransaction   LedgerTransaction? @relation("AdjustmentReverses", fields: [reversesTransactionId], references: [id], onDelete: Restrict)
+  reason                String
+  evidenceFileId        String?            @map("evidence_file_id") @db.Uuid
+  /// PROPOSED | APPROVED | REJECTED | EXPIRED
+  status                String             @default("PROPOSED")
+  proposedBy            String             @map("proposed_by") @db.Uuid
+  approvedBy            String?            @map("approved_by") @db.Uuid
+  rejectedBy            String?            @map("rejected_by") @db.Uuid
+  rejectReason          String?            @map("reject_reason")
+  decidedAt             DateTime?          @map("decided_at") @db.Timestamptz(3)
+  approvalHash          String             @map("approval_hash")
+  expiresAt             DateTime           @map("expires_at") @db.Timestamptz(3)
+  ledgerTransactionId   String?            @unique @map("ledger_transaction_id") @db.Uuid
+  ledgerTransaction     LedgerTransaction? @relation("AdjustmentPosting", fields: [ledgerTransactionId], references: [id], onDelete: Restrict)
+  version               Int                @default(1)
+  createdTxid           BigInt             @default(dbgenerated("txid_current()")) @map("created_txid")
+  createdAt             DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([marketId, status])
+  @@index([status, expiresAt])
+  @@index([partyId, partyType])
+  @@map("ledger_adjustments")
 }

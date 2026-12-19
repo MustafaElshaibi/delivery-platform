@@ -1,4 +1,10 @@
 import { Module } from '@nestjs/common';
+import { ConfigurationCoreModule } from '../configuration/configuration.public.js';
+import { FilesModule } from '../files/files.public.js';
+import { MerchantsModule } from '../merchants/merchants.module.js';
+import { CourierDirectory } from './application/party-directory.js';
+import { AdjustmentService } from './application/adjustment.service.js';
+import { AdminAdjustmentsController } from './presentation/admin-adjustments.controller.js';
 import { PostingService } from './application/posting.service.js';
 import { LedgerService } from './application/ledger.service.js';
 import { AccountingReportsService } from './application/accounting-reports.service.js';
@@ -13,14 +19,27 @@ import { AdminAccountingController } from './presentation/admin-accounting.contr
  * business modules once D-011/D-012 define the chart of accounts and posting rules.
  */
 @Module({
-  controllers: [AdminAccountingController, AdminLedgerReportsController],
+  imports: [ConfigurationCoreModule, FilesModule, MerchantsModule],
+  controllers: [
+    AdminAccountingController,
+    AdminLedgerReportsController,
+    AdminAdjustmentsController,
+  ],
   providers: [
     LedgerService,
     PostingService,
+    AdjustmentService,
+    CourierDirectory,
     LedgerSettlementReader,
     AccountingReportsService,
     LedgerReportsService,
   ],
-  exports: [LedgerService, PostingService, LedgerSettlementReader],
+  exports: [
+    LedgerService,
+    PostingService,
+    AdjustmentService,
+    CourierDirectory,
+    LedgerSettlementReader,
+  ],
 })
 export class LedgerModule {}

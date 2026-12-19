@@ -4,6 +4,14 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-19, session 51): payout provider port and reconciliation (T-SETTLEMENT-004 R7)
+
+- Provider payouts through a `PayoutProvider` port with a fake test adapter (`PAYOUT_PROVIDER=fake-sandbox`, refused in production; `PAYOUT_WEBHOOK_SECRET` required outside development and test), an execute worker, a payout webhook `POST /api/v1/settlements/payout-webhooks/:providerKey` (excluded from OpenAPI, like payment webhooks), a reconciliation job, "not found" with four eyes, returns of bank payouts (D-036) and the payout fee (N14). New admin routes include `/payouts/:payoutId/fee`, `/return/propose`, `/return/approve`, `/return-evidence` and `/cancel-unsent`; file purpose `PAYOUT_EVIDENCE`; migration `20270106100000_settlement_payout_provider`.
+
+### Added (2026-12-19, session 51): ledger adjustments (T-SETTLEMENT-002 R8)
+
+- `/api/v1/admin/ledger/adjustments` (propose, list, read, approve, reject), permissions `ledger.adjustments.propose` and `ledger.adjustments.approve` (Finance), policies `ledger.adjustments` and `settlement.courier_receivable_offset`, file purpose `LEDGER_ADJUSTMENT_EVIDENCE`, migration `20270107100000_ledger_adjustments`. Manual reversals undo adjustments only.
+
 ### Added (2026-12-18, session 50): settlement payouts and collections (T-SETTLEMENT-004 R6)
 
 - Payout destinations, manual payouts and collections under `/api/v1/admin/settlements` (16 routes), four eyes and step-up on every mutation, postings N12, N13, N15 (development rules), migration `20270102100000_settlement_payouts`, env `PAYOUT_DETAILS_KEY` and `SETTLEMENT_PAYOUTS_PRODUCTION_ENABLED`. Merchant and courier statement details include payouts (masked destination); `PartyStatementDetailDto` is replaced by `PartyStatementWithPayoutsDto`.

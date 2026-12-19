@@ -24,6 +24,7 @@ const PAYOUT = {
     select: { statementId: true, amountMinor: true },
     orderBy: { statementId: 'asc' },
   },
+  cases: { orderBy: { id: 'asc' } },
 } satisfies Prisma.SettlementPayoutInclude;
 
 type PayoutRow = Prisma.SettlementPayoutGetPayload<{ include: typeof PAYOUT }>;
@@ -63,6 +64,30 @@ function payoutView(p: PayoutRow) {
     closeReason: p.closeReason,
     ledgerTransactionId: p.ledgerTransactionId,
     retryOfPayoutId: p.retryOfPayoutId,
+    providerKey: p.providerKey,
+    providerRef: p.providerRef,
+    unknownSince: iso(p.unknownSince),
+    feeMinor: p.feeMinor.toString(),
+    feeReference: p.feeReference,
+    feeLedgerTransactionId: p.feeLedgerTransactionId,
+    returnedAt: iso(p.returnedAt),
+    returnEvidenceReference: p.returnEvidenceReference,
+    returnLedgerTransactionId: p.returnLedgerTransactionId,
+    cases: p.cases.map((c) => ({
+      id: c.id,
+      kind: c.kind,
+      status: c.status,
+      checks: c.checks,
+      nextCheckAt: iso(c.nextCheckAt),
+      escalatedAt: iso(c.escalatedAt),
+      proposedBy: c.proposedBy,
+      approvedBy: c.approvedBy,
+      resolution: c.resolution,
+      observedAmountMinor: c.observedAmountMinor?.toString() ?? null,
+      observedCurrency: c.observedCurrency,
+      createdAt: c.createdAt.toISOString(),
+      resolvedAt: iso(c.resolvedAt),
+    })),
     createdAt: p.createdAt.toISOString(),
   };
 }

@@ -522,6 +522,17 @@ The action routes answer with the updated statement. A stale `expectedVersion` i
 | POST | `/payouts/:id/confirm` | `payouts.execute` | `{expectedVersion, evidenceReference}`; not the sender; posts N12/N13 |
 | POST | `/payouts/:id/report-failed` | `payouts.execute` | `{expectedVersion, evidenceReference, failureCode?}`; not the sender |
 | POST | `/payouts/:id/report-unknown` | `payouts.execute` | `{expectedVersion}`; the amount stays reserved |
+| POST | `/payouts/:id/execute` | `payouts.execute` | **R7**, provider payouts only: `{expectedVersion}`. `APPROVED`→`PROCESSING` and `payout.execute_requested` in one transaction; the worker calls the provider with key `payout:<id>`. Cancels with 200 `materialChange` if the terms or destination changed |
+| POST | `/payouts/:id/fee` | `payouts.execute` | **R7**: `{expectedVersion, feeMinor, reference}`; a payout that succeeded; once (409 `PAYOUT_FEE_ALREADY_RECORDED`); not the sender (403 `FOUR_EYES_REQUIRED`); at most the payout (422 `PAYOUT_FEE_INVALID`); posts N14 (platform bears it, D-041); never for cash |
+| POST | `/payouts/:id/recheck` | `payouts.reconcile` | **R7**: makes the open case due now; the worker reads the provider, never this request |
+| POST | `/payouts/:id/not-found/propose` | `payouts.reconcile` | **R7**: `{expectedVersion, reason}`; refused (422 `PAYOUT_TOO_YOUNG`, `PAYOUT_NOT_ENOUGH_NOT_FOUND_CHECKS`) until the age and the spaced "not found" checks of `settlement.reconciliation` are met |
+| POST | `/payouts/:id/not-found/approve` | `payouts.reconcile` | **R7**: `{expectedVersion}`; not the proposer or the sender (403 `FOUR_EYES_REQUIRED`); the payout fails and the reservation is released |
+| POST | `/payouts/:id/return/propose` | `payouts.reconcile` | **R7**: `{expectedVersion, evidenceReference, evidenceFileId?}` (private `PAYOUT_EVIDENCE` upload); a payout that succeeded; not cash (422 `PAYOUT_CASH_NOT_RETURNABLE`) |
+| GET | `/payouts/:id/return-evidence` | `payouts.reconcile` | **R7**: a 5-minute link to the private return evidence file; audited |
+| POST | `/payouts/:id/cancel-unsent` | `payouts.approve` | **R7**: `{expectedVersion, reason}`; a provider payout still `PROCESSING` whose provider call was never started; not the sender (403 `FOUR_EYES_REQUIRED`); 409 `PAYOUT_CALL_STARTED` otherwise |
+| POST | `/payouts/:id/return/approve` | `payouts.reconcile` | **R7**: `{expectedVersion}`; not the proposer; reverses `payout.settled`, status `RETURNED`; the amount is due again on the next statement |
+
+**R7:** `POST /api/v1/settlements/payout-webhooks/:providerKey` is public and signature-verified (not in OpenAPI); de-duplicated per provider event. Manual outcome routes (`mark-sent`, `confirm`, `report-failed`, `report-unknown`) refuse a `PROVIDER` payout (`PAYOUT_USE_EXECUTE`, `PAYOUT_PROVIDER_OUTCOME`). `PROVIDER` is accepted in `settlement.payouts.methods` but a payout is only prepared with `PAYOUT_PROVIDER=fake-sandbox` and never in production (422 `PAYOUT_PROVIDER_NOT_AVAILABLE`). `settlement.reconciliation` gained `firstDelaySeconds`, `multiplierBps`, `maxDelaySeconds`, `escalateAfterChecks`, `escalateAfterSeconds`, `processingStaleSeconds`, `notFoundConfirmations`, `sweepSeconds`, `providerTimeoutSeconds` (a provider call or read that has not answered by then counts as unknown). The payout view gains `providerKey`, `providerRef`, `feeMinor`/`feeReference`, return fields and `cases`.
 | GET | `/destinations?marketId&partyId` | `settlements.read` | Masked only |
 | POST | `/destinations` | `payout_destinations.manage` | `{partyType, partyId, marketId, method, details:{name, bankName?, accountNumber?, iban?, phone?}}`; 201. Details are never returned |
 | POST | `/destinations/:id/verify`, `/reject`, `/retire` | `payout_destinations.manage` | `verify`: not the proposer. `reject`, `retire`: `{reason}` |
@@ -532,3 +543,23 @@ The action routes answer with the updated statement. A stale `expectedVersion` i
 Errors (stable codes): `PAYOUT_METHOD_NOT_ENABLED`, `PAYOUT_DESTINATION_NOT_VERIFIED`, `PAYOUT_DESTINATION_INVALID`, `PAYOUT_DETAILS_KEY_MISSING` (503), `PAYOUT_CASH_INCREMENT`, `PAYOUT_BELOW_MINIMUM`, `PAYOUT_ABOVE_MAXIMUM`, `PAYOUT_OVER_ALLOCATED`, `PAYOUT_ALLOCATION_INVALID`, `PAYOUT_ALLOCATION_MISMATCH`, `PAYOUT_STATEMENT_NOT_PAYABLE`, `PAYOUT_OUTCOME_UNKNOWN`, `PAYOUT_RETRY_NOT_ALLOWED`, `PAYOUT_STATE`, `PAYOUT_VERSION_CONFLICT`, `PAYOUT_HASH_MISMATCH`, `PAYOUT_EXPIRED`, `PAYOUT_MATERIAL_CHANGE` (409: the payout was cancelled and released), `PAYOUTS_DISABLED`, `COLLECTION_NOT_ALLOWED`, `COLLECTION_EXCEEDS_RECEIVABLE`, `COLLECTION_STATE`.
 
 The merchant and courier statement detail (`…/settlements/:statementId`, `…/earnings/statements/:statementId`) also returns `payouts`: only sent ones (`PROCESSING`, `UNKNOWN`, `SUCCEEDED`, `FAILED`, `RETURNED`), with this statement's amount and the masked destination. Policies: `settlement.payouts` (`methods`, empty by default; `proposalExpiryHours`; `feeBearer` `PLATFORM`; optional `maxSinglePayoutMinor`) and `settlement.reconciliation`.
+
+## Ledger adjustments (T-SETTLEMENT-002 R8)
+
+`/api/v1/admin/ledger/adjustments`. An adjustment is a template posting or a manual reversal, **proposed** by one person and **approved** by another; nothing is posted until the approval. Every write needs a recent sign-in and an `Idempotency-Key`. Amounts are whole minor units as strings.
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | `/?status&marketId&partyId&cursor&limit` | `accounting.read` | Newest first |
+| GET | `/:adjustmentId` | `accounting.read` | `version` and `approvalHash` to approve against |
+| POST | `/` | `ledger.adjustments.propose` | `{kind, reason, marketId?, partyId?, amountMinor?, reversesTransactionId?, evidenceFileId?}`; 201. `kind` is a template (`marketId`, `partyId`, `amountMinor` required) or `REVERSAL` (`reversesTransactionId` required). Only kinds listed by policy `ledger.adjustments` |
+| POST | `/:adjustmentId/approve` | `ledger.adjustments.approve` | `{expectedVersion, expectedHash}`; not the proposer; posts once; 200 |
+| POST | `/:adjustmentId/reject` | `ledger.adjustments.approve` | `{expectedVersion, reason}`; not the proposer; 200 |
+
+Kinds: `COMMISSION_UNDERCHARGED`, `COMMISSION_OVERCHARGED`, `MERCHANT_GOODWILL_CREDIT`, `COURIER_GOODWILL_CREDIT`, `COURIER_RECEIVABLE_RECOVERY`, `REVERSAL`. `COURIER_PAY_REDUCTION` and `MERCHANT_RECEIVABLE_WRITE_OFF` exist but cannot be enabled. `evidenceFileId` is a finished private `LEDGER_ADJUSTMENT_EVIDENCE` upload of the proposer (upload purpose permitted with `ledger.adjustments.propose`), checked again at approval.
+
+Policies: `ledger.adjustments` (PLATFORM: `proposalExpiryHours` 1–720, default 72; `enabledTemplates`, default the commission and goodwill templates plus `REVERSAL`) and `settlement.courier_receivable_offset` (MARKET: `enabled`, default `false`; D-038).
+
+Statuses: `PROPOSED` → `APPROVED` | `REJECTED` | `EXPIRED` (forward only; an expired proposal is closed by the hourly worker job and cannot be approved).
+
+Errors (stable codes): `ADJUSTMENT_NOT_FOUND`, `ADJUSTMENT_STATE` (already decided), `ADJUSTMENT_VERSION_CONFLICT`, `ADJUSTMENT_HASH_MISMATCH`, `ADJUSTMENT_EXPIRED`, `ADJUSTMENT_RULE_CHANGED`, `FOUR_EYES_REQUIRED`, `ADJUSTMENT_TEMPLATE_DISABLED`, `ADJUSTMENT_TEMPLATE_GATED`, `ADJUSTMENT_TERMS_REQUIRED`, `ADJUSTMENT_AMOUNT_INVALID`, `ADJUSTMENT_REASON_REQUIRED`, `ADJUSTMENT_PARTY_NOT_FOUND`, `EVIDENCE_NOT_ATTACHABLE`, `ADJUSTMENT_COURIER_OFFSET_DISABLED`, `ADJUSTMENT_ABOVE_RECEIVABLE`, `ADJUSTMENT_REVERSAL_OF_REVERSAL`, `ADJUSTMENT_ALREADY_REVERSED`, `ADJUSTMENT_REVERSAL_PENDING`, `ADJUSTMENT_SETTLEMENT_OWNED`, `ADJUSTMENT_NOT_REVERSIBLE` (only adjustment postings can be reversed), `ADJUSTMENT_REVERSAL_NEGATIVE_RECEIVABLE`, `ADJUSTMENT_ABOVE_EARNINGS`, `ADJUSTMENT_TERMS_MISMATCH`, `ADJUSTMENT_ALREADY_POSTED`, `LEDGER_TRANSACTION_NOT_FOUND`.

@@ -33,7 +33,10 @@ export const HOLDERS: Record<string, Persona[]> = {
   'payouts.propose': ['FINANCE', 'SUPER_ADMIN'],
   'payouts.approve': ['FINANCE', 'SUPER_ADMIN'],
   'payouts.execute': ['FINANCE', 'SUPER_ADMIN'],
+  'payouts.reconcile': ['FINANCE', 'SUPER_ADMIN'],
   'payout_destinations.manage': ['FINANCE', 'SUPER_ADMIN'],
+  'ledger.adjustments.propose': ['FINANCE', 'SUPER_ADMIN'],
+  'ledger.adjustments.approve': ['FINANCE', 'SUPER_ADMIN'],
   'payments.providers.manage': ['FINANCE', 'SUPER_ADMIN'],
   'payments.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'refunds.propose': ['SUPPORT', 'FINANCE', 'SUPER_ADMIN'],
@@ -248,15 +251,26 @@ export const ROUTES: Record<string, string[]> = {
   'payouts.approve': lines(`
     POST /admin/settlements/payouts/:payoutId/approve
     POST /admin/settlements/payouts/:payoutId/reject
+    POST /admin/settlements/payouts/:payoutId/cancel-unsent
   `),
   'payouts.execute': lines(`
     POST /admin/settlements/payouts/:payoutId/mark-sent
     POST /admin/settlements/payouts/:payoutId/confirm
     POST /admin/settlements/payouts/:payoutId/report-failed
     POST /admin/settlements/payouts/:payoutId/report-unknown
+    POST /admin/settlements/payouts/:payoutId/execute
+    POST /admin/settlements/payouts/:payoutId/fee
     POST /admin/settlements/collections
     POST /admin/settlements/collections/:collectionId/confirm
     POST /admin/settlements/collections/:collectionId/reject
+  `),
+  'payouts.reconcile': lines(`
+    POST /admin/settlements/payouts/:payoutId/recheck
+    POST /admin/settlements/payouts/:payoutId/not-found/propose
+    POST /admin/settlements/payouts/:payoutId/not-found/approve
+    POST /admin/settlements/payouts/:payoutId/return/propose
+    POST /admin/settlements/payouts/:payoutId/return/approve
+    GET /admin/settlements/payouts/:payoutId/return-evidence
   `),
   'payout_destinations.manage': lines(`
     POST /admin/settlements/destinations
@@ -273,7 +287,16 @@ export const ROUTES: Record<string, string[]> = {
     POST /admin/settlements/statements/:statementId/approve
     POST /admin/settlements/statements/:statementId/return
   `),
+  'ledger.adjustments.propose': lines(`
+    POST /admin/ledger/adjustments
+  `),
+  'ledger.adjustments.approve': lines(`
+    POST /admin/ledger/adjustments/:adjustmentId/approve
+    POST /admin/ledger/adjustments/:adjustmentId/reject
+  `),
   'accounting.read': lines(`
+    GET /admin/ledger/adjustments
+    GET /admin/ledger/adjustments/:adjustmentId
     GET /admin/accounting/posting-rules
     GET /admin/accounting/trial-balance
     GET /admin/accounting/general-ledger.csv
@@ -487,4 +510,5 @@ export const PUBLIC_ROUTES: string[] = [
   'POST /merchant-invitations/existing-account/accept',
   'POST /merchant-invitations/existing-account/code',
   'POST /payments/webhooks/:providerKey/:configId',
+  'POST /settlements/payout-webhooks/:providerKey',
 ];

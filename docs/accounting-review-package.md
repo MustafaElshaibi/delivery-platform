@@ -15,7 +15,7 @@
 
 ## Rules that exist today
 
-Each rule below is **version 1** of a code-defined posting rule in the registry (ADR-0038; `apps/api/src/modules/ledger/domain/posting-rules/`). The running rules, their versions, review status and golden examples are listed by `GET /api/v1/admin/accounting/posting-rules` (`accounting.read`), so the reviewed text is the running text. Every posting stores its rule key and version; a replay always uses the stored version. Rule keys: `cash.delivery_collected.platform_courier`, `courier.payout_accrued`, `cash.handover_received`, `cash.remittance_shortage`, `cash.discrepancy_resolved`, `refund.liability.cash_overpayment`, `refund.disbursed.cash`. All are `DEVELOPMENT` until an accountant approves them in a commit that cites the approval. `settlement.normalised.merchant` (N11, statement approval: offsets a merchant's payable against their receivable; [§4.4](settlement-lifecycle.md#44-normalisation-at-approval-n11)) is also `DEVELOPMENT` and awaits review. So are the R6 rules: `payout.settled.bank` and `payout.settled.cash` (N12, N13: a confirmed manual payout debits the payable, one line per statement, and credits `bank_clearing` or `platform_cash`) and `settlement.collection_received.bank` and `.cash` (N15: money from a merchant who owes debits `bank_clearing` or `platform_cash` and credits `merchant_receivable`).
+Each rule below is **version 1** of a code-defined posting rule in the registry (ADR-0038; `apps/api/src/modules/ledger/domain/posting-rules/`). The running rules, their versions, review status and golden examples are listed by `GET /api/v1/admin/accounting/posting-rules` (`accounting.read`), so the reviewed text is the running text. Every posting stores its rule key and version; a replay always uses the stored version. Rule keys: `cash.delivery_collected.platform_courier`, `courier.payout_accrued`, `cash.handover_received`, `cash.remittance_shortage`, `cash.discrepancy_resolved`, `refund.liability.cash_overpayment`, `refund.disbursed.cash`. All are `DEVELOPMENT` until an accountant approves them in a commit that cites the approval. `settlement.normalised.merchant` (N11, statement approval: offsets a merchant's payable against their receivable; [§4.4](settlement-lifecycle.md#44-normalisation-at-approval-n11)) is also `DEVELOPMENT` and awaits review. So are the R6 rules: `payout.settled.bank` and `payout.settled.cash` (N12, N13: a confirmed manual payout debits the payable, one line per statement, and credits `bank_clearing` or `platform_cash`) and `payout.settled.provider` (N12 for a provider payout; credits `bank_clearing`; question for the accountant: should provider money have its own clearing account?) and `payout.fee.platform` (N14: the platform bears the provider's payout fee, debits `expense_processing_fees` and credits `bank_clearing`, posted once from a confirmed fee, no statement claim; D-041). A returned payout reverses `payout.settled` (D-036). Also `settlement.collection_received.bank` and `.cash` (N15: money from a merchant who owes debits `bank_clearing` or `platform_cash` and credits `merchant_receivable`).
 
 The following are implemented development postings, not accountant-approved policy. Zero lines are omitted. `B` = commission base, `C` = commission, `Dp` = platform discount, `F` = platform-owned delivery fee, `R` = rounded cash due, `K` = cash kept by courier, `ρ` = signed rounding result.
 
@@ -50,6 +50,23 @@ Source keys and timing are in [payments and settlements](payments-and-settlement
 | Discrepancy | appropriate suspense at observed amount | corresponding custody account; later resolution requires approved evidence and reversal/adjustment. |
 
 The full proposed matrix for these and the settlement events (normalisation, payouts, collections, adjustment templates), with balanced examples and the review questions, is in [settlement-lifecycle.md §3 and §12](settlement-lifecycle.md#3-posting-matrix-non-online-events) (ADR-0038).
+
+## Authorised adjustment templates (T-SETTLEMENT-002 R8; DEVELOPMENT rules, not accountant-approved)
+
+Each template is a registry rule (`adjustment.<template>`, kind the same, source `ledger_adjustment`), proposed by one person, approved by another, with a reason and optional private evidence. The running rules and their golden examples are listed by `GET /admin/accounting/posting-rules`.
+
+| Template | Debit | Credit | Status |
+|---|---|---|---|
+| `COMMISSION_UNDERCHARGED` | `merchant_payable` | `revenue_commission` | Enabled by default |
+| `COMMISSION_OVERCHARGED` | `revenue_commission` | `merchant_payable` | Enabled by default |
+| `MERCHANT_GOODWILL_CREDIT` | `expense_merchant_compensation` | `merchant_payable` | Enabled by default |
+| `COURIER_GOODWILL_CREDIT` | `expense_courier_compensation` | `courier_payable` | Enabled by default |
+| `COURIER_RECEIVABLE_RECOVERY` | `courier_payable` | `courier_receivable` | Off by default; per case, only where `settlement.courier_receivable_offset` is on, and only up to the courier's receivable (D-038) |
+| `COURIER_PAY_REDUCTION` | `courier_payable` | `expense_courier_cost` | Cannot be enabled: reductions are not approved |
+| `MERCHANT_RECEIVABLE_WRITE_OFF` | none | `merchant_receivable` | No rule: the debit account is not decided (settlement-lifecycle §12, question 7) |
+| `REVERSAL` | mirror of the original | mirror of the original | Only postings made by an adjustment (`sourceType` `ledger_adjustment`); every other posting is refused; a reversal is never reversed; refused if it would drive a receivable below zero |
+
+Questions for the accountant: the classification of goodwill as compensation expense (merchant and courier), whether commission corrections belong in `revenue_commission` in the current period, and the write-off account.
 
 ## Worked scenarios (minor units, illustrative only)
 

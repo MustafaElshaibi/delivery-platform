@@ -17,6 +17,7 @@ import { CourierWorkService } from './application/courier-work.service.js';
 import { CourierService } from './application/courier.service.js';
 import { CustodyTransferService } from './application/custody-transfer.service.js';
 import { IncidentService } from './application/incident.service.js';
+import { LedgerCourierDirectory } from './application/ledger-courier-directory.js';
 import { PayoutRulesService } from './application/payout-rules.service.js';
 import { DeliveryCoreModule } from './delivery-core.module.js';
 import { ConfigurationCoreModule } from '../configuration/configuration-core.module.js';
@@ -89,6 +90,7 @@ import {
     CourierAdditionRulesService,
     CourierAdditionsService,
     CourierDirectoryService,
+    LedgerCourierDirectory,
   ],
   exports: [CourierService],
 })

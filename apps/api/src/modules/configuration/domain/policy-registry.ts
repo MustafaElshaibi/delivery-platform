@@ -217,9 +217,9 @@ const settlementPayouts = z
     methods: z
       .array(z.enum(['BANK_TRANSFER', 'CASH', 'PROVIDER']))
       .max(3)
-      .refine((v) => new Set(v).size === v.length, 'each method once')
-      // R7 adds the provider port; until then no payout can be executed through one.
-      .refine((v) => !v.includes('PROVIDER'), 'provider payouts are not available yet'),
+      // PROVIDER is allowed here but a payout is only prepared through a configured provider, never
+      // in production (D-041: only after an official API is verified).
+      .refine((v) => new Set(v).size === v.length, 'each method once'),
     proposalExpiryHours: int(1, 720),
     /** D-041: the platform bears payout fees. */
     feeBearer: z.literal('PLATFORM'),
@@ -229,8 +229,46 @@ const settlementPayouts = z
       .optional(),
   })
   .strict();
+/**
+ * What `ledger.adjustments` may enable. Mirrors ENABLEABLE_KINDS of ledger/domain/adjustment.ts (a
+ * test keeps them equal). A pay reduction and a merchant write-off are not listed: the first waits
+ * for an approved reduction rule (D-011), the second has no approved account.
+ */
+const ENABLEABLE_ADJUSTMENTS = [
+  'COMMISSION_UNDERCHARGED',
+  'COMMISSION_OVERCHARGED',
+  'MERCHANT_GOODWILL_CREDIT',
+  'COURIER_GOODWILL_CREDIT',
+  'COURIER_RECEIVABLE_RECOVERY',
+  'REVERSAL',
+] as const;
+const ledgerAdjustments = z
+  .object({
+    proposalExpiryHours: int(1, 720),
+    enabledTemplates: z
+      .array(z.enum(ENABLEABLE_ADJUSTMENTS))
+      .max(ENABLEABLE_ADJUSTMENTS.length)
+      .refine((v) => new Set(v).size === v.length, 'each template once'),
+  })
+  .strict();
+/** D-038 (approved): courier debt is never deducted automatically; this only allows a per-case adjustment. */
+const settlementCourierReceivableOffset = z.object({ enabled: z.boolean() }).strict();
+// R7 added the cadence and the not-found rules; every new field has a default so a revision saved
+// with only notFoundMinAgeSeconds (R6) still reads. The values are the payment ones proposed in
+// D-033 (development values, nothing here approves a business rule).
 const settlementReconciliation = z
-  .object({ notFoundMinAgeSeconds: int(86_400, 2_592_000) })
+  .object({
+    notFoundMinAgeSeconds: int(86_400, 2_592_000),
+    firstDelaySeconds: int(10, 3600).default(60),
+    multiplierBps: int(15_000, 40_000).default(20_000),
+    maxDelaySeconds: int(300, 86_400).default(3600),
+    escalateAfterChecks: int(1, 50).default(8),
+    escalateAfterSeconds: int(300, 604_800).default(21_600),
+    processingStaleSeconds: int(300, 604_800).default(3600),
+    notFoundConfirmations: int(2, 10).default(3),
+    sweepSeconds: int(10, 600).default(30),
+    providerTimeoutSeconds: int(1, 120).default(15),
+  })
   .strict();
 
 const orderAcceptance = z
@@ -823,7 +861,7 @@ export const POLICIES = {
         label: 'Allowed methods',
         unit: 'none',
         kind: 'choice',
-        options: ['BANK_TRANSFER', 'CASH'],
+        options: ['BANK_TRANSFER', 'CASH', 'PROVIDER'],
       },
       {
         name: 'proposalExpiryHours',
@@ -850,7 +888,7 @@ export const POLICIES = {
     family: 'platform',
     title: 'Payout reconciliation',
     description:
-      'A sent payout with an unclear outcome may be recorded as failed only after this age, with evidence, by a second person. The default is the development value proposed for payments (D-033).',
+      'How a provider payout with an unclear outcome is checked, when Finance is told, and when "not found at the provider" may be proposed as failed (evidence and a second person always). The defaults are the development values proposed for payments (D-033).',
     scopes: ['PLATFORM', 'MARKET'],
     permission: 'policies.finance.manage',
     editor: 'settlement',
@@ -864,9 +902,145 @@ export const POLICIES = {
         min: 86400,
         max: 2592000,
       },
+      {
+        name: 'firstDelaySeconds',
+        label: 'First provider check after',
+        unit: 'seconds',
+        kind: 'int',
+        min: 10,
+        max: 3600,
+      },
+      {
+        name: 'multiplierBps',
+        label: 'Backoff multiplier (basis points)',
+        unit: 'count',
+        kind: 'int',
+        min: 15000,
+        max: 40000,
+      },
+      {
+        name: 'maxDelaySeconds',
+        label: 'Longest time between checks',
+        unit: 'seconds',
+        kind: 'int',
+        min: 300,
+        max: 86400,
+      },
+      {
+        name: 'escalateAfterChecks',
+        label: 'Escalate to Finance after checks',
+        unit: 'count',
+        kind: 'int',
+        min: 1,
+        max: 50,
+      },
+      {
+        name: 'escalateAfterSeconds',
+        label: 'Escalate to Finance after age',
+        unit: 'seconds',
+        kind: 'int',
+        min: 300,
+        max: 604800,
+      },
+      {
+        name: 'processingStaleSeconds',
+        label: 'A provider payout may stay processing for',
+        unit: 'seconds',
+        kind: 'int',
+        min: 300,
+        max: 604800,
+      },
+      {
+        name: 'notFoundConfirmations',
+        label: '"Not found" checks (an hour apart) before a proposal',
+        unit: 'count',
+        kind: 'int',
+        min: 2,
+        max: 10,
+      },
+      {
+        name: 'sweepSeconds',
+        label: 'Reconciliation job cadence',
+        unit: 'seconds',
+        kind: 'int',
+        min: 10,
+        max: 600,
+      },
+      {
+        name: 'providerTimeoutSeconds',
+        label: 'A provider call counts as unknown after',
+        unit: 'seconds',
+        kind: 'int',
+        min: 1,
+        max: 120,
+      },
     ],
-    defaultValue: { notFoundMinAgeSeconds: 172_800 },
-    appliesTo: 'The next outcome recorded.',
+    defaultValue: {
+      notFoundMinAgeSeconds: 172_800,
+      firstDelaySeconds: 60,
+      multiplierBps: 20_000,
+      maxDelaySeconds: 3600,
+      escalateAfterChecks: 8,
+      escalateAfterSeconds: 21_600,
+      processingStaleSeconds: 3600,
+      notFoundConfirmations: 3,
+      sweepSeconds: 30,
+      providerTimeoutSeconds: 15,
+    },
+    appliesTo: 'The next check of each open payout case and the next outcome recorded.',
+  }),
+  'ledger.adjustments': define({
+    key: 'ledger.adjustments',
+    family: 'platform',
+    title: 'Ledger adjustments',
+    description:
+      'Which authorised adjustments Finance may propose (a second person approves each one) and how long a proposal stays open. A courier-recovery adjustment also needs the courier receivable offset enabled for the market. Pay reductions and merchant write-offs cannot be enabled yet.',
+    scopes: ['PLATFORM'],
+    permission: 'policies.finance.manage',
+    editor: 'settlement',
+    schema: ledgerAdjustments,
+    fields: [
+      {
+        name: 'proposalExpiryHours',
+        label: 'A proposal expires after',
+        unit: 'hours',
+        kind: 'int',
+        min: 1,
+        max: 720,
+      },
+      {
+        name: 'enabledTemplates',
+        label: 'Enabled adjustments',
+        unit: 'none',
+        kind: 'choice',
+        options: ENABLEABLE_ADJUSTMENTS,
+      },
+    ],
+    defaultValue: {
+      proposalExpiryHours: 72,
+      enabledTemplates: [
+        'COMMISSION_UNDERCHARGED',
+        'COMMISSION_OVERCHARGED',
+        'MERCHANT_GOODWILL_CREDIT',
+        'COURIER_GOODWILL_CREDIT',
+        'REVERSAL',
+      ],
+    },
+    appliesTo: 'Proposals made, and approvals given, after the change.',
+  }),
+  'settlement.courier_receivable_offset': define({
+    key: 'settlement.courier_receivable_offset',
+    family: 'couriers',
+    title: 'Courier debt recovery from earnings',
+    description:
+      'Whether Finance may propose a per-case adjustment that recovers a reviewed courier debt from earnings (D-038). Debt is never deducted automatically; each case needs two people. Off by default.',
+    scopes: ['MARKET'],
+    permission: 'policies.finance.manage',
+    editor: 'settlement',
+    schema: settlementCourierReceivableOffset,
+    fields: [{ name: 'enabled', label: 'Allow recovery adjustments', unit: 'flag', kind: 'bool' }],
+    defaultValue: { enabled: false },
+    appliesTo: 'Recovery adjustments proposed or approved after the change.',
   }),
   'courier.cash_limit': define({
     key: 'courier.cash_limit',
