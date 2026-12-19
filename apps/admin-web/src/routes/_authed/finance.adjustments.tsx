@@ -139,6 +139,7 @@ function AdjustmentsPage() {
                             action: 'adjustment.approve',
                             permission: 'ledger.adjustments.approve',
                             kind: 'approve',
+                            firstActor: 'proposedBy',
                           }}
                           target={{
                             id: a.id,
@@ -154,6 +155,7 @@ function AdjustmentsPage() {
                             permission: 'ledger.adjustments.approve',
                             kind: 'reason',
                             danger: true,
+                            firstActor: 'proposedBy',
                           }}
                           target={{ id: a.id, version: a.version, firstActorId: a.proposedBy }}
                           viewerId={profile.id}

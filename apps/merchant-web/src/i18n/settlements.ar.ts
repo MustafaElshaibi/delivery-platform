@@ -35,6 +35,7 @@ export const settlementsAr: typeof settlementsEn = {
   back: 'رجوع إلى الكشوف',
   backHome: 'رجوع',
   loadMore: 'عرض المزيد',
+  showing: (shown: number, total: number) => `عرض ${shown} من ${total} بندًا`,
   moreLines: 'مزيد من البنود',
   statusNames: {
     APPROVED: 'معتمد',

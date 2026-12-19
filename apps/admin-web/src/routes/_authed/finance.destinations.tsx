@@ -92,6 +92,7 @@ function DestinationsPage() {
                                 action: 'destination.verify',
                                 permission: 'payout_destinations.manage',
                                 kind: 'plain',
+                                firstActor: 'proposedBy',
                               }}
                               target={{ id: d.id, firstActorId: d.proposedBy }}
                               viewerId={profile.id}

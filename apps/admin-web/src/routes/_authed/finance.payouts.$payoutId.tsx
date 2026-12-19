@@ -176,7 +176,9 @@ function Actions({
   const actions = baseActions.filter(
     (a) => has(a.permission) && (!a.alsoPermission || has(a.alsoPermission)),
   );
-  const caseProposer = p.cases.map((c) => c.proposedBy).filter(Boolean);
+  // Only the proposer of the open case of the matching kind may not approve it.
+  const openProposer = (kind: string) =>
+    p.cases.filter((c) => c.kind === kind && c.status === 'OPEN').map((c) => c.proposedBy);
   const first = (a: (typeof actions)[number]) =>
     a.firstActor === 'preparedBy'
       ? p.preparedBy
@@ -210,9 +212,11 @@ function Actions({
                 firstActorId: first(a),
               }}
               extraBlockedBy={
-                a.action === 'payout.notFoundApprove' || a.action === 'payout.returnApprove'
-                  ? caseProposer
-                  : undefined
+                a.action === 'payout.notFoundApprove'
+                  ? openProposer('NOT_FOUND_PROPOSED')
+                  : a.action === 'payout.returnApprove'
+                    ? openProposer('RETURN_REPORTED')
+                    : undefined
               }
             />
           ))}

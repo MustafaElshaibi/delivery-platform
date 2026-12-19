@@ -33,6 +33,7 @@ export const settlementsEn = {
   back: 'Back to statements',
   backHome: 'Back',
   loadMore: 'Load more',
+  showing: (shown: number, total: number) => `Showing ${shown} of ${total} lines`,
   moreLines: 'More lines',
   statusNames: {
     APPROVED: 'Approved',

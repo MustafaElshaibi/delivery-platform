@@ -13,6 +13,7 @@ import {
   useFinList,
 } from '../../components/finance';
 import { useT } from '../../i18n/i18n';
+import { moneyText } from '../../lib/finance';
 import { hasPermission } from '../../lib/permissions';
 import { finCollections, finStatement, type Collection } from '../../server/finance.functions';
 
@@ -127,7 +128,7 @@ function CollectionRow({
         {s ? (
           <Money minor={c.amountMinor} currency={s.currency} exponent={s.exponent} />
         ) : (
-          c.amountMinor
+          moneyText(c.amountMinor, '', null)
         )}
       </td>
       <td className="py-2">
@@ -143,7 +144,12 @@ function CollectionRow({
         {canAct && c.status === 'RECORDED' && (
           <div className="flex flex-wrap gap-2">
             <ActionButton
-              spec={{ action: 'collection.confirm', permission: 'payouts.execute', kind: 'plain' }}
+              spec={{
+                action: 'collection.confirm',
+                permission: 'payouts.execute',
+                kind: 'plain',
+                firstActor: 'recordedBy',
+              }}
               target={{ id: c.id, firstActorId: c.recordedBy }}
               viewerId={viewerId}
             />

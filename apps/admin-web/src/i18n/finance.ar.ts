@@ -342,6 +342,8 @@ export const financeAr: typeof financeEn = {
     allMarkets: 'كل الأسواق',
     marketFilter: 'السوق',
     amountOverMax: 'المبلغ أكبر مما لا يزال مستحقًا.',
+    digitsUnknown:
+      'خانات العملة العشرية غير معروفة، لذا لا يمكن إدخال المبلغ بأمان. أعد تحميل الصفحة.',
     amountInvalid: 'أدخل مبلغًا صالحًا.',
     retryPrepare: 'إعداد صرف جديد',
     attemptsLeft: 'المتبقي للدفع',

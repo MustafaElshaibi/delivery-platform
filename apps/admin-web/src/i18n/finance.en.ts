@@ -350,6 +350,8 @@ export const financeEn = {
     allMarkets: 'All markets',
     marketFilter: 'Market',
     amountOverMax: 'The amount is more than what is still payable.',
+    digitsUnknown:
+      'The currency digits are not known, so an amount cannot be entered safely. Reload the page.',
     amountInvalid: 'Enter a valid amount.',
     retryPrepare: 'Prepare a new payout',
     attemptsLeft: 'Still payable',

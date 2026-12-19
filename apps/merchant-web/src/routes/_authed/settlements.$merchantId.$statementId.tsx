@@ -1,10 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
-import { Alert, Badge, Card } from '../../components/ui';
+import { Alert, Badge, Button, Card } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { payoutWording, position, signedMoney, stillPayable } from '../../lib/settlements';
 import { getSettlement } from '../../server/settlements.functions';
+
+type LineRow = NonNullable<
+  Extract<Awaited<ReturnType<typeof getSettlement>>, { ok: true }>['value']
+>['lines'][number];
 
 /** One final statement: amounts, lines and the payments sent. No staff names, masked destination only. */
 export const Route = createFileRoute('/_authed/settlements/$merchantId/$statementId')({
@@ -21,6 +26,10 @@ function StatementPage() {
     queryKey: ['settlement', merchantId, statementId],
     queryFn: () => fetchOne({ data: { merchantId, statementId } }),
   });
+  // Lines beyond the first page, fetched on request.
+  const [more, setMore] = useState<{ lines: LineRow[]; next: number | null } | null>(null);
+  const [moreBusy, setMoreBusy] = useState(false);
+  const [moreError, setMoreError] = useState('');
   const back = (
     <Link to="/settlements/$merchantId" params={{ merchantId }} className="text-sm underline">
       {t.settlements.back}
@@ -35,7 +44,21 @@ function StatementPage() {
       </div>
     );
   }
-  const { statement: s, lines, payouts } = query.data.value;
+  const { statement: s, payouts } = query.data.value;
+  const lines = [...query.data.value.lines, ...(more?.lines ?? [])];
+  const next = more ? more.next : (query.data.value.nextAfterLine ?? null);
+  const loadMore = async () => {
+    if (next === null) return;
+    setMoreBusy(true);
+    setMoreError('');
+    const r = await fetchOne({ data: { merchantId, statementId, afterLine: next } });
+    setMoreBusy(false);
+    if (!r.ok) return setMoreError(describe(r.error));
+    setMore({
+      lines: [...(more?.lines ?? []), ...r.value.lines],
+      next: r.value.nextAfterLine ?? null,
+    });
+  };
   const money = (minor: string) => (
     <bdi dir="ltr">{signedMoney(minor, s.exponent, s.currency)}</bdi>
   );
@@ -133,6 +156,20 @@ function StatementPage() {
             </tbody>
           </table>
         </div>
+        <p className="mt-3 text-xs text-slate-500" data-testid="lines-count">
+          {t.settlements.showing(lines.length, s.lineCount)}
+        </p>
+        {moreError && <Alert>{moreError}</Alert>}
+        {next !== null && (
+          <Button
+            variant="ghost"
+            data-testid="lines-more"
+            disabled={moreBusy}
+            onClick={loadMore}
+          >
+            {t.settlements.moreLines}
+          </Button>
+        )}
       </Card>
     </div>
   );
