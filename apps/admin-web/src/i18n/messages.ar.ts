@@ -1,3 +1,4 @@
+import { financeAr, financeErrorsAr } from './finance.ar';
 import type { Messages } from './messages.en';
 
 /** Arabic plural forms: 1, 2, 3–10, then 11 and more (and 0). */
@@ -10,6 +11,7 @@ function plural(n: number, one: string, two: string, few: string, many: string):
 
 /** Arabic texts of the admin console; the default language (NFR-13). */
 export const ar: Messages = {
+  finance: financeAr,
   common: {
     otherLanguage: 'English',
     pageNotFound: 'الصفحة غير موجودة',
@@ -84,6 +86,7 @@ export const ar: Messages = {
   },
 
   errors: {
+    ...financeErrorsAr,
     DELIVERY_NOT_IN_CUSTODY: 'يمكن نقل التوصيلة التي استُلمت ولا تزال في الطريق فقط إلى مندوب آخر.',
     ASSIGNMENT_NOT_CURRENT: 'التوصيلة مع مندوب آخر الآن. أُعيد تحميلها.',
     RETURN_ALREADY_CONFIRMED: 'أكد الفرع عودة البضاعة، فلا يمكن تسجيلها كمسلَّمة.',

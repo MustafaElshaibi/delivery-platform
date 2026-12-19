@@ -15,7 +15,8 @@ export type Capability =
   | 'catalog.manage'
   | 'inventory.manage'
   | 'inventory.availability'
-  | 'orders.handle';
+  | 'orders.handle'
+  | 'settlements.view';
 
 export type StoreView = components['schemas']['StoreDto'];
 export type MembershipView = components['schemas']['MembershipDto'];
