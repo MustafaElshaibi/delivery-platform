@@ -6,7 +6,7 @@ import {
   Alert,
   Button,
   Card,
-  IdRef,
+  PartyRef,
   ListState,
   MarketSelect,
   Money,
@@ -117,7 +117,7 @@ function StatementsPage() {
                   {list.items.map((s) => (
                     <tr key={s.id} data-testid={`statement-${s.id}`}>
                       <td className="py-2">
-                        <IdRef id={s.partyId} />
+                        <PartyRef id={s.partyId} name={s.partyName} />
                       </td>
                       <td className="py-2">{t.finance.streamName[s.stream] ?? s.stream}</td>
                       <td className="py-2">

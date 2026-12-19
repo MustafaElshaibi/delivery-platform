@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-19, session 52): party names and a payout statement filter (R11)
+
+- Additive `partyName` (nullable display name, no contact details) on the admin `StatementDto`, `PayoutDto`, `DestinationDto` and `AdjustmentDto`; optional `statementId` filter on `GET /admin/settlements/payouts`. Merchant and courier views unchanged.
+
 ### Changed (2026-12-19, session 52): online postings through the rule registry (T-SETTLEMENT-002 R9)
 
 - Online capture (P1), provider fee (P2) and completion (P3, P8b) are posted through `PostingService` registry rules with the same lines; P3m (merchant courier) and P12 (provider payout) are registered as development rules and not posted yet. The accounting review listing includes them.

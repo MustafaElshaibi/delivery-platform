@@ -387,6 +387,12 @@ The owner's session-28 brief. It takes precedence over earlier proposals where t
 | **D-011 books** | Additions are recorded and shown to the courier, but not posted to the ledger yet (T-SETTLEMENT-006). | T-DELIVERY-012 |
 | **D-011 waiting time** | Waiting is counted from the courier's arrival at the branch to pickup, in whole minutes beyond a grace period set by Finance; no built-in rates (Finance enters every amount). Failed-delivery and return-trip pay is earned only when the courier is not the responsible party. | T-DELIVERY-012 |
 
+## Decisions approved 2026-12-19 (session 52)
+
+| Decision | What is approved | Tasks |
+|---|---|---|
+| **D-058 party names and the payouts statement filter (R11)** | The owner lifted "no API change" for exactly two additive fields: `partyName` (merchant name or courier display name, nothing else) on the admin settlement reads, and an optional `statementId` filter on the admin payouts list. Anyone with `settlements.read` (Finance; the super admin already sees everything) now sees those names without the merchant or courier management permissions: the owner accepted this on 2026-12-19, as payees must be identifiable to the people who approve and send payouts. No contact or bank details are added; merchant-facing reads are unchanged. | T-SETTLEMENT-004, T-WEB-008 |
+
 ## Still open (owner decisions)
 
 The approved architecture no longer blocks development. These remain **production-activation requirements** (session 28, item 20). Development and staging use clearly marked fixtures; production business operations are never activated on invented values.

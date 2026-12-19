@@ -1052,4 +1052,167 @@ describe('Settlement payouts and collections (real PostgreSQL)', () => {
       ]);
     }
   });
+
+  it('names parties from their owning modules and filters payouts by statement', async () => {
+    const m = await market();
+    const merchant = await prisma.merchant.create({
+      data: { name: 'Named Merchant', marketId: m.id },
+    });
+    const courier = await prisma.user.create({
+      data: {
+        email: `named-courier-${randomUUID()}@example.test`,
+        passwordHash: 'x',
+        displayName: 'Named Courier',
+      },
+    });
+    const unknownId = randomUUID();
+    await post(m.id, CASH, payableOf(merchant.id), 3_000n);
+    await post(m.id, CASH, payableOf(unknownId), 2_000n);
+    await post(m.id, CASH, earningsOf(courier.id), 1_000n);
+    const unknownCourierId = randomUUID();
+    await post(m.id, CASH, earningsOf(unknownCourierId), 500n);
+    const merchantStatement = await approvedStatement(m.id, merchant.id);
+    const courierStatement = await approvedStatement(m.id, courier.id, 'COURIER_EARNINGS');
+    const unknownStatement = (await statementsOf(unknownId)).at(-1)!;
+    const destinationId = await destination(m.id, merchant.id);
+    const courierDestination = await inTx((tx) =>
+      destinations.propose(
+        tx,
+        {
+          partyType: 'COURIER',
+          partyId: courier.id,
+          marketId: m.id,
+          method: 'CASH',
+          details: { name: 'Courier', phone: '+967700001234' },
+        },
+        user(),
+      ),
+    );
+    await inTx((tx) => destinations.verify(tx, courierDestination, user()));
+    const base = '/api/v1/admin/settlements';
+    const get = (path: string, auth = finance) => world.http().get(`${base}/${path}`).set(auth);
+
+    // Statements: a merchant, a courier and a party that does not exist.
+    const listed = await get(`statements?marketId=${m.id}&limit=50`).expect(200);
+    const nameOf = (rows: { partyId: string; partyName: string | null }[], id: string) =>
+      rows.find((r) => r.partyId === id)?.partyName;
+    expect(nameOf(listed.body.data.items, merchant.id)).toBe('Named Merchant');
+    expect(nameOf(listed.body.data.items, courier.id)).toBe('Named Courier');
+    expect(nameOf(listed.body.data.items, unknownId)).toBeNull();
+    // A courier that does not exist has no name either (the type is trusted, the id is not found).
+    expect(nameOf(listed.body.data.items, unknownCourierId)).toBeNull();
+    expect(
+      listed.body.data.items.some((r: { partyId: string }) => r.partyId === unknownCourierId),
+    ).toBe(true);
+    const detail = await get(`statements/${merchantStatement.id}`).expect(200);
+    expect(detail.body.data.partyName).toBe('Named Merchant');
+    const unknownDetail = await get(`statements/${unknownStatement.id}`).expect(200);
+    expect(unknownDetail.body.data.partyName).toBeNull();
+    // Only the name is added: no contact details of the party.
+    expect(JSON.stringify(listed.body)).not.toContain(courier.email);
+
+    // Payouts and destinations carry the name too; two payouts to one statement, one to another.
+    const a = await prepare({
+      ...terms({ m, partyId: merchant.id, destinationId } as Owed, 1_000n),
+    });
+    const b = await prepare({ ...terms({ m, partyId: merchant.id, destinationId } as Owed, 500n) });
+    const c = await prepare({
+      partyType: 'COURIER',
+      partyId: courier.id,
+      marketId: m.id,
+      method: 'CASH',
+      destinationId: courierDestination,
+      amountMinor: 1_000n,
+    });
+    await approve(b);
+    const payoutsOf = async (query: string) =>
+      (await get(`payouts?${query}`).expect(200)).body.data.items as {
+        id: string;
+        partyName: string | null;
+      }[];
+    const byMerchant = await payoutsOf(`marketId=${m.id}`);
+    expect(byMerchant.map((p) => [p.id, p.partyName]).sort()).toEqual(
+      [
+        [a, 'Named Merchant'],
+        [b, 'Named Merchant'],
+        [c, 'Named Courier'],
+      ].sort(),
+    );
+    expect((await get(`payouts/${a}`).expect(200)).body.data.partyName).toBe('Named Merchant');
+    const dests = await get(`destinations?marketId=${m.id}`).expect(200);
+    expect(
+      dests.body.data.items.map((d: { partyName: string | null }) => d.partyName).sort(),
+    ).toEqual(['Named Courier', 'Named Merchant']);
+
+    // The statement filter: only payouts allocated to that statement, combinable, validated.
+    const ids = (rows: { id: string }[]) => rows.map((p) => p.id).sort();
+    expect(ids(await payoutsOf(`statementId=${merchantStatement.id}`))).toEqual([a, b].sort());
+    expect(ids(await payoutsOf(`statementId=${courierStatement.id}`))).toEqual([c]);
+    expect(await payoutsOf(`statementId=${unknownStatement.id}`)).toEqual([]);
+    expect(ids(await payoutsOf(`statementId=${merchantStatement.id}&status=APPROVED`))).toEqual([
+      b,
+    ]);
+    expect(
+      ids(await payoutsOf(`statementId=${merchantStatement.id}&marketId=${randomUUID()}`)),
+    ).toEqual([]);
+    const paged = await get(`payouts?statementId=${merchantStatement.id}&limit=1`).expect(200);
+    expect(paged.body.data.items).toHaveLength(1);
+    expect(paged.body.data.nextCursor).not.toBeNull();
+    const refused = await get('payouts?statementId=not-a-uuid');
+    expect(refused.status).toBe(400);
+
+    // Same permission as before: a role without settlements.read is refused.
+    const support = await world.staff('SUPPORT');
+    expect((await get(`payouts?statementId=${merchantStatement.id}`, support)).status).toBe(403);
+    expect((await get(`statements?marketId=${m.id}`, support)).status).toBe(403);
+  });
+
+  it('lists a payout allocated across two statements once under each, and pages through them', async () => {
+    const o = await owed(500n);
+    const hold = await prepare(terms(o, 100n));
+    await post(o.m.id, CASH, payableOf(o.partyId), 700n);
+    const s2 = await approvedStatement(o.m.id, o.partyId);
+    const holdStep = await step(hold);
+    await inTx((tx) => payouts.cancel(tx, { ...holdStep, reason: 'not needed' }, user(), true));
+    const both = await prepare({
+      ...terms(o, 0n),
+      amountMinor: undefined,
+      allocations: [
+        { statementId: o.s.id, amountMinor: 500n },
+        { statementId: s2.id, amountMinor: 600n },
+      ],
+    });
+    const only = await prepare({
+      ...terms(o, 0n),
+      amountMinor: undefined,
+      allocations: [{ statementId: s2.id, amountMinor: 100n }],
+    });
+    const get = (query: string) =>
+      world.http().get(`/api/v1/admin/settlements/payouts?${query}`).set(finance).expect(200);
+    const idsOf = async (statementId: string) =>
+      (await get(`statementId=${statementId}`)).body.data.items.map((p: { id: string }) => p.id);
+    // The payout with two allocations appears exactly once under each statement.
+    const first = await idsOf(o.s.id);
+    const second = await idsOf(s2.id);
+    expect(first.filter((id: string) => id === both)).toHaveLength(1);
+    expect(second.filter((id: string) => id === both)).toHaveLength(1);
+    expect(new Set(first).size).toBe(first.length);
+    expect(new Set(second).size).toBe(second.length);
+
+    // Follow nextCursor from a one-item page to the rest, with no repeats and no gaps.
+    const expected = [...(await idsOf(s2.id))].sort();
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    for (let page = 0; page < 10; page += 1) {
+      const res: { body: { data: { items: { id: string }[]; nextCursor: string | null } } } =
+        await get(`statementId=${s2.id}&limit=1${cursor ? `&cursor=${cursor}` : ''}`);
+      expect(res.body.data.items.length).toBeLessThanOrEqual(1);
+      seen.push(...res.body.data.items.map((p) => p.id));
+      cursor = res.body.data.nextCursor;
+      if (!cursor) break;
+    }
+    expect(seen.sort()).toEqual(expected);
+    expect(seen).toEqual(expect.arrayContaining([both, only]));
+    expect(seen).toHaveLength(2);
+  });
 });

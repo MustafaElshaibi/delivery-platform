@@ -9,7 +9,7 @@ import {
   Card,
   Field,
   FIN,
-  IdRef,
+  PartyRef,
   Money,
   Period,
   Position,
@@ -27,6 +27,7 @@ import {
   finPayouts,
   finStatement,
   finStatementLines,
+  type Payout,
   type Statement,
 } from '../../server/finance.functions';
 
@@ -91,7 +92,7 @@ function StatementDetail() {
         </div>
         <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
           <Field label={t.finance.common.party}>
-            <IdRef id={s.partyId} />
+            <PartyRef id={s.partyId} name={s.partyName} />
           </Field>
           <Field label={t.finance.statements.net}>
             <span data-testid="statement-net">
@@ -192,8 +193,21 @@ function Related({ statement, viewerId }: { statement: Statement; viewerId: stri
   const fetchCollections = useServerFn(finCollections);
   const payouts = useQuery({
     queryKey: [FIN, 'statement-payouts', statement.id],
-    queryFn: () =>
-      fetchPayouts({ data: { marketId: statement.marketId, partyId: statement.partyId } }),
+    queryFn: async () => {
+      // The API filters by statement; pages are followed until there are no more.
+      const items: Payout[] = [];
+      let cursor: string | undefined;
+      // 100 pages of 50 is far above any real statement; the cap only stops a runaway loop
+      // (a cursor that never ends), it is not a limit users should meet.
+      for (let page = 0; page < 100; page += 1) {
+        const r = await fetchPayouts({ data: { statementId: statement.id, cursor } });
+        if (!r.ok) return r;
+        items.push(...r.value.items);
+        if (!r.value.nextCursor) break;
+        cursor = r.value.nextCursor;
+      }
+      return { ok: true as const, value: { items } };
+    },
     staleTime: 0,
   });
   const collections = useQuery({
@@ -201,11 +215,7 @@ function Related({ statement, viewerId }: { statement: Statement; viewerId: stri
     queryFn: () => fetchCollections({ data: { statementId: statement.id } }),
     staleTime: 0,
   });
-  const mine = payouts.data?.ok
-    ? payouts.data.value.items.filter((p) =>
-        p.allocations.some((a) => a.statementId === statement.id),
-      )
-    : [];
+  const mine = payouts.data?.ok ? payouts.data.value.items : [];
   const recs = collections.data?.ok ? collections.data.value.items : [];
   void viewerId;
   return (

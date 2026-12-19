@@ -32,6 +32,13 @@ export class PayoutsQuery extends PageQuery {
   @IsOptional()
   @IsIn(PAYOUT_STATUSES)
   status?: string;
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Only payouts with an allocation to this statement',
+  })
+  @IsOptional()
+  @IsUUID()
+  statementId?: string;
 }
 
 export class DestinationsQuery extends PageQuery {
@@ -240,6 +247,12 @@ export class PayoutDto {
   @Id() id!: string;
   @ApiProperty({ enum: PARTY_TYPES }) partyType!: string;
   @Id() partyId!: string;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'Display name of the party; null when unknown',
+  })
+  partyName!: string | null;
   @Id() marketId!: string;
   @ApiProperty() currency!: string;
   @ApiProperty() stream!: string;
@@ -282,6 +295,12 @@ export class DestinationDto {
   @Id() id!: string;
   @ApiProperty({ enum: PARTY_TYPES }) partyType!: string;
   @Id() partyId!: string;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'Display name of the party; null when unknown',
+  })
+  partyName!: string | null;
   @Id() marketId!: string;
   @ApiProperty() currency!: string;
   @ApiProperty() method!: string;

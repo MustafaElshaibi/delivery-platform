@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma, type SettlementRun } from '../../../generated/prisma/client.js';
 import { DomainError } from '../../../common/errors/domain-error.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
-import { csvRow, formatMinor } from '../../ledger/ledger.public.js';
+import { csvRow, formatMinor, PartyNames } from '../../ledger/ledger.public.js';
 import {
   PARTY_VISIBLE_STATUSES,
   type PartyType,
@@ -102,12 +102,13 @@ function partyStatementView(r: StatementRow) {
 }
 
 /** The finance view adds who did what, and the hash and version later actions are bound to. */
-function statementView(r: StatementRow) {
+function statementView(r: StatementRow, names: ReadonlyMap<string, string>) {
   return {
     ...partyStatementView(r),
     runId: r.run_id,
     partyType: r.party_type,
     partyId: r.party_id,
+    partyName: PartyNames.nameOf(names, { partyType: r.party_type, partyId: r.party_id }),
     reservedMinor: r.reserved_minor.toString(),
     contentHash: r.content_hash,
     version: r.version,
@@ -140,7 +141,16 @@ const pageSize = (limit: number | undefined) => Math.min(limit ?? DEFAULT_PAGE, 
 /** Read-only statement and run queries. Callers enforce who may see which party. */
 @Injectable()
 export class SettlementReadService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly partyNames: PartyNames,
+  ) {}
+
+  private named(rows: StatementRow[]) {
+    return this.partyNames.lookup(
+      rows.map((r) => ({ partyType: r.party_type, partyId: r.party_id })),
+    );
+  }
 
   async runs(filter: Page & { marketId?: string; stream?: string }) {
     const limit = pageSize(filter.limit);
@@ -171,11 +181,16 @@ export class SettlementReadService {
       filter.partyId ? Prisma.sql`s.party_id = ${filter.partyId}::uuid` : null,
       filter.runId ? Prisma.sql`s.run_id = ${filter.runId}::uuid` : null,
     ]);
-    return { items: page.rows.map(statementView), nextCursor: page.nextCursor };
+    const names = await this.named(page.rows);
+    return {
+      items: page.rows.map((row) => statementView(row, names)),
+      nextCursor: page.nextCursor,
+    };
   }
 
   async statement(id: string): Promise<StatementView> {
-    return statementView(await this.one([Prisma.sql`s.id = ${id}::uuid`]));
+    const row = await this.one([Prisma.sql`s.id = ${id}::uuid`]);
+    return statementView(row, await this.named([row]));
   }
 
   /** A party's own statements, only those that can no longer change. */

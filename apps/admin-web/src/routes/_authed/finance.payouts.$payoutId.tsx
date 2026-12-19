@@ -10,6 +10,7 @@ import {
   Field,
   FIN,
   IdRef,
+  PartyRef,
   Money,
   StatusBadge,
 } from '../../components/finance';
@@ -68,7 +69,7 @@ function PayoutDetail() {
         )}
         <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
           <Field label={t.finance.common.party}>
-            <IdRef id={p.partyId} />
+            <PartyRef id={p.partyId} name={p.partyName} />
           </Field>
           <Field label={t.finance.payouts.maskedDestination}>
             <bdi dir="ltr">

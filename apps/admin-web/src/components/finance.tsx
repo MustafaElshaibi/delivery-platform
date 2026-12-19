@@ -237,28 +237,7 @@ export function StatusBadge({ status, label }: { status: string; label: string }
   );
 }
 
-/** A party or record id: names are not available to Finance (G1), so the id can be copied. */
-export function IdRef({ id }: { id: string }) {
-  const t = useT();
-  const [copied, setCopied] = useState(false);
-  return (
-    <span className="inline-flex items-center gap-1">
-      <bdi dir="ltr" title={id} className="font-mono text-xs">
-        {shortId(id)}
-      </bdi>
-      <button
-        type="button"
-        className="text-xs text-slate-500 underline"
-        onClick={() => {
-          void navigator.clipboard?.writeText(id);
-          setCopied(true);
-        }}
-      >
-        {copied ? t.finance.common.copied : t.finance.common.copy}
-      </button>
-    </span>
-  );
-}
+export { IdRef, PartyRef } from './party-ref';
 
 /** A staff member id as "you" or the short id (actor names need another permission, G2). */
 export function Actor({ id, viewerId }: { id?: string | null; viewerId: string }) {

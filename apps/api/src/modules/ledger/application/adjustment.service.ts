@@ -11,6 +11,7 @@ import { OutboxWriter } from '../../../platform/messaging/outbox.writer.js';
 import { PolicyResolver } from '../../configuration/configuration.public.js';
 import { FileQueries } from '../../files/files.public.js';
 import { MerchantQueries } from '../../merchants/merchants.public.js';
+import { PartyNames } from './party-names.js';
 import {
   type AdjustmentKind,
   type AdjustmentStatus,
@@ -64,6 +65,8 @@ export interface AdjustmentView {
   ruleVersion: number | null;
   partyType: PartyType | null;
   partyId: string | null;
+  /** Display name of the party (staff screens), null when unknown. */
+  partyName: string | null;
   amountMinor: string;
   reversesTransactionId: string | null;
   reason: string;
@@ -124,6 +127,7 @@ export class AdjustmentService {
     private readonly policies: PolicyResolver,
     private readonly files: FileQueries,
     private readonly merchants: MerchantQueries,
+    private readonly partyNames: PartyNames,
     private readonly couriers: CourierDirectory,
     private readonly settlementReader: LedgerSettlementReader,
     private readonly outbox: OutboxWriter,
@@ -294,7 +298,8 @@ export class AdjustmentService {
   async get(adjustmentId: string): Promise<AdjustmentView> {
     const row = await this.prisma.ledgerAdjustment.findUnique({ where: { id: adjustmentId } });
     if (!row) throw notFound();
-    return this.view(row);
+    const names = await this.partyNames.lookup([row]);
+    return this.view(row, names);
   }
 
   async list(
@@ -311,8 +316,9 @@ export class AdjustmentService {
       take: query.limit + 1,
     });
     const page = rows.slice(0, query.limit);
+    const names = await this.partyNames.lookup(page);
     return {
-      items: page.map((r) => this.view(r)),
+      items: page.map((r) => this.view(r, names)),
       nextCursor: rows.length > query.limit ? page[page.length - 1]!.id : null,
     };
   }
@@ -793,7 +799,7 @@ export class AdjustmentService {
     }
   }
 
-  private view(row: Row): AdjustmentView {
+  private view(row: Row, names: ReadonlyMap<string, string>): AdjustmentView {
     return {
       id: row.id,
       marketId: row.marketId,
@@ -802,6 +808,7 @@ export class AdjustmentService {
       ruleVersion: row.ruleVersion,
       partyType: row.partyType as PartyType | null,
       partyId: row.partyId,
+      partyName: PartyNames.nameOf(names, row),
       amountMinor: row.amountMinor.toString(),
       reversesTransactionId: row.reversesTransactionId,
       reason: row.reason,
