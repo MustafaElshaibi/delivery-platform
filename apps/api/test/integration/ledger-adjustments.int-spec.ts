@@ -117,6 +117,12 @@ describe('Ledger adjustments (real PostgreSQL)', () => {
       ),
     );
   }
+  /** A goodwill adjustment proposed and approved: returns its id. */
+  async function approved(merchantId: string, amountMinor = 2500n) {
+    const id = await propose(goodwill(merchantId, amountMinor));
+    await approve(id);
+    return id;
+  }
   const rejects = (promise: Promise<unknown>, expected: string) =>
     expect(promise.catch((e: unknown) => code(e))).resolves.toBe(expected);
 
@@ -265,15 +271,29 @@ describe('Ledger adjustments (real PostgreSQL)', () => {
     expect(await postings(id)).toBe(0);
 
     // Even a statement that skips the service cannot approve one's own proposal (CHECK).
-    const spare = await post(
+    const own = await inTx((tx) =>
+      posting.record(tx, {
+        rule: 'adjustment.merchant_goodwill_credit',
+        sourceId: id,
+        marketId: geo.marketId,
+        currency: 'YER',
+        input: { partyId: merchantId, amountMinor: 2500n },
+      }),
+    );
+    await expect(
+      prisma.$executeRaw`UPDATE ledger_adjustments SET status = 'APPROVED', approved_by = proposed_by,
+        decided_at = now(), ledger_transaction_id = ${own!.transactionId}::uuid WHERE id = ${id}::uuid`,
+    ).rejects.toThrow(/four_eyes_check/);
+    // Nor can an approval name a posting that is not this adjustment's own.
+    const foreign = await post(
       ['platform_cash', 'PLATFORM', null],
       ['merchant_payable', 'MERCHANT', merchantId],
       1n,
     );
     await expect(
-      prisma.$executeRaw`UPDATE ledger_adjustments SET status = 'APPROVED', approved_by = proposed_by,
-        decided_at = now(), ledger_transaction_id = ${spare.transactionId}::uuid WHERE id = ${id}::uuid`,
-    ).rejects.toThrow(/four_eyes_check/);
+      prisma.$executeRaw`UPDATE ledger_adjustments SET status = 'APPROVED', approved_by = ${randomUUID()}::uuid,
+        decided_at = now(), ledger_transaction_id = ${foreign.transactionId}::uuid WHERE id = ${id}::uuid`,
+    ).rejects.toThrow(/names the posting of this adjustment/);
     await expect(
       prisma.$executeRaw`UPDATE ledger_adjustments SET status = 'REJECTED', rejected_by = proposed_by,
         reject_reason = 'x', decided_at = now() WHERE id = ${id}::uuid`,
@@ -338,6 +358,63 @@ describe('Ledger adjustments (real PostgreSQL)', () => {
       propose({ ...goodwill(merchantId), evidenceFileId: randomUUID() }),
       'EVIDENCE_NOT_ATTACHABLE',
     );
+  });
+
+  it('refuses fields that do not fit the kind', async () => {
+    const merchantId = await merchant();
+    const original = (await row(await approved(merchantId))).ledgerTransactionId!;
+    await rejects(
+      propose({ ...goodwill(merchantId), reversesTransactionId: original }),
+      'ADJUSTMENT_TERMS_MISMATCH',
+    );
+    for (const extra of [
+      { amountMinor: 5n },
+      { partyId: merchantId },
+      { marketId: geo.marketId },
+    ]) {
+      await rejects(
+        propose({ kind: 'REVERSAL', reversesTransactionId: original, reason: 'Wrong', ...extra }),
+        'ADJUSTMENT_TERMS_MISMATCH',
+      );
+    }
+  });
+
+  it('attaches only the proposer’s finished adjustment evidence, and checks it again at approval', async () => {
+    const merchantId = await merchant();
+    const proposer = user();
+    const file = (purpose: 'LEDGER_ADJUSTMENT_EVIDENCE' | 'REFUND_EVIDENCE', createdById: string) =>
+      prisma.storedFile.create({
+        data: {
+          purpose,
+          isPublic: false,
+          status: 'READY',
+          objectKey: `ledger-adjustment-evidence/${randomUUID()}.pdf`,
+          contentType: 'application/pdf',
+          sizeBytes: 10,
+          ownerId: createdById,
+          createdById,
+          uploadExpiresAt: new Date(),
+          completedAt: new Date(),
+          sha256: 'a'.repeat(64),
+        },
+      });
+    const wrongPurpose = await file('REFUND_EVIDENCE', proposer.userId);
+    const others = await file('LEDGER_ADJUSTMENT_EVIDENCE', user().userId);
+    for (const f of [wrongPurpose, others]) {
+      await rejects(
+        propose({ ...goodwill(merchantId), evidenceFileId: f.id }, proposer),
+        'EVIDENCE_NOT_ATTACHABLE',
+      );
+    }
+    const good = await file('LEDGER_ADJUSTMENT_EVIDENCE', proposer.userId);
+    const id = await propose({ ...goodwill(merchantId), evidenceFileId: good.id }, proposer);
+    expect((await row(id)).evidenceFileId).toBe(good.id);
+    await prisma.storedFile.update({
+      where: { id: good.id },
+      data: { status: 'DELETED', deletedAt: new Date(), deletedById: proposer.userId },
+    });
+    await rejects(approve(id), 'EVIDENCE_NOT_ATTACHABLE');
+    expect(await postings(id)).toBe(0);
   });
 
   describe('manual reversal', () => {
@@ -442,20 +519,107 @@ describe('Ledger adjustments (real PostgreSQL)', () => {
       );
     });
 
-    it('reverses an ordinary business posting', async () => {
+    it('refuses every business posting: only an adjustment posting can be reversed', async () => {
       const merchantId = await merchant();
+      const courierId = await courier();
+      const categories: [string, string, string, 'MERCHANT' | 'COURIER', string][] = [
+        ['refund.liability', 'refund', 'merchant_payable', 'MERCHANT', merchantId],
+        ['refund.disbursed', 'refund', 'merchant_payable', 'MERCHANT', merchantId],
+        [
+          'cash.discrepancy_resolved',
+          'cash_discrepancy',
+          'courier_receivable',
+          'COURIER',
+          courierId,
+        ],
+        ['courier.payout_accrued', 'delivery_assignment', 'courier_payable', 'COURIER', courierId],
+        [
+          'compensation.accrued',
+          'compensation_proposal',
+          'merchant_payable',
+          'MERCHANT',
+          merchantId,
+        ],
+        ['online.order_completed', 'payment_attempt', 'merchant_payable', 'MERCHANT', merchantId],
+      ];
+      for (const [kind, sourceType, code, ownerType, ownerId] of categories) {
+        const original = await post(
+          ['platform_cash', 'PLATFORM', null],
+          [code, ownerType, ownerId],
+          100n,
+          kind,
+          sourceType,
+        );
+        await rejects(
+          propose({
+            kind: 'REVERSAL',
+            reversesTransactionId: original.transactionId,
+            reason: 'Wrong',
+          }),
+          'ADJUSTMENT_NOT_REVERSIBLE',
+        );
+      }
+    });
+
+    it('refuses a reversal that would leave a negative receivable', async () => {
+      const courierId = await courier();
+      // An adjustment-owned posting that debited the receivable, whose debt was then partly paid.
       const original = await post(
+        ['courier_receivable', 'COURIER', courierId],
         ['platform_cash', 'PLATFORM', null],
-        ['merchant_payable', 'MERCHANT', merchantId],
-        7000n,
+        1000n,
+        'adjustment.test',
+        'ledger_adjustment',
       );
-      const id = await propose({
-        kind: 'REVERSAL',
-        reversesTransactionId: original.transactionId,
-        reason: 'Posted to the wrong merchant',
-      });
-      await approve(id);
-      expect(await balance('merchant_payable', 'MERCHANT', merchantId)).toBe(0n);
+      await post(
+        ['platform_cash', 'PLATFORM', null],
+        ['courier_receivable', 'COURIER', courierId],
+        500n,
+      );
+      await rejects(
+        propose({
+          kind: 'REVERSAL',
+          reversesTransactionId: original.transactionId,
+          reason: 'Debt was wrong',
+        }),
+        'ADJUSTMENT_REVERSAL_NEGATIVE_RECEIVABLE',
+      );
+    });
+
+    it('undoes a recovery, restoring the debt, under the courier’s lock', async () => {
+      await enableOffset(true);
+      try {
+        const courierId = await courier();
+        await post(
+          ['courier_receivable', 'COURIER', courierId],
+          ['cash_remittance_suspense', 'PLATFORM', null],
+          3000n,
+        );
+        await post(
+          ['expense_courier_cost', 'PLATFORM', null],
+          ['courier_payable', 'COURIER', courierId],
+          3000n,
+        );
+        const recovery = await propose({
+          kind: 'COURIER_RECEIVABLE_RECOVERY',
+          marketId: geo.marketId,
+          partyId: courierId,
+          amountMinor: 3000n,
+          reason: 'Agreed deduction',
+        });
+        await approve(recovery);
+        expect(await balance('courier_receivable', 'COURIER', courierId)).toBe(0n);
+        const id = await propose({
+          kind: 'REVERSAL',
+          reversesTransactionId: (await row(recovery)).ledgerTransactionId!,
+          reason: 'Courier disputed it',
+        });
+        await approve(id);
+        expect(await balance('courier_receivable', 'COURIER', courierId)).toBe(3000n);
+        expect(await balance('courier_payable', 'COURIER', courierId)).toBe(3000n);
+      } finally {
+        await enableOffset(false);
+      }
     });
   });
 
@@ -477,6 +641,13 @@ describe('Ledger adjustments (real PostgreSQL)', () => {
         'test_discrepancy',
       );
     const owed = (courierId: string) => balance('courier_receivable', 'COURIER', courierId);
+    /** Earnings no statement has taken yet. */
+    const earn = (courierId: string, amountMinor: bigint) =>
+      post(
+        ['expense_courier_cost', 'PLATFORM', null],
+        ['courier_payable', 'COURIER', courierId],
+        amountMinor,
+      );
 
     it('is refused while the market policy is off (the default)', async () => {
       await enableOffset(false);
@@ -491,6 +662,7 @@ describe('Ledger adjustments (real PostgreSQL)', () => {
         const courierId = await courier();
         await rejects(propose(recovery(courierId, 100n)), 'ADJUSTMENT_ABOVE_RECEIVABLE');
         await debt(courierId, 10_000n);
+        await earn(courierId, 20_000n);
         await rejects(propose(recovery(courierId, 10_001n)), 'ADJUSTMENT_ABOVE_RECEIVABLE');
 
         const a = await propose(recovery(courierId, 6000n));
@@ -508,24 +680,48 @@ describe('Ledger adjustments (real PostgreSQL)', () => {
         await rejects(approve(a), 'ADJUSTMENT_ABOVE_RECEIVABLE');
         await approve(b);
         expect(await owed(courierId)).toBe(1000n);
-        expect(await balance('courier_payable', 'COURIER', courierId)).toBe(-4000n);
+        expect(await balance('courier_payable', 'COURIER', courierId)).toBe(16_000n);
       } finally {
         await enableOffset(false);
       }
     });
 
-    it('lets two concurrent approvals recover exactly what is owed, no more', async () => {
+    it('is capped by the earnings no statement has taken', async () => {
+      await enableOffset(true);
+      try {
+        const courierId = await courier();
+        await debt(courierId, 5000n);
+        await earn(courierId, 3000n);
+        await rejects(propose(recovery(courierId, 3001n)), 'ADJUSTMENT_ABOVE_EARNINGS');
+        const id = await propose(recovery(courierId, 3000n));
+        await approve(id);
+        expect(await balance('courier_payable', 'COURIER', courierId)).toBe(0n);
+        expect(await owed(courierId)).toBe(2000n);
+        // The earnings are gone: nothing more can be recovered until the courier earns again.
+        await rejects(propose(recovery(courierId, 1n)), 'ADJUSTMENT_ABOVE_EARNINGS');
+      } finally {
+        await enableOffset(false);
+      }
+    });
+
+    it('lets two concurrent approvals recover no more than is owed', async () => {
       await enableOffset(true);
       try {
         const courierId = await courier();
         await debt(courierId, 6000n);
+        await earn(courierId, 10_000n);
         const a = await propose(recovery(courierId, 4000n));
         const b = await propose(recovery(courierId, 2000n));
+        // Both fitted when proposed; the debt is then reduced by 1000 by other means.
+        await post(
+          ['platform_cash', 'PLATFORM', null],
+          ['courier_receivable', 'COURIER', courierId],
+          1000n,
+        );
         const results = await Promise.allSettled([approve(a), approve(b)]);
-        expect(results.every((r) => r.status === 'fulfilled')).toBe(true);
-        expect(await owed(courierId)).toBe(0n);
-        // Nothing is left to recover.
-        await rejects(propose(recovery(courierId, 1n)), 'ADJUSTMENT_ABOVE_RECEIVABLE');
+        expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+        expect(loserCode(results)).toBe('ADJUSTMENT_ABOVE_RECEIVABLE');
+        expect(await owed(courierId)).toBeGreaterThanOrEqual(0n);
       } finally {
         await enableOffset(false);
       }
@@ -535,6 +731,7 @@ describe('Ledger adjustments (real PostgreSQL)', () => {
       await enableOffset(true);
       const courierId = await courier();
       await debt(courierId, 3000n);
+      await earn(courierId, 3000n);
       const id = await propose(recovery(courierId, 3000n));
       await enableOffset(false);
       await rejects(approve(id), 'ADJUSTMENT_COURIER_OFFSET_DISABLED');
@@ -561,10 +758,10 @@ describe('Ledger adjustments (real PostgreSQL)', () => {
       };
       await prisma.$executeRaw`
         INSERT INTO ledger_adjustments (id, market_id, currency, template, rule_version, party_type,
-          party_id, amount_minor, reason, proposed_by, approval_hash, expires_at)
+          party_id, amount_minor, reason, proposed_by, approval_hash, expires_at, created_at)
         VALUES (${id}::uuid, ${geo.marketId}::uuid, 'YER', 'MERCHANT_GOODWILL_CREDIT', 1, 'MERCHANT',
           ${merchantId}::uuid, 900, 'Old goodwill', ${randomUUID()}::uuid, ${approvalHash(terms)},
-          now() - interval '1 hour')`;
+          now() - interval '1 hour', now() - interval '2 hours')`;
       return id;
     }
 
@@ -578,6 +775,42 @@ describe('Ledger adjustments (real PostgreSQL)', () => {
       expect(await postings(id)).toBe(0);
       await rejects(approve(id), 'ADJUSTMENT_STATE');
       expect(await expiry.sweep()).toBe(0);
+    });
+
+    it('does not count an expired, unswept proposal against the recovery cap', async () => {
+      const courierId = await courier();
+      const id = randomUUID();
+      await post(
+        ['courier_receivable', 'COURIER', courierId],
+        ['cash_remittance_suspense', 'PLATFORM', null],
+        1000n,
+        'cash.discrepancy_resolved',
+        'test_discrepancy',
+      );
+      await post(
+        ['expense_courier_cost', 'PLATFORM', null],
+        ['courier_payable', 'COURIER', courierId],
+        1000n,
+      );
+      await prisma.$executeRaw`
+        INSERT INTO ledger_adjustments (id, market_id, currency, template, rule_version, party_type,
+          party_id, amount_minor, reason, proposed_by, approval_hash, expires_at, created_at)
+        VALUES (${id}::uuid, ${geo.marketId}::uuid, 'YER', 'COURIER_RECEIVABLE_RECOVERY', 1, 'COURIER',
+          ${courierId}::uuid, 1000, 'Old recovery', ${randomUUID()}::uuid, ${'a'.repeat(64)},
+          now() - interval '1 hour', now() - interval '2 hours')`;
+      await enableOffset(true);
+      try {
+        const fresh = await propose({
+          kind: 'COURIER_RECEIVABLE_RECOVERY',
+          marketId: geo.marketId,
+          partyId: courierId,
+          amountMinor: 1000n,
+          reason: 'Agreed deduction for the reviewed shortage',
+        });
+        expect((await row(fresh)).status).toBe('PROPOSED');
+      } finally {
+        await enableOffset(false);
+      }
     });
 
     it('never expires a proposal early, in the service or the database', async () => {
@@ -749,5 +982,70 @@ describe('Ledger adjustments (real PostgreSQL)', () => {
       .set('Idempotency-Key', key())
       .send(step)
       .expect(403);
+  });
+
+  it('rejects through the API, and asks for a recent sign-in on every write', async () => {
+    const merchantId = await merchant();
+    const proposer = await world.staff('FINANCE');
+    const rejector = await world.staff('FINANCE');
+    const http = () => world.http();
+    const key = () => `adj-${randomUUID()}`;
+    const body = {
+      kind: 'MERCHANT_GOODWILL_CREDIT',
+      marketId: geo.marketId,
+      partyId: merchantId,
+      amountMinor: '700',
+      reason: 'API reject case',
+    };
+    const created = await http()
+      .post('/api/v1/admin/ledger/adjustments')
+      .set(proposer)
+      .set('Idempotency-Key', key())
+      .send(body)
+      .expect(201);
+    const dto = created.body.data as { id: string; version: number; approvalHash: string };
+    const step = { expectedVersion: dto.version, expectedHash: dto.approvalHash };
+
+    // A stale sign-in is refused on all three writes, before anything happens.
+    const stale = await world.staff('FINANCE');
+    const staleId = (await http().get('/api/v1/me').set(stale).expect(200)).body.data.id;
+    await prisma.userSession.updateMany({
+      where: { userId: staleId },
+      data: { recentAuthAt: new Date(Date.now() - 24 * 3600_000) },
+    });
+    const writes: [string, object][] = [
+      ['/api/v1/admin/ledger/adjustments', body],
+      [`/api/v1/admin/ledger/adjustments/${dto.id}/approve`, step],
+      [
+        `/api/v1/admin/ledger/adjustments/${dto.id}/reject`,
+        { expectedVersion: dto.version, reason: 'Not needed' },
+      ],
+    ];
+    for (const [url, payload] of writes) {
+      const res = await http()
+        .post(url)
+        .set(stale)
+        .set('Idempotency-Key', key())
+        .send(payload)
+        .expect(403);
+      expect(res.body.error.code).toBe('RECENT_AUTH_REQUIRED');
+    }
+    expect((await row(dto.id)).status).toBe('PROPOSED');
+
+    const own = await http()
+      .post(`/api/v1/admin/ledger/adjustments/${dto.id}/reject`)
+      .set(proposer)
+      .set('Idempotency-Key', key())
+      .send({ expectedVersion: dto.version, reason: 'Changed my mind' });
+    expect(own.status).toBe(403);
+    expect(own.body.error.code).toBe('FOUR_EYES_REQUIRED');
+    const rejected = await http()
+      .post(`/api/v1/admin/ledger/adjustments/${dto.id}/reject`)
+      .set(rejector)
+      .set('Idempotency-Key', key())
+      .send({ expectedVersion: dto.version, reason: 'Not needed' })
+      .expect(200);
+    expect(rejected.body.data.status).toBe('REJECTED');
+    expect(await postings(dto.id)).toBe(0);
   });
 });
