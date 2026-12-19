@@ -1,6 +1,8 @@
 # Progress
 
-_Last updated: 2026-12-19, session 52. Latest handover: [`docs/sessions/2026-12-19-session-52.md`](docs/sessions/2026-12-19-session-52.md)_
+_Last updated: 2026-12-20, session 53. Latest handover: [`docs/sessions/2026-12-20-session-53-courier-statements.md`](docs/sessions/2026-12-20-session-53-courier-statements.md)_
+
+**Session 53:** courier app earnings statements (list, detail, partial payouts, paged lines; exact money from each statement's exponent), the last client of T-SETTLEMENT-004; merchant-web shows a carried-forward statement as carried, not still due. Opus review approve with repairs, all done. Session 52 also merged R10 repairs (PR 21) and R11 party names and the payouts statement filter (PR 22, D-058).
 
 **Session 52:** online payment postings P1–P3 moved into the posting-rule registry, P3m and P12 registered (R9, T-SETTLEMENT-002); admin finance console and merchant statements (R10; T-WEB-005, T-WEB-008 done). 143 of 181 tasks done. New owner questions D-055 to D-057. See [note](docs/sessions/2026-12-19-session-52.md).
 
