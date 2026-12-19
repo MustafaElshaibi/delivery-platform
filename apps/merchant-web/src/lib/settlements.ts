@@ -27,6 +27,19 @@ export function stillPayable(payableMinor: string, paidMinor: string): string {
   return (left > 0n ? left : 0n).toString();
 }
 
+/**
+ * What the statement still owes the merchant, or null for a carried-forward statement: its
+ * balance reappears as "brought forward" on the newer statement, so showing it here would count
+ * it twice.
+ */
+export function stillPayableFor(
+  status: string,
+  payableMinor: string,
+  paidMinor: string,
+): string | null {
+  return status === 'CARRIED_FORWARD' ? null : stillPayable(payableMinor, paidMinor);
+}
+
 /** How a payout reads to a merchant: unknown outcomes are "being confirmed", never failed. */
 export function payoutWording(
   status: string,

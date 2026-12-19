@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'job_strings.dart';
+import 'statement_strings.dart';
 
 export 'job_strings.dart' show JobStrings;
+export 'statement_strings.dart' show PayoutWording, StatementStrings;
 
 /// User-facing text of the courier app. Arabic is the default language (NFR-13); English is the
 /// second. Every string the app shows lives here, so a screen never hard-codes text.
@@ -29,6 +31,9 @@ class AppStrings {
 
   /// Offer and delivery text (T-MOBILE-006).
   JobStrings get job => JobStrings.forLocale(locale);
+
+  /// Earnings statements text (T-SETTLEMENT-004).
+  StatementStrings get statements => StatementStrings.forLocale(locale);
 
   String get phone => _t(_K.phone);
   String get phoneHint => _t(_K.phoneHint);
@@ -116,6 +121,7 @@ class AppStrings {
     'OTP_RESEND_TOO_SOON' => _t(_K.errResendTooSoon),
     'OTP_LIMIT_REACHED' => _t(_K.errOtpLimit),
     'VERIFICATION_FAILED' => _t(_K.errVerificationFailed),
+    'SETTLEMENT_STATEMENT_NOT_FOUND' => statements.notFound,
     _ => job.forCode(code),
   };
 }

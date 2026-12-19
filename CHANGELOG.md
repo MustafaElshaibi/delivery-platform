@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-20, session 52): courier app earnings statements (T-SETTLEMENT-004)
+
+- Courier app: read-only statements list and detail under Earnings (cursor paging, partial payouts, amount still due, masked destination, lines paged with "showing N of M"), Arabic and English. Money uses the statement's `exponent` with exact string arithmetic; unknown payout outcomes read "being confirmed". No API change.
+
 ### Added (2026-12-19, session 52): party names and a payout statement filter (R11)
 
 - Additive `partyName` (nullable display name, no contact details) on the admin `StatementDto`, `PayoutDto`, `DestinationDto` and `AdjustmentDto`; optional `statementId` filter on `GET /admin/settlements/payouts`. Merchant and courier views unchanged.

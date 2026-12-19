@@ -6,6 +6,7 @@ abstract final class Routes {
   static const resetPassword = '/reset-password';
   static const work = '/work';
   static const earnings = '/earnings';
+  static const statements = '/earnings/statements';
   static const notifications = '/notifications';
 
   /// Reachable while signed out.
