@@ -404,6 +404,9 @@ model LedgerTransaction {
   ruleKey     String?            @map("rule_key")
   ruleVersion Int?               @map("rule_version")
   entries     LedgerEntry[]
+  /// The adjustment that produced this transaction, and any proposals to reverse it (R8).
+  adjustment          LedgerAdjustment?  @relation("AdjustmentPosting")
+  adjustmentsReversing LedgerAdjustment[] @relation("AdjustmentReverses")
 
   @@unique([sourceType, sourceId, kind])
   @@map("ledger_transactions")
@@ -562,6 +565,7 @@ model Market {
   settlementStatements  SettlementStatement[]
   payoutDestinations    PayoutDestination[]
   settlementPayouts     SettlementPayout[]
+  ledgerAdjustments     LedgerAdjustment[]
 
   @@map("markets")
 }
@@ -3192,4 +3196,45 @@ model RefundDisbursement {
   @@index([status, recordedAt])
   @@index([marketId, status])
   @@map("refund_disbursements")
+}
+
+/// Owner: ledger (R8, settlement-lifecycle §6.1). An authorised adjustment of the books: a template
+/// posting or a manual reversal, proposed by one person and approved by another. Exactly one of
+/// template or reverses_transaction_id is set. Forward-only; never deleted.
+model LedgerAdjustment {
+  id                    String             @id @default(uuid(7)) @db.Uuid
+  marketId              String             @map("market_id") @db.Uuid
+  market                Market             @relation(fields: [marketId], references: [id], onDelete: Restrict)
+  currency              String             @db.Char(3)
+  /// A template name, or null for a reversal.
+  template              String?
+  ruleVersion           Int?               @map("rule_version")
+  /// MERCHANT | COURIER; null for a reversal.
+  partyType             String?            @map("party_type")
+  partyId               String?            @map("party_id") @db.Uuid
+  /// A template's amount, or a reversal's total of debit lines (information only).
+  amountMinor           BigInt             @map("amount_minor")
+  reversesTransactionId String?            @map("reverses_transaction_id") @db.Uuid
+  reversesTransaction   LedgerTransaction? @relation("AdjustmentReverses", fields: [reversesTransactionId], references: [id], onDelete: Restrict)
+  reason                String
+  evidenceFileId        String?            @map("evidence_file_id") @db.Uuid
+  /// PROPOSED | APPROVED | REJECTED | EXPIRED
+  status                String             @default("PROPOSED")
+  proposedBy            String             @map("proposed_by") @db.Uuid
+  approvedBy            String?            @map("approved_by") @db.Uuid
+  rejectedBy            String?            @map("rejected_by") @db.Uuid
+  rejectReason          String?            @map("reject_reason")
+  decidedAt             DateTime?          @map("decided_at") @db.Timestamptz(3)
+  approvalHash          String             @map("approval_hash")
+  expiresAt             DateTime           @map("expires_at") @db.Timestamptz(3)
+  ledgerTransactionId   String?            @unique @map("ledger_transaction_id") @db.Uuid
+  ledgerTransaction     LedgerTransaction? @relation("AdjustmentPosting", fields: [ledgerTransactionId], references: [id], onDelete: Restrict)
+  version               Int                @default(1)
+  createdTxid           BigInt             @default(dbgenerated("txid_current()")) @map("created_txid")
+  createdAt             DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([marketId, status])
+  @@index([status, expiresAt])
+  @@index([partyId, partyType])
+  @@map("ledger_adjustments")
 }
