@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { DomainError } from '../../../common/errors/domain-error.js';
 import { orderedUuids } from '../../../common/ids/ordered-uuid.js';
 import { APP_ENV } from '../../../config/config.module.js';
@@ -18,6 +18,8 @@ import {
   type PayoutMethod,
 } from '../domain/payout.js';
 import type { PartyType, StatementStatus, Stream } from '../domain/statement.js';
+import type { ConfiguredPayoutProvider } from './payout-provider.token.js';
+import { PAYOUT_PROVIDER } from './payout-provider.token.js';
 import { SCHEDULE_POLICIES } from './run-scheduling.service.js';
 import { type Actor, assertPayoutsEnabled, fourEyesRequired } from './settlement-actor.js';
 import { lockParty, lockStatements, reasonOf, statementNotFound } from './statement-lock.js';
@@ -29,12 +31,31 @@ export const PAYOUT_EVENTS = {
   SUCCEEDED: 'payout.succeeded',
   FAILED: 'payout.failed',
   UNKNOWN: 'payout.unknown',
+  RETURNED: 'payout.returned',
+  EXECUTE_REQUESTED: 'payout.execute_requested',
 } as const;
 
-const POSTING_RULE: Record<'BANK_TRANSFER' | 'CASH', string> = {
+const POSTING_RULE: Record<PayoutMethod, string> = {
   BANK_TRANSFER: 'payout.settled.bank',
   CASH: 'payout.settled.cash',
+  PROVIDER: 'payout.settled.provider',
 };
+const FEE_RULE = 'payout.fee.platform';
+
+/** The payout as every transition reads it: after the §7.1 locks, with its allocations. */
+export type LockedPayout = Awaited<ReturnType<PayoutService['locked']>>;
+
+/** What a SUCCEEDED transition records, whoever decided it (a person, the provider, a webhook). */
+export interface SettleInput {
+  /** The confirming person; null when the provider's own evidence decided. */
+  confirmedBy: string | null;
+  evidenceReference?: string;
+  providerRef?: string;
+  /** A confirmed fee, posted as N14 in the same transaction (D-041). */
+  fee?: { amountMinor: bigint; reference: string; confirmedBy?: string };
+  /** Who is told in the audit trail; null is the system. */
+  actor: Actor | null;
+}
 
 export interface Allocation {
   statementId: string;
@@ -99,6 +120,7 @@ export class PayoutService {
     private readonly outbox: OutboxWriter,
     private readonly audit: AuditLogService,
     @Inject(APP_ENV) private readonly env: AppEnv,
+    @Optional() @Inject(PAYOUT_PROVIDER) private readonly provider: ConfiguredPayoutProvider = null,
   ) {}
 
   /** A proposal: locks the statements and reserves the amount on them. */
@@ -113,8 +135,15 @@ export class PayoutService {
       { marketId: input.marketId },
       tx,
     );
-    if (input.method === 'PROVIDER' || !policy.methods.includes(input.method)) {
+    if (!policy.methods.includes(input.method)) {
       throw invalid('PAYOUT_METHOD_NOT_ENABLED', 'This payout method is not enabled.');
+    }
+    // §8.3: no provider payout in production, and none without a configured provider (D-041).
+    if (input.method === 'PROVIDER' && (this.env.NODE_ENV === 'production' || !this.provider)) {
+      throw invalid(
+        'PAYOUT_PROVIDER_NOT_AVAILABLE',
+        'Provider payouts are not available in this environment.',
+      );
     }
     const stream: Stream = input.partyType === 'MERCHANT' ? 'MERCHANT' : 'COURIER_EARNINGS';
     await lockParty(tx, stream, input.partyId, input.marketId);
@@ -285,6 +314,12 @@ export class PayoutService {
     const externalReference = textOf(input.externalReference, 'externalReference');
     const payout = await this.locked(tx, input.payoutId);
     if (payout.status !== 'APPROVED') throw wrongState('Only an approved payout can be sent.');
+    if (payout.method === 'PROVIDER') {
+      throw invalid(
+        'PAYOUT_USE_EXECUTE',
+        'A provider payout is sent by the provider, not by hand.',
+      );
+    }
     this.assertVersion(payout, input);
     if (await this.cancelIfChanged(tx, payout, actor)) return { materialChange: true };
     await this.move(tx, payout.id, {
@@ -305,9 +340,18 @@ export class PayoutService {
     const evidenceReference = textOf(input.evidenceReference, 'evidenceReference');
     const payout = await this.locked(tx, input.payoutId);
     this.assertDecidable(payout, input, actor);
+    await this.settle(tx, payout, { confirmedBy: actor.userId, evidenceReference, actor });
+  }
+
+  /**
+   * PROCESSING or UNKNOWN → SUCCEEDED: posts N12/N13 (one debit line per allocation, each claimed by
+   * its own statement), moves the counters, and posts a confirmed fee (N14) with it. The caller
+   * holds the §7.1 locks and has decided who may do this; money is posted only here.
+   */
+  async settle(tx: TransactionClient, payout: LockedPayout, by: SettleInput): Promise<void> {
     const allocations = payout.allocations;
     const posted = await this.posting.record(tx, {
-      rule: POSTING_RULE[payout.method as 'BANK_TRANSFER' | 'CASH'],
+      rule: POSTING_RULE[payout.method as PayoutMethod],
       sourceId: payout.id,
       marketId: payout.marketId,
       currency: payout.currency,
@@ -334,17 +378,106 @@ export class PayoutService {
         claimType: 'OWN_POSTING',
       })),
     });
+    const fee = by.fee ? await this.postFee(tx, payout, by.fee) : undefined;
     await this.move(tx, payout.id, {
       status: 'SUCCEEDED',
-      confirmedBy: actor.userId,
+      confirmedBy: by.confirmedBy ?? undefined,
       outcomeAt: new Date(),
-      evidenceReference,
+      evidenceReference: by.evidenceReference,
+      providerRef: by.providerRef,
       ledgerTransactionId: posted.transactionId,
+      ...fee,
     });
     await this.finish(tx, payout);
+    await this.closeCases(tx, payout.id, 'SUCCEEDED');
     await this.event(tx, PAYOUT_EVENTS.SUCCEEDED, payout.id);
-    await this.record(tx, actor, payout.id, 'settlement.payout_confirmed', {
+    await this.record(tx, by.actor, payout.id, 'settlement.payout_confirmed', {
       ledgerTransactionId: posted.transactionId,
+    });
+  }
+
+  /**
+   * N14 for a confirmed fee: Dr expense_processing_fees / Cr bank_clearing, once per payout (the
+   * ledger key is `(payout.fee, settlement_payout, payoutId)`). The platform bears it (D-041).
+   * Refused for cash, which has no fee. Returns the columns to write.
+   */
+  private async postFee(
+    tx: TransactionClient,
+    payout: Pick<LockedPayout, 'id' | 'marketId' | 'currency' | 'method'>,
+    fee: NonNullable<SettleInput['fee']>,
+  ): Promise<Record<string, bigint | string | undefined>> {
+    if (payout.method === 'CASH') {
+      throw invalid('PAYOUT_FEE_NOT_ALLOWED', 'A cash payout has no fee.');
+    }
+    if (fee.amountMinor <= 0n || fee.amountMinor > 1_000_000_000_000_000n) {
+      throw invalid('PAYOUT_FEE_INVALID', 'The fee must be a positive amount of minor units.');
+    }
+    const feeReference = textOf(fee.reference, 'feeReference');
+    const posted = await this.posting.record(tx, {
+      rule: FEE_RULE,
+      sourceId: payout.id,
+      marketId: payout.marketId,
+      currency: payout.currency,
+      input: { amountMinor: fee.amountMinor },
+      description: 'Payout fee',
+    });
+    if (!posted) throw invalid('PAYOUT_FEE_INVALID', 'The fee produced no posting.');
+    return {
+      feeMinor: fee.amountMinor,
+      feeReference,
+      feeConfirmedBy: fee.confirmedBy,
+      feeLedgerTransactionId: posted.transactionId,
+    };
+  }
+
+  /**
+   * A confirmed fee, recorded after the payout succeeded (from the bank statement or the
+   * provider's report) and posted as N14. Once per payout; never for cash.
+   */
+  async recordFee(
+    tx: TransactionClient,
+    input: PayoutStep & { feeMinor: bigint; reference: string },
+    actor: Actor,
+  ): Promise<void> {
+    assertPayoutsEnabled(this.env);
+    const payout = await this.locked(tx, input.payoutId);
+    if (payout.status !== 'SUCCEEDED' && payout.status !== 'RETURNED') {
+      throw wrongState('A fee is recorded for a payout that succeeded.');
+    }
+    this.assertVersion(payout, input);
+    if (payout.feeLedgerTransactionId) {
+      throw new DomainError(
+        'CONFLICT',
+        'PAYOUT_FEE_ALREADY_RECORDED',
+        'The fee was recorded already.',
+      );
+    }
+    const fee = await this.postFee(tx, payout, {
+      amountMinor: input.feeMinor,
+      reference: input.reference,
+      confirmedBy: actor.userId,
+    });
+    await this.move(tx, payout.id, fee);
+    await this.record(tx, actor, payout.id, 'settlement.payout_fee_confirmed', {
+      feeMinor: input.feeMinor.toString(),
+    });
+  }
+
+  /** Closes the cases a decided payout no longer needs. Mismatch and contradiction stay for a person. */
+  async closeCases(tx: TransactionClient, payoutId: string, resolution: string): Promise<void> {
+    await tx.settlementPayoutCase.updateMany({
+      where: {
+        payoutId,
+        status: 'OPEN',
+        kind: { in: ['UNKNOWN_OUTCOME', 'PROCESSING_STALE', 'NOT_FOUND_PROPOSED'] },
+      },
+      data: {
+        status: 'RESOLVED',
+        resolution,
+        resolvedAt: new Date(),
+        leaseToken: null,
+        leaseUntil: null,
+      },
     });
   }
 
@@ -382,8 +515,50 @@ export class PayoutService {
       failureCode: input.failureCode ?? 'REPORTED_FAILED',
     });
     await this.finish(tx, payout);
+    await this.closeCases(tx, payout.id, 'FAILED');
     await this.event(tx, PAYOUT_EVENTS.FAILED, payout.id);
     await this.record(tx, actor, payout.id, 'settlement.payout_failed');
+  }
+
+  /**
+   * PROCESSING or UNKNOWN → FAILED from the provider's definitive answer, or after an approved
+   * "not found" proposal. The reservation is released. Evidence comes from the provider or the
+   * case, not from a person's say-so, so no confirming person is recorded.
+   */
+  async failFromProvider(
+    tx: TransactionClient,
+    payout: LockedPayout,
+    failureCode: string,
+    actor: Actor | null,
+    providerRef?: string,
+  ): Promise<void> {
+    await this.move(tx, payout.id, {
+      status: 'FAILED',
+      outcomeAt: new Date(),
+      failureCode,
+      providerRef,
+    });
+    await this.finish(tx, payout);
+    await this.closeCases(tx, payout.id, 'FAILED');
+    await this.event(tx, PAYOUT_EVENTS.FAILED, payout.id);
+    await this.record(tx, actor, payout.id, 'settlement.payout_failed', { failureCode });
+  }
+
+  /** PROCESSING → UNKNOWN from an ambiguous provider answer. Nothing is released. */
+  async markUnknown(
+    tx: TransactionClient,
+    payout: LockedPayout,
+    actor: Actor | null,
+    providerRef?: string,
+  ): Promise<void> {
+    await this.move(tx, payout.id, {
+      status: 'UNKNOWN',
+      unknownSince: payout.unknownSince ?? new Date(),
+      providerRef,
+    });
+    await this.finish(tx, payout);
+    await this.event(tx, PAYOUT_EVENTS.UNKNOWN, payout.id);
+    await this.record(tx, actor, payout.id, 'settlement.payout_unknown');
   }
 
   /** PROCESSING → UNKNOWN. Nothing is released: it is never assumed failed. */
@@ -392,11 +567,11 @@ export class PayoutService {
     if (payout.status !== 'PROCESSING') {
       throw wrongState('Only a sent payout can have an unknown outcome.');
     }
+    if (payout.method === 'PROVIDER') {
+      throw invalid('PAYOUT_PROVIDER_OUTCOME', 'The provider decides a provider payout.');
+    }
     this.assertVersion(payout, input);
-    await this.move(tx, payout.id, { status: 'UNKNOWN', unknownSince: new Date() });
-    await this.finish(tx, payout);
-    await this.event(tx, PAYOUT_EVENTS.UNKNOWN, payout.id);
-    await this.record(tx, actor, payout.id, 'settlement.payout_unknown');
+    await this.markUnknown(tx, payout, actor);
   }
 
   /** Prepared proposals past their expiry time, oldest first. */
@@ -569,7 +744,7 @@ export class PayoutService {
   }
 
   /** The §7.1 lock order for an existing payout. Allocations never change, so are read first. */
-  private async locked(tx: TransactionClient, payoutId: string) {
+  async locked(tx: TransactionClient, payoutId: string) {
     const scope = await tx.settlementPayout.findUnique({
       where: { id: payoutId },
       select: {
@@ -615,10 +790,10 @@ export class PayoutService {
   }
 
   /** §5.1: a replaced or retired destination (or any changed term) cancels the payout. */
-  private async cancelIfChanged(
+  async cancelIfChanged(
     tx: TransactionClient,
-    payout: Awaited<ReturnType<PayoutService['locked']>>,
-    actor: Actor,
+    payout: LockedPayout,
+    actor: Actor | null,
   ): Promise<boolean> {
     const destination = await this.destination(tx, payout.destinationId);
     const hash = approvalHash({
@@ -638,17 +813,17 @@ export class PayoutService {
     return true;
   }
 
-  private async release(
+  async release(
     tx: TransactionClient,
     payout: { id: string; allocations: Allocation[] },
     status: 'REJECTED' | 'CANCELLED',
-    actor: Actor,
+    actor: Actor | null,
     reason: string,
     failureCode?: string,
   ): Promise<void> {
     await this.move(tx, payout.id, {
       status,
-      closedBy: actor.userId,
+      closedBy: actor?.userId,
       closeReason: reason,
       failureCode,
       outcomeAt: new Date(),
@@ -659,10 +834,10 @@ export class PayoutService {
     });
   }
 
-  private async move(
+  async move(
     tx: TransactionClient,
     payoutId: string,
-    data: Record<string, string | Date | undefined>,
+    data: Record<string, string | bigint | Date | undefined>,
   ): Promise<void> {
     await tx.settlementPayout.updateMany({
       where: { id: payoutId },
@@ -670,17 +845,14 @@ export class PayoutService {
     });
   }
 
-  private finish(
-    tx: TransactionClient,
-    payout: { allocations: { statementId: string }[] },
-  ): Promise<void> {
+  finish(tx: TransactionClient, payout: { allocations: { statementId: string }[] }): Promise<void> {
     return rederiveStatements(
       tx,
       payout.allocations.map((a) => a.statementId),
     );
   }
 
-  private assertVersion(payout: { version: number }, input: PayoutStep): void {
+  assertVersion(payout: { version: number }, input: PayoutStep): void {
     if (payout.version !== input.expectedVersion) {
       throw new DomainError(
         'CONFLICT',
@@ -691,12 +863,16 @@ export class PayoutService {
   }
 
   private assertDecidable(
-    payout: { status: string; version: number; executedBy: string | null },
+    payout: { status: string; version: number; executedBy: string | null; method: string },
     input: PayoutStep,
     actor: Actor,
   ): void {
     if (payout.status !== 'PROCESSING' && payout.status !== 'UNKNOWN') {
       throw wrongState('Only a sent payout can be decided.');
+    }
+    // A provider payout is decided by the provider's evidence or an approved "not found" case.
+    if (payout.method === 'PROVIDER') {
+      throw invalid('PAYOUT_PROVIDER_OUTCOME', 'The provider decides a provider payout.');
     }
     if (payout.executedBy === actor.userId) {
       throw fourEyesRequired('A person other than the sender must decide the outcome.');
@@ -704,7 +880,7 @@ export class PayoutService {
     this.assertVersion(payout, input);
   }
 
-  private event(tx: TransactionClient, eventType: string, payoutId: string) {
+  event(tx: TransactionClient, eventType: string, payoutId: string) {
     return this.outbox.append(tx, {
       eventType,
       aggregateType: 'settlement_payout',
@@ -713,21 +889,22 @@ export class PayoutService {
     });
   }
 
-  private record(
+  /** An audit row for a person, or for the system when `actor` is null. */
+  record(
     tx: TransactionClient,
-    actor: Actor,
+    actor: Actor | null,
     payoutId: string,
     action: string,
     metadata?: Record<string, string>,
   ) {
     return this.audit.record(
       {
-        actorType: 'USER',
-        actorId: actor.userId,
+        actorType: actor ? 'USER' : 'SYSTEM',
+        actorId: actor?.userId,
         action,
         resourceType: 'settlement_payout',
         resourceId: payoutId,
-        requestId: actor.requestId,
+        requestId: actor?.requestId,
         metadata,
       },
       tx,

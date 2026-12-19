@@ -1,5 +1,8 @@
 import { Module } from '@nestjs/common';
+import { APP_ENV } from '../../config/config.module.js';
+import type { AppEnv } from '../../config/env.js';
 import { ConfigurationCoreModule } from '../configuration/configuration.public.js';
+import { FilesModule } from '../files/files.public.js';
 import { GeoModule } from '../geo/geo.module.js';
 import { LedgerModule } from '../ledger/ledger.module.js';
 import { CollectionService } from './application/collection.service.js';
@@ -10,7 +13,14 @@ import { RunSchedulingService } from './application/run-scheduling.service.js';
 import { SettlementInvariantService } from './application/settlement-invariant.service.js';
 import { SettlementReadService } from './application/settlement-read.service.js';
 import { StatementApprovalService } from './application/statement-approval.service.js';
+import { PayoutProviderService } from './application/payout-provider.service.js';
+import { PAYOUT_PROVIDER } from './application/payout-provider.token.js';
+import { PayoutReconciliationService } from './application/payout-reconciliation.service.js';
+import { PayoutReturnService } from './application/payout-return.service.js';
+import { PayoutWebhookApplyService } from './application/payout-webhook-apply.service.js';
+import { PayoutWebhookInboxService } from './application/payout-webhook-inbox.service.js';
 import { StatementBuilderService } from './application/statement-builder.service.js';
+import { FakeSandboxPayoutAdapter } from './infrastructure/fake-sandbox-payout.adapter.js';
 
 const SERVICES = [
   StatementBuilderService,
@@ -22,12 +32,27 @@ const SERVICES = [
   PayoutService,
   CollectionService,
   PayoutReadService,
+  PayoutProviderService,
+  PayoutReconciliationService,
+  PayoutReturnService,
+  PayoutWebhookInboxService,
+  PayoutWebhookApplyService,
 ];
 
 /** The settlement use cases, shared by the API (SettlementModule) and the worker. */
 @Module({
-  imports: [LedgerModule, GeoModule, ConfigurationCoreModule],
-  providers: SERVICES,
-  exports: SERVICES,
+  imports: [LedgerModule, GeoModule, ConfigurationCoreModule, FilesModule],
+  providers: [
+    ...SERVICES,
+    {
+      // The only payout provider that exists is the in-process fake (D-041); it is refused in
+      // production by the environment schema and again by the adapter itself.
+      provide: PAYOUT_PROVIDER,
+      inject: [APP_ENV],
+      useFactory: (env: AppEnv) =>
+        env.PAYOUT_PROVIDER === 'fake-sandbox' ? new FakeSandboxPayoutAdapter(env) : null,
+    },
+  ],
+  exports: [...SERVICES, PAYOUT_PROVIDER],
 })
 export class SettlementCoreModule {}

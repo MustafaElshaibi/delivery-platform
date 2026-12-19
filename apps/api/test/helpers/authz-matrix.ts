@@ -33,6 +33,7 @@ export const HOLDERS: Record<string, Persona[]> = {
   'payouts.propose': ['FINANCE', 'SUPER_ADMIN'],
   'payouts.approve': ['FINANCE', 'SUPER_ADMIN'],
   'payouts.execute': ['FINANCE', 'SUPER_ADMIN'],
+  'payouts.reconcile': ['FINANCE', 'SUPER_ADMIN'],
   'payout_destinations.manage': ['FINANCE', 'SUPER_ADMIN'],
   'payments.providers.manage': ['FINANCE', 'SUPER_ADMIN'],
   'payments.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
@@ -254,9 +255,18 @@ export const ROUTES: Record<string, string[]> = {
     POST /admin/settlements/payouts/:payoutId/confirm
     POST /admin/settlements/payouts/:payoutId/report-failed
     POST /admin/settlements/payouts/:payoutId/report-unknown
+    POST /admin/settlements/payouts/:payoutId/execute
+    POST /admin/settlements/payouts/:payoutId/fee
     POST /admin/settlements/collections
     POST /admin/settlements/collections/:collectionId/confirm
     POST /admin/settlements/collections/:collectionId/reject
+  `),
+  'payouts.reconcile': lines(`
+    POST /admin/settlements/payouts/:payoutId/recheck
+    POST /admin/settlements/payouts/:payoutId/not-found/propose
+    POST /admin/settlements/payouts/:payoutId/not-found/approve
+    POST /admin/settlements/payouts/:payoutId/return/propose
+    POST /admin/settlements/payouts/:payoutId/return/approve
   `),
   'payout_destinations.manage': lines(`
     POST /admin/settlements/destinations

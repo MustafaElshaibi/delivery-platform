@@ -42,6 +42,9 @@ export const REDACT_PATHS = [
   '*.iban',
   'encryptedDetails',
   '*.encryptedDetails',
+  // Payout provider webhooks (R7): the signature header and the signing secret are never logged.
+  'req.headers["x-fake-payout-signature"]',
+  '*.PAYOUT_WEBHOOK_SECRET',
   '*.district',
   '*.street',
   '*.building',

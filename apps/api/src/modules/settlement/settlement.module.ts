@@ -4,12 +4,14 @@ import { AdminPayoutsController } from './presentation/admin-payouts.controller.
 import { AdminSettlementsController } from './presentation/admin-settlements.controller.js';
 import { CourierEarningsController } from './presentation/courier-earnings.controller.js';
 import { MerchantSettlementsController } from './presentation/merchant-settlements.controller.js';
+import { PayoutWebhooksController } from './presentation/payout-webhooks.controller.js';
 import { SettlementCoreModule } from './settlement-core.module.js';
 
 /**
  * Settlement (T-SETTLEMENT-004, ADR-0038). Owns: settlement_* tables and payout_destinations.
  * Reads the ledger only through LedgerSettlementReader and posts only through PostingService.
- * Payouts are manual (R6): the system records and posts what people did; it sends no money.
+ * Manual payouts (R6) record and post what people did. Provider payouts (R7) go through the
+ * PayoutProvider port: only the in-process fake exists and it is refused in production.
  */
 @Module({
   imports: [SettlementCoreModule, MerchantsModule],
@@ -18,6 +20,7 @@ import { SettlementCoreModule } from './settlement-core.module.js';
     AdminPayoutsController,
     MerchantSettlementsController,
     CourierEarningsController,
+    PayoutWebhooksController,
   ],
 })
 export class SettlementModule {}

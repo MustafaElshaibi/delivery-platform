@@ -21,9 +21,12 @@ export interface DetailsProblem {
   issue: string;
 }
 
-/** Trims, removes spaces from numbers and keeps only the fields of the method. */
+/**
+ * Trims, removes spaces from numbers and keeps only the fields of the method. A provider pays into
+ * a bank account, so PROVIDER takes the bank fields.
+ */
 export function normaliseDetails(
-  method: 'BANK_TRANSFER' | 'CASH',
+  method: 'BANK_TRANSFER' | 'CASH' | 'PROVIDER',
   raw: DestinationDetails,
 ): { details: DestinationDetails } | { problems: DetailsProblem[] } {
   const compact = (v: string | undefined) => v?.replace(/[\s-]/g, '').toUpperCase() || undefined;
@@ -63,7 +66,10 @@ export function normaliseDetails(
 }
 
 /** The last four characters only. */
-export function maskedDetails(method: 'BANK_TRANSFER' | 'CASH', d: DestinationDetails): string {
+export function maskedDetails(
+  method: 'BANK_TRANSFER' | 'CASH' | 'PROVIDER',
+  d: DestinationDetails,
+): string {
   const value = method === 'CASH' ? d.phone : (d.iban ?? d.accountNumber);
   return value ? `••••${value.slice(-4)}` : '••••';
 }

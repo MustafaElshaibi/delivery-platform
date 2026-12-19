@@ -19,6 +19,8 @@ export const GEO_JSON_BODY_LIMIT = '512kb';
 const GEO_ADMIN_PATH = `/${API_PREFIX}/admin/geo/`;
 /** Provider webhooks: signed over the exact raw bytes, with their own size limit (§5.1). */
 export const PAYMENT_WEBHOOK_PATH = `/${API_PREFIX}/payments/webhooks/`;
+/** Payout provider webhooks (settlement R7) are verified over the same raw bytes. */
+export const PAYOUT_WEBHOOK_PATH = `/${API_PREFIX}/settlements/payout-webhooks/`;
 
 function isJson(req: IncomingMessage): boolean {
   const type = (req.headers['content-type'] ?? '').toLowerCase();
@@ -50,7 +52,10 @@ export function configureApp(app: INestApplication, env: AppEnv): void {
   // The webhook parser keeps `req.rawBody` for the signature and enforces PAYMENT_WEBHOOK_MAX_BYTES.
   express.useBodyParser('json', {
     limit: env.PAYMENT_WEBHOOK_MAX_BYTES,
-    type: (req: IncomingMessage) => isJson(req) && (req.url ?? '').startsWith(PAYMENT_WEBHOOK_PATH),
+    type: (req: IncomingMessage) =>
+      isJson(req) &&
+      ((req.url ?? '').startsWith(PAYMENT_WEBHOOK_PATH) ||
+        (req.url ?? '').startsWith(PAYOUT_WEBHOOK_PATH)),
   });
   // Order matters: the geo parser runs first and marks the body parsed; the global parser then
   // skips it. For every other request the geo parser declines (type → false).

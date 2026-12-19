@@ -172,6 +172,17 @@ export const envSchema = z
     /** T-PAYMENT-002: sandbox is explicitly opted into and never available in production. */
     PAYMENT_PROVIDER: z.enum(['disabled', 'fake-sandbox', 'stripe']).default('disabled'),
     /**
+     * T-SETTLEMENT-004 R7 (D-041): the payout provider. No real adapter exists; `fake-sandbox` is an
+     * in-process development double, refused at startup in production. `disabled` refuses the
+     * PROVIDER payout method everywhere.
+     */
+    PAYOUT_PROVIDER: z.enum(['disabled', 'fake-sandbox']).default('disabled'),
+    /** The signing secret of the fake payout provider's webhooks (development and tests only). */
+    PAYOUT_WEBHOOK_SECRET: z.preprocess(
+      (v) => (v === '' ? undefined : v),
+      z.string().min(16).max(256).optional(),
+    ),
+    /**
      * T-PAYMENT-007: Stripe is TEST MODE ONLY. In production the adapter is not registered unless
      * this is on (it stays off until eligibility, currencies, legal and settlement are verified).
      */
@@ -301,6 +312,13 @@ export const envSchema = z
         code: 'custom',
         path: ['PAYMENT_PROVIDER'],
         message: 'the fake payment provider must never be used in production',
+      });
+    }
+    if (env.NODE_ENV === 'production' && env.PAYOUT_PROVIDER === 'fake-sandbox') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['PAYOUT_PROVIDER'],
+        message: 'the fake payout provider must never be used in production',
       });
     }
     if (env.SMTP_URL && !env.EMAIL_FROM) {

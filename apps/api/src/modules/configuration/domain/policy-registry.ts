@@ -229,8 +229,21 @@ const settlementPayouts = z
       .optional(),
   })
   .strict();
+// R7 added the cadence and the not-found rules; every new field has a default so a revision saved
+// with only notFoundMinAgeSeconds (R6) still reads. The values are the payment ones proposed in
+// D-033 (development values, nothing here approves a business rule).
 const settlementReconciliation = z
-  .object({ notFoundMinAgeSeconds: int(86_400, 2_592_000) })
+  .object({
+    notFoundMinAgeSeconds: int(86_400, 2_592_000),
+    firstDelaySeconds: int(10, 3600).default(60),
+    multiplierBps: int(15_000, 40_000).default(20_000),
+    maxDelaySeconds: int(300, 86_400).default(3600),
+    escalateAfterChecks: int(1, 50).default(8),
+    escalateAfterSeconds: int(300, 604_800).default(21_600),
+    processingStaleSeconds: int(300, 604_800).default(3600),
+    notFoundConfirmations: int(2, 10).default(3),
+    sweepSeconds: int(10, 600).default(30),
+  })
   .strict();
 
 const orderAcceptance = z
@@ -850,7 +863,7 @@ export const POLICIES = {
     family: 'platform',
     title: 'Payout reconciliation',
     description:
-      'A sent payout with an unclear outcome may be recorded as failed only after this age, with evidence, by a second person. The default is the development value proposed for payments (D-033).',
+      'How a provider payout with an unclear outcome is checked, when Finance is told, and when "not found at the provider" may be proposed as failed (evidence and a second person always). The defaults are the development values proposed for payments (D-033).',
     scopes: ['PLATFORM', 'MARKET'],
     permission: 'policies.finance.manage',
     editor: 'settlement',
@@ -864,9 +877,83 @@ export const POLICIES = {
         min: 86400,
         max: 2592000,
       },
+      {
+        name: 'firstDelaySeconds',
+        label: 'First provider check after',
+        unit: 'seconds',
+        kind: 'int',
+        min: 10,
+        max: 3600,
+      },
+      {
+        name: 'multiplierBps',
+        label: 'Backoff multiplier (basis points)',
+        unit: 'count',
+        kind: 'int',
+        min: 15000,
+        max: 40000,
+      },
+      {
+        name: 'maxDelaySeconds',
+        label: 'Longest time between checks',
+        unit: 'seconds',
+        kind: 'int',
+        min: 300,
+        max: 86400,
+      },
+      {
+        name: 'escalateAfterChecks',
+        label: 'Escalate to Finance after checks',
+        unit: 'count',
+        kind: 'int',
+        min: 1,
+        max: 50,
+      },
+      {
+        name: 'escalateAfterSeconds',
+        label: 'Escalate to Finance after age',
+        unit: 'seconds',
+        kind: 'int',
+        min: 300,
+        max: 604800,
+      },
+      {
+        name: 'processingStaleSeconds',
+        label: 'A provider payout may stay processing for',
+        unit: 'seconds',
+        kind: 'int',
+        min: 300,
+        max: 604800,
+      },
+      {
+        name: 'notFoundConfirmations',
+        label: '"Not found" checks (an hour apart) before a proposal',
+        unit: 'count',
+        kind: 'int',
+        min: 2,
+        max: 10,
+      },
+      {
+        name: 'sweepSeconds',
+        label: 'Reconciliation job cadence',
+        unit: 'seconds',
+        kind: 'int',
+        min: 10,
+        max: 600,
+      },
     ],
-    defaultValue: { notFoundMinAgeSeconds: 172_800 },
-    appliesTo: 'The next outcome recorded.',
+    defaultValue: {
+      notFoundMinAgeSeconds: 172_800,
+      firstDelaySeconds: 60,
+      multiplierBps: 20_000,
+      maxDelaySeconds: 3600,
+      escalateAfterChecks: 8,
+      escalateAfterSeconds: 21_600,
+      processingStaleSeconds: 3600,
+      notFoundConfirmations: 3,
+      sweepSeconds: 30,
+    },
+    appliesTo: 'The next check of each open payout case and the next outcome recorded.',
   }),
   'courier.cash_limit': define({
     key: 'courier.cash_limit',
