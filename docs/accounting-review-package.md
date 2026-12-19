@@ -64,7 +64,7 @@ Each template is a registry rule (`adjustment.<template>`, kind the same, source
 | `COURIER_RECEIVABLE_RECOVERY` | `courier_payable` | `courier_receivable` | Off by default; per case, only where `settlement.courier_receivable_offset` is on, and only up to the courier's receivable (D-038) |
 | `COURIER_PAY_REDUCTION` | `courier_payable` | `expense_courier_cost` | Cannot be enabled: reductions are not approved |
 | `MERCHANT_RECEIVABLE_WRITE_OFF` | none | `merchant_receivable` | No rule: the debit account is not decided (settlement-lifecycle §12, question 7) |
-| `REVERSAL` | mirror of the original | mirror of the original | Any non-reversal posting except `settlement.*` and `payout.*`; a reversal is never reversed |
+| `REVERSAL` | mirror of the original | mirror of the original | Only postings made by an adjustment (`sourceType` `ledger_adjustment`); every other posting is refused; a reversal is never reversed; refused if it would drive a receivable below zero |
 
 Questions for the accountant: the classification of goodwill as compensation expense (merchant and courier), whether commission corrections belong in `revenue_commission` in the current period, and the write-off account.
 

@@ -72,6 +72,7 @@ const MODULE_OWNED: ReadonlySet<string> = new Set([
   'MERCHANT_DOCUMENT',
   'REFUND_EVIDENCE',
   'PAYOUT_EVIDENCE',
+  'LEDGER_ADJUSTMENT_EVIDENCE',
 ]);
 
 /**
@@ -128,6 +129,8 @@ export class FileService {
         return principal.permissions.has(Permission.REFUNDS_DISBURSE);
       case 'PAYOUT_EVIDENCE':
         return principal.permissions.has(Permission.PAYOUTS_RECONCILE);
+      case 'LEDGER_ADJUSTMENT_EVIDENCE':
+        return principal.permissions.has(Permission.LEDGER_ADJUSTMENTS_PROPOSE);
     }
   }
 
@@ -144,6 +147,7 @@ export class FileService {
       case 'MERCHANT_DOCUMENT':
       case 'REFUND_EVIDENCE':
       case 'PAYOUT_EVIDENCE':
+      case 'LEDGER_ADJUSTMENT_EVIDENCE':
         return null;
     }
   }

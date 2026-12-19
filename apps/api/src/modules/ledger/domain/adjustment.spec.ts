@@ -3,6 +3,7 @@ import {
   ADJUSTMENT_TEMPLATES,
   approvalHash,
   ENABLEABLE_KINDS,
+  isReversibleByAdjustment,
   isSettlementOwned,
   TEMPLATE_SPECS,
   type AdjustmentTerms,
@@ -89,6 +90,26 @@ describe('approvalHash', () => {
       { currency: 'SAR' },
     ]) {
       expect(approvalHash({ ...terms, ...change })).not.toBe(hash);
+    }
+  });
+});
+
+describe('isReversibleByAdjustment', () => {
+  it('allows only a posting made by an adjustment, and never a reversal', () => {
+    expect(isReversibleByAdjustment({ sourceType: 'ledger_adjustment', reversesId: null })).toBe(
+      true,
+    );
+    expect(isReversibleByAdjustment({ sourceType: 'ledger_adjustment', reversesId: 'x' })).toBe(
+      false,
+    );
+    for (const sourceType of [
+      'refund',
+      'cash_discrepancy',
+      'delivery_assignment',
+      'payment_attempt',
+      'ledger_transaction',
+    ]) {
+      expect(isReversibleByAdjustment({ sourceType, reversesId: null })).toBe(false);
     }
   });
 });

@@ -89,6 +89,18 @@ export function isSettlementOwned(posting: {
   );
 }
 
+/**
+ * The only postings a manual reversal may undo: the posting of an authorised adjustment. Business
+ * postings (refunds, cash reviews, accruals, online events) are corrected through their owning
+ * module, whose state a ledger-only reversal would leave behind; a reversal is never reversed.
+ */
+export function isReversibleByAdjustment(posting: {
+  sourceType: string;
+  reversesId: string | null;
+}): boolean {
+  return posting.sourceType === 'ledger_adjustment' && posting.reversesId === null;
+}
+
 export interface AdjustmentTerms {
   id: string;
   marketId: string;

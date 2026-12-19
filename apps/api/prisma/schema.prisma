@@ -2504,6 +2504,7 @@ enum FilePurpose {
   MERCHANT_DOCUMENT
   REFUND_EVIDENCE
   PAYOUT_EVIDENCE
+  LEDGER_ADJUSTMENT_EVIDENCE
 }
 
 /// PENDING: upload URL issued · READY: checked and stored · REJECTED: content refused at

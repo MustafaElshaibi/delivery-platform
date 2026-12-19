@@ -3,6 +3,9 @@
 -- approved by another; the approval posts once through the ledger. Additive: no applied migration
 -- is edited and no existing table changes.
 
+-- Evidence for an adjustment is its own purpose (private; read only through the ledger module).
+ALTER TYPE "FilePurpose" ADD VALUE 'LEDGER_ADJUSTMENT_EVIDENCE';
+
 -- CreateTable
 CREATE TABLE "ledger_adjustments" (
     "id" UUID NOT NULL,
@@ -51,6 +54,8 @@ ALTER TABLE "ledger_adjustments"
         AND "status" IN ('PROPOSED', 'APPROVED', 'REJECTED', 'EXPIRED')
         AND "approval_hash" ~ '^[0-9a-f]{64}$'
         AND length(btrim("reason")) BETWEEN 3 AND 500
+        AND ("reject_reason" IS NULL OR length(btrim("reject_reason")) BETWEEN 3 AND 500)
+        AND "expires_at" > "created_at"
         AND "version" >= 1),
     -- Exactly one of a template or a reversal. A template names its rule version and its party;
     -- a reversal has neither (the original posting says whose books it touches).
@@ -107,6 +112,13 @@ BEGIN
             RAISE EXCEPTION 'an adjustment starts as a plain PROPOSED proposal'
                 USING ERRCODE = 'check_violation';
         END IF;
+        IF NEW."evidence_file_id" IS NOT NULL AND NOT EXISTS (
+            SELECT 1 FROM "stored_files" f
+             WHERE f."id" = NEW."evidence_file_id"
+               AND f."purpose"::text = 'LEDGER_ADJUSTMENT_EVIDENCE') THEN
+            RAISE EXCEPTION 'adjustment evidence must be a ledger adjustment evidence file'
+                USING ERRCODE = 'check_violation';
+        END IF;
         IF NOT EXISTS (SELECT 1 FROM "markets" m
                         WHERE m."id" = NEW."market_id" AND m."currency_code" = NEW."currency") THEN
             RAISE EXCEPTION 'adjustment currency must be its market''s currency'
@@ -120,6 +132,17 @@ BEGIN
         RAISE EXCEPTION 'a decided adjustment is final' USING ERRCODE = 'check_violation';
     END IF;
     IF NEW."status" = 'APPROVED' THEN
+        -- The posting is this adjustment's own: its template posting, or the reversal it names.
+        IF NOT EXISTS (
+            SELECT 1 FROM "ledger_transactions" t
+             WHERE t."id" = NEW."ledger_transaction_id"
+               AND ((OLD."template" IS NOT NULL AND t."source_type" = 'ledger_adjustment'
+                     AND t."source_id" = OLD."id"::text)
+                 OR (OLD."reverses_transaction_id" IS NOT NULL
+                     AND t."reverses_id" = OLD."reverses_transaction_id"))) THEN
+            RAISE EXCEPTION 'an approval names the posting of this adjustment'
+                USING ERRCODE = 'check_violation';
+        END IF;
         allowed := ARRAY['approved_by', 'decided_at', 'ledger_transaction_id'];
     ELSIF NEW."status" = 'REJECTED' THEN
         allowed := ARRAY['rejected_by', 'reject_reason', 'decided_at'];
