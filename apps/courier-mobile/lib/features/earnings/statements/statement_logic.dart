@@ -62,6 +62,7 @@ PayoutWording payoutWordingOf(PartyPayoutDtoStatus status) {
     'FAILED' => PayoutWording.failed,
     'RETURNED' => PayoutWording.returned,
     'UNKNOWN' => PayoutWording.beingConfirmed,
-    _ => PayoutWording.sent,
+    // PROCESSING, and any status a newer server adds, reads neutrally.
+    _ => PayoutWording.inProgress,
   };
 }

@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { ar } from '../../src/i18n/messages.ar';
 import { en } from '../../src/i18n/messages.en';
-import { payoutWording, position, signedMoney, stillPayable } from '../../src/lib/settlements';
+import {
+  payoutWording,
+  position,
+  signedMoney,
+  stillPayable,
+  stillPayableFor,
+} from '../../src/lib/settlements';
 
 describe('statement helpers (T-WEB-005)', () => {
   it('formats signed amounts without floating point', () => {
@@ -19,6 +25,12 @@ describe('statement helpers (T-WEB-005)', () => {
     expect(stillPayable('233207', '150000')).toBe('83207');
     expect(stillPayable('100', '100')).toBe('0');
     expect(stillPayable('100', '300')).toBe('0');
+  });
+  it('a carried-forward statement owes nothing itself (its balance moved on)', () => {
+    expect(stillPayableFor('CARRIED_FORWARD', '233207', '0')).toBeNull();
+    expect(stillPayableFor('PARTIALLY_PAID', '233207', '150000')).toBe('83207');
+    expect(ar.settlements.carriedNote).not.toBe('');
+    expect(en.settlements.carriedNote).not.toBe('');
   });
   it('an unknown payout reads as being confirmed, never as failed or paid', () => {
     expect(payoutWording('UNKNOWN')).toBe('beingConfirmed');

@@ -4,7 +4,7 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { Alert, Badge, Button, Card } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
-import { payoutWording, position, signedMoney, stillPayable } from '../../lib/settlements';
+import { payoutWording, position, signedMoney, stillPayableFor } from '../../lib/settlements';
 import { getSettlement } from '../../server/settlements.functions';
 
 type LineRow = NonNullable<
@@ -63,6 +63,7 @@ function StatementPage() {
     <bdi dir="ltr">{signedMoney(minor, s.exponent, s.currency)}</bdi>
   );
   const pos = position(s.netMinor);
+  const still = stillPayableFor(s.status, s.payableMinor, s.paidMinor);
   const when = (iso: string) => new Date(iso).toLocaleString(locale === 'ar' ? 'ar' : 'en-GB');
   return (
     <div className="space-y-6">
@@ -94,7 +95,7 @@ function StatementPage() {
           <div>
             <dt className="text-xs text-slate-500">{t.settlements.stillPayable}</dt>
             <dd data-testid="statement-still">
-              {money(stillPayable(s.payableMinor, s.paidMinor))}
+              {still === null ? t.settlements.carriedNote : money(still)}
             </dd>
           </div>
         </dl>

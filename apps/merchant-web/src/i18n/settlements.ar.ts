@@ -15,6 +15,7 @@ export const settlementsAr: typeof settlementsEn = {
   paid: 'المدفوع لك',
   collected: 'المحصَّل منك',
   stillPayable: 'المتبقي للدفع',
+  carriedNote: 'رُحّل إلى كشف لاحق (انظر «مرحَّل من قبل» فيه)',
   position: 'الموقف',
   platformOwes: 'المنصة مدينة لك',
   merchantOwes: 'أنت مدين للمنصة',

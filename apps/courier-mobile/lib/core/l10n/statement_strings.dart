@@ -34,10 +34,39 @@ class StatementStrings {
   String get moreLines => _t(_S.moreLines);
   String get rawMinor => _t(_S.rawMinor);
   String get notFound => _t(_S.notFound);
+  String get carriedNote => _t(_S.stCarried);
+
+  /// The title of a statement line. Every ledger kind a courier statement can carry has a text;
+  /// anything else reads neutrally by sign. A raw code is never shown.
+  String lineKind(String? kind, String effectMinor) {
+    final key = switch (kind) {
+      'courier.payout_accrued' => _S.lkPay,
+      'courier.addition_accrued' => _S.lkAddition,
+      'compensation.accrued' => _S.lkCompensation,
+      'cash.delivery_collected' => _S.lkCashCollected,
+      'cash.handover_received' => _S.lkCashHandover,
+      'cash.remittance_shortage' => _S.lkCashShortage,
+      'cash.discrepancy_resolved' => _S.lkCashResolved,
+      'online.order_completed' => _S.lkOnlineOrder,
+      'payout.settled' => _S.lkPayout,
+      'payout.fee' => _S.lkPayoutFee,
+      'settlement.normalised' => _S.lkNormalised,
+      'settlement.collection_received' => _S.lkCollection,
+      'COURIER_GOODWILL_CREDIT' => _S.lkGoodwill,
+      'COURIER_PAY_REDUCTION' => _S.lkReduction,
+      'COURIER_RECEIVABLE_RECOVERY' => _S.lkRecovery,
+      _ => null,
+    };
+    if (key != null) return _t(key);
+    final value = BigInt.tryParse(effectMinor.trim());
+    if (value == null || value == BigInt.zero) return _t(_S.lkEntry);
+    return _t(value.isNegative ? _S.lkAdjustment : _S.lkEarning);
+  }
 
   /// "From … to …" of a statement period; the start is null for a first statement.
-  String period(String? from, String to) =>
-      from == null ? '${_t(_S.firstStatement)} → $to' : '$from → $to';
+  String period(String? from, String to) => from == null
+      ? _t(_S.periodFirstTpl).replaceAll('{to}', to)
+      : _t(_S.periodTpl).replaceAll('{from}', from).replaceAll('{to}', to);
 
   String showing(int shown, int total) =>
       _t(_S.showingTpl)
@@ -57,7 +86,7 @@ class StatementStrings {
   };
 
   String payout(PayoutWording w) => switch (w) {
-    PayoutWording.sent => _t(_S.pwSent),
+    PayoutWording.inProgress => _t(_S.pwInProgress),
     PayoutWording.paid => _t(_S.pwPaid),
     PayoutWording.failed => _t(_S.pwFailed),
     PayoutWording.returned => _t(_S.pwReturned),
@@ -73,7 +102,7 @@ class StatementStrings {
 }
 
 /// How a payout reads to a courier. UNKNOWN is "being confirmed", never failed.
-enum PayoutWording { sent, paid, failed, returned, beingConfirmed }
+enum PayoutWording { inProgress, paid, failed, returned, beingConfirmed }
 
 enum _S {
   entry,
@@ -108,7 +137,27 @@ enum _S {
   stUnknown,
   stCarried,
   stOther,
-  pwSent,
+  pwInProgress,
+  periodTpl,
+  periodFirstTpl,
+  lkPay,
+  lkAddition,
+  lkCompensation,
+  lkCashCollected,
+  lkCashHandover,
+  lkCashShortage,
+  lkCashResolved,
+  lkOnlineOrder,
+  lkPayout,
+  lkPayoutFee,
+  lkNormalised,
+  lkCollection,
+  lkGoodwill,
+  lkReduction,
+  lkRecovery,
+  lkEarning,
+  lkAdjustment,
+  lkEntry,
   pwPaid,
   pwFailed,
   pwReturned,
@@ -148,13 +197,33 @@ const _ar = <_S, String>{
   _S.stProcessing: 'الدفع جارٍ',
   _S.stPaid: 'مدفوع',
   _S.stPartlyPaid: 'مدفوع جزئيًا',
-  _S.stFailed: 'فشلت الدفعة وستُعاد',
+  _S.stFailed: 'فشلت الدفعة؛ سيتابع الفريق الأمر',
   _S.stUnknown: 'الدفعة قيد التأكيد',
   _S.stCarried: 'رُحّل إلى كشف لاحق',
   _S.stOther: 'قيد المعالجة',
-  _S.pwSent: 'أُرسلت، بانتظار البنك',
+  _S.pwInProgress: 'قيد التنفيذ',
+  _S.periodTpl: 'من {from} إلى {to}',
+  _S.periodFirstTpl: 'أول كشف، حتى {to}',
+  _S.lkPay: 'أجر التوصيل',
+  _S.lkAddition: 'إضافة على الأجر',
+  _S.lkCompensation: 'تعويض',
+  _S.lkCashCollected: 'نقد محصّل عند التسليم',
+  _S.lkCashHandover: 'نقد سُلّم للمنصة',
+  _S.lkCashShortage: 'عجز في النقد المسلَّم',
+  _S.lkCashResolved: 'تسوية فرق نقدي',
+  _S.lkOnlineOrder: 'طلب مدفوع إلكترونيًا',
+  _S.lkPayout: 'دفعة مرسلة إليك',
+  _S.lkPayoutFee: 'رسوم الدفعة',
+  _S.lkNormalised: 'تسوية رصيد',
+  _S.lkCollection: 'مبلغ حُصّل منك',
+  _S.lkGoodwill: 'مبلغ تقدير',
+  _S.lkReduction: 'خصم من الأجر',
+  _S.lkRecovery: 'استرداد مبلغ',
+  _S.lkEarning: 'أجر',
+  _S.lkAdjustment: 'تعديل',
+  _S.lkEntry: 'بند',
   _S.pwPaid: 'مدفوعة',
-  _S.pwFailed: 'فشلت وستُعاد المحاولة',
+  _S.pwFailed: 'فشلت؛ سيتابع الفريق الأمر',
   _S.pwReturned: 'أعادها البنك؛ تُستحق مجددًا في الكشف التالي',
   _S.pwConfirming: 'قيد التأكيد',
   _S.mBank: 'تحويل بنكي',
@@ -192,13 +261,33 @@ const _en = <_S, String>{
   _S.stProcessing: 'Payment in progress',
   _S.stPaid: 'Paid',
   _S.stPartlyPaid: 'Partly paid',
-  _S.stFailed: 'Payment failed, will be retried',
+  _S.stFailed: 'Payment failed; the team will follow up',
   _S.stUnknown: 'Payment being confirmed',
   _S.stCarried: 'Carried to a later statement',
   _S.stOther: 'Being processed',
-  _S.pwSent: 'Sent, waiting for the bank',
+  _S.pwInProgress: 'In progress',
+  _S.periodTpl: '{from} to {to}',
+  _S.periodFirstTpl: 'First statement, up to {to}',
+  _S.lkPay: 'Delivery pay',
+  _S.lkAddition: 'Pay addition',
+  _S.lkCompensation: 'Compensation',
+  _S.lkCashCollected: 'Cash collected on delivery',
+  _S.lkCashHandover: 'Cash handed to the platform',
+  _S.lkCashShortage: 'Cash shortage',
+  _S.lkCashResolved: 'Cash difference settled',
+  _S.lkOnlineOrder: 'Order paid online',
+  _S.lkPayout: 'Payment sent to you',
+  _S.lkPayoutFee: 'Payment fee',
+  _S.lkNormalised: 'Balance adjustment',
+  _S.lkCollection: 'Amount collected from you',
+  _S.lkGoodwill: 'Goodwill credit',
+  _S.lkReduction: 'Pay reduction',
+  _S.lkRecovery: 'Amount recovered',
+  _S.lkEarning: 'Earning',
+  _S.lkAdjustment: 'Adjustment',
+  _S.lkEntry: 'Entry',
   _S.pwPaid: 'Paid',
-  _S.pwFailed: 'Failed; it will be tried again',
+  _S.pwFailed: 'Failed; the team will follow up',
   _S.pwReturned: 'Returned by the bank; it is due again on the next statement',
   _S.pwConfirming: 'Being confirmed',
   _S.mBank: 'Bank transfer',

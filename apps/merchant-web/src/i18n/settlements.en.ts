@@ -13,6 +13,7 @@ export const settlementsEn = {
   paid: 'Paid to you',
   collected: 'Collected from you',
   stillPayable: 'Still to be paid',
+  carriedNote: 'Carried to a later statement (see "Brought forward" there)',
   position: 'Position',
   platformOwes: 'The platform owes you',
   merchantOwes: 'You owe the platform',

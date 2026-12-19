@@ -220,11 +220,20 @@ class _Summary extends StatelessWidget {
             ),
             row(s.periodNet, money(st.periodNetMinor), 'statement-period-net'),
             row(s.paid, money(st.paidMinor), 'statement-paid'),
-            row(
-              s.stillPayable,
-              money(stillPayableMinor(st.payableMinor, st.paidMinor)),
-              'statement-still',
-            ),
+            // Carried forward: the balance reappears as "brought forward" on the newer statement,
+            // so no amount due here. A negative net (the courier owes) shows no "still to
+            // collect" row either: collection is staff-side (D-038).
+            if (statusCode(st.status) == 'CARRIED_FORWARD')
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(s.carriedNote, key: const Key('statement-carried')),
+              )
+            else
+              row(
+                s.stillPayable,
+                money(stillPayableMinor(st.payableMinor, st.paidMinor)),
+                'statement-still',
+              ),
           ],
         ),
       ),
@@ -282,7 +291,11 @@ class _LineTile extends StatelessWidget {
     return ListTile(
       key: Key('line-${line.lineNo}'),
       contentPadding: EdgeInsets.zero,
-      title: Text(broughtForward ? s.broughtForward : (line.kind ?? '—')),
+      title: Text(
+        broughtForward
+            ? s.broughtForward
+            : s.lineKind(line.kind, line.effectMinor),
+      ),
       subtitle: Text(
         [
           if (at != null)

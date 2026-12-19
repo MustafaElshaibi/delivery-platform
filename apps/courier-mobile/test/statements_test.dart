@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
 import 'package:dp_api_client/dp_api_client.dart';
 import 'package:dp_courier/core/l10n/app_strings.dart';
 import 'package:dp_courier/features/earnings/statements/statement_logic.dart';
@@ -50,7 +53,7 @@ Map<String, Object?> _line(int no, {String effect = '50000'}) => {
   'ledgerTransactionId': null,
   'occurredAt': '2026-11-10T10:00:00.000Z',
   'postedBeforePeriod': false,
-  'kind': 'COURIER_PAY',
+  'kind': 'courier.payout_accrued',
   'sourceType': null,
   'sourceId': null,
   'orderId': 'bbbbbbbb-0000-4000-8000-000000000009',
@@ -112,14 +115,62 @@ void main() {
       expect(stillPayableMinor('100', '300'), '0');
     });
 
+    test('line kinds have texts, never a raw code', () {
+      const kinds = [
+        'courier.payout_accrued',
+        'courier.addition_accrued',
+        'compensation.accrued',
+        'cash.delivery_collected',
+        'cash.handover_received',
+        'cash.remittance_shortage',
+        'cash.discrepancy_resolved',
+        'online.order_completed',
+        'payout.settled',
+        'payout.fee',
+        'settlement.normalised',
+        'settlement.collection_received',
+        'COURIER_GOODWILL_CREDIT',
+        'COURIER_PAY_REDUCTION',
+        'COURIER_RECEIVABLE_RECOVERY',
+      ];
+      for (final l in [ar.statements, en.statements]) {
+        for (final k in kinds) {
+          expect(l.lineKind(k, '100'), isNot(contains(k)));
+          expect(l.lineKind(k, '100'), isNot(contains('.')));
+        }
+        // Unknown kinds read neutrally by sign.
+        expect(
+          l.lineKind('something.new', '100'),
+          isNot(contains('something')),
+        );
+        expect(l.lineKind(null, '-100'), isNot(l.lineKind(null, '100')));
+      }
+      expect(en.statements.lineKind('x', '5'), 'Earning');
+      expect(en.statements.lineKind('x', '-5'), 'Adjustment');
+      expect(en.statements.lineKind('x', '0'), 'Entry');
+      expect(
+        en.statements.lineKind('courier.payout_accrued', '5'),
+        'Delivery pay',
+      );
+    });
+
+    test('the period reads with a word, not an arrow', () {
+      expect(
+        ar.statements.period('1 نوفمبر', '30 نوفمبر'),
+        'من 1 نوفمبر إلى 30 نوفمبر',
+      );
+      expect(en.statements.period('Nov 1', 'Nov 30'), 'Nov 1 to Nov 30');
+      expect(en.statements.period(null, 'Nov 30'), contains('First statement'));
+    });
+
     test('UNKNOWN reads as being confirmed, never failed', () {
       PartyPayoutDtoStatus s(String v) => PartyPayoutDtoStatus.fromJson(v);
       expect(payoutWordingOf(s('UNKNOWN')), PayoutWording.beingConfirmed);
       expect(payoutWordingOf(s('SUCCEEDED')), PayoutWording.paid);
       expect(payoutWordingOf(s('FAILED')), PayoutWording.failed);
       expect(payoutWordingOf(s('RETURNED')), PayoutWording.returned);
-      expect(payoutWordingOf(s('PROCESSING')), PayoutWording.sent);
-      expect(payoutWordingOf(s('SOMETHING_NEW')), PayoutWording.sent);
+      expect(payoutWordingOf(s('PROCESSING')), PayoutWording.inProgress);
+      expect(payoutWordingOf(s('SOMETHING_NEW')), PayoutWording.inProgress);
       for (final l in [ar.statements, en.statements]) {
         expect(
           l.payout(PayoutWording.beingConfirmed),
@@ -297,6 +348,68 @@ void main() {
     expect(find.byKey(const Key('statement-$_s1')), findsOneWidget);
   });
 
+  testWidgets('a refresh while the next page is pending drops the late page', (
+    tester,
+  ) async {
+    final late = Completer<ResponseBody>();
+    var calls = 0;
+    await openList(
+      tester,
+      before: (api) => api.backend.overrides[_list] = (r) {
+        calls++;
+        if (r.queryParameters['cursor'] != null) return late.future;
+        return reply(
+          200,
+          ok({
+            'items': [_statement(_s1)],
+            'nextCursor': 'cursor-2',
+          }),
+        );
+      },
+    );
+    await tapKey(tester, 'statements-more');
+    expect(calls, 2);
+    // Pull to refresh: the first page again, then the stale second page answers.
+    await tester.fling(find.byType(ListView), const Offset(0, 400), 1000);
+    await settle(tester);
+    expect(calls, 3);
+    late.complete(
+      reply(
+        200,
+        ok({
+          'items': [_statement(_s2)],
+          'nextCursor': null,
+        }),
+      ),
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await settle(tester);
+    expect(find.byKey(const Key('statement-$_s1')), findsOneWidget);
+    expect(find.byKey(const Key('statement-$_s2')), findsNothing);
+    // The refreshed list can page again.
+    expect(find.byKey(const Key('statements-more')), findsOneWidget);
+  });
+
+  testWidgets('a carried-forward statement shows no amount still due', (
+    tester,
+  ) async {
+    await openList(
+      tester,
+      before: (api) => api.backend.overrides[_list] = (_) => reply(
+        200,
+        ok({
+          'items': [_statement(_s1, status: 'CARRIED_FORWARD')],
+          'nextCursor': null,
+        }),
+      ),
+    );
+    expect(find.byKey(const Key('statement-still-$_s1')), findsNothing);
+    expect(find.byKey(const Key('statement-carried-$_s1')), findsOneWidget);
+    expect(find.text(t.carriedNote), findsWidgets);
+  });
+
   group('detail', () {
     const detail = '$_list/$_s1';
 
@@ -395,6 +508,23 @@ void main() {
       expect(find.text(t.showing(3, 3)), findsOneWidget);
       expect(find.byKey(const Key('lines-more')), findsNothing);
     });
+
+    testWidgets(
+      'a carried-forward detail shows no still-due row; lines have titles',
+      (tester) async {
+        await openDetail(
+          tester,
+          statement: _statement(_s1, status: 'CARRIED_FORWARD'),
+        );
+        expect(find.byKey(const Key('statement-still')), findsNothing);
+        expect(find.byKey(const Key('statement-carried')), findsOneWidget);
+        expect(
+          find.text(t.lineKind('courier.payout_accrued', '1')),
+          findsWidgets,
+        );
+        expect(find.textContaining('courier.'), findsNothing);
+      },
+    );
 
     testWidgets('no payouts yet', (tester) async {
       await openDetail(tester, payouts: []);

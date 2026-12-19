@@ -26,6 +26,9 @@ class _StatementsScreenState extends ConsumerState<StatementsScreen> {
   bool _loading = true;
   bool _moreBusy = false;
 
+  /// Bumped by every (re)load; a page that answers for an older one is dropped.
+  int _generation = 0;
+
   @override
   void initState() {
     super.initState();
@@ -33,13 +36,17 @@ class _StatementsScreenState extends ConsumerState<StatementsScreen> {
   }
 
   Future<void> _load() async {
+    final generation = ++_generation;
     setState(() {
-      _loading = true;
+      // A refresh keeps the list on screen until the new first page arrives.
+      _loading = _items.isEmpty;
       _error = null;
+      _moreBusy = false;
+      _moreError = null;
     });
     try {
       final page = await ref.read(statementRepositoryProvider).list();
-      if (!mounted) return;
+      if (!mounted || generation != _generation) return;
       setState(() {
         _items
           ..clear()
@@ -49,7 +56,7 @@ class _StatementsScreenState extends ConsumerState<StatementsScreen> {
         _loading = false;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || generation != _generation) return;
       setState(() {
         _error = e;
         _loading = false;
@@ -60,6 +67,7 @@ class _StatementsScreenState extends ConsumerState<StatementsScreen> {
   Future<void> _more() async {
     final cursor = _next;
     if (cursor == null || _moreBusy) return;
+    final generation = _generation;
     setState(() {
       _moreBusy = true;
       _moreError = null;
@@ -68,14 +76,14 @@ class _StatementsScreenState extends ConsumerState<StatementsScreen> {
       final page = await ref
           .read(statementRepositoryProvider)
           .list(cursor: cursor);
-      if (!mounted) return;
+      if (!mounted || generation != _generation) return;
       setState(() {
         _items.addAll(page.items);
         _next = page.nextCursor;
         _moreBusy = false;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || generation != _generation) return;
       setState(() {
         _moreError = e;
         _moreBusy = false;
@@ -183,11 +191,18 @@ class StatementCard extends StatelessWidget {
                 '${s.paid}: ${money(st.paidMinor)}',
                 key: Key('statement-paid-${st.id}'),
               ),
-              Text(
-                '${s.stillPayable}: '
-                '${money(stillPayableMinor(st.payableMinor, st.paidMinor))}',
-                key: Key('statement-still-${st.id}'),
-              ),
+              // A carried-forward balance reappears as "brought forward" on the newer statement,
+              // so the old one shows no amount due (it would count twice).
+              if (statusCode(st.status) == 'CARRIED_FORWARD')
+                Text(s.carriedNote, key: Key('statement-carried-${st.id}'))
+              else
+                // A negative net (the courier owes) shows no "still to collect" row: collection
+                // is staff-side (D-038), the net line above already says who owes whom.
+                Text(
+                  '${s.stillPayable}: '
+                  '${money(stillPayableMinor(st.payableMinor, st.paidMinor))}',
+                  key: Key('statement-still-${st.id}'),
+                ),
             ],
           ),
         ),
