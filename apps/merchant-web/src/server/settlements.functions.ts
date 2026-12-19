@@ -1,0 +1,30 @@
+import { createServerFn } from '@tanstack/react-start';
+import { z } from 'zod';
+import { callApi } from './call';
+
+/** The owner's own statements, read only (T-WEB-005). The API checks membership and capability. */
+const ofMerchant = z.object({ merchantId: z.uuid(), cursor: z.string().max(512).optional() });
+const ofStatement = z.object({ merchantId: z.uuid(), statementId: z.uuid() });
+
+export const listSettlements = createServerFn({ method: 'GET' })
+  .validator(ofMerchant)
+  .handler(async ({ data }) =>
+    callApi((api) =>
+      api.GET('/api/v1/merchant/merchants/{merchantId}/settlements', {
+        params: {
+          path: { merchantId: data.merchantId },
+          query: { limit: 50, ...(data.cursor ? { cursor: data.cursor } : {}) },
+        },
+      }),
+    ),
+  );
+
+export const getSettlement = createServerFn({ method: 'GET' })
+  .validator(ofStatement)
+  .handler(async ({ data }) =>
+    callApi((api) =>
+      api.GET('/api/v1/merchant/merchants/{merchantId}/settlements/{statementId}', {
+        params: { path: data },
+      }),
+    ),
+  );
