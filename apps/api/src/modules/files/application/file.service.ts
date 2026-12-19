@@ -68,7 +68,11 @@ const forbidden = () =>
   new DomainError('FORBIDDEN', 'FORBIDDEN', 'You do not have permission to do this.');
 
 /** Purposes that only their owning module reads; kept, never removed here. */
-const MODULE_OWNED: ReadonlySet<string> = new Set(['MERCHANT_DOCUMENT', 'REFUND_EVIDENCE']);
+const MODULE_OWNED: ReadonlySet<string> = new Set([
+  'MERCHANT_DOCUMENT',
+  'REFUND_EVIDENCE',
+  'LEDGER_ADJUSTMENT_EVIDENCE',
+]);
 
 /**
  * Files (T-STORAGE-001, ADR-0022). Upload in three steps, so the bytes never pass through the API
@@ -121,6 +125,8 @@ export class FileService {
         );
       case 'REFUND_EVIDENCE':
         return principal.permissions.has(Permission.REFUNDS_DISBURSE);
+      case 'LEDGER_ADJUSTMENT_EVIDENCE':
+        return principal.permissions.has(Permission.LEDGER_ADJUSTMENTS_PROPOSE);
     }
   }
 
@@ -136,6 +142,7 @@ export class FileService {
         return f.ownerId === principal.userId ? 'own' : null; // public at its URL anyway
       case 'MERCHANT_DOCUMENT':
       case 'REFUND_EVIDENCE':
+      case 'LEDGER_ADJUSTMENT_EVIDENCE':
         return null;
     }
   }

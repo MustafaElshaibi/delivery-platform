@@ -10,11 +10,13 @@ import {
 import { OutboxWriter } from '../../../platform/messaging/outbox.writer.js';
 import { PolicyResolver } from '../../configuration/configuration.public.js';
 import { FileQueries } from '../../files/files.public.js';
+import { MerchantQueries } from '../../merchants/merchants.public.js';
 import {
   type AdjustmentKind,
   type AdjustmentStatus,
   type AdjustmentTerms,
   approvalHash,
+  isReversibleByAdjustment,
   isSettlementOwned,
   isTemplate,
   type PartyType,
@@ -23,7 +25,9 @@ import {
 } from '../domain/adjustment.js';
 import { MAX_AMOUNT_MINOR } from '../domain/posting-rules.js';
 import { currentVersion } from '../domain/posting-rules/registry.js';
+import { LedgerSettlementReader } from './ledger-settlement-reader.js';
 import { LedgerService } from './ledger.service.js';
+import { CourierDirectory } from './party-directory.js';
 import { PostingService } from './posting.service.js';
 
 export const ADJUSTMENT_EVENTS = { APPROVED: 'ledger.adjustment_approved' } as const;
@@ -119,6 +123,9 @@ export class AdjustmentService {
     private readonly posting: PostingService,
     private readonly policies: PolicyResolver,
     private readonly files: FileQueries,
+    private readonly merchants: MerchantQueries,
+    private readonly couriers: CourierDirectory,
+    private readonly settlementReader: LedgerSettlementReader,
     private readonly outbox: OutboxWriter,
     private readonly audit: AuditLogService,
   ) {}
@@ -132,20 +139,9 @@ export class AdjustmentService {
     const reason = reasonOf(input.reason);
     const [id] = orderedUuids(1) as [string];
     const policy = await this.policies.require('ledger.adjustments', {}, tx);
+    this.assertFits(input);
     if (input.evidenceFileId) {
-      const attachable = await this.files.isAttachable(
-        'REFUND_EVIDENCE',
-        input.evidenceFileId,
-        actor.userId,
-      );
-      if (!attachable) {
-        throw new DomainError(
-          'RULE_VIOLATION',
-          'EVIDENCE_NOT_ATTACHABLE',
-          'Attach a finished evidence file that you uploaded.',
-          [{ field: 'evidenceFileId', issue: 'a READY private upload of yours' }],
-        );
-      }
+      await this.assertEvidence(input.evidenceFileId, actor.userId);
     }
 
     this.assertListed(policy.enabledTemplates, input.kind);
@@ -203,6 +199,7 @@ export class AdjustmentService {
     }
     const policy = await this.policies.require('ledger.adjustments', {}, tx);
     this.assertListed(policy.enabledTemplates, terms.kind);
+    if (row.evidenceFileId) await this.assertEvidence(row.evidenceFileId, row.proposedBy);
 
     let ledgerTransactionId: string;
     if (terms.kind === REVERSAL_ADJUSTMENT) {
@@ -396,7 +393,7 @@ export class AdjustmentService {
         { field: 'reversesTransactionId', issue: 'required for a reversal' },
       ]);
     }
-    await this.lockReversal(tx, input.reversesTransactionId);
+    await this.lockReversalScope(tx, input.reversesTransactionId);
     const original = await this.assertReversible(tx, input.reversesTransactionId);
     if (
       await tx.ledgerAdjustment.findFirst({
@@ -494,7 +491,7 @@ export class AdjustmentService {
     terms: AdjustmentTerms,
   ): Promise<string> {
     const originalId = terms.reversesTransactionId!;
-    await this.lockReversal(tx, originalId);
+    await this.lockReversalScope(tx, originalId);
     await this.assertReversible(tx, originalId);
     const reversed = await this.ledger.reverse(tx, {
       transactionId: originalId,
@@ -538,6 +535,15 @@ export class AdjustmentService {
         'Settlement and payout postings are reversed only through their own workflow.',
       );
     }
+    // An allow-list: a business posting belongs to its owning module (a refund, a cash review, an
+    // accrual), whose own state a ledger-only reversal would leave behind.
+    if (!isReversibleByAdjustment(original)) {
+      throw rule(
+        'ADJUSTMENT_NOT_REVERSIBLE',
+        'Only the posting of an authorised adjustment can be reversed here; business postings are corrected through their own workflow.',
+      );
+    }
+    await this.assertNoNegativeReceivable(tx, original.id);
     return original;
   }
 
@@ -555,14 +561,11 @@ export class AdjustmentService {
     partyId: string,
     marketId: string,
   ): Promise<void> {
-    const found =
+    const market =
       partyType === 'MERCHANT'
-        ? await tx.merchant.findFirst({ where: { id: partyId, marketId }, select: { id: true } })
-        : await tx.courierProfile.findFirst({
-            where: { userId: partyId, marketId },
-            select: { userId: true },
-          });
-    if (!found) {
+        ? await this.merchants.merchantMarket(partyId, tx)
+        : await this.couriers.get().marketOf(partyId, tx);
+    if (market !== marketId) {
       throw new DomainError(
         'NOT_FOUND',
         'ADJUSTMENT_PARTY_NOT_FOUND',
@@ -618,6 +621,8 @@ export class AdjustmentService {
           partyId: t.partyId,
           marketId: t.marketId,
           status: 'PROPOSED',
+          // An expired proposal the job has not closed yet is not an open claim on the debt.
+          expiresAt: { gt: new Date() },
           id: t.excludeId ? { not: t.excludeId } : undefined,
         },
         _sum: { amountMinor: true },
@@ -629,6 +634,89 @@ export class AdjustmentService {
         'ADJUSTMENT_ABOVE_RECEIVABLE',
         'The amount is above what this courier owes after review.',
       );
+    }
+    // Only earnings no statement has claimed can still be recovered from.
+    const unclaimed = await this.settlementReader.unclaimedEntries(
+      tx,
+      {
+        marketId: t.marketId,
+        currency: t.currency,
+        ownerType: 'COURIER',
+        codes: ['courier_payable'],
+      },
+      t.partyId,
+      new Date(),
+    );
+    const earnings = unclaimed.reduce(
+      (sum, e) => sum + (e.side === 'CREDIT' ? e.amountMinor : -e.amountMinor),
+      0n,
+    );
+    if (t.amountMinor > earnings - open) {
+      throw rule(
+        'ADJUSTMENT_ABOVE_EARNINGS',
+        "The amount is above the courier's earnings that no statement has taken yet.",
+      );
+    }
+  }
+
+  /** Terms must match the kind: a reversal names a posting only, a template never does. */
+  private assertFits(input: ProposeAdjustmentInput): void {
+    const misfit =
+      input.kind === REVERSAL_ADJUSTMENT
+        ? ['marketId', 'partyId', 'amountMinor'].filter(
+            (f) => input[f as 'marketId' | 'partyId' | 'amountMinor'] !== undefined,
+          )
+        : input.reversesTransactionId !== undefined
+          ? ['reversesTransactionId']
+          : [];
+    if (misfit.length > 0) {
+      throw new DomainError(
+        'INVALID_INPUT',
+        'ADJUSTMENT_TERMS_MISMATCH',
+        'These fields do not belong to this kind of adjustment.',
+        misfit.map((field) => ({ field, issue: 'not allowed for this kind' })),
+      );
+    }
+  }
+
+  private async assertEvidence(fileId: string, uploaderId: string): Promise<void> {
+    if (!(await this.files.isAttachable('LEDGER_ADJUSTMENT_EVIDENCE', fileId, uploaderId))) {
+      throw new DomainError(
+        'RULE_VIOLATION',
+        'EVIDENCE_NOT_ATTACHABLE',
+        'Attach a finished evidence file that you uploaded.',
+        [{ field: 'evidenceFileId', issue: 'a READY LEDGER_ADJUSTMENT_EVIDENCE upload of yours' }],
+      );
+    }
+  }
+
+  /** A reversal must not take a party's receivable below zero (it would invent a payable). */
+  private async assertNoNegativeReceivable(
+    tx: TransactionClient,
+    transactionId: string,
+  ): Promise<void> {
+    const entries = await tx.ledgerEntry.findMany({
+      where: {
+        transactionId,
+        account: { code: { in: ['merchant_receivable', 'courier_receivable'] } },
+      },
+      select: { accountId: true, direction: true, amountMinor: true },
+    });
+    const delta = new Map<string, bigint>();
+    for (const e of entries) {
+      // The reversal posts the opposite side; a receivable's normal side is the debit.
+      const change = e.direction === 'DEBIT' ? -e.amountMinor : e.amountMinor;
+      delta.set(e.accountId, (delta.get(e.accountId) ?? 0n) + change);
+    }
+    for (const [accountId, change] of delta) {
+      if (change >= 0n) continue;
+      const { balanceMinor } = await this.ledger.balance(accountId, tx);
+      if (balanceMinor + change < 0n) {
+        throw rule(
+          'ADJUSTMENT_REVERSAL_NEGATIVE_RECEIVABLE',
+          'Reversing this posting would leave a negative receivable.',
+        );
+      }
     }
   }
 
@@ -644,6 +732,38 @@ export class AdjustmentService {
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))::text`;
   }
 
+  /**
+   * A reversal takes the lock of every merchant and courier whose accounts the original touched
+   * (sorted, so two reversals never wait on each other in opposite orders), then its own. The
+   * original's rows are immutable, so they are safe to read before the locks.
+   */
+  private async lockReversalScope(tx: TransactionClient, transactionId: string): Promise<void> {
+    const original = await tx.ledgerTransaction.findUnique({
+      where: { id: transactionId },
+      select: { marketId: true },
+    });
+    if (original) {
+      const entries = await tx.ledgerEntry.findMany({
+        where: { transactionId },
+        select: { account: { select: { ownerType: true, ownerId: true } } },
+      });
+      const owners = [
+        ...new Set(
+          entries.flatMap(({ account }) =>
+            (account.ownerType === 'MERCHANT' || account.ownerType === 'COURIER') && account.ownerId
+              ? [`${account.ownerType}:${account.ownerId}`]
+              : [],
+          ),
+        ),
+      ].sort();
+      for (const owner of owners) {
+        const [type, id] = owner.split(':') as [PartyType, string];
+        await this.lockParty(tx, type, id, original.marketId ?? 'none');
+      }
+    }
+    await this.lockReversal(tx, transactionId);
+  }
+
   private async lockReversal(tx: TransactionClient, transactionId: string): Promise<void> {
     const key = `ledger.adjustment:reversal:${transactionId}`;
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))::text`;
@@ -656,7 +776,7 @@ export class AdjustmentService {
       select: { marketId: true, partyType: true, partyId: true, reversesTransactionId: true },
     });
     if (!scope) throw notFound();
-    if (scope.reversesTransactionId) await this.lockReversal(tx, scope.reversesTransactionId);
+    if (scope.reversesTransactionId) await this.lockReversalScope(tx, scope.reversesTransactionId);
     else await this.lockParty(tx, scope.partyType as PartyType, scope.partyId!, scope.marketId);
     await tx.$queryRaw`
       SELECT id::text FROM ledger_adjustments WHERE id = ${adjustmentId}::uuid FOR UPDATE`;
