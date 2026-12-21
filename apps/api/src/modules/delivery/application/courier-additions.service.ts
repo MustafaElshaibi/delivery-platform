@@ -47,6 +47,13 @@ export interface CourierAdditionView {
 }
 
 type Actor = { principal: Principal; ctx: RequestContext };
+
+export const merchantCourierNotPaid = () =>
+  new DomainError(
+    'RULE_VIOLATION',
+    'MERCHANT_COURIER_NOT_PAID_BY_PLATFORM',
+    "The delivery was made by the merchant's own courier, who is paid by the merchant.",
+  );
 type Row = Awaited<ReturnType<PrismaService['courierPayAddition']['findFirstOrThrow']>> & {
   delivery: { orderId: string };
 };
@@ -60,6 +67,8 @@ interface DeliveryFacts {
   currency: string;
   courierId: string | null;
   assignmentId: string | null;
+  /** STORE: the merchant's courier, who earns nothing from the platform (D-014). */
+  leg: 'STORE' | 'PLATFORM';
 }
 
 /**
@@ -95,7 +104,7 @@ export class CourierAdditionsService {
     });
     if (!arrival) return;
     const facts = await this.facts(tx, deliveryId);
-    if (!facts.assignmentId) return;
+    if (!facts.assignmentId || facts.leg === 'STORE') return;
     const rule = await this.rules.resolve('WAITING_TIME', await this.contextOf(tx, facts), tx);
     if (!rule) return;
     const clock = await tx.$queryRaw<{ now: Date }[]>`SELECT now() AS now`;
@@ -121,7 +130,7 @@ export class CourierAdditionsService {
     const kinds = additionsForResolution(input);
     if (kinds.length === 0) return;
     const facts = await this.facts(tx, deliveryId);
-    if (!facts.courierId || !facts.assignmentId) return;
+    if (!facts.courierId || !facts.assignmentId || facts.leg === 'STORE') return;
     const context = await this.contextOf(tx, facts);
     for (const kind of kinds) {
       const rule = await this.rules.resolve(kind, context, tx);
@@ -206,6 +215,7 @@ export class CourierAdditionsService {
       if (!facts.courierId || !facts.assignmentId) {
         throw new DomainError('RULE_VIOLATION', 'NO_COURIER', 'This delivery has no courier.');
       }
+      if (facts.leg === 'STORE') throw merchantCourierNotPaid();
       const row = await tx.courierPayAddition.create({
         data: {
           deliveryId,
@@ -285,6 +295,7 @@ export class CourierAdditionsService {
         currency: true,
         courierId: true,
         assignmentId: true,
+        leg: true,
       },
     });
     return d;

@@ -81,12 +81,15 @@ export class CustodyTransferService {
           courierId: string | null;
           assignmentId: string | null;
           marketId: string;
+          storeId: string;
+          leg: 'STORE' | 'PLATFORM';
           expectedCashMinor: bigint;
           currency: string;
         }[]
       >`
         SELECT status, version, courier_id AS "courierId", assignment_id AS "assignmentId",
-               market_id AS "marketId", expected_cash_minor AS "expectedCashMinor", currency
+               market_id AS "marketId", store_id AS "storeId", leg,
+               expected_cash_minor AS "expectedCashMinor", currency
           FROM deliveries WHERE id = ${deliveryId}::uuid FOR UPDATE`;
       const d = rows[0]!;
       if (!CUSTODY_STATUSES.includes(d.status) || !d.courierId || !d.assignmentId) {
@@ -116,6 +119,8 @@ export class CustodyTransferService {
         courierId: input.courierId,
         deliveryId,
         marketId: d.marketId,
+        storeId: d.storeId,
+        leg: d.leg,
         expectedCashMinor: d.expectedCashMinor,
         byOffer: false,
       });
@@ -123,7 +128,8 @@ export class CustodyTransferService {
       await tx.$executeRaw`
         UPDATE delivery_offers SET status = 'WITHDRAWN', responded_at = now()
          WHERE status = 'PENDING' AND courier_id = ${input.courierId}::uuid`;
-      const payout = await this.dispatch.payoutNow(tx, deliveryId);
+      // Custody stays on the leg; a merchant courier gets no platform pay.
+      const payout = d.leg === 'STORE' ? null : await this.dispatch.payoutNow(tx, deliveryId);
 
       await tx.deliveryAssignment.update({
         where: { id: d.assignmentId },
@@ -133,9 +139,10 @@ export class CustodyTransferService {
         data: {
           deliveryId,
           courierId: input.courierId,
-          payoutMinor: payout.amountMinor,
-          payoutRuleId: payout.ruleId,
-          payoutRuleVersion: payout.ruleVersion,
+          leg: d.leg,
+          payoutMinor: payout?.amountMinor ?? null,
+          payoutRuleId: payout?.ruleId ?? null,
+          payoutRuleVersion: payout?.ruleVersion ?? null,
         },
       });
       const version = d.version + 1;

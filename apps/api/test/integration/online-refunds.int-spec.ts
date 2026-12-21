@@ -110,7 +110,7 @@ describe('Online refunds (real API + PostgreSQL, fake sandbox provider)', () => 
       );
     }
     const adapter = app.get(OrderFulfilmentAdapter);
-    await w.prisma.$transaction((tx) => adapter.complete(tx, paid.orderId, null));
+    await w.prisma.$transaction((tx) => adapter.complete(tx, paid.orderId, null, 'PLATFORM'));
     return paid;
   }
 

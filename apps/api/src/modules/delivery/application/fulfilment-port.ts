@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { TransactionClient } from '../../../platform/database/prisma.service.js';
+import type { DeliveryLegValue } from '../domain/delivery-leg.js';
 
 /** What the assigned courier needs for the handover (D-023: only during the assignment). */
 export interface HandoverDetails {
@@ -35,8 +36,21 @@ export interface OrderFulfilmentPort {
     orderId: string,
     input: { causes: readonly string[]; lookbackDays: number },
   ): Promise<{ established: boolean; customerCausedFailures: number }>;
-  /** Delivered and the payment recorded: the order becomes COMPLETED (same tx). */
-  complete(tx: TransactionClient, orderId: string, actorId: string | null): Promise<void>;
+  /**
+   * Delivered and the payment recorded: the order becomes COMPLETED (same tx) and the books follow
+   * the leg that actually delivered it, not the branch's setting (D-012, D-014).
+   */
+  complete(
+    tx: TransactionClient,
+    orderId: string,
+    actorId: string | null,
+    leg: DeliveryLegValue,
+  ): Promise<void>;
+  /** The order's merchant and confirmed delivery fee (fee ownership records, payments §4.4). */
+  deliveryFee(
+    db: TransactionClient,
+    orderId: string,
+  ): Promise<{ merchantId: string; deliveryFeeMinor: bigint; currency: string }>;
   /** A delivery incident was resolved as failed: FULFILLMENT_FAILED (same tx, D-009). */
   fail(
     tx: TransactionClient,

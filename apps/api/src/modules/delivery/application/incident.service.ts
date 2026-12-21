@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { custodyOf } from '../domain/delivery-leg.js';
 import { DomainError } from '../../../common/errors/domain-error.js';
 import { AuditLogService } from '../../../platform/audit/audit-log.service.js';
 import {
@@ -58,6 +59,10 @@ export interface EscalatedDeliveryView {
   storeId: string;
   storeName: string;
   status: string;
+  mode: string;
+  /** Whose couriers it is offered to now (D-014). */
+  leg: string;
+  version: number;
   offersMade: number;
   escalationReason: string | null;
   escalatedAt: Date | null;
@@ -128,6 +133,9 @@ export class IncidentService {
       storeId: d.storeId,
       storeName: names.get(d.storeId) ?? '',
       status: d.status,
+      mode: d.mode,
+      leg: d.leg,
+      version: d.version,
       offersMade: d.offersMade,
       escalationReason: d.escalationReason,
       escalatedAt: d.escalatedAt,
@@ -333,6 +341,7 @@ export class IncidentService {
         changeReturnedMinor:
           input.changeReturnedMinor === undefined ? null : BigInt(input.changeReturnedMinor),
         disputed: input.disputed === true,
+        custody: custodyOf(assignment.leg),
       });
     }
     await tx.deliveryAssignment.update({
@@ -347,7 +356,7 @@ export class IncidentService {
       currency: delivery.currency,
       payoutMinor: assignment.payoutMinor,
     });
-    await this.fulfilment.get().complete(tx, delivery.orderId, actor.userId);
+    await this.fulfilment.get().complete(tx, delivery.orderId, actor.userId, assignment.leg);
   }
 
   private async viewOne(incidentId: string): Promise<IncidentView> {

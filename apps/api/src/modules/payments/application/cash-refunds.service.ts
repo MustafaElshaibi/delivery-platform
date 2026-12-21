@@ -184,6 +184,13 @@ export class CashRefundsService {
       }
       supersedes = { id: prev.id, rootRefundId: prev.rootRefundId };
     }
+    // A merchant courier's cash never reached the platform: the platform cannot give it back.
+    if (payment.cashCustody === 'MERCHANT') {
+      throw conflict(
+        'CASH_HELD_BY_MERCHANT',
+        "The merchant's courier holds this cash; the merchant settles it with the customer.",
+      );
+    }
     if (payment.status !== 'COLLECTED' || payment.collectionOutcome !== 'OVER') {
       throw conflict(
         'CASH_REFUND_NOT_ALLOWED',
@@ -228,6 +235,7 @@ export class CashRefundsService {
              >= (SELECT SUM(e.collected_minor) FROM payments e
                   WHERE e.collected_by = p.collected_by AND e.market_id = p.market_id
                     AND e.method = 'CASH' AND e.status = 'COLLECTED'
+                    AND e.cash_custody = 'PLATFORM'
                     AND (e.collected_at, e.id) <= (p.collected_at, p.id)) AS covered
         FROM payments p WHERE p.id = ${payment.id}::uuid`;
     return rows[0]?.covered === true;

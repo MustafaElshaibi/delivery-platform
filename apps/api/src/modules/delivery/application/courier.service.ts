@@ -53,6 +53,9 @@ export interface AssignableCourierView {
   locationAt: Date | null;
   /** Holds an offer for another delivery (a manual assignment withdraws it). */
   pendingOffer: boolean;
+  kind: CourierKindValue;
+  employerMerchantId: string | null;
+  employerName: string | null;
 }
 
 export interface Actor {
@@ -367,18 +370,20 @@ export class CourierService {
 
   /**
    * T-DELIVERY-008 picker: couriers a searching delivery can be assigned to by hand, nearest first.
-   * Same eligibility as the assignment itself (same market, approved, online, holding nothing);
-   * no radius and no location freshness rule, because staff may override the ranking, never
+   * Same eligibility as the assignment itself (same market, approved, online, holding nothing,
+   * and of the delivery's leg: platform couriers, or the branch's own merchant couriers); no radius and no location freshness rule, because staff may override the ranking, never
    * eligibility. The assignment re-checks everything under locks.
    */
   async assignableFor(deliveryId: string): Promise<AssignableCourierView[]> {
     const delivery = await this.prisma.delivery.findUnique({
       where: { id: deliveryId },
-      select: { id: true },
+      select: { leg: true, storeId: true },
     });
     if (!delivery) {
       throw new DomainError('NOT_FOUND', 'DELIVERY_NOT_FOUND', 'This delivery does not exist.');
     }
+    const { leg, storeId } = delivery;
+    const merchantId = (await this.merchants.storeContext(storeId))?.merchantId ?? null;
     const rows = await this.prisma.$queryRaw<
       {
         courierId: string;
@@ -386,6 +391,8 @@ export class CourierService {
         distanceM: number | null;
         locationAt: Date | null;
         pendingOffer: boolean;
+        kind: CourierKindValue;
+        employerMerchantId: string | null;
       }[]
     >`
       SELECT cp.user_id AS "courierId", cp.vehicle_type::text AS "vehicleType",
@@ -394,7 +401,8 @@ export class CourierService {
                  extensions.ST_SetSRID(extensions.ST_MakePoint(d.pickup_lng, d.pickup_lat), 4326)::extensions.geography,
                  extensions.ST_SetSRID(extensions.ST_MakePoint(cl.longitude, cl.latitude), 4326)::extensions.geography))::int
              END AS "distanceM",
-             cl.recorded_at AS "locationAt",
+             cl.recorded_at AS "locationAt", cp.kind,
+             cp.employer_merchant_id AS "employerMerchantId",
              EXISTS (SELECT 1 FROM delivery_offers o WHERE o.courier_id = cp.user_id
                       AND o.status = 'PENDING') AS "pendingOffer"
         FROM deliveries d
@@ -402,10 +410,19 @@ export class CourierService {
         LEFT JOIN courier_locations cl ON cl.courier_id = cp.user_id
        WHERE d.id = ${deliveryId}::uuid
          AND cp.status = 'APPROVED' AND cp.availability = 'AVAILABLE'
+         AND ((${leg} = 'PLATFORM' AND cp.kind = 'PLATFORM')
+              OR (${leg} = 'STORE' AND cp.kind = 'MERCHANT'
+                  AND cp.employer_merchant_id = ${merchantId}::uuid
+                  AND cp.employment_ended_at IS NULL
+                  AND (cp.all_branches OR EXISTS (SELECT 1 FROM courier_profile_stores s
+                        WHERE s.user_id = cp.user_id AND s.store_id = ${storeId}::uuid))))
          AND NOT EXISTS (SELECT 1 FROM delivery_assignments a WHERE a.courier_id = cp.user_id
                           AND a.status = 'ACTIVE')
        ORDER BY "distanceM" ASC NULLS LAST, cp.user_id
        LIMIT 50`;
+    const employers = await this.merchants.merchantNames(
+      rows.flatMap((r) => r.employerMerchantId ?? []),
+    );
     return Promise.all(
       rows.map(async (r) => {
         const contact = await this.accounts.contact(r.courierId);
@@ -414,6 +431,7 @@ export class CourierService {
           distanceM: r.distanceM === null ? null : straightLineDistance(r.distanceM).meters,
           displayName: contact?.displayName ?? '',
           phone: contact?.phone ?? null,
+          employerName: r.employerMerchantId ? (employers.get(r.employerMerchantId) ?? '') : null,
         };
       }),
     );

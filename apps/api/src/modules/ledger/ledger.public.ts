@@ -26,7 +26,10 @@ export {
   type PostingRuleGate,
   type RecordPostingInput,
 } from './application/posting.service.js';
-export type { CashDeliveredInput } from './domain/posting-rules/cash-rules.js';
+export type {
+  CashDeliveredInput,
+  MerchantCourierDeliveredInput,
+} from './domain/posting-rules/cash-rules.js';
 export { postingRefused } from './domain/posting-rules/cash-rules.js';
 export {
   onlinePostingRefused,

@@ -237,7 +237,7 @@ describe('Online payments (real API + PostgreSQL, fake sandbox provider)', () =>
       await w.prisma.$transaction((tx) => lifecycle.apply(tx, { orderId, to, actor }));
     }
     const adapter = app.get(OrderFulfilmentAdapter);
-    await w.prisma.$transaction((tx) => adapter.complete(tx, orderId, null));
+    await w.prisma.$transaction((tx) => adapter.complete(tx, orderId, null, 'PLATFORM'));
     expect((await orderRow(orderId)).status).toBe('COMPLETED');
     const completed = await w.prisma.ledgerTransaction.findFirst({
       where: { sourceId: (await paymentOf(orderId)).id, kind: 'online.order_completed' },

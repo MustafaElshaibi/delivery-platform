@@ -97,7 +97,13 @@ export class CashReviewService {
     const base = await this.payments.cashSummary(db, courierId, marketId);
     const remittanceShortageMinor = base.shortageMinor;
     const collections = await db.payment.findMany({
-      where: { collectedBy: courierId, marketId, method: 'CASH', status: 'COLLECTED' },
+      where: {
+        collectedBy: courierId,
+        marketId,
+        method: 'CASH',
+        status: 'COLLECTED',
+        cashCustody: 'PLATFORM',
+      },
       select: { collectedMinor: true, collectedAt: true },
     });
     const leftHand = base.handedInMinor + remittanceShortageMinor;
@@ -373,22 +379,25 @@ export class CashReviewService {
     });
   }
 
-  /** Couriers with any cash activity in a market (collections, handovers or differences). */
+  /** Couriers with any platform cash activity in a market (collections, handovers or differences). */
   async couriersWithCash(marketId: string): Promise<string[]> {
     const rows = await this.prisma.$queryRaw<{ courierId: string }[]>`
       SELECT collected_by AS "courierId" FROM payments
        WHERE market_id = ${marketId}::uuid AND status = 'COLLECTED' AND collected_by IS NOT NULL
+         AND cash_custody = 'PLATFORM'
       UNION
       SELECT courier_id FROM courier_cash_handovers WHERE market_id = ${marketId}::uuid
       UNION
-      SELECT courier_id FROM cash_discrepancies WHERE market_id = ${marketId}::uuid`;
+      SELECT courier_id FROM cash_discrepancies
+       WHERE market_id = ${marketId}::uuid AND custody = 'PLATFORM'`;
     return rows.map((r) => r.courierId);
   }
 
-  /** Markets with any courier cash activity (the daily run walks them). */
+  /** Markets with any platform courier cash activity (the daily run walks them). */
   async marketsWithCash(): Promise<string[]> {
     const rows = await this.prisma.$queryRaw<{ marketId: string }[]>`
-      SELECT DISTINCT market_id AS "marketId" FROM payments WHERE status = 'COLLECTED'
+      SELECT DISTINCT market_id AS "marketId" FROM payments
+       WHERE status = 'COLLECTED' AND cash_custody = 'PLATFORM'
       UNION SELECT DISTINCT market_id FROM courier_cash_handovers`;
     return rows.map((r) => r.marketId);
   }

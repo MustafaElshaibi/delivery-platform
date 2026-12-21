@@ -9,6 +9,7 @@ import { MerchantPortalService } from './application/merchant-portal.service.js'
 import { MembershipAccess } from './application/membership-access.js';
 import { MerchantQueries } from './application/merchant-queries.js';
 import { PublicStores } from './application/public-stores.js';
+import { StoreCourierRegistry } from './application/store-courier-port.js';
 import { MembershipService } from './application/membership.service.js';
 import { StoreService } from './application/store.service.js';
 import { StoreCoverageService } from './application/store-coverage.service.js';
@@ -41,7 +42,15 @@ import { PublicStoresController } from './presentation/public-stores.controller.
     PublicStores,
     StoreCoverageService,
     MerchantDocumentService,
+    StoreCourierRegistry,
   ],
-  exports: [MembershipAccess, StoreService, MerchantQueries, PublicStores, StoreCoverageService],
+  exports: [
+    MembershipAccess,
+    StoreService,
+    MerchantQueries,
+    PublicStores,
+    StoreCoverageService,
+    StoreCourierRegistry,
+  ],
 })
 export class MerchantsModule {}
