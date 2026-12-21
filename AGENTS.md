@@ -2,14 +2,14 @@
 
 These rules are shared by every AI coding assistant working in this repository (Claude Code reads them through `CLAUDE.md`). They implement plan §27. When a rule here conflicts with a convenience, the rule wins.
 
-## 1. Sources of truth (read before working)
+## 1. Sources of truth
 
 1. `delivery_platform_final_technical_plan.md` is the approved plan. **Never edit it.** Approved deviations live in `docs/open-decisions.md` and `docs/adr/`.
 2. `IMPLEMENTATION_PLAN.md` is the phased roadmap. `TASKS.md` is the authoritative task tracker.
 3. `PROGRESS.md` and the latest note in `docs/sessions/` record where the last session stopped.
 4. Read the relevant `docs/*.md` for the module you are touching. Start from `docs/README.md` for the index.
 
-At the start of each session, read these in that order. Before ending a session, update `TASKS.md` and `PROGRESS.md`, and add a session note.
+At the start of each session, read `PROGRESS.md`, the newest note in `docs/sessions/`, then only the `TASKS.md` entries you will work on. Do not read the plan, the roadmap or `TASKS.md` in full: search them and open the sections related to your task before changing code. Before ending a session, update `TASKS.md` and `PROGRESS.md`, and add a session note.
 
 ## 2. Architecture (summary; details in `docs/architecture.md`)
 
@@ -28,16 +28,9 @@ At the start of each session, read these in that order. Before ending a session,
 
 ## 3. Commands
 
+Routine commands are the scripts in `package.json`. Integration tests need `pnpm infra:up` and `pnpm db:migrate:test` first.
+
 ```powershell
-pnpm install                 # pnpm 12; build scripts are allow-listed in pnpm-workspace.yaml
-pnpm infra:up                # PostgreSQL/PostGIS + Redis (Docker, bound to 127.0.0.1)
-pnpm db:migrate              # prisma migrate dev on the dev database
-pnpm db:migrate:test         # apply migrations to the *_test database
-pnpm dev                     # API with watch   → http://localhost:3000/api/v1/health/live
-pnpm dev:worker              # worker with watch
-pnpm lint; pnpm format:check; pnpm typecheck
-pnpm test:unit; pnpm test:e2e; pnpm test:integration   # integration needs infra:up
-pnpm build; pnpm openapi:export; pnpm openapi:lint
 pnpm --filter @dp/api admin:bootstrap -- --email <e>   # first super admin (password from BOOTSTRAP_ADMIN_PASSWORD)
 pnpm --filter @dp/api secrets:generate                 # JWT key, OTP HMAC secret, MFA key for one environment
 ```
@@ -70,7 +63,6 @@ pnpm --filter @dp/api secrets:generate                 # JWT key, OTP HMAC secre
 - **Secrets:** never commit secrets. `.env*` files are git-ignored except the `*.example` templates.
 - **Never log** tokens, passwords, OTPs, card data or full addresses. Pino redaction is configured in `platform/logging`. Extend it when new sensitive fields appear.
 - **Error responses:** use the standard envelope with a stable `code`. Never leak stack traces or internal messages.
-- No `any`. `@typescript-eslint/no-explicit-any` is an error.
 - **Webhooks:** verify the provider signature, de-duplicate events, and never trust the browser's success page.
 
 ## 7. Decision policy
