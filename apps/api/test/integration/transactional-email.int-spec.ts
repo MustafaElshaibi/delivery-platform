@@ -7,6 +7,8 @@ import { PasswordHasher } from '../../src/modules/identity/infrastructure/passwo
 import { PrismaService } from '../../src/platform/database/prisma.service.js';
 import { WorkerModule } from '../../src/worker.module.js';
 import { createTestApp } from '../helpers/create-test-app.js';
+import { emptyEventBacklog } from '../helpers/integration-module.js';
+import { unusedPhone } from '../helpers/phones.js';
 import { SmtpCapture } from '../helpers/smtp-capture.js';
 
 const PASSWORD = 'invitation long passphrase';
@@ -83,8 +85,9 @@ describe('Transactional email (real API + PostgreSQL + Redis + worker + SMTP)', 
     process.env['ADMIN_WEB_URL'] = 'http://admin.test/';
     app = await createTestApp();
     worker = await Test.createTestingModule({ imports: [WorkerModule] }).compile();
-    await worker.init();
     prisma = app.get(PrismaService);
+    await emptyEventBacklog(prisma);
+    await worker.init();
     await prisma.messageProvider.deleteMany();
 
     const address = email('super');
@@ -212,7 +215,7 @@ describe('Transactional email (real API + PostgreSQL + Redis + worker + SMTP)', 
   it('tells the former address when the account email changes', async () => {
     const former = email('former');
     const next = email('next');
-    const phone = `+96777${String(randomInt(0, 10_000_000)).padStart(7, '0')}`;
+    const phone = await unusedPhone(prisma);
     await account(former, phone);
     const auth = await signIn(phone, 'CUSTOMER_APP');
     const started = await http()

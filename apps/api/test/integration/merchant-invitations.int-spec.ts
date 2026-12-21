@@ -9,6 +9,7 @@ import { PrismaService } from '../../src/platform/database/prisma.service.js';
 import { RedisService } from '../../src/platform/redis/redis.service.js';
 import { WorkerModule } from '../../src/worker.module.js';
 import { createTestApp } from '../helpers/create-test-app.js';
+import { emptyEventBacklog } from '../helpers/integration-module.js';
 import { newRegion } from '../helpers/hierarchy.js';
 
 const PASSWORD = 'invitation long passphrase';
@@ -180,6 +181,7 @@ describe('Existing-account merchant invitations (real API + PostgreSQL + Redis +
     if (keys.length) await redis.client.del(...keys);
     worker = await Test.createTestingModule({ imports: [WorkerModule] }).compile();
     await worker.get(PrismaService).$queryRaw`SELECT 1`;
+    await emptyEventBacklog(prisma);
     await worker.init();
 
     ops = await staffSession('OPS_ADMIN');
