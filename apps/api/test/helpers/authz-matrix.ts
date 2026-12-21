@@ -24,6 +24,9 @@ export const HOLDERS: Record<string, Persona[]> = {
   'courier.work': ['COURIER'],
   'merchant.portal': ['MERCHANT'],
   'audit.read': ['FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
+  'support.own': ['CUSTOMER', 'COURIER', 'MERCHANT'],
+  'support.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
+  'support.manage': ['SUPPORT', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'communications.manage': ['SUPER_ADMIN'],
   'payments.providers.read': ['FINANCE', 'SUPER_ADMIN'],
   'accounting.read': ['FINANCE', 'SUPER_ADMIN'],
@@ -220,7 +223,24 @@ export const ROUTES: Record<string, string[]> = {
     POST /courier/deliveries/:deliveryId/failed
     POST /courier/deliveries/:deliveryId/release
   `),
-  'audit.read': ['GET /admin/system/storage'],
+  'audit.read': ['GET /admin/system/storage', 'GET /admin/audit-logs'],
+  'support.own': lines(`
+    POST /support/tickets
+    GET /support/tickets
+    GET /support/tickets/:ticketId
+    POST /support/tickets/:ticketId/messages
+  `),
+  'support.read': lines(`
+    GET /admin/support/tickets
+    GET /admin/support/tickets/:ticketId
+  `),
+  'support.manage': lines(`
+    POST /admin/support/tickets
+    POST /admin/support/tickets/:ticketId/messages
+    POST /admin/support/tickets/:ticketId/assign
+    POST /admin/support/tickets/:ticketId/priority
+    POST /admin/support/tickets/:ticketId/status
+  `),
   'communications.manage': lines(`
     GET /admin/communications
     POST /admin/communications/providers

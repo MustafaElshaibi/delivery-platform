@@ -169,7 +169,7 @@ describe('registry', () => {
     ]) {
       expect(templateKey(key)).toBeDefined();
     }
-    expect(KEY_OF_NOTIFICATION_TYPE.size).toBe(12);
+    expect(KEY_OF_NOTIFICATION_TYPE.size).toBe(14);
   });
   it('declares no sensitive variable on a push-capable key', () => {
     for (const k of TEMPLATE_KEYS.filter((x) => x.channels.includes('PUSH'))) {

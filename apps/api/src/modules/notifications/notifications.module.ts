@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { WorkerMessagingModule } from '../../platform/messaging/worker-messaging.module.js';
 import { OrderingQueriesModule } from '../ordering/ordering.public.js';
+import { SupportQueriesModule } from '../support/support.public.js';
 import { APP_ENV } from '../../config/config.module.js';
 import type { AppEnv } from '../../config/env.js';
 import { DeviceTokenRevoker } from './application/device-token-revoker.js';
@@ -38,7 +39,12 @@ export class NotificationsModule {}
  * delivery of those records (T-NOTIFY-003) and revoking device tokens of ended sessions.
  */
 @Module({
-  imports: [WorkerMessagingModule, OrderingQueriesModule, TemplatesCoreModule],
+  imports: [
+    WorkerMessagingModule,
+    OrderingQueriesModule,
+    SupportQueriesModule,
+    TemplatesCoreModule,
+  ],
   providers: [
     NotificationRecorder,
     DeviceTokenRevoker,

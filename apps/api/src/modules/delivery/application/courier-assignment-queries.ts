@@ -1,0 +1,27 @@
+import { Injectable } from '@nestjs/common';
+import {
+  PrismaService,
+  type TransactionClient,
+} from '../../../platform/database/prisma.service.js';
+
+/** Read-only facts about who carried what, for other modules. */
+@Injectable()
+export class CourierAssignmentQueries {
+  constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * Whether the courier was ever assigned a delivery of the order: the current one and those who
+   * lost it by reassignment or custody transfer. An offer that was only shown does not count.
+   */
+  async wasAssigned(
+    orderId: string,
+    courierId: string,
+    db: TransactionClient = this.prisma,
+  ): Promise<boolean> {
+    const assignment = await db.deliveryAssignment.findFirst({
+      where: { courierId, delivery: { orderId } },
+      select: { id: true },
+    });
+    return assignment !== null;
+  }
+}

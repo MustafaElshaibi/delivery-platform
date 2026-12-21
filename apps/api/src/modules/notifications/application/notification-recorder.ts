@@ -4,6 +4,7 @@ import { EventHandlerRegistry } from '../../../platform/messaging/event-handler.
 import { OutboxWriter } from '../../../platform/messaging/outbox.writer.js';
 import type { IntegrationEventJob } from '../../../platform/messaging/outbox.types.js';
 import { OrderParties } from '../../ordering/ordering.public.js';
+import { TicketParties } from '../../support/support.public.js';
 import { NOTIFICATION_SOURCE_EVENTS, plan } from '../domain/notification-policy.js';
 
 /** Outbox event announcing a new in-app notification (realtime turns it into a socket event). */
@@ -23,6 +24,7 @@ export class NotificationRecorder implements OnModuleInit {
     private readonly registry: EventHandlerRegistry,
     private readonly parties: OrderParties,
     private readonly outbox: OutboxWriter,
+    private readonly tickets: TicketParties,
   ) {}
 
   onModuleInit(): void {
@@ -42,7 +44,10 @@ export class NotificationRecorder implements OnModuleInit {
   async record(event: IntegrationEventJob, tx: TransactionClient): Promise<string[]> {
     const orderId = typeof event.payload['orderId'] === 'string' ? event.payload['orderId'] : null;
     const parties = orderId ? await this.parties.of(orderId, tx) : null;
-    const planned = plan(event, parties);
+    const ticketId =
+      typeof event.payload['ticketId'] === 'string' ? event.payload['ticketId'] : null;
+    const requester = ticketId ? await this.tickets.of(ticketId, tx) : null;
+    const planned = plan(event, parties, requester);
     if (!planned.length) return [];
 
     const rows = await tx.notification.createManyAndReturn({

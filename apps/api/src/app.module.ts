@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ConfigModule } from './config/config.module.js';
+import { AuditLogModule } from './modules/audit-log/audit-log.module.js';
 import { CustomersModule } from './modules/customers/customers.module.js';
 import { RetentionModule } from './modules/retention/retention.module.js';
 import { ConfigurationModule } from './modules/configuration/configuration.module.js';
@@ -15,6 +16,7 @@ import { InventoryModule } from './modules/inventory/inventory.module.js';
 import { OrderingModule } from './modules/ordering/ordering.module.js';
 import { PaymentsModule } from './modules/payments/payments.module.js';
 import { SettlementModule } from './modules/settlement/settlement.module.js';
+import { SupportModule } from './modules/support/support.module.js';
 import { PricingModule } from './modules/pricing/pricing.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { RealtimeModule } from './modules/realtime/realtime.module.js';
@@ -61,6 +63,8 @@ import { FilesModule } from './modules/files/files.module.js';
     FilesModule,
     CommunicationsAdminModule,
     RetentionModule,
+    SupportModule,
+    AuditLogModule,
   ],
   controllers: [HealthController],
   providers: [
