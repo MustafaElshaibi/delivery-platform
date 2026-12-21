@@ -111,7 +111,7 @@ describe('Realtime (real API + PostgreSQL + Redis)', () => {
   });
 
   afterAll(async () => {
-    await fanout.beforeApplicationShutdown();
+    await fanout.onApplicationShutdown();
     await app.close();
   });
 
