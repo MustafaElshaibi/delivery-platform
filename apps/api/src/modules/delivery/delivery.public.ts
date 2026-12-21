@@ -4,6 +4,7 @@ export {
   type DeliveryIncidentSummary,
   type DeliverySummary,
   DeliveryService,
+  type FeeOwnershipChange,
   type NewDeliveryInput,
 } from './application/delivery.service.js';
 export {

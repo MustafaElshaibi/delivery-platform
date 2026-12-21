@@ -208,6 +208,16 @@ export class SettlementReadService {
     return { statement: partyStatementView(row), ...(await this.linePage(row, lines)) };
   }
 
+  /** The orders whose cash collection a statement's lines cover (its completed cash orders). */
+  async cashOrderIds(statementId: string): Promise<string[]> {
+    const rows = await this.prisma.settlementStatementLine.findMany({
+      where: { statementId, kind: 'cash.delivery_collected', orderId: { not: null } },
+      select: { orderId: true },
+      distinct: ['orderId'],
+    });
+    return rows.flatMap((r) => (r.orderId ? [r.orderId] : []));
+  }
+
   async lines(statementId: string, page: LinePage) {
     return this.linePage(await this.one([Prisma.sql`s.id = ${statementId}::uuid`]), page);
   }

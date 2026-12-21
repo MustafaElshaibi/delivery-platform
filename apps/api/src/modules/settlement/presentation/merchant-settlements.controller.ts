@@ -7,10 +7,11 @@ import {
   type Principal,
   RequirePermissions,
 } from '../../identity/identity.public.js';
+import { DeliveryService } from '../../delivery/delivery.public.js';
 import { MembershipAccess } from '../../merchants/merchants.public.js';
 import { PayoutReadService } from '../application/payout-read.service.js';
 import { SettlementReadService } from '../application/settlement-read.service.js';
-import { PartyStatementWithPayoutsDto } from './payout.dto.js';
+import { MerchantStatementDetailDto } from './payout.dto.js';
 import { LinesQuery, PageQuery, PartyStatementPageDto } from './settlement.dto.js';
 
 /**
@@ -26,6 +27,7 @@ export class MerchantSettlementsController {
     private readonly reads: SettlementReadService,
     private readonly access: MembershipAccess,
     private readonly payouts: PayoutReadService,
+    private readonly deliveries: DeliveryService,
   ) {}
 
   @Get()
@@ -41,8 +43,12 @@ export class MerchantSettlementsController {
   }
 
   @Get(':statementId')
-  @ApiOperation({ summary: 'One statement of my merchant with a page of its lines' })
-  @ApiEnvelopedResponse(PartyStatementWithPayoutsDto)
+  @ApiOperation({
+    summary: 'One statement of my merchant with a page of its lines',
+    description:
+      'Also the delivery fees that moved to the platform on the statement’s orders, when a store courier did not take them.',
+  })
+  @ApiEnvelopedResponse(MerchantStatementDetailDto)
   async detail(
     @CurrentPrincipal() principal: Principal,
     @Param('merchantId', ParseUUIDPipe) merchantId: string,
@@ -51,7 +57,14 @@ export class MerchantSettlementsController {
   ) {
     await this.authorize(principal, merchantId);
     const found = await this.reads.partyStatement('MERCHANT', merchantId, statementId, query);
-    return { ...found, payouts: await this.payouts.partyPayouts(statementId) };
+    return {
+      ...found,
+      payouts: await this.payouts.partyPayouts(statementId),
+      feeOwnershipChanges: await this.deliveries.feeOwnershipChanges(
+        merchantId,
+        await this.reads.cashOrderIds(statementId),
+      ),
+    };
   }
 
   private authorize(principal: Principal, merchantId: string) {
