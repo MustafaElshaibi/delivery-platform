@@ -118,6 +118,9 @@ export const ROUTES: Record<string, string[]> = {
     POST /me/mfa/totp/activate
     GET /me/courier-application
     POST /me/courier-application
+    GET /courier/nominations
+    POST /courier/nominations/:nominationId/accept
+    POST /courier/nominations/:nominationId/decline
     GET /me/notifications
     GET /me/notifications/unread-count
     POST /me/notifications/read-all
@@ -193,6 +196,11 @@ export const ROUTES: Record<string, string[]> = {
     GET /merchant/merchants/:merchantId/documents
     POST /merchant/merchants/:merchantId/documents
     GET /merchant/merchants/:merchantId/documents/:documentId/download
+    GET /merchant/merchants/:merchantId/couriers
+    GET /merchant/merchants/:merchantId/couriers/nominations
+    POST /merchant/merchants/:merchantId/couriers/nominations
+    POST /merchant/merchants/:merchantId/couriers/nominations/:nominationId/revoke
+    POST /merchant/merchants/:merchantId/couriers/:courierId/end
     GET /merchant/orders
     GET /merchant/orders/:orderId
     POST /merchant/orders/:orderId/accept
@@ -392,6 +400,7 @@ export const ROUTES: Record<string, string[]> = {
     POST /admin/deliveries/:deliveryId/handover-confirmation
     GET /admin/deliveries/:deliveryId/assignable-couriers
     POST /admin/deliveries/:deliveryId/assign
+    POST /admin/deliveries/:deliveryId/platform-leg
     POST /admin/deliveries/:deliveryId/reassign
     GET /admin/deliveries/:deliveryId/custody-transfers
     GET /admin/delivery-incidents

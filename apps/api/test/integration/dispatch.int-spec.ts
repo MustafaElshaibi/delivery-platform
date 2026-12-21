@@ -241,7 +241,7 @@ describe('Dispatch (real API + PostgreSQL)', () => {
     );
   });
 
-  it('merchant-courier branches refuse quotes until merchant couriers exist (D-014)', async () => {
+  it('a STORE_ONLY branch whose merchant has no courier refuses quotes (D-014)', async () => {
     await http()
       .patch(`/api/v1/admin/stores/${shop.storeId}/admin-settings`)
       .set(ops)

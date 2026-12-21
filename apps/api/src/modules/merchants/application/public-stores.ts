@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { DomainError } from '../../../common/errors/domain-error.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { ServiceAreaQueries } from '../../geo/geo.public.js';
+import { StoreCourierRegistry } from './store-courier-port.js';
 import { StoreCoverageService } from './store-coverage.service.js';
 import { StoreService, type StoreView } from './store.service.js';
 
@@ -38,6 +39,7 @@ export class PublicStores {
     private readonly stores: StoreService,
     private readonly areas: ServiceAreaQueries,
     private readonly coverage: StoreCoverageService,
+    private readonly storeCouriers: StoreCourierRegistry,
   ) {}
 
   async near(
@@ -64,9 +66,6 @@ export class PublicStores {
       where: {
         cityId: { in: market.cityIds },
         status: 'ACTIVE',
-        // Only branches that can deliver here: merchant-courier modes refuse every quote until
-        // merchant couriers exist (T-DELIVERY-011, which lifts this filter).
-        deliveryMode: 'PLATFORM_ONLY',
         merchant: { status: 'ACTIVE', marketId: market.marketId },
         ...(filter.kind ? { kind: filter.kind } : {}),
         ...(q
@@ -78,17 +77,26 @@ export class PublicStores {
             }
           : {}),
       },
-      select: { id: true },
+      select: { id: true, merchantId: true, deliveryMode: true },
       orderBy: [{ name: 'asc' }, { id: 'asc' }],
       take: 100,
     });
+    // Only branches that can deliver: one that only uses its own couriers needs an approved one
+    // (the same condition the quote applies). One query for the whole list.
+    const storeOnly = rows.filter((r) => r.deliveryMode === 'STORE_ONLY');
+    const served = storeOnly.length
+      ? await this.storeCouriers
+          .get()
+          .served(storeOnly.map((r) => ({ merchantId: r.merchantId, storeId: r.id })))
+      : new Set<string>();
+    const deliverable = rows.filter((r) => r.deliveryMode !== 'STORE_ONLY' || served.has(r.id));
     // Branch coverage (T-GEO-008): only branches whose own delivery areas include the point.
     const serving = await this.coverage.servingStores(
-      rows.map((r) => r.id),
+      deliverable.map((r) => r.id),
       point,
     );
     const views = await Promise.all(
-      rows.filter((r) => serving.has(r.id)).map((r) => this.stores.view(r.id)),
+      deliverable.filter((r) => serving.has(r.id)).map((r) => this.stores.view(r.id)),
     );
     return views.map(toPublic);
   }

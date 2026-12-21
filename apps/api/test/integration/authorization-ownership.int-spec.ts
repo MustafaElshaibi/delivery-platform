@@ -2,6 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { DispatchService } from '../../src/modules/delivery/application/dispatch.service.js';
 import { createTestApp } from '../helpers/create-test-app.js';
+import { merchantCouriers } from '../helpers/merchant-courier.js';
 import { type Auth, CRATER, marketplace, PASSWORD, rand } from '../helpers/marketplace.js';
 import { ordering } from '../helpers/ordering.js';
 
@@ -143,6 +144,19 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
         fileId: ids.documentFileA,
         type: 'COMMERCIAL_REGISTRATION',
       }).expect(201)
+    ).body.data.id;
+
+    // Merchant A's own courier, and a nomination still waiting.
+    const couriers = merchantCouriers(world);
+    ids.merchantCourierA = (
+      await couriers.merchantCourier(ops, a, { storeIds: [a.storeId] })
+    ).userId;
+    const invitee = await world.customer();
+    auths.inviteeA = invitee.auth;
+    ids.nominationA = (
+      await couriers
+        .nominate(a.owner, a.merchantId, invitee.phone, { storeIds: [a.storeId] })
+        .expect(201)
     ).body.data.id;
 
     // Merchant B in the same market.
@@ -304,6 +318,21 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
     });
   });
 
+  describe('a courier nomination belongs to the person with that phone', () => {
+    it('nobody else sees it, accepts it or declines it (404)', async () => {
+      for (const auth of [auths.customerB!, auths.courierB!]) {
+        const listed = await send(auth, 'get', '/courier/nominations').expect(200);
+        expect(JSON.stringify(listed.body.data)).not.toContain(ids.nominationA!);
+        for (const action of ['accept', 'decline']) {
+          const path = `/courier/nominations/${ids.nominationA}/${action}`;
+          expect((await outcome(auth, 'post', path, {})).status).toBe(404);
+        }
+      }
+      const mine = await send(auths.inviteeA!, 'get', '/courier/nominations').expect(200);
+      expect(JSON.stringify(mine.body.data)).toContain(ids.nominationA!);
+    });
+  });
+
   describe("another courier's work and files", () => {
     it.each(['accept', 'decline'])("courier B cannot %s courier A's offer", async (action) => {
       const res = await outcome(
@@ -449,6 +478,27 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
       type: 'OTHER',
     }));
     add(owner, 'get', () => team(`/documents/${ids.documentA}/download`)(), 'download a document');
+    add(managing, 'get', team('/couriers'), 'list the couriers');
+    add(managing, 'get', team('/couriers/nominations'), 'list courier nominations');
+    add(managing, 'post', team('/couriers/nominations'), 'nominate a courier', () => ({
+      phone: `+96777${String(rand() % 10_000_000).padStart(7, '0')}`,
+      allBranches: false,
+      storeIds: [ids.storeA],
+      vehicleType: 'MOTORCYCLE',
+    }));
+    add(
+      managing,
+      'post',
+      () => team(`/couriers/nominations/${ids.nominationA}/revoke`)(),
+      'revoke a nomination',
+    );
+    add(
+      managing,
+      'post',
+      () => team(`/couriers/${ids.merchantCourierA}/end`)(),
+      "end a courier's work",
+      () => ({ reason: 'Not needed any more' }),
+    );
     add(all, 'get', () => `/merchant/orders?storeId=${ids.storeA}`, 'list orders');
     add(all, 'get', order(), 'read an order');
     for (const step of ['accept', 'start-preparing', 'ready']) {
@@ -487,6 +537,15 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
         ['delete', `${own}/closures/${ids.closureA}`],
         ['delete', `/merchant/merchants/${ids.merchantB}/members/${ids.memberStaffA}`],
         ['get', `/merchant/merchants/${ids.merchantB}/documents/${ids.documentA}/download`],
+        [
+          'post',
+          `/merchant/merchants/${ids.merchantB}/couriers/nominations/${ids.nominationA}/revoke`,
+        ],
+        [
+          'post',
+          `/merchant/merchants/${ids.merchantB}/couriers/${ids.merchantCourierA}/end`,
+          { reason: 'Not ours' },
+        ],
       ];
       for (const [method, path, body] of attempts) {
         const res = await outcome(auths.ownerB!, method, path, body);

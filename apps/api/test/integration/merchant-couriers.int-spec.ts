@@ -308,4 +308,43 @@ describe('Merchant couriers: nomination and employment (real API + PostgreSQL)',
       employmentEndedAt: null,
     });
   });
+
+  it('the database keeps profiles, scopes and nominations consistent', async () => {
+    const own = await mc.merchantCourier(ops, shop, { storeIds: [shop.storeId] });
+    const other = await world.merchantWithStore(ops, geo);
+    const platform = await world.courier(ops, geo.cityId);
+    const profile = (sql: string, userId = own.userId) =>
+      prisma.$executeRawUnsafe(`UPDATE courier_profiles SET ${sql} WHERE user_id = '${userId}'`);
+    await expect(profile('employer_merchant_id = NULL')).rejects.toThrow(/employer_check/);
+    await expect(profile("kind = 'PLATFORM'")).rejects.toThrow(/check/);
+    await expect(profile('all_branches = true', platform.userId)).rejects.toThrow(/check/);
+    await expect(profile('employment_ended_at = now()')).rejects.toThrow(/employment_check/);
+    // A scope never names another merchant's branch.
+    await expect(
+      prisma.$executeRaw`INSERT INTO courier_profile_stores (user_id, store_id)
+        VALUES (${own.userId}::uuid, ${other.storeId}::uuid)`,
+    ).rejects.toThrow();
+
+    const phone = randomPhone();
+    const n = await mc.nominate(shop.owner, shop.merchantId, phone).expect(201);
+    const nomination = (sql: string) =>
+      prisma.$executeRawUnsafe(
+        `UPDATE merchant_courier_nominations SET ${sql} WHERE id = '${n.body.data.id as string}'`,
+      );
+    await expect(nomination(`phone = '${randomPhone()}'`)).rejects.toThrow(/immutable/);
+    await expect(nomination("expires_at = now() + interval '1 year'")).rejects.toThrow(/immutable/);
+    await expect(nomination("status = 'ACCEPTED', responded_at = now()")).rejects.toThrow(
+      /accepted_check/,
+    );
+    await expect(
+      prisma.$executeRaw`INSERT INTO merchant_courier_nominations (id, merchant_id, phone,
+          all_branches, store_ids, vehicle_type, expires_at, nominated_by, updated_at)
+        SELECT gen_random_uuid(), merchant_id, phone, all_branches, store_ids, vehicle_type,
+               expires_at, nominated_by, now()
+          FROM merchant_courier_nominations WHERE id = ${n.body.data.id}::uuid`,
+    ).rejects.toThrow(/one_pending/);
+    await expect(
+      prisma.$executeRaw`DELETE FROM merchant_courier_nominations WHERE id = ${n.body.data.id}::uuid`,
+    ).rejects.toThrow();
+  });
 });
