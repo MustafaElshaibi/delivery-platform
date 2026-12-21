@@ -34,9 +34,14 @@ describe('BullMQ shutdown while still connecting', () => {
     const connection = { ...redisOptionsFromUrl(env.REDIS_URL), maxRetriesPerRequest: null };
     const reported: string[] = [];
     const thrown: unknown[] = [];
+    const printed: unknown[] = [];
+    const consoleError = console.error;
+    console.error = (...args: unknown[]) => void printed.push(args);
 
     for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
-      const worker = new Worker(QUEUE, async () => {}, { connection });
+      // The stalled-job checker is left out: closed during its first check, BullMQ keeps a 30 s
+      // timer, which only delays the exit of this test.
+      const worker = new Worker(QUEUE, async () => {}, { connection, skipStalledCheck: true });
       const main = watch(worker['connection'], reported, thrown);
       watch(
         (worker as unknown as { blockingConnection: unknown }).blockingConnection,
@@ -49,8 +54,10 @@ describe('BullMQ shutdown while still connecting', () => {
     }
     // Lets the rejected commands of the closed connections reach their handlers.
     await new Promise((done) => setTimeout(done, 300));
+    console.error = consoleError;
 
     expect(reported).toContain('Connection is closed.'); // the race really happened
     expect(thrown).toEqual([]);
+    expect(printed).toEqual([]);
   });
 });
