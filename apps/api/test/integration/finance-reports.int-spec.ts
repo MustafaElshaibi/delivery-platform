@@ -936,7 +936,7 @@ describe('Finance reports (real PostgreSQL)', () => {
     ];
     for (const path of paths) {
       for (const auth of [ops, support]) {
-        const q = path.endsWith('financial-position')
+        const q: Record<string, string> = path.endsWith('financial-position')
           ? { marketId: golden.marketId, asOf: golden.end.toISOString() }
           : path.endsWith('in-flight')
             ? { marketId: golden.marketId }
