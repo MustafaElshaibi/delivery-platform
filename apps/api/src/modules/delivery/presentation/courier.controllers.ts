@@ -36,6 +36,7 @@ import { type CourierDecision, CourierService } from '../application/courier.ser
 
 const VEHICLES = ['MOTORCYCLE', 'CAR', 'BICYCLE', 'ON_FOOT'] as const;
 const STATUSES = ['APPLIED', 'APPROVED', 'REJECTED', 'SUSPENDED'] as const;
+const KINDS = ['PLATFORM', 'MERCHANT'] as const;
 
 export class CourierApplicationDto {
   @ApiProperty({ format: 'uuid', description: 'City the courier will work in' })
@@ -91,6 +92,11 @@ export class CourierDto {
   @ApiProperty({ type: Date, nullable: true }) decidedAt!: Date | null;
   @ApiProperty({ type: CourierLocationDto, nullable: true }) location!: CourierLocationDto | null;
   @ApiProperty() createdAt!: Date;
+  @ApiProperty({ enum: KINDS }) kind!: string;
+  @ApiProperty({ type: String, nullable: true, format: 'uuid' })
+  employerMerchantId!: string | null;
+  @ApiProperty({ type: String, nullable: true }) employerName!: string | null;
+  @ApiProperty({ type: Date, nullable: true }) employmentEndedAt!: Date | null;
 }
 
 export class LocationResultDto {
@@ -175,9 +181,17 @@ export class AdminCouriersController {
   @ApiOperation({ summary: 'Couriers and applications (newest first, 200)' })
   @ApiQuery({ name: 'status', enum: STATUSES, required: false })
   @ApiQuery({ name: 'cityId', format: 'uuid', required: false })
+  @ApiQuery({ name: 'kind', enum: KINDS, required: false })
   @ApiEnvelopedResponse(CourierDto, { isArray: true })
-  list(@Query('status') status?: string, @Query('cityId') cityId?: string) {
+  list(
+    @Query('status') status?: string,
+    @Query('cityId') cityId?: string,
+    @Query('kind') kind?: string,
+  ) {
     return this.couriers.list({
+      kind: KINDS.includes(kind as (typeof KINDS)[number])
+        ? (kind as (typeof KINDS)[number])
+        : undefined,
       status: STATUSES.includes(status as (typeof STATUSES)[number])
         ? (status as (typeof STATUSES)[number])
         : undefined,

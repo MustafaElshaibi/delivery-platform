@@ -18,6 +18,7 @@ export interface CourierDirectoryFilter {
   marketId?: string;
   cityId?: string;
   status?: 'APPLIED' | 'APPROVED' | 'SUSPENDED' | 'REJECTED';
+  kind?: 'PLATFORM' | 'MERCHANT';
   /** Online = approved and available. */
   online?: boolean;
   /** The account is suspended (the courier's own suspension is `status`). */
@@ -33,6 +34,16 @@ type ProfileWhere = NonNullable<
 >;
 
 const ONLINE = { status: 'APPROVED', availability: 'AVAILABLE' } as const;
+
+/** Who the courier works for (D-014). */
+const employment = (
+  p: { kind: 'PLATFORM' | 'MERCHANT'; employerMerchantId: string | null },
+  names: ReadonlyMap<string, string>,
+) => ({
+  kind: p.kind,
+  employerMerchantId: p.employerMerchantId,
+  employerName: p.employerMerchantId ? (names.get(p.employerMerchantId) ?? '') : null,
+});
 
 /**
  * The staff directory of couriers (T-WEB-006). Read-only. Lists carry masked contact details;
@@ -68,6 +79,7 @@ export class CourierDirectoryService {
         filter.marketId ? { marketId: filter.marketId } : {},
         filter.cityId ? { cityId: filter.cityId } : {},
         filter.status ? { status: filter.status } : {},
+        filter.kind ? { kind: filter.kind } : {},
         filter.online === undefined ? {} : filter.online ? ONLINE : { NOT: ONLINE },
       ],
     };
@@ -107,6 +119,9 @@ export class CourierDirectoryService {
       orderBy: { userId: 'desc' },
     });
     const summaries = await this.accounts.summaries(page.ids);
+    const employers = await this.merchants.merchantNames(
+      rows.flatMap((p) => p.employerMerchantId ?? []),
+    );
     return {
       items: rows.map((p) => ({
         courierId: p.userId,
@@ -121,6 +136,7 @@ export class CourierDirectoryService {
         online: p.status === 'APPROVED' && p.availability === 'AVAILABLE',
         vehicleType: p.vehicleType,
         createdAt: p.createdAt,
+        ...employment(p, employers),
       })),
       nextCursor: page.nextCursor,
     };
@@ -163,6 +179,9 @@ export class CourierDirectoryService {
     const names = await this.merchants.storeNames(
       [...recent, ...(active ? [active] : [])].map((d) => d.storeId),
     );
+    const employers = await this.merchants.merchantNames(
+      profile.employerMerchantId ? [profile.employerMerchantId] : [],
+    );
     const delivery = (d: (typeof recent)[number]) => ({
       deliveryId: d.id,
       orderId: d.orderId,
@@ -185,6 +204,7 @@ export class CourierDirectoryService {
       vehicleType: profile.vehicleType,
       lastLocationAt: profile.location?.recordedAt ?? null,
       createdAt: profile.createdAt,
+      ...employment(profile, employers),
       currentDelivery: active ? delivery(active) : null,
       recentDeliveries: recent.map(delivery),
       incidents: incidents.map((i) => ({

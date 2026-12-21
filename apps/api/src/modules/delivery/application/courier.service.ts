@@ -6,6 +6,7 @@ import {
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
 import { CityQueries } from '../../geo/geo.public.js';
+import { MerchantQueries } from '../../merchants/merchants.public.js';
 import { straightLineDistance } from '../../../common/geo/distance.js';
 import {
   AccountQueries,
@@ -14,12 +15,14 @@ import {
   type RequestContext,
 } from '../../identity/identity.public.js';
 import { clampRecordedAt, classifyFix } from '../domain/location-rules.js';
+import { lockCourierProfile } from './courier-profile-lock.js';
 import { DeliveryService } from './delivery.service.js';
 import { DispatchService } from './dispatch.service.js';
 
 export type CourierStatusValue = 'APPLIED' | 'APPROVED' | 'REJECTED' | 'SUSPENDED';
 export type VehicleTypeValue = 'MOTORCYCLE' | 'CAR' | 'BICYCLE' | 'ON_FOOT';
 export type CourierDecision = 'approve' | 'reject' | 'suspend' | 'reinstate';
+export type CourierKindValue = 'PLATFORM' | 'MERCHANT';
 
 export interface CourierView {
   userId: string;
@@ -33,6 +36,11 @@ export interface CourierView {
   decidedAt: Date | null;
   location: { lat: number; lng: number; recordedAt: Date } | null;
   createdAt: Date;
+  /** MERCHANT couriers work for one merchant only (D-014). */
+  kind: CourierKindValue;
+  employerMerchantId: string | null;
+  employerName: string | null;
+  employmentEndedAt: Date | null;
 }
 
 export interface AssignableCourierView {
@@ -64,7 +72,8 @@ const notFound = () =>
   new DomainError('NOT_FOUND', 'COURIER_NOT_FOUND', 'This courier does not exist.');
 
 /**
- * Platform couriers (T-DELIVERY-001/002, D-022): applications, Operations decisions,
+ * Courier profiles (T-DELIVERY-001/002, D-022): platform couriers' applications, Operations
+ * decisions for every courier (merchant couriers are created by MerchantCourierService),
  * availability and location intake. Every decision is audited. The COURIER role (and so the
  * courier app) follows the APPROVED status through identity's CourierAccountCommands.
  */
@@ -78,9 +87,13 @@ export class CourierService {
     private readonly roles: CourierAccountCommands,
     private readonly deliveries: DeliveryService,
     private readonly dispatch: DispatchService,
+    private readonly merchants: MerchantQueries,
   ) {}
 
-  /** A phone-verified account applies (or re-applies after a rejection) for a city. */
+  /**
+   * A phone-verified account applies for a city as a platform courier: the first time, after a
+   * rejection, or after a merchant ended its employment.
+   */
   async apply(
     userId: string,
     input: { cityId: string; vehicleType: VehicleTypeValue },
@@ -100,8 +113,9 @@ export class CourierService {
     }
     const marketId = city.marketId;
     await this.prisma.$transaction(async (tx) => {
+      await lockCourierProfile(tx, userId);
       const existing = await tx.courierProfile.findUnique({ where: { userId } });
-      if (existing && existing.status !== 'REJECTED') {
+      if (existing && existing.status !== 'REJECTED' && !existing.employmentEndedAt) {
         throw new DomainError(
           'CONFLICT',
           'COURIER_APPLICATION_EXISTS',
@@ -118,8 +132,13 @@ export class CourierService {
         statusReason: null,
         decidedBy: null,
         decidedAt: null,
+        kind: 'PLATFORM' as const,
+        employerMerchantId: null,
+        allBranches: false,
+        employmentEndedAt: null,
       };
       if (existing) {
+        await tx.courierProfileStore.deleteMany({ where: { userId } });
         await tx.courierProfile.update({
           where: { userId },
           data: { ...data, version: { increment: 1 } },
@@ -155,10 +174,19 @@ export class CourierService {
       throw new DomainError('INVALID_INPUT', 'REASON_REQUIRED', 'A reason is required.');
     }
     await this.prisma.$transaction(async (tx) => {
-      const rows = await tx.$queryRaw<{ status: CourierStatusValue; version: number }[]>`
-        SELECT status, version FROM courier_profiles WHERE user_id = ${courierId}::uuid FOR UPDATE`;
+      const rows = await tx.$queryRaw<{ status: CourierStatusValue; endedAt: Date | null }[]>`
+        SELECT status, employment_ended_at AS "endedAt" FROM courier_profiles
+         WHERE user_id = ${courierId}::uuid FOR UPDATE`;
       const current = rows[0];
       if (!current) throw notFound();
+      // The merchant ended the employment: only a new nomination or application brings them back.
+      if (decision === 'reinstate' && current.endedAt) {
+        throw new DomainError(
+          'CONFLICT',
+          'COURIER_EMPLOYMENT_ENDED',
+          'The employer ended this employment; the courier cannot be reinstated.',
+        );
+      }
       if (!rule.from.includes(current.status)) {
         throw new DomainError(
           'CONFLICT',
@@ -286,9 +314,14 @@ export class CourierService {
     return { accepted: flag === null, flag };
   }
 
-  async list(filter: { status?: CourierStatusValue; cityId?: string }): Promise<CourierView[]> {
+  async list(filter: {
+    status?: CourierStatusValue;
+    cityId?: string;
+    kind?: CourierKindValue;
+  }): Promise<CourierView[]> {
     const rows = await this.prisma.courierProfile.findMany({
       where: {
+        ...(filter.kind ? { kind: filter.kind } : {}),
         ...(filter.status ? { status: filter.status } : {}),
         ...(filter.cityId ? { cityId: filter.cityId } : {}),
       },
@@ -306,6 +339,11 @@ export class CourierService {
     });
     if (!p) throw notFound();
     const contact = await this.accounts.contact(courierId, db);
+    const employerName = p.employerMerchantId
+      ? ((await this.merchants.merchantNames([p.employerMerchantId], db)).get(
+          p.employerMerchantId,
+        ) ?? '')
+      : null;
     return {
       userId: p.userId,
       displayName: contact?.displayName ?? '',
@@ -320,6 +358,10 @@ export class CourierService {
         ? { lat: p.location.latitude, lng: p.location.longitude, recordedAt: p.location.recordedAt }
         : null,
       createdAt: p.createdAt,
+      kind: p.kind,
+      employerMerchantId: p.employerMerchantId,
+      employerName,
+      employmentEndedAt: p.employmentEndedAt,
     };
   }
 

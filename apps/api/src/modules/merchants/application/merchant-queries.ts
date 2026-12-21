@@ -50,6 +50,29 @@ export class MerchantQueries {
     };
   }
 
+  /** A merchant's branches (id order), with what a courier's branch scope needs. */
+  async branches(
+    merchantId: string,
+    db: TransactionClient = this.prisma,
+  ): Promise<{ id: string; name: string; cityId: string }[]> {
+    return db.store.findMany({
+      where: { merchantId },
+      orderBy: { id: 'asc' },
+      select: { id: true, name: true, cityId: true },
+    });
+  }
+
+  /** Name, market and status of a merchant, or null when it does not exist. */
+  async merchantSummary(
+    merchantId: string,
+    db: TransactionClient = this.prisma,
+  ): Promise<{ name: string; marketId: string; status: StoreContext['merchantStatus'] } | null> {
+    return db.merchant.findUnique({
+      where: { id: merchantId },
+      select: { name: true, marketId: true, status: true },
+    });
+  }
+
   /** Settlement market of a merchant, or null when it does not exist. */
   async merchantMarket(
     merchantId: string,
