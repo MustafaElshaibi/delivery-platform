@@ -1,8 +1,9 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Card, TextField } from '../../components/ui';
 import { useLocale } from '../../i18n/i18n';
+import { dayEnd, dayStart, ledgerReportSearch } from '../../lib/finance-reports';
 import { formatMinor } from '../../lib/money';
 import { hasPermission } from '../../lib/permissions';
 import {
@@ -17,6 +18,7 @@ export const Route = createFileRoute('/_authed/ledger-reports')({
   beforeLoad: ({ context }) => {
     if (!hasPermission(context.profile, 'accounting.read')) throw redirect({ to: '/' });
   },
+  validateSearch: ledgerReportSearch,
   component: LedgerReportsPage,
 });
 
@@ -29,23 +31,24 @@ type Result =
   | { kind: 'suspense'; data: SuspenseReport };
 
 const today = () => new Date().toISOString().slice(0, 10);
-const dayStart = (d: string) => new Date(`${d}T00:00:00.000Z`).toISOString();
-const dayEnd = (d: string) => new Date(`${d}T23:59:59.999Z`).toISOString();
 
 function LedgerReportsPage() {
   const ar = useLocale() === 'ar';
   const label = (en: string, arabic: string) => (ar ? arabic : en);
   const run = useServerFn(ledgerReport);
-  const [kind, setKind] = useState<Kind>('account');
-  const [marketId, setMarketId] = useState('');
+  // A link from the finance pages fills the form and runs the report once.
+  const linked = Route.useSearch();
+  const [kind, setKind] = useState<Kind>(linked.report ?? 'account');
+  const [marketId, setMarketId] = useState(linked.marketId ?? '');
   const [from, setFrom] = useState(
-    new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10),
+    linked.from ?? new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10),
   );
-  const [to, setTo] = useState(today());
+  const [to, setTo] = useState(linked.to ?? today());
+  const [ownerType, setOwnerType] = useState<string>(linked.ownerType ?? '');
   const [accountId, setAccountId] = useState('');
-  const [code, setCode] = useState('');
-  const [ownerId, setOwnerId] = useState('');
-  const [partyId, setPartyId] = useState('');
+  const [code, setCode] = useState(linked.code ?? '');
+  const [ownerId, setOwnerId] = useState(linked.ownerId ?? '');
+  const [partyId, setPartyId] = useState(linked.partyId ?? '');
   const [includeZero, setIncludeZero] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState('');
@@ -86,6 +89,7 @@ function LedgerReportsPage() {
           marketId,
           asOf: dayEnd(to),
           ownerId: ownerId || undefined,
+          ownerType: (ownerType || undefined) as typeof linked.ownerType,
           includeZero,
           ...page,
         },
@@ -118,6 +122,13 @@ function LedgerReportsPage() {
     }
   };
 
+  const autoRun = useRef(Boolean(linked.report && linked.marketId));
+  useEffect(() => {
+    if (!autoRun.current) return;
+    autoRun.current = false;
+    void search();
+  });
+
   const download = () => {
     const params = new URLSearchParams({ report: kind, marketId });
     if (isBalance) params.set('asOf', dayEnd(to));
@@ -131,6 +142,7 @@ function LedgerReportsPage() {
     }
     if (ownerId && (kind === 'account' || isBalance)) params.set('ownerId', ownerId);
     if (isParty) params.set('partyId', partyId);
+    if (isBalance && ownerType) params.set('ownerType', ownerType);
     if (isBalance && includeZero) params.set('includeZero', 'true');
     window.location.href = `/api/ledger-reports/csv?${params}`;
   };
@@ -216,6 +228,23 @@ function LedgerReportsPage() {
               value={ownerId}
               onChange={(e) => setOwnerId(e.target.value)}
             />
+          )}
+          {isBalance && (
+            <label className="block text-sm">
+              <span className="mb-1 block font-medium text-slate-700">
+                {label('Owner type', 'نوع المالك')}
+              </span>
+              <select
+                className="w-full rounded-md border border-slate-300 px-3 py-2"
+                value={ownerType}
+                onChange={(e) => setOwnerType(e.target.value)}
+              >
+                <option value="">{label('All', 'الكل')}</option>
+                <option value="MERCHANT">{label('Merchant', 'تاجر')}</option>
+                <option value="COURIER">{label('Courier', 'مندوب')}</option>
+                <option value="CUSTOMER">{label('Customer', 'عميل')}</option>
+              </select>
+            </label>
           )}
           {isParty && (
             <TextField
