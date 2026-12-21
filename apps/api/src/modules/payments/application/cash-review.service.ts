@@ -9,9 +9,12 @@ import { oldestHeldAt } from '../domain/cash-reconciliation.js';
 import {
   assertCanDecide,
   assertCanPropose,
+  assertResolutionFits,
   cleanReason,
+  type DiscrepancyCustody,
   type DiscrepancyKind,
   type DiscrepancyStatus,
+  type Resolution,
   resolvableShortage,
 } from '../domain/cash-review.js';
 import { CASH_KINDS, CashPostingsService } from './cash-postings.service.js';
@@ -23,12 +26,14 @@ export const REVIEW_KINDS = {
   resolved: 'cash.discrepancy_resolved',
 } as const;
 
-export type Resolution = 'COURIER_RESPONSIBLE' | 'WRITE_OFF';
+export type { Resolution };
 
 export interface DiscrepancyView {
   id: string;
   kind: DiscrepancyKind;
   status: DiscrepancyStatus;
+  /** Whose cash: MERCHANT differences are reviewed only and post nothing. */
+  custody: DiscrepancyCustody;
   courierId: string;
   marketId: string;
   currency: string;
@@ -225,7 +230,7 @@ export class CashReviewService {
     return view(row);
   }
 
-  /** First pair of eyes: proposes how a shortage is settled, with a reason. */
+  /** First pair of eyes: proposes how a difference is settled, with a reason. */
   async propose(
     tx: TransactionClient,
     input: { id: string; resolution: Resolution; reason: string | undefined; actorId: string },
@@ -233,7 +238,9 @@ export class CashReviewService {
     const reason = cleanReason(input.reason);
     const d = await this.lockAndGet(tx, input.id);
     assertCanPropose(d.status);
-    resolvableShortage(d);
+    assertResolutionFits(d.custody, input.resolution);
+    // Merchant cash: any difference (short, over, disputed) is closed the same way.
+    if (d.custody === 'PLATFORM') resolvableShortage(d);
     const changed = await tx.cashDiscrepancy.updateMany({
       where: { id: d.id, status: 'OPEN' },
       data: {
@@ -251,7 +258,8 @@ export class CashReviewService {
   /**
    * Second pair of eyes approves: the proposed resolution moves the shortage out of suspense in
    * the books. Refused when the shortage was never put in suspense (differences recorded before the
-   * books existed): resolving it would unbalance the suspense account.
+   * books existed): resolving it would unbalance the suspense account. A difference in merchant
+   * custody is closed without any posting.
    */
   async approve(
     tx: TransactionClient,
@@ -259,6 +267,25 @@ export class CashReviewService {
   ): Promise<DiscrepancyView> {
     const d = await this.lockAndGet(tx, input.id);
     assertCanDecide(d, input.actorId);
+    assertResolutionFits(d.custody, d.proposedResolution!);
+    const resolve = async () => {
+      const changed = await tx.cashDiscrepancy.updateMany({
+        where: { id: d.id, status: 'PROPOSED', proposedBy: d.proposedBy },
+        data: {
+          status: 'RESOLVED',
+          resolution: d.proposedResolution,
+          resolvedBy: input.actorId,
+          resolvedAt: new Date(),
+        },
+      });
+      if (changed.count !== 1)
+        assertCanDecide({ status: 'RESOLVED', proposedBy: null }, input.actorId);
+    };
+    if (d.proposedResolution === 'NO_LEDGER_EFFECT') {
+      await resolve();
+      return this.get(d.id, tx);
+    }
+    const resolution = d.proposedResolution!;
     const amount = resolvableShortage(d);
     const source = d.kind === 'COURIER_REMITTANCE_SHORTAGE' ? 'REMITTANCE' : 'COLLECTION';
     const inBooks =
@@ -272,17 +299,7 @@ export class CashReviewService {
         'This difference was recorded before the books existed; it cannot be settled through them.',
       );
     }
-    const changed = await tx.cashDiscrepancy.updateMany({
-      where: { id: d.id, status: 'PROPOSED', proposedBy: d.proposedBy },
-      data: {
-        status: 'RESOLVED',
-        resolution: d.proposedResolution,
-        resolvedBy: input.actorId,
-        resolvedAt: new Date(),
-      },
-    });
-    if (changed.count !== 1)
-      assertCanDecide({ status: 'RESOLVED', proposedBy: null }, input.actorId);
+    await resolve();
     await this.rules.record(tx, {
       rule: 'cash.discrepancy_resolved',
       sourceId: d.id,
@@ -290,12 +307,12 @@ export class CashReviewService {
       currency: d.currency,
       input: {
         source,
-        resolution: d.proposedResolution!,
+        resolution,
         courierId: d.courierId,
         shortageMinor: amount,
       },
       description:
-        d.proposedResolution === 'COURIER_RESPONSIBLE'
+        resolution === 'COURIER_RESPONSIBLE'
           ? 'Cash shortage: courier responsible (approved)'
           : 'Cash shortage written off (approved)',
     });
@@ -395,6 +412,7 @@ function view(r: {
   id: string;
   kind: DiscrepancyKind;
   status: DiscrepancyStatus;
+  custody: DiscrepancyCustody;
   courierId: string;
   marketId: string;
   currency: string;
