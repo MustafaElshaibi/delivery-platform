@@ -9,7 +9,7 @@ These rules are shared by every AI coding assistant working in this repository (
 3. `PROGRESS.md` and the latest note in `docs/sessions/` record where the last session stopped.
 4. Read the relevant `docs/*.md` for the module you are touching. Start from `docs/README.md` for the index.
 
-At the start of each session, read these in that order. Before ending a session, update `TASKS.md` and `PROGRESS.md`, and add a session note.
+At the start of each session, read `PROGRESS.md`, the newest note in `docs/sessions/`, then only the `TASKS.md` entries you will work on. Open the plan and roadmap at the sections your task needs, not end to end. Before ending a session, update `TASKS.md` and `PROGRESS.md`, and add a session note.
 
 ## 2. Architecture (summary; details in `docs/architecture.md`)
 
