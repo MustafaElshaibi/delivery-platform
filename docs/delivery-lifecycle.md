@@ -2,7 +2,7 @@
 
 > **Status: APPROVED on 2026-12-11 (T-REQ-003)** against D-008, D-009, D-012 (exposure rules), D-014, D-020, D-023 (access rules), D-025 and D-010 (reservation commit at pickup), reconciled with the code and `deliveries_guard` as of that date. Implementation: Phase 6 (T-DELIVERY-*). Fixes TR-A09, TR-A10, TR-A17.
 >
-> **Conditions still open:** **D-027** (pending-amendment timing) touches this domain only indirectly: an amendment blocks acceptance, so no delivery exists while one is pending. Compensation and responsibility policies (D-007, D-009) and merchant couriers (T-DELIVERY-011) remain unapproved or unbuilt. The values below marked as defaults are configuration, not approved commercial values.
+> **Conditions still open:** **D-027** (pending-amendment timing) touches this domain only indirectly: an amendment blocks acceptance, so no delivery exists while one is pending. Compensation and responsibility policies (D-007, D-009) remain unapproved. The values below marked as defaults are configuration, not approved commercial values.
 >
 > **Implemented in session 13** for platform couriers: onboarding, availability and location, deliveries at acceptance, dispatch (candidates, sequential offers, expiry, escalation), atomic acceptance with eligibility and exposure re-checks, courier actions with cash collection, failed deliveries with incidents and resolution. Implementation notes, where this document left a detail open:
 > - **Radius:** the search widens from 3 km to 5 km only when nobody eligible is found at the smaller radius; the "configured maximum" is unset until approved.
@@ -17,7 +17,7 @@
 > - **Withdrawal:** going offline or being suspended withdraws the courier's pending offer at once (status WITHDRAWN) and the next courier is asked.
 > - **Unreachable customer:** the 10-minute wait is measured from the delivery's EN_ROUTE transition on the server clock.
 > - **Custody:** after a failure the courier keeps the assignment (and gets no new offers) until support resolves the incident; the cash stays EXPECTED until then.
-> - **Not yet:** merchant couriers and the store leg (T-DELIVERY-011; until then branches in those modes refuse quotes with `DELIVERY_UNAVAILABLE`, so no order is taken that nobody can deliver).
+> - **Merchant couriers (T-DELIVERY-011, ADR-0041):** built; see [Legs and merchant couriers](#legs-and-merchant-couriers).
 > - The "one ACCEPTED offer per delivery" index listed below was dropped: after a release, a later courier legitimately accepts a new offer. Exclusivity is guaranteed by the conditional assignment and one ACTIVE assignment per delivery.
 > State names (identical in schema, domain, API, SQL, tests): `PENDING, SEARCHING, ASSIGNED, AT_STORE, PICKED_UP, EN_ROUTE, DELIVERED, FAILED, RETURNED, CANCELLED`. The state machine and its coupling to orders, payments and inventory are in [`order-lifecycle.md`](order-lifecycle.md#2-delivery-owner-delivery).
 
@@ -47,6 +47,16 @@ A courier is a candidate only if all hold (re-checked at acceptance, not just wh
 5. **Cash exposure** (D-012): `cash_in_hand + expected cash of the courier's assigned cash deliveries + this delivery's expected cash ≤ limit` (limit configurable per market; no value approved). Evaluated with the courier row locked (`SELECT … FOR UPDATE` on `courier_profiles`) in the acceptance transaction, so concurrent acceptances cannot bypass it.
 
 Ranking among eligible couriers: shortest estimated pickup distance/time, then location freshness, then lower cash exposure, then longest idle time (fairness), then courier id (deterministic).
+
+## Legs and merchant couriers
+
+Each delivery is on a **leg**. `PLATFORM_ONLY` is on the PLATFORM leg, `STORE_ONLY` on the STORE leg, and `STORE_FIRST_THEN_PLATFORM` starts on the STORE leg.
+
+- **Merchant couriers** are nominated by phone by the merchant (OWNER, MANAGER), accept in their own account and are approved by Operations like any courier (D-022). They serve all branches or listed ones. The merchant can end the employment unless they hold a delivery.
+- **STORE leg:** only that merchant's approved, online couriers whose scope covers the branch, with the same freshness, radii, ranking, offer TTL and one-delivery rules. No platform pay (so no `PAYOUT_NOT_CONFIGURED`) and no platform cash limit. `STORE_ONLY` escalates as usual and never leaves the leg.
+- **Fallback (`STORE_FIRST_THEN_PLATFORM` only):** to the PLATFORM leg at once when the merchant has no approved courier for the branch (`NO_STORE_COURIER`); when no candidate is left and an offer on this leg was declined (`STORE_LEG_DECLINED`); when `dispatch.store_leg` (default 5 offers or 5 minutes) is exceeded (`STORE_LEG_TIMEOUT`); or when staff move it (`STAFF`). One transaction under the delivery lock: leg, clock, offer count and escalation restart; a `delivery_fee_ownership_changes` row, a history row and `delivery.leg_changed` are written. The customer total never changes. The database allows the move once.
+- The leg is also checked at acceptance, manual assignment, the picker and custody transfer. Courier pay, waiting-time and failed-delivery additions and courier compensation do not exist on the STORE leg.
+- The store leg's time limit counts from the start of the leg: after a release late in the leg the next step falls back.
 
 ## Offers and atomic acceptance
 

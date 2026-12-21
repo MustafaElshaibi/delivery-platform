@@ -147,7 +147,7 @@ The [accounting review package](accounting-review-package.md) links to it, so th
 | Event                                           | Rule key(s)                                                                                                    | Kind / source                                              | Built?                                                       | Owning task               |
 | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------ | ------------------------- |
 | Cash delivery, platform courier                 | `cash.delivery_collected.platform_courier`                                                                     | `cash.delivery_collected` / `payment`                      | ✅ (v1 = today)                                              | T-PAY-CASH-003            |
-| Cash delivery, merchant courier                 | `cash.delivery_collected.merchant_courier`                                                                     | same kind and source (one collection per payment)          | rule in R2, wiring in T-DELIVERY-011                         | T-DELIVERY-011            |
+| Cash delivery, merchant courier                 | `cash.delivery_collected.merchant_courier`                                                                     | same kind and source (one collection per payment)          | rule in R2, wired by T-DELIVERY-011                          | T-DELIVERY-011            |
 | Courier pay at delivery                         | `courier.payout_accrued`                                                                                       | `courier.payout_accrued` / `delivery_assignment`           | ✅                                                           | T-DELIVERY-010            |
 | Courier cash handover / close shortage / review | `cash.handover_received`, `cash.remittance_shortage`, `cash.discrepancy_resolved.*`                            | existing                                                   | ✅                                                           | T-SETTLEMENT-003          |
 | Courier pay addition                            | `courier.addition_accrued.{cost,compensation}`                                                                 | `courier.addition_accrued` / `courier_pay_addition`        | R3 (D-040)                                                   | T-DELIVERY-012            |
@@ -231,8 +231,7 @@ Every row below was checked by a script: Σ debit = Σ credit. Zero lines are om
 
 ### 3.2 Merchant-courier cash (N6): coordination with T-DELIVERY-011
 
-- R2 adds the rule and tests only. T-DELIVERY-011 wires it into the delivered tx when merchant couriers can deliver.
-- `CASH_POSTING_UNSUPPORTED` stays until then.
+- R2 added the rule and tests. **Wired by T-DELIVERY-011** (ADR-0041): the delivered transaction (also "delivered later by support") uses N6 when the store leg delivered and N1 when the platform leg did. Online orders of those branches stay refused (D-056), so P3m is still not wired.
 - When C + ρ < 0 (zero commission and a rounding loss), the rule posts Cr `merchant_payable` |C + ρ| instead of a negative receivable.
 - The platform never records the merchant courier's cash custody (D-012). The ledger reports already note that the chart has no merchant custody account.
 
