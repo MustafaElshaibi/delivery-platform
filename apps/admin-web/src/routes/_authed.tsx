@@ -66,6 +66,11 @@ function AuthedLayout() {
               {t.nav.orders}
             </Link>
           )}
+          {hasPermission(profile, 'support.read') && (
+            <Link to="/support" activeProps={active}>
+              {t.nav.support}
+            </Link>
+          )}
           {hasPermission(profile, 'deliveries.manage') && (
             <Link to="/deliveries" activeProps={active}>
               {t.nav.deliveries}
@@ -114,6 +119,11 @@ function AuthedLayout() {
           {hasPermission(profile, 'retention.read') && (
             <Link to="/retention" activeProps={active}>
               {t.nav.retention}
+            </Link>
+          )}
+          {hasPermission(profile, 'audit.read') && (
+            <Link to="/audit-log" activeProps={active}>
+              {t.nav.auditLog}
             </Link>
           )}
           {hasPermission(profile, 'operations.failed_jobs') && (
