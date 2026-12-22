@@ -55,7 +55,12 @@ export class PublicStoreDto {
   @ApiProperty() timezone!: string;
   @ApiProperty({ type: StoreCurrencyDto }) currency!: StoreCurrencyDto;
   @ApiProperty() prepTimeMinutes!: number;
-  @ApiProperty({ type: String, nullable: true, description: 'Minor units; null = none' })
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      "Minor units; null = none. The effective minimum of a quote: the branch's, or the platform's where higher. The single-branch read has no delivery point, so no delivery zone's floor",
+  })
   minimumOrderMinor!: string | null;
   @ApiProperty({ type: [StoreHoursDto] }) hours!: StoreHoursDto[];
   @ApiProperty({ type: OpenNowDto }) openNow!: OpenNowDto;

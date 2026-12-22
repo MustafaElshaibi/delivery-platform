@@ -110,6 +110,19 @@ export function parseMinimumOrder(value: string | null): bigint | null {
   return BigInt(value);
 }
 
+/**
+ * The minimum items total a customer must reach: the platform's `order.minimum` is a floor, so a
+ * branch may ask for more, never less (owner, D-011). The one rule of the quote, the order
+ * revision and the store listing. Null: no minimum.
+ */
+export function effectiveMinimumOrder(
+  branchMinor: bigint | null,
+  floor: { amount: { amountMinor: string } } | null,
+): bigint | null {
+  const platform = floor ? BigInt(floor.amount.amountMinor) : null;
+  return platform !== null && platform > (branchMinor ?? 0n) ? platform : branchMinor;
+}
+
 // ── Opening hours ────────────────────────────────────────────────────────────
 
 export interface HoursInterval {

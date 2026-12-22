@@ -186,9 +186,9 @@ Scopes: `STORE > MERCHANT > ZONE_PAIR (delivery fee only) > SERVICE_AREA > CITY 
 
 | Method | Path | Auth | Notes |
 |---|---|---|---|
-| GET | `/stores?lat&lng&type&q&marketId` | public | **DC-003 (session 16):** branches of **one** market whose active cities' active areas cover the point; merchant, branch and market ACTIVE; only branches that can deliver: a `STORE_ONLY` branch is listed only while an approved courier of its merchant covers it (T-DELIVERY-011). Where markets overlap and no `marketId` is given: **409 `MARKET_AMBIGUOUS`** (details list `"<marketId> <name>"`); a `marketId` that does not deliver to the point returns `[]`. `openNow {open, reason}`, `currency`, `timezone`, hours |
+| GET | `/stores?lat&lng&type&q&marketId` | public | **DC-003 (session 16):** branches of **one** market whose active cities' active areas cover the point; merchant, branch and market ACTIVE; only branches that can deliver: a `STORE_ONLY` branch is listed only while an approved courier of its merchant covers it (T-DELIVERY-011). Where markets overlap and no `marketId` is given: **409 `MARKET_AMBIGUOUS`** (details list `"<marketId> <name>"`); a `marketId` that does not deliver to the point returns `[]`. `openNow {open, reason}`, `currency`, `timezone`, hours. `minimumOrderMinor` is the effective minimum a quote would require: the branch's own, or the platform's `order.minimum` for the delivery zone, city or market where higher |
 | GET | `/coverage?lat&lng` | public | `{covered, ambiguous, markets: [{marketId, marketCode, marketName, currencyCode}]}`: the active markets delivering to the point (session 16) |
-| GET | `/stores/:storeId` | public | 404 `STORE_NOT_FOUND` when paused, closed, suspended, or the merchant or its market is not active |
+| GET | `/stores/:storeId` | public | 404 `STORE_NOT_FOUND` when paused, closed, suspended, or the merchant or its market is not active. No delivery point, so `minimumOrderMinor` carries the city or market floor, not a zone's |
 | GET | `/stores/:storeId/products?categoryId&q` | public | Only active, available products in active categories; variants and options carry `isAvailable`; `imageUrl` (public picture or null, session 29) |
 | GET | `/products/:productId` | public | Includes option groups; 404 `PRODUCT_NOT_FOUND` when hidden |
 | GET | `/categories?storeId` | public | Active categories only |

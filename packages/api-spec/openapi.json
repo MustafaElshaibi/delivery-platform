@@ -46879,7 +46879,7 @@
           "minimumOrderMinor": {
             "type": "string",
             "nullable": true,
-            "description": "Minor units; null = none"
+            "description": "Minor units; null = none. The effective minimum of a quote: the branch's, or the platform's where higher. The single-branch read has no delivery point, so no delivery zone's floor"
           },
           "hours": {
             "type": "array",
