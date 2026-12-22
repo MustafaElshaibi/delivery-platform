@@ -31,6 +31,7 @@ export type Result<T> = { ok: true; value: T } | { ok: false; error: ApiFailure 
 type Schemas = components['schemas'];
 export type RefundRequest = Schemas['RefundRequestDto'];
 export type CashRefund = Schemas['CashRefundDto'];
+export type OrderRefundsView = Schemas['OrderRefundsDto'];
 export type Disbursement = Schemas['RefundDisbursementDto'];
 export type PaymentCase = Schemas['PaymentCaseDto'];
 
@@ -99,6 +100,13 @@ const longNote = z.string().trim().min(3).max(1000);
 
 const idem = (idempotencyKey: string) => ({ 'Idempotency-Key': idempotencyKey });
 // ── reads (payments.read) ───────────────────────────────────────────────────
+
+/** Every refund of an order and what a new proposal would accept now. */
+export const rfOrderRefunds = createServerFn({ method: 'GET' })
+  .validator(z.object({ orderId: uuid }))
+  .handler(async ({ data }): Promise<Result<OrderRefundsView>> =>
+    call((api) => api.GET('/api/v1/admin/orders/{orderId}/refunds', { params: { path: data } })),
+  );
 
 export const rfRequests = createServerFn({ method: 'GET' })
   .validator(z.object({ status: z.enum(REQUEST_STATUSES).optional(), orderId: uuid.optional() }))

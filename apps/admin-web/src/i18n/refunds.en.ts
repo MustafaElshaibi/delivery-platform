@@ -76,6 +76,12 @@ export const refundsEn = {
   } as Record<string, string>,
   method: { CASH: 'Cash refund', PROVIDER: 'Online refund' } as Record<string, string>,
   reason: {
+    ORDER_CANCELLED: 'Order cancelled',
+    ORDER_REJECTED: 'Order rejected',
+    ORDER_EXPIRED: 'Order expired',
+    UNAPPLIED_CAPTURE: 'Payment that did not pay the order',
+    AMENDMENT_REDUCTION: 'Order was changed to a lower total',
+    STAFF_CANCELLATION: 'Cancelled by staff',
     ITEM_MISSING: 'Item missing',
     ITEM_DAMAGED: 'Item damaged',
     WRONG_ITEM: 'Wrong item',
@@ -87,6 +93,7 @@ export const refundsEn = {
     OTHER: 'Other',
     CASH_OVERPAYMENT_KEPT: 'Customer paid more, courier kept it',
   } as Record<string, string>,
+  origin: { AUTOMATIC: 'Automatic', MANUAL: 'Proposed by staff' } as Record<string, string>,
   channel: {
     CASH_HANDOVER: 'Cash handed to the customer',
     BANK_TRANSFER: 'Bank transfer',
@@ -129,7 +136,8 @@ export const refundsEn = {
     orderFilterInvalid: 'Paste the full order ID.',
     applyFilter: 'Apply',
     clearFilter: 'Clear',
-    onlineOutcome: 'The provider’s outcome is not shown here. Do not tell the customer it is paid.',
+    onlineOutcome:
+      'The provider’s outcome is on the order page. Do not tell the customer it is paid until it says “Refunded”.',
     seeCashRefunds: 'The payment is followed under “Cash refunds”.',
   },
   card: {
@@ -137,12 +145,15 @@ export const refundsEn = {
     orderState: 'Refund of this order',
     proposals: 'Proposals',
     noProposals: 'No refund was proposed for this order.',
-    cashRefunds: 'Cash refunds',
-    noCashRefunds: 'No cash refund is listed for this order.',
+    refunds: 'Refunds made',
+    noRefunds: 'No refund was made for this order.',
+    retryOf: 'Retry of a failed refund',
+    settled: 'Settled',
+    refundable: 'Can still be refunded',
+    refundableHelp:
+      'The server checks again when you propose. A proposal waiting for approval does not lower this figure.',
     cases: 'Payment cases',
     noCases: 'No payment case is listed for this order.',
-    notListed:
-      'Automatic refunds (cancellation, amendment, late payment) are not listed here: this screen has no way to read them.',
     openRefunds: 'Open in Refunds',
     offer: {
       noPayment: 'This order has no payment to refund.',
@@ -150,11 +161,11 @@ export const refundsEn = {
       notCollected: 'No cash was collected for this order: there is nothing to refund.',
       useCancellation:
         'The order is still open. Cancel it instead: the refund then follows by itself.',
+      nothingLeft:
+        'Nothing can be proposed now: it is already refunded or being refunded, or there is no overpayment the courier kept and handed in.',
     },
     cashHelp:
       'Cash can only be repaid for an overpayment the courier kept and has handed in. The server refuses anything else.',
-    noMaximum:
-      'The largest amount that can still be refunded is not shown here: the server refuses an amount above it.',
   },
   form: {
     proposeOnline: 'Propose an online refund',

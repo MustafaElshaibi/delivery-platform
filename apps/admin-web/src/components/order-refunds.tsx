@@ -4,8 +4,13 @@ import { useServerFn } from '@tanstack/react-start';
 import { type ReactNode } from 'react';
 import { useT } from '../i18n/i18n';
 import { hasPermission } from '../lib/permissions';
-import { orderRefundState, proposalOffer, refundTone, type Viewer } from '../lib/refunds';
-import { rfCases, rfCashRefunds, rfRequests } from '../server/refunds.functions';
+import { cardOffer, orderRefundState, refundTone, type Viewer } from '../lib/refunds';
+import {
+  type OrderRefundsView,
+  rfCases,
+  rfOrderRefunds,
+  rfRequests,
+} from '../server/refunds.functions';
 import { Money, ReportState, StatusBadge, useFinReport } from './finance';
 import {
   ProposeRefundForm,
@@ -19,15 +24,24 @@ import { Card } from './ui';
 type Order = components['schemas']['StaffOrderDto'];
 
 /**
- * The refunds of one order (T-WEB-016): what was proposed and paid, open payment cases, and the
- * proposal the order's payment allows. Deciding and paying happen under Finance, Refunds.
+ * The refunds of one order (T-WEB-016): every refund, what was proposed, open payment cases, and a
+ * proposal while the API says something can still be refunded. Deciding and paying happen under
+ * Finance, Refunds.
  */
 export function OrderRefunds({ order, viewer }: { order: Order; viewer: Viewer }) {
   const t = useT();
+  const refundsFn = useServerFn(rfOrderRefunds);
   const reads = hasPermission(viewer, 'payments.read');
   const proposes = hasPermission(viewer, 'refunds.propose');
-  if (!reads && !proposes) return null;
-  const offer = proposalOffer(order);
+  const refunds = useFinReport(
+    ['order-refunds', order.id],
+    () => refundsFn({ data: { orderId: order.id } }),
+    reads,
+  );
+  // Every role that may propose may also read payments.
+  if (!reads) return null;
+  const view = refunds.data;
+  const offer = view ? cardOffer(view, order) : null;
   const state = orderRefundState(order.customerStatus);
   const money = (minor: string) => (
     <Money minor={minor} currency={order.currency} exponent={order.currencyExponent} />
@@ -42,22 +56,25 @@ export function OrderRefunds({ order, viewer }: { order: Order; viewer: Viewer }
               <StatusBadge status={refundTone(state)} label={t.refunds.state[state]} />
             </p>
           )}
-          {reads && <Proposals order={order} money={money} />}
-          {reads && order.payment?.method === 'CASH' && <CashList order={order} money={money} />}
-          {reads && order.payment?.method === 'ONLINE' && (
-            <>
-              <CaseList order={order} />
-              <p className="text-xs text-slate-500">{t.refunds.card.notListed}</p>
-            </>
-          )}
-          {reads && (
-            <p>
-              <Link to="/finance/refunds" search={{ orderId: order.id }} className="underline">
-                {t.refunds.card.openRefunds}
-              </Link>
-            </p>
+          <ReportState report={refunds} />
+          {view && <RefundList view={view} money={money} />}
+          <Proposals order={order} money={money} />
+          {order.payment?.method === 'ONLINE' && <CaseList order={order} />}
+          <p>
+            <Link to="/finance/refunds" search={{ orderId: order.id }} className="underline">
+              {t.refunds.card.openRefunds}
+            </Link>
+          </p>
+          {view?.refundableMinor && (
+            <div data-testid="refundable">
+              <p className="font-semibold">
+                {t.refunds.card.refundable}: {money(view.refundableMinor)}
+              </p>
+              <p className="text-xs text-slate-600">{t.refunds.card.refundableHelp}</p>
+            </div>
           )}
           {proposes &&
+            offer &&
             (offer.kind === 'NONE' ? (
               <p className="text-slate-600" data-testid="refund-not-offered">
                 {t.refunds.card.offer[offer.why]}
@@ -67,7 +84,6 @@ export function OrderRefunds({ order, viewer }: { order: Order; viewer: Viewer }
                 {offer.kind === 'CASH' && (
                   <p className="text-xs text-slate-600">{t.refunds.card.cashHelp}</p>
                 )}
-                <p className="text-xs text-slate-600">{t.refunds.card.noMaximum}</p>
                 <ProposeRefundForm
                   method={offer.kind === 'CASH' ? 'CASH' : 'PROVIDER'}
                   orderId={order.id}
@@ -79,6 +95,40 @@ export function OrderRefunds({ order, viewer }: { order: Order; viewer: Viewer }
         </div>
       </Card>
     </RefundNotices>
+  );
+}
+
+function RefundList({
+  view,
+  money,
+}: {
+  view: OrderRefundsView;
+  money: (minor: string) => ReactNode;
+}) {
+  const t = useT();
+  return (
+    <section>
+      <h3 className="mb-1 font-semibold">{t.refunds.card.refunds}</h3>
+      {view.refunds.length === 0 && <p className="text-slate-500">{t.refunds.card.noRefunds}</p>}
+      <ul className="divide-y divide-slate-100" data-testid="order-refunds-list">
+        {view.refunds.map((r) => (
+          <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+            {money(r.amountMinor)}
+            <RefundStateBadge status={r.status} method={r.method} />
+            <span>{t.refunds.method[r.method] ?? r.method}</span>
+            <span>{t.refunds.origin[r.origin] ?? r.origin}</span>
+            <span>{t.refunds.reason[r.reasonCode] ?? r.reasonCode}</span>
+            {r.supersedesRefundId && <span>{t.refunds.card.retryOf}</span>}
+            <When at={r.createdAt} />
+            {r.settledAt && (
+              <span className="text-slate-600">
+                {t.refunds.card.settled}: <When at={r.settledAt} />
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -108,41 +158,6 @@ function Proposals({ order, money }: { order: Order; money: (minor: string) => R
             {r.status === 'APPROVED' && r.method === 'PROVIDER' && (
               <span className="w-full text-xs text-slate-500">{t.refunds.page.onlineOutcome}</span>
             )}
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-function CashList({ order, money }: { order: Order; money: (minor: string) => ReactNode }) {
-  const t = useT();
-  const cashFn = useServerFn(rfCashRefunds);
-  const cash = useFinReport(
-    ['cash-refunds', order.marketId, undefined],
-    () => cashFn({ data: { marketId: order.marketId } }),
-    true,
-  );
-  // The API has no order filter for this list (the newest 200 of the market).
-  const rows = (cash.data ?? []).filter((r) => r.orderId === order.id);
-  return (
-    <section>
-      <h3 className="mb-1 font-semibold">{t.refunds.card.cashRefunds}</h3>
-      <ReportState report={cash} />
-      {cash.data && rows.length === 0 && (
-        <p className="text-slate-500">{t.refunds.card.noCashRefunds}</p>
-      )}
-      <ul className="divide-y divide-slate-100" data-testid="order-cash-refunds">
-        {rows.map((r) => (
-          <li key={r.refundId} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
-            {money(r.amountMinor)}
-            <RefundStateBadge status={r.status} method="CASH" />
-            {r.disbursement && (
-              <span className="text-slate-600">
-                {t.refunds.disbursementStatus[r.disbursement.status] ?? r.disbursement.status}
-              </span>
-            )}
-            <When at={r.createdAt} />
           </li>
         ))}
       </ul>

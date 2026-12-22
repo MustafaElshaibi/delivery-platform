@@ -66,6 +66,12 @@ export const refundsAr: typeof refundsEn = {
   },
   method: { CASH: 'ردّ نقدي', PROVIDER: 'ردّ إلكتروني' },
   reason: {
+    ORDER_CANCELLED: 'أُلغي الطلب',
+    ORDER_REJECTED: 'رُفض الطلب',
+    ORDER_EXPIRED: 'انتهت مهلة الطلب',
+    UNAPPLIED_CAPTURE: 'دفعة لم تسدّد الطلب',
+    AMENDMENT_REDUCTION: 'عُدّل الطلب إلى إجمالي أقل',
+    STAFF_CANCELLATION: 'ألغاه موظف',
     ITEM_MISSING: 'صنف ناقص',
     ITEM_DAMAGED: 'صنف تالف',
     WRONG_ITEM: 'صنف خاطئ',
@@ -77,6 +83,7 @@ export const refundsAr: typeof refundsEn = {
     OTHER: 'سبب آخر',
     CASH_OVERPAYMENT_KEPT: 'دفع العميل أكثر واحتفظ المندوب بالزيادة',
   },
+  origin: { AUTOMATIC: 'تلقائي', MANUAL: 'اقترحه موظف' } as Record<string, string>,
   channel: {
     CASH_HANDOVER: 'نقدًا إلى العميل',
     BANK_TRANSFER: 'تحويل مصرفي',
@@ -118,7 +125,8 @@ export const refundsAr: typeof refundsEn = {
     orderFilterInvalid: 'الصق معرّف الطلب كاملًا.',
     applyFilter: 'تطبيق',
     clearFilter: 'مسح',
-    onlineOutcome: 'لا تظهر هنا نتيجة المزوّد. لا تخبر العميل بأن المبلغ دُفع.',
+    onlineOutcome:
+      'تظهر نتيجة المزوّد في صفحة الطلب. لا تخبر العميل بأن المبلغ دُفع قبل أن تظهر «تم ردّ المبلغ».',
     seeCashRefunds: 'يُتابَع السداد ضمن «الردود النقدية».',
   },
   card: {
@@ -126,21 +134,25 @@ export const refundsAr: typeof refundsEn = {
     orderState: 'ردّ مبلغ هذا الطلب',
     proposals: 'الاقتراحات',
     noProposals: 'لم يُقترح ردّ لهذا الطلب.',
-    cashRefunds: 'الردود النقدية',
-    noCashRefunds: 'لا يظهر ردّ نقدي لهذا الطلب.',
+    refunds: 'الردود المنفَّذة',
+    noRefunds: 'لم يُنفَّذ ردّ لهذا الطلب.',
+    retryOf: 'إعادة محاولة لردّ فاشل',
+    settled: 'تاريخ التسوية',
+    refundable: 'المبلغ الذي ما زال يمكن ردّه',
+    refundableHelp:
+      'يتحقق الخادم مرة أخرى عند الاقتراح. الاقتراح المنتظر للاعتماد لا يُنقص هذا المبلغ.',
     cases: 'حالات المدفوعات',
     noCases: 'لا تظهر حالة مدفوعات لهذا الطلب.',
-    notListed:
-      'لا تُعرض هنا الردود التلقائية (الإلغاء، التعديل، الدفع المتأخر): لا سبيل لهذه الشاشة إلى قراءتها.',
     openRefunds: 'فتح في ردّ المبالغ',
     offer: {
       noPayment: 'لا توجد لهذا الطلب دفعة تُردّ.',
       notCaptured: 'لم تُحصَّل دفعة إلكترونية لهذا الطلب: لا شيء يُردّ.',
       notCollected: 'لم يُحصَّل نقد لهذا الطلب: لا شيء يُردّ.',
       useCancellation: 'الطلب ما زال مفتوحًا. ألغِه بدلًا من ذلك: يتبع الردّ تلقائيًا.',
+      nothingLeft:
+        'لا يمكن اقتراح شيء الآن: المبلغ رُدّ أو قيد الردّ، أو لا يوجد مبلغ زائد احتفظ به المندوب وسلّمه.',
     },
     cashHelp: 'لا يُردّ نقدًا إلا مبلغ زائد احتفظ به المندوب وسلّمه. يرفض الخادم ما سوى ذلك.',
-    noMaximum: 'لا يظهر هنا أكبر مبلغ يمكن ردّه بعد: يرفض الخادم أي مبلغ يتجاوزه.',
   },
   form: {
     proposeOnline: 'اقتراح ردّ إلكتروني',

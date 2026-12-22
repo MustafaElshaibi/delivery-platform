@@ -7,6 +7,7 @@ import {
   ALLOCATION_FIELDS,
   allocationFrom,
   attemptKeys,
+  cardOffer,
   CASE_KINDS,
   CASE_STATUSES,
   caseActions,
@@ -153,6 +154,30 @@ describe('what may be proposed for an order', () => {
     expect(proposalOffer({ status: 'COMPLETED', payment: null })).toEqual({
       kind: 'NONE',
       why: 'noPayment',
+    });
+  });
+});
+
+describe('the order card offer', () => {
+  const done = { status: 'COMPLETED', payment: { method: 'ONLINE', status: 'CAPTURED' } };
+  const nothing = { refundableMinor: null, refundableMethod: null };
+
+  it('follows the API: its amount and route', () => {
+    expect(cardOffer({ refundableMinor: '5', refundableMethod: 'PROVIDER' }, done)).toEqual({
+      kind: 'ONLINE',
+    });
+    expect(cardOffer({ refundableMinor: '5', refundableMethod: 'CASH' }, done)).toEqual({
+      kind: 'CASH',
+    });
+  });
+
+  it('offers nothing when the amount is null or zero, and says why', () => {
+    for (const view of [nothing, { refundableMinor: '0', refundableMethod: 'PROVIDER' }]) {
+      expect(cardOffer(view, done)).toEqual({ kind: 'NONE', why: 'nothingLeft' });
+    }
+    expect(cardOffer(nothing, { ...done, status: 'PREPARING' })).toEqual({
+      kind: 'NONE',
+      why: 'useCancellation',
     });
   });
 });

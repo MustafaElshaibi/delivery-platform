@@ -55,6 +55,7 @@ test('a cash refund is proposed, approved by another, paid with proof and confir
   await test.step('A proposes from the order, after confirming identity', async () => {
     await makeStale(a.email);
     await page.goto(`/orders/${orderId}`);
+    await expect(page.getByTestId('refundable')).toContainText('99.50 YER');
     await page.getByTestId('act-propose-CASH').click();
     await page.getByTestId('propose-CASH-amount').fill('99.50');
     await page.getByTestId('propose-CASH-note').fill('The courier kept the change');
@@ -115,7 +116,10 @@ test('a cash refund is proposed, approved by another, paid with proof and confir
     await expect(row).toContainText('Confirmed');
 
     await page.goto(`/orders/${orderId}`);
-    await expect(page.getByTestId('order-cash-refunds')).toContainText('Refunded');
+    await expect(page.getByTestId('order-refunds-list')).toContainText('Refunded');
+    // The whole overpayment is refunded: no maximum and no further proposal.
+    await expect(page.getByTestId('refund-not-offered')).toContainText('Nothing can be proposed');
+    await expect(page.getByTestId('refundable')).toHaveCount(0);
   });
 
   await test.step('the refunds page is Arabic and right to left', async () => {
@@ -137,8 +141,10 @@ test('an online refund proposal is rejected by a second person', async ({ page, 
   const orderId = await seedCompletedCardOrder(await seedingAdmin());
   const { pageB } = await twoPeople(page, browser);
 
-  await test.step('A proposes; an amount above what is left is refused', async () => {
+  await test.step('A proposes; an amount above the shown maximum is refused', async () => {
     await page.goto(`/orders/${orderId}`);
+    // Nothing was refunded yet: the whole captured payment.
+    await expect(page.getByTestId('refundable')).toContainText('2,000.00 YER');
     await page.getByTestId('act-propose-PROVIDER').click();
     await page.getByTestId('propose-PROVIDER-amount').fill('2000.01');
     await page.getByTestId('propose-PROVIDER-reason').selectOption('ITEM_MISSING');
@@ -167,7 +173,10 @@ test('an online refund proposal is rejected by a second person', async ({ page, 
 
     await page.reload();
     await expect(page.getByTestId('order-refund-requests')).toContainText('Rejected');
+    await expect(page.getByTestId('order-refunds-list').getByRole('listitem')).toHaveCount(0);
     await expect(page.getByTestId('order-refunds')).not.toContainText('Refunded');
+    // A rejected proposal refunded nothing: the maximum is unchanged.
+    await expect(page.getByTestId('refundable')).toContainText('2,000.00 YER');
   });
   await pageB.context().close();
 });

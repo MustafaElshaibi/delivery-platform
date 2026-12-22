@@ -109,14 +109,17 @@ const CLOSED_ORDER_STATUSES = [
   'FULFILLMENT_FAILED',
 ];
 
+export type NothingToPropose =
+  'noPayment' | 'notCaptured' | 'useCancellation' | 'notCollected' | 'nothingLeft';
+
 export type ProposalOffer =
   | { kind: 'ONLINE' }
   | { kind: 'CASH' }
-  | { kind: 'NONE'; why: 'noPayment' | 'notCaptured' | 'useCancellation' | 'notCollected' };
+  | { kind: 'NONE'; why: Exclude<NothingToPropose, 'nothingLeft'> };
 
 /**
- * Which proposal the order page offers, from the order's state and payment as the API reports
- * them. It never works out an amount: how much may still be refunded is checked by the API.
+ * What the order's state and payment, as the API reports them, would allow proposing. It never
+ * works out an amount: how much may still be refunded comes from the API.
  */
 export function proposalOffer(order: {
   status: string;
@@ -133,6 +136,22 @@ export function proposalOffer(order: {
   return CLOSED_ORDER_STATUSES.includes(order.status)
     ? { kind: 'ONLINE' }
     : { kind: 'NONE', why: 'useCancellation' };
+}
+
+/**
+ * What the order card offers. Whether anything may be proposed, and by which route, is the API's
+ * answer (`refundableMethod`, `refundableMinor`); the order's state only words why not.
+ */
+export function cardOffer(
+  refundable: { refundableMinor: string | null; refundableMethod: string | null },
+  order: Parameters<typeof proposalOffer>[0],
+): { kind: 'ONLINE' | 'CASH' } | { kind: 'NONE'; why: NothingToPropose } {
+  const { refundableMinor, refundableMethod } = refundable;
+  if (refundableMinor && refundableMinor !== '0' && refundableMethod) {
+    return { kind: refundableMethod === 'CASH' ? 'CASH' : 'ONLINE' };
+  }
+  const offer = proposalOffer(order);
+  return { kind: 'NONE', why: offer.kind === 'NONE' ? offer.why : 'nothingLeft' };
 }
 
 // ── proposals ─────────────────────────────────────────────────────────────────
