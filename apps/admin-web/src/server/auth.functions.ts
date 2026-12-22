@@ -10,6 +10,7 @@ import {
   handleUnauthorized,
   NotAuthenticatedError,
   readSession,
+  signInContext,
   toSessionData,
   withApi,
   writeSession,
@@ -56,8 +57,15 @@ export const getAuthState = createServerFn({ method: 'GET' }).handler(async () =
 export const login = createServerFn({ method: 'POST' })
   .validator(z.object({ email: z.string().min(3).max(254), password: z.string().min(1).max(256) }))
   .handler(async ({ data }): Promise<Result<{ mfa: string }>> => {
+    const { present, headers } = signInContext();
     const result = await anonymousApi().POST('/api/v1/auth/login', {
-      body: { identifier: data.email, password: data.password, clientType: 'ADMIN_WEB' },
+      body: {
+        identifier: data.email,
+        password: data.password,
+        clientType: 'ADMIN_WEB',
+        ...present,
+      },
+      headers,
     });
     if (!result.data) return { ok: false, error: failureFrom(result.error) };
     const session = toSessionData(result.data.data);
@@ -91,7 +99,7 @@ export const beginMfaEnrollment = createServerFn({ method: 'POST' }).handler(
 );
 
 export const activateMfa = createServerFn({ method: 'POST' })
-  .validator(z.object({ code: z.string().regex(/^\d{6}$/) }))
+  .validator(z.object({ code: z.string().regex(/^\d{6}$/), endOtherSessions: z.boolean() }))
   .handler(async ({ data }): Promise<Result<{ recoveryCodes: string[] }>> =>
     authenticated(() =>
       withApi(async (api) => {

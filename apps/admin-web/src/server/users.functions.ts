@@ -59,6 +59,25 @@ export const suspendUser = createServerFn({ method: 'POST' })
     ),
   );
 
+/** Signs an account out everywhere without suspending it (ASVS 7.4.5). */
+export const endUserSessions = createServerFn({ method: 'POST' })
+  .validator(z.object({ userId: z.uuid(), reason: z.string().trim().min(3).max(500) }))
+  .handler(async ({ data }): Promise<Result<object>> =>
+    authenticated(() =>
+      withApi(async (api) => {
+        const res = await api.POST('/api/v1/admin/users/{userId}/sessions/revoke', {
+          params: { path: { userId: data.userId } },
+          body: { reason: data.reason },
+        });
+        if (!res.data) {
+          handleUnauthorized(res.response.status);
+          return { ok: false, error: failureFrom(res.error) };
+        }
+        return { ok: true };
+      }),
+    ),
+  );
+
 export const activateUser = createServerFn({ method: 'POST' })
   .validator(z.object({ userId: z.uuid() }))
   .handler(async ({ data }): Promise<Result<object>> =>

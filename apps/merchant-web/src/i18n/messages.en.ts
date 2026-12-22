@@ -75,6 +75,37 @@ export const en = {
     openFile: 'Open file',
   },
 
+  account: {
+    title: 'Account security',
+    password: 'Change password',
+    passwordIntro: 'Changing your password signs out your other devices.',
+    currentPassword: 'Current password',
+    newPassword: 'New password',
+    repeatPassword: 'Repeat the new password',
+    changePassword: 'Change password',
+    passwordChanged: 'Password changed. Your other devices were signed out.',
+    currentWrong:
+      'The current password was not accepted. It is wrong, or there were too many attempts: wait and try again.',
+    required: 'Required',
+    passwordRule: 'Use 10 to 128 characters.',
+    mismatch: 'The two passwords do not match.',
+    devices: 'Signed-in devices',
+    devicesIntro: 'Every place your account is signed in. End any you do not recognise.',
+    loadFailed: 'This could not be done. Try again.',
+    thisDevice: 'This device',
+    lastUsed: 'Last used',
+    signedIn: 'Signed in',
+    endSession: 'Sign out this device',
+    endOthers: 'Sign out all other devices',
+    endOthersOnMfa: 'Also sign out my other devices',
+    apps: {
+      CUSTOMER_APP: 'Customer app',
+      COURIER_APP: 'Courier app',
+      MERCHANT_WEB: 'Merchant portal',
+      ADMIN_WEB: 'Admin console',
+    } as Record<string, string>,
+  },
+
   stepUp: {
     title: 'Confirm it is you',
     intro: 'This action needs a fresh check.',
@@ -105,7 +136,8 @@ export const en = {
     MFA_REQUIRED: 'Complete two-factor authentication first.',
     FORBIDDEN: 'Your role in this merchant does not allow this.',
     VERIFICATION_FAILED: 'The code is wrong or has expired. Request a new one.',
-    WEAK_PASSWORD: 'Choose a longer, less common password (at least 10 characters).',
+    WEAK_PASSWORD:
+      'Choose a longer, less common password (at least 10 characters) without your name, phone number, email or the platform name.',
     VALIDATION_FAILED: 'Some fields are not valid.',
     INVALID_INPUT: 'Some fields are not valid.',
     INVITATION_REQUIRES_SIGN_IN:
