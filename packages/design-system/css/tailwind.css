@@ -1,0 +1,42 @@
+/* Generated from packages/design-system/tokens/tokens.json (pnpm generate). Do not edit.
+   Import after tailwindcss and tokens.css: gives bg-surface, text-text-muted, rounded-card… */
+@theme inline {
+  --color-bg: var(--ws-bg);
+  --color-surface: var(--ws-surface);
+  --color-surface-sunken: var(--ws-surface-sunken);
+  --color-text: var(--ws-text);
+  --color-text-muted: var(--ws-text-muted);
+  --color-border: var(--ws-border);
+  --color-border-strong: var(--ws-border-strong);
+  --color-primary: var(--ws-primary);
+  --color-primary-strong: var(--ws-primary-strong);
+  --color-on-primary: var(--ws-on-primary);
+  --color-primary-soft: var(--ws-primary-soft);
+  --color-header: var(--ws-header);
+  --color-on-header: var(--ws-on-header);
+  --color-accent: var(--ws-accent);
+  --color-on-accent: var(--ws-on-accent);
+  --color-success: var(--ws-success);
+  --color-success-soft: var(--ws-success-soft);
+  --color-warning: var(--ws-warning);
+  --color-warning-soft: var(--ws-warning-soft);
+  --color-danger: var(--ws-danger);
+  --color-on-danger: var(--ws-on-danger);
+  --color-danger-soft: var(--ws-danger-soft);
+  --color-info: var(--ws-info);
+  --color-info-soft: var(--ws-info-soft);
+  --color-pane-food: var(--ws-pane-food);
+  --color-pane-grocery: var(--ws-pane-grocery);
+  --color-pane-pharmacy: var(--ws-pane-pharmacy);
+  --color-pane-sweets: var(--ws-pane-sweets);
+  --color-pane-parcel: var(--ws-pane-parcel);
+  --font-display: var(--ws-font-display);
+  --font-text: var(--ws-font-text);
+  --radius-sm: var(--ws-radius-sm);
+  --radius-control: var(--ws-radius-control);
+  --radius-card: var(--ws-radius-card);
+  --radius-sheet: var(--ws-radius-sheet);
+  --radius-full: var(--ws-radius-full);
+  --shadow-float: var(--ws-shadow-float);
+  --shadow-sheet: var(--ws-shadow-sheet);
+}
