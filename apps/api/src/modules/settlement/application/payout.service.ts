@@ -19,6 +19,7 @@ import {
 } from '../domain/payout.js';
 import type { PartyType, StatementStatus, Stream } from '../domain/statement.js';
 import type { ConfiguredPayoutProvider } from './payout-provider.token.js';
+import { canSendPayouts } from '../domain/payout-provider.js';
 import { PAYOUT_PROVIDER } from './payout-provider.token.js';
 import { SCHEDULE_POLICIES } from './run-scheduling.service.js';
 import { type Actor, assertPayoutsEnabled, fourEyesRequired } from './settlement-actor.js';
@@ -139,7 +140,10 @@ export class PayoutService {
       throw invalid('PAYOUT_METHOD_NOT_ENABLED', 'This payout method is not enabled.');
     }
     // §8.3: no provider payout in production, and none without a configured provider (D-041).
-    if (input.method === 'PROVIDER' && (this.env.NODE_ENV === 'production' || !this.provider)) {
+    if (
+      input.method === 'PROVIDER' &&
+      (this.env.NODE_ENV === 'production' || !this.provider || !canSendPayouts(this.provider))
+    ) {
       throw invalid(
         'PAYOUT_PROVIDER_NOT_AVAILABLE',
         'Provider payouts are not available in this environment.',

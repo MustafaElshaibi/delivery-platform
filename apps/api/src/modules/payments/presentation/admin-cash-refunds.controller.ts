@@ -31,6 +31,7 @@ import {
 import { CashRefundsService } from '../application/cash-refunds.service.js';
 import { DISBURSEMENT_CHANNELS } from '../domain/cash-refunds.js';
 import { IDEMPOTENCY, keyOf } from './admin-refunds.controller.js';
+import { EvidenceLinkDto } from '../../../platform/http/evidence-link.dto.js';
 
 const REFUND_STATUSES = ['REQUESTED', 'PROCESSING', 'SUCCEEDED', 'FAILED'] as const;
 const DISBURSEMENT_STATUSES = ['RECORDED', 'CONFIRMED', 'REJECTED'] as const;
@@ -95,11 +96,6 @@ export class CashRefundDto {
   @ApiProperty() createdAt!: Date;
   @ApiProperty({ type: RefundDisbursementDto, nullable: true })
   disbursement!: RefundDisbursementDto | null;
-}
-
-class EvidenceLinkDto {
-  @ApiProperty() url!: string;
-  @ApiProperty() expiresAt!: Date;
 }
 
 /**

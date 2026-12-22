@@ -4,6 +4,28 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-22): hold on outgoing provider money (T-PAYMENT-008, ADR-0043)
+
+- **Behaviour change:** refunds and payouts are sent to a provider only while the database is confirmed and nobody holds them. A staging or production database is held until two people confirm it. New permissions `payments.outgoing.hold` / `.release`, admin page `/finance/outgoing-money`, metric `payments.outgoing.held`, migration `20270118100000_outgoing_money_holds`.
+- **Behaviour change:** nothing that might be a repeat is sent before the provider was asked. A refund older than the provider's key window, and every provider payout before each send, is looked up first; what the provider already holds is recorded, not sent again; without a definitive answer it is not sent. A payout provider must support the status read. A changed payout destination now cancels only after that answer.
+
+### Added (2026-12-22): refund and payment case screens (T-WEB-016)
+
+- Admin web `/finance/refunds` and `/finance/payment-cases`, and the refunds of an order on its page. New read `GET /admin/orders/{orderId}/refunds`: the refunds and the largest amount a new proposal would accept.
+- **API document:** two response classes shared a name, so five operations were documented with the wrong schema. Several schemas are renamed; the responses did not change. `openapi:lint` now refuses duplicate names.
+
+### Security (2026-12-22): review slice (T-SEC-004)
+
+- Removing a role ends the sessions of the applications it opened; refresh and sign-in apply the same rule.
+- API responses carry `Cache-Control: no-store` unless a route sets its own.
+- The Socket.IO handshake refuses a browser `Origin` outside `CORS_ORIGINS`.
+- AES-GCM decryption requires the full authentication tag (API secrets, both consoles' cookies).
+- The proxy log holds no query string, `Authorization`, cookie, `Referer` or `Location`.
+- Both consoles send a nonce-based `script-src` (with `base-uri`, `form-action`, `frame-ancestors`, `object-src`) and `Cache-Control: no-store`.
+- Refused access is logged (`Access refused`, rate-limited) and counted (`security.access_refused`).
+- The 10,000 most common passwords of the minimum length are refused (`WEAK_PASSWORD`, unchanged code).
+- Production dependency advisories patched except `cron-parser` (ADR-0002). ASVS self-review in `docs/security-review.md`.
+
 ### Added (2026-12-22, session 54): store and courier reviews (T-REVIEW-001, ADR-0042)
 
 - Customers rate a delivered order's store and courier with an optional comment, and may edit it for a limited time; earlier versions are kept. Store ratings appear in the customer app from a minimum number of reviews. Merchants with the new `reviews.view` capability read reviews without the customer's identity or the courier rating. Staff (`reviews.read`, `reviews.moderate`) hide or restore a review with a reason, audited. Policy `reviews.rules`; migration `20270116100000`.

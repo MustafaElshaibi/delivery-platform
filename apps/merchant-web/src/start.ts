@@ -1,5 +1,6 @@
 import { createCsrfMiddleware, createMiddleware, createStart } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
+import { contentSecurityPolicy, newNonce } from './lib/csp';
 
 /**
  * CSRF defence for every state-changing request (server functions use POST): the request must
@@ -13,9 +14,13 @@ const csrf = createCsrfMiddleware({
 
 /** Baseline security headers for every response. */
 const securityHeaders = createMiddleware().server(async ({ next }) => {
-  const result = await next();
+  // router.tsx puts the same nonce on every script of the page.
+  const nonce = newNonce();
+  const result = await next({ context: { nonce } });
   setResponseHeader('X-Frame-Options', 'DENY');
-  setResponseHeader('Content-Security-Policy', "frame-ancestors 'none'; object-src 'none'");
+  setResponseHeader('Content-Security-Policy', contentSecurityPolicy(nonce, import.meta.env.DEV));
+  // Pages and server function results carry signed-in data; assets are served before this.
+  setResponseHeader('Cache-Control', 'no-store');
   setResponseHeader('X-Content-Type-Options', 'nosniff');
   setResponseHeader('Referrer-Policy', 'same-origin');
   return result;

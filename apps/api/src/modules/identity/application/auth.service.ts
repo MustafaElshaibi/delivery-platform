@@ -119,14 +119,15 @@ export class AuthService {
       input.password,
       context,
     );
-    const roles = user.roles.map((r) => r.role as Role);
-    if (!mayUseClient(input.clientType, roles)) {
+    const assertMayUse = (roles: Role[]) => {
+      if (mayUseClient(input.clientType, roles)) return;
       throw new DomainError(
         'FORBIDDEN',
         'CLIENT_NOT_ALLOWED',
         'This account cannot sign in to this application.',
       );
-    }
+    };
+    assertMayUse(user.roles.map((r) => r.role as Role));
 
     const rehash = this.hasher.needsRehash(user.passwordHash)
       ? await this.hasher.hash(input.password)
@@ -139,6 +140,9 @@ export class AuthService {
       // The failure counter is only cleared once the login is COMPLETE. With MFA pending it
       // stays, so MFA failures accumulate across sessions (cleared by MfaService on success).
       const complete = mfa !== 'PENDING_VERIFICATION';
+      // Again under the account's lock: a role may have been taken away since the read above.
+      await this.sessions.lockAccount(tx, user.id);
+      assertMayUse(await this.sessions.heldRoles(tx, user.id));
       await tx.user.update({
         where: { id: user.id },
         data: {

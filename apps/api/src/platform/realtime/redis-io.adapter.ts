@@ -1,3 +1,4 @@
+import type { IncomingMessage } from 'node:http';
 import type { INestApplicationContext } from '@nestjs/common';
 import { Logger } from '@nestjs/common';
 import { IoAdapter } from '@nestjs/platform-socket.io';
@@ -73,6 +74,12 @@ export class RedisIoAdapter extends IoAdapter {
       serveClient: false,
       path: REALTIME_PATH,
       cors: { origin: this.corsOrigins, credentials: true },
+      // CORS headers do not stop a WebSocket: a browser's Origin is checked at the handshake.
+      // Mobile apps send none.
+      allowRequest: (req: IncomingMessage, decide: (error: null, allow: boolean) => void) => {
+        const { origin } = req.headers;
+        decide(null, origin === undefined || this.corsOrigins.includes(origin));
+      },
       // Small messages only; nothing from clients is processed (docs/realtime-events.md).
       maxHttpBufferSize: 16 * 1024,
       pingInterval: 25_000,

@@ -188,6 +188,7 @@ export class MerchantAccountCommands {
     userId: string,
     actor: { userId: string | null; context: RequestContext },
   ): Promise<void> {
+    await this.sessions.lockAccount(tx, userId);
     await tx.userRoleGrant.deleteMany({ where: { userId, role: 'MERCHANT' } });
     const sessions = await tx.userSession.findMany({
       where: { userId, clientType: 'MERCHANT_WEB', revokedAt: null },

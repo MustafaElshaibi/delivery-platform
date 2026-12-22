@@ -41,6 +41,12 @@ describe('sealed session cookie', () => {
     expect(unsealSession('not-a-cookie', key)).toBeNull();
   });
 
+  it('refuses a shortened authentication tag', () => {
+    const [version, iv, tag, body] = sealSession(session, key).split('.');
+    const short = Buffer.from(tag!, 'base64url').subarray(0, 4).toString('base64url');
+    expect(unsealSession([version, iv, short, body].join('.'), key)).toBeNull();
+  });
+
   it('refreshes shortly before the access token expires', () => {
     const now = Date.now();
     expect(needsRefresh({ ...session, accessExpiresAt: now + REFRESH_SKEW_MS + 5_000 }, now)).toBe(

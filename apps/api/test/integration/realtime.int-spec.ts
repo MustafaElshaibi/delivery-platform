@@ -137,6 +137,27 @@ describe('Realtime (real API + PostgreSQL + Redis)', () => {
       await expect(connect({ ticket: 'x'.repeat(43) })).rejects.toThrow('UNAUTHENTICATED');
     });
 
+    it('a browser may connect only from a configured origin, whatever it holds', async () => {
+      const c = await world.customer();
+      const from = (origin: string) =>
+        new Promise<string>((resolve) => {
+          const socket = io(url, {
+            path: REALTIME_PATH,
+            auth: { token: tokenOf(c.auth) },
+            transports: ['websocket'],
+            reconnection: false,
+            forceNew: true,
+            extraHeaders: { origin },
+          });
+          sockets.push(socket);
+          socket.once('ready', () => resolve('ready'));
+          socket.once('connect_error', () => resolve('refused'));
+        });
+      const [allowed] = parseEnv(process.env).CORS_ORIGINS;
+      await expect(from(allowed!)).resolves.toBe('ready');
+      await expect(from('https://evil.example')).resolves.toBe('refused');
+    });
+
     it('a ticket needs a signed-in session', async () => {
       await world.http().post('/api/v1/realtime/tickets').expect(401);
     });
@@ -454,11 +475,11 @@ describe('Realtime (real API + PostgreSQL + Redis)', () => {
       const courier = await world.courier(ops, geo.cityId);
       const { socket, recheck } = await watched(courier.auth);
       const gone = next(socket, 'disconnect');
-      await world
-        .http()
-        .delete(`/api/v1/admin/users/${courier.userId}/roles/COURIER`)
-        .set(await world.superAdmin())
-        .expect(200);
+      // Behind the application's back (the admin route ends the session itself): the gateway
+      // must not depend on that.
+      await prisma.userRoleGrant.delete({
+        where: { userId_role: { userId: courier.userId, role: 'COURIER' } },
+      });
       // The session itself is still valid: only what it may do changed.
       await world.http().get('/api/v1/me').set(courier.auth).expect(200);
       await recheck();

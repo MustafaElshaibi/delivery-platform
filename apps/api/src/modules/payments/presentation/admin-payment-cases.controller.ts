@@ -70,7 +70,7 @@ class PaymentCasesQuery {
   @IsOptional() @IsUUID() marketId?: string;
 }
 
-class ProposeResolutionDto {
+class PaymentCaseProposeResolutionDto {
   @ApiProperty({ enum: ['PROVIDER_NOT_FOUND'] })
   @IsIn(['PROVIDER_NOT_FOUND'])
   resolution!: 'PROVIDER_NOT_FOUND';
@@ -83,7 +83,7 @@ class ApproveResolutionDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @Length(0, 500) note?: string;
 }
 
-class RejectResolutionDto {
+class PaymentCaseRejectResolutionDto {
   @ApiProperty() @IsInt() @Min(0) expectedVersion!: number;
   @ApiProperty({ description: '3–500 characters' }) @IsString() @Length(3, 500) note!: string;
 }
@@ -189,7 +189,7 @@ export class AdminPaymentCasesController {
   propose(
     @CurrentPrincipal() principal: Principal,
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Body() body: ProposeResolutionDto,
+    @Body() body: PaymentCaseProposeResolutionDto,
     @Headers('idempotency-key') key: string | undefined,
     @ReqContext() ctx: RequestContext,
   ) {
@@ -226,7 +226,7 @@ export class AdminPaymentCasesController {
   reject(
     @CurrentPrincipal() principal: Principal,
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Body() body: RejectResolutionDto,
+    @Body() body: PaymentCaseRejectResolutionDto,
     @Headers('idempotency-key') key: string | undefined,
     @ReqContext() ctx: RequestContext,
   ) {

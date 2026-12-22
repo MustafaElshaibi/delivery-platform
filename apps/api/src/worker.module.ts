@@ -19,6 +19,7 @@ import { NotificationsWorkerModule } from './modules/notifications/notifications
 import { RealtimeWorkerModule } from './modules/realtime/realtime-worker.module.js';
 import { RetentionWorkerModule } from './modules/retention/retention-worker.module.js';
 import { LedgerWorkerModule } from './modules/ledger/ledger-worker.module.js';
+import { OutgoingMoneyWorkerModule } from './modules/outgoing-money/outgoing-money-worker.module.js';
 import { SettlementWorkerModule } from './modules/settlement/settlement-worker.module.js';
 import { SupportWorkerModule } from './modules/support/support-worker.module.js';
 
@@ -43,6 +44,7 @@ import { FilesWorkerModule } from './modules/files/files-worker.module.js';
     FilesWorkerModule,
     RetentionWorkerModule,
     SettlementWorkerModule,
+    OutgoingMoneyWorkerModule,
     LedgerWorkerModule,
     SupportWorkerModule,
   ],

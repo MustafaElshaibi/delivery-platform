@@ -1,4 +1,6 @@
 import { financeAr, financeErrorsAr } from './finance.ar';
+import { outgoingAr, outgoingErrorsAr } from './outgoing-money.ar';
+import { refundErrorsAr, refundsAr } from './refunds.ar';
 import { merchantCourierErrorsAr, merchantCouriersAr } from './merchant-couriers.ar';
 import type { Messages } from './messages.en';
 
@@ -13,6 +15,8 @@ function plural(n: number, one: string, two: string, few: string, many: string):
 /** Arabic texts of the admin console; the default language (NFR-13). */
 export const ar: Messages = {
   finance: financeAr,
+  outgoing: outgoingAr,
+  refunds: refundsAr,
   merchantCouriers: merchantCouriersAr,
   common: {
     otherLanguage: 'English',
@@ -89,6 +93,8 @@ export const ar: Messages = {
 
   errors: {
     ...financeErrorsAr,
+    ...outgoingErrorsAr,
+    ...refundErrorsAr,
     REVIEW_NOT_FOUND: 'هذا التقييم غير موجود.',
     REVIEW_ALREADY_HIDDEN: 'أخفى موظف آخر هذا التقييم بالفعل.',
     REVIEW_NOT_HIDDEN: 'هذا التقييم غير مخفي.',

@@ -140,7 +140,7 @@ export class UpdateProductDto {
   imageFileId?: string | null;
 }
 
-export class AvailabilityDto {
+export class ProductAvailabilityDto {
   @ApiProperty() @IsBoolean() available!: boolean;
   @ApiPropertyOptional({ format: 'uuid' }) @IsOptional() @IsUUID() variantId?: string;
   @ApiPropertyOptional({ format: 'uuid' }) @IsOptional() @IsUUID() optionId?: string;

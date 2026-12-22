@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { captureError } from '../../../platform/observability/error-reporting.js';
+import { PayoutProviderService } from '../application/payout-provider.service.js';
 import { PayoutReconciliationService } from '../application/payout-reconciliation.service.js';
 
 /** The pause between sweeps when no policy can be read (per-market cadence is the policy's). */
@@ -23,6 +24,7 @@ export class PayoutReconciliationJob implements OnApplicationBootstrap, BeforeAp
 
   constructor(
     private readonly reconciliation: PayoutReconciliationService,
+    private readonly provider: PayoutProviderService,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(PayoutReconciliationJob.name);
@@ -49,6 +51,8 @@ export class PayoutReconciliationJob implements OnApplicationBootstrap, BeforeAp
       // No platform-scope policy readable: keep the fallback cadence.
     }
     try {
+      const requeued = await this.provider.requeueHeld();
+      if (requeued > 0) this.logger.info({ requeued }, 'Queued payouts again after the release');
       const now = new Date();
       const opened = await this.reconciliation.openStuckCases(now);
       const checked = await this.reconciliation.runDue(now);

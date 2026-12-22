@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { expandPath, missingRoutes, missingTables } from './check-docs-coverage.mjs';
+import {
+  duplicateDtoNames,
+  expandPath,
+  missingRoutes,
+  missingTables,
+} from './check-docs-coverage.mjs';
 
 const openapi = {
   paths: {
@@ -55,4 +60,26 @@ test('a table must be named in backticks, under its mapped name', () => {
   ].join('\n');
   assert.deepEqual(missingTables(schema, 'The orders of `Legacy`'), ['orders']);
   assert.deepEqual(missingTables(schema, '| `orders` | and `Legacy` |'), []);
+});
+
+test('a DTO class name declared twice is reported, exported or not', () => {
+  const field = '  @ApiProperty() id!: string;';
+  assert.deepEqual(
+    duplicateDtoNames([
+      ['a.ts', `export class OkDto {\n${field}\n}\nclass Scope {\n${field}\n}`],
+      ['b.ts', 'class OkDto {}\nexport class Scope {\n  @ApiPropertyOptional() id?: string;\n}'],
+    ]),
+    ['OkDto: a.ts, b.ts', 'Scope: a.ts, b.ts'],
+  );
+});
+
+test('query classes and classes that are not schemas may share a name', () => {
+  const query = 'class RunsQuery {\n  @ApiProperty() id!: string;\n}';
+  assert.deepEqual(
+    duplicateDtoNames([
+      ['a.ts', `${query}\nexport class Controller {}\nexport class OneDto {}`],
+      ['b.ts', `${query}\nexport class Controller {}\nexport class TwoDto {}`],
+    ]),
+    [],
+  );
 });

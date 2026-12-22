@@ -413,7 +413,8 @@ describe('Authorization: every route (real API + PostgreSQL)', () => {
         .delete(`/api/v1/admin/users/${id}/roles/SUPPORT`)
         .set(actors.SUPER_ADMIN)
         .expect(200);
-      await http().get('/api/v1/admin/orders').set(auth).expect(403);
+      // The last platform role: the console session ends with it (role-revocation.int-spec.ts).
+      await http().get('/api/v1/admin/orders').set(auth).expect(401);
     });
 
     it('an account with a courier role gets no courier work in its customer app session', async () => {

@@ -23,6 +23,7 @@ import {
 } from '../../identity/identity.public.js';
 import { FileService } from '../application/file.service.js';
 import { type FilePurposeValue, PURPOSES } from '../domain/file-rules.js';
+import { OkDto } from '../../../platform/http/ok.dto.js';
 
 const PURPOSE_VALUES = Object.keys(PURPOSES) as FilePurposeValue[];
 const STATUSES = ['PENDING', 'READY', 'REJECTED', 'EXPIRED', 'DELETED'] as const;
@@ -73,10 +74,6 @@ export class FileDto {
   })
   url!: string | null;
   @ApiProperty({ type: Date, nullable: true }) urlExpiresAt!: Date | null;
-}
-
-class OkDto {
-  @ApiProperty({ example: 'ok' }) status!: string;
 }
 
 export class StorageStatusDto {

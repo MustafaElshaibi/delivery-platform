@@ -30,6 +30,11 @@ export interface OrderPaymentPort {
   lockOrder(tx: TransactionClient, orderId: string): Promise<LockedOrder>;
   /** Orders still AWAITING_PAYMENT whose payment deadline has passed, oldest first (sweep). */
   dueForPaymentDeadline(db: TransactionClient, limit: number): Promise<string[]>;
+  /** Read-only, no lock: the order's status and currency, or null when it does not exist. */
+  statusOf(
+    db: TransactionClient,
+    orderId: string,
+  ): Promise<{ status: string; currency: string } | null>;
   /** Read-only: the order's customer, or null when the order does not exist. */
   customerOf(db: TransactionClient, orderId: string): Promise<string | null>;
   /**

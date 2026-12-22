@@ -69,6 +69,16 @@ export class OrderPaymentAdapter implements OrderPaymentPort, OnModuleInit {
     };
   }
 
+  async statusOf(
+    db: TransactionClient,
+    orderId: string,
+  ): Promise<{ status: string; currency: string } | null> {
+    return db.order.findUnique({
+      where: { id: orderId },
+      select: { status: true, currency: true },
+    });
+  }
+
   async customerOf(db: TransactionClient, orderId: string): Promise<string | null> {
     const o = await db.order.findUnique({ where: { id: orderId }, select: { customerId: true } });
     return o?.customerId ?? null;
