@@ -13,7 +13,7 @@ import { sealForOutbox } from '../../../common/security/outbox-seal.js';
 import { ACCOUNT_NOTICE_EVENT } from './email.events.js';
 import { maskEmail, maskPhone, normalizeEmail, normalizePhone } from '../domain/identifiers.js';
 import { permissionsForSession, type Role, type SessionClient } from '../domain/permissions.js';
-import { CurrentPasswordCheck } from './current-password.service.js';
+import { PasswordAttempts } from './password-attempts.service.js';
 import { PasswordRules } from './password-rules.service.js';
 import { PasswordHasher } from '../infrastructure/password-hasher.js';
 import { isUniqueViolation } from './auth.service.js';
@@ -41,7 +41,7 @@ export class AccountService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly hasher: PasswordHasher,
-    private readonly currentPassword: CurrentPasswordCheck,
+    private readonly attempts: PasswordAttempts,
     private readonly passwords: PasswordRules,
     private readonly sessions: SessionService,
     private readonly verification: VerificationService,
@@ -383,7 +383,10 @@ export class AccountService {
     password: string,
     context: RequestContext,
   ): Promise<void> {
-    if ((await this.currentPassword.check(user, password, context)) !== 'OK') {
+    const outcome = await this.attempts.check(user, password, context, {
+      via: 'current_password',
+    });
+    if (outcome !== 'OK') {
       throw new DomainError(
         'UNAUTHENTICATED',
         'INVALID_CREDENTIALS',

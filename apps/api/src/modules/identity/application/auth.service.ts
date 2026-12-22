@@ -6,13 +6,13 @@ import { AuditLogService } from '../../../platform/audit/audit-log.service.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
 import {
   type ClientTypeValue,
-  lockMinutesAfter,
   loginIdentifierKind,
   mayUseClient,
 } from '../domain/client-policy.js';
 import { maskPhone, normalizeEmail, normalizePhone } from '../domain/identifiers.js';
 import type { Role } from '../domain/permissions.js';
 import { PasswordHasher } from '../infrastructure/password-hasher.js';
+import { PasswordAttempts } from './password-attempts.service.js';
 import { PasswordRules } from './password-rules.service.js';
 import type { RequestContext } from './principal.js';
 import { type IssuedTokens, SessionService } from './session.service.js';
@@ -34,6 +34,7 @@ export class AuthService {
     private readonly verification: VerificationService,
     private readonly audit: AuditLogService,
     private readonly passwords: PasswordRules,
+    private readonly attempts: PasswordAttempts,
     @Inject(APP_ENV) private readonly env: AppEnv,
   ) {}
 
@@ -182,8 +183,9 @@ export class AuthService {
    * The password check shared by login and invitation acceptance (T-AUTH-019): generic
    * INVALID_CREDENTIALS for an unknown account, a locked account and a wrong password, with
    * equalised timing; a wrong password counts toward the same progressive lockout; a suspended
-   * account is refused once the password is right. It never clears the failure counter: only a
-   * completed login does.
+   * account is refused once the password is right. The attempt is counted before the password
+   * is verified (PasswordAttempts). It never clears the failure counter: only a completed login
+   * does.
    */
   async checkPassword(
     where: { phone: string } | { email: string },
@@ -191,12 +193,12 @@ export class AuthService {
     context: RequestContext,
   ) {
     const user = await this.prisma.user.findUnique({ where, include: { roles: true } });
-    if (!user || (user.lockedUntil && user.lockedUntil.getTime() > Date.now())) {
+    if (!user) {
       await this.hasher.verifyAgainstDummy(password);
       throw invalidCredentials();
     }
-    if (!(await this.hasher.verify(user.passwordHash, password))) {
-      await this.recordFailedLogin(user.id, context);
+    // A locked account gets the same answer, after a dummy verification.
+    if ((await this.attempts.check(user, password, context)) !== 'OK') {
       throw invalidCredentials();
     }
     if (user.status !== 'ACTIVE') {
@@ -207,33 +209,5 @@ export class AuthService {
 
   async logout(userId: string, sessionId: string, context: RequestContext): Promise<void> {
     await this.sessions.revoke(sessionId, 'LOGOUT', { userId, context });
-  }
-
-  private async recordFailedLogin(userId: string, context: RequestContext): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
-      const { failedLoginCount } = await tx.user.update({
-        where: { id: userId },
-        data: { failedLoginCount: { increment: 1 } },
-        select: { failedLoginCount: true },
-      });
-      const lockMinutes = lockMinutesAfter(failedLoginCount);
-      if (lockMinutes > 0) {
-        await tx.user.update({
-          where: { id: userId },
-          data: { lockedUntil: new Date(Date.now() + lockMinutes * 60_000) },
-        });
-      }
-      await this.audit.record(
-        {
-          actorType: 'SYSTEM',
-          action: lockMinutes > 0 ? 'auth.account_locked' : 'auth.login_failed',
-          resourceType: 'user',
-          resourceId: userId,
-          requestId: context.requestId ?? null,
-          metadata: { failedLoginCount, lockMinutes },
-        },
-        tx,
-      );
-    });
   }
 }

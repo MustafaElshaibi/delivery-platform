@@ -175,6 +175,40 @@ describe('Account security (real API + PostgreSQL + Redis)', () => {
       expect((await state(who.userId)).failedLoginCount).toBe(5);
     });
 
+    it('lets parallel sign-in guesses verify no more than the limit', async () => {
+      const who = await account(['CUSTOMER']);
+      const hash = await watchHash(who.userId);
+      const login = (password: string) =>
+        http()
+          .post('/api/v1/auth/login')
+          .send({ identifier: who.identifier, password, clientType: who.clientType });
+      try {
+        const answers = await Promise.all(
+          Array.from({ length: 20 }, (_, i) => login(`wrong guess ${i}`)),
+        );
+        // The same answer for every one, locked or not, as for an unknown account.
+        expect(answers.map((a) => [a.status, a.body.error.code])).toEqual(
+          Array.from({ length: 20 }, () => [401, 'INVALID_CREDENTIALS']),
+        );
+        expect(hash.compared()).toBe(5);
+        await login(PASSWORD).expect(401);
+      } finally {
+        hash.restore();
+      }
+      expect((await state(who.userId)).failedLoginCount).toBe(5);
+      const audit = await prisma.auditLog.findMany({
+        where: { resourceId: who.userId, action: { startsWith: 'auth.' } },
+      });
+      expect(audit.filter((a) => a.action === 'auth.login_failed')).toHaveLength(4);
+      expect(audit.filter((a) => a.action === 'auth.account_locked')).toHaveLength(1);
+    });
+
+    it('leaves no lock behind five simultaneous right sign-ins', async () => {
+      const who = await account(['CUSTOMER']);
+      await Promise.all(Array.from({ length: 5 }, () => signIn(who)));
+      expect(await state(who.userId)).toEqual({ failedLoginCount: 0, lockedUntil: null });
+    });
+
     it('holds for parallel step-up passwords too', async () => {
       const who = await account(['CUSTOMER']);
       const tokens = await signIn(who);

@@ -8,7 +8,7 @@ import { AuditLogService } from '../../../platform/audit/audit-log.service.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { lockMinutesAfter } from '../domain/client-policy.js';
 import { decryptSecret, encryptSecret, hmacCode } from '../infrastructure/security-crypto.js';
-import { CurrentPasswordCheck } from './current-password.service.js';
+import { PasswordAttempts } from './password-attempts.service.js';
 import type { Principal, RequestContext } from './principal.js';
 import { SessionService } from './session.service.js';
 
@@ -31,7 +31,7 @@ const invalidCode = () =>
 export class MfaService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly currentPassword: CurrentPasswordCheck,
+    private readonly attempts: PasswordAttempts,
     private readonly sessions: SessionService,
     private readonly audit: AuditLogService,
     @Inject(APP_ENV) private readonly env: AppEnv,
@@ -184,7 +184,7 @@ export class MfaService {
       if (user.mfaEnabledAt) {
         method = await this.acceptSecondFactor(user, input);
       } else if (input.password && user.passwordHash) {
-        const outcome = await this.currentPassword.check(user, input.password, context, {
+        const outcome = await this.attempts.check(user, input.password, context, {
           audit: false,
         });
         if (outcome === 'OK') method = 'password';

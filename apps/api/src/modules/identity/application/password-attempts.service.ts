@@ -8,29 +8,33 @@ import { lockMinutesAfter, LOGIN_FAILURES_BEFORE_LOCK } from '../domain/client-p
 import { PasswordHasher } from '../infrastructure/password-hasher.js';
 import type { RequestContext } from './principal.js';
 
-export type CurrentPasswordOutcome = 'OK' | 'WRONG' | 'LOCKED';
+export type PasswordOutcome = 'OK' | 'WRONG' | 'LOCKED';
 
 /**
- * Checks the CURRENT password of a signed-in account under the same progressive lockout as
- * sign-in (ASVS 6.3.1). The attempt is counted before the password is verified, so parallel
- * guesses cannot all pass the lock check; a right password gives the attempt back. The counter
- * is not cleared here: only a completed sign-in (or a reset) does that. Sessions stay.
+ * Every check of an existing account's password, under one progressive lockout (ASVS 6.3.1):
+ * sign-in, invitation acceptance and the current password of a signed-in account. The attempt is
+ * counted before the password is verified, so parallel guesses cannot all pass the lock check; a
+ * right password gives the attempt back. The counter is not cleared here: only a completed
+ * sign-in (or a reset) does that. Sessions stay.
  */
 @Injectable()
-export class CurrentPasswordCheck {
+export class PasswordAttempts {
   constructor(
     private readonly prisma: PrismaService,
     private readonly hasher: PasswordHasher,
     private readonly audit: AuditLogService,
   ) {}
 
-  /** `audit: false` when the caller records the failure itself (step-up). */
+  /**
+   * `audit: false` when the caller records the failure itself (step-up); `via` marks failures
+   * that were not a sign-in.
+   */
   async check(
     user: { id: string; passwordHash: string },
     password: string,
     context: RequestContext,
-    options: { audit: boolean } = { audit: true },
-  ): Promise<CurrentPasswordOutcome> {
+    options: { audit?: boolean; via?: 'current_password' } = {},
+  ): Promise<PasswordOutcome> {
     const attempt = await this.prisma.$transaction((tx) => this.reserve(tx, user.id));
     if (attempt === null) {
       await this.hasher.verifyAgainstDummy(password);
@@ -40,7 +44,7 @@ export class CurrentPasswordCheck {
       await this.prisma.$transaction((tx) => this.release(tx, user.id, attempt));
       return 'OK';
     }
-    if (options.audit) {
+    if (options.audit ?? true) {
       const lockMinutes = lockMinutesAfter(attempt);
       await this.audit.record({
         actorType: 'SYSTEM',
@@ -48,7 +52,11 @@ export class CurrentPasswordCheck {
         resourceType: 'user',
         resourceId: user.id,
         requestId: context.requestId ?? null,
-        metadata: { failedLoginCount: attempt, lockMinutes, via: 'current_password' },
+        metadata: {
+          failedLoginCount: attempt,
+          lockMinutes,
+          ...(options.via ? { via: options.via } : {}),
+        },
       });
     }
     return 'WRONG';
