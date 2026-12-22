@@ -21,3 +21,7 @@ D-020 asks for provider-independent tiles, geocoding, reverse geocoding, routing
 - Nothing calls a provider yet. A providers' API key needs a design with the first real provider (environment or secret store, and for tiles a client-restricted key); until then only a key-less tile source works.
 - Adapters, map screens and road-distance pricing remain separate work. Straight-line distance stays labelled as such.
 - A new provider is a code change; choosing one is configuration.
+
+## Amendment (T-MOBILE-009): what the tile source covers
+
+The tiles choice may also state `minZoom`, `maxZoom` (0 to 22, min <= max: the zooms the source has) and `bounds` (`west`, `south`, `east`, `north`). All are optional and null by default, so values and revisions stored earlier still parse with the same meaning; nothing is guessed when null. `GET /maps/tiles` returns them. Apps use them to scale the highest tiles beyond `maxZoom` and to keep a map picker inside the covered area. `bounds` describes the tiles, not where delivery is served: coverage stays the API's check.

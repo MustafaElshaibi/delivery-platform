@@ -19,6 +19,13 @@ class MapTilesQueryDto {
   marketId?: string;
 }
 
+export class MapBoundsDto {
+  @ApiProperty() west!: number;
+  @ApiProperty() south!: number;
+  @ApiProperty() east!: number;
+  @ApiProperty() north!: number;
+}
+
 export class MapTilesDto {
   @ApiProperty({ description: 'false: no tile provider is on; show no map' }) enabled!: boolean;
   @ApiProperty({ type: String, nullable: true, example: 'https://tiles.example.com/{z}/{x}/{y}' })
@@ -27,6 +34,12 @@ export class MapTilesDto {
   attribution!: string | null;
   @ApiProperty({ type: Number, nullable: true, description: 'null: do not store tiles' })
   cacheTtlSeconds!: number | null;
+  @ApiProperty({ type: 'integer', nullable: true, description: 'Lowest zoom the source has' })
+  minZoom!: number | null;
+  @ApiProperty({ type: 'integer', nullable: true, description: 'Highest zoom the source has' })
+  maxZoom!: number | null;
+  @ApiProperty({ type: () => MapBoundsDto, nullable: true, description: 'Area the tiles cover' })
+  bounds!: MapBoundsDto | null;
 }
 
 export class MapProviderDto {
@@ -48,13 +61,24 @@ export class MapTilesController {
   async tiles(@Query() query: MapTilesQueryDto): Promise<MapTilesDto> {
     const result = await this.maps.tiles(query.marketId ? { marketId: query.marketId } : {});
     if (result.status !== 'ok') {
-      return { enabled: false, urlTemplate: null, attribution: null, cacheTtlSeconds: null };
+      return {
+        enabled: false,
+        urlTemplate: null,
+        attribution: null,
+        cacheTtlSeconds: null,
+        minZoom: null,
+        maxZoom: null,
+        bounds: null,
+      };
     }
     return {
       enabled: true,
       urlTemplate: result.value.urlTemplate,
       attribution: result.credit.attribution,
       cacheTtlSeconds: result.credit.cacheTtlSeconds,
+      minZoom: result.value.minZoom,
+      maxZoom: result.value.maxZoom,
+      bounds: result.value.bounds,
     };
   }
 }

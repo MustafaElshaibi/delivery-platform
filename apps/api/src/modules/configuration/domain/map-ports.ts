@@ -25,6 +25,10 @@ export type MapOutcome<T> =
 
 export interface TileMetadata {
   urlTemplate: string;
+  /** The zooms the source has and the area it covers; null = not stated. */
+  minZoom: number | null;
+  maxZoom: number | null;
+  bounds: { west: number; south: number; east: number; north: number } | null;
 }
 export interface PresentationMetadata {
   renderer: 'RASTER_TILES';

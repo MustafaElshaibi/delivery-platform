@@ -61,4 +61,49 @@ describe('map providers (T-GEO-010, D-020)', () => {
     }
     expect(tileUrlProblem('https://{s}.tiles.example.com/{z}/{x}/{y}.png?style=light')).toBeNull();
   });
+
+  it('a tiles value stored before zooms and bounds still parses with the same meaning', () => {
+    const stored = { ...NO_MAP_PROVIDERS, tiles: { ...TILES } };
+    const parsed = mapProvidersSchema.parse(stored);
+    expect(parsed.tiles).toEqual({ ...TILES, minZoom: null, maxZoom: null, bounds: null });
+    expect({ ...parsed, tiles: TILES }).toEqual(stored);
+  });
+
+  it('takes the source zooms (0 to 22, in order) and refuses others', () => {
+    const tiles = (patch: object) => ok({ tiles: { ...TILES, ...patch } });
+    expect(tiles({ minZoom: 8, maxZoom: 16 })).toBe(true);
+    expect(tiles({ minZoom: 0, maxZoom: 22 })).toBe(true);
+    expect(tiles({ minZoom: 12, maxZoom: 12 })).toBe(true);
+    expect(tiles({ minZoom: 8, maxZoom: null })).toBe(true);
+    for (const bad of [
+      { minZoom: -1 },
+      { maxZoom: 23 },
+      { maxZoom: 16.5 },
+      { minZoom: '8' },
+      { minZoom: 17, maxZoom: 16 },
+    ]) {
+      expect([bad, tiles(bad)]).toEqual([bad, false]);
+    }
+  });
+
+  it('takes bounds as a real box and refuses others', () => {
+    const box = { west: 44.75, south: 12.7, east: 45.25, north: 13.05 };
+    const tiles = (bounds: unknown) => ok({ tiles: { ...TILES, bounds } });
+    expect(tiles(box)).toBe(true);
+    expect(tiles(null)).toBe(true);
+    for (const bad of [
+      { ...box, west: 45.25 },
+      { ...box, west: 46 },
+      { ...box, south: 13.05 },
+      { ...box, south: 14 },
+      { ...box, west: -181 },
+      { ...box, east: 181 },
+      { ...box, south: -91 },
+      { ...box, north: 91 },
+      { west: 44.75, south: 12.7, east: 45.25 },
+      { ...box, extra: 1 },
+    ]) {
+      expect([bad, tiles(bad)]).toEqual([bad, false]);
+    }
+  });
 });

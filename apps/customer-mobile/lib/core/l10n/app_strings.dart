@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../location/location_source.dart';
+
 /// User-facing text of the customer app. Arabic is the default language (NFR-13); English is
 /// the second. Every string the app shows lives here, so a screen never hard-codes text.
 ///
@@ -120,7 +122,23 @@ class AppStrings {
     _ => _K.fieldLandmark,
   });
   String get courierNotes => _t(_K.courierNotes);
+  String locationProblem(LocationProblem problem) => switch (problem) {
+    LocationProblem.servicesOff => locServicesOff,
+    LocationProblem.denied => locDenied,
+    LocationProblem.deniedForever => locDeniedForever,
+    LocationProblem.unavailable => locUnavailable,
+  };
   String get useMyLocation => _t(_K.useMyLocation);
+  String get chooseOnMap => _t(_K.chooseOnMap);
+  String get adjustOnMap => _t(_K.adjustOnMap);
+  String get mapPickerTitle => _t(_K.mapPickerTitle);
+  String get mapPickerLabel => _t(_K.mapPickerLabel);
+  String get mapHint => _t(_K.mapHint);
+  String get mapConfirm => _t(_K.mapConfirm);
+  String get mapLoadFailed => _t(_K.mapLoadFailed);
+  String get mapLocationOutside => _t(_K.mapLocationOutside);
+  String get mapPointOutside => _t(_K.mapPointOutside);
+  String get mapPreviewLabel => _t(_K.mapPreviewLabel);
   String get useDevLocation => _t(_K.useDevLocation);
   String get locationCaptured => _t(_K.locationCaptured);
   String get locationNeeded => _t(_K.locationNeeded);
@@ -455,6 +473,16 @@ enum _K {
   fieldLandmark,
   courierNotes,
   useMyLocation,
+  chooseOnMap,
+  adjustOnMap,
+  mapPickerTitle,
+  mapPickerLabel,
+  mapHint,
+  mapConfirm,
+  mapLoadFailed,
+  mapLocationOutside,
+  mapPointOutside,
+  mapPreviewLabel,
   useDevLocation,
   locationCaptured,
   locationNeeded,
@@ -692,6 +720,16 @@ const _ar = <_K, String>{
   _K.fieldPostalCode: 'الرمز البريدي',
   _K.fieldLandmark: 'معلم قريب',
   _K.courierNotes: 'ملاحظات للمندوب (اختياري)',
+  _K.chooseOnMap: 'اختيار الموقع على الخريطة',
+  _K.adjustOnMap: 'تعديل الموقع على الخريطة',
+  _K.mapPickerTitle: 'موقع التوصيل',
+  _K.mapPickerLabel: 'خريطة، حرّكها لوضع الدبوس على موقع التوصيل',
+  _K.mapHint: 'حرّك الخريطة حتى يشير الدبوس إلى موقع التوصيل.',
+  _K.mapConfirm: 'تأكيد هذا الموقع',
+  _K.mapLoadFailed: 'تعذّر تحميل الخريطة. يمكنك الرجوع واستخدام موقعك الحالي.',
+  _K.mapLocationOutside: 'موقعك الحالي خارج المنطقة التي تغطيها الخريطة.',
+  _K.mapPointOutside: 'هذا الموقع خارج المنطقة التي تغطيها الخريطة.',
+  _K.mapPreviewLabel: 'خريطة تبيّن الموقع المحدد',
   _K.useMyLocation: 'استخدام موقعي الحالي',
   _K.useDevLocation: 'موقع تجريبي (عدن - كريتر)',
   _K.locationCaptured: 'تم تحديد الموقع',
@@ -938,6 +976,18 @@ const _en = <_K, String>{
   _K.fieldPostalCode: 'Postal code',
   _K.fieldLandmark: 'Nearby landmark',
   _K.courierNotes: 'Notes for the courier (optional)',
+  _K.chooseOnMap: 'Choose on the map',
+  _K.adjustOnMap: 'Adjust on the map',
+  _K.mapPickerTitle: 'Delivery location',
+  _K.mapPickerLabel: 'Map: move it to put the pin on the delivery location',
+  _K.mapHint: 'Move the map until the pin is on the delivery location.',
+  _K.mapConfirm: 'Confirm this location',
+  _K.mapLoadFailed:
+      'The map could not load. You can go back and use your current location.',
+  _K.mapLocationOutside:
+      'Your current location is outside the area the map covers.',
+  _K.mapPointOutside: 'This location is outside the area the map covers.',
+  _K.mapPreviewLabel: 'Map showing the chosen location',
   _K.useMyLocation: 'Use my current location',
   _K.useDevLocation: 'Development location (Aden, Crater)',
   _K.locationCaptured: 'Location set',

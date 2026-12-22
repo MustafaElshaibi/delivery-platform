@@ -9,10 +9,12 @@ import '../../core/errors/failure_message.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/location/location_source.dart';
 import '../../core/routing/gate.dart';
+import '../../shared/map/base_map.dart';
 import '../../shared/widgets/async_view.dart';
 import '../../shared/widgets/form_parts.dart';
 import '../shop_providers.dart';
 import 'cart_address_check.dart';
+import 'map_picker.dart';
 
 /// Choose where to deliver; browsing and checkout follow the choice.
 class AddressesScreen extends ConsumerWidget {
@@ -72,7 +74,8 @@ class AddressesScreen extends ConsumerWidget {
   }
 }
 
-/// A new delivery address: the device location plus a landmark description (no map, D-020).
+/// A new delivery address: a point (the device location, or chosen on the map when a tile
+/// provider is on) plus a landmark description.
 class NewAddressScreen extends ConsumerStatefulWidget {
   const NewAddressScreen({super.key});
 
@@ -112,16 +115,70 @@ class _NewAddressScreenState extends ConsumerState<NewAddressScreen> {
     try {
       await _setPoint(await ref.read(locationSourceProvider).current());
     } on LocationUnavailable catch (e) {
-      if (mounted) {
-        setState(
-          () => _error = switch (e.problem) {
-            LocationProblem.servicesOff => s.locServicesOff,
-            LocationProblem.denied => s.locDenied,
-            LocationProblem.deniedForever => s.locDeniedForever,
-            LocationProblem.unavailable => s.locUnavailable,
-          },
-        );
-      }
+      if (mounted) setState(() => _error = s.locationProblem(e.problem));
+    } catch (error) {
+      if (mounted) setState(() => _error = failureMessage(error, s));
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
+  }
+
+  /// Where the picker opens: the point already chosen, else the current delivery address,
+  /// else the middle of the tile area (those outside the area are passed over), else the
+  /// device location. `isChoice` is false for the middle of the area, which nobody chose.
+  Future<({GeoPoint point, bool isChoice})> _pickerStart(
+    MapTilesDto tiles,
+  ) async {
+    final point = _point;
+    if (point != null && insideTileArea(tiles, point)) {
+      return (point: point, isChoice: true);
+    }
+    AddressDto? address;
+    try {
+      address = await ref.read(deliveryAddressProvider.future);
+    } catch (_) {
+      // No address to start from.
+    }
+    if (address != null) {
+      final at = GeoPoint(
+        address.location.lat.toDouble(),
+        address.location.lng.toDouble(),
+      );
+      if (insideTileArea(tiles, at)) return (point: at, isChoice: true);
+    }
+    final area = tileArea(tiles);
+    if (area != null) {
+      final middle = GeoPoint(
+        (area.south + area.north) / 2,
+        (area.west + area.east) / 2,
+      );
+      return (point: middle, isChoice: false);
+    }
+    final here = await ref.read(locationSourceProvider).current();
+    return (point: here, isChoice: true);
+  }
+
+  Future<void> _chooseOnMap(MapTilesDto tiles) async {
+    final s = AppStrings.of(context);
+    setState(() {
+      _locating = true;
+      _error = null;
+    });
+    try {
+      final start = await _pickerStart(tiles);
+      if (!mounted) return;
+      final chosen = await Navigator.of(context).push<GeoPoint>(
+        MaterialPageRoute(
+          builder: (_) => MapPickerPage(
+            tiles: tiles,
+            start: start.point,
+            startIsChoice: start.isChoice,
+          ),
+        ),
+      );
+      if (chosen != null && mounted) await _setPoint(chosen);
+    } on LocationUnavailable catch (e) {
+      if (mounted) setState(() => _error = s.locationProblem(e.problem));
     } catch (error) {
       if (mounted) setState(() => _error = failureMessage(error, s));
     } finally {
@@ -226,6 +283,9 @@ class _NewAddressScreenState extends ConsumerState<NewAddressScreen> {
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
     final point = _point;
+    // Null while unknown, off or unreachable: the screen then works without a map.
+    final loaded = ref.watch(mapTilesProvider).value;
+    final tiles = hasTiles(loaded) ? loaded : null;
     return FormPage(
       title: s.newAddressTitle,
       children: [
@@ -240,6 +300,18 @@ class _NewAddressScreenState extends ConsumerState<NewAddressScreen> {
               : const Icon(Icons.my_location),
           label: Text(s.useMyLocation),
         ),
+        if (tiles != null) ...[
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            key: const Key('choose-on-map'),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+            ),
+            onPressed: _locating || _busy ? null : () => _chooseOnMap(tiles),
+            icon: const Icon(Icons.map_outlined),
+            label: Text(point == null ? s.chooseOnMap : s.adjustOnMap),
+          ),
+        ],
         if (kDebugMode)
           TextButton(
             key: const Key('dev-location'),
@@ -251,10 +323,12 @@ class _NewAddressScreenState extends ConsumerState<NewAddressScreen> {
             leading: const Icon(Icons.check_circle_outline),
             title: Text(s.locationCaptured),
             subtitle: Text(
-              '${point.lat.toStringAsFixed(5)}, ${point.lng.toStringAsFixed(5)}',
+              formatPoint(point),
               textDirection: TextDirection.ltr,
             ),
           ),
+        if (point != null && tiles != null)
+          PointPreview(tiles: tiles, point: point),
         const SizedBox(height: 8),
         Form(
           key: _form,

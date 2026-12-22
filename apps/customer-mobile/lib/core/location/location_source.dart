@@ -27,8 +27,8 @@ class LocationUnavailable implements Exception {
 
 /// Where the customer is now. The device GPS in the app; a fixed point in tests.
 ///
-/// There is no map picker: D-020 has no tile provider yet and forbids public OSM tiles, so an
-/// address is the device location plus a landmark description the courier can follow.
+/// An address may also be chosen on a map when a tile provider is on (`GET /maps/tiles`), which
+/// needs no location permission; public OSM tiles stay forbidden (D-020).
 abstract interface class LocationSource {
   Future<GeoPoint> current();
 }

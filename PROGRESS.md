@@ -6,13 +6,13 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Latest sessions
 
-- **54** (2026-12-22): finance reports, support tickets in every client, merchant couriers, reviews, refund and payment case screens, hold on outgoing provider money, security self-review with fixes, live order tracking, courier applications, cash-order limits, retention purges, key rotation, account security, courier-specific pay rates, incident evidence with photos from the courier app, message delivery receipts, SMS first for codes. [Note](docs/sessions/2026-12-22-session-54.md)
+- **54** (2026-12-22): finance reports, support tickets in every client, merchant couriers, reviews, refund and payment case screens, hold on outgoing provider money, security self-review with fixes, live order tracking, courier applications, cash-order limits, retention purges, key rotation, account security, courier-specific pay rates, incident evidence with photos from the courier app, message delivery receipts, SMS first for codes, own map tiles for Aden and choosing the address on a map. [Note](docs/sessions/2026-12-22-session-54.md)
 - **53** (2026-12-20): courier earnings statements in the courier app. [Note](docs/sessions/2026-12-20-session-53-courier-statements.md)
 - **52** (2026-12-19): online payment postings in the posting-rule registry, finance console, merchant statements. [Note](docs/sessions/2026-12-19-session-52.md)
 
 ## Current phase
 
-162 of 187 tasks are done, 21 in progress, 3 to do, 1 blocked.
+163 of 189 tasks are done, 22 in progress, 3 to do, 1 blocked.
 
 | Phase | Done | What is left |
 |---|---|---|
@@ -25,18 +25,18 @@ This file says where the project stands now. Task detail and evidence are in [`T
 | P4 Cart, pricing, orders | 15/16 | Distance-based fees (T-PRICING-005) |
 | P5 Merchant operations | 7/7 | – |
 | P6 Dispatch and delivery | 20/22 | Reversing courier pay already in the ledger (T-DELIVERY-012, D-064); a phone test of incident photos and calculated compensation (T-DELIVERY-014) |
-| P7 Notifications | 7/8 | Market on messages, real delivery tests (T-NOTIFY-007) |
+| P7 Notifications and maps | 8/9 | Market on messages, real delivery tests (T-NOTIFY-007) |
 | P8 Payments and settlements | 12/15 | Live Stripe test account (T-PAYMENT-007); accountant approval, P3m and P12 (T-SETTLEMENT-002); payout provider accounts (T-SETTLEMENT-007) |
-| P9 Applications | 20/22 | Push with the app closed (T-MOBILE-004); device tests (T-E2E-001) |
+| P9 Applications | 20/23 | Push with the app closed (T-MOBILE-004); a phone test of the address map (T-MOBILE-009); device tests (T-E2E-001) |
 | P10 Performance, security, pilot | 1/11 | T-OPS-001 to 008 and T-SEC-004 in progress; pilot checklist blocked (T-OPS-009) |
 
 ## Latest verification
 
-Local gate of 2026-12-22, on the code now in `main`: lint, format, types, build, schema drift and OpenAPI checks pass. API unit 743 passed, 3 skipped (no Stripe key); API e2e 18; integration 100 of 100 files, 1494 passed, 2 skipped; web unit 116 admin and 52 merchant; Flutter core 63, customer 114, courier 99; Playwright 36/36 admin and 12/12 merchant, the admin suite on a second run. Details are in the session 54 note; what each suite covers is in [`docs/testing.md`](docs/testing.md).
+Local gate of 2026-12-22, on the code now in `main`: lint, format, types, build, schema drift and OpenAPI checks pass. API unit 746 passed, 3 skipped (no Stripe key); API e2e 18; integration 100 of 100 files, 1496 passed, 2 skipped; web unit 119 admin and 52 merchant; Flutter core 66, customer 140, courier 116; Playwright 36/36 admin and 12/12 merchant. Details are in the session 54 note; what each suite covers is in [`docs/testing.md`](docs/testing.md).
 
 ## Open issues
 
-- **CI does not run.** The last green GitHub Actions run on `main` was on 2026-12-06. Later runs were refused because of the account's billing limit, and merges rely on the local gate. Pull request 36 (CI on the owner's Woodpecker server) is open.
+- **CI runs on the owner's server only.** The last green GitHub Actions run on `main` was on 2026-12-06; later runs were refused because of the account's billing limit. The same checks run on the owner's Woodpecker server ([`docs/ci-woodpecker.md`](docs/ci-woodpecker.md)); a branch made before 2026-12-23 must merge `main` first. The Android build and the image publishing workflow still need GitHub.
 - **First database start.** The PostgreSQL healthcheck in `deploy/compose.data.yaml` can pass on the temporary server of a first start, and `docs/runbooks/deploy-vps.md` runs `migrate` right after starting the database. Found in session 31, not fixed.
 - **Posting rules are not gated in production.** Every rule is DEVELOPMENT until an accountant reviews it, and the production check currently lets all of them through (D-055). Payouts are refused in production unless enabled by a setting.
 - **Security review:** 1 high (no second factor for merchants, customers and couriers, D-061a), 9 medium and 36 low requirements are not met. See [`docs/security-review.md`](docs/security-review.md).
@@ -48,6 +48,7 @@ Local gate of 2026-12-22, on the code now in `main`: lint, format, types, build,
 
 - No server exists yet. Deployment, HTTPS with a local certificate, backups and restore were tried locally only; Let's Encrypt and the firewall rules were not tried (T-OPS-005), and no recovery time is claimed.
 - Early versions of both apps ran on one Android phone (last in session 29). Screens built since were not seen on a device, iOS was never tried, and push with the app closed needs a Firebase project.
+- The map was built and served on a development machine only; it needs the first server, and its licence points need confirming ([`docs/maps.md`](docs/maps.md)).
 - No real SMS, WhatsApp or email message was sent, so production sign-in codes and invitation emails do not work yet (D-019).
 - Stripe was tested with a fake provider and stubs, never with a live test account.
 - Alerts have rules and tests but no metrics service or alert channel. Load scripts have no measured run on a server.
@@ -59,10 +60,10 @@ Local gate of 2026-12-22, on the code now in `main`: lint, format, types, build,
 
 Details and recommendations are in [`docs/open-decisions.md`](docs/open-decisions.md).
 
-1. **Restore CI:** settle GitHub billing or approve pull request 36.
+1. **GitHub billing:** needed only for the Android build and publishing images; the other checks run on the owner's server.
 2. **Accounting:** review of the chart of accounts and posting rules before real money (D-012, D-013), the production gate (D-055), and how to reverse courier pay already in the ledger (D-064).
 3. **Security:** second factor, recovery, patch times, paid services, internal encryption (D-061a to D-061f), and step-up on more staff actions (D-059).
-4. **Providers:** Stripe eligibility and settlement model (D-018a), SMS and WhatsApp accounts (D-019), an email provider, maps (D-020), VPS provider (D-026), off-site backup store (D-024).
+4. **Providers:** Stripe eligibility and settlement model (D-018a), SMS and WhatsApp accounts (D-019), an email provider, address search and routing if wanted (D-020), VPS provider (D-026), off-site backup store (D-024).
 5. **Legal:** retention periods (D-023).
 6. **Commercial amounts,** entered in the dashboard: commission, delivery prices, courier pay, cash limits, compensation.
 7. **Identity:** application IDs, logo files, domain and trademark (T-BRAND-003).

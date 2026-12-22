@@ -407,7 +407,7 @@ The approved architecture no longer blocks development. These remain **productio
 | Stripe production eligibility and the marketplace settlement model; production payment credentials (D-018a) | Production card payments (test mode is not blocked) |
 | Real SMS and WhatsApp delivery tests on Yemeni operators; provider accounts (D-019) | Production OTP, hence real customer sign-up |
 | Production email provider selection and verification | Production invitation codes, email verification and staff password recovery |
-| Production map provider accounts (D-020): which provider per capability, and how its API key is held (the registry stores none, ADR-0025) | Production maps and road-distance pricing |
+| Production map provider accounts (D-020) for address search and routing: which provider per capability, and how its API key is held (the registry stores none, ADR-0025). The map picture needs none (D-067) | Address search and road-distance pricing |
 | Final VPS provider, location and budget (D-026) | Deployment |
 | Off-site backup store (D-024): S3-compatible, HTTPS, path-style, a separate account from the servers | Real backups, the production drill and any RPO/RTO claim (T-OPS-004) |
 | Policy scopes (DC-001, ADR-0028): confirm that a region beats a market and a merchant beats a delivery area, and that "zone" means the service area (no separate zone entity) | Nothing; built this way until you decide otherwise |
@@ -521,6 +521,7 @@ Nothing here is implemented. Who needs MFA and step-up today is unchanged ([secu
 | **D-064** Reversing courier pay that is in the ledger | Since D-040 every approved addition is posted at once, so the new reversal reaches only additions that are not posted. Which entry reverses a posted one, before and after it is on a settlement statement or paid out, and may it leave the courier owing money? | A reversing entry with a second approver, refused once the addition is on a statement; decide the paid-out case with the accountant | T-DELIVERY-012 |
 | **D-065** WhatsApp before SMS | WhatsApp gives no verifiable "this number has no WhatsApp" answer at sending time, so a customer without it may get no code if WhatsApp is first. May it be first anywhere, for example with a resend that uses SMS? | **DECIDED (owner, 2026-12-22): SMS first.** WhatsApp may only follow SMS in a chain | Nothing |
 | **D-066** Photo picker in the courier app | Attaching a photo to an incident needs a camera or file picker package in the app | **APPROVED (owner, 2026-12-22):** `image_picker` | Photo upload in the courier app (T-DELIVERY-014) |
+| **D-067** Map tiles for the launch | Which source for the map picture: a paid provider (account, key, monthly cost, sees every viewed area) or our own files made from OpenStreetMap data? | **DECIDED (2026-12-22):** the owner asked to start the recommended option, our own files for Aden ([ADR-0045](adr/0045-self-hosted-map-tiles.md)). To confirm before launch: attribution text, terms of the free data builds, names and boundary lines shown ([maps.md](maps.md)) | Nothing |
 
 ## Engineering decisions taken without approval (reversible; recorded as ADRs)
 
