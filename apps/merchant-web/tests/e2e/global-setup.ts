@@ -73,6 +73,11 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
        UNION SELECT hidden_by FROM reviews WHERE hidden_by IS NOT NULL
      )`,
   );
+  // A setup administrator kept for those records gives up the e2e address for the new one.
+  await client.query(
+    `UPDATE users SET email = 'retired-' || id::text || '@example.test' WHERE email = $1`,
+    [ADMIN_EMAIL],
+  );
 
   const apiDist = resolve(import.meta.dirname, '../../../api/dist');
   execFileSync(
