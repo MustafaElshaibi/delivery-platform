@@ -239,6 +239,7 @@ All merchant routes are scoped by membership. Branch routes carry the branch in 
 | Method | Path | Notes |
 |---|---|---|
 | POST / GET | `/me/courier-application` | Any signed-in account with a verified phone: `{cityId, vehicleType}` → APPLIED. 403 `PHONE_NOT_VERIFIED`, 409 `COURIER_APPLICATION_EXISTS` |
+| GET | `/me/courier-application/cities` | **T-MOBILE-008.** Any signed-in account: the cities an application can name (active city in an active market), `[{id, nameAr, nameEn}]` |
 | GET | `/courier/me` | Profile, status, availability, latest position |
 | PUT | `/courier/me/availability` | `{available}`; 403 `COURIER_NOT_APPROVED` |
 | POST | `/courier/me/location` | Per-courier limit: 6 reports per 15 s by default (`COURIER_LOCATION_RATE_LIMIT_PER_15_SECONDS`); excess returns 429 `RATE_LIMITED` with `Retry-After` and is not stored. `{lat, lng, recordedAt}` while online or delivering → `{accepted, flag}` (`STALE` / `IMPLAUSIBLE_SPEED` stored, not used); 409 `COURIER_NOT_ON_DUTY`, 400 `INVALID_LOCATION_TIME` |

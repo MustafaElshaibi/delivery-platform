@@ -165,6 +165,11 @@ export class CourierService {
     return this.view(userId);
   }
 
+  /** Where an application can be made (T-MOBILE-008): ids and names only. */
+  applicationCities(): Promise<{ id: string; nameAr: string; nameEn: string }[]> {
+    return this.cities.listServed();
+  }
+
   async decide(
     courierId: string,
     decision: CourierDecision,

@@ -122,6 +122,7 @@ export const ROUTES: Record<string, string[]> = {
     POST /me/mfa/totp/enroll
     POST /me/mfa/totp/activate
     GET /me/courier-application
+    GET /me/courier-application/cities
     POST /me/courier-application
     GET /courier/nominations
     POST /courier/nominations/:nominationId/accept

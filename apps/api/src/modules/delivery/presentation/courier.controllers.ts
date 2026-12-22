@@ -45,6 +45,12 @@ export class CourierApplicationDto {
   @ApiProperty({ enum: VEHICLES }) @IsIn(VEHICLES) vehicleType!: (typeof VEHICLES)[number];
 }
 
+export class CourierApplicationCityDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() nameAr!: string;
+  @ApiProperty() nameEn!: string;
+}
+
 export class CourierDecisionDto {
   @ApiProperty({ description: 'Recorded in the audit log' })
   @IsString()
@@ -122,6 +128,13 @@ export class CourierApplicationController {
     @ReqContext() ctx: RequestContext,
   ) {
     return this.couriers.apply(p.userId, body, ctx);
+  }
+
+  @Get('cities')
+  @ApiOperation({ summary: 'Cities a courier application can name (active, in an active market)' })
+  @ApiEnvelopedResponse(CourierApplicationCityDto, { isArray: true })
+  cities() {
+    return this.couriers.applicationCities();
   }
 
   @Get()
