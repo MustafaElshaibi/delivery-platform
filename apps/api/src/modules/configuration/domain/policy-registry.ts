@@ -137,6 +137,16 @@ const customerCashOrders = z
     'established customers cannot get fewer active orders than new ones',
   );
 
+const reviewRules = z
+  .object({
+    enabled: z.boolean(),
+    windowDays: int(1, 90),
+    editWindowHours: int(0, 168),
+    publicComments: z.boolean(),
+    minCountForAverage: int(1, 1000),
+  })
+  .strict();
+
 const supportTickets = z
   .object({ maxOpenPerRequester: int(1, 50), reopenWindowDays: int(1, 90) })
   .strict();
@@ -747,6 +757,54 @@ export const POLICIES = {
     defaultValue: { maxOpenPerRequester: 5, reopenWindowDays: 7 },
     appliesTo:
       'The next ticket, reply or closing run, including tickets already resolved. Closed tickets stay closed.',
+  }),
+  'reviews.rules': define({
+    key: 'reviews.rules',
+    family: 'platform',
+    title: 'Reviews',
+    description:
+      'Whether customers can review delivered orders, for how long, how long a review stays editable, whether comments are public (never with the customer’s identity), and how many reviews a branch needs before its average is shown.',
+    scopes: ['PLATFORM', 'MARKET'],
+    permission: 'policies.operations.manage',
+    schema: reviewRules,
+    fields: [
+      { name: 'enabled', label: 'Reviews enabled', unit: 'flag', kind: 'bool' },
+      {
+        name: 'windowDays',
+        label: 'An order can be reviewed for',
+        unit: 'days',
+        kind: 'int',
+        min: 1,
+        max: 90,
+      },
+      {
+        name: 'editWindowHours',
+        label: 'A review stays editable for',
+        unit: 'hours',
+        kind: 'int',
+        min: 0,
+        max: 168,
+      },
+      { name: 'publicComments', label: 'Show comments publicly', unit: 'flag', kind: 'bool' },
+      {
+        name: 'minCountForAverage',
+        label: 'Reviews needed to show the average',
+        unit: 'count',
+        kind: 'int',
+        min: 1,
+        max: 1000,
+      },
+    ],
+    // Engineering defaults (T-REVIEW-001), not approved product rules.
+    defaultValue: {
+      enabled: true,
+      windowDays: 14,
+      editWindowHours: 24,
+      publicComments: false,
+      minCountForAverage: 5,
+    },
+    appliesTo:
+      'The next screen and review. A review already written keeps the edit deadline it was given.',
   }),
   'delivery.unreachable': define({
     key: 'delivery.unreachable',

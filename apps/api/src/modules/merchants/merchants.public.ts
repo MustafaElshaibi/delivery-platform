@@ -5,10 +5,21 @@
 export { MembershipAccess, type MemberContext } from './application/membership-access.js';
 export { StoreService, type StoreView } from './application/store.service.js';
 export { MerchantQueries, type StoreContext } from './application/merchant-queries.js';
-export { PublicStores, type PublicStoreView } from './application/public-stores.js';
+export {
+  type ListedStoreView,
+  PublicStores,
+  type PublicStoreView,
+  storeNotVisible,
+} from './application/public-stores.js';
 export {
   StoreCoverageService,
   type StoreCoverageView,
 } from './application/store-coverage.service.js';
+export {
+  type StoreRatingPort,
+  type StoreRatingView,
+  StoreRatingModule,
+  StoreRatingRegistry,
+} from './application/store-rating-port.js';
 export type { MerchantCapability } from './domain/merchant-rules.js';
-export { InventoryModeDto, StoreDto } from './presentation/merchant.dto.js';
+export { InventoryModeDto, StoreDto, StoreRatingDto } from './presentation/merchant.dto.js';

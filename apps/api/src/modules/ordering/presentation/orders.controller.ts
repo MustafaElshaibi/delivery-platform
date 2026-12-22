@@ -22,6 +22,7 @@ import {
 } from '../../identity/identity.public.js';
 import { DeliveryPinService } from '../../delivery/delivery.public.js';
 import { QuoteService } from '../../pricing/pricing.public.js';
+import { OrderReviewRegistry } from '../application/order-review-port.js';
 import { OrderService } from '../application/order.service.js';
 import { QuoteDto } from './cart.dto.js';
 import {
@@ -42,6 +43,7 @@ export class OrdersController {
     private readonly orders: OrderService,
     private readonly quotes: QuoteService,
     private readonly pins: DeliveryPinService,
+    private readonly reviews: OrderReviewRegistry,
   ) {}
 
   @Get('orders/:orderId/delivery-pin')
@@ -107,8 +109,12 @@ export class OrdersController {
   @Get('orders/:orderId')
   @ApiOperation({ summary: 'One of my orders, with its snapshot, totals and payment' })
   @ApiEnvelopedResponse(OrderDto)
-  get(@CurrentPrincipal() p: Principal, @Param('orderId', new ParseUUIDPipe()) orderId: string) {
-    return this.orders.view(orderId, p.userId);
+  async get(
+    @CurrentPrincipal() p: Principal,
+    @Param('orderId', new ParseUUIDPipe()) orderId: string,
+  ) {
+    const order = await this.orders.view(orderId, p.userId);
+    return { ...order, review: await this.reviews.get().summary(orderId, p.userId) };
   }
 
   @Get('orders/:orderId/status-history')

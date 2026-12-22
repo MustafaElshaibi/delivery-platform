@@ -21,6 +21,8 @@ export type MerchantCapability =
   | 'inventory.manage'
   | 'inventory.availability'
   | 'orders.handle'
+  /** Read a branch's customer reviews (no customer details). */
+  | 'reviews.view'
   | 'documents.manage'
   /** Read the merchant's own settlement statements. */
   | 'settlements.view';
@@ -35,6 +37,7 @@ const CAPABILITIES: Record<MerchantRoleValue, readonly MerchantCapability[]> = {
     'inventory.manage',
     'inventory.availability',
     'orders.handle',
+    'reviews.view',
     'documents.manage',
     'settlements.view',
   ],
@@ -42,6 +45,7 @@ const CAPABILITIES: Record<MerchantRoleValue, readonly MerchantCapability[]> = {
     'merchant.view',
     'store.settings',
     'store.hours',
+    'reviews.view',
     'catalog.manage',
     'inventory.manage',
     'inventory.availability',

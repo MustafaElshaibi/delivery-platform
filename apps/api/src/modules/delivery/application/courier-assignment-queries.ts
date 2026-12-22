@@ -24,4 +24,18 @@ export class CourierAssignmentQueries {
     });
     return assignment !== null;
   }
+
+  /**
+   * The delivery that handed the order's goods to the customer, if one did, with its courier
+   * (null when no platform record names one).
+   */
+  async handover(
+    orderId: string,
+    db: TransactionClient = this.prisma,
+  ): Promise<{ courierId: string | null } | null> {
+    return db.delivery.findFirst({
+      where: { orderId, status: 'DELIVERED' },
+      select: { courierId: true },
+    });
+  }
 }

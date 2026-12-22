@@ -66,6 +66,10 @@ export const Permission = {
   SUPPORT_READ: 'support.read',
   /** Open, answer, assign and move support tickets. No power over money, orders or roles. */
   SUPPORT_MANAGE: 'support.manage',
+  /** Read every review, courier ratings included (T-REVIEW-001). */
+  REVIEWS_READ: 'reviews.read',
+  /** Hide and restore reviews, with a reason (audited). */
+  REVIEWS_MODERATE: 'reviews.moderate',
   /** Manage one's OWN delivery addresses (customer accounts). */
   ADDRESSES_OWN: 'addresses.own',
   /** One's OWN cart, quotes and orders (customer accounts). */
@@ -172,6 +176,8 @@ const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
     Permission.RETENTION_READ,
     Permission.SUPPORT_READ,
     Permission.SUPPORT_MANAGE,
+    Permission.REVIEWS_READ,
+    Permission.REVIEWS_MODERATE,
   ],
   FINANCE: [
     Permission.ACCOUNTING_READ,
@@ -219,6 +225,8 @@ const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
     Permission.COURIER_PAY_READ,
     Permission.SUPPORT_READ,
     Permission.SUPPORT_MANAGE,
+    Permission.REVIEWS_READ,
+    Permission.REVIEWS_MODERATE,
   ],
   CUSTOMER: [Permission.ADDRESSES_OWN, Permission.ORDERS_OWN, Permission.SUPPORT_OWN],
   COURIER: [Permission.COURIER_WORK, Permission.SUPPORT_OWN],

@@ -27,6 +27,8 @@ export const HOLDERS: Record<string, Persona[]> = {
   'support.own': ['CUSTOMER', 'COURIER', 'MERCHANT'],
   'support.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'support.manage': ['SUPPORT', 'OPS_ADMIN', 'SUPER_ADMIN'],
+  'reviews.read': ['SUPPORT', 'OPS_ADMIN', 'SUPER_ADMIN'],
+  'reviews.moderate': ['SUPPORT', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'communications.manage': ['SUPER_ADMIN'],
   'payments.providers.read': ['FINANCE', 'SUPER_ADMIN'],
   'accounting.read': ['FINANCE', 'SUPER_ADMIN'],
@@ -161,6 +163,8 @@ export const ROUTES: Record<string, string[]> = {
     POST /orders
     GET /orders/:orderId
     GET /orders/:orderId/status-history
+    GET /orders/:orderId/review
+    PUT /orders/:orderId/review
     POST /orders/:orderId/cancel
     POST /orders/:orderId/amendment/approve
     POST /orders/:orderId/amendment/decline
@@ -188,6 +192,7 @@ export const ROUTES: Record<string, string[]> = {
     PUT /merchant/stores/:storeId/products/:productId/availability
     GET /merchant/stores/:storeId/inventory
     POST /merchant/stores/:storeId/inventory/:itemId/adjust
+    GET /merchant/stores/:storeId/reviews
     GET /merchant/merchants/:merchantId/settlements
     GET /merchant/merchants/:merchantId/settlements/:statementId
     GET /merchant/merchants/:merchantId/members
@@ -229,6 +234,11 @@ export const ROUTES: Record<string, string[]> = {
     GET /support/tickets
     GET /support/tickets/:ticketId
     POST /support/tickets/:ticketId/messages
+  `),
+  'reviews.read': ['GET /admin/reviews'],
+  'reviews.moderate': lines(`
+    POST /admin/reviews/:reviewId/hide
+    POST /admin/reviews/:reviewId/restore
   `),
   'support.read': lines(`
     GET /admin/support/tickets
@@ -530,6 +540,7 @@ export const PUBLIC_ROUTES: string[] = [
   'GET /stores',
   'GET /stores/:storeId',
   'GET /stores/:storeId/products',
+  'GET /stores/:storeId/reviews',
   'POST /auth/login',
   'POST /auth/password-reset/confirm',
   'POST /auth/password-reset/request',
