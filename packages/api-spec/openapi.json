@@ -13256,7 +13256,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AvailabilityDto"
+                "$ref": "#/components/schemas/ProductAvailabilityDto"
               }
             }
           }
@@ -15715,7 +15715,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ProposeResolutionDto"
+                "$ref": "#/components/schemas/PaymentCaseProposeResolutionDto"
               }
             }
           }
@@ -15993,7 +15993,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RejectResolutionDto"
+                "$ref": "#/components/schemas/PaymentCaseRejectResolutionDto"
               }
             }
           }
@@ -16820,6 +16820,116 @@
           }
         },
         "summary": "Manual refund proposals (newest first, at most 200)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/orders/{orderId}/refunds": {
+      "get": {
+        "operationId": "AdminRefunds_ofOrder",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/OrderRefundsDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Every refund of an order's payments and the amount that can still be proposed (no provider references)",
         "tags": [
           "admin"
         ]
@@ -46915,11 +47025,19 @@
           }
         }
       },
-      "AvailabilityDto": {
+      "ProductAvailabilityDto": {
         "type": "object",
         "properties": {
           "available": {
             "type": "boolean"
+          },
+          "variantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "optionId": {
+            "type": "string",
+            "format": "uuid"
           }
         },
         "required": [
@@ -48292,26 +48410,27 @@
           "case"
         ]
       },
-      "ProposeResolutionDto": {
+      "PaymentCaseProposeResolutionDto": {
         "type": "object",
         "properties": {
           "resolution": {
             "type": "string",
             "enum": [
-              "COURIER_RESPONSIBLE",
-              "WRITE_OFF",
-              "NO_LEDGER_EFFECT"
-            ],
-            "description": "NO_LEDGER_EFFECT is the only resolution of a MERCHANT-custody difference"
+              "PROVIDER_NOT_FOUND"
+            ]
           },
-          "reason": {
+          "expectedVersion": {
+            "type": "number"
+          },
+          "note": {
             "type": "string",
             "description": "3–500 characters"
           }
         },
         "required": [
           "resolution",
-          "reason"
+          "expectedVersion",
+          "note"
         ]
       },
       "ApproveResolutionDto": {
@@ -48328,14 +48447,21 @@
           "expectedVersion"
         ]
       },
-      "RejectResolutionDto": {
+      "PaymentCaseRejectResolutionDto": {
         "type": "object",
         "properties": {
-          "reason": {
+          "expectedVersion": {
+            "type": "number"
+          },
+          "note": {
             "type": "string",
-            "description": "Why (kept in the audit log)"
+            "description": "3–500 characters"
           }
-        }
+        },
+        "required": [
+          "expectedVersion",
+          "note"
+        ]
       },
       "PaymentCapabilitiesDto": {
         "type": "object",
@@ -48749,6 +48875,114 @@
           "version"
         ]
       },
+      "OrderRefundDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "PROVIDER",
+              "CASH"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "REQUESTED",
+              "PROCESSING",
+              "SUCCEEDED",
+              "FAILED",
+              "UNKNOWN"
+            ]
+          },
+          "amountMinor": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "AUTOMATIC",
+              "MANUAL"
+            ]
+          },
+          "reasonCode": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "settledAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "supersedesRefundId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "method",
+          "status",
+          "amountMinor",
+          "currency",
+          "origin",
+          "reasonCode",
+          "createdAt",
+          "settledAt",
+          "supersedesRefundId"
+        ]
+      },
+      "OrderRefundsDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "refundableMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "The largest amount a new proposal would accept now; null when none would be. Information only: the proposal checks again."
+          },
+          "refundableMethod": {
+            "type": "string",
+            "enum": [
+              "PROVIDER",
+              "CASH",
+              null
+            ],
+            "nullable": true,
+            "description": "Which proposal route that amount is for"
+          },
+          "refunds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderRefundDto"
+            }
+          }
+        },
+        "required": [
+          "orderId",
+          "currency",
+          "refundableMinor",
+          "refundableMethod",
+          "refunds"
+        ]
+      },
       "ProposeRefundDto": {
         "type": "object",
         "properties": {
@@ -48815,7 +49049,7 @@
           "note"
         ]
       },
-      "AllocationDto": {
+      "RefundAllocationDto": {
         "type": "object",
         "properties": {
           "merchantPayableReversalMinor": {
@@ -48855,7 +49089,7 @@
             "description": "Required after completion: who bears the refund (D-032). Debits must equal the refund plus the discount reversal.",
             "allOf": [
               {
-                "$ref": "#/components/schemas/AllocationDto"
+                "$ref": "#/components/schemas/RefundAllocationDto"
               }
             ]
           }
@@ -49839,6 +50073,23 @@
         "required": [
           "items",
           "nextCursor"
+        ]
+      },
+      "AllocationDto": {
+        "type": "object",
+        "properties": {
+          "statementId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amountMinor": {
+            "type": "string",
+            "description": "Minor units"
+          }
+        },
+        "required": [
+          "statementId",
+          "amountMinor"
         ]
       },
       "PreparePayoutDto": {
@@ -53931,6 +54182,17 @@
           "vehicleType"
         ]
       },
+      "AvailabilityDto": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "available"
+        ]
+      },
       "LocationResultDto": {
         "type": "object",
         "properties": {
@@ -56155,6 +56417,37 @@
           "resolvedAt"
         ]
       },
+      "ProposeResolutionDto": {
+        "type": "object",
+        "properties": {
+          "resolution": {
+            "type": "string",
+            "enum": [
+              "COURIER_RESPONSIBLE",
+              "WRITE_OFF",
+              "NO_LEDGER_EFFECT"
+            ],
+            "description": "NO_LEDGER_EFFECT is the only resolution of a MERCHANT-custody difference"
+          },
+          "reason": {
+            "type": "string",
+            "description": "3–500 characters"
+          }
+        },
+        "required": [
+          "resolution",
+          "reason"
+        ]
+      },
+      "RejectResolutionDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Why (kept in the audit log)"
+          }
+        }
+      },
       "ReconciliationRowDto": {
         "type": "object",
         "properties": {
@@ -56380,6 +56673,55 @@
           "createdAt"
         ]
       },
+      "PayoutRuleScopeCityDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "nameEn",
+          "nameAr"
+        ]
+      },
+      "PayoutRuleScopeAreaDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "cityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "active": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "cityId",
+          "active"
+        ]
+      },
       "PayoutScopeOptionsDto": {
         "type": "object",
         "properties": {
@@ -56400,13 +56742,13 @@
           "cities": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/ScopeCityDto"
+              "$ref": "#/components/schemas/PayoutRuleScopeCityDto"
             }
           },
           "areas": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/ScopeAreaDto"
+              "$ref": "#/components/schemas/PayoutRuleScopeAreaDto"
             }
           }
         },

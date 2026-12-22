@@ -158,6 +158,7 @@ function AuthedLayout() {
           )}
           {(hasPermission(profile, 'settlements.read') ||
             hasPermission(profile, 'accounting.read') ||
+            hasPermission(profile, 'payments.read') ||
             hasPermission(profile, 'payments.outgoing.hold')) && (
             <Link to="/finance" activeProps={active}>
               {t.finance.nav}

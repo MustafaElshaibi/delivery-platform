@@ -40,6 +40,7 @@ import {
 } from '../application/courier-delivery.service.js';
 import { PIN_PATTERN } from '../domain/delivery-pin.js';
 import { DELIVERY_STATUSES, type DeliveryStatus } from '../domain/delivery-state.js';
+import { PointDto } from './point.dto.js';
 
 const IDEMPOTENCY = { name: 'Idempotency-Key', required: true, description: '8–128 chars' };
 const MINOR = /^[0-9]{1,16}$/;
@@ -96,11 +97,6 @@ export class FailedDto extends DeliveryActionDto {
   @Max(50)
   contactAttempts?: number;
   @ApiPropertyOptional() @IsOptional() @IsString() @Length(3, 1000) note?: string;
-}
-
-class PointDto {
-  @ApiProperty() lat!: number;
-  @ApiProperty() lng!: number;
 }
 
 class CustomerContactDto {

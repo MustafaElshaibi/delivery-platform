@@ -1,12 +1,13 @@
-// Fails when a route of openapi.json is missing from docs/api-contracts.md, or a table of
-// schema.prisma from docs/database-erd.md. Run by `pnpm openapi:lint`.
+// Fails when a route of openapi.json is missing from docs/api-contracts.md, a table of
+// schema.prisma from docs/database-erd.md, or two API DTO classes share a name. Run by
+// `pnpm openapi:lint`.
 //
 // api-contracts.md lists a route in one of two ways, always with the full path after /api/v1:
 //   - a table row whose first cell holds the methods (`GET / POST`) and whose second cell holds
 //     the paths, each in backticks. Every method of the row applies to every path of the row;
 //   - a code span anywhere: `POST /auth/step-up`.
 // A path may hold an optional part (`/roles[/:role]`) and alternatives (`approve|reject`).
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
@@ -79,6 +80,37 @@ export function missingTables(schema, markdown) {
   return tableNames(schema).filter((table) => !named.has(table));
 }
 
+/**
+ * openapi.json names a schema after its class, so of two DTO classes with one name only one is
+ * written and every route of the other is documented wrongly. A DTO class is one whose name ends
+ * in `Dto`, or that has `@ApiProperty` fields; query classes become parameters, not schemas.
+ * `sources` is a list of `[path, text]`; the result has one line per repeated name.
+ */
+export function duplicateDtoNames(sources) {
+  const declared = new Map();
+  for (const [path, text] of sources) {
+    const classes = [...text.matchAll(/^(?:export )?(?:abstract )?class (\w+)/gm)];
+    classes.forEach((match, i) => {
+      const [, name] = match;
+      const body = text.slice(match.index, classes[i + 1]?.index);
+      const isDto = name.endsWith('Dto') || (!name.endsWith('Query') && /@ApiProperty/.test(body));
+      if (isDto) declared.set(name, [...(declared.get(name) ?? []), path]);
+    });
+  }
+  return [...declared]
+    .filter(([, paths]) => paths.length > 1)
+    .map(([name, paths]) => `${name}: ${paths.join(', ')}`);
+}
+
+function sourcesUnder(dir) {
+  const root = fileURLToPath(new URL(`../${dir}`, import.meta.url));
+  return readdirSync(root, { recursive: true })
+    .filter((file) => file.endsWith('.ts') && !file.endsWith('.spec.ts'))
+    .filter((file) => !file.startsWith('generated'))
+    .sort()
+    .map((file) => [`${dir}/${file}`, readFileSync(`${root}/${file}`, 'utf8')]);
+}
+
 function main() {
   const read = (path) =>
     readFileSync(fileURLToPath(new URL(`../${path}`, import.meta.url)), 'utf8');
@@ -91,8 +123,14 @@ function main() {
   for (const [doc, missing] of failures) {
     console.error(`${doc} does not list ${missing.length}:\n  ${missing.join('\n  ')}`);
   }
-  if (failures.length > 0) process.exit(1);
-  process.stdout.write('Docs list every API route and database table.\n');
+  const duplicates = duplicateDtoNames(sourcesUnder('apps/api/src'));
+  if (duplicates.length > 0) {
+    console.error(`DTO class names must be unique:\n  ${duplicates.join('\n  ')}`);
+  }
+  if (failures.length > 0 || duplicates.length > 0) process.exit(1);
+  process.stdout.write(
+    'Docs list every API route and database table; DTO class names are unique.\n',
+  );
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();

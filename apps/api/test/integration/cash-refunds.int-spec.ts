@@ -793,6 +793,58 @@ describe('Cash refunds (real API + PostgreSQL)', () => {
     ).rejects.toThrow(/must equal the refund/);
   });
 
+  const refundsOfOrder = async (orderId: string) =>
+    (await http().get(`/api/v1/admin/orders/${orderId}/refunds`).set(support).expect(200)).body
+      .data as { refundableMinor: string | null; refunds: Record<string, unknown>[] };
+
+  it('shows what a cash proposal would accept, from the proposal’s own checks', async () => {
+    const t = await delivered(10000n, { handIn: false });
+    expect((await refundsOfOrder(t.orderId)).refundableMinor).toBeNull();
+    await handIn(t.courierId, t.collected);
+    expect(await refundsOfOrder(t.orderId)).toEqual({
+      orderId: t.orderId,
+      currency: 'YER',
+      refundableMinor: '10000',
+      refundableMethod: 'CASH',
+      refunds: [],
+    });
+    const over = await propose(support, t.orderId, 10001n);
+    expect([over.status, over.body.error.code]).toEqual([409, 'REFUND_LIMIT_EXCEEDED']);
+    // The maximum is accepted, and a waiting proposal reserves nothing.
+    await propose(support, t.orderId, 10000n).expect(201);
+    expect((await refundsOfOrder(t.orderId)).refundableMinor).toBe('10000');
+
+    const first = await liability(t.orderId, 4000n);
+    const partly = await refundsOfOrder(t.orderId);
+    expect(partly.refundableMinor).toBe('6000');
+    expect(partly.refunds).toEqual([
+      expect.objectContaining({
+        id: first,
+        method: 'CASH',
+        status: 'REQUESTED',
+        amountMinor: '4000',
+        origin: 'MANUAL',
+        reasonCode: 'CASH_OVERPAYMENT_KEPT',
+        settledAt: null,
+        supersedesRefundId: null,
+      }),
+    ]);
+    const more = await propose(support, t.orderId, 6001n);
+    expect([more.status, more.body.error.code]).toEqual([409, 'REFUND_LIMIT_EXCEEDED']);
+    const rest = await liability(t.orderId, 6000n);
+    expect((await refundsOfOrder(t.orderId)).refundableMinor).toBeNull();
+
+    // A rejected payment leaves the liability: only its retry, not a new proposal.
+    const d = (await record(financeA, rest)).body.data;
+    await rejectDisbursement(financeB, d.id).expect(200);
+    const failed = await refundsOfOrder(t.orderId);
+    expect(failed.refundableMinor).toBeNull();
+    expect(failed.refunds.map((r) => r['status'])).toEqual(['REQUESTED', 'FAILED']);
+
+    const exact = await delivered(0n);
+    expect((await refundsOfOrder(exact.orderId)).refundableMinor).toBeNull();
+  });
+
   it('every mutation needs a recent sign-in', async () => {
     const t = await delivered();
     const proposed = await propose(support, t.orderId, OVER).expect(201);

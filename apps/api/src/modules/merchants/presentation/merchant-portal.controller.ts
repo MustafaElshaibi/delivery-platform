@@ -35,7 +35,6 @@ import {
   MemberDto,
   MembershipDto,
   MerchantStoreSettingsDto,
-  OkDto,
   StoreCoverageDto,
   StoreDto,
   StoreStatusChangeDto,
@@ -46,6 +45,7 @@ import {
   MerchantDocumentDto,
   MerchantDocumentLinkDto,
 } from './merchant-document.dto.js';
+import { OkDto } from '../../../platform/http/ok.dto.js';
 
 /**
  * Merchant portal (merchant web). `merchant.portal` only opens the door: every route re-checks

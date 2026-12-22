@@ -21,6 +21,7 @@ import { completeUpload } from '../server/files.functions';
 import {
   EVIDENCE_FILE_TYPES,
   EVIDENCE_MAX_BYTES,
+  type EVIDENCE_PURPOSES,
   finAct,
   finStartEvidenceUpload,
   type Page,
@@ -83,7 +84,7 @@ export function EvidenceUpload({
   required,
   onChange,
 }: {
-  purpose: 'PAYOUT_EVIDENCE' | 'LEDGER_ADJUSTMENT_EVIDENCE';
+  purpose: (typeof EVIDENCE_PURPOSES)[number];
   required?: boolean;
   onChange: (fileId: string | null) => void;
 }) {

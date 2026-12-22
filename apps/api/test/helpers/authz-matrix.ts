@@ -369,6 +369,7 @@ export const ROUTES: Record<string, string[]> = {
   'payments.read': lines(`
     GET /admin/cash-refunds
     GET /admin/refund-requests
+    GET /admin/orders/:orderId/refunds
     GET /admin/payment-cases
     GET /admin/payment-cases/:id
   `),

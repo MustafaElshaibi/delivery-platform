@@ -42,6 +42,14 @@ describe('password policy', () => {
       DomainError,
     );
   });
+
+  it('rejects a password of the bundled common list in any letter case', () => {
+    for (const password of ['1q2w3e4r5t', '1Q2W3E4R5T', 'Qwertyuiop']) {
+      expect(() => assertAcceptablePassword(password)).toThrow(
+        expect.objectContaining({ code: 'WEAK_PASSWORD' }),
+      );
+    }
+  });
 });
 
 describe('login lockout', () => {

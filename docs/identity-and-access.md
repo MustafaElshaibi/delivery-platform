@@ -50,7 +50,9 @@ One identity, several roles, but every session belongs to one application, bound
 | MERCHANT_WEB | `merchant.portal` (every merchant call still checks membership, branch scope and capability), `support.own` |
 | ADMIN_WEB | staff permissions only (never customer or courier self-service) |
 
-Endpoints without a permission (for example `/me`, `/me/courier-application`) stay shared by all applications. `GET /me` returns the session's permissions. The client identifier sent at sign-in is not trusted on its own: the server checks the account may use that application before binding it. Future Socket.IO connections reuse the same principal. Recent authentication (step-up) for sensitive changes is not implemented yet (T-AUTH-020).
+Endpoints without a permission (for example `/me`, `/me/courier-application`) stay shared by all applications. `GET /me` returns the session's permissions. The client identifier sent at sign-in is not trusted on its own: the server checks the account may use that application before binding it. Future Socket.IO connections reuse the same principal. Sensitive changes also need a recent proof of identity ([ADR-0027](adr/0027-step-up-authentication.md)).
+
+**Losing a role ends the application's sessions (T-SEC-004).** Revoking a role, in the same transaction, revokes the sessions of every application the account may no longer use (`mayUseClient`); the others stay. Sockets and push tokens of the ended sessions follow from `identity.sessions_revoked`. Refresh refuses a session whose account may not use its client, and sign-in re-checks the roles under a lock on the account, so a login running at the same time leaves nothing behind.
 
 ### Model
 

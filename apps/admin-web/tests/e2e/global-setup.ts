@@ -106,7 +106,8 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   }
 
   const worker: ChildProcess = spawn(process.execPath, [resolve(apiDist, 'worker.main.js')], {
-    env: { ...process.env, ...env },
+    // The same sandbox provider as the API under test: the worker applies its signed webhooks.
+    env: { ...process.env, ...env, PAYMENT_PROVIDER: 'fake-sandbox' },
     stdio: 'ignore',
   });
 

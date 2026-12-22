@@ -20,6 +20,8 @@ Settings are the policy `payments.reconciliation` (platform or market).
 
 ## Handling an escalated case
 
+The steps below are on the console under **Finance**, **Payment cases** (procedure 12 of [`support-procedures.md`](support-procedures.md)); the routes are what those screens call.
+
 1. `GET /api/v1/admin/payment-cases?status=ESCALATED` (permission `payments.read`), then `GET /api/v1/admin/payment-cases/:id`. Evidence shows each check: result, status, amount, reference. It never holds card data or checkout URLs.
 2. Look the object up in the provider's dashboard using our ids (metadata `attempt_id`, or the refund id in the refund key).
 3. If the provider has it: `POST .../:id/recheck` (`payments.reconcile`, recent sign-in). The system applies what the provider says.

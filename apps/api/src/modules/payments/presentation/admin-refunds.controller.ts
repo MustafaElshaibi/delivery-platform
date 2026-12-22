@@ -113,7 +113,7 @@ class ProposeCashRefundDto {
   supersedesRefundId?: string;
 }
 
-class AllocationDto {
+class RefundAllocationDto {
   @ApiProperty() @IsString() @Matches(MINOR) merchantPayableReversalMinor!: string;
   @ApiProperty() @IsString() @Matches(MINOR) commissionReversalMinor!: string;
   @ApiProperty() @IsString() @Matches(MINOR) deliveryFeeReversalMinor!: string;
@@ -125,14 +125,14 @@ class ApproveRefundDto {
   @ApiProperty() @IsInt() @Min(0) expectedVersion!: number;
   @ApiPropertyOptional() @IsOptional() @IsString() @Length(0, 500) note?: string;
   @ApiPropertyOptional({
-    type: AllocationDto,
+    type: RefundAllocationDto,
     description:
       'Required after completion: who bears the refund (D-032). Debits must equal the refund plus the discount reversal.',
   })
   @IsOptional()
   @ValidateNested()
-  @Type(() => AllocationDto)
-  allocation?: AllocationDto;
+  @Type(() => RefundAllocationDto)
+  allocation?: RefundAllocationDto;
 }
 
 class RejectRefundDto {
@@ -171,6 +171,40 @@ export class RefundRequestDto {
   @ApiProperty() version!: number;
 }
 
+export class OrderRefundDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ enum: ['PROVIDER', 'CASH'] }) method!: string;
+  @ApiProperty({ enum: ['REQUESTED', 'PROCESSING', 'SUCCEEDED', 'FAILED', 'UNKNOWN'] })
+  status!: string;
+  @ApiProperty() amountMinor!: string;
+  @ApiProperty() currency!: string;
+  @ApiProperty({ enum: ['AUTOMATIC', 'MANUAL'] }) origin!: string;
+  @ApiProperty() reasonCode!: string;
+  @ApiProperty() createdAt!: Date;
+  @ApiProperty({ type: Date, nullable: true }) settledAt!: Date | null;
+  @ApiProperty({ type: String, format: 'uuid', nullable: true }) supersedesRefundId!: string | null;
+}
+
+export class OrderRefundsDto {
+  @ApiProperty({ format: 'uuid' }) orderId!: string;
+  @ApiProperty() currency!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'The largest amount a new proposal would accept now; null when none would be. Information only: the proposal checks again.',
+  })
+  refundableMinor!: string | null;
+  @ApiProperty({
+    type: String,
+    enum: ['PROVIDER', 'CASH'],
+    nullable: true,
+    description: 'Which proposal route that amount is for',
+  })
+  refundableMethod!: string | null;
+  @ApiProperty({ type: [OrderRefundDto] }) refunds!: OrderRefundDto[];
+}
+
 /**
  * Manual refunds with four eyes (ADR-0036 §6.2, T-PAYMENT-004). Proposing and deciding need
  * recent authentication (step-up); the decider is never the proposer, whatever their role.
@@ -188,6 +222,17 @@ export class AdminRefundsController {
   @ApiEnvelopedResponse(RefundRequestDto, { isArray: true })
   list(@Query() q: RefundRequestsQuery) {
     return this.requests.list(q.status, q.orderId);
+  }
+
+  @Get('orders/:orderId/refunds')
+  @RequirePermissions(Permission.PAYMENTS_READ)
+  @ApiOperation({
+    summary:
+      "Every refund of an order's payments and the amount that can still be proposed (no provider references)",
+  })
+  @ApiEnvelopedResponse(OrderRefundsDto)
+  ofOrder(@Param('orderId', new ParseUUIDPipe()) orderId: string) {
+    return this.requests.ofOrder(orderId);
   }
 
   @Post('orders/:orderId/refund-requests')

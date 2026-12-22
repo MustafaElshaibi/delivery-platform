@@ -125,3 +125,15 @@ All pinned exactly. No release-age exception was added; `pnpm peers check` shows
 | `stripe` | **23.2.0** (exact pin, `apps/api`) | Official SDK for the test-mode Checkout adapter. Published 2026-11-19, so it is older than the release-age minimum without any exclusion. npm `latest` was 23.3.0 (2026-12-08), too new. Default API version of this SDK: `2026-11-18.endive`. `pnpm peers check`: no stripe findings; the only open item is the existing `openapi-typescript` wanting TypeScript 5.x. |
 
 The SDK is used only inside `payments/infrastructure/stripe/stripe-gateway.ts`, with `maxNetworkRetries: 0` (the payment service owns retry policy) and telemetry off.
+
+## Addendum: T-SEC-004 (2026-12-22), production dependency advisories
+
+| Package | From → to | How | Finding |
+|---|---|---|---|
+| `cross-spawn` | 7.0.6 → 7.1.2 | Lockfile (`pnpm -r update`); `foreground-child` and `cross-env` already allow it | Windows command and argument injection (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f). 7.1.x now escapes batch-file arguments differently and refuses line breaks; the source diff was read. Not yet exercised on the Windows dev machine (`argon2`'s install script runs it). |
+| `ws` | 8.21.3 → 8.23.0 (merchant web) | `engine.io-client` 6.6.8 → 6.6.9, inside `socket.io-client`'s range; 6.6.9 itself requires `ws ^8.23.0` | GHSA-37g9-w4hg-h9qr. No override needed. |
+| `semver` | 7.8.5 → 7.8.6 | Override `bullmq>semver` (exact pin) | GHSA-rfgr-cjwv-66j6. |
+| `mysql2` | 3.24.4 → 3.26.1 | Override `prisma>mysql2` (exact pin) | GHSA-f763-mv98-7rv9. Never loaded: PostgreSQL only. |
+| `cron-parser` | 4.9.0, **unchanged** | Accepted | GHSA-r9w7-75q6-r884 (heap exhaustion from a crafted cron expression). Not reachable by users: the only expression parsed is `RETENTION_SCHEDULE_CRON`, a code default that the operator may override; no request or stored data reaches it. No BullMQ 5.x declares a fixed version; BullMQ 6.4.0 is the first that does (`cron-parser` 5.10.2). Forcing 5.x under BullMQ 5.81 is not done. Revisit with the BullMQ 6 upgrade. |
+
+No release-age exception was added. `pnpm audit --prod` reports only `cron-parser`.

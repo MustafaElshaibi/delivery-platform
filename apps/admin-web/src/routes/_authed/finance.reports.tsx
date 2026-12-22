@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { Fragment, type ReactNode, useState } from 'react';
 import { z } from 'zod';
@@ -35,6 +35,14 @@ export const Route = createFileRoute('/_authed/finance/reports')({
     from: z.iso.date().optional().catch(undefined),
     to: z.iso.date().optional().catch(undefined),
   }),
+  beforeLoad: ({ context }) => {
+    if (
+      !hasPermission(context.profile, 'settlements.read') &&
+      !hasPermission(context.profile, 'accounting.read')
+    ) {
+      throw redirect({ to: '/' });
+    }
+  },
   component: ReportsPage,
 });
 
