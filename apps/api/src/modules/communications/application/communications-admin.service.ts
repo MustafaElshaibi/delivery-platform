@@ -367,6 +367,13 @@ export class CommunicationsAdminService {
           throw invalid('CHANNEL_NOT_SUPPORTED', `${p.code} cannot send ${channel}.`);
         }
       }
+      // D-065: in a phone chain an SMS provider comes before any WhatsApp-only one, because a
+      // number without WhatsApp may be accepted and then nothing else is tried. That is the same
+      // as: the first provider can send SMS. Only new chains; routing at send time is unchanged.
+      const first = providers.find((p) => p.id === providerIds[0]);
+      if (channel === 'SMS' && first && !this.adapterFor(first.adapter).channels.includes('SMS')) {
+        throw invalid('SMS_FIRST_REQUIRED', 'Put an SMS provider before any WhatsApp provider.');
+      }
       // The whole scope with its nulls: a country chain must not touch operator or market chains.
       await tx.messageRoute.deleteMany({ where: { channel, ...scope } });
       await tx.messageRoute.createMany({

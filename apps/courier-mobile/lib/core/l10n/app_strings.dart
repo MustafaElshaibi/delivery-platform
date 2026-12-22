@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'evidence_strings.dart';
 import 'job_strings.dart';
 import 'nomination_strings.dart';
 import 'statement_strings.dart';
 
+export 'evidence_strings.dart' show EvidenceStrings;
 export 'job_strings.dart' show JobStrings;
 export 'nomination_strings.dart' show NominationStrings;
 export 'statement_strings.dart' show PayoutWording, StatementStrings;
@@ -33,6 +35,9 @@ class AppStrings {
 
   /// Offer and delivery text (T-MOBILE-006).
   JobStrings get job => JobStrings.forLocale(locale);
+
+  /// Photos of a failed delivery (T-DELIVERY-014).
+  EvidenceStrings get evidence => EvidenceStrings.forLocale(locale);
 
   /// Earnings statements text (T-SETTLEMENT-004).
   StatementStrings get statements => StatementStrings.forLocale(locale);
@@ -129,7 +134,8 @@ class AppStrings {
     'OTP_LIMIT_REACHED' => _t(_K.errOtpLimit),
     'VERIFICATION_FAILED' => _t(_K.errVerificationFailed),
     'SETTLEMENT_STATEMENT_NOT_FOUND' => statements.notFound,
-    _ => nominations.forCode(code) ?? job.forCode(code),
+    _ =>
+      nominations.forCode(code) ?? job.forCode(code) ?? evidence.forCode(code),
   };
 }
 

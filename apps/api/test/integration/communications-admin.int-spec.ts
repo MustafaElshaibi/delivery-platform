@@ -167,6 +167,42 @@ describe('Communications administration (real API + PostgreSQL)', () => {
     await prisma.messageProvider.delete({ where: { id } });
   });
 
+  it('puts an SMS provider before any WhatsApp one in a phone chain (D-065)', async () => {
+    const sms = await addProvider('dev-sms-first');
+    const made = await http()
+      .post(`${PATH}/providers`)
+      .set(admin)
+      .send({ code: 'wa-after', adapter: 'whatsapp' })
+      .expect(201);
+    const wa = (made.body.data.providers as Array<{ id: string; code: string }>).find(
+      (p) => p.code === 'wa-after',
+    )!.id;
+    const put = (providerIds: string[], country: string | null = 'YE') =>
+      http().put(`${PATH}/routes`).set(admin).send({ channel: 'SMS', country, providerIds });
+    const stored = () =>
+      prisma.messageRoute.findMany({ where: { country: 'YE' }, orderBy: { priority: 'asc' } });
+
+    await put([sms, wa]).expect(200);
+    for (const chain of [[wa], [wa, sms]]) {
+      const refused = await put(chain).expect(400);
+      expect(refused.body.error.code).toBe('SMS_FIRST_REQUIRED');
+    }
+    // A refusal leaves the chain as it was, and no audit entry.
+    expect((await stored()).map((r) => r.providerId)).toEqual([sms, wa]);
+    await put([wa], null).expect(400);
+    await put([]).expect(200);
+    expect(await stored()).toEqual([]);
+
+    // A chain stored before the rule stays, and can be replaced.
+    await prisma.messageRoute.create({
+      data: { providerId: wa, channel: 'SMS', country: 'YE', priority: 0 },
+    });
+    await http().get(PATH).set(admin).expect(200);
+    await put([sms, wa]).expect(200);
+    await put([]).expect(200);
+    await prisma.messageProvider.deleteMany({ where: { id: { in: [sms, wa] } } });
+  });
+
   it('reports health and latency from the recorded attempts', async () => {
     // Attempts outlive providers, so each run needs its own name.
     const name = `dev-health-${randomUUID().slice(0, 8)}`;

@@ -179,7 +179,7 @@ class DeliveryCard extends ConsumerWidget {
                   ? null
                   : () => beforePickup
                         ? showGiveBackDialog(context)
-                        : showProblemSheet(context),
+                        : showProblemSheet(context, d),
               child: Text(beforePickup ? s.giveBack : s.reportProblem),
             ),
             DeliverySupportButton(orderId: d.orderId),
