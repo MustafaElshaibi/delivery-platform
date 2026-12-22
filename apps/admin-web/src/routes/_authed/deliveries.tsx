@@ -3,9 +3,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
+import { PlatformLegForm } from '../../components/platform-leg-form';
 import { Alert, Button, Card, TextField } from '../../components/ui';
 import { useDescribeError, useT } from '../../i18n/i18n';
 import { formatAge, formatDistance, shortRef } from '../../lib/delivery-labels';
+import { canGiveToPlatform, pickerFits } from '../../lib/delivery-leg';
 import { formatMinor, toMinor } from '../../lib/money';
 import { hasPermission } from '../../lib/permissions';
 import { useHydrated } from '../../lib/use-hydrated';
@@ -58,17 +60,22 @@ function DeliveriesPage() {
     queryFn: () => escalatedFn(),
     ...LIVE,
   });
-  const [assigned, setAssigned] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ ok: boolean; message: string } | null>(null);
 
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-semibold">{t.deliveries.title}</h1>
       <Card title={t.deliveries.waiting}>
         <p className="mb-4 text-sm text-slate-500">{t.deliveries.waitingIntro}</p>
-        {assigned && (
+        {notice?.ok && (
           <p role="status" className="mb-3 text-sm text-green-700">
-            {assigned}
+            {notice.message}
           </p>
+        )}
+        {notice && !notice.ok && (
+          <div className="mb-3">
+            <Alert>{notice.message}</Alert>
+          </div>
         )}
         {escalated.isPending && <p className="text-sm text-slate-500">{t.common.loading}</p>}
         {escalated.data && !escalated.data.ok && <Alert>{describe(escalated.data.error)}</Alert>}
@@ -80,7 +87,7 @@ function DeliveriesPage() {
         {escalated.data?.ok && escalated.data.value.length > 0 && (
           <ul className="divide-y divide-slate-100" data-testid="escalated">
             {escalated.data.value.map((d) => (
-              <EscalatedRow key={d.deliveryId} delivery={d} onAssigned={setAssigned} />
+              <EscalatedRow key={d.deliveryId} delivery={d} onResult={setNotice} />
             ))}
           </ul>
         )}
@@ -192,12 +199,13 @@ function HandoverRow({
 
 function EscalatedRow({
   delivery,
-  onAssigned,
+  onResult,
 }: {
   delivery: Escalated;
-  onAssigned: (message: string) => void;
+  onResult: (result: { ok: boolean; message: string }) => void;
 }) {
   const t = useT();
+  const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   return (
     <li className="space-y-3 py-4 text-sm" data-testid={`escalated-${delivery.orderId}`}>
@@ -206,6 +214,9 @@ function EscalatedRow({
           {shortRef(delivery.orderId)}
         </span>
         <bdi>{delivery.storeName}</bdi>
+        <span data-testid="delivery-leg" data-leg={delivery.leg} className="font-medium">
+          {t.merchantCouriers.leg[delivery.leg] ?? delivery.leg}
+        </span>
         <span className="text-slate-600">
           {delivery.searchingSince
             ? t.deliveries.searchingFor(formatAge(t, String(delivery.searchingSince)))
@@ -219,7 +230,23 @@ function EscalatedRow({
           {open ? t.common.close : t.deliveries.assignCourier}
         </Button>
       </div>
-      {open && <AssignForm delivery={delivery} onAssigned={onAssigned} />}
+      {canGiveToPlatform(delivery) && (
+        <PlatformLegForm
+          deliveryId={delivery.deliveryId}
+          orderId={delivery.orderId}
+          version={delivery.version}
+          onResult={onResult}
+          onChanged={async () => {
+            await queryClient.invalidateQueries({ queryKey: ESCALATED_KEY });
+            await queryClient.invalidateQueries({
+              queryKey: ['admin-assignable', delivery.deliveryId],
+            });
+          }}
+        />
+      )}
+      {open && (
+        <AssignForm delivery={delivery} onAssigned={(message) => onResult({ ok: true, message })} />
+      )}
     </li>
   );
 }
@@ -269,11 +296,16 @@ function AssignForm({
         assign.mutate();
       }}
     >
+      <p className="text-slate-600" data-testid="picker-fits">
+        {t.merchantCouriers.fits[pickerFits(delivery)]}
+      </p>
       {candidates.isPending && <p className="text-slate-500">{t.deliveries.findingCouriers}</p>}
       {candidates.data && !candidates.data.ok && <Alert>{describe(candidates.data.error)}</Alert>}
       {candidates.data?.ok && list.length === 0 && (
         <p className="text-slate-600" data-testid="no-assignable">
-          {t.deliveries.noneAssignable}
+          {delivery.leg === 'STORE'
+            ? t.merchantCouriers.noStoreCourier
+            : t.deliveries.noneAssignable}
         </p>
       )}
       {list.length > 0 && (
@@ -292,6 +324,11 @@ function AssignForm({
                     aria-label={c.displayName || c.courierId}
                   />
                   <span className="font-medium">{c.displayName || t.deliveries.unnamed}</span>
+                  {c.employerName && (
+                    <bdi className="text-slate-600">
+                      {t.merchantCouriers.worksFor(c.employerName)}
+                    </bdi>
+                  )}
                   <span className="text-slate-600">{formatDistance(t, c.distanceM)}</span>
                   {c.locationAt && (
                     <span className="text-xs text-slate-500">

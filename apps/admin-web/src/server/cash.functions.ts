@@ -97,7 +97,7 @@ export const decideCashDiscrepancy = createServerFn({ method: 'POST' })
       z.object({
         step: z.literal('propose'),
         id: z.uuid(),
-        resolution: z.enum(['COURIER_RESPONSIBLE', 'WRITE_OFF']),
+        resolution: z.enum(['COURIER_RESPONSIBLE', 'WRITE_OFF', 'NO_LEDGER_EFFECT']),
         reason: z.string().trim().max(500),
       }),
       z.object({ step: z.literal('approve'), id: z.uuid() }),

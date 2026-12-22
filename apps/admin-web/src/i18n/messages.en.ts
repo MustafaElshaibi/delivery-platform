@@ -4,9 +4,11 @@
  * text includes.
  */
 import { financeEn, financeErrorsEn } from './finance.en';
+import { merchantCourierErrorsEn, merchantCouriersEn } from './merchant-couriers.en';
 
 export const en = {
   finance: financeEn,
+  merchantCouriers: merchantCouriersEn,
   common: {
     otherLanguage: 'العربية',
     pageNotFound: 'Page not found',
@@ -82,6 +84,7 @@ export const en = {
 
   errors: {
     ...financeErrorsEn,
+    ...merchantCourierErrorsEn,
     SUPPORT_TICKET_NOT_FOUND: 'This ticket does not exist.',
     SUPPORT_TICKET_CHANGED:
       'Someone else changed this ticket. It was reloaded: check it and try again.',
