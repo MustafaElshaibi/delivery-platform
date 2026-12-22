@@ -1390,6 +1390,7 @@ export const ar: Messages = {
       minor_units: '',
       flag: '',
     },
+    choices: { PICKED_UP: 'بعد الاستلام من المتجر', EN_ROUTE: 'في الطريق إلى العميل' },
     source: {
       PLATFORM: 'المنصة (الافتراضي)',
       COUNTRY: 'الدولة',

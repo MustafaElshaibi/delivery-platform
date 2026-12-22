@@ -90,6 +90,19 @@ const AR: Record<string, PolicyTexts> = {
     appliesTo: 'بلاغ التعثر التالي.',
     fields: { minContactAttempts: 'محاولات الاتصال', waitMinutes: 'الانتظار على الأقل' },
   },
+  'delivery.tracking': {
+    title: 'تتبّع العميل المباشر',
+    description:
+      'متى يرى العميل موقع المندوب لطلبه: لا يظهر قبل الاستلام من المتجر ولا بعد انتهاء التوصيل، ولا يظهر إلا موقع حديث مقبول، مقرَّبًا من الخادم. القيم الافتراضية قيم هندسية غير معتمدة.',
+    appliesTo: 'فورًا، على الموقع التالي المعروض.',
+    fields: {
+      enabled: 'إظهار الموقع',
+      visibleFrom: 'يظهر بدءًا من',
+      maxAgeSeconds: 'إخفاء الموقع الأقدم من',
+      minIntervalSeconds: 'تحديث العميل على الأكثر كل',
+      decimals: 'منازل الإحداثيات العشرية',
+    },
+  },
   'delivery.pin': {
     title: 'رمز تأكيد التسليم',
     description:

@@ -1392,6 +1392,7 @@ export const en = {
       minor_units: '',
       flag: '',
     } as Record<string, string>,
+    choices: { PICKED_UP: 'Picked up', EN_ROUTE: 'On the way' } as Record<string, string>,
     source: {
       PLATFORM: 'platform default',
       COUNTRY: 'country',
