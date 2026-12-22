@@ -19,6 +19,7 @@ import {
   RetentionJob,
 } from '../../src/modules/retention/infrastructure/retention-job.js';
 import { PrismaService } from '../../src/platform/database/prisma.service.js';
+import { RETENTION_CATEGORIES } from '../../src/platform/retention/retention-targets.js';
 import { redisOptionsFromUrl } from '../../src/platform/redis/redis-options.js';
 import { RedisService } from '../../src/platform/redis/redis.service.js';
 import { createTestApp } from '../helpers/create-test-app.js';
@@ -254,10 +255,11 @@ describe('Data retention (real API + PostgreSQL)', () => {
     for (let i = 0; i < 5; i++) await newMarket();
     const after = await statements();
 
-    expect(after.periods).toHaveLength(before.periods.length + 5 * 2); // two categories
+    expect(after.periods).toHaveLength(before.periods.length + 5 * RETENTION_CATEGORIES.length);
     expect(before.queries).toBeGreaterThan(0);
     expect(after.queries).toBe(before.queries);
-    expect(after.queries).toBeLessThanOrEqual(3); // the markets, then one per category
+    // The markets, then one per category.
+    expect(after.queries).toBeLessThanOrEqual(RETENTION_CATEGORIES.length + 1);
   });
 
   it('batched periods match the one-at-a-time resolution, scheduled changes included', async () => {
