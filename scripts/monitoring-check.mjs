@@ -71,4 +71,6 @@ try {
   rmSync(work, { recursive: true, force: true });
 }
 if (failed) fail(failed);
-process.stdout.write(`monitoring:check passed: rules, test cases and ${queries.length} dashboard queries.\n`);
+process.stdout.write(
+  `monitoring:check passed: rules, test cases and ${queries.length} dashboard queries.\n`,
+);
