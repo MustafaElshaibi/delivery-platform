@@ -6,8 +6,8 @@ import '../../core/providers.dart';
 
 typedef Nomination = MyCourierNominationDto;
 
-/// Merchants' courier nominations for the signed-in person (T-DELIVERY-011, D-022). The API
-/// matches them by the account's verified phone.
+/// Store nominations for the signed-in courier (T-DELIVERY-011, D-022), matched by the account's
+/// verified phone. A courier with a profile can only decline; accepting is the customer app's.
 class NominationRepository {
   NominationRepository(this._mobile);
 
@@ -15,12 +15,6 @@ class NominationRepository {
 
   Future<List<Nomination>> mine() async =>
       (await callApi(() => _mobile.api.couriers.courierNominationsMine())).data;
-
-  Future<void> accept(String nominationId) => callApi(
-    () => _mobile.api.couriers.courierNominationsAccept(
-      nominationId: nominationId,
-    ),
-  );
 
   Future<void> decline(String nominationId) => callApi(
     () => _mobile.api.couriers.courierNominationsDecline(

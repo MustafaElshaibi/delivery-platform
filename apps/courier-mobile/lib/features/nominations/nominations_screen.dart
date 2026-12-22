@@ -7,8 +7,8 @@ import '../../core/l10n/app_strings.dart';
 import '../../shared/widgets/async_view.dart';
 import 'nomination_repository.dart';
 
-/// The nominations waiting for this person: accept (Operations then decides) or decline.
-/// Reachable without a courier profile.
+/// The nominations waiting for this courier. They already have a courier profile, so they can
+/// only decline; the screen says why.
 class NominationsScreen extends ConsumerStatefulWidget {
   const NominationsScreen({super.key});
 
@@ -21,7 +21,7 @@ class _NominationsScreenState extends ConsumerState<NominationsScreen> {
   String? _notice;
   Object? _problem;
 
-  Future<void> _answer(Nomination nomination, {required bool accept}) async {
+  Future<void> _decline(Nomination nomination) async {
     final s = AppStrings.of(context).nominations;
     final repository = ref.read(nominationRepositoryProvider);
     setState(() {
@@ -32,13 +32,8 @@ class _NominationsScreenState extends ConsumerState<NominationsScreen> {
     String? notice;
     Object? problem;
     try {
-      if (accept) {
-        await repository.accept(nomination.id);
-        notice = s.accepted(nomination.merchantName);
-      } else {
-        await repository.decline(nomination.id);
-        notice = s.declined;
-      }
+      await repository.decline(nomination.id);
+      notice = s.declined;
     } catch (error) {
       problem = error;
     }
@@ -72,7 +67,7 @@ class _NominationsScreenState extends ConsumerState<NominationsScreen> {
         ],
       ),
     );
-    if (sure == true && mounted) await _answer(nomination, accept: false);
+    if (sure == true && mounted) await _decline(nomination);
   }
 
   @override
@@ -126,7 +121,6 @@ class _NominationsScreenState extends ConsumerState<NominationsScreen> {
                           _NominationCard(
                             nomination: n,
                             busy: _busy,
-                            onAccept: () => _answer(n, accept: true),
                             onDecline: () => _confirmDecline(n),
                           ),
                       ],
@@ -143,13 +137,11 @@ class _NominationCard extends StatelessWidget {
   const _NominationCard({
     required this.nomination,
     required this.busy,
-    required this.onAccept,
     required this.onDecline,
   });
 
   final Nomination nomination;
   final bool busy;
-  final VoidCallback onAccept;
   final VoidCallback onDecline;
 
   @override
@@ -185,24 +177,10 @@ class _NominationCard extends StatelessWidget {
             Text(s.vehicle(vehicle)),
             Text(s.answerBefore(date)),
             const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    key: Key('decline-${nomination.id}'),
-                    onPressed: busy ? null : onDecline,
-                    child: Text(s.decline),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton(
-                    key: Key('accept-${nomination.id}'),
-                    onPressed: busy ? null : onAccept,
-                    child: Text(s.accept),
-                  ),
-                ),
-              ],
+            OutlinedButton(
+              key: Key('decline-${nomination.id}'),
+              onPressed: busy ? null : onDecline,
+              child: Text(s.decline),
             ),
           ],
         ),

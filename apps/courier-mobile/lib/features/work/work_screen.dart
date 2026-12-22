@@ -10,6 +10,8 @@ import '../../core/providers.dart';
 import '../../core/location/location_source.dart';
 import '../../core/routing/gate.dart';
 import '../../shared/widgets/async_view.dart';
+import '../nominations/nomination_repository.dart';
+import '../nominations/nominations_entry.dart';
 import '../notifications/notifications_screen.dart';
 import '../jobs/job_controller.dart';
 import '../jobs/job_section.dart';
@@ -34,6 +36,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
       onResume: () {
         ref.read(dutyProvider.notifier).setForeground(true);
         ref.read(jobProvider.notifier).setForeground(true);
+        ref.invalidate(nominationsProvider);
       },
       onHide: () {
         ref.read(dutyProvider.notifier).setForeground(false);
@@ -80,6 +83,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
         onRetry: () => ref.invalidate(dutyProvider),
         data: (d) => RefreshIndicator(
           onRefresh: () async {
+            ref.invalidate(nominationsProvider);
             await ref.read(dutyProvider.notifier).reload();
             await ref.read(jobProvider.notifier).refresh();
           },
@@ -103,15 +107,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
                 ),
               if (kDebugMode) const _DevelopmentLocationSwitch(),
               JobSection(online: d.online),
-              const SizedBox(height: 16),
-              ListTile(
-                key: const Key('open-nominations'),
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.storefront_outlined),
-                title: Text(s.nominations.title),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => context.push(Routes.nominations),
-              ),
+              const NominationsEntry(),
             ],
           ),
         ),

@@ -6,6 +6,7 @@ import 'support/courier_api.dart';
 
 /// T-DELIVERY-011: store nominations and the store leg in the courier app.
 void main() {
+  /// Nominations opened from the work screen (the entry needs one waiting).
   Future<CourierApi> openNominations(
     WidgetTester tester, {
     Locale locale = const Locale('ar'),
@@ -17,30 +18,31 @@ void main() {
   }
 
   group('nominations', () {
-    testWidgets(
-      'Arabic, right to left: accepting says Operations must approve',
-      (tester) async {
-        final s = ar.nominations;
-        final api = await openNominations(
-          tester,
-          before: (api) => api.nominations.add(CourierApi.nomination('n1')),
-        );
+    testWidgets('Arabic, right to left: only declining, and why', (
+      tester,
+    ) async {
+      final s = ar.nominations;
+      final api = await openNominations(
+        tester,
+        before: (api) => api.nominations.add(CourierApi.nomination('n1')),
+      );
 
-        expect(
-          Directionality.of(tester.element(find.text(s.intro))),
-          TextDirection.rtl,
-        );
-        expect(find.text('Crater Grill'), findsOneWidget);
-        expect(find.text(s.allBranches), findsOneWidget);
-        expect(find.text(s.vehicle(ar.vehicleMotorcycle)), findsOneWidget);
+      expect(
+        Directionality.of(tester.element(find.text(s.intro))),
+        TextDirection.rtl,
+      );
+      expect(find.text('Crater Grill'), findsOneWidget);
+      expect(find.text(s.allBranches), findsOneWidget);
+      expect(find.text(s.vehicle(ar.vehicleMotorcycle)), findsOneWidget);
+      expect(find.byKey(const Key('accept-n1')), findsNothing);
 
-        await tapKey(tester, 'accept-n1');
+      await tapKey(tester, 'decline-n1');
+      await tapKey(tester, 'confirm-decline');
 
-        expect(api.nominationAnswers, ['accept n1']);
-        expect(find.text(s.accepted('Crater Grill')), findsOneWidget);
-        expect(find.text(s.none), findsOneWidget);
-      },
-    );
+      expect(api.nominationAnswers, ['decline n1']);
+      expect(find.text(s.declined), findsOneWidget);
+      expect(find.text(s.none), findsOneWidget);
+    });
 
     testWidgets('English, left to right: declining asks first', (tester) async {
       final s = en.nominations;
@@ -56,73 +58,77 @@ void main() {
         Directionality.of(tester.element(find.text(s.intro))),
         TextDirection.ltr,
       );
+      expect(s.intro, contains('You cannot accept it'));
       expect(find.text('Branches: Crater · Mansoura'), findsOneWidget);
 
       await tapKey(tester, 'decline-n1');
       expect(find.text(s.declineTitle), findsOneWidget);
       await tapText(tester, s.keep);
-      expect(api.nominationAnswers, isEmpty);
 
+      expect(api.nominationAnswers, isEmpty);
+      expect(find.byKey(const Key('nomination-n1')), findsOneWidget);
+    });
+
+    testWidgets('the entry goes once nothing is waiting', (tester) async {
+      await openNominations(
+        tester,
+        before: (api) => api.nominations.add(CourierApi.nomination('n1')),
+      );
       await tapKey(tester, 'decline-n1');
       await tapKey(tester, 'confirm-decline');
 
-      expect(api.nominationAnswers, ['decline n1']);
-      expect(find.text('You declined the nomination.'), findsOneWidget);
-      expect(find.byKey(const Key('nominations-empty')), findsOneWidget);
+      await tester.tap(find.byType(BackButton));
+      await settle(tester);
+
+      expect(find.byKey(const Key('duty-toggle')), findsOneWidget);
+      expect(find.byKey(const Key('open-nominations')), findsNothing);
     });
 
-    testWidgets('empty', (tester) async {
-      await openNominations(tester);
-      expect(find.text(ar.nominations.none), findsOneWidget);
+    testWidgets('no entry without a nomination', (tester) async {
+      await launch(tester);
+
+      expect(find.byKey(const Key('duty-toggle')), findsOneWidget);
+      expect(find.byKey(const Key('open-nominations')), findsNothing);
     });
 
-    testWidgets('a failed load offers a retry', (tester) async {
-      final api = await openNominations(
+    testWidgets('a failed request shows no entry and blocks nothing', (
+      tester,
+    ) async {
+      await launch(
         tester,
         before: (api) => api
           ..nominationListRefusal = 'INTERNAL_ERROR'
           ..nominations.add(CourierApi.nomination('n1')),
       );
-      expect(find.text(ar.retry), findsOneWidget);
-      expect(find.byKey(const Key('nomination-n1')), findsNothing);
+
+      expect(find.byKey(const Key('duty-toggle')), findsOneWidget);
+      expect(find.byKey(const Key('open-nominations')), findsNothing);
+    });
+
+    testWidgets('a refused answer is shown; a failed reload offers a retry', (
+      tester,
+    ) async {
+      final api = await openNominations(
+        tester,
+        before: (api) => api.nominations.add(CourierApi.nomination('n1')),
+      );
+      api
+        ..nominationRefusal = 'NOMINATION_STATE_CONFLICT'
+        ..nominationListRefusal = 'INTERNAL_ERROR';
+
+      await tapKey(tester, 'decline-n1');
+      await tapKey(tester, 'confirm-decline');
+
+      expect(
+        find.text(ar.forCode('NOMINATION_STATE_CONFLICT')!),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('nomination-notice')), findsNothing);
 
       api.nominationListRefusal = null;
       await tapText(tester, ar.retry);
 
       expect(find.byKey(const Key('nomination-n1')), findsOneWidget);
-    });
-
-    testWidgets('a refused answer is shown and the list stays', (tester) async {
-      await openNominations(
-        tester,
-        before: (api) => api
-          ..nominationRefusal = 'COURIER_APPLICATION_EXISTS'
-          ..nominations.add(CourierApi.nomination('n1')),
-      );
-
-      await tapKey(tester, 'accept-n1');
-
-      expect(
-        find.text(ar.forCode('COURIER_APPLICATION_EXISTS')!),
-        findsOneWidget,
-      );
-      expect(find.byKey(const Key('nomination-n1')), findsOneWidget);
-      expect(find.byKey(const Key('nomination-notice')), findsNothing);
-    });
-
-    testWidgets('reachable without a courier profile', (tester) async {
-      final (_, api, _) = await launch(
-        tester,
-        before: (api) => api
-          ..meRefusal = 'FORBIDDEN'
-          ..nominations.add(CourierApi.nomination('n1')),
-      );
-
-      await tapKey(tester, 'splash-nominations');
-
-      expect(find.byKey(const Key('nomination-n1')), findsOneWidget);
-      await tapKey(tester, 'accept-n1');
-      expect(api.nominationAnswers, ['accept n1']);
     });
   });
 
@@ -220,8 +226,6 @@ void main() {
       'NOMINATION_NOT_FOUND',
       'NOMINATION_STATE_CONFLICT',
       'NOMINATION_EXPIRED',
-      'COURIER_APPLICATION_EXISTS',
-      'MERCHANT_NOT_ACTIVE',
       'PHONE_NOT_VERIFIED',
     ]) {
       expect(AppStrings.forLocale(const Locale('ar')).forCode(code), isNotNull);

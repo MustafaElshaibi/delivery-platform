@@ -35,7 +35,6 @@ class CourierApi {
         : reply(403, failure(loginRefusal!));
     o['/api/v1/courier/me'] = (_) {
       log.add('GET me');
-      if (meRefusal != null) return reply(403, failure(meRefusal!));
       return reply(200, ok(courier()));
     };
     o['/api/v1/courier/me/availability'] = (r) {
@@ -80,10 +79,7 @@ class CourierApi {
   String? employerName;
   String leg = 'PLATFORM';
 
-  /// When set, `GET /courier/me` answers 403 with this code (no courier profile).
-  String? meRefusal;
-
-  /// Nominations waiting for the signed-in person; answering removes one.
+  /// Nominations waiting for the courier; declining removes one.
   final nominations = <Map<String, Object?>>[];
 
   /// When set, listing or answering nominations is refused with this code.
@@ -116,15 +112,13 @@ class CourierApi {
       return reply(200, ok(nominations));
     };
     for (final id in ['n1', 'n2']) {
-      for (final answer in ['accept', 'decline']) {
-        o['/api/v1/courier/nominations/$id/$answer'] = (_) {
-          nominationAnswers.add('$answer $id');
-          final refusal = nominationRefusal;
-          if (refusal != null) return reply(409, failure(refusal));
-          nominations.removeWhere((n) => n['id'] == id);
-          return reply(200, ok(answer == 'accept' ? courier() : {'ok': true}));
-        };
-      }
+      o['/api/v1/courier/nominations/$id/decline'] = (_) {
+        nominationAnswers.add('decline $id');
+        final refusal = nominationRefusal;
+        if (refusal != null) return reply(409, failure(refusal));
+        nominations.removeWhere((n) => n['id'] == id);
+        return reply(200, ok({'ok': true}));
+      };
     }
   }
 
