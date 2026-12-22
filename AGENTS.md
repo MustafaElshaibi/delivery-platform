@@ -38,7 +38,7 @@ pnpm --filter @dp/api secrets:generate                 # JWT key, OTP HMAC secre
 1. Read the related plan sections, docs and existing code first. State which files will change and why.
 2. Implement the smallest complete vertical change, including validation, authorization and error handling.
 3. Add tests covering the normal case, the negative cases, and concurrency where relevant. Anything that depends on PostgreSQL or Redis behaviour is tested against the **real** services (`test/integration`).
-4. `pnpm lint`, `pnpm format:check`, `pnpm typecheck` and the relevant test suites pass. Run the tests for what you changed once while working, and the full gate once at the end; do not re-run suites that already passed on the same code. For migrations, money, concurrency or a bug that is hard to reproduce, check as much as you need to. Report the actual output. Never claim a skipped or blocked test passed.
+4. `pnpm lint`, `pnpm format:check`, `pnpm typecheck` and the relevant test suites pass. Run the tests for what you changed once while working, and the gate checks that apply once at the end; do not re-run suites that already passed on the same code. For migrations, money, concurrency or a bug that is hard to reproduce, check as much as you need to. Report the actual output. Never claim a skipped or blocked test passed.
 5. When the API changes, also update DTOs, Swagger decorators and `pnpm openapi:export` (CI fails on a stale `openapi.json`), plus `docs/api-contracts.md`.
 6. Update `TASKS.md` with the status and evidence, and update the relevant docs. Mark a task `DONE` only when its acceptance criteria are verified.
 

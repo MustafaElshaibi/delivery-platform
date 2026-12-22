@@ -30,6 +30,7 @@ Run `pnpm install --frozen-lockfile` and `pnpm prisma:generate` (in `apps/api`).
 | Before a merge | `pnpm build` |
 
 - Lint, format, typecheck and unit tests can run in parallel. Integration and browser suites lock the test database: run one at a time per database.
+- Socket.IO uses the same Redis channels in every database number, so parallel runs can disturb each other's realtime tests. Re-run a realtime failure alone before calling it a defect.
 - If the full integration run is too slow or runs out of memory, run the files one process each (command in `docs/testing.md`), split over two test databases.
 - `rules:check` compares with `origin/main`, so fetch first. It fails when the approved plan or a migration already on `main` changed. If that was intended, stop and ask the owner.
 
