@@ -1,6 +1,6 @@
 # ADR-0045: Self-hosted, pre-rendered map tiles
 
-- **Status:** Accepted (D-020, manager decision for the `tiles` capability), T-MAPS-002
+- **Status:** Accepted (D-020, D-067: `tiles` capability only), T-MAPS-002
 - **Date:** 2026-12-22
 
 ## Context

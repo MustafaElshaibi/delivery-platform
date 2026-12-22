@@ -6,13 +6,13 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Latest sessions
 
-- **54** (2026-12-22): finance reports, support tickets in every client, merchant couriers, reviews, refund and payment case screens, hold on outgoing provider money, security self-review with fixes, live order tracking, courier applications, cash-order limits, retention purges, key rotation, account security, courier-specific pay rates, incident evidence with photos from the courier app, message delivery receipts, SMS first for codes. [Note](docs/sessions/2026-12-22-session-54.md)
+- **54** (2026-12-22): finance reports, support tickets in every client, merchant couriers, reviews, refund and payment case screens, hold on outgoing provider money, security self-review with fixes, live order tracking, courier applications, cash-order limits, retention purges, key rotation, account security, courier-specific pay rates, incident evidence with photos from the courier app, message delivery receipts, SMS first for codes, own map tiles for Aden and choosing the address on a map. [Note](docs/sessions/2026-12-22-session-54.md)
 - **53** (2026-12-20): courier earnings statements in the courier app. [Note](docs/sessions/2026-12-20-session-53-courier-statements.md)
 - **52** (2026-12-19): online payment postings in the posting-rule registry, finance console, merchant statements. [Note](docs/sessions/2026-12-19-session-52.md)
 
 ## Current phase
 
-162 of 187 tasks are done, 21 in progress, 3 to do, 1 blocked.
+163 of 189 tasks are done, 22 in progress, 3 to do, 1 blocked.
 
 | Phase | Done | What is left |
 |---|---|---|
@@ -25,9 +25,9 @@ This file says where the project stands now. Task detail and evidence are in [`T
 | P4 Cart, pricing, orders | 15/16 | Distance-based fees (T-PRICING-005) |
 | P5 Merchant operations | 7/7 | – |
 | P6 Dispatch and delivery | 20/22 | Reversing courier pay already in the ledger (T-DELIVERY-012, D-064); a phone test of incident photos and calculated compensation (T-DELIVERY-014) |
-| P7 Notifications | 7/8 | Market on messages, real delivery tests (T-NOTIFY-007) |
+| P7 Notifications and maps | 8/9 | Market on messages, real delivery tests (T-NOTIFY-007) |
 | P8 Payments and settlements | 12/15 | Live Stripe test account (T-PAYMENT-007); accountant approval, P3m and P12 (T-SETTLEMENT-002); payout provider accounts (T-SETTLEMENT-007) |
-| P9 Applications | 20/22 | Push with the app closed (T-MOBILE-004); device tests (T-E2E-001) |
+| P9 Applications | 20/23 | Push with the app closed (T-MOBILE-004); a phone test of the address map (T-MOBILE-009); device tests (T-E2E-001) |
 | P10 Performance, security, pilot | 1/11 | T-OPS-001 to 008 and T-SEC-004 in progress; pilot checklist blocked (T-OPS-009) |
 
 ## Latest verification
@@ -48,6 +48,7 @@ Local gate of 2026-12-22, on the code now in `main`: lint, format, types, build,
 
 - No server exists yet. Deployment, HTTPS with a local certificate, backups and restore were tried locally only; Let's Encrypt and the firewall rules were not tried (T-OPS-005), and no recovery time is claimed.
 - Early versions of both apps ran on one Android phone (last in session 29). Screens built since were not seen on a device, iOS was never tried, and push with the app closed needs a Firebase project.
+- The map was built and served on a development machine only; it needs the first server, and its licence points need confirming ([`docs/maps.md`](docs/maps.md)).
 - No real SMS, WhatsApp or email message was sent, so production sign-in codes and invitation emails do not work yet (D-019).
 - Stripe was tested with a fake provider and stubs, never with a live test account.
 - Alerts have rules and tests but no metrics service or alert channel. Load scripts have no measured run on a server.
@@ -62,7 +63,7 @@ Details and recommendations are in [`docs/open-decisions.md`](docs/open-decision
 1. **Restore CI:** settle GitHub billing or approve pull request 36.
 2. **Accounting:** review of the chart of accounts and posting rules before real money (D-012, D-013), the production gate (D-055), and how to reverse courier pay already in the ledger (D-064).
 3. **Security:** second factor, recovery, patch times, paid services, internal encryption (D-061a to D-061f), and step-up on more staff actions (D-059).
-4. **Providers:** Stripe eligibility and settlement model (D-018a), SMS and WhatsApp accounts (D-019), an email provider, maps (D-020), VPS provider (D-026), off-site backup store (D-024).
+4. **Providers:** Stripe eligibility and settlement model (D-018a), SMS and WhatsApp accounts (D-019), an email provider, address search and routing if wanted (D-020), VPS provider (D-026), off-site backup store (D-024).
 5. **Legal:** retention periods (D-023).
 6. **Commercial amounts,** entered in the dashboard: commission, delivery prices, courier pay, cash limits, compensation.
 7. **Identity:** application IDs, logo files, domain and trademark (T-BRAND-003).
