@@ -73,6 +73,7 @@ const MODULE_OWNED: ReadonlySet<string> = new Set([
   'REFUND_EVIDENCE',
   'PAYOUT_EVIDENCE',
   'LEDGER_ADJUSTMENT_EVIDENCE',
+  'INCIDENT_EVIDENCE',
 ]);
 
 /**
@@ -90,6 +91,8 @@ const MODULE_OWNED: ReadonlySet<string> = new Set([
  * uploader gets no read or delete right of their own (a removed member keeps nothing).
  * REFUND_EVIDENCE works the same way: finance evidence, read (audited) only through payments.
  * PAYOUT_EVIDENCE (a bank's return evidence) is finance evidence read only through settlement.
+ * INCIDENT_EVIDENCE (a courier's or staff photo of a failed delivery) is read only through the
+ * delivery module.
  */
 @Injectable()
 export class FileService {
@@ -131,6 +134,12 @@ export class FileService {
         return principal.permissions.has(Permission.PAYOUTS_RECONCILE);
       case 'LEDGER_ADJUSTMENT_EVIDENCE':
         return principal.permissions.has(Permission.LEDGER_ADJUSTMENTS_PROPOSE);
+      case 'INCIDENT_EVIDENCE':
+        // Attaching it checks the courier's delivery or deliveries.manage (IncidentEvidenceService).
+        return (
+          principal.permissions.has(Permission.COURIER_WORK) ||
+          principal.permissions.has(Permission.DELIVERIES_MANAGE)
+        );
     }
   }
 
@@ -148,6 +157,7 @@ export class FileService {
       case 'REFUND_EVIDENCE':
       case 'PAYOUT_EVIDENCE':
       case 'LEDGER_ADJUSTMENT_EVIDENCE':
+      case 'INCIDENT_EVIDENCE':
         return null;
     }
   }

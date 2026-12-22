@@ -9,7 +9,8 @@ export type FilePurposeValue =
   | 'MERCHANT_DOCUMENT'
   | 'REFUND_EVIDENCE'
   | 'PAYOUT_EVIDENCE'
-  | 'LEDGER_ADJUSTMENT_EVIDENCE';
+  | 'LEDGER_ADJUSTMENT_EVIDENCE'
+  | 'INCIDENT_EVIDENCE';
 export type FileStatusValue = 'PENDING' | 'READY' | 'REJECTED' | 'EXPIRED' | 'DELETED';
 
 const MiB = 1024 * 1024;
@@ -80,6 +81,13 @@ export const PURPOSES: Record<FilePurposeValue, PurposeRules> = {
     maxBytes: 10 * MiB,
     contentTypes: ['image/png', 'image/jpeg', 'application/pdf'],
     folder: 'ledger-adjustment-evidence',
+  },
+  // Photos or PDF of a delivery incident (T-DELIVERY-014): read only through the delivery module.
+  INCIDENT_EVIDENCE: {
+    isPublic: false,
+    maxBytes: 10 * MiB,
+    contentTypes: ['image/png', 'image/jpeg', 'application/pdf'],
+    folder: 'incident-evidence',
   },
 };
 

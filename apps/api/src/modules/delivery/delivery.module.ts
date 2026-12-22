@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { FilesModule } from '../files/files.module.js';
 import { GeoModule } from '../geo/geo.module.js';
 import { IdentityModule } from '../identity/identity.module.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
@@ -16,6 +17,7 @@ import { CourierDeliveryService } from './application/courier-delivery.service.j
 import { CourierWorkService } from './application/courier-work.service.js';
 import { CourierService } from './application/courier.service.js';
 import { CustodyTransferService } from './application/custody-transfer.service.js';
+import { IncidentEvidenceService } from './application/incident-evidence.service.js';
 import { IncidentService } from './application/incident.service.js';
 import { LedgerCourierDirectory } from './application/ledger-courier-directory.js';
 import { MerchantCourierService } from './application/merchant-courier.service.js';
@@ -48,6 +50,10 @@ import {
   AdminDeliveriesController,
   MerchantReturnsController,
 } from './presentation/incidents.controller.js';
+import {
+  AdminIncidentEvidenceController,
+  CourierIncidentEvidenceController,
+} from './presentation/incident-evidence.controller.js';
 
 /**
  * Delivery (Phase 6: T-DELIVERY-*, D-008, D-009, D-014, D-022, D-023). Owns: courier_profiles,
@@ -57,6 +63,7 @@ import {
 @Module({
   imports: [
     IdentityModule,
+    FilesModule,
     GeoModule,
     MerchantsModule,
     InventoryModule,
@@ -82,6 +89,8 @@ import {
     AdminPayoutRulesController,
     AdminCompensationController,
     AdminCourierAdditionsController,
+    CourierIncidentEvidenceController,
+    AdminIncidentEvidenceController,
   ],
   providers: [
     AccrualPostingService,
@@ -91,6 +100,7 @@ import {
     CourierWorkService,
     CourierDeliveryService,
     IncidentService,
+    IncidentEvidenceService,
     CustodyTransferService,
     CourierCashService,
     PayoutRulesService,

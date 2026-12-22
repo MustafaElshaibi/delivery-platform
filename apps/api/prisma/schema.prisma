@@ -2537,9 +2537,34 @@ model DeliveryIncident {
   createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
 
   compensationProposals CompensationProposal[]
+  evidence              DeliveryIncidentEvidence[]
 
   @@index([status, createdAt])
   @@map("delivery_incidents")
+}
+
+enum IncidentEvidenceUploader {
+  COURIER
+  STAFF
+}
+
+/// Owner: delivery. A photo or PDF of an incident; the file itself is owned by the files module.
+/// Immutable; a wrong one is superseded once, with a reason, and kept.
+model DeliveryIncidentEvidence {
+  id              String                   @id @default(uuid(7)) @db.Uuid
+  incidentId      String                   @map("incident_id") @db.Uuid
+  incident        DeliveryIncident         @relation(fields: [incidentId], references: [id], onDelete: Restrict)
+  fileId          String                   @unique @map("file_id") @db.Uuid
+  uploader        IncidentEvidenceUploader
+  uploadedBy      String                   @map("uploaded_by") @db.Uuid
+  note            String?
+  createdAt       DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  supersededAt    DateTime?                @map("superseded_at") @db.Timestamptz(3)
+  supersededBy    String?                  @map("superseded_by") @db.Uuid
+  supersedeReason String?                  @map("supersede_reason")
+
+  @@index([incidentId, createdAt])
+  @@map("delivery_incident_evidence")
 }
 
 /// Owner: delivery. A manual compensation proposed for a resolved incident (T-DELIVERY-014,
