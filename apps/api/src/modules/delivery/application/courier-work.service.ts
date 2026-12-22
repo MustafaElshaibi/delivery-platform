@@ -133,10 +133,10 @@ export class CourierWorkService {
   }
 
   /**
-   * Pay of the deliveries this courier delivered since `since` (at most 31 days back). Only
-   * deliveries handed to the customer count: failed-delivery compensation and adjustments are not
-   * implemented yet (D-011 later strategies), and settlement (paying it out) is Phase 8. Only
-   * platform-leg deliveries: a merchant courier earns nothing from the platform (D-014).
+   * Pay of the deliveries this courier delivered since `since` (at most 31 days back), and the
+   * approved pay additions created since then. The delivery list counts only deliveries handed to
+   * the customer, on the platform leg: a merchant courier earns nothing from the platform (D-014).
+   * Compensation is not listed here; what was paid out is on the courier's settlement statements.
    */
   async earnings(courierId: string, since: Date): Promise<EarningsView> {
     const now = Date.now();
