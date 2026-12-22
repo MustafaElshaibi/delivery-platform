@@ -12,6 +12,7 @@ import '../../core/routing/gate.dart';
 import '../../shared/widgets/async_view.dart';
 import '../reviews/review_section.dart';
 import '../shop_providers.dart';
+import '../support/support_pages.dart';
 import 'delivery_pin.dart';
 
 final orderProvider = FutureProvider.family<OrderDto, String>(
@@ -119,6 +120,7 @@ class OrderScreen extends ConsumerWidget {
                   ],
                 ),
                 Text(s.payCash),
+                OrderSupportButton(orderId: orderId),
                 if ((order.review?.canReview ?? false) ||
                     (order.review?.reviewed ?? false)) ...[
                   const SizedBox(height: 16),

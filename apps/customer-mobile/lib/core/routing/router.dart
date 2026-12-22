@@ -17,6 +17,7 @@ import '../../features/nominations/nominations_screen.dart';
 import '../../features/notifications/notifications_screen.dart';
 import '../../features/orders/order_screens.dart';
 import '../../features/stores/store_screen.dart';
+import '../../features/support/support_pages.dart';
 import '../../shared/widgets/splash_screen.dart';
 import '../providers.dart';
 import 'gate.dart';
@@ -80,6 +81,18 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.courierApplication,
         builder: (_, _) => const CourierApplicationScreen(),
+      ),
+      GoRoute(path: Routes.support, builder: (_, _) => const SupportListPage()),
+      // Before the ticket route, which would otherwise take "new" for an id.
+      GoRoute(
+        path: '${Routes.support}/new',
+        builder: (_, state) =>
+            NewTicketPage(orderId: state.uri.queryParameters['orderId']),
+      ),
+      GoRoute(
+        path: '${Routes.support}/:ticketId',
+        builder: (_, state) =>
+            TicketPage(ticketId: state.pathParameters['ticketId']!),
       ),
       GoRoute(
         path: '/orders/:orderId',

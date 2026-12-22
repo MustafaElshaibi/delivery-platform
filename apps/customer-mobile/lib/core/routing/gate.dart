@@ -17,10 +17,15 @@ abstract final class Routes {
   /// Store courier nominations (T-DELIVERY-011).
   static const nominations = '/nominations';
 
-  /// The account area and the courier application (T-MOBILE-008).
+  /// The account area, support tickets (T-SUPPORT-002) and the courier application
+  /// (T-MOBILE-008).
   static const account = '/account';
+  static const support = '/support';
   static const courierApplication = '/courier-application';
 
+  static String ticket(String ticketId) => '$support/$ticketId';
+  static String newTicket({String? orderId}) =>
+      orderId == null ? '$support/new' : '$support/new?orderId=$orderId';
 
   static String store(String storeId) => '/stores/$storeId';
   static String order(String orderId) => '/orders/$orderId';
