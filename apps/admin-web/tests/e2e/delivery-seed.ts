@@ -439,7 +439,7 @@ export async function escalate(orderId: string): Promise<string> {
   });
 }
 
-async function verifiedAccount(displayName: string) {
+export async function verifiedAccount(displayName: string) {
   const phone = await unusedPhone();
   const password = 'delivery e2e passphrase';
   const reg = await api<{ accessToken: string; userId: string }>('POST', '/auth/register', {
