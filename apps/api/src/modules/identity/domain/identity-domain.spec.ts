@@ -82,7 +82,11 @@ describe('roles and permissions', () => {
 });
 
 describe('secret handling', () => {
-  const key = Buffer.alloc(32, 7).toString('base64');
+  const key = {
+    purpose: 'mfa' as const,
+    current: Buffer.alloc(32, 7).toString('base64'),
+    previous: [],
+  };
 
   it('encrypts TOTP secrets with authenticated encryption', () => {
     const sealed = encryptSecret(key, 'JBSWY3DPEHPK3PXP');

@@ -1,5 +1,6 @@
-import { decryptSecret } from '../../../../common/security/secret-box.js';
+import { decryptSecret, type KeyRing } from '../../../../common/security/secret-box.js';
 import type { PrismaService } from '../../../../platform/database/prisma.service.js';
+import { reportUnreadableSecret } from '../../../../platform/observability/secret-metrics.js';
 import type { StripeCredentialSource } from './stripe-payment.adapter.js';
 
 /**
@@ -9,7 +10,8 @@ import type { StripeCredentialSource } from './stripe-payment.adapter.js';
 export class RegistryStripeCredentials implements StripeCredentialSource {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly encryptionKey: string | undefined,
+    private readonly ring: KeyRing | undefined,
+    private readonly logger: { warn: (fields: object, message: string) => void },
   ) {}
 
   async secretKey(): Promise<string | null> {
@@ -22,20 +24,23 @@ export class RegistryStripeCredentials implements StripeCredentialSource {
   }
 
   private async field(name: 'secretKey' | 'webhookSigningSecret'): Promise<string | null> {
-    if (!this.encryptionKey) return null;
     const row = await this.prisma.paymentProviderConfig.findUnique({
       where: { providerKey_mode: { providerKey: 'stripe', mode: 'SANDBOX' } },
-      select: { encryptedCredentials: true },
+      select: { id: true, encryptedCredentials: true },
     });
     if (!row?.encryptedCredentials) return null;
+    const unreadable = (error?: unknown) => {
+      const location = { rowId: row.id, provider: 'stripe' };
+      reportUnreadableSecret(this.logger, 'communication-credentials', location, error);
+      return null;
+    };
+    if (!this.ring) return unreadable();
     try {
-      const parsed: unknown = JSON.parse(
-        decryptSecret(this.encryptionKey, row.encryptedCredentials),
-      );
+      const parsed: unknown = JSON.parse(decryptSecret(this.ring, row.encryptedCredentials));
       const value = (parsed as Record<string, unknown> | null)?.[name];
       return typeof value === 'string' && value ? value : null;
-    } catch {
-      return null;
+    } catch (error) {
+      return unreadable(error);
     }
   }
 }

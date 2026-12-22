@@ -32,12 +32,14 @@ Private:    worker (same image as the API, no inbound ports)
 
 - **Secrets:** one env file per service; only the migrate one-off holds the schema owner's URL.
 - **Client addresses:** Caddy sets `X-Forwarded-For`, the consoles pass it on, and the API trusts it from the proxy network range only (`TRUST_PROXY_SUBNETS`).
-- **Still to come:** object storage (T-STORAGE-001), a backup drill against a real off-site store (T-OPS-004), monitoring (T-OPS-001/002), CI image publishing (T-OPS-003).
+- **Still to come:** object storage (T-STORAGE-001), a backup drill against a real off-site store (T-OPS-004), monitoring (T-OPS-001/002), a first real run of image publishing (T-OPS-003).
 
-## Release procedure (planned, T-OPS-003)
+## Release procedure (T-OPS-003)
+
+Image publishing is written (`.github/workflows/release-images.yml`) but has never run; how to deploy and roll back: [runbook §6](runbooks/deploy-vps.md#6-release-and-rollback). Scanning and an automated roll-out are still planned.
 
 1. CI passes on `main`: lint, typecheck, tests, build, contract check and image build.
-2. Build and tag the image with the git SHA, scan it, and push it to the registry.
+2. **[Written, never run]** Build and tag the images with the git SHA and version and push them to the registry, with provenance and an SBOM. Scanning is not set up.
 3. **Migrations:** run the `migrate` target image (`prisma migrate deploy`) as a separate step before rolling out code. Migrations must be backward compatible (expand, then contract) so that old and new versions can run side by side (plan §22.4).
 4. Roll out the worker and then the API. Readiness gates traffic. Graceful shutdown drains in-flight requests and BullMQ jobs: Nest shutdown hooks, `worker.close()`, and the relay stop.
 5. **Rollback:** redeploy the previous image tag. Because migrations are expand-only, rollback requires no down-migration. A destructive "contract" migration ships only in a later release.

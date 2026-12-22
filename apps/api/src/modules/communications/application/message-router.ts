@@ -1,10 +1,12 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { parsePhoneNumberFromString } from 'libphonenumber-js';
 import { PinoLogger } from 'nestjs-pino';
+import { keyRing } from '../../../common/security/key-rings.js';
 import { decryptSecret } from '../../../common/security/secret-box.js';
 import { APP_ENV } from '../../../config/config.module.js';
 import type { AppEnv } from '../../../config/env.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
+import { reportUnreadableSecret } from '../../../platform/observability/secret-metrics.js';
 import { PolicyResolver } from '../../configuration/configuration.public.js';
 import { MarketQueries } from '../../geo/geo.public.js';
 import { TemplateResolver } from '../../notifications/notifications.public.js';
@@ -91,7 +93,7 @@ export class MessageRouter {
     message: OutboundMessage,
   ): Promise<ProviderResult & { latencyMs: number }> {
     const startedAt = Date.now();
-    const result = await this.attempt(adapter, message, route.encryptedCredentials);
+    const result = await this.attempt(adapter, message, route);
     const latencyMs = Date.now() - startedAt;
     await this.prisma.messageDeliveryAttempt.create({
       data: {
@@ -190,22 +192,29 @@ export class MessageRouter {
     );
   }
 
-  private open(sealed: string): Record<string, string> | undefined {
-    const key = this.env.COMMUNICATION_CREDENTIALS_KEY;
-    if (!key) return undefined;
-    try {
-      return JSON.parse(decryptSecret(key, sealed)) as Record<string, string>;
-    } catch {
-      return undefined; // wrong or rotated key: the adapter reports missing credentials
+  /** Unreadable credentials count as none: the adapter reports them missing. */
+  private open(sealed: string, provider: string): Record<string, string> | undefined {
+    const ring = keyRing(this.env, 'communication-credentials');
+    let failure: unknown;
+    if (ring) {
+      try {
+        return JSON.parse(decryptSecret(ring, sealed)) as Record<string, string>;
+      } catch (error) {
+        failure = error;
+      }
     }
+    reportUnreadableSecret(this.logger, 'communication-credentials', { provider }, failure);
+    return undefined;
   }
 
   private async attempt(
     adapter: ProviderAdapter,
     message: OutboundMessage,
-    sealed?: string | null,
+    route: Pick<RouteEntry, 'providerCode' | 'encryptedCredentials'>,
   ): Promise<ProviderResult> {
-    const credentials = sealed ? this.open(sealed) : undefined;
+    const credentials = route.encryptedCredentials
+      ? this.open(route.encryptedCredentials, route.providerCode)
+      : undefined;
     let timer: NodeJS.Timeout | undefined;
     const timeout = new Promise<ProviderResult>((resolve) => {
       timer = setTimeout(

@@ -30,6 +30,13 @@ import { signWebhookPayload } from '../../src/modules/payments/infrastructure/we
  * T-PAYMENT-003 (S3): the verified, durable webhook inbox against real PostgreSQL, with the fake
  * provider's signed events. Nothing here trusts a browser: money only moves through a signed event.
  */
+/** The key of this run, as the key ring the server builds from it. */
+const testRing = () => ({
+  purpose: 'communication-credentials' as const,
+  current: process.env.COMMUNICATION_CREDENTIALS_KEY!,
+  previous: [],
+});
+
 describe('Payment webhook inbox (real API + PostgreSQL, fake sandbox provider)', () => {
   const SECRET = 'whsec_test_secret_value';
   const ACCOUNT = 'acct_test_1';
@@ -68,10 +75,7 @@ describe('Payment webhook inbox (real API + PostgreSQL, fake sandbox provider)',
       where: { providerKey_mode: { providerKey: 'fake-sandbox', mode: 'SANDBOX' } },
       data: {
         enabled,
-        encryptedCredentials: encryptSecret(
-          process.env.COMMUNICATION_CREDENTIALS_KEY!,
-          JSON.stringify(credentials),
-        ),
+        encryptedCredentials: encryptSecret(testRing(), JSON.stringify(credentials)),
       },
     });
     return row.id;

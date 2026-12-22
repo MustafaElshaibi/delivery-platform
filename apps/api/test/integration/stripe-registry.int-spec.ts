@@ -1,5 +1,8 @@
 import type { INestApplication } from '@nestjs/common';
+import { randomBytes } from 'node:crypto';
 import request from 'supertest';
+import { keyRing } from '../../src/common/security/key-rings.js';
+import { encryptSecret } from '../../src/common/security/secret-box.js';
 import { APP_ENV } from '../../src/config/config.module.js';
 import type { AppEnv } from '../../src/config/env.js';
 import { PAYMENT_PROVIDER } from '../../src/modules/payments/application/payment-provider.token.js';
@@ -7,6 +10,8 @@ import { RegistryStripeCredentials } from '../../src/modules/payments/infrastruc
 import { PrismaService } from '../../src/platform/database/prisma.service.js';
 import { createTestApp } from '../helpers/create-test-app.js';
 import { type Auth, marketplace } from '../helpers/marketplace.js';
+
+const silent = { warn: () => undefined };
 
 describe('Stripe adapter registration (real API and PostgreSQL, no Stripe calls)', () => {
   let app: INestApplication;
@@ -92,9 +97,13 @@ describe('Stripe adapter registration (real API and PostgreSQL, no Stripe calls)
     const env = app.get<AppEnv>(APP_ENV);
     const stored = await prisma.paymentProviderConfig.findUniqueOrThrow({ where: { id } });
     expect(stored.encryptedCredentials).not.toContain(key);
-    const source = new RegistryStripeCredentials(prisma, env.COMMUNICATION_CREDENTIALS_KEY);
+    const source = new RegistryStripeCredentials(
+      prisma,
+      keyRing(env, 'communication-credentials'),
+      silent,
+    );
     expect(await source.secretKey()).toBe(key);
-    expect(await new RegistryStripeCredentials(prisma, undefined).secretKey()).toBeNull();
+    expect(await new RegistryStripeCredentials(prisma, undefined, silent).secretKey()).toBeNull();
   });
 
   it('guards Stripe webhook credentials: format, no silent drop on rotation, no account ref', async () => {
@@ -126,7 +135,50 @@ describe('Stripe adapter registration (real API and PostgreSQL, no Stripe calls)
       webhookSigningSecret: 'whsec_bbbbbbbbbbbbbbbbbbbb',
     }).expect(200);
     const env = app.get<AppEnv>(APP_ENV);
-    const source = new RegistryStripeCredentials(prisma, env.COMMUNICATION_CREDENTIALS_KEY);
+    const source = new RegistryStripeCredentials(
+      prisma,
+      keyRing(env, 'communication-credentials'),
+      silent,
+    );
     expect(await source.webhookSigningSecret()).toBe('whsec_bbbbbbbbbbbbbbbbbbbb');
+  });
+
+  it('replaces unreadable saved credentials only with the full set', async () => {
+    const id = (
+      await prisma.paymentProviderConfig.findFirstOrThrow({
+        where: { providerKey: 'stripe', mode: 'SANDBOX' },
+      })
+    ).id;
+    const lost = encryptSecret(
+      {
+        purpose: 'communication-credentials',
+        current: randomBytes(32).toString('base64'),
+        previous: [],
+      },
+      '{"secretKey":"sk_test_lost_value_000","webhookSigningSecret":"whsec_lost_value_00000000"}',
+    );
+    await prisma.paymentProviderConfig.update({
+      where: { id },
+      data: { encryptedCredentials: lost },
+    });
+    const replace = (credentials: Record<string, string>) =>
+      http().patch(`${path}/${id}`).set(admin).send({ credentials });
+    const secretKey = 'sk_test_entered_again_value';
+
+    const partial = await replace({ secretKey });
+    expect(partial.status).toBe(400);
+    expect(partial.body.error.code).toBe('STORED_CREDENTIALS_UNREADABLE');
+    const stored = await prisma.paymentProviderConfig.findUniqueOrThrow({ where: { id } });
+    expect(stored.encryptedCredentials).toBe(lost);
+
+    await replace({ secretKey, webhookSigningSecret: 'whsec_cccccccccccccccccccc' }).expect(200);
+    const env = app.get<AppEnv>(APP_ENV);
+    const source = new RegistryStripeCredentials(
+      prisma,
+      keyRing(env, 'communication-credentials'),
+      silent,
+    );
+    expect(await source.secretKey()).toBe(secretKey);
+    expect(await source.webhookSigningSecret()).toBe('whsec_cccccccccccccccccccc');
   });
 });

@@ -18,3 +18,4 @@ export {
 } from '../../../common/security/codes.js';
 
 export { decryptSecret, encryptSecret } from '../../../common/security/secret-box.js';
+export { keyRing } from '../../../common/security/key-rings.js';
