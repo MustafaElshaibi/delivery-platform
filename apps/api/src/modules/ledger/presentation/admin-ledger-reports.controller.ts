@@ -1,12 +1,4 @@
-import {
-  Controller,
-  Get,
-  Param,
-  ParseEnumPipe,
-  ParseUUIDPipe,
-  Query,
-  StreamableFile,
-} from '@nestjs/common';
+import { Controller, Get, Param, ParseEnumPipe, ParseUUIDPipe, Query } from '@nestjs/common';
 import {
   ApiOkResponse,
   ApiOperation,
@@ -18,7 +10,6 @@ import {
 import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
-  IsDateString,
   IsIn,
   IsInt,
   IsOptional,
@@ -29,7 +20,6 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
-import { Readable } from 'node:stream';
 import { AuditLogService } from '../../../platform/audit/audit-log.service.js';
 import { RawResponse } from '../../../platform/http/envelope.js';
 import { ApiEnvelopedResponse, ApiErrorResponses } from '../../../platform/http/openapi.js';
@@ -47,23 +37,9 @@ import {
   type PartyType,
 } from '../application/ledger-reports.service.js';
 import { MAX_PAGE_SIZE } from '../domain/ledger-report-params.js';
+import { auditedLedgerCsv } from './audited-ledger-csv.js';
+import { AsOfQuery, CSV_OK, RangeQuery } from './report-queries.js';
 
-class ScopeQuery {
-  @ApiProperty({ format: 'uuid' }) @IsUUID() marketId!: string;
-  @ApiPropertyOptional({
-    example: 'YER',
-    description: 'A market has one currency; when given it must match.',
-  })
-  @IsOptional()
-  @Matches(/^[A-Z]{3}$/)
-  currency?: string;
-}
-class RangeQuery extends ScopeQuery {
-  @ApiProperty({ format: 'date-time', description: 'Inclusive start' })
-  @IsDateString()
-  from!: string;
-  @ApiProperty({ format: 'date-time', description: 'Inclusive end' }) @IsDateString() to!: string;
-}
 class AccountRefQuery extends RangeQuery {
   @ApiPropertyOptional({ format: 'uuid', description: 'Either accountId or code' })
   @IsOptional()
@@ -101,10 +77,7 @@ class SuspenseQuery extends RangeQuery {
   @Max(MAX_PAGE_SIZE)
   limit?: number;
 }
-class BalanceQuery extends ScopeQuery {
-  @ApiProperty({ format: 'date-time', description: 'Inclusive cutoff' })
-  @IsDateString()
-  asOf!: string;
+class BalanceQuery extends AsOfQuery {
   @ApiPropertyOptional({ format: 'uuid' }) @IsOptional() @IsUUID() ownerId?: string;
   @ApiPropertyOptional({ enum: ['MERCHANT', 'COURIER', 'CUSTOMER'] })
   @IsOptional()
@@ -207,7 +180,6 @@ class BalanceReportResponse {
 }
 
 const BALANCE_KINDS: BalanceReportKind[] = ['custody', 'receivables', 'payables'];
-const CSV_OK = { description: 'CSV stream', schema: { type: 'string', format: 'binary' } } as const;
 
 @ApiTags('admin')
 @ApiErrorResponses(400, 401, 403, 404, 422)
@@ -218,7 +190,7 @@ export class AdminLedgerReportsController {
     private readonly audit: AuditLogService,
   ) {}
 
-  private async csv(
+  private csv(
     report: string,
     filename: string,
     params: Record<string, string | boolean | undefined>,
@@ -226,19 +198,13 @@ export class AdminLedgerReportsController {
     principal: Principal,
     context: RequestContext,
   ) {
-    // Validation happens while the generator is prepared, before anything is audited or streamed.
-    const rows = await source;
-    await this.audit.record({
-      actorType: 'USER',
-      actorId: principal.userId,
-      action: 'accounting.ledger_report_exported',
-      resourceType: 'ledger',
-      requestId: context.requestId,
-      metadata: { report, ...params },
-    });
-    return new StreamableFile(Readable.from(rows), {
-      type: 'text/csv; charset=utf-8',
-      disposition: `attachment; filename="${filename}"`,
+    return auditedLedgerCsv(this.audit, {
+      report,
+      filename,
+      params,
+      source,
+      principal,
+      context,
     });
   }
 

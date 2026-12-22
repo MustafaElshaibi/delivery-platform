@@ -200,6 +200,26 @@ export class MarketQueries {
     });
   }
 
+  /** `list()` with each currency's minor-unit digits, for one whole-list read (no per-market query). */
+  async listWithCurrency(): Promise<
+    { id: string; code: string; name: string; currencyCode: string; currencyExponent: number }[]
+  > {
+    const rows = await this.prisma.market.findMany({
+      orderBy: { code: 'asc' },
+      select: {
+        id: true,
+        code: true,
+        name: true,
+        currencyCode: true,
+        currency: { select: { exponent: true } },
+      },
+    });
+    return rows.map(({ currency, ...market }) => ({
+      ...market,
+      currencyExponent: currency.exponent,
+    }));
+  }
+
   /** Every market with the country it settles in, in code order (one query). */
   async listWithCountry(): Promise<{ id: string; code: string; countryCode: string | null }[]> {
     return this.prisma.market.findMany({

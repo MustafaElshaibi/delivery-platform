@@ -12,6 +12,7 @@ import { PayoutService } from './application/payout.service.js';
 import { RunSchedulingService } from './application/run-scheduling.service.js';
 import { SettlementInvariantService } from './application/settlement-invariant.service.js';
 import { SettlementReadService } from './application/settlement-read.service.js';
+import { SettlementReportsService } from './application/settlement-reports.service.js';
 import { StatementApprovalService } from './application/statement-approval.service.js';
 import { PayoutProviderService } from './application/payout-provider.service.js';
 import { PAYOUT_PROVIDER } from './application/payout-provider.token.js';
@@ -27,6 +28,7 @@ const SERVICES = [
   StatementApprovalService,
   RunSchedulingService,
   SettlementReadService,
+  SettlementReportsService,
   SettlementInvariantService,
   PayoutDestinationService,
   PayoutService,

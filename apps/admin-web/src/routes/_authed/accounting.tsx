@@ -2,10 +2,11 @@ import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { Alert, Button, Card, TextField } from '../../components/ui';
-import { useLocale } from '../../i18n/i18n';
+import { useLocale, useT } from '../../i18n/i18n';
 import { useCurrencyExponents } from '../../components/finance';
 import { moneyText } from '../../lib/finance';
 import { hasPermission } from '../../lib/permissions';
+import { useHydrated } from '../../lib/use-hydrated';
 import { accountingTrialBalance, type TrialBalance } from '../../server/accounting.functions';
 
 export const Route = createFileRoute('/_authed/accounting')({
@@ -17,6 +18,9 @@ export const Route = createFileRoute('/_authed/accounting')({
 
 function AccountingPage() {
   const digits = useCurrencyExponents();
+  const t = useT();
+  const hydrated = useHydrated();
+  const [busy, setBusy] = useState(false);
   const ar = useLocale() === 'ar';
   const label = (en: string, arabic: string) => (ar ? arabic : en);
   const report = useServerFn(accountingTrialBalance);
@@ -28,11 +32,20 @@ function AccountingPage() {
   const [error, setError] = useState('');
   const search = async () => {
     setError('');
-    const result = await report({
-      data: { marketId, currency, asOf: new Date(`${to}T23:59:59.999Z`).toISOString() },
-    });
-    if (result.ok) setBalance(result.value);
-    else setError(result.error.message);
+    setBalance(null);
+    setBusy(true);
+    try {
+      const result = await report({
+        data: { marketId, currency, asOf: new Date(`${to}T23:59:59.999Z`).toISOString() },
+      });
+      if (result.ok) setBalance(result.value);
+      else setError(result.error.message);
+    } catch {
+      // The call itself failed (network, BFF error, refused input): say so instead of nothing.
+      setError(t.common.unexpected('REQUEST_FAILED'));
+    } finally {
+      setBusy(false);
+    }
   };
   const download = () => {
     const params = new URLSearchParams({
@@ -53,7 +66,8 @@ function AccountingPage() {
         )}
       </p>
       <Card title={label('Report scope', 'نطاق التقرير')}>
-        <div className="space-y-3">
+        {/* Disabled until React has hydrated: earlier input and clicks would be lost. */}
+        <fieldset disabled={!hydrated} className="space-y-3">
           <TextField
             label={label('Market ID', 'معرف السوق')}
             value={marketId}
@@ -77,12 +91,14 @@ function AccountingPage() {
             onChange={(e) => setTo(e.target.value)}
           />
           <div className="flex gap-2">
-            <Button onClick={search}>{label('Run trial balance', 'عرض ميزان المراجعة')}</Button>
+            <Button onClick={search} disabled={busy}>
+              {label('Run trial balance', 'عرض ميزان المراجعة')}
+            </Button>
             <Button onClick={download}>
               {label('Download general ledger CSV', 'تنزيل دفتر الأستاذ CSV')}
             </Button>
           </div>
-        </div>
+        </fieldset>
       </Card>
       {error && <Alert>{error}</Alert>}
       {balance && (

@@ -7,7 +7,7 @@ import {
   type ActionSpec,
   amountToMinor,
   buildBody,
-  exponentMap,
+  marketExponents,
   moneyText,
   NEEDS_EVIDENCE_FILE,
   needsInput,
@@ -48,33 +48,30 @@ export function useMarketMoney(marketId: string | undefined) {
     : null;
 }
 
-/**
- * Currency digits from the platform's own data, loaded once and shared by every amount: each
- * market's policy view carries its currency and minor-unit digits (the same source the cash pages
- * use; the Finance role cannot read the geography list). Unknown currencies stay as raw minor units.
- */
-export function useCurrencyExponents(): Map<string, number> {
+/** The market list every market picker loads; one cache entry for the pickers and the digits. */
+function useMarketSubjects<T = Awaited<ReturnType<typeof policySubjects>>>(
+  select?: (result: Awaited<ReturnType<typeof policySubjects>>) => T,
+) {
   const subjects = useServerFn(policySubjects);
-  const view = useServerFn(policyView);
-  const q = useQuery({
-    queryKey: [FIN, 'currency-digits'],
-    staleTime: 5 * 60_000,
-    queryFn: async () => {
-      const list = await subjects({ data: { scope: 'MARKET' } });
-      if (!list.ok) return [];
-      const views = await Promise.all(
-        list.value.map((m) =>
-          view({ data: { key: 'courier.cash_limit', scope: 'MARKET', subjectId: m.id } }),
-        ),
-      );
-      return views.flatMap((v) =>
-        v.ok && v.value.currency && typeof v.value.currencyExponent === 'number'
-          ? [{ currencyCode: v.value.currency, currencyExponent: v.value.currencyExponent }]
-          : [],
-      );
-    },
+  return useQuery({
+    queryKey: ['admin-policy-subjects', 'MARKET'],
+    queryFn: () => subjects({ data: { scope: 'MARKET' } }),
+    select,
   });
-  return exponentMap(q.data ?? []);
+}
+
+const digitsOfList = (result: Awaited<ReturnType<typeof policySubjects>>) =>
+  marketExponents(result.ok ? result.value : []);
+const NO_DIGITS: ReadonlyMap<string, number> = new Map();
+
+/**
+ * Currency digits from the platform's own data, shared by every amount. The market list carries
+ * each market's currency and minor-unit digits, so this is one request however many markets there
+ * are (the Finance role cannot read the geography list). Unknown currencies stay as raw minor
+ * units.
+ */
+export function useCurrencyExponents(): ReadonlyMap<string, number> {
+  return useMarketSubjects(digitsOfList).data ?? NO_DIGITS;
 }
 
 /**
@@ -273,11 +270,7 @@ export function MarketSelect({
   const t = useT();
   const describe = useDescribeError();
   const id = useId();
-  const subjects = useServerFn(policySubjects);
-  const markets = useQuery({
-    queryKey: ['admin-policy-subjects', 'MARKET'],
-    queryFn: () => subjects({ data: { scope: 'MARKET' } }),
-  });
+  const markets = useMarketSubjects();
   return (
     <div>
       <label htmlFor={id} className="mb-1 block text-sm font-medium">
@@ -346,6 +339,53 @@ export function useFinList<T>(
     loadingMore: query.isFetchingNextPage,
     refetch: () => void query.refetch(),
   };
+}
+
+/** One finance report: the value, or an error text with a retry. */
+export function useFinReport<T>(
+  key: unknown[],
+  fetchReport: () => Promise<Result<T>>,
+  enabled: boolean,
+) {
+  const describe = useDescribeError();
+  const t = useT();
+  const query = useQuery({
+    queryKey: [FIN, ...key],
+    enabled,
+    staleTime: 0,
+    queryFn: async () => {
+      const result = await fetchReport();
+      if (!result.ok) throw new FinanceError(result.error);
+      return result.value;
+    },
+    retry: false,
+  });
+  return {
+    data: query.data,
+    loading: enabled && query.isPending,
+    error:
+      query.error instanceof FinanceError
+        ? describe(query.error.failure)
+        : query.error
+          ? t.common.unexpected('UNEXPECTED')
+          : '',
+    refetch: () => void query.refetch(),
+  };
+}
+
+/** Loading and failure of a report; nothing once it is shown. */
+export function ReportState({ report }: { report: ReturnType<typeof useFinReport> }) {
+  const t = useT();
+  if (report.loading) return <p className="text-sm text-slate-500">{t.finance.common.loading}</p>;
+  if (!report.error) return null;
+  return (
+    <div className="space-y-2">
+      <Alert>{report.error}</Alert>
+      <Button variant="ghost" onClick={report.refetch}>
+        {t.finance.common.retry}
+      </Button>
+    </div>
+  );
 }
 
 export interface FinListState {

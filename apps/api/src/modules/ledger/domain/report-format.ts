@@ -8,6 +8,11 @@ export function formatMinor(amount: bigint, exponent: number): string {
     : `${sign}${digits.slice(0, -exponent)}.${digits.slice(-exponent)}`;
 }
 
+/** The two CSV cells of an amount: exact minor units and the currency-formatted text. */
+export function moneyCells(minor: string | bigint, exponent: number): [string, string] {
+  return [minor.toString(), formatMinor(BigInt(minor), exponent)];
+}
+
 /** Escapes spreadsheet formulas before RFC 4180 quoting. */
 export function csvCell(value: string): string {
   // A plain negative number cannot be a formula, so signed amounts stay numeric.
