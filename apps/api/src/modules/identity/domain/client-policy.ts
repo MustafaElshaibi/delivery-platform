@@ -9,8 +9,11 @@ export function loginIdentifierKind(client: ClientTypeValue): 'phone' | 'email' 
 }
 
 /**
- * Whether an account may open a session in a client. Merchant web requires the derived MERCHANT
- * role, which exists only while the account has an active merchant membership (ADR-0011).
+ * Whether an account holds a role that a client serves: asked to open a session, and again by
+ * whatever must notice that the role was taken away since. Decide from roles, never from whether
+ * the session has any permission: some (support.own) are shared between applications. Merchant web
+ * requires the derived MERCHANT role, which exists only while the account has an active merchant
+ * membership (ADR-0011).
  */
 export function mayUseClient(client: ClientTypeValue, roles: readonly Role[]): boolean {
   switch (client) {
