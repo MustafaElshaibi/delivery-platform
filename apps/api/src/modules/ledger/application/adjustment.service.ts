@@ -359,6 +359,16 @@ export class AdjustmentService {
     });
     if (!market) throw new DomainError('NOT_FOUND', 'MARKET_NOT_FOUND', 'Market not found.');
     await this.assertParty(tx, template.partyType, input.partyId, input.marketId);
+    // A goodwill credit is courier pay. Recovering an older platform debt stays possible.
+    if (
+      input.kind === 'COURIER_GOODWILL_CREDIT' &&
+      !(await this.couriers.get().paidByPlatform(input.partyId, tx))
+    ) {
+      throw rule(
+        'MERCHANT_COURIER_NOT_PAID_BY_PLATFORM',
+        'A merchant courier is paid by their merchant, not by the platform.',
+      );
+    }
 
     if (input.kind === 'COURIER_RECEIVABLE_RECOVERY') {
       await this.assertRecoverable(tx, {

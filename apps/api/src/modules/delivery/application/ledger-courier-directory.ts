@@ -19,6 +19,13 @@ export class LedgerCourierDirectory implements OnModuleInit {
         });
         return courier?.marketId ?? null;
       },
+      paidByPlatform: async (userId: string, db: TransactionClient) => {
+        const courier = await db.courierProfile.findUnique({
+          where: { userId },
+          select: { kind: true },
+        });
+        return courier?.kind !== 'MERCHANT';
+      },
     });
   }
 }

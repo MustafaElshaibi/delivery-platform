@@ -279,6 +279,22 @@ describe('Merchant couriers: cash and books (real API + PostgreSQL)', () => {
       422,
       'MERCHANT_COURIER_NOT_PAID_BY_PLATFORM',
     ]);
+    // Nor by hand: a goodwill credit would make the platform owe a merchant's courier.
+    const goodwill = await http()
+      .post('/api/v1/admin/ledger/adjustments')
+      .set(finance)
+      .set('idempotency-key', randomUUID())
+      .send({
+        kind: 'COURIER_GOODWILL_CREDIT',
+        marketId: shop.geo.marketId,
+        partyId: own.userId,
+        amountMinor: '7000',
+        reason: 'Delivered in heavy rain',
+      });
+    expect([goodwill.status, goodwill.body.error.code]).toEqual([
+      422,
+      'MERCHANT_COURIER_NOT_PAID_BY_PLATFORM',
+    ]);
     const earnings = await http()
       .get(`/api/v1/courier/earnings?since=${new Date(Date.now() - 3_600_000).toISOString()}`)
       .set(own.auth)
@@ -424,7 +440,36 @@ describe('Merchant couriers: cash and books (real API + PostgreSQL)', () => {
     await expectBalanced(platformShop.geo.marketId);
   });
 
-  it('a failed or cancelled store delivery pays the courier nothing', async () => {
+  it('a store delivery cancelled by staff pays the courier nothing', async () => {
+    const shop = await workedShop('STORE_ONLY');
+    const own = await storeCourier(shop);
+    const t = await searching(shop);
+    await acceptPending(own, t.deliveryId);
+    await http()
+      .post(`/api/v1/admin/orders/${t.orderId}/cancel`)
+      .set(support)
+      .set('Idempotency-Key', key())
+      .send({
+        reasonCode: 'STORE_CANNOT_FULFIL',
+        note: 'The store cannot prepare the order',
+        inventory: 'RELEASE',
+        expectedStatus: 'ACCEPTED',
+      })
+      .expect(200);
+    const delivery = await prisma.delivery.findUniqueOrThrow({ where: { id: t.deliveryId } });
+    expect([delivery.leg, delivery.status]).toEqual(['STORE', 'CANCELLED']);
+    const assignment = await prisma.deliveryAssignment.findFirstOrThrow({
+      where: { deliveryId: t.deliveryId },
+    });
+    expect(assignment.payoutMinor).toBeNull();
+    expect(await prisma.ledgerTransaction.count({ where: { sourceId: assignment.id } })).toBe(0);
+    expect(await prisma.courierPayAddition.count({ where: { courierId: own.userId } })).toBe(0);
+    expect(await collectionPostings(t.orderId)).toEqual([]);
+    await expectNoPlatformMoney(shop, own.userId);
+    await expectBalanced(shop.geo.marketId);
+  });
+
+  it('a failed store delivery pays the courier nothing', async () => {
     const shop = await workedShop('STORE_ONLY');
     const rule = { scope: 'MARKET', scopeId: shop.geo.marketId, fixture: true };
     for (const kind of ['FAILED_DELIVERY', 'RETURN_TRIP']) {

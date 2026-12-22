@@ -60,6 +60,8 @@ export const financeErrorsEn = {
   ADJUSTMENT_AMOUNT_INVALID: 'Enter a valid amount.',
   ADJUSTMENT_REASON_REQUIRED: 'A reason is required.',
   ADJUSTMENT_PARTY_NOT_FOUND: 'This party does not exist in this market.',
+  MERCHANT_COURIER_NOT_PAID_BY_PLATFORM:
+    'This courier is paid by their merchant, not by the platform.',
   EVIDENCE_NOT_ATTACHABLE: 'This evidence file cannot be attached.',
   ADJUSTMENT_COURIER_OFFSET_DISABLED:
     'Recovering from courier earnings is not enabled in this market.',
