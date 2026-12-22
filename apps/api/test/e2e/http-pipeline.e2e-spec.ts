@@ -171,6 +171,13 @@ describe('HTTP pipeline (e2e)', () => {
     expect(res.headers['strict-transport-security']).toBeDefined();
   });
 
+  it('forbids caching of every answer, errors included', async () => {
+    const server = () => request(app.getHttpServer());
+    for (const path of ['/api/v1/health/live', '/api/v1/me', '/api/v1/nothing']) {
+      expect((await server().get(path)).headers['cache-control']).toBe('no-store');
+    }
+  });
+
   it('CORS allows configured origins only', async () => {
     const allowed = await request(app.getHttpServer())
       .options('/api/v1/health/live')
