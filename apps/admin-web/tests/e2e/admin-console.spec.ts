@@ -1397,9 +1397,9 @@ test('one person proposes a courier bonus; another approves it', async ({ page }
   await expect(row.locator('[data-status]')).toHaveAttribute('data-status', 'APPROVED');
   // Approval records it in the books, so it can no longer be reversed here.
   await expect(row.getByRole('button', { name: 'Reverse the whole addition' })).toHaveCount(0);
-  const courierRate = page.getByRole('row', { name: /Covers a far district/ });
-  await courierRate.getByRole('button', { name: 'Approve' }).click();
-  await expect(courierRate.locator('[data-status]')).toHaveAttribute('data-status', 'CURRENT');
+  const personalRate = page.getByRole('row', { name: /Covers a far district/ });
+  await personalRate.getByRole('button', { name: 'Approve' }).click();
+  await expect(personalRate.locator('[data-status]')).toHaveAttribute('data-status', 'CURRENT');
 });
 
 test('an administrator finds an order by its reference and cancels it while it is prepared', async ({
