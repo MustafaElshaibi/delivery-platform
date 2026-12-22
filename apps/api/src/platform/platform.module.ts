@@ -1,4 +1,5 @@
 import { Global, Module } from '@nestjs/common';
+import { AuditLogReader } from './audit/audit-log.reader.js';
 import { AuditLogService } from './audit/audit-log.service.js';
 import { PrismaService } from './database/prisma.service.js';
 import { IdempotencyService } from './idempotency/idempotency.service.js';
@@ -21,6 +22,7 @@ import { S3ObjectStorage } from './storage/s3-object-storage.js';
     OutboxWriter,
     IdempotencyService,
     AuditLogService,
+    AuditLogReader,
     RetentionTargetRegistry,
     TelemetryLifecycle,
     // Object storage port (T-STORAGE-001); the worker gets it too (cleanup job).
@@ -32,6 +34,7 @@ import { S3ObjectStorage } from './storage/s3-object-storage.js';
     OutboxWriter,
     IdempotencyService,
     AuditLogService,
+    AuditLogReader,
     RetentionTargetRegistry,
     OBJECT_STORAGE,
   ],

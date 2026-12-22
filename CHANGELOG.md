@@ -4,6 +4,12 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Fixed (2026-12-22): processing fee of webhook-applied captures (T-PAYMENT-007)
+
+- The provider fee (P2) of a capture applied without it is now booked from a later report of the same payment, for primary captures and identified unapplied captures; the worker reads the provider status for it (bounded, `FEE_NOT_REPORTED` case afterwards). New case kind `FEE_NOT_REPORTED` (recheckable), adapter capability `reportsFee`, metric `payments.reconciliation.fee_not_reported`, migration `20270114100000_capture_fee_followup`. No posting rule changed. Verified with the fake provider and the Stripe stub only.
+- A capture that fails the identity checks no longer records the reported fee.
+- The refund backfill no longer posts or refunds a foreign-currency unapplied capture.
+
 ### Added (2026-12-20, session 52): courier app earnings statements (T-SETTLEMENT-004)
 
 - Courier app: read-only statements list and detail under Earnings (cursor paging, partial payouts, amount still due, masked destination, lines paged with "showing N of M"), Arabic and English. Money uses the statement's `exponent` with exact string arithmetic; unknown payout outcomes read "being confirmed". No API change.

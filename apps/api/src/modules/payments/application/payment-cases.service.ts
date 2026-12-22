@@ -10,6 +10,7 @@ import { hashRequest } from '../../../platform/idempotency/request-hash.js';
 import type { Principal, RequestContext } from '../../identity/identity.public.js';
 import {
   isCheckableKind,
+  isRecheckableKind,
   notFoundRefusal,
   type CheckResult,
   type RecordedCheck,
@@ -224,7 +225,7 @@ export class PaymentCaseService {
   /** §7.3: the same check the job runs, now. The outcome comes only from the provider. */
   async recheck(id: string, actor: Actor): Promise<RecheckResult> {
     const row = await this.load(id);
-    this.assertCheckable(row);
+    this.assertCheckable(row, isRecheckableKind);
     const last = [...(row.evidence as { type?: string; source?: string; at?: string }[])]
       .reverse()
       .find((e) => e.type === 'CHECK' && e.source === 'ADMIN');
@@ -411,11 +412,14 @@ export class PaymentCaseService {
     }
   }
 
-  private assertCheckable(row: CaseRow): void {
+  private assertCheckable(
+    row: CaseRow,
+    allowed: (kind: string) => boolean = isCheckableKind,
+  ): void {
     if (row.status === 'RESOLVED') {
       throw conflict('CASE_RESOLVED', 'This case is already resolved.');
     }
-    if (!isCheckableKind(row.kind)) {
+    if (!allowed(row.kind)) {
       throw conflict(
         'CASE_NOT_CHECKABLE',
         'This kind of case has no provider outcome to check: it needs a person.',

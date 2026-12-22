@@ -361,6 +361,57 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
     });
   });
 
+  describe("another account's support tickets and the order behind them (404)", () => {
+    const requesters = [
+      ['customer', 'customerA', 'customerB'],
+      ['merchant', 'ownerA', 'ownerB'],
+      ['courier', 'courierA', 'courierB'],
+    ] as const;
+    const ticket = (body: object = {}) => ({
+      category: 'ORDER',
+      subject: 'About this order',
+      body: 'Please look',
+      orderId: ids.orderA,
+      ...body,
+    });
+
+    beforeAll(async () => {
+      // courierA has accepted the order's delivery by now (above).
+      for (const [, mine] of requesters) {
+        ids[`ticket-${mine}`] = (
+          await send(auths[mine]!, 'post', '/support/tickets', ticket()).expect(201)
+        ).body.data.id;
+      }
+    });
+
+    it.each(requesters)('%s: another one cannot read, answer or list it', async (_, a, b) => {
+      const path = () => `/support/tickets/${ids[`ticket-${a}`]}`;
+      const missing = { status: 404, code: 'SUPPORT_TICKET_NOT_FOUND' };
+      expect(await outcome(auths[b]!, 'get', path())).toEqual(missing);
+      expect(await outcome(auths[b]!, 'post', `${path()}/messages`, { body: 'x' })).toEqual(
+        missing,
+      );
+      const listed = await send(auths[b]!, 'get', '/support/tickets').expect(200);
+      expect(JSON.stringify(listed.body.data)).not.toContain(ids[`ticket-${a}`]);
+      await send(auths[a]!, 'get', path()).expect(200);
+      await send(auths[a]!, 'post', `${path()}/messages`, { body: 'still here' }).expect(201);
+    });
+
+    it.each(requesters)('%s: another one cannot open a ticket on the order', async (_, __, b) => {
+      expect(await outcome(auths[b]!, 'post', '/support/tickets', ticket())).toEqual({
+        status: 404,
+        code: 'ORDER_NOT_FOUND',
+      });
+    });
+
+    it("a ticket is its author's, not their team's", async () => {
+      const path = `/support/tickets/${ids['ticket-ownerA']}`;
+      expect((await outcome(auths.managerA!, 'get', path)).status).toBe(404);
+      // The manager of the order's branch may open their own.
+      await send(auths.managerA!, 'post', '/support/tickets', ticket()).expect(201);
+    });
+  });
+
   describe("another merchant's branches, menu, orders, team and documents", () => {
     const store =
       (tail = '') =>

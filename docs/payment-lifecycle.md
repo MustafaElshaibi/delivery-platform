@@ -201,6 +201,7 @@ Migrations follow AGENTS.md §5: `--create-only`, reviewed, hand-written SQL for
 | `capture_role` | text NULL | `IN ('PRIMARY','UNAPPLIED')`; `CHECK ((capture_role IS NOT NULL) = (status = 'CAPTURED'))` |
 | `authorized_minor`, `captured_minor`, `refund_reserved_minor`, `refunded_minor` | bigint NOT NULL DEFAULT 0 | `CHECK (0 ≤ refunded_minor ≤ refund_reserved_minor ≤ captured_minor)`; `CHECK (capture_role IS DISTINCT FROM 'PRIMARY' OR (captured_minor ≤ amount_minor AND authorized_minor ≤ amount_minor))`; an UNAPPLIED capture records the real amount, whatever it is |
 | `fee_minor`, `fee_currency` | bigint NULL, char(3) NULL | Set once from provider evidence; `fee_minor ≥ 0` |
+| `fee_check_count`, `fee_followup_started_at`, `fee_next_check_at`, `fee_followup_ended_at` | int NOT NULL DEFAULT 0, timestamptz NULL | Follow-up reads for a fee the capture did not carry (4.7); CHECK `(fee_check_count = 0) = (fee_followup_started_at IS NULL)` |
 | `last_failure_code`, `provider_status` | text NULL | Sanitized short codes only |
 | `last_provider_event_at` | timestamptz NULL | Evidence |
 | `version`, `created_at`, `updated_at` | | |
@@ -298,6 +299,7 @@ It runs in the same statement as the refund change, so the invariant holds **wit
   - `REFUND_FAILED`
   - `REFUND_FAILED_AFTER_SUCCESS`
   - `FEE_CURRENCY_MISMATCH`
+  - `FEE_NOT_REPORTED` (4.7)
   - `PROVIDER_DISPUTE` (record only; disputes are D-034)
 - **Resolutions:** `PROVIDER_CONFIRMED`, `PROVIDER_NOT_FOUND`, `REFUNDED`, `INFORMATIONAL_CLOSED`.
 - **Constraints:**
@@ -346,7 +348,7 @@ It runs in the same statement as the refund change, so the invariant holds **wit
    - the account matches the configured account (when configured);
    - the currency equals `attempt.currency` (case-insensitive provider code);
    - the amount is converted with the adapter's verified exponent table (section 12).
-3. Record the attempt capture: A7 or A12, `captured_minor = amount`, refs, fee if present.
+3. Record the attempt capture: A7 or A12, `captured_minor = amount`, refs, fee if present, in the attempt's currency and only when the identity checks passed (4.7).
 4. **PRIMARY** if all of the following hold:
    - the identity checks passed;
    - `amount == attempt.amount_minor`;
@@ -407,6 +409,29 @@ The `OrderFulfilmentAdapter.complete` delivered tx calls `PaymentsService.record
 - **Cancel outcomes** (minimum not met, nothing remains, decline, `CANCEL_ORDER`) go through 4.3.
 - **D-028 mode before capture:** the revision lowers the planned capture amount (`amount_to_capture`). No refund.
 - `ONLINE_REVISION_UNSUPPORTED` is removed in S6. `ASK_ME` stays governed by D-027.
+
+### 4.7 The processing fee of an applied capture (T-PAYMENT-007)
+
+Provider events carry no fee, and a `CAPTURED` attempt is terminal. So a fee that did not come with the capture is taken from a later report of the **same** provider payment, and the worker asks for one.
+
+**Late fee.** A captured observation for a `CAPTURED` attempt with the same `provider_payment_ref` stays a `DUPLICATE` for the capture: no status change, no `payment.captured`, no order change. If it carries a fee:
+
+| Report | Effect, in the same tx and under the same locks |
+|---|---|
+| Identity checks (4.2 step 2) and amount (`= captured_minor`) pass, no fee recorded, fee in the attempt's currency | `fee_minor` recorded once, P2 posted when the capture is in the books, an open `FEE_NOT_REPORTED` case resolved. A fee of 0 is recorded and posts nothing |
+| Any of those checks fails | Nothing recorded; `STATE_CONFLICT`, `ESCALATED` (`FEE_IDENTITY_MISMATCH`) |
+| Another fee than the recorded one | Never overwritten; `STATE_CONFLICT`, `ESCALATED` (`FEE_DIFFERS`, with both amounts) |
+| Fee in another currency | Nothing recorded; `FEE_CURRENCY_MISMATCH` once per attempt; the reads end |
+
+A report without a payment reference records no fee. A different reference is still a second payment.
+
+**Which captures get P2.** `PRIMARY` captures (P1), and unapplied captures booked by P10 (identified). The provider keeps its fee on those too. An unapplied capture booked by P11a gets no P2, and a foreign-currency capture stays unposted altogether (the refund backfill also leaves it to Finance). P2 does not depend on what happened since: it posts after completion (P3) or a full refund, which are unchanged.
+
+**Follow-up read.** After a capture is applied without a fee by a provider whose capability `reportsFee` is true (Stripe; the fake provider only when a test sets it), outbox `payment.fee_followup_requested` asks for a read. A worker sweep covers everything else, including captures made before this rule: there is no separate backfill. It also posts P2 for unapplied captures whose fee was recorded earlier without it, with no provider read.
+
+- The read happens with no transaction open, only through the adapter of the attempt's own provider with its stored credentials (also when the config is disabled). Never the route resolver. Its answer goes through `applyProviderObservation`. A timeout or unreadable answer changes nothing.
+- One attempt is claimed at a time (`SKIP LOCKED`); the claim moves `fee_next_check_at` 300 s ahead as a lease. Later reads follow the `payments.reconciliation` backoff.
+- Bounds (engineering constants in `payments/domain/capture-fee.ts`): 24 reads, or 3 days from the first follow-up read. Then one `FEE_NOT_REPORTED` case, `OPEN`, and no more automatic reads. A later report of the fee still books it and resolves the case; `recheck` on the case asks the provider now. Metric: `payments.reconciliation.fee_not_reported` (cases not resolved).
 
 ## 5. Webhooks
 
@@ -532,6 +557,8 @@ Cash refunds cover an overpayment kept by the courier, or a failed provider refu
 | Refund definitively failed | `REFUND_FAILED` | 6.1 |
 | Refund failed after success | `REFUND_FAILED_AFTER_SUCCESS` | apply (D-030) |
 | Fee in another currency | `FEE_CURRENCY_MISMATCH` | apply |
+| A later fee report that fails an identity check, or differs from the recorded fee | `STATE_CONFLICT` | apply (4.7) |
+| No fee reported within the follow-up bounds | `FEE_NOT_REPORTED` | capture fee follow-up (4.7) |
 | Dispute or chargeback event | `PROVIDER_DISPUTE` (record only, D-034) | inbox |
 
 ### 7.2 Checking (worker `PaymentReconciliationJob`, external)
@@ -556,7 +583,7 @@ The job runs every `payments.reconciliation.sweepSeconds` (default 30). It claim
 
 - **Routes:** `GET /admin/payment-cases?status&kind&market`, `GET /admin/payment-cases/:id`.
 - **Read access:** `payments.read`. The view shows sanitized evidence, the subject, the order and the money counters.
-- `POST /admin/payment-cases/:id/recheck` (`payments.reconcile`, step-up, rate-limited) runs step 1 now. The outcome is applied **only from the provider's answer**.
+- `POST /admin/payment-cases/:id/recheck` (`payments.reconcile`, step-up, rate-limited) runs step 1 now. The outcome is applied **only from the provider's answer**. For `FEE_NOT_REPORTED` (which the job never checks) it reads the attempt's status for the fee (4.7).
 
 ### 7.4 "Not found at provider" (the only manual terminal resolution)
 
@@ -586,7 +613,7 @@ There is **no route** to resolve as captured or succeeded. Those arrive only fro
 | # | Event (when) | Kind / source | Debit | Credit | Check |
 |---|---|---|---|---|---|
 | P1 | PRIMARY capture applied (4.2) | `online.captured` / `payment_attempt` | `payment_provider_clearing` 309950 | `customer_prepayments` 309950 | 309950 = 309950 |
-| P2 | Fee confirmed, same currency as the attempt (capture tx or a later fee observation) | `online.provider_fee` / `payment_attempt` | `expense_processing_fees` 9300 | `payment_provider_clearing` 9300 | 9300 = 9300 |
+| P2 | Fee confirmed, same currency as the attempt (capture tx or a later fee observation; `PRIMARY` captures and P10 captures, 4.7) | `online.provider_fee` / `payment_attempt` | `expense_processing_fees` 9300 | `payment_provider_clearing` 9300 | 9300 = 9300 |
 | P3 | Order completed (delivered tx) | `online.order_completed` / `payment` | `customer_prepayments` 309950; `expense_platform_discount` 15000 | `merchant_payable` 208207; `revenue_commission` 36743; `revenue_delivery_fee` 80000 | 324950 = 324950 |
 | P4 | Full refund liability before completion (cancel, reject, expiry, staff cancel) | `refund.liability` / `refund` | `customer_prepayments` 309950 | `refunds_payable` 309950 | 309950 = 309950 |
 | P5 | Refund SUCCEEDED (provider confirmed) | `refund.disbursed` / `refund` | `refunds_payable` 309950 | `payment_provider_clearing` 309950 | 309950 = 309950 |
@@ -689,6 +716,7 @@ The authorization matrix suites get entries for every new route (`docs/authoriza
 | `payment.attempt_expire_requested` | Deadline job, order closed | `payments.attempt-expire` (external) |
 | `payment.void_requested`, `payment.capture_requested` | D-028 only | `payments.attempt-void`, `payments.attempt-capture` (external) |
 | `refund.requested` | Any refund R1 | `payments.refund-execute` (external) |
+| `payment.fee_followup_requested` | Capture applied without a fee (4.7) | `payments.capture-fee-followup` (external: provider read, then an apply tx) |
 | `payment.captured`, `payment.failed`, `payment.expired`, `refund.succeeded`, `refund.failed` | Apply | Notifications and realtime (existing patterns; minimal payloads, ids only) |
 | `order.placed` | `markPaid` (ordering) | Existing |
 
@@ -701,6 +729,7 @@ The authorization matrix suites get entries for every new route (`docs/authoriza
 | `PaymentReconciliationJob` | `payments.reconciliation.sweepSeconds` | `SKIP LOCKED` + lease |
 | Stuck `PROCESSING` refunds / `PENDING` attempts → case | Same sweep | `SKIP LOCKED` |
 | Refund proposal expiry | Hourly | Conditional update |
+| `CaptureFeeSweeper` (4.7) | ~30 s (the order sweep interval) | `SKIP LOCKED` + lease on the attempt |
 | Webhook payload retention | Nightly retention run (`RetentionTarget`) | Existing |
 
 ## 10. Implementation slices
@@ -807,7 +836,7 @@ All slices touch `payments.module.ts`, `schema.prisma` and `permissions.ts`. Exp
 | anything else | stored, `IGNORED`, answered 200 |
 
 - **Limitations (test mode):**
-  - **Production blocker:** events carry no processing fee, and a capture applied from a webhook is terminal, so the P2 fee line is **not posted** when the webhook arrives before a status read. It must be settled before production.
+  - Events carry no processing fee. The fee is read afterwards and P2 is posted then (4.7), verified with the Stripe stub and signed fixtures only. Not verified against Stripe: when the balance transaction becomes readable, and its currency for a given account. The accounting questions of section 8 stay open.
   - Not run against Stripe: verified with SDK-signed fixtures only. The live suite (`stripe-live.spec.ts`) stays skipped without `STRIPE_TEST_SECRET_KEY`, and does not receive webhooks.
 
 ### S3: Verified durable webhook inbox (T-PAYMENT-003)

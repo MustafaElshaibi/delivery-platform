@@ -162,6 +162,16 @@ Slice R5 adds no table or column: approval writes `OWN_POSTING` claims, `normali
 |---|---|---|
 | `notifications` | notifications | FK `user_id → users` (RESTRICT); `app` is the `ClientType` the row belongs to (DC-002). UNIQUE `(source_message_id, user_id, app, type)`. CHECKs: `type` `^[A-Z][A-Z0-9_]{2,63}$`, `data` a JSON object of at most 2 KB, `read_at >= created_at`. Index `(user_id, app, created_at DESC, id DESC)` for pages and a partial index on unread rows. A trigger allows only setting `read_at`, once; the runtime role cannot TRUNCATE |
 
+## Implemented: support tickets (migration `support_tickets`; ADR-0040)
+
+| Table | Owner | Key constraints |
+|---|---|---|
+| `support_tickets` | support | `number` identity, unique. FKs (RESTRICT) to `users` (requester, opener, assignee, resolver), `markets`, `orders`. CHECKs: requester id and application together, never `ADMIN_WEB`; subject 3–140; resolution fields exactly when RESOLVED or CLOSED; `closed_at` exactly when CLOSED; WAITING_REQUESTER needs a requester. A trigger forbids DELETE and TRUNCATE, changes to a CLOSED ticket, and changes to number, requester, opener, market, order, category, subject and `created_at`. Partial index on `resolved_at` for the closing job |
+| `support_ticket_messages` | support | Append-only (triggers for every role; no UPDATE, DELETE or TRUNCATE for the runtime role). CHECKs: body 1–4000, a REQUESTER message is PUBLIC, only SYSTEM has no author |
+| `support_ticket_events` | support | Append-only, the same way. Status, assignee and priority changes with actor and reason |
+
+The same migration adds `audit_logs (request_id)` (partial, where not null).
+
 ## Planned ERD (core MVP flow)
 
 ```mermaid
@@ -247,6 +257,8 @@ Owned by the `communications` module: `message_providers` (adapter, enabled, res
 Payments owns `payment_provider_configs` (provider key, sandbox/production mode, enabled, encrypted write-only credentials, health/test/webhook/reconciliation status) and `payment_provider_routes` (payment method, optional country/market/currency scope, ordered provider IDs). CHECK constraints reject production fake-sandbox configurations, invalid modes/statuses and malformed scopes. Unique indexes protect provider and priority within a scope. Routes restrict deletion of configurations and markets.
 
 Payments also owns `payment_webhook_events` (T-PAYMENT-003, payment-lifecycle §3.6): the verified inbox, `UNIQUE (provider_config_id, provider_event_id)`, a sanitized payload (erasable only), the body sha256 and the processing columns. A trigger makes the evidence columns immutable and refuses deletes. `payment_reconciliation_cases.payment_id` is nullable for `WEBHOOK_UNMATCHED` only (CHECK).
+
+Migration `20270114100000_capture_fee_followup` (payment-lifecycle §4.7): `payment_attempts` gains `fee_check_count`, `fee_followup_started_at`, `fee_next_check_at` and `fee_followup_ended_at` with a CHECK and a partial index for the sweep; the case-kind CHECK gains `FEE_NOT_REPORTED`.
 
 # Order amendments (T-ORDER-008)
 

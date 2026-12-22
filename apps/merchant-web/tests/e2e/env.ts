@@ -2,8 +2,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseEnv } from 'node:util';
 
-export const API_PORT = 3100;
-export const WEB_PORT = 3001;
+/** Parallel checkouts run side by side on their own ports. */
+export const API_PORT = Number(process.env.E2E_API_PORT ?? 3100);
+export const WEB_PORT = Number(process.env.E2E_WEB_PORT ?? 3001);
 export const API_URL = `http://localhost:${API_PORT}`;
 
 /**
@@ -33,7 +34,7 @@ export const ENGLISH = {
 export const ADMIN_EMAIL = 'e2e-merchant-setup-admin@example.test';
 export const ADMIN_PASSWORD = 'e2e only admin passphrase';
 
-/** Environment for the API under test: .env.test (test database, Redis DB 1, dev OTP). */
+/** Environment for the API under test: .env.test (test database, its Redis DB, dev OTP). */
 export function apiTestEnv(): Record<string, string> {
   const file = resolve(import.meta.dirname, '../../../../.env.test');
   // Locally: .env.test. In CI the workflow provides the variables in the environment.
@@ -47,5 +48,27 @@ export function apiTestEnv(): Record<string, string> {
   if (!values.DATABASE_URL) {
     throw new Error('No test configuration: create .env.test from .env.test.example');
   }
-  return { ...values, APP_PORT: String(API_PORT), LOG_LEVEL: 'warn', NODE_ENV: 'test' };
+  // The buckets are bucket-level shared state: every API integration suite (and every parallel
+  // checkout) re-applies its own CORS origins to the shared test buckets. The e2e run owns its
+  // buckets.
+  if (values.STORAGE_ENDPOINT) {
+    values.STORAGE_PUBLIC_BUCKET = `wassel-e2e-public-${API_PORT}`;
+    values.STORAGE_PRIVATE_BUCKET = `wassel-e2e-private-${API_PORT}`;
+  }
+  return {
+    ...values,
+    ...isolatedRun(),
+    APP_PORT: String(API_PORT),
+    LOG_LEVEL: 'warn',
+    NODE_ENV: 'test',
+  };
+}
+
+/** Settings that follow this run's ports, and no root `.env` for the API processes. */
+function isolatedRun(): Record<string, string> {
+  return {
+    ENV_FILE: 'none',
+    CORS_ORIGINS: `http://localhost:${WEB_PORT}`,
+    MERCHANT_WEB_URL: `http://localhost:${WEB_PORT}`,
+  };
 }

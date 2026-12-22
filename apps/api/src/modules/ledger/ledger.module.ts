@@ -12,6 +12,8 @@ import { LedgerService } from './application/ledger.service.js';
 import { AccountingReportsService } from './application/accounting-reports.service.js';
 import { LedgerReportsService } from './application/ledger-reports.service.js';
 import { LedgerSettlementReader } from './application/ledger-settlement-reader.js';
+import { FinanceReportsService } from './application/finance-reports.service.js';
+import { AdminFinanceReportsController } from './presentation/admin-finance-reports.controller.js';
 import { AdminLedgerReportsController } from './presentation/admin-ledger-reports.controller.js';
 import { AdminAccountingController } from './presentation/admin-accounting.controller.js';
 
@@ -25,6 +27,7 @@ import { AdminAccountingController } from './presentation/admin-accounting.contr
   controllers: [
     AdminAccountingController,
     AdminLedgerReportsController,
+    AdminFinanceReportsController,
     AdminAdjustmentsController,
   ],
   providers: [
@@ -36,6 +39,7 @@ import { AdminAccountingController } from './presentation/admin-accounting.contr
     LedgerSettlementReader,
     AccountingReportsService,
     LedgerReportsService,
+    FinanceReportsService,
   ],
   exports: [
     LedgerService,

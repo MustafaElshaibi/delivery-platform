@@ -91,6 +91,7 @@ export class NotificationService {
       const values = {
         orderRef: item.data['orderId']?.slice(0, 8).toUpperCase(),
         deliveryRef: item.data['deliveryId']?.slice(0, 8).toUpperCase(),
+        ticketRef: item.data['ticketNumber'],
         reasonCode: item.data['reasonCode'],
       };
       const one = (requestedLocale: 'ar' | 'en') => {

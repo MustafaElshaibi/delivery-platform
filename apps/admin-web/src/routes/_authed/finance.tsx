@@ -32,6 +32,12 @@ function FinanceLayout() {
       <h1 className="text-2xl font-semibold">{t.finance.title}</h1>
       <p className="max-w-3xl text-sm text-slate-600">{t.finance.intro}</p>
       <nav className="flex flex-wrap gap-x-5 gap-y-2 text-sm" data-testid="finance-tabs">
+        <Link to="/finance/overview" className={tab} activeProps={active}>
+          {t.finance.tabs.overview}
+        </Link>
+        <Link to="/finance/reports" className={tab} activeProps={active}>
+          {t.finance.tabs.reports}
+        </Link>
         {settle && (
           <Link to="/finance/statements" className={tab} activeProps={active}>
             {t.finance.tabs.statements}

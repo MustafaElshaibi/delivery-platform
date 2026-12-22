@@ -1,7 +1,7 @@
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { resolve } from 'node:path';
 import pg from 'pg';
-import { ADMIN_EMAIL, ADMIN_PASSWORD, apiTestEnv, WEB_PORT } from './env';
+import { ADMIN_EMAIL, ADMIN_PASSWORD, apiTestEnv } from './env';
 
 /**
  * Prepares the shared test database and starts the real worker:
@@ -62,8 +62,24 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   await client.query(
     'DELETE FROM device_tokens WHERE user_id NOT IN (SELECT customer_id FROM orders UNION SELECT user_id FROM courier_profiles UNION SELECT user_id FROM retention_holds WHERE user_id IS NOT NULL)',
   );
+  // Support records are never deleted either (ADR-0040): their people stay.
   await client.query(
-    'DELETE FROM users WHERE id NOT IN (SELECT customer_id FROM orders UNION SELECT user_id FROM courier_profiles UNION SELECT user_id FROM retention_holds WHERE user_id IS NOT NULL)',
+    `DELETE FROM users WHERE id NOT IN (
+       SELECT customer_id FROM orders
+       UNION SELECT user_id FROM courier_profiles
+       UNION SELECT user_id FROM retention_holds WHERE user_id IS NOT NULL
+       UNION SELECT requester_id FROM support_tickets WHERE requester_id IS NOT NULL
+       UNION SELECT opened_by FROM support_tickets
+       UNION SELECT assignee_id FROM support_tickets WHERE assignee_id IS NOT NULL
+       UNION SELECT resolved_by FROM support_tickets WHERE resolved_by IS NOT NULL
+       UNION SELECT author_id FROM support_ticket_messages WHERE author_id IS NOT NULL
+       UNION SELECT actor_id FROM support_ticket_events WHERE actor_id IS NOT NULL
+     )`,
+  );
+  // A super administrator kept for those records gives up the e2e address for the new one.
+  await client.query(
+    `UPDATE users SET email = 'retired-' || id::text || '@example.test' WHERE email = $1`,
+    [ADMIN_EMAIL],
   );
 
   // Reference data, as `pnpm db:seed` prepares it: Yemen is where the journeys build their
@@ -83,7 +99,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   // Storage buckets for the branding journey (ADR-0022): the console uploads from its own origin.
   if (env.STORAGE_ENDPOINT) {
     execFileSync(process.execPath, [resolve(apiDist, 'cli/storage-setup.js')], {
-      env: { ...process.env, ...env, CORS_ORIGINS: `http://localhost:${WEB_PORT}` },
+      env: { ...process.env, ...env },
       stdio: 'pipe',
     });
   }

@@ -1,12 +1,8 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
-import { hasPermission } from '../../lib/permissions';
 
+/** Finance opens on the overview; the layout above checks the permission. */
 export const Route = createFileRoute('/_authed/finance/')({
-  beforeLoad: ({ context }) => {
-    throw redirect({
-      to: hasPermission(context.profile, 'settlements.read')
-        ? '/finance/statements'
-        : '/finance/adjustments',
-    });
+  beforeLoad: () => {
+    throw redirect({ to: '/finance/overview' });
   },
 });

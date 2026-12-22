@@ -6,6 +6,7 @@ import { PasswordHasher } from '../../src/modules/identity/infrastructure/passwo
 import { PrismaService } from '../../src/platform/database/prisma.service.js';
 import { RedisService } from '../../src/platform/redis/redis.service.js';
 import { createTestApp } from '../helpers/create-test-app.js';
+import { unusedPhone } from '../helpers/phones.js';
 import { newRegion } from '../helpers/hierarchy.js';
 
 const PASSWORD = 'merchant long passphrase';
@@ -219,7 +220,7 @@ describe('Merchants, branches and memberships (real API + PostgreSQL)', () => {
     expect(user.emailVerifiedAt).toBeNull();
 
     // A customer (no membership) cannot open a merchant-web session.
-    const phone = `+96777${String(randomInt(0, 1e7)).padStart(7, '0')}`;
+    const phone = await unusedPhone(prisma);
     await http()
       .post('/api/v1/auth/register')
       .send({ phone, password: PASSWORD, displayName: 'C' })
@@ -460,7 +461,7 @@ describe('Merchants, branches and memberships (real API + PostgreSQL)', () => {
   });
 
   it('the MERCHANT role cannot be granted or revoked by hand', async () => {
-    const phone = `+96777${String(randomInt(0, 1e7)).padStart(7, '0')}`;
+    const phone = await unusedPhone(prisma);
     const reg = await http()
       .post('/api/v1/auth/register')
       .send({ phone, password: PASSWORD, displayName: 'C' })

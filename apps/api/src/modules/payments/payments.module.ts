@@ -24,6 +24,8 @@ import { OrderPaymentRegistry } from './application/order-payment.port.js';
 import { PaymentDeadlineService } from './application/payment-deadline.service.js';
 import { CustomerPaymentController } from './presentation/customer-payment.controller.js';
 import { PaymentsService } from './application/payments.service.js';
+import { CaptureFeeFollowUpService } from './application/capture-fee-followup.service.js';
+import { ProviderFeeService } from './application/provider-fee.service.js';
 import { PAYMENT_PROVIDER } from './application/payment-provider.token.js';
 import { FakeSandboxPaymentAdapter } from './infrastructure/fake-sandbox-payment.adapter.js';
 import { PaymentRegistryService } from './application/payment-registry.service.js';
@@ -61,6 +63,8 @@ import { AdminPaymentProvidersController } from './presentation/admin-payment-pr
     CashReviewService,
     OrderPaymentRegistry,
     OnlinePostingsService,
+    ProviderFeeService,
+    CaptureFeeFollowUpService,
     RefundPostingsService,
     RefundsService,
     RefundExecutionService,
@@ -104,6 +108,7 @@ import { AdminPaymentProvidersController } from './presentation/admin-payment-pr
     OrderPaymentRegistry,
     OnlinePaymentsService,
     OnlinePostingsService,
+    CaptureFeeFollowUpService,
     RefundsService,
     RefundExecutionService,
     RefundRequestsService,

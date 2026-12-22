@@ -18,9 +18,15 @@ export const Route = createFileRoute('/api/ledger-reports/csv')({
         const accountId = p.get('accountId') ?? undefined;
         const code = p.get('code') ?? undefined;
         const ownerId = p.get('ownerId') ?? undefined;
+        const ownerType = (p.get('ownerType') ?? undefined) as
+          'MERCHANT' | 'COURIER' | 'CUSTOMER' | undefined;
         const includeZero = p.get('includeZero') === 'true';
         const rangeOk = ISO.test(from) && ISO.test(to);
-        if (!UUID.test(marketId) || (ownerId !== undefined && !UUID.test(ownerId))) {
+        if (
+          !UUID.test(marketId) ||
+          (ownerId !== undefined && !UUID.test(ownerId)) ||
+          (ownerType !== undefined && !/^(MERCHANT|COURIER|CUSTOMER)$/.test(ownerType))
+        ) {
           return new Response('Invalid report parameters', { status: 400 });
         }
         try {
@@ -61,7 +67,7 @@ export const Route = createFileRoute('/api/ledger-reports/csv')({
                 {
                   params: {
                     path: { kind: report },
-                    query: { marketId, asOf, ownerId, includeZero },
+                    query: { marketId, asOf, ownerId, ownerType, includeZero },
                   },
                   parseAs: 'stream',
                 },

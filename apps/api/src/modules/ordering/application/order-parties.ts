@@ -11,6 +11,11 @@ export interface OrderPartiesView {
   storeId: string;
 }
 
+/** What another module may link to an order: who it concerns and its market. */
+export interface OrderReferenceView extends OrderPartiesView {
+  marketId: string;
+}
+
 /** Read-only: realtime routing needs the customer of an order the event does not name. */
 @Injectable()
 export class OrderParties {
@@ -30,5 +35,19 @@ export class OrderParties {
       select: { id: true, customerId: true, storeId: true },
     });
     return o ? { orderId: o.id, customerId: o.customerId, storeId: o.storeId } : null;
+  }
+
+  /** For a module that links its own record to an order (support tickets). */
+  async reference(
+    orderId: string,
+    db: PrismaService | TransactionClient = this.prisma,
+  ): Promise<OrderReferenceView | null> {
+    const o = await db.order.findUnique({
+      where: { id: orderId },
+      select: { id: true, customerId: true, storeId: true, marketId: true },
+    });
+    return o
+      ? { orderId: o.id, customerId: o.customerId, storeId: o.storeId, marketId: o.marketId }
+      : null;
   }
 }

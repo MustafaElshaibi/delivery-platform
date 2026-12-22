@@ -8,6 +8,7 @@ import {
   type Stream,
   STREAM_SPECS,
 } from '../domain/statement.js';
+import { HOLDS_OUTSTANDING } from './open-statements.js';
 
 export interface PartyPosition extends PositionParts {
   partyId: string;
@@ -49,15 +50,10 @@ export class SettlementInvariantService {
         };
         const positions = await this.ledger.positions(tx, scope);
         const unclaimed = await this.ledger.unclaimedEffects(tx, scope);
-        // A source is "carried" only once its carrier is approved; until then it is still open.
         const open = await tx.$queryRaw<{ partyId: string; outstanding: bigint; drafts: bigint }[]>`
           SELECT s.party_id::text AS "partyId",
             COALESCE(SUM(s.net_minor - s.paid_minor + s.collected_minor)
-              FILTER (WHERE s.status NOT IN ('DRAFT', 'PENDING_APPROVAL') AND NOT EXISTS (
-                SELECT 1 FROM settlement_carries c
-                JOIN settlement_statements t ON t.id = c.to_statement_id
-                WHERE c.from_statement_id = s.id
-                  AND t.status NOT IN ('DRAFT', 'PENDING_APPROVAL', 'VOIDED'))), 0)::bigint
+              FILTER (WHERE ${HOLDS_OUTSTANDING}), 0)::bigint
               AS outstanding,
             COALESCE(SUM(s.period_net_minor)
               FILTER (WHERE s.status IN ('DRAFT', 'PENDING_APPROVAL')), 0)::bigint AS drafts

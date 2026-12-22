@@ -7,13 +7,13 @@ import { PasswordHasher } from '../../src/modules/identity/infrastructure/passwo
 import { PrismaService } from '../../src/platform/database/prisma.service.js';
 import { RedisService } from '../../src/platform/redis/redis.service.js';
 import { createTestApp } from '../helpers/create-test-app.js';
+import { unusedPhone } from '../helpers/phones.js';
 import { newRegion } from '../helpers/hierarchy.js';
 import { marketplace } from '../helpers/marketplace.js';
 import { ordering } from '../helpers/ordering.js';
 
 const PASSWORD = 'correct horse battery staple';
 const randomEmail = (prefix: string) => `${prefix}-${randomInt(0, 1e9)}@example.test`;
-const randomPhone = () => `+96777${String(randomInt(0, 10_000_000)).padStart(7, '0')}`;
 
 /** Closed GeoJSON ring for a lng/lat box. */
 const box = (minLng: number, minLat: number, maxLng: number, maxLat: number) => [
@@ -357,7 +357,7 @@ describe('Geography: cities and service areas (real API + PostGIS)', () => {
   it('only geo.manage holders can manage geography', async () => {
     const customer = await http()
       .post('/api/v1/auth/register')
-      .send({ phone: randomPhone(), password: PASSWORD, displayName: 'Geo Customer' })
+      .send({ phone: await unusedPhone(prisma), password: PASSWORD, displayName: 'Geo Customer' })
       .expect(201);
     await http()
       .get('/api/v1/admin/geo/cities')

@@ -88,6 +88,12 @@ const BUILT_IN: Record<string, BuiltInPush> = {
     'Handover confirmed.',
   ),
   DELIVERY_CANCELLED: pair('أُلغي التوصيل', 'Delivery cancelled', 'Delivery cancelled.'),
+  SUPPORT_TICKET_REPLIED: pair('رد من الدعم', 'Support replied', 'Open the app to read it.'),
+  SUPPORT_TICKET_RESOLVED: pair(
+    'تم حل طلب الدعم',
+    'Your support request was resolved',
+    'Request resolved.',
+  ),
 };
 
 function pair(ar: string, en: string, enBody: string): BuiltInPush {
@@ -111,7 +117,7 @@ export function pushData(
   data: Readonly<Record<string, unknown>>,
 ): Record<string, string> {
   const out: Record<string, string> = { notificationId, type };
-  for (const key of ['orderId', 'deliveryId'] as const) {
+  for (const key of ['orderId', 'deliveryId', 'ticketId'] as const) {
     const value = data[key];
     if (typeof value === 'string' && value.length > 0) out[key] = value;
   }

@@ -314,7 +314,7 @@ Mutations need recent authentication. Approval records a decision only: nothing 
 | Method | Path | Permission | Notes |
 |---|---|---|---|
 | GET | `/admin/policies` | `policies.read` | Catalogue: key, family, title, description, scopes, the permission that changes it, field specs (unit, range), default, what a change affects |
-| GET | `/admin/policies/subjects/:scope` | `policies.read` | Countries, markets, regions, cities, delivery areas, merchants or branches to pick a scope from (couriers by id). Scopes and precedence: ADR-0028; a country’s `subjectId` is derived from its code |
+| GET | `/admin/policies/subjects/:scope` | `policies.read` | Countries, markets, regions, cities, delivery areas, merchants or branches to pick a scope from (couriers by id). Rows `{id, label, marketId, currency, currencyExponent}`; the last two are filled for `MARKET` only (null otherwise), so a console needs no request per market for currency digits. Scopes and precedence: ADR-0028; a country’s `subjectId` is derived from its code |
 | GET | `/admin/policies/:key/scopes/:scope?subjectId` | `policies.read` | `{revision, override, inherited {value, scope, subjectId}, effective, currency, currencyExponent, canEdit}` |
 | PUT | `/admin/policies/:key/scopes/:scope?subjectId` | the policy's permission (`policies.operations.manage` or `policies.finance.manage`) | `{value \| null, reason, expectedRevision}`; null removes the override; rollback = an older value. 400 `POLICY_VALUE_INVALID` (details per field), `POLICY_SCOPE_NOT_ALLOWED`, `POLICY_CURRENCY_MISMATCH`, `REASON_REQUIRED`; 404 `POLICY_NOT_FOUND`, `POLICY_SUBJECT_NOT_FOUND`; 409 `POLICY_REVISION_CONFLICT`. Audited. Finance, retention and payment provider (`payments.webhooks`) policies need a recent sign-in |
 | GET | `/admin/policies/:key/scopes/:scope/history?subjectId` | `policies.read` | Revisions newest first with the previous value, reason, actor, time; `status` (`CURRENT`, `SUPERSEDED`, `SCHEDULED`, `CANCELLED`, `CANCELLATION`), `effectiveFrom`, `cancelsRevision` |
@@ -383,9 +383,9 @@ Policy keys (session 15): `dispatch.radii`, `dispatch.timing`, `dispatch.escalat
 | POST | `/admin/refund-disbursements/:id/confirm` **[Implemented, S7]** | A (`refunds.disburse`, recent sign-in) | `{ expectedVersion }`, `Idempotency-Key`. Never the recorder (`403 FOUR_EYES_REQUIRED`). Refund SUCCEEDED and posted in one transaction. `409 DISBURSEMENT_NOT_OPEN`, `VERSION_CONFLICT` |
 | POST | `/admin/refund-disbursements/:id/reject` **[Implemented, S7]** | A (`refunds.disburse`, recent sign-in) | `{ expectedVersion, reason }`, `Idempotency-Key`. Never the recorder. Refund FAILED |
 | GET | `/admin/refund-disbursements/:id/evidence` **[Implemented, S7]** | A (`refunds.disburse`) | 5-minute private link; audited |
-| GET | `/admin/payment-cases` **[Implemented, T-PAYMENT-005 S5]** | A (`payments.read`) | Reconciliation cases (`?status=`, `?kind=`, `?marketId=`), newest first seen first, at most 200 |
+| GET | `/admin/payment-cases` **[Implemented, T-PAYMENT-005 S5]** | A (`payments.read`) | Reconciliation cases (`?status=`, `?kind=`, `?marketId=`), newest first seen first, at most 200. Kinds include `FEE_NOT_REPORTED`; the provider registry's adapter capabilities include `reportsFee` |
 | GET | `/admin/payment-cases/:id` **[Implemented, T-PAYMENT-005 S5]** | A (`payments.read`) | One case with its sanitized evidence and the attempt or refund it is about. No card data, no checkout URL |
-| POST | `/admin/payment-cases/:id/recheck` **[Implemented, T-PAYMENT-005 S5]** | A (`payments.reconcile`, recent sign-in) | Asks the provider now and applies only what it says. Returns `{ result, case }`. `409 CASE_RESOLVED` / `CASE_NOT_CHECKABLE` / `CASE_CHECK_IN_PROGRESS`, `429 CASE_CHECKED_RECENTLY` |
+| POST | `/admin/payment-cases/:id/recheck` **[Implemented, T-PAYMENT-005 S5]** | A (`payments.reconcile`, recent sign-in) | Asks the provider now and applies only what it says. Returns `{ result, case }`. Also accepts `FEE_NOT_REPORTED` (reads the payment for its processing fee, payment-lifecycle §4.7). `409 CASE_RESOLVED` / `CASE_NOT_CHECKABLE` / `CASE_CHECK_IN_PROGRESS`, `429 CASE_CHECKED_RECENTLY` |
 | POST | `/admin/payment-cases/:id/propose-resolution` **[Implemented, T-PAYMENT-005 S5]** | A (`payments.reconcile`, recent sign-in) | `{ resolution: 'PROVIDER_NOT_FOUND', expectedVersion, note }`, the only resolution a person can propose. Requires `Idempotency-Key`. `409 CASE_NOT_ESCALATED` / `CASE_TOO_YOUNG` / `CASE_NOT_ENOUGH_NOT_FOUND_CHECKS` / `NOT_FOUND_NOT_APPLICABLE` / `PROVIDER_OBJECT_FOUND` / `PROVIDER_CHECK_INCONCLUSIVE` |
 | POST | `/admin/payment-cases/:id/approve-resolution` **[Implemented, T-PAYMENT-005 S5]** | A (`payments.reconcile`, recent sign-in) | `{ expectedVersion, note? }`. A DIFFERENT user from the proposer (`403 FOUR_EYES_REQUIRED`, also a database CHECK). Checks the provider again first. Requires `Idempotency-Key` |
 | POST | `/admin/payment-cases/:id/reject-resolution` **[Implemented, T-PAYMENT-005 S5]** | A (`payments.reconcile`, recent sign-in) | `{ expectedVersion, note }`, by a user other than the proposer. Requires `Idempotency-Key` |
@@ -397,7 +397,34 @@ Policy keys (session 15): `dispatch.radii`, `dispatch.timing`, `dispatch.escalat
 - **Configuration:** `/admin/geo/*` (implemented, see above), `/admin/pricing-rules`, `/admin/commission-rules`
 - **Operations:** `/admin/orders` (search, detail, status override with reason), `/admin/dispatch/queue`, `/admin/deliveries/:id/assign`
 - **Finance:** `/admin/payments`, `/admin/refunds`, `/admin/cash-collections` (reconciliation), `/admin/settlements` (runs, review and approval implemented, see [Settlement statements](#settlement-statements-t-settlement-004-r4-r5); payouts and collections too, see [below](#payouts-destinations-and-collections-t-settlement-004-r6))
-- **Audit and support:** `/admin/audit-logs` (read-only), `/admin/support/tickets`, `/admin/jobs/failed` (DLQ review and retry)
+- **Audit and support:** `/admin/audit-logs` (read-only), `/admin/support/tickets` (both implemented, see [Support and audit](#support-tickets-and-audit-log-t-support-001-t-web-009)), `/admin/jobs/failed` (DLQ review and retry)
+
+## Support tickets and audit log (T-SUPPORT-001, T-WEB-009)
+
+[ADR-0040](adr/0040-support-tickets.md). A ticket changes no order, payment, delivery or role.
+
+**Requester** (`support.own`: CUSTOMER_APP, COURIER_APP, MERCHANT_WEB sessions). A ticket belongs to the account **and** the application; anything else is 404 `SUPPORT_TICKET_NOT_FOUND`.
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/support/tickets` | `Idempotency-Key`. `{category, subject (3–140), body (1–4000), orderId?}`; 201. 404 `ORDER_NOT_FOUND` for an order that is not theirs, 422 `SUPPORT_TOO_MANY_OPEN_TICKETS` |
+| GET | `/support/tickets` | Own, newest first; `cursor`, `limit` (≤ 50) |
+| GET | `/support/tickets/:id` | Public messages only, authored `YOU` or `SUPPORT`; `canReply` |
+| POST | `/support/tickets/:id/messages` | `Idempotency-Key`. `{body}`; 201. 409 `SUPPORT_TICKET_CLOSED`, `SUPPORT_TICKET_REOPEN_EXPIRED` |
+
+**Staff** (`support.read`: SUPPORT, OPS_ADMIN, FINANCE, SUPER_ADMIN; `support.manage`: the same without FINANCE).
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | `/admin/support/tickets` | `support.read` | `status, category, priority, assignee (id, me, none), orderId, requesterId, number, sort, cursor, limit (≤ 100)`. `sort=newest` (default): latest opened first. `sort=queue`: URGENT first, then the longest without a message the requester can see |
+| GET | `/admin/support/tickets/:id` | `support.read` | All messages and history, display names only; `nextStatuses`, `version` |
+| POST | `/admin/support/tickets` | `support.manage` | `Idempotency-Key`. `{category, subject, body, priority?, visibility? (default INTERNAL), orderId?, requesterId?, requesterApp?}`. 422 `SUPPORT_NO_REQUESTER`, `SUPPORT_REQUESTER_NOT_ELIGIBLE`, `SUPPORT_REQUESTER_NOT_ON_ORDER` |
+| POST | `…/:id/messages` | `support.manage` | `Idempotency-Key`. `{body, visibility: PUBLIC \| INTERNAL}`; PUBLIC notifies the requester; 409 on a closed ticket, 422 without a requester |
+| POST | `…/:id/assign` | `support.manage` | `{assigneeId \| null, expectedVersion}`; the assignee is active staff with `support.manage`, else 422 `SUPPORT_ASSIGNEE_NOT_ELIGIBLE` |
+| POST | `…/:id/priority` | `support.manage` | `{priority, reason?, expectedVersion}` |
+| POST | `…/:id/status` | `support.manage` | `{status, expectedVersion, reason? (required to reopen), resolutionNote? (required to resolve)}`; 409 `SUPPORT_TICKET_CHANGED`, `SUPPORT_TICKET_TRANSITION_NOT_ALLOWED`, `SUPPORT_TICKET_CLOSED` |
+
+**Audit log** (`audit.read`: OPS_ADMIN, FINANCE, SUPER_ADMIN). `GET /admin/audit-logs`: `actorId, action` (exact, or a prefix ending in `.`), `resourceType, resourceId, requestId, from, to, cursor, limit` (≤ 100). Newest first, keyset on `(occurred_at, id)`; `{items, nextCursor, from}`. Without `from`: the 7 days before `to` or now, unless `resourceId` or `requestId` is given (`from: null`). Sensitive metadata keys come back as `[REDACTED]`. There is no write route and no export.
 
 ## Admin directories (T-WEB-006, ADR-0030)
 
@@ -481,6 +508,24 @@ Read-only reports under `/api/v1/admin/accounting/ledger-reports`, all requiring
 - `GET suspense` (+ `.csv`): collection, remittance and overpayment suspense and the cash loss account, with period summaries and entries.
 
 CSV exports carry a row type column (`OPENING`/`ENTRY`/`CLOSING`, or `ACCOUNT`/`TOTAL`/`NET_POSITION`), minor units plus a decimal column built with integer arithmetic, and are audited as `accounting.ledger_report_exported`. Plain negative amounts stay numeric; any other cell starting with `= + - @` is prefixed with a quote.
+
+### Finance reports (T-SETTLEMENT-005)
+
+Read-only, from immutable ledger rows; one market and its currency per report, decimal minor-unit strings with `exponent`, time = transaction occurrence time with both ends inclusive, the same range errors as above. Each has a `.csv` sibling with minor and formatted amounts, audited.
+
+Under `/api/v1/admin/accounting/ledger-reports` (`accounting.read`):
+
+- `GET movements?marketId&from&to`: per account code with entries up to `to` (all owners summed): `openingMinor`, `periodDebitMinor`, `periodCreditMinor`, `closingMinor` on the normal side, and `kinds[]` (per ledger kind: debit, credit, `transactionCount`). A reversal is listed under the reversed posting's kind with `reversal: true`.
+- `GET income-summary?marketId&from&to`: revenue and expense lines (`netMinor` on the normal side, may be negative) with `kinds[]`; `totalRevenueMinor`, `totalExpenseMinor`, `operatingResultMinor`; `check.otherAccountsNetDebitMinor` (net debit movement of every other account) and `check.balanced`. `reviewStatus` is `DEVELOPMENT`.
+- `GET financial-position?marketId&asOf`: asset, liability and equity codes: `balanceMinor` (normal side, all owners), `contraMinor` (owners on the wrong side), `ownersWithBalance`; totals, `cumulativeResultMinor` and `balanced` (assets − liabilities − equity = result to date).
+
+A code missing from the chart is listed in `unclassified[]` and makes `balanced` false; it is never dropped.
+
+Under `/api/v1/admin/settlements/reports` (`settlements.read`):
+
+- `GET payouts?marketId&from&to`: `settled[]` and `returned[]` by (stream, party type, method), `collections[]` by channel, and `ledgerCheck[]` for `SETTLED`, `FEE`, `RETURNED`, `COLLECTION` (`reportMinor`, `ledgerMinor`, `matches`), with `matches`, `differenceCount` and at most 100 `differences[]` (`NO_RECORD`, `NO_POSTING`, `AMOUNT_DIFFERS`). The ledger posting's occurrence time decides the period for both sides; a fee counts when it was posted. A row whose posting is missing has no ledger time, so its own outcome, return or decision time places it.
+- `GET payouts.csv`: one row per event (`PAYOUT_SETTLED`, `PAYOUT_FEE`, `PAYOUT_RETURNED`, `COLLECTION_CONFIRMED`; `_REVERSED` for a reversed fee or collection) with party name, amounts, ledger transaction and `check_result`; audited as `settlement.report_exported`.
+- `GET in-flight?marketId`: now: payouts `PREPARED`/`APPROVED`/`PROCESSING`/`UNKNOWN` (count, amount), statements waiting for approval, approved statements not fully paid or collected (not carried by an approved statement), recorded unconfirmed collections, and open payout cases by kind with the escalated count.
 
 # T-ORDER-008 pending amendments
 

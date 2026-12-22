@@ -1,0 +1,197 @@
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { useServerFn } from '@tanstack/react-start';
+import { z } from 'zod';
+import { MarketSelect, Money, ReportState, useFinReport } from '../../components/finance';
+import {
+  FigureRow,
+  IncomeWarning,
+  PositionCards,
+  PositionWarning,
+} from '../../components/finance-reports';
+import { Card } from '../../components/ui';
+import { useT } from '../../i18n/i18n';
+import { dayEnd, dayStart, financeCsvHref, monthStart, todayUtc } from '../../lib/finance-reports';
+import { hasPermission } from '../../lib/permissions';
+import {
+  finFinancialPosition,
+  finIncomeSummary,
+  finInFlight,
+  type InFlightReport,
+} from '../../server/finance.functions';
+
+export const Route = createFileRoute('/_authed/finance/overview')({
+  validateSearch: z.object({ marketId: z.uuid().optional() }),
+  component: OverviewPage,
+});
+
+function OverviewPage() {
+  const t = useT();
+  const { marketId } = Route.useSearch();
+  const navigate = useNavigate({ from: Route.fullPath });
+  const { profile } = Route.useRouteContext();
+  const account = hasPermission(profile, 'accounting.read');
+  const settle = hasPermission(profile, 'settlements.read');
+  const positionFn = useServerFn(finFinancialPosition);
+  const incomeFn = useServerFn(finIncomeSummary);
+  const inFlightFn = useServerFn(finInFlight);
+  const today = todayUtc();
+  const period = { marketId: marketId ?? '', from: monthStart(today), to: today };
+  const position = useFinReport(
+    ['position', marketId, today],
+    () => positionFn({ data: { marketId: period.marketId, asOf: dayEnd(today) } }),
+    account && Boolean(marketId),
+  );
+  const income = useFinReport(
+    ['income', marketId, period.from, today],
+    () =>
+      incomeFn({
+        data: { marketId: period.marketId, from: dayStart(period.from), to: dayEnd(today) },
+      }),
+    account && Boolean(marketId),
+  );
+  const inFlight = useFinReport(
+    ['in-flight', marketId],
+    () => inFlightFn({ data: { marketId: period.marketId } }),
+    settle && Boolean(marketId),
+  );
+  const result = income.data;
+
+  return (
+    <div className="space-y-5">
+      <Card>
+        <MarketSelect
+          value={marketId}
+          onChange={(id) => void navigate({ search: { marketId: id } })}
+        />
+      </Card>
+      {!marketId && <p className="text-sm text-slate-500">{t.finance.common.pickMarketFirst}</p>}
+      {marketId && account && (
+        <>
+          <p className="text-sm text-slate-600">
+            {t.finance.overview.asOf}: <bdi dir="ltr">{today}</bdi> ·{' '}
+            <a
+              className="underline"
+              href={financeCsvHref('financial-position', { marketId, asOf: dayEnd(today) })}
+            >
+              {t.finance.reports.csv}
+            </a>
+          </p>
+          <ReportState report={position} />
+          {position.data && (
+            <>
+              <PositionWarning position={position.data} />
+              <PositionCards position={position.data} period={period} />
+            </>
+          )}
+        </>
+      )}
+      {marketId && settle && (
+        <Card title={t.finance.overview.inFlight}>
+          <ReportState report={inFlight} />
+          {inFlight.data && <InFlight report={inFlight.data} marketId={marketId} />}
+        </Card>
+      )}
+      {marketId && account && (
+        <Card title={t.finance.overview.result}>
+          <p className="mb-3 text-sm text-slate-600">
+            {t.finance.overview.month} <bdi dir="ltr">{period.from}</bdi>
+            {' – '}
+            <bdi dir="ltr">{period.to}</bdi>
+          </p>
+          <ReportState report={income} />
+          {result && (
+            <>
+              <IncomeWarning income={result} />
+              <ul className="divide-y divide-slate-100 text-sm" data-testid="month-result">
+                {(
+                  [
+                    ['totalRevenue', result.totalRevenueMinor],
+                    ['totalExpense', result.totalExpenseMinor],
+                    ['operatingResult', result.operatingResultMinor],
+                  ] as const
+                ).map(([key, minor]) => (
+                  <FigureRow key={key} label={t.finance.reports[key]} testId={`result-${key}`}>
+                    <Link to="/finance/reports" search={period} className="underline">
+                      <Money minor={minor} currency={result.currency} exponent={result.exponent} />
+                    </Link>
+                  </FigureRow>
+                ))}
+              </ul>
+              <p className="mt-3 text-xs text-slate-500">{t.finance.reports.developmentNote}</p>
+            </>
+          )}
+        </Card>
+      )}
+    </div>
+  );
+}
+
+function InFlight({ report, marketId }: { report: InFlightReport; marketId: string }) {
+  const t = useT();
+  const money = (minor: string) => (
+    <Money minor={minor} currency={report.currency} exponent={report.exponent} />
+  );
+  const { statements, collections } = report;
+  const cases = report.cases.reduce((sum, c) => sum + c.count, 0);
+  return (
+    <ul className="divide-y divide-slate-100 text-sm" data-testid="in-flight">
+      {report.payouts.map((p) => {
+        const status = p.status as 'PREPARED' | 'APPROVED' | 'PROCESSING' | 'UNKNOWN';
+        return (
+          <FigureRow
+            key={status}
+            testId={`in-flight-${status}`}
+            label={`${t.finance.overview.payoutsByStatus}: ${t.finance.payoutStatus[status]}`}
+          >
+            <Link to="/finance/payouts" search={{ marketId, status }} className="underline">
+              <bdi>{p.count}</bdi> · {money(p.amountMinor)}
+            </Link>
+          </FigureRow>
+        );
+      })}
+      <FigureRow label={t.finance.overview.pendingApproval} testId="in-flight-pending">
+        <Link
+          to="/finance/statements"
+          search={{ marketId, status: 'PENDING_APPROVAL' }}
+          className="underline"
+        >
+          <bdi>{statements.pendingApprovalCount}</bdi>
+        </Link>
+      </FigureRow>
+      {(
+        [
+          ['payableStatements', statements.payable],
+          ['receivableStatements', statements.receivable],
+        ] as const
+      ).map(([key, value]) => (
+        <FigureRow key={key} label={t.finance.overview[key]} testId={`in-flight-${key}`}>
+          <Link to="/finance/statements" search={{ marketId }} className="underline">
+            <bdi>{value.count}</bdi> · {money(value.amountMinor)}
+          </Link>
+        </FigureRow>
+      ))}
+      <FigureRow label={t.finance.overview.unconfirmedCollections} testId="in-flight-collections">
+        <Link to="/finance/collections" search={{ status: 'RECORDED' }} className="underline">
+          <bdi>{collections.count}</bdi> · {money(collections.amountMinor)}
+        </Link>
+      </FigureRow>
+      <FigureRow label={t.finance.overview.openCases} testId="in-flight-cases">
+        <Link to="/finance/cases" className="underline">
+          <bdi>{cases}</bdi>
+          {report.escalatedCaseCount > 0 && (
+            <span className="text-red-700">
+              {' '}
+              ({t.finance.overview.escalated}: <bdi>{report.escalatedCaseCount}</bdi>)
+            </span>
+          )}
+        </Link>
+        {report.cases.map((c) => (
+          <span key={c.kind} className="block text-xs text-slate-500">
+            {t.finance.caseKind[c.kind] ?? c.kind}: <bdi>{c.count}</bdi>
+          </span>
+        ))}
+      </FigureRow>
+      <li className="pt-2 text-xs text-slate-500">{t.finance.overview.returnedNote}</li>
+    </ul>
+  );
+}
