@@ -27,28 +27,32 @@ The original plan is unchanged; these approved decisions amend it. Each row name
 
 ## Plan §25: MVP acceptance checklist
 
+Refreshed on 2026-12-22 from the specs in the repository; no test was run for this refresh. Specs are under `apps/api/test/integration` unless a path is given. The last recorded full local gate is [session 54](sessions/2026-12-22-session-54.md) (integration 78 files, admin Playwright 27/27; merchant web and Flutter suites not run). Specs added after it, including the merchant-courier ones, have no full-gate run recorded here.
+
+"Evidenced" means a named test proves the behaviour. It is not a sign-off for production.
+
 | # | Acceptance criterion (plan §25) | Tasks | Evidence | Status |
 |---|---|---|---|---|
-| 1 | Login, logout and session revocation work per the identity policy | T-AUTH-002, T-AUTH-005 | `identity.int-spec.ts`: login, logout, refresh rotation and reuse, suspension take effect on the next request | **Evidenced (API)**. The web BFF and mobile clients are still pending. |
-| 2 | Users cannot read or modify resources they don't own | T-SEC-001, T-AUTH-006 | Identity routes: own sessions only, customer → admin returns 403, escalation blocked (`identity.int-spec.ts`) | Partial: resource modules are not built yet |
-| 3 | Customer sees an available store and its products in the service area | T-GEO-001, T-CATALOG-004 | – | Blocked |
-| 4 | Server recomputes prices and ignores client totals | T-PRICING-002, T-ORDER-002 | Validation already rejects unknown body fields (e2e) | Partial foundation |
-| 5 | Order items are independent snapshots | T-ORDER-002 | – | Blocked |
-| 6 | No duplicate order for the same key | T-FOUND-016, T-ORDER-002 | `platform-data.int-spec.ts` idempotency suite | Service evidenced; HTTP pending |
-| 7 | Inventory never double-reserved under concurrency | T-INVENTORY-002, T-SEC-002 | – | Blocked |
-| 8 | Merchant accepts or rejects per state rules | T-ORDER-007 | – | Blocked |
-| 9 | Courier cannot accept an expired offer or one taken by another courier | T-DELIVERY-004, T-SEC-003 | – | Blocked |
-| 10 | Delivery completes with clear history | T-DELIVERY-005 | – | Blocked |
-| 11 | Order state survives a WebSocket drop and is recoverable over REST | T-RT-002, T-MOBILE-004 | – | Blocked |
-| 12 | Push or email failure never fails the order | T-NOTIFY-003 | `outbox.int-spec.ts`, `platform-data.int-spec.ts` (handler failure isolated and retried) | Foundation evidenced |
-| 13 | Payment webhook is verified and never processed twice | T-PAYMENT-003 | – | Blocked |
-| 14 | Payments, cash and settlements reconcile | T-SETTLEMENT-003, T-SETTLEMENT-004 | – | Blocked |
-| 15 | Sensitive financial and admin changes are audited | T-AUTH-007 | Append-only audit trigger (`platform-data.int-spec.ts`) | Foundation evidenced |
-| 16 | Backups exist and a restore succeeded | T-OPS-004 | `deploy/backup/drill.sh` (local) | Partial: no off-site or production drill |
-| 17 | Critical API, integration and E2E tests pass in CI | T-FOUND-013, T-E2E-001 | Workflow includes API unit, e2e and integration tests, plus admin-web Vitest and Playwright. All are green locally; not yet run on GitHub. | Partial |
-| 18 | Monitoring of API errors, queues and integrations | T-OPS-001, T-OPS-002 | Readiness endpoint | Partial |
-| 19 | Support procedures for cancellation, failure and refund | T-OPS-008 | – | Blocked |
-| 20 | Courier app tested on a real device across network loss | T-MOBILE-006 | – | Blocked (Flutter SDK) |
+| 1 | Login, logout and session revocation work per the identity policy | T-AUTH-002, T-AUTH-005 | `identity.int-spec.ts` (refresh reuse revokes the session, logout revokes at once, password reset revokes all sessions) | Evidenced |
+| 2 | Users cannot read or modify resources they don't own | T-SEC-001, T-AUTH-006 | `authorization-routes.int-spec.ts` (every route against each persona), `authorization-ownership.int-spec.ts`; coverage and limits in [`authorization.md`](authorization.md) | Evidenced |
+| 3 | Customer sees an available store and its products in the service area | T-GEO-001, T-CATALOG-004 | `browse.int-spec.ts`, `store-coverage.int-spec.ts`; `apps/customer-mobile/test/shop_test.dart` | Evidenced |
+| 4 | Server recomputes prices and ignores client totals | T-PRICING-002, T-ORDER-002 | `cart-quote.int-spec.ts` (confirming re-prices; a change or expiry gives `QUOTE_CHANGED`), `orders.int-spec.ts` (changed price) | Evidenced |
+| 5 | Order items are independent snapshots | T-ORDER-002 | `orders.int-spec.ts` (snapshot written; PostgreSQL keeps it immutable) | Evidenced |
+| 6 | No duplicate order for the same key | T-FOUND-016, T-ORDER-002 | `orders.int-spec.ts` (a retry replays, a different body is refused) | Evidenced |
+| 7 | Inventory never double-reserved under concurrency | T-INVENTORY-002, T-SEC-002 | `orders.int-spec.ts` (the last unit goes to one order), `catalog-inventory.int-spec.ts` | Evidenced |
+| 8 | Merchant accepts or rejects per state rules | T-ORDER-007 | `order-lifecycle.int-spec.ts` (accept, reject, stale screens, accept racing expiry) | Evidenced |
+| 9 | Courier cannot accept an expired offer or one taken by another courier | T-DELIVERY-004, T-SEC-003 | `dispatch.int-spec.ts` (late accept refused; one winner among parallel accepts) | Evidenced |
+| 10 | Delivery completes with clear history | T-DELIVERY-005 | `courier-flow.int-spec.ts` (offer to delivered), `deliveries.int-spec.ts` (approved edges and history in PostgreSQL) | Evidenced |
+| 11 | Order state survives a WebSocket drop and is recoverable over REST | T-RT-002, T-MOBILE-004 | `realtime.int-spec.ts`; reconnect resync widget tests `live_order_test.dart` (customer) and `live_test.dart` (courier), against a fake API | Evidenced (no device test) |
+| 12 | Push or email failure never fails the order | T-NOTIFY-003 | `push.int-spec.ts` (order stays `ACCEPTED` when push fails; fake provider), `transactional-email.int-spec.ts`, `outbox.int-spec.ts` | Evidenced (fake providers) |
+| 13 | Payment webhook is verified and never processed twice | T-PAYMENT-003 | `payment-webhooks.int-spec.ts` (bad signature; 50 concurrent copies apply once), `stripe-webhooks.int-spec.ts` | Evidenced (test providers only) |
+| 14 | Payments, cash and settlements reconcile | T-SETTLEMENT-003, T-SETTLEMENT-004 | `cash-postings.int-spec.ts`, `cash-reconciliation.int-spec.ts`, `settlement-statements.int-spec.ts` (invariant; lines equal claimed entries), `settlement-payouts.int-spec.ts`, `payment-reconciliation.int-spec.ts` | Evidenced in tests; no nightly ledger reconciliation job and no real provider |
+| 15 | Sensitive financial and admin changes are audited | T-AUTH-007 | Append-only audit trail (`platform-data.int-spec.ts`); audit rows asserted in `cash-reconciliation`, `cash-refunds`, `compensation`, `ledger-adjustments`, `policies` and `staff-orders` specs | Partial: not every sensitive action has an audit assertion (none in `settlement-payouts.int-spec.ts`) |
+| 16 | Backups exist and a restore succeeded | T-OPS-004 | `deploy/backup/drill.sh`: a local drill on one machine (session 31) | Partial: no off-site store and no production drill |
+| 17 | Critical API, integration and E2E tests pass in CI | T-FOUND-013, T-E2E-001 | Last recorded green CI: session 37 (run 47567993273). GitHub Actions is blocked by billing since; later work passed a local gate (latest: [session 54](sessions/2026-12-22-session-54.md)) | Not met for the current code |
+| 18 | Monitoring of API errors, queues and integrations | T-OPS-001, T-OPS-002 | `telemetry.int-spec.ts`, `readiness.int-spec.ts`, failed-jobs page (`failed-jobs.int-spec.ts`) | Partial: no dashboards, alerts or production export |
+| 19 | Support procedures for cancellation, failure and refund | T-OPS-008 | Screens and behaviour: `staff-orders.int-spec.ts`, `incidents.int-spec.ts`, `compensation.int-spec.ts`, `cash-refunds.int-spec.ts`, `online-refunds.int-spec.ts` | Partial: no written procedure |
+| 20 | Courier app tested on a real device across network loss | T-MOBILE-006 | Sessions 19–23 ran the apps on an Android 14 phone; network loss is covered only by `apps/courier-mobile/test/jobs_test.dart` and `live_test.dart` | Not met: no recorded network-loss run on a device |
 
 ## Functional requirements to tasks
 
