@@ -12,11 +12,11 @@ Severity is this review's own judgement of the risk for this platform, not part 
 |---|---|---|---|---|---|
 | V1 Encoding and sanitization | 18 | 0 | 0 | 1 | 8 |
 | V2 Validation and business logic | 10 | 0 | 0 | 1 | 0 |
-| V3 Web frontend security | 15 | 0 | 0 | 3 | 1 |
+| V3 Web frontend security | 17 | 0 | 0 | 1 | 1 |
 | V4 API and web service | 7 | 0 | 0 | 1 | 2 |
 | V5 File handling | 6 | 0 | 1 | 1 | 1 |
-| V6 Authentication | 21 | 1 | 1 | 8 | 4 |
-| V7 Session management | 9 | 0 | 1 | 5 | 3 |
+| V6 Authentication | 25 | 1 | 1 | 4 | 4 |
+| V7 Session management | 11 | 0 | 1 | 3 | 3 |
 | V8 Authorization | 6 | 0 | 0 | 1 | 0 |
 | V9 Self-contained tokens | 7 | 0 | 0 | 0 | 0 |
 | V10 OAuth and OIDC | 0 | 0 | 0 | 0 | 29 |
@@ -27,7 +27,7 @@ Severity is this review's own judgement of the risk for this platform, not part 
 | V15 Secure coding and architecture | 9 | 0 | 2 | 2 | 0 |
 | V16 Security logging and error handling | 7 | 0 | 1 | 8 | 0 |
 | V17 WebRTC | 0 | 0 | 0 | 0 | 7 |
-| **Total (253)** | 140 | 1 | 10 | 44 | 58 |
+| **Total (253)** | 148 | 1 | 10 | 36 | 58 |
 
 ## Open findings, most severe first
 
@@ -55,6 +55,7 @@ The Low findings are the remaining "Not met (Low)" rows below.
 - Both consoles send a nonce-based script policy and `Cache-Control: no-store`. `connect-src` and `img-src` are not set: uploads, images and signed links go to the storage origin, which the consoles are not configured with. The browser checks are written and have not been run.
 - Refused access is counted and logged as a security event.
 - 10,000 common passwords are refused.
+- T-SEC-007: account screens (password, devices), lockout on current-password checks, ending sessions (MFA on, by staff, on re-sign-in), context words in passwords, the language cookie and the API and file content policies.
 
 
 ## V1 Encoding and sanitization
@@ -101,14 +102,14 @@ The Low findings are the remaining "Not met (Low)" rows below.
 |---|---|---|
 | V3.2.1 | Met | API answers are JSON with `nosniff` and a restrictive CSP from helmet (`apps/api/src/platform/http/configure-app.ts:51`); private downloads with a name are `attachment` (`apps/api/src/platform/storage/s3-object-storage.ts`, `presignGet`). |
 | V3.2.2 | Met | React text rendering; no raw HTML sinks in `apps/*-web/src`. |
-| V3.3.1 | Not met (Low) | Session cookies are `Secure` with `__Host-` (`apps/merchant-web/src/server/api.ts:19`; `config.ts:39`). The language cookie `dp_lang` has neither `Secure` nor `__Secure-` (`apps/admin-web/src/i18n/locale.ts:32`, same in merchant-web). |
+| V3.3.1 | Met | Session cookies are `Secure` with `__Host-` (`apps/merchant-web/src/server/api.ts`). Over HTTPS the language cookie is `__Host-dp_lang` with `Secure`; plain `dp_lang` only on local http (`src/i18n/locale.ts` of both consoles; `tests/unit/account.test.ts`). |
 | V3.3.2, V3.3.3, V3.3.4 | Met | Session cookie: `SameSite=Strict`, `__Host-`, `HttpOnly`, sealed (`apps/merchant-web/src/server/api.ts:19`, `:24`, `session-crypto.ts`); admin-web is the same design. |
 | V3.4.1 | Met | HSTS one year with subdomains on every site (`deploy/Caddyfile:28`). Configuration only: no live deployment was tested. |
 | V3.4.2 | Met | Exact origin allow-list (`apps/api/src/platform/http/configure-app.ts:73`; e2e "CORS allows configured origins only"). |
-| V3.4.3 | Not met (Low) | **Fixed in this follow-up for the consoles:** nonce-based `script-src`, `base-uri 'none'`, `form-action` and `object-src` (`apps/merchant-web/src/lib/csp.ts:12`, admin-web alike). Gaps: the API sends helmet's default, whose `base-uri` is `'self'`, and the files domain sends no policy (`deploy/Caddyfile`). The browser checks (`apps/merchant-web/tests/e2e/csp.spec.ts`, admin-web alike) have not been run. |
+| V3.4.3 | Not met (Low) | Consoles send nonce-based `script-src` with `base-uri 'none'` and `object-src` (`apps/merchant-web/src/lib/csp.ts`, admin-web alike); the API sends `default-src 'none'; frame-ancestors 'none'; base-uri 'none'` (e2e, "lets no answer load, frame or rebase anything"); the files domain sends a script-free policy (`deploy/Caddyfile`, checked with a throwaway Caddy). Gaps: the files policy keeps `object-src 'self'` so that PDFs still open, where the minimum is `'none'`; neither that nor the console checks (`tests/e2e/csp.spec.ts`) have been run in a browser. |
 | V3.4.4 | Met | `deploy/Caddyfile:29`; e2e "sets security headers and hides x-powered-by". |
 | V3.4.5 | Met | `deploy/Caddyfile:30`; `apps/merchant-web/src/start.ts:25`. |
-| V3.4.6 | Not met (Low) | Consoles send `frame-ancestors 'none'`. The API uses helmet's `'self'`, and the files domain sends no `frame-ancestors` (`deploy/Caddyfile:57`). |
+| V3.4.6 | Met | `frame-ancestors 'none'` from the consoles, the API (e2e, same test as V3.4.3) and the files domain (`deploy/Caddyfile`, checked with a throwaway Caddy). |
 | V3.5.1, V3.5.2, V3.5.3 | Met | Consoles: CSRF middleware on every non-GET request plus `SameSite=Strict` (`apps/merchant-web/src/start.ts:11`). The API takes bearer tokens only, never cookies. |
 | V3.5.4 | Met | API, admin, merchant and files each have their own hostname (`deploy/Caddyfile:37`, `:46`, `:57`, `:65`). |
 | V3.5.5 | N/A | No `postMessage` use. |
@@ -145,10 +146,10 @@ The Low findings are the remaining "Not met (Low)" rows below.
 | Requirement | Result | Evidence or gap |
 |---|---|---|
 | V6.1.1 | Met | `docs/adr/0006-identity-and-sessions.md` (lockout, rate limits, OTP limits). |
-| V6.1.2, V6.2.11 | Not met (Low) | No list of context-specific words. |
+| V6.1.2, V6.2.11 | Met | The context words are documented in `docs/identity-and-access.md` and refused when a password is set: the platform's Arabic and English names from the branding, and the account's phone, email name and name parts of four characters or more (`apps/api/src/modules/identity/domain/password-policy.ts`; `account-security.int-spec.ts`). |
 | V6.1.3 | Met | `docs/identity-and-access.md`, Part A (login, reset, invitations). |
 | V6.2.1 | Met | Minimum 10 (`apps/api/src/modules/identity/domain/password-policy.ts:5`). |
-| V6.2.2 | Not met (Low) | The API has it (`apps/api/src/modules/identity/presentation/me.controller.ts:76`), but no console or app screen offers it; people can only use password reset. |
+| V6.2.2 | Met | Change password in both consoles and both apps over `POST /me/password` (`src/routes/_authed/account.tsx`; `packages/mobile-core/lib/src/account/security_screen.dart`, `account_security_test.dart`). The browser journey is written and has not been run. |
 | V6.2.3 | Met | `apps/api/src/modules/identity/application/account.service.ts:83`. |
 | V6.2.4 | Met | 10,000 common passwords of at least the minimum length, in any letter case (`apps/api/src/modules/identity/domain/common-passwords.ts`, `identity-domain.spec.ts`). |
 | V6.2.5 | Met | No composition rules (`apps/api/src/modules/identity/domain/password-policy.ts:18`). |
@@ -158,10 +159,10 @@ The Low findings are the remaining "Not met (Low)" rows below.
 | V6.2.9 | Met | Up to 128 (`apps/api/src/modules/identity/domain/password-policy.ts:6`). |
 | V6.2.10 | Met | No rotation or expiry of passwords exists. |
 | V6.2.12 | Not met (Low) | Only the bundled list of 10,000, taken from leaked data (`apps/api/src/modules/identity/domain/common-passwords.ts`); no full breached-password set or service. |
-| V6.3.1 | Not met (Low) | Progressive lockout and per-IP and per-identifier limits (`apps/api/src/modules/identity/domain/client-policy.ts:38`; `identity.int-spec.ts`, "locks the account after repeated failures"). A wrong *current* password on change-password or change-identifier does not count toward the lockout (`apps/api/src/modules/identity/application/account.service.ts:83`); only the per-IP limit applies. |
+| V6.3.1 | Met | Progressive lockout and per-IP and per-identifier limits (`apps/api/src/modules/identity/domain/client-policy.ts`; `identity.int-spec.ts`). Sign-in, invitation acceptance and every check of the current password (password, phone or email change, password step-up) count the attempt before verifying it, so parallel guesses cannot exceed the limit (`apps/api/src/modules/identity/application/password-attempts.service.ts`; `account-security.int-spec.ts`). |
 | V6.3.2 | Met | No built-in account; the first admin is created explicitly (`apps/api/src/cli/bootstrap-admin.ts`); demo seeds refuse production (`apps/api/src/cli/seed-demo-store.ts:44`). |
 | V6.3.3 | Not met (High) | Multi-factor is required for platform staff only. Merchant, customer and courier accounts sign in with a password alone. |
-| V6.3.4 | Met | Pathways are listed in `docs/identity-and-access.md`; all password checks share `checkPassword` (`apps/api/src/modules/identity/application/auth.service.ts:177`). |
+| V6.3.4 | Met | Pathways are listed in `docs/identity-and-access.md`; all password checks share `checkPassword` (`apps/api/src/modules/identity/application/auth.service.ts:190`). |
 | V6.4.1 | Met | Invitation tokens are 256-bit and expire (`apps/api/src/modules/merchants/application/membership.service.ts:126`, `:128`); staff get an unusable random password (`apps/api/src/modules/identity/application/admin-users.service.ts:87`). |
 | V6.4.2 | Met | No hints or security questions. |
 | V6.4.3 | Met | Reset revokes every session and leaves MFA in place (`apps/api/src/modules/identity/application/account.service.ts:165`; `identity.int-spec.ts`, "password reset via OTP revokes all sessions"). |
@@ -183,15 +184,15 @@ The Low findings are the remaining "Not met (Low)" rows below.
 | V7.1.3, V7.6.1, V7.6.2 | N/A | No federation or single sign-on. A session is created only by an explicit sign-in. |
 | V7.2.1 | Met | `apps/api/src/modules/identity/presentation/auth.guards.ts:63`. |
 | V7.2.2, V7.2.3 | Met | Signed access JWT plus 256-bit random refresh token (`apps/api/src/modules/identity/infrastructure/security-crypto.ts`, `generateOpaqueToken`). |
-| V7.2.4 | Not met (Low) | Each sign-in issues a new session (`apps/api/src/modules/identity/application/session.service.ts:62`) but does not end the one the client held before. |
+| V7.2.4 | Met | Each sign-in issues a new session and ends the one whose current refresh token the client sends, for the same account and application (`account-security.int-spec.ts`, "signing in again from the same client"). The consoles send it; the apps sign in only after discarding their tokens. |
 | V7.3.1, V7.3.2 | Met | Idle and absolute limits (`apps/api/src/modules/identity/application/session.service.ts:276`, `:342`). |
 | V7.4.1 | Met | Checked in PostgreSQL on every request (`apps/api/src/modules/identity/application/session.service.ts:147`; `identity.int-spec.ts`, "logout revokes the access token immediately"). |
 | V7.4.2 | Met | Suspension revokes all sessions (`apps/api/src/modules/identity/application/admin-users.service.ts:120`). There is no account deletion. Losing a role ends that application's sessions (`role-revocation.int-spec.ts`). |
-| V7.4.3 | Not met (Low) | Password and identifier changes end the other sessions automatically; turning MFA on does not, and offers no option to. |
+| V7.4.3 | Met | Password and identifier changes end the other sessions; turning MFA on offers to (`endOtherSessions`, ticked in the consoles; `account-security.int-spec.ts`). |
 | V7.4.4 | Met | `apps/merchant-web/src/routes/_authed.tsx` (header button), `apps/customer-mobile/lib/features/home/home_screen.dart:43`, `apps/courier-mobile/lib/features/work/work_screen.dart:73`. |
-| V7.4.5 | Not met (Low) | Administrators can end a user's sessions only by suspending the account; there is no action for all users. |
+| V7.4.5 | Not met (Low) | Staff with `users.suspend` can end one account's sessions without suspending it, with step-up, reason and audit (`POST /admin/users/:userId/sessions/revoke`; `account-security.int-spec.ts`). There is still no action for all users. |
 | V7.5.1 | Not met (Medium) | Phone and email changes ask for the password, not the second factor. Enrolling TOTP needs no fresh proof (`apps/api/src/modules/identity/presentation/me.controller.ts:154`): whoever holds a signed-in session of an account without MFA can add their own factor and lock the owner out. The matrix records this as intended ("first enrolment only"); it should be decided again. |
-| V7.5.2 | Not met (Low) | Users can list and end sessions (`apps/api/src/modules/identity/presentation/me.controller.ts:57`, `:64`) without authenticating again, and no screen offers it. |
+| V7.5.2 | Not met (Low) | Both consoles and both apps list the signed-in devices and end one or all others (`account.tsx`, `security_screen.dart`). Ending a session does not ask to authenticate again. |
 
 ## V8 Authorization
 
