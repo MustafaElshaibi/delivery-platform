@@ -244,6 +244,16 @@ describe('Hold on outgoing provider money (real PostgreSQL, fake sandbox provide
       expect(await refundRow(refund.id)).toMatchObject({ status: 'SUCCEEDED' });
     });
 
+    it('never holds a customer payment: checkout and capture work while held', async () => {
+      await hold();
+      // The helper orders, checks out, pays and reads the capture back before the order closes.
+      const refund = await requestedRefund();
+      const attempt = await prisma.paymentAttempt.findUniqueOrThrow({
+        where: { id: refund.attemptId! },
+      });
+      expect(attempt).toMatchObject({ status: 'CAPTURED' });
+    });
+
     it('a redelivery of a PROCESSING refund makes no call, and still ages to UNKNOWN', async () => {
       const refund = await requestedRefund();
       execution.afterProviderCall = async () => {
