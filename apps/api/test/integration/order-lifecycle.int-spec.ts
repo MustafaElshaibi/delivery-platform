@@ -444,7 +444,7 @@ describe('Order lifecycle (real API + PostgreSQL)', () => {
       expect(await scheduler.queue.getDelayedCount()).toBeGreaterThanOrEqual(1);
       await job?.remove();
     } finally {
-      await scheduler.beforeApplicationShutdown();
+      await scheduler.onApplicationShutdown();
     }
   });
 });

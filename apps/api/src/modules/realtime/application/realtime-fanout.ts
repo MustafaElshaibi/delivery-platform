@@ -1,8 +1,8 @@
 import {
-  type BeforeApplicationShutdown,
   Inject,
   Injectable,
   Logger,
+  type OnApplicationShutdown,
   type OnModuleInit,
 } from '@nestjs/common';
 import { Emitter } from '@socket.io/redis-emitter';
@@ -23,7 +23,7 @@ import { orderIdOf, REALTIME_SOURCE_EVENTS, route } from '../domain/routing.js';
  * business state.
  */
 @Injectable()
-export class RealtimeFanout implements OnModuleInit, BeforeApplicationShutdown {
+export class RealtimeFanout implements OnModuleInit, OnApplicationShutdown {
   private readonly logger = new Logger(RealtimeFanout.name);
   private readonly redis: Redis;
   private readonly emitter: Emitter;
@@ -67,7 +67,11 @@ export class RealtimeFanout implements OnModuleInit, BeforeApplicationShutdown {
     this.logger.debug({ eventType: event.eventType, messageId: event.messageId }, 'realtime');
   }
 
-  async beforeApplicationShutdown(): Promise<void> {
+  /**
+   * Last shutdown phase: the integration-events consumer finishes its jobs in the phase before,
+   * and each of them may still publish here (test/integration/shutdown-order.int-spec.ts).
+   */
+  async onApplicationShutdown(): Promise<void> {
     await this.redis.quit().catch(() => this.redis.disconnect());
   }
 }
