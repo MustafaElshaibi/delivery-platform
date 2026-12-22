@@ -155,6 +155,7 @@ export class PushDelivery {
         values: {
           orderRef: short(data['orderId']),
           deliveryRef: short(data['deliveryId']),
+          ticketRef: typeof data['ticketNumber'] === 'string' ? data['ticketNumber'] : undefined,
           reasonCode: typeof data['reasonCode'] === 'string' ? data['reasonCode'] : undefined,
         },
       });

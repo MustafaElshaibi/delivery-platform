@@ -45,9 +45,9 @@ One identity, several roles, but every session belongs to one application, bound
 
 | Session | Permissions it can carry |
 |---|---|
-| CUSTOMER_APP | `addresses.own`, `orders.own` |
-| COURIER_APP | `courier.work` |
-| MERCHANT_WEB | `merchant.portal` (every merchant call still checks membership, branch scope and capability) |
+| CUSTOMER_APP | `addresses.own`, `orders.own`, `support.own` |
+| COURIER_APP | `courier.work`, `support.own` |
+| MERCHANT_WEB | `merchant.portal` (every merchant call still checks membership, branch scope and capability), `support.own` |
 | ADMIN_WEB | staff permissions only (never customer or courier self-service) |
 
 Endpoints without a permission (for example `/me`, `/me/courier-application`) stay shared by all applications. `GET /me` returns the session's permissions. The client identifier sent at sign-in is not trusted on its own: the server checks the account may use that application before binding it. Future Socket.IO connections reuse the same principal. Recent authentication (step-up) for sensitive changes is not implemented yet (T-AUTH-020).

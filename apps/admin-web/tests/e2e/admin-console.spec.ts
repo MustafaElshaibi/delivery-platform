@@ -2190,6 +2190,84 @@ test('Finance: an adjustment is proposed by one person and approved by another',
   await pageB.context().close();
 });
 
+/**
+ * T-SUPPORT-001 / T-WEB-009: from an order, staff open a ticket for the customer, write an
+ * internal note, reply, take it and resolve it; the audit log shows the changes and none of the
+ * text.
+ */
+test('staff work a support ticket from an order to resolution and see it in the audit log', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  expect(adminTotp, 'runs after the first test enrolled MFA').toBeDefined();
+  setSeedToken(
+    await adminApiToken(ADMIN_EMAIL, ADMIN_PASSWORD, await nextTotpCode(ADMIN_EMAIL, adminTotp!)),
+  );
+  const branch = await seedDeliveryBranch();
+  const orderId = await placeOrder(branch);
+  await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
+  await expect(page).toHaveURL(/\/mfa\/verify$/);
+  await page.getByLabel('6-digit code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+  await page.getByRole('button', { name: 'Verify' }).click();
+  await expect(page.getByTestId('roles')).toBeVisible();
+
+  await test.step('a ticket is opened from the order, internal by default', async () => {
+    await page.goto(`/orders/${orderId}`);
+    const panel = page.getByTestId('order-tickets');
+    await panel.getByRole('button', { name: 'New ticket / note' }).click();
+    await page.getByTestId('new-ticket-audience').selectOption('CUSTOMER');
+    await page.getByTestId('new-ticket-subject').fill('Cold food');
+    await page.getByTestId('new-ticket-body').fill('Called by phone about the order.');
+    await page.getByTestId('create-ticket').click();
+    await expect(panel.getByRole('status')).toHaveText(/Ticket \d+ created\./);
+    await panel.getByRole('link').first().click();
+    await expect(page).toHaveURL(/\/support\/[0-9a-f-]{36}$/);
+    await expect(page.getByTestId('ticket-order')).toBeVisible();
+  });
+  const ticketId = page.url().split('/').pop()!;
+  const thread = page.getByTestId('thread');
+
+  await test.step('an internal note, then a reply the customer can read', async () => {
+    await page.getByTestId('message-body').fill('E2E internal note: check the courier bag.');
+    await page.getByTestId('send-message').click();
+    await expect(
+      thread.locator('li[data-visibility="INTERNAL"]').filter({ hasText: 'courier bag' }),
+    ).toBeVisible();
+
+    await page.getByLabel('Reply to the requester').check();
+    await page.getByTestId('message-body').fill('E2E reply: we are looking into it.');
+    await page.getByTestId('send-message').click();
+    await expect(
+      thread.locator('li[data-visibility="PUBLIC"]').filter({ hasText: 'looking into it' }),
+    ).toBeVisible();
+  });
+
+  await test.step('assigned to me, then resolved with a note', async () => {
+    await page.getByTestId('assign-me').click();
+    await expect(page.getByTestId('ticket-assignee')).toHaveText('E2E Admin');
+    await page.getByTestId('ticket-next-status').selectOption('RESOLVED');
+    await expect(page.getByTestId('change-status')).toBeDisabled();
+    await page.getByTestId('resolution-input').fill('Explained and apologised.');
+    await page.getByTestId('change-status').click();
+    await expect(page.getByTestId('resolution-note')).toContainText('Explained and apologised.');
+  });
+
+  await test.step('the audit log shows the changes and no message text', async () => {
+    await page.getByRole('link', { name: 'Audit log' }).click();
+    await page.getByTestId('audit-resourceId').fill(ticketId);
+    await page.getByRole('button', { name: 'Search' }).click();
+    const entries = page.getByTestId('audit-entries');
+    for (const action of [
+      'support.ticket_opened',
+      'support.ticket_assigned',
+      'support.ticket_status_changed',
+    ]) {
+      await expect(entries.locator(`tr[data-action="${action}"]`).first()).toBeVisible();
+    }
+    await expect(entries).not.toContainText('courier bag');
+  });
+});
+
 test('Finance: the overview explains its figures, and a report downloads as CSV', async ({
   page,
 }) => {

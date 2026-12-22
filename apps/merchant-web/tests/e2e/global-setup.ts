@@ -47,8 +47,19 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   await client.query(
     'DELETE FROM notifications WHERE user_id NOT IN (SELECT customer_id FROM orders UNION SELECT user_id FROM courier_profiles UNION SELECT user_id FROM retention_holds WHERE user_id IS NOT NULL)',
   );
+  // Support records are never deleted either (ADR-0040): their people stay.
   await client.query(
-    'DELETE FROM users WHERE id NOT IN (SELECT customer_id FROM orders UNION SELECT user_id FROM courier_profiles UNION SELECT user_id FROM retention_holds WHERE user_id IS NOT NULL)',
+    `DELETE FROM users WHERE id NOT IN (
+       SELECT customer_id FROM orders
+       UNION SELECT user_id FROM courier_profiles
+       UNION SELECT user_id FROM retention_holds WHERE user_id IS NOT NULL
+       UNION SELECT requester_id FROM support_tickets WHERE requester_id IS NOT NULL
+       UNION SELECT opened_by FROM support_tickets
+       UNION SELECT assignee_id FROM support_tickets WHERE assignee_id IS NOT NULL
+       UNION SELECT resolved_by FROM support_tickets WHERE resolved_by IS NOT NULL
+       UNION SELECT author_id FROM support_ticket_messages WHERE author_id IS NOT NULL
+       UNION SELECT actor_id FROM support_ticket_events WHERE actor_id IS NOT NULL
+     )`,
   );
 
   const apiDist = resolve(import.meta.dirname, '../../../api/dist');

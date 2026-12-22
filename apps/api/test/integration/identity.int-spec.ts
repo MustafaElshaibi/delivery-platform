@@ -42,9 +42,20 @@ async function clearIdentityData(prisma: PrismaService): Promise<void> {
   await prisma.$executeRawUnsafe(
     'DELETE FROM notifications WHERE user_id NOT IN (SELECT customer_id FROM orders UNION SELECT user_id FROM courier_profiles UNION SELECT user_id FROM retention_holds WHERE user_id IS NOT NULL)',
   );
-  // Orders keep their customer and deliveries their courier forever (never cascade-deleted).
+  // Orders keep their customer and deliveries their courier forever (never cascade-deleted), and
+  // support records, which are never deleted either, keep their people (ADR-0040).
   await prisma.$executeRawUnsafe(
-    'DELETE FROM users WHERE id NOT IN (SELECT customer_id FROM orders UNION SELECT user_id FROM courier_profiles UNION SELECT user_id FROM retention_holds WHERE user_id IS NOT NULL)',
+    `DELETE FROM users WHERE id NOT IN (
+       SELECT customer_id FROM orders
+       UNION SELECT user_id FROM courier_profiles
+       UNION SELECT user_id FROM retention_holds WHERE user_id IS NOT NULL
+       UNION SELECT requester_id FROM support_tickets WHERE requester_id IS NOT NULL
+       UNION SELECT opened_by FROM support_tickets
+       UNION SELECT assignee_id FROM support_tickets WHERE assignee_id IS NOT NULL
+       UNION SELECT resolved_by FROM support_tickets WHERE resolved_by IS NOT NULL
+       UNION SELECT author_id FROM support_ticket_messages WHERE author_id IS NOT NULL
+       UNION SELECT actor_id FROM support_ticket_events WHERE actor_id IS NOT NULL
+     )`,
   );
 }
 
@@ -170,7 +181,7 @@ describe('Identity & access (real API + PostgreSQL + Redis + worker)', () => {
       phone: `+967${national.slice(1)}`,
       phoneVerified: false,
       roles: ['CUSTOMER'],
-      permissions: ['addresses.own', 'orders.own'], // computed by the server
+      permissions: ['addresses.own', 'orders.own', 'support.own'], // computed by the server
     });
 
     const code = await otpFor(customer.phoneVerificationId);

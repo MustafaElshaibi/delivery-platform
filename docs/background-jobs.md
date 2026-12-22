@@ -61,6 +61,10 @@ PostgreSQL deadlines are the source of truth: a merchant accept after the deadli
 
 `PaymentReconciliationJob` (worker): every `payments.reconciliation.sweepSeconds` it opens cases for stuck attempts and refunds, then checks due cases. Cases are claimed with `SKIP LOCKED` and a 300 s lease, so several workers give one check per case; the provider is called outside any transaction. See the [runbook](runbooks/payment-reconciliation.md).
 
+## Implemented: support ticket closing (T-SUPPORT-001, ADR-0040)
+
+`TicketCloseJob` (worker): every hour, closes RESOLVED tickets whose reopen window (policy `support.tickets`, per market) has passed, in batches of 100 claimed with `FOR UPDATE SKIP LOCKED`, each with its history and audit rows in the same transaction.
+
 ## Planned jobs
 
 | Job | Trigger | Phase / task | Notes |

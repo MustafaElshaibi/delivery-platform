@@ -20,6 +20,7 @@ import { RealtimeWorkerModule } from './modules/realtime/realtime-worker.module.
 import { RetentionWorkerModule } from './modules/retention/retention-worker.module.js';
 import { LedgerWorkerModule } from './modules/ledger/ledger-worker.module.js';
 import { SettlementWorkerModule } from './modules/settlement/settlement-worker.module.js';
+import { SupportWorkerModule } from './modules/support/support-worker.module.js';
 
 /**
  * Root module of the background worker process: outbox relay, BullMQ consumers, scheduled jobs.
@@ -43,6 +44,7 @@ import { FilesWorkerModule } from './modules/files/files-worker.module.js';
     RetentionWorkerModule,
     SettlementWorkerModule,
     LedgerWorkerModule,
+    SupportWorkerModule,
   ],
   providers: [
     {

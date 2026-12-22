@@ -397,7 +397,34 @@ Policy keys (session 15): `dispatch.radii`, `dispatch.timing`, `dispatch.escalat
 - **Configuration:** `/admin/geo/*` (implemented, see above), `/admin/pricing-rules`, `/admin/commission-rules`
 - **Operations:** `/admin/orders` (search, detail, status override with reason), `/admin/dispatch/queue`, `/admin/deliveries/:id/assign`
 - **Finance:** `/admin/payments`, `/admin/refunds`, `/admin/cash-collections` (reconciliation), `/admin/settlements` (runs, review and approval implemented, see [Settlement statements](#settlement-statements-t-settlement-004-r4-r5); payouts and collections too, see [below](#payouts-destinations-and-collections-t-settlement-004-r6))
-- **Audit and support:** `/admin/audit-logs` (read-only), `/admin/support/tickets`, `/admin/jobs/failed` (DLQ review and retry)
+- **Audit and support:** `/admin/audit-logs` (read-only), `/admin/support/tickets` (both implemented, see [Support and audit](#support-tickets-and-audit-log-t-support-001-t-web-009)), `/admin/jobs/failed` (DLQ review and retry)
+
+## Support tickets and audit log (T-SUPPORT-001, T-WEB-009)
+
+[ADR-0040](adr/0040-support-tickets.md). A ticket changes no order, payment, delivery or role.
+
+**Requester** (`support.own`: CUSTOMER_APP, COURIER_APP, MERCHANT_WEB sessions). A ticket belongs to the account **and** the application; anything else is 404 `SUPPORT_TICKET_NOT_FOUND`.
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/support/tickets` | `Idempotency-Key`. `{category, subject (3–140), body (1–4000), orderId?}`; 201. 404 `ORDER_NOT_FOUND` for an order that is not theirs, 422 `SUPPORT_TOO_MANY_OPEN_TICKETS` |
+| GET | `/support/tickets` | Own, newest first; `cursor`, `limit` (≤ 50) |
+| GET | `/support/tickets/:id` | Public messages only, authored `YOU` or `SUPPORT`; `canReply` |
+| POST | `/support/tickets/:id/messages` | `Idempotency-Key`. `{body}`; 201. 409 `SUPPORT_TICKET_CLOSED`, `SUPPORT_TICKET_REOPEN_EXPIRED` |
+
+**Staff** (`support.read`: SUPPORT, OPS_ADMIN, FINANCE, SUPER_ADMIN; `support.manage`: the same without FINANCE).
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | `/admin/support/tickets` | `support.read` | `status, category, priority, assignee (id, me, none), orderId, requesterId, number, sort, cursor, limit (≤ 100)`. `sort=newest` (default): latest opened first. `sort=queue`: URGENT first, then the longest without a message the requester can see |
+| GET | `/admin/support/tickets/:id` | `support.read` | All messages and history, display names only; `nextStatuses`, `version` |
+| POST | `/admin/support/tickets` | `support.manage` | `Idempotency-Key`. `{category, subject, body, priority?, visibility? (default INTERNAL), orderId?, requesterId?, requesterApp?}`. 422 `SUPPORT_NO_REQUESTER`, `SUPPORT_REQUESTER_NOT_ELIGIBLE`, `SUPPORT_REQUESTER_NOT_ON_ORDER` |
+| POST | `…/:id/messages` | `support.manage` | `Idempotency-Key`. `{body, visibility: PUBLIC \| INTERNAL}`; PUBLIC notifies the requester; 409 on a closed ticket, 422 without a requester |
+| POST | `…/:id/assign` | `support.manage` | `{assigneeId \| null, expectedVersion}`; the assignee is active staff with `support.manage`, else 422 `SUPPORT_ASSIGNEE_NOT_ELIGIBLE` |
+| POST | `…/:id/priority` | `support.manage` | `{priority, reason?, expectedVersion}` |
+| POST | `…/:id/status` | `support.manage` | `{status, expectedVersion, reason? (required to reopen), resolutionNote? (required to resolve)}`; 409 `SUPPORT_TICKET_CHANGED`, `SUPPORT_TICKET_TRANSITION_NOT_ALLOWED`, `SUPPORT_TICKET_CLOSED` |
+
+**Audit log** (`audit.read`: OPS_ADMIN, FINANCE, SUPER_ADMIN). `GET /admin/audit-logs`: `actorId, action` (exact, or a prefix ending in `.`), `resourceType, resourceId, requestId, from, to, cursor, limit` (≤ 100). Newest first, keyset on `(occurred_at, id)`; `{items, nextCursor, from}`. Without `from`: the 7 days before `to` or now, unless `resourceId` or `requestId` is given (`from: null`). Sensitive metadata keys come back as `[REDACTED]`. There is no write route and no export.
 
 ## Admin directories (T-WEB-006, ADR-0030)
 
