@@ -1,10 +1,11 @@
 # Monitoring files (T-OPS-002)
 
-Optional and portable. **Nothing in the default deployment starts them**, no monitoring product or alert channel is chosen (D-026, D-061e), and they have **not been run**: no Prometheus, Grafana, collector or exporter has loaded them, and `promtool` was not available. A unit test checks that they parse and that every metric they use exists (`apps/api/src/platform/observability/monitoring-files.spec.ts`).
+Optional and portable. **Nothing in the default deployment starts them**, no monitoring product or alert channel is chosen (D-026, D-061e), and they have **not been run against a live system**: no Prometheus server, Grafana, collector or exporter has loaded them. `pnpm monitoring:check` (needs Docker; also in CI) runs `promtool` on the rules, on the cases of `alerts.test.yml` with made-up series, and on every dashboard query. A unit test checks that they parse and that every metric they use exists (`apps/api/src/platform/observability/monitoring-files.spec.ts`).
 
 | File | Content |
 |---|---|
 | `alerts.yml` | Alert rules, `warning` and `critical`. **The one place for thresholds; all are proposals** |
+| `alerts.test.yml` | `promtool test rules` cases: each rule firing, and what stays silent |
 | `grafana/wassel-overview.json` | Dashboard: API, worker, money, dispatch |
 | `collector.yaml` | OpenTelemetry Collector: receives the applications' OTLP and offers `/metrics` |
 | `prometheus.example.yml` | Scrape jobs and rule file |

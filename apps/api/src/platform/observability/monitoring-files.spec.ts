@@ -116,6 +116,7 @@ const FUNCTIONS = new Set([
   'sum',
   'time',
   'unless',
+  'vector',
 ]);
 
 function metricsIn(expr: string): string[] {
@@ -177,6 +178,15 @@ describe('monitoring files (T-OPS-002)', () => {
       const [file, anchor] = rule.annotations.runbook.split('#');
       expect(anchors(read(file!))).toContain(anchor);
     }
+  });
+
+  it('has a promtool case in which each rule fires', () => {
+    const fired = new Set(
+      [...read('deploy/monitoring/alerts.test.yml').matchAll(/alertname="(\w+)"/g)].map(
+        ([, name]) => name,
+      ),
+    );
+    expect(rules.map((rule) => rule.alert).filter((name) => !fired.has(name))).toEqual([]);
   });
 
   it('has a dashboard row for the API, worker, money and dispatch, with queries', () => {

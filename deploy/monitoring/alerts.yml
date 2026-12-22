@@ -96,7 +96,11 @@ groups:
           first_step: 'Read the client addresses in the proxy log and block at the firewall if it is an attack.'
           runbook: docs/runbooks/alerts.md#refused-access-spike
       - alert: WebhooksRefused
-        expr: 'sum(increase({__name__=~"payments_webhook_refused_total|settlement_payout_webhook_refused_total"}[15m])) > 10'
+        # One term per counter: a selector over both names fails to evaluate once their labels match.
+        # A series that did not exist 15 minutes ago counts in full; increase() would miss it.
+        expr: >-
+          (sum((payments_webhook_refused_total unless payments_webhook_refused_total offset 15m) or increase(payments_webhook_refused_total[15m])) or vector(0))
+          + (sum((settlement_payout_webhook_refused_total unless settlement_payout_webhook_refused_total offset 15m) or increase(settlement_payout_webhook_refused_total[15m])) or vector(0)) > 10
         for: 0m
         labels: { severity: warning }
         annotations:
