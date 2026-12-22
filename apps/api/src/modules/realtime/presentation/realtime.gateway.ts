@@ -6,7 +6,7 @@ import {
   WebSocketServer,
 } from '@nestjs/websockets';
 import type { Server, Socket } from 'socket.io';
-import { type Principal, PrincipalResolver } from '../../identity/identity.public.js';
+import { mayUseClient, type Principal, PrincipalResolver } from '../../identity/identity.public.js';
 import { MembershipAccess } from '../../merchants/merchants.public.js';
 import { withSpan } from '../../../platform/observability/tracing.js';
 import { rooms } from '../domain/routing.js';
@@ -31,7 +31,7 @@ interface SocketData {
  * session's application serves (a revoked role does not end the session).
  */
 function mayListen(principal: Principal): boolean {
-  return principal.mfa === 'SATISFIED' && principal.permissions.size > 0;
+  return principal.mfa === 'SATISFIED' && mayUseClient(principal.clientType, principal.roles);
 }
 
 /** A refused connection: the client receives `connect_error` with this message and data. */

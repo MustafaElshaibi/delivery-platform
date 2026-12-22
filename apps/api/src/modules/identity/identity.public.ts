@@ -6,6 +6,7 @@ export type { Principal, RequestContext } from './application/principal.js';
 export { assertRecentAuth } from './application/principal.js';
 export { normalizePhone, maskPhone } from './domain/identifiers.js';
 export { Permission, type PermissionValue } from './domain/permissions.js';
+export { mayUseClient } from './domain/client-policy.js';
 export {
   CurrentPrincipal,
   ReqContext,
