@@ -59330,11 +59330,18 @@
               "type": "string",
               "enum": [
                 "SMS",
-                "EMAIL"
+                "EMAIL",
+                "WHATSAPP"
               ]
             }
           },
           "credentialFields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "optionalCredentialFields": {
             "type": "array",
             "items": {
               "type": "string"
@@ -59344,7 +59351,8 @@
         "required": [
           "key",
           "channels",
-          "credentialFields"
+          "credentialFields",
+          "optionalCredentialFields"
         ]
       },
       "HealthDto": {
@@ -59374,6 +59382,18 @@
           "unknown": {
             "type": "number"
           },
+          "delivered": {
+            "type": "number",
+            "description": "Of accepted, confirmed delivered by a receipt"
+          },
+          "deliveryFailed": {
+            "type": "number",
+            "description": "Of accepted, reported not delivered by a receipt"
+          },
+          "noReceipt": {
+            "type": "number",
+            "description": "Of accepted, with no final receipt (yet, or ever)"
+          },
           "latencyP50Ms": {
             "type": "number",
             "nullable": true
@@ -59399,10 +59419,54 @@
           "rejected",
           "retryable",
           "unknown",
+          "delivered",
+          "deliveryFailed",
+          "noReceipt",
           "latencyP50Ms",
           "latencyP95Ms",
           "lastAttemptAt",
           "lastErrorClass"
+        ]
+      },
+      "CostAmountDto": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null: the provider names none"
+          },
+          "amount": {
+            "type": "string",
+            "description": "Exact decimal string, signed as the provider reports it"
+          },
+          "messages": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "currency",
+          "amount",
+          "messages"
+        ]
+      },
+      "CostDto": {
+        "type": "object",
+        "properties": {
+          "amounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CostAmountDto"
+            }
+          },
+          "unpriced": {
+            "type": "number",
+            "description": "Messages with no reported price: unknown, not free"
+          }
+        },
+        "required": [
+          "amounts",
+          "unpriced"
         ]
       },
       "ProviderDto": {
@@ -59426,6 +59490,14 @@
           },
           "health": {
             "$ref": "#/components/schemas/HealthDto"
+          },
+          "cost": {
+            "$ref": "#/components/schemas/CostDto"
+          },
+          "receiptUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Where the provider reports delivery; null without receipts"
           }
         },
         "required": [
@@ -59434,7 +59506,9 @@
           "adapter",
           "enabled",
           "hasCredentials",
-          "health"
+          "health",
+          "cost",
+          "receiptUrl"
         ]
       },
       "RouteDto": {
