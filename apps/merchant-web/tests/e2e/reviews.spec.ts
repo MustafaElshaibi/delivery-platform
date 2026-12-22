@@ -16,7 +16,7 @@ import {
  */
 test('the owner reads a delivered order’s review on the branch page', async ({ page }) => {
   test.setTimeout(120_000);
-  const password = 'review owner passphrase 1';
+  const password = 'maple e2e passphrase 1';
   const branch = await seedOrderingBranch(password);
   const orderId = await placeOrder(branch);
   const courier = await onlineCourier(branch);

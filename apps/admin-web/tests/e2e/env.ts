@@ -29,7 +29,7 @@ export const ENGLISH = {
 
 /** Test-only super administrator created by global setup (never used outside the test DB). */
 export const ADMIN_EMAIL = 'e2e-admin@example.test';
-export const ADMIN_PASSWORD = 'e2e only admin passphrase';
+export const ADMIN_PASSWORD = 'e2e only root passphrase';
 
 /** Environment for the API under test: .env.test (test database, its Redis DB, dev OTP). */
 export function apiTestEnv(): Record<string, string> {

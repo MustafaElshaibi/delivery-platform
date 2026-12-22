@@ -10,7 +10,7 @@ import { type OrderingBranch, seedOrderingBranch, signIn, verifiedPerson } from 
  */
 test.describe.configure({ mode: 'serial' });
 
-const OWNER_PASSWORD = 'owner e2e passphrase 1';
+const OWNER_PASSWORD = 'willow e2e passphrase 1';
 let branch: OrderingBranch;
 
 test.beforeAll(async () => {

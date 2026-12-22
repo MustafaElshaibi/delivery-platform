@@ -9,7 +9,7 @@ import { seedOrderingBranch, signIn } from './helpers';
  */
 test('the owner opens a ticket, reads the reply and answers it', async ({ page }) => {
   test.setTimeout(90_000);
-  const password = 'support owner passphrase 1';
+  const password = 'poplar e2e passphrase 1';
   const branch = await seedOrderingBranch(password);
   await signIn(page, branch.ownerEmail, password);
   await page.getByRole('link', { name: 'Support' }).click();

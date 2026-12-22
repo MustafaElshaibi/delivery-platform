@@ -172,7 +172,7 @@ export async function seedMerchant(): Promise<SeededMerchant> {
  * phone and later has an (unverified) email on the account. Set directly in the test database.
  */
 export async function existingCustomer(): Promise<{ email: string; password: string }> {
-  const password = 'customer e2e passphrase';
+  const password = 'meadow e2e passphrase';
   const email = `customer-${randomInt(0, 1e9)}@example.test`;
   const reg = await api<{ userId: string }>('POST', '/auth/register', {
     phone: await unusedPhone(),
@@ -465,7 +465,7 @@ export async function placeOrder(
   const phone = await unusedPhone();
   const reg = await api<{ accessToken: string; userId: string }>('POST', '/auth/register', {
     phone,
-    password: 'customer e2e passphrase',
+    password: 'meadow e2e passphrase',
     displayName: 'Customer',
   });
   await withDb((db) =>
@@ -534,7 +534,7 @@ export async function verifiedPerson(
   const phone = await unusedPhone();
   const reg = await api<{ accessToken: string; userId: string }>('POST', '/auth/register', {
     phone,
-    password: 'courier e2e passphrase',
+    password: 'harbour e2e passphrase',
     displayName,
   });
   await withDb((db) =>
@@ -572,7 +572,7 @@ export async function onlineCourier(
   branch: OrderingBranch,
 ): Promise<{ userId: string; token: string }> {
   const phone = await unusedPhone();
-  const password = 'courier e2e passphrase';
+  const password = 'harbour e2e passphrase';
   const reg = await api<{ accessToken: string; userId: string }>('POST', '/auth/register', {
     phone,
     password,
