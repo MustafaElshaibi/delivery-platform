@@ -498,7 +498,7 @@ describe('Capture fee follow-up (real API + PostgreSQL, fake sandbox provider)',
       await w.prisma.$transaction((tx) => lifecycle.apply(tx, { orderId, to, actor }));
     }
     await w.prisma.$transaction((tx) =>
-      app.get(OrderFulfilmentAdapter).complete(tx, orderId, null),
+      app.get(OrderFulfilmentAdapter).complete(tx, orderId, null, 'PLATFORM'),
     );
     const p3 = await lines(paymentId);
     w.fake.reportFee(refOf(attemptId), FEE);
