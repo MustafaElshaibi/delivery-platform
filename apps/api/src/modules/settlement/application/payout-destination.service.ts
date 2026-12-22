@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { DomainError } from '../../../common/errors/domain-error.js';
+import { keyRing } from '../../../common/security/key-rings.js';
 import { encryptSecret } from '../../../common/security/secret-box.js';
 import { APP_ENV } from '../../../config/config.module.js';
 import type { AppEnv } from '../../../config/env.js';
@@ -49,8 +50,8 @@ export class PayoutDestinationService {
     input: ProposeDestinationInput,
     actor: Actor,
   ): Promise<string> {
-    const key = this.env.PAYOUT_DETAILS_KEY;
-    if (!key) {
+    const ring = keyRing(this.env, 'payout-details');
+    if (!ring) {
       throw new DomainError(
         'UNAVAILABLE',
         'PAYOUT_DETAILS_KEY_MISSING',
@@ -89,7 +90,7 @@ export class PayoutDestinationService {
         currency: market.currencyCode,
         method: input.method,
         version: (latest._max.version ?? 0) + 1,
-        encryptedDetails: encryptSecret(key, JSON.stringify(normalised.details)),
+        encryptedDetails: encryptSecret(ring, JSON.stringify(normalised.details)),
         maskedDetails: maskedDetails(input.method, normalised.details),
         proposedBy: actor.userId,
       },

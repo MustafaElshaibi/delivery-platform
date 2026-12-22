@@ -144,6 +144,14 @@ const notice = (
   },
 });
 
+/** Courier decisions carry no variable: the staff's reason never leaves the platform. */
+const courierKey = (key: string, description: string): TemplateKeyDef => ({
+  key,
+  description,
+  channels: APP_CHANNELS,
+  variables: [],
+});
+
 const ticketKey = (key: string, description: string): TemplateKeyDef => ({
   key,
   description,
@@ -168,6 +176,10 @@ export const TEMPLATE_KEYS: readonly TemplateKeyDef[] = [
   deliveryKey('delivery.cancelled', 'Staff cancelled the delivery before pickup'),
   ticketKey('support.ticket_replied', 'Support replied to a ticket'),
   ticketKey('support.ticket_resolved', 'Support resolved a ticket'),
+  courierKey('courier.application_approved', 'Operations approved a courier application'),
+  courierKey('courier.application_rejected', 'Operations rejected a courier application'),
+  courierKey('courier.suspended', 'Operations suspended a courier'),
+  courierKey('courier.reinstated', 'Operations reactivated a suspended courier'),
   {
     key: 'auth.otp',
     description: 'One-time code by SMS or WhatsApp',
@@ -299,6 +311,10 @@ export const KEY_OF_NOTIFICATION_TYPE: ReadonlyMap<string, string> = new Map([
   ['DELIVERY_CANCELLED', 'delivery.cancelled'],
   ['SUPPORT_TICKET_REPLIED', 'support.ticket_replied'],
   ['SUPPORT_TICKET_RESOLVED', 'support.ticket_resolved'],
+  ['COURIER_APPLICATION_APPROVED', 'courier.application_approved'],
+  ['COURIER_APPLICATION_REJECTED', 'courier.application_rejected'],
+  ['COURIER_SUSPENDED', 'courier.suspended'],
+  ['COURIER_REINSTATED', 'courier.reinstated'],
 ]);
 
 /** The email code purposes to their template keys. */

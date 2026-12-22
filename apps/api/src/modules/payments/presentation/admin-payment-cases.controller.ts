@@ -21,6 +21,7 @@ import { IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Min } from 'class-va
 import { ApiError } from '../../../platform/http/api-error.js';
 import { ErrorCode } from '../../../platform/http/error-codes.js';
 import { ApiEnvelopedResponse, ApiErrorResponses } from '../../../platform/http/openapi.js';
+import { CappedPageQuery } from '../../../platform/http/paging.js';
 import {
   CurrentPrincipal,
   Permission,
@@ -64,7 +65,11 @@ function keyOf(key: string | undefined): string {
   return key;
 }
 
-class PaymentCasesQuery {
+const SORTS = ['newest', 'queue'] as const;
+
+class PaymentCasesQuery extends CappedPageQuery {
+  @IsOptional() @IsIn(SORTS) sort?: (typeof SORTS)[number];
+  @ApiPropertyOptional({ format: 'uuid' }) @IsOptional() @IsUUID() orderId?: string;
   @IsOptional() @IsIn(STATUSES) status?: (typeof STATUSES)[number];
   @IsOptional() @IsIn(KINDS) kind?: (typeof KINDS)[number];
   @IsOptional() @IsUUID() marketId?: string;
@@ -142,11 +147,15 @@ export class AdminPaymentCasesController {
 
   @Get()
   @RequirePermissions(Permission.PAYMENTS_READ)
-  @ApiOperation({ summary: 'Reconciliation cases (newest first, at most 200)' })
+  @ApiOperation({
+    summary:
+      'Reconciliation cases, paged (`meta.nextCursor`): newest first seen first; sort=queue = the unresolved ones, oldest first seen first',
+  })
   @ApiQuery({ name: 'status', required: false, enum: STATUSES })
   @ApiQuery({ name: 'kind', required: false, enum: KINDS })
   @ApiQuery({ name: 'marketId', required: false, type: String, format: 'uuid' })
-  @ApiEnvelopedResponse(PaymentCaseDto, { isArray: true })
+  @ApiQuery({ name: 'sort', required: false, enum: SORTS })
+  @ApiEnvelopedResponse(PaymentCaseDto, { isArray: true, paged: true })
   list(@Query() q: PaymentCasesQuery) {
     return this.cases.list(q);
   }

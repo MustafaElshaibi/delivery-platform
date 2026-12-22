@@ -5,6 +5,7 @@ import {
   PrismaService,
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
+import { OutboxWriter } from '../../../platform/messaging/outbox.writer.js';
 import { CityQueries } from '../../geo/geo.public.js';
 import { MerchantQueries } from '../../merchants/merchants.public.js';
 import { straightLineDistance } from '../../../common/geo/distance.js';
@@ -93,6 +94,7 @@ export class CourierService {
     private readonly dispatch: DispatchService,
     private readonly merchants: MerchantQueries,
     private readonly tracking: TrackingService,
+    private readonly outbox: OutboxWriter,
   ) {}
 
   /**
@@ -226,6 +228,13 @@ export class CourierService {
           context: actor.ctx,
         });
       }
+      // The applicant is told (T-NOTIFY-001); the reason stays in the audit log and the profile.
+      await this.outbox.append(tx, {
+        eventType: 'courier.decided',
+        aggregateType: 'courier',
+        aggregateId: courierId,
+        payload: { courierId, decision },
+      });
       await this.audit.record(
         {
           actorType: 'USER',

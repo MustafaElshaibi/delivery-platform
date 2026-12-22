@@ -11,7 +11,8 @@ import '../../shared/widgets/async_view.dart';
 import 'notification_repository.dart';
 
 /// What happened to the customer's orders (T-NOTIFY-001), newest first. Types this version does
-/// not know are skipped. Opening one marks it read and goes to its order or support ticket.
+/// not know are skipped. Opening one marks it read and goes to its order, support ticket or courier
+/// application.
 class NotificationsScreen extends ConsumerWidget {
   const NotificationsScreen({super.key});
 
@@ -82,6 +83,10 @@ class NotificationsScreen extends ConsumerWidget {
     final ticketId = n.data['ticketId'];
     if (ticketId != null) {
       unawaited(context.push(Routes.ticket(ticketId)));
+      return;
+    }
+    if (n.type.startsWith('COURIER_')) {
+      unawaited(context.push(Routes.courierApplication));
       return;
     }
     final orderId = n.data['orderId'];

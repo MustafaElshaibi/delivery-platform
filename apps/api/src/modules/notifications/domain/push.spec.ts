@@ -35,6 +35,30 @@ describe('push rules', () => {
     expect(builtInPushText('UNKNOWN_FUTURE_TYPE', 'en').title).toBe('New notification');
   });
 
+  it('a courier decision is not named on a locked screen', () => {
+    const decisions = /approv|reject|suspend|reinstat|reactivat|الموافقة|رفض|إيقاف|تفعيل/i;
+    const types = [...KEY_OF_NOTIFICATION_TYPE.keys()].filter((t) => t.startsWith('COURIER_'));
+    expect(types).toHaveLength(4);
+    for (const type of types) {
+      for (const locale of ['ar', 'en'] as const) {
+        const { title, body } = builtInPushText(type, locale);
+        expect(`${title} ${body}`).not.toMatch(decisions);
+      }
+      // The type code routes the tap; nothing else travels, and no app shows the data map.
+      expect(pushData('n1', type, { decision: 'reject', reason: 'internal note' })).toEqual({
+        notificationId: 'n1',
+        type,
+      });
+    }
+    // Both decisions on an application, and both on an account, read the same.
+    expect(builtInPushText('COURIER_APPLICATION_APPROVED', 'en')).toEqual(
+      builtInPushText('COURIER_APPLICATION_REJECTED', 'en'),
+    );
+    expect(builtInPushText('COURIER_SUSPENDED', 'ar')).toEqual(
+      builtInPushText('COURIER_REINSTATED', 'ar'),
+    );
+  });
+
   it('every in-app notification type has a PUSH-capable template key', () => {
     for (const key of KEY_OF_NOTIFICATION_TYPE.values()) {
       expect(TEMPLATE_KEYS.find((k) => k.key === key)?.channels).toContain('PUSH');

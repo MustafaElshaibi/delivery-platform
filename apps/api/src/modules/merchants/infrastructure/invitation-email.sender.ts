@@ -44,7 +44,11 @@ export class MerchantInvitationEmailSender implements ExternalEventHandler, OnMo
     ) {
       return;
     }
-    const token = openFromOutbox(this.env.OTP_HMAC_SECRET, sealedToken);
+    const token = openFromOutbox(
+      this.env.OTP_HMAC_SECRET,
+      sealedToken,
+      this.env.OUTBOX_SEAL_PREVIOUS_SECRETS,
+    );
     const base = this.env.MERCHANT_WEB_URL?.replace(/\/+$/, '');
     await this.email.deliver(event.messageId, invitation.email, {
       kind: 'merchant_invitation',

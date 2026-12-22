@@ -22,6 +22,12 @@ import { type CashChain, CashRefundsService } from './cash-refunds.service.js';
 import { OrderPaymentRegistry } from './order-payment.port.js';
 import { recordTransition } from './payment-records.js';
 import { type LockedChain, RefundsService, refundLimitExceeded } from './refunds.service.js';
+import {
+  CAPPED_PAGE_SIZE,
+  Paged,
+  pageOfRows,
+  unknownCursor,
+} from '../../../platform/http/paging.js';
 
 export type RefundRequestStatus = 'PROPOSED' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
 
@@ -125,13 +131,38 @@ export class RefundRequestsService {
     private readonly cashRefunds: CashRefundsService,
   ) {}
 
-  async list(status?: RefundRequestStatus, orderId?: string): Promise<RefundRequestView[]> {
+  /** Newest proposal first; `cursor` is the last row of the previous page. */
+  async list(filter: {
+    status?: RefundRequestStatus;
+    orderId?: string;
+    cursor?: string;
+    limit?: number;
+  }): Promise<Paged<RefundRequestView>> {
+    const { status, orderId, cursor, limit = CAPPED_PAGE_SIZE } = filter;
+    const after = cursor
+      ? await this.prisma.refundRequest.findUnique({
+          where: { id: cursor },
+          select: { id: true, proposedAt: true },
+        })
+      : null;
+    if (cursor && !after) throw unknownCursor();
     const rows = await this.prisma.refundRequest.findMany({
-      where: { ...(status ? { status } : {}), ...(orderId ? { orderId } : {}) },
-      orderBy: { proposedAt: 'desc' },
-      take: 200,
+      where: {
+        ...(status ? { status } : {}),
+        ...(orderId ? { orderId } : {}),
+        ...(after
+          ? {
+              OR: [
+                { proposedAt: { lt: after.proposedAt } },
+                { proposedAt: after.proposedAt, id: { lt: after.id } },
+              ],
+            }
+          : {}),
+      },
+      orderBy: [{ proposedAt: 'desc' }, { id: 'desc' }],
+      take: limit + 1,
     });
-    return rows.map(view);
+    return pageOfRows(rows, limit, view);
   }
 
   /**

@@ -1,7 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { DomainError } from '../../../common/errors/domain-error.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
+import { PolicyResolver } from '../../configuration/configuration.public.js';
 import { ServiceAreaQueries } from '../../geo/geo.public.js';
+import { effectiveMinimumOrder } from '../domain/merchant-rules.js';
 import { StoreCourierRegistry } from './store-courier-port.js';
 import { StoreCoverageService } from './store-coverage.service.js';
 import { StoreRatingRegistry, type StoreRatingView } from './store-rating-port.js';
@@ -18,6 +20,7 @@ export interface PublicStoreView {
   timezone: string;
   currency: { code: string; exponent: number };
   prepTimeMinutes: number;
+  /** What a quote would require: the branch's minimum under the platform's floor. */
   minimumOrderMinor: string | null;
   hours: { dayOfWeek: number; opens: string; closes: string }[];
   openNow: { open: boolean; reason: string };
@@ -47,6 +50,7 @@ export class PublicStores {
     private readonly areas: ServiceAreaQueries,
     private readonly coverage: StoreCoverageService,
     private readonly storeCouriers: StoreCourierRegistry,
+    private readonly policies: PolicyResolver,
   ) {}
 
   async near(
@@ -105,18 +109,42 @@ export class PublicStores {
     const views = await Promise.all(
       deliverable.filter((r) => serving.has(r.id)).map((r) => this.stores.view(r.id)),
     );
-    return this.rated(market.marketId, views.map(toPublic));
+    const listed = await this.withMinimum(
+      market.marketId,
+      views.map((v) => ({ view: toPublic(v), cityId: v.cityId, areaId: serving.get(v.id)! })),
+    );
+    return this.rated(market.marketId, listed);
   }
 
-  /** The public store page: the branch with its rating. */
+  /**
+   * The public store page: the branch with its rating. It has no delivery point, so its minimum
+   * carries the platform's city or market floor, not a delivery zone's.
+   */
   async detail(storeId: string): Promise<ListedStoreView> {
     const view = await this.get(storeId);
-    const { merchant } = await this.prisma.store.findUniqueOrThrow({
+    const { merchant, cityId } = await this.prisma.store.findUniqueOrThrow({
       where: { id: storeId },
-      select: { merchant: { select: { marketId: true } } },
+      select: { cityId: true, merchant: { select: { marketId: true } } },
     });
-    const [rated] = await this.rated(merchant.marketId, [view]);
+    const [listed] = await this.withMinimum(merchant.marketId, [{ view, cityId }]);
+    const [rated] = await this.rated(merchant.marketId, [listed!]);
     return rated!;
+  }
+
+  /** Replaces each branch's own minimum with the effective one, in one policy lookup. */
+  private async withMinimum(
+    marketId: string,
+    branches: { view: PublicStoreView; cityId: string; areaId?: string }[],
+  ): Promise<PublicStoreView[]> {
+    const floors = await this.policies.resolveMany(
+      'order.minimum',
+      branches.map((b) => ({ marketId, cityId: b.cityId, serviceAreaId: b.areaId })),
+    );
+    return branches.map(({ view }, i) => {
+      const branch = view.minimumOrderMinor === null ? null : BigInt(view.minimumOrderMinor);
+      const minimum = effectiveMinimumOrder(branch, floors[i]!.value);
+      return { ...view, minimumOrderMinor: minimum?.toString() ?? null };
+    });
   }
 
   /** One lookup for the whole list. */

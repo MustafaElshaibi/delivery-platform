@@ -1,5 +1,5 @@
 // Fails when a route of openapi.json is missing from docs/api-contracts.md, a table of
-// schema.prisma from docs/database-erd.md, or two API DTO classes share a name. Run by
+// schema.prisma from docs/database-erd.md, or two API DTO, query or controller classes share a name. Run by
 // `pnpm openapi:lint`.
 //
 // api-contracts.md lists a route in one of two ways, always with the full path after /api/v1:
@@ -82,19 +82,20 @@ export function missingTables(schema, markdown) {
 
 /**
  * openapi.json names a schema after its class, so of two DTO classes with one name only one is
- * written and every route of the other is documented wrongly. A DTO class is one whose name ends
- * in `Dto`, or that has `@ApiProperty` fields; query classes become parameters, not schemas.
+ * written and every route of the other is documented wrongly. Two controllers of one name share
+ * operation ids, and two query classes of one name are read for each other, so those are refused
+ * too. A DTO class is one whose name ends in `Dto` or that has `@ApiProperty` fields.
  * `sources` is a list of `[path, text]`; the result has one line per repeated name.
  */
-export function duplicateDtoNames(sources) {
+export function duplicateApiClassNames(sources) {
   const declared = new Map();
   for (const [path, text] of sources) {
     const classes = [...text.matchAll(/^(?:export )?(?:abstract )?class (\w+)/gm)];
     classes.forEach((match, i) => {
       const [, name] = match;
       const body = text.slice(match.index, classes[i + 1]?.index);
-      const isDto = name.endsWith('Dto') || (!name.endsWith('Query') && /@ApiProperty/.test(body));
-      if (isDto) declared.set(name, [...(declared.get(name) ?? []), path]);
+      const isApi = /(?:Dto|Query|Controller)$/.test(name) || /@ApiProperty/.test(body);
+      if (isApi) declared.set(name, [...(declared.get(name) ?? []), path]);
     });
   }
   return [...declared]
@@ -123,13 +124,13 @@ function main() {
   for (const [doc, missing] of failures) {
     console.error(`${doc} does not list ${missing.length}:\n  ${missing.join('\n  ')}`);
   }
-  const duplicates = duplicateDtoNames(sourcesUnder('apps/api/src'));
+  const duplicates = duplicateApiClassNames(sourcesUnder('apps/api/src'));
   if (duplicates.length > 0) {
-    console.error(`DTO class names must be unique:\n  ${duplicates.join('\n  ')}`);
+    console.error(`API class names must be unique:\n  ${duplicates.join('\n  ')}`);
   }
   if (failures.length > 0 || duplicates.length > 0) process.exit(1);
   process.stdout.write(
-    'Docs list every API route and database table; DTO class names are unique.\n',
+    'Docs list every API route and database table; API class names are unique.\n',
   );
 }
 

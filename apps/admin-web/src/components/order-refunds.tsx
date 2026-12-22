@@ -144,11 +144,11 @@ function Proposals({ order, money }: { order: Order; money: (minor: string) => R
     <section>
       <h3 className="mb-1 font-semibold">{t.refunds.card.proposals}</h3>
       <ReportState report={requests} />
-      {requests.data?.length === 0 && (
+      {requests.data?.items.length === 0 && (
         <p className="text-slate-500">{t.refunds.card.noProposals}</p>
       )}
       <ul className="divide-y divide-slate-100" data-testid="order-refund-requests">
-        {requests.data?.map((r) => (
+        {requests.data?.items.map((r) => (
           <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
             {money(r.amountMinor)}
             <span>{t.refunds.method[r.method] ?? r.method}</span>
@@ -169,11 +169,11 @@ function CaseList({ order }: { order: Order }) {
   const t = useT();
   const casesFn = useServerFn(rfCases);
   const cases = useFinReport(
-    ['payment-cases', order.marketId, undefined, undefined],
-    () => casesFn({ data: { marketId: order.marketId } }),
+    ['payment-cases', order.id],
+    () => casesFn({ data: { orderId: order.id } }),
     true,
   );
-  const rows = (cases.data ?? []).filter((c) => c.orderId === order.id);
+  const rows = cases.data?.items ?? [];
   return (
     <section>
       <h3 className="mb-1 font-semibold">{t.refunds.card.cases}</h3>

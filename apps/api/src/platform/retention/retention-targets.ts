@@ -2,7 +2,14 @@ import { Injectable } from '@nestjs/common';
 import type { TransactionClient } from '../database/prisma.service.js';
 
 /** Data categories that have a retention period and a purge (D-023; ADR-0029). */
-export const RETENTION_CATEGORIES = ['courier_location_pings', 'payment_webhook_payloads'] as const;
+export const RETENTION_CATEGORIES = [
+  'courier_location_pings',
+  'payment_webhook_payloads',
+  'notification_payloads',
+  'message_addresses',
+  'courier_latest_positions',
+  'audit_logs',
+] as const;
 export type RetentionCategory = (typeof RETENTION_CATEGORIES)[number];
 
 /** The period of one market; marketId null covers rows that belong to no market. */
@@ -13,11 +20,16 @@ export interface RetentionRule {
   cutoff: Date;
 }
 
+/** The cutoff of rows that belong to no market (platform-wide periods). */
+export function platformCutoff(rules: readonly RetentionRule[]): Date | null {
+  return rules.find((r) => r.marketId === null)?.cutoff ?? null;
+}
+
 export interface RetentionCount {
   marketId: string | null;
   /** Past the period and not held. */
   eligible: number;
-  /** Past the period, kept by a legal hold. */
+  /** Past the period, kept by a legal hold (for audit rows, also by an open case). */
   held: number;
 }
 

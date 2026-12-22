@@ -135,6 +135,51 @@ describe('Notifications (real API + PostgreSQL)', () => {
       expect(ownerList.body.data.items).toEqual([]);
     });
 
+    it('tells an applicant each courier decision in the customer app, never the reason', async () => {
+      const geo = await world.geography(ops);
+      const apply = () =>
+        world.customer().then(async (applicant) => {
+          await world
+            .http()
+            .post('/api/v1/me/courier-application')
+            .set(applicant.auth)
+            .send({ cityId: geo.cityId, vehicleType: 'MOTORCYCLE' })
+            .expect(201);
+          return applicant;
+        });
+      const decide = async (userId: string, decision: string) => {
+        await world
+          .http()
+          .post(`/api/v1/admin/couriers/${userId}/${decision}`)
+          .set(ops)
+          .send({ reason: 'internal staff note' })
+          .expect(200);
+        const job = await outboxJob(userId, 'courier.decided');
+        expect(job.payload).toEqual({ courierId: userId, decision });
+        expect(await dispatchIntegrationEvent(job, registry, processed)).toBe(1);
+        expect(await dispatchIntegrationEvent(job, registry, processed)).toBe(0);
+      };
+      const types = async (auth: Auth) =>
+        ((await list(auth).expect(200)).body.data.items as { type: string; data: object }[]).map(
+          (n) => [n.type, n.data],
+        );
+
+      const approved = await apply();
+      for (const decision of ['approve', 'suspend', 'reinstate']) {
+        await decide(approved.userId, decision);
+      }
+      // The newest first.
+      expect(await types(approved.auth)).toEqual([
+        ['COURIER_REINSTATED', {}],
+        ['COURIER_SUSPENDED', {}],
+        ['COURIER_APPLICATION_APPROVED', {}],
+      ]);
+      const rejected = await apply();
+      await decide(rejected.userId, 'reject');
+      expect(await types(rejected.auth)).toEqual([['COURIER_APPLICATION_REJECTED', {}]]);
+      expect(JSON.stringify((await list(rejected.auth)).body)).not.toContain('internal staff');
+    });
+
     it("a rejection carries its reason; the customer's own cancellation notifies nobody", async () => {
       const { shop, productId } = await orders.pricedShop(ops);
       const rejected = await orders.placeOrder(shop, productId);

@@ -24,7 +24,7 @@
 | `outbox_messages` | platform/messaging | PK uuid; partial index `(available_at, created_at) WHERE status='PENDING'`; `attempts >= 0`; `event_type` length 1–200 |
 | `processed_messages` | platform/messaging | PK `(consumer, message_id)` gives consumer de-duplication |
 | `idempotency_records` | platform/idempotency | UNIQUE `(scope, operation, key)`; key length 8–128; `COMPLETED ⇒ response_status IS NOT NULL` |
-| `audit_logs` | platform/audit | Append-only: triggers reject UPDATE, DELETE and TRUNCATE, and the runtime role has only SELECT and INSERT. The one way to delete is `purge_audit_logs(cutoff)` (SECURITY DEFINER, refuses anything newer than 365 days). No job calls it yet ([retention](retention.md)) |
+| `audit_logs` | platform/audit | Append-only: triggers reject UPDATE, DELETE and TRUNCATE, and the runtime role has only SELECT and INSERT. The one way to delete is `purge_audit_log_batch(cutoff, limit)` (SECURITY DEFINER; only security events and profile views, never held rows or accounts with an open case, never under 365 days), which the retention job calls ([retention](retention.md)) |
 
 ## Implemented: identity (migrations `identity_core`, `identity_mfa_guards` and later; ADR-0006)
 
@@ -34,7 +34,7 @@
 | `user_roles` | identity | PK (user, role); FK `user_id` (RESTRICT) |
 | `user_sessions` | identity | FK `user_id` (RESTRICT); idle timeout above zero; partial index on live sessions |
 | `refresh_tokens` | identity | UNIQUE `token_hash` (only hashes are stored); FK `session_id` (CASCADE) |
-| `verification_challenges` | identity | FK `user_id` (RESTRICT); attempts ≥ 0 |
+| `verification_challenges` | identity | FK `user_id` (RESTRICT); attempts ≥ 0. Retention empties `target` and `code_hash` after the period (partial index on rows that still have one) |
 | `mfa_recovery_codes` | identity | FK `user_id` (RESTRICT) |
 
 ## Implemented: customer addresses (migration `customer_addresses`)
@@ -91,7 +91,7 @@ Nothing is deleted: cities and areas are deactivated.
 | Table | Owner | Key constraints |
 |---|---|---|
 | `courier_profiles` | delivery | PK user; city and market; AVAILABLE only when APPROVED (CHECK) |
-| `courier_locations`, `courier_location_pings` | delivery | Latest usable position (GiST expression index); pings with STALE / IMPLAUSIBLE_SPEED flags (30-day purge, [retention](retention.md)) |
+| `courier_locations`, `courier_location_pings` | delivery | Latest usable position (GiST expression index); pings with STALE / IMPLAUSIBLE_SPEED flags (30-day purge; the latest position of an off-duty courier is removed after 1 day, [retention](retention.md)) |
 | `deliveries` | delivery | `service_area_id`: the order's delivery zone, for pay by zone (null for older rows); order FK (RESTRICT); one live delivery per order, one active delivery per courier (partial unique); courier set exactly while assigned (CHECK); `deliveries_guard` trigger: D-005 edges, version +1, snapshot immutable, never deleted |
 | `delivery_assignments` | delivery | One ACTIVE per delivery; ended ones carry the reason; pay snapshot (`payout_minor`, `payout_rule_id`, `payout_rule_version`): all or nothing, ≥ 0 (CHECK), never changed (trigger `payout_snapshot_fixed`) |
 | `stored_files` | files | Metadata of objects in S3-compatible storage (T-STORAGE-001, ADR-0022): purpose, public or private, final key (server-generated), type, size, SHA-256, owner, upload window, status PENDING → READY / REJECTED / EXPIRED → DELETED. CHECKs per status; a trigger keeps facts and final states fixed; runtime role has no DELETE. The bytes live in the store |
@@ -181,7 +181,7 @@ All three are immutable: the runtime role has SELECT and INSERT only, and trigge
 
 | Table | Owner | Key constraints |
 |---|---|---|
-| `payout_destinations` | settlement | Encrypted details and mask. Born pending; details immutable; four-eyes CHECK; one verified version per party, market and method |
+| `payout_destinations` | settlement | Encrypted details and mask. Born pending; details immutable (only re-encryption under another key, [ADR-0044](adr/0044-encryption-key-rotation.md)); four-eyes CHECK; one verified version per party, market and method |
 | `settlement_payouts` | settlement | Born PREPARED to a verified destination; forward-only transition trigger; four-eyes, state and evidence CHECKs; one retry per payout; deferred sum equals allocations |
 | `settlement_payout_allocations` | settlement | PRIMARY KEY `(payout_id, statement_id)`; written only with their payout; same party, stream, market and currency; reserve and release counters by trigger |
 | `settlement_collections` | settlement | Never above the outstanding receivable; four-eyes CHECK; confirmed amounts counted by trigger |
@@ -208,7 +208,7 @@ Slice R5 adds no table or column: approval writes `OWN_POSTING` claims, `normali
 
 | Table | Owner | Key constraints |
 |---|---|---|
-| `notifications` | notifications | FK `user_id → users` (RESTRICT); `app` is the `ClientType` the row belongs to (DC-002). UNIQUE `(source_message_id, user_id, app, type)`. CHECKs: `type` `^[A-Z][A-Z0-9_]{2,63}$`, `data` a JSON object of at most 2 KB, `read_at >= created_at`. Index `(user_id, app, created_at DESC, id DESC)` for pages and a partial index on unread rows. A trigger allows only setting `read_at`, once; the runtime role cannot TRUNCATE |
+| `notifications` | notifications | FK `user_id → users` (RESTRICT); `app` is the `ClientType` the row belongs to (DC-002). UNIQUE `(source_message_id, user_id, app, type)`. CHECKs: `type` `^[A-Z][A-Z0-9_]{2,63}$`, `data` a JSON object of at most 2 KB, `read_at >= created_at`. Index `(user_id, app, created_at DESC, id DESC)` for pages and a partial index on unread rows. A trigger allows only setting `read_at`, once, or erasing the content once (`data` to `{}` with `erased_at`, rows at least 7 days old; [retention](retention.md)); the runtime role cannot TRUNCATE |
 
 | `device_tokens` | notifications | (T-NOTIFY-003) UNIQUE `token`; FK user (RESTRICT); revoked time and reason set together; length CHECK |
 | `push_deliveries` | notifications | (T-NOTIFY-003) UNIQUE (notification, device token), so a device gets a notification once |

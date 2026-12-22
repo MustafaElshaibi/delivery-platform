@@ -100,7 +100,7 @@ export class DryRunDto {
   category?: RetentionCategory;
 }
 
-class RunsQuery {
+class RetentionRunsQuery {
   @IsOptional() @IsIn(RETENTION_CATEGORIES) category?: RetentionCategory;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) limit?: number;
 }
@@ -164,7 +164,7 @@ export class AdminRetentionController {
   @ApiQuery({ name: 'category', required: false, enum: RETENTION_CATEGORIES })
   @ApiQuery({ name: 'limit', required: false, type: Number })
   @ApiEnvelopedResponse(RetentionRunDto, { isArray: true })
-  runs(@Query() query: RunsQuery) {
+  runs(@Query() query: RetentionRunsQuery) {
     return this.retention.runs(query.limit ?? 20, query.category);
   }
 

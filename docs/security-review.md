@@ -20,14 +20,14 @@ Severity is this review's own judgement of the risk for this platform, not part 
 | V8 Authorization | 6 | 0 | 0 | 1 | 0 |
 | V9 Self-contained tokens | 7 | 0 | 0 | 0 | 0 |
 | V10 OAuth and OIDC | 0 | 0 | 0 | 0 | 29 |
-| V11 Cryptography | 9 | 0 | 1 | 3 | 1 |
+| V11 Cryptography | 10 | 0 | 0 | 3 | 1 |
 | V12 Secure communication | 5 | 0 | 2 | 0 | 2 |
 | V13 Configuration | 8 | 0 | 1 | 4 | 0 |
 | V14 Data protection | 3 | 0 | 0 | 6 | 0 |
 | V15 Secure coding and architecture | 9 | 0 | 2 | 2 | 0 |
 | V16 Security logging and error handling | 7 | 0 | 1 | 8 | 0 |
 | V17 WebRTC | 0 | 0 | 0 | 0 | 7 |
-| **Total (253)** | 140 | 1 | 10 | 44 | 58 |
+| **Total (253)** | 141 | 1 | 9 | 44 | 58 |
 
 ## Open findings, most severe first
 
@@ -39,9 +39,8 @@ Severity is this review's own judgement of the risk for this platform, not part 
 | 4 | Medium | Plaintext traffic inside the deployment. | 12.3 | Owner decision (D-061f). |
 | 5 | Medium | Logs stay on the host, and nothing alerts on them. | 16.4.3 | Owner: a log service (D-061e). |
 | 6 | Medium | Uploaded files are not virus-scanned. | 5.4.3 | Owner: scanner and cost (D-061e). |
-| 7 | Medium | Encryption keys cannot be rotated without losing stored values. | 11.2.2 | Key ids and a re-encryption command. |
-| 8 | Medium | Secrets are env files, not a secrets manager. | 13.3.1 | Owner: with the hosting choice (D-061e, D-026). |
-| 9 | Medium | No remediation time frames for vulnerable dependencies. | 15.1.1 | Owner decision (D-061d). |
+| 7 | Medium | Secrets are env files, not a secrets manager. | 13.3.1 | Owner: with the hosting choice (D-061e, D-026). |
+| 8 | Medium | No remediation time frames for vulnerable dependencies. | 15.1.1 | Owner decision (D-061d). |
 
 The Low findings are the remaining "Not met (Low)" rows below.
 
@@ -52,7 +51,7 @@ The Low findings are the remaining "Not met (Low)" rows below.
 - The Socket.IO handshake refuses a browser `Origin` outside `CORS_ORIGINS`.
 - Losing a role ends that application's sessions, and production dependency advisories are patched (earlier in T-SEC-004).
 - The proxy logs no query string, credential or cookie.
-- Both consoles send a nonce-based script policy and `Cache-Control: no-store`. `connect-src` and `img-src` are not set: uploads, images and signed links go to the storage origin, which the consoles are not configured with. The browser checks are written and have not been run.
+- Both consoles send a nonce-based script policy and `Cache-Control: no-store`. `connect-src` and `img-src` are not set: uploads, images and signed links go to the storage origin, which the consoles are not configured with. The browser checks (`csp.spec.ts`) pass locally in both consoles.
 - Refused access is counted and logged as a security event.
 - 10,000 common passwords are refused.
 
@@ -105,7 +104,7 @@ The Low findings are the remaining "Not met (Low)" rows below.
 | V3.3.2, V3.3.3, V3.3.4 | Met | Session cookie: `SameSite=Strict`, `__Host-`, `HttpOnly`, sealed (`apps/merchant-web/src/server/api.ts:19`, `:24`, `session-crypto.ts`); admin-web is the same design. |
 | V3.4.1 | Met | HSTS one year with subdomains on every site (`deploy/Caddyfile:28`). Configuration only: no live deployment was tested. |
 | V3.4.2 | Met | Exact origin allow-list (`apps/api/src/platform/http/configure-app.ts:73`; e2e "CORS allows configured origins only"). |
-| V3.4.3 | Not met (Low) | **Fixed in this follow-up for the consoles:** nonce-based `script-src`, `base-uri 'none'`, `form-action` and `object-src` (`apps/merchant-web/src/lib/csp.ts:12`, admin-web alike). Gaps: the API sends helmet's default, whose `base-uri` is `'self'`, and the files domain sends no policy (`deploy/Caddyfile`). The browser checks (`apps/merchant-web/tests/e2e/csp.spec.ts`, admin-web alike) have not been run. |
+| V3.4.3 | Not met (Low) | **Fixed in this follow-up for the consoles:** nonce-based `script-src`, `base-uri 'none'`, `form-action` and `object-src` (`apps/merchant-web/src/lib/csp.ts:12`, admin-web alike). Gaps: the API sends helmet's default, whose `base-uri` is `'self'`, and the files domain sends no policy (`deploy/Caddyfile`). The browser checks (`apps/merchant-web/tests/e2e/csp.spec.ts`, admin-web alike) pass locally. |
 | V3.4.4 | Met | `deploy/Caddyfile:29`; e2e "sets security headers and hides x-powered-by". |
 | V3.4.5 | Met | `deploy/Caddyfile:30`; `apps/merchant-web/src/start.ts:25`. |
 | V3.4.6 | Not met (Low) | Consoles send `frame-ancestors 'none'`. The API uses helmet's `'self'`, and the files domain sends no `frame-ancestors` (`deploy/Caddyfile:57`). |
@@ -225,7 +224,7 @@ The Low findings are the remaining "Not met (Low)" rows below.
 | V11.1.1 | Not met (Low) | JWT key rotation is documented (ADR-0006); there is no key management policy for the other keys. |
 | V11.1.2 | Not met (Low) | No cryptographic inventory. |
 | V11.2.1 | Met | Node `crypto`, `jose`, `argon2`, `otpauth`. |
-| V11.2.2 | Not met (Medium) | Ciphertexts carry a format version but no key id, and there is no re-encryption path for `MFA_ENCRYPTION_KEY`, `COMMUNICATION_CREDENTIALS_KEY` or `PAYOUT_DETAILS_KEY` (`apps/api/src/common/security/secret-box.ts:6`). Rotating one makes stored values unreadable. |
+| V11.2.2 | Met (after this review) | Ciphertexts carry a key id, previous keys are read, and a command re-encrypts and checks (`apps/api/src/common/security/secret-box.ts`, `apps/api/src/platform/key-rotation/key-rotation.service.ts`, [ADR-0044](adr/0044-encryption-key-rotation.md), [runbook](runbooks/key-rotation.md)). Not yet run on a deployment. |
 | V11.2.3, V11.6.1 | Met | AES-256, SHA-256, Ed25519; keys from the CSPRNG (`apps/api/src/cli/generate-secrets.ts`). TOTP uses HMAC-SHA1 as authenticator apps require (`apps/api/src/modules/identity/application/mfa.service.ts`, `totp`). |
 | V11.3.1, V11.3.2, V11.3.3 | Met | AES-256-GCM (`apps/api/src/common/security/secret-box.ts:6`). **Fixed in this review:** decryption accepted a tag cut to 4 bytes; it now requires 16 (`secret-box.ts:23`, `secret-box.spec.ts`; both consoles' `session-crypto.ts:41`, `session-crypto.test.ts`). |
 | V11.4.1, V11.4.3 | Met | SHA-256 and HMAC-SHA256 (`apps/api/src/common/security/codes.ts:16`). |

@@ -1,5 +1,6 @@
 import { Global, Module } from '@nestjs/common';
 import { AuditLogReader } from './audit/audit-log.reader.js';
+import { AuditLogRetention } from './audit/audit-log.retention.js';
 import { AuditLogService } from './audit/audit-log.service.js';
 import { PrismaService } from './database/prisma.service.js';
 import { IdempotencyService } from './idempotency/idempotency.service.js';
@@ -24,6 +25,8 @@ import { S3ObjectStorage } from './storage/s3-object-storage.js';
     AuditLogService,
     AuditLogReader,
     RetentionTargetRegistry,
+    // Registers the audit purge with retention (T-OPS-006).
+    AuditLogRetention,
     TelemetryLifecycle,
     // Object storage port (T-STORAGE-001); the worker gets it too (cleanup job).
     { provide: OBJECT_STORAGE, useClass: S3ObjectStorage },

@@ -36,6 +36,12 @@ Live updates (ADR-0014) reach only an open app, and they say only "something cha
   | `delivery.assigned` by Operations (`manual`) | courier (courier app) | `DELIVERY_ASSIGNED` |
   | `delivery.handover_confirmed` (support confirmed a PIN handover, ADR-0018; session 25) | courier (courier app) | `DELIVERY_HANDOVER_CONFIRMED` |
 
+  | `courier.decided` (Operations approves, rejects, suspends or reinstates; T-GAPS-55) | the applicant (customer app, where the application screen is) | `COURIER_APPLICATION_APPROVED`, `COURIER_APPLICATION_REJECTED`, `COURIER_SUSPENDED`, `COURIER_REINSTATED` (no data: the staff's reason is internal) |
+
+  The table above is the first version's; support replies were added later (ADR-0040).
+
+  The built-in push text of the four courier types is neutral ("An update on your courier application/account. Open the app to see it."): a locked screen never names the decision. The list inside the app does. The `type` in the push data map routes the tap and is never displayed.
+
   Merchants are not notified here. Their live board and chime cover new orders (ADR-0014), and store-wide notifications need a different audience (branch members).
 
 ## Consequences

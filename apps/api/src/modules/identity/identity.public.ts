@@ -2,6 +2,7 @@
  * Public contract of the identity module (AGENTS.md §2: other modules use this file, never the
  * module's internals or tables).
  */
+import type { SealedColumn } from '../../platform/key-rotation/sealed-column.js';
 export type { Principal, RequestContext } from './application/principal.js';
 export { assertRecentAuth } from './application/principal.js';
 export { normalizePhone, maskPhone } from './domain/identifiers.js';
@@ -23,3 +24,8 @@ export {
   type AccountFilter,
   type AccountSummary,
 } from './application/account-directory.js';
+
+/** Encrypted values this module owns (key rotation). */
+export const IDENTITY_SEALED_COLUMNS: readonly SealedColumn[] = [
+  { table: 'users', column: 'mfa_secret_enc', purpose: 'mfa' },
+];

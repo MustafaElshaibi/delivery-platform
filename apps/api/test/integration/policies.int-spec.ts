@@ -508,6 +508,18 @@ describe('Business policies (real API + PostgreSQL)', () => {
       200,
     );
     expect((await quote()).body.error?.code).toBe('MINIMUM_ORDER_NOT_MET');
+    // The listing and the store page show the same minimum as the quote.
+    const shown = async () => {
+      const near = await http()
+        .get(`/api/v1/stores?lat=${CRATER.lat}&lng=${CRATER.lng}&marketId=${geo.marketId}`)
+        .expect(200);
+      const page = await http().get(`/api/v1/stores/${shop.storeId}`).expect(200);
+      const listed = (near.body.data as { id: string; minimumOrderMinor: string | null }[]).find(
+        (s) => s.id === shop.storeId,
+      );
+      return [listed?.minimumOrderMinor, page.body.data.minimumOrderMinor];
+    };
+    expect(await shown()).toEqual([String(subtotal + 1n), String(subtotal + 1n)]);
     // The more specific scope replaces the market floor.
     await put(finance, 'order.minimum', 'CITY', geo.cityId, floor(subtotal), 0).expect(200);
     await quote().expect(201);
@@ -517,6 +529,7 @@ describe('Business policies (real API + PostgreSQL)', () => {
       data: { minimumOrderMinor: subtotal + 1n },
     });
     expect((await quote()).body.error?.code).toBe('MINIMUM_ORDER_NOT_MET');
+    expect(await shown()).toEqual([String(subtotal + 1n), String(subtotal + 1n)]);
     await put(finance, 'order.minimum', 'CITY', geo.cityId, null, 1).expect(200);
     await put(finance, 'order.minimum', 'MARKET', geo.marketId, null, 1).expect(200);
   });

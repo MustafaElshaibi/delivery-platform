@@ -85,7 +85,7 @@ export const financeAr: typeof financeEn = {
     destinations: 'وجهات الصرف',
     collections: 'التحصيلات',
     adjustments: 'التسويات',
-    cases: 'الحالات',
+    cases: 'حالات الصرف',
     postingRules: 'قواعد القيد',
     accounting: 'ميزان المراجعة',
     ledger: 'تقارير الدفتر',

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  duplicateDtoNames,
+  duplicateApiClassNames,
   expandPath,
   missingRoutes,
   missingTables,
@@ -65,7 +65,7 @@ test('a table must be named in backticks, under its mapped name', () => {
 test('a DTO class name declared twice is reported, exported or not', () => {
   const field = '  @ApiProperty() id!: string;';
   assert.deepEqual(
-    duplicateDtoNames([
+    duplicateApiClassNames([
       ['a.ts', `export class OkDto {\n${field}\n}\nclass Scope {\n${field}\n}`],
       ['b.ts', 'class OkDto {}\nexport class Scope {\n  @ApiPropertyOptional() id?: string;\n}'],
     ]),
@@ -73,12 +73,21 @@ test('a DTO class name declared twice is reported, exported or not', () => {
   );
 });
 
-test('query classes and classes that are not schemas may share a name', () => {
-  const query = 'class RunsQuery {\n  @ApiProperty() id!: string;\n}';
+test('a query or controller class name declared twice is reported too', () => {
   assert.deepEqual(
-    duplicateDtoNames([
-      ['a.ts', `${query}\nexport class Controller {}\nexport class OneDto {}`],
-      ['b.ts', `${query}\nexport class Controller {}\nexport class TwoDto {}`],
+    duplicateApiClassNames([
+      ['a.ts', 'class RunsQuery {}\nexport class PayController {}'],
+      ['b.ts', 'class RunsQuery {}\nexport class PayController {}'],
+    ]),
+    ['RunsQuery: a.ts, b.ts', 'PayController: a.ts, b.ts'],
+  );
+});
+
+test('classes that are not part of the API may share a name', () => {
+  assert.deepEqual(
+    duplicateApiClassNames([
+      ['a.ts', 'class Row {}\nexport class OneDto {}'],
+      ['b.ts', 'class Row {}\nexport class TwoDto {}'],
     ]),
     [],
   );

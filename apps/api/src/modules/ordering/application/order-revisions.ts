@@ -7,7 +7,7 @@ import {
 import { OutboxWriter } from '../../../platform/messaging/outbox.writer.js';
 import { PolicyResolver } from '../../configuration/configuration.public.js';
 import { InventoryService, unitKey } from '../../inventory/inventory.public.js';
-import { MerchantQueries } from '../../merchants/merchants.public.js';
+import { effectiveMinimumOrder, MerchantQueries } from '../../merchants/merchants.public.js';
 import { OnlinePaymentsService, PaymentsService } from '../../payments/payments.public.js';
 import {
   computeOrderRevision,
@@ -118,10 +118,7 @@ export class OrderRevisions {
       { marketId: order.marketId, cityId: store.cityId, serviceAreaId: order.serviceAreaId },
       tx,
     );
-    const minimum = [
-      store.minimumOrderMinor ?? 0n,
-      floor ? BigInt(floor.amount.amountMinor) : 0n,
-    ].reduce((a, b) => (a > b ? a : b));
+    const minimum = effectiveMinimumOrder(store.minimumOrderMinor, floor) ?? 0n;
     const market = await tx.market.findUniqueOrThrow({
       where: { id: order.marketId },
       select: { cashRoundingMinor: true },

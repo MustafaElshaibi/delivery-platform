@@ -1,0 +1,144 @@
+# Publishes the deployment images to this repository's GitHub Container Registry (T-OPS-003).
+# Runs on a release tag or by hand, never for a pull request, and deploys nothing.
+# Release only commits whose CI run passed: this workflow does not repeat the tests.
+# Deploy and rollback: docs/runbooks/deploy-vps.md.
+name: Release images
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version tag to add, e.g. v1.2.3 (empty = commit tag only)
+        required: false
+        type: string
+
+permissions: {}
+
+# One run at a time for a version, however it was started.
+concurrency:
+  group: release-images-${{ inputs.version || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: ${{ matrix.image }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The worker runs from the api image with another command (deploy/compose.yaml).
+          - image: api
+            file: apps/api/Dockerfile
+            target: runtime
+            app: ''
+          - image: api-migrate
+            file: apps/api/Dockerfile
+            target: migrate
+            app: ''
+          - image: admin-web
+            file: infrastructure/docker/web/Dockerfile
+            target: runtime
+            app: admin-web
+          - image: merchant-web
+            file: infrastructure/docker/web/Dockerfile
+            target: runtime
+            app: merchant-web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # With the tags, for the check of a manual run's version.
+          fetch-depth: 0
+
+      - name: Image name and tags
+        id: names
+        env:
+          IMAGE: ${{ matrix.image }}
+          # Untrusted text goes through the environment, never into the script itself.
+          VERSION: ${{ github.event_name == 'push' && github.ref_name || inputs.version }}
+        run: |
+          set -euo pipefail
+          # Registry names are lower case.
+          name="ghcr.io/${GITHUB_REPOSITORY,,}/${IMAGE}"
+          if [ -n "$VERSION" ] && ! [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::not a version tag"
+            exit 1
+          fi
+          {
+            echo "name=$name"
+            echo "tags<<END"
+            echo "$name:$GITHUB_SHA"
+            if [ -n "$VERSION" ]; then echo "$name:$VERSION"; fi
+            echo "END"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: A manual version is the git tag of this commit
+        if: github.event_name == 'workflow_dispatch' && inputs.version != ''
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          tagged=$(git rev-parse --verify --quiet "refs/tags/$VERSION^{commit}" || true)
+          if [ "$tagged" != "$GITHUB_SHA" ]; then
+            echo "::error::the git tag $VERSION is missing or points at another commit"
+            exit 1
+          fi
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # A version tag never moves to another image. A rebuild has another digest, so a version
+      # this commit already published is left as it is.
+      - name: Is the version already published?
+        id: existing
+        env:
+          NAME: ${{ steps.names.outputs.name }}
+          VERSION: ${{ github.event_name == 'push' && github.ref_name || inputs.version }}
+        run: |
+          set -euo pipefail
+          state=absent
+          if [ -n "$VERSION" ]; then
+            state=$(.github/scripts/version-tag-state.sh "$NAME:$VERSION" "$GITHUB_SHA")
+          fi
+          echo "state=$state" >> "$GITHUB_OUTPUT"
+          if [ "$state" = published ]; then
+            digest=$(docker buildx imagetools inspect "$NAME:$VERSION" --format '{{.Manifest.Digest}}')
+            echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build and push
+        id: build
+        if: steps.existing.outputs.state != 'published'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ${{ matrix.file }}
+          target: ${{ matrix.target }}
+          build-args: ${{ matrix.app && format('APP={0}', matrix.app) || '' }}
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.names.outputs.tags }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          # Stored beside the image in the registry by BuildKit.
+          provenance: mode=max
+          sbom: true
+
+      - name: Record the digest
+        env:
+          NAME: ${{ steps.names.outputs.name }}
+          DIGEST: ${{ steps.build.outputs.digest || steps.existing.outputs.digest }}
+        run: echo "- \`$NAME@$DIGEST\`" >> "$GITHUB_STEP_SUMMARY"

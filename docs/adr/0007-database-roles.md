@@ -23,7 +23,7 @@ In session 1 the API connected as the database owner, which is a superuser local
 - **Audit log:**
   - A BEFORE INSERT trigger sets `occurred_at = now()`, so rows cannot be backdated.
   - The trigger still rejects UPDATE, DELETE and TRUNCATE as defence in depth.
-  - The only deletion path is `purge_audit_logs(cutoff)`. It is a SECURITY DEFINER function owned by the migration role, and it enforces a **365-day safety floor**. The actual retention period is pending D-023.
+  - The only deletion path is `purge_audit_log_batch(cutoff, limit)` (it replaced `purge_audit_logs` on 2026-12-22, ADR-0029). It is a SECURITY DEFINER function owned by the migration role, and it enforces a **365-day safety floor**, legal holds and an allow-list of actions.
 - **Provisioning.** Locally, the Postgres init script creates `app_runtime` and `dp_app`; existing volumes are handled by a runbook command. In CI, a workflow step does the same. In production, provisioning creates the runtime login and grants it `app_runtime`. If the migration role lacks CREATEROLE, an administrator creates `app_runtime` first.
 - **Tests connect as the runtime role,** so the suite proves the production privileges.
 

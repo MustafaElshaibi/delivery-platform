@@ -2579,6 +2579,8 @@ model Notification {
   sourceMessageId String     @map("source_message_id") @db.Uuid
   createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   readAt          DateTime?  @map("read_at") @db.Timestamptz(3)
+  /// When retention erased `data` (D-023); the row's facts are kept and it is no longer listed.
+  erasedAt        DateTime?  @map("erased_at") @db.Timestamptz(3)
 
   @@unique([sourceMessageId, userId, app, type])
   @@index([userId, app, createdAt(sort: Desc), id(sort: Desc)])

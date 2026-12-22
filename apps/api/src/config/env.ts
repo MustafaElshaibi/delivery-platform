@@ -21,6 +21,21 @@ const commaSeparatedOrigins = z
   )
   .pipe(z.array(z.url({ protocol: /^https?$/ })));
 
+const is32ByteKey = (v: string): boolean => Buffer.from(v, 'base64').length === 32;
+
+/** Comma-separated secrets a rotation still reads with; empty or unset = none. */
+const previousSecrets = (valid: (v: string) => boolean, message: string) =>
+  z
+    .string()
+    .default('')
+    .transform((raw) =>
+      raw
+        .split(',')
+        .map((s) => s.trim())
+        .filter((s) => s.length > 0),
+    )
+    .pipe(z.array(z.string().refine(valid, message)).max(10));
+
 /** Empty strings (e.g. `JWT_KEY_ID=` in .env) count as unset. */
 const optionalText = (max = 10_000) =>
   z.preprocess((v) => (v === '' ? undefined : v), z.string().min(1).max(max).optional());
@@ -196,6 +211,8 @@ export const envSchema = z
     MFA_ENCRYPTION_KEY: z
       .string()
       .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be base64 of 32 bytes'),
+    /** Former MFA keys, still read until `keys:rotate --check` passes (key-rotation runbook). */
+    MFA_ENCRYPTION_PREVIOUS_KEYS: previousSecrets(is32ByteKey, 'must be base64 of 32 bytes'),
     /** How long one proof of identity allows sensitive actions (T-AUTH-018, D-002c). */
     STEP_UP_MAX_AGE_MINUTES: z.coerce.number().int().min(1).max(720).default(15),
     /**
@@ -211,6 +228,10 @@ export const envSchema = z
         .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be base64 of 32 bytes')
         .optional(),
     ),
+    COMMUNICATION_CREDENTIALS_PREVIOUS_KEYS: previousSecrets(
+      is32ByteKey,
+      'must be base64 of 32 bytes',
+    ),
     /**
      * T-SETTLEMENT-004 R6: base64 of 32 bytes; encrypts payout destination details. Required to
      * propose a destination; unset: none can be saved.
@@ -221,6 +242,15 @@ export const envSchema = z
         .string()
         .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be base64 of 32 bytes')
         .optional(),
+    ),
+    PAYOUT_DETAILS_PREVIOUS_KEYS: previousSecrets(is32ByteKey, 'must be base64 of 32 bytes'),
+    /**
+     * Former OTP_HMAC_SECRET values, used only to open values sealed in pending outbox events and
+     * jobs. Codes, PINs and recovery codes are keyed hashes and never verify with these.
+     */
+    OUTBOX_SEAL_PREVIOUS_SECRETS: previousSecrets(
+      (v) => v.length >= 32,
+      'must be >= 32 characters',
     ),
     /**
      * Production gate for money movement (settlement-lifecycle §8.3): while false, payouts stay
@@ -286,6 +316,9 @@ export const envSchema = z
   })
   .superRefine((env, ctx) => {
     const deployed = env.NODE_ENV === 'production' || env.NODE_ENV === 'staging';
+    checkEncryptionKeys(env, (path, message) =>
+      ctx.addIssue({ code: 'custom', path: [path], message }),
+    );
     if (env.NODE_ENV === 'production' && env.SWAGGER_ENABLED) {
       ctx.addIssue({
         code: 'custom',
@@ -415,6 +448,58 @@ export const envSchema = z
   });
 
 export type AppEnv = z.infer<typeof envSchema>;
+
+/**
+ * Keys are compared by their bytes; no message contains one. A purpose lists each key once, and no
+ * two purposes encrypt with the same key. A previous key of one purpose may equal a key of another:
+ * that is how a deployment that shared one key moves apart without losing data.
+ */
+function checkEncryptionKeys(
+  env: {
+    MFA_ENCRYPTION_KEY: string;
+    MFA_ENCRYPTION_PREVIOUS_KEYS: string[];
+    COMMUNICATION_CREDENTIALS_KEY?: string | undefined;
+    COMMUNICATION_CREDENTIALS_PREVIOUS_KEYS: string[];
+    PAYOUT_DETAILS_KEY?: string | undefined;
+    PAYOUT_DETAILS_PREVIOUS_KEYS: string[];
+  },
+  refuse: (path: string, message: string) => void,
+): void {
+  const owners = new Map<string, string>();
+  for (const [name, previousName, current, previous] of [
+    [
+      'MFA_ENCRYPTION_KEY',
+      'MFA_ENCRYPTION_PREVIOUS_KEYS',
+      env.MFA_ENCRYPTION_KEY,
+      env.MFA_ENCRYPTION_PREVIOUS_KEYS,
+    ],
+    [
+      'COMMUNICATION_CREDENTIALS_KEY',
+      'COMMUNICATION_CREDENTIALS_PREVIOUS_KEYS',
+      env.COMMUNICATION_CREDENTIALS_KEY,
+      env.COMMUNICATION_CREDENTIALS_PREVIOUS_KEYS,
+    ],
+    [
+      'PAYOUT_DETAILS_KEY',
+      'PAYOUT_DETAILS_PREVIOUS_KEYS',
+      env.PAYOUT_DETAILS_KEY,
+      env.PAYOUT_DETAILS_PREVIOUS_KEYS,
+    ],
+  ] as const) {
+    const bytes = (v: string) => Buffer.from(v, 'base64').toString('hex');
+    if (!current) {
+      if (previous.length) refuse(previousName, `set ${name} too: previous keys only read`);
+      continue;
+    }
+    const all = [current, ...previous].map(bytes);
+    if (new Set(all).size !== all.length) {
+      refuse(previousName, `lists a key twice, or repeats ${name}`);
+    }
+    const other = owners.get(bytes(current));
+    if (other) refuse(name, `must not be the same key as ${other}`);
+    else owners.set(bytes(current), name);
+  }
+}
 
 export class ConfigValidationError extends Error {
   constructor(readonly issues: string[]) {

@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { withApi } from '../server/api';
+import { failureFrom, NotAuthenticatedError, withApi } from '../server/api';
+import { csvFailed, csvInvalid } from '../server/csv-response';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ISO = /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/;
@@ -24,7 +25,7 @@ export const Route = createFileRoute('/api/finance-reports/csv')({
         const period = report in PERIOD_PATHS && ISO.test(from) && ISO.test(to);
         const instant = report === 'financial-position' && ISO.test(asOf);
         if (!UUID.test(marketId) || !(period || instant)) {
-          return new Response('Invalid report parameters', { status: 400 });
+          return csvInvalid();
         }
         try {
           return await withApi(async (api) => {
@@ -38,7 +39,8 @@ export const Route = createFileRoute('/api/finance-reports/csv')({
                   parseAs: 'stream',
                 });
             if (!result.response.ok) {
-              return new Response('Report unavailable', { status: result.response.status });
+              const { code, message } = failureFrom(result.error);
+              return csvFailed(result.response.status, code, message);
             }
             return new Response(result.response.body, {
               status: 200,
@@ -48,8 +50,10 @@ export const Route = createFileRoute('/api/finance-reports/csv')({
               },
             });
           });
-        } catch {
-          return new Response('Authentication required', { status: 401 });
+        } catch (error) {
+          return error instanceof NotAuthenticatedError
+            ? csvFailed(401, 'UNAUTHENTICATED', 'Sign in again.')
+            : csvFailed(502, 'UNKNOWN_ERROR', 'The report is unavailable.');
         }
       },
     },

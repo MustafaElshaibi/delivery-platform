@@ -16,6 +16,16 @@ export class ResponseMetaDto {
   requestId!: string | null;
 }
 
+export class PagedResponseMetaDto extends ResponseMetaDto {
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    format: 'uuid',
+    description: 'Pass as `cursor` to read the next page; null when there is none',
+  })
+  nextCursor!: string | null;
+}
+
 export class ErrorDetailDto {
   @ApiPropertyOptional({ example: 'items[0].quantity' })
   field?: string;
@@ -52,15 +62,23 @@ export class ErrorEnvelopeDto {
  */
 export function ApiEnvelopedResponse<T extends Type<unknown>>(
   model: T,
-  options: { status?: number; description?: string; isArray?: boolean; nullable?: boolean } = {},
+  options: {
+    status?: number;
+    description?: string;
+    isArray?: boolean;
+    nullable?: boolean;
+    /** The handler returns `Paged`: `meta` carries `nextCursor`. */
+    paged?: boolean;
+  } = {},
 ) {
+  const meta = options.paged ? PagedResponseMetaDto : ResponseMetaDto;
   const data = options.isArray
     ? { type: 'array', items: { $ref: getSchemaPath(model) } }
     : options.nullable
       ? { type: 'object', nullable: true, allOf: [{ $ref: getSchemaPath(model) }] }
       : { $ref: getSchemaPath(model) };
   return applyDecorators(
-    ApiExtraModels(model, ResponseMetaDto),
+    ApiExtraModels(model, meta),
     ApiResponse({
       status: options.status ?? 200,
       description: options.description ?? 'Success',
@@ -70,7 +88,7 @@ export function ApiEnvelopedResponse<T extends Type<unknown>>(
         properties: {
           success: { type: 'boolean', enum: [true] },
           data,
-          meta: { $ref: getSchemaPath(ResponseMetaDto) },
+          meta: { $ref: getSchemaPath(meta) },
         },
       },
     }),
