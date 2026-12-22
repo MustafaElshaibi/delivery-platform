@@ -7,6 +7,8 @@
  * - `initiate` is idempotent on `idempotencyKey` (`payout:<id>`): the same key never pays twice.
  * - `UNKNOWN` means the provider MAY have acted. Never retry it under another key; read `status`.
  * - `DECLINED` is only for a refusal before the provider accepted anything.
+ * - `status` is read before every `initiate`, and `NOT_FOUND` is followed by a send: it must be
+ *   definitive. A search that may be incomplete answers `UNKNOWN`.
  */
 export interface PayoutProviderCapabilities {
   readonly initiate: boolean;
@@ -106,6 +108,14 @@ export interface PayoutProvider {
   initiate(input: PayoutInitiateRequest): Promise<PayoutProviderOutcome>;
   status(input: PayoutStatusRequest): Promise<PayoutProviderOutcome>;
   verifyWebhook(input: PayoutWebhookRequest): PayoutWebhookResult;
+}
+
+/**
+ * A provider may send payouts only if it can also be asked by our key whether it holds one:
+ * nothing that might be a repeat is sent without asking first (ADR-0043).
+ */
+export function canSendPayouts(provider: PayoutProvider): boolean {
+  return provider.capabilities.initiate && provider.capabilities.status;
 }
 
 /** The provider key as stored on a payout (a short code, never a URL or a secret). */

@@ -487,10 +487,14 @@ describe('Hold on outgoing provider money (real PostgreSQL, fake sandbox provide
       let proceed!: () => void;
       const paused = new Promise<void>((done) => (reached = done));
       const resume = new Promise<void>((done) => (proceed = done));
+      let asked = 0;
       gate.allows = async (tx) => {
         const answer = await allows(tx);
-        reached();
-        await resume;
+        // The second question is asked by the transaction that marks the call.
+        if (++asked === 2) {
+          reached();
+          await resume;
+        }
         return answer;
       };
       try {
@@ -509,6 +513,429 @@ describe('Hold on outgoing provider money (real PostgreSQL, fake sandbox provide
       expect(await provider.execute(second.id)).toBe('HELD');
       expect(fakePayouts.initiateCount(first.key)).toBe(1);
       expect(fakePayouts.initiateCount(second.key)).toBe(0);
+    });
+  });
+
+  // ── nothing that might be a repeat is sent before the provider was asked ─────
+
+  type Row = { readonly table: string; readonly id: string; readonly row: string };
+  const snapshot = (table: string, id: string): Promise<Row> =>
+    withOwner(async (db) => {
+      const { rows } = await db.query<{ row: string }>(
+        `SELECT to_jsonb(t)::text AS row FROM ${table} t WHERE id = $1`,
+        [id],
+      );
+      return { table, id, row: rows[0]!.row };
+    });
+  /** What restoring those rows alone does: they are as they were, the provider is not. */
+  const putBack = (...saved: Row[]) =>
+    withOwner(async (db) => {
+      await db.query('BEGIN');
+      await db.query("SET LOCAL session_replication_role = 'replica'");
+      for (const { table, id, row } of saved) {
+        const { rows } = await db.query<{ cols: string }>(
+          `SELECT string_agg(quote_ident(column_name), ', ') AS cols FROM information_schema.columns
+            WHERE table_name = $1 AND is_generated = 'NEVER'`,
+          [table],
+        );
+        const cols = rows[0]!.cols;
+        await db.query(
+          `UPDATE ${table} SET (${cols}) =
+             (SELECT ${cols} FROM jsonb_populate_record(NULL::${table}, $2::jsonb))
+           WHERE id = $1`,
+          [id, row],
+        );
+      }
+      await db.query('COMMIT');
+    });
+  /** Past the provider's key window (payments.reconciliation, one hour by default). */
+  const makeOld = (id: string) =>
+    withOwner(async (db) => {
+      await db.query('BEGIN');
+      await db.query("SET LOCAL session_replication_role = 'replica'");
+      await db.query("UPDATE refunds SET created_at = now() - interval '2 hours' WHERE id = $1", [
+        id,
+      ]);
+      await db.query('COMMIT');
+    });
+
+  /** Replaces one method of a fake provider for the length of one test. */
+  const restorers: (() => void)[] = [];
+  function replace<T extends object, K extends keyof T>(target: T, key: K, value: T[K]) {
+    const original = target[key];
+    target[key] = value;
+    restorers.push(() => (target[key] = original));
+  }
+  afterEach(() => {
+    for (const restore of restorers.splice(0).reverse()) restore();
+  });
+
+  /** Lets `parties` callers through only once all of them have arrived. */
+  function barrier(parties: number) {
+    let arrived = 0;
+    let open!: () => void;
+    const opened = new Promise<void>((done) => (open = done));
+    return async () => {
+      if (++arrived >= parties) open();
+      await opened;
+    };
+  }
+
+  const lookups: string[] = [];
+  function countLookups() {
+    lookups.length = 0;
+    const ask = w.fake.refundStatus.bind(w.fake);
+    replace(w.fake, 'refundStatus', (input) => {
+      lookups.push(input.refundId);
+      return ask(input);
+    });
+  }
+  const providerHas = (id: string) =>
+    w.fake.providerRefunds().filter((r) => r.refundId === id).length;
+  const statusCalls = (key: string) =>
+    fakePayouts.calls.filter((c) => c.op === 'status' && c.key === key).length;
+
+  describe('refunds: asked before a send that might be a repeat', () => {
+    it('a young refund makes no lookup', async () => {
+      const refund = await requestedRefund();
+      countLookups();
+      expect(await execution.execute(refund.id)).toBe('EXECUTED');
+      expect(lookups).toEqual([]);
+      expect(callsFor(refund.id)).toBe(1);
+    });
+
+    it.each([
+      ['succeeded', undefined, 'SUCCEEDED'],
+      ['pending', 'pending', 'PROCESSING'],
+      ['failed', 'pending', 'FAILED'],
+    ] as const)(
+      'executed, then the row put back (%s at the provider): no second call',
+      async (at, scenario, status) => {
+        const refund = await requestedRefund();
+        await makeOld(refund.id);
+        const saved = [
+          await snapshot('refunds', refund.id),
+          await snapshot('payment_attempts', refund.attemptId!),
+        ];
+        if (scenario) w.fake.setRefundScenario(refund.id, scenario);
+        expect(await execution.execute(refund.id)).toBe('EXECUTED');
+        // The provider fails it later; this database never heard before it was put back.
+        if (at === 'failed') w.fake.settleRefund(`fake-re:${refund.id}`, 'FAILED');
+        expect(await refundRow(refund.id)).toMatchObject({
+          status: at === 'failed' ? 'PROCESSING' : status,
+        });
+        await putBack(...saved);
+        expect(await refundRow(refund.id)).toMatchObject({
+          status: 'REQUESTED',
+          providerRefundRef: null,
+        });
+
+        countLookups();
+        expect(await execution.execute(refund.id)).toBe('EXECUTED');
+        expect(await execution.execute(refund.id)).toBe('SKIPPED');
+        expect(lookups).toEqual([refund.id]);
+        expect(callsFor(refund.id)).toBe(1);
+        expect(providerHas(refund.id)).toBe(1);
+        expect(await refundRow(refund.id)).toMatchObject({ status });
+        expect(
+          await prisma.paymentTransition.count({
+            where: { subjectId: refund.id, reasonCode: 'FOUND_AT_PROVIDER' },
+          }),
+        ).toBe(1);
+      },
+    );
+
+    it('only the refund row put back, its counters not: refused, and still no second call', async () => {
+      const refund = await requestedRefund();
+      await makeOld(refund.id);
+      const saved = await snapshot('refunds', refund.id);
+      await execution.execute(refund.id);
+      await putBack(saved);
+      await expect(execution.execute(refund.id)).rejects.toThrow();
+      expect(callsFor(refund.id)).toBe(1);
+      expect(await refundRow(refund.id)).toMatchObject({ status: 'REQUESTED' });
+    });
+
+    it('not found: sent once', async () => {
+      const refund = await requestedRefund();
+      await makeOld(refund.id);
+      countLookups();
+      expect(await execution.execute(refund.id)).toBe('EXECUTED');
+      expect(await execution.execute(refund.id)).toBe('SKIPPED');
+      expect(lookups).toEqual([refund.id]);
+      expect(callsFor(refund.id)).toBe(1);
+      expect(await refundRow(refund.id)).toMatchObject({ status: 'SUCCEEDED' });
+    });
+
+    it.each([
+      ['unknown', async () => ({ kind: 'UNKNOWN' as const, code: 'TIMEOUT' })],
+      ['incomplete list', async () => ({ kind: 'UNKNOWN' as const, code: 'INCOMPLETE_LIST' })],
+      ['unsupported', async () => ({ kind: 'UNSUPPORTED' as const })],
+      [
+        'a throwing adapter',
+        async () => {
+          throw new Error('DOWN');
+        },
+      ],
+    ])('%s: not sent; sent once after the provider answers', async (_, answer) => {
+      const refund = await requestedRefund();
+      await makeOld(refund.id);
+      const ask = w.fake.refundStatus;
+      w.fake.refundStatus = answer;
+      try {
+        expect(await execution.execute(refund.id)).toBe('UNCONFIRMED');
+        expect(await execution.execute(refund.id)).toBe('UNCONFIRMED');
+      } finally {
+        w.fake.refundStatus = ask;
+      }
+      expect(callsFor(refund.id)).toBe(0);
+      expect(await refundRow(refund.id)).toMatchObject({
+        status: 'REQUESTED',
+        version: refund.version,
+      });
+      // It stays in the waiting work staff see, and the sweeper brings it back.
+      expect((await outgoing.view()).refundsWaiting).toBeGreaterThan(0);
+      await ageRefund(refund.id);
+      const before = await requeued(refund.id, 'refund.requested');
+      await backfill.requeueStale();
+      expect(await requeued(refund.id, 'refund.requested')).toBe(before + 1);
+      expect(await execution.execute(refund.id)).toBe('EXECUTED');
+      expect(callsFor(refund.id)).toBe(1);
+    });
+
+    it('held for longer than the window, then released: looked up and sent once', async () => {
+      const refund = await requestedRefund();
+      await hold();
+      await makeOld(refund.id);
+      countLookups();
+      expect(await execution.execute(refund.id)).toBe('HELD');
+      expect(lookups).toEqual([]);
+      await release();
+      expect(await execution.execute(refund.id)).toBe('EXECUTED');
+      expect(lookups).toEqual([refund.id]);
+      expect(callsFor(refund.id)).toBe(1);
+    });
+
+    it('a hold placed between the lookup and the call: held', async () => {
+      const refund = await requestedRefund();
+      await makeOld(refund.id);
+      const ask = w.fake.refundStatus.bind(w.fake);
+      replace(w.fake, 'refundStatus', async (input) => {
+        const answer = await ask(input);
+        await hold();
+        return answer;
+      });
+      expect(await execution.execute(refund.id)).toBe('HELD');
+      expect(callsFor(refund.id)).toBe(0);
+      expect(await refundRow(refund.id)).toMatchObject({ status: 'REQUESTED' });
+    });
+
+    it('two workers at the same time: one provider refund', async () => {
+      const refund = await requestedRefund();
+      await makeOld(refund.id);
+      const both = barrier(2);
+      const ask = w.fake.refundStatus.bind(w.fake);
+      replace(w.fake, 'refundStatus', async (input) => {
+        const answer = await ask(input);
+        await both();
+        return answer;
+      });
+      const results = await Promise.all([
+        execution.execute(refund.id),
+        execution.execute(refund.id),
+      ]);
+      expect([...results].sort()).toEqual(['EXECUTED', 'SKIPPED']);
+      expect(callsFor(refund.id)).toBe(1);
+      expect(providerHas(refund.id)).toBe(1);
+    });
+
+    it.each([
+      ['amount', { amountMinor: 1n, currency: null }],
+      ['currency', { amountMinor: null, currency: 'USD' }],
+    ])('found with a different %s: the mismatch case, never a success', async (_, differs) => {
+      const refund = await requestedRefund();
+      await makeOld(refund.id);
+      replace(w.fake, 'refundStatus', async () => ({
+        kind: 'SUCCEEDED',
+        providerRefundRef: `re_other_${refund.id}`,
+        amountMinor: differs.amountMinor ?? refund.amountMinor,
+        currency: differs.currency ?? refund.currency,
+        livemode: false,
+      }));
+      expect(await execution.execute(refund.id)).toBe('EXECUTED');
+      expect(await refundRow(refund.id)).toMatchObject({ status: 'PROCESSING', settledAt: null });
+      const found = await prisma.paymentReconciliationCase.findFirstOrThrow({
+        where: { subjectId: refund.id },
+      });
+      expect(JSON.stringify(found.evidence)).toContain('REFUND_EVIDENCE_MISMATCH');
+      // A redelivery never calls: the refund is past the window from its creation.
+      expect(await execution.execute(refund.id)).toBe('UNKNOWN');
+      expect(callsFor(refund.id)).toBe(0);
+    });
+  });
+
+  describe('payouts: asked before every send', () => {
+    it.each([
+      ['accepted', 'PROCESSING'],
+      ['succeeded', 'SUCCEEDED'],
+      ['failed', 'FAILED'],
+    ] as const)(
+      'executed, then the row put back (%s at the provider): no second call',
+      async (at, status) => {
+        const p = await processingPayout();
+        const saved = await snapshot('settlement_payouts', p.id);
+        expect(await provider.execute(p.id)).toBe('CALLED');
+        if (at === 'succeeded') fakePayouts.settle(p.key);
+        if (at === 'failed') fakePayouts.fail(p.key);
+        await putBack(saved);
+        expect(await p.read()).toMatchObject({ providerCallAt: null, providerRef: null });
+
+        expect(await provider.execute(p.id)).toBe('FOUND');
+        expect(await provider.execute(p.id)).toBe('SKIPPED');
+        expect(fakePayouts.initiateCount(p.key)).toBe(1);
+        const after = await p.read();
+        expect(after).toMatchObject({ status });
+        expect(after.providerCallAt).not.toBeNull();
+        expect(
+          await prisma.auditLog.count({
+            where: { resourceId: p.id, action: 'settlement.payout_found_at_provider' },
+          }),
+        ).toBe(1);
+      },
+    );
+
+    it('not found: asked once, sent once', async () => {
+      const p = await processingPayout();
+      expect(await provider.execute(p.id)).toBe('CALLED');
+      expect(statusCalls(p.key)).toBe(1);
+      expect(fakePayouts.initiateCount(p.key)).toBe(1);
+    });
+
+    it.each(['unknown', 'a throwing adapter'] as const)(
+      '%s: not sent, queued no sooner than the interval, sent once after an answer',
+      async (kind) => {
+        const p = await processingPayout();
+        const ask = fakePayouts.status.bind(fakePayouts);
+        replace(fakePayouts, 'status', async (input) => {
+          if (kind === 'unknown') return { kind: 'UNKNOWN', code: 'INCOMPLETE_LIST' };
+          void input;
+          throw new Error('DOWN');
+        });
+        expect(await provider.execute(p.id)).toBe('UNCONFIRMED');
+        expect(await p.read()).toMatchObject({ status: 'PROCESSING', providerCallAt: null });
+        expect(await heldSends(p.id)).toBe(1);
+        expect(await provider.requeueHeld()).toBe(0);
+        expect((await outgoing.view()).payoutsWaiting).toBeGreaterThan(0);
+        fakePayouts.status = ask;
+        await withOwner((db) =>
+          db.query(
+            "UPDATE settlement_payout_held_sends SET held_at = now() - interval '1 second' WHERE payout_id = $1",
+            [p.id],
+          ),
+        );
+        expect(await provider.requeueHeld()).toBe(1);
+        expect(await provider.execute(p.id)).toBe('CALLED');
+        expect(fakePayouts.initiateCount(p.key)).toBe(1);
+      },
+    );
+
+    it('a hold placed between the lookup and the call: held, then sent once', async () => {
+      const p = await processingPayout();
+      const ask = fakePayouts.status.bind(fakePayouts);
+      replace(fakePayouts, 'status', async (input) => {
+        const answer = await ask(input);
+        await hold();
+        return answer;
+      });
+      expect(await provider.execute(p.id)).toBe('HELD');
+      expect(fakePayouts.initiateCount(p.key)).toBe(0);
+      expect(await heldSends(p.id)).toBe(1);
+      fakePayouts.status = ask;
+      await release();
+      expect(await provider.requeueHeld()).toBe(1);
+      expect(await provider.execute(p.id)).toBe('CALLED');
+      expect(fakePayouts.initiateCount(p.key)).toBe(1);
+    });
+
+    it('two workers at the same time: one provider payout, one call', async () => {
+      const p = await processingPayout();
+      const both = barrier(2);
+      const ask = fakePayouts.status.bind(fakePayouts);
+      replace(fakePayouts, 'status', async (input) => {
+        const answer = await ask(input);
+        await both();
+        return answer;
+      });
+      const results = await Promise.all([provider.execute(p.id), provider.execute(p.id)]);
+      expect([...results].sort()).toEqual(['CALLED', 'SKIPPED']);
+      expect(fakePayouts.initiateCount(p.key)).toBe(1);
+    });
+
+    it.each([
+      ['amount', 8_999n, 'YER'],
+      ['currency', 9_000n, 'USD'],
+    ] as const)(
+      'found with a different %s: the mismatch case, never a success',
+      async (_, amountMinor, currency) => {
+        const p = await processingPayout();
+        replace(fakePayouts, 'status', async () => ({
+          kind: 'SUCCEEDED',
+          providerRef: `fkpo_other_${p.id}`,
+          amountMinor,
+          currency,
+        }));
+        expect(await provider.execute(p.id)).toBe('FOUND');
+        expect(await p.read()).toMatchObject({ status: 'PROCESSING', ledgerTransactionId: null });
+        expect(
+          await prisma.settlementPayoutCase.count({
+            where: { payoutId: p.id, kind: 'AMOUNT_MISMATCH' },
+          }),
+        ).toBe(1);
+        expect(await provider.execute(p.id)).toBe('SKIPPED');
+        expect(fakePayouts.initiateCount(p.key)).toBe(0);
+      },
+    );
+
+    const retireDestination = (payoutId: string) =>
+      withOwner(async (db) => {
+        await db.query('BEGIN');
+        await db.query("SET LOCAL session_replication_role = 'replica'");
+        await db.query(
+          `UPDATE payout_destinations SET status = 'RETIRED', closed_by = gen_random_uuid(), closed_at = now()
+            WHERE id = (SELECT destination_id FROM settlement_payouts WHERE id = $1)`,
+          [payoutId],
+        );
+        await db.query('COMMIT');
+      });
+
+    it('a changed destination cancels only once the provider holds nothing', async () => {
+      const paid = await processingPayout();
+      const saved = await snapshot('settlement_payouts', paid.id);
+      await provider.execute(paid.id);
+      await putBack(saved);
+      await retireDestination(paid.id);
+      expect(await provider.execute(paid.id)).toBe('FOUND');
+      expect(await paid.read()).toMatchObject({ status: 'PROCESSING' });
+
+      const unsent = await processingPayout();
+      await retireDestination(unsent.id);
+      await hold();
+      // Held: not cancelled either, because the provider has not been asked.
+      expect(await provider.execute(unsent.id)).toBe('HELD');
+      expect(await unsent.read()).toMatchObject({ status: 'PROCESSING' });
+      await release();
+      expect(await provider.execute(unsent.id)).toBe('CANCELLED');
+      expect(fakePayouts.initiateCount(unsent.key)).toBe(0);
+    });
+
+    it('a provider that cannot be asked by our key sends nothing', async () => {
+      const p = await processingPayout();
+      replace(fakePayouts, 'capabilities', { ...fakePayouts.capabilities, status: false as true });
+      await expect(provider.execute(p.id)).rejects.toThrow('PAYOUT_PROVIDER_ADAPTER_MISSING');
+      await expect(processingPayout()).rejects.toMatchObject({
+        code: 'PAYOUT_PROVIDER_NOT_AVAILABLE',
+      });
+      expect(fakePayouts.initiateCount(p.key)).toBe(0);
     });
   });
 

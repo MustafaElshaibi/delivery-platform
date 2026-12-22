@@ -3691,6 +3691,8 @@ model ConfirmedDatabaseIdentity {
 }
 
 /// Owner: settlement. A provider payout whose send was held: queued again after the release.
+/// `heldAt` is the database time from which the send may be queued again (later than now after a
+/// provider lookup that gave no answer).
 model SettlementPayoutHeldSend {
   payoutId String   @id @map("payout_id") @db.Uuid
   heldAt   DateTime @default(now()) @map("held_at") @db.Timestamptz(3)

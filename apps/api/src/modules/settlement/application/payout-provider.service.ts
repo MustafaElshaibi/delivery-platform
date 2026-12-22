@@ -1,4 +1,5 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
 import { DomainError } from '../../../common/errors/domain-error.js';
 import { decryptSecret } from '../../../common/security/secret-box.js';
 import { APP_ENV } from '../../../config/config.module.js';
@@ -9,7 +10,11 @@ import {
 } from '../../../platform/database/prisma.service.js';
 import { OutgoingMoneyGate } from '../../outgoing-money/outgoing-money.public.js';
 import { PolicyResolver } from '../../configuration/configuration.public.js';
-import { type PayoutProviderOutcome, sanitizeProviderText } from '../domain/payout-provider.js';
+import {
+  canSendPayouts,
+  type PayoutProviderOutcome,
+  sanitizeProviderText,
+} from '../domain/payout-provider.js';
 import { openPayoutCase } from './payout-cases.js';
 import { boundedProviderCall } from './payout-provider-call.js';
 import type { ConfiguredPayoutProvider } from './payout-provider.token.js';
@@ -49,9 +54,15 @@ export class PayoutProviderService {
     private readonly payouts: PayoutService,
     private readonly policies: PolicyResolver,
     private readonly gate: OutgoingMoneyGate,
+    private readonly logger: PinoLogger,
     @Inject(APP_ENV) private readonly env: AppEnv,
     @Optional() @Inject(PAYOUT_PROVIDER) private readonly provider: ConfiguredPayoutProvider = null,
-  ) {}
+  ) {
+    this.logger.setContext(PayoutProviderService.name);
+  }
+
+  /** Payouts whose lookup failure this process has already logged: once, not once per sweep. */
+  private readonly unconfirmed = new Set<string>();
 
   /**
    * APPROVED → PROCESSING for a PROVIDER payout, with `payout.execute_requested` written in the
@@ -68,7 +79,7 @@ export class PayoutProviderService {
     if (payout.method !== 'PROVIDER') {
       throw invalid('PAYOUT_NOT_PROVIDER', 'Only a provider payout is executed by the system.');
     }
-    if (this.env.NODE_ENV === 'production' || !this.provider) {
+    if (this.env.NODE_ENV === 'production' || !this.provider || !canSendPayouts(this.provider)) {
       throw invalid(
         'PAYOUT_PROVIDER_NOT_AVAILABLE',
         'Provider payouts are not available in this environment.',
@@ -121,18 +132,47 @@ export class PayoutProviderService {
   }
 
   /**
-   * The `settlement.payout-execute` handler's work. Transaction 1 re-checks the terms and marks the
-   * provider call (so a payout that was ever sent is never cancelled, only reconciled) and commits;
-   * the call follows with the same key on every delivery; transaction 2 applies the answer.
+   * The `settlement.payout-execute` handler's work. Nothing that might be a repeat is sent before
+   * the provider was asked (ADR-0043): it is always looked up by our key first, outside any
+   * transaction. What it holds is applied without a call. Only on NOT_FOUND does a transaction
+   * re-check the terms, mark the provider call (so a payout that was ever sent is never cancelled,
+   * only reconciled) and commit; the call follows with the same key and its answer is applied.
+   * `UNCONFIRMED` is held too: the provider could not say.
    */
-  async execute(payoutId: string): Promise<'CALLED' | 'SKIPPED' | 'CANCELLED' | 'HELD'> {
+  async execute(
+    payoutId: string,
+  ): Promise<'CALLED' | 'FOUND' | 'SKIPPED' | 'CANCELLED' | 'HELD' | 'UNCONFIRMED'> {
     const adapter = this.provider;
     // No adapter: nothing is marked and nothing is sent. Throw so the delivery is retried.
-    if (!adapter) throw new Error('PAYOUT_PROVIDER_ADAPTER_MISSING');
-    const prepared = await this.prisma.$transaction((tx) => this.prepareCall(tx, payoutId), {
-      maxWait: 10_000,
-      timeout: 60_000,
-    });
+    if (!adapter || !canSendPayouts(adapter)) throw new Error('PAYOUT_PROVIDER_ADAPTER_MISSING');
+    let prepared = await this.inTransaction((tx) => this.prepareCall(tx, payoutId));
+    if (prepared.kind === 'CHECK') {
+      const { version, recall, idempotencyKey, timeoutSeconds } = prepared;
+      const found = await boundedProviderCall(
+        () => adapter.status({ payoutId, idempotencyKey }),
+        timeoutSeconds,
+      );
+      switch (found.kind) {
+        case 'ACCEPTED':
+        case 'SUCCEEDED':
+        case 'FAILED':
+        case 'RETURNED':
+          this.unconfirmed.delete(payoutId);
+          return this.inTransaction((tx) => this.recordFound(tx, payoutId, version, found));
+        case 'NOT_FOUND':
+          this.unconfirmed.delete(payoutId);
+          break;
+        default:
+          await this.inTransaction((tx) => this.holdUnconfirmed(tx, payoutId));
+          this.logUnconfirmed(payoutId, found.kind === 'UNKNOWN' ? found.code : found.kind);
+          return 'UNCONFIRMED';
+      }
+      // Gate, state and terms again: the lookup ran outside any transaction.
+      prepared = await this.inTransaction((tx) =>
+        this.prepareCall(tx, payoutId, { version, recall }),
+      );
+    }
+    if (prepared.kind === 'CHECK') throw new Error('PAYOUT_CHECK_REPEATED');
     if (prepared.kind !== 'CALL') return prepared.kind === 'SKIP' ? 'SKIPPED' : prepared.kind;
     if (this.beforeProviderCall) await this.beforeProviderCall(payoutId);
     let outcome: PayoutProviderOutcome;
@@ -150,22 +190,85 @@ export class PayoutProviderService {
       }
     }
     if (this.afterProviderCall) await this.afterProviderCall(payoutId);
-    await this.prisma.$transaction((tx) => this.applyOutcome(tx, payoutId, outcome, 'EXECUTE'), {
-      maxWait: 10_000,
-      timeout: 60_000,
-    });
+    await this.inTransaction((tx) => this.applyOutcome(tx, payoutId, outcome, 'EXECUTE'));
     return 'CALLED';
   }
 
-  private async prepareCall(tx: TransactionClient, payoutId: string) {
+  private inTransaction<T>(run: (tx: TransactionClient) => Promise<T>): Promise<T> {
+    return this.prisma.$transaction(run, { maxWait: 10_000, timeout: 60_000 });
+  }
+
+  /**
+   * The provider already holds this payout: it is marked as sent, recorded as found, and its
+   * answer applied, without a call. It moves no money. The terms are not re-checked, as for a
+   * repeated call: what the provider holds cannot be cancelled here.
+   */
+  private async recordFound(
+    tx: TransactionClient,
+    payoutId: string,
+    version: number,
+    found: PayoutProviderOutcome,
+  ): Promise<'FOUND' | 'SKIPPED'> {
+    const payout = await this.payouts.locked(tx, payoutId);
+    if (payout.status !== 'PROCESSING' || payout.providerRef || payout.version !== version) {
+      return 'SKIPPED';
+    }
+    if (!payout.providerCallAt) {
+      await this.payouts.move(tx, payout.id, { providerCallAt: new Date() });
+    }
+    await this.payouts.record(tx, null, payout.id, 'settlement.payout_found_at_provider', {
+      outcome: found.kind,
+    });
+    await this.applyOutcome(tx, payoutId, found, 'STATUS');
+    return 'FOUND';
+  }
+
+  /**
+   * The provider could not say. A payout never sent joins the held sends, not to be queued again
+   * before the next reconciliation interval. One already marked is left to reconciliation.
+   */
+  private async holdUnconfirmed(tx: TransactionClient, payoutId: string): Promise<void> {
+    const payout = await this.payouts.locked(tx, payoutId);
+    if (payout.status !== 'PROCESSING' || payout.providerCallAt || payout.providerRef) return;
+    const settings = await this.policies.require(
+      'settlement.reconciliation',
+      { marketId: payout.marketId },
+      tx,
+    );
+    await this.holdSend(tx, payout.id, settings.sweepSeconds);
+  }
+
+  /** `held_at` is the database time from which the send may be queued again. */
+  private async holdSend(tx: TransactionClient, payoutId: string, delaySeconds: number) {
+    await tx.$executeRaw`
+      INSERT INTO settlement_payout_held_sends AS h (payout_id, held_at)
+      VALUES (${payoutId}::uuid, now() + make_interval(secs => ${delaySeconds}::double precision))
+      ON CONFLICT (payout_id) DO UPDATE SET held_at = GREATEST(h.held_at, EXCLUDED.held_at)`;
+  }
+
+  private logUnconfirmed(payoutId: string, reason: string): void {
+    if (this.unconfirmed.has(payoutId)) return;
+    if (this.unconfirmed.size >= 10_000) this.unconfirmed.clear();
+    this.unconfirmed.add(payoutId);
+    this.logger.warn(
+      { payoutId, code: 'PAYOUT_LOOKUP_INCONCLUSIVE', reason: reason.slice(0, 64) },
+      'Payout held: the provider could not say whether it already holds it',
+    );
+  }
+
+  private async prepareCall(
+    tx: TransactionClient,
+    payoutId: string,
+    checked?: { version: number; recall: boolean },
+  ) {
     const payout = await this.payouts.locked(tx, payoutId);
     if (payout.method !== 'PROVIDER' || payout.status !== 'PROCESSING' || payout.providerRef) {
       return { kind: 'SKIP' as const };
     }
     const recall = Boolean(payout.providerCallAt);
-    // Nothing was ever sent: a changed destination still cancels the payout (X7, §5.1).
-    if (!recall && (await this.payouts.cancelIfChanged(tx, payout, null))) {
-      return { kind: 'CANCELLED' as const };
+    // After a lookup: anything that changed meanwhile means another worker has this payout.
+    if (checked && (payout.version !== checked.version || recall !== checked.recall)) {
+      return { kind: 'SKIP' as const };
     }
     const destination = await tx.payoutDestination.findUniqueOrThrow({
       where: { id: payout.destinationId },
@@ -176,25 +279,34 @@ export class PayoutProviderService {
       { marketId: payout.marketId },
       tx,
     );
+    const destinationChanged = recall && destination.status !== 'VERIFIED';
+    // Outgoing money is held (ADR-0043): nothing is marked as sent and nothing is sent. A payout
+    // never sent is queued again after the release; one already sent is left to reconciliation.
+    // (A changed destination makes no call, so its UNKNOWN is recorded even while held.)
+    if (!destinationChanged && !(await this.gate.allows(tx))) {
+      if (!recall) await this.holdSend(tx, payout.id, 0);
+      return { kind: 'HELD' as const };
+    }
+    if (!destinationChanged && !checked) {
+      return {
+        kind: 'CHECK' as const,
+        recall,
+        version: payout.version,
+        idempotencyKey: payout.idempotencyKey,
+        timeoutSeconds: settings.providerTimeoutSeconds,
+      };
+    }
+    // Nothing was ever sent and the provider holds nothing: a changed destination cancels the
+    // payout (X7, §5.1). Never before the lookup: it may have been paid before a restore.
+    if (!recall && (await this.payouts.cancelIfChanged(tx, payout, null))) {
+      return { kind: 'CANCELLED' as const };
+    }
     const key = this.env.PAYOUT_DETAILS_KEY;
     if (!key) throw new Error('PAYOUT_DETAILS_KEY_MISSING');
     const details = JSON.parse(decryptSecret(key, destination.encryptedDetails)) as Record<
       string,
       string
     >;
-    const destinationChanged = recall && destination.status !== 'VERIFIED';
-    // Outgoing money is held (ADR-0043): nothing is marked as sent and nothing is sent. A payout
-    // never sent is queued again after the release; one already sent is left to reconciliation.
-    // (A changed destination makes no call, so its UNKNOWN is recorded even while held.)
-    if (!destinationChanged && !(await this.gate.allows(tx))) {
-      if (!recall) {
-        await tx.settlementPayoutHeldSend.createMany({
-          data: [{ payoutId: payout.id }],
-          skipDuplicates: true,
-        });
-      }
-      return { kind: 'HELD' as const };
-    }
     if (!recall) await this.payouts.move(tx, payout.id, { providerCallAt: new Date() });
     return {
       kind: 'CALL' as const,
@@ -222,6 +334,7 @@ export class PayoutProviderService {
         SELECT h.payout_id::text AS id,
                (p.status = 'PROCESSING' AND p.provider_call_at IS NULL) AS waiting
           FROM settlement_payout_held_sends h JOIN settlement_payouts p ON p.id = h.payout_id
+         WHERE h.held_at <= now()
          ORDER BY h.held_at LIMIT ${limit} FOR UPDATE OF h SKIP LOCKED`;
       let queued = 0;
       for (const row of held) {

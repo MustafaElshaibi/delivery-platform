@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
 import {
   PrismaService,
   type TransactionClient,
@@ -14,6 +15,13 @@ type Prepared =
   | { kind: 'SKIP' }
   | { kind: 'HELD' }
   | { kind: 'UNKNOWN_NOW' }
+  /** Old enough that the provider may have forgotten the key: ask it before any call. */
+  | {
+      kind: 'CHECK';
+      providerKey: string;
+      providerPaymentRef: string;
+      version: number;
+    }
   | {
       kind: 'CALL';
       providerKey: string;
@@ -25,11 +33,18 @@ type Prepared =
  * database transaction, always on the attempt's own provider and the refund's own key
  * (`refund:<id>`). SUCCEEDED comes only from the provider's answer (here, a status read, or the
  * webhook inbox); an ambiguous answer is UNKNOWN with the reserve kept, never a failure.
+ *
+ * Nothing that might be a repeat is sent before the provider was asked (ADR-0043): a refund still
+ * REQUESTED once the provider's key window has passed since it was created may have been sent by a
+ * database that was later restored, so it is looked up first.
  */
 @Injectable()
 export class RefundExecutionService {
   /** Test hook: runs right after the provider answered, before the outcome is committed. */
   afterProviderCall: ((refundId: string) => Promise<void>) | undefined;
+
+  /** Refunds whose lookup failure this process has already logged: once, not once per sweep. */
+  private readonly unconfirmed = new Set<string>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -37,15 +52,41 @@ export class RefundExecutionService {
     private readonly registry: PaymentRegistryService,
     private readonly policies: PolicyResolver,
     private readonly gate: OutgoingMoneyGate,
-  ) {}
+    private readonly logger: PinoLogger,
+  ) {
+    this.logger.setContext(RefundExecutionService.name);
+  }
 
-  async execute(refundId: string): Promise<'EXECUTED' | 'SKIPPED' | 'UNKNOWN' | 'HELD'> {
+  /** `UNCONFIRMED` is held too: the provider could not say whether it already made this refund. */
+  async execute(
+    refundId: string,
+  ): Promise<'EXECUTED' | 'SKIPPED' | 'UNKNOWN' | 'HELD' | 'UNCONFIRMED'> {
     // Tx 1: REQUESTED → PROCESSING (R2) and commit BEFORE calling the provider. A redelivery of
     // an already PROCESSING refund goes straight on with the same key.
-    const prepared = await this.prisma.$transaction((tx) => this.prepare(tx, refundId));
+    let prepared = await this.prisma.$transaction((tx) => this.prepare(tx, refundId));
+    if (prepared.kind === 'CHECK') {
+      const { version } = prepared;
+      const found = await this.lookUp(refundId, prepared.providerKey, prepared.providerPaymentRef);
+      if (
+        found.kind === 'SUCCEEDED' ||
+        found.kind === 'PENDING' ||
+        (found.kind === 'FAILED' && found.providerRefundRef)
+      ) {
+        this.unconfirmed.delete(refundId);
+        return this.prisma.$transaction((tx) => this.recordFound(tx, refundId, version, found));
+      }
+      if (found.kind !== 'NOT_FOUND') {
+        this.logUnconfirmed(refundId, found.kind === 'UNKNOWN' ? found.code : found.kind);
+        return 'UNCONFIRMED';
+      }
+      this.unconfirmed.delete(refundId);
+      // Gate, state and version again: the lookup ran outside any transaction.
+      prepared = await this.prisma.$transaction((tx) => this.prepare(tx, refundId, { version }));
+    }
     if (prepared.kind === 'SKIP') return 'SKIPPED';
     if (prepared.kind === 'HELD') return 'HELD';
     if (prepared.kind === 'UNKNOWN_NOW') return 'UNKNOWN';
+    if (prepared.kind === 'CHECK') throw new Error('REFUND_CHECK_REPEATED');
     const adapter = this.registry.adapterFor(prepared.providerKey);
     // No adapter means no call was made: leave PROCESSING so the redelivery retries.
     if (!adapter) throw new Error('REFUND_PROVIDER_ADAPTER_MISSING');
@@ -60,7 +101,70 @@ export class RefundExecutionService {
     return this.prisma.$transaction((tx) => this.finish(tx, refundId, outcome, 'API'));
   }
 
-  private async prepare(tx: TransactionClient, refundId: string): Promise<Prepared> {
+  private async lookUp(
+    refundId: string,
+    providerKey: string,
+    providerPaymentRef: string,
+  ): Promise<PaymentRefundOutcome> {
+    const adapter = this.registry.adapterFor(providerKey);
+    if (!adapter) throw new Error('REFUND_PROVIDER_ADAPTER_MISSING');
+    try {
+      return await adapter.refundStatus({ refundId, providerPaymentRef });
+    } catch {
+      return { kind: 'UNKNOWN', code: 'PROVIDER_ERROR' };
+    }
+  }
+
+  private logUnconfirmed(refundId: string, reason: string): void {
+    if (this.unconfirmed.has(refundId)) return;
+    if (this.unconfirmed.size >= 10_000) this.unconfirmed.clear();
+    this.unconfirmed.add(refundId);
+    this.logger.warn(
+      { refundId, code: 'REFUND_LOOKUP_INCONCLUSIVE', reason: reason.slice(0, 64) },
+      'Refund held: the provider could not say whether it already made it',
+    );
+  }
+
+  /**
+   * The provider already holds this refund: recorded as such and its answer applied, without a
+   * refund call. It moves no money, so a hold placed meanwhile does not stop it.
+   */
+  private async recordFound(
+    tx: TransactionClient,
+    refundId: string,
+    version: number,
+    found: PaymentRefundOutcome,
+  ): Promise<'EXECUTED' | 'SKIPPED' | 'UNKNOWN'> {
+    const { payment, refund } = await this.refunds.lockChainForRefund(tx, refundId);
+    if (refund.status !== 'REQUESTED' || refund.version !== version) return 'SKIPPED';
+    const moved = await tx.refund.updateMany({
+      where: { id: refund.id, status: 'REQUESTED', version },
+      // Dated from creation: a refund found this way is past the window for any further call.
+      data: {
+        status: 'PROCESSING',
+        processingStartedAt: refund.createdAt,
+        version: { increment: 1 },
+      },
+    });
+    if (moved.count !== 1) return 'SKIPPED';
+    await recordTransition(tx, {
+      subjectType: 'REFUND',
+      subjectId: refund.id,
+      paymentId: payment.id,
+      from: 'REQUESTED',
+      to: 'PROCESSING',
+      actor: { type: 'SYSTEM' },
+      source: 'SYSTEM',
+      reasonCode: 'FOUND_AT_PROVIDER',
+    });
+    return this.finish(tx, refundId, found, 'SYNC');
+  }
+
+  private async prepare(
+    tx: TransactionClient,
+    refundId: string,
+    checked?: { version: number },
+  ): Promise<Prepared> {
     // A cash refund has no attempt and no provider: it is paid by a disbursement (S7).
     const method = await tx.refund.findUnique({
       where: { id: refundId },
@@ -69,6 +173,10 @@ export class RefundExecutionService {
     if (method?.method === 'CASH') return { kind: 'SKIP' };
     const { order, payment, attempt, refund } = await this.refunds.lockChainForRefund(tx, refundId);
     if (refund.status !== 'REQUESTED' && refund.status !== 'PROCESSING') return { kind: 'SKIP' };
+    // After a lookup: anything that changed meanwhile means another worker has this refund.
+    if (checked && (refund.status !== 'REQUESTED' || refund.version !== checked.version)) {
+      return { kind: 'SKIP' };
+    }
     if (!attempt.providerPaymentRef) {
       // No provider payment to refund: nothing can have moved. Definitive, never a guess.
       await this.refunds.applyObservation(tx, refundId, {
@@ -83,6 +191,22 @@ export class RefundExecutionService {
       if (await this.refunds.hasOpenReviewCase(tx, attempt.id)) return { kind: 'HELD' };
       // Outgoing money is held (ADR-0043): it stays REQUESTED.
       if (!(await this.gate.allows(tx))) return { kind: 'HELD' };
+      if (!checked) {
+        const settings = await this.policies.require(
+          'payments.reconciliation',
+          { marketId: payment.marketId },
+          tx,
+        );
+        const ageSeconds = (order.now.getTime() - refund.createdAt.getTime()) / 1000;
+        if (ageSeconds >= settings.idempotencyReplayWindowSeconds) {
+          return {
+            kind: 'CHECK',
+            providerKey: attempt.providerKey,
+            providerPaymentRef: attempt.providerPaymentRef,
+            version: refund.version,
+          };
+        }
+      }
       const moved = await tx.refund.updateMany({
         where: { id: refund.id, status: 'REQUESTED', version: refund.version },
         data: { status: 'PROCESSING', processingStartedAt: order.now, version: { increment: 1 } },
@@ -99,6 +223,8 @@ export class RefundExecutionService {
         reasonCode: 'PROVIDER_CALL_STARTED',
       });
     } else {
+      // The provider already holds it: its webhook or a status read finishes it.
+      if (refund.providerRefundRef) return { kind: 'SKIP' };
       const startedAt = refund.processingStartedAt ?? refund.updatedAt;
       const ageSeconds = (order.now.getTime() - startedAt.getTime()) / 1000;
       const settings = await this.policies.require(

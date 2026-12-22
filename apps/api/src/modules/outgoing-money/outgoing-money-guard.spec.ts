@@ -34,4 +34,12 @@ describe('outgoing provider money has two doors', () => {
   it.each([REFUND, PAYOUT])('%s asks the gate', (file) => {
     expect(readFileSync(join(modules, file), 'utf8')).toContain('this.gate.allows(tx)');
   });
+
+  // Nothing that might be a repeat is sent before the provider was asked.
+  it.each([
+    [REFUND, 'adapter.refundStatus('],
+    [PAYOUT, 'adapter.status('],
+  ])('%s asks the provider before sending', (file, lookup) => {
+    expect(readFileSync(join(modules, file), 'utf8')).toContain(lookup);
+  });
 });
