@@ -54,6 +54,7 @@ Polling (relay, sweepers, BullMQ) creates no traces. Outgoing `fetch` calls (SMS
 | `payments.reconciliation.fee_not_reported` | none | Captures without a reported fee (worker) |
 | `payments.lookup.inconclusive` | kind: refund, payout | Held because the provider could not say |
 | `settlement.payout_cases.open`, `.oldest_age` (s) | kind | Unresolved payout cases (worker) |
+| `communications.receipts`, `communications.receipts.refused` | provider, state, result (applied, unchanged); reason (account, signature) | Delivery receipts from SMS and WhatsApp providers; no alert |
 | `payments.webhook.refused`, `settlement.payout_webhook.refused` | reason (and provider) | Webhooks refused before storage |
 | `delivery.unassigned`, `.oldest_age` (s) | state: searching, escalated | Deliveries without a courier (worker) |
 | `app.errors` | source: http, job, worker-loop, process | Unexpected errors |

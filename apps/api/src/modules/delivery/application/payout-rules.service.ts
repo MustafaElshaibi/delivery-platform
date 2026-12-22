@@ -297,7 +297,8 @@ export class PayoutRulesService implements OnModuleInit {
 function view(row: {
   id: string;
   marketId: string;
-  scope: PayoutScope;
+  /** The database refuses COURIER on payout rules (CHECK); only addition rates have it. */
+  scope: PayoutScope | 'COURIER';
   scopeId: string;
   version: number;
   strategy: PayoutStrategy;
@@ -312,7 +313,7 @@ function view(row: {
   return {
     id: row.id,
     marketId: row.marketId,
-    scope: row.scope,
+    scope: row.scope as PayoutScope,
     scopeId: row.scopeId,
     version: row.version,
     strategy: row.strategy,

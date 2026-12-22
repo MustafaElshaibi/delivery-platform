@@ -184,6 +184,14 @@ export const envSchema = z
      * return pages never report success; the status always follows the provider.
      */
     PAYMENT_RETURN_BASE_URL: z.preprocess((v) => (v === '' ? undefined : v), z.url().optional()),
+    /**
+     * The public https base URL of this API, given to SMS and WhatsApp providers for delivery
+     * receipts (ADR-0026). Empty: no receipts are asked for and every one is refused.
+     */
+    COMMUNICATION_RECEIPT_BASE_URL: z.preprocess(
+      (v) => (v === '' ? undefined : v),
+      z.url().optional(),
+    ),
     /** T-PAYMENT-002: sandbox is explicitly opted into and never available in production. */
     PAYMENT_PROVIDER: z.enum(['disabled', 'fake-sandbox', 'stripe']).default('disabled'),
     /**
@@ -435,6 +443,17 @@ export const envSchema = z
         code: 'custom',
         path: ['STORAGE_PUBLIC_URL'],
         message: 'browsers and apps must reach storage over HTTPS outside development/test',
+      });
+    }
+    if (
+      deployed &&
+      env.COMMUNICATION_RECEIPT_BASE_URL &&
+      !env.COMMUNICATION_RECEIPT_BASE_URL.startsWith('https://')
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['COMMUNICATION_RECEIPT_BASE_URL'],
+        message: 'providers must report over HTTPS outside development/test',
       });
     }
     if (deployed && /change-me/i.test(env.DATABASE_URL + env.REDIS_URL)) {

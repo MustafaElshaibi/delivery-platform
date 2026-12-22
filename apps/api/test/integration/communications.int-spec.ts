@@ -5,6 +5,7 @@ import type { PinoLogger } from 'nestjs-pino';
 import { parseEnv } from '../../src/config/env.js';
 import { VerificationCodeSender } from '../../src/modules/identity/infrastructure/verification-code.sender.js';
 import { MessageRouter } from '../../src/modules/communications/application/message-router.js';
+import { VerificationReadinessCheck } from '../../src/modules/communications/application/verification-readiness.check.js';
 import type {
   DeliveryOutcome,
   OutboundCode,
@@ -199,6 +200,42 @@ describe('Communication provider routing (real PostgreSQL)', () => {
     expect([market.codes.length, country.codes.length]).toEqual([1, 0]);
     await send([marketId, randomUUID()]);
     expect([market.codes.length, country.codes.length]).toEqual([1, 1]);
+  });
+
+  it('falls back from WhatsApp to SMS with the one code', async () => {
+    const whatsapp = new (class extends FakeAdapter {
+      override readonly channels = ['WHATSAPP'] as never;
+    })('whatsapp', 'REJECTED');
+    const sms = new FakeAdapter('twilio', 'ACCEPTED');
+    await routes(['whatsapp', null], ['twilio', null]);
+    await expect(router([whatsapp, sms]).send(message())).resolves.toBe('SENT');
+    expect(whatsapp.codes).toHaveLength(1);
+    expect(sms.codes).toEqual(whatsapp.codes);
+  });
+
+  it('does not count a WhatsApp-only chain as a way to verify a market', async () => {
+    const whatsapp = { key: 'whatsapp', channels: ['WHATSAPP'], developmentOnly: false };
+    const sms = { key: 'twilio', channels: ['SMS'], developmentOnly: false };
+    const ready = async () => {
+      const check = new VerificationReadinessCheck(
+        { register: () => undefined } as never,
+        {
+          get: () => Promise.resolve({ countryCode: 'YE' }),
+          inCountry: () => Promise.resolve([]),
+        } as never,
+        parseEnv(process.env),
+        [whatsapp, sms] as never,
+      );
+      const [result] = await check.check(randomUUID(), prisma as never);
+      return result?.ok;
+    };
+    await routes(['whatsapp', 'YE']);
+    await expect(ready()).resolves.toBe(false);
+    await routes(['twilio', null]);
+    // The country chain replaces the default one, and it has no SMS provider.
+    await expect(ready()).resolves.toBe(false);
+    await prisma.messageProvider.deleteMany({ where: { adapter: 'whatsapp' } });
+    await expect(ready()).resolves.toBe(true);
   });
 
   it('never uses a development adapter in production', async () => {

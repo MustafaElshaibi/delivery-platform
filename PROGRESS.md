@@ -6,7 +6,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Latest sessions
 
-- **54** (2026-12-22): finance reports, support tickets in every client, merchant couriers, reviews, refund and payment case screens, hold on outgoing provider money, security self-review with fixes, live order tracking, courier applications, cash-order limits, retention purges, key rotation, account security. [Note](docs/sessions/2026-12-22-session-54.md)
+- **54** (2026-12-22): finance reports, support tickets in every client, merchant couriers, reviews, refund and payment case screens, hold on outgoing provider money, security self-review with fixes, live order tracking, courier applications, cash-order limits, retention purges, key rotation, account security, courier-specific pay rates, incident evidence, message delivery receipts. [Note](docs/sessions/2026-12-22-session-54.md)
 - **53** (2026-12-20): courier earnings statements in the courier app. [Note](docs/sessions/2026-12-20-session-53-courier-statements.md)
 - **52** (2026-12-19): online payment postings in the posting-rule registry, finance console, merchant statements. [Note](docs/sessions/2026-12-19-session-52.md)
 
@@ -20,19 +20,19 @@ This file says where the project stands now. Task detail and evidence are in [`T
 | Identity and storage | 3/4 | Application IDs, logo files, flavours (T-BRAND-003) |
 | P0 Requirements | 7/11 | Accountant review (T-REQ-005); payment, SMS and map provider research (T-INT-001 to 003) |
 | P1 Foundation | 20/20 | – |
-| P2 Identity and access | 23/24 | WhatsApp codes, provider evaluation in Yemen (T-AUTH-016) |
+| P2 Identity and access | 23/24 | Provider evaluation in Yemen; WhatsApp codes stay off until configured (T-AUTH-016) |
 | P3 Geography, merchants, catalog | 22/22 | – |
 | P4 Cart, pricing, orders | 15/16 | Distance-based fees (T-PRICING-005) |
 | P5 Merchant operations | 7/7 | – |
-| P6 Dispatch and delivery | 20/22 | Remaining courier pay rules (T-DELIVERY-012); incident evidence and compensation (T-DELIVERY-014) |
-| P7 Notifications | 7/8 | WhatsApp templates, costs, receipts, real delivery tests (T-NOTIFY-007) |
+| P6 Dispatch and delivery | 20/22 | Reversing courier pay already in the ledger (T-DELIVERY-012, D-064); incident photos in the courier app, calculated compensation (T-DELIVERY-014) |
+| P7 Notifications | 7/8 | SMS before WhatsApp in every chain (D-065), market on messages, real delivery tests (T-NOTIFY-007) |
 | P8 Payments and settlements | 12/15 | Live Stripe test account (T-PAYMENT-007); accountant approval, P3m and P12 (T-SETTLEMENT-002); payout provider accounts (T-SETTLEMENT-007) |
 | P9 Applications | 20/22 | Push with the app closed (T-MOBILE-004); device tests (T-E2E-001) |
 | P10 Performance, security, pilot | 1/11 | T-OPS-001 to 008 and T-SEC-004 in progress; pilot checklist blocked (T-OPS-009) |
 
 ## Latest verification
 
-Local gate of 2026-12-22, on the code now in `main`: lint, format, types, build, schema drift and OpenAPI checks pass. API unit 697 passed, 3 skipped (no Stripe key); API e2e 18; integration 98 of 98 files, 1456 passed, 2 skipped; web unit 116 admin and 52 merchant; Flutter core 63, customer 114, courier 97; Playwright 36/36 admin and 12/12 merchant, both on a second run. Details are in the session 54 note; what each suite covers is in [`docs/testing.md`](docs/testing.md).
+Local gate of 2026-12-22, on the code now in `main`: lint, format, types, build, schema drift and OpenAPI checks pass. API unit 743 passed, 3 skipped (no Stripe key); API e2e 18; integration 100 of 100 files, 1494 passed, 2 skipped; web unit 116 admin and 52 merchant; Flutter core 63, customer 114, courier 99; Playwright 36/36 admin and 12/12 merchant, the admin suite on a second run. Details are in the session 54 note; what each suite covers is in [`docs/testing.md`](docs/testing.md).
 
 ## Open issues
 
@@ -60,7 +60,7 @@ Local gate of 2026-12-22, on the code now in `main`: lint, format, types, build,
 Details and recommendations are in [`docs/open-decisions.md`](docs/open-decisions.md).
 
 1. **Restore CI:** settle GitHub billing or approve pull request 36.
-2. **Accounting:** review of the chart of accounts and posting rules before real money (D-012, D-013), and the production gate (D-055).
+2. **Accounting:** review of the chart of accounts and posting rules before real money (D-012, D-013), the production gate (D-055), and how to reverse courier pay already in the ledger (D-064).
 3. **Security:** second factor, recovery, patch times, paid services, internal encryption (D-061a to D-061f), and step-up on more staff actions (D-059).
 4. **Providers:** Stripe eligibility and settlement model (D-018a), SMS and WhatsApp accounts (D-019), an email provider, maps (D-020), VPS provider (D-026), off-site backup store (D-024).
 5. **Legal:** retention periods (D-023).

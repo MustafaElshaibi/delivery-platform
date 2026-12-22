@@ -514,6 +514,14 @@ Nothing here is implemented. Who needs MFA and step-up today is unchanged ([secu
 |---|---|---|---|
 | **D-063** Fraud restriction and unresolved financial obligation | D-021 lists both as optional conditions for cash orders, but neither is defined: who records a restriction and on what evidence, and which debts count (and when they clear)? Nothing is built for them. The value and frequency limits exist and are off until you enter amounts | Define them after the pilot shows what Operations actually sees; until then use the no-show block and the limits | Nothing |
 
+### Raised while finishing courier pay, incident evidence and message delivery (session 54): **OPEN**
+
+| Decision | Question | Recommendation | Blocks |
+|---|---|---|---|
+| **D-064** Reversing courier pay that is in the ledger | Since D-040 every approved addition is posted at once, so the new reversal reaches only additions that are not posted. Which entry reverses a posted one, before and after it is on a settlement statement or paid out, and may it leave the courier owing money? | A reversing entry with a second approver, refused once the addition is on a statement; decide the paid-out case with the accountant | T-DELIVERY-012 |
+| **D-065** WhatsApp before SMS | WhatsApp gives no verifiable "this number has no WhatsApp" answer at sending time, so a customer without it may get no code if WhatsApp is first. May it be first anywhere, for example with a resend that uses SMS? | **DECIDED (owner, 2026-12-22): SMS first.** WhatsApp may only follow SMS in a chain | Nothing |
+| **D-066** Photo picker in the courier app | Attaching a photo to an incident needs a camera or file picker package in the app | **APPROVED (owner, 2026-12-22):** `image_picker` | Photo upload in the courier app (T-DELIVERY-014) |
+
 ## Engineering decisions taken without approval (reversible; recorded as ADRs)
 
 | ID | Decision |

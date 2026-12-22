@@ -1306,6 +1306,17 @@ test('one person proposes compensation for a failed delivery; another approves i
   await page.getByRole('button', { name: 'Verify' }).click();
   await page.getByRole('link', { name: 'Compensation' }).click();
   await page.getByLabel('Reviewed incident').selectOption(incidentId);
+  // Staff attach a photo of the incident and can open it again.
+  const evidence = page.getByTestId(`evidence-${incidentId}`);
+  await evidence.getByRole('button', { name: 'Show evidence' }).click();
+  await expect(evidence).toContainText('No files attached.');
+  await evidence.getByTestId('incident-evidence-input').setInputFiles({
+    name: 'door.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF-1.4\n%%EOF\n'),
+  });
+  await expect(evidence).toContainText('door.pdf');
+  await expect(evidence).toContainText('From staff');
   await page.getByLabel('Who is compensated').selectOption('MERCHANT');
   await page.getByLabel('Amount (YER)').fill('150');
   await page.getByLabel('Reason').fill('Food prepared for a refused order');
@@ -1371,6 +1382,17 @@ test('one person proposes a courier bonus; another approves it', async ({ page }
   await expect(row).toContainText('70.00 YER');
   await expect(row).toContainText('Waiting for another person to decide.');
   await expect(row.getByRole('button', { name: 'Approve' })).toHaveCount(0);
+
+  // A rate for this courier alone needs a reason and the second person.
+  await page.locator('#addition-scope').selectOption('COURIER');
+  await page.locator('#addition-kind').selectOption('RETURN_TRIP');
+  await page.getByLabel('Courier id').fill(applicant.userId);
+  await page.getByLabel('Why this courier has a rate of their own').fill('Covers a far district');
+  await page.getByLabel('Amount paid once (YER)').fill('90');
+  await page.getByRole('button', { name: 'Save as new version' }).click();
+  const courierRate = page.getByRole('row', { name: /Covers a far district/ });
+  await expect(courierRate.locator('[data-status]')).toHaveAttribute('data-status', 'PROPOSED');
+  await expect(courierRate.getByRole('button', { name: 'Approve' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/login$/);
 
@@ -1388,6 +1410,11 @@ test('one person proposes a courier bonus; another approves it', async ({ page }
   await page.getByLabel('Market', { exact: true }).selectOption({ label: branch.marketLabel });
   await row.getByRole('button', { name: 'Approve' }).click();
   await expect(row.locator('[data-status]')).toHaveAttribute('data-status', 'APPROVED');
+  // Approval records it in the books, so it can no longer be reversed here.
+  await expect(row.getByRole('button', { name: 'Reverse the whole addition' })).toHaveCount(0);
+  const personalRate = page.getByRole('row', { name: /Covers a far district/ });
+  await personalRate.getByRole('button', { name: 'Approve' }).click();
+  await expect(personalRate.locator('[data-status]')).toHaveAttribute('data-status', 'CURRENT');
 });
 
 test('an administrator finds an order by its reference and cancels it while it is prepared', async ({
@@ -1639,6 +1666,11 @@ test('a super admin adds an operator chain and sends a test message', async ({ p
   await page.getByRole('button', { name: 'Send test' }).click();
   await expect(page.getByRole('status')).toContainText('Accepted by the provider');
   await expect(page.getByTestId(`health-${provider}`)).toContainText('1 of 1 accepted');
+  // The development provider has no receipts and reports no price: both are said, not guessed.
+  await expect(page.getByTestId(`delivery-${provider}`)).toHaveText(
+    'No delivery receipts: accepted does not mean delivered.',
+  );
+  await expect(page.getByTestId(`cost-${provider}`)).toContainText('Cost unknown for 1 messages');
 
   // Leave no routing behind: removing the operator removes its chain.
   await page

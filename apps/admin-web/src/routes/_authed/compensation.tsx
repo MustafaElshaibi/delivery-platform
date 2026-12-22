@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
+import { IncidentEvidencePanel } from '../../components/incident-evidence';
 import { Alert, Button, Card, TextField } from '../../components/ui';
 import { useDescribeError, useT } from '../../i18n/i18n';
 import { shortRef } from '../../lib/delivery-labels';
@@ -34,13 +35,14 @@ function CompensationPage() {
   const describe = useDescribeError();
   const { profile } = Route.useRouteContext();
   const canManage = hasPermission(profile, 'compensation.manage');
+  const canAttach = hasPermission(profile, 'deliveries.manage');
   const listFn = useServerFn(listCompensation);
   const list = useQuery({ queryKey: PROPOSALS_KEY, queryFn: () => listFn(), staleTime: 0 });
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-semibold">{t.compensation.title}</h1>
       <p className="max-w-3xl text-sm text-slate-600">{t.compensation.intro}</p>
-      {canManage && <ProposeCard />}
+      {canManage && <ProposeCard canAttach={canAttach} />}
       <Card title={t.compensation.proposals}>
         {list.isPending && <p className="text-sm text-slate-500">{t.common.loading}</p>}
         {list.data && !list.data.ok && <Alert>{describe(list.data.error)}</Alert>}
@@ -50,7 +52,13 @@ function CompensationPage() {
         {list.data?.ok && list.data.value.length > 0 && (
           <ul className="divide-y divide-slate-100" data-testid="compensation-list">
             {list.data.value.map((p) => (
-              <ProposalRow key={p.id} proposal={p} canManage={canManage} viewerId={profile.id} />
+              <ProposalRow
+                key={p.id}
+                proposal={p}
+                canManage={canManage}
+                canAttach={canAttach}
+                viewerId={profile.id}
+              />
             ))}
           </ul>
         )}
@@ -59,7 +67,7 @@ function CompensationPage() {
   );
 }
 
-function ProposeCard() {
+function ProposeCard({ canAttach }: { canAttach: boolean }) {
   const t = useT();
   const describe = useDescribeError();
   const hydrated = useHydrated();
@@ -134,6 +142,9 @@ function ProposeCard() {
               ))}
             </select>
           </label>
+          {chosen && (
+            <IncidentEvidencePanel key={incidentId} incidentId={incidentId} canAttach={canAttach} />
+          )}
           <label className="block text-sm font-medium">
             {t.compensation.beneficiary}
             <select
@@ -184,10 +195,12 @@ function ProposeCard() {
 function ProposalRow({
   proposal: p,
   canManage,
+  canAttach,
   viewerId,
 }: {
   proposal: Compensation;
   canManage: boolean;
+  canAttach: boolean;
   viewerId: string;
 }) {
   const t = useT();
@@ -215,6 +228,7 @@ function ProposalRow({
         </span>
       </div>
       <p className="text-slate-600">“{p.reason}”</p>
+      <IncidentEvidencePanel incidentId={p.incidentId} canAttach={canAttach} />
       {pending && p.proposedBy === viewerId && (
         <p className="text-slate-500">{t.compensation.waitingOther}</p>
       )}

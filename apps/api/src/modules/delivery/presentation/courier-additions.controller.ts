@@ -27,10 +27,10 @@ import { CourierAdditionRulesService } from '../application/courier-addition-rul
 import { CourierAdditionsService } from '../application/courier-additions.service.js';
 import {
   ADDITION_RULE_KINDS,
+  ADDITION_SCOPES,
   MANUAL_ADDITION_KINDS,
   MAX_GRACE_MINUTES,
 } from '../domain/courier-additions.js';
-import { PAYOUT_SCOPES } from '../domain/payout-rules.js';
 
 const POSITIVE_MINOR = /^[1-9][0-9]{0,15}$/;
 const STATUSES = ['PROPOSED', 'APPROVED', 'REJECTED'] as const;
@@ -41,12 +41,14 @@ export class CreateAdditionRuleDto {
   @IsIn(ADDITION_RULE_KINDS)
   kind!: (typeof ADDITION_RULE_KINDS)[number];
   @ApiProperty({
-    enum: PAYOUT_SCOPES,
-    description: 'Precedence: SERVICE_AREA (delivery zone) > CITY > MARKET',
+    enum: ADDITION_SCOPES,
+    description:
+      'Precedence: COURIER > SERVICE_AREA (delivery zone) > CITY > MARKET. A COURIER rate is ' +
+      'proposed and applies once a second person approves it',
   })
-  @IsIn(PAYOUT_SCOPES)
-  scope!: (typeof PAYOUT_SCOPES)[number];
-  @ApiProperty({ format: 'uuid', description: 'Id of the service area, city or market' })
+  @IsIn(ADDITION_SCOPES)
+  scope!: (typeof ADDITION_SCOPES)[number];
+  @ApiProperty({ format: 'uuid', description: 'Id of the courier, service area, city or market' })
   @IsUUID()
   scopeId!: string;
   @ApiPropertyOptional({
@@ -88,13 +90,29 @@ export class CreateAdditionRuleDto {
   @IsString()
   @Length(1, 500)
   note?: string | null;
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'COURIER scope only, and required there',
+  })
+  @IsOptional()
+  @IsString()
+  @Length(3, 500)
+  reason?: string | null;
 }
 
 export class AdditionRuleDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ format: 'uuid' }) marketId!: string;
   @ApiProperty({ enum: ADDITION_RULE_KINDS }) kind!: string;
-  @ApiProperty({ enum: PAYOUT_SCOPES }) scope!: string;
+  @ApiProperty({ enum: ADDITION_SCOPES }) scope!: string;
+  @ApiProperty({ enum: STATUSES }) status!: string;
+  @ApiProperty({ type: String, nullable: true, description: 'Courier rates: why' })
+  reason!: string | null;
+  @ApiProperty({ type: String, format: 'uuid', nullable: true }) proposedBy!: string | null;
+  @ApiProperty({ type: String, format: 'uuid', nullable: true }) decidedBy!: string | null;
+  @ApiProperty({ type: Date, nullable: true }) decidedAt!: Date | null;
+  @ApiProperty({ type: String, nullable: true }) decisionNote!: string | null;
   @ApiProperty({ format: 'uuid' }) scopeId!: string;
   @ApiProperty() version!: number;
   @ApiProperty({ type: String, nullable: true }) fixedMinor!: string | null;
@@ -144,6 +162,27 @@ class AdditionsQuery {
   @IsOptional()
   @IsUUID()
   courierId?: string;
+  @IsOptional()
+  @IsIn(STATUSES)
+  reversalStatus?: (typeof STATUSES)[number];
+}
+
+export class ProposeReversalDto {
+  @ApiProperty({ description: '3–500 characters' })
+  @IsString()
+  @Length(3, 500)
+  reason!: string;
+}
+
+export class AdditionReversalDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ enum: STATUSES }) status!: string;
+  @ApiProperty() reason!: string;
+  @ApiProperty({ format: 'uuid' }) proposedBy!: string;
+  @ApiProperty() createdAt!: Date;
+  @ApiProperty({ type: String, format: 'uuid', nullable: true }) decidedBy!: string | null;
+  @ApiProperty({ type: Date, nullable: true }) decidedAt!: Date | null;
+  @ApiProperty({ type: String, nullable: true }) decisionNote!: string | null;
 }
 
 /** What a calculated amount came from, for the audit trail. */
@@ -178,6 +217,10 @@ export class CourierAdditionDto {
   @ApiProperty({ type: String, format: 'uuid', nullable: true }) decidedBy!: string | null;
   @ApiProperty({ type: Date, nullable: true }) decidedAt!: Date | null;
   @ApiProperty({ type: String, nullable: true }) decisionNote!: string | null;
+  @ApiProperty({ type: AdditionReversalDto, nullable: true })
+  reversal!: AdditionReversalDto | null;
+  @ApiProperty({ description: 'Approved and not yet posted to the ledger: can be reversed' })
+  reversible!: boolean;
 }
 
 /**
@@ -206,7 +249,9 @@ export class AdminCourierAdditionsController {
   @RequireRecentAuth()
   @Post('courier-addition-rules')
   @RequirePermissions(Permission.POLICIES_FINANCE_MANAGE)
-  @ApiOperation({ summary: 'Add a courier addition rate version for a zone, city or market' })
+  @ApiOperation({
+    summary: 'Add a rate version for a zone, city or market, or propose one for a courier',
+  })
   @ApiEnvelopedResponse(AdditionRuleDto, { status: 201 })
   createRule(
     @CurrentPrincipal() principal: Principal,
@@ -233,14 +278,95 @@ export class AdminCourierAdditionsController {
     return this.rules.retire(ruleId, { principal, ctx });
   }
 
+  @RequireRecentAuth()
+  @Post('courier-addition-rules/:ruleId/approve')
+  @HttpCode(200)
+  @RequirePermissions(Permission.POLICIES_FINANCE_MANAGE)
+  @ApiOperation({ summary: 'Approve a proposed courier rate (not the proposer)' })
+  @ApiEnvelopedResponse(AdditionRuleDto)
+  approveRule(
+    @CurrentPrincipal() principal: Principal,
+    @Param('ruleId', new ParseUUIDPipe()) ruleId: string,
+    @Body() body: DecideAdditionDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.rules.decide(ruleId, 'APPROVED', body.note, { principal, ctx });
+  }
+
+  @RequireRecentAuth()
+  @Post('courier-addition-rules/:ruleId/reject')
+  @HttpCode(200)
+  @RequirePermissions(Permission.POLICIES_FINANCE_MANAGE)
+  @ApiOperation({ summary: 'Reject a proposed courier rate (not the proposer)' })
+  @ApiEnvelopedResponse(AdditionRuleDto)
+  rejectRule(
+    @CurrentPrincipal() principal: Principal,
+    @Param('ruleId', new ParseUUIDPipe()) ruleId: string,
+    @Body() body: DecideAdditionDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.rules.decide(ruleId, 'REJECTED', body.note, { principal, ctx });
+  }
+
   @Get('courier-pay-additions')
   @RequirePermissions(Permission.COURIER_PAY_READ)
   @ApiOperation({ summary: 'Courier pay additions (newest first, at most 200)' })
   @ApiQuery({ name: 'status', required: false, enum: STATUSES })
   @ApiQuery({ name: 'courierId', required: false, format: 'uuid' })
+  @ApiQuery({ name: 'reversalStatus', required: false, enum: STATUSES })
   @ApiEnvelopedResponse(CourierAdditionDto, { isArray: true })
   list(@Query() q: AdditionsQuery) {
-    return this.additions.list({ status: q.status, courierId: q.courierId });
+    return this.additions.list({
+      status: q.status,
+      courierId: q.courierId,
+      reversalStatus: q.reversalStatus,
+    });
+  }
+
+  @Post('courier-pay-additions/:id/reversals')
+  @RequirePermissions(Permission.COURIER_PAY_MANAGE)
+  @RequireRecentAuth()
+  @ApiOperation({
+    summary: 'Propose reversing a whole approved addition (refused once posted to the ledger)',
+  })
+  @ApiEnvelopedResponse(CourierAdditionDto, { status: 201 })
+  proposeReversal(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: ProposeReversalDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.additions.proposeReversal(id, body, { principal, ctx });
+  }
+
+  @Post('courier-pay-addition-reversals/:id/approve')
+  @HttpCode(200)
+  @RequirePermissions(Permission.COURIER_PAY_MANAGE)
+  @RequireRecentAuth()
+  @ApiOperation({ summary: 'Approve a reversal (not the proposer). Record only' })
+  @ApiEnvelopedResponse(CourierAdditionDto)
+  approveReversal(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: DecideAdditionDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.additions.decideReversal(id, 'APPROVED', body.note, { principal, ctx });
+  }
+
+  @Post('courier-pay-addition-reversals/:id/reject')
+  @HttpCode(200)
+  @RequirePermissions(Permission.COURIER_PAY_MANAGE)
+  @RequireRecentAuth()
+  @ApiOperation({ summary: 'Reject a reversal (not the proposer)' })
+  @ApiEnvelopedResponse(CourierAdditionDto)
+  rejectReversal(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: DecideAdditionDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.additions.decideReversal(id, 'REJECTED', body.note, { principal, ctx });
   }
 
   @Post('deliveries/:deliveryId/courier-pay-additions')

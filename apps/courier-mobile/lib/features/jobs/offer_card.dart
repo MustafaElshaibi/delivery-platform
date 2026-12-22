@@ -109,6 +109,7 @@ class _OfferCardState extends ConsumerState<OfferCard> {
                 style: theme.textTheme.titleLarge,
               ),
             ],
+            if (offer.additions case final extras?) ..._extras(context, extras),
             const SizedBox(height: 8),
             Text(
               '${s.cashToCollect}: ${formatMoney(offer.cashToCollectMinor, exponent: offer.currencyExponent, currency: offer.currency)}',
@@ -149,6 +150,38 @@ class _OfferCardState extends ConsumerState<OfferCard> {
         ),
       ),
     );
+  }
+
+  /// The rates fixed with this offer (T-DELIVERY-012); only the ones that are set.
+  List<Widget> _extras(BuildContext context, OfferDtoAdditions extras) {
+    final s = AppStrings.of(context).job;
+    final offer = widget.state.offer!;
+    String money(String minor) => formatMoney(
+      minor,
+      exponent: offer.currencyExponent,
+      currency: offer.currency,
+    );
+    final waiting = extras.waiting;
+    final cap = waiting?.capMinor;
+    final failed = extras.failedDeliveryMinor;
+    final back = extras.returnTripMinor;
+    return [
+      const SizedBox(height: 8),
+      Column(
+        key: const Key('offer-extras'),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(s.extrasTitle, style: Theme.of(context).textTheme.titleSmall),
+          if (waiting != null)
+            Text(
+              '${s.extraWaiting(money(waiting.perMinuteMinor), waiting.graceMinutes.toInt())}'
+              '${cap == null ? '' : ' (${s.extraCap(money(cap))})'}',
+            ),
+          if (failed != null) Text(s.extraFailed(money(failed))),
+          if (back != null) Text(s.extraReturn(money(back))),
+        ],
+      ),
+    ];
   }
 
   /// Metres to kilometres with one decimal; a straight-line estimate, so no false precision.

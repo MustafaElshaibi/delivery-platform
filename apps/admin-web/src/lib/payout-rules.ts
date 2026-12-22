@@ -35,4 +35,9 @@ export function ruleStates(rules: readonly RuleLike[], now: number): Map<string,
 }
 
 /** Order of scopes on screen: market first, then cities, then zones. */
-export const SCOPE_ORDER: Record<string, number> = { MARKET: 0, CITY: 1, SERVICE_AREA: 2 };
+export const SCOPE_ORDER: Record<string, number> = {
+  MARKET: 0,
+  CITY: 1,
+  SERVICE_AREA: 2,
+  COURIER: 3,
+};

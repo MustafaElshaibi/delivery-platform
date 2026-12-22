@@ -131,12 +131,18 @@ export class CustodyTransferService {
       // Custody stays on the leg; a merchant courier gets no platform pay.
       const payout = d.leg === 'STORE' ? null : await this.dispatch.payoutNow(tx, deliveryId);
 
+      const terms =
+        d.leg === 'STORE'
+          ? {}
+          : await this.dispatch.additionTermsNow(tx, deliveryId, input.courierId);
+
       await tx.deliveryAssignment.update({
         where: { id: d.assignmentId },
         data: { status: 'TRANSFERRED', endedAt: new Date(), endReason: 'CUSTODY_TRANSFERRED' },
       });
       const assignment = await tx.deliveryAssignment.create({
         data: {
+          ...terms,
           deliveryId,
           courierId: input.courierId,
           leg: d.leg,

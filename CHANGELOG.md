@@ -4,6 +4,14 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-22): courier pay, incident evidence, message delivery
+
+- **Courier pay additions (T-DELIVERY-012):** an offer shows the rates that could apply (`additions`), and they are fixed with it. **Behaviour change:** a rate added after the offer no longer applies to that delivery. Deliveries and offers from before the migration keep the earlier behaviour.
+- A rate for one courier (`scope: COURIER`, reason, second approver); reversal of a whole approved addition that is not yet in the ledger. Nobody proposes or decides pay for themselves (`OWN_PAY_FORBIDDEN`).
+- **Incident evidence (T-DELIVERY-014):** couriers and staff attach private photos or PDF to a delivery incident; staff views are audited; a wrong file is superseded and kept. The courier app has no upload yet.
+- **Message delivery (T-NOTIFY-007, ADR-0026):** signed delivery receipts at `/communications/receipts/{providerId}` for Twilio, Vonage, httpSMS and WhatsApp, WhatsApp authentication templates, and cost as reported by the provider. New optional `COMMUNICATION_RECEIPT_BASE_URL`; without it no receipts are requested or accepted.
+- Migrations `20270122100000` to `20270123100000`.
+
 ### Added (2026-12-22): account security (T-SEC-007)
 
 - Both consoles and both apps: change the password, see the signed-in devices, end one or all others.

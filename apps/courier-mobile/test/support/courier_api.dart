@@ -135,6 +135,9 @@ class CourierApi {
   /// Courier pay on the offer and the delivery (D-011); null for deliveries from before payout rules.
   String? payoutMinor = '60000';
 
+  /// Extra pay rates fixed with the offer (T-DELIVERY-012); null when none is set.
+  Map<String, Object?>? additions;
+
   /// Delivered deliveries the earnings route returns, and the `since` of each request.
   final earned = <Map<String, Object?>>[];
   final earningsSince = <String>[];
@@ -174,6 +177,7 @@ class CourierApi {
     'currency': 'YER',
     'currencyExponent': 2,
     'payoutMinor': leg == 'STORE' ? null : payoutMinor,
+    'additions': leg == 'STORE' ? null : additions,
     'leg': leg,
     'employerName': leg == 'STORE' ? employerName : null,
     'expiresAt': '2026-11-27T10:00:45.000Z',

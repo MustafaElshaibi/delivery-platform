@@ -38,11 +38,13 @@ import {
 import { CommunicationsAdminService } from '../application/communications-admin.service.js';
 
 const CHANNELS = ['SMS', 'EMAIL'] as const;
+const PROVIDER_CHANNELS = ['SMS', 'EMAIL', 'WHATSAPP'] as const;
 
 class AdapterDto {
   @ApiProperty() key!: string;
-  @ApiProperty({ enum: CHANNELS, isArray: true }) channels!: string[];
+  @ApiProperty({ enum: PROVIDER_CHANNELS, isArray: true }) channels!: string[];
   @ApiProperty({ type: [String] }) credentialFields!: string[];
+  @ApiProperty({ type: [String] }) optionalCredentialFields!: string[];
 }
 
 class HealthDto {
@@ -52,6 +54,12 @@ class HealthDto {
   @ApiProperty() rejected!: number;
   @ApiProperty() retryable!: number;
   @ApiProperty() unknown!: number;
+  @ApiProperty({ description: 'Of accepted, confirmed delivered by a receipt' })
+  delivered!: number;
+  @ApiProperty({ description: 'Of accepted, reported not delivered by a receipt' })
+  deliveryFailed!: number;
+  @ApiProperty({ description: 'Of accepted, with no final receipt (yet, or ever)' })
+  noReceipt!: number;
   @ApiProperty({ type: Number, nullable: true }) latencyP50Ms!: number | null;
   @ApiProperty({ type: Number, nullable: true }) latencyP95Ms!: number | null;
   @ApiProperty({ type: String, nullable: true, format: 'date-time' }) lastAttemptAt!: string | null;
@@ -71,6 +79,20 @@ class RoutingMarketDto {
   @ApiProperty() name!: string;
 }
 
+class CostAmountDto {
+  @ApiProperty({ type: String, nullable: true, description: 'Null: the provider names none' })
+  currency!: string | null;
+  @ApiProperty({ description: 'Exact decimal string, signed as the provider reports it' })
+  amount!: string;
+  @ApiProperty() messages!: number;
+}
+
+class CostDto {
+  @ApiProperty({ type: CostAmountDto, isArray: true }) amounts!: CostAmountDto[];
+  @ApiProperty({ description: 'Messages with no reported price: unknown, not free' })
+  unpriced!: number;
+}
+
 class ProviderDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty() code!: string;
@@ -78,6 +100,13 @@ class ProviderDto {
   @ApiProperty() enabled!: boolean;
   @ApiProperty() hasCredentials!: boolean;
   @ApiProperty({ type: HealthDto }) health!: HealthDto;
+  @ApiProperty({ type: CostDto }) cost!: CostDto;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Where the provider reports delivery; null without receipts',
+  })
+  receiptUrl!: string | null;
 }
 
 class RouteDto {
