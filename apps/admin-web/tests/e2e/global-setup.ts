@@ -48,6 +48,10 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     await client.query(`DELETE FROM ${table}`);
   }
   // Orders keep their customer and deliveries their courier forever (never cascade-deleted).
+  // A merchant courier's branches go first (T-DELIVERY-011; RESTRICT foreign key).
+  await client.query(
+    'DELETE FROM courier_profile_stores WHERE user_id NOT IN (SELECT courier_id FROM delivery_offers UNION SELECT courier_id FROM delivery_assignments UNION SELECT courier_id FROM policy_revisions WHERE courier_id IS NOT NULL)',
+  );
   await client.query(
     'DELETE FROM courier_profiles WHERE user_id NOT IN (SELECT courier_id FROM delivery_offers UNION SELECT courier_id FROM delivery_assignments UNION SELECT courier_id FROM policy_revisions WHERE courier_id IS NOT NULL)',
   );
