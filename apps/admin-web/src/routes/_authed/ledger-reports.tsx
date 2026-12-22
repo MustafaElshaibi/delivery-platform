@@ -1,6 +1,7 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useEffect, useRef, useState } from 'react';
+import { saveFile } from '../../components/csv';
 import { ReportState } from '../../components/finance';
 import { Alert, Button, Card, TextField } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
@@ -206,11 +207,7 @@ function LedgerReportsPage() {
       setDownloadError(describe(file.error));
       return;
     }
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(file.blob);
-    link.download = `ledger-${kind}.csv`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 0);
+    saveFile(file.blob, `ledger-${kind}.csv`);
   };
 
   const exponent = result?.data.exponent ?? 2;

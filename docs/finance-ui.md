@@ -178,7 +178,7 @@ Questions for you: G1 (API change or fallback), G3 (API field or helper), and wh
 - **Reports** (`/finance/reports?marketId&from&to`): income summary (kinds expandable), account movements, the payout report with its ledger check, CSV links through `/api/finance-reports/csv`, and a standing note that the posting rules are development rules not reviewed by an accountant. A failed balance or ledger check shows a warning.
 - A returned payout does not reopen its statement: it shows as payable in the ledger at once and in "approved statements still to pay" only from the next statement.
 - `/ledger-reports` takes validated URL parameters (`report`, `marketId`, `from`, `to`, `code`, `ownerType`, `ownerId`, `partyId`) and runs the report once when opened with them; it gained an owner-type filter for the balance reports.
-- `/ledger-reports` says what happened: loading, an empty report, a refusal or failure with "try again" (as `ReportState` does on the finance pages), a missing identifier, and a failed CSV download (the CSV route answers the API's error code; the page fetches the file and saves it).
+- `/ledger-reports` says what happened: loading, an empty report, a refusal or failure with "try again" (as `ReportState` does on the finance pages), a missing identifier, and a failed CSV download (the CSV route answers the API's error code; the page fetches the file and saves it). The finance overview and reports CSV links fail the same way.
 
 
 ## As built: refunds and payment cases (T-WEB-016)

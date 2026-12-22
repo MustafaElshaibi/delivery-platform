@@ -2355,6 +2355,13 @@ test('Finance: the overview explains its figures, and a report downloads as CSV'
     const download = page.waitForEvent('download');
     await page.getByTestId('csv-payouts').click();
     expect((await download).suggestedFilename()).toBe('finance-payouts.csv');
+    // A refused download is said under the link.
+    await page.route('**/api/finance-reports/csv?*', (route) =>
+      route.fulfill({ status: 403, json: { error: { code: 'FORBIDDEN', message: 'No.' } } }),
+    );
+    await page.getByTestId('csv-payouts').click();
+    await expect(page.getByTestId('csv-payouts-error')).toContainText('do not have permission');
+    await page.unroute('**/api/finance-reports/csv?*');
   });
 
   await test.step('the overview is Arabic and right to left', async () => {

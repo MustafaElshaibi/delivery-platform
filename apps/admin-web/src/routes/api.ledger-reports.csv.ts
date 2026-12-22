@@ -1,13 +1,9 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { failureFrom, NotAuthenticatedError, withApi } from '../server/api';
+import { csvFailed, csvInvalid } from '../server/csv-response';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ISO = /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/;
-
-/** A failure in the API's envelope shape, so the page can name it. */
-const failed = (status: number, code: string, message: string) =>
-  Response.json({ error: { code, message } }, { status });
-const invalid = () => failed(400, 'VALIDATION_ERROR', 'Invalid report parameters.');
 
 export const Route = createFileRoute('/api/ledger-reports/csv')({
   server: {
@@ -32,7 +28,7 @@ export const Route = createFileRoute('/api/ledger-reports/csv')({
           (ownerId !== undefined && !UUID.test(ownerId)) ||
           (ownerType !== undefined && !/^(MERCHANT|COURIER|CUSTOMER)$/.test(ownerType))
         ) {
-          return invalid();
+          return csvInvalid();
         }
         try {
           return await withApi(async (api) => {
@@ -78,11 +74,11 @@ export const Route = createFileRoute('/api/ledger-reports/csv')({
                 },
               );
             } else {
-              return invalid();
+              return csvInvalid();
             }
             if (!result.response.ok) {
               const { code, message } = failureFrom(result.error);
-              return failed(result.response.status, code, message);
+              return csvFailed(result.response.status, code, message);
             }
             return new Response(result.response.body, {
               status: 200,
@@ -94,8 +90,8 @@ export const Route = createFileRoute('/api/ledger-reports/csv')({
           });
         } catch (error) {
           return error instanceof NotAuthenticatedError
-            ? failed(401, 'UNAUTHENTICATED', 'Sign in again.')
-            : failed(502, 'UNKNOWN_ERROR', 'The report is unavailable.');
+            ? csvFailed(401, 'UNAUTHENTICATED', 'Sign in again.')
+            : csvFailed(502, 'UNKNOWN_ERROR', 'The report is unavailable.');
         }
       },
     },

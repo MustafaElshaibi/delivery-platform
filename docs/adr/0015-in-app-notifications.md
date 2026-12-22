@@ -40,6 +40,8 @@ Live updates (ADR-0014) reach only an open app, and they say only "something cha
 
   The table above is the first version's; support replies were added later (ADR-0040).
 
+  The built-in push text of the four courier types is neutral ("An update on your courier application/account. Open the app to see it."): a locked screen never names the decision. The list inside the app does. The `type` in the push data map routes the tap and is never displayed.
+
   Merchants are not notified here. Their live board and chime cover new orders (ADR-0014), and store-wide notifications need a different audience (branch members).
 
 ## Consequences
