@@ -61,12 +61,14 @@ function CommunicationsPage() {
         ? mutation.data.error
         : undefined;
   const data = overview.data?.ok ? overview.data.value : undefined;
+  // A refused chain is said beside the chain form, where the order can be put right.
+  const chainRefused = failure?.code === 'SMS_FIRST_REQUIRED' ? failure : undefined;
 
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">{t.title}</h1>
       <p className="text-sm text-slate-600">{t.intro}</p>
-      {failure && <Alert>{describe(failure)}</Alert>}
+      {failure && !chainRefused && <Alert>{describe(failure)}</Alert>}
       {data && (
         <>
           {!data.canStoreCredentials && <Alert>{t.noKey}</Alert>}
@@ -86,7 +88,12 @@ function CommunicationsPage() {
             </ul>
           </Card>
           <NewProvider adapters={data.adapters} save={save} busy={mutation.isPending} />
-          <Chains data={data} save={save} busy={mutation.isPending} />
+          <Chains
+            data={data}
+            save={save}
+            busy={mutation.isPending}
+            error={chainRefused && describe(chainRefused)}
+          />
           <Operators data={data} save={save} busy={mutation.isPending} />
           <TestSend data={data} />
         </>
@@ -272,7 +279,17 @@ function NewProvider({ adapters, save, busy }: { adapters: Adapter[]; save: Save
 type Scope = 'default' | 'country' | 'market' | 'operator';
 type RouteRow = CommunicationsOverview['routes'][number];
 
-function Chains({ data, save, busy }: { data: CommunicationsOverview; save: Save; busy: boolean }) {
+function Chains({
+  data,
+  save,
+  busy,
+  error,
+}: {
+  data: CommunicationsOverview;
+  save: Save;
+  busy: boolean;
+  error: string | undefined;
+}) {
   const t = useT().communications;
   const routesFn = useServerFn(setRoutes);
   const [channel, setChannel] = useState<Channel>('SMS');
@@ -417,6 +434,7 @@ function Chains({ data, save, busy }: { data: CommunicationsOverview; save: Save
           </label>
         </div>
         {effective === 'market' && <p className="text-sm text-slate-600">{t.marketNote}</p>}
+        {channel === 'SMS' && <p className="text-sm text-slate-600">{t.smsFirst}</p>}
         <p className="text-sm">
           <bdi>{picked.map(code).join(' → ') || t.emptyChain}</bdi>
         </p>
@@ -428,6 +446,7 @@ function Chains({ data, save, busy }: { data: CommunicationsOverview; save: Save
             {t.clear}
           </Button>
         </div>
+        {error && <Alert>{error}</Alert>}
       </form>
     </Card>
   );

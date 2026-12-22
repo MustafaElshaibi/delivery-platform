@@ -169,6 +169,8 @@ export const en = {
     INVALID_PHONE: 'Enter the number in international form, starting with +.',
     PREFIX_TAKEN: 'Another operator already has this prefix.',
     OPERATOR_CODE_TAKEN: 'This operator name is already used.',
+    SMS_FIRST_REQUIRED:
+      'The chain was not saved: in a phone chain an SMS provider must come before any WhatsApp provider.',
     RECENT_AUTH_REQUIRED: 'Confirm it is you, then do it again.',
     POLICY_NOT_SCHEDULABLE: 'This policy cannot be scheduled; change it directly.',
     POLICY_EFFECTIVE_DATE_INVALID: 'Choose a time in the future.',
@@ -1218,6 +1220,7 @@ export const en = {
     country: 'Country code (empty: default)',
     addToChain: 'Add to chain, in order',
     emptyChain: 'Empty: saving removes this chain.',
+    smsFirst: 'A phone chain starts with an SMS provider. WhatsApp comes after it.',
     saveChain: 'Save chain',
     clear: 'Clear',
     scope: 'Applies to',
@@ -1260,7 +1263,7 @@ export const en = {
     unpriced: (count: number, hours: number) =>
       `Cost unknown for ${count} messages in ${hours} hours`,
     whatsappNote:
-      'Sends an approved WhatsApp authentication template. A number without WhatsApp may still be accepted, and then no SMS follows: put SMS first unless you know the recipients use WhatsApp.',
+      'Sends an approved WhatsApp authentication template. In a phone chain it must come after an SMS provider, because a number without WhatsApp may still be accepted and then no SMS follows.',
     lastError: 'Last error:',
     testTitle: 'Send a test message',
     testNote:

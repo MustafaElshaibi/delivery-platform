@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dp_api_client/dp_api_client.dart';
 import 'package:dp_mobile_core/formatting.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/errors/failure_message.dart';
 import '../../core/l10n/app_strings.dart';
+import '../evidence/evidence_controller.dart';
+import '../evidence/evidence_widgets.dart';
 import 'job_controller.dart';
 import 'job_repository.dart';
 
@@ -35,11 +39,12 @@ Future<void> showDeliveredSheet(BuildContext context, ActiveDelivery d) =>
       builder: (_) => _DeliveredSheet(delivery: d),
     );
 
-Future<void> showProblemSheet(BuildContext context) =>
+Future<void> showProblemSheet(BuildContext context, ActiveDelivery d) =>
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => const _ProblemSheet(),
+      builder: (_) =>
+          _ProblemSheet(delivery: DeliveryRef(d.deliveryId, d.storeName)),
     );
 
 Future<void> showGiveBackDialog(BuildContext context) =>
@@ -282,7 +287,9 @@ class _DeliveredSheetState extends ConsumerState<_DeliveredSheet> {
 }
 
 class _ProblemSheet extends ConsumerStatefulWidget {
-  const _ProblemSheet();
+  const _ProblemSheet({required this.delivery});
+
+  final DeliveryRef delivery;
 
   @override
   ConsumerState<_ProblemSheet> createState() => _ProblemSheetState();
@@ -303,6 +310,10 @@ class _ProblemSheetState extends ConsumerState<_ProblemSheet> {
   Widget build(BuildContext context) {
     final s = AppStrings.of(context).job;
     final job = ref.watch(jobProvider).value;
+    final evidence = AppStrings.of(context).evidence;
+    final photos = ref.watch(
+      evidenceProvider.select((e) => e.pendingFor(widget.delivery.deliveryId)),
+    );
     return _sheet(context, [
       Text(s.problemTitle, style: Theme.of(context).textTheme.titleLarge),
       const SizedBox(height: 4),
@@ -349,6 +360,13 @@ class _ProblemSheetState extends ConsumerState<_ProblemSheet> {
         maxLength: 500,
         decoration: InputDecoration(labelText: s.note),
       ),
+      const SizedBox(height: 8),
+      Text(evidence.photosTitle, style: Theme.of(context).textTheme.titleSmall),
+      Text(evidence.photosIntro),
+      for (final p in photos) PendingPhotoTile(photo: p, reported: false),
+      const SizedBox(height: 8),
+      PhotoButtons(delivery: widget.delivery, enabled: !(job?.busy ?? false)),
+      const SizedBox(height: 16),
       _error(context, job?.problem),
       FilledButton(
         key: const Key('send-problem'),
@@ -356,6 +374,8 @@ class _ProblemSheetState extends ConsumerState<_ProblemSheet> {
             ? null
             : () async {
                 final navigator = Navigator.of(context);
+                final photos = ref.read(evidenceProvider.notifier);
+                photos.reportStarted(widget.delivery);
                 final done = await ref
                     .read(jobProvider.notifier)
                     .act(
@@ -368,7 +388,11 @@ class _ProblemSheetState extends ConsumerState<_ProblemSheet> {
                         note: _note.text,
                       ),
                     );
-                if (done) navigator.pop();
+                if (done) {
+                  // The report is in; the photos follow and are retried on their own.
+                  unawaited(photos.reportFinished(widget.delivery));
+                  navigator.pop();
+                }
               },
         child: Text(_cause == null ? s.chooseCause : s.sendReport),
       ),

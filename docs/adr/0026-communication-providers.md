@@ -83,3 +83,10 @@ Twilio's, Vonage's and Meta's documentation sites could not be opened from the b
 - Replay: Vonage receipts must carry a `timestamp` within 10 minutes (our choice); httpSMS tokens expire; Twilio and WhatsApp sign no time, and a repeat changes nothing.
 - Vonage receipts need signed webhooks on the account, set to POST. A multi-part message is not matched to its receipts. A receipt for a message we did not send is kept as an unmatched row. Receipt rows are not removed by retention.
 - No real message or receipt has been exchanged with any provider.
+
+## SMS before WhatsApp (D-065, owner, 2026-12-22)
+
+- `PUT /admin/communications/routes` refuses a phone chain that does not start with a provider able to send SMS (400 `SMS_FIRST_REQUIRED`), so a chain can neither start with, hold only, nor put before SMS a WhatsApp-only provider. An empty chain is allowed. The reason is the limit above: a number without WhatsApp may be accepted, and then nothing else is tried.
+- **Routing at send time is unchanged.** Chains stored before the rule keep working as stored, including one that puts WhatsApp first, until someone saves them again.
+- **Disabled SMS providers:** the router skips disabled providers. A chain whose SMS providers are all disabled but that still has an enabled WhatsApp provider is still the chosen chain and sends by WhatsApp only; it does not fall back to a less specific chain. The rule is about the saved order, not about which accounts are enabled. To avoid this, save the chain again with an enabled SMS provider, or disable the WhatsApp account too.
+

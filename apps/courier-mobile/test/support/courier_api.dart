@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
@@ -8,6 +10,8 @@ import 'package:dp_courier/core/location/duty_keep_alive.dart';
 import 'package:dp_courier/core/location/location_source.dart';
 import 'package:dp_courier/features/jobs/offer_alerts.dart';
 import 'package:dp_courier/core/providers.dart';
+import 'package:dp_courier/features/evidence/evidence_controller.dart';
+import 'package:dp_courier/features/evidence/photo_picker.dart';
 import 'package:dp_courier/features/jobs/external_apps.dart';
 import 'package:dp_courier/features/jobs/job_controller.dart';
 import 'package:dp_courier/features/work/duty_controller.dart';
@@ -58,6 +62,7 @@ class CourierApi {
     _jobs();
     _notifications();
     _nominations();
+    _evidence();
   }
 
   final FakeBackend backend;
@@ -121,6 +126,107 @@ class CourierApi {
       };
     }
   }
+
+  // ---- Incident evidence (T-DELIVERY-014) -------------------------------------------------------
+
+  /// The failed delivery has an incident once the report was applied.
+  bool incidentOpen = false;
+  bool incidentResolved = false;
+  bool evidenceFull = false;
+
+  /// The signed URL of an upload; its query is the secret.
+  static const storageUrl = 'http://storage.test/pending';
+
+  /// Files the API was asked to start, by id, and what is attached.
+  final uploads = <String, Map<String, Object?>>{};
+  final evidence = <Map<String, Object?>>[];
+
+  void _evidence() {
+    final o = backend.overrides;
+    const base = '/api/v1/courier/deliveries/$deliveryId/incident-evidence';
+    o['/api/v1/files/uploads'] = (r) {
+      final body = jsonDecode(r.data as String) as Map<String, Object?>;
+      final id = 'f${uploads.length + 1}';
+      uploads[id] = body;
+      jobLog.add('start $id');
+      return reply(
+        201,
+        ok({
+          'fileId': id,
+          'uploadUrl': '$storageUrl/$id?X-Amz-Signature=secret',
+          'method': 'PUT',
+          'headers': {'Content-Type': body['contentType']},
+          'expiresAt': '2026-12-22T10:10:00.000Z',
+        }),
+      );
+    };
+    for (var i = 1; i <= 4; i++) {
+      final id = 'f$i';
+      o['/api/v1/files/$id/complete'] = (_) {
+        jobLog.add('complete $id');
+        final file = uploads[id]!;
+        return reply(
+          200,
+          ok({
+            'id': id,
+            'purpose': file['purpose'],
+            'isPublic': false,
+            'status': 'READY',
+            'contentType': file['contentType'],
+            'sizeBytes': file['sizeBytes'],
+            'sha256': null,
+            'originalName': file['fileName'],
+            'ownerId': '9a0e5f3c-1b2d-4c3e-8f40-000000000001',
+            'createdAt': '2026-12-22T10:00:00.000Z',
+            'completedAt': '2026-12-22T10:00:01.000Z',
+            'url': null,
+            'urlExpiresAt': null,
+          }),
+        );
+      };
+      o['$base/e$i/supersede'] = (r) {
+        jobLog.add('supersede e$i');
+        if (incidentResolved) {
+          return reply(409, failure('INCIDENT_ALREADY_RESOLVED'));
+        }
+        final item = evidence.firstWhere((e) => e['id'] == 'e$i');
+        item['supersededAt'] = '2026-12-22T10:05:00.000Z';
+        item['supersededBy'] = '9a0e5f3c-1b2d-4c3e-8f40-000000000001';
+        item['supersedeReason'] =
+            (jsonDecode(r.data as String) as Map)['reason'];
+        return reply(200, ok(item));
+      };
+    }
+    o[base] = (r) {
+      if (!incidentOpen) return reply(404, failure('INCIDENT_NOT_FOUND'));
+      if (r.method == 'GET') return reply(200, ok(evidence));
+      final fileId = (jsonDecode(r.data as String) as Map)['fileId'] as String;
+      jobLog.add('attach $fileId');
+      if (incidentResolved) {
+        return reply(409, failure('INCIDENT_ALREADY_RESOLVED'));
+      }
+      if (evidenceFull) return reply(422, failure('EVIDENCE_LIMIT_REACHED'));
+      final item = attached('e${evidence.length + 1}', uploads[fileId]!);
+      evidence.add(item);
+      return reply(201, ok(item));
+    };
+  }
+
+  static Map<String, Object?> attached(String id, Map<String, Object?> file) =>
+      {
+        'id': id,
+        'incidentId': 'bbbbbbbb-0000-4000-8000-000000000001',
+        'uploader': 'COURIER',
+        'uploadedBy': '9a0e5f3c-1b2d-4c3e-8f40-000000000001',
+        'note': null,
+        'fileName': file['fileName'],
+        'contentType': file['contentType'],
+        'sizeBytes': file['sizeBytes'],
+        'createdAt': '2026-12-22T10:00:00.000Z',
+        'supersededAt': null,
+        'supersededBy': null,
+        'supersedeReason': null,
+      };
 
   // ---- Offers and the active delivery (T-MOBILE-006) -------------------------------------------
 
@@ -352,6 +458,7 @@ class CourierApi {
         return reply(422, failure('CONTACT_ATTEMPTS_REQUIRED'));
       }
       to = 'FAILED';
+      incidentOpen = true;
     } else {
       final (from, target) = _moves[action]!;
       if (current != from) {
@@ -469,6 +576,76 @@ class FakeAlerts implements OfferAlerts {
   Future<void> clearOffer() async => cleared++;
 }
 
+/// A JPEG and a PNG by their first bytes; [png] is also a real 1×1 image.
+final jpeg = Uint8List.fromList([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0]);
+final png = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+);
+
+/// The camera and library: returns [photo], or fails with [problem].
+class FakePicker implements PhotoPicker {
+  Uint8List? photo = png;
+  PhotoProblem? problem;
+
+  /// What Android hands back after killing the app, once.
+  Uint8List? lost;
+
+  /// When set, the camera stays open until it completes.
+  Completer<void>? open;
+  final picked = <PhotoSource>[];
+
+  @override
+  Future<Uint8List?> pick(PhotoSource source) async {
+    picked.add(source);
+    await open?.future;
+    final p = problem;
+    if (p != null) throw PhotoPickFailed(p);
+    return photo;
+  }
+
+  @override
+  Future<Uint8List?> retrieveLost() async {
+    final value = lost;
+    lost = null;
+    return value;
+  }
+}
+
+/// The object storage behind the signed URL.
+class FakeStorage implements HttpClientAdapter {
+  final requests = <RequestOptions>[];
+  bool offline = false;
+  int status = 200;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    requests.add(options);
+    await requestStream?.drain<void>();
+    if (offline) {
+      throw DioException(
+        requestOptions: options,
+        type: DioExceptionType.connectionError,
+      );
+    }
+    return ResponseBody.fromString(
+      '',
+      status,
+      headers: status == 302
+          ? {
+              'location': ['http://elsewhere.test/'],
+            }
+          : {},
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
 /// A device location that logs each read and can be switched to fail.
 class ScriptedLocation implements LocationSource {
   ScriptedLocation(this.log);
@@ -491,6 +668,9 @@ const interval = Duration(seconds: 15);
 late FakeKeepAlive keepAlive;
 late FakeAlerts alerts;
 late FakeRealtimeTransport realtime;
+late FakePicker picker;
+late FakeStorage storage;
+late MemoryValueStore memo;
 
 Future<(FakeBackend, CourierApi, ScriptedLocation)> launch(
   WidgetTester tester, {
@@ -499,6 +679,7 @@ Future<(FakeBackend, CourierApi, ScriptedLocation)> launch(
   void Function(CourierApi api)? before,
   void Function(FakeKeepAlive keepAlive, FakeAlerts alerts)? device,
   Duration jobPoll = const Duration(hours: 1),
+  void Function(FakePicker picker, MemoryValueStore memo)? photos,
 }) async {
   final backend = FakeBackend(refreshDelay: Duration.zero);
   final api = CourierApi(backend);
@@ -507,6 +688,10 @@ Future<(FakeBackend, CourierApi, ScriptedLocation)> launch(
   realtime = FakeRealtimeTransport();
   alerts = FakeAlerts();
   device?.call(keepAlive, alerts);
+  picker = FakePicker();
+  storage = FakeStorage();
+  memo = MemoryValueStore();
+  photos?.call(picker, memo);
   final location = ScriptedLocation(api.log);
   final mobile = MobileApi.create(
     ApiConfig(baseUrl: Uri.parse('http://api.test'), app: ClientApp.courier),
@@ -524,6 +709,11 @@ Future<(FakeBackend, CourierApi, ScriptedLocation)> launch(
         dutyKeepAliveProvider.overrideWithValue(keepAlive),
         realtimeTransportProvider.overrideWithValue(realtime),
         offerAlertsProvider.overrideWithValue(alerts),
+        photoPickerProvider.overrideWithValue(picker),
+        evidenceStoreProvider.overrideWithValue(memo),
+        signedUploadProvider.overrideWithValue(
+          SignedUpload(mobile.config, adapter: storage),
+        ),
         deviceStringsProvider.overrideWithValue(ar),
         // Polls only when a test asks (pollJobs), so call logs stay deterministic.
         jobPollIntervalProvider.overrideWithValue(jobPoll),
