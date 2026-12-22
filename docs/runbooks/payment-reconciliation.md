@@ -11,6 +11,7 @@ The worker job `PaymentReconciliationJob` runs every `sweepSeconds`. It opens ca
 | `ATTEMPT_CREATE_UNKNOWN` | Creating the checkout session was not confirmed | Inside the replay window and while the order can still be paid: repeats the create with the same key. Otherwise searches by our metadata |
 | `ATTEMPT_UNKNOWN` | A payment has no confirmed outcome (or has been processing too long) | Reads its status at the original provider |
 | `REFUND_UNKNOWN` | A refund has no confirmed outcome (or has been processing too long) | Reads it. It never creates a refund |
+| `FEE_NOT_REPORTED` | The provider never reported the processing fee of a captured payment | Nothing: the fee follow-up already stopped (see below) |
 | every other kind | An anomaly (dispute, unapplied capture, mismatch, failed refund) | Nothing: a person decides |
 
 A case is closed (`PROVIDER_CONFIRMED`) when the provider's answer settles the subject. After `escalateAfterChecks` checks or `escalateAfterSeconds` it becomes `ESCALATED`; checks continue at `maxDelaySeconds`.
@@ -27,6 +28,14 @@ Settings are the policy `payments.reconciliation` (platform or market).
 "Not found" is refused unless the case is escalated, older than `providerNotFoundMinAgeSeconds`, has `notFoundConfirmations` consecutive not-found checks at least one hour apart, no provider reference was ever stored, and a fresh check at proposal and at approval still finds nothing.
 
 Effects of an approval: the attempt becomes `FAILED` (`PROVIDER_NOT_FOUND`) and the customer may pay again before the deadline; or the refund becomes `FAILED`, its reserve is released, the liability stays and a `REFUND_FAILED` case remains for a person. If the money turns out to have been captured later, it is recorded `UNAPPLIED` and refunded automatically.
+
+## Processing fees (payment-lifecycle §4.7)
+
+Payment events carry no fee. The worker reads the payment again (up to 24 times or 3 days) and books the fee when the provider reports it.
+
+- `FEE_NOT_REPORTED`: the money is captured and correct; only the fee line is missing, so `expense_processing_fees` is too low and `payment_provider_clearing` too high by that fee. Check the payment in the provider's dashboard and the credentials of its config, then `POST .../:id/recheck`. The case closes when the fee is booked. Alert on `max(payments_reconciliation_fee_not_reported) > 0`.
+- `FEE_CURRENCY_MISMATCH`: the provider settled the fee in another currency. It is never converted or posted (D-004); Finance records it outside the automatic postings.
+- `STATE_CONFLICT` with `FEE_DIFFERS` or `FEE_IDENTITY_MISMATCH`: the recorded fee was not changed. Compare both amounts, or our ids, with the provider's dashboard.
 
 ## Error codes from the admin routes
 
