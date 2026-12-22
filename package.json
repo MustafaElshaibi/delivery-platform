@@ -25,6 +25,7 @@
     "db:migrate": "pnpm --filter @dp/api db:migrate",
     "db:migrate:test": "pnpm --filter @dp/api db:migrate:test",
     "db:seed": "pnpm --filter @dp/api db:seed",
+    "rules:check": "node scripts/check-protected.mjs",
     "monitoring:check": "node scripts/monitoring-check.mjs",
     "load:check": "node --test load/target.test.mjs && node --check load/main.js && node --check load/lib/api.js && node --check load/lib/config.js",
     "openapi:export": "pnpm --filter @dp/api openapi:export",

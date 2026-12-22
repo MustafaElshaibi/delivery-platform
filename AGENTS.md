@@ -2,22 +2,20 @@
 
 These rules are shared by every AI coding assistant working in this repository (Claude Code reads them through `CLAUDE.md`). They implement plan §27. When a rule here conflicts with a convenience, the rule wins.
 
-## 1. Sources of truth (read before working)
+## 1. Sources of truth
 
-1. `delivery_platform_final_technical_plan.md` is the approved plan. **Never edit it.** Approved deviations live in `docs/open-decisions.md` and `docs/adr/`.
+1. `delivery_platform_final_technical_plan.md` is the approved plan. **Never edit it**: it is the baseline the owner approved, and changes are judged against it. Approved deviations live in `docs/open-decisions.md` and `docs/adr/`.
 2. `IMPLEMENTATION_PLAN.md` is the phased roadmap. `TASKS.md` is the authoritative task tracker.
 3. `PROGRESS.md` and the latest note in `docs/sessions/` record where the last session stopped.
 4. Read the relevant `docs/*.md` for the module you are touching. Start from `docs/README.md` for the index.
 
-At the start of each session, read these in that order. Before ending a session, update `TASKS.md` and `PROGRESS.md`, and add a session note.
+At the start of each session, read `PROGRESS.md`, the newest note in `docs/sessions/`, then only the `TASKS.md` entries you will work on. Do not read the plan, the roadmap or `TASKS.md` in full: search them and open the sections related to your task before changing code. Before ending a session, update `TASKS.md` and `PROGRESS.md`, and add a session note.
 
 ## 2. Architecture (summary; details in `docs/architecture.md`)
 
-- **Modular monolith.** One NestJS 12 (ESM) codebase in `apps/api` with two entrypoints: `src/main.ts` for the HTTP API and `src/worker.main.ts` for the worker (outbox relay, BullMQ, scheduled jobs). No microservices, Kubernetes or extra databases without approval.
-- **PostgreSQL** (Prisma 7.10 + `@prisma/adapter-pg`) is the source of truth. Redis/BullMQ, Socket.IO and push notifications never hold authoritative state.
-- **Layout:**
-  - `src/platform/` holds cross-cutting infrastructure: database, Redis, HTTP pipeline, logging, messaging, idempotency and audit.
-  - `src/modules/<module>/` holds business modules. Each module creates `domain/`, `application/`, `infrastructure/` and `presentation/` folders **only when needed** (plan §6.3).
+- **Modular monolith.** One codebase in `apps/api` with two entrypoints: `src/main.ts` for the HTTP API and `src/worker.main.ts` for the worker (outbox relay, BullMQ, scheduled jobs). No microservices, Kubernetes or extra databases without approval.
+- **PostgreSQL** is the source of truth. Redis/BullMQ, Socket.IO and push notifications never hold authoritative state.
+- **Layout:** cross-cutting infrastructure goes in `src/platform/`, business code in `src/modules/<module>/`. A module creates `domain/`, `application/`, `infrastructure/` and `presentation/` folders **only when needed** (plan §6.3).
 - **Module boundaries:**
   - A module owns its tables (owners are listed in `docs/database-erd.md`).
   - Other modules use its exported public service or a `*.public.ts` contract, never its repositories or tables.
@@ -28,16 +26,9 @@ At the start of each session, read these in that order. Before ending a session,
 
 ## 3. Commands
 
+Routine commands are the scripts in `package.json`. Integration tests need `pnpm infra:up` and `pnpm db:migrate:test` first. The full local gate is in `.claude/skills/verify/SKILL.md`.
+
 ```powershell
-pnpm install                 # pnpm 12; build scripts are allow-listed in pnpm-workspace.yaml
-pnpm infra:up                # PostgreSQL/PostGIS + Redis (Docker, bound to 127.0.0.1)
-pnpm db:migrate              # prisma migrate dev on the dev database
-pnpm db:migrate:test         # apply migrations to the *_test database
-pnpm dev                     # API with watch   → http://localhost:3000/api/v1/health/live
-pnpm dev:worker              # worker with watch
-pnpm lint; pnpm format:check; pnpm typecheck
-pnpm test:unit; pnpm test:e2e; pnpm test:integration   # integration needs infra:up
-pnpm build; pnpm openapi:export; pnpm openapi:lint
 pnpm --filter @dp/api admin:bootstrap -- --email <e>   # first super admin (password from BOOTSTRAP_ADMIN_PASSWORD)
 pnpm --filter @dp/api secrets:generate                 # JWT key, OTP HMAC secret, MFA key for one environment
 ```
@@ -47,13 +38,13 @@ pnpm --filter @dp/api secrets:generate                 # JWT key, OTP HMAC secre
 1. Read the related plan sections, docs and existing code first. State which files will change and why.
 2. Implement the smallest complete vertical change, including validation, authorization and error handling.
 3. Add tests covering the normal case, the negative cases, and concurrency where relevant. Anything that depends on PostgreSQL or Redis behaviour is tested against the **real** services (`test/integration`).
-4. `pnpm lint`, `pnpm format:check`, `pnpm typecheck` and the relevant test suites pass. Report the actual output. Never claim a skipped or blocked test passed.
+4. `pnpm lint`, `pnpm format:check`, `pnpm typecheck` and the relevant test suites pass. Run the tests for what you changed once while working, and the gate checks that apply once at the end; do not re-run suites that already passed on the same code. For migrations, money, concurrency or a bug that is hard to reproduce, check as much as you need to. Report the actual output. Never claim a skipped or blocked test passed.
 5. When the API changes, also update DTOs, Swagger decorators and `pnpm openapi:export` (CI fails on a stale `openapi.json`), plus `docs/api-contracts.md`.
 6. Update `TASKS.md` with the status and evidence, and update the relevant docs. Mark a task `DONE` only when its acceptance criteria are verified.
 
 ## 5. Database and migration policy
 
-- Every schema change is a reviewed Prisma migration under `apps/api/prisma/migrations`. **Never edit a migration that has been applied to a shared environment.** Create a new one instead.
+- Every schema change is a reviewed Prisma migration under `apps/api/prisma/migrations`. **Never edit a migration that has been applied to a shared environment.** Create a new one instead: an edited file never runs again where it was already applied, so databases drift apart.
 - Use `prisma migrate dev --create-only`, review the SQL, and then append hand-written SQL for anything Prisma cannot express: CHECK constraints, partial or GiST indexes, triggers, PostGIS. Integration tests must prove those constraints work.
 - **Money:** `BIGINT` minor units plus a currency code. Never `float`, `double` or JS floating-point arithmetic for money. The final rules are pending D-003.
 - Financial and audit rows are immutable. Corrections are reversing entries.
@@ -70,7 +61,6 @@ pnpm --filter @dp/api secrets:generate                 # JWT key, OTP HMAC secre
 - **Secrets:** never commit secrets. `.env*` files are git-ignored except the `*.example` templates.
 - **Never log** tokens, passwords, OTPs, card data or full addresses. Pino redaction is configured in `platform/logging`. Extend it when new sensitive fields appear.
 - **Error responses:** use the standard envelope with a stable `code`. Never leak stack traces or internal messages.
-- No `any`. `@typescript-eslint/no-explicit-any` is an error.
 - **Webhooks:** verify the provider signature, de-duplicate events, and never trust the browser's success page.
 
 ## 7. Decision policy
@@ -82,7 +72,7 @@ pnpm --filter @dp/api secrets:generate                 # JWT key, OTP HMAC secre
 
 ## 7a. Dependencies
 
-- pnpm 12 enforces a minimum release age (packages must be at least a day old). When an install fails on it, choose an older version. **Never add `minimumReleaseAgeExclude` entries.** pnpm may add them automatically during `pnpm add`, so review `pnpm-workspace.yaml` after every install and remove them. Exceptions are an owner decision.
+- pnpm 12 enforces a minimum release age (packages must be at least a day old, so that a hijacked release has time to be caught). When an install fails on it, choose an older version. **Never add `minimumReleaseAgeExclude` entries.** pnpm may add them automatically during `pnpm add`, so review `pnpm-workspace.yaml` after every install and remove them. Exceptions are an owner decision.
 - Verify peer-dependency compatibility (`pnpm peers check`) and record version findings in ADR-0002.
 
 ## 8. Git

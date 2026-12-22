@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "deny": [
+      "Edit(delivery_platform_final_technical_plan.md)",
+      "Read(**/deploy/env/*.env)",
+      "Read(*.pem)",
+      "Read(*.key)",
+      "Bash(git *reset --hard*)",
+      "PowerShell(git *reset --hard*)",
+      "Bash(git clean *)",
+      "PowerShell(git clean *)",
+      "Bash(git push *--force)",
+      "PowerShell(git push *--force)",
+      "Bash(git push *--force *)",
+      "PowerShell(git push *--force *)",
+      "Bash(git push -f *)",
+      "PowerShell(git push -f *)",
+      "Bash(pnpm infra:reset*)",
+      "PowerShell(pnpm infra:reset*)",
+      "Bash(docker compose down *-v*)",
+      "PowerShell(docker compose down *-v*)"
+    ]
+  }
+}
