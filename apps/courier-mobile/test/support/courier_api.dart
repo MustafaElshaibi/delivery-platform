@@ -35,6 +35,7 @@ class CourierApi {
         : reply(403, failure(loginRefusal!));
     o['/api/v1/courier/me'] = (_) {
       log.add('GET me');
+      if (meRefusal != null) return reply(403, failure(meRefusal!));
       return reply(200, ok(courier()));
     };
     o['/api/v1/courier/me/availability'] = (r) {
@@ -57,6 +58,7 @@ class CourierApi {
     };
     _jobs();
     _notifications();
+    _nominations();
   }
 
   final FakeBackend backend;
@@ -70,6 +72,61 @@ class CourierApi {
   final opened = <Uri>[];
 
   int get locationPosts => log.where((e) => e == 'POST location').length;
+
+  // ---- Merchant couriers (T-DELIVERY-011) -------------------------------------------------------
+
+  /// The courier's kind and employer, and the leg of the offer and the delivery.
+  String kind = 'PLATFORM';
+  String? employerName;
+  String leg = 'PLATFORM';
+
+  /// When set, `GET /courier/me` answers 403 with this code (no courier profile).
+  String? meRefusal;
+
+  /// Nominations waiting for the signed-in person; answering removes one.
+  final nominations = <Map<String, Object?>>[];
+
+  /// When set, listing or answering nominations is refused with this code.
+  String? nominationListRefusal;
+  String? nominationRefusal;
+  final nominationAnswers = <String>[];
+
+  static Map<String, Object?> nomination(
+    String id, {
+    String merchantName = 'Crater Grill',
+    List<String> branches = const [],
+  }) => {
+    'id': id,
+    'merchantId': 'aaaaaaaa-0000-4000-8000-000000000001',
+    'merchantName': merchantName,
+    'allBranches': branches.isEmpty,
+    'branches': [
+      for (final b in branches) {'id': 'b-$b', 'name': b},
+    ],
+    'vehicleType': 'MOTORCYCLE',
+    'expiresAt': '2026-12-01T09:00:00.000Z',
+    'createdAt': '2026-11-24T09:00:00.000Z',
+  };
+
+  void _nominations() {
+    final o = backend.overrides;
+    o['/api/v1/courier/nominations'] = (_) {
+      final refusal = nominationListRefusal;
+      if (refusal != null) return reply(500, failure(refusal));
+      return reply(200, ok(nominations));
+    };
+    for (final id in ['n1', 'n2']) {
+      for (final answer in ['accept', 'decline']) {
+        o['/api/v1/courier/nominations/$id/$answer'] = (_) {
+          nominationAnswers.add('$answer $id');
+          final refusal = nominationRefusal;
+          if (refusal != null) return reply(409, failure(refusal));
+          nominations.removeWhere((n) => n['id'] == id);
+          return reply(200, ok(answer == 'accept' ? courier() : {'ok': true}));
+        };
+      }
+    }
+  }
 
   // ---- Offers and the active delivery (T-MOBILE-006) -------------------------------------------
 
@@ -122,9 +179,9 @@ class CourierApi {
     'cashToCollectMinor': '170000',
     'currency': 'YER',
     'currencyExponent': 2,
-    'payoutMinor': payoutMinor,
-    'leg': 'PLATFORM',
-    'employerName': null,
+    'payoutMinor': leg == 'STORE' ? null : payoutMinor,
+    'leg': leg,
+    'employerName': leg == 'STORE' ? employerName : null,
     'expiresAt': '2026-11-27T10:00:45.000Z',
     'secondsLeft': offerSecondsLeft,
   };
@@ -150,9 +207,9 @@ class CourierApi {
     'cashToCollectMinor': '170000',
     'currency': 'YER',
     'currencyExponent': 2,
-    'payoutMinor': payoutMinor,
-    'leg': 'PLATFORM',
-    'employerName': null,
+    'payoutMinor': leg == 'STORE' ? null : payoutMinor,
+    'leg': leg,
+    'employerName': leg == 'STORE' ? employerName : null,
     'pinRequired': pinRequired,
     'handover': pinRequired
         ? {'state': handoverState, 'attemptsLeft': pinAttemptsLeft}
@@ -348,9 +405,11 @@ class CourierApi {
     'decidedAt': '2026-11-27T09:00:00.000Z',
     'location': null,
     'createdAt': '2026-11-26T09:00:00.000Z',
-    'kind': 'PLATFORM',
-    'employerMerchantId': null,
-    'employerName': null,
+    'kind': kind,
+    'employerMerchantId': kind == 'MERCHANT'
+        ? 'aaaaaaaa-0000-4000-8000-000000000001'
+        : null,
+    'employerName': kind == 'MERCHANT' ? employerName : null,
     'employmentEndedAt': null,
   };
 }

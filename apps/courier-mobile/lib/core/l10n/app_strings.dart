@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'job_strings.dart';
+import 'nomination_strings.dart';
 import 'statement_strings.dart';
 
 export 'job_strings.dart' show JobStrings;
+export 'nomination_strings.dart' show NominationStrings;
 export 'statement_strings.dart' show PayoutWording, StatementStrings;
 
 /// User-facing text of the courier app. Arabic is the default language (NFR-13); English is the
@@ -34,6 +36,9 @@ class AppStrings {
 
   /// Earnings statements text (T-SETTLEMENT-004).
   StatementStrings get statements => StatementStrings.forLocale(locale);
+
+  /// Merchant couriers and their nominations (T-DELIVERY-011).
+  NominationStrings get nominations => NominationStrings.forLocale(locale);
 
   String get phone => _t(_K.phone);
   String get phoneHint => _t(_K.phoneHint);
@@ -122,7 +127,7 @@ class AppStrings {
     'OTP_LIMIT_REACHED' => _t(_K.errOtpLimit),
     'VERIFICATION_FAILED' => _t(_K.errVerificationFailed),
     'SETTLEMENT_STATEMENT_NOT_FOUND' => statements.notFound,
-    _ => job.forCode(code),
+    _ => nominations.forCode(code) ?? job.forCode(code),
   };
 }
 

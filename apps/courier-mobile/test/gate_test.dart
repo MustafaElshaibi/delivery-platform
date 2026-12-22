@@ -10,6 +10,7 @@ void main() {
     Routes.resetPassword,
     Routes.work,
   ];
+  // Nominations are a target of their own (see below), so they are not in this list.
 
   test(
     'restoring waits on splash; signed out allows only sign-in and reset',
@@ -42,6 +43,27 @@ void main() {
         l == Routes.work ? null : Routes.work,
       );
     }
+  });
+
+  test('nominations are open to any signed-in person, profile or not', () {
+    for (final loaded in [false, true]) {
+      expect(
+        gate(
+          session: signedIn,
+          dutyLoaded: loaded,
+          location: Routes.nominations,
+        ),
+        isNull,
+      );
+    }
+    expect(
+      gate(
+        session: const SignedOut(),
+        dutyLoaded: false,
+        location: Routes.nominations,
+      ),
+      Routes.signIn,
+    );
   });
 
   test('no redirect points where it already is, and one hop settles', () {

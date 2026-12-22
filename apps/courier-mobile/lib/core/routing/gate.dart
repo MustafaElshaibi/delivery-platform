@@ -9,6 +9,9 @@ abstract final class Routes {
   static const statements = '/earnings/statements';
   static const notifications = '/notifications';
 
+  /// Store nominations: open to any signed-in person, with or without a courier profile.
+  static const nominations = '/nominations';
+
   /// Reachable while signed out.
   static const public = {signIn, resetPassword};
 }
@@ -17,7 +20,7 @@ abstract final class Routes {
 /// every target returns null for itself, so a redirect never loops.
 ///
 /// [dutyLoaded]: the courier profile (`GET /courier/me`) has loaded. While it loads, or when it
-/// failed (splash offers a retry), the courier waits on splash.
+/// failed (splash offers a retry), the courier waits on splash; nominations stay reachable.
 String? gate({
   required SessionState session,
   required bool dutyLoaded,
@@ -30,6 +33,7 @@ String? gate({
     case SignedOut():
       return Routes.public.contains(location) ? null : Routes.signIn;
     case SignedIn():
+      if (location == Routes.nominations) return null;
       if (!dutyLoaded) return go(Routes.splash);
       final entering =
           Routes.public.contains(location) || location == Routes.splash;

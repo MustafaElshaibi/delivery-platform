@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../features/authentication/presentation/reset_password_screen.dart';
 import '../../features/authentication/presentation/sign_in_screen.dart';
+import '../../features/nominations/nominations_screen.dart';
 import '../../features/notifications/notifications_screen.dart';
 import '../../features/earnings/earnings_screen.dart';
 import '../../features/earnings/statements/statement_detail_screen.dart';
@@ -51,6 +52,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.notifications,
         builder: (_, _) => const NotificationsScreen(),
+      ),
+      GoRoute(
+        path: Routes.nominations,
+        builder: (_, _) => const NominationsScreen(),
       ),
     ],
   );

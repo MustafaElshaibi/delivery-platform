@@ -9,6 +9,7 @@ import '../../core/l10n/app_strings.dart';
 import '../../core/providers.dart';
 import '../../core/routing/gate.dart';
 import '../../shared/widgets/async_view.dart';
+import 'store_delivery_note.dart';
 
 typedef Earnings = EarningsDto;
 
@@ -70,6 +71,7 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            const StoreDeliveryNote(),
             Card(
               child: ListTile(
                 key: const Key('open-statements'),
