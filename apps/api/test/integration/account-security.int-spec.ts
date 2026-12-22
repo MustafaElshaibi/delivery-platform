@@ -1,5 +1,4 @@
 import type { INestApplication } from '@nestjs/common';
-import { jest } from '@jest/globals';
 import { randomInt } from 'node:crypto';
 import * as OTPAuth from 'otpauth';
 import request from 'supertest';
@@ -78,11 +77,14 @@ describe('Account security (real API + PostgreSQL + Redis)', () => {
   /** Guesses actually compared with the account's own hash (a locked one compares a dummy). */
   async function watchHash(userId: string) {
     const { passwordHash } = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
-    const spy = jest.spyOn(app.get(PasswordHasher), 'verify');
-    return {
-      compared: () => spy.mock.calls.filter(([hash]) => hash === passwordHash).length,
-      restore: () => spy.mockRestore(),
+    const hasher = app.get(PasswordHasher);
+    const original = hasher.verify;
+    let compared = 0;
+    hasher.verify = (hash, password) => {
+      if (hash === passwordHash) compared += 1;
+      return original.call(hasher, hash, password);
     };
+    return { compared: () => compared, restore: () => (hasher.verify = original) };
   }
 
   const state = (userId: string) =>
