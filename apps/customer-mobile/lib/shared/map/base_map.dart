@@ -26,6 +26,9 @@ final mapTileProvider = Provider<TileProvider Function(int? cacheTtlSeconds)>(
       ),
 );
 
+/// The built-in cache's own default is 1 GB.
+const maxTileCacheBytes = 100000000;
+
 Duration? _freshFor;
 
 /// Nothing is stored unless the provider's policy gives a time. With one, flutter_map's built-in
@@ -39,7 +42,10 @@ MapCachingProvider tileCache(int? cacheTtlSeconds) {
     unawaited(BuiltInMapCachingProvider.getOrCreateInstance().destroy());
   }
   _freshFor = fresh;
-  return BuiltInMapCachingProvider.getOrCreateInstance(overrideFreshAge: fresh);
+  return BuiltInMapCachingProvider.getOrCreateInstance(
+    overrideFreshAge: fresh,
+    maxCacheSize: maxTileCacheBytes,
+  );
 }
 
 /// Whether there is a map to show at all.
@@ -89,7 +95,9 @@ class BaseMap extends ConsumerStatefulWidget {
   /// Keep the camera's centre inside [tileArea]; the initial centre must already be inside.
   final bool keepInArea;
   final InteractionOptions interaction;
-  final ValueChanged<LatLng>? onMoved;
+
+  /// The camera moved; `byGesture` is true only when the user's touch moved it.
+  final void Function(LatLng center, bool byGesture)? onMoved;
 
   /// A tile could not be loaded. May be called more than once.
   final VoidCallback? onTileFailure;
@@ -141,7 +149,8 @@ class _BaseMapState extends ConsumerState<BaseMap> {
               ? CameraConstraint.containCenter(bounds: area)
               : const CameraConstraint.unconstrained(),
           interactionOptions: widget.interaction,
-          onPositionChanged: (camera, _) => widget.onMoved?.call(camera.center),
+          onPositionChanged: (camera, byGesture) =>
+              widget.onMoved?.call(camera.center, byGesture),
         ),
         children: [
           TileLayer(

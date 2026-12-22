@@ -18,12 +18,21 @@ String formatPoint(GeoPoint p) =>
 /// nothing otherwise. It needs no location permission, and does not say whether a point is
 /// served: the API decides that.
 class MapPickerPage extends ConsumerStatefulWidget {
-  const MapPickerPage({super.key, required this.tiles, required this.start});
+  const MapPickerPage({
+    super.key,
+    required this.tiles,
+    required this.start,
+    required this.startIsChoice,
+  });
 
   final MapTilesDto tiles;
 
   /// Inside the tile area.
   final GeoPoint start;
+
+  /// False when [start] is only somewhere to look from (the middle of the area): confirming
+  /// then waits until the customer has moved the map or used their location.
+  final bool startIsChoice;
 
   @override
   ConsumerState<MapPickerPage> createState() => _MapPickerPageState();
@@ -34,6 +43,7 @@ class _MapPickerPageState extends ConsumerState<MapPickerPage> {
 
   final _controller = MapController();
   late GeoPoint _center = widget.start;
+  late bool _chosen = widget.startIsChoice;
   bool _locating = false;
   bool _tilesFailed = false;
   String? _error;
@@ -59,6 +69,7 @@ class _MapPickerPageState extends ConsumerState<MapPickerPage> {
         return;
       }
       _controller.move(LatLng(point.lat, point.lng), pointZoom(widget.tiles));
+      setState(() => _chosen = true);
     } on LocationUnavailable catch (e) {
       if (mounted) setState(() => _error = s.locationProblem(e.problem));
     } finally {
@@ -96,9 +107,12 @@ class _MapPickerPageState extends ConsumerState<MapPickerPage> {
                         interaction: const InteractionOptions(
                           flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
                         ),
-                        onMoved: (c) => setState(
-                          () => _center = GeoPoint(c.latitude, c.longitude),
-                        ),
+                        onMoved: (c, byGesture) => setState(() {
+                          final next = GeoPoint(c.latitude, c.longitude);
+                          // A zoom that leaves the pin where it was chooses nothing.
+                          if (byGesture && next != _center) _chosen = true;
+                          _center = next;
+                        }),
                         onTileFailure: () {
                           if (!_tilesFailed) {
                             setState(() => _tilesFailed = true);
@@ -134,10 +148,18 @@ class _MapPickerPageState extends ConsumerState<MapPickerPage> {
                     children: [
                       ErrorText(_tilesFailed ? s.mapLoadFailed : null),
                       ErrorText(_error),
+                      // Above the button while it says why confirming is not possible;
+                      // below it afterwards, so large text does not push the button away.
+                      if (!_chosen) ...[
+                        Text(s.mapHint),
+                        const SizedBox(height: 8),
+                      ],
                       FilledButton(
                         key: const Key('map-confirm'),
                         style: FilledButton.styleFrom(minimumSize: button),
-                        onPressed: () => Navigator.of(context).pop(_center),
+                        onPressed: _chosen
+                            ? () => Navigator.of(context).pop(_center)
+                            : null,
                         child: Text(s.mapConfirm),
                       ),
                       const SizedBox(height: 8),
@@ -149,7 +171,7 @@ class _MapPickerPageState extends ConsumerState<MapPickerPage> {
                         label: Text(s.useMyLocation),
                       ),
                       const SizedBox(height: 8),
-                      Text(s.mapHint),
+                      if (_chosen) Text(s.mapHint),
                       Text(
                         formatPoint(_center),
                         key: const Key('map-center'),

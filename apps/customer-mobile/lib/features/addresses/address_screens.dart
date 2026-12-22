@@ -125,10 +125,14 @@ class _NewAddressScreenState extends ConsumerState<NewAddressScreen> {
 
   /// Where the picker opens: the point already chosen, else the current delivery address,
   /// else the middle of the tile area (those outside the area are passed over), else the
-  /// device location.
-  Future<GeoPoint> _pickerStart(MapTilesDto tiles) async {
+  /// device location. `isChoice` is false for the middle of the area, which nobody chose.
+  Future<({GeoPoint point, bool isChoice})> _pickerStart(
+    MapTilesDto tiles,
+  ) async {
     final point = _point;
-    if (point != null && insideTileArea(tiles, point)) return point;
+    if (point != null && insideTileArea(tiles, point)) {
+      return (point: point, isChoice: true);
+    }
     AddressDto? address;
     try {
       address = await ref.read(deliveryAddressProvider.future);
@@ -140,16 +144,18 @@ class _NewAddressScreenState extends ConsumerState<NewAddressScreen> {
         address.location.lat.toDouble(),
         address.location.lng.toDouble(),
       );
-      if (insideTileArea(tiles, at)) return at;
+      if (insideTileArea(tiles, at)) return (point: at, isChoice: true);
     }
     final area = tileArea(tiles);
     if (area != null) {
-      return GeoPoint(
+      final middle = GeoPoint(
         (area.south + area.north) / 2,
         (area.west + area.east) / 2,
       );
+      return (point: middle, isChoice: false);
     }
-    return ref.read(locationSourceProvider).current();
+    final here = await ref.read(locationSourceProvider).current();
+    return (point: here, isChoice: true);
   }
 
   Future<void> _chooseOnMap(MapTilesDto tiles) async {
@@ -163,7 +169,11 @@ class _NewAddressScreenState extends ConsumerState<NewAddressScreen> {
       if (!mounted) return;
       final chosen = await Navigator.of(context).push<GeoPoint>(
         MaterialPageRoute(
-          builder: (_) => MapPickerPage(tiles: tiles, start: start),
+          builder: (_) => MapPickerPage(
+            tiles: tiles,
+            start: start.point,
+            startIsChoice: start.isChoice,
+          ),
         ),
       );
       if (chosen != null && mounted) await _setPoint(chosen);

@@ -9,6 +9,9 @@ import 'package:dp_customer/shared/map/base_map.dart';
 import 'package:dp_mobile_core/testing.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
+// The size cap is readable only on the implementation.
+// ignore: implementation_imports
+import 'package:flutter_map/src/layer/tile_layer/tile_provider/network/caching/built_in/impl/native/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -187,12 +190,68 @@ void main() {
     );
   });
 
-  testWidgets('without an address: the middle of the tile area', (
+  bool canConfirm(WidgetTester tester) =>
+      tester
+          .widget<FilledButton>(find.byKey(const Key('map-confirm')))
+          .onPressed !=
+      null;
+
+  testWidgets('the middle of the area is not a choice until the map is moved', (
     tester,
   ) async {
     await open(tester, withAddress: false);
     await tap(tester, 'choose-on-map');
     expect(shown(tester), const GeoPoint(12.875, 45));
+    expect(canConfirm(tester), isFalse);
+    expect(
+      tester.getBottomLeft(find.text(ar.mapHint)).dy,
+      lessThan(tester.getTopLeft(find.byKey(const Key('map-confirm'))).dy),
+    );
+
+    await tap(tester, 'map-confirm');
+    expect(find.byKey(const Key('map-confirm')), findsOneWidget);
+
+    await pan(tester, const Offset(-150, 0));
+    expect(canConfirm(tester), isTrue);
+    await tap(tester, 'map-confirm');
+    expect(find.text(ar.locationCaptured), findsOneWidget);
+  });
+
+  testWidgets('using my location is a choice', (tester) async {
+    await open(tester, withAddress: false);
+    await tap(tester, 'choose-on-map');
+    await tap(tester, 'map-my-location');
+    expect(canConfirm(tester), isTrue);
+  });
+
+  testWidgets('a location outside the area is not a choice', (tester) async {
+    await open(
+      tester,
+      withAddress: false,
+      location: FixedLocation(const GeoPoint(15.35, 44.2)),
+    );
+    await tap(tester, 'choose-on-map');
+    await tap(tester, 'map-my-location');
+    expect(find.text(ar.mapLocationOutside), findsOneWidget);
+    expect(canConfirm(tester), isFalse);
+  });
+
+  testWidgets('layout and rotation alone choose nothing', (tester) async {
+    addTearDown(tester.view.reset);
+    await open(tester, withAddress: false);
+    await tap(tester, 'choose-on-map');
+    tester.view.devicePixelRatio = 1;
+    for (final size in const [Size(800, 400), Size(400, 800)]) {
+      tester.view.physicalSize = size;
+      await settle(tester);
+      expect(canConfirm(tester), isFalse);
+    }
+  });
+
+  testWidgets('a real starting point can be confirmed at once', (tester) async {
+    await open(tester);
+    await tap(tester, 'choose-on-map');
+    expect(canConfirm(tester), isTrue);
   });
 
   testWidgets('an address outside the tile area is passed over', (
@@ -211,6 +270,7 @@ void main() {
     await tap(tester, 'choose-on-map');
     expect(location.calls, 1);
     expect(shown(tester), gps);
+    expect(canConfirm(tester), isTrue);
   });
 
   testWidgets('with nothing to start from and no permission: the reason', (
@@ -457,7 +517,9 @@ void main() {
       (_) async => directory.path,
     );
     expect(tileCache(null), isA<DisabledMapCachingProvider>());
-    expect(tileCache(3600), isA<BuiltInMapCachingProvider>());
+    // ignore: invalid_use_of_internal_member
+    final cache = tileCache(3600) as BuiltInMapCachingProviderImpl;
+    expect(cache.maxCacheSize, 100000000);
   });
 }
 
