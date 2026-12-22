@@ -14,6 +14,7 @@ import { CourierDirectoryService } from '../application/courier-directory.servic
 
 const STATUSES = ['APPLIED', 'APPROVED', 'SUSPENDED', 'REJECTED'] as const;
 const VEHICLES = ['MOTORCYCLE', 'CAR', 'BICYCLE', 'ON_FOOT'] as const;
+const KINDS = ['PLATFORM', 'MERCHANT'] as const;
 const BOOL = ['true', 'false'] as const;
 const flag = (value?: string) => (value === undefined ? undefined : value === 'true');
 
@@ -29,6 +30,10 @@ export class CourierDirectoryQueryDto {
   @IsOptional()
   @IsIn(STATUSES)
   status?: (typeof STATUSES)[number];
+  @ApiPropertyOptional({ enum: KINDS, description: 'Platform or merchant couriers' })
+  @IsOptional()
+  @IsIn(KINDS)
+  kind?: (typeof KINDS)[number];
   @ApiPropertyOptional({ enum: BOOL, description: 'Online: approved and available' })
   @IsOptional()
   @IsIn(BOOL)
@@ -75,6 +80,10 @@ class CourierDirectoryBaseDto {
   @ApiProperty() online!: boolean;
   @ApiProperty({ enum: VEHICLES }) vehicleType!: string;
   @ApiProperty() createdAt!: Date;
+  @ApiProperty({ enum: KINDS }) kind!: string;
+  @ApiProperty({ type: String, nullable: true, format: 'uuid' })
+  employerMerchantId!: string | null;
+  @ApiProperty({ type: String, nullable: true }) employerName!: string | null;
 }
 
 export class CourierDirectoryRowDto extends CourierDirectoryBaseDto {

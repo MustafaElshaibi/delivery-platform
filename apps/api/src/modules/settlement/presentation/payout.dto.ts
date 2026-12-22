@@ -356,3 +356,20 @@ export class PartyPayoutDto {
 export class PartyStatementWithPayoutsDto extends PartyStatementDetailDto {
   @ApiProperty({ type: [PartyPayoutDto] }) payouts!: PartyPayoutDto[];
 }
+
+/** A delivery fee that moved from the merchant to the platform (D-014). */
+export class FeeOwnershipChangeDto {
+  @Id() orderId!: string;
+  @ApiProperty() deliveryFeeMinor!: string;
+  @ApiProperty() currency!: string;
+  @ApiProperty({
+    enum: ['STORE_LEG_TIMEOUT', 'STORE_LEG_DECLINED', 'NO_STORE_COURIER', 'STAFF'],
+  })
+  reason!: string;
+  @ApiProperty({ format: 'date-time' }) changedAt!: string;
+}
+
+export class MerchantStatementDetailDto extends PartyStatementWithPayoutsDto {
+  @ApiProperty({ type: [FeeOwnershipChangeDto] })
+  feeOwnershipChanges!: FeeOwnershipChangeDto[];
+}

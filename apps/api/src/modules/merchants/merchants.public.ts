@@ -7,6 +7,11 @@ export { StoreService, type StoreView } from './application/store.service.js';
 export { MerchantQueries, type StoreContext } from './application/merchant-queries.js';
 export { PublicStores, type PublicStoreView } from './application/public-stores.js';
 export {
+  type BranchRef,
+  type StoreCourierPort,
+  StoreCourierRegistry,
+} from './application/store-courier-port.js';
+export {
   StoreCoverageService,
   type StoreCoverageView,
 } from './application/store-coverage.service.js';

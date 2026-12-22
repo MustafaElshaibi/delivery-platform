@@ -283,6 +283,8 @@ const orderAcceptance = z
 const retentionPeriod = z.object({ days: int(7, 3650) }).strict();
 const checkoutQuote = z.object({ validityMinutes: int(1, 60) }).strict();
 const merchantInvitation = z.object({ validityHours: int(1, 168) }).strict();
+const dispatchStoreLeg = z.object({ maxOffers: int(1, 50), maxMinutes: int(1, 120) }).strict();
+const merchantCourierNomination = z.object({ validityDays: int(1, 30) }).strict();
 const deliveryUnreachable = z
   .object({ minContactAttempts: int(0, 10), waitMinutes: int(0, 60) })
   .strict();
@@ -491,6 +493,29 @@ export const POLICIES = {
     ],
     defaultValue: { afterOffers: 5, afterMinutes: 5 },
     appliesTo: 'The next search step of every searching delivery.',
+  }),
+  'dispatch.store_leg': define({
+    key: 'dispatch.store_leg',
+    family: 'dispatch',
+    title: "Merchant couriers' turn before the platform",
+    description:
+      'For branches that try their own couriers first: after this many offers or minutes without one of them accepting, the delivery goes to platform couriers (D-014).',
+    scopes: ['PLATFORM', 'COUNTRY', 'MARKET', 'REGION', 'CITY'],
+    permission: 'policies.operations.manage',
+    schema: dispatchStoreLeg,
+    fields: [
+      { name: 'maxOffers', label: 'At most offers', unit: 'count', kind: 'int', min: 1, max: 50 },
+      {
+        name: 'maxMinutes',
+        label: 'At most waiting',
+        unit: 'minutes',
+        kind: 'int',
+        min: 1,
+        max: 120,
+      },
+    ],
+    defaultValue: { maxOffers: 5, maxMinutes: 5 },
+    appliesTo: 'The next search step of every delivery still offered to the branch’s own couriers.',
   }),
   'order.acceptance': define({
     key: 'order.acceptance',
@@ -1337,6 +1362,20 @@ export const POLICIES = {
     ],
     defaultValue: { validityHours: 24 },
     appliesTo: 'Invitations created after the change.',
+  }),
+  'merchant.courier_nomination': define({
+    key: 'merchant.courier_nomination',
+    family: 'merchants',
+    title: 'Courier nomination validity',
+    description: "How long a person can accept a merchant's courier nomination (D-022).",
+    scopes: ['PLATFORM'],
+    permission: 'policies.operations.manage',
+    schema: merchantCourierNomination,
+    fields: [
+      { name: 'validityDays', label: 'Valid for', unit: 'days', kind: 'int', min: 1, max: 30 },
+    ],
+    defaultValue: { validityDays: 7 },
+    appliesTo: 'Nominations created after the change.',
   }),
   'platform.branding': define({
     key: 'platform.branding',

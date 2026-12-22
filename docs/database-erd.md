@@ -100,6 +100,19 @@ Nothing is deleted: cities and areas are deactivated.
 | `refund_disbursements` | payments | S7. One per cash refund (`refund_id` unique): channel, refund amount, paid amount, rounding and increment (CHECK: handover rounded up, transfer exact), evidence file, recorder, confirmer or rejecter (CHECK never the recorder), RECORDED → CONFIRMED or REJECTED only (trigger); one evidence file backs one disbursement (unique); never deleted. A trigger on `payments` freezes a collected cash payment's `collected_minor` and `expected_minor` |
 | `refunds`, `refund_requests`, `payments` (S7) | payments | `refunds.method='CASH'` (no attempt, liability `CASH_OVERPAYMENT`), `refund_requests.method` with nullable `attempt_id`; cash counters on `payments` (`refunded ≤ reserved ≤ collected`); triggers cap cash refunds at the overpayment and tie each cash state to the disbursement's |
 
+## Implemented: merchant couriers (T-DELIVERY-011; migrations `merchant_courier_enums`, `merchant_couriers`; ADR-0041)
+
+| Table / column | Owner | Rules |
+|---|---|---|
+| `courier_profiles.kind`, `employer_merchant_id`, `all_branches`, `employment_ended_at` | delivery | MERCHANT exactly when an employer is set; branch scope only for MERCHANT; ended only when MERCHANT and SUSPENDED (CHECKs). Kind and employer cannot change while an assignment is ACTIVE |
+| `courier_profile_stores` | delivery | Branches of a limited scope; the store must belong to the employer (trigger) |
+| `merchant_courier_nominations` | delivery | E.164 phone, scope, vehicle, expiry; one PENDING per (merchant, phone); only PENDING changes and what was nominated never does; no deletes |
+| `deliveries.leg`, `leg_started_at` | delivery | PLATFORM_ONLY is PLATFORM, STORE_ONLY is STORE (CHECK); the only move is STORE → PLATFORM, while SEARCHING without a courier, for STORE_FIRST (trigger). A courier of the wrong kind or employer cannot be set |
+| `delivery_offers.leg`, `delivery_assignments.leg` | delivery | Snapshot; a STORE row carries no pay (CHECK). No pay addition or courier compensation for a STORE delivery (triggers) |
+| `delivery_fee_ownership_changes` | delivery | One per delivery: MERCHANT → PLATFORM, fee, reason, actor. Append-only (trigger, REVOKE) |
+| `payments.cash_custody` | payments | PLATFORM or MERCHANT, set exactly on COLLECTED cash (CHECK), never changed; existing rows backfilled PLATFORM |
+| `cash_discrepancies.custody` | payments | Matches the payment; `NO_LEDGER_EFFECT` is the only resolution for MERCHANT and is refused for PLATFORM (CHECK) |
+
 ## Implemented: business policies and cash handovers (session 15; migrations `policy_revisions`, `courier_cash_handovers`; ADR-0012)
 
 | Table | Owner | Key constraints |

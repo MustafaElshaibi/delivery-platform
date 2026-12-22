@@ -143,6 +143,13 @@ export class CurrentDeliveryDto {
     description: 'Courier pay for this delivery (minor units), fixed at acceptance',
   })
   payoutMinor!: string | null;
+  @ApiProperty({
+    enum: ['STORE', 'PLATFORM'],
+    description: "STORE: the merchant's own delivery; the cash is the merchant's",
+  })
+  leg!: string;
+  @ApiProperty({ type: String, nullable: true, description: 'The merchant, on the store leg' })
+  employerName!: string | null;
   @ApiProperty({ description: "The handover needs the customer's 6-digit code (D-025)" })
   pinRequired!: boolean;
   @ApiProperty({

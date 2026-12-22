@@ -97,6 +97,8 @@ export class PaymentsService {
       collectedMinor: bigint;
       changeReturnedMinor: bigint | null;
       disputed: boolean;
+      /** Whose cash it is (D-012): from the delivery leg of the collecting courier. */
+      custody: 'PLATFORM' | 'MERCHANT';
     },
   ): Promise<{ outcome: 'EXACT' | 'SHORT' | 'OVER' | 'DISPUTED' }> {
     const p = await tx.payment.findFirst({
@@ -132,6 +134,7 @@ export class PaymentsService {
         collectionOutcome: outcome,
         collectedAt: new Date(),
         collectedBy: input.courierId,
+        cashCustody: input.custody,
         version: { increment: 1 },
       },
     });
@@ -146,6 +149,7 @@ export class PaymentsService {
       await tx.cashDiscrepancy.create({
         data: {
           paymentId: p.id,
+          custody: input.custody,
           courierId: input.courierId,
           marketId: p.marketId,
           currency: p.currency,
@@ -177,7 +181,7 @@ export class PaymentsService {
   }
 
   /**
-   * A courier's cash custody in one market for the exposure limit (D-012): cash in hand plus
+   * A courier's platform cash custody in one market for the exposure limit (D-012): cash in hand plus
    * remittance shortages not resolved yet ("unresolved cash custody"). Declaring a shortage never
    * frees a courier to carry more cash.
    */
@@ -190,6 +194,7 @@ export class PaymentsService {
    * Cash in one market as payments, handovers and remittance shortages record it: in hand =
    * collected (exact, short and over collections all count) − handed in − declared short. Equals
    * the courier's cash-in-hand account in the books for cash collected since the books exist.
+   * Cash a merchant courier holds for their merchant is never counted (D-012).
    */
   async cashSummary(
     db: TransactionClient,
@@ -203,7 +208,13 @@ export class PaymentsService {
     openShortageMinor: bigint;
   }> {
     const collected = await db.payment.aggregate({
-      where: { collectedBy: courierId, marketId, method: 'CASH', status: 'COLLECTED' },
+      where: {
+        collectedBy: courierId,
+        marketId,
+        method: 'CASH',
+        status: 'COLLECTED',
+        cashCustody: 'PLATFORM',
+      },
       _sum: { collectedMinor: true },
     });
     const handed = await db.courierCashHandover.aggregate({
@@ -233,10 +244,15 @@ export class PaymentsService {
     };
   }
 
-  /** Markets in which a courier collected cash (for the cash overview). */
+  /** Markets in which a courier collected platform cash (for the cash overview). */
   async cashMarketsOf(db: TransactionClient, courierId: string): Promise<string[]> {
     const rows = await db.payment.findMany({
-      where: { collectedBy: courierId, method: 'CASH', status: 'COLLECTED' },
+      where: {
+        collectedBy: courierId,
+        method: 'CASH',
+        status: 'COLLECTED',
+        cashCustody: 'PLATFORM',
+      },
       distinct: ['marketId'],
       select: { marketId: true },
     });

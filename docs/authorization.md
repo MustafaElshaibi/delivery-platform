@@ -53,6 +53,7 @@ D-002c does not clearly cover these, so they do not ask for step-up (`Open:` in 
 | Merchant branches, catalog, stock, closures | every `/merchant/stores/*` route that changes or reads a branch; foreign ids under one's own branch; branch-scoped members | |
 | Merchant team and documents | list, invite, remove, list/add/download documents; OWNER/MANAGER/STAFF; rejected merchant → 404 | |
 | Merchant orders | list, read, accept, reject, prepare, ready, confirm return; unavailable-items checks `orders.handle` and branch membership (cross-merchant 404 in `order-revisions.int-spec.ts`) | |
+| Merchant couriers and nominations | list, nominate, revoke, end (T-DELIVERY-011): another merchant → 404, STAFF → 403, a nomination is visible and answerable only by the verified phone it names | |
 | Merchant settlement statements | list and read (T-SETTLEMENT-004 R4, `settlement-statements.int-spec.ts`): another merchant's path and statement id, a draft, a MANAGER without `settlements.view` | |
 | Courier earnings statements | list and read: another courier's statement and a merchant statement by id (same suite) | |
 | Courier offers and deliveries | accept, decline, every delivery action, current offer/delivery | a superseded courier is covered by `reassignment.int-spec.ts` only |

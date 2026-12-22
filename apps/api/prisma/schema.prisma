@@ -665,7 +665,10 @@ model Merchant {
   invitations  MerchantInvitation[]
   documents    MerchantDocument[]
 
-  policyRevisions PolicyRevision[]
+  policyRevisions     PolicyRevision[]
+  employedCouriers    CourierProfile[]
+  courierNominations  MerchantCourierNomination[]
+  feeOwnershipChanges DeliveryFeeOwnershipChange[]
 
   @@index([marketId])
   @@index([status])
@@ -747,6 +750,7 @@ model Store {
   carts             Cart[]
   orders            Order[]
   policyRevisions   PolicyRevision[]
+  courierScopes     CourierProfileStore[]
 
   @@index([merchantId])
   @@index([cityId])
@@ -1218,66 +1222,66 @@ enum PaymentStatus {
 /// Owner: ordering. The order and its immutable commercial snapshot (address, prices, rules).
 /// Never cascade-deleted. State changes are conditional updates on (status, version).
 model Order {
-  id                     String               @id @default(uuid(7)) @db.Uuid
-  customerId             String               @map("customer_id") @db.Uuid
-  customer               User                 @relation(fields: [customerId], references: [id], onDelete: Restrict)
-  storeId                String               @map("store_id") @db.Uuid
-  store                  Store                @relation(fields: [storeId], references: [id], onDelete: Restrict)
-  merchantId             String               @map("merchant_id") @db.Uuid
-  marketId               String               @map("market_id") @db.Uuid
-  market                 Market               @relation(fields: [marketId], references: [id], onDelete: Restrict)
-  quoteId                String               @unique @map("quote_id") @db.Uuid
-  quote                  PriceQuote           @relation(fields: [quoteId], references: [id], onDelete: Restrict)
-  idempotencyKey         String               @map("idempotency_key")
+  id                     String                       @id @default(uuid(7)) @db.Uuid
+  customerId             String                       @map("customer_id") @db.Uuid
+  customer               User                         @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  storeId                String                       @map("store_id") @db.Uuid
+  store                  Store                        @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  merchantId             String                       @map("merchant_id") @db.Uuid
+  marketId               String                       @map("market_id") @db.Uuid
+  market                 Market                       @relation(fields: [marketId], references: [id], onDelete: Restrict)
+  quoteId                String                       @unique @map("quote_id") @db.Uuid
+  quote                  PriceQuote                   @relation(fields: [quoteId], references: [id], onDelete: Restrict)
+  idempotencyKey         String                       @map("idempotency_key")
   status                 OrderStatus
-  version                Int                  @default(0)
-  paymentMethod          PaymentMethod        @map("payment_method")
-  currency               String               @db.Char(3)
+  version                Int                          @default(0)
+  paymentMethod          PaymentMethod                @map("payment_method")
+  currency               String                       @db.Char(3)
   /// Address snapshot (TR-A11): later edits of the saved address never change the order.
-  addressId              String               @map("address_id") @db.Uuid
-  addressLabel           String               @map("address_label")
-  addressDetails         String               @map("address_details")
-  courierNotes           String?              @map("courier_notes")
-  contactName            String?              @map("contact_name")
-  contactPhone           String               @map("contact_phone")
-  deliveryLat            Float                @map("delivery_lat")
-  deliveryLng            Float                @map("delivery_lng")
-  serviceAreaId          String               @map("service_area_id") @db.Uuid
+  addressId              String                       @map("address_id") @db.Uuid
+  addressLabel           String                       @map("address_label")
+  addressDetails         String                       @map("address_details")
+  courierNotes           String?                      @map("courier_notes")
+  contactName            String?                      @map("contact_name")
+  contactPhone           String                       @map("contact_phone")
+  deliveryLat            Float                        @map("delivery_lat")
+  deliveryLng            Float                        @map("delivery_lng")
+  serviceAreaId          String                       @map("service_area_id") @db.Uuid
   notes                  String?
-  missingItemsPolicy     MissingItemsPolicy?  @map("missing_items_policy")
+  missingItemsPolicy     MissingItemsPolicy?          @map("missing_items_policy")
   /// Branch facts at order time (D-014 delivery mode decides fee ownership at dispatch, D-011).
-  deliveryMode           DeliveryMode         @map("delivery_mode")
-  inventoryMode          InventoryMode        @map("inventory_mode")
-  prepTimeMinutes        Int                  @map("prep_time_minutes")
+  deliveryMode           DeliveryMode                 @map("delivery_mode")
+  inventoryMode          InventoryMode                @map("inventory_mode")
+  prepTimeMinutes        Int                          @map("prep_time_minutes")
   // Financial snapshot (settlement input, D-011).
-  itemsSubtotalMinor     BigInt               @map("items_subtotal_minor")
-  merchantDiscountMinor  BigInt               @map("merchant_discount_minor")
-  platformDiscountMinor  BigInt               @map("platform_discount_minor")
-  commissionBaseMinor    BigInt               @map("commission_base_minor")
-  commissionMinor        BigInt               @map("commission_minor")
-  deliveryFeeMinor       BigInt               @map("delivery_fee_minor")
-  serviceFeeMinor        BigInt               @map("service_fee_minor")
-  taxMinor               BigInt               @map("tax_minor")
-  exactPayableMinor      BigInt               @map("exact_payable_minor")
-  cashRoundingMinor      BigInt               @map("cash_rounding_minor")
-  payableMinor           BigInt               @map("payable_minor")
-  deliveryFeeRuleId      String               @map("delivery_fee_rule_id") @db.Uuid
-  deliveryFeeRuleVersion Int                  @map("delivery_fee_rule_version")
-  commissionRuleId       String               @map("commission_rule_id") @db.Uuid
-  commissionRuleVersion  Int                  @map("commission_rule_version")
-  commissionStrategy     CommissionStrategy   @map("commission_strategy")
-  commissionRateBps      Int?                 @map("commission_rate_bps")
-  commissionFixedMinor   BigInt?              @map("commission_fixed_minor")
+  itemsSubtotalMinor     BigInt                       @map("items_subtotal_minor")
+  merchantDiscountMinor  BigInt                       @map("merchant_discount_minor")
+  platformDiscountMinor  BigInt                       @map("platform_discount_minor")
+  commissionBaseMinor    BigInt                       @map("commission_base_minor")
+  commissionMinor        BigInt                       @map("commission_minor")
+  deliveryFeeMinor       BigInt                       @map("delivery_fee_minor")
+  serviceFeeMinor        BigInt                       @map("service_fee_minor")
+  taxMinor               BigInt                       @map("tax_minor")
+  exactPayableMinor      BigInt                       @map("exact_payable_minor")
+  cashRoundingMinor      BigInt                       @map("cash_rounding_minor")
+  payableMinor           BigInt                       @map("payable_minor")
+  deliveryFeeRuleId      String                       @map("delivery_fee_rule_id") @db.Uuid
+  deliveryFeeRuleVersion Int                          @map("delivery_fee_rule_version")
+  commissionRuleId       String                       @map("commission_rule_id") @db.Uuid
+  commissionRuleVersion  Int                          @map("commission_rule_version")
+  commissionStrategy     CommissionStrategy           @map("commission_strategy")
+  commissionRateBps      Int?                         @map("commission_rate_bps")
+  commissionFixedMinor   BigInt?                      @map("commission_fixed_minor")
   // Deadlines (D-006): PostgreSQL is the source of truth.
-  placedAt               DateTime?            @map("placed_at") @db.Timestamptz(3)
-  acceptanceDeadline     DateTime?            @map("acceptance_deadline") @db.Timestamptz(3)
-  reminderAt             DateTime?            @map("reminder_at") @db.Timestamptz(3)
-  paymentDeadline        DateTime?            @map("payment_deadline") @db.Timestamptz(3)
+  placedAt               DateTime?                    @map("placed_at") @db.Timestamptz(3)
+  acceptanceDeadline     DateTime?                    @map("acceptance_deadline") @db.Timestamptz(3)
+  reminderAt             DateTime?                    @map("reminder_at") @db.Timestamptz(3)
+  paymentDeadline        DateTime?                    @map("payment_deadline") @db.Timestamptz(3)
   /// Reason code of the terminal state (REJECTED, EXPIRED, CANCELLED, FULFILLMENT_FAILED).
-  closedReason           String?              @map("closed_reason")
-  closedAt               DateTime?            @map("closed_at") @db.Timestamptz(3)
-  createdAt              DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt              DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+  closedReason           String?                      @map("closed_reason")
+  closedAt               DateTime?                    @map("closed_at") @db.Timestamptz(3)
+  createdAt              DateTime                     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime                     @updatedAt @map("updated_at") @db.Timestamptz(3)
   items                  OrderItem[]
   revisions              OrderRevision[]
   amendments             OrderAmendment[]
@@ -1286,6 +1290,7 @@ model Order {
   payments               Payment[]
   paymentAttempts        PaymentAttempt[]
   deliveries             Delivery[]
+  feeOwnershipChanges    DeliveryFeeOwnershipChange[]
   supportTickets         SupportTicket[]
 
   @@unique([customerId, idempotencyKey])
@@ -1482,6 +1487,8 @@ model Payment {
   /// Courier who collected the cash (custody, D-012).
   collectedBy         String?                     @map("collected_by") @db.Uuid
   discrepancies       CashDiscrepancy[]
+  /// Set when cash is collected: whose cash it is (D-012; CHECK and trigger).
+  cashCustody         CashCustody?                @map("cash_custody")
   version             Int                         @default(0)
   statusReason        String?                     @map("status_reason")
   /// ONLINE only (ADR-0036): CAPTURE_AT_CHECKOUT or AUTHORIZE_THEN_CAPTURE_AT_ACCEPTANCE.
@@ -1732,37 +1739,142 @@ enum VehicleType {
   ON_FOOT
 }
 
-/// Owner: delivery. A platform courier's profile (merchant couriers, D-014, come later). Only an
-/// APPROVED courier holds the COURIER role and can go AVAILABLE.
+/// D-014: who employs the courier. A merchant courier works for one merchant only.
+enum CourierKind {
+  PLATFORM
+  MERCHANT
+}
+
+enum CourierNominationStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  REVOKED
+  EXPIRED
+}
+
+/// The courier pool a delivery is offered to now (D-014). Moves only STORE -> PLATFORM.
+enum DeliveryLeg {
+  STORE
+  PLATFORM
+}
+
+/// Who holds cash a courier collected (D-012). The platform books no custody of MERCHANT cash.
+enum CashCustody {
+  PLATFORM
+  MERCHANT
+}
+
+enum DeliveryFeeOwner {
+  MERCHANT
+  PLATFORM
+}
+
+enum LegChangeReason {
+  STORE_LEG_TIMEOUT
+  STORE_LEG_DECLINED
+  NO_STORE_COURIER
+  STAFF
+}
+
+/// Owner: delivery. A courier's profile: a platform courier, or a merchant's own courier (D-014,
+/// D-022). Only an APPROVED courier holds the COURIER role and can go AVAILABLE.
 model CourierProfile {
-  userId          String               @id @map("user_id") @db.Uuid
-  user            User                 @relation(fields: [userId], references: [id], onDelete: Restrict)
+  userId             String                @id @map("user_id") @db.Uuid
+  user               User                  @relation(fields: [userId], references: [id], onDelete: Restrict)
   /// Operating city (and so market, for cash and payouts).
-  cityId          String               @map("city_id") @db.Uuid
-  city            City                 @relation(fields: [cityId], references: [id], onDelete: Restrict)
+  cityId             String                @map("city_id") @db.Uuid
+  city               City                  @relation(fields: [cityId], references: [id], onDelete: Restrict)
   /// Market of the operating city (D-004): couriers only serve deliveries of this market.
-  marketId        String               @map("market_id") @db.Uuid
-  status          CourierStatus        @default(APPLIED)
-  availability    CourierAvailability  @default(OFFLINE)
-  vehicleType     VehicleType          @map("vehicle_type")
-  statusReason    String?              @map("status_reason")
-  decidedBy       String?              @map("decided_by") @db.Uuid
-  decidedAt       DateTime?            @map("decided_at") @db.Timestamptz(3)
+  marketId           String                @map("market_id") @db.Uuid
+  status             CourierStatus         @default(APPLIED)
+  availability       CourierAvailability   @default(OFFLINE)
+  vehicleType        VehicleType           @map("vehicle_type")
+  statusReason       String?               @map("status_reason")
+  decidedBy          String?               @map("decided_by") @db.Uuid
+  decidedAt          DateTime?             @map("decided_at") @db.Timestamptz(3)
   /// When the courier last became AVAILABLE (fairness: longest idle first).
-  availableSince  DateTime?            @map("available_since") @db.Timestamptz(3)
-  version         Int                  @default(0)
-  createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
-  location        CourierLocation?
-  deliveries      Delivery[]
-  assignments     DeliveryAssignment[]
-  payAdditions    CourierPayAddition[]
-  offers          DeliveryOffer[]
-  policyRevisions PolicyRevision[]
+  availableSince     DateTime?             @map("available_since") @db.Timestamptz(3)
+  version            Int                   @default(0)
+  createdAt          DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+  location           CourierLocation?
+  deliveries         Delivery[]
+  assignments        DeliveryAssignment[]
+  payAdditions       CourierPayAddition[]
+  offers             DeliveryOffer[]
+  policyRevisions    PolicyRevision[]
+  kind               CourierKind           @default(PLATFORM)
+  /// Set exactly for MERCHANT couriers (CHECK).
+  employerMerchantId String?               @map("employer_merchant_id") @db.Uuid
+  employer           Merchant?             @relation(fields: [employerMerchantId], references: [id], onDelete: Restrict)
+  /// MERCHANT: every branch of the employer, else the branches in `stores`.
+  allBranches        Boolean               @default(false) @map("all_branches")
+  /// The employer ended the employment: suspended, and never reinstated.
+  employmentEndedAt  DateTime?             @map("employment_ended_at") @db.Timestamptz(3)
+  stores             CourierProfileStore[]
 
   @@index([cityId, status, availability])
   @@index([marketId, status, availability], map: "courier_profiles_dispatch_idx")
   @@map("courier_profiles")
+}
+
+/// Owner: delivery. The branches a branch-limited merchant courier serves.
+model CourierProfileStore {
+  userId  String         @map("user_id") @db.Uuid
+  courier CourierProfile @relation(fields: [userId], references: [userId], onDelete: Restrict)
+  storeId String         @map("store_id") @db.Uuid
+  store   Store          @relation(fields: [storeId], references: [id], onDelete: Restrict)
+
+  @@id([userId, storeId])
+  @@index([storeId])
+  @@map("courier_profile_stores")
+}
+
+/// Owner: delivery. A merchant naming a phone as its courier (D-022); the person with that
+/// verified phone accepts or declines. One PENDING per merchant and phone (partial index).
+model MerchantCourierNomination {
+  id          String                  @id @default(uuid(7)) @db.Uuid
+  merchantId  String                  @map("merchant_id") @db.Uuid
+  merchant    Merchant                @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  phone       String
+  allBranches Boolean                 @map("all_branches")
+  storeIds    String[]                @map("store_ids") @db.Uuid
+  vehicleType VehicleType             @map("vehicle_type")
+  status      CourierNominationStatus @default(PENDING)
+  expiresAt   DateTime                @map("expires_at") @db.Timestamptz(3)
+  nominatedBy String                  @map("nominated_by") @db.Uuid
+  acceptedBy  String?                 @map("accepted_by") @db.Uuid
+  respondedAt DateTime?               @map("responded_at") @db.Timestamptz(3)
+  createdAt   DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([merchantId, createdAt], map: "merchant_courier_nominations_merchant_idx")
+  @@index([phone, status], map: "merchant_courier_nominations_phone_idx")
+  @@map("merchant_courier_nominations")
+}
+
+/// Owner: delivery. The delivery fee moved from the merchant's courier to the platform because a
+/// STORE_FIRST delivery fell back (D-014). Append-only; the customer total never changes.
+model DeliveryFeeOwnershipChange {
+  id               String            @id @default(uuid(7)) @db.Uuid
+  deliveryId       String            @unique @map("delivery_id") @db.Uuid
+  delivery         Delivery          @relation(fields: [deliveryId], references: [id], onDelete: Restrict)
+  orderId          String            @map("order_id") @db.Uuid
+  order            Order             @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  merchantId       String            @map("merchant_id") @db.Uuid
+  merchant         Merchant          @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  fromOwner        DeliveryFeeOwner  @map("from_owner")
+  toOwner          DeliveryFeeOwner  @map("to_owner")
+  deliveryFeeMinor BigInt            @map("delivery_fee_minor")
+  currency         String            @db.Char(3)
+  reason           LegChangeReason
+  actorType        DeliveryActorType @map("actor_type")
+  actorId          String?           @map("actor_id") @db.Uuid
+  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([orderId], map: "delivery_fee_ownership_changes_order_idx")
+  @@map("delivery_fee_ownership_changes")
 }
 
 /// Owner: delivery. Latest usable position per courier (overwritten; D-023). Only unflagged,
@@ -1839,39 +1951,39 @@ enum OfferStatus {
 /// Owner: delivery. One delivery per order (created when the store accepts). Pickup and drop-off
 /// points are snapshots; the courier sees customer details only during the current assignment.
 model Delivery {
-  id                String                    @id @default(uuid(7)) @db.Uuid
-  orderId           String                    @map("order_id") @db.Uuid
-  order             Order                     @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  storeId           String                    @map("store_id") @db.Uuid
-  marketId          String                    @map("market_id") @db.Uuid
+  id                String                      @id @default(uuid(7)) @db.Uuid
+  orderId           String                      @map("order_id") @db.Uuid
+  order             Order                       @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  storeId           String                      @map("store_id") @db.Uuid
+  marketId          String                      @map("market_id") @db.Uuid
   /// Delivery zone of the drop-off, copied from the order (courier pay by zone, D-011). Null for
   /// deliveries created before it was stored: their pay falls back to the city, then the market.
-  serviceAreaId     String?                   @map("service_area_id") @db.Uuid
+  serviceAreaId     String?                     @map("service_area_id") @db.Uuid
   mode              DeliveryMode
-  status            DeliveryStatus            @default(PENDING)
-  version           Int                       @default(0)
-  courierId         String?                   @map("courier_id") @db.Uuid
-  courier           CourierProfile?           @relation(fields: [courierId], references: [userId], onDelete: Restrict)
-  assignmentId      String?                   @map("assignment_id") @db.Uuid
+  status            DeliveryStatus              @default(PENDING)
+  version           Int                         @default(0)
+  courierId         String?                     @map("courier_id") @db.Uuid
+  courier           CourierProfile?             @relation(fields: [courierId], references: [userId], onDelete: Restrict)
+  assignmentId      String?                     @map("assignment_id") @db.Uuid
   /// D-008: when to start searching (never before acceptance).
-  dispatchAt        DateTime                  @map("dispatch_at") @db.Timestamptz(3)
-  searchingSince    DateTime?                 @map("searching_since") @db.Timestamptz(3)
-  offersMade        Int                       @default(0) @map("offers_made")
-  escalatedAt       DateTime?                 @map("escalated_at") @db.Timestamptz(3)
-  escalationReason  String?                   @map("escalation_reason")
-  pickupLat         Float                     @map("pickup_lat")
-  pickupLng         Float                     @map("pickup_lng")
-  dropoffLat        Float                     @map("dropoff_lat")
-  dropoffLng        Float                     @map("dropoff_lng")
+  dispatchAt        DateTime                    @map("dispatch_at") @db.Timestamptz(3)
+  searchingSince    DateTime?                   @map("searching_since") @db.Timestamptz(3)
+  offersMade        Int                         @default(0) @map("offers_made")
+  escalatedAt       DateTime?                   @map("escalated_at") @db.Timestamptz(3)
+  escalationReason  String?                     @map("escalation_reason")
+  pickupLat         Float                       @map("pickup_lat")
+  pickupLng         Float                       @map("pickup_lng")
+  dropoffLat        Float                       @map("dropoff_lat")
+  dropoffLng        Float                       @map("dropoff_lng")
   /// Cash the courier must collect (cash orders; 0 online). Counts toward exposure (D-012).
-  expectedCashMinor BigInt                    @map("expected_cash_minor")
-  currency          String                    @db.Char(3)
+  expectedCashMinor BigInt                      @map("expected_cash_minor")
+  currency          String                      @db.Char(3)
   /// D-025: the handover needs the customer's PIN (online orders, or cash at or above the
   /// market's threshold). Decided once when the delivery is created (DC-004).
-  pinRequired       Boolean                   @default(false) @map("pin_required")
-  closedReason      String?                   @map("closed_reason")
-  createdAt         DateTime                  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt         DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  pinRequired       Boolean                     @default(false) @map("pin_required")
+  closedReason      String?                     @map("closed_reason")
+  createdAt         DateTime                    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime                    @updatedAt @map("updated_at") @db.Timestamptz(3)
   assignments       DeliveryAssignment[]
   payAdditions      CourierPayAddition[]
   offers            DeliveryOffer[]
@@ -1879,6 +1991,11 @@ model Delivery {
   incident          DeliveryIncident?
   confirmations     DeliveryConfirmation[]
   custodyTransfers  DeliveryCustodyTransfer[]
+  /// PLATFORM_ONLY is always PLATFORM and STORE_ONLY always STORE (CHECK and triggers).
+  leg               DeliveryLeg                 @default(PLATFORM)
+  /// When searching on the current leg started.
+  legStartedAt      DateTime?                   @map("leg_started_at") @db.Timestamptz(3)
+  feeChange         DeliveryFeeOwnershipChange?
 
   @@index([status, dispatchAt])
   @@index([courierId, id])
@@ -2031,6 +2148,8 @@ model DeliveryAssignment {
   payAdditions      CourierPayAddition[]
   transferredOut    DeliveryCustodyTransfer? @relation("CustodyFrom")
   transferredIn     DeliveryCustodyTransfer? @relation("CustodyTo")
+  /// The delivery leg this courier served; STORE carries no platform pay.
+  leg               DeliveryLeg              @default(PLATFORM)
 
   @@index([deliveryId])
   @@index([courierId, assignedAt])
@@ -2084,6 +2203,7 @@ model DeliveryOffer {
   expiresAt         DateTime           @map("expires_at") @db.Timestamptz(3)
   createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   respondedAt       DateTime?          @map("responded_at") @db.Timestamptz(3)
+  leg               DeliveryLeg        @default(PLATFORM)
 
   @@index([deliveryId])
   @@index([status, expiresAt])
@@ -2185,6 +2305,8 @@ enum DiscrepancyResolution {
   COURIER_RESPONSIBLE
   /// Approved write-off (expense_cash_loss).
   WRITE_OFF
+  /// Merchant custody only: reviewed and closed, nothing posts (the platform never held it).
+  NO_LEDGER_EFFECT
 }
 
 enum DiscrepancyStatus {
@@ -2223,6 +2345,8 @@ model CashDiscrepancy {
   /// Approver: never the proposer (CHECK).
   resolvedBy         String?                @map("resolved_by") @db.Uuid
   resolvedAt         DateTime?              @map("resolved_at") @db.Timestamptz(3)
+  /// Copied from the payment; MERCHANT differences only take NO_LEDGER_EFFECT.
+  custody            CashCustody            @default(PLATFORM)
 
   @@index([status, createdAt])
   @@index([marketId, status])

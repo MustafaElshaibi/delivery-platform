@@ -123,6 +123,8 @@ class CourierApi {
     'currency': 'YER',
     'currencyExponent': 2,
     'payoutMinor': payoutMinor,
+    'leg': 'PLATFORM',
+    'employerName': null,
     'expiresAt': '2026-11-27T10:00:45.000Z',
     'secondsLeft': offerSecondsLeft,
   };
@@ -149,6 +151,8 @@ class CourierApi {
     'currency': 'YER',
     'currencyExponent': 2,
     'payoutMinor': payoutMinor,
+    'leg': 'PLATFORM',
+    'employerName': null,
     'pinRequired': pinRequired,
     'handover': pinRequired
         ? {'state': handoverState, 'attemptsLeft': pinAttemptsLeft}
@@ -344,6 +348,10 @@ class CourierApi {
     'decidedAt': '2026-11-27T09:00:00.000Z',
     'location': null,
     'createdAt': '2026-11-26T09:00:00.000Z',
+    'kind': 'PLATFORM',
+    'employerMerchantId': null,
+    'employerName': null,
+    'employmentEndedAt': null,
   };
 }
 

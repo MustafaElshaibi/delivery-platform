@@ -121,6 +121,9 @@ export const ROUTES: Record<string, string[]> = {
     POST /me/mfa/totp/activate
     GET /me/courier-application
     POST /me/courier-application
+    GET /courier/nominations
+    POST /courier/nominations/:nominationId/accept
+    POST /courier/nominations/:nominationId/decline
     GET /me/notifications
     GET /me/notifications/unread-count
     POST /me/notifications/read-all
@@ -196,6 +199,11 @@ export const ROUTES: Record<string, string[]> = {
     GET /merchant/merchants/:merchantId/documents
     POST /merchant/merchants/:merchantId/documents
     GET /merchant/merchants/:merchantId/documents/:documentId/download
+    GET /merchant/merchants/:merchantId/couriers
+    GET /merchant/merchants/:merchantId/couriers/nominations
+    POST /merchant/merchants/:merchantId/couriers/nominations
+    POST /merchant/merchants/:merchantId/couriers/nominations/:nominationId/revoke
+    POST /merchant/merchants/:merchantId/couriers/:courierId/end
     GET /merchant/orders
     GET /merchant/orders/:orderId
     POST /merchant/orders/:orderId/accept
@@ -421,6 +429,7 @@ export const ROUTES: Record<string, string[]> = {
     POST /admin/deliveries/:deliveryId/handover-confirmation
     GET /admin/deliveries/:deliveryId/assignable-couriers
     POST /admin/deliveries/:deliveryId/assign
+    POST /admin/deliveries/:deliveryId/platform-leg
     POST /admin/deliveries/:deliveryId/reassign
     GET /admin/deliveries/:deliveryId/custody-transfers
     GET /admin/delivery-incidents
@@ -620,7 +629,17 @@ export const STEP_UP: Record<string, StepUp> = {
   'POST /courier/deliveries/:deliveryId/failed': no(COURIER),
   'POST /courier/deliveries/:deliveryId/release': no(COURIER),
 
+  // Answering a merchant's nomination: Operations still approves before any work.
+  'POST /courier/nominations/:nominationId/accept': no('own answer; Operations still approves'),
+  'POST /courier/nominations/:nominationId/decline': no('own answer; gives no access'),
+
   // Merchant portal. Member actions of owners need step-up (D-002c).
+  // Merchant couriers: who works for the merchant and handles its cash (ADR-0041).
+  'POST /merchant/merchants/:merchantId/couriers/nominations': yes,
+  'POST /merchant/merchants/:merchantId/couriers/:courierId/end': yes,
+  'POST /merchant/merchants/:merchantId/couriers/nominations/:nominationId/revoke': no(
+    'withdraws an unanswered nomination; only takes access away',
+  ),
   'POST /merchant/merchants/:merchantId/invitations': yes,
   'DELETE /merchant/merchants/:merchantId/members/:memberId': yes,
   'POST /merchant/merchants/:merchantId/documents': no(
@@ -680,6 +699,9 @@ export const STEP_UP: Record<string, StepUp> = {
     "Open: removes the COURIER role and ends the courier's sessions",
   ),
   'POST /admin/couriers/:courierId/reinstate': no('Open: restores the COURIER role'),
+  'POST /admin/deliveries/:deliveryId/platform-leg': no(
+    'dispatch operation; the customer total never changes',
+  ),
   'POST /admin/deliveries/:deliveryId/assign': no('dispatch operation, no money'),
   'POST /admin/deliveries/:deliveryId/reassign': no('dispatch operation, no money'),
   'POST /admin/deliveries/:deliveryId/handover-confirmation': no(
@@ -816,6 +838,7 @@ export const POLICY_STEP_UP: Record<string, boolean> = {
   'dispatch.radii': false,
   'dispatch.timing': false,
   'dispatch.escalation': false,
+  'dispatch.store_leg': false,
   'order.acceptance': false,
   'payment.methods': true,
   'payments.online_collection': true,
@@ -841,6 +864,7 @@ export const POLICY_STEP_UP: Record<string, boolean> = {
   'retention.payment_webhook_payloads': true,
   'retention.courier_location_pings': true,
   'merchant.invitation': false,
+  'merchant.courier_nomination': false,
   'support.tickets': false,
   'platform.branding': false,
   'maps.providers': false,

@@ -1,6 +1,17 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { ApiOperation, ApiProperty, ApiPropertyOptional, ApiQuery, ApiTags } from '@nestjs/swagger';
-import { IsBoolean, IsIn, IsOptional, IsString, IsUUID, Length, Matches } from 'class-validator';
+import {
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Length,
+  Matches,
+  Max,
+  Min,
+} from 'class-validator';
 import { ApiEnvelopedResponse, ApiErrorResponses } from '../../../platform/http/openapi.js';
 import {
   CurrentPrincipal,
@@ -101,6 +112,27 @@ export class ManualAssignDto {
   reason!: string;
 }
 
+export class MoveToPlatformLegDto {
+  @ApiProperty({ description: 'Recorded in the audit log' })
+  @IsString()
+  @Length(3, 300)
+  reason!: string;
+  @ApiProperty({
+    minimum: 0,
+    description: 'The delivery version the screen showed; refused if it changed',
+  })
+  @IsInt()
+  @Min(0)
+  @Max(2_147_483_647)
+  expectedVersion!: number;
+}
+
+export class PlatformLegDto {
+  @ApiProperty({ format: 'uuid' }) deliveryId!: string;
+  @ApiProperty({ enum: ['PLATFORM'] }) leg!: string;
+  @ApiProperty() version!: number;
+}
+
 export class SupportHandoverDto {
   @ApiProperty({
     description:
@@ -163,6 +195,11 @@ export class EscalatedDeliveryDto {
   @ApiProperty({ format: 'uuid' }) storeId!: string;
   @ApiProperty() storeName!: string;
   @ApiProperty() status!: string;
+  @ApiProperty({ enum: ['PLATFORM_ONLY', 'STORE_ONLY', 'STORE_FIRST_THEN_PLATFORM'] })
+  mode!: string;
+  @ApiProperty({ enum: ['STORE', 'PLATFORM'], description: 'Whose couriers are offered it now' })
+  leg!: string;
+  @ApiProperty() version!: number;
   @ApiProperty() offersMade!: number;
   @ApiProperty({
     type: String,
@@ -188,6 +225,10 @@ export class AssignableCourierDto {
   @ApiProperty({ type: Date, nullable: true }) locationAt!: Date | null;
   @ApiProperty({ description: 'Holds an offer for another delivery (assigning withdraws it)' })
   pendingOffer!: boolean;
+  @ApiProperty({ enum: ['PLATFORM', 'MERCHANT'] }) kind!: string;
+  @ApiProperty({ type: String, nullable: true, format: 'uuid' })
+  employerMerchantId!: string | null;
+  @ApiProperty({ type: String, nullable: true }) employerName!: string | null;
 }
 
 /** Operations and support: escalated searches and failed-delivery incidents (deliveries.manage). */
@@ -237,7 +278,7 @@ export class AdminDeliveriesController {
   @Get('deliveries/:deliveryId/assignable-couriers')
   @ApiOperation({
     summary:
-      'Couriers this delivery can be assigned to by hand: same market, approved, online, holding nothing; nearest first (50)',
+      "Couriers this delivery can be assigned to by hand: same market, approved, online, holding nothing, of the delivery's leg; nearest first (50)",
   })
   @ApiEnvelopedResponse(AssignableCourierDto, { isArray: true })
   assignable(@Param('deliveryId', new ParseUUIDPipe()) deliveryId: string) {
@@ -258,6 +299,25 @@ export class AdminDeliveriesController {
     @ReqContext() ctx: RequestContext,
   ) {
     return this.dispatch.assignManually(deliveryId, body.courierId, body.reason, {
+      userId: principal.userId,
+      requestId: ctx.requestId ?? null,
+    });
+  }
+
+  @Post('deliveries/:deliveryId/platform-leg')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'Move a STORE_FIRST delivery still waiting for a store courier to platform couriers (D-014): recorded, audited; the customer total does not change',
+  })
+  @ApiEnvelopedResponse(PlatformLegDto)
+  platformLeg(
+    @CurrentPrincipal() principal: Principal,
+    @Param('deliveryId', new ParseUUIDPipe()) deliveryId: string,
+    @Body() body: MoveToPlatformLegDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.dispatch.moveToPlatformLeg(deliveryId, body, {
       userId: principal.userId,
       requestId: ctx.requestId ?? null,
     });

@@ -187,7 +187,7 @@ Scopes: `STORE > MERCHANT > ZONE_PAIR (delivery fee only) > SERVICE_AREA > CITY 
 
 | Method | Path | Auth | Notes |
 |---|---|---|---|
-| GET | `/stores?lat&lng&type&q&marketId` | public | **DC-003 (session 16):** branches of **one** market whose active cities' active areas cover the point; merchant, branch and market ACTIVE; only branches that can deliver (PLATFORM_ONLY until merchant couriers, T-DELIVERY-011). Where markets overlap and no `marketId` is given: **409 `MARKET_AMBIGUOUS`** (details list `"<marketId> <name>"`); a `marketId` that does not deliver to the point returns `[]`. `openNow {open, reason}`, `currency`, `timezone`, hours |
+| GET | `/stores?lat&lng&type&q&marketId` | public | **DC-003 (session 16):** branches of **one** market whose active cities' active areas cover the point; merchant, branch and market ACTIVE; only branches that can deliver: a `STORE_ONLY` branch is listed only while an approved courier of its merchant covers it (T-DELIVERY-011). Where markets overlap and no `marketId` is given: **409 `MARKET_AMBIGUOUS`** (details list `"<marketId> <name>"`); a `marketId` that does not deliver to the point returns `[]`. `openNow {open, reason}`, `currency`, `timezone`, hours |
 | GET | `/coverage?lat&lng` | public | `{covered, ambiguous, markets: [{marketId, marketCode, marketName, currencyCode}]}`: the active markets delivering to the point (session 16) |
 | GET | `/stores/:storeId` | public | 404 `STORE_NOT_FOUND` when paused, closed, suspended, or the merchant or its market is not active |
 | GET | `/stores/:storeId/products?categoryId&q` | public | Only active, available products in active categories; variants and options carry `isAvailable`; `imageUrl` (public picture or null, session 29) |
@@ -196,7 +196,7 @@ Scopes: `STORE > MERCHANT > ZONE_PAIR (delivery fee only) > SERVICE_AREA > CITY 
 
 ### Cart, checkout and orders (customer) — cart and quote **[Implemented]** (T-CART-001, T-PRICING-002)
 
-Cart and quote routes need `orders.own` (customer accounts). Quote errors (422 unless noted): `CART_EMPTY`, `PAYMENT_METHOD_UNAVAILABLE` (only CASH until D-018a), `DELIVERY_UNAVAILABLE` (the branch uses merchant couriers, not built yet: T-DELIVERY-011), `STORE_UNAVAILABLE`, `STORE_CLOSED`, `STORE_BUSY`, `OUTSIDE_SERVICE_AREA`, `ADDRESS_MARKET_MISMATCH` (the branch is in another market than the address), `ADDRESS_MARKET_UNAVAILABLE` (the bound market no longer serves the pin), `MARKET_AMBIGUOUS` (409, unbound address where markets overlap), `ITEM_UNAVAILABLE`, `INVALID_SELECTION`, `INSUFFICIENT_STOCK`, `MINIMUM_ORDER_NOT_MET`, `PRICING_NOT_CONFIGURED`; 404 `ADDRESS_NOT_FOUND`. The quote returns every component as minor-unit strings, including the signed `cashRoundingMinor`; commission is never shown to customers.
+Cart and quote routes need `orders.own` (customer accounts). Quote errors (422 unless noted): `CART_EMPTY`, `PAYMENT_METHOD_UNAVAILABLE` (also ONLINE for a `STORE_ONLY` or `STORE_FIRST_THEN_PLATFORM` branch, D-056), `DELIVERY_UNAVAILABLE` (a `STORE_ONLY` branch with no approved courier covering it; re-checked when the order is created), `STORE_UNAVAILABLE`, `STORE_CLOSED`, `STORE_BUSY`, `OUTSIDE_SERVICE_AREA`, `ADDRESS_MARKET_MISMATCH` (the branch is in another market than the address), `ADDRESS_MARKET_UNAVAILABLE` (the bound market no longer serves the pin), `MARKET_AMBIGUOUS` (409, unbound address where markets overlap), `ITEM_UNAVAILABLE`, `INVALID_SELECTION`, `INSUFFICIENT_STOCK`, `MINIMUM_ORDER_NOT_MET`, `PRICING_NOT_CONFIGURED`; 404 `ADDRESS_NOT_FOUND`. The quote returns every component as minor-unit strings, including the signed `cashRoundingMinor`; commission is never shown to customers.
 
 
 | Method | Path | Auth | Notes |
@@ -225,7 +225,7 @@ All merchant routes are scoped by membership: `?storeId=` is required wherever t
 |---|---|---|
 | GET | `/merchant/orders?storeId&status` | **[Implemented]** `orders.handle` in the branch (404 outside it); newest 100; `itemCount` = units; `secondsToAccept` by the server clock (PLACED only); `deliveryStatus` and `deliveryIncident` `{cause, open, returnConfirmed}` (null without a failed delivery) |
 | GET, POST | `/merchant/orders/:orderId` and its actions | Another merchant's order answers like an unknown one: 404 `ORDER_NOT_FOUND` (confirm return: `INCIDENT_NOT_FOUND`) (T-SEC-001) |
-| GET | `/merchant/orders/:orderId` | **[Implemented]** Items with options, notes, missing-items choice, totals (incl. the cash rounding line), payment, history. No customer address or phone (D-023): platform couriers deliver |
+| GET | `/merchant/orders/:orderId` | **[Implemented]** Items with options, notes, missing-items choice, totals (incl. the cash rounding line), payment, history. No customer address or phone (D-023): whoever delivers sees them in the courier app |
 | POST | `/merchant/orders/:id/accept` **(I)**, `/reject` **(I)**, `/start-preparing` **(I)**, `/ready` **(I)** | **[Implemented]** Body `{expectedStatus?, note?}` (+ `reasonCode` for reject: `OUT_OF_STOCK, TOO_BUSY, CLOSING, CANNOT_PREPARE, OTHER`). 409 `ORDER_STATE_CONFLICT` on an invalid or stale state; 409 `ACCEPTANCE_DEADLINE_PASSED` after the D-006 deadline |
 | POST | `/merchant/orders/:id/unavailable-items` **(I)** | **[Implemented, D-015 part 2]** `orders.handle` in the order's branch. Body `{ expectedStatus?, items: [{ orderItemId, unavailableQuantity }] }`; Idempotency-Key required. PLACED before the D-006 deadline only. REMOVE_AND_CONTINUE inserts an approved revision and reduces stock and expected cash in one transaction; minimum failure or empty remainder cancels. CANCEL_ORDER cancels. ASK_ME → 409 `AMENDMENT_POLICY_NOT_CONFIGURED` until part 3. Older orders without a preference → 409 `MISSING_ITEMS_POLICY_REQUIRED`; the branch may reject. Online → 409 `ONLINE_REVISION_UNSUPPORTED`. 409 `ORDER_STATE_CONFLICT`, `ACCEPTANCE_DEADLINE_PASSED`, `REVISION_TOTAL_INCREASE`; 400 `UNAVAILABLE_QUANTITY_INVALID`. Customer and merchant read views show effective quantities and totals plus `confirmedPayableMinor` from the original snapshot. |
 | CRUD | `/merchant/products`, `/merchant/categories` ➕, `/merchant/option-groups` ➕ | |
@@ -251,6 +251,28 @@ All merchant routes are scoped by membership: `?storeId=` is required wherever t
 | GET | `/courier/earnings?since=` | **Implemented (session 24, T-DELIVERY-010).** Deliveries handed to the customer since `since` (at most 31 days back, else 400): `{since, currency, currencyExponent, totalMinor, count, deliveries[≤200]: {deliveryId, storeName, deliveredAt, payoutMinor}}`. Failed deliveries earn nothing yet |
 | GET | `/courier/history` ➕ | Planned |
 
+### Merchant couriers **[Implemented, T-DELIVERY-011, ADR-0041]**
+
+Merchant routes need `merchant.portal`, membership and `couriers.manage` (OWNER, MANAGER). A member limited to branches sees and acts only inside them (404), and cannot nominate for all branches (403).
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/merchant/merchants/:merchantId/couriers` | `{courierId, displayName, phone, vehicleType, status, availability, allBranches, storeIds, holdsDelivery, employmentEndedAt}` |
+| GET / POST | `/merchant/merchants/:merchantId/couriers/nominations` | POST (recent sign-in): `{phone, phoneCountry?, allBranches, storeIds, vehicleType}` → 201. Same answer whether or not an account uses the number; the phone is masked and no name is shown until the person accepts. 409 `NOMINATION_EXISTS`; 400 `INVALID_BRANCH_SCOPE`; valid for `merchant.courier_nomination.validityDays` (default 7) |
+| POST | `/merchant/merchants/:merchantId/couriers/nominations/:id/revoke` | 409 `NOMINATION_STATE_CONFLICT`, `NOMINATION_EXPIRED` |
+| POST | `/merchant/merchants/:merchantId/couriers/:courierId/end` | Recent sign-in; `{reason}`. Suspended for good, offline, offers withdrawn, COURIER role revoked; `reinstate` is then refused (409 `COURIER_EMPLOYMENT_ENDED`). 409 `COURIER_HAS_ACTIVE_DELIVERY` |
+| GET | `/courier/nominations` | Any signed-in account: nominations for its **verified** phone |
+| POST | `/courier/nominations/:id/accept` | Creates an `APPLIED` courier profile of kind `MERCHANT`; Operations approves as usual. 409 `COURIER_APPLICATION_EXISTS` (a live non-rejected profile), `NOMINATION_STATE_CONFLICT`, `NOMINATION_EXPIRED`, `MERCHANT_NOT_ACTIVE`; 403 `PHONE_NOT_VERIFIED` |
+| POST | `/courier/nominations/:id/decline` | |
+
+Changes to other routes:
+- `/admin/couriers` and the courier directory return `kind`, `employerMerchantId` and `employerName`, and filter by `kind`; the assignable picker lists only couriers of the delivery's leg.
+- `/courier/offers/current` and `/courier/deliveries/current` return `leg` and `employerName`; `payoutMinor` is null on the store leg. Earnings count platform-leg deliveries only.
+- `POST /admin/deliveries/:id/platform-leg` (`deliveries.manage`): `{reason, expectedVersion}` moves a `STORE_FIRST_THEN_PLATFORM` delivery still waiting for a store courier to platform couriers; 409 `DELIVERY_NOT_ON_STORE_LEG`, `DELIVERY_VERSION_CONFLICT`. Order and escalation rows carry `mode`, `leg`, `version`.
+- Cash differences carry `custody`; `MERCHANT` ones accept only `NO_LEDGER_EFFECT` (422 `CASH_HELD_BY_MERCHANT`, and `RESOLUTION_NOT_ALLOWED` for platform cash). A cash overpayment refund of merchant cash is refused (409 `CASH_HELD_BY_MERCHANT`).
+- Pay additions and courier compensation on a store-leg delivery, and a `COURIER_GOODWILL_CREDIT` ledger adjustment naming a merchant courier: 422 `MERCHANT_COURIER_NOT_PAID_BY_PLATFORM`. Recovering an older platform debt from that person stays possible.
+- The merchant statement detail adds `feeOwnershipChanges[{orderId, deliveryFeeMinor, currency, reason, changedAt}]` for its cash orders.
+
 ### Courier payout rules (admin) **[Implemented, session 24, T-DELIVERY-010, ADR-0016]**
 
 | Method | Path | Permission | Notes |
@@ -275,7 +297,7 @@ Dispatch: without an applicable rule a delivery is not offered and is escalated 
 | GET | `/admin/couriers/:id/cash` | `courier_cash.read` | Now also `openShortageMinor` and `booksMinor`; held = collected − handed in − declared short; exposure adds unsettled shortages |
 | POST | `/admin/couriers/:id/cash/close` | `courier_cash.record` | `{countedMinor, expectedHeldMinor, reason?}`: 409 `CASH_CHANGED` when the cash in hand is no longer `expectedHeldMinor`; counted = handover; the rest of what is held = remittance shortage (reason 3–500 chars required, 400 `REASON_REQUIRED`). 422 `HANDOVER_EXCEEDS_HELD_CASH`, `NO_CASH_HELD`. Audited |
 | GET | `/admin/cash-discrepancies?marketId&status&courierId` | `courier_cash.read` | Newest first, at most 200, with `courierName` |
-| POST | `/admin/cash-discrepancies/:id/propose` | `courier_cash.record` | `{resolution: COURIER_RESPONSIBLE\|WRITE_OFF, reason}`; shortages only (422 `DISCREPANCY_NOT_RESOLVABLE`); 409 `DISCREPANCY_STATE_CONFLICT` |
+| POST | `/admin/cash-discrepancies/:id/propose` | `courier_cash.record` | `{resolution: COURIER_RESPONSIBLE\|WRITE_OFF\|NO_LEDGER_EFFECT, reason}`; platform cash: shortages only, and never `NO_LEDGER_EFFECT`; merchant cash: only `NO_LEDGER_EFFECT` (ADR-0041) (422 `DISCREPANCY_NOT_RESOLVABLE`); 409 `DISCREPANCY_STATE_CONFLICT` |
 | POST | `/admin/cash-discrepancies/:id/approve` | `courier_cash.record` | Not the proposer (403 `FOUR_EYES_REQUIRED`); posts the resolution; 422 `DISCREPANCY_NOT_IN_BOOKS` for differences recorded before the books |
 | POST | `/admin/cash-discrepancies/:id/reject` | `courier_cash.record` | Not the proposer; back to OPEN; `{reason?}` in the audit log |
 | GET | `/admin/cash-reconciliation?marketId` | `courier_cash.read` | Per courier: held, books, difference, open shortages, oldest cash, overdue (policy `courier.cash_remittance`) |
@@ -547,7 +569,7 @@ For `ASK_ME` cash orders, `POST /api/v1/merchant/orders/:orderId/unavailable-ite
 | GET | `/admin/settlements/statements/:statementId` | A (`settlements.read`) | 404 `SETTLEMENT_STATEMENT_NOT_FOUND` |
 | GET | `/admin/settlements/statements/:statementId/lines` (+ `lines.csv`) | A (`settlements.read`) | Immutable lines in line order; `postedBeforePeriod` marks a late-committing entry. The CSV is audited (`settlement.statement_exported`) |
 | GET | `/merchant/merchants/:merchantId/settlements` | M (`settlements.view`: OWNER) | Not a member: 404 `MERCHANT_NOT_FOUND`; another role: 403. Only statements that can no longer change (never DRAFT, PENDING_APPROVAL or VOIDED) |
-| GET | `/merchant/merchants/:merchantId/settlements/:statementId` | M (`settlements.view`) | `{statement, lines, nextAfterLine}`; another party's or a draft statement is 404 |
+| GET | `/merchant/merchants/:merchantId/settlements/:statementId` | M (`settlements.view`) | `{statement, lines, nextAfterLine, payouts, feeOwnershipChanges}`; another party's or a draft statement is 404 |
 | GET | `/courier/earnings/statements` (and `/:statementId`) | K (`courier.work`) | The signed-in courier's own `COURIER_EARNINGS` statements, same visibility rule |
 
 **Party names (R11):** the admin `StatementDto`, `PayoutDto`, `DestinationDto` and `AdjustmentDto` carry `partyName`, the party's display name or `null` when unknown (never contact details); merchant and courier views are unchanged.

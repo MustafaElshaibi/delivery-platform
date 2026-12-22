@@ -10,6 +10,7 @@ import { MarketQueries } from '../../geo/geo.public.js';
 import { MerchantQueries } from '../../merchants/merchants.public.js';
 import type { Principal, RequestContext } from '../../identity/identity.public.js';
 import { AccrualPostingService } from './accrual-posting.service.js';
+import { merchantCourierNotPaid } from './courier-additions.service.js';
 import { assertCompensable, type CompensationBeneficiaryValue } from '../domain/compensation.js';
 
 export type CompensationStatusValue = 'PROPOSED' | 'APPROVED' | 'REJECTED';
@@ -90,7 +91,9 @@ export class CompensationService {
       orderBy: { resolvedAt: 'desc' },
       take: 200,
       include: {
-        delivery: { select: { orderId: true, storeId: true, marketId: true, courierId: true } },
+        delivery: {
+          select: { orderId: true, storeId: true, marketId: true, courierId: true, leg: true },
+        },
       },
     });
     const names = await this.merchants.storeNames(rows.map((r) => r.delivery.storeId));
@@ -105,7 +108,8 @@ export class CompensationService {
       cause: r.cause,
       responsibleParty: r.responsibleParty!,
       resolvedAt: r.resolvedAt!,
-      hasCourier: r.delivery.courierId !== null,
+      // A merchant courier is never compensated by the platform (D-014).
+      hasCourier: r.delivery.courierId !== null && r.delivery.leg === 'PLATFORM',
       currency: markets.get(r.delivery.marketId)?.currencyCode ?? '',
       currencyExponent: markets.get(r.delivery.marketId)?.currencyExponent ?? 0,
     }));
@@ -136,6 +140,9 @@ export class CompensationService {
         throw new DomainError('NOT_FOUND', 'INCIDENT_NOT_FOUND', 'This incident does not exist.');
       }
       assertCompensable(incident, input.beneficiary);
+      if (input.beneficiary === 'COURIER' && incident.delivery.leg === 'STORE') {
+        throw merchantCourierNotPaid();
+      }
       const { courierId, storeId, marketId } = incident.delivery;
       const beneficiaryId =
         input.beneficiary === 'COURIER'

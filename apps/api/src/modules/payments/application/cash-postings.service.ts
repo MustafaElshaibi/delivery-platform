@@ -6,6 +6,7 @@ import {
 import {
   type CashDeliveredInput,
   LedgerService,
+  type MerchantCourierDeliveredInput,
   postingRefused,
   PostingService,
 } from '../../ledger/ledger.public.js';
@@ -53,6 +54,9 @@ export class CashPostingsService {
     if (payment.marketId !== input.marketId || payment.currency !== input.currency) {
       throw postingRefused('the payment belongs to another market or currency');
     }
+    if (payment.cashCustody !== 'PLATFORM') {
+      throw postingRefused('this cash is not in platform custody');
+    }
     const { orderId: _orderId, marketId, currency, ...snapshot } = input;
     await this.postings.record(tx, {
       rule: 'cash.delivery_collected.platform_courier',
@@ -72,6 +76,51 @@ export class CashPostingsService {
         disputed: payment.collectionOutcome === 'DISPUTED',
         expectedMinor: payment.expectedMinor.toString(),
         collectedMinor: payment.collectedMinor.toString(),
+      },
+    });
+  }
+
+  /**
+   * At COMPLETED, delivered by the merchant's own courier (N6, settlement-lifecycle §3.1): the
+   * merchant holds the cash, so the books record only what the platform is owed (commission and
+   * rounding) and what it owes (its discount). No courier account, and the collection difference,
+   * if any, is between the courier and the merchant (D-012). The ledger key is shared with the
+   * platform-courier rule: exactly one collection posting per payment.
+   */
+  async postCashDeliveredByMerchant(
+    tx: TransactionClient,
+    input: MerchantCourierDeliveredInput & {
+      orderId: string;
+      marketId: string;
+      currency: string;
+    },
+  ): Promise<void> {
+    const payment = await tx.payment.findFirst({
+      where: { orderId: input.orderId, method: 'CASH', status: 'COLLECTED' },
+    });
+    if (!payment || !payment.collectedBy) {
+      throw postingRefused('no collected cash payment for this order');
+    }
+    if (payment.marketId !== input.marketId || payment.currency !== input.currency) {
+      throw postingRefused('the payment belongs to another market or currency');
+    }
+    if (payment.cashCustody !== 'MERCHANT') {
+      throw postingRefused('this cash is not in merchant custody');
+    }
+    const { orderId, marketId, currency, ...snapshot } = input;
+    await this.postings.record(tx, {
+      rule: 'cash.delivery_collected.merchant_courier',
+      sourceId: payment.id,
+      marketId,
+      currency,
+      input: snapshot,
+      description: "Cash delivery collected (merchant's courier)",
+      metadata: {
+        orderId,
+        courierId: payment.collectedBy,
+        outcome: payment.collectionOutcome ?? null,
+        expectedMinor: payment.expectedMinor.toString(),
+        collectedMinor: payment.collectedMinor?.toString() ?? '0',
       },
     });
   }

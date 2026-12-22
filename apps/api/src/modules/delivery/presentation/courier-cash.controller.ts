@@ -96,11 +96,14 @@ export class CloseCashDto {
   reason?: string;
 }
 
-const RESOLUTIONS = ['COURIER_RESPONSIBLE', 'WRITE_OFF'] as const;
+const RESOLUTIONS = ['COURIER_RESPONSIBLE', 'WRITE_OFF', 'NO_LEDGER_EFFECT'] as const;
 const STATUSES = ['OPEN', 'PROPOSED', 'RESOLVED'] as const;
 
 export class ProposeResolutionDto {
-  @ApiProperty({ enum: RESOLUTIONS })
+  @ApiProperty({
+    enum: RESOLUTIONS,
+    description: 'NO_LEDGER_EFFECT is the only resolution of a MERCHANT-custody difference',
+  })
   @IsIn(RESOLUTIONS)
   resolution!: (typeof RESOLUTIONS)[number];
   @ApiProperty({ description: '3–500 characters' })
@@ -129,6 +132,11 @@ export class CashDiscrepancyDto {
   })
   kind!: string;
   @ApiProperty({ enum: STATUSES }) status!: string;
+  @ApiProperty({
+    enum: ['PLATFORM', 'MERCHANT'],
+    description: 'Whose cash: MERCHANT differences post nothing',
+  })
+  custody!: string;
   @ApiProperty({ format: 'uuid' }) courierId!: string;
   @ApiProperty() courierName!: string;
   @ApiProperty({ format: 'uuid' }) marketId!: string;
@@ -286,7 +294,7 @@ export class AdminCashReconciliationController {
   @HttpCode(200)
   @RequirePermissions(Permission.COURIER_CASH_RECORD)
   @RequireRecentAuth()
-  @ApiOperation({ summary: 'Propose how a shortage is settled (a different person approves)' })
+  @ApiOperation({ summary: 'Propose how a difference is settled (a different person approves)' })
   @ApiEnvelopedResponse(CashDiscrepancyDto)
   propose(
     @CurrentPrincipal() principal: Principal,

@@ -2,7 +2,7 @@
 
 _Last updated: 2026-12-22, session 54. Latest handover: [`docs/sessions/2026-12-22-session-54.md`](docs/sessions/2026-12-22-session-54.md)_
 
-**Session 54:** Opus-managed run with Sonnet sessions. Finance overview and reports (T-SETTLEMENT-005) done; 144 of 181 tasks done. See the [note](docs/sessions/2026-12-22-session-54.md).
+**Session 54:** Opus-managed run with Sonnet sessions. Done: finance overview and reports, support tickets with the audit log, the authorization suite and the step-up sweep. Backend done: merchant couriers. Fixed: late processing fees, test isolation and shutdown. 148 of 182 tasks done (T-SUPPORT-002 added). See the [note](docs/sessions/2026-12-22-session-54.md).
 
 **Session 53:** courier app earnings statements (list, detail, partial payouts, paged lines; exact money from each statement's exponent), the last client of T-SETTLEMENT-004; merchant-web shows a carried-forward statement as carried, not still due. Opus review approve with repairs, all done. Session 52 also merged R10 repairs (PR 21) and R11 party names and the payouts statement filter (PR 22, D-058).
 

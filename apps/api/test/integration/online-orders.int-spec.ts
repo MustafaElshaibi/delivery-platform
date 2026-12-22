@@ -166,7 +166,9 @@ describe('Online orders end to end (real API + PostgreSQL, fake sandbox provider
     }
   }
   const complete = (orderId: string) =>
-    w.prisma.$transaction((tx) => app.get(OrderFulfilmentAdapter).complete(tx, orderId, null));
+    w.prisma.$transaction((tx) =>
+      app.get(OrderFulfilmentAdapter).complete(tx, orderId, null, 'PLATFORM'),
+    );
 
   const customerCancel = (c: { auth: Auth }, orderId: string) =>
     w

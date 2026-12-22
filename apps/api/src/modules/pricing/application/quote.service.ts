@@ -16,6 +16,7 @@ import { MarketQueries, ServiceAreaQueries } from '../../geo/geo.public.js';
 import { InventoryService, unitKey } from '../../inventory/inventory.public.js';
 import {
   MerchantQueries,
+  StoreCourierRegistry,
   StoreCoverageService,
   StoreService,
 } from '../../merchants/merchants.public.js';
@@ -117,6 +118,7 @@ export class QuoteService {
     private readonly policies: PolicyResolver,
     private readonly areas: ServiceAreaQueries,
     private readonly paymentRoutes: PaymentRegistryService,
+    private readonly storeCouriers: StoreCourierRegistry,
   ) {}
 
   async price(db: TransactionClient, request: QuoteRequest, at = new Date()): Promise<PricedQuote> {
@@ -130,14 +132,19 @@ export class QuoteService {
     ) {
       throw rule('STORE_UNAVAILABLE', 'This store is not taking orders.');
     }
-    if (store.deliveryMode !== 'PLATFORM_ONLY') {
-      // Merchant couriers (D-014) are not built yet (T-DELIVERY-011): refuse rather than take an
-      // order nobody can deliver. Never switch to platform couriers silently (payments §4.4).
-      throw rule(
-        'DELIVERY_UNAVAILABLE',
-        'This store cannot take delivery orders right now.',
-        store.deliveryMode,
-      );
+    // D-014: a branch that only uses its own couriers needs an approved one; never switch to
+    // platform couriers silently (payments §4.4). STORE_FIRST falls back on the record.
+    if (store.deliveryMode === 'STORE_ONLY') {
+      const served = await this.storeCouriers
+        .get()
+        .served([{ merchantId: store.merchantId, storeId: store.storeId }], db);
+      if (!served.has(store.storeId)) {
+        throw rule(
+          'DELIVERY_UNAVAILABLE',
+          'This store cannot take delivery orders right now.',
+          store.deliveryMode,
+        );
+      }
     }
     await this.assertAddressMarket(db, request, store.marketId);
     const methods = await this.policies.require(
@@ -146,18 +153,25 @@ export class QuoteService {
       db,
     );
     if (request.paymentMethod === 'ONLINE') {
+      // Online payment with merchant couriers needs its own settlement rule (D-056, open).
+      if (store.deliveryMode !== 'PLATFORM_ONLY') {
+        throw rule(
+          'PAYMENT_METHOD_UNAVAILABLE',
+          'Online payment is not available for this store.',
+          store.deliveryMode,
+        );
+      }
       await this.assertOnlineAvailable(db, store.marketId, methods.card === true);
     } else {
       if (!methods.cashOnDelivery) {
         throw rule('PAYMENT_METHOD_UNAVAILABLE', 'Cash on delivery is not available in this area.');
       }
       // D-012: a market takes cash orders for platform couriers only once it has a courier cash
-      // limit; otherwise the order could never be dispatched (no silent unlimited exposure).
-      const cashLimit = await this.policies.get(
-        'courier.cash_limit',
-        { marketId: store.marketId },
-        db,
-      );
+      // limit; otherwise the order could never be dispatched (no silent unlimited exposure). A
+      // STORE_ONLY branch never uses platform couriers.
+      const cashLimit =
+        store.deliveryMode === 'STORE_ONLY' ||
+        (await this.policies.get('courier.cash_limit', { marketId: store.marketId }, db));
       if (!cashLimit) {
         throw rule(
           'PAYMENT_METHOD_UNAVAILABLE',

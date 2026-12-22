@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { DeliveryCoreModule } from '../delivery/delivery.public.js';
 import { MerchantsModule } from '../merchants/merchants.module.js';
 import { AdminPayoutsController } from './presentation/admin-payouts.controller.js';
 import { AdminSettlementReportsController } from './presentation/admin-settlement-reports.controller.js';
@@ -15,7 +16,7 @@ import { SettlementCoreModule } from './settlement-core.module.js';
  * PayoutProvider port: only the in-process fake exists and it is refused in production.
  */
 @Module({
-  imports: [SettlementCoreModule, MerchantsModule],
+  imports: [SettlementCoreModule, MerchantsModule, DeliveryCoreModule],
   controllers: [
     AdminSettlementsController,
     AdminPayoutsController,

@@ -9,6 +9,8 @@ import type { TransactionClient } from '../../../platform/database/prisma.servic
 export interface CourierDirectoryPort {
   /** The settlement market of a courier, or null when there is no such courier. */
   marketOf(userId: string, db: TransactionClient): Promise<string | null>;
+  /** False for a merchant courier: their merchant pays them, never the platform (D-014). */
+  paidByPlatform(userId: string, db: TransactionClient): Promise<boolean>;
 }
 
 @Injectable()

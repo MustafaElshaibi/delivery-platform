@@ -6,6 +6,7 @@ import {
 import { OutboxWriter } from '../../../platform/messaging/outbox.writer.js';
 import { PolicyResolver } from '../../configuration/configuration.public.js';
 import { DomainError } from '../../../common/errors/domain-error.js';
+import { type DeliveryLegValue, initialLeg } from '../domain/delivery-leg.js';
 import {
   type DeliveryStatus,
   deliveryStateConflict,
@@ -39,6 +40,10 @@ export interface NewDeliveryInput {
 export interface DeliverySummary {
   deliveryId: string;
   status: DeliveryStatus;
+  mode: 'PLATFORM_ONLY' | 'STORE_ONLY' | 'STORE_FIRST_THEN_PLATFORM';
+  /** Which couriers it is offered to now (D-014). */
+  leg: DeliveryLegValue;
+  version: number;
   courierId: string | null;
   assignmentId: string | null;
   escalatedAt: Date | null;
@@ -83,11 +88,19 @@ const customerFault = (since: Date) => ({
   createdAt: { gte: since },
 });
 
+export interface FeeOwnershipChange {
+  orderId: string;
+  deliveryFeeMinor: string;
+  currency: string;
+  reason: string;
+  changedAt: string;
+}
+
 /**
  * Deliveries (T-DELIVERY-003…007). Created in the order's acceptance transaction (row 7 of the
- * cross-domain matrix) with a dispatch time (D-008). Platform-courier deliveries are dispatched;
- * merchant-courier modes (STORE_ONLY, STORE_FIRST_THEN_PLATFORM) wait for merchant couriers
- * (D-014) and are never silently switched to platform couriers (fee ownership, payments §4.4).
+ * cross-domain matrix) with a dispatch time (D-008). A branch with its own couriers (D-014) starts
+ * on the STORE leg; only STORE_FIRST_THEN_PLATFORM may move to platform couriers, never silently
+ * (fee ownership, payments §4.4).
  */
 @Injectable()
 export class DeliveryService {
@@ -127,6 +140,28 @@ export class DeliveryService {
     return rows.map((r) => ({ orderId: r.delivery.orderId, resolvedAt: r.resolvedAt }));
   }
 
+  /**
+   * The delivery fees that moved from the merchant to the platform (D-014) on these orders, for
+   * the merchant's statement. Always scoped to the merchant.
+   */
+  async feeOwnershipChanges(
+    merchantId: string,
+    orderIds: readonly string[],
+  ): Promise<FeeOwnershipChange[]> {
+    if (orderIds.length === 0) return [];
+    const rows = await this.prisma.deliveryFeeOwnershipChange.findMany({
+      where: { merchantId, orderId: { in: [...orderIds] } },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    return rows.map((r) => ({
+      orderId: r.orderId,
+      deliveryFeeMinor: r.deliveryFeeMinor.toString(),
+      currency: r.currency,
+      reason: r.reason,
+      changedAt: r.createdAt.toISOString(),
+    }));
+  }
+
   /** The dispatch time is computed once, here, and stored (DC-004: later policy edits keep it). */
   async createForOrder(tx: TransactionClient, input: NewDeliveryInput): Promise<string> {
     const timing = await this.policies.require(
@@ -154,6 +189,7 @@ export class DeliveryService {
         marketId: input.marketId,
         serviceAreaId: input.serviceAreaId,
         mode: input.mode,
+        leg: initialLeg(input.mode),
         dispatchAt: at,
         pickupLat: input.pickup.lat,
         pickupLng: input.pickup.lng,
@@ -200,12 +236,18 @@ export class DeliveryService {
         escalationReason: true,
         pinRequired: true,
         closedReason: true,
+        mode: true,
+        leg: true,
+        version: true,
       },
     });
     return d
       ? {
           deliveryId: d.id,
           status: d.status,
+          mode: d.mode,
+          leg: d.leg,
+          version: d.version,
           courierId: d.courierId,
           assignmentId: d.assignmentId,
           escalatedAt: d.escalatedAt,
@@ -355,8 +397,7 @@ export class DeliveryService {
   async readyForPickup(tx: TransactionClient, orderId: string): Promise<void> {
     const rows = await tx.$queryRaw<{ id: string }[]>`
       UPDATE deliveries SET dispatch_at = now(), updated_at = now()
-       WHERE order_id = ${orderId}::uuid AND status = 'PENDING' AND mode = 'PLATFORM_ONLY'
-         AND dispatch_at > now()
+       WHERE order_id = ${orderId}::uuid AND status = 'PENDING' AND dispatch_at > now()
        RETURNING id`;
     for (const r of rows) {
       await this.outbox.append(tx, {

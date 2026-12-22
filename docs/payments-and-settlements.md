@@ -43,7 +43,7 @@ Cash behaviour is unchanged by it. The online posting matrix (its §8) supersede
 | Phase | Financial foundation | Tasks |
 |---|---|---|
 | 4 Orders | Money rules (D-003a), market on every financial row, immutable price snapshot, **cash payment obligation** (`EXPECTED`) with every cash order, settlement-input snapshot (commission rule and amount, discount funding, fee owner) | T-PRICING-001, T-PAY-CASH-001, T-ORDER-002 |
-| 6 Delivery | Cash collection (expected vs collected, outcome, discrepancies), custody postings per delivery mode (platform courier done in session 24; merchant courier with T-DELIVERY-011), courier cash-in-hand and exposure, courier payout snapshot (session 24, ADR-0016) and accrual (session 24) | T-PAY-CASH-002, T-PAY-CASH-003 |
+| 6 Delivery | Cash collection (expected vs collected, outcome, discrepancies), custody postings per delivery mode (platform courier done in session 24; merchant courier: T-DELIVERY-011), courier cash-in-hand and exposure, courier payout snapshot (session 24, ADR-0016) and accrual (session 24) | T-PAY-CASH-002, T-PAY-CASH-003 |
 | 8 Finance | Remittance verification, settlements and four-eyes payouts, online sandbox, refunds, reconciliation, reports | T-SETTLEMENT-*, T-PAYMENT-* |
 
 ## 3. Ledger model
@@ -119,7 +119,7 @@ A rounding **loss** (e.g. E = 309940 → R = 309900, ρ = −40) debits `cash_ro
 
 ### 4.2 Merchant courier — cash (`STORE_ONLY`, store leg)
 
-Chain: customer → merchant courier → merchant. The platform never touches the cash; F belongs to the merchant.
+**Built (T-DELIVERY-011, ADR-0041).** Chain: customer → merchant courier → merchant. The platform never touches the cash; F belongs to the merchant. The payment records `cash_custody = MERCHANT`; platform exposure, held cash, handovers, closes, reconciliation and cash refunds count PLATFORM custody only.
 
 | Event | Debit | Credit | Check |
 |---|---|---|---|
@@ -147,7 +147,7 @@ Net: the merchant owes 21793. Cross-check: it holds 310000 and is entitled to B 
 
 ### 4.4 Delivery fee ownership change on fallback
 
-When a `STORE_FIRST_THEN_PLATFORM` order falls back to a platform courier, the confirmed customer total does not change. The posting at delivery uses the **actual** fulfilment mode (4.1: F becomes platform revenue; courier payout is a platform expense even if it exceeds F). The change is recorded in `delivery_fee_ownership_changes` (from, to, reason, actor, time) and appears on the merchant statement.
+**Built (T-DELIVERY-011).** When a `STORE_FIRST_THEN_PLATFORM` order falls back to a platform courier, the confirmed customer total does not change. The posting at delivery uses the **actual** fulfilment mode (4.1: F becomes platform revenue; courier payout is a platform expense even if it exceeds F). The change is recorded in `delivery_fee_ownership_changes` (from, to, reason, actor, time) and appears on the merchant statement.
 
 ### 4.5 Cash discrepancies (held in suspense until reviewed)
 
@@ -157,7 +157,7 @@ When a `STORE_FIRST_THEN_PLATFORM` order falls back to a platform courier, the c
 | **Courier remittance shortage** (holds 310000, remits 305000) | `platform_cash` 305000; `cash_remittance_suspense` 5000 / `courier_cash_in_hand` 310000 | Same options; never automatic courier debt |
 | **Overpayment kept** (K = 320000, no change) | 4.1 line with `courier_cash_in_hand` 320000; extra Cr `cash_overpayment_suspense` 10000 | Audited refund: `cash_overpayment_suspense` → `refunds_payable` → disbursement. No customer wallet. |
 | **Change returned** | Recorded on the payment (`change_returned_minor`); collected = R | – |
-| **Merchant collection discrepancy** (merchant courier) | No ledger change; `cash_discrepancies` row for review (the cash is in the merchant's custody) | Per review |
+| **Merchant collection discrepancy** (merchant courier; short, over or disputed) | No ledger change; `cash_discrepancies` row with `custody = MERCHANT` for review | `NO_LEDGER_EFFECT` only, four eyes; no platform refund of an overpayment |
 | **Disputed collection / cash loss** | `cash_collection_suspense` | Review; approved write-off only |
 
 ### 4.6 Other cases
@@ -176,7 +176,7 @@ When a `STORE_FIRST_THEN_PLATFORM` order falls back to a platform courier, the c
 
 | Posting | Written by | When (same DB transaction) | Ledger kind / source |
 |---|---|---|---|
-| §4.1 cash delivered, with §4.5 differences | ordering (`OrderFulfilmentAdapter.complete`) from the order snapshot and the payment | the courier's `delivered` | `cash.delivery_collected` / `payment` |
+| §4.1 or §4.2 cash delivered (by the actual leg), with §4.5 differences | ordering (`OrderFulfilmentAdapter.complete`) from the order snapshot and the payment | the courier's `delivered` | `cash.delivery_collected` / `payment` |
 | Courier pay earned | delivery (`delivered`), from the assignment's pay snapshot | same | `courier.payout_accrued` / `delivery_assignment` |
 | Courier cash handed in | payments (`recordHandover`) | Finance records the handover | `cash.handover_received` / `courier_cash_handover` |
 
@@ -185,7 +185,7 @@ When a `STORE_FIRST_THEN_PLATFORM` order falls back to a platform courier, the c
   - zero amounts are left out;
   - the courier's cash-in-hand line is what they kept (K), never the amount due (R);
   - a disputed collection uses the same amounts, and the dispute is in the payment and the posting metadata.
-- **Fails closed** (`CASH_POSTING_UNSUPPORTED`) for merchant couriers (§4.2, with T-DELIVERY-011), non-zero service fees or taxes (no approved accounts), and a snapshot whose totals do not add up.
+- **Fails closed** (`CASH_POSTING_UNSUPPORTED`) for non-zero service fees or taxes (no approved accounts), and a snapshot whose totals do not add up.
 - **Online payments** post nothing yet (D-018a).
 - **Older data:** deliveries completed before session 24 have no postings. For couriers with such deliveries, the books' cash-in-hand is lower than the cash computed from payments and handovers. The exposure check therefore still uses payments − handovers.
 
