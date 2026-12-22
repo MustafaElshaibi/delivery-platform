@@ -16,8 +16,9 @@ on:
 
 permissions: {}
 
+# One run at a time for a version, however it was started.
 concurrency:
-  group: release-images-${{ github.ref }}
+  group: release-images-${{ inputs.version || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -53,6 +54,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # With the tags, for the check of a manual run's version.
+          fetch-depth: 0
 
       - name: Image name and tags
         id: names
@@ -76,6 +79,18 @@ jobs:
             echo "END"
           } >> "$GITHUB_OUTPUT"
 
+      - name: A manual version is the git tag of this commit
+        if: github.event_name == 'workflow_dispatch' && inputs.version != ''
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          tagged=$(git rev-parse --verify --quiet "refs/tags/$VERSION^{commit}" || true)
+          if [ "$tagged" != "$GITHUB_SHA" ]; then
+            echo "::error::the git tag $VERSION is missing or points at another commit"
+            exit 1
+          fi
+
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -84,8 +99,28 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # A version tag never moves to another image. A rebuild has another digest, so a version
+      # this commit already published is left as it is.
+      - name: Is the version already published?
+        id: existing
+        env:
+          NAME: ${{ steps.names.outputs.name }}
+          VERSION: ${{ github.event_name == 'push' && github.ref_name || inputs.version }}
+        run: |
+          set -euo pipefail
+          state=absent
+          if [ -n "$VERSION" ]; then
+            state=$(.github/scripts/version-tag-state.sh "$NAME:$VERSION" "$GITHUB_SHA")
+          fi
+          echo "state=$state" >> "$GITHUB_OUTPUT"
+          if [ "$state" = published ]; then
+            digest=$(docker buildx imagetools inspect "$NAME:$VERSION" --format '{{.Manifest.Digest}}')
+            echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Build and push
         id: build
+        if: steps.existing.outputs.state != 'published'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
@@ -105,5 +140,5 @@ jobs:
       - name: Record the digest
         env:
           NAME: ${{ steps.names.outputs.name }}
-          DIGEST: ${{ steps.build.outputs.digest }}
+          DIGEST: ${{ steps.build.outputs.digest || steps.existing.outputs.digest }}
         run: echo "- \`$NAME@$DIGEST\`" >> "$GITHUB_STEP_SUMMARY"

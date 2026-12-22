@@ -23,6 +23,8 @@ Design and reasons: [ADR-0021](../adr/0021-vps-deployment.md). Files: [`deploy/`
 
 The **Release images** workflow (`.github/workflows/release-images.yml`) runs on a tag `vX.Y.Z` or by hand. It pushes `api`, `api-migrate`, `admin-web` and `merchant-web` to `ghcr.io/<owner>/<repository>/`, tagged with the full commit id and the version, with provenance and an SBOM. The worker uses the `api` image. It does not run the tests: release a commit whose CI passed.
 
+A version tag never moves. A manual run accepts a version only when the git tag of that name points at the commit being built. If the registry already has the version from this commit, nothing is pushed; from another commit, the run fails: publish a new version. (A commit tag alone can be pushed again by a later run, so deploy by digest.)
+
 > The workflow has never run (GitHub Actions is blocked by billing on this repository).
 
 - Each job's summary lists the image's digest. Put `…@sha256:…` in `.env`: a tag can be pushed again, a digest cannot change.
