@@ -52466,12 +52466,24 @@
             "type": "string",
             "format": "uuid",
             "nullable": true
+          },
+          "currency": {
+            "type": "string",
+            "nullable": true,
+            "description": "Markets only: currency code"
+          },
+          "currencyExponent": {
+            "type": "number",
+            "nullable": true,
+            "description": "Markets only: minor-unit digits of the currency"
           }
         },
         "required": [
           "id",
           "label",
-          "marketId"
+          "marketId",
+          "currency",
+          "currencyExponent"
         ]
       },
       "InheritedDto": {
