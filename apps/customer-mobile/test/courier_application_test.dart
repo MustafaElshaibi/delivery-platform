@@ -180,6 +180,25 @@ void main() {
     expect(find.text(enC.noCities), findsOneWidget);
   });
 
+  testWidgets('offline: reading and sending say so', (tester) async {
+    Never offline() => throw DioException.connectionError(
+      requestOptions: RequestOptions(),
+      reason: 'offline',
+    );
+    final server = await open(
+      tester,
+      before: (s) => s.readRefusals.add(offline),
+    );
+    expect(find.text(en.errOffline), findsOneWidget);
+    await tapText(tester, en.retry);
+    server.refusals.add(offline);
+    await choose(tester, 'application-city', 'Aden');
+    await choose(tester, 'application-vehicle', enN.vehicleName('CAR'));
+    await tapKey(tester, 'send-application');
+    expect(find.text(en.errOffline), findsOneWidget);
+    expect(find.byKey(const Key('send-application')), findsOneWidget);
+  });
+
   testWidgets('an unverified phone verifies first', (tester) async {
     final server = await open(tester, verified: false);
     expect(find.text(enC.verifyFirst), findsOneWidget);

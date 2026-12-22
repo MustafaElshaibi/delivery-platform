@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:dp_customer/app.dart';
 import 'package:dp_customer/core/routing/gate.dart';
 import 'package:dp_customer/core/routing/router.dart';
@@ -92,6 +93,25 @@ void main() {
     support.add('t1', subject: 'Now there');
     await tapText(tester, enS.retry);
     expect(find.text('Now there'), findsOneWidget);
+  });
+
+  testWidgets('offline: a list, a thread and a reply say so', (tester) async {
+    final (backend, support) = await start(tester, before: (s) => s.add('t1'));
+    support.listRefusals.add(() => offline());
+    await openList(tester);
+    expect(find.text(enS.failure(const NetworkUnavailable())), findsOneWidget);
+    await tapText(tester, enS.retry);
+    await tapKey(tester, 'ticket-t1');
+    support.replyRefusals.add(() => offline());
+    await tester.enterText(find.byKey(const Key('reply-text')), 'Kept');
+    await tapKey(tester, 'send-reply');
+    expect(find.text(enS.failure(const NetworkUnavailable())), findsOneWidget);
+    expect(find.text('Kept'), findsOneWidget);
+
+    backend.overrides['/api/v1/support/tickets/t2'] = (_) => offline();
+    routerOf(tester).push(Routes.ticket('t2'));
+    await settle(tester);
+    expect(find.text(enS.retry), findsOneWidget);
   });
 
   testWidgets('a new ticket is validated, sent once per attempt and opened', (
@@ -323,6 +343,12 @@ void main() {
     expect(find.text('Half typed'), findsOneWidget);
   });
 }
+
+/// What Dio raises without a connection.
+Never offline() => throw DioException.connectionError(
+  requestOptions: RequestOptions(),
+  reason: 'offline',
+);
 
 /// The app's router, for jumping to a screen and reading where it is.
 class GoRouterOf {
