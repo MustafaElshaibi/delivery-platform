@@ -4,12 +4,27 @@
 
 ## What is purged
 
-| Category | Table (owner) | Default | Age measured by | Policy key |
-|---|---|---|---|---|
-| `courier_location_pings` | `courier_location_pings` (delivery) | 30 days (7–3650) | `received_at` (server clock) | `retention.courier_location_pings` |
-| `payment_webhook_payloads` | `payment_webhook_events.payload` (payments) | 90 days (7–3650), PLATFORM scope only (events carry no market) | `received_at` | `retention.payment_webhook_payloads` — the payload is set to NULL (erased); the event row, its sha256 and its outcome are kept |
+| Category | Table (owner) | Default (range) | Age measured by | Scopes of `retention.<category>` | What a run does |
+|---|---|---|---|---|---|
+| `courier_location_pings` | `courier_location_pings` (delivery) | 30 days (7–3650) | `received_at` (server clock) | platform, country, market | Deletes the ping |
+| `payment_webhook_payloads` | `payment_webhook_events.payload` (payments) | 90 days (7–3650) | `received_at` | platform (events carry no market) | Sets the payload to NULL; the event row, its sha256 and outcome are kept |
+| `notification_payloads` | `notifications` (notifications) | 90 days (7–3650) | `created_at` | platform | Sets `data` to `{}` and `erased_at`. Type, recipient, app, times, read state and push results are kept. Erased rows are not listed or counted by `/me/notifications`, and never pushed. Titles and bodies are not stored (they are rendered from `data` when read) |
+| `message_addresses` | `verification_challenges` (identity) | 90 days (7–3650) | `created_at` | platform | Empties `target` (phone or email) and `code_hash`; purpose, channel, times and send result are kept. `push_deliveries` and `message_delivery_attempts` hold no address or content |
+| `courier_latest_positions` | `courier_locations` (delivery) | 1 day (1–30) | `received_at` | platform, country, market | Deletes the position of a courier who is OFFLINE, has no ACTIVE assignment and no delivery under way. The next report stores a new one |
+| `audit_logs` | `audit_logs` (platform/audit) | 730 days (365–3650) | `occurred_at` | platform | Deletes account security events and profile views only (below) |
 
-Financial, audit and order history rows have no purge. The latest courier position and delivery records are not touched.
+### Audit rows
+
+Audit rows stay append-only. The runtime role has only SELECT and INSERT; the one way to delete is `purge_audit_log_batch(cutoff, limit)` (SECURITY DEFINER). The rules are inside that function, so calling it directly removes no more than the job may:
+
+- **Only these actions:** `auth.login_succeeded`, `auth.login_failed`, `auth.account_locked`, `auth.mfa_enabled`, `auth.mfa_verified`, `auth.mfa_recovery_code_used`, `auth.mfa_failed`, `auth.password_changed`, `auth.password_reset`, `auth.sessions_revoked`, `auth.refresh_token_reuse_detected`, `identity.{verify_phone,verify_email,password_reset,change_phone,change_email}_confirmed`, `user.registered`, `admin.user_viewed`, `customer.profile_viewed`, `courier.profile_viewed`. **Every other row is kept indefinitely**: money, settlement, ledger, order, delivery, merchant, role, configuration, retention, support and review records, `auth.step_up`, file and order views, and any action added later. Widening the list needs a migration.
+- **Never under 365 days**, whatever the policy says, and at most 10,000 rows a call.
+- **Legal holds:** a platform hold, any country or market hold on the category (an audit row belongs to neither), or an account hold on the actor or on the account the row is about.
+- **Open cases** about those accounts: a support ticket that is not CLOSED, an open delivery incident, an unresolved cash discrepancy, payment reconciliation case or payout case, or a proposed refund request.
+
+The API and the worker share one database role, so the database cannot tell the retention job from other application code: what it guarantees is the rules above, not the caller. The production switch is enforced by the application, as for every category. A separate database login for the job would be a deployment change for the owner to decide.
+
+Financial, order and delivery records have no purge.
 
 **Outside this framework** (technical records, purged by the outbox relay's maintenance, not gated by the production flag and not covered by legal holds): confirmed outbox rows (7 days), processed-event markers (30 days), idempotency responses (72 h).
 
@@ -54,9 +69,17 @@ Periods are business policies (ADR-0012): versioned, audited, overridable at `PL
 
 Implement `RetentionTarget` in the module that owns the table (exclude held rows with `retention_hold_active(...)`), register it from a module loaded by both the API and the worker, add it to `RETENTION_CATEGORIES`, and add its `retention.*` policy and texts.
 
-## Not done (T-OPS-006 remainder)
+## Holds and rows with no market
 
-Notification payloads (90 days), audit logs (2 years, through `purge_audit_logs`), removal of unneeded latest courier positions, anonymisation of deleted accounts, and, if the owner requires it, a second-person approval for releasing holds or enabling production purges (open question under D-023 in [open-decisions](open-decisions.md)).
+Notifications, verification challenges and audit rows belong to an account but to no market. An account hold keeps that account's rows; a **country or market hold keeps every row** of the categories it covers (`retention_hold_active_unplaced`), since nothing shows a row is outside it. Release such a hold, or give it one category, so the others are purged. Webhook payloads are kept only by platform holds.
+
+## Metrics
+
+`retention.runs` (category, mode, status) and `retention.rows_purged` (category): counts only.
+
+## Not done
+
+Anonymisation of deleted accounts, and, if the owner requires it, a second-person approval for releasing holds or enabling production purges (open question under D-023 in [open-decisions](open-decisions.md)). Audit rows outside the list above have no purge. Also kept, with no approved period: merchant invitation emails, device tokens (revoked ones included).
 
 - **Courier nomination phone numbers** (`merchant_courier_nominations.phone`, T-DELIVERY-011) are kept, including for declined, revoked and expired nominations of people without an account. No period is approved, so nothing purges them. Merchants see them masked until the person accepts; audit and outbox rows never carry them.
 

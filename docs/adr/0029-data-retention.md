@@ -15,3 +15,8 @@
 ## Consequences
 
 A new category needs a target, a policy and texts; no change to run records or holds. A courier who changes market takes their old pings to the new market's period and holds; an account hold covers them regardless.
+
+## Further categories (2026-12-22)
+
+- Notification content, verification message addresses and latest courier positions are ordinary targets. Erased notifications are left out of the list, so no client needs to change.
+- **Audit rows:** `purge_audit_logs(cutoff)` (all rows before a date, no holds, callable by the runtime role) is replaced by `purge_audit_log_batch(cutoff, limit)`, which carries an allow-list of security and profile-view actions, the 365-day floor, legal holds and open cases inside the function. An allow-list, not a deny-list: a new audit action is kept until someone decides otherwise. A separate database role for the job was not introduced (deployment change).
