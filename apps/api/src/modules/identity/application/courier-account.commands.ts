@@ -24,6 +24,7 @@ export class CourierAccountCommands {
     userId: string,
     actor: { userId: string | null; context: RequestContext },
   ): Promise<void> {
+    await this.sessions.lockAccount(tx, userId);
     await tx.userRoleGrant.deleteMany({ where: { userId, role: 'COURIER' } });
     const live = await tx.userSession.findMany({
       where: { userId, clientType: 'COURIER_APP', revokedAt: null },

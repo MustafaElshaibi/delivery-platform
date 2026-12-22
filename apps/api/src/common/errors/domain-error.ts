@@ -22,6 +22,9 @@ export interface ErrorDetail {
 }
 
 export class DomainError extends Error {
+  /** Set by {@link accessRefusal}; never part of the response. */
+  accessRefused?: true;
+
   constructor(
     readonly kind: DomainErrorKind,
     readonly code: string,
@@ -31,4 +34,13 @@ export class DomainError extends Error {
     super(message);
     this.name = 'DomainError';
   }
+}
+
+/**
+ * Marks a refusal for lack of ownership or membership that answers like a missing resource, so
+ * that it is still recorded as a security event.
+ */
+export function accessRefusal(error: DomainError): DomainError {
+  error.accessRefused = true;
+  return error;
 }

@@ -1,4 +1,4 @@
-import type { IncomingMessage } from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { INestApplication } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { SwaggerModule } from '@nestjs/swagger';
@@ -49,6 +49,12 @@ export function configureApp(app: INestApplication, env: AppEnv): void {
   express.set('trust proxy', trustProxySetting(env));
   express.use(requestIdMiddleware);
   express.use(helmet());
+  // Answers carry account data: no browser or shared cache may keep them. A route that is meant
+  // to be cached (public branding) sets its own header over this one.
+  express.use((_req: IncomingMessage, res: ServerResponse, next: () => void) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
   // The webhook parser keeps `req.rawBody` for the signature and enforces PAYMENT_WEBHOOK_MAX_BYTES.
   express.useBodyParser('json', {
     limit: env.PAYMENT_WEBHOOK_MAX_BYTES,

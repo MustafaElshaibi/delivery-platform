@@ -76,7 +76,7 @@ Legend: **Auth** column values are `public`, `C` (customer), `M` (merchant membe
 | POST | `/admin/staff` | `roles.platform.manage` | Creates a staff account; the person sets a password through password reset |
 | GET | `/admin/users/:userId` | `users.read` | Access is audited |
 | POST | `/admin/users/:userId/suspend`, `/admin/users/:userId/activate` | `users.suspend` | Suspension revokes all sessions |
-| POST / DELETE | `/admin/users/:userId/roles[/:role]` | depends on the role | Escalation rules in ADR-0006 |
+| POST / DELETE | `/admin/users/:userId/roles[/:role]` | depends on the role | Escalation rules in ADR-0006. DELETE also ends the sessions of every application the account may no longer use |
 | GET / PATCH | `/coverage`, `/admin/geo/markets/:marketId` | | **[Implemented]** Markets have `languages` (`ar`, `en`) and `defaultLanguage`; coverage returns both and Operations (`geo.manage`) set them. 422 `DEFAULT_LANGUAGE_NOT_OFFERED`. |
 | GET | `/address-rules/:country` | public | **[Implemented]** `[{name, required}]`: the typed fields that country's address form shows (ADR-0023). |
 | GET | `/phone-countries` | public | **[Implemented]** `{code, dialCode, nameEn, nameAr}` for every country a number can be entered for. Register, login, password reset, phone change and address bodies take an optional `phoneCountry` (ISO alpha-2) for a national number; without it `DEFAULT_PHONE_REGION` applies. 400 `INVALID_PHONE`. |

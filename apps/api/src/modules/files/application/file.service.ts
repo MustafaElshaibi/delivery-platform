@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import { DomainError } from '../../../common/errors/domain-error.js';
+import { accessRefusal, DomainError } from '../../../common/errors/domain-error.js';
 import { AuditLogService } from '../../../platform/audit/audit-log.service.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { OBJECT_STORAGE, type ObjectStorage } from '../../../platform/storage/object-storage.js';
@@ -212,7 +212,8 @@ export class FileService {
   async complete(principal: Principal, fileId: string, ctx: RequestContext): Promise<FileView> {
     this.requireStorage();
     const f = (await this.prisma.storedFile.findUnique({ where: { id: fileId } })) as Row | null;
-    if (!f || f.createdById !== principal.userId) throw notFound();
+    if (!f) throw notFound();
+    if (f.createdById !== principal.userId) throw accessRefusal(notFound());
     if (f.status === 'READY') return this.afterUpload(principal, fileId, ctx);
     if (f.status !== 'PENDING') {
       throw new DomainError(
@@ -328,7 +329,7 @@ export class FileService {
       f.createdById === principal.userId && !MODULE_OWNED.has(f.purpose)
         ? 'own'
         : this.readAccess(principal, f);
-    if (!access) throw notFound(); // no existence leak
+    if (!access) throw accessRefusal(notFound()); // no existence leak
     let url: string | null = null;
     let urlExpiresAt: Date | null = null;
     if (f.status === 'READY') {
@@ -371,7 +372,7 @@ export class FileService {
           (f.purpose !== 'PRODUCT_IMAGE' ||
             (principal.permissions.has(Permission.MERCHANT_PORTAL) &&
               (await this.removal.allows(f.purpose, f.id, principal.userId))));
-    if (!allowed) throw notFound();
+    if (!allowed) throw accessRefusal(notFound());
     const done = await this.prisma.storedFile.updateMany({
       where: { id: f.id, status: 'READY' },
       data: { status: 'DELETED', deletedAt: new Date(), deletedById: principal.userId },
