@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { DomainError } from '../../../common/errors/domain-error.js';
+import { keyRing } from '../../../common/security/key-rings.js';
 import { decryptSecret, encryptSecret } from '../../../common/security/secret-box.js';
 import { APP_ENV } from '../../../config/config.module.js';
 import type { AppEnv } from '../../../config/env.js';
@@ -63,40 +64,47 @@ export class PaymentRegistryService {
   ): string {
     if (providerKey === 'stripe' && !isStripeTestSecretKey(credentials['secretKey']))
       throw fail('STRIPE_TEST_KEY_REQUIRED');
-    const key = this.env.COMMUNICATION_CREDENTIALS_KEY;
+    const ring = keyRing(this.env, 'communication-credentials');
     if (providerKey === 'stripe') this.checkStripeWebhookCredentials(credentials, existingSealed);
-    if (!key) throw fail('CREDENTIALS_KEY_MISSING');
+    if (!ring) throw fail('CREDENTIALS_KEY_MISSING');
     if (
       !Object.keys(credentials).length ||
       Object.values(credentials).some((v) => typeof v !== 'string' || !v || v.length > 200)
     )
       throw fail('INVALID_CREDENTIALS');
-    return encryptSecret(key, JSON.stringify(credentials));
+    return encryptSecret(ring, JSON.stringify(credentials));
   }
   /**
    * Stripe webhook credentials (T-PAYMENT-007). Replacing credentials replaces every field, so a
    * key rotation that drops the signing secret would silently stop all webhooks: refused. A
    * non-Connect Stripe account never sends `account`, so an expected account would refuse every
    * event: refused too.
+   *
+   * Saved credentials that cannot be read (a lost or removed key) say nothing about which fields
+   * they held, so only the full set replaces them: a partial one could silently drop the signing
+   * secret.
    */
   private checkStripeWebhookCredentials(
     credentials: Record<string, unknown>,
     existingSealed: string | null,
   ): void {
     const secret = credentials['webhookSigningSecret'];
+    const ring = keyRing(this.env, 'communication-credentials');
     if (secret !== undefined) {
       if (typeof secret !== 'string' || !/^whsec_.{16,}$/.test(secret))
         throw fail('STRIPE_WEBHOOK_SECRET_INVALID');
-    } else if (existingSealed && this.env.COMMUNICATION_CREDENTIALS_KEY) {
+    } else if (existingSealed && ring) {
+      let existing: Record<string, unknown>;
       try {
-        const existing = JSON.parse(
-          decryptSecret(this.env.COMMUNICATION_CREDENTIALS_KEY, existingSealed),
-        ) as Record<string, unknown>;
-        if (existing['webhookSigningSecret']) throw fail('STRIPE_WEBHOOK_SECRET_REQUIRED');
-      } catch (error) {
-        if (error instanceof DomainError) throw error;
-        // Unreadable existing credentials: nothing to preserve.
+        existing = JSON.parse(decryptSecret(ring, existingSealed)) as Record<string, unknown>;
+      } catch {
+        throw new DomainError(
+          'INVALID_INPUT',
+          'STORED_CREDENTIALS_UNREADABLE',
+          'The saved credentials cannot be read. Enter every field again.',
+        );
       }
+      if (existing['webhookSigningSecret']) throw fail('STRIPE_WEBHOOK_SECRET_REQUIRED');
     }
     if (credentials['expectedAccountRef'] !== undefined)
       throw fail('STRIPE_ACCOUNT_REF_UNSUPPORTED');

@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import request from 'supertest';
+import { encryptSecret } from '../../src/common/security/secret-box.js';
 import { devOtpKey } from '../../src/modules/communications/infrastructure/dev.adapter.js';
 import { PrismaService } from '../../src/platform/database/prisma.service.js';
 import { RedisService } from '../../src/platform/redis/redis.service.js';
@@ -58,7 +59,7 @@ describe('Communications administration (real API + PostgreSQL)', () => {
     expect(JSON.stringify(done.body)).not.toContain('stub-secret-value');
 
     const row = await prisma.messageProvider.findUniqueOrThrow({ where: { id } });
-    expect(row.encryptedCredentials).toMatch(/^v1./);
+    expect(row.encryptedCredentials).toMatch(/^v2\./);
     expect(row.encryptedCredentials).not.toContain('stub-secret-value');
     const audits = await prisma.auditLog.findMany({ where: { resourceId: id } });
     expect(audits.map((a) => a.action).sort()).toEqual([
@@ -86,6 +87,32 @@ describe('Communications administration (real API + PostgreSQL)', () => {
     const providers = res.body.data.providers as Array<{ id: string; code: string }>;
     return providers.find((p) => p.code === code)?.id as string;
   };
+
+  it('replaces unreadable saved credentials with all fields, never with some of them', async () => {
+    const { id } = await prisma.messageProvider.findUniqueOrThrow({
+      where: { code: 'twilio-main' },
+    });
+    const lost = encryptSecret(
+      {
+        purpose: 'communication-credentials',
+        current: randomBytes(32).toString('base64'),
+        previous: [],
+      },
+      '{}',
+    );
+    await prisma.messageProvider.update({ where: { id }, data: { encryptedCredentials: lost } });
+    const update = (credentials: Record<string, string>) =>
+      http().patch(`${PATH}/providers/${id}`).set(admin).send({ credentials });
+
+    const partial = await update({ authToken: 'entered-again' }).expect(400);
+    expect(partial.body.error.code).toBe('INVALID_CREDENTIALS');
+    const stored = await prisma.messageProvider.findUniqueOrThrow({ where: { id } });
+    expect(stored.encryptedCredentials).toBe(lost);
+
+    await update({ accountSid: 'ACstub', authToken: 'entered-again', from: 'Wassel' }).expect(200);
+    const replaced = await prisma.messageProvider.findUniqueOrThrow({ where: { id } });
+    expect(replaced.encryptedCredentials).not.toBe(lost);
+  });
 
   it('keeps operator, market and country chains apart', async () => {
     const id = await addProvider('dev-scopes');

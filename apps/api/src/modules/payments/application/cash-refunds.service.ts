@@ -24,6 +24,12 @@ import { type LockedOrder, OrderPaymentRegistry } from './order-payment.port.js'
 import { recordTransition } from './payment-records.js';
 import { RefundPostingsService } from './refund-postings.service.js';
 import { refundLimitExceeded } from './refunds.service.js';
+import {
+  CAPPED_PAGE_SIZE,
+  Paged,
+  pageOfRows,
+  unknownCursor,
+} from '../../../platform/http/paging.js';
 
 type Payment = NonNullable<Awaited<ReturnType<TransactionClient['payment']['findUnique']>>>;
 type Refund = NonNullable<Awaited<ReturnType<TransactionClient['refund']['findUnique']>>>;
@@ -329,19 +335,45 @@ export class CashRefundsService {
 
   // ── reads ───────────────────────────────────────────────────────────────────
 
-  async list(filter: { marketId?: string; status?: RefundStatus }): Promise<CashRefundView[]> {
+  /** Newest refund first; `cursor` is the last refund of the previous page. */
+  async list(filter: {
+    marketId?: string;
+    status?: RefundStatus;
+    orderId?: string;
+    cursor?: string;
+    limit?: number;
+  }): Promise<Paged<CashRefundView>> {
+    const { marketId, status, orderId, cursor, limit = CAPPED_PAGE_SIZE } = filter;
+    const after = cursor
+      ? await this.prisma.refund.findFirst({
+          where: { id: cursor, method: 'CASH' },
+          select: { id: true, createdAt: true },
+        })
+      : null;
+    if (cursor && !after) throw unknownCursor();
     const rows = await this.prisma.refund.findMany({
       where: {
         method: 'CASH',
-        ...(filter.marketId ? { marketId: filter.marketId } : {}),
-        ...(filter.status ? { status: filter.status } : {}),
+        ...(marketId ? { marketId } : {}),
+        ...(status ? { status } : {}),
+        ...(orderId ? { orderId } : {}),
+        ...(after
+          ? {
+              OR: [
+                { createdAt: { lt: after.createdAt } },
+                { createdAt: after.createdAt, id: { lt: after.id } },
+              ],
+            }
+          : {}),
       },
       include: { disbursement: true },
-      orderBy: { createdAt: 'desc' },
-      take: 200,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: limit + 1,
     });
     const increments = await this.increments(rows.map((r) => r.marketId));
-    return rows.map((r) => this.view(r, r.disbursement, increments.get(r.marketId)!));
+    return pageOfRows(rows, limit, (r) =>
+      this.view(r, r.disbursement, increments.get(r.marketId)!),
+    );
   }
 
   private async increments(marketIds: string[]): Promise<Map<string, bigint>> {

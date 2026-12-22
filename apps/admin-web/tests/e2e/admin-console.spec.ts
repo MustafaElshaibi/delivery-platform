@@ -1845,6 +1845,18 @@ test('a super admin runs ledger reports and downloads a CSV', async ({ page, con
   await page.getByRole('combobox', { name: 'Report', exact: true }).selectOption('custody');
   await page.getByRole('button', { name: 'Run report' }).click();
   await expect(page.getByText('Rows: 0')).toBeVisible();
+  await expect(page.getByTestId('report-empty')).toBeVisible();
+  // A missing identifier and a refused download are both said on the page.
+  await page.getByLabel('Market ID').fill('');
+  await page.getByRole('button', { name: 'Run report' }).click();
+  await expect(page.getByRole('alert')).toContainText('Enter a valid market ID.');
+  await page.getByLabel('Market ID').fill(marketId);
+  await page.route('**/api/ledger-reports/csv?*', (route) =>
+    route.fulfill({ status: 403, json: { error: { code: 'FORBIDDEN', message: 'No.' } } }),
+  );
+  await page.getByRole('button', { name: 'Download CSV' }).click();
+  await expect(page.getByTestId('csv-error')).toContainText('do not have permission');
+  await page.unroute('**/api/ledger-reports/csv?*');
   await context.addCookies([{ name: 'dp_lang', value: 'ar', domain: 'localhost', path: '/' }]);
   await page.goto('/ledger-reports');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
@@ -2162,7 +2174,7 @@ test('Finance: an UNKNOWN payout blocks a second payment until the outcome is co
   });
 
   await test.step('the case is listed and the statement offers no new payout', async () => {
-    await page.getByRole('link', { name: 'Cases', exact: true }).click();
+    await page.getByRole('link', { name: 'Payout cases', exact: true }).click();
     await expect(page.getByTestId('cases-table')).toContainText('Outcome unknown');
     await openStatement(page, finStatementId!);
     await expect(page.getByTestId('status').first()).toHaveAttribute(
@@ -2358,6 +2370,13 @@ test('Finance: the overview explains its figures, and a report downloads as CSV'
     const download = page.waitForEvent('download');
     await page.getByTestId('csv-payouts').click();
     expect((await download).suggestedFilename()).toBe('finance-payouts.csv');
+    // A refused download is said under the link.
+    await page.route('**/api/finance-reports/csv?*', (route) =>
+      route.fulfill({ status: 403, json: { error: { code: 'FORBIDDEN', message: 'No.' } } }),
+    );
+    await page.getByTestId('csv-payouts').click();
+    await expect(page.getByTestId('csv-payouts-error')).toContainText('do not have permission');
+    await page.unroute('**/api/finance-reports/csv?*');
   });
 
   await test.step('the overview is Arabic and right to left', async () => {

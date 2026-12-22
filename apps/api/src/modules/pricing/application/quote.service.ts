@@ -15,6 +15,7 @@ import {
 import { MarketQueries, ServiceAreaQueries } from '../../geo/geo.public.js';
 import { InventoryService, unitKey } from '../../inventory/inventory.public.js';
 import {
+  effectiveMinimumOrder,
   MerchantQueries,
   StoreCourierRegistry,
   StoreCoverageService,
@@ -225,17 +226,12 @@ export class QuoteService {
     };
     const fee = await this.rules.resolveDeliveryFee(context, market.currencyCode, at, db);
     const commission = await this.rules.resolveCommission(context, at, db);
-    // The platform's minimum is a floor: a branch may ask for more, never less (owner, D-011).
     const floor = await this.policies.get(
       'order.minimum',
       { marketId: market.id, cityId: store.cityId, serviceAreaId: area.areaId },
       db,
     );
-    const platformMinimum = floor ? BigInt(floor.amount.amountMinor) : null;
-    const minimumOrderMinor =
-      platformMinimum !== null && platformMinimum > (store.minimumOrderMinor ?? 0n)
-        ? platformMinimum
-        : store.minimumOrderMinor;
+    const minimumOrderMinor = effectiveMinimumOrder(store.minimumOrderMinor, floor);
     const components = computeQuote({
       currency: market.currencyCode,
       marketId: market.id,

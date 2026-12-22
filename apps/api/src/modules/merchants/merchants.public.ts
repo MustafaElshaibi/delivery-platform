@@ -26,5 +26,5 @@ export {
   StoreRatingModule,
   StoreRatingRegistry,
 } from './application/store-rating-port.js';
-export type { MerchantCapability } from './domain/merchant-rules.js';
+export { effectiveMinimumOrder, type MerchantCapability } from './domain/merchant-rules.js';
 export { InventoryModeDto, StoreDto, StoreRatingDto } from './presentation/merchant.dto.js';

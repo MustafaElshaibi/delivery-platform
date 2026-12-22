@@ -1,6 +1,7 @@
 import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
+import { CsvDownloadLink } from '../../components/csv';
 import { MarketSelect, Money, ReportState, useFinReport } from '../../components/finance';
 import {
   FigureRow,
@@ -91,14 +92,16 @@ function OverviewPage() {
       {marketId && account && (
         <>
           <p className="text-sm text-slate-600">
-            {t.finance.overview.asOf}: <bdi dir="ltr">{today}</bdi> ·{' '}
-            <a
-              className="underline"
-              href={financeCsvHref('financial-position', { marketId, asOf: dayEnd(today) })}
-            >
-              {t.finance.reports.csv}
-            </a>
+            {t.finance.overview.asOf}: <bdi dir="ltr">{today}</bdi>
           </p>
+          <CsvDownloadLink
+            key={marketId}
+            href={financeCsvHref('financial-position', { marketId, asOf: dayEnd(today) })}
+            fileName="finance-financial-position.csv"
+            testId="csv-financial-position"
+          >
+            {t.finance.reports.csv}
+          </CsvDownloadLink>
           <ReportState report={position} />
           {position.data && (
             <>

@@ -2,6 +2,7 @@ import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-ro
 import { useServerFn } from '@tanstack/react-start';
 import { Fragment, type ReactNode, useState } from 'react';
 import { z } from 'zod';
+import { CsvDownloadLink } from '../../components/csv';
 import { MarketSelect, Money, ReportState, useFinReport } from '../../components/finance';
 import {
   ExplainedAmount,
@@ -84,13 +85,15 @@ function ReportsPage() {
     settle && Boolean(marketId),
   );
   const csv = (report: FinanceCsvReport) => (
-    <a
-      className="text-sm underline"
+    <CsvDownloadLink
+      // A new period or market forgets an earlier failure.
+      key={financeCsvHref(report, data)}
       href={financeCsvHref(report, data)}
-      data-testid={`csv-${report}`}
+      fileName={`finance-${report}.csv`}
+      testId={`csv-${report}`}
     >
       {t.finance.reports.csv}
-    </a>
+    </CsvDownloadLink>
   );
   const set = (change: Partial<Period>) =>
     void navigate({ search: { ...search, ...change }, replace: true });

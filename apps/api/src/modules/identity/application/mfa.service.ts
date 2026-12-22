@@ -7,7 +7,12 @@ import { DomainError } from '../../../common/errors/domain-error.js';
 import { AuditLogService } from '../../../platform/audit/audit-log.service.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { lockMinutesAfter } from '../domain/client-policy.js';
-import { decryptSecret, encryptSecret, hmacCode } from '../infrastructure/security-crypto.js';
+import {
+  decryptSecret,
+  encryptSecret,
+  hmacCode,
+  keyRing,
+} from '../infrastructure/security-crypto.js';
 import { PasswordAttempts } from './password-attempts.service.js';
 import type { Principal, RequestContext } from './principal.js';
 import { SessionService } from './session.service.js';
@@ -23,7 +28,7 @@ const invalidCode = () =>
 /**
  * TOTP (RFC 6238) MFA with one-time recovery codes (D-002: required for platform staff before
  * the pilot, enforced when ADMIN_MFA_REQUIRED=true).
- * - Secrets are AES-256-GCM encrypted at rest (MFA_ENCRYPTION_KEY).
+ * - Secrets are AES-256-GCM encrypted at rest (MFA_ENCRYPTION_KEY; previous keys only read).
  * - Codes cannot be replayed: the last accepted time step is stored per user.
  * - Recovery codes are HMAC'd, single use, shown once.
  */
@@ -45,7 +50,7 @@ export class MfaService {
     const secret = new OTPAuth.Secret({ size: 20 });
     await this.prisma.user.update({
       where: { id: user.id },
-      data: { mfaSecretEnc: encryptSecret(this.env.MFA_ENCRYPTION_KEY, secret.base32) },
+      data: { mfaSecretEnc: encryptSecret(keyRing(this.env, 'mfa'), secret.base32) },
     });
     return {
       otpauthUri: this.totp(secret.base32, user.email ?? user.phone ?? user.id).toString(),
@@ -301,7 +306,7 @@ export class MfaService {
 
   /** Returns the matching time step (±1 window for clock drift), or null. */
   private matchStep(secretEnc: string, label: string, code: string): number | null {
-    const secret = decryptSecret(this.env.MFA_ENCRYPTION_KEY, secretEnc);
+    const secret = decryptSecret(keyRing(this.env, 'mfa'), secretEnc);
     const delta = this.totp(secret, label).validate({ token: code, window: 1 });
     return delta === null ? null : Math.floor(Date.now() / 1000 / PERIOD_SECONDS) + delta;
   }

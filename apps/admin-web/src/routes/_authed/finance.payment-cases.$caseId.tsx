@@ -446,7 +446,7 @@ function Retry({ c }: { c: PaymentCaseDetail }) {
   );
   if (!orderId || !c.refund || !c.payment) return null;
   if (!requests.data) return <ReportState report={requests} />;
-  if (hasRetry(c.refund.id, [], requests.data)) return null;
+  if (hasRetry(c.refund.id, [], requests.data.items)) return null;
   return (
     <ProposeRefundForm
       method="PROVIDER"

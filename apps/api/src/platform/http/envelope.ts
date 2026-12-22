@@ -8,10 +8,13 @@ import {
 import { Reflector } from '@nestjs/core';
 import { map, type Observable } from 'rxjs';
 import type { ErrorDetail } from '../../common/errors/domain-error.js';
+import { Paged } from './paging.js';
 import { getRequestId } from './request-id.js';
 
 export interface ResponseMeta {
   requestId: string | null;
+  /** Only on a paged list (`Paged`). */
+  nextCursor?: string | null;
 }
 
 export interface SuccessEnvelope<T> {
@@ -52,11 +55,12 @@ export class ResponseEnvelopeInterceptor implements NestInterceptor {
     }
     const req = context.switchToHttp().getRequest<unknown>();
     return next.handle().pipe(
-      map((data: unknown): SuccessEnvelope<unknown> => ({
-        success: true,
-        data: data ?? null,
-        meta: { requestId: getRequestId(req) ?? null },
-      })),
+      map((data: unknown): SuccessEnvelope<unknown> => {
+        const requestId = getRequestId(req) ?? null;
+        return data instanceof Paged
+          ? { success: true, data: data.items, meta: { requestId, nextCursor: data.nextCursor } }
+          : { success: true, data: data ?? null, meta: { requestId } };
+      }),
     );
   }
 }

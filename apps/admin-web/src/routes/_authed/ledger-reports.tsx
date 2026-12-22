@@ -1,9 +1,12 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useEffect, useRef, useState } from 'react';
+import { saveFile } from '../../components/csv';
+import { ReportState } from '../../components/finance';
 import { Alert, Button, Card, TextField } from '../../components/ui';
-import { useLocale } from '../../i18n/i18n';
+import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { dayEnd, dayStart, ledgerReportSearch } from '../../lib/finance-reports';
+import { fetchCsv, isEmptyReport } from '../../lib/ledger-report-view';
 import { formatMinor } from '../../lib/money';
 import { hasPermission } from '../../lib/permissions';
 import {
@@ -30,12 +33,16 @@ type Result =
   | { kind: 'custody' | 'receivables' | 'payables'; data: BalanceReport }
   | { kind: 'suspense'; data: SuspenseReport };
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const today = () => new Date().toISOString().slice(0, 10);
 
 function LedgerReportsPage() {
   const ar = useLocale() === 'ar';
   const label = (en: string, arabic: string) => (ar ? arabic : en);
   const run = useServerFn(ledgerReport);
+  const describe = useDescribeError();
+  const t = useT();
   // A link from the finance pages fills the form and runs the report once.
   const linked = Route.useSearch();
   const [kind, setKind] = useState<Kind>(linked.report ?? 'account');
@@ -52,6 +59,12 @@ function LedgerReportsPage() {
   const [includeZero, setIncludeZero] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState('');
+  // Only the answer of the latest run is shown.
+  const latest = useRef(0);
+  const retry = useRef(false);
 
   const isParty = kind === 'merchant' || kind === 'courier';
   const isBalance = kind === 'custody' || kind === 'receivables' || kind === 'payables';
@@ -99,11 +112,48 @@ function LedgerReportsPage() {
     });
   };
 
-  const search = async (more = false) => {
+  /** Forgets what was shown, when the question changes. */
+  const reset = () => {
+    latest.current += 1;
+    setResult(null);
     setError('');
-    const res = await request(more && nextCursor ? nextCursor : undefined);
+    setDownloadError('');
+    setLoading(false);
+  };
+
+  /** A missing identifier is named here: the server function would only throw. */
+  const missing = () => {
+    if (!UUID.test(marketId)) return label('Enter a valid market ID.', 'أدخل معرف سوق صالحًا.');
+    if (isParty && !UUID.test(partyId))
+      return label('Enter a valid party ID.', 'أدخل معرف طرف صالحًا.');
+    return '';
+  };
+
+  const search = async (more = false) => {
+    const ticket = ++latest.current;
+    retry.current = more;
+    setError('');
+    setDownloadError('');
+    if (!more) setResult(null);
+    const problem = missing();
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    setLoading(true);
+    let res;
+    try {
+      res = await request(more && nextCursor ? nextCursor : undefined);
+    } catch {
+      if (ticket !== latest.current) return;
+      setLoading(false);
+      setError(t.common.unexpected('UNEXPECTED'));
+      return;
+    }
+    if (ticket !== latest.current) return;
+    setLoading(false);
     if (!res.ok) {
-      setError(res.error.message);
+      setError(describe(res.error));
       return;
     }
     const value = res.value as Result['data'];
@@ -129,7 +179,13 @@ function LedgerReportsPage() {
     void search();
   });
 
-  const download = () => {
+  const download = async () => {
+    setDownloadError('');
+    const problem = missing();
+    if (problem) {
+      setDownloadError(problem);
+      return;
+    }
     const params = new URLSearchParams({ report: kind, marketId });
     if (isBalance) params.set('asOf', dayEnd(to));
     else {
@@ -144,7 +200,14 @@ function LedgerReportsPage() {
     if (isParty) params.set('partyId', partyId);
     if (isBalance && ownerType) params.set('ownerType', ownerType);
     if (isBalance && includeZero) params.set('includeZero', 'true');
-    window.location.href = `/api/ledger-reports/csv?${params}`;
+    setDownloading(true);
+    const file = await fetchCsv(`/api/ledger-reports/csv?${params}`);
+    setDownloading(false);
+    if (!file.ok) {
+      setDownloadError(describe(file.error));
+      return;
+    }
+    saveFile(file.blob, `ledger-${kind}.csv`);
   };
 
   const exponent = result?.data.exponent ?? 2;
@@ -179,7 +242,7 @@ function LedgerReportsPage() {
               value={kind}
               onChange={(e) => {
                 setKind(e.target.value as Kind);
-                setResult(null);
+                reset();
               }}
             >
               {kinds.map(([value, en, arabic]) => (
@@ -269,18 +332,33 @@ function LedgerReportsPage() {
           )}
           <div className="flex gap-2">
             <Button onClick={() => void search()}>{label('Run report', 'عرض التقرير')}</Button>
-            <Button variant="ghost" onClick={download}>
+            <Button variant="ghost" onClick={() => void download()} disabled={downloading}>
               {label('Download CSV', 'تنزيل CSV')}
             </Button>
           </div>
         </div>
       </Card>
-      {error && <Alert>{error}</Alert>}
+      {downloadError && (
+        <div data-testid="csv-error">
+          <Alert>{downloadError}</Alert>
+        </div>
+      )}
+      <ReportState
+        report={{ data: null, loading, error, refetch: () => void search(retry.current) }}
+      />
       {result && (
         <Card title={label('Result', 'النتيجة')}>
           <p data-testid="report-currency">
             {label('Currency', 'العملة')}: {result.data.currency}
           </p>
+          {isEmptyReport(result.data) && (
+            <p className="text-sm text-slate-500" data-testid="report-empty">
+              {label(
+                'No posted entries match this report.',
+                'لا توجد قيود مرحّلة تطابق هذا التقرير.',
+              )}
+            </p>
+          )}
           {result.kind === 'account' && (
             <>
               <p>

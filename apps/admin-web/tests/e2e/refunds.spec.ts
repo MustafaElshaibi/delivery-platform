@@ -190,7 +190,10 @@ test('a payment with an unknown outcome is closed as not found by two people', a
   const { pageB } = await twoPeople(page, browser);
 
   await test.step('A finds the case, asks the provider, and proposes “not found”', async () => {
-    // By kind too: the list holds the newest 200, and earlier runs leave many escalated cases.
+    // The order of the list is chosen in the address as well as on the page.
+    await page.goto('/finance/payment-cases?sort=queue');
+    await expect(page.getByTestId('case-sort')).toHaveValue('queue');
+    // By kind too: a page holds 200, and earlier runs leave many escalated cases.
     await page.goto('/finance/payment-cases?status=ESCALATED&kind=ATTEMPT_CREATE_UNKNOWN');
     const listed = page.getByTestId(`payment-case-${caseId}`);
     await expect(listed).toContainText('Not known whether a payment was started');

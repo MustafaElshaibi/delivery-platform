@@ -791,6 +791,18 @@ describe('Cash refunds (real API + PostgreSQL)', () => {
         },
       }),
     ).rejects.toThrow(/must equal the refund/);
+
+    // Paged newest first: `data` stays the array, the cursor is in `meta`.
+    const get = (query: string) => http().get(`/api/v1/admin/cash-refunds?${query}`).set(financeA);
+    const first = (await get('limit=1').expect(200)).body;
+    expect(first.data.map((r: { refundId: string }) => r.refundId)).toEqual([other]);
+    const second = (await get(`limit=1&cursor=${first.meta.nextCursor}`).expect(200)).body;
+    expect(second.data.map((r: { refundId: string }) => r.refundId)).toEqual([refundId]);
+    const ofOrder = (await get(`orderId=${a.orderId}`).expect(200)).body;
+    expect(ofOrder.data.map((r: { refundId: string }) => r.refundId)).toEqual([refundId]);
+    expect(ofOrder.meta.nextCursor).toBeNull();
+    const unknown = await get(`cursor=${randomUUID()}`);
+    expect([unknown.status, unknown.body.error.code]).toEqual([400, 'INVALID_CURSOR']);
   });
 
   const refundsOfOrder = async (orderId: string) =>

@@ -17,7 +17,20 @@ Design and reasons: [ADR-0021](../adr/0021-vps-deployment.md). Files: [`deploy/`
 - **Topology B:** the two servers talk over a provider private network or a WireGuard tunnel. PostgreSQL and Redis traffic is not encrypted by this configuration.
 - DNS: `API_DOMAIN`, `ADMIN_DOMAIN`, `MERCHANT_DOMAIN` and `FILES_DOMAIN` point at the application VPS before the first start, so Let's Encrypt can issue certificates.
 
-## 2. Build the images (from one git commit)
+## 2. Get the images (all from one git commit)
+
+### Published images
+
+The **Release images** workflow (`.github/workflows/release-images.yml`) runs on a tag `vX.Y.Z` or by hand. It pushes `api`, `api-migrate`, `admin-web` and `merchant-web` to `ghcr.io/<owner>/<repository>/`, tagged with the full commit id and the version, with provenance and an SBOM. The worker uses the `api` image. It does not run the tests: release a commit whose CI passed.
+
+A version tag never moves. A manual run accepts a version only when the git tag of that name points at the commit being built. If the registry already has the version from this commit, nothing is pushed; from another commit, the run fails: publish a new version. (A commit tag alone can be pushed again by a later run, so deploy by digest.)
+
+> The workflow has never run (GitHub Actions is blocked by billing on this repository).
+
+- Each job's summary lists the image's digest. Put `…@sha256:…` in `.env`: a tag can be pushed again, a digest cannot change.
+- The packages start private. The server needs `docker login ghcr.io` with a token that only reads packages; the owner creates it.
+
+### Built by hand
 
 From the repository root, tag with the commit:
 
@@ -29,13 +42,13 @@ docker build -f infrastructure/docker/web/Dockerfile --build-arg APP=admin-web -
 docker build -f infrastructure/docker/web/Dockerfile --build-arg APP=merchant-web -t wassel-merchant-web:$SHA .
 ```
 
-Move them to the server (`docker save | ssh … docker load`) or a private registry. CI publishing is T-OPS-003.
+Move them to the server with `docker save | ssh … docker load`.
 
 ## 3. Configure
 
 On the application VPS (and the data VPS for topology B), in `deploy/`:
 
-1. `cp .env.example .env`, then set the domains, `TLS` (an email address), and the four image tags.
+1. `cp .env.example .env`, then set the domains, `TLS` (an email address), and the four images (tag or digest).
 2. For each `env/<service>.env.example`, copy it to `env/<service>.env` and fill it in:
    - **secrets:** `docker run --rm wassel-api:$SHA node dist/cli/generate-secrets.js` for the JWT, OTP and MFA keys; `openssl rand -base64 32` for each console's `SESSION_SECRET` (different values); long random passwords for the database and Redis;
    - **addresses:** topology A uses the hosts `postgres` and `redis`; topology B uses the data VPS's private address in `DATABASE_URL`, `REDIS_URL` and `MIGRATION_DATABASE_URL`.
@@ -99,10 +112,20 @@ It refuses a market that is not in YER or has a city outside Asia/Aden, and repo
 
 ## 6. Release and rollback
 
-1. Build images for the new commit and set the new tags in `.env`.
-2. Run `migrate` first. Migrations are expand-only (plan §22.4), so the old version still runs.
-3. Run `docker compose … up -d`. Containers are replaced one by one; SIGTERM drains requests and jobs (30 s grace).
-4. **Rollback:** put back the previous tags and run `up -d` again. No down-migration is needed.
+> Rehearsed once on a development machine with `deploy/compose.yaml` and `compose.data.yaml`, locally built images, API and worker only (no proxy or consoles): previous release, then `migrate` and the new image, then the previous image again on the migrated database. Both came up healthy and ready. No encrypted value existed in that database.
+
+**Release:**
+
+1. Note the four image values now in `.env`: they are the way back.
+2. Set the new values, then `docker compose … pull` (published images).
+3. Run `migrate` first. Migrations are expand-only (plan §22.4), so the old version still runs.
+4. Run `docker compose … up -d`. SIGTERM drains requests and jobs (30 s grace).
+
+**Rollback:** put back the previous values of `API_IMAGE`, `ADMIN_WEB_IMAGE` and `MERCHANT_WEB_IMAGE`, and run `up -d` again. Keep the images on the server until the release is accepted.
+
+- **A migration already applied stays applied.** Do not look for a down-migration and do not run an older `migrate` image to undo one: it only reports nothing to do. The old code runs on the new schema because a release only **expands** (new tables, new nullable or defaulted columns, wider constraints). Removing or narrowing anything (**contract**) ships in a later release, after no version you might return to uses it.
+- **Data written by the new version must be readable by the old one.** A release that changes a stored format breaks this and says so in its notes. The first release with encryption key ids is one: see [key-rotation](key-rotation.md#upgrading-to-and-rolling-back-from-key-ids).
+- If the old version cannot run safely, fix forward instead. A restore from backup loses everything written since and is a last resort ([backup-and-restore](backup-and-restore.md)).
 
 ### If a `CREATE INDEX CONCURRENTLY` migration fails
 
@@ -139,5 +162,5 @@ The retention indexes: `20270120100200_retention_notifications_index` (`notifica
 
 - **Backups** are set up separately: [`backup-and-restore.md`](backup-and-restore.md). With them on, add `-f compose.backup.yaml` to every `docker compose` command here that includes `compose.data.yaml`.
 - **Monitoring and alerts:** optional files in [`deploy/monitoring/`](../../deploy/monitoring/README.md), not started by this deployment and not yet run; alert delivery is not chosen.
-- **CI image publishing** (T-OPS-003).
+- **Publishing** (T-OPS-003): the workflow exists but has never run; the backup database image is not published.
 - **Capacity:** 4 vCPU / 8 GB is an evaluation point until load tests (T-OPS-007).

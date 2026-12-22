@@ -626,6 +626,48 @@ describe('Payment reconciliation (real API + PostgreSQL, fake sandbox provider)'
   // ── the admin queue ────────────────────────────────────────────────────────
 
   describe('the admin queue', () => {
+    scenario('pages every case once, newest first or the unresolved oldest first', async () => {
+      const made = [];
+      for (let i = 0; i < 3; i += 1) made.push(await unknownCreate(false));
+      // Two cases first seen in the same millisecond still have one order (by id).
+      await w.prisma.$executeRaw`
+        UPDATE payment_reconciliation_cases SET first_seen_at =
+          (SELECT first_seen_at FROM payment_reconciliation_cases WHERE id = ${made[0]!.caseId}::uuid)
+        WHERE id = ${made[1]!.caseId}::uuid`;
+      const get = (query: string) =>
+        w.http().get(`/api/v1/admin/payment-cases?${query}`).set(support);
+      const walk = async (query: string) => {
+        const seen: string[] = [];
+        let cursor: string | null = null;
+        do {
+          const page: { body: { data: { id: string }[]; meta: { nextCursor: string | null } } } =
+            await get(`${query}&limit=1${cursor ? `&cursor=${cursor}` : ''}`).expect(200);
+          seen.push(...page.body.data.map((c) => c.id));
+          cursor = page.body.meta.nextCursor;
+        } while (cursor);
+        return seen;
+      };
+      const all = (await get('kind=ATTEMPT_CREATE_UNKNOWN').expect(200)).body;
+      const ids = (all.data as { id: string }[]).map((c) => c.id);
+      expect(all.meta.nextCursor).toBeNull();
+      expect(await walk('kind=ATTEMPT_CREATE_UNKNOWN')).toEqual(ids);
+
+      const resolved = await w.prisma.paymentReconciliationCase.findMany({
+        where: { status: 'RESOLVED' },
+        select: { id: true },
+      });
+      const done = new Set(resolved.map((c) => c.id));
+      expect(await walk('kind=ATTEMPT_CREATE_UNKNOWN&sort=queue')).toEqual(
+        ids.filter((id) => !done.has(id)).reverse(),
+      );
+
+      const ofOrder = await get(`orderId=${made[2]!.orderId}`).expect(200);
+      expect(ofOrder.body.data.map((c: { id: string }) => c.id)).toEqual([made[2]!.caseId]);
+      const unknown = await get(`cursor=${randomUUID()}`);
+      expect([unknown.status, unknown.body.error.code]).toEqual([400, 'INVALID_CURSOR']);
+      await get('limit=201').expect(400);
+    });
+
     scenario(
       'lists, filters and shows sanitized evidence; a recheck applies only what the provider says',
       async () => {

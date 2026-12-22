@@ -97,14 +97,17 @@ export class StoreCoverageService {
     return area ? { areaId: area.areaId } : null;
   }
 
-  /** Of these branches, the ones that deliver to the point (browse). */
+  /** Of these branches, the ones that deliver to the point, each with the area it does it by. */
   async servingStores(storeIds: readonly string[], point: { lat: number; lng: number }) {
-    if (storeIds.length === 0) return new Set<string>();
+    if (storeIds.length === 0) return new Map<string, string>();
     const stores = await this.load(storeIds, this.prisma);
     const cityIds = [...new Set([...stores.values()].map((s) => s.cityId))];
     const covering = await this.areas.areasAt(point, cityIds);
-    return new Set(
-      [...stores].filter(([, s]) => servingArea(s, s, point, covering) !== null).map(([id]) => id),
+    return new Map(
+      [...stores].flatMap(([id, s]) => {
+        const area = servingArea(s, s, point, covering);
+        return area ? [[id, area.areaId] as const] : [];
+      }),
     );
   }
 

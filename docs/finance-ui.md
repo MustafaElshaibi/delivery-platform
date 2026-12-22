@@ -21,7 +21,7 @@ One nav link, **Finance** / **المالية**, shown when the profile has `sett
 | `/finance/destinations` | Destinations | `settlements.read` | `GET destinations` | propose, verify, reject, retire (`payout_destinations.manage`) |
 | `/finance/collections` | Collections | `settlements.read` | `GET collections` | record, confirm, reject (`payouts.execute`) |
 | `/finance/adjustments` | Adjustments | `accounting.read` | `GET ledger/adjustments`, `…/:id` | propose (`ledger.adjustments.propose`), approve, reject (`ledger.adjustments.approve`) |
-| `/finance/cases` | Cases | `settlements.read` | `GET payouts?status=UNKNOWN` and `PROCESSING` (cases come embedded in the payout view) | `recheck`, not-found and return actions (`payouts.reconcile`), through the payout detail |
+| `/finance/cases` | Payout cases | `settlements.read` | `GET payouts?status=UNKNOWN` and `PROCESSING` (cases come embedded in the payout view) | `recheck`, not-found and return actions (`payouts.reconcile`), through the payout detail |
 | `/accounting` (exists) | Accounting reports | `accounting.read` | `trial-balance`, `general-ledger.csv` | none |
 | `/accounting/posting-rules` (new) | Posting rules | `accounting.read` | `GET posting-rules` | none |
 
@@ -53,7 +53,7 @@ Payouts and collections touching this statement are listed under the amounts.
 | `SUCCEEDED` | Record fee, once, not for cash, not by the sender (`payouts.execute`); Propose bank return with evidence (`payouts.reconcile`; not for cash) |
 | `FAILED`, `CANCELLED`, `REJECTED`, `EXPIRED`, `RETURNED` | Read-only; **Prepare retry** link on `FAILED`/`CANCELLED` |
 
-**Cases.** Lists payouts with an open case: `UNKNOWN`, stale `PROCESSING`, and any payout whose `cases[]` has an unresolved `AMOUNT_MISMATCH` or `CONTRADICTORY_EVIDENCE`. Columns: payout, case kind, checks, next check, escalated badge (`escalatedAt`), age. Escalated cases are sorted first. `AMOUNT_MISMATCH` and `CONTRADICTORY_EVIDENCE` show their observed amount and a read-only note "nothing is posted until Finance resolves it; no resolution route exists yet" (R7 open item). The page links to the payout detail where the actions are.
+**Payout cases** (the tab is named so, apart from Payment cases). Lists payouts with an open case: `UNKNOWN`, stale `PROCESSING`, and any payout whose `cases[]` has an unresolved `AMOUNT_MISMATCH` or `CONTRADICTORY_EVIDENCE`. Columns: payout, case kind, checks, next check, escalated badge (`escalatedAt`), age. Escalated cases are sorted first. `AMOUNT_MISMATCH` and `CONTRADICTORY_EVIDENCE` show their observed amount and a read-only note "nothing is posted until Finance resolves it; no resolution route exists yet" (R7 open item). The page links to the payout detail where the actions are.
 
 **Destinations.** List by market and party. Columns: party, method, version, status, masked details, proposed by, verified by, close reason. Actions: **Propose** (`partyType`, `partyId`, `marketId`, `method`, details form: name, bank name, account number, IBAN, phone; sent once, never shown again), **Verify** (not the proposer), **Reject** and **Retire** (reason). One verified destination per (party, market, method) is enforced by the API; the UI explains `PAYOUT_DESTINATION_*` refusals.
 
@@ -126,7 +126,7 @@ Admin helpers needed: seed two Finance staff (the console already creates staff;
 
 1. **Four eyes with two users (statement).** User A signs in, opens a seeded `DRAFT` statement, submits (step-up prompt appears; confirms with TOTP; repeats). The same page for A shows **Approve disabled** with "A different person must approve". User B signs in in a second browser context, sees the pending statement, approves. Status becomes `APPROVED`; A's page, reloaded, shows it.
 2. **Partial payout.** Verified destination exists (propose by A, verify by B first, also a four-eyes check). A prepares a payout for 40% of the payable (typed in major units); statement shows "reserved". B approves. A records sent with a bank reference, B confirms with evidence. Statement becomes `PARTIALLY_PAID`, paid = 40%, outstanding = 60%; the merchant-web owner sees the statement with the partial payment and a masked destination.
-3. **UNKNOWN payout case.** A manual payout in `PROCESSING` is reported unknown by the executor. The Cases page lists it; the banner says "do not pay again"; the statement shows `PAYOUT_UNKNOWN` and no new payout can be prepared for the reserved amount (`PAYOUT_OUTCOME_UNKNOWN`/`PAYOUT_OVER_ALLOCATED` text). The other user confirms with evidence; the status becomes `SUCCEEDED`. A second pass for a provider payout (fake sandbox, needs `PAYOUT_PROVIDER=fake-sandbox` in the E2E API env) covers recheck and "not found" propose refused with `PAYOUT_TOO_YOUNG`; if the E2E env cannot enable the fake, that part runs as a Vitest component test instead and is reported as such.
+3. **UNKNOWN payout case.** A manual payout in `PROCESSING` is reported unknown by the executor. The Payout cases page lists it; the banner says "do not pay again"; the statement shows `PAYOUT_UNKNOWN` and no new payout can be prepared for the reserved amount (`PAYOUT_OUTCOME_UNKNOWN`/`PAYOUT_OVER_ALLOCATED` text). The other user confirms with evidence; the status becomes `SUCCEEDED`. A second pass for a provider payout (fake sandbox, needs `PAYOUT_PROVIDER=fake-sandbox` in the E2E API env) covers recheck and "not found" propose refused with `PAYOUT_TOO_YOUNG`; if the E2E env cannot enable the fake, that part runs as a Vitest component test instead and is reported as such.
 4. **Adjustment propose and approve.** A proposes `MERCHANT_GOODWILL_CREDIT` with a reason; the list shows it `PROPOSED`, Approve disabled for A; B approves; status `APPROVED`; the amount appears as an unclaimed ledger entry in the next built statement (checked through the party's ledger statement page or the next statement's lines).
 5. **Arabic / RTL.** One pass of the statements and payouts pages with the `dp_lang=ar` cookie: `dir=rtl`, Arabic headings, amounts still `dir=ltr`.
 6. **Permissions.** A SUPPORT user has no Finance link; direct URL redirects home.
@@ -178,6 +178,7 @@ Questions for you: G1 (API change or fallback), G3 (API field or helper), and wh
 - **Reports** (`/finance/reports?marketId&from&to`): income summary (kinds expandable), account movements, the payout report with its ledger check, CSV links through `/api/finance-reports/csv`, and a standing note that the posting rules are development rules not reviewed by an accountant. A failed balance or ledger check shows a warning.
 - A returned payout does not reopen its statement: it shows as payable in the ledger at once and in "approved statements still to pay" only from the next statement.
 - `/ledger-reports` takes validated URL parameters (`report`, `marketId`, `from`, `to`, `code`, `ownerType`, `ownerId`, `partyId`) and runs the report once when opened with them; it gained an owner-type filter for the balance reports.
+- `/ledger-reports` says what happened: loading, an empty report, a refusal or failure with "try again" (as `ReportState` does on the finance pages), a missing identifier, and a failed CSV download (the CSV route answers the API's error code; the page fetches the file and saves it). The finance overview and reports CSV links fail the same way.
 
 
 ## As built: refunds and payment cases (T-WEB-016)
@@ -200,4 +201,6 @@ One read was added (`GET /admin/orders/:orderId/refunds`); no schema, posting or
 What the screens cannot show without a new read field (the API still enforces each):
 
 - why a cash order has nothing to propose (no overpayment, not handed in, not yet in the books, or already refunded): the card says so in one sentence;
-- the order and market filters of some lists (proposals by market; cash refunds and cases by order are narrowed in the browser from the newest 200).
+- the market filter of the proposals list.
+
+The refunds and payment-case lists load 200 at a time with "load more" (`meta.nextCursor`). Cases can be ordered "newest first" (default) or "unresolved, oldest first" (`?sort=queue`).

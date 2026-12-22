@@ -62,6 +62,22 @@ interface BuiltInPush {
   body: Record<TemplateLocale, string>;
 }
 
+const COURIER_APPLICATION_UPDATE = update(
+  'تحديث بخصوص طلبك للعمل مندوبًا',
+  'An update on your courier application',
+);
+const COURIER_ACCOUNT_UPDATE = update(
+  'تحديث بخصوص حسابك كمندوب',
+  'An update on your courier account',
+);
+
+function update(ar: string, en: string): BuiltInPush {
+  return {
+    title: { ar, en },
+    body: { ar: 'افتح التطبيق للاطلاع.', en: 'Open the app to see it.' },
+  };
+}
+
 /** Wording used until an administrator publishes a PUSH template for the key (ADR-0037 §8). */
 const BUILT_IN: Record<string, BuiltInPush> = {
   ORDER_ACCEPTED: pair('تم قبول طلبك', 'Your order was accepted', 'Order accepted.'),
@@ -94,6 +110,11 @@ const BUILT_IN: Record<string, BuiltInPush> = {
     'Your support request was resolved',
     'Request resolved.',
   ),
+  // A courier decision is personal: a locked screen says only that there is an update.
+  COURIER_APPLICATION_APPROVED: COURIER_APPLICATION_UPDATE,
+  COURIER_APPLICATION_REJECTED: COURIER_APPLICATION_UPDATE,
+  COURIER_SUSPENDED: COURIER_ACCOUNT_UPDATE,
+  COURIER_REINSTATED: COURIER_ACCOUNT_UPDATE,
 };
 
 function pair(ar: string, en: string, enBody: string): BuiltInPush {
