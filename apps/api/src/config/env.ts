@@ -211,7 +211,7 @@ export const envSchema = z
     MFA_ENCRYPTION_KEY: z
       .string()
       .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be base64 of 32 bytes'),
-    /** Former MFA keys, still read until `keys:rewrap --check` passes (key-rotation runbook). */
+    /** Former MFA keys, still read until `keys:rotate --check` passes (key-rotation runbook). */
     MFA_ENCRYPTION_PREVIOUS_KEYS: previousSecrets(is32ByteKey, 'must be base64 of 32 bytes'),
     /** How long one proof of identity allows sensitive actions (T-AUTH-018, D-002c). */
     STEP_UP_MAX_AGE_MINUTES: z.coerce.number().int().min(1).max(720).default(15),

@@ -1,7 +1,8 @@
 -- Encryption key rotation (ASVS V11.2.2, docs/runbooks/key-rotation.md). Payout destination
 -- details stay immutable; the one new exception is re-encrypting them under another key.
 -- No data changes here. The trigger itself is unchanged and keeps using this function.
--- Expand only: values in the old format stay valid, so the previous release keeps working.
+-- Expand only: values in the old format stay valid. The previous release keeps working only until
+-- the first value in the new format is written: it cannot read `v2`.
 CREATE OR REPLACE FUNCTION "payout_destinations_guard"() RETURNS trigger
     LANGUAGE plpgsql AS $$
 BEGIN
