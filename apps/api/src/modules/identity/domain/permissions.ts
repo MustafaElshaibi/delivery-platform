@@ -58,6 +58,10 @@ export const Permission = {
    * step-up; nobody confirms what they recorded). Finance, SUPER_ADMIN.
    */
   REFUNDS_DISBURSE: 'refunds.disburse',
+  /** Stop outgoing provider money (step-up; one person). Finance, Operations, SUPER_ADMIN. */
+  PAYMENTS_OUTGOING_HOLD: 'payments.outgoing.hold',
+  /** Propose and decide the release (step-up; two people). Finance, SUPER_ADMIN. */
+  PAYMENTS_OUTGOING_RELEASE: 'payments.outgoing.release',
   /** Recheck reconciliation cases and propose or approve "not found" (step-up, four eyes). */
   PAYMENTS_RECONCILE: 'payments.reconcile',
   /** One's OWN support tickets, in the application they were opened from (T-SUPPORT-001). */
@@ -170,6 +174,7 @@ const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
     Permission.ORDERS_READ,
     Permission.ORDERS_CANCEL,
     Permission.PAYMENTS_READ,
+    Permission.PAYMENTS_OUTGOING_HOLD,
     Permission.CASH_BLOCK_LIFT,
     Permission.COMPENSATION_READ,
     Permission.COURIER_PAY_READ,
@@ -198,6 +203,8 @@ const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
     Permission.REFUNDS_APPROVE,
     Permission.REFUNDS_DISBURSE,
     Permission.PAYMENTS_RECONCILE,
+    Permission.PAYMENTS_OUTGOING_HOLD,
+    Permission.PAYMENTS_OUTGOING_RELEASE,
     Permission.USERS_READ,
     Permission.AUDIT_READ,
     Permission.PRICING_MANAGE,

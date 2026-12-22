@@ -7,6 +7,7 @@ import {
   PrismaService,
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
+import { OutgoingMoneyGate } from '../../outgoing-money/outgoing-money.public.js';
 import { PolicyResolver } from '../../configuration/configuration.public.js';
 import { type PayoutProviderOutcome, sanitizeProviderText } from '../domain/payout-provider.js';
 import { openPayoutCase } from './payout-cases.js';
@@ -47,6 +48,7 @@ export class PayoutProviderService {
     private readonly prisma: PrismaService,
     private readonly payouts: PayoutService,
     private readonly policies: PolicyResolver,
+    private readonly gate: OutgoingMoneyGate,
     @Inject(APP_ENV) private readonly env: AppEnv,
     @Optional() @Inject(PAYOUT_PROVIDER) private readonly provider: ConfiguredPayoutProvider = null,
   ) {}
@@ -123,7 +125,7 @@ export class PayoutProviderService {
    * provider call (so a payout that was ever sent is never cancelled, only reconciled) and commits;
    * the call follows with the same key on every delivery; transaction 2 applies the answer.
    */
-  async execute(payoutId: string): Promise<'CALLED' | 'SKIPPED' | 'CANCELLED'> {
+  async execute(payoutId: string): Promise<'CALLED' | 'SKIPPED' | 'CANCELLED' | 'HELD'> {
     const adapter = this.provider;
     // No adapter: nothing is marked and nothing is sent. Throw so the delivery is retried.
     if (!adapter) throw new Error('PAYOUT_PROVIDER_ADAPTER_MISSING');
@@ -131,7 +133,7 @@ export class PayoutProviderService {
       maxWait: 10_000,
       timeout: 60_000,
     });
-    if (prepared.kind !== 'CALL') return prepared.kind === 'CANCELLED' ? 'CANCELLED' : 'SKIPPED';
+    if (prepared.kind !== 'CALL') return prepared.kind === 'SKIP' ? 'SKIPPED' : prepared.kind;
     if (this.beforeProviderCall) await this.beforeProviderCall(payoutId);
     let outcome: PayoutProviderOutcome;
     if (prepared.destinationChanged) {
@@ -160,15 +162,11 @@ export class PayoutProviderService {
     if (payout.method !== 'PROVIDER' || payout.status !== 'PROCESSING' || payout.providerRef) {
       return { kind: 'SKIP' as const };
     }
-    let markedNow = false;
-    if (!payout.providerCallAt) {
-      // Nothing was ever sent: a changed destination still cancels the payout (X7, §5.1).
-      if (await this.payouts.cancelIfChanged(tx, payout, null))
-        return { kind: 'CANCELLED' as const };
-      await this.payouts.move(tx, payout.id, { providerCallAt: new Date() });
-      markedNow = true;
+    const recall = Boolean(payout.providerCallAt);
+    // Nothing was ever sent: a changed destination still cancels the payout (X7, §5.1).
+    if (!recall && (await this.payouts.cancelIfChanged(tx, payout, null))) {
+      return { kind: 'CANCELLED' as const };
     }
-    const recall = Boolean(payout.providerCallAt) && !markedNow;
     const destination = await tx.payoutDestination.findUniqueOrThrow({
       where: { id: payout.destinationId },
       select: { id: true, version: true, encryptedDetails: true, status: true },
@@ -184,10 +182,24 @@ export class PayoutProviderService {
       string,
       string
     >;
+    const destinationChanged = recall && destination.status !== 'VERIFIED';
+    // Outgoing money is held (ADR-0043): nothing is marked as sent and nothing is sent. A payout
+    // never sent is queued again after the release; one already sent is left to reconciliation.
+    // (A changed destination makes no call, so its UNKNOWN is recorded even while held.)
+    if (!destinationChanged && !(await this.gate.allows(tx))) {
+      if (!recall) {
+        await tx.settlementPayoutHeldSend.createMany({
+          data: [{ payoutId: payout.id }],
+          skipDuplicates: true,
+        });
+      }
+      return { kind: 'HELD' as const };
+    }
+    if (!recall) await this.payouts.move(tx, payout.id, { providerCallAt: new Date() });
     return {
       kind: 'CALL' as const,
       recall,
-      destinationChanged: recall && destination.status !== 'VERIFIED',
+      destinationChanged,
       timeoutSeconds: settings.providerTimeoutSeconds,
       request: {
         payoutId: payout.id,
@@ -197,6 +209,30 @@ export class PayoutProviderService {
         destination: { destinationId: destination.id, version: destination.version, details },
       },
     };
+  }
+
+  /**
+   * Queues again, once the hold is released, the payouts whose send it stopped. Only those never
+   * marked as sent: a later call of a marked payout could fall outside the provider's key window.
+   */
+  async requeueHeld(limit = 100): Promise<number> {
+    if ((await this.gate.peek()).causes.length > 0) return 0;
+    return this.prisma.$transaction(async (tx) => {
+      const held = await tx.$queryRaw<{ id: string; waiting: boolean }[]>`
+        SELECT h.payout_id::text AS id,
+               (p.status = 'PROCESSING' AND p.provider_call_at IS NULL) AS waiting
+          FROM settlement_payout_held_sends h JOIN settlement_payouts p ON p.id = h.payout_id
+         ORDER BY h.held_at LIMIT ${limit} FOR UPDATE OF h SKIP LOCKED`;
+      let queued = 0;
+      for (const row of held) {
+        if (row.waiting) {
+          await this.payouts.event(tx, PAYOUT_EVENTS.EXECUTE_REQUESTED, row.id);
+          queued += 1;
+        }
+        await tx.settlementPayoutHeldSend.delete({ where: { payoutId: row.id } });
+      }
+      return queued;
+    });
   }
 
   /**

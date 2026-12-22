@@ -4,6 +4,8 @@ import type { AppEnv } from '../../config/env.js';
 import { ConfigurationCoreModule } from '../configuration/configuration.public.js';
 import { FilesModule } from '../files/files.public.js';
 import { GeoModule } from '../geo/geo.module.js';
+import { OutgoingMoneyModule } from '../outgoing-money/outgoing-money.public.js';
+import { PayoutOutgoingWaiting } from './infrastructure/payout-outgoing-waiting.js';
 import { LedgerModule } from '../ledger/ledger.module.js';
 import { CollectionService } from './application/collection.service.js';
 import { PayoutDestinationService } from './application/payout-destination.service.js';
@@ -43,9 +45,10 @@ const SERVICES = [
 
 /** The settlement use cases, shared by the API (SettlementModule) and the worker. */
 @Module({
-  imports: [LedgerModule, GeoModule, ConfigurationCoreModule, FilesModule],
+  imports: [LedgerModule, GeoModule, ConfigurationCoreModule, FilesModule, OutgoingMoneyModule],
   providers: [
     ...SERVICES,
+    PayoutOutgoingWaiting,
     {
       // The only payout provider that exists is the in-process fake (D-041); it is refused in
       // production by the environment schema and again by the adapter itself.

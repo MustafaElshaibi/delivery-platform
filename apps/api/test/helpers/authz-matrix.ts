@@ -44,6 +44,8 @@ export const HOLDERS: Record<string, Persona[]> = {
   'ledger.adjustments.approve': ['FINANCE', 'SUPER_ADMIN'],
   'payments.providers.manage': ['FINANCE', 'SUPER_ADMIN'],
   'payments.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
+  'payments.outgoing.hold': ['FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
+  'payments.outgoing.release': ['FINANCE', 'SUPER_ADMIN'],
   'refunds.propose': ['SUPPORT', 'FINANCE', 'SUPER_ADMIN'],
   'refunds.approve': ['FINANCE', 'SUPER_ADMIN'],
   'refunds.disburse': ['FINANCE', 'SUPER_ADMIN'],
@@ -375,6 +377,15 @@ export const ROUTES: Record<string, string[]> = {
     POST /admin/payment-cases/:id/propose-resolution
     POST /admin/payment-cases/:id/approve-resolution
     POST /admin/payment-cases/:id/reject-resolution
+  `),
+  'payments.outgoing.hold': lines(`
+    GET /admin/outgoing-money
+    POST /admin/outgoing-money/holds
+  `),
+  'payments.outgoing.release': lines(`
+    POST /admin/outgoing-money/release-proposals
+    POST /admin/outgoing-money/release-proposals/approve
+    POST /admin/outgoing-money/release-proposals/reject
   `),
   'refunds.propose': lines(`
     POST /admin/orders/:orderId/cash-refund-requests
@@ -733,6 +744,10 @@ export const STEP_UP: Record<string, StepUp> = {
   'POST /admin/refund-requests/:id/approve': yes,
   'POST /admin/refund-requests/:id/reject': yes,
   'POST /admin/refund-requests/:id/cancel': yes,
+  'POST /admin/outgoing-money/holds': yes,
+  'POST /admin/outgoing-money/release-proposals': yes,
+  'POST /admin/outgoing-money/release-proposals/approve': yes,
+  'POST /admin/outgoing-money/release-proposals/reject': yes,
   'POST /admin/refunds/:refundId/disbursement': yes,
   'POST /admin/refund-disbursements/:id/confirm': yes,
   'POST /admin/refund-disbursements/:id/reject': yes,

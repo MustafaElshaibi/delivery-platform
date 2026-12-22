@@ -34,7 +34,10 @@ export class RefundExecuteHandler implements ExternalEventHandler, OnModuleInit 
     if (!UUID.test(id)) return;
     const result = await this.execution.execute(id);
     if (result === 'HELD') {
-      this.logger.warn({ refundId: id }, 'Refund held: its attempt has an open review case');
+      this.logger.warn(
+        { refundId: id },
+        'Refund held: open review case, or outgoing money is held',
+      );
     }
   }
 }

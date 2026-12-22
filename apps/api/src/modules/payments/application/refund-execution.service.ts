@@ -3,6 +3,7 @@ import {
   PrismaService,
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
+import { OutgoingMoneyGate } from '../../outgoing-money/outgoing-money.public.js';
 import { PolicyResolver } from '../../configuration/configuration.public.js';
 import { providerOperationKey, type PaymentRefundOutcome } from '../domain/payment-provider.js';
 import { openCase, recordTransition, type TransitionSource } from './payment-records.js';
@@ -35,6 +36,7 @@ export class RefundExecutionService {
     private readonly refunds: RefundsService,
     private readonly registry: PaymentRegistryService,
     private readonly policies: PolicyResolver,
+    private readonly gate: OutgoingMoneyGate,
   ) {}
 
   async execute(refundId: string): Promise<'EXECUTED' | 'SKIPPED' | 'UNKNOWN' | 'HELD'> {
@@ -79,6 +81,8 @@ export class RefundExecutionService {
     if (refund.status === 'REQUESTED') {
       // Held, not failed: the reserve stays and the sweeper redelivers once the case is resolved.
       if (await this.refunds.hasOpenReviewCase(tx, attempt.id)) return { kind: 'HELD' };
+      // Outgoing money is held (ADR-0043): it stays REQUESTED.
+      if (!(await this.gate.allows(tx))) return { kind: 'HELD' };
       const moved = await tx.refund.updateMany({
         where: { id: refund.id, status: 'REQUESTED', version: refund.version },
         data: { status: 'PROCESSING', processingStartedAt: order.now, version: { increment: 1 } },
@@ -107,6 +111,8 @@ export class RefundExecutionService {
         await this.markUnknown(tx, refundId, 'REPLAY_WINDOW_PASSED', 'SYSTEM');
         return { kind: 'UNKNOWN_NOW' };
       }
+      // No new call while held; the age rule above keeps working.
+      if (!(await this.gate.allows(tx))) return { kind: 'HELD' };
     }
     return {
       kind: 'CALL',
