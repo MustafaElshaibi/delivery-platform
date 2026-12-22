@@ -208,6 +208,32 @@ class AppStrings {
   String get errGone => _t(_K.errGone);
   String get errDeliveryNotReady => _t(_K.errDeliveryNotReady);
 
+  String get reviewTitle => _t(_K.reviewTitle);
+  String get yourReview => _t(_K.yourReview);
+  String get rateOrder => _t(_K.rateOrder);
+  String get editReview => _t(_K.editReview);
+  String get storeRatingLabel => _t(_K.storeRatingLabel);
+  String get courierRatingLabel => _t(_K.courierRatingLabel);
+  String get clearCourierRating => _t(_K.clearCourierRating);
+  String get commentLabel => _t(_K.commentLabel);
+  String get reviewPrivacy => _t(_K.reviewPrivacy);
+  String get sendReview => _t(_K.sendReview);
+  String get saveReview => _t(_K.saveReview);
+  String get pickStoreRating => _t(_K.pickStoreRating);
+  String get reviewThanks => _t(_K.reviewThanks);
+  String get reviewHidden => _t(_K.reviewHidden);
+  String get errReviewWindow => _t(_K.errReviewWindow);
+  String get errReviewEditWindow => _t(_K.errReviewEditWindow);
+  String get errReviewsOff => _t(_K.errReviewsOff);
+  String get errReviewNotPossible => _t(_K.errReviewNotPossible);
+  String starsOf(int n) => _t(_K.starsOfTpl).replaceAll('{n}', '$n');
+  String reviewEditUntil(String time) =>
+      _t(_K.reviewEditUntilTpl).replaceAll('{time}', time);
+  String ratingSummary(String average, int count) =>
+      _t(_K.ratingSummaryTpl)
+          .replaceAll('{average}', average)
+          .replaceAll('{count}', '$count');
+
   /// Message for a stable API error code, or null when the app has none for it.
   String? forCode(String code) => switch (code) {
     'INVALID_CREDENTIALS' => _t(_K.errInvalidCredentials),
@@ -251,6 +277,13 @@ class AppStrings {
     'PRODUCT_NOT_FOUND' ||
     'CART_ITEM_NOT_FOUND' => _t(_K.errGone),
     'PRICING_NOT_CONFIGURED' => _t(_K.errDeliveryNotReady),
+    'REVIEW_WINDOW_CLOSED' => _t(_K.errReviewWindow),
+    'REVIEW_EDIT_WINDOW_CLOSED' => _t(_K.errReviewEditWindow),
+    'REVIEW_HIDDEN' => _t(_K.reviewHidden),
+    'REVIEWS_DISABLED' => _t(_K.errReviewsOff),
+    'REVIEW_ORDER_NOT_COMPLETED' ||
+    'REVIEW_ORDER_NOT_DELIVERED' ||
+    'REVIEW_NO_COURIER' => _t(_K.errReviewNotPossible),
     _ => null,
   };
 
@@ -486,6 +519,27 @@ enum _K {
   errGone,
   errDeliveryNotReady,
   reference,
+  reviewTitle,
+  yourReview,
+  rateOrder,
+  editReview,
+  storeRatingLabel,
+  courierRatingLabel,
+  clearCourierRating,
+  commentLabel,
+  reviewPrivacy,
+  sendReview,
+  saveReview,
+  pickStoreRating,
+  reviewThanks,
+  reviewHidden,
+  starsOfTpl,
+  reviewEditUntilTpl,
+  ratingSummaryTpl,
+  errReviewWindow,
+  errReviewEditWindow,
+  errReviewsOff,
+  errReviewNotPossible,
 }
 
 const _ar = <_K, String>{
@@ -687,6 +741,27 @@ const _ar = <_K, String>{
   _K.errGone: 'لم يعد هذا متاحًا.',
   _K.errDeliveryNotReady: 'التوصيل غير متاح هنا بعد.',
   _K.reference: 'المرجع',
+  _K.reviewTitle: 'قيّم طلبك',
+  _K.yourReview: 'تقييمك',
+  _K.rateOrder: 'تقييم الطلب',
+  _K.editReview: 'تعديل التقييم',
+  _K.storeRatingLabel: 'المتجر',
+  _K.courierRatingLabel: 'المندوب (اختياري)',
+  _K.clearCourierRating: 'بدون تقييم للمندوب',
+  _K.commentLabel: 'تعليق (اختياري)',
+  _K.reviewPrivacy: 'لا يظهر اسمك مع تقييمك. يقرأ المتجر تعليقك، وقد يظهر لعملاء آخرين. تقييم المندوب يراه فريقنا فقط.',
+  _K.sendReview: 'إرسال التقييم',
+  _K.saveReview: 'حفظ التعديلات',
+  _K.pickStoreRating: 'اختر تقييمًا للمتجر',
+  _K.reviewThanks: 'شكرًا على تقييمك',
+  _K.reviewHidden: 'أخفى فريقنا هذا التقييم.',
+  _K.starsOfTpl: '{n} من 5 نجوم',
+  _K.reviewEditUntilTpl: 'يمكنك تعديله حتى {time}',
+  _K.ratingSummaryTpl: 'التقييم {average} من 5، عدد التقييمات {count}',
+  _K.errReviewWindow: 'انتهت مهلة تقييم هذا الطلب',
+  _K.errReviewEditWindow: 'انتهت مهلة تعديل هذا التقييم',
+  _K.errReviewsOff: 'التقييمات غير متاحة حاليًا',
+  _K.errReviewNotPossible: 'لا يمكن تقييم هذا الطلب',
 };
 
 const _en = <_K, String>{
@@ -896,6 +971,27 @@ const _en = <_K, String>{
   _K.errGone: 'This is no longer available.',
   _K.errDeliveryNotReady: 'Delivery is not available here yet.',
   _K.reference: 'reference',
+  _K.reviewTitle: 'Rate your order',
+  _K.yourReview: 'Your review',
+  _K.rateOrder: 'Rate order',
+  _K.editReview: 'Edit review',
+  _K.storeRatingLabel: 'Store',
+  _K.courierRatingLabel: 'Courier (optional)',
+  _K.clearCourierRating: 'No courier rating',
+  _K.commentLabel: 'Comment (optional)',
+  _K.reviewPrivacy: 'Your name is never shown with your review. The store can read your comment, and it may be shown to other customers. Only our team sees the courier rating.',
+  _K.sendReview: 'Send review',
+  _K.saveReview: 'Save changes',
+  _K.pickStoreRating: 'Choose a store rating',
+  _K.reviewThanks: 'Thanks for your review',
+  _K.reviewHidden: 'Our team has hidden this review.',
+  _K.starsOfTpl: '{n} of 5 stars',
+  _K.reviewEditUntilTpl: 'You can edit it until {time}',
+  _K.ratingSummaryTpl: 'Rated {average} out of 5, {count} reviews',
+  _K.errReviewWindow: 'The time to review this order has passed',
+  _K.errReviewEditWindow: 'This review can no longer be edited',
+  _K.errReviewsOff: 'Reviews are not available right now',
+  _K.errReviewNotPossible: 'This order cannot be reviewed',
 };
 
 class _AppStringsDelegate extends LocalizationsDelegate<AppStrings> {

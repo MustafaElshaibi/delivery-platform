@@ -10,6 +10,7 @@ import '../../core/l10n/localized.dart';
 import '../../core/providers.dart';
 import '../../core/routing/gate.dart';
 import '../../shared/widgets/async_view.dart';
+import '../reviews/review_section.dart';
 import '../shop_providers.dart';
 import 'delivery_pin.dart';
 
@@ -118,6 +119,11 @@ class OrderScreen extends ConsumerWidget {
                   ],
                 ),
                 Text(s.payCash),
+                if ((order.review?.canReview ?? false) ||
+                    (order.review?.reviewed ?? false)) ...[
+                  const SizedBox(height: 16),
+                  OrderReviewSection(orderId: orderId, storeId: order.storeId),
+                ],
                 const SizedBox(height: 24),
                 OutlinedButton(
                   onPressed: () => context.go(Routes.home),

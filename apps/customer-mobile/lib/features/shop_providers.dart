@@ -8,6 +8,7 @@ import '../core/providers.dart';
 import 'addresses/address_repository.dart';
 import 'cart/cart_repository.dart';
 import 'checkout/order_repository.dart';
+import 'reviews/review_repository.dart';
 import 'stores/store_repository.dart';
 
 /// Network-backed providers never retry by themselves: screens offer a retry, so an offline
@@ -29,6 +30,10 @@ final cartRepositoryProvider = Provider(
 );
 final orderRepositoryProvider = Provider(
   (ref) => OrderRepository(ref.watch(mobileApiProvider)),
+);
+
+final reviewRepositoryProvider = Provider(
+  (ref) => ReviewRepository(ref.watch(mobileApiProvider)),
 );
 
 /// Recomputed for each session, so a new account never sees the previous one's data.

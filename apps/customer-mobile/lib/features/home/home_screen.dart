@@ -12,6 +12,7 @@ import '../../core/routing/gate.dart';
 import '../../shared/widgets/async_view.dart';
 import '../addresses/cart_address_check.dart';
 import '../notifications/notifications_screen.dart';
+import '../reviews/rating_label.dart';
 import '../shop_providers.dart';
 import '../stores/store_repository.dart';
 
@@ -184,7 +185,13 @@ class StoreCard extends StatelessWidget {
     return Card(
       child: ListTile(
         title: Text(localizedName(s, store.name, store.nameAr)),
-        subtitle: Text(details.join(' · ')),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (store.rating case final rating?) RatingLabel(rating: rating),
+            Text(details.join(' · ')),
+          ],
+        ),
         trailing: OpenBadge(openNow: store.openNow),
         onTap: () => context.push(Routes.store(store.id)),
       ),
