@@ -17,7 +17,7 @@ test('the owner ends other sessions and changes the password', async ({ page, br
 
   await test.step('sign out the other devices', async () => {
     const sessions = page.getByTestId('sessions');
-    await expect(sessions.getByText('This device')).toHaveCount(1);
+    await expect(sessions.getByText('This device', { exact: true })).toHaveCount(1);
     await page.getByRole('button', { name: 'Sign out all other devices' }).click();
     await expect(sessions.getByRole('listitem')).toHaveCount(1);
     await elsewhere.reload();
