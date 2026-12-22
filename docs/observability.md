@@ -68,3 +68,5 @@ Every span passes `SanitizingSpanExporter` before export: keys from the Pino red
 ## Not done
 
 Choice of backend and export in production (D-026), dashboards and alerts (T-OPS-002), an error tracker, browser and mobile telemetry. Telemetry has not been run against a real collector or under load.
+
+A refund or payout held because the provider could not say whether it already holds it logs a warning once per worker process, code `REFUND_LOOKUP_INCONCLUSIVE` or `PAYOUT_LOOKUP_INCONCLUSIVE` ([ADR-0043](adr/0043-outgoing-money-hold.md)).

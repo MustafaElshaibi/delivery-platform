@@ -485,7 +485,8 @@ with `SKIP LOCKED`, and appends a fresh outbox `payment.webhook_received` for ea
 
 The refund row is created in the cause's transaction, which also posts the liability (P4/P8a/P10/P11b). The provider call runs from outbox `refund.requested` (external handler `payments.refund-execute`):
 
-1. **Tx 1:** lock order → payment → attempt → refund. If `REQUESTED`, move to `PROCESSING` (R2) and commit. If already `PROCESSING`, this is a redelivery: go to step 2 with the same key.
+1. **Tx 1:** lock order → payment → attempt → refund. If `REQUESTED`, move to `PROCESSING` (R2) and commit. If already `PROCESSING`, this is a redelivery: go to step 2 with the same key (never once a provider reference is stored).
+   - **A `REQUESTED` refund created at least `idempotencyReplayWindowSeconds` ago is looked up first** ([ADR-0043](adr/0043-outgoing-money-hold.md)): Tx 1 changes nothing, `refundStatus` is asked outside a transaction. Held by the provider (`SUCCEEDED`, `PENDING`, `FAILED` with a reference): R2 with reason `FOUND_AT_PROVIDER` and the outcome applied, no call. `NOT_FOUND`: Tx 1 again, then the call. Anything else: it stays `REQUESTED` and the sweep retries.
 2. **Call** `provider.refund({refundId, idempotencyKey:'refund:<id>', providerPaymentRef, money, metadata:{refund_id, attempt_id, order_id, market_id}})`.
 3. **Tx 2:** apply the outcome.
    - `SUCCEEDED` → R3 + P5.

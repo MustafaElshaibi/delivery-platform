@@ -7,6 +7,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 ### Added (2026-12-22): hold on outgoing provider money (T-PAYMENT-008, ADR-0043)
 
 - **Behaviour change:** refunds and payouts are sent to a provider only while the database is confirmed and nobody holds them. A staging or production database is held until two people confirm it. New permissions `payments.outgoing.hold` / `.release`, admin page `/finance/outgoing-money`, metric `payments.outgoing.held`, migration `20270118100000_outgoing_money_holds`.
+- **Behaviour change:** nothing that might be a repeat is sent before the provider was asked. A refund older than the provider's key window, and every provider payout before each send, is looked up first; what the provider already holds is recorded, not sent again; without a definitive answer it is not sent. A payout provider must support the status read. A changed payout destination now cancels only after that answer.
 
 ### Fixed (2026-12-22): processing fee of webhook-applied captures (T-PAYMENT-007)
 

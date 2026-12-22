@@ -123,6 +123,8 @@ Note the start time. Choose the target time in UTC: just before the damage, or l
 
    **Payment or payout provider** (`PAYMENT_PROVIDER` or `PAYOUT_PROVIDER` other than `disabled`): parking the outbox is **not enough**. By its own sweeps the worker queues every `REQUESTED` provider refund again (and so calls the provider), closes unpaid online orders past their deadline and expires old proposals and payouts. So do 6a **before** the worker starts.
 
+   **What the system does alone.** Before it sends a refund older than the provider's key window, or any provider payout, the worker asks the provider and records what it finds there instead of sending again. So a surviving row that was put back to an earlier state is not repeated. **The comparison below is still required** for rows the restore removed (the same money could be asked for again under a new id), for restored payouts that a person or a rule would close and replace instead of sending, and for manual and cash payments ([ADR-0043](../adr/0043-outgoing-money-hold.md)).
+
    6a. **Compare with the provider.** Open `/finance/outgoing-money`: it must say **held** (if it says open, place a hold now). In the provider's dashboard or reports, list everything from at least one day before the target time until now. List the restored rows:
 
    ```sql
