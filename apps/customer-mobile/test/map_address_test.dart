@@ -1,0 +1,472 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:dp_customer/app.dart';
+import 'package:dp_customer/core/location/location_source.dart';
+import 'package:dp_customer/core/routing/gate.dart';
+import 'package:dp_customer/core/routing/router.dart';
+import 'package:dp_customer/shared/map/base_map.dart';
+import 'package:dp_mobile_core/testing.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'support/harness.dart';
+import 'support/shop_api.dart';
+
+/// T-MOBILE-009: the delivery address chosen on a map, only when a tile provider is on.
+void main() {
+  /// A 2x2 grey tile, so no test touches the network.
+  final grey = base64Decode(
+    'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEUlEQVR4nGNoaGj4D8IMMAYAVvQJ/UtL6SwAAAAASUVORK5CYII=',
+  );
+  const bounds = {'west': 44.75, 'south': 12.7, 'east': 45.25, 'north': 13.05};
+  const gps = GeoPoint(12.81, 45.01);
+  const addressPoint = {'lat': 12.7797, 'lng': 45.0367};
+  const attribution = '© OpenStreetMap contributors, Protomaps';
+
+  Future<FakeBackend> open(
+    WidgetTester tester, {
+    bool tiles = true,
+    bool tilesFail = false,
+    bool realTileClient = false,
+    bool withAddress = true,
+    Map<String, Object?>? area = bounds,
+    Map<String, Object?> addressAt = addressPoint,
+    FixedLocation? location,
+    Locale? locale = const Locale('ar'),
+    void Function(FakeBackend backend)? before,
+  }) async {
+    final backend = FakeBackend(refreshDelay: Duration.zero);
+    final api = ShopApi(backend, withAddress: false);
+    if (withAddress) {
+      api.addresses.add(
+        ShopApi.address('addr-1', 'Home', isDefault: true, location: addressAt),
+      );
+    }
+    backend.overrides['/api/v1/maps/tiles'] = (_) => tilesFail
+        ? reply(500, failure('INTERNAL_ERROR'))
+        : reply(
+            200,
+            ok({
+              'enabled': tiles,
+              'urlTemplate': tiles
+                  ? 'https://tiles.test/{z}/{x}/{y}.png'
+                  : null,
+              'attribution': tiles ? attribution : null,
+              'cacheTtlSeconds': null,
+              'minZoom': tiles ? 8 : null,
+              'maxZoom': tiles ? 16 : null,
+              'bounds': tiles ? area : null,
+            }),
+          );
+    before?.call(backend);
+    final overrides = <Override>[
+      if (!realTileClient)
+        mapTileProvider.overrideWithValue((_) => _Tiles(grey)),
+    ];
+    await launch(
+      tester,
+      backend: backend,
+      store: signedInStore(),
+      location: location ?? FixedLocation(gps),
+      locale: locale,
+      overrides: overrides,
+    );
+    ProviderScope.containerOf(tester.element(find.byType(CustomerApp)))
+        .read(routerProvider)
+        .go(Routes.newAddress);
+    await settle(tester);
+    return backend;
+  }
+
+  Future<void> tap(WidgetTester tester, String key) async {
+    await tester.ensureVisible(find.byKey(Key(key)));
+    await tester.pump();
+    await tapKey(tester, key);
+  }
+
+  GeoPoint shown(WidgetTester tester) {
+    final text = tester.widget<Text>(find.byKey(const Key('map-center'))).data!;
+    final [lat, lng] = text.split(', ').map(double.parse).toList();
+    return GeoPoint(lat, lng);
+  }
+
+  Future<void> pan(WidgetTester tester, Offset by) async {
+    await tester.drag(find.byType(FlutterMap), by);
+    await settle(tester);
+  }
+
+  Future<Map<String, Object?>> save(
+    WidgetTester tester,
+    FakeBackend backend,
+  ) async {
+    await tester.enterText(find.byKey(const Key('label')), 'Work');
+    for (final field in ['region', 'city', 'district']) {
+      await tester.enterText(find.byKey(Key(field)), 'Crater');
+    }
+    await tester.enterText(
+      find.byKey(const Key('details')),
+      'Crater, next to the mosque',
+    );
+    await tester.ensureVisible(find.text(ar.saveAddress));
+    await tapText(tester, ar.saveAddress);
+    return body(sent(backend, '/api/v1/me/addresses', method: 'POST').single);
+  }
+
+  for (final (name, fail) in [('off', false), ('unreachable', true)]) {
+    testWidgets('no map button when the tile source is $name', (tester) async {
+      await open(tester, tiles: false, tilesFail: fail);
+      expect(find.byKey(const Key('locate')), findsOneWidget);
+      expect(find.byKey(const Key('choose-on-map')), findsNothing);
+      await tap(tester, 'locate');
+      expect(find.text(ar.locationCaptured), findsOneWidget);
+      expect(find.byType(FlutterMap), findsNothing);
+    });
+  }
+
+  testWidgets('opens at the delivery address; the chosen point is saved', (
+    tester,
+  ) async {
+    final location = FixedLocation(gps);
+    final backend = await open(tester, location: location);
+    await tap(tester, 'choose-on-map');
+    expect(shown(tester), const GeoPoint(12.7797, 45.0367));
+    expect(find.text(attribution), findsOneWidget);
+    expect(
+      Directionality.of(tester.element(find.byType(FlutterMap))),
+      TextDirection.ltr,
+    );
+
+    // The map moves under the pin: dragging it left puts the pin further east.
+    await pan(tester, const Offset(-150, 0));
+    final moved = shown(tester);
+    expect(moved.lng, greaterThan(45.0367));
+    expect(moved.lat, closeTo(12.7797, 0.00002));
+
+    await tap(tester, 'map-confirm');
+    expect(find.byKey(const Key('map-confirm')), findsNothing);
+    expect(find.byKey(const Key('preview-pin')), findsOneWidget);
+    expect(find.text(ar.adjustOnMap), findsOneWidget);
+
+    final location0 = (await save(tester, backend))['location']! as Map;
+    expect(location0['lat'], closeTo(moved.lat, 0.00001));
+    expect(location0['lng'], closeTo(moved.lng, 0.00001));
+    expect(location.calls, 0, reason: 'the map needs no permission');
+  });
+
+  testWidgets('opens at the point already chosen, and back changes nothing', (
+    tester,
+  ) async {
+    await open(tester);
+    await tap(tester, 'locate');
+    await tap(tester, 'choose-on-map');
+    expect(shown(tester), gps);
+
+    await pan(tester, const Offset(-150, 80));
+    expect(shown(tester), isNot(gps));
+    await tester.tap(find.byType(BackButton));
+    await settle(tester);
+
+    expect(find.text('12.81000, 45.01000'), findsOneWidget);
+  });
+
+  testWidgets('leaving a first choice sets no point', (tester) async {
+    final backend = await open(tester);
+    await tap(tester, 'choose-on-map');
+    await tester.tap(find.byType(BackButton));
+    await settle(tester);
+    expect(find.text(ar.locationCaptured), findsNothing);
+    expect(find.byKey(const Key('preview-pin')), findsNothing);
+    expect(
+      sent(backend, '/api/v1/coverage').where((r) => r.method == 'POST'),
+      isEmpty,
+    );
+  });
+
+  testWidgets('without an address: the middle of the tile area', (
+    tester,
+  ) async {
+    await open(tester, withAddress: false);
+    await tap(tester, 'choose-on-map');
+    expect(shown(tester), const GeoPoint(12.875, 45));
+  });
+
+  testWidgets('an address outside the tile area is passed over', (
+    tester,
+  ) async {
+    await open(tester, addressAt: {'lat': 15.35, 'lng': 44.2});
+    await tap(tester, 'choose-on-map');
+    expect(shown(tester), const GeoPoint(12.875, 45));
+  });
+
+  testWidgets('with nothing to start from, the device location is asked', (
+    tester,
+  ) async {
+    final location = FixedLocation(gps);
+    await open(tester, withAddress: false, area: null, location: location);
+    await tap(tester, 'choose-on-map');
+    expect(location.calls, 1);
+    expect(shown(tester), gps);
+  });
+
+  testWidgets('with nothing to start from and no permission: the reason', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      withAddress: false,
+      area: null,
+      location: FixedLocation(gps, problem: LocationProblem.denied),
+    );
+    await tap(tester, 'choose-on-map');
+    expect(find.text(ar.locDenied), findsOneWidget);
+    expect(find.byKey(const Key('map-confirm')), findsNothing);
+  });
+
+  testWidgets('a denied permission still leaves the map usable', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      location: FixedLocation(gps, problem: LocationProblem.deniedForever),
+    );
+    await tap(tester, 'choose-on-map');
+    await tap(tester, 'map-my-location');
+    expect(find.text(ar.locDeniedForever), findsOneWidget);
+    await pan(tester, const Offset(0, 100));
+    await tap(tester, 'map-confirm');
+    expect(find.text(ar.locationCaptured), findsOneWidget);
+  });
+
+  testWidgets('my location moves the pin, but never to the edge of the map', (
+    tester,
+  ) async {
+    await open(tester);
+    await tap(tester, 'choose-on-map');
+    await tap(tester, 'map-my-location');
+    expect(shown(tester).lat, closeTo(gps.lat, 0.00002));
+    expect(shown(tester).lng, closeTo(gps.lng, 0.00002));
+  });
+
+  testWidgets('a device outside the tile area does not move the pin', (
+    tester,
+  ) async {
+    await open(tester, location: FixedLocation(const GeoPoint(15.35, 44.2)));
+    await tap(tester, 'choose-on-map');
+    await tap(tester, 'map-my-location');
+    expect(find.text(ar.mapLocationOutside), findsOneWidget);
+    expect(shown(tester), const GeoPoint(12.7797, 45.0367));
+
+    await tester.tap(find.byType(BackButton));
+    await settle(tester);
+    await tap(tester, 'locate');
+    // The device's own point is kept, said to be off the map rather than drawn at its edge.
+    expect(find.byKey(const Key('preview-outside')), findsOneWidget);
+    expect(find.text('15.35000, 44.20000'), findsOneWidget);
+  });
+
+  testWidgets('the camera stays inside the area and scales the last zoom', (
+    tester,
+  ) async {
+    await open(tester);
+    await tap(tester, 'choose-on-map');
+    final layer = tester.widget<TileLayer>(find.byType(TileLayer));
+    expect((layer.minNativeZoom, layer.maxNativeZoom), (8, 16));
+    expect(layer.tileDimension, 256);
+    expect(layer.tileBounds, isNotNull);
+    final options = tester.widget<FlutterMap>(find.byType(FlutterMap)).options;
+    expect((options.minZoom, options.maxZoom), (8, 19));
+
+    for (var i = 0; i < 8; i++) {
+      await tester.fling(find.byType(FlutterMap), const Offset(-600, 0), 3000);
+      await settle(tester);
+    }
+    final controller = tester
+        .widget<FlutterMap>(find.byType(FlutterMap))
+        .mapController!;
+    controller.move(controller.camera.center, 8);
+    for (var i = 0; i < 4; i++) {
+      await pan(tester, const Offset(-600, 0));
+    }
+    expect(shown(tester).lng, closeTo(45.25, 0.00001));
+  });
+
+  testWidgets('the address form of the country is checked on confirm', (
+    tester,
+  ) async {
+    final backend = await open(tester);
+    final coverage = backend.overrides['/api/v1/coverage']!;
+    backend.overrides['/api/v1/coverage'] = (_) =>
+        reply(500, failure('INTERNAL_ERROR'));
+    await tap(tester, 'choose-on-map');
+    await tap(tester, 'map-confirm');
+    expect(
+      find.text(ar.errGeneric('6f1d2c3b-0000-4000-8000-000000000002')),
+      findsOneWidget,
+    );
+    expect(find.text(ar.locationCaptured), findsNothing);
+
+    backend.overrides['/api/v1/coverage'] = coverage;
+    await tap(tester, 'choose-on-map');
+    await tap(tester, 'map-confirm');
+    expect(find.byKey(const Key('region')), findsOneWidget);
+    expect(find.text(ar.locationCaptured), findsOneWidget);
+  });
+
+  testWidgets('a picked point where markets overlap still asks which one', (
+    tester,
+  ) async {
+    final backend = await open(tester);
+    final addresses = backend.overrides['/api/v1/me/addresses']!;
+    backend.overrides['/api/v1/me/addresses'] = (r) =>
+        r.method == 'POST' && !(r.data as String).contains('m-east')
+        ? reply(409, {
+            'success': false,
+            'error': {
+              'code': 'MARKET_AMBIGUOUS',
+              'message': 'Choose one.',
+              'details': [
+                {'field': 'marketId', 'issue': 'm-west Aden West'},
+                {'field': 'marketId', 'issue': 'm-east Aden East'},
+              ],
+            },
+            'meta': {'requestId': 'req-1'},
+          })
+        : addresses(r);
+    await tap(tester, 'choose-on-map');
+    await tap(tester, 'map-confirm');
+    await tester.enterText(find.byKey(const Key('label')), 'Work');
+    for (final field in ['region', 'city', 'district']) {
+      await tester.enterText(find.byKey(Key(field)), 'Crater');
+    }
+    await tester.enterText(
+      find.byKey(const Key('details')),
+      'Crater, next to the mosque',
+    );
+    await tester.ensureVisible(find.text(ar.saveAddress));
+    await tapText(tester, ar.saveAddress);
+    await tapText(tester, 'Aden East');
+    final last = sent(backend, '/api/v1/me/addresses', method: 'POST').last;
+    expect(body(last)['marketId'], 'm-east');
+  });
+
+  testWidgets('tiles that fail are said, and nothing is blocked', (
+    tester,
+  ) async {
+    // The real tile client: in a widget test every HTTP request it makes is refused.
+    final backend = await open(tester, realTileClient: true);
+    await tap(tester, 'choose-on-map');
+    expect(find.text(ar.mapLoadFailed), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tap(tester, 'map-confirm');
+    expect((await save(tester, backend))['location'], addressPoint);
+  });
+
+  testWidgets('tiles that load say nothing', (tester) async {
+    await open(tester);
+    await tap(tester, 'choose-on-map');
+    expect(find.text(ar.mapLoadFailed), findsNothing);
+  });
+
+  testWidgets('a screen reader reaches the pin position and the buttons', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await open(tester);
+    await tap(tester, 'choose-on-map');
+    for (final label in [
+      ar.mapConfirm,
+      ar.useMyLocation,
+      '12.77970, 45.03670',
+    ]) {
+      expect(
+        find.bySemanticsLabel(RegExp(RegExp.escape(label))),
+        findsOneWidget,
+      );
+    }
+    expect(
+      find.bySemanticsLabel(RegExp(RegExp.escape(ar.mapPickerLabel))),
+      findsOneWidget,
+    );
+    for (final key in ['map-confirm', 'map-my-location']) {
+      expect(
+        tester.getSize(find.byKey(Key(key))).height,
+        greaterThanOrEqualTo(48),
+      );
+    }
+    semantics.dispose();
+  });
+
+  for (final language in ['ar', 'en']) {
+    testWidgets('small screen and large text without overflow ($language)', (
+      tester,
+    ) async {
+      final s = language == 'ar' ? ar : en;
+      await open(tester, locale: Locale(language));
+      // Shrunk only now: the screens before this one are not what is tested.
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await settle(tester);
+      await tap(tester, 'choose-on-map');
+      // The confirm button and the credit are on screen without scrolling.
+      final screen = Offset.zero & const Size(320, 568);
+      for (final finder in [
+        find.byKey(const Key('map-confirm')),
+        find.text(attribution),
+      ]) {
+        final rect = tester.getRect(finder);
+        expect(screen.contains(rect.topLeft), isTrue);
+        expect(screen.contains(rect.bottomRight - const Offset(1, 1)), isTrue);
+      }
+      expect(
+        tester
+            .getRect(find.byType(FlutterMap))
+            .contains(tester.getRect(find.text(attribution)).center),
+        isTrue,
+      );
+      expect(find.text(s.mapConfirm), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tap(tester, 'map-confirm');
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  test('the tile client carries no session', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final tiles = container.read(mapTileProvider)(null) as NetworkTileProvider;
+    expect(tiles.headers.keys.map((k) => k.toLowerCase()), isEmpty);
+    expect(tiles.cachingProvider, isA<DisabledMapCachingProvider>());
+    tiles.dispose();
+  });
+
+  testWidgets('tiles are stored only when the policy gives a time', (
+    tester,
+  ) async {
+    final directory = Directory.systemTemp.createTempSync('tiles');
+    addTearDown(() => directory.deleteSync(recursive: true));
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('plugins.flutter.io/path_provider'),
+      (_) async => directory.path,
+    );
+    expect(tileCache(null), isA<DisabledMapCachingProvider>());
+    expect(tileCache(3600), isA<BuiltInMapCachingProvider>());
+  });
+}
+
+class _Tiles extends TileProvider {
+  _Tiles(this.bytes);
+
+  final Uint8List bytes;
+
+  @override
+  ImageProvider getImage(TileCoordinates coordinates, TileLayer options) =>
+      MemoryImage(bytes);
+}

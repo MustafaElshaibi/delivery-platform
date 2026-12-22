@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/providers.dart';
+import '../../shared/map/base_map.dart';
 import '../shop_providers.dart';
 
 /// The delivery statuses in which the server may show a position (policy `delivery.tracking`
@@ -19,22 +20,6 @@ bool trackingPossible(String? deliveryStatus) =>
 /// The device clock; replaced in tests to age a position.
 final trackingClockProvider = Provider<DateTime Function()>(
   (ref) => DateTime.now,
-);
-
-/// Where map tiles come from; replaced in tests. Nothing is stored on disk: the tile provider's
-/// `cacheTtlSeconds` is only an upper bound, and keeping nothing always satisfies it.
-final trackingTileProvider = Provider<TileProvider Function()>(
-  (ref) =>
-      () => NetworkTileProvider(
-        cachingProvider: const DisabledMapCachingProvider(),
-        silenceExceptions: true,
-      ),
-);
-
-/// The tile source, if the platform switched one on. A failure means no map, only the text.
-final mapTilesProvider = FutureProvider.autoDispose<MapTilesDto>(
-  (ref) => ref.watch(orderRepositoryProvider).mapTiles(),
-  retry: noRetry,
 );
 
 /// How often the age of a position is redrawn.
@@ -266,7 +251,6 @@ class _TrackingSectionState extends ConsumerState<TrackingSection>
     final style = old && fix != null
         ? TextStyle(color: theme.disabledColor)
         : null;
-    final template = tiles?.urlTemplate;
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Column(
@@ -282,10 +266,9 @@ class _TrackingSectionState extends ConsumerState<TrackingSection>
             child: Text(state, style: style),
           ),
           for (final line in details) Text(line, style: style),
-          if (fix != null && tiles != null && tiles.enabled && template != null)
+          if (fix != null && hasTiles(tiles))
             _TrackingMap(
-              template: template,
-              attribution: tiles.attribution ?? '',
+              tiles: tiles!,
               courier: fix.point,
               destination: destination,
               old: old,
@@ -296,28 +279,25 @@ class _TrackingSectionState extends ConsumerState<TrackingSection>
   }
 }
 
-class _TrackingMap extends ConsumerStatefulWidget {
+class _TrackingMap extends StatefulWidget {
   const _TrackingMap({
-    required this.template,
-    required this.attribution,
+    required this.tiles,
     required this.courier,
     required this.destination,
     required this.old,
   });
 
-  final String template;
-  final String attribution;
+  final MapTilesDto tiles;
   final LatLng courier;
   final LatLng destination;
   final bool old;
 
   @override
-  ConsumerState<_TrackingMap> createState() => _TrackingMapState();
+  State<_TrackingMap> createState() => _TrackingMapState();
 }
 
-class _TrackingMapState extends ConsumerState<_TrackingMap> {
+class _TrackingMapState extends State<_TrackingMap> {
   final _controller = MapController();
-  late final TileProvider _tiles = ref.read(trackingTileProvider)();
 
   CameraFit get _fit => CameraFit.coordinates(
     coordinates: [widget.courier, widget.destination],
@@ -355,56 +335,27 @@ class _TrackingMapState extends ConsumerState<_TrackingMap> {
       child: ExcludeSemantics(
         child: SizedBox(
           height: 220,
-          // Maps are never mirrored: east stays on the right in Arabic too.
-          child: Directionality(
-            textDirection: TextDirection.ltr,
-            child: FlutterMap(
-              mapController: _controller,
-              options: MapOptions(
-                initialCameraFit: _fit,
-                // It sits in a scrolling page and follows the courier by itself.
-                interactionOptions: const InteractionOptions(
-                  flags: InteractiveFlag.none,
-                ),
+          // Not kept inside the tile area: it frames the courier and the address, which the
+          // tiles cover, and must never cut either of them off where they do not.
+          child: BaseMap(
+            tiles: widget.tiles,
+            controller: _controller,
+            initialFit: _fit,
+            // It sits in a scrolling page and follows the courier by itself.
+            markers: [
+              _marker(
+                const Key('map-destination'),
+                widget.destination,
+                Icons.home,
+                colors.primary,
               ),
-              children: [
-                TileLayer(
-                  urlTemplate: widget.template,
-                  tileProvider: _tiles,
-                  userAgentPackageName: 'com.wassel.customer',
-                ),
-                MarkerLayer(
-                  markers: [
-                    _marker(
-                      const Key('map-destination'),
-                      widget.destination,
-                      Icons.home,
-                      colors.primary,
-                    ),
-                    _marker(
-                      const Key('map-courier'),
-                      widget.courier,
-                      Icons.two_wheeler,
-                      widget.old ? Colors.grey : colors.tertiary,
-                    ),
-                  ],
-                ),
-                Align(
-                  alignment: Alignment.bottomRight,
-                  child: ColoredBox(
-                    color: colors.surface.withValues(alpha: 0.8),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: Text(
-                        widget.attribution,
-                        key: const Key('map-attribution'),
-                        style: Theme.of(context).textTheme.labelSmall,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+              _marker(
+                const Key('map-courier'),
+                widget.courier,
+                Icons.two_wheeler,
+                widget.old ? Colors.grey : colors.tertiary,
+              ),
+            ],
           ),
         ),
       ),

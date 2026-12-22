@@ -1,0 +1,175 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:dp_api_client/dp_api_client.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/location/location_source.dart';
+import '../../features/shop_providers.dart';
+
+/// The tile source, if the platform switched one on. A failure means no map, only the text.
+final mapTilesProvider = FutureProvider.autoDispose<MapTilesDto>(
+  (ref) => ref.watch(orderRepositoryProvider).mapTiles(),
+  retry: noRetry,
+);
+
+/// Where map tiles come from; replaced in tests. The tile client is flutter_map's own, never
+/// the API client, so no tile request carries the session.
+final mapTileProvider = Provider<TileProvider Function(int? cacheTtlSeconds)>(
+  (ref) =>
+      (ttl) => NetworkTileProvider(
+        cachingProvider: tileCache(ttl),
+        silenceExceptions: true,
+      ),
+);
+
+Duration? _freshFor;
+
+/// Nothing is stored unless the provider's policy gives a time. With one, flutter_map's built-in
+/// cache (app cache directory) treats a tile as fresh for that long, whatever the server's
+/// headers say; after that it asks the server again and does not show the old tile if the
+/// request fails. The built-in cache is one instance per process, so a changed time replaces it.
+MapCachingProvider tileCache(int? cacheTtlSeconds) {
+  if (cacheTtlSeconds == null) return const DisabledMapCachingProvider();
+  final fresh = Duration(seconds: cacheTtlSeconds);
+  if (_freshFor != null && _freshFor != fresh) {
+    unawaited(BuiltInMapCachingProvider.getOrCreateInstance().destroy());
+  }
+  _freshFor = fresh;
+  return BuiltInMapCachingProvider.getOrCreateInstance(overrideFreshAge: fresh);
+}
+
+/// Whether there is a map to show at all.
+bool hasTiles(MapTilesDto? tiles) =>
+    tiles != null && tiles.enabled && tiles.urlTemplate != null;
+
+/// The area the tiles cover, when the policy states it.
+LatLngBounds? tileArea(MapTilesDto tiles) {
+  final b = tiles.bounds;
+  return b == null
+      ? null
+      : LatLngBounds(
+          LatLng(b.south.toDouble(), b.west.toDouble()),
+          LatLng(b.north.toDouble(), b.east.toDouble()),
+        );
+}
+
+/// True when the area is not stated: nothing is assumed about it.
+bool insideTileArea(MapTilesDto tiles, GeoPoint point) =>
+    tileArea(tiles)?.contains(LatLng(point.lat, point.lng)) ?? true;
+
+/// The zoom a map opened on a single point uses, never below what the source has.
+double pointZoom(MapTilesDto tiles) => max(16, tiles.minZoom ?? 0).toDouble();
+
+/// The one map of the app: the policy's tiles with their attribution, never mirrored. Above the
+/// source's highest zoom its tiles are scaled up, and nothing outside its area is requested.
+class BaseMap extends ConsumerStatefulWidget {
+  const BaseMap({
+    super.key,
+    required this.tiles,
+    this.controller,
+    this.initialCenter,
+    this.initialFit,
+    this.keepInArea = false,
+    this.interaction = const InteractionOptions(flags: InteractiveFlag.none),
+    this.onMoved,
+    this.onTileFailure,
+    this.markers = const [],
+  });
+
+  /// Must satisfy [hasTiles].
+  final MapTilesDto tiles;
+  final MapController? controller;
+  final LatLng? initialCenter;
+  final CameraFit? initialFit;
+
+  /// Keep the camera's centre inside [tileArea]; the initial centre must already be inside.
+  final bool keepInArea;
+  final InteractionOptions interaction;
+  final ValueChanged<LatLng>? onMoved;
+
+  /// A tile could not be loaded. May be called more than once.
+  final VoidCallback? onTileFailure;
+  final List<Marker> markers;
+
+  @override
+  ConsumerState<BaseMap> createState() => _BaseMapState();
+}
+
+class _BaseMapState extends ConsumerState<BaseMap> {
+  /// flutter_map's own default highest zoom.
+  static const _defaultMaxZoom = 19;
+
+  // The tile layer disposes it.
+  late final TileProvider _provider = ref.read(mapTileProvider)(
+    widget.tiles.cacheTtlSeconds?.toInt(),
+  );
+
+  /// The provider answers a failed request silently with a 1x1 transparent image (its errors
+  /// would otherwise be printed with the tile address, which tells roughly where the user is).
+  Widget _watchTile(BuildContext context, Widget child, TileImage tile) {
+    if (tile.imageInfo?.image.width == 1) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onTileFailure?.call();
+      });
+    }
+    return child;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tiles = widget.tiles;
+    final area = tileArea(tiles);
+    final minZoom = tiles.minZoom;
+    final nativeMax = max(tiles.maxZoom ?? _defaultMaxZoom, minZoom ?? 0);
+    final colors = Theme.of(context).colorScheme;
+    // Maps are never mirrored: east stays on the right in Arabic too.
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: FlutterMap(
+        mapController: widget.controller,
+        options: MapOptions(
+          initialCenter: widget.initialCenter ?? const LatLng(0, 0),
+          initialZoom: pointZoom(tiles),
+          initialCameraFit: widget.initialFit,
+          minZoom: minZoom?.toDouble(),
+          maxZoom: max(_defaultMaxZoom, nativeMax).toDouble(),
+          cameraConstraint: widget.keepInArea && area != null
+              ? CameraConstraint.containCenter(bounds: area)
+              : const CameraConstraint.unconstrained(),
+          interactionOptions: widget.interaction,
+          onPositionChanged: (camera, _) => widget.onMoved?.call(camera.center),
+        ),
+        children: [
+          TileLayer(
+            urlTemplate: tiles.urlTemplate,
+            tileProvider: _provider,
+            userAgentPackageName: 'com.wassel.customer',
+            minNativeZoom: minZoom ?? 0,
+            maxNativeZoom: nativeMax,
+            tileBounds: area,
+            tileBuilder: widget.onTileFailure == null ? null : _watchTile,
+          ),
+          MarkerLayer(markers: widget.markers),
+          Align(
+            alignment: Alignment.bottomRight,
+            child: ColoredBox(
+              color: colors.surface.withValues(alpha: 0.8),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Text(
+                  tiles.attribution ?? '',
+                  key: const Key('map-attribution'),
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
