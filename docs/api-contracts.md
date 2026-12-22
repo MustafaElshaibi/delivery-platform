@@ -1,6 +1,6 @@
 # API contracts
 
-> The **authoritative machine-readable contract** is [`packages/api-spec/openapi.json`](../packages/api-spec/openapi.json), generated from the code with `pnpm openapi:export` and checked for drift in CI. This document indexes endpoints, marking each as **[Implemented]** or **[Planned]**. Planned shapes may change until the related decisions are approved. Conventions are in [ADR-0004](adr/0004-api-conventions.md).
+> The **authoritative machine-readable contract** is [`packages/api-spec/openapi.json`](../packages/api-spec/openapi.json), generated from the code with `pnpm openapi:export` and checked for drift in CI. This document indexes endpoints. Every route in `openapi.json` is implemented; a row marked **[Planned]** or **[Not built]** is not in the code. Conventions are in [ADR-0004](adr/0004-api-conventions.md).
 
 ## Conventions (summary) [Implemented]
 
@@ -9,10 +9,10 @@
   - Success: `{ success: true, data, meta: { requestId } }`
   - Error: `{ success: false, error: { code, message, details[] }, meta: { requestId } }`
 - **Request IDs:** `x-request-id` is accepted when it is a UUID and is always echoed back.
-- **Auth** [Planned, D-002]: `Authorization: Bearer <access token>` for mobile. Web goes through the TanStack Start BFF using HttpOnly cookies.
+- **Auth** [Implemented, D-002]: `Authorization: Bearer <access token>` for mobile. Web goes through the TanStack Start BFF using HttpOnly cookies.
 - **Idempotency:** the `Idempotency-Key` header, 8–128 characters, required where marked **(I)**.
-- **Pagination** [Planned]: `?limit=&cursor=`, returning `meta.nextCursor`.
-- **Money** [Pending D-003]: `{ amountMinor: string, currency: string }`.
+- **Pagination** [Implemented]: it differs by route and the position is inside `data`, not `meta`: most lists take `cursor`/`limit` and return `nextCursor`; `/me/notifications` takes `before`; `/admin/failed-jobs` takes `limit`/`offset`; statement lines take `afterLine`. Some lists are capped instead (stated per row).
+- **Money** [D-003a]: whole minor units as strings in fields named `…Minor`, with the currency code (and, on most views, its `exponent`/`currencyExponent`) beside them.
 - **Coordinates:** `{ lat: number, lng: number }`.
 
 ## Platform error codes [Implemented]
@@ -30,16 +30,16 @@
 | 413 | `PAYLOAD_TOO_LARGE` | Body over the limit |
 | 422 | `IDEMPOTENCY_KEY_REUSED` | Same key sent with a different body |
 | 422 | module codes | Business rule violated |
-| 429 | `RATE_LIMITED` | Rate limit hit [Planned T-FOUND-019] |
+| 429 | `RATE_LIMITED` | Rate limit hit |
 | 500 | `INTERNAL_ERROR` | Unexpected error; no details exposed |
 | 503 | `SERVICE_UNAVAILABLE` | A dependency is down (readiness) |
 
-Planned module codes:
+Common module codes (each section below lists more):
 
-- **Ordering:** `ORDER_STATE_CONFLICT`, `QUOTE_CHANGED`, `QUOTE_EXPIRED`, `STORE_CLOSED`, `OUTSIDE_SERVICE_AREA`, `INSUFFICIENT_STOCK`, `MINIMUM_ORDER_NOT_MET`, `CART_STORE_MISMATCH`
+- **Ordering:** `ORDER_STATE_CONFLICT`, `QUOTE_CHANGED` (an expired quote is `QUOTE_CHANGED` with reason `expired`), `STORE_CLOSED`, `OUTSIDE_SERVICE_AREA`, `INSUFFICIENT_STOCK`, `MINIMUM_ORDER_NOT_MET`, `CART_STORE_MISMATCH`
 - **Delivery:** `OFFER_NOT_AVAILABLE`, `DELIVERY_ALREADY_ASSIGNED`, `DELIVERY_STATE_CONFLICT`, `COURIER_NOT_ELIGIBLE`
-- **Payments:** `PAYMENT_STATE_CONFLICT`, `REFUND_EXCEEDS_PAYMENT`
-- **Identity:** `INVALID_CREDENTIALS`, `ACCOUNT_SUSPENDED`, `OTP_INVALID`, `OTP_EXPIRED`, `SESSION_REVOKED`
+- **Payments:** `PAYMENT_STATE_CONFLICT`, `REFUND_LIMIT_EXCEEDED`
+- **Identity:** `INVALID_CREDENTIALS`, `ACCOUNT_SUSPENDED`, `VERIFICATION_FAILED` (wrong or expired code), `INVALID_REFRESH_TOKEN`, `SESSION_EXPIRED`
 
 Step-up (ADR-0027): `POST /auth/step-up` `{code|recoveryCode}` (accounts with MFA) or `{password}`; 422 `STEP_UP_FAILED`. Sensitive actions answer 403 `RECENT_AUTH_REQUIRED`, `details[{field:"method", issue:"totp"|"password"}]`.
 
@@ -92,7 +92,6 @@ Legend: **Auth** column values are `public`, `C` (customer), `M` (merchant membe
 | PUT | `/me/device-tokens/:deviceTokenId` | any session | **[Implemented]** Body `{token}`: replaces the token of one of your devices (the provider rotated it), keeping the id. Another account's device or a revoked one: 404 `DEVICE_TOKEN_NOT_FOUND` |
 | DELETE | `/me/device-tokens/:deviceTokenId` | any session | **[Implemented]** Stops push on that device; revoking again is a no-op. Another account's device: 404 `DEVICE_TOKEN_NOT_FOUND` |
 | POST | `/me/notifications/read-all` | any session | **[Implemented]** `{updated}` |
-| – | `/me/devices` | – | **[Planned]** T-NOTIFY-003 |
 
 ### Merchants and branches **[Implemented]** (T-MERCHANT-001…004, T-AUTH-006, ADR-0011)
 
@@ -201,11 +200,11 @@ Cart and quote routes need `orders.own` (customer accounts). Quote errors (422 u
 
 | Method | Path | Auth | Notes |
 |---|---|---|---|
-| GET | `/cart` | C | |
-| POST | `/cart/items` | C | Rejects items from another store (`CART_STORE_MISMATCH`) unless `replaceCart=true` |
-| PATCH / DELETE | `/cart/items/:itemId` | C | 404 `CART_ITEM_NOT_FOUND` for other customers' items |
-| DELETE | `/cart` | C | Empty the cart |
-| POST | `/checkout/quote` | C | `{addressId, paymentMethod}` → server-computed quote with `quoteId` and `expiresAt` |
+| GET | `/cart` | C | **[Implemented]** |
+| POST | `/cart/items` | C | **[Implemented]** Rejects items from another store (`CART_STORE_MISMATCH`) unless `replaceCart=true` |
+| PATCH / DELETE | `/cart/items/:itemId` | C | **[Implemented]** 404 `CART_ITEM_NOT_FOUND` for other customers' items |
+| DELETE | `/cart` | C | **[Implemented]** Empty the cart |
+| POST | `/checkout/quote` | C | **[Implemented]** `{addressId, paymentMethod}` → server-computed quote with `quoteId` and `expiresAt` |
 | POST | `/orders` **(I)** | C | **[Implemented]** Body `{ quoteId, addressId, paymentMethod, notes?, missingItemsPolicy? }`; never accepts totals. 201 with the order (a retry with the same key replays it, header `Idempotent-Replayed: true`). 409 `QUOTE_CHANGED` with `details: [{field: "quoteId", issue: <fresh quote id>}, {field: "reason", issue: "changed"\|"expired"}]` — show the fresh quote (`GET /checkout/quotes/:id`) and retry (the same key is allowed). 403 `PHONE_NOT_VERIFIED`, 422 `CASH_ORDER_LIMIT` (D-021), 400 `MISSING_ITEMS_POLICY_REQUIRED` (grocery, D-015), 409 `QUOTE_ALREADY_USED`, plus the quote errors |
 | GET | `/checkout/quotes/:quoteId` | C (own) | **[Implemented]** A stored quote |
 | GET | `/orders`, `/orders/:orderId` | C (own) | **[Implemented]** Other customers' orders return 404; `customerStatus` computed on the server |
@@ -213,13 +212,13 @@ Cart and quote routes need `orders.own` (customer accounts). Quote errors (422 u
 | GET | `/orders/:orderId/status-history` | C (own) | **[Implemented]** |
 | GET | `/orders/:orderId/delivery-pin` | C (own) | **[Implemented, session 25, D-025, ADR-0018]** `{pinRequired, confirmationId, state, expiresAt, attemptsLeft}`; never the code. `state` is null before a courier is assigned and after the delivery |
 | POST | `/orders/:orderId/delivery-pin` | C (own) | **[Implemented, session 25]** Issues a new 6-digit code (session 28; `issuesLeft` in every view; 409 `PIN_ISSUE_LIMIT` after the confirmation's limit) and returns it **in this response only** (`pin`); the previous code stops working; wrong attempts still count. Not idempotent-replayed (the response holds the code). 409 `PIN_LOCKED`, `HANDOVER_ALREADY_CONFIRMED`, `PIN_NOT_AVAILABLE` |
-| GET | `/orders/:orderId/tracking` ➕ | C (own) | Delivery state; courier location only while active |
-| POST | `/orders/:orderId/review` ➕ | C (own) | After `DELIVERED` only |
-| POST | `/support/tickets` ➕ | C / M / K | |
+| GET | `/orders/:orderId/tracking` | C (own) | **[Not built]** `GET /orders/:orderId` carries the computed `customerStatus`; no courier position is exposed to customers yet |
+| POST | `/orders/:orderId/review` | C (own) | **[Planned]** T-REVIEW-001 |
+| POST | `/support/tickets` | C / M / K | **[Implemented]** See [Support and audit](#support-tickets-and-audit-log-t-support-001-t-web-009) |
 
 ### Merchant
 
-All merchant routes are scoped by membership: `?storeId=` is required wherever the member has access to more than one store.
+All merchant routes are scoped by membership. Branch routes carry the branch in the path (`/merchant/stores/:storeId/…`); `GET /merchant/orders` takes a required `storeId` query parameter.
 
 | Method | Path | Notes |
 |---|---|---|
@@ -228,12 +227,12 @@ All merchant routes are scoped by membership: `?storeId=` is required wherever t
 | GET | `/merchant/orders/:orderId` | **[Implemented]** Items with options, notes, missing-items choice, totals (incl. the cash rounding line), payment, history. No customer address or phone (D-023): whoever delivers sees them in the courier app |
 | POST | `/merchant/orders/:id/accept` **(I)**, `/reject` **(I)**, `/start-preparing` **(I)**, `/ready` **(I)** | **[Implemented]** Body `{expectedStatus?, note?}` (+ `reasonCode` for reject: `OUT_OF_STOCK, TOO_BUSY, CLOSING, CANNOT_PREPARE, OTHER`). 409 `ORDER_STATE_CONFLICT` on an invalid or stale state; 409 `ACCEPTANCE_DEADLINE_PASSED` after the D-006 deadline |
 | POST | `/merchant/orders/:id/unavailable-items` **(I)** | **[Implemented, D-015 part 2]** `orders.handle` in the order's branch. Body `{ expectedStatus?, items: [{ orderItemId, unavailableQuantity }] }`; Idempotency-Key required. PLACED before the D-006 deadline only. REMOVE_AND_CONTINUE inserts an approved revision and reduces stock and expected cash in one transaction; minimum failure or empty remainder cancels. CANCEL_ORDER cancels. ASK_ME → 409 `AMENDMENT_POLICY_NOT_CONFIGURED` until part 3. Older orders without a preference → 409 `MISSING_ITEMS_POLICY_REQUIRED`; the branch may reject. Online → 409 `ONLINE_REVISION_UNSUPPORTED`. 409 `ORDER_STATE_CONFLICT`, `ACCEPTANCE_DEADLINE_PASSED`, `REVISION_TOTAL_INCREASE`; 400 `UNAVAILABLE_QUANTITY_INVALID`. Customer and merchant read views show effective quantities and totals plus `confirmedPayableMinor` from the original snapshot. |
-| CRUD | `/merchant/products`, `/merchant/categories` ➕, `/merchant/option-groups` ➕ | |
-| PATCH | `/merchant/inventory/:inventoryItemId` | Body `{ delta or setTo, reason }`; creates a movement |
-| GET / PATCH | `/merchant/stores/:id` ➕, `/merchant/stores/:id/hours` ➕, `/merchant/stores/:id/status` ➕ (pause or busy) | |
-| CRUD | `/merchant/members` ➕ | Owner only |
+| – | `/merchant/stores/:storeId/categories`, `…/products` | **[Implemented]** See the catalog table above (option groups are part of the product body; there are no separate option-group routes) |
+| POST | `/merchant/stores/:storeId/inventory/:itemId/adjust` | **[Implemented]** `{onHand, reason}`; creates a movement |
+| – | `/merchant/stores/:storeId` (and `/hours`, `/closures`, `/busy`, `/status`, `/coverage`) | **[Implemented]** See the merchant portal table above |
+| – | `/merchant/merchants/:merchantId/members`, `…/invitations` | **[Implemented]** See above (`members.manage`) |
 | GET | `/merchant/merchants/:merchantId/settlements` (and `/:statementId`) | **[Implemented, T-SETTLEMENT-004 R4, R6]** The merchant's own statements; see [Settlement statements](#settlement-statements-t-settlement-004-r4-r5) |
-| POST | `/merchant/uploads` ➕ | Presigned URL |
+| POST | `/files/uploads` | **[Implemented]** Presigned upload; see [Files](#files-implemented-session-28-t-storage-001-adr-0022) |
 
 ### Courier **[Implemented, session 13]** (T-DELIVERY-001…007; permission `courier.work`)
 
@@ -247,9 +246,9 @@ All merchant routes are scoped by membership: `?storeId=` is required wherever t
 | POST | `/courier/offers/:offerId/accept` **(I)** | Atomic; 409 `OFFER_NOT_AVAILABLE` / `DELIVERY_ALREADY_ASSIGNED` / `COURIER_HAS_ACTIVE_DELIVERY`, 403 `COURIER_NOT_ELIGIBLE`, 422 `CASH_EXPOSURE_LIMIT` (only when a limit is configured) |
 | POST | `/courier/offers/:offerId/decline` | The next courier is offered |
 | GET | `/courier/deliveries/current` | Active delivery with customer name, phone, address and items (only during the assignment); cash with `currencyExponent` (session 22); `payoutMinor` fixed at acceptance (session 24); `pinRequired` and `handover: {state: NOT_ISSUED\|ACTIVE\|EXPIRED\|LOCKED\|CONFIRMED, attemptsLeft}\|null` (session 25, D-025), never the code |
-| POST | `/courier/deliveries/:id/arrived` \| `picked-up` \| `departed` \| `delivered` \| `failed` \| `release` **(I)** | Body `{expectedStatus?}`; `delivered` adds `{collectedMinor, changeReturnedMinor?, disputed?, pin?}` → `collectionOutcome` (`pin`: the customer's 4 digits when `pinRequired`; 422 `PIN_REQUIRED`, `PIN_INCORRECT` with `attemptsLeft` in details, `PIN_EXPIRED`, `PIN_NOT_ISSUED`; 409 `PIN_LOCKED`. Wrong codes count even though the request fails, ADR-0018); `failed` adds `{cause, contactAttempts?, note?}` (D-009); `release` `{reason?}` before pickup only. 409 `ASSIGNMENT_NOT_CURRENT`, `DELIVERY_STATE_CONFLICT`, `ORDER_NOT_READY`, `RELEASE_NOT_ALLOWED`; 422 `CONTACT_ATTEMPTS_REQUIRED`, `WAIT_REQUIRED` |
-| GET | `/courier/earnings?since=` | **Implemented (session 24, T-DELIVERY-010).** Deliveries handed to the customer since `since` (at most 31 days back, else 400): `{since, currency, currencyExponent, totalMinor, count, deliveries[≤200]: {deliveryId, storeName, deliveredAt, payoutMinor}}`. Failed deliveries earn nothing yet |
-| GET | `/courier/history` ➕ | Planned |
+| POST | `/courier/deliveries/:id/arrived` \| `picked-up` \| `departed` \| `delivered` \| `failed` \| `release` **(I)** | Body `{expectedStatus?}`; `delivered` adds `{collectedMinor, changeReturnedMinor?, disputed?, pin?}` → `collectionOutcome` (`pin`: the customer's 6 digits when `pinRequired`; 422 `PIN_REQUIRED`, `PIN_INCORRECT` with `attemptsLeft` in details, `PIN_EXPIRED`, `PIN_NOT_ISSUED`; 409 `PIN_LOCKED`. Wrong codes count even though the request fails, ADR-0018); `failed` adds `{cause, contactAttempts?, note?}` (D-009); `release` `{reason?}` before pickup only. 409 `ASSIGNMENT_NOT_CURRENT`, `DELIVERY_STATE_CONFLICT`, `ORDER_NOT_READY`, `RELEASE_NOT_ALLOWED`; 422 `CONTACT_ATTEMPTS_REQUIRED`, `WAIT_REQUIRED` |
+| GET | `/courier/earnings?since=` | **Implemented (session 24, T-DELIVERY-010).** Deliveries handed to the customer since `since` (at most 31 days back, else 400): `{since, currency, currencyExponent, totalMinor, count, deliveries[≤200]: {deliveryId, storeName, deliveredAt, payoutMinor}, additionsMinor, additions[]}`. `totalMinor` counts platform-leg deliveries handed to the customer; approved extra pay (waiting, failed delivery, return trip, bonus; T-DELIVERY-012) is listed separately in `additions` |
+| GET | `/courier/history` | **[Planned]** Not built |
 
 ### Merchant couriers **[Implemented, T-DELIVERY-011, ADR-0041]**
 
@@ -393,7 +392,7 @@ Policy keys (session 15): `dispatch.radii`, `dispatch.timing`, `dispatch.escalat
 | POST | `/orders/:orderId/payment/checkout-session` **[Implemented, T-PAYMENT-001 S1]** | C (own) | ADR-0036. Starts or resumes paying for an ONLINE order at `AWAITING_PAYMENT`; returns `{ redirectUrl, expiresAt, attemptId }`. Requires an `Idempotency-Key` header (8–128 chars); the attempt state machine is the real de-duplication, so a retry returns the same open session and a lost create response is replayed with the same provider key. Errors: 404 `ORDER_NOT_FOUND`; 409 `PAYMENT_NOT_OPEN`, `PAYMENT_WINDOW_CLOSED`, `PAYMENT_IN_PROGRESS`, `PAYMENT_ATTEMPTS_EXHAUSTED`, `PAYMENT_METHOD_UNAVAILABLE`, `PAYMENT_START_REFUSED`, `PAYMENT_START_UNCERTAIN` (safe to retry), `PAYMENT_NEEDS_REVIEW`. The redirect URL is never logged or stored in an idempotency record |
 | GET | `/orders/:orderId/payment` **[Implemented, T-PAYMENT-001 S1]** | C (own) | Payment status `{ paymentId, status, currency, amountMinor, capturedMinor, paymentDeadline, attemptsRemaining, attempt }`. Never accepts a success claim and never returns the redirect URL; a live session may queue a rate-limited provider status read |
 | POST | `/payments/webhooks/:providerKey/:configId` **[Implemented, T-PAYMENT-003 S3]** | public (signature) | Provider-only, not in the OpenAPI contract. The credential is the provider signature over the exact raw body (header named by the adapter; fake sandbox: `x-fake-signature: t=<unix>,v1=<hmac>`; Stripe, test mode: `stripe-signature` over the raw bytes with the config's write-only `webhookSigningSecret`; unknown Stripe event types are acknowledged with 200 and ignored). Refused with a uniform `400 VALIDATION_FAILED` (nothing stored) for a missing or bad signature, a timestamp outside `payments.webhooks.toleranceSeconds` (60–600), a livemode or environment mismatch, a provider account mismatch or an unparseable event; `404` for an unknown config or a provider key that does not match it; `413` over `PAYMENT_WEBHOOK_MAX_BYTES` (default 256 KiB). Otherwise stores a sanitized allow-list projection, the body sha256 and the outbox event `payment.webhook_received` in one transaction, then answers `200 {data:{received:true}}` (a duplicate event answers the same). Disabled configs are still served (DC-004) |
-| GET | `/payments/:paymentId` | C (own) / A | |
+| GET | `/payments/:paymentId` | C (own) / A | **[Not built]** Customers use `GET /orders/:orderId/payment`; staff use the order detail, cash refund, refund request and payment case routes |
 | GET | `/admin/refund-requests` **[Implemented, T-PAYMENT-004 S4]** | A (`payments.read`) | Lists manual refund proposals (`?status=`, `?orderId=`), newest first, at most 200 |
 | POST | `/admin/orders/:orderId/refund-requests` **[Implemented, T-PAYMENT-004 S4]** | A (`refunds.propose`, recent sign-in) | Proposes a manual refund `{ amountMinor (minor units, string), reasonCode, note, attemptId?, supersedesRefundId? }`. Requires `Idempotency-Key`. Only for a COMPLETED or closed order whose own captured payment can still cover the amount; `409 USE_CANCELLATION` while the order is open, `409 REFUND_LIMIT_EXCEEDED` over the refundable amount. A retry of a FAILED refund repeats its amount and books no second liability |
 | POST | `/admin/refund-requests/:id/approve` **[Implemented, T-PAYMENT-004 S4]** | A (`refunds.approve`, recent sign-in) | `{ expectedVersion, note?, allocation? }`. A DIFFERENT user from the proposer (by user id, even a super admin: `403 FOUR_EYES_REQUIRED`, also a database CHECK). After completion the approver must state who bears the refund (`allocation`, D-032; `422 ALLOCATION_REQUIRED` / `ALLOCATION_UNBALANCED`). Creates the refund in the same transaction; the provider is called afterwards by the worker. Requires `Idempotency-Key` |
@@ -411,15 +410,18 @@ Policy keys (session 15): `dispatch.radii`, `dispatch.timing`, `dispatch.escalat
 | POST | `/admin/payment-cases/:id/propose-resolution` **[Implemented, T-PAYMENT-005 S5]** | A (`payments.reconcile`, recent sign-in) | `{ resolution: 'PROVIDER_NOT_FOUND', expectedVersion, note }`, the only resolution a person can propose. Requires `Idempotency-Key`. `409 CASE_NOT_ESCALATED` / `CASE_TOO_YOUNG` / `CASE_NOT_ENOUGH_NOT_FOUND_CHECKS` / `NOT_FOUND_NOT_APPLICABLE` / `PROVIDER_OBJECT_FOUND` / `PROVIDER_CHECK_INCONCLUSIVE` |
 | POST | `/admin/payment-cases/:id/approve-resolution` **[Implemented, T-PAYMENT-005 S5]** | A (`payments.reconcile`, recent sign-in) | `{ expectedVersion, note? }`. A DIFFERENT user from the proposer (`403 FOUR_EYES_REQUIRED`, also a database CHECK). Checks the provider again first. Requires `Idempotency-Key` |
 | POST | `/admin/payment-cases/:id/reject-resolution` **[Implemented, T-PAYMENT-005 S5]** | A (`payments.reconcile`, recent sign-in) | `{ expectedVersion, note }`, by a user other than the proposer. Requires `Idempotency-Key` |
-| POST | `/payments/webhooks/:provider` | sig | `@RawResponse`; deduplicated by provider event ID |
 
-### Admin ➕ (role and permission scoped; every mutation is audited)
+### Admin (role and permission scoped)
 
-- **Directory:** `/admin/merchants`, `/admin/stores`, `/admin/couriers` (including approve and suspend), `/admin/customers`, `/admin/users/:id/roles`, `/admin/users/:id/suspend`
-- **Configuration:** `/admin/geo/*` (implemented, see above), `/admin/pricing-rules`, `/admin/commission-rules`
-- **Operations:** `/admin/orders` (search, detail, status override with reason), `/admin/dispatch/queue`, `/admin/deliveries/:id/assign`
-- **Finance:** `/admin/payments`, `/admin/refunds`, `/admin/cash-collections` (reconciliation), `/admin/settlements` (runs, review and approval implemented, see [Settlement statements](#settlement-statements-t-settlement-004-r4-r5); payouts and collections too, see [below](#payouts-destinations-and-collections-t-settlement-004-r6))
-- **Audit and support:** `/admin/audit-logs` (read-only), `/admin/support/tickets` (both implemented, see [Support and audit](#support-tickets-and-audit-log-t-support-001-t-web-009)), `/admin/jobs/failed` (DLQ review and retry)
+Where the admin routes are indexed:
+
+- **Directory:** `/admin/merchants`, `/admin/stores/:storeId/…`, `/admin/couriers`, `/admin/directory/couriers`, `/admin/directory/customers`, `/admin/users/:userId` (roles, suspension), `/admin/staff`
+- **Configuration:** `/admin/geo/*`, `/admin/pricing/*`, `/admin/policies/*`
+- **Operations:** `/admin/orders` (search, detail, cancel; there is no status override), `/admin/deliveries/*`, `/admin/delivery-incidents`, `/admin/failed-jobs`
+- **Finance:** `/admin/cash-discrepancies`, `/admin/cash-reconciliation`, `/admin/refund-requests`, `/admin/cash-refunds`, `/admin/payment-cases`, `/admin/payment-providers`, `/admin/settlements/*` ([statements](#settlement-statements-t-settlement-004-r4-r5), [payouts and collections](#payouts-destinations-and-collections-t-settlement-004-r6)), `/admin/accounting/*`, `/admin/ledger/adjustments`
+- **Audit and support:** `/admin/audit-logs` (read-only), `/admin/support/tickets`
+
+**[Not built]** (in plan §11.3): a payment list (`/admin/payments`) and `POST /payments/:paymentId/refunds` (refunds are proposed per order instead). The plan's `payment-intents` route is `POST /orders/:orderId/payment/checkout-session`.
 
 ## Support tickets and audit log (T-SUPPORT-001, T-WEB-009)
 
