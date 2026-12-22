@@ -1931,6 +1931,10 @@ test('Finance: a statement needs two people, then a partial payout is paid in tw
     await makeStale(a.email);
     await page.getByRole('link', { name: 'Finance' }).click();
     await page.getByTestId('finance-tabs').getByRole('link', { name: 'Statements' }).click();
+    // The overview has its own Market select and stays on screen until this page is ready (the URL
+    // changes first): choosing there would cancel the navigation.
+    await expect(page).toHaveURL(/\/finance\/statements/);
+    await expect(page.getByRole('heading', { name: 'Settlement statements' })).toBeVisible();
     await page.getByLabel('Market', { exact: true }).selectOption({ label: world.marketLabel });
     await expect(page.getByTestId('act-run.create')).toBeVisible();
     await page.getByLabel('Cutoff (date and time)').fill(localNow());
