@@ -2,10 +2,12 @@
  * English texts of the merchant portal. This file defines the shape: `messages.ar.ts` must
  * provide every key (the compiler checks it). Functions take the values a text includes.
  */
+import { courierErrorsEn, couriersEn } from './couriers.en';
 import { settlementsEn } from './settlements.en';
 
 export const en = {
   settlements: settlementsEn,
+  couriers: couriersEn,
   common: {
     otherLanguage: 'العربية',
     pageNotFound: 'Page not found',
@@ -67,6 +69,7 @@ export const en = {
   },
 
   errors: {
+    ...courierErrorsEn,
     RECENT_AUTH_REQUIRED: 'Confirm it is you, then do it again.',
     STEP_UP_FAILED: 'That did not match.',
     FILE_CONTENT_REJECTED:

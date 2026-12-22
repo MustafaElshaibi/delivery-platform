@@ -1,4 +1,5 @@
 import type { Messages } from './messages.en';
+import { courierErrorsAr, couriersAr } from './couriers.ar';
 import { settlementsAr } from './settlements.ar';
 
 /** Arabic plural forms: 1, 2, 3–10, then 11 and more (and 0). */
@@ -12,6 +13,7 @@ function plural(n: number, one: string, two: string, few: string, many: string):
 /** Arabic texts of the merchant portal; the default language (NFR-13). */
 export const ar: Messages = {
   settlements: settlementsAr,
+  couriers: couriersAr,
   common: {
     otherLanguage: 'English',
     pageNotFound: 'الصفحة غير موجودة',
@@ -73,6 +75,7 @@ export const ar: Messages = {
   },
 
   errors: {
+    ...courierErrorsAr,
     RECENT_AUTH_REQUIRED: 'أكّد هويتك ثم كرّر الإجراء.',
     STEP_UP_FAILED: 'القيمة غير مطابقة.',
     FILE_CONTENT_REJECTED:

@@ -43,6 +43,15 @@ function HomePage() {
                 {t.home.documents}
               </Link>
             )}
+            {m.capabilities.includes('couriers.manage') && (
+              <Link
+                to="/couriers/$merchantId"
+                params={{ merchantId: m.merchantId }}
+                className="text-sm underline"
+              >
+                {t.couriers.link}
+              </Link>
+            )}
             {m.capabilities.includes('settlements.view') && (
               <Link
                 to="/settlements/$merchantId"
