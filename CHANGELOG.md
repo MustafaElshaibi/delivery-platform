@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Changed (2026-12-22): SMS first (D-065)
+
+- **Behaviour change:** a phone chain must start with a provider that can send SMS; `PUT /admin/communications/routes` answers 400 `SMS_FIRST_REQUIRED` otherwise. Stored chains keep working.
+
 ### Added (2026-12-22): courier pay, incident evidence, message delivery
 
 - **Courier pay additions (T-DELIVERY-012):** an offer shows the rates that could apply (`additions`), and they are fixed with it. **Behaviour change:** a rate added after the offer no longer applies to that delivery. Deliveries and offers from before the migration keep the earlier behaviour.

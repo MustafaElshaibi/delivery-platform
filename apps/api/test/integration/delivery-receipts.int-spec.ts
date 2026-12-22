@@ -329,13 +329,11 @@ describe('Delivery receipts (real API + PostgreSQL)', () => {
   });
 
   it('puts a WhatsApp account in phone chains only', async () => {
-    const put = (channel: string) =>
-      http()
-        .put(`${ADMIN}/routes`)
-        .set(admin)
-        .send({ channel, country: null, providerIds: [ids.wa] });
+    const put = (channel: string, providerIds = [ids.wa]) =>
+      http().put(`${ADMIN}/routes`).set(admin).send({ channel, country: null, providerIds });
     await put('EMAIL').expect(400);
-    await put('SMS').expect(200);
+    // After an SMS provider (D-065).
+    await put('SMS', [ids.twilio, ids.wa]).expect(200);
     await http()
       .put(`${ADMIN}/routes`)
       .set(admin)
