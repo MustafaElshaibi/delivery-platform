@@ -10,6 +10,15 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - A capture that fails the identity checks no longer records the reported fee.
 - The refund backfill no longer posts or refunds a foreign-currency unapplied capture.
 
+### Added (2026-12-22, session 54): finance overview and reports (T-SETTLEMENT-005)
+
+- Admin web `/finance/overview` (balances per market with links to the records behind them) and `/finance/reports` (income summary, financial position, account movements, payouts, provider fees and collections) with audited CSV downloads. Read-only, additive API, no migration. Months are UTC, a report covers at most 366 days, and all figures come from development posting rules (D-013).
+
+### Fixed (2026-12-22, session 54)
+
+- Admin web: the language switch stays disabled until the page is ready, so an early click is no longer lost.
+- Finance and accounting pages load currency digits with one request instead of one per market (additive `currency`, `currencyExponent` on `GET /admin/policies/subjects/MARKET`); the accounting page shows failed requests.
+
 ### Added (2026-12-20, session 52): courier app earnings statements (T-SETTLEMENT-004)
 
 - Courier app: read-only statements list and detail under Earnings (cursor paging, partial payouts, amount still due, masked destination, lines paged with "showing N of M"), Arabic and English. Money uses the statement's `exponent` with exact string arithmetic; unknown payout outcomes read "being confirmed". No API change.
