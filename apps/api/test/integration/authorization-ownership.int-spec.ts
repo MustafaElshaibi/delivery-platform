@@ -237,6 +237,8 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
       ['make an address default', 'post', () => `${address()}/default`],
       ['read an order', 'get', order],
       ['read order history', 'get', () => `${order()}/status-history`],
+      ['read a review', 'get', () => `${order()}/review`],
+      ['write a review', 'put', () => `${order()}/review`, () => ({ storeRating: 1 })],
       ['cancel an order', 'post', () => `${order()}/cancel`, () => ({})],
       ['read the delivery-code state', 'get', () => `${order()}/delivery-pin`],
       ['issue a delivery code', 'post', () => `${order()}/delivery-pin`],
@@ -473,6 +475,7 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
 
     add(all, 'get', store(), 'read the branch');
     add(all, 'get', store('/coverage'), 'read coverage');
+    add(managing, 'get', store('/reviews'), 'read reviews');
     add(managing, 'patch', store(), 'change settings', () => ({ name: 'Taken over' }));
     add(managing, 'post', store('/status'), 'pause the branch', () => ({ status: 'PAUSED' }));
     add(managing, 'put', store('/hours'), 'replace hours', hours);

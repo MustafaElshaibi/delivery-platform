@@ -1,4 +1,5 @@
 import { financeAr, financeErrorsAr } from './finance.ar';
+import { merchantCourierErrorsAr, merchantCouriersAr } from './merchant-couriers.ar';
 import type { Messages } from './messages.en';
 
 /** Arabic plural forms: 1, 2, 3–10, then 11 and more (and 0). */
@@ -12,6 +13,7 @@ function plural(n: number, one: string, two: string, few: string, many: string):
 /** Arabic texts of the admin console; the default language (NFR-13). */
 export const ar: Messages = {
   finance: financeAr,
+  merchantCouriers: merchantCouriersAr,
   common: {
     otherLanguage: 'English',
     pageNotFound: 'الصفحة غير موجودة',
@@ -87,6 +89,10 @@ export const ar: Messages = {
 
   errors: {
     ...financeErrorsAr,
+    REVIEW_NOT_FOUND: 'هذا التقييم غير موجود.',
+    REVIEW_ALREADY_HIDDEN: 'أخفى موظف آخر هذا التقييم بالفعل.',
+    REVIEW_NOT_HIDDEN: 'هذا التقييم غير مخفي.',
+    ...merchantCourierErrorsAr,
     SUPPORT_TICKET_NOT_FOUND: 'هذه التذكرة غير موجودة.',
     SUPPORT_TICKET_CHANGED: 'غيّر شخص آخر هذه التذكرة. أُعيد تحميلها: راجعها وحاول مجددًا.',
     SUPPORT_TICKET_CLOSED: 'هذه التذكرة مغلقة.',
@@ -275,6 +281,7 @@ export const ar: Messages = {
   },
 
   nav: {
+    reviews: 'التقييمات',
     support: 'الدعم',
     auditLog: 'سجل التدقيق',
     courierDirectory: 'دليل المناديب',
@@ -1636,6 +1643,27 @@ export const ar: Messages = {
     created: (n: string) => `أُنشئت التذكرة ${n}.`,
   },
 
+  reviews: {
+    title: 'التقييمات',
+    intro:
+      'ما قاله العملاء عن الطلبات التي وصلتهم. التقييم المخفي يخرج من المعدّل ومن القوائم العامة وقوائم التجار؛ ويرى صاحبه أنه مخفي دون السبب. تقييمات المندوبين تظهر للموظفين فقط.',
+    ratingFilter: 'تقييم المتجر',
+    hiddenFilter: 'مخفي',
+    marketFilter: 'السوق',
+    oneStore: 'تقييمات هذا الفرع فقط:',
+    allStores: 'كل الفروع',
+    none: 'لا توجد تقييمات مطابقة.',
+    storeRating: (n: number) => `المتجر ${n}/5`,
+    courierRating: (n: number) => `المندوب ${n}/5`,
+    order: 'الطلب',
+    edited: 'معدَّل',
+    hidden: 'مخفي',
+    noComment: 'بلا تعليق',
+    hiddenNote: (by: string, at: string) => `أخفاه ${by}، ${at}:`,
+    reason: 'السبب (يُسجَّل في التدقيق)',
+    hide: 'إخفاء',
+    restore: 'إظهار',
+  },
   auditLog: {
     title: 'سجل التدقيق',
     intro: 'من فعل ماذا ومتى. لا يمكن تغيير القيود أو حذفها.',

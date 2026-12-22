@@ -4,6 +4,7 @@ import { AuditLogService } from '../../../platform/audit/audit-log.service.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { PolicyResolver } from '../../configuration/configuration.public.js';
 import { MarketQueries } from '../../geo/geo.public.js';
+import { MerchantQueries } from '../../merchants/merchants.public.js';
 import type { Principal, RequestContext } from '../../identity/identity.public.js';
 import {
   CashReviewService,
@@ -17,11 +18,16 @@ import {
   type ReconciliationReport,
 } from './cash-reconciliation.service.js';
 import { CashExposureService } from './cash-exposure.service.js';
+import type { CourierKindValue } from './courier.service.js';
 import { DeliveryService } from './delivery.service.js';
 
 export interface CourierCashView {
   courierId: string;
   marketId: string;
+  /** PLATFORM or MERCHANT (D-014): a merchant courier's store cash is not the platform's. */
+  kind: CourierKindValue;
+  /** The merchant, for a merchant courier (also after the employment ended); else null. */
+  employerName: string | null;
   currency: string;
   /** Collected on delivery, ever (minor units). */
   collectedMinor: string;
@@ -77,11 +83,19 @@ export class CourierCashService {
     private readonly reconciler: CashReconciliationService,
     private readonly accounts: AccountQueries,
     private readonly exposure: CashExposureService,
+    private readonly merchants: MerchantQueries,
   ) {}
 
   async view(courierId: string): Promise<CourierCashView> {
-    const marketId = await this.deliveries.courierMarket(courierId);
-    if (!marketId) throw notFound();
+    const profile = await this.prisma.courierProfile.findUnique({
+      where: { userId: courierId },
+      select: { marketId: true, kind: true, employerMerchantId: true },
+    });
+    if (!profile) throw notFound();
+    const { marketId, kind, employerMerchantId } = profile;
+    const employerName = employerMerchantId
+      ? ((await this.merchants.merchantNames([employerMerchantId])).get(employerMerchantId) ?? '')
+      : null;
     const market = await this.markets.get(marketId);
     const cash = await this.payments.cashSummary(this.prisma, courierId, marketId);
     const books = await this.review.booksFor(courierId, marketId, market?.currencyCode ?? '');
@@ -98,6 +112,8 @@ export class CourierCashService {
     return {
       courierId,
       marketId,
+      kind,
+      employerName,
       currency: market?.currencyCode ?? '',
       collectedMinor: cash.collectedMinor.toString(),
       handedInMinor: cash.handedInMinor.toString(),

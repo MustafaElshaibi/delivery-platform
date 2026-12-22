@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dp_api_client/dp_api_client.dart';
 import 'package:dp_mobile_core/formatting.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -57,6 +58,11 @@ class _OfferCardState extends ConsumerState<OfferCard> {
     final controller = ref.read(jobProvider.notifier);
     final left = widget.state.offerSecondsLeft;
     final busy = widget.state.busy;
+    final nominations = AppStrings.of(context).nominations;
+    // Store leg (D-014): the merchant pays its courier and takes the cash.
+    final employer = offer.leg == OfferDtoLeg.store
+        ? offer.employerName ?? nominations.theStore
+        : null;
     return Card(
       key: const Key('offer-card'),
       color: theme.colorScheme.tertiaryContainer,
@@ -88,7 +94,14 @@ class _OfferCardState extends ConsumerState<OfferCard> {
               '${s.trip}: ${s.km(_km(offer.tripDistanceM))}',
             ),
             Text(s.straightLine, style: theme.textTheme.bodySmall),
-            if (offer.payoutMinor != null) ...[
+            if (employer != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                nominations.paidBy(employer),
+                key: const Key('offer-paid-by'),
+                style: theme.textTheme.titleMedium,
+              ),
+            ] else if (offer.payoutMinor != null) ...[
               const SizedBox(height: 8),
               Text(
                 '${s.yourPay}: ${formatMoney(offer.payoutMinor!, exponent: offer.currencyExponent, currency: offer.currency)}',
@@ -102,6 +115,11 @@ class _OfferCardState extends ConsumerState<OfferCard> {
               key: const Key('offer-cash'),
               style: theme.textTheme.titleMedium,
             ),
+            if (employer != null)
+              Text(
+                nominations.handCashTo(employer),
+                key: const Key('offer-hand-cash'),
+              ),
             const SizedBox(height: 16),
             Row(
               children: [

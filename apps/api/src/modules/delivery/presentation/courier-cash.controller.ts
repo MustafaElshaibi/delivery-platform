@@ -24,6 +24,13 @@ class CashHandoverRowDto {
 export class CourierCashDto {
   @ApiProperty({ format: 'uuid' }) courierId!: string;
   @ApiProperty({ format: 'uuid' }) marketId!: string;
+  @ApiProperty({ enum: ['PLATFORM', 'MERCHANT'] }) kind!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The merchant of a merchant courier (also after the employment ended)',
+  })
+  employerName!: string | null;
   @ApiProperty() currency!: string;
   @ApiProperty({ description: 'Collected on delivery, ever (minor units)' })
   collectedMinor!: string;

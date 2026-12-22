@@ -342,7 +342,7 @@ Mutations need recent authentication. Approval posts the accrual to the ledger i
 | POST | `/admin/policies/:key/scopes/:scope/scheduled/:revision/cancel?subjectId` | the policy's permission, recent auth as for PUT | `{reason, expectedRevision}`; cancels a pending scheduled change with a new revision. 404 `POLICY_SCHEDULE_NOT_FOUND`; 409 `POLICY_SCHEDULE_ALREADY_EFFECTIVE`, `POLICY_SCHEDULE_ALREADY_CANCELLED`, `POLICY_REVISION_CONFLICT`. Audited |
 
 **Scheduled changes (T-CONFIG-004):** `PUT` accepts an optional `effectiveFrom` (ISO 8601 with a time zone, in the future) for policies whose catalogue entry has `schedulable: true` (`payment.methods`, `order.minimum`, `courier.cash_limit`, `courier.cash_remittance`). Same permission and recent authentication as an immediate change. Errors: 400 `POLICY_NOT_SCHEDULABLE`, `POLICY_EFFECTIVE_DATE_INVALID`. The scope view lists pending changes in `upcoming`; `revision` counts every row, scheduled and cancellations included.
-| GET | `/admin/couriers/:courierId/cash` | `courier_cash.read` | Cash in hand, deliveries in progress, exposure, effective limit and its source, handovers Session 43 (T-WEB-015): also `marketLimitMinor` (market default), `courierLimitMinor` (own override, null when none) and `remainingMinor` (limit − exposure, negative when over, null without a limit). Exposure comes from the same service assignment uses |
+| GET | `/admin/couriers/:courierId/cash` | `courier_cash.read` | Cash in hand, deliveries in progress, exposure, effective limit and its source, handovers Session 43 (T-WEB-015): also `marketLimitMinor` (market default), `courierLimitMinor` (own override, null when none) and `remainingMinor` (limit − exposure, negative when over, null without a limit). Exposure comes from the same service assignment uses. T-DELIVERY-011: `kind` (`PLATFORM`\|`MERCHANT`) and `employerName` (the merchant of a merchant courier, else null), also in the responses of `handovers` and `close`, so no `couriers.manage` is needed to know whose courier this is |
 | POST | `/admin/couriers/:courierId/cash/handovers` | `courier_cash.record` | `{amountMinor, note?}`; never more than held (422 `HANDOVER_EXCEEDS_HELD_CASH`); append-only; audited |
 
 Policy keys (session 15): `dispatch.radii`, `dispatch.timing`, `dispatch.escalation`, `order.acceptance`, `checkout.quote`, `customer.cash_orders`, `delivery.unreachable`, `courier.cash_limit`, `merchant.invitation`. A market without a courier cash limit takes no cash orders: quotes are refused with 422 `PAYMENT_METHOD_UNAVAILABLE` (detail "no courier cash limit is configured for this market"); if the limit is removed after an order was taken, acceptance and manual assignment refuse with 422 `CASH_LIMIT_NOT_CONFIGURED` and the delivery escalates to Operations. History rows carry `createdByName`.
@@ -449,6 +449,21 @@ Where the admin routes are indexed:
 | POST | `/admin/support/tickets/:id/status` | `support.manage` | `{status, expectedVersion, reason? (required to reopen), resolutionNote? (required to resolve)}`; 409 `SUPPORT_TICKET_CHANGED`, `SUPPORT_TICKET_TRANSITION_NOT_ALLOWED`, `SUPPORT_TICKET_CLOSED` |
 
 **Audit log** (`audit.read`: OPS_ADMIN, FINANCE, SUPER_ADMIN). `GET /admin/audit-logs`: `actorId, action` (exact, or a prefix ending in `.`), `resourceType, resourceId, requestId, from, to, cursor, limit` (≤ 100). Newest first, keyset on `(occurred_at, id)`; `{items, nextCursor, from}`. Without `from`: the 7 days before `to` or now, unless `resourceId` or `requestId` is given (`from: null`). Sensitive metadata keys come back as `[REDACTED]`. There is no write route and no export.
+
+## Reviews (T-REVIEW-001)
+
+[ADR-0042](adr/0042-reviews.md). A review changes no order, payment, pay, ranking or dispatch. A rating is `{average, count} | null`; `average` is a one-decimal string (`"4.3"`), null below the market's minimum or where reviews are off.
+
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| GET | `/orders/:orderId/review` | `orders.own` | `{canReview, canEdit, canRateCourier, reason, reviewUntil, review}`; 404 for another customer's order |
+| PUT | `/orders/:orderId/review` | `orders.own` | `Idempotency-Key`. `{storeRating 1–5, courierRating? 1–5, comment? ≤ 1000}`; creates or edits (full replace). 422 `REVIEW_ORDER_NOT_COMPLETED`, `REVIEW_ORDER_NOT_DELIVERED`, `REVIEW_WINDOW_CLOSED`, `REVIEW_EDIT_WINDOW_CLOSED`, `REVIEW_HIDDEN`, `REVIEW_NO_COURIER`, `REVIEWS_DISABLED` |
+| GET | `/orders/:orderId` | `orders.own` | Now includes `review: {canReview, reviewed}` |
+| GET | `/stores`, `/stores/:storeId` | public | Each store carries `rating` (one lookup for the list) |
+| GET | `/stores/:storeId/reviews` | public | `{rating, comments: [{comment, date}]}`; comments empty unless the policy shows them; never an author |
+| GET | `/merchant/stores/:storeId/reviews` | `reviews.view` (branch scope) | `cursor`, `limit` (≤ 50). `{items: [{id, orderId, storeRating, comment, createdAt, updatedAt, edited}], nextCursor, rating}`; hidden reviews excluded |
+| GET | `/admin/reviews` | `reviews.read` | `storeId, marketId, rating, hidden, cursor, limit (≤ 50)`; newest first, with courier rating, names and moderation state |
+| POST | `/admin/reviews/:id/hide`, `/admin/reviews/:id/restore` | `reviews.moderate` | `{reason}` (3–500), audited; 404 `REVIEW_NOT_FOUND`, 409 `REVIEW_ALREADY_HIDDEN` / `REVIEW_NOT_HIDDEN` |
 
 ## Admin directories (T-WEB-006, ADR-0030)
 

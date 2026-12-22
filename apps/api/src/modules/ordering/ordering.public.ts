@@ -10,6 +10,13 @@ export class OrderingQueriesModule {}
 
 export {
   OrderParties,
+  type OrderCompletionView,
   type OrderPartiesView,
   type OrderReferenceView,
 } from './application/order-parties.js';
+export {
+  type OrderReviewPort,
+  type OrderReviewSummary,
+  OrderReviewModule,
+  OrderReviewRegistry,
+} from './application/order-review-port.js';

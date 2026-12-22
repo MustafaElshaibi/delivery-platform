@@ -5,7 +5,13 @@ import { IsIn, IsNumber, IsOptional, IsString, IsUUID, Length, Max, Min } from '
 import { ApiEnvelopedResponse, ApiErrorResponses } from '../../../platform/http/openapi.js';
 import { Public } from '../../../platform/http/public.decorator.js';
 import { PublicStores } from '../application/public-stores.js';
-import { OpenNowDto, StoreCurrencyDto, StoreHoursDto, StoreLocationDto } from './merchant.dto.js';
+import {
+  OpenNowDto,
+  StoreCurrencyDto,
+  StoreHoursDto,
+  StoreLocationDto,
+  StoreRatingDto,
+} from './merchant.dto.js';
 
 export class StoresNearQueryDto {
   @ApiProperty({ example: 12.7797 })
@@ -53,6 +59,12 @@ export class PublicStoreDto {
   minimumOrderMinor!: string | null;
   @ApiProperty({ type: [StoreHoursDto] }) hours!: StoreHoursDto[];
   @ApiProperty({ type: OpenNowDto }) openNow!: OpenNowDto;
+  @ApiProperty({
+    type: StoreRatingDto,
+    nullable: true,
+    description: 'Null until the branch has enough reviews, or where reviews are off',
+  })
+  rating!: StoreRatingDto | null;
 }
 
 /** Customer browse (T-CATALOG-004). Public: no session needed; general rate limits apply. */
@@ -80,6 +92,6 @@ export class PublicStoresController {
   @ApiOperation({ summary: 'A visible branch (404 when paused, closed, suspended or unknown)' })
   @ApiEnvelopedResponse(PublicStoreDto)
   get(@Param('storeId', new ParseUUIDPipe()) storeId: string) {
-    return this.stores.get(storeId);
+    return this.stores.detail(storeId);
   }
 }

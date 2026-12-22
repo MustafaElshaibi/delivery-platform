@@ -71,6 +71,11 @@ function AuthedLayout() {
               {t.nav.support}
             </Link>
           )}
+          {hasPermission(profile, 'reviews.read') && (
+            <Link to="/reviews" activeProps={active}>
+              {t.nav.reviews}
+            </Link>
+          )}
           {hasPermission(profile, 'deliveries.manage') && (
             <Link to="/deliveries" activeProps={active}>
               {t.nav.deliveries}

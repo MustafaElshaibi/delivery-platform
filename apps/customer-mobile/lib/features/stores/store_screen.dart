@@ -10,6 +10,7 @@ import '../../core/l10n/localized.dart';
 import '../../shared/widgets/async_view.dart';
 import '../../shared/widgets/form_parts.dart';
 import '../home/home_screen.dart';
+import '../reviews/rating_label.dart';
 import '../shop_providers.dart';
 
 /// One branch's menu: categories, products, and a sheet to choose options and add to the cart.
@@ -43,6 +44,14 @@ class _StoreScreenState extends ConsumerState<StoreScreen> {
         onRetry: () => ref.invalidate(storeProvider(widget.storeId)),
         data: (store) => Column(
           children: [
+            if (store.rating case final rating?)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: RatingLabel(rating: rating),
+                ),
+              ),
             if (!store.openNow.open)
               MaterialBanner(
                 content: Text(s.storeNotTakingOrders),

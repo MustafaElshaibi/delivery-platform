@@ -17,6 +17,7 @@ import { OrderingModule } from './modules/ordering/ordering.module.js';
 import { PaymentsModule } from './modules/payments/payments.module.js';
 import { SettlementModule } from './modules/settlement/settlement.module.js';
 import { SupportModule } from './modules/support/support.module.js';
+import { ReviewsModule } from './modules/reviews/reviews.module.js';
 import { PricingModule } from './modules/pricing/pricing.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { RealtimeModule } from './modules/realtime/realtime.module.js';
@@ -64,6 +65,7 @@ import { FilesModule } from './modules/files/files.module.js';
     CommunicationsAdminModule,
     RetentionModule,
     SupportModule,
+    ReviewsModule,
     AuditLogModule,
   ],
   controllers: [HealthController],

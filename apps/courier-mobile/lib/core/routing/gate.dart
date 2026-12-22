@@ -8,6 +8,7 @@ abstract final class Routes {
   static const earnings = '/earnings';
   static const statements = '/earnings/statements';
   static const notifications = '/notifications';
+  static const nominations = '/nominations';
 
   /// Reachable while signed out.
   static const public = {signIn, resetPassword};

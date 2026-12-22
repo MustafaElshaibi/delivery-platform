@@ -44,7 +44,7 @@ function StatementPage() {
       </div>
     );
   }
-  const { statement: s, payouts } = query.data.value;
+  const { statement: s, payouts, feeOwnershipChanges } = query.data.value;
   const lines = [...query.data.value.lines, ...(more?.lines ?? [])];
   const next = more ? more.next : (query.data.value.nextAfterLine ?? null);
   const loadMore = async () => {
@@ -100,6 +100,27 @@ function StatementPage() {
           </div>
         </dl>
       </Card>
+      {feeOwnershipChanges.length > 0 && (
+        <Card title={t.settlements.feeMoved}>
+          <p className="mb-3 text-sm text-slate-500">{t.settlements.feeMovedIntro}</p>
+          <ul className="space-y-2 text-sm" data-testid="fee-changes">
+            {feeOwnershipChanges.map((c) => (
+              <li key={c.orderId} className="flex flex-wrap items-center gap-3">
+                <span>
+                  {t.settlements.order}: <bdi dir="ltr">{c.orderId.slice(0, 8)}</bdi>
+                </span>
+                <span className="font-medium">
+                  <bdi dir="ltr">{signedMoney(c.deliveryFeeMinor, s.exponent, c.currency)}</bdi>
+                </span>
+                <span>{t.settlements.feeReason[c.reason] ?? c.reason}</span>
+                <span className="text-xs text-slate-500">
+                  <bdi dir="ltr">{when(c.changedAt)}</bdi>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
       <Card title={t.settlements.payouts}>
         {payouts.length === 0 ? (
           <p className="text-sm text-slate-500">{t.settlements.noPayouts}</p>

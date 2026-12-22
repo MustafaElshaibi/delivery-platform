@@ -51,6 +51,7 @@ export const searchCouriers = createServerFn({ method: 'POST' })
       marketId: z.uuid().optional(),
       cityId: z.uuid().optional(),
       status: z.enum(['APPLIED', 'APPROVED', 'SUSPENDED', 'REJECTED']).optional(),
+      kind: z.enum(['PLATFORM', 'MERCHANT']).optional(),
       online: yesNo,
       suspended: yesNo,
       cashOverLimit: yesNo,

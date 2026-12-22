@@ -57,6 +57,11 @@ Future<FakeBackend> launch(
           (_) => reply(200, ok({'count': 0})),
     )
     ..putIfAbsent(
+      '/api/v1/courier/nominations',
+      () =>
+          (_) => reply(200, ok(<Object?>[])),
+    )
+    ..putIfAbsent(
       '/api/v1/cart',
       () =>
           (_) => reply(200, ok({'storeId': null, 'items': <Object?>[]})),

@@ -65,6 +65,15 @@ function CourierProfilePage() {
           </Badge>
           {c.accountSuspended && <Badge tone="warn">{t.directory.accountSuspended}</Badge>}
         </p>
+        <p className="mt-2 text-sm" data-testid="courier-kind" data-kind={c.kind}>
+          {t.merchantCouriers.kind[c.kind] ?? c.kind}
+          {c.employerName && (
+            <>
+              {' · '}
+              <bdi>{t.merchantCouriers.worksFor(c.employerName)}</bdi>
+            </>
+          )}
+        </p>
         <p className="mt-2 text-xs text-slate-500">
           {t.couriers.applied(formatDate(String(c.createdAt)))}
           {c.lastLocationAt && t.couriers.lastLocation(formatAge(t, String(c.lastLocationAt)))}
@@ -85,7 +94,10 @@ function CourierProfilePage() {
           <p className="text-sm text-slate-500">{t.directory.noCurrentDelivery}</p>
         )}
       </Card>
-      <CashPosition courierId={courierId} />
+      <CashPosition
+        courierId={courierId}
+        employer={c.kind === 'MERCHANT' ? (c.employerName ?? t.merchantCouriers.theStore) : null}
+      />
       <Card title={t.directory.recentDeliveries}>
         {c.recentDeliveries.length === 0 && (
           <p className="text-sm text-slate-500">{t.directory.nothing}</p>
@@ -121,8 +133,12 @@ function CourierProfilePage() {
   );
 }
 
-/** The same figures as the Courier cash page (CashExposureService, D-012). */
-function CashPosition({ courierId }: { courierId: string }) {
+/**
+ * The same figures as the Courier cash page (CashExposureService, D-012). A merchant courier has
+ * no platform cash limit: the card says who holds their cash, and shows figures only if the
+ * platform still holds some against them.
+ */
+function CashPosition({ courierId, employer }: { courierId: string; employer: string | null }) {
   const t = useT();
   const describe = useDescribeError();
   const cashFn = useServerFn(courierCash);
@@ -145,6 +161,16 @@ function CashPosition({ courierId }: { courierId: string }) {
       {formatMinor(minor, exponent ?? 0)} {c?.currency}
     </bdi>
   );
+  if (employer !== null && (c === null || c.heldMinor === '0')) {
+    return (
+      <Card title={t.directory.cashPosition}>
+        {cash.data && !cash.data.ok && <Alert>{describe(cash.data.error)}</Alert>}
+        <p className="text-sm text-slate-600" data-testid="merchant-cash-note">
+          {t.merchantCouriers.cashNote(employer)}
+        </p>
+      </Card>
+    );
+  }
   return (
     <Card title={t.directory.cashPosition}>
       {cash.data && !cash.data.ok && <Alert>{describe(cash.data.error)}</Alert>}

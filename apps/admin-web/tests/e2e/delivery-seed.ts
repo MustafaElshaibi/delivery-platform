@@ -307,6 +307,21 @@ export async function seedDeliveryBranch(): Promise<DeliveryBranch> {
   };
 }
 
+/** The session of each seeded order's customer (to act as them later in a journey). */
+const customerTokens = new Map<string, string>();
+
+/** The order's customer reviews it, as the customer app does (T-REVIEW-001). */
+export async function reviewOrder(
+  orderId: string,
+  review: { storeRating: number; courierRating?: number; comment?: string },
+): Promise<void> {
+  const token = customerTokens.get(orderId);
+  if (!token) throw new Error(`No customer session for order ${orderId}`);
+  await api('PUT', `/orders/${orderId}/review`, review, token, {
+    'Idempotency-Key': `e2e-${randomUUID()}`,
+  });
+}
+
 /** A new customer (phone verified in the test database) places one cash order. */
 export async function placeOrder(branch: DeliveryBranch): Promise<string> {
   const customer = await verifiedAccount('Customer');
@@ -343,6 +358,7 @@ export async function placeOrder(branch: DeliveryBranch): Promise<string> {
     customer.token,
     { 'Idempotency-Key': `e2e-${randomUUID()}` },
   );
+  customerTokens.set(order.id, customer.token);
   return order.id;
 }
 
@@ -408,7 +424,7 @@ export async function courierOnline(applicant: Applicant): Promise<string> {
 export async function courierStep(
   token: string,
   deliveryId: string,
-  action: 'arrived' | 'picked-up' | 'departed' | 'failed',
+  action: 'arrived' | 'picked-up' | 'departed' | 'delivered' | 'failed',
   body: object = {},
 ): Promise<void> {
   await api('POST', `/courier/deliveries/${deliveryId}/${action}`, body, token, {

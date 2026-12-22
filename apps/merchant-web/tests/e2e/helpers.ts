@@ -434,6 +434,21 @@ export async function seedOrderingBranch(
   };
 }
 
+/** The session of each seeded order's customer (to act as them later in a journey). */
+const customerTokens = new Map<string, string>();
+
+/** The order's customer reviews it, as the customer app does (T-REVIEW-001). */
+export async function reviewOrder(
+  orderId: string,
+  review: { storeRating: number; courierRating?: number; comment?: string },
+): Promise<void> {
+  const token = customerTokens.get(orderId);
+  if (!token) throw new Error(`No customer session for order ${orderId}`);
+  await api('PUT', `/orders/${orderId}/review`, review, token, {
+    'Idempotency-Key': `e2e-${randomUUID()}`,
+  });
+}
+
 /**
  * A new customer places one cash order through the real API (register, address, cart, quote,
  * order). The phone is marked verified directly in the test database: the OTP flow itself is
@@ -496,6 +511,7 @@ export async function placeOrder(
     t,
     { 'Idempotency-Key': `e2e-${randomUUID()}` },
   );
+  customerTokens.set(order.id, t);
   return order.id;
 }
 
@@ -506,6 +522,25 @@ export async function passAcceptanceDeadline(orderId: string): Promise<void> {
       orderId,
     ]),
   );
+}
+
+/**
+ * A person with a verified phone and no courier profile, signed in to the customer app: whom a
+ * merchant may nominate (T-DELIVERY-011).
+ */
+export async function verifiedPerson(
+  displayName: string,
+): Promise<{ userId: string; phone: string; token: string }> {
+  const phone = await unusedPhone();
+  const reg = await api<{ accessToken: string; userId: string }>('POST', '/auth/register', {
+    phone,
+    password: 'courier e2e passphrase',
+    displayName,
+  });
+  await withDb((db) =>
+    db.query('UPDATE users SET phone_verified_at = now() WHERE id = $1', [reg.userId]),
+  );
+  return { userId: reg.userId, phone, token: reg.accessToken };
 }
 
 /** A phone no account of this (reused) test database holds: registering a taken one answers 409. */
@@ -602,7 +637,7 @@ export async function startSearch(orderId: string): Promise<string> {
 export async function courierStep(
   token: string,
   deliveryId: string,
-  action: 'arrived' | 'picked-up' | 'departed' | 'failed',
+  action: 'arrived' | 'picked-up' | 'departed' | 'delivered' | 'failed',
   body: object = {},
 ): Promise<void> {
   await api('POST', `/courier/deliveries/${deliveryId}/${action}`, body, token, {
