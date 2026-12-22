@@ -1422,6 +1422,8 @@ export const en = {
     open: 'Open',
     choose: 'Choose…',
     notSet: 'Not set',
+    noLimit: 'No limit',
+    optionalHint: 'Leave a field empty for no limit.',
     setHere: 'Set here',
     setAtThis: (source: string, revision: number) =>
       `Set at this ${source} (revision ${revision}).`,

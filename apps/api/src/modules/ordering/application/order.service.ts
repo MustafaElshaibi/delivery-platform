@@ -18,8 +18,11 @@ import {
   PaymentsService,
   RefundsService,
 } from '../../payments/payments.public.js';
-import { type PaymentMethodValue, QuoteService } from '../../pricing/pricing.public.js';
-import { isEstablishedCustomer } from '../domain/customer-standing.js';
+import {
+  type PaymentMethodValue,
+  type PricedQuote,
+  QuoteService,
+} from '../../pricing/pricing.public.js';
 import { customerStatusOf, type OrderStatus } from '../domain/order-state.js';
 import { CartService } from './cart.service.js';
 import { revisionLines } from '../domain/order-revision.js';
@@ -112,6 +115,7 @@ const orderInclude = {
 };
 
 import { CashBlockService } from './cash-block.service.js';
+import { CashOrderLimits } from './cash-order-limits.service.js';
 import { isTerminal } from '../domain/order-state.js';
 
 /**
@@ -139,31 +143,22 @@ export class OrderService {
     private readonly deliveries: DeliveryService,
     private readonly policies: PolicyResolver,
     private readonly cashBlocks: CashBlockService,
+    private readonly cashLimits: CashOrderLimits,
   ) {}
 
   /**
    * D-021 (policy `customer.cash_orders`): new customers may have N active cash orders, established
-   * customers M. Established = enough COMPLETED orders (rejected, cancelled, expired and failed
-   * orders never count) and an old-enough account. Runs under the per-customer advisory lock.
+   * customers M. Then the optional value and frequency limits (CashOrderLimits). Runs under the
+   * per-customer advisory lock.
    */
   private async assertCashOrderLimit(
     tx: TransactionClient,
     customerId: string,
-    accountCreatedAt: Date,
-    marketId: string,
+    priced: PricedQuote,
   ): Promise<void> {
-    const policy = await this.policies.require('customer.cash_orders', { marketId }, tx);
-    const [active, completed, clock] = await Promise.all([
-      tx.order.count({
-        where: { customerId, paymentMethod: 'CASH', status: { in: ACTIVE_CASH_STATUSES } },
-      }),
-      tx.order.count({ where: { customerId, status: 'COMPLETED' } }),
-      tx.$queryRaw<{ now: Date }[]>`SELECT now() AS now`,
-    ]);
-    const established = isEstablishedCustomer(policy, {
-      completedOrders: completed,
-      accountCreatedAt,
-      now: clock[0]!.now,
+    const { policy, established } = await this.cashLimits.standing(tx, customerId, priced.marketId);
+    const active = await tx.order.count({
+      where: { customerId, paymentMethod: 'CASH', status: { in: ACTIVE_CASH_STATUSES } },
     });
     const limit = established ? policy.establishedActiveOrders : policy.newActiveOrders;
     if (active >= limit) {
@@ -174,6 +169,7 @@ export class OrderService {
         [{ issue: `at most ${limit} active cash order(s)` }],
       );
     }
+    await this.cashLimits.assert(tx, customerId, priced);
   }
 
   async place(
@@ -251,7 +247,7 @@ export class OrderService {
           'Cash orders are paused on your account until our team reviews it. Contact support.',
         );
       }
-      await this.assertCashOrderLimit(tx, customerId, contact.createdAt, priced.marketId);
+      await this.assertCashOrderLimit(tx, customerId, priced);
     }
 
     const grocery = priced.storeKind === 'GROCERY';

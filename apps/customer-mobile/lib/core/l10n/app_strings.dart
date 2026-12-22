@@ -288,6 +288,8 @@ class AppStrings {
     'PAYMENT_METHOD_UNAVAILABLE' => _t(_K.errPaymentUnavailable),
     'MINIMUM_ORDER_NOT_MET' => _t(_K.errMinimumOrder),
     'CASH_ORDER_LIMIT' => _t(_K.errCashLimit),
+    'CASH_ORDER_VALUE_LIMIT' => _t(_K.errCashValueLimit),
+    'CASH_ORDER_FREQUENCY_LIMIT' => _t(_K.errCashFrequencyLimit),
     'CASH_ORDER_REVIEW_REQUIRED' => _t(_K.errCashReview),
     'PHONE_NOT_VERIFIED' => _t(_K.verifyToOrder),
     'MISSING_ITEMS_POLICY_REQUIRED' => _t(_K.errMissingPolicy),
@@ -547,6 +549,8 @@ enum _K {
   errMinimumOrder,
   errCashLimit,
   errCashReview,
+  errCashValueLimit,
+  errCashFrequencyLimit,
   errMissingPolicy,
   errAddressLimit,
   errInvalidLocation,
@@ -783,6 +787,9 @@ const _ar = <_K, String>{
   _K.errCashLimit: 'لديك طلب نقدي قيد التنفيذ. انتظر حتى يُسلَّم.',
   _K.errCashReview:
       'الطلبات النقدية موقوفة على حسابك حتى يراجعها فريقنا. تواصل مع الدعم.',
+  _K.errCashValueLimit: 'إجمالي هذا الطلب أعلى من حد الدفع نقدًا. يمكنك تقليل الطلب والمحاولة مرة أخرى.',
+  _K.errCashFrequencyLimit:
+      'وصلت إلى عدد الطلبات النقدية المتاح في هذه المدة. حاول مرة أخرى لاحقًا.',
   _K.errMissingPolicy: 'اختر ما نفعله إذا نفد منتج.',
   _K.errAddressLimit: 'وصلت إلى الحد الأقصى للعناوين.',
   _K.errInvalidLocation: 'الموقع غير صالح.',
@@ -1027,6 +1034,8 @@ const _en = <_K, String>{
   _K.errCashLimit:
       'You already have an active cash order. Wait until it is delivered.',
   _K.errCashReview: 'Cash orders are paused on your account until our team reviews it. Contact support.',
+  _K.errCashValueLimit: 'This total is above the limit for paying cash. You can reduce your order and try again.',
+  _K.errCashFrequencyLimit: 'You have reached the number of cash orders available for this period. Try again later.',
   _K.errMissingPolicy: 'Choose what to do if an item is out of stock.',
   _K.errAddressLimit: 'You have reached the address limit.',
   _K.errInvalidLocation: 'The location is not valid.',

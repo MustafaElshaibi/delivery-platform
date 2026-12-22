@@ -508,6 +508,12 @@ Nothing here is implemented. Who needs MFA and step-up today is unchanged ([secu
 |---|---|---|---|
 | **D-062** Telling courier and customer about live location | The courier app now says on the active delivery: "The customer sees your position while the order is on the way to them." (Arabic: «يرى العميل موقعك أثناء توصيل الطلب إليه.»). Is this wording approved, and are the engineering defaults of `delivery.tracking` (on, from `EN_ROUTE`, hidden after 60 s, updates every 10 s, 4 decimals) right? | **Keep the wording and defaults**, reviewed with the location-consent questions before production | Owner and legal review before production |
 
+### Raised while building cash order limits (T-ORDER-010): **OPEN**
+
+| ID | Question | Recommended default | Blocks |
+|---|---|---|---|
+| **D-063** Fraud restriction and unresolved financial obligation | D-021 lists both as optional conditions for cash orders, but neither is defined: who records a restriction and on what evidence, and which debts count (and when they clear)? Nothing is built for them. The value and frequency limits exist and are off until you enter amounts | Define them after the pilot shows what Operations actually sees; until then use the no-show block and the limits | Nothing |
+
 ## Engineering decisions taken without approval (reversible; recorded as ADRs)
 
 | ID | Decision |

@@ -50,6 +50,36 @@ describe('policy registry (ADR-0012)', () => {
     expect(limit.safeParse({ limit: { amountMinor: 5000, currency: 'YER' } }).success).toBe(false);
   });
 
+  it('cash order limits are off by default and take only consistent values (D-021)', () => {
+    const value = POLICIES['customer.cash_value_limit'];
+    const frequency = POLICIES['customer.cash_frequency_limit'];
+    expect([value.defaultValue, frequency.defaultValue]).toEqual([null, null]);
+    const yer = (amountMinor: string) => ({ amountMinor, currency: 'YER' });
+    for (const ok of [
+      {},
+      { newMaxPayable: yer('100') },
+      { newMaxPayable: yer('100'), establishedMaxPayable: yer('100') },
+    ]) {
+      expect(value.schema.safeParse(ok).success).toBe(true);
+    }
+    for (const bad of [
+      { newMaxPayable: yer('0') },
+      { establishedMaxPayable: yer('100') },
+      { newMaxPayable: yer('101'), establishedMaxPayable: yer('100') },
+      {
+        newMaxPayable: yer('1'),
+        establishedMaxPayable: { amountMinor: '2', currency: 'SAR' },
+      },
+    ]) {
+      expect(value.schema.safeParse(bad).success).toBe(false);
+    }
+    expect(frequency.schema.safeParse({}).success).toBe(true);
+    expect(frequency.schema.safeParse({ maxOrders: 3, windowHours: 24 }).success).toBe(true);
+    for (const bad of [{ maxOrders: 3 }, { windowHours: 24 }, { maxOrders: 0, windowHours: 1 }]) {
+      expect(frequency.schema.safeParse(bad).success).toBe(false);
+    }
+  });
+
   it('refuses card payment outside the test environment (no production provider yet)', () => {
     const methods = POLICIES['payment.methods'].schema;
     const previous = process.env.NODE_ENV;
