@@ -242,6 +242,14 @@ describe('Merchant couriers: cash and books (real API + PostgreSQL)', () => {
       '0',
       '0',
     ]);
+    // Finance has no couriers.manage: the cash view itself says whose courier this is.
+    const employer = await prisma.merchant.findUniqueOrThrow({
+      where: { id: shop.shop.merchantId },
+    });
+    expect([active.body.data.kind, active.body.data.employerName]).toEqual([
+      'MERCHANT',
+      employer.name,
+    ]);
     const k = key();
     await act(own.auth, t.deliveryId, 'delivered', { collectedMinor: '310000' }, k).expect(200);
     // A replayed request and a second attempt post nothing more.
@@ -389,6 +397,7 @@ describe('Merchant couriers: cash and books (real API + PostgreSQL)', () => {
       .set(finance)
       .expect(200);
     expect([view.body.data.heldMinor, view.body.data.booksMinor]).toEqual(['310000', '310000']);
+    expect([view.body.data.kind, view.body.data.employerName]).toEqual(['PLATFORM', null]);
     const assignment = await prisma.deliveryAssignment.findFirstOrThrow({
       where: { deliveryId: t.deliveryId },
     });

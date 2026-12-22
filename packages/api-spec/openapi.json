@@ -54302,6 +54302,18 @@
             "type": "string",
             "format": "uuid"
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "PLATFORM",
+              "MERCHANT"
+            ]
+          },
+          "employerName": {
+            "type": "string",
+            "nullable": true,
+            "description": "The merchant of a merchant courier (also after the employment ended)"
+          },
           "currency": {
             "type": "string"
           },
@@ -54372,6 +54384,8 @@
         "required": [
           "courierId",
           "marketId",
+          "kind",
+          "employerName",
           "currency",
           "collectedMinor",
           "handedInMinor",
