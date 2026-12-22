@@ -982,7 +982,6 @@ test('Finance sets an optional cash order limit, in Arabic and English', async (
   await page.locator('#policy-subject').selectOption({ index: 1 });
 
   const card = page.getByTestId('policy-customer.cash_value_limit');
-  await expect(card.getByTestId('policy-effective')).toHaveText('Not set');
   await card.getByRole('button', { name: /^(Override here|Change)$/ }).click();
   // The second amount stays empty: no limit for established customers.
   await card.getByLabel(/^New customers: largest cash order/).fill('10000');
@@ -994,6 +993,13 @@ test('Finance sets an optional cash order limit, in Arabic and English', async (
   await page.getByTestId('language-switch').click();
   await expect(card).toContainText('أكبر طلب نقدي');
   await expect(card.getByTestId('policy-effective')).toContainText('بلا حد');
+
+  // The test database is shared: leave no limit behind for other journeys or the next run.
+  await page.getByTestId('language-switch').click();
+  await card.getByRole('button', { name: 'Change', exact: true }).click();
+  await card.getByLabel('Reason for the change (kept in the history)').fill('Trial over');
+  await card.getByRole('button', { name: 'Remove override' }).click();
+  await expect(card.getByTestId('policy-effective')).toHaveText('Not set');
 });
 
 test('Finance sees which commission applies to a branch and runs a promotion', async ({ page }) => {

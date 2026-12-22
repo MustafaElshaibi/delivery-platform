@@ -298,10 +298,7 @@ void main() {
     },
   );
 
-  for (final code in [
-    'CASH_ORDER_VALUE_LIMIT',
-    'CASH_ORDER_FREQUENCY_LIMIT',
-  ]) {
+  for (final code in ['CASH_ORDER_VALUE_LIMIT', 'CASH_ORDER_FREQUENCY_LIMIT']) {
     testWidgets('$code shows its own message and never offers to pay online', (
       tester,
     ) async {
