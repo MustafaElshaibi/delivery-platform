@@ -5,6 +5,8 @@ import { LedgerModule } from '../ledger/ledger.module.js';
 import { GeoModule } from '../geo/geo.module.js';
 import { ConfigurationCoreModule } from '../configuration/configuration.public.js';
 import { FilesModule } from '../files/files.public.js';
+import { OutgoingMoneyModule } from '../outgoing-money/outgoing-money.public.js';
+import { RefundOutgoingWaiting } from './infrastructure/refund-outgoing-waiting.js';
 import { CashRefundsService } from './application/cash-refunds.service.js';
 import { AdminCashRefundsController } from './presentation/admin-cash-refunds.controller.js';
 import { CashPostingsService } from './application/cash-postings.service.js';
@@ -47,7 +49,7 @@ import { AdminPaymentProvidersController } from './presentation/admin-payment-pr
  * ledger (T-PAY-CASH-003) through CashPostingsService.
  */
 @Module({
-  imports: [LedgerModule, GeoModule, ConfigurationCoreModule, FilesModule],
+  imports: [LedgerModule, GeoModule, ConfigurationCoreModule, FilesModule, OutgoingMoneyModule],
   controllers: [
     AdminCashRefundsController,
     AdminPaymentCasesController,
@@ -80,6 +82,7 @@ import { AdminPaymentProvidersController } from './presentation/admin-payment-pr
     WebhookPayloadRetention,
     ReconciliationService,
     PaymentCaseService,
+    RefundOutgoingWaiting,
     {
       provide: PAYMENT_PROVIDER,
       inject: [APP_ENV, PrismaService],

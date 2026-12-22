@@ -3265,6 +3265,7 @@ model SettlementPayout {
   createdAt                 DateTime                     @default(now()) @map("created_at") @db.Timestamptz(3)
   allocations               SettlementPayoutAllocation[]
   cases                     SettlementPayoutCase[]
+  heldSend                  SettlementPayoutHeldSend?
 
   @@index([partyId, stream, marketId])
   @@index([marketId, status])
@@ -3636,4 +3637,67 @@ model StoreRatingAggregate {
   updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
 
   @@map("store_rating_aggregates")
+}
+
+// ── Outgoing money hold (T-PAYMENT-008, ADR-0043). Owner: modules/outgoing-money ─────────────
+
+model OutgoingMoneyReleaseProposal {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  identity     String
+  evidence     String
+  proposedBy   String    @map("proposed_by") @db.Uuid
+  proposedAt   DateTime  @default(now()) @map("proposed_at") @db.Timestamptz(3)
+  decision     String?
+  decidedBy    String?   @map("decided_by") @db.Uuid
+  decidedAt    DateTime? @map("decided_at") @db.Timestamptz(3)
+  decisionNote String?   @map("decision_note")
+
+  holds     OutgoingMoneyHold[]
+  confirmed ConfirmedDatabaseIdentity?
+
+  @@map("outgoing_money_release_proposals")
+}
+
+model OutgoingMoneyHold {
+  id                String    @id @default(uuid(7)) @db.Uuid
+  kind              String
+  reason            String
+  placedBy          String    @map("placed_by") @db.Uuid
+  placedAt          DateTime  @default(now()) @map("placed_at") @db.Timestamptz(3)
+  releaseProposalId String?   @map("release_proposal_id") @db.Uuid
+  releaseProposedBy String?   @map("release_proposed_by") @db.Uuid
+  releaseProposedAt DateTime? @map("release_proposed_at") @db.Timestamptz(3)
+  releaseEvidence   String?   @map("release_evidence")
+  releasedBy        String?   @map("released_by") @db.Uuid
+  releasedAt        DateTime? @map("released_at") @db.Timestamptz(3)
+  confirmedIdentity String?   @map("confirmed_identity")
+
+  releaseProposal OutgoingMoneyReleaseProposal? @relation(fields: [releaseProposalId], references: [id], onDelete: Restrict)
+
+  @@map("outgoing_money_holds")
+}
+
+model ConfirmedDatabaseIdentity {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  seq         BigInt   @unique @default(autoincrement())
+  identity    String
+  proposalId  String   @unique @map("proposal_id") @db.Uuid
+  confirmedBy String   @map("confirmed_by") @db.Uuid
+  confirmedAt DateTime @default(now()) @map("confirmed_at") @db.Timestamptz(3)
+
+  proposal OutgoingMoneyReleaseProposal @relation(fields: [proposalId], references: [id])
+
+  @@map("confirmed_database_identities")
+}
+
+/// Owner: settlement. A provider payout whose send was held: queued again after the release.
+/// `heldAt` is the database time from which the send may be queued again (later than now after a
+/// provider lookup that gave no answer).
+model SettlementPayoutHeldSend {
+  payoutId String   @id @map("payout_id") @db.Uuid
+  heldAt   DateTime @default(now()) @map("held_at") @db.Timestamptz(3)
+
+  payout SettlementPayout @relation(fields: [payoutId], references: [id])
+
+  @@map("settlement_payout_held_sends")
 }

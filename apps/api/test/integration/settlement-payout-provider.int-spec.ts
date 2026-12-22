@@ -364,7 +364,7 @@ describe('Settlement provider payouts (fake sandbox, real PostgreSQL)', () => {
     expect(await payout(id)).toMatchObject({ status: 'PROCESSING' });
   });
 
-  it('X8: a crash between the provider call and its recording calls again with the same key', async () => {
+  it('X8: a crash between the provider call and its recording asks first, and does not call again', async () => {
     const o = await owed(6_000n);
     const { id } = await processing(o, 6_000n);
     provider.afterProviderCall = async () => {
@@ -378,9 +378,9 @@ describe('Settlement provider payouts (fake sandbox, real PostgreSQL)', () => {
     expect(fake.initiateCount(keyOf(id))).toBe(1);
     expect((await payout(id)).providerCallAt).not.toBeNull();
     expect((await payout(id)).providerRef).toBeNull();
-    // The redelivery calls again; the provider de-duplicates on the key and answers the same.
-    expect(await execute(id)).toBe('CALLED');
-    expect(fake.has(keyOf(id))).toBe(true);
+    // The redelivery asks by the key: the provider holds it, so its answer is recorded (ADR-0043).
+    expect(await execute(id)).toBe('FOUND');
+    expect(fake.initiateCount(keyOf(id))).toBe(1);
     expect((await payout(id)).providerRef).not.toBeNull();
     expect(await payout(id)).toMatchObject({ status: 'PROCESSING' });
     await consistent(o.m.id);

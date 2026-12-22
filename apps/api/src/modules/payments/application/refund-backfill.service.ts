@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { OutboxWriter } from '../../../platform/messaging/outbox.writer.js';
+import { OutgoingMoneyGate } from '../../outgoing-money/outgoing-money.public.js';
 import { automaticReasonForClose, REFUND_REQUESTED_EVENT } from '../domain/refunds.js';
 import { errorClass } from '../domain/webhook-event.js';
 import { resolveCases } from './payment-records.js';
@@ -26,6 +27,7 @@ export class RefundBackfillService {
     private readonly refunds: RefundsService,
     private readonly requests: RefundRequestsService,
     private readonly outbox: OutboxWriter,
+    private readonly gate: OutgoingMoneyGate,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(RefundBackfillService.name);
@@ -143,6 +145,8 @@ export class RefundBackfillService {
   }
 
   async requeueStale(limit = 100): Promise<number> {
+    // While held nothing is queued again (no churn); the first sweep after the release does it.
+    if ((await this.gate.peek()).causes.length > 0) return 0;
     return this.prisma.$transaction(async (tx) => {
       const due = await tx.$queryRaw<{ id: string }[]>`
         SELECT id::text AS id FROM refunds

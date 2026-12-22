@@ -1,22 +1,15 @@
 import { parsePhoneNumberFromString } from 'libphonenumber-js/max';
 import { DomainError } from '../../../common/errors/domain-error.js';
+import { COMMON_PASSWORD_LIST } from './common-passwords.js';
 
 export const PASSWORD_MIN_LENGTH = 10;
 export const PASSWORD_MAX_LENGTH = 128;
 
-/** Small list of very common passwords; a breached-password service can replace this later. */
-const COMMON_PASSWORDS = new Set([
-  '1234567890',
-  '0123456789',
-  'password123',
-  'password1234',
-  'qwertyuiop',
-  '1111111111',
-  'aaaaaaaaaa',
-  '123456789a',
-  'iloveyou123',
-  'admin12345',
-]);
+/**
+ * The bundled list (common-passwords.ts, with its source and licence), built once. Compared in
+ * lower case; no outside service is asked.
+ */
+const COMMON_PASSWORDS: ReadonlySet<string> = new Set(COMMON_PASSWORD_LIST);
 
 /**
  * NIST SP 800-63B style: length over composition rules, block common passwords and passwords

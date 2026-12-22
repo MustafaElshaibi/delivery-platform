@@ -169,6 +169,14 @@ describe('HTTP pipeline (e2e)', () => {
     expect(res.headers['x-powered-by']).toBeUndefined();
     expect(res.headers['x-content-type-options']).toBe('nosniff');
     expect(res.headers['strict-transport-security']).toBeDefined();
+    await request(app.getHttpServer()).trace('/api/v1/health/live').expect(404);
+  });
+
+  it('forbids caching of every answer, errors included', async () => {
+    const server = () => request(app.getHttpServer());
+    for (const path of ['/api/v1/health/live', '/api/v1/me', '/api/v1/nothing']) {
+      expect((await server().get(path)).headers['cache-control']).toBe('no-store');
+    }
   });
 
   it('CORS allows configured origins only', async () => {

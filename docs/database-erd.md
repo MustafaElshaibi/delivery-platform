@@ -195,6 +195,15 @@ The runtime role has no DELETE on runs or statements, and only SELECT and INSERT
 
 Slice R5 adds no table or column: approval writes `OWN_POSTING` claims, `normalisation_transaction_id` and the `CARRIED_FORWARD` edge the R4 guards already allow.
 
+## Implemented: hold on outgoing money (T-PAYMENT-008; migration `outgoing_money_holds`; ADR-0043)
+
+| Table | Owner | Key constraints |
+|---|---|---|
+| `outgoing_money_holds` | outgoing-money | One active MANUAL hold (partial unique index); released only by an APPROVED proposal (trigger), releaser ≠ proposer (CHECK); facts immutable; no delete |
+| `outgoing_money_release_proposals` | outgoing-money | One pending (partial unique index); decided once; evidence ≥ 20 characters; decider ≠ proposer (CHECK); no delete |
+| `confirmed_database_identities` | outgoing-money | Append-only; only from an APPROVED proposal for that identity (trigger). The newest `seq` counts |
+| `settlement_payout_held_sends` | settlement | Payouts whose send was held, until queued again |
+
 ## Implemented: in-app notifications (session 24; migration `notifications`; ADR-0015)
 
 | Table | Owner | Key constraints |

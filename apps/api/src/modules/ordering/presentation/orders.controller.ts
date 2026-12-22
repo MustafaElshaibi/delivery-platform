@@ -2,7 +2,6 @@ import {
   Body,
   Controller,
   Get,
-  Header,
   Headers,
   HttpCode,
   Param,
@@ -50,7 +49,6 @@ export class OrdersController {
   ) {}
 
   @Get('orders/:orderId/tracking')
-  @Header('Cache-Control', 'no-store')
   @ApiOperation({
     summary:
       'Where my order is: the courier position only while the delivery is on the way (policy `delivery.tracking`)',

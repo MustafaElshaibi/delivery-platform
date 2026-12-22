@@ -1,7 +1,13 @@
 import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createRouter } from '@tanstack/react-router';
+import { createIsomorphicFn, getGlobalStartContext } from '@tanstack/react-start';
 import { askStepUp } from './lib/step-up';
 import { routeTree } from './routeTree.gen';
+
+/** The CSP nonce of this request (start.ts). In the browser the router reads it from the page. */
+const requestNonce = createIsomorphicFn()
+  .server(() => getGlobalStartContext()?.nonce)
+  .client(() => undefined);
 
 export function getRouter() {
   const queryClient = new QueryClient({
@@ -11,6 +17,7 @@ export function getRouter() {
   return createRouter({
     routeTree,
     context: { queryClient },
+    ssr: { nonce: requestNonce() },
     scrollRestoration: true,
     defaultPreload: 'intent',
     Wrap: ({ children }) => (

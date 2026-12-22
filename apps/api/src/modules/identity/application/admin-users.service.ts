@@ -176,10 +176,15 @@ export class AdminUsersService {
     await this.prisma.$transaction(async (tx) => {
       await this.loadTarget(tx, actor, userId);
       if (role === 'SUPER_ADMIN') await this.assertNotLastSuperAdmin(tx, userId);
+      await this.sessions.lockAccount(tx, userId);
       const deleted = await tx.userRoleGrant.deleteMany({ where: { userId, role } });
-      // Roles are re-read from the DB on every request, so the change applies immediately.
-      if (deleted.count === 1)
-        await this.record(tx, actor, 'user.role_revoked', userId, context, { role });
+      if (deleted.count !== 1) return;
+      await this.record(tx, actor, 'user.role_revoked', userId, context, { role });
+      // Permissions are re-read on every request; the applications the role opened are closed.
+      await this.sessions.revokeUnusable(tx, userId, 'ROLE_REVOKED', {
+        userId: actor.userId,
+        context,
+      });
     });
   }
 

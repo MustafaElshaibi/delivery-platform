@@ -4,10 +4,14 @@
  * text includes.
  */
 import { financeEn, financeErrorsEn } from './finance.en';
+import { outgoingEn, outgoingErrorsEn } from './outgoing-money.en';
+import { refundErrorsEn, refundsEn } from './refunds.en';
 import { merchantCourierErrorsEn, merchantCouriersEn } from './merchant-couriers.en';
 
 export const en = {
   finance: financeEn,
+  outgoing: outgoingEn,
+  refunds: refundsEn,
   merchantCouriers: merchantCouriersEn,
   common: {
     otherLanguage: 'العربية',
@@ -84,6 +88,8 @@ export const en = {
 
   errors: {
     ...financeErrorsEn,
+    ...outgoingErrorsEn,
+    ...refundErrorsEn,
     REVIEW_NOT_FOUND: 'This review does not exist.',
     REVIEW_ALREADY_HIDDEN: 'Someone else already hid this review.',
     REVIEW_NOT_HIDDEN: 'This review is not hidden.',

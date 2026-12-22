@@ -21,6 +21,7 @@ A resource reached through another one (an order through its branch) answers wit
 |---|---|
 | `authorization-routes.int-spec.ts` | Every authenticated route. The running app's routes and `@RequirePermissions` match the hand-written [matrix](../apps/api/test/helpers/authz-matrix.ts); no session → 401; each of 7 personas (customer, courier, merchant owner, support, finance, operations, super admin) is refused exactly where the permission is missing; a suspended customer, courier, owner and staff member get 401 on every route; step-up per route (below); permissions decided in services (role grants, staff accounts, policy changes) |
 | `authorization-ownership.int-spec.ts` | Real resources of one tenant requested by another with the same permission, with positive controls; merchant member roles and branch scope |
+| `role-revocation.int-spec.ts` | Losing a role ends the sessions of its application and no other: REST, refresh, sign-in, push tokens |
 | `realtime.int-spec.ts` | Server-assigned rooms; revoked sessions and removed members leave; what an open socket loses at the periodic re-check |
 
 A new authenticated route fails the first suite until it is added to the matrix: its permission in `ROUTES` and, unless it is a `GET` without step-up, one line in `STEP_UP` (`yes`, or `no('why')`). A new business policy needs a line in `POLICY_STEP_UP`. When a route takes a resource id, also add an ownership row to the second suite.
@@ -65,7 +66,7 @@ D-002c does not clearly cover these, so they do not ask for step-up (`Open:` in 
 | Files | courier documents, merchant documents, product pictures after removal | branding files beyond the permission check |
 | Staff (`/admin/*`) | by permission | staff are platform-wide: there is no per-market or per-city staff scope |
 
-Realtime bound: session revocation, suspension and member removal act at once through the worker. Everything else (a revoked account role, a rejected merchant, a changed branch scope, a connection racing a removal, a lost event) is applied by the gateway's re-check, at most 5 minutes later ([realtime events](realtime-events.md)). A new connection with a revoked session or role is refused.
+Realtime bound: session revocation (a revoked account role included, T-SEC-004), suspension and member removal act at once through the worker. Everything else (a rejected merchant, a changed branch scope, a connection racing a removal, a lost event) is applied by the gateway's re-check, at most 5 minutes later ([realtime events](realtime-events.md)). A new connection with a revoked session or role is refused.
 
 Refund permissions (T-PAYMENT-004 S4): `payments.read` (FINANCE, SUPPORT, OPS_ADMIN) lists proposals; `refunds.propose` (FINANCE, SUPPORT) proposes and cancels one's own; `refunds.approve` (FINANCE) approves, rejects and cancels any. SUPER_ADMIN holds all. Four eyes is by user id: the proposer can never decide, whatever their role (service check plus a `refund_requests` CHECK). Every mutation needs a recent sign-in and an `Idempotency-Key`; all are in the authorization matrix (`authz-matrix.ts`).
 
@@ -76,6 +77,8 @@ Reconciliation permissions (T-PAYMENT-005 S5): `payments.read` lists and reads c
 Support and audit (T-SUPPORT-001, T-WEB-009): `support.own` is self-service for CUSTOMER, COURIER and MERCHANT accounts in their own applications (no staff role implies it); `support.read` belongs to SUPPORT, OPS_ADMIN, FINANCE and SUPER_ADMIN; `support.manage` to SUPPORT, OPS_ADMIN and SUPER_ADMIN; `audit.read` (OPS_ADMIN, FINANCE, SUPER_ADMIN) reads `GET /admin/audit-logs`, which has no write counterpart. No support permission allows any change to an order, payment or role.
 
 Reviews (T-REVIEW-001, ADR-0042): the customer writes under `orders.own`; `reviews.read` and `reviews.moderate` belong to SUPPORT, OPS_ADMIN and SUPER_ADMIN; the merchant capability `reviews.view` (branch scope) to OWNER and MANAGER. No merchant can hide or change a review.
+
+Outgoing money (T-PAYMENT-008, ADR-0043): `payments.outgoing.hold` (FINANCE, OPS_ADMIN, SUPER_ADMIN) reads the state and places a hold; `payments.outgoing.release` (FINANCE, SUPER_ADMIN) proposes, approves and rejects a release. Nobody decides their own proposal (service check, CHECKs and triggers). Every mutation needs a recent sign-in and an `Idempotency-Key`.
 
 Public routes: `POST /payments/webhooks/:providerKey/:configId` (T-PAYMENT-003) is `@Public()` and gated only by the provider signature over the raw body; `payment-webhooks.int-spec.ts` asserts that it is marked public, refuses an unsigned request with 400 (never 401) and stores nothing for a refused one.
 

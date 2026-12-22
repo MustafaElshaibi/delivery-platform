@@ -104,7 +104,7 @@ Note the start time. Choose the target time in UTC: just before the damage, or l
    docker compose $F up -d api
    ```
 
-6. **Reconcile before the worker starts.** The restored database does not know what happened after the target time. Rows that look unsent may already have been sent, and the relay would send them again.
+6. **Reconcile before the worker starts.** Refunds and payouts through a provider are now held by the system itself after a restore that changed the database identity ([ADR-0043](../adr/0043-outgoing-money-hold.md)). **It does not notice** a snapshot of the data directory started without recovery, or tables restored into the same database: after those, place a hold yourself first (`/finance/outgoing-money`, or `POST /admin/outgoing-money/holds`). The comparison below is still required. The restored database does not know what happened after the target time. Rows that look unsent may already have been sent, and the relay would send them again.
 
    ```sql
    -- Park every event that is not confirmed as processed.
@@ -123,7 +123,9 @@ Note the start time. Choose the target time in UTC: just before the damage, or l
 
    **Payment or payout provider** (`PAYMENT_PROVIDER` or `PAYOUT_PROVIDER` other than `disabled`): parking the outbox is **not enough**. By its own sweeps the worker queues every `REQUESTED` provider refund again (and so calls the provider), closes unpaid online orders past their deadline and expires old proposals and payouts. So do 6a **before** the worker starts.
 
-   6a. **Compare with the provider.** In the provider's dashboard or reports, list everything from at least one day before the target time until now. List the restored rows:
+   **What the system does alone.** Before it sends a refund older than the provider's key window, or any provider payout, the worker asks the provider and records what it finds there instead of sending again. So a surviving row that was put back to an earlier state is not repeated. **The comparison below is still required** for rows the restore removed (the same money could be asked for again under a new id), for restored payouts that a person or a rule would close and replace instead of sending, and for manual and cash payments ([ADR-0043](../adr/0043-outgoing-money-hold.md)).
+
+   6a. **Compare with the provider.** Open `/finance/outgoing-money`: it must say **held** (if it says open, place a hold now). In the provider's dashboard or reports, list everything from at least one day before the target time until now. List the restored rows:
 
    ```sql
    SELECT id, order_id, status, amount_minor, captured_minor, provider_payment_ref, updated_at
@@ -147,7 +149,7 @@ Note the start time. Choose the target time in UTC: just before the damage, or l
 
    **If anything differs, do not start the worker, and do not open the finance screens or refund routes to users.** The system has no tool that records an action the provider already took without the restored row behind it. A provider's protection against a repeated key is time-limited, so do not rely on it. The technical contact, Finance and the accountant decide how each difference is booked (reversing entries, never edits). Write down every difference in the incident record.
 
-   Where nothing differs, the worker may start: provider reads by the reconciliation jobs do not send money. This step has **not** been drilled: the drill uses no provider.
+   Where nothing differs, the worker may start: provider reads by the reconciliation jobs do not send money. Then two Finance users release the hold: one proposes with what was compared, the date range and the result, another approves. Held refunds, and payouts whose send the hold stopped, are then queued by the worker. A payout whose execute event you parked in step 6 is not: requeue it, or use cancel-unsent. **Where anything differs, do not release.** This step has **not** been drilled: the drill uses no provider.
 
 7. Start everything, take a new base backup and run the checks:
 

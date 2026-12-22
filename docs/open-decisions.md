@@ -487,6 +487,19 @@ Nothing here is implemented as a business rule. Until you decide, the code keeps
 | **D-059** Step-up on more staff actions | D-002c does not clearly cover: staff order cancellation (can refund automatically), incident resolution, handover confirmation, lifting a cash block, suspending accounts, courier approval and suspension, merchant and branch administration, geography and activation, operations, branding and map policies, notification drafts, failed-job retry, retention holds ([list](authorization.md#step-up-decisions-left-open)). Which should ask for recent authentication? | **Order cancellation, courier approval, account suspension and activation, market and country activation**; the rest stay as they are | None; they work without it today |
 | **D-060** Provider fee on an unapplied capture | When a capture is not applied because its amount does not match (P11a), the provider may still charge a fee. Is that fee posted (P2)? It is recorded today but not posted. | **Ask the accountant** with the D-013 review | Accounting review |
 
+### Raised by the security self-review (T-SEC-004, 2026-12-22): **OPEN**
+
+Nothing here is implemented. Who needs MFA and step-up today is unchanged ([security review](security-review.md)).
+
+| ID | Question | Recommended default | Blocks |
+|---|---|---|---|
+| **D-061a** Second factor for merchants and couriers | Merchant, customer and courier accounts sign in with a password alone. Who else needs a second factor, and by what means? | **TOTP required for merchant owners** (they control payout details and staff), offered to other merchant staff; for couriers a code to the verified phone at sign-in from a new device, once an SMS or push channel is chosen. Customers: not for now | ASVS 6.3.3 (High); production launch |
+| **D-061b** Recent sign-in before changing sign-in settings | A signed-in session can enrol a second factor, and change phone or email with the password only. Should these ask for a fresh proof? | **Yes:** recent authentication (password, and the second factor where one exists) for enrolment and for phone or email changes, plus a notification to the old contact | ASVS 7.5.1 |
+| **D-061c** Reset of a lost second factor | With the recovery codes gone, the account is locked for good. Who may reset the factor, on what proof? | **A super admin, never for themself,** after identity proofing equal to enrolment (staff: in person or by a known manager; merchants and couriers: the documents held at onboarding), with a reason, an audit row, all sessions ended and the user told | ASVS 6.4.4; support procedure |
+| **D-061d** Time frames for dependency fixes | How fast must a vulnerable dependency be patched? | For production dependencies, from publication of a fix: **critical 2 days, high 7, moderate 30, low at the next monthly update**; an advisory left open is recorded with its reason | ASVS 15.1.1, 15.2.1 |
+| **D-061e** Malware scan, log and alert service, secrets manager | Each is a new service with a cost, and one may be a third party that receives documents or logs. | **Choose with the hosting decision (D-026):** self-hosted scanner for uploaded documents before the pilot; the host's managed log store with alerts on `security.access_refused` and `app.errors`; the host's secrets manager if it has one, else root-only env files with a written rotation procedure | ASVS 5.4.3, 16.4.3, 13.3.1 |
+| **D-061f** Encryption between services | Traffic between the proxy, the applications, PostgreSQL, Redis and storage is plaintext inside the deployment. | **Accept in writing for topology A** (one host, private Docker network); **require TLS or WireGuard whenever services are on separate hosts** | ASVS 12.3 |
+
 ### Raised while building customer tracking (T-MOBILE-004): **OPEN**
 
 | ID | Question | Recommended default | Blocks |

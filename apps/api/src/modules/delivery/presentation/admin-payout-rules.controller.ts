@@ -88,14 +88,14 @@ export class PayoutRuleDto {
   @ApiProperty() createdAt!: Date;
 }
 
-class ScopeCityDto {
+class PayoutRuleScopeCityDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty() code!: string;
   @ApiProperty() nameEn!: string;
   @ApiProperty() nameAr!: string;
 }
 
-class ScopeAreaDto {
+class PayoutRuleScopeAreaDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty() name!: string;
   @ApiProperty({ format: 'uuid' }) cityId!: string;
@@ -107,8 +107,8 @@ export class PayoutScopeOptionsDto {
   @ApiProperty() marketName!: string;
   @ApiProperty() currency!: string;
   @ApiProperty({ type: 'integer', example: 2 }) currencyExponent!: number;
-  @ApiProperty({ type: [ScopeCityDto] }) cities!: ScopeCityDto[];
-  @ApiProperty({ type: [ScopeAreaDto] }) areas!: ScopeAreaDto[];
+  @ApiProperty({ type: [PayoutRuleScopeCityDto] }) cities!: PayoutRuleScopeCityDto[];
+  @ApiProperty({ type: [PayoutRuleScopeAreaDto] }) areas!: PayoutRuleScopeAreaDto[];
 }
 
 /**

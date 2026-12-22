@@ -10,7 +10,7 @@ Status: **stage 1, design for approval.** No UI code exists yet. Sources: [settl
 
 ## 2. Admin navigation and pages
 
-One nav link, **Finance** / **المالية**, shown when the profile has `settlements.read` or `accounting.read`. It opens a layout route `_authed/finance.tsx` with tab links, each tab filtered by its own permission. The existing `/accounting` and `/ledger-reports` links stay where they are (one stays in the top nav; the Finance layout also links to them).
+One nav link, **Finance** / **المالية**, shown when the profile has `settlements.read`, `accounting.read` or `payments.read` (the last only since T-WEB-016). It opens a layout route `_authed/finance.tsx` with tab links, each tab filtered by its own permission. The existing `/accounting` and `/ledger-reports` links stay where they are (one stays in the top nav; the Finance layout also links to them).
 
 | Route | Tab | Shown with | Reads | Writes (permission) |
 |---|---|---|---|---|
@@ -179,3 +179,25 @@ Questions for you: G1 (API change or fallback), G3 (API field or helper), and wh
 - A returned payout does not reopen its statement: it shows as payable in the ledger at once and in "approved statements still to pay" only from the next statement.
 - `/ledger-reports` takes validated URL parameters (`report`, `marketId`, `from`, `to`, `code`, `ownerType`, `ownerId`, `partyId`) and runs the report once when opened with them; it gained an owner-type filter for the balance reports.
 
+
+## As built: refunds and payment cases (T-WEB-016)
+
+One read was added (`GET /admin/orders/:orderId/refunds`); no schema, posting or permission change. Code: `lib/refunds.ts` (rules, unit tested), `server/refunds.functions.ts` (one server function per route), `components/refunds.tsx` and `order-refunds.tsx`.
+
+| Route | Shown with | Writes (permission) |
+|---|---|---|
+| Order page, **Refunds** card: every refund of the order with its state, proposals, open cases, the amount that can still be refunded | `payments.read` | propose online or cash refund (`refunds.propose`) |
+| `/finance/refunds?marketId&orderId&requestStatus&cashStatus` | `payments.read` | approve, reject (`refunds.approve`, not the proposer); cancel (`refunds.propose`: the proposer, or an approver); retry of a failed cash refund (`refunds.propose`); record, confirm, reject a payout and open its proof (`refunds.disburse`; confirm and reject not the recorder) |
+| `/finance/payment-cases?marketId&status&kind`, `…/$caseId` | `payments.read` | ask the provider now, propose “not found”, approve or reject it (`payments.reconcile`, decisions not the proposer); retry of a failed online refund (`refunds.propose`) |
+
+- Staff who only follow payments (Operations, Support) open Finance on Refunds; Overview and Reports stay with `settlements.read` or `accounting.read`.
+- The order card offers a proposal only while the API's `refundableMinor` is above zero, by the route `refundableMethod` names; the screen computes no amount. The retry of a failed refund is offered where it was before (Refunds page, payment case).
+- A refund reads "Refunded" only for `SUCCEEDED`; `PROCESSING` and `UNKNOWN` read "Being confirmed". No control marks a payment or refund as successful.
+- Writes (except the recheck, whose route takes none) send an Idempotency-Key kept per identical request until it succeeds; decisions send the expected version.
+- Approving a completed order's refund shows the five allocation parts only when the API asks (or the box is ticked); none is pre-filled (D-032).
+- Journeys: `tests/e2e/refunds.spec.ts`, seeded through the API (`refunds-seed.ts`), except the attempt with an unknown outcome, which the fake provider cannot produce and is written to the test database.
+
+What the screens cannot show without a new read field (the API still enforces each):
+
+- why a cash order has nothing to propose (no overpayment, not handed in, not yet in the books, or already refunded): the card says so in one sentence;
+- the order and market filters of some lists (proposals by market; cash refunds and cases by order are narrowed in the browser from the newest 200).

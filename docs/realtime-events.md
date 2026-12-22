@@ -13,13 +13,14 @@ The gateway runs in the API process at path **`/api/v1/socket`** on the API orig
 | Web | `io(origin, { path: '/api/v1/socket', auth: { ticket } })` | The BFF gets the ticket from `POST /api/v1/realtime/tickets` (server function `getRealtimeTicket`). Single use, 30 s TTL (TR-A20). Every reconnect fetches a new ticket |
 
 - **Checks at connect** (Socket.IO middleware, before the connection is accepted): the token or ticket, the session's status, the user's status, MFA (must be satisfied) and that the account still has a role the session's application serves. The session rules are the HTTP guard's (`PrincipalResolver`).
+- **Origin:** a handshake that carries an `Origin` header outside `CORS_ORIGINS` is refused (browsers always send one on a WebSocket; the mobile apps send none).
 - **Refusal:** the client gets `connect_error` whose `data.code` is `UNAUTHENTICATED`, `TOO_MANY_CONNECTIONS` or `UNAVAILABLE`.
 - **Ready signal:** after joining its rooms the server emits `ready` to the socket. Clients treat `ready`, not `connect`, as "live".
 - **Session changes:**
   - `identity.sessions_revoked` disconnects that session's sockets;
   - `identity.user_suspended` disconnects all of the user's sockets (TR-A03);
   - `merchant.member_removed` `{userId, storeIds}` makes the member's sockets leave that merchant's store rooms (they stay connected);
-  - every socket is also re-checked every 5 minutes (`SESSION_RECHECK_MS`, T-SEC-001): it is dropped if its session or account is no longer valid or its role for the application was revoked, and its store rooms follow the current memberships (removed member, narrower branch scope, rejected merchant). This is the bound for whatever no event announces; a role revocation appends no event.
+  - every socket is also re-checked every 5 minutes (`SESSION_RECHECK_MS`, T-SEC-001): it is dropped if its session or account is no longer valid or its role for the application was revoked, and its store rooms follow the current memberships (removed member, narrower branch scope, rejected merchant). This is the bound for whatever no event announces. Revoking a role ends that application's sessions (T-SEC-004), so it arrives as `identity.sessions_revoked`.
 - **Limits:**
   - at most 5 concurrent sockets per user across all API instances;
   - `maxHttpBufferSize` 16 KB;
@@ -60,7 +61,8 @@ Payloads are minimal and contain no personal data. Clients refetch over REST for
 
 - **When:** only when [`GET /orders/:orderId/tracking`](api-contracts.md) would show a position (one shared rule, policy `delivery.tracking`), at most once per `minIntervalSeconds` and delivery (Redis key `tracking:sent:{deliveryId}`, which holds no position).
 - **Volatile and best effort:** nothing is queued, retried or stored. A Redis or socket failure never fails the courier's report; the client keeps its REST view.
-- **Privacy:** the coordinates are rounded by the server. The room is the whole account, so every signed-in application of the customer's own account receives it.
+- **Known limits (accepted):** the room is the whole account, so the customer's other signed-in applications (courier, merchant or staff) also receive the event for their own order, although REST refuses those sessions. A delivery that ends between the server's check and the publish can still produce one last event; the app clears the position on the status event.
+- **Privacy:** the coordinates are rounded by the server.
 
 A custody transfer after pickup (`delivery.custody_transferred`) sends `delivery.assigned` to the new courier and `delivery.status_changed` (unchanged status) to the store, the customer and both couriers.
 

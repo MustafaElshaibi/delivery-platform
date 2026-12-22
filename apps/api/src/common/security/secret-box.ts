@@ -19,6 +19,8 @@ export function decryptSecret(keyBase64: string, payload: string): string {
     'aes-256-gcm',
     Buffer.from(keyBase64, 'base64'),
     Buffer.from(iv, 'base64url'),
+    // Without the length, Node also accepts a tag cut down to 4 bytes.
+    { authTagLength: 16 },
   );
   decipher.setAuthTag(Buffer.from(tag, 'base64url'));
   return Buffer.concat([

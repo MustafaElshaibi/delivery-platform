@@ -25,3 +25,12 @@ overrides:
   # Security: Prisma 7.10.1 pins effect 3.20.0 (GHSA-7589-6fvf-x4pw, ReDoS, fixed in 3.22.1).
   # Scoped to Prisma's config loader; drop when a Prisma release ships a patched effect.
   '@prisma/config>effect': 3.22.5
+  # Security (T-SEC-004): the parent pins the vulnerable version exactly, so only an override moves
+  # it. Each is scoped to that parent.
+  # BullMQ 5.81.6 pins semver 7.8.5 (GHSA-rfgr-cjwv-66j6, ReDoS in range parsing, fixed in 7.8.6).
+  # Drop when the BullMQ in use declares semver 7.8.6 or later (6.8.0 does).
+  'bullmq>semver': 7.8.6
+  # Prisma 7.10.1 pins mysql2 3.24.4 (GHSA-f763-mv98-7rv9, SQL injection, fixed in 3.25.0). The
+  # platform uses PostgreSQL only; the driver is never loaded. 3.26.1 is what Prisma 8 pins.
+  # Drop when the Prisma in use declares mysql2 3.25.0 or later.
+  'prisma>mysql2': 3.26.1
