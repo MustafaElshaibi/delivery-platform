@@ -1211,6 +1211,19 @@ export const en = {
     healthCounts: (accepted: number, total: number, hours: number) =>
       `${accepted} of ${total} accepted in ${hours} hours`,
     latency: (p50: number, p95: number) => `median ${p50} ms, 95th percentile ${p95} ms`,
+    chainChannel: { SMS: 'Phone (SMS, WhatsApp)', EMAIL: 'Email' },
+    optionalField: (field: string) => `${field} (optional)`,
+    delivery: (delivered: number, accepted: number, failed: number, pending: number) =>
+      `Delivery receipts: ${delivered} of ${accepted} accepted were delivered, ${failed} were not, ${pending} have no final receipt`,
+    noReceipts: 'No delivery receipts: accepted does not mean delivered.',
+    receiptUrl: 'Delivery receipt URL:',
+    cost: 'Reported cost:',
+    noCurrency: 'the provider names no currency',
+    pricedMessages: (count: number, hours: number) => `${count} messages in ${hours} hours`,
+    unpriced: (count: number, hours: number) =>
+      `Cost unknown for ${count} messages in ${hours} hours`,
+    whatsappNote:
+      'Sends an approved WhatsApp authentication template. A number without WhatsApp may still be accepted, and then no SMS follows: put SMS first unless you know the recipients use WhatsApp.',
     lastError: 'Last error:',
     testTitle: 'Send a test message',
     testNote:

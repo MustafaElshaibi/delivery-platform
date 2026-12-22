@@ -48,4 +48,38 @@ One `OtpSender` was chosen by an environment variable. A provider error was retr
 - **Market chains** apply only when the number's country has exactly one market, because no message carries a market. With two markets in a country they are ignored and the country chain is used; readiness follows the same rule. Carrying a market on verification requests would need an identity API change.
 - **Health** is computed from the delivery attempts of the last 24 hours, test sends included. It informs administrators; routing does not react to it. "Accepted" is not "delivered": no delivery receipts are read.
 - **Test send** goes through one named provider (enabled or not) with a throwaway code, needs step-up, and is limited using the audit rows as the counter. The audit keeps a masked number; neither number nor code is stored elsewhere or returned.
-- Still not built: WhatsApp authentication templates, cost tracking, delivery receipts.
+- Still not built at the time: WhatsApp authentication templates, cost tracking, delivery receipts.
+
+## Delivery receipts, WhatsApp, cost (fifth slice, T-NOTIFY-007)
+
+### Sources (read 2026-12-22)
+
+Twilio's, Vonage's and Meta's documentation sites could not be opened from the build session; where a fact rests on a documentation page it was read through web search results only and is marked so.
+
+| Fact | Source |
+| --- | --- |
+| Twilio `StatusCallback`, `sid`, `price`, `price_unit`, status values | github.com/twilio/twilio-oai, `spec/json/twilio_api_v2010.json` |
+| Twilio signature (and its test vector) | github.com/twilio/twilio-node, `src/webhooks/webhooks.ts`, `spec/validation.spec.js` |
+| Twilio `MessageSid`, `MessageStatus` | twilio.com/docs/messaging/guides/track-outbound-message-status (search only) |
+| Vonage signature (and test vectors) | npm `@vonage/sms` 1.26.0, github.com/Vonage/vonage-ruby-sdk `signature.rb`, vonage-php-sdk-core `test/Client/SignatureTest.php` |
+| Vonage receipt fields, statuses, `callback`, `message-price` | npm `@vonage/sms` types, vonage-dotnet-sdk `Messaging/DeliveryReceipt.cs`, vonage-php-sdk-core `SMS/` |
+| httpSMS webhook token, events, send answer | github.com/NdoleStudio/httpsms, `api/pkg/services/webhook_service.go`, `events/`, `handlers/` |
+| WhatsApp send request and answer | github.com/facebook/openapi, `business-messaging-api_v23.0.yaml` |
+| WhatsApp webhook signature and check | github.com/WhatsApp/WhatsApp-Nodejs-SDK, `src/utils.ts`, `src/api/webhooks.ts` |
+| Authentication template components | developers.facebook.com, "Copy code authentication templates" (search only) |
+
+### Decisions
+
+- One receipt URL per provider account, under `COMMUNICATION_RECEIPT_BASE_URL`. The signature is checked against that address, never against the request's Host header. Unset: no callback is requested and every receipt is refused.
+- States are `UNKNOWN` < `ACCEPTED` < `DELIVERED` or `FAILED`; the last two are final. A receipt only writes its own table: no challenge, no resend, no fallback, no switch.
+- Only a SHA-256 of the provider's message id is stored: a WhatsApp message id encodes the recipient's number.
+- **WhatsApp** is a channel of its own (`WHATSAPP`) that carries phone codes, so it sits in the phone (`SMS`) chains and shares their scopes and the one code. It is off until an account is added, enabled and put in a chain. Template name and language are account settings. Readiness still requires an **SMS** provider.
+- **Cost** is what the provider reports: a send answer (Vonage `message-price`, Twilio `price`, usually empty when the message is created) or a receipt (Vonage). Vonage names no currency. httpSMS and WhatsApp report no amount. Missing is unknown. Nothing is converted or added across currencies.
+
+### Limits
+
+- **httpSMS's token does not cover the body**: it proves the sender holds the signing key, or a captured token that has not expired (10 minutes). The effect is limited to delivery statistics.
+- **WhatsApp has no "no WhatsApp here" answer we could verify** (error 131026 has several causes and arrives later). A number without WhatsApp that Meta accepts gets no SMS for that code.
+- Replay: Vonage receipts must carry a `timestamp` within 10 minutes (our choice); httpSMS tokens expire; Twilio and WhatsApp sign no time, and a repeat changes nothing.
+- Vonage receipts need signed webhooks on the account, set to POST. A multi-part message is not matched to its receipts. A receipt for a message we did not send is kept as an unmatched row. Receipt rows are not removed by retention.
+- No real message or receipt has been exchanged with any provider.

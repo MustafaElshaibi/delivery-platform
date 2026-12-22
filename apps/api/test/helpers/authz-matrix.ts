@@ -560,12 +560,15 @@ export const ROUTES: Record<string, string[]> = {
 /**
  * Every `@Public()` route, written out by hand: a new public route must be added here on purpose.
  * The payment webhook is public but gated by the provider signature over the raw body
- * (T-PAYMENT-003; its own refusals are asserted in payment-webhooks.int-spec.ts).
+ * (T-PAYMENT-003; its own refusals are asserted in payment-webhooks.int-spec.ts). The same holds
+ * for delivery receipts (T-NOTIFY-007).
  */
 export const PUBLIC_ROUTES: string[] = [
   'GET /address-rules/:country',
   'GET /branding',
   'GET /categories',
+  // Meta's check of the receipt URL; gated by the account's verify token.
+  'GET /communications/receipts/:providerId',
   'GET /coverage',
   'GET /health/live',
   'GET /health/ready',
@@ -581,6 +584,8 @@ export const PUBLIC_ROUTES: string[] = [
   'POST /auth/password-reset/request',
   'POST /auth/refresh',
   'POST /auth/register',
+  // Delivery receipts: gated by the provider's signature (delivery-receipts.int-spec.ts).
+  'POST /communications/receipts/:providerId',
   'POST /merchant-invitations/accept',
   'POST /merchant-invitations/existing-account/accept',
   'POST /merchant-invitations/existing-account/code',

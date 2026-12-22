@@ -33,6 +33,12 @@ type Adapter = CommunicationsOverview['adapters'][number];
 type Channel = 'SMS' | 'EMAIL';
 type Save = (run: () => ReturnType<typeof createProvider>) => void;
 
+/** WhatsApp carries the same phone codes as SMS, so both belong to the phone chains. */
+const carries = (adapter: Adapter | undefined, channel: Channel) =>
+  adapter !== undefined &&
+  (adapter.channels.includes(channel) ||
+    (channel === 'SMS' && adapter.channels.includes('WHATSAPP')));
+
 const SELECT = 'w-full rounded-md border border-slate-300 px-3 py-2 text-sm';
 
 function CommunicationsPage() {
@@ -91,17 +97,20 @@ function CommunicationsPage() {
 
 function Credentials({
   fields,
+  optional,
   values,
   onChange,
 }: {
   fields: string[];
+  optional: string[];
   values: Record<string, string>;
   onChange: (values: Record<string, string>) => void;
 }) {
-  return fields.map((field) => (
+  const t = useT().communications;
+  return [...fields, ...optional].map((field) => (
     <TextField
       key={field}
-      label={field}
+      label={optional.includes(field) ? t.optionalField(field) : field}
       type="password"
       autoComplete="off"
       dir="ltr"
@@ -128,6 +137,7 @@ function ProviderRow({
   const updateFn = useServerFn(updateProvider);
   const [values, setValues] = useState<Record<string, string>>({});
   const fields = adapter?.credentialFields ?? [];
+  const optional = adapter?.optionalCredentialFields ?? [];
   return (
     <li
       className="space-y-2 border-b border-slate-100 pb-4"
@@ -165,17 +175,49 @@ function ProviderRow({
           </>
         )}
       </p>
+      {provider.health.accepted > 0 && (
+        <p className="text-sm text-slate-600" data-testid={`delivery-${provider.code}`}>
+          {provider.receiptUrl
+            ? t.delivery(
+                provider.health.delivered,
+                provider.health.accepted,
+                provider.health.deliveryFailed,
+                provider.health.noReceipt,
+              )
+            : t.noReceipts}
+        </p>
+      )}
+      {(provider.cost.amounts.length > 0 || provider.cost.unpriced > 0) && (
+        <ul className="text-sm text-slate-600" data-testid={`cost-${provider.code}`}>
+          {provider.cost.amounts.map((c) => (
+            <li key={c.currency ?? ''}>
+              {t.cost} <bdi dir="ltr">{c.currency ? `${c.amount} ${c.currency}` : c.amount}</bdi>
+              {!c.currency && ` (${t.noCurrency})`} · {t.pricedMessages(c.messages, windowHours)}
+            </li>
+          ))}
+          {provider.cost.unpriced > 0 && <li>{t.unpriced(provider.cost.unpriced, windowHours)}</li>}
+        </ul>
+      )}
+      {provider.receiptUrl && (
+        <p className="break-all text-sm text-slate-600">
+          {t.receiptUrl} <bdi dir="ltr">{provider.receiptUrl}</bdi>
+        </p>
+      )}
+      {adapter?.channels.includes('WHATSAPP') && (
+        <p className="text-sm text-slate-600">{t.whatsappNote}</p>
+      )}
       {fields.length > 0 && (
         <form
           method="post"
           className="grid gap-2 sm:grid-cols-4"
           onSubmit={(e) => {
             e.preventDefault();
-            save(() => updateFn({ data: { id: provider.id, credentials: values } }));
+            const filled = Object.fromEntries(Object.entries(values).filter(([, v]) => v));
+            save(() => updateFn({ data: { id: provider.id, credentials: filled } }));
             setValues({});
           }}
         >
-          <Credentials fields={fields} values={values} onChange={setValues} />
+          <Credentials fields={fields} optional={optional} values={values} onChange={setValues} />
           <Button type="submit" disabled={busy || fields.some((f) => !values[f])}>
             {t.replace}
           </Button>
@@ -238,7 +280,10 @@ function Chains({ data, save, busy }: { data: CommunicationsOverview; save: Save
   const [value, setValue] = useState('');
   const [picked, setPicked] = useState<string[]>([]);
   const usable = data.providers.filter((p) =>
-    data.adapters.find((a) => a.key === p.adapter)?.channels.includes(channel),
+    carries(
+      data.adapters.find((a) => a.key === p.adapter),
+      channel,
+    ),
   );
   const code = (id: string) => data.providers.find((p) => p.id === id)?.code ?? id;
   const operatorName = (id: string) => {
@@ -271,8 +316,8 @@ function Chains({ data, save, busy }: { data: CommunicationsOverview; save: Save
           return (
             first && (
               <li key={chain}>
-                <bdi className="font-semibold">{first.channel}</bdi> <bdi>{label(first)}</bdi>:{' '}
-                <bdi>{rows.map((r) => r.providerCode).join(' → ')}</bdi>
+                <bdi className="font-semibold">{t.chainChannel[first.channel as Channel]}</bdi>{' '}
+                <bdi>{label(first)}</bdi>: <bdi>{rows.map((r) => r.providerCode).join(' → ')}</bdi>
               </li>
             )
           );
@@ -308,8 +353,8 @@ function Chains({ data, save, busy }: { data: CommunicationsOverview; save: Save
                 setPicked([]);
               }}
             >
-              <option value="SMS">SMS</option>
-              <option value="EMAIL">EMAIL</option>
+              <option value="SMS">{t.chainChannel.SMS}</option>
+              <option value="EMAIL">{t.chainChannel.EMAIL}</option>
             </select>
           </label>
           {channel === 'SMS' && (
@@ -473,7 +518,10 @@ function TestSend({ data }: { data: CommunicationsOverview }) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['communications'] }),
   });
   const sms = data.providers.filter((p) =>
-    data.adapters.find((a) => a.key === p.adapter)?.channels.includes('SMS'),
+    carries(
+      data.adapters.find((a) => a.key === p.adapter),
+      'SMS',
+    ),
   );
   return (
     <Card title={t.testTitle}>

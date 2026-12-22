@@ -2880,11 +2880,38 @@ model MessageDeliveryAttempt {
   outcome      DeliveryOutcome
   errorClass   String?          @map("error_class")
   latencyMs    Int              @map("latency_ms")
+  /// SHA-256 (hex) of the provider's message id; the id itself can encode the phone number.
+  providerMessageHash String?   @map("provider_message_hash")
+  /// What the send answer said it cost: an exact decimal string and the currency it named.
+  priceAmount   String?         @map("price_amount")
+  priceCurrency String?         @map("price_currency")
   createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@index([referenceId])
   @@index([providerCode, createdAt])
   @@map("message_delivery_attempts")
+}
+
+enum MessageDeliveryState {
+  UNKNOWN
+  ACCEPTED
+  DELIVERED
+  FAILED
+}
+
+/// Owner: communications. What a provider's receipts say about one message; `DELIVERED` and
+/// `FAILED` never change (trigger). Keyed without the attempt: a receipt can arrive first.
+model MessageDeliveryReceipt {
+  providerCode        String               @map("provider_code")
+  providerMessageHash String               @map("provider_message_hash")
+  state               MessageDeliveryState
+  priceAmount         String?              @map("price_amount")
+  priceCurrency       String?              @map("price_currency")
+  createdAt           DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime             @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  @@id([providerCode, providerMessageHash])
+  @@map("message_delivery_receipts")
 }
 
 /// Owner: ordering. Append-only: a staff review that lifted a customer's no-show block (D-021).

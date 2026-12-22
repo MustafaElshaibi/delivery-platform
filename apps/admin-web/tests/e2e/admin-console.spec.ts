@@ -1651,6 +1651,11 @@ test('a super admin adds an operator chain and sends a test message', async ({ p
   await page.getByRole('button', { name: 'Send test' }).click();
   await expect(page.getByRole('status')).toContainText('Accepted by the provider');
   await expect(page.getByTestId(`health-${provider}`)).toContainText('1 of 1 accepted');
+  // The development provider has no receipts and reports no price: both are said, not guessed.
+  await expect(page.getByTestId(`delivery-${provider}`)).toHaveText(
+    'No delivery receipts: accepted does not mean delivered.',
+  );
+  await expect(page.getByTestId(`cost-${provider}`)).toContainText('Cost unknown for 1 messages');
 
   // Leave no routing behind: removing the operator removes its chain.
   await page
