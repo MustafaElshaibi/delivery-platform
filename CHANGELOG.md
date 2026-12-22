@@ -4,6 +4,19 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-22): order tracking, support tickets and courier applications in the apps, cash-order limits
+
+- **Order tracking (T-MOBILE-004):** `GET /orders/{orderId}/tracking` and the live event `delivery.location_updated` show the customer the courier's rounded position while their order is on the way (policy `delivery.tracking`). The courier app says so.
+- **Support tickets (T-SUPPORT-002)** in merchant web and both apps; `GET /courier/deliveries/current` now returns `orderId`.
+- **Apply to become a courier (T-MOBILE-008)** in the customer app; new `GET /me/courier-application/cities`.
+- **Cash-order limits (T-ORDER-010),** off until set: `customer.cash_value_limit` and `customer.cash_frequency_limit`; new errors `CASH_ORDER_VALUE_LIMIT` and `CASH_ORDER_FREQUENCY_LIMIT` at the quote and at placement.
+- **Commands:** `settlement:aden-schedule` (D-037), `monitoring:check`, `load:check`, `load:seed`.
+- **Monitoring (T-OPS-002, T-OPS-007):** alert rules, a dashboard and k6 scripts, not started by default; new gauges for unassigned deliveries and open payment and payout cases.
+
+### Fixed (2026-12-22): case gauges that never returned to zero
+
+- `payments.reconciliation.escalated` kept its last value until a restart once its cases were resolved.
+
 ### Added (2026-12-22): hold on outgoing provider money (T-PAYMENT-008, ADR-0043)
 
 - **Behaviour change:** refunds and payouts are sent to a provider only while the database is confirmed and nobody holds them. A staging or production database is held until two people confirm it. New permissions `payments.outgoing.hold` / `.release`, admin page `/finance/outgoing-money`, metric `payments.outgoing.held`, migration `20270118100000_outgoing_money_holds`.
