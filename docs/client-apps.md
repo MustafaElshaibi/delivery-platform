@@ -102,6 +102,12 @@ The server layer is a copy of admin-web's (sealed cookie, CSRF middleware, refre
 
 **Known gaps:** product images (T-CATALOG-003); live push updates and an audible new-order alert (T-RT-001).
 
+**Store couriers (T-DELIVERY-011, ADR-0041):**
+
+- **merchant-web** `/couriers/:merchantId` (capability `couriers.manage`): couriers and nominations, nominate by phone (the answer is the same whether or not an account uses the number; a branch-limited manager picks only their branches), withdraw a pending nomination, end an employment with a reason. Statement details list the delivery fees that moved to the platform.
+- **admin-web:** courier kind and employer on the lists and profile, with a kind filter; no cash limit, pay or bonus action for a store courier; the delivery leg in words with "Give to platform couriers" (STORE_FIRST, still searching); cash differences show who holds the cash, and store cash can only be closed with no ledger effect. The Courier cash page knows a courier's kind only for staff who also hold `couriers.manage`.
+- **courier app:** nominations (accept or decline) from the work screen and from the splash error state; on the store leg the employer is named, no pay amount is shown and the cash goes to the employer; earnings and statements say store deliveries are not counted there. **Gap:** `COURIER_APP` sign-in needs the COURIER role, which only an approval grants, so a person nominated for the first time cannot reach these screens yet (needs an API or product decision).
+
 **Tests:** `apps/merchant-web/tests/unit` (Vitest, 18: session cookie, money, branch time zone, hours) and `tests/e2e/merchant-portal.spec.ts` (Playwright, 2 journeys on the real API and test DB; seeding goes through the real admin API, never raw SQL). Run with `pnpm --filter @dp/merchant-web test:e2e`; not at the same time as the other database suites.
 
 ## Mobile apps: `apps/customer-mobile`, `apps/courier-mobile` (Flutter)
