@@ -85,7 +85,12 @@ export class MapProviderResolver {
     }
     return {
       status: 'ok',
-      value: { urlTemplate: choice.urlTemplate },
+      value: {
+        urlTemplate: choice.urlTemplate,
+        minZoom: choice.minZoom,
+        maxZoom: choice.maxZoom,
+        bounds: choice.bounds,
+      },
       credit: {
         provider: choice.provider,
         attribution: choice.attribution,

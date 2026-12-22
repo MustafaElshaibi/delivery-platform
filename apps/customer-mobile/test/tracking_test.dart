@@ -6,6 +6,7 @@ import 'package:dp_customer/app.dart';
 import 'package:dp_customer/core/routing/gate.dart';
 import 'package:dp_customer/core/routing/router.dart';
 import 'package:dp_customer/features/orders/order_tracking.dart';
+import 'package:dp_customer/shared/map/base_map.dart';
 import 'package:dp_mobile_core/testing.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -79,6 +80,9 @@ void main() {
         'urlTemplate': tiles ? 'https://tiles.test/{z}/{x}/{y}.png' : null,
         'attribution': tiles ? '© Test tiles' : null,
         'cacheTtlSeconds': null,
+        'minZoom': null,
+        'maxZoom': null,
+        'bounds': null,
       }),
     );
     await launch(
@@ -87,7 +91,7 @@ void main() {
       store: signedInStore(),
       overrides: [
         trackingClockProvider.overrideWithValue(() => now),
-        trackingTileProvider.overrideWithValue(() => _OnePixel(pixel)),
+        mapTileProvider.overrideWithValue((_) => _OnePixel(pixel)),
       ],
     );
     await tester.runAsync(realtime.connect);

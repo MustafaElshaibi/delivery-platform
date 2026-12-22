@@ -54,7 +54,13 @@ describe('map provider resolution (D-020)', () => {
 
   it('resolves each capability from the effective policy and propagates its own credit', async () => {
     const policy: MapProvidersValue = {
-      tiles: { ...choice('test'), urlTemplate: 'https://tiles.example.com/{z}/{x}/{y}.png' },
+      tiles: {
+        ...choice('test'),
+        urlTemplate: 'https://tiles.example.com/{z}/{x}/{y}.png',
+        minZoom: null,
+        maxZoom: null,
+        bounds: null,
+      },
       geocoding: { ...choice('test'), attribution: 'Geocode credit' },
       reverseGeocoding: { ...choice('test'), attribution: 'Reverse credit' },
       routing: { ...choice('test'), attribution: 'Route credit' },
