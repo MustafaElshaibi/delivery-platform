@@ -63,17 +63,6 @@ export const listCouriers = createServerFn({ method: 'GET' })
     ),
   );
 
-/** One courier, for staff with couriers.manage (kind and employer, D-014). */
-export const getCourier = createServerFn({ method: 'GET' })
-  .validator(z.object({ courierId: z.uuid() }))
-  .handler(async ({ data }) =>
-    call((api) =>
-      api.GET('/api/v1/admin/couriers/{courierId}', {
-        params: { path: { courierId: data.courierId } },
-      }),
-    ),
-  );
-
 /** D-014: stop waiting for a store courier and offer the delivery to platform couriers. */
 export const moveToPlatformLeg = createServerFn({ method: 'POST' })
   .validator(

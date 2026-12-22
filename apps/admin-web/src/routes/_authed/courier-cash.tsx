@@ -11,7 +11,6 @@ import { formatMinor, toMinor } from '../../lib/money';
 import { hasPermission } from '../../lib/permissions';
 import { useHydrated } from '../../lib/use-hydrated';
 import { closeCourierCash } from '../../server/cash.functions';
-import { getCourier } from '../../server/deliveries.functions';
 import { courierCash, recordCashHandover, policyView } from '../../server/policies.functions';
 
 /**
@@ -62,7 +61,6 @@ function CourierCashPage() {
         <CourierCashCard
           courierId={id}
           canRecord={hasPermission(profile, 'courier_cash.record')}
-          canSeeKind={hasPermission(profile, 'couriers.manage')}
           viewerId={profile.id}
         />
       )}
@@ -73,13 +71,10 @@ function CourierCashPage() {
 function CourierCashCard({
   courierId,
   canRecord,
-  canSeeKind,
   viewerId,
 }: {
   courierId: string;
   canRecord: boolean;
-  /** The courier's kind is readable only with couriers.manage. */
-  canSeeKind: boolean;
   viewerId: string;
 }) {
   const t = useT();
@@ -102,12 +97,6 @@ function CourierCashCard({
       viewFn({ data: { key: 'courier.cash_limit', scope: 'COURIER', subjectId: courierId } }),
     staleTime: 0,
   });
-  const courierFn = useServerFn(getCourier);
-  const courier = useQuery({
-    queryKey: ['admin-courier', courierId],
-    queryFn: () => courierFn({ data: { courierId } }),
-    enabled: canSeeKind,
-  });
   const exponent = limit.data?.ok ? (limit.data.value.currencyExponent ?? 0) : 0;
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
@@ -128,9 +117,8 @@ function CourierCashCard({
   if (cash.data && !cash.data.ok) return <Alert>{describe(cash.data.error)}</Alert>;
   if (!cash.data?.ok) return null;
   const c = cash.data.value;
-  const merchant = courier.data?.ok && courier.data.value.kind === 'MERCHANT';
-  const employer =
-    (courier.data?.ok ? courier.data.value.employerName : null) ?? t.merchantCouriers.theStore;
+  const merchant = c.kind === 'MERCHANT';
+  const employer = c.employerName ?? t.merchantCouriers.theStore;
   // A merchant courier has no platform cash limit; platform cash still held can be recorded.
   const handovers = canRecord && !(merchant && c.heldMinor === '0');
   const money = (minor: string) => (
