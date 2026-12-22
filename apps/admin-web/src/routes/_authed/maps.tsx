@@ -4,7 +4,14 @@ import { useServerFn } from '@tanstack/react-start';
 import { useEffect, useState } from 'react';
 import { Alert, Button, Card, TextField } from '../../components/ui';
 import { useDescribeError, useT } from '../../i18n/i18n';
-import { BOUND_FIELDS, CAPABILITIES, type Capability, type Row, toRows, toValue } from '../../lib/map-form';
+import {
+  BOUND_FIELDS,
+  CAPABILITIES,
+  type Capability,
+  type Row,
+  toRows,
+  toValue,
+} from '../../lib/map-form';
 import { hasPermission } from '../../lib/permissions';
 import { useHydrated } from '../../lib/use-hydrated';
 import {
