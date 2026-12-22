@@ -117,6 +117,8 @@ export const ar: Messages = {
     BENEFICIARY_RESPONSIBLE: 'لا يمكن تعويض الطرف المسؤول.',
     COMPENSATION_EXISTS: 'لهذا الطرف تعويض معلّق أو معتمد بالفعل.',
     COMPENSATION_ALREADY_DECIDED: 'سبق البت في هذا الاقتراح.',
+    OWN_PAY_FORBIDDEN: 'لا يمكنك اقتراح أجر لنفسك أو البت فيه.',
+    ADDITION_RULE_SUPERSEDED: 'اعتُمدت نسخة أحدث من هذا السعر. ارفض هذه النسخة.',
     ADDITION_RULE_NOT_APPROVED: 'لا يمكن إنهاء إلا سعر معتمد. ارفض السعر المقترح.',
     ADDITION_RULE_ALREADY_DECIDED: 'تم البت في سعر المندوب هذا.',
     ADDITION_NOT_APPROVED: 'لا يمكن عكس إلا إضافة معتمدة.',

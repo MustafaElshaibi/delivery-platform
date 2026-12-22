@@ -284,6 +284,7 @@ export class CourierAdditionsService {
         throw new DomainError('RULE_VIOLATION', 'NO_COURIER', 'This delivery has no courier.');
       }
       if (facts.leg === 'STORE') throw merchantCourierNotPaid();
+      assertNotOwnPay(actor.principal.userId, facts.courierId);
       const row = await tx.courierPayAddition.create({
         data: {
           deliveryId,
@@ -319,6 +320,7 @@ export class CourierAdditionsService {
           'This courier pay addition proposal does not exist.',
         );
       }
+      assertNotOwnPay(actor.principal.userId, before.courierId);
       if (before.proposedBy === actor.principal.userId) {
         throw new DomainError(
           'FORBIDDEN',
@@ -368,6 +370,7 @@ export class CourierAdditionsService {
     }
     return this.prisma.$transaction(async (tx) => {
       const addition = await this.lockAddition(tx, additionId);
+      assertNotOwnPay(actor.principal.userId, addition.courierId);
       if (addition.status !== 'APPROVED') {
         throw new DomainError(
           'CONFLICT',
@@ -417,6 +420,7 @@ export class CourierAdditionsService {
           'This reversal proposal does not exist.',
         );
       }
+      assertNotOwnPay(actor.principal.userId, before.courierId);
       if (before.proposedBy === actor.principal.userId) {
         throw new DomainError(
           'FORBIDDEN',
@@ -676,5 +680,16 @@ export class CourierAdditionsService {
       aggregateId: row.id,
       payload: { additionId: row.id, deliveryId: row.deliveryId },
     });
+  }
+}
+
+/** An account can be both staff and courier: nobody proposes or decides pay for themselves. */
+export function assertNotOwnPay(actorId: string, courierId: string): void {
+  if (actorId === courierId.toLowerCase()) {
+    throw new DomainError(
+      'FORBIDDEN',
+      'OWN_PAY_FORBIDDEN',
+      'You cannot propose or decide pay for yourself.',
+    );
   }
 }

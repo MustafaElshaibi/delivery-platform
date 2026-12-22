@@ -116,6 +116,8 @@ export const en = {
     BENEFICIARY_RESPONSIBLE: 'The responsible party cannot be compensated.',
     COMPENSATION_EXISTS: 'This party already has a pending or approved compensation.',
     COMPENSATION_ALREADY_DECIDED: 'This proposal is already decided.',
+    OWN_PAY_FORBIDDEN: 'You cannot propose or decide pay for yourself.',
+    ADDITION_RULE_SUPERSEDED: 'A newer version of this rate is already approved. Reject this one.',
     ADDITION_RULE_NOT_APPROVED: 'Only an approved rate can be ended. Reject a proposed one.',
     ADDITION_RULE_ALREADY_DECIDED: 'This courier rate is already decided.',
     ADDITION_NOT_APPROVED: 'Only an approved addition can be reversed.',

@@ -15,7 +15,7 @@ import {
 import type { AdditionRuleRow } from './addition-rates.js';
 import { PayoutResolver } from './payout-resolver.js';
 import { PayoutRulesService } from './payout-rules.service.js';
-import { merchantCourierNotPaid } from './courier-additions.service.js';
+import { assertNotOwnPay, merchantCourierNotPaid } from './courier-additions.service.js';
 
 export interface AdditionRuleInput {
   kind: AdditionRuleKind;
@@ -125,6 +125,7 @@ export class CourierAdditionRulesService {
     if (personal && input.validFrom) {
       throw invalid('validFrom', 'a courier rate starts when it is approved');
     }
+    if (personal) assertNotOwnPay(actor.principal.userId, input.scopeId);
     const now = Date.now();
     const validFrom = input.validFrom ?? new Date(now);
     if (validFrom.getTime() < now - MAX_BACKDATE_MS) {
@@ -135,7 +136,7 @@ export class CourierAdditionRulesService {
         input.scope === 'COURIER'
           ? await this.marketOfCourier(tx, input.scopeId)
           : await this.payoutRules.marketOfScope(tx, input.scope, input.scopeId);
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`courier_addition_rules:${input.kind}:${input.scope}:${input.scopeId}`}))`;
+      await lockVersions(tx, input.kind, input.scope, input.scopeId);
       const latest = await tx.courierAdditionRule.aggregate({
         where: { kind: input.kind, scope: input.scope, scopeId: input.scopeId },
         _max: { version: true },
@@ -224,12 +225,34 @@ export class CourierAdditionRulesService {
           'This courier rate proposal does not exist.',
         );
       }
+      assertNotOwnPay(actor.principal.userId, before.scopeId);
       if (before.createdBy === actor.principal.userId) {
         throw new DomainError(
           'FORBIDDEN',
           'FOUR_EYES_REQUIRED',
           'A different person must decide your proposal.',
         );
+      }
+      if (status === 'APPROVED') {
+        // Selection takes the highest version, so an older one approved now would never apply.
+        await lockVersions(tx, before.kind, before.scope, before.scopeId);
+        const newer = await tx.courierAdditionRule.count({
+          where: {
+            kind: before.kind,
+            scope: before.scope,
+            scopeId: before.scopeId,
+            version: { gt: before.version },
+            status: 'APPROVED',
+            OR: [{ validUntil: null }, { validUntil: { gt: new Date() } }],
+          },
+        });
+        if (newer > 0) {
+          throw new DomainError(
+            'CONFLICT',
+            'ADDITION_RULE_SUPERSEDED',
+            'A newer version of this rate is already approved. Reject this one instead.',
+          );
+        }
       }
       const note_ = note?.trim() || null;
       const changed = await tx.$executeRaw`
@@ -302,6 +325,11 @@ export class CourierAdditionRulesService {
       tx,
     );
   }
+}
+
+/** Orders creating and approving versions of one rate. */
+function lockVersions(tx: TransactionClient, kind: string, scope: string, scopeId: string) {
+  return tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`courier_addition_rules:${kind}:${scope}:${scopeId}`}))`;
 }
 
 function view(row: AdditionRuleRow): AdditionRuleView {

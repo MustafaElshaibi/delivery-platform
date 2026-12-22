@@ -37,12 +37,14 @@ describe('Accrual postings (real API + PostgreSQL)', () => {
       .set('Idempotency-Key', `k-${randomUUID()}`)
       .send(body);
 
-  async function assigned() {
+  /** `rates` runs before dispatch: an offer fixes the addition rates then (T-DELIVERY-012). */
+  async function assigned(rates?: (marketId: string) => Promise<unknown>) {
     const priced = await orders.pricedShop(ops);
     const courier = await world.courier(ops, priced.geo.cityId, { online: true, location: near });
     const placed = await orders.placeOrder(priced.shop, priced.productId);
     await orders.merchant(priced.shop.owner, placed.orderId, 'accept').expect(200);
     const delivery = await prisma.delivery.findFirstOrThrow({ where: { orderId: placed.orderId } });
+    await rates?.(priced.geo.marketId);
     await dispatch.startDue(delivery.id);
     const offer = await prisma.deliveryOffer.findFirstOrThrow({
       where: { deliveryId: delivery.id, status: 'PENDING' },
@@ -257,13 +259,19 @@ describe('Accrual postings (real API + PostgreSQL)', () => {
   });
 
   it('a calculated addition posts at creation: waiting is cost, failed-delivery pay is compensation', async () => {
-    const t = await assigned();
-    const scope = { scope: 'MARKET', scopeId: t.geo.marketId, fixture: true };
-    await http()
-      .post('/api/v1/admin/courier-addition-rules')
-      .set(finance)
-      .send({ ...scope, kind: 'FAILED_DELIVERY', fixedMinor: '3000' })
-      .expect(201);
+    const t = await assigned((marketId) =>
+      http()
+        .post('/api/v1/admin/courier-addition-rules')
+        .set(finance)
+        .send({
+          scope: 'MARKET',
+          scopeId: marketId,
+          fixture: true,
+          kind: 'FAILED_DELIVERY',
+          fixedMinor: '3000',
+        })
+        .expect(201),
+    );
     for (const step of ['arrived', 'picked-up', 'departed']) {
       await act(t.courier.auth, t.delivery.id, step).expect(200);
     }

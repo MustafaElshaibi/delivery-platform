@@ -52,4 +52,4 @@ Couriers could take deliveries but no pay was attached to them: `delivery_assign
 - Offers and assignments from before the migration have no snapshot (`addition_terms_at` NULL) and keep the earlier behaviour: the zone, city or market rate in force when the pay is earned. Courier rates are never applied to them.
 - A rate for one courier beats zone, city and market; it needs a reason and a second person.
 - An approved addition may be reversed whole by two people, only while it is not in the ledger. No ledger reversal is made (not authorised); partial reductions remain open.
-
+- The courier concerned can neither propose nor decide their own rate, addition or reversal. An older version of a courier rate cannot be approved over a newer approved one that has not ended.

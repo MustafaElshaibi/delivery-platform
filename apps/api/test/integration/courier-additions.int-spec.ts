@@ -1,12 +1,14 @@
 import type { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import * as OTPAuth from 'otpauth';
 import pg from 'pg';
 import { AccrualBackfillService } from '../../src/modules/delivery/application/accrual-backfill.service.js';
+import { PasswordHasher } from '../../src/modules/identity/infrastructure/password-hasher.js';
 import { DispatchService } from '../../src/modules/delivery/application/dispatch.service.js';
 import { PrismaService } from '../../src/platform/database/prisma.service.js';
 import { RedisService } from '../../src/platform/redis/redis.service.js';
 import { createTestApp } from '../helpers/create-test-app.js';
-import { type Auth, CRATER, marketplace } from '../helpers/marketplace.js';
+import { type Auth, CRATER, marketplace, PASSWORD } from '../helpers/marketplace.js';
 import { ordering } from '../helpers/ordering.js';
 
 /**
@@ -655,6 +657,100 @@ describe('Courier pay additions (real API + PostgreSQL)', () => {
       await decideRate(finance2, personal.id, 'approve').expect(200);
     });
     expect((await currentOffer(t.courier)).additions.waiting.perMinuteMinor).toBe('1500');
+  });
+
+  /** The courier's own account, given the Finance role and signed in to the console. */
+  async function alsoFinance(userId: string): Promise<Auth> {
+    const email = `finance-courier-${randomUUID()}@example.test`;
+    await prisma.user.update({
+      where: { id: userId },
+      data: {
+        email,
+        passwordHash: await app.get(PasswordHasher).hash(PASSWORD),
+        roles: { create: [{ role: 'FINANCE' }] },
+      },
+    });
+    const login = await http()
+      .post('/api/v1/auth/login')
+      .send({ identifier: email, password: PASSWORD, clientType: 'ADMIN_WEB' })
+      .expect(200);
+    const auth = { Authorization: `Bearer ${login.body.data.accessToken as string}` };
+    const enroll = await http().post('/api/v1/me/mfa/totp/enroll').set(auth).expect(200);
+    const totp = new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(enroll.body.data.secret) });
+    await http()
+      .post('/api/v1/me/mfa/totp/activate')
+      .set(auth)
+      .send({ code: totp.generate() })
+      .expect(200);
+    return auth;
+  }
+  const refusedAsOwn = (res: { status: number; body: { error?: { code: string } } }) =>
+    expect([res.status, res.body.error?.code]).toEqual([403, 'OWN_PAY_FORBIDDEN']);
+
+  it('nobody proposes or decides their own courier rate, addition or reversal', async () => {
+    const t = await assigned();
+    const self = await alsoFinance(t.courier.userId);
+
+    refusedAsOwn(await courierRate(t.courier.userId, '1500', self));
+    const rate = (await courierRate(t.courier.userId, '1500').expect(201)).body.data;
+    refusedAsOwn(await decideRate(self, rate.id, 'approve'));
+    refusedAsOwn(await decideRate(self, rate.id, 'reject'));
+    await decideRate(finance2, rate.id, 'approve').expect(200);
+
+    const propose = (auth: Auth) =>
+      http()
+        .post(`/api/v1/admin/deliveries/${t.delivery.id}/courier-pay-additions`)
+        .set(auth)
+        .send({
+          marketId: t.geo.marketId,
+          kind: 'BONUS',
+          amountMinor: '700',
+          reason: 'Heavy rain',
+        });
+    const decide = (auth: Auth, id: string, step: string) =>
+      http().post(`/api/v1/admin/courier-pay-additions/${id}/${step}`).set(auth).send({});
+    refusedAsOwn(await propose(self));
+    const bonus = (await propose(finance).expect(201)).body.data;
+    refusedAsOwn(await decide(self, bonus.id, 'approve'));
+    refusedAsOwn(await decide(self, bonus.id, 'reject'));
+
+    const row = await unpostedAddition(t.delivery.id, t.geo.marketId, 4000n);
+    refusedAsOwn(await reverse(self, row.id));
+    const { reversal } = (await reverse(finance, row.id).expect(201)).body.data;
+    refusedAsOwn(await decideReversal(self, reversal.id, 'approve'));
+    refusedAsOwn(await decideReversal(self, reversal.id, 'reject'));
+  });
+
+  it('an older courier rate cannot be approved over a newer approved one', async () => {
+    const t = await assigned();
+    const next = async (amount: string) =>
+      (await courierRate(t.courier.userId, amount).expect(201)).body.data.id as string;
+    const first = await next('1100');
+    const second = await next('1200');
+    await decideRate(finance2, second, 'approve').expect(200);
+    const late = await decideRate(finance2, first, 'approve');
+    expect([late.status, late.body.error.code]).toEqual([409, 'ADDITION_RULE_SUPERSEDED']);
+    await decideRate(finance2, first, 'reject').expect(200);
+
+    // Approved at the same moment: whichever goes first, the newer version is the one in force.
+    const third = await next('1300');
+    const fourth = await next('1400');
+    const [older, newer] = await Promise.all([
+      decideRate(finance2, third, 'approve'),
+      decideRate(finance2, fourth, 'approve'),
+    ]);
+    expect(newer.status).toBe(200);
+    expect([200, 409]).toContain(older.status);
+
+    // Once the newer one has ended, the older one may be approved.
+    const fifth = await next('1500');
+    const sixth = await next('1600');
+    await decideRate(finance2, sixth, 'approve').expect(200);
+    await http()
+      .post(`/api/v1/admin/courier-addition-rules/${sixth}/retire`)
+      .set(finance)
+      .expect(200);
+    await decideRate(finance2, fifth, 'approve').expect(200);
   });
 
   it('an offer with no rate shows none', async () => {
