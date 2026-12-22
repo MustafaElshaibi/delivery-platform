@@ -19,6 +19,8 @@ import { Route as MfaVerifyRouteImport } from './routes/mfa.verify'
 import { Route as AuthedCouriersMerchantIdRouteImport } from './routes/_authed/couriers.$merchantId'
 import { Route as AuthedDocumentsMerchantIdRouteImport } from './routes/_authed/documents.$merchantId'
 import { Route as AuthedStoresStoreIdRouteImport } from './routes/_authed/stores.$storeId'
+import { Route as AuthedSupportIndexRouteImport } from './routes/_authed/support.index'
+import { Route as AuthedSupportTicketIdRouteImport } from './routes/_authed/support.$ticketId'
 import { Route as AuthedTeamMerchantIdRouteImport } from './routes/_authed/team.$merchantId'
 import { Route as AuthedSettlementsMerchantIdIndexRouteImport } from './routes/_authed/settlements.$merchantId.index'
 import { Route as AuthedSettlementsMerchantIdStatementIdRouteImport } from './routes/_authed/settlements.$merchantId.$statementId'
@@ -79,6 +81,16 @@ const AuthedStoresStoreIdRoute = AuthedStoresStoreIdRouteImport.update({
   path: '/stores/$storeId',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedSupportIndexRoute = AuthedSupportIndexRouteImport.update({
+  id: '/support/',
+  path: '/support/',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedSupportTicketIdRoute = AuthedSupportTicketIdRouteImport.update({
+  id: '/support/$ticketId',
+  path: '/support/$ticketId',
+  getParentRoute: () => AuthedRoute,
+} as any)
 const AuthedTeamMerchantIdRoute = AuthedTeamMerchantIdRouteImport.update({
   id: '/team/$merchantId',
   path: '/team/$merchantId',
@@ -137,7 +149,9 @@ export interface FileRoutesByFullPath {
   '/couriers/$merchantId': typeof AuthedCouriersMerchantIdRoute
   '/documents/$merchantId': typeof AuthedDocumentsMerchantIdRoute
   '/stores/$storeId': typeof AuthedStoresStoreIdRouteWithChildren
+  '/support/$ticketId': typeof AuthedSupportTicketIdRoute
   '/team/$merchantId': typeof AuthedTeamMerchantIdRoute
+  '/support/': typeof AuthedSupportIndexRoute
   '/settlements/$merchantId/$statementId': typeof AuthedSettlementsMerchantIdStatementIdRoute
   '/stores/$storeId/catalog': typeof AuthedStoresStoreIdCatalogRoute
   '/stores/$storeId/orders': typeof AuthedStoresStoreIdOrdersRoute
@@ -155,7 +169,9 @@ export interface FileRoutesByTo {
   '/': typeof AuthedIndexRoute
   '/couriers/$merchantId': typeof AuthedCouriersMerchantIdRoute
   '/documents/$merchantId': typeof AuthedDocumentsMerchantIdRoute
+  '/support/$ticketId': typeof AuthedSupportTicketIdRoute
   '/team/$merchantId': typeof AuthedTeamMerchantIdRoute
+  '/support': typeof AuthedSupportIndexRoute
   '/settlements/$merchantId/$statementId': typeof AuthedSettlementsMerchantIdStatementIdRoute
   '/stores/$storeId/catalog': typeof AuthedStoresStoreIdCatalogRoute
   '/stores/$storeId/orders': typeof AuthedStoresStoreIdOrdersRoute
@@ -176,7 +192,9 @@ export interface FileRoutesById {
   '/_authed/couriers/$merchantId': typeof AuthedCouriersMerchantIdRoute
   '/_authed/documents/$merchantId': typeof AuthedDocumentsMerchantIdRoute
   '/_authed/stores/$storeId': typeof AuthedStoresStoreIdRouteWithChildren
+  '/_authed/support/$ticketId': typeof AuthedSupportTicketIdRoute
   '/_authed/team/$merchantId': typeof AuthedTeamMerchantIdRoute
+  '/_authed/support/': typeof AuthedSupportIndexRoute
   '/_authed/settlements/$merchantId/$statementId': typeof AuthedSettlementsMerchantIdStatementIdRoute
   '/_authed/stores/$storeId/catalog': typeof AuthedStoresStoreIdCatalogRoute
   '/_authed/stores/$storeId/orders': typeof AuthedStoresStoreIdOrdersRoute
@@ -197,7 +215,9 @@ export interface FileRouteTypes {
     | '/couriers/$merchantId'
     | '/documents/$merchantId'
     | '/stores/$storeId'
+    | '/support/$ticketId'
     | '/team/$merchantId'
+    | '/support/'
     | '/settlements/$merchantId/$statementId'
     | '/stores/$storeId/catalog'
     | '/stores/$storeId/orders'
@@ -215,7 +235,9 @@ export interface FileRouteTypes {
     | '/'
     | '/couriers/$merchantId'
     | '/documents/$merchantId'
+    | '/support/$ticketId'
     | '/team/$merchantId'
+    | '/support'
     | '/settlements/$merchantId/$statementId'
     | '/stores/$storeId/catalog'
     | '/stores/$storeId/orders'
@@ -235,7 +257,9 @@ export interface FileRouteTypes {
     | '/_authed/couriers/$merchantId'
     | '/_authed/documents/$merchantId'
     | '/_authed/stores/$storeId'
+    | '/_authed/support/$ticketId'
     | '/_authed/team/$merchantId'
+    | '/_authed/support/'
     | '/_authed/settlements/$merchantId/$statementId'
     | '/_authed/stores/$storeId/catalog'
     | '/_authed/stores/$storeId/orders'
@@ -326,6 +350,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedStoresStoreIdRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/support/': {
+      id: '/_authed/support/'
+      path: '/support'
+      fullPath: '/support/'
+      preLoaderRoute: typeof AuthedSupportIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/support/$ticketId': {
+      id: '/_authed/support/$ticketId'
+      path: '/support/$ticketId'
+      fullPath: '/support/$ticketId'
+      preLoaderRoute: typeof AuthedSupportTicketIdRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/team/$merchantId': {
       id: '/_authed/team/$merchantId'
       path: '/team/$merchantId'
@@ -409,7 +447,9 @@ interface AuthedRouteChildren {
   AuthedCouriersMerchantIdRoute: typeof AuthedCouriersMerchantIdRoute
   AuthedDocumentsMerchantIdRoute: typeof AuthedDocumentsMerchantIdRoute
   AuthedStoresStoreIdRoute: typeof AuthedStoresStoreIdRouteWithChildren
+  AuthedSupportTicketIdRoute: typeof AuthedSupportTicketIdRoute
   AuthedTeamMerchantIdRoute: typeof AuthedTeamMerchantIdRoute
+  AuthedSupportIndexRoute: typeof AuthedSupportIndexRoute
   AuthedSettlementsMerchantIdStatementIdRoute: typeof AuthedSettlementsMerchantIdStatementIdRoute
   AuthedSettlementsMerchantIdIndexRoute: typeof AuthedSettlementsMerchantIdIndexRoute
 }
@@ -419,7 +459,9 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedCouriersMerchantIdRoute: AuthedCouriersMerchantIdRoute,
   AuthedDocumentsMerchantIdRoute: AuthedDocumentsMerchantIdRoute,
   AuthedStoresStoreIdRoute: AuthedStoresStoreIdRouteWithChildren,
+  AuthedSupportTicketIdRoute: AuthedSupportTicketIdRoute,
   AuthedTeamMerchantIdRoute: AuthedTeamMerchantIdRoute,
+  AuthedSupportIndexRoute: AuthedSupportIndexRoute,
   AuthedSettlementsMerchantIdStatementIdRoute:
     AuthedSettlementsMerchantIdStatementIdRoute,
   AuthedSettlementsMerchantIdIndexRoute: AuthedSettlementsMerchantIdIndexRoute,

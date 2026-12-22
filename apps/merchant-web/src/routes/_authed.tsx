@@ -35,6 +35,9 @@ function AuthedLayout() {
           <Link to="/" activeProps={{ className: 'font-semibold' }} activeOptions={{ exact: true }}>
             {t.shell.myBranches}
           </Link>
+          <Link to="/support" search={{}} activeProps={{ className: 'font-semibold' }}>
+            {t.support.link}
+          </Link>
           <span className="ms-auto text-slate-500" data-testid="signed-in-as">
             {profile.displayName} (<bdi>{profile.email}</bdi>)
           </span>
