@@ -27,6 +27,7 @@ These rules are shared by every AI coding assistant working in this repository (
 The root `package.json` lists the scripts. What it does not tell you:
 
 ```sh
+bash scripts/check.sh                      # fast gate, no database: types, lint, format, API and web unit tests
 pnpm infra:up && pnpm db:migrate:test      # needed before test:integration and the browser suites; also needs .env.test
 pnpm lint && pnpm format:check && pnpm typecheck
 pnpm test:unit                             # API only; test:e2e needs no database

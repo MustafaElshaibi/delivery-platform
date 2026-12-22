@@ -2,7 +2,7 @@
 
 _Last updated: 2026-12-22, session 55. Latest handover: [`docs/sessions/2026-12-22-session-55.md`](docs/sessions/2026-12-22-session-55.md); the latest feature work is in [session 54](docs/sessions/2026-12-22-session-54.md)._
 
-**Session 55:** AI assistant instructions audited and shortened, Claude Code deny rules added. No application code changed.
+**Session 55:** AI assistant instructions audited and shortened, Claude Code deny rules added, and `scripts/check.sh` with a stop hook that runs it in cloud sessions. No application code changed.
 
 **Session 54:** Opus-managed run with Sonnet sessions. Done: finance overview and reports, support tickets with the audit log, the authorization suite and the step-up sweep, merchant couriers with their screens, store and courier reviews, refund and payment case screens, the hold on outgoing provider money, a security self-review with fixes, live order tracking, support tickets in every client, applying to become a courier, cash-order limits, further retention purges, encryption key rotation, an image publishing workflow (never run). Fixed: late processing fees, test isolation and shutdown. The tracker was audited against the code: seven stale rows closed, six added. 157 of 187 tasks done. See the [note](docs/sessions/2026-12-22-session-54.md).
 
