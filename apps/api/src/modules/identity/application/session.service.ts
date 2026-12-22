@@ -8,7 +8,7 @@ import {
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
 import { OutboxWriter } from '../../../platform/messaging/outbox.writer.js';
-import type { ClientTypeValue } from '../domain/client-policy.js';
+import { type ClientTypeValue, mayUseClient } from '../domain/client-policy.js';
 import { hasPlatformRole, permissionsForSession, type Role } from '../domain/permissions.js';
 import { AccessTokenService } from '../infrastructure/access-token.service.js';
 import { generateOpaqueToken, sha256 } from '../infrastructure/security-crypto.js';
@@ -43,6 +43,8 @@ const invalidRefresh = () =>
  * - Refresh tokens are opaque, stored as SHA-256, rotated on every use (conditional update).
  * - Presenting an already-used token revokes the whole session (theft detection).
  * - Absolute and idle expiry per client type (D-002c, configurable).
+ * - Taking a role away ends the sessions of every application it opened (`revokeUnusable`), and
+ *   neither login nor refresh gives the account one back.
  * - Every API request re-checks session + user status + roles in PostgreSQL: revocation,
  *   suspension and role changes take effect on the next request (zero cache staleness).
  */
@@ -101,6 +103,11 @@ export class SessionService {
     }
     const session = token.session as unknown as SessionRow;
     if (!this.isSessionUsable(session)) {
+      throw new DomainError('UNAUTHENTICATED', 'SESSION_EXPIRED', 'The session has expired.');
+    }
+    // A role taken away without ending this session still ends what the session can renew.
+    const held = session.user.roles.map((r) => r.role);
+    if (!mayUseClient(session.clientType, held)) {
       throw new DomainError('UNAUTHENTICATED', 'SESSION_EXPIRED', 'The session has expired.');
     }
 
@@ -198,8 +205,56 @@ export class SessionService {
       },
       select: { id: true },
     });
-    if (active.length === 0) return 0;
-    const ids = active.map((s) => s.id);
+    return this.revokeListed(
+      tx,
+      userId,
+      active.map((s) => s.id),
+      reason,
+      actor,
+    );
+  }
+
+  /**
+   * After a role was taken away, inside the same transaction: ends the sessions of every
+   * application the account may no longer use. Sessions it still has a role for stay.
+   */
+  async revokeUnusable(
+    tx: TransactionClient,
+    userId: string,
+    reason: string,
+    actor: { userId: string | null; context: RequestContext },
+  ): Promise<number> {
+    const held = await this.heldRoles(tx, userId);
+    const live = await tx.userSession.findMany({
+      where: { userId, revokedAt: null },
+      select: { id: true, clientType: true },
+    });
+    const ids = live.filter((s) => !mayUseClient(s.clientType, held)).map((s) => s.id);
+    return this.revokeListed(tx, userId, ids, reason, actor);
+  }
+
+  /**
+   * Serialises a change of roles with a sign-in of the same account, so that a login which read
+   * the roles before the change cannot leave a session behind it. Lock first, then read.
+   */
+  async lockAccount(tx: TransactionClient, userId: string): Promise<void> {
+    // NO KEY UPDATE: rows that only reference the user (audit, orders) are not held up.
+    await tx.$queryRaw`SELECT 1 FROM users WHERE id = ${userId}::uuid FOR NO KEY UPDATE`;
+  }
+
+  async heldRoles(tx: TransactionClient, userId: string): Promise<Role[]> {
+    const grants = await tx.userRoleGrant.findMany({ where: { userId }, select: { role: true } });
+    return grants.map((g) => g.role as Role);
+  }
+
+  private async revokeListed(
+    tx: TransactionClient,
+    userId: string,
+    ids: string[],
+    reason: string,
+    actor: { userId: string | null; context: RequestContext },
+  ): Promise<number> {
+    if (ids.length === 0) return 0;
     await tx.userSession.updateMany({
       where: { id: { in: ids }, revokedAt: null },
       data: { revokedAt: new Date(), revokedReason: reason },

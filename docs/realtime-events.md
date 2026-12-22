@@ -19,7 +19,7 @@ The gateway runs in the API process at path **`/api/v1/socket`** on the API orig
   - `identity.sessions_revoked` disconnects that session's sockets;
   - `identity.user_suspended` disconnects all of the user's sockets (TR-A03);
   - `merchant.member_removed` `{userId, storeIds}` makes the member's sockets leave that merchant's store rooms (they stay connected);
-  - every socket is also re-checked every 5 minutes (`SESSION_RECHECK_MS`, T-SEC-001): it is dropped if its session or account is no longer valid or its role for the application was revoked, and its store rooms follow the current memberships (removed member, narrower branch scope, rejected merchant). This is the bound for whatever no event announces; a role revocation appends no event.
+  - every socket is also re-checked every 5 minutes (`SESSION_RECHECK_MS`, T-SEC-001): it is dropped if its session or account is no longer valid or its role for the application was revoked, and its store rooms follow the current memberships (removed member, narrower branch scope, rejected merchant). This is the bound for whatever no event announces. Revoking a role ends that application's sessions (T-SEC-004), so it arrives as `identity.sessions_revoked`.
 - **Limits:**
   - at most 5 concurrent sockets per user across all API instances;
   - `maxHttpBufferSize` 16 KB;

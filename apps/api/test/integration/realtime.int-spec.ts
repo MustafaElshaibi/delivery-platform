@@ -454,11 +454,11 @@ describe('Realtime (real API + PostgreSQL + Redis)', () => {
       const courier = await world.courier(ops, geo.cityId);
       const { socket, recheck } = await watched(courier.auth);
       const gone = next(socket, 'disconnect');
-      await world
-        .http()
-        .delete(`/api/v1/admin/users/${courier.userId}/roles/COURIER`)
-        .set(await world.superAdmin())
-        .expect(200);
+      // Behind the application's back (the admin route ends the session itself): the gateway
+      // must not depend on that.
+      await prisma.userRoleGrant.delete({
+        where: { userId_role: { userId: courier.userId, role: 'COURIER' } },
+      });
       // The session itself is still valid: only what it may do changed.
       await world.http().get('/api/v1/me').set(courier.auth).expect(200);
       await recheck();
