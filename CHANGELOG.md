@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-22): self-hosted map tiles (T-MAPS-002, ADR-0045)
+
+- `deploy/maps/build.sh` renders a city into static tiles; the proxy serves them at `https://<FILES_DOMAIN>/map-tiles/<version>/{z}/{x}/{y}.png` without access-log lines (`docs/maps.md`). The proxy has a new read-only mount (`MAP_TILES_DIR`, default `deploy/map-tiles`): recreate it once. `map-tiles` is now reserved on the files domain. Nothing is switched on by default.
+
 ### Changed (2026-12-22): SMS first (D-065)
 
 - **Behaviour change:** a phone chain must start with a provider that can send SMS; `PUT /admin/communications/routes` answers 400 `SMS_FIRST_REQUIRED` otherwise. Stored chains keep working.

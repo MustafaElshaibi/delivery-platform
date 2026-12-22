@@ -32,6 +32,7 @@ Status markers used across these docs: **[Implemented]** means verified in code 
 | [`accounting-review-package.md`](accounting-review-package.md) | Development chart, existing and proposed postings, worked scenarios and open accounting decisions |
 | [`integrations.md`](integrations.md) | `integrations.md` and `notifications.md`: provider research, adapters, notification pipeline, failure plans (versioned message templates: [ADR-0037](adr/0037-notification-templates.md); push and device tokens: [ADR-0039](adr/0039-push-notifications-and-device-tokens.md)) |
 | [`maps-and-geography.md`](maps-and-geography.md) | Map policy and capability ports, attribution, straight-line and road distance provenance |
+| [`maps.md`](maps.md) | Self-hosted map tiles: build, host, switch on, update, licences (ADR-0045) |
 | [`background-jobs.md`](background-jobs.md) | `background-jobs.md`: outbox, BullMQ, scheduled work |
 | [`client-apps.md`](client-apps.md) | `frontend-architecture.md` and `mobile-architecture.md` |
 | [`authorization.md`](authorization.md) | Ownership rules, the route coverage matrix and known gaps (T-SEC-001) |
@@ -46,7 +47,7 @@ Related topics are combined into one file where separate files would duplicate e
 
 ## Records
 
-- [`adr/`](adr/): architecture decision records (0001–0044)
+- [`adr/`](adr/): architecture decision records (0001–0045)
 - [`runbooks/`](runbooks/): operational procedures
   - [`local-development.md`](runbooks/local-development.md): run the API, worker, consoles and demo data on a PC; read development verification codes
   - [`mobile-apps-on-phone.md`](runbooks/mobile-apps-on-phone.md): build the customer and courier apps and test them on an Android phone (USB or Wi-Fi)
