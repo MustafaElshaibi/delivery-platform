@@ -10,7 +10,7 @@ import { hashRequest } from '../../../platform/idempotency/request-hash.js';
 import { Permission, type Principal, type RequestContext } from '../../identity/identity.public.js';
 import {
   allocationBalances,
-  MANUAL_REFUND_ORDER_STATUSES,
+  manualRefundLimit,
   PROPOSAL_EXPIRY_HOURS,
   refundableMinor,
   type ManualReason,
@@ -59,6 +59,27 @@ type Request = NonNullable<Awaited<ReturnType<TransactionClient['refundRequest']
 type Actor = { principal: Principal; ctx: RequestContext };
 /** Exactly one of `chain` (provider) and `cash` is set, by the proposal's method. */
 type LockedRequest = { request: Request; chain?: LockedChain; cash?: CashChain };
+
+export interface OrderRefundView {
+  id: string;
+  method: 'PROVIDER' | 'CASH';
+  status: string;
+  amountMinor: string;
+  currency: string;
+  origin: string;
+  reasonCode: string;
+  createdAt: Date;
+  settledAt: Date | null;
+  supersedesRefundId: string | null;
+}
+
+export interface OrderRefundsView {
+  orderId: string;
+  currency: string;
+  refundableMinor: string | null;
+  refundableMethod: 'PROVIDER' | 'CASH' | null;
+  refunds: OrderRefundView[];
+}
 
 const notFound = () =>
   new DomainError('NOT_FOUND', 'REFUND_REQUEST_NOT_FOUND', 'This refund proposal does not exist.');
@@ -111,6 +132,67 @@ export class RefundRequestsService {
       take: 200,
     });
     return rows.map(view);
+  }
+
+  /**
+   * Every refund of an order's payments and what a new proposal may ask for now. Information only,
+   * read without locks: the proposal checks again under its own.
+   */
+  async ofOrder(orderId: string): Promise<OrderRefundsView> {
+    return this.prisma.$transaction(
+      async (tx) => {
+        const order = await this.orders.get().statusOf(tx, orderId);
+        if (!order) {
+          throw new DomainError('NOT_FOUND', 'ORDER_NOT_FOUND', 'This order does not exist.');
+        }
+        const refunds = await tx.refund.findMany({
+          where: { orderId },
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        });
+        const open = await this.refundable(tx, orderId, order.status);
+        return {
+          orderId,
+          currency: order.currency,
+          refundableMinor: open ? open.minor.toString() : null,
+          refundableMethod: open ? open.method : null,
+          refunds: refunds.map((r) => ({
+            id: r.id,
+            method: r.method as 'PROVIDER' | 'CASH',
+            status: r.status,
+            amountMinor: r.amountMinor.toString(),
+            currency: r.currency,
+            origin: r.origin,
+            reasonCode: r.reasonCode,
+            createdAt: r.createdAt,
+            settledAt: r.settledAt,
+            supersedesRefundId: r.supersedesRefundId,
+          })),
+        };
+      },
+      { isolationLevel: 'RepeatableRead' },
+    );
+  }
+
+  /** The method and the largest amount a new proposal would accept; null when none would be. */
+  private async refundable(
+    tx: TransactionClient,
+    orderId: string,
+    orderStatus: string,
+  ): Promise<{ method: 'PROVIDER' | 'CASH'; minor: bigint } | null> {
+    const payments = await tx.payment.findMany({ where: { orderId } });
+    const online = payments.find((p) => p.method === 'ONLINE');
+    if (online?.primaryAttemptId) {
+      const attempt = await tx.paymentAttempt.findUniqueOrThrow({
+        where: { id: online.primaryAttemptId },
+      });
+      const limit = manualRefundLimit(orderStatus, attempt);
+      if ('limitMinor' in limit && limit.limitMinor > 0n) {
+        return { method: 'PROVIDER', minor: limit.limitMinor };
+      }
+    }
+    const cash = payments.find((p) => p.method === 'CASH');
+    const minor = cash ? await this.cashRefunds.refundableCashMinor(tx, cash) : 0n;
+    return minor > 0n ? { method: 'CASH', minor } : null;
   }
 
   propose(
@@ -249,21 +331,19 @@ export class RefundRequestsService {
     const { order, payment, attempt } = chain;
     if (payment.id !== found.id)
       throw conflict('REFUND_NOT_ALLOWED', 'This attempt belongs to another order.');
-    if (attempt.status !== 'CAPTURED' || attempt.captureRole !== 'PRIMARY') {
-      throw conflict(
-        'REFUND_NOT_ALLOWED',
-        "Only the order's own captured payment can be refunded by proposal.",
-      );
+    const limit = manualRefundLimit(order.status, attempt);
+    if ('refusal' in limit) {
+      throw limit.refusal === 'ORDER_OPEN'
+        ? conflict(
+            'USE_CANCELLATION',
+            'Cancel the order instead: it is not completed or closed yet.',
+          )
+        : conflict(
+            'REFUND_NOT_ALLOWED',
+            "Only the order's own captured payment can be refunded by proposal.",
+          );
     }
-    if (!MANUAL_REFUND_ORDER_STATUSES.includes(order.status)) {
-      throw conflict(
-        'USE_CANCELLATION',
-        'Cancel the order instead: it is not completed or closed yet.',
-      );
-    }
-    if (amountMinor > refundableMinor(attempt.capturedMinor, attempt.refundReservedMinor)) {
-      throw refundLimitExceeded();
-    }
+    if (amountMinor > limit.limitMinor) throw refundLimitExceeded();
     if (input.supersedesRefundId) {
       await this.assertSupersedable(tx, input.supersedesRefundId, attempt.id, amountMinor);
     }

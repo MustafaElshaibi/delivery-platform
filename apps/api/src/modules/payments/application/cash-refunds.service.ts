@@ -184,6 +184,29 @@ export class CashRefundsService {
       }
       supersedes = { id: prev.id, rootRefundId: prev.rootRefundId };
     }
+    await this.assertOverpaymentHeld(tx, payment);
+    if (!supersedes && input.amountMinor > (await this.openCashOverpayment(tx, payment))) {
+      throw refundLimitExceeded();
+    }
+    return supersedes ? { supersedes } : {};
+  }
+
+  /**
+   * The largest amount a new (not retrying) cash proposal would accept now, by the proposal's own
+   * checks; zero when it would refuse any.
+   */
+  async refundableCashMinor(tx: TransactionClient, payment: Payment): Promise<bigint> {
+    try {
+      await this.assertOverpaymentHeld(tx, payment);
+    } catch (error) {
+      if (error instanceof DomainError) return 0n;
+      throw error;
+    }
+    return this.openCashOverpayment(tx, payment);
+  }
+
+  /** The platform holds a kept overpayment of this payment, in the books and handed in. */
+  private async assertOverpaymentHeld(tx: TransactionClient, payment: Payment): Promise<void> {
     // A merchant courier's cash never reached the platform: the platform cannot give it back.
     if (payment.cashCustody === 'MERCHANT') {
       throw conflict(
@@ -210,18 +233,18 @@ export class CashRefundsService {
         'The courier has not handed this cash in yet.',
       );
     }
-    if (!supersedes) {
-      const [booked] = await tx.$queryRaw<{ total: bigint }[]>`
-        SELECT COALESCE(SUM(amount_minor), 0)::bigint AS total FROM refunds
-         WHERE payment_id = ${payment.id}::uuid AND method = 'CASH' AND root_refund_id = id`;
-      const open = openOverpaymentMinor(
-        payment.collectedMinor ?? 0n,
-        payment.expectedMinor,
-        booked?.total ?? 0n,
-      );
-      if (input.amountMinor > open) throw refundLimitExceeded();
-    }
-    return supersedes ? { supersedes } : {};
+  }
+
+  /** What of the overpayment has no refund yet. */
+  private async openCashOverpayment(tx: TransactionClient, payment: Payment): Promise<bigint> {
+    const [booked] = await tx.$queryRaw<{ total: bigint }[]>`
+      SELECT COALESCE(SUM(amount_minor), 0)::bigint AS total FROM refunds
+       WHERE payment_id = ${payment.id}::uuid AND method = 'CASH' AND root_refund_id = id`;
+    return openOverpaymentMinor(
+      payment.collectedMinor ?? 0n,
+      payment.expectedMinor,
+      booked?.total ?? 0n,
+    );
   }
 
   /**

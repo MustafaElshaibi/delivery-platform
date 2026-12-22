@@ -45,6 +45,27 @@ export function refundableMinor(capturedMinor: bigint, refundReservedMinor: bigi
   return left > 0n ? left : 0n;
 }
 
+/**
+ * How much one manual online proposal may ask for against the order's own payment, or why none may
+ * be made. The proposal refuses with this, and the staff read shows it: one rule, no second sum.
+ * Waiting proposals reserve nothing, so they do not lower it.
+ */
+export function manualRefundLimit(
+  orderStatus: string,
+  attempt: {
+    status: string;
+    captureRole: string | null;
+    capturedMinor: bigint;
+    refundReservedMinor: bigint;
+  },
+): { refusal: 'NOT_OWN_CAPTURE' | 'ORDER_OPEN' } | { limitMinor: bigint } {
+  if (attempt.status !== 'CAPTURED' || attempt.captureRole !== 'PRIMARY') {
+    return { refusal: 'NOT_OWN_CAPTURE' };
+  }
+  if (!MANUAL_REFUND_ORDER_STATUSES.includes(orderStatus)) return { refusal: 'ORDER_OPEN' };
+  return { limitMinor: refundableMinor(attempt.capturedMinor, attempt.refundReservedMinor) };
+}
+
 /** The order-closed cause that maps to an automatic refund reason (D-007). */
 export function automaticReasonForClose(to: string, reasonCode: string | null): AutomaticReason {
   if (reasonCode === 'FULFILLMENT_FAILED' || reasonCode === 'FULFILMENT_FAILED') {

@@ -725,6 +725,118 @@ describe('Online refunds (real API + PostgreSQL, fake sandbox provider)', () => 
       expect([row.status, row.cancelReason]).toEqual(['CANCELLED', 'EXPIRED_PROPOSAL']);
     });
   });
+
+  describe('the refunds of an order', () => {
+    let support: Auth;
+    let finance: Auth;
+    beforeAll(async () => {
+      support = await w.world.staff('SUPPORT');
+      finance = await w.world.staff('FINANCE');
+    });
+    const get = (auth: Auth, orderId: string) =>
+      w.http().get(`/api/v1/admin/orders/${orderId}/refunds`).set(auth);
+    const read = async (orderId: string) =>
+      (await get(support, orderId).expect(200)).body.data as {
+        refundableMinor: string | null;
+        refundableMethod: string | null;
+        refunds: Record<string, unknown>[];
+      };
+    const propose = (orderId: string, amountMinor: bigint) =>
+      w
+        .http()
+        .post(`/api/v1/admin/orders/${orderId}/refund-requests`)
+        .set(support)
+        .set('Idempotency-Key', `k-${randomUUID()}`)
+        .send({ amountMinor: amountMinor.toString(), reasonCode: 'GOODWILL', note: 'Complaint' });
+    /** Proposed by support, approved by finance, borne by the platform. */
+    async function approved(orderId: string, amountMinor: bigint) {
+      const p = await propose(orderId, amountMinor).expect(201);
+      await w
+        .http()
+        .post(`/api/v1/admin/refund-requests/${p.body.data.id}/approve`)
+        .set(finance)
+        .set('Idempotency-Key', `k-${randomUUID()}`)
+        .send({ expectedVersion: 0, allocation: allocationFor(amountMinor) })
+        .expect(200);
+      return p.body.data.id as string;
+    }
+    const capturedOf = async (orderId: string) => (await attemptOf(orderId)).capturedMinor;
+
+    it('offers nothing for an open order, or for an order that does not exist', async () => {
+      const open = await paidOrder();
+      expect(await read(open.orderId)).toMatchObject({
+        refundableMinor: null,
+        refundableMethod: null,
+        refunds: [],
+      });
+      const missing = await get(support, randomUUID());
+      expect([missing.status, missing.body.error.code]).toEqual([404, 'ORDER_NOT_FOUND']);
+    });
+
+    it('shows the maximum the proposal accepts, lower after an approval, unchanged by a waiting one', async () => {
+      const done = await completedOrder();
+      const captured = await capturedOf(done.orderId);
+      expect(await read(done.orderId)).toMatchObject({
+        refundableMinor: captured.toString(),
+        refundableMethod: 'PROVIDER',
+      });
+      await approved(done.orderId, 100n);
+      const partly = await read(done.orderId);
+      expect(partly.refundableMinor).toBe((captured - 100n).toString());
+      // Exactly these fields: no provider reference or payload.
+      expect(partly.refunds).toEqual([
+        {
+          id: expect.any(String),
+          method: 'PROVIDER',
+          status: 'REQUESTED',
+          amountMinor: '100',
+          currency: 'YER',
+          origin: 'MANUAL',
+          reasonCode: 'GOODWILL',
+          createdAt: expect.any(String),
+          settledAt: null,
+          supersedesRefundId: null,
+        },
+      ]);
+      const over = await propose(done.orderId, captured - 99n);
+      expect([over.status, over.body.error.code]).toEqual([409, 'REFUND_LIMIT_EXCEEDED']);
+      await propose(done.orderId, captured - 100n).expect(201);
+      expect((await read(done.orderId)).refundableMinor).toBe((captured - 100n).toString());
+    });
+
+    it('keeps the money of an unknown refund out of the maximum', async () => {
+      const done = await completedOrder();
+      const captured = await capturedOf(done.orderId);
+      await approved(done.orderId, 100n);
+      const [refund] = await refundsOf(done.orderId);
+      w.fake.refundAmbiguous = true;
+      await execution.execute(refund!.id);
+      w.fake.refundAmbiguous = false;
+      const view = await read(done.orderId);
+      expect(view.refunds).toEqual([expect.objectContaining({ status: 'UNKNOWN' })]);
+      expect(view.refundableMinor).toBe((captured - 100n).toString());
+      const over = await propose(done.orderId, captured - 99n);
+      expect([over.status, over.body.error.code]).toEqual([409, 'REFUND_LIMIT_EXCEEDED']);
+    });
+
+    it('offers nothing once everything is being refunded', async () => {
+      const done = await completedOrder();
+      await approved(done.orderId, await capturedOf(done.orderId));
+      expect(await read(done.orderId)).toMatchObject({
+        refundableMinor: null,
+        refundableMethod: null,
+      });
+      const more = await propose(done.orderId, 1n);
+      expect([more.status, more.body.error.code]).toEqual([409, 'REFUND_LIMIT_EXCEEDED']);
+    });
+
+    it('is for staff who may read payments', async () => {
+      const done = await completedOrder();
+      await get(finance, done.orderId).expect(200);
+      await get(await w.world.staff('OPS_ADMIN'), done.orderId).expect(200);
+      await get(done.customer.auth, done.orderId).expect(403);
+    });
+  });
 });
 
 /** Everything borne by the platform: balances for any refund (platformAbsorbed = the refund). */
