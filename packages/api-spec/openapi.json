@@ -54612,6 +54612,11 @@
             "type": "string",
             "format": "uuid"
           },
+          "orderId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "For a support ticket about this delivery"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -54698,6 +54703,7 @@
         },
         "required": [
           "deliveryId",
+          "orderId",
           "status",
           "version",
           "orderStatus",
