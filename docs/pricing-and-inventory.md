@@ -53,7 +53,7 @@ merchantDiscounts  = Σ discounts with fundedBy = MERCHANT         (reduce merch
 platformDiscounts  = Σ discounts with fundedBy = PLATFORM         (platform expense; merchant entitlement unchanged)
 commissionBase     = itemsSubtotal − merchantDiscounts             (excludes delivery, service fees, tax)
 commission         = strategy(commissionBase)                      PERCENTAGE (bps) | FIXED, capped at commissionBase
-deliveryFee        = zone/service-area rule (road-distance strategies blocked until routing is verified, D-020)
+deliveryFee        = the fixed amount of the most specific delivery-fee rule (no distance strategy: no verified routing, D-020)
 serviceFee         = 0 (disabled initially)
 tax                = 0 unless a confirmed requirement is configured (no invented rates)
 exactPayable       = itemsSubtotal − merchantDiscounts − platformDiscounts + deliveryFee + serviceFee + tax
@@ -62,8 +62,8 @@ payable            = exactPayable + cashRounding
 minimum order      = per store, on itemsSubtotal; MINIMUM_ORDER_NOT_MET below it
 ```
 
-- **Fee ownership:** the delivery fee belongs to whoever delivers: the platform for platform couriers, the merchant for merchant couriers. The order stores `delivery_fee_owner` (planned) and the delivery stores the actual mode; a fallback switch is audited (payments doc §4.4).
-- **Courier earnings** are independent of the fee: `base + optional distance component`, versioned per market, **snapshotted when the courier accepts** the assignment.
+- **Fee ownership:** the delivery fee belongs to whoever delivers: the platform for platform couriers, the merchant for merchant couriers. The order stores the fee amount and the delivery stores the actual mode; a fallback from the store to a platform courier is recorded in `delivery_fee_ownership_changes` (payments doc §4.4).
+- **Courier earnings** are independent of the fee: `base + optional distance component`, versioned per market, **snapshotted when the courier accepts** the assignment. The distance component uses the straight-line distance from the branch to the drop-off.
 - **Versioned rules and precedence:** pricing rows (`pricing_rules`, `commission_rules`, `courier_pay_rules`) carry a version, scope and validity window. Precedence is most specific first: **branch > merchant > service area > city > market**; delivery fees also have a **zone pair** level (the branch's zone to the customer's zone) between merchant and service area (owner, session 41). The **minimum order** is the higher of the platform policy `order.minimum` (market, city or zone) and the branch's own minimum. Distance strategies wait for verified road routing; commission rules also have a **business category** level (restaurant, grocery) between city and market (owner, session 39). Within a scope, the newest active version; a running **commission promotion** (a rule with an end date) comes before the standard rate of its own level only, so a merchant or branch with its own rate keeps it. Exactly one rule must apply, otherwise `PRICING_NOT_CONFIGURED` (never a hidden default).
 - **Quote record:** `price_quotes` stores the cart hash, every component, the rule versions used, market and `expires_at` (default **5 min**, configurable).
 - **Order creation** re-prices inside the creation transaction and compares with the quote. Any difference, or an expired quote, gives `409 QUOTE_CHANGED` with a fresh quote.
@@ -71,7 +71,7 @@ minimum order      = per store, on itemsSubtotal; MINIMUM_ORDER_NOT_MET below it
 
 ## Financial model (D-011, D-012, D-013; T-REQ-005)
 
-The model and its configuration structure are approved (D-011, D-012, D-013 and the session 28/39/41/42 decisions). **No commercial value is approved**, and **no posting rule has accounting approval**. The settlement side is designed in [`settlement-lifecycle.md`](settlement-lifecycle.md) ([ADR-0038](adr/0038-posting-rules-settlements-and-payouts.md)). Its §11 maps every element to where it is configured and where it is snapshotted.
+The model and its configuration structure are approved (D-011, D-012, D-013 and the session 28/39/41/42 decisions). **No commercial value is approved**, and **no posting rule has accounting approval**. The settlement side (postings, statements and manual payouts; disabled for real money) is described in [`settlement-lifecycle.md`](settlement-lifecycle.md) ([ADR-0038](adr/0038-posting-rules-settlements-and-payouts.md)). Its §11 maps every element to where it is configured and where it is snapshotted.
 
 | Element | Approved model | Configured in | Snapshotted at |
 |---|---|---|---|
@@ -80,7 +80,7 @@ The model and its configuration structure are approved (D-011, D-012, D-013 and 
 | **Discounts and promotions** | The funding source is recorded. Merchant-funded discounts reduce merchant earnings and the commission base. Platform-funded discounts are a platform expense and do not reduce the base | **Not built:** order totals exist, but no promotion entity with `funded_by` yet (a T-PRICING follow-up, needed before non-zero discounts in production) | Order creation (per-line allocation by largest remainder) |
 | **Courier earnings** | Independent of the delivery fee. Base + distance + approved additions. Shown before acceptance; never reduced retroactively. Merchant couriers are paid by their merchant | `courier_pay_rules` (zone > city > market); `courier_addition_rules`; manual bonuses and adjustments (four eyes) | Acceptance (pay); calculation or approval (additions) |
 | **Compensation** | Reason-, stage- and responsibility-based; never automatic; four eyes; immutable ledger adjustments | Manual proposals (built). Calculated strategies wait for approved rates | Approval |
-| **Settlement and payouts** | Pilot schedules: merchant weekly, courier earnings weekly, cash remittance daily. Payables and receivables offset by approved rules. Four-eyes payouts | Market policies `settlement.*` (effective-dated; values await D-037); payout methods and fee bearer (D-041) | Settlement run (policy revision); payout preparation (destination version, fee bearer) |
+| **Settlement and payouts** | Pilot schedules: merchant weekly, courier earnings weekly, cash remittance daily. Payables and receivables offset by approved rules. Four-eyes payouts | Market policies `settlement.*` (effective-dated; D-037 approved the Aden pilot values, nothing seeds them); payout methods and fee bearer (D-041) | Settlement run (policy revision); payout preparation (destination version, fee bearer) |
 | **Posting rules** | Balanced, immutable, idempotent, per market and currency (D-013) | Code registry, versioned. Never administrator-authored | Event (rule version on the ledger transaction) |
 
 **Effective dates.** Effective dates (rule `validFrom`/`validUntil`, policy `effectiveFrom`, T-CONFIG-004) change only operations that start after them (DC-004).

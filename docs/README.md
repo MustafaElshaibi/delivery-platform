@@ -8,7 +8,7 @@ Status markers used across these docs: **[Implemented]** means verified in code 
 |---|---|
 | [`technical-review.md`](technical-review.md) | Review of the approved plan: 42 findings with severity, scenarios, recommendations |
 | [`gap-analysis.md`](gap-analysis.md) | What the code does and does not yet do against the session-28 decisions, with task IDs |
-| [`open-decisions.md`](open-decisions.md) | Decisions needing owner approval (D-001…D-026), plus decisions already taken (ADRs) |
+| [`open-decisions.md`](open-decisions.md) | Owner decisions, approved and still open (`D-xxx`), plus decisions already taken (ADRs) |
 | [`requirements.md`](requirements.md) | Functional and non-functional requirements, MVP scope and exclusions |
 | [`requirements-traceability.md`](requirements-traceability.md) | Plan §25 acceptance criteria and requirements mapped to tasks and evidence |
 | [`risks.md`](risks.md) | Risk register |
@@ -28,7 +28,7 @@ Status markers used across these docs: **[Implemented]** means verified in code 
 | [`pricing-and-inventory.md`](pricing-and-inventory.md) | `pricing.md` and `inventory.md`: money, quotes, fees, stock and reservations |
 | [`payments-and-settlements.md`](payments-and-settlements.md) | `payments.md` and `settlements.md`: providers, webhooks, refunds, ledger, cash, settlements |
 | [`payment-lifecycle.md`](payment-lifecycle.md) | Online payment design (ADR-0036): obligation and attempts, Stripe Checkout, webhook inbox, refunds, reconciliation, online posting matrix, implementation slices |
-| [`settlement-lifecycle.md`](settlement-lifecycle.md) | Posting-rule registry, non-online posting matrix, settlement statements, payouts and collections, tables and constraints, implementation slices (ADR-0038) |
+| [`settlement-lifecycle.md`](settlement-lifecycle.md) | Posting-rule registry, non-online posting matrix, settlement statements, payouts and collections, tables and constraints, what each slice built (ADR-0038) |
 | [`accounting-review-package.md`](accounting-review-package.md) | Development chart, existing and proposed postings, worked scenarios and open accounting decisions |
 | [`integrations.md`](integrations.md) | `integrations.md` and `notifications.md`: provider research, adapters, notification pipeline, failure plans (versioned message templates: [ADR-0037](adr/0037-notification-templates.md); push and device tokens: [ADR-0039](adr/0039-push-notifications-and-device-tokens.md)) |
 | [`maps-and-geography.md`](maps-and-geography.md) | Map policy and capability ports, attribution, straight-line and road distance provenance |
@@ -44,7 +44,7 @@ Related topics are combined into one file where separate files would duplicate e
 
 ## Records
 
-- [`adr/`](adr/): architecture decision records (0001–0040)
+- [`adr/`](adr/): architecture decision records (0001–0041)
 - [`runbooks/`](runbooks/): operational procedures
   - [`local-development.md`](runbooks/local-development.md): run the API, worker, consoles and demo data on a PC; read development verification codes
   - [`mobile-apps-on-phone.md`](runbooks/mobile-apps-on-phone.md): build the customer and courier apps and test them on an Android phone (USB or Wi-Fi)
