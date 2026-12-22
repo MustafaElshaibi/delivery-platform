@@ -58,7 +58,7 @@ describe('Communications administration (real API + PostgreSQL)', () => {
     expect(JSON.stringify(done.body)).not.toContain('stub-secret-value');
 
     const row = await prisma.messageProvider.findUniqueOrThrow({ where: { id } });
-    expect(row.encryptedCredentials).toMatch(/^v1./);
+    expect(row.encryptedCredentials).toMatch(/^v2\./);
     expect(row.encryptedCredentials).not.toContain('stub-secret-value');
     const audits = await prisma.auditLog.findMany({ where: { resourceId: id } });
     expect(audits.map((a) => a.action).sort()).toEqual([

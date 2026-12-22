@@ -26,6 +26,7 @@
     "test:integration": "pnpm prisma:generate && node -e \"require('fs').mkdirSync('test-results',{recursive:true})\" && node --max-old-space-size=4096 --experimental-vm-modules node_modules/jest/bin/jest.js -c jest.integration.config.js --runInBand --json --outputFile=test-results/integration.json",
     "admin:bootstrap": "node --enable-source-maps dist/cli/bootstrap-admin.js",
     "postings:backfill-accruals": "node --enable-source-maps dist/cli/backfill-accruals.js",
+    "keys:rotate": "node --enable-source-maps dist/cli/rotate-encryption-keys.js",
     "reviews:rebuild-aggregates": "node --enable-source-maps dist/cli/rebuild-rating-aggregates.js",
     "secrets:generate": "node dist/cli/generate-secrets.js",
     "storage:setup": "node dist/cli/storage-setup.js",

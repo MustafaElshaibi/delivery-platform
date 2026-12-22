@@ -1,4 +1,5 @@
 /** Public contract of the payments module (AGENTS.md §2). */
+import type { SealedColumn } from '../../platform/key-rotation/sealed-column.js';
 export { PaymentsService, type PaymentView } from './application/payments.service.js';
 export { CASH_KINDS, CashPostingsService } from './application/cash-postings.service.js';
 export {
@@ -36,3 +37,12 @@ export {
   type SignatureCheck,
   type WebhookProjection,
 } from './domain/webhook-event.js';
+
+/** Encrypted values this module owns (key rotation). */
+export const PAYMENTS_SEALED_COLUMNS: readonly SealedColumn[] = [
+  {
+    table: 'payment_provider_configs',
+    column: 'encrypted_credentials',
+    purpose: 'communication-credentials',
+  },
+];

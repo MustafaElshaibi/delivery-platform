@@ -181,7 +181,7 @@ All three are immutable: the runtime role has SELECT and INSERT only, and trigge
 
 | Table | Owner | Key constraints |
 |---|---|---|
-| `payout_destinations` | settlement | Encrypted details and mask. Born pending; details immutable; four-eyes CHECK; one verified version per party, market and method |
+| `payout_destinations` | settlement | Encrypted details and mask. Born pending; details immutable (only re-encryption under another key, [ADR-0044](adr/0044-encryption-key-rotation.md)); four-eyes CHECK; one verified version per party, market and method |
 | `settlement_payouts` | settlement | Born PREPARED to a verified destination; forward-only transition trigger; four-eyes, state and evidence CHECKs; one retry per payout; deferred sum equals allocations |
 | `settlement_payout_allocations` | settlement | PRIMARY KEY `(payout_id, statement_id)`; written only with their payout; same party, stream, market and currency; reserve and release counters by trigger |
 | `settlement_collections` | settlement | Never above the outstanding receivable; four-eyes CHECK; confirmed amounts counted by trigger |

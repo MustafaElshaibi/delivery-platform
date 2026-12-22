@@ -93,7 +93,7 @@ describe('Payment provider registry (real API and PostgreSQL)', () => {
     expect(JSON.stringify(read.body)).not.toContain(secret);
     expect(JSON.stringify(read.body)).not.toContain('encryptedCredentials');
     const stored = await prisma.paymentProviderConfig.findUniqueOrThrow({ where: { id: p.id } });
-    expect(stored.encryptedCredentials).toMatch(/^v1\./);
+    expect(stored.encryptedCredentials).toMatch(/^v2\./);
     expect(stored.encryptedCredentials).not.toContain(secret);
     const test = await http().post(`${path}/${p.id}/test-connection`).set(admin).expect(200);
     expect(test.body.data.status).toBe('HEALTHY');

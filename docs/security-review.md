@@ -225,7 +225,7 @@ The Low findings are the remaining "Not met (Low)" rows below.
 | V11.1.1 | Not met (Low) | JWT key rotation is documented (ADR-0006); there is no key management policy for the other keys. |
 | V11.1.2 | Not met (Low) | No cryptographic inventory. |
 | V11.2.1 | Met | Node `crypto`, `jose`, `argon2`, `otpauth`. |
-| V11.2.2 | Not met (Medium) | Ciphertexts carry a format version but no key id, and there is no re-encryption path for `MFA_ENCRYPTION_KEY`, `COMMUNICATION_CREDENTIALS_KEY` or `PAYOUT_DETAILS_KEY` (`apps/api/src/common/security/secret-box.ts:6`). Rotating one makes stored values unreadable. |
+| V11.2.2 | Met (after this review) | Ciphertexts carry a key id, previous keys are read, and a command re-encrypts and checks (`apps/api/src/common/security/secret-box.ts`, `apps/api/src/platform/key-rotation/key-rotation.service.ts`, [ADR-0044](adr/0044-encryption-key-rotation.md), [runbook](runbooks/key-rotation.md)). Not yet run on a deployment. |
 | V11.2.3, V11.6.1 | Met | AES-256, SHA-256, Ed25519; keys from the CSPRNG (`apps/api/src/cli/generate-secrets.ts`). TOTP uses HMAC-SHA1 as authenticator apps require (`apps/api/src/modules/identity/application/mfa.service.ts`, `totp`). |
 | V11.3.1, V11.3.2, V11.3.3 | Met | AES-256-GCM (`apps/api/src/common/security/secret-box.ts:6`). **Fixed in this review:** decryption accepted a tag cut to 4 bytes; it now requires 16 (`secret-box.ts:23`, `secret-box.spec.ts`; both consoles' `session-crypto.ts:41`, `session-crypto.test.ts`). |
 | V11.4.1, V11.4.3 | Met | SHA-256 and HMAC-SHA256 (`apps/api/src/common/security/codes.ts:16`). |
