@@ -9,12 +9,24 @@ import type { EmailTemplate } from './email-templates.js';
  */
 export type DeliveryOutcome = 'ACCEPTED' | 'REJECTED' | 'RETRYABLE' | 'UNKNOWN';
 
-export type MessageChannel = 'SMS' | 'EMAIL';
+/**
+ * How a message travels. `WHATSAPP` is a channel of its own, but it delivers the same phone code
+ * as SMS, so both share the phone chains (ADR-0026).
+ */
+export type MessageChannel = 'SMS' | 'EMAIL' | 'WHATSAPP';
+
+/** What a chain is configured for: phone codes (`SMS`) or email. */
+export type ChainChannel = 'SMS' | 'EMAIL';
+
+/** Whether a provider with these channels can take part in a chain. */
+export function carries(channels: readonly MessageChannel[], chain: ChainChannel): boolean {
+  return channels.includes(chain) || (chain === 'SMS' && channels.includes('WHATSAPP'));
+}
 
 export interface OutboundCode {
   /** Soft reference to what asked for the message (the verification challenge). */
   referenceId: string;
-  channel: MessageChannel;
+  channel: ChainChannel;
   /** E.164 phone or lower-case email. */
   target: string;
   purpose: string;
@@ -41,6 +53,50 @@ export interface ProviderResult {
   outcome: DeliveryOutcome;
   /** Short machine class such as a provider error number. Never message text or the code. */
   errorClass?: string;
+  /** The provider's identifier of the message. Only its hash is stored (see `messageRef`). */
+  providerMessageId?: string | undefined;
+  /** What the provider says this attempt cost. Absent means unknown, never zero. */
+  price?: Price | undefined;
+}
+
+/** An exact decimal string as the provider reported it, and its currency when it names one. */
+export interface Price {
+  amount: string;
+  currency: string | null;
+}
+
+/** What a delivery receipt says, in our own words. `DELIVERED` and `FAILED` are final. */
+export type DeliveryState = 'UNKNOWN' | 'ACCEPTED' | 'DELIVERED' | 'FAILED';
+
+export interface Receipt {
+  providerMessageId: string;
+  state: DeliveryState;
+  price?: Price | undefined;
+}
+
+export interface ReceiptRequest {
+  /** The public URL the provider was given, never taken from the request's Host header. */
+  url: string;
+  header: (name: string) => string | undefined;
+  rawBody: Buffer;
+  now: Date;
+}
+
+/** How one adapter authenticates and reads the provider's status callbacks. */
+export interface ReceiptSupport {
+  /**
+   * Null: the signature is missing or wrong, or the account cannot verify one. An empty list:
+   * authentic, with nothing for us in it. Nothing may be read from the body before the check,
+   * beyond what the provider's own signature scheme requires.
+   */
+  read(request: ReceiptRequest, credentials: Record<string, string>): Receipt[] | null;
+  /** A provider's GET check of the endpoint: the text to echo, or null to refuse. */
+  handshake?(query: Record<string, unknown>, credentials: Record<string, string>): string | null;
+}
+
+export interface SendOptions {
+  /** Where the provider should report delivery, when receipts are configured. */
+  receiptUrl?: string | undefined;
 }
 
 export interface ProviderAdapter {
@@ -50,10 +106,19 @@ export interface ProviderAdapter {
   readonly channels: readonly MessageChannel[];
   /** Secrets an account of this adapter needs; stored encrypted. */
   readonly credentialFields?: readonly string[];
-  send(message: OutboundMessage, credentials?: Record<string, string>): Promise<ProviderResult>;
+  /** Secrets an account may also have (for receipts); stored with the others. */
+  readonly optionalCredentialFields?: readonly string[];
+  /** Absent: this provider has no delivery receipts here. */
+  readonly receipts?: ReceiptSupport;
+  send(
+    message: OutboundMessage,
+    credentials?: Record<string, string>,
+    options?: SendOptions,
+  ): Promise<ProviderResult>;
 }
 
 export interface RouteEntry {
+  providerId?: string;
   providerCode: string;
   adapter: string;
   /** ISO 3166-1 alpha-2. All three scope fields null or absent: the default chain. */

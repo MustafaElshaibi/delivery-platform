@@ -11,6 +11,7 @@ import { HttpSmsAdapter } from './infrastructure/httpsms.adapter.js';
 import { SmtpAdapter } from './infrastructure/smtp.adapter.js';
 import { TwilioAdapter } from './infrastructure/twilio.adapter.js';
 import { VonageAdapter } from './infrastructure/vonage.adapter.js';
+import { WhatsAppAdapter } from './infrastructure/whatsapp.adapter.js';
 
 /** Owns communication providers, routes and delivery attempts (D-019, ADR-0026). */
 @Module({
@@ -20,11 +21,19 @@ import { VonageAdapter } from './infrastructure/vonage.adapter.js';
     TwilioAdapter,
     VonageAdapter,
     HttpSmsAdapter,
+    WhatsAppAdapter,
     SmtpAdapter,
     EmailTemplateText,
     {
       provide: PROVIDER_ADAPTERS,
-      inject: [DevProviderAdapter, TwilioAdapter, VonageAdapter, HttpSmsAdapter, SmtpAdapter],
+      inject: [
+        DevProviderAdapter,
+        TwilioAdapter,
+        VonageAdapter,
+        HttpSmsAdapter,
+        WhatsAppAdapter,
+        SmtpAdapter,
+      ],
       useFactory: (...adapters: ProviderAdapter[]) => adapters,
     },
     // A stateless reader of the geo module; importing GeoModule would bring its controllers.
