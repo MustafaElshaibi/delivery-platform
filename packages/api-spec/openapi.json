@@ -1806,7 +1806,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/MfaCodeDto"
+                "$ref": "#/components/schemas/ActivateMfaDto"
               }
             }
           }
@@ -2199,6 +2199,96 @@
         ]
       }
     },
+    "/api/v1/admin/users/{userId}/sessions/revoke": {
+      "post": {
+        "operationId": "AdminUsers_endSessions",
+        "parameters": [
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndSessionsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/StatusResponseDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "End all sessions of an account without suspending it",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/admin/users/{userId}/roles": {
       "post": {
         "operationId": "AdminUsers_grant",
@@ -2418,579 +2508,6 @@
         "summary": "Countries a phone number can be entered for",
         "tags": [
           "auth"
-        ],
-        "security": []
-      }
-    },
-    "/api/v1/me/addresses": {
-      "get": {
-        "operationId": "Addresses_list",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "success",
-                    "data",
-                    "meta"
-                  ],
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/AddressDto"
-                      }
-                    },
-                    "meta": {
-                      "$ref": "#/components/schemas/ResponseMetaDto"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "List saved addresses (default first)",
-        "tags": [
-          "me"
-        ]
-      },
-      "post": {
-        "operationId": "Addresses_create",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateAddressDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "success",
-                    "data",
-                    "meta"
-                  ],
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/AddressDto"
-                    },
-                    "meta": {
-                      "$ref": "#/components/schemas/ResponseMetaDto"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Save an address (map pin + description)",
-        "tags": [
-          "me"
-        ]
-      }
-    },
-    "/api/v1/me/addresses/{addressId}": {
-      "get": {
-        "operationId": "Addresses_get",
-        "parameters": [
-          {
-            "name": "addressId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "success",
-                    "data",
-                    "meta"
-                  ],
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/AddressDto"
-                    },
-                    "meta": {
-                      "$ref": "#/components/schemas/ResponseMetaDto"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Get one of your addresses",
-        "tags": [
-          "me"
-        ]
-      },
-      "patch": {
-        "operationId": "Addresses_update",
-        "parameters": [
-          {
-            "name": "addressId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateAddressDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "success",
-                    "data",
-                    "meta"
-                  ],
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/AddressDto"
-                    },
-                    "meta": {
-                      "$ref": "#/components/schemas/ResponseMetaDto"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Edit an address (past orders keep their own snapshot)",
-        "tags": [
-          "me"
-        ]
-      },
-      "delete": {
-        "operationId": "Addresses_remove",
-        "parameters": [
-          {
-            "name": "addressId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "success",
-                    "data",
-                    "meta"
-                  ],
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/DeletedDto"
-                    },
-                    "meta": {
-                      "$ref": "#/components/schemas/ResponseMetaDto"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Delete an address (past orders are not affected)",
-        "tags": [
-          "me"
-        ]
-      }
-    },
-    "/api/v1/me/addresses/{addressId}/default": {
-      "post": {
-        "operationId": "Addresses_setDefault",
-        "parameters": [
-          {
-            "name": "addressId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "success",
-                    "data",
-                    "meta"
-                  ],
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/AddressDto"
-                    },
-                    "meta": {
-                      "$ref": "#/components/schemas/ResponseMetaDto"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Make this the default address",
-        "tags": [
-          "me"
-        ]
-      }
-    },
-    "/api/v1/address-rules/{country}": {
-      "get": {
-        "operationId": "AddressRules_get",
-        "parameters": [
-          {
-            "name": "country",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "success",
-                    "data",
-                    "meta"
-                  ],
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/AddressFieldRuleDto"
-                      }
-                    },
-                    "meta": {
-                      "$ref": "#/components/schemas/ResponseMetaDto"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "summary": "Address fields a country shows and requires",
-        "tags": [
-          "stores"
         ],
         "security": []
       }
@@ -4711,6 +4228,579 @@
           }
         },
         "summary": "Active markets that deliver to a point",
+        "tags": [
+          "stores"
+        ],
+        "security": []
+      }
+    },
+    "/api/v1/me/addresses": {
+      "get": {
+        "operationId": "Addresses_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AddressDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List saved addresses (default first)",
+        "tags": [
+          "me"
+        ]
+      },
+      "post": {
+        "operationId": "Addresses_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAddressDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AddressDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Save an address (map pin + description)",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/me/addresses/{addressId}": {
+      "get": {
+        "operationId": "Addresses_get",
+        "parameters": [
+          {
+            "name": "addressId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AddressDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get one of your addresses",
+        "tags": [
+          "me"
+        ]
+      },
+      "patch": {
+        "operationId": "Addresses_update",
+        "parameters": [
+          {
+            "name": "addressId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAddressDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AddressDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Edit an address (past orders keep their own snapshot)",
+        "tags": [
+          "me"
+        ]
+      },
+      "delete": {
+        "operationId": "Addresses_remove",
+        "parameters": [
+          {
+            "name": "addressId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/DeletedDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Delete an address (past orders are not affected)",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/me/addresses/{addressId}/default": {
+      "post": {
+        "operationId": "Addresses_setDefault",
+        "parameters": [
+          {
+            "name": "addressId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AddressDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Make this the default address",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/address-rules/{country}": {
+      "get": {
+        "operationId": "AddressRules_get",
+        "parameters": [
+          {
+            "name": "country",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AddressFieldRuleDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Address fields a country shows and requires",
         "tags": [
           "stores"
         ],
@@ -42433,6 +42523,10 @@
             "type": "string",
             "example": "SA",
             "description": "Country the user selected for a national number (ISO 3166-1 alpha-2)"
+          },
+          "presentRefreshToken": {
+            "type": "string",
+            "description": "The refresh token this client still holds. If it is valid and belongs to the same account and application, that session ends (ASVS 7.2.4)."
           }
         },
         "required": [
@@ -42751,12 +42845,17 @@
           "recoveryCodes"
         ]
       },
-      "MfaCodeDto": {
+      "ActivateMfaDto": {
         "type": "object",
         "properties": {
           "code": {
             "type": "string",
             "example": "123456"
+          },
+          "endOtherSessions": {
+            "type": "boolean",
+            "description": "Also end every other session of the account (ASVS 7.4.3)",
+            "default": false
           }
         },
         "required": [
@@ -42882,6 +42981,18 @@
           "reason"
         ]
       },
+      "EndSessionsDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "example": "Lost laptop, ticket #123"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
       "GrantRoleDto": {
         "type": "object",
         "properties": {
@@ -42924,373 +43035,6 @@
           "dialCode",
           "nameEn",
           "nameAr"
-        ]
-      },
-      "LocationDto": {
-        "type": "object",
-        "properties": {
-          "lat": {
-            "type": "number",
-            "example": 15.3694,
-            "minimum": -90,
-            "maximum": 90
-          },
-          "lng": {
-            "type": "number",
-            "example": 44.191,
-            "minimum": -180,
-            "maximum": 180
-          }
-        },
-        "required": [
-          "lat",
-          "lng"
-        ]
-      },
-      "AddressDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "label": {
-            "type": "string"
-          },
-          "details": {
-            "type": "string"
-          },
-          "courierNotes": {
-            "type": "string",
-            "nullable": true
-          },
-          "contactName": {
-            "type": "string",
-            "nullable": true
-          },
-          "contactPhone": {
-            "type": "string",
-            "nullable": true
-          },
-          "location": {
-            "$ref": "#/components/schemas/LocationDto"
-          },
-          "marketId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true,
-            "description": "Bound service region (DC-003); null when none is bound"
-          },
-          "countryCode": {
-            "type": "string",
-            "nullable": true
-          },
-          "region": {
-            "type": "string",
-            "nullable": true
-          },
-          "city": {
-            "type": "string",
-            "nullable": true
-          },
-          "district": {
-            "type": "string",
-            "nullable": true
-          },
-          "street": {
-            "type": "string",
-            "nullable": true
-          },
-          "building": {
-            "type": "string",
-            "nullable": true
-          },
-          "floor": {
-            "type": "string",
-            "nullable": true
-          },
-          "unit": {
-            "type": "string",
-            "nullable": true
-          },
-          "postalCode": {
-            "type": "string",
-            "nullable": true
-          },
-          "landmark": {
-            "type": "string",
-            "nullable": true
-          },
-          "isDefault": {
-            "type": "boolean"
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "label",
-          "details",
-          "courierNotes",
-          "contactName",
-          "contactPhone",
-          "location",
-          "marketId",
-          "countryCode",
-          "region",
-          "city",
-          "district",
-          "street",
-          "building",
-          "floor",
-          "unit",
-          "postalCode",
-          "landmark",
-          "isDefault",
-          "createdAt",
-          "updatedAt"
-        ]
-      },
-      "CreateAddressDto": {
-        "type": "object",
-        "properties": {
-          "label": {
-            "type": "string",
-            "example": "Home",
-            "maxLength": 40
-          },
-          "details": {
-            "type": "string",
-            "example": "Hadda Street, building next to Al-Saeed pharmacy, 3rd floor",
-            "description": "Street, building, district and a nearby landmark",
-            "minLength": 5,
-            "maxLength": 500
-          },
-          "courierNotes": {
-            "type": "string",
-            "maxLength": 300,
-            "nullable": true
-          },
-          "contactName": {
-            "type": "string",
-            "maxLength": 80,
-            "nullable": true
-          },
-          "contactPhone": {
-            "type": "string",
-            "example": "+967771234567",
-            "nullable": true,
-            "description": "Phone to call on arrival; omitted → the account phone"
-          },
-          "phoneCountry": {
-            "type": "string",
-            "example": "SA",
-            "description": "Country the user selected for a national number (ISO 3166-1 alpha-2)"
-          },
-          "location": {
-            "$ref": "#/components/schemas/LocationDto"
-          },
-          "countryCode": {
-            "type": "string",
-            "example": "YE",
-            "description": "ISO 3166-1 alpha-2"
-          },
-          "region": {
-            "type": "string",
-            "maxLength": 80,
-            "nullable": true
-          },
-          "city": {
-            "type": "string",
-            "maxLength": 80,
-            "nullable": true
-          },
-          "district": {
-            "type": "string",
-            "maxLength": 80,
-            "nullable": true
-          },
-          "street": {
-            "type": "string",
-            "maxLength": 80,
-            "nullable": true
-          },
-          "building": {
-            "type": "string",
-            "maxLength": 80,
-            "nullable": true
-          },
-          "floor": {
-            "type": "string",
-            "maxLength": 80,
-            "nullable": true
-          },
-          "unit": {
-            "type": "string",
-            "maxLength": 80,
-            "nullable": true
-          },
-          "postalCode": {
-            "type": "string",
-            "maxLength": 20,
-            "nullable": true
-          },
-          "landmark": {
-            "type": "string",
-            "maxLength": 80,
-            "nullable": true
-          },
-          "marketId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "Service region for this pin. Required where several serve it (409 MARKET_AMBIGUOUS)"
-          },
-          "makeDefault": {
-            "type": "boolean",
-            "description": "Make this the default address (the first one always is)"
-          }
-        },
-        "required": [
-          "label",
-          "details",
-          "location"
-        ]
-      },
-      "UpdateAddressDto": {
-        "type": "object",
-        "properties": {
-          "label": {
-            "type": "string",
-            "maxLength": 40
-          },
-          "details": {
-            "type": "string",
-            "minLength": 5,
-            "maxLength": 500
-          },
-          "courierNotes": {
-            "type": "string",
-            "maxLength": 300,
-            "nullable": true
-          },
-          "contactName": {
-            "type": "string",
-            "maxLength": 80,
-            "nullable": true
-          },
-          "contactPhone": {
-            "type": "string",
-            "nullable": true
-          },
-          "phoneCountry": {
-            "type": "string",
-            "example": "SA",
-            "description": "Country the user selected for a national number (ISO 3166-1 alpha-2)"
-          },
-          "location": {
-            "$ref": "#/components/schemas/LocationDto"
-          },
-          "countryCode": {
-            "type": "string",
-            "example": "YE",
-            "description": "ISO 3166-1 alpha-2"
-          },
-          "region": {
-            "type": "string",
-            "maxLength": 80,
-            "nullable": true
-          },
-          "city": {
-            "type": "string",
-            "maxLength": 80,
-            "nullable": true
-          },
-          "district": {
-            "type": "string",
-            "maxLength": 80,
-            "nullable": true
-          },
-          "street": {
-            "type": "string",
-            "maxLength": 80,
-            "nullable": true
-          },
-          "building": {
-            "type": "string",
-            "maxLength": 80,
-            "nullable": true
-          },
-          "floor": {
-            "type": "string",
-            "maxLength": 80,
-            "nullable": true
-          },
-          "unit": {
-            "type": "string",
-            "maxLength": 80,
-            "nullable": true
-          },
-          "postalCode": {
-            "type": "string",
-            "maxLength": 20,
-            "nullable": true
-          },
-          "landmark": {
-            "type": "string",
-            "maxLength": 80,
-            "nullable": true
-          },
-          "marketId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "Service region for this pin. Required where several serve it (409 MARKET_AMBIGUOUS)"
-          }
-        }
-      },
-      "DeletedDto": {
-        "type": "object",
-        "properties": {
-          "status": {
-            "type": "string",
-            "enum": [
-              "ok"
-            ]
-          }
-        },
-        "required": [
-          "status"
-        ]
-      },
-      "AddressFieldRuleDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "enum": [
-              "region",
-              "city",
-              "district",
-              "street",
-              "building",
-              "floor",
-              "unit",
-              "postalCode",
-              "landmark"
-            ]
-          },
-          "required": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "name",
-          "required"
         ]
       },
       "CountryDto": {
@@ -44099,6 +43843,373 @@
           "covered",
           "ambiguous",
           "markets"
+        ]
+      },
+      "LocationDto": {
+        "type": "object",
+        "properties": {
+          "lat": {
+            "type": "number",
+            "example": 15.3694,
+            "minimum": -90,
+            "maximum": 90
+          },
+          "lng": {
+            "type": "number",
+            "example": 44.191,
+            "minimum": -180,
+            "maximum": 180
+          }
+        },
+        "required": [
+          "lat",
+          "lng"
+        ]
+      },
+      "AddressDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "label": {
+            "type": "string"
+          },
+          "details": {
+            "type": "string"
+          },
+          "courierNotes": {
+            "type": "string",
+            "nullable": true
+          },
+          "contactName": {
+            "type": "string",
+            "nullable": true
+          },
+          "contactPhone": {
+            "type": "string",
+            "nullable": true
+          },
+          "location": {
+            "$ref": "#/components/schemas/LocationDto"
+          },
+          "marketId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Bound service region (DC-003); null when none is bound"
+          },
+          "countryCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "region": {
+            "type": "string",
+            "nullable": true
+          },
+          "city": {
+            "type": "string",
+            "nullable": true
+          },
+          "district": {
+            "type": "string",
+            "nullable": true
+          },
+          "street": {
+            "type": "string",
+            "nullable": true
+          },
+          "building": {
+            "type": "string",
+            "nullable": true
+          },
+          "floor": {
+            "type": "string",
+            "nullable": true
+          },
+          "unit": {
+            "type": "string",
+            "nullable": true
+          },
+          "postalCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "landmark": {
+            "type": "string",
+            "nullable": true
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "details",
+          "courierNotes",
+          "contactName",
+          "contactPhone",
+          "location",
+          "marketId",
+          "countryCode",
+          "region",
+          "city",
+          "district",
+          "street",
+          "building",
+          "floor",
+          "unit",
+          "postalCode",
+          "landmark",
+          "isDefault",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "CreateAddressDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "example": "Home",
+            "maxLength": 40
+          },
+          "details": {
+            "type": "string",
+            "example": "Hadda Street, building next to Al-Saeed pharmacy, 3rd floor",
+            "description": "Street, building, district and a nearby landmark",
+            "minLength": 5,
+            "maxLength": 500
+          },
+          "courierNotes": {
+            "type": "string",
+            "maxLength": 300,
+            "nullable": true
+          },
+          "contactName": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "contactPhone": {
+            "type": "string",
+            "example": "+967771234567",
+            "nullable": true,
+            "description": "Phone to call on arrival; omitted → the account phone"
+          },
+          "phoneCountry": {
+            "type": "string",
+            "example": "SA",
+            "description": "Country the user selected for a national number (ISO 3166-1 alpha-2)"
+          },
+          "location": {
+            "$ref": "#/components/schemas/LocationDto"
+          },
+          "countryCode": {
+            "type": "string",
+            "example": "YE",
+            "description": "ISO 3166-1 alpha-2"
+          },
+          "region": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "city": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "district": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "street": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "building": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "floor": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "unit": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "postalCode": {
+            "type": "string",
+            "maxLength": 20,
+            "nullable": true
+          },
+          "landmark": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "marketId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Service region for this pin. Required where several serve it (409 MARKET_AMBIGUOUS)"
+          },
+          "makeDefault": {
+            "type": "boolean",
+            "description": "Make this the default address (the first one always is)"
+          }
+        },
+        "required": [
+          "label",
+          "details",
+          "location"
+        ]
+      },
+      "UpdateAddressDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "details": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 500
+          },
+          "courierNotes": {
+            "type": "string",
+            "maxLength": 300,
+            "nullable": true
+          },
+          "contactName": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "contactPhone": {
+            "type": "string",
+            "nullable": true
+          },
+          "phoneCountry": {
+            "type": "string",
+            "example": "SA",
+            "description": "Country the user selected for a national number (ISO 3166-1 alpha-2)"
+          },
+          "location": {
+            "$ref": "#/components/schemas/LocationDto"
+          },
+          "countryCode": {
+            "type": "string",
+            "example": "YE",
+            "description": "ISO 3166-1 alpha-2"
+          },
+          "region": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "city": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "district": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "street": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "building": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "floor": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "unit": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "postalCode": {
+            "type": "string",
+            "maxLength": 20,
+            "nullable": true
+          },
+          "landmark": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "marketId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Service region for this pin. Required where several serve it (409 MARKET_AMBIGUOUS)"
+          }
+        }
+      },
+      "DeletedDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "AddressFieldRuleDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "enum": [
+              "region",
+              "city",
+              "district",
+              "street",
+              "building",
+              "floor",
+              "unit",
+              "postalCode",
+              "landmark"
+            ]
+          },
+          "required": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "required"
         ]
       },
       "RuleReviewDto": {

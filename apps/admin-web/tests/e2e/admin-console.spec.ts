@@ -91,10 +91,25 @@ test('staff sign in with MFA, suspend a customer, and sign out', async ({ page, 
   const api = await request.newContext({ baseURL: API_URL });
   const phone = await unusedPhone();
   const registered = await api.post('/api/v1/auth/register', {
-    data: { phone, password: 'customer passphrase one', displayName: 'E2E Customer' },
+    data: { phone, password: 'meadow passphrase one', displayName: 'E2E Customer' },
   });
   expect(registered.status()).toBe(201);
   const customer = (await registered.json()).data as { userId: string; accessToken: string };
+
+  await test.step('staff end the customer’s sessions without suspending the account', async () => {
+    await page.getByRole('link', { name: 'Users' }).click();
+    await page.getByLabel('User ID').fill(customer.userId);
+    await page.getByRole('button', { name: 'Look up' }).click();
+    const section = page.getByTestId('end-sessions');
+    await section.getByLabel(/Why are you ending them/).fill('E2E lost phone');
+    await section.getByRole('button', { name: 'End all sessions' }).click();
+    await expect(section.getByRole('status')).toBeVisible();
+    await expect(page.getByTestId('user-status')).toHaveAttribute('data-status', 'ACTIVE');
+    const me = await api.get('/api/v1/me', {
+      headers: { Authorization: `Bearer ${customer.accessToken}` },
+    });
+    expect(me.status()).toBe(401);
+  });
 
   let serverFnUrl = '';
   await test.step('staff suspend the customer; the API cuts the customer off at once', async () => {
@@ -154,7 +169,7 @@ test('super admin creates staff who sets a password and gets least privilege', a
   expect(adminTotp, 'runs after the first test enrolled MFA').toBeDefined();
   const totp = adminTotp!;
   const staffEmail = `ops-${randomInt(0, 1e9)}@example.test`;
-  const staffPassword = 'ops staff long passphrase';
+  const staffPassword = 'ops long e2e passphrase';
 
   await test.step('the super admin signs in with a fresh TOTP code', async () => {
     await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
@@ -326,7 +341,7 @@ test('super admin creates staff who sets a password and gets least privilege', a
     const registered = await api.post('/api/v1/auth/register', {
       data: {
         phone: await unusedPhone(),
-        password: 'customer passphrase two',
+        password: 'meadow passphrase two',
         displayName: 'Future Courier',
       },
     });
@@ -593,7 +608,7 @@ test('Operations manages geography and onboards a merchant', async ({ page }) =>
     const accepted = await api.post('/api/v1/merchant-invitations/accept', {
       data: {
         token: invitationToken,
-        password: 'merchant owner passphrase',
+        password: 'cedar e2e passphrase',
         displayName: 'Crater Owner',
       },
     });
@@ -601,7 +616,7 @@ test('Operations manages geography and onboards a merchant', async ({ page }) =>
     const login = await api.post('/api/v1/auth/login', {
       data: {
         identifier: ownerEmail,
-        password: 'merchant owner passphrase',
+        password: 'cedar e2e passphrase',
         clientType: 'MERCHANT_WEB',
       },
     });

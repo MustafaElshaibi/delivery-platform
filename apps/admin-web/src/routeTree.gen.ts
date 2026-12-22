@@ -13,6 +13,7 @@ import { Route as AuthedRouteImport } from './routes/_authed'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthedIndexRouteImport } from './routes/_authed/index'
+import { Route as AuthedAccountRouteImport } from './routes/_authed/account'
 import { Route as AuthedAccountingRouteImport } from './routes/_authed/accounting'
 import { Route as AuthedAuditLogRouteImport } from './routes/_authed/audit-log'
 import { Route as AuthedBrandingRouteImport } from './routes/_authed/branding'
@@ -89,6 +90,11 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
 const AuthedIndexRoute = AuthedIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedAccountRoute = AuthedAccountRouteImport.update({
+  id: '/account',
+  path: '/account',
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedAccountingRoute = AuthedAccountingRouteImport.update({
@@ -403,6 +409,7 @@ export interface FileRoutesByFullPath {
   '/': typeof AuthedIndexRoute
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/account': typeof AuthedAccountRoute
   '/accounting': typeof AuthedAccountingRoute
   '/audit-log': typeof AuthedAuditLogRoute
   '/branding': typeof AuthedBrandingRoute
@@ -465,6 +472,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/account': typeof AuthedAccountRoute
   '/accounting': typeof AuthedAccountingRoute
   '/audit-log': typeof AuthedAuditLogRoute
   '/branding': typeof AuthedBrandingRoute
@@ -529,6 +537,7 @@ export interface FileRoutesById {
   '/_authed': typeof AuthedRouteWithChildren
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/_authed/account': typeof AuthedAccountRoute
   '/_authed/accounting': typeof AuthedAccountingRoute
   '/_authed/audit-log': typeof AuthedAuditLogRoute
   '/_authed/branding': typeof AuthedBrandingRoute
@@ -595,6 +604,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/reset-password'
+    | '/account'
     | '/accounting'
     | '/audit-log'
     | '/branding'
@@ -657,6 +667,7 @@ export interface FileRouteTypes {
   to:
     | '/login'
     | '/reset-password'
+    | '/account'
     | '/accounting'
     | '/audit-log'
     | '/branding'
@@ -720,6 +731,7 @@ export interface FileRouteTypes {
     | '/_authed'
     | '/login'
     | '/reset-password'
+    | '/_authed/account'
     | '/_authed/accounting'
     | '/_authed/audit-log'
     | '/_authed/branding'
@@ -821,6 +833,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof AuthedIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/account': {
+      id: '/_authed/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AuthedAccountRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/accounting': {
@@ -1276,6 +1295,7 @@ const AuthedFinanceRouteWithChildren = AuthedFinanceRoute._addFileChildren(
 )
 
 interface AuthedRouteChildren {
+  AuthedAccountRoute: typeof AuthedAccountRoute
   AuthedAccountingRoute: typeof AuthedAccountingRoute
   AuthedAuditLogRoute: typeof AuthedAuditLogRoute
   AuthedBrandingRoute: typeof AuthedBrandingRoute
@@ -1316,6 +1336,7 @@ interface AuthedRouteChildren {
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
+  AuthedAccountRoute: AuthedAccountRoute,
   AuthedAccountingRoute: AuthedAccountingRoute,
   AuthedAuditLogRoute: AuthedAuditLogRoute,
   AuthedBrandingRoute: AuthedBrandingRoute,

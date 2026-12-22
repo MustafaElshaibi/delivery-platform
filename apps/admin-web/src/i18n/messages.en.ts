@@ -76,6 +76,37 @@ export const en = {
     decide: { ACCEPTED: 'Accept', REJECTED: 'Reject' },
   },
 
+  account: {
+    title: 'Account security',
+    password: 'Change password',
+    passwordIntro: 'Changing your password signs out your other devices.',
+    currentPassword: 'Current password',
+    newPassword: 'New password',
+    repeatPassword: 'Repeat the new password',
+    changePassword: 'Change password',
+    passwordChanged: 'Password changed. Your other devices were signed out.',
+    currentWrong:
+      'The current password was not accepted. It is wrong, or there were too many attempts: wait and try again.',
+    required: 'Required',
+    passwordRule: 'Use 10 to 128 characters.',
+    mismatch: 'The two passwords do not match.',
+    devices: 'Signed-in devices',
+    devicesIntro: 'Every place your account is signed in. End any you do not recognise.',
+    loadFailed: 'This could not be done. Try again.',
+    thisDevice: 'This device',
+    lastUsed: 'Last used',
+    signedIn: 'Signed in',
+    endSession: 'Sign out this device',
+    endOthers: 'Sign out all other devices',
+    endOthersOnMfa: 'Also sign out my other devices',
+    apps: {
+      CUSTOMER_APP: 'Customer app',
+      COURIER_APP: 'Courier app',
+      MERCHANT_WEB: 'Merchant portal',
+      ADMIN_WEB: 'Admin console',
+    } as Record<string, string>,
+  },
+
   stepUp: {
     title: 'Confirm it is you',
     intro: 'This action needs a fresh check.',
@@ -146,7 +177,8 @@ export const en = {
     IDENTIFIER_UNAVAILABLE: 'An account with this email already exists.',
     EMAIL_REQUIRED: 'Staff roles need an account with an email address.',
     VERIFICATION_FAILED: 'The code is wrong or has expired. Request a new one.',
-    WEAK_PASSWORD: 'Choose a longer, less common password (at least 10 characters).',
+    WEAK_PASSWORD:
+      'Choose a longer, less common password (at least 10 characters) without your name, phone number, email or the platform name.',
     VALIDATION_FAILED: 'Some fields are not valid.',
     INVALID_INPUT: 'Some fields are not valid.',
     MFA_REQUIRED: 'Complete two-factor authentication first.',
@@ -344,6 +376,11 @@ export const en = {
   } as Record<string, string>,
 
   users: {
+    sessions: 'Sessions',
+    endSessionsIntro: 'Signs this account out of every device without suspending it.',
+    sessionsReason: 'Why are you ending them? (audited)',
+    endSessions: 'End all sessions',
+    sessionsEnded: 'All sessions of this account were ended.',
     cashOrders: 'Cash orders',
     cashBlocked: 'Blocked until reviewed.',
     cashAllowed: 'Allowed.',

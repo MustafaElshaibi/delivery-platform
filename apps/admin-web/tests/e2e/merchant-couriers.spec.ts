@@ -98,7 +98,7 @@ test('Operations approves a nominated store courier and moves a delivery to the 
   const phone = await unusedPhone();
   const person = await api<{ accessToken: string; userId: string }>('POST', '/auth/register', {
     phone,
-    password: 'courier e2e passphrase',
+    password: 'harbour e2e passphrase',
     displayName: 'Store Rider Sami',
   });
   await withDb((db) =>

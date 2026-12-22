@@ -172,6 +172,15 @@ describe('HTTP pipeline (e2e)', () => {
     await request(app.getHttpServer()).trace('/api/v1/health/live').expect(404);
   });
 
+  it('lets no answer load, frame or rebase anything (ASVS 3.4.3, 3.4.6)', async () => {
+    for (const path of ['/api/v1/health/live', '/api/v1/me', '/api/v1/nothing']) {
+      const res = await request(app.getHttpServer()).get(path);
+      expect(res.headers['content-security-policy']).toBe(
+        "default-src 'none';frame-ancestors 'none';base-uri 'none'",
+      );
+    }
+  });
+
   it('forbids caching of every answer, errors included', async () => {
     const server = () => request(app.getHttpServer());
     for (const path of ['/api/v1/health/live', '/api/v1/me', '/api/v1/nothing']) {

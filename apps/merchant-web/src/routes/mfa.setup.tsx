@@ -26,6 +26,8 @@ function MfaSetupPage() {
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const hydrated = useHydrated();
+  // Offered ticked: whoever turns MFA on usually wants older sign-ins gone (ASVS 7.4.3).
+  const [endOthers, setEndOthers] = useState(true);
 
   const form = useForm({
     defaultValues: { code: '' },
@@ -34,7 +36,7 @@ function MfaSetupPage() {
     },
     onSubmit: async ({ value }) => {
       setError(null);
-      const result = await activateFn({ data: value });
+      const result = await activateFn({ data: { ...value, endOtherSessions: endOthers } });
       if (!result.ok) return setError(describe(result.error));
       setRecoveryCodes(result.recoveryCodes);
     },
@@ -107,6 +109,14 @@ function MfaSetupPage() {
                   />
                 )}
               </form.Field>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={endOthers}
+                  onChange={(e) => setEndOthers(e.target.checked)}
+                />
+                {t.account.endOthersOnMfa}
+              </label>
               <form.Subscribe selector={(s) => s.isSubmitting}>
                 {(submitting) => (
                   <Button type="submit" disabled={!hydrated || submitting}>

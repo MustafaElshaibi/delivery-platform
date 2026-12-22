@@ -4,6 +4,7 @@ import { NestFactory } from '@nestjs/core';
 import { ConfigModule } from '../config/config.module.js';
 import { ConfigValidationError, parseEnv } from '../config/env.js';
 import { loadLocalEnvFile } from '../config/load-env-file.js';
+import { POLICIES } from '../modules/configuration/domain/policy-registry.js';
 import { maskEmail, normalizeEmail } from '../modules/identity/domain/identifiers.js';
 import { assertAcceptablePassword } from '../modules/identity/domain/password-policy.js';
 import { PasswordHasher } from '../modules/identity/infrastructure/password-hasher.js';
@@ -46,7 +47,13 @@ async function main(): Promise<void> {
     );
   }
   const email = normalizeEmail(emailArg);
-  assertAcceptablePassword(password, [email]);
+  // No branding exists before the first administrator: the registry's default names apply.
+  const brand = POLICIES['platform.branding'].defaultValue;
+  const personName = argument('name');
+  assertAcceptablePassword(password, [email], {
+    ...(personName ? { personName } : {}),
+    platformNames: brand ? [brand.nameAr, brand.nameEn] : [],
+  });
 
   const app = await NestFactory.createApplicationContext(BootstrapModule, { logger: false });
   try {

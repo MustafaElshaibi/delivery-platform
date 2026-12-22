@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:dp_api_client/dp_api_client.dart';
 
 import '../auth/session_manager.dart';
@@ -39,6 +40,15 @@ class MobileApi {
   /// Where the API is (also the origin of the realtime connection).
   final ApiConfig config;
 
+  /// Names the app's platform and nothing else; the "signed-in devices" list shows it.
+  static String? _userAgent() => kIsWeb
+      ? null
+      : switch (defaultTargetPlatform) {
+          TargetPlatform.android => 'dp-app (Android)',
+          TargetPlatform.iOS => 'dp-app (iOS)',
+          _ => null,
+        };
+
   static Dio _transport(ApiConfig config, HttpClientAdapter? adapter) {
     var origin = config.baseUrl.toString();
     if (origin.endsWith('/')) origin = origin.substring(0, origin.length - 1);
@@ -47,6 +57,7 @@ class MobileApi {
         baseUrl: origin,
         connectTimeout: config.connectTimeout,
         receiveTimeout: config.receiveTimeout,
+        headers: {'user-agent': ?_userAgent()},
       ),
     );
     if (adapter != null) dio.httpClientAdapter = adapter;
