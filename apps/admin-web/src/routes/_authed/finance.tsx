@@ -4,7 +4,7 @@ import { useT } from '../../i18n/i18n';
 import { hasPermission } from '../../lib/permissions';
 
 /**
- * Finance (R10): the tabs of the settlement pages, and of refunds and payment cases (T-WEB-010,
+ * Finance (R10): the tabs of the settlement pages, and of refunds and payment cases (T-WEB-016,
  * `payments.read`). Each tab is shown by its own permission; the pages and the API check again.
  */
 export const Route = createFileRoute('/_authed/finance')({

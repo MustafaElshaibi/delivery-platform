@@ -1,6 +1,6 @@
 import type { refundErrorsEn, refundsEn } from './refunds.en';
 
-/** Arabic texts of the refund and payment case screens (T-WEB-010): the keys of `refunds.en.ts`. */
+/** Arabic texts of the refund and payment case screens (T-WEB-016): the keys of `refunds.en.ts`. */
 export const refundErrorsAr: Record<keyof typeof refundErrorsEn, string> = {
   REFUND_LIMIT_EXCEEDED: 'المبلغ أكبر مما يمكن ردّه بعد. لم يُقترح شيء ولم يتغير شيء.',
   REFUND_NOT_ALLOWED: 'لا توجد لهذا الطلب دفعة إلكترونية محصّلة يمكن ردّها.',

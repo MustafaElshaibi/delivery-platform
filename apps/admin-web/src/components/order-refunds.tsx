@@ -19,7 +19,7 @@ import { Card } from './ui';
 type Order = components['schemas']['StaffOrderDto'];
 
 /**
- * The refunds of one order (T-WEB-010): what was proposed and paid, open payment cases, and the
+ * The refunds of one order (T-WEB-016): what was proposed and paid, open payment cases, and the
  * proposal the order's payment allows. Deciding and paying happen under Finance, Refunds.
  */
 export function OrderRefunds({ order, viewer }: { order: Order; viewer: Viewer }) {

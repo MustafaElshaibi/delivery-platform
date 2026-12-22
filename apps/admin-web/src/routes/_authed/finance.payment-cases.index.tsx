@@ -9,7 +9,7 @@ import { hasPermission } from '../../lib/permissions';
 import { CASE_KINDS, CASE_STATUSES, LIST_LIMIT } from '../../lib/refunds';
 import { rfCases } from '../../server/refunds.functions';
 
-/** The reconciliation queue (T-WEB-010, ADR-0036 §7.3). */
+/** The reconciliation queue (T-WEB-016, ADR-0036 §7.3). */
 export const Route = createFileRoute('/_authed/finance/payment-cases/')({
   validateSearch: z.object({
     marketId: z.uuid().optional(),

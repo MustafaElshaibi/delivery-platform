@@ -43,7 +43,7 @@ import {
 } from '../../server/refunds.functions';
 
 /**
- * One reconciliation case (T-WEB-010, ADR-0036 §7.3, §7.4): what was seen, and the only things a
+ * One reconciliation case (T-WEB-016, ADR-0036 §7.3, §7.4): what was seen, and the only things a
  * person may do. Ask the provider again, or, with a second person, declare that the provider never
  * had it. Nothing here records money as moved.
  */

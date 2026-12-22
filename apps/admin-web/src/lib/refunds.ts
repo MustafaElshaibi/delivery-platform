@@ -1,5 +1,5 @@
 /**
- * Refunds and payment reconciliation cases (T-WEB-010). Pure functions: the wording of every
+ * Refunds and payment reconciliation cases (T-WEB-016). Pure functions: the wording of every
  * state, which actions a person may be offered, and the request bodies. The API enforces all of
  * it (permissions, four eyes, limits, state); this only decides what to show.
  */
