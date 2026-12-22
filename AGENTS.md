@@ -4,7 +4,7 @@ These rules are shared by every AI coding assistant working in this repository (
 
 ## 1. Sources of truth
 
-1. `delivery_platform_final_technical_plan.md` is the approved plan. **Never edit it.** Approved deviations live in `docs/open-decisions.md` and `docs/adr/`.
+1. `delivery_platform_final_technical_plan.md` is the approved plan. **Never edit it**: it is the baseline the owner approved, and changes are judged against it. Approved deviations live in `docs/open-decisions.md` and `docs/adr/`.
 2. `IMPLEMENTATION_PLAN.md` is the phased roadmap. `TASKS.md` is the authoritative task tracker.
 3. `PROGRESS.md` and the latest note in `docs/sessions/` record where the last session stopped.
 4. Read the relevant `docs/*.md` for the module you are touching. Start from `docs/README.md` for the index.
@@ -13,11 +13,9 @@ At the start of each session, read `PROGRESS.md`, the newest note in `docs/sessi
 
 ## 2. Architecture (summary; details in `docs/architecture.md`)
 
-- **Modular monolith.** One NestJS 12 (ESM) codebase in `apps/api` with two entrypoints: `src/main.ts` for the HTTP API and `src/worker.main.ts` for the worker (outbox relay, BullMQ, scheduled jobs). No microservices, Kubernetes or extra databases without approval.
-- **PostgreSQL** (Prisma 7.10 + `@prisma/adapter-pg`) is the source of truth. Redis/BullMQ, Socket.IO and push notifications never hold authoritative state.
-- **Layout:**
-  - `src/platform/` holds cross-cutting infrastructure: database, Redis, HTTP pipeline, logging, messaging, idempotency and audit.
-  - `src/modules/<module>/` holds business modules. Each module creates `domain/`, `application/`, `infrastructure/` and `presentation/` folders **only when needed** (plan §6.3).
+- **Modular monolith.** One codebase in `apps/api` with two entrypoints: `src/main.ts` for the HTTP API and `src/worker.main.ts` for the worker (outbox relay, BullMQ, scheduled jobs). No microservices, Kubernetes or extra databases without approval.
+- **PostgreSQL** is the source of truth. Redis/BullMQ, Socket.IO and push notifications never hold authoritative state.
+- **Layout:** cross-cutting infrastructure goes in `src/platform/`, business code in `src/modules/<module>/`. A module creates `domain/`, `application/`, `infrastructure/` and `presentation/` folders **only when needed** (plan §6.3).
 - **Module boundaries:**
   - A module owns its tables (owners are listed in `docs/database-erd.md`).
   - Other modules use its exported public service or a `*.public.ts` contract, never its repositories or tables.
@@ -28,7 +26,7 @@ At the start of each session, read `PROGRESS.md`, the newest note in `docs/sessi
 
 ## 3. Commands
 
-Routine commands are the scripts in `package.json`. Integration tests need `pnpm infra:up` and `pnpm db:migrate:test` first.
+Routine commands are the scripts in `package.json`. Integration tests need `pnpm infra:up` and `pnpm db:migrate:test` first. The full local gate is in `.claude/skills/verify/SKILL.md`.
 
 ```powershell
 pnpm --filter @dp/api admin:bootstrap -- --email <e>   # first super admin (password from BOOTSTRAP_ADMIN_PASSWORD)
@@ -40,13 +38,13 @@ pnpm --filter @dp/api secrets:generate                 # JWT key, OTP HMAC secre
 1. Read the related plan sections, docs and existing code first. State which files will change and why.
 2. Implement the smallest complete vertical change, including validation, authorization and error handling.
 3. Add tests covering the normal case, the negative cases, and concurrency where relevant. Anything that depends on PostgreSQL or Redis behaviour is tested against the **real** services (`test/integration`).
-4. `pnpm lint`, `pnpm format:check`, `pnpm typecheck` and the relevant test suites pass. Report the actual output. Never claim a skipped or blocked test passed.
+4. `pnpm lint`, `pnpm format:check`, `pnpm typecheck` and the relevant test suites pass. Run the tests for what you changed once while working, and the full gate once at the end; do not re-run suites that already passed on the same code. For migrations, money, concurrency or a bug that is hard to reproduce, check as much as you need to. Report the actual output. Never claim a skipped or blocked test passed.
 5. When the API changes, also update DTOs, Swagger decorators and `pnpm openapi:export` (CI fails on a stale `openapi.json`), plus `docs/api-contracts.md`.
 6. Update `TASKS.md` with the status and evidence, and update the relevant docs. Mark a task `DONE` only when its acceptance criteria are verified.
 
 ## 5. Database and migration policy
 
-- Every schema change is a reviewed Prisma migration under `apps/api/prisma/migrations`. **Never edit a migration that has been applied to a shared environment.** Create a new one instead.
+- Every schema change is a reviewed Prisma migration under `apps/api/prisma/migrations`. **Never edit a migration that has been applied to a shared environment.** Create a new one instead: an edited file never runs again where it was already applied, so databases drift apart.
 - Use `prisma migrate dev --create-only`, review the SQL, and then append hand-written SQL for anything Prisma cannot express: CHECK constraints, partial or GiST indexes, triggers, PostGIS. Integration tests must prove those constraints work.
 - **Money:** `BIGINT` minor units plus a currency code. Never `float`, `double` or JS floating-point arithmetic for money. The final rules are pending D-003.
 - Financial and audit rows are immutable. Corrections are reversing entries.
@@ -74,7 +72,7 @@ pnpm --filter @dp/api secrets:generate                 # JWT key, OTP HMAC secre
 
 ## 7a. Dependencies
 
-- pnpm 12 enforces a minimum release age (packages must be at least a day old). When an install fails on it, choose an older version. **Never add `minimumReleaseAgeExclude` entries.** pnpm may add them automatically during `pnpm add`, so review `pnpm-workspace.yaml` after every install and remove them. Exceptions are an owner decision.
+- pnpm 12 enforces a minimum release age (packages must be at least a day old, so that a hijacked release has time to be caught). When an install fails on it, choose an older version. **Never add `minimumReleaseAgeExclude` entries.** pnpm may add them automatically during `pnpm add`, so review `pnpm-workspace.yaml` after every install and remove them. Exceptions are an owner decision.
 - Verify peer-dependency compatibility (`pnpm peers check`) and record version findings in ADR-0002.
 
 ## 8. Git
