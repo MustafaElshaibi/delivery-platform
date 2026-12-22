@@ -1,6 +1,6 @@
 # Load testing (T-OPS-007)
 
-k6 scripts in [`load/`](../load) for a **disposable staging server**. No load test has been run: there is no staging server, and k6 was not available where they were written. What has been checked is below.
+k6 scripts in [`load/`](../load) for a **disposable staging server**. **No load test has been run**: there is no staging server. Only a smoke run was made on a development machine, to see that the scripts work.
 
 ## Safety
 
@@ -47,7 +47,7 @@ NFR-11 ([requirements.md](requirements.md)) proposes: p95 below **300 ms** for r
 
 ```sh
 BASE_URL=https://api.staging.example LOAD_ALLOW_HOST=api.staging.example \
-LOAD_TEST_PASSWORD='<long passphrase>' k6 run load/main.js
+LOAD_TEST_PASSWORD='<long passphrase>' k6 run --no-usage-report load/main.js
 ```
 
 | Variable | Default | |
@@ -60,6 +60,7 @@ LOAD_TEST_PASSWORD='<long passphrase>' k6 run load/main.js
 | `LOAD_FIRST_CUSTOMER` | 0 | see below |
 | `LOAD_MARKET_ID` | none | needed when several markets serve the branch's location |
 | `LOCATION_INTERVAL_SECONDS`, `OFFER_POLL_SECONDS` | 5, 10 | |
+| `MAX_VUS` | none | caps the virtual users of each scenario (smoke runs) |
 | `COURIER_OFFER_ACTION` | `decline` | or `accept` (then release) |
 | `P95_READ_MS`, `P95_ORDER_MS`, `MAX_ERROR_RATE` | 300, 600, 0.01 | thresholds |
 
@@ -82,5 +83,15 @@ The dashboard and alerts of [deploy/monitoring](../deploy/monitoring/README.md),
 ## What is checked, and what is unproven
 
 - `pnpm load:check` (also in CI): the target guard is tested and the scripts parse. It runs no k6.
-- Once, by hand, the script functions were called one or two times each from Node, with a small stand-in for the k6 modules, against a local API and worker on a test database: sign-in, browse, address, cart, quote, order and replay, accept, location, status, offer accept. Offer decline was not exercised; the release call was corrected afterwards and only its request shape re-checked.
-- **Unproven:** that k6 runs these files, the scenario settings, the thresholds, every performance number, token renewal in a long run, and the server under any load. Realtime (Socket.IO) connections are not loaded at all.
+- By hand, with k6 2.4.0 (`grafana/k6:2.4.0`, host networking): `k6 inspect`, then smoke runs of under a minute each against a local API and worker on a development machine, with two virtual users per scenario and two couriers. Every scenario ran, including offer accept with release and offer decline, and every check passed. **A smoke run says nothing about performance**, and its timings are not recorded here.
+
+  ```sh
+  docker run --rm --network host -v "$PWD/load:/load:ro" \
+    -e BASE_URL=http://127.0.0.1:3000 -e LOAD_TEST_PASSWORD='<passphrase>' \
+    -e DURATION=45s -e MAX_VUS=2 -e LOAD_CUSTOMERS=4 -e LOAD_COURIERS=2 \
+    -e ORDERS_PER_MINUTE=4 -e BROWSE_PER_SECOND=0.1 -e STATUS_PER_SECOND=0.1 \
+    grafana/k6:2.4.0 run --no-usage-report /load/main.js
+  ```
+
+  Offers appear only when dispatch starts, some minutes after an order is accepted: run again after that wait, with a higher `LOAD_FIRST_CUSTOMER`, to reach the offer calls.
+- **Unproven:** the default rates and scenario sizes (200 couriers), the thresholds, every performance number, token renewal in a run longer than 10 minutes, and the server under any load. Realtime (Socket.IO) connections are not loaded at all.

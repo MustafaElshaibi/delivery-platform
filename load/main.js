@@ -22,14 +22,17 @@ import {
   STORES_PATH,
 } from './lib/config.js';
 
+/** MAX_VUS caps the virtual users of each scenario, for a smoke run. */
+const capped = (vus) => Math.min(vus, Number(__ENV.MAX_VUS || vus));
+
 const rate = (perSecond, exec_, vus) => ({
   executor: 'constant-arrival-rate',
   exec: exec_,
   rate: Math.max(1, Math.round(perSecond * 60)),
   timeUnit: '1m',
   duration: DURATION,
-  preAllocatedVUs: vus,
-  maxVUs: vus,
+  preAllocatedVUs: capped(vus),
+  maxVUs: capped(vus),
 });
 
 const ALL = {
