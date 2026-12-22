@@ -6,6 +6,21 @@ import { settlementsEn } from './settlements.en';
 
 export const en = {
   settlements: settlementsEn,
+  reviews: {
+    intro:
+      'What customers said after their orders were delivered. Reviews cannot be changed or removed here; contact support about one that breaks the rules.',
+    summary: (average: string, count: number) =>
+      `${average} out of 5 · ${count === 1 ? '1 review' : `${count} reviews`}`,
+    noRating: 'No rating yet',
+    empty: 'No reviews yet.',
+    notAllowed: 'Your role in this merchant does not show reviews.',
+    loadFailed: 'Reviews could not be loaded.',
+    loadMore: 'Load more',
+    order: 'Order',
+    edited: 'Edited',
+    noComment: 'No comment',
+    stars: (n: number) => `Rated ${n} out of 5`,
+  },
   common: {
     otherLanguage: 'العربية',
     pageNotFound: 'Page not found',
@@ -504,6 +519,7 @@ export const en = {
   },
 
   branch: {
+    reviews: 'Reviews',
     loadFailed: 'Could not load the branch. Try again.',
     back: '← My branches',
     sections: 'Branch sections',
