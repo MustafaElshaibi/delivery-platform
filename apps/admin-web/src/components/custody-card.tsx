@@ -47,6 +47,7 @@ export function CustodyCard({ order, onMoved }: { order: Order; onMoved: OnMoved
       )}
       {movable && (
         <ReassignForm
+          leg={delivery.leg}
           key={delivery.assignmentId}
           deliveryId={delivery.deliveryId}
           assignmentId={delivery.assignmentId!}
@@ -63,10 +64,12 @@ export function CustodyCard({ order, onMoved }: { order: Order; onMoved: OnMoved
 function ReassignForm({
   deliveryId,
   assignmentId,
+  leg,
   onMoved,
 }: {
   deliveryId: string;
   assignmentId: string;
+  leg: string;
   onMoved: OnMoved;
 }) {
   const t = useT();
@@ -106,9 +109,15 @@ function ReassignForm({
         }}
       >
         <p className="text-slate-600">{t.orders.custody.help}</p>
+        {/* After pickup the delivery cannot change leg: couriers of this leg only. */}
+        <p className="text-slate-600" data-testid="picker-fits">
+          {t.merchantCouriers.fits[leg === 'PLATFORM' ? 'PLATFORM' : 'STORE_CUSTODY']}
+        </p>
         {candidates.data && !candidates.data.ok && <Alert>{describe(candidates.data.error)}</Alert>}
         {candidates.data?.ok && list.length === 0 && (
-          <p className="text-slate-600">{t.deliveries.noneAssignable}</p>
+          <p className="text-slate-600">
+            {leg === 'STORE' ? t.merchantCouriers.noStoreCourier : t.deliveries.noneAssignable}
+          </p>
         )}
         {list.length > 0 && (
           <fieldset>
@@ -123,6 +132,11 @@ function ReassignForm({
                   onChange={() => setCourierId(c.courierId)}
                 />
                 <bdi>{c.displayName || t.deliveries.unnamed}</bdi>
+                {c.employerName && (
+                  <bdi className="text-slate-600">
+                    {t.merchantCouriers.worksFor(c.employerName)}
+                  </bdi>
+                )}
               </label>
             ))}
           </fieldset>

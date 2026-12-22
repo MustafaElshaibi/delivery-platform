@@ -16,6 +16,13 @@ export interface OrderReferenceView extends OrderPartiesView {
   marketId: string;
 }
 
+/** What decides whether an order can be reviewed. */
+export interface OrderCompletionView extends OrderReferenceView {
+  status: string;
+  /** When the order ended (completed or otherwise); null while it is open. */
+  closedAt: Date | null;
+}
+
 /** Read-only: realtime routing needs the customer of an order the event does not name. */
 @Injectable()
 export class OrderParties {
@@ -49,5 +56,25 @@ export class OrderParties {
     return o
       ? { orderId: o.id, customerId: o.customerId, storeId: o.storeId, marketId: o.marketId }
       : null;
+  }
+
+  async completion(
+    orderId: string,
+    db: PrismaService | TransactionClient = this.prisma,
+  ): Promise<OrderCompletionView | null> {
+    const o = await db.order.findUnique({
+      where: { id: orderId },
+      select: {
+        id: true,
+        customerId: true,
+        storeId: true,
+        marketId: true,
+        status: true,
+        closedAt: true,
+      },
+    });
+    if (!o) return null;
+    const { id, ...facts } = o;
+    return { orderId: id, ...facts };
   }
 }

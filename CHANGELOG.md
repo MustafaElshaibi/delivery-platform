@@ -10,6 +10,20 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - A capture that fails the identity checks no longer records the reported fee.
 - The refund backfill no longer posts or refunds a foreign-currency unapplied capture.
 
+### Added (2026-12-22, session 54): merchant couriers, backend (T-DELIVERY-011, ADR-0041)
+
+- Merchants nominate their own couriers; the person accepts and Operations approves. Branches can use only their own couriers or fall back to platform couriers with an unchanged customer total. Cash collected by a merchant's courier is the merchant's, and the platform never pays that courier. Cash orders only (D-056). Policies `merchant.courier_nomination`, `dispatch.store_leg`; migrations `20270111100000`, `20270112100000`.
+
+### Added (2026-12-22, session 54): support tickets and audit log (T-SUPPORT-001, T-WEB-009, ADR-0040)
+
+- Tickets for customers, couriers, merchants and staff with replies, internal notes, assignment, priority and status; admin pages for tickets and the read-only audit log. Policy `support.tickets`; migration `20270110100000`.
+
+### Security (2026-12-22, session 54): step-up sweep (T-SEC-001, T-AUTH-018)
+
+- **Behaviour change:** staff inviting or removing a merchant member, and changes to the `payments.webhooks` policy, need recent authentication.
+- An open realtime connection loses store rooms and revoked roles at the 5-minute re-check.
+- API and worker close queues and the realtime publisher after the jobs that use them. `ENV_FILE=none` makes a process read no env file.
+
 ### Added (2026-12-22, session 54): finance overview and reports (T-SETTLEMENT-005)
 
 - Admin web `/finance/overview` (balances per market with links to the records behind them) and `/finance/reports` (income summary, financial position, account movements, payouts, provider fees and collections) with audited CSV downloads. Read-only, additive API, no migration. Months are UTC, a report covers at most 366 days, and all figures come from development posting rules (D-013).

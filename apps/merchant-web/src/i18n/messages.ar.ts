@@ -1,4 +1,5 @@
 import type { Messages } from './messages.en';
+import { courierErrorsAr, couriersAr } from './couriers.ar';
 import { settlementsAr } from './settlements.ar';
 
 /** Arabic plural forms: 1, 2, 3–10, then 11 and more (and 0). */
@@ -12,6 +13,21 @@ function plural(n: number, one: string, two: string, few: string, many: string):
 /** Arabic texts of the merchant portal; the default language (NFR-13). */
 export const ar: Messages = {
   settlements: settlementsAr,
+  reviews: {
+    intro:
+      'ما قاله العملاء بعد توصيل طلباتهم. لا يمكن تعديل التقييمات أو حذفها من هنا؛ تواصل مع الدعم بشأن تقييم مخالف.',
+    summary: (average: string, count: number) => `${average} من 5 · عدد التقييمات: ${count}`,
+    noRating: 'لا تقييم بعد',
+    empty: 'لا توجد تقييمات بعد.',
+    notAllowed: 'دورك في هذا المتجر لا يعرض التقييمات.',
+    loadFailed: 'تعذّر تحميل التقييمات.',
+    loadMore: 'عرض المزيد',
+    order: 'الطلب',
+    edited: 'معدَّل',
+    noComment: 'بلا تعليق',
+    stars: (n: number) => `التقييم ${n} من 5`,
+  },
+  couriers: couriersAr,
   common: {
     otherLanguage: 'English',
     pageNotFound: 'الصفحة غير موجودة',
@@ -73,6 +89,7 @@ export const ar: Messages = {
   },
 
   errors: {
+    ...courierErrorsAr,
     RECENT_AUTH_REQUIRED: 'أكّد هويتك ثم كرّر الإجراء.',
     STEP_UP_FAILED: 'القيمة غير مطابقة.',
     FILE_CONTENT_REJECTED:
@@ -505,6 +522,7 @@ export const ar: Messages = {
   },
 
   branch: {
+    reviews: 'التقييمات',
     loadFailed: 'تعذّر تحميل الفرع. حاول مرة أخرى.',
     back: '→ فروعي',
     sections: 'أقسام الفرع',

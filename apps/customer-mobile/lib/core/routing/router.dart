@@ -11,6 +11,7 @@ import '../../features/addresses/address_screens.dart';
 import '../../features/cart/cart_screen.dart';
 import '../../features/checkout/checkout_screen.dart';
 import '../../features/home/home_screen.dart';
+import '../../features/nominations/nominations_screen.dart';
 import '../../features/notifications/notifications_screen.dart';
 import '../../features/orders/order_screens.dart';
 import '../../features/stores/store_screen.dart';
@@ -68,6 +69,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.notifications,
         builder: (_, _) => const NotificationsScreen(),
+      ),
+      GoRoute(
+        path: Routes.nominations,
+        builder: (_, _) => const NominationsScreen(),
       ),
       GoRoute(
         path: '/orders/:orderId',

@@ -101,6 +101,13 @@ export class PendingAmendmentDto {
   @ApiProperty({ type: [ProposedAmendmentLineDto] }) lines!: ProposedAmendmentLineDto[];
 }
 
+export class OrderReviewSummaryDto {
+  @ApiProperty({ description: 'A first review is accepted now (the API checks again)' })
+  canReview!: boolean;
+  @ApiProperty({ description: 'The customer already reviewed this order' })
+  reviewed!: boolean;
+}
+
 export class OrderDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ format: 'uuid' }) storeId!: string;
@@ -129,6 +136,11 @@ export class OrderDto {
   @ApiProperty({ type: Date, nullable: true }) acceptanceDeadline!: Date | null;
   @ApiProperty({ type: String, nullable: true }) closedReason!: string | null;
   @ApiProperty() createdAt!: Date;
+  @ApiPropertyOptional({
+    type: OrderReviewSummaryDto,
+    description: 'Present on GET /orders/:orderId (T-REVIEW-001)',
+  })
+  review?: OrderReviewSummaryDto;
 }
 
 export class OrderSummaryDto {

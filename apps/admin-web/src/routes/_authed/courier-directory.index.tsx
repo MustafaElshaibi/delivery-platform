@@ -95,6 +95,15 @@ function CourierDirectoryPage() {
             }))}
           />
           <Filter
+            label={t.merchantCouriers.kindFilter}
+            value={draft.kind ?? ''}
+            onChange={set('kind')}
+            options={(['PLATFORM', 'MERCHANT'] as const).map((k) => ({
+              value: k,
+              label: t.merchantCouriers.kind[k] ?? k,
+            }))}
+          />
+          <Filter
             label={t.couriers.online}
             value={draft.online ?? ''}
             onChange={set('online')}
@@ -143,6 +152,8 @@ function CourierDirectoryPage() {
                 {c.phoneMasked ?? '—'}
               </bdi>
               <span>{locale === 'ar' ? c.cityNameAr : c.cityNameEn}</span>
+              <Badge>{t.merchantCouriers.kind[c.kind] ?? c.kind}</Badge>
+              {c.employerName && <bdi>{t.merchantCouriers.worksFor(c.employerName)}</bdi>}
               <Badge tone={c.online ? 'good' : 'plain'}>
                 {c.online ? t.couriers.online : t.couriers.offline}
               </Badge>

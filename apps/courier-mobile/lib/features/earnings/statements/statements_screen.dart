@@ -7,6 +7,7 @@ import '../../../core/errors/failure_message.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/routing/gate.dart';
 import '../../../shared/widgets/async_view.dart';
+import '../store_delivery_note.dart';
 import 'statement_logic.dart';
 import 'statement_repository.dart';
 
@@ -133,7 +134,16 @@ class _StatementsScreenState extends ConsumerState<StatementsScreen> {
     }
     return Scaffold(
       appBar: AppBar(title: Text(s.title)),
-      body: body,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16),
+            child: StoreDeliveryNote(),
+          ),
+          Expanded(child: body),
+        ],
+      ),
     );
   }
 }

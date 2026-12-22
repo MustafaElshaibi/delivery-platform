@@ -19,6 +19,8 @@ import {
 import { CustodyCard } from '../../components/custody-card';
 import { OrderTickets } from '../../components/order-tickets';
 import { OrderRefunds } from '../../components/order-refunds';
+import { PlatformLegForm } from '../../components/platform-leg-form';
+import { canGiveToPlatform } from '../../lib/delivery-leg';
 
 /**
  * One order for staff (T-WEB-003): customer contact, items, payment, delivery, history and any
@@ -50,6 +52,7 @@ function OrderPage() {
     staleTime: 0,
   });
   const [notice, setNotice] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<string | null>(null);
 
   return (
     <div className="space-y-6">
@@ -65,7 +68,24 @@ function OrderPage() {
               {notice}
             </p>
           )}
+          {refusal && <Alert>{refusal}</Alert>}
           <OrderDetail order={order.data.value} />
+          {order.data.value.delivery &&
+            hasPermission(profile, 'deliveries.manage') &&
+            canGiveToPlatform(order.data.value.delivery) && (
+              <div className="text-sm">
+                <PlatformLegForm
+                  deliveryId={order.data.value.delivery.deliveryId}
+                  orderId={order.data.value.id}
+                  version={order.data.value.delivery.version}
+                  onResult={(result) => {
+                    setNotice(result.ok ? result.message : null);
+                    setRefusal(result.ok ? null : result.message);
+                  }}
+                  onChanged={() => order.refetch()}
+                />
+              </div>
+            )}
           {order.data.value.delivery && hasPermission(profile, 'deliveries.manage') && (
             <CustodyCard
               order={order.data.value}
@@ -150,6 +170,12 @@ function OrderDetail({ order }: { order: Order }) {
             <dl className="space-y-1 text-sm">
               <div data-status={order.delivery.status} data-testid="delivery-status">
                 {t.orders.deliveryStatus[order.delivery.status] ?? order.delivery.status}
+              </div>
+              <div data-testid="delivery-leg" data-leg={order.delivery.leg}>
+                <dt className="inline font-medium">{t.merchantCouriers.legLabel}: </dt>
+                <dd className="inline">
+                  {t.merchantCouriers.leg[order.delivery.leg] ?? order.delivery.leg}
+                </dd>
               </div>
               <div>
                 <dt className="inline font-medium">{t.orders.courier}: </dt>

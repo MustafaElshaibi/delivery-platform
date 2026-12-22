@@ -117,6 +117,10 @@ function CourierCashCard({
   if (cash.data && !cash.data.ok) return <Alert>{describe(cash.data.error)}</Alert>;
   if (!cash.data?.ok) return null;
   const c = cash.data.value;
+  const merchant = c.kind === 'MERCHANT';
+  const employer = c.employerName ?? t.merchantCouriers.theStore;
+  // A merchant courier has no platform cash limit; platform cash still held can be recorded.
+  const handovers = canRecord && !(merchant && c.heldMinor === '0');
   const money = (minor: string) => (
     <bdi dir="ltr">
       {formatMinor(minor, exponent)} {c.currency}
@@ -129,6 +133,11 @@ function CourierCashCard({
 
   return (
     <Card title={t.cash.custody}>
+      {merchant && (
+        <p className="mb-4 text-sm text-slate-600" data-testid="merchant-cash-note">
+          {t.merchantCouriers.cashNote(employer)}
+        </p>
+      )}
       <dl className="grid grid-cols-[14rem_1fr] gap-y-2 text-sm" data-testid="courier-cash">
         <dt className="text-slate-500">{t.cash.inHand}</dt>
         <dd className="font-semibold" data-testid="cash-held">
@@ -147,53 +156,57 @@ function CourierCashCard({
         <dd>{money(c.activeExpectedMinor)}</dd>
         <dt className="text-slate-500">{t.cash.exposure}</dt>
         <dd>{money(c.exposureMinor)}</dd>
-        <dt className="text-slate-500">{t.cash.marketLimit}</dt>
-        <dd data-testid="cash-market-limit">
-          {c.marketLimitMinor === null ? t.cash.noneSet : money(c.marketLimitMinor)}
-        </dd>
-        <dt className="text-slate-500">{t.cash.courierLimit}</dt>
-        <dd data-testid="cash-courier-limit">
-          {c.courierLimitMinor === null ? t.cash.usesMarket : money(c.courierLimitMinor)}
-        </dd>
-        <dt className="text-slate-500">{t.cash.limit}</dt>
-        <dd data-testid="cash-limit">
-          {c.limitMinor === null ? (
-            <span className="text-red-700">{t.cash.noLimit}</span>
-          ) : (
-            <>
-              {money(c.limitMinor)}{' '}
-              <span className="text-xs text-slate-500">
-                ({c.limitSource === 'COURIER' ? t.cash.ownLimit : t.cash.marketDefault})
-              </span>
-            </>
-          )}{' '}
-          <Link
-            to="/policies"
-            search={{ scope: 'COURIER', subjectId: courierId }}
-            className="text-xs underline"
-          >
-            {t.cash.change}
-          </Link>
-        </dd>
-        <dt className="text-slate-500">{t.cash.remaining}</dt>
-        <dd data-testid="cash-remaining">
-          {c.remainingMinor === null ? (
-            '—'
-          ) : c.remainingMinor.startsWith('-') ? (
-            <span className="text-red-700">
-              {money(c.remainingMinor.slice(1))} {t.cash.overLimit}
-            </span>
-          ) : (
-            money(c.remainingMinor)
-          )}
-        </dd>
+        {!merchant && (
+          <>
+            <dt className="text-slate-500">{t.cash.marketLimit}</dt>
+            <dd data-testid="cash-market-limit">
+              {c.marketLimitMinor === null ? t.cash.noneSet : money(c.marketLimitMinor)}
+            </dd>
+            <dt className="text-slate-500">{t.cash.courierLimit}</dt>
+            <dd data-testid="cash-courier-limit">
+              {c.courierLimitMinor === null ? t.cash.usesMarket : money(c.courierLimitMinor)}
+            </dd>
+            <dt className="text-slate-500">{t.cash.limit}</dt>
+            <dd data-testid="cash-limit">
+              {c.limitMinor === null ? (
+                <span className="text-red-700">{t.cash.noLimit}</span>
+              ) : (
+                <>
+                  {money(c.limitMinor)}{' '}
+                  <span className="text-xs text-slate-500">
+                    ({c.limitSource === 'COURIER' ? t.cash.ownLimit : t.cash.marketDefault})
+                  </span>
+                </>
+              )}{' '}
+              <Link
+                to="/policies"
+                search={{ scope: 'COURIER', subjectId: courierId }}
+                className="text-xs underline"
+              >
+                {t.cash.change}
+              </Link>
+            </dd>
+            <dt className="text-slate-500">{t.cash.remaining}</dt>
+            <dd data-testid="cash-remaining">
+              {c.remainingMinor === null ? (
+                '—'
+              ) : c.remainingMinor.startsWith('-') ? (
+                <span className="text-red-700">
+                  {money(c.remainingMinor.slice(1))} {t.cash.overLimit}
+                </span>
+              ) : (
+                money(c.remainingMinor)
+              )}
+            </dd>
+          </>
+        )}
         <dt className="text-slate-500">{t.cash.collectedHandedIn}</dt>
         <dd>
           {money(c.collectedMinor)} / {money(c.handedInMinor)}
         </dd>
       </dl>
 
-      {canRecord && (
+      {handovers && (
         <form
           className="mt-6 grid gap-3 rounded-lg bg-slate-50 p-4 md:grid-cols-[12rem_1fr_auto] md:items-end"
           noValidate

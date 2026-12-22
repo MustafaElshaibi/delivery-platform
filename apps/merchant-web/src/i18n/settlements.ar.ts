@@ -27,6 +27,15 @@ export const settlementsAr: typeof settlementsEn = {
   order: 'الطلب',
   amount: 'الأثر',
   time: 'الوقت',
+  feeMoved: 'رسوم توصيل انتقلت إلى المنصة',
+  feeMovedIntro:
+    'كان من المقرر أن يوصل مندوبك هذه الطلبات، ثم أوصلها مندوب المنصة. رسوم توصيلها للمنصة.',
+  feeReason: {
+    STORE_LEG_TIMEOUT: 'لم يستلمها مندوبوك في الوقت المحدد',
+    STORE_LEG_DECLINED: 'رفضها مندوبوك',
+    NO_STORE_COURIER: 'لم يكن لديك مندوب متاح',
+    STAFF: 'أسندها موظفو المنصة إلى مندوب المنصة',
+  },
   payouts: 'الدفعات المرسلة',
   noPayouts: 'لم تُرسل أي دفعة لهذا الكشف بعد.',
   method: 'الطريقة',

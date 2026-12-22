@@ -1,3 +1,4 @@
+import 'package:dp_api_client/dp_api_client.dart';
 import 'package:dp_mobile_core/formatting.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -23,6 +24,10 @@ class DeliveryCard extends ConsumerWidget {
     final status = d.status.toJson();
     final controller = ref.read(jobProvider.notifier);
     final busy = state.busy;
+    final nominations = AppStrings.of(context).nominations;
+    final employer = d.leg == CurrentDeliveryDtoLeg.store
+        ? d.employerName ?? nominations.theStore
+        : null;
     final beforePickup = status == 'ASSIGNED' || status == 'AT_STORE';
     final cash = formatMoney(
       d.cashToCollectMinor,
@@ -128,7 +133,17 @@ class DeliveryCard extends ConsumerWidget {
               key: const Key('delivery-cash'),
               style: theme.textTheme.titleMedium,
             ),
-            if (d.payoutMinor != null)
+            if (employer != null) ...[
+              Text(
+                nominations.handCashTo(employer),
+                key: const Key('delivery-hand-cash'),
+                style: theme.textTheme.titleMedium,
+              ),
+              Text(
+                nominations.paidBy(employer),
+                key: const Key('delivery-paid-by'),
+              ),
+            ] else if (d.payoutMinor != null)
               Text(
                 '${s.yourPay}: ${formatMoney(d.payoutMinor!, exponent: d.currencyExponent, currency: d.currency)}',
                 key: const Key('delivery-pay'),

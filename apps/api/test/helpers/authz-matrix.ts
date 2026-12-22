@@ -27,6 +27,8 @@ export const HOLDERS: Record<string, Persona[]> = {
   'support.own': ['CUSTOMER', 'COURIER', 'MERCHANT'],
   'support.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'support.manage': ['SUPPORT', 'OPS_ADMIN', 'SUPER_ADMIN'],
+  'reviews.read': ['SUPPORT', 'OPS_ADMIN', 'SUPER_ADMIN'],
+  'reviews.moderate': ['SUPPORT', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'communications.manage': ['SUPER_ADMIN'],
   'payments.providers.read': ['FINANCE', 'SUPER_ADMIN'],
   'accounting.read': ['FINANCE', 'SUPER_ADMIN'],
@@ -164,6 +166,8 @@ export const ROUTES: Record<string, string[]> = {
     POST /orders
     GET /orders/:orderId
     GET /orders/:orderId/status-history
+    GET /orders/:orderId/review
+    PUT /orders/:orderId/review
     POST /orders/:orderId/cancel
     POST /orders/:orderId/amendment/approve
     POST /orders/:orderId/amendment/decline
@@ -191,6 +195,7 @@ export const ROUTES: Record<string, string[]> = {
     PUT /merchant/stores/:storeId/products/:productId/availability
     GET /merchant/stores/:storeId/inventory
     POST /merchant/stores/:storeId/inventory/:itemId/adjust
+    GET /merchant/stores/:storeId/reviews
     GET /merchant/merchants/:merchantId/settlements
     GET /merchant/merchants/:merchantId/settlements/:statementId
     GET /merchant/merchants/:merchantId/members
@@ -237,6 +242,11 @@ export const ROUTES: Record<string, string[]> = {
     GET /support/tickets
     GET /support/tickets/:ticketId
     POST /support/tickets/:ticketId/messages
+  `),
+  'reviews.read': ['GET /admin/reviews'],
+  'reviews.moderate': lines(`
+    POST /admin/reviews/:reviewId/hide
+    POST /admin/reviews/:reviewId/restore
   `),
   'support.read': lines(`
     GET /admin/support/tickets
@@ -539,6 +549,7 @@ export const PUBLIC_ROUTES: string[] = [
   'GET /stores',
   'GET /stores/:storeId',
   'GET /stores/:storeId/products',
+  'GET /stores/:storeId/reviews',
   'POST /auth/login',
   'POST /auth/password-reset/confirm',
   'POST /auth/password-reset/request',
@@ -570,6 +581,7 @@ const SIGN_IN = 'part of signing in or out; step-up itself must work when stale'
 const OWN_ORDER = "the customer's own cart or order";
 const COURIER = "the courier's own work; no role, payout or configuration change";
 const BRANCH = 'branch operation of a member; no membership or payout change';
+const REVIEW = 'hides or shows a review; no money or access change';
 const TICKET = 'support ticket: text and references, no money or access change';
 const GEOGRAPHY = 'Open: geography and market configuration, commercial activation included';
 
@@ -616,6 +628,7 @@ export const STEP_UP: Record<string, StepUp> = {
   'POST /orders/:orderId/amendment/decline': no(OWN_ORDER),
   'POST /orders/:orderId/payment/checkout-session': no('pays the own order at the provider'),
   'POST /orders/:orderId/delivery-pin': no(OWN_ORDER),
+  'PUT /orders/:orderId/review': no(OWN_ORDER),
 
   // Courier work.
   'PUT /courier/me/availability': no(COURIER),
@@ -813,6 +826,10 @@ export const STEP_UP: Record<string, StepUp> = {
   'POST /admin/geo/cities/:cityId/service-areas': no(GEOGRAPHY),
   'PATCH /admin/geo/service-areas/:areaId': no(GEOGRAPHY),
 
+  // Reviews: moderation only shows or hides text and a rating; audited with a reason.
+  'POST /admin/reviews/:reviewId/hide': no(REVIEW),
+  'POST /admin/reviews/:reviewId/restore': no(REVIEW),
+
   // Support tickets: text and references only; a ticket never moves money or changes access.
   'POST /support/tickets': no(TICKET),
   'POST /support/tickets/:ticketId/messages': no(TICKET),
@@ -866,6 +883,7 @@ export const POLICY_STEP_UP: Record<string, boolean> = {
   'merchant.invitation': false,
   'merchant.courier_nomination': false,
   'support.tickets': false,
+  'reviews.rules': false,
   'platform.branding': false,
   'maps.providers': false,
 };

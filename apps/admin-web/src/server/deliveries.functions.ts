@@ -44,11 +44,39 @@ async function call<T>(
 const COURIER_STATUSES = ['APPLIED', 'APPROVED', 'REJECTED', 'SUSPENDED'] as const;
 
 export const listCouriers = createServerFn({ method: 'GET' })
-  .validator(z.object({ status: z.enum(COURIER_STATUSES).optional() }))
+  .validator(
+    z.object({
+      status: z.enum(COURIER_STATUSES).optional(),
+      kind: z.enum(['PLATFORM', 'MERCHANT']).optional(),
+    }),
+  )
   .handler(async ({ data }) =>
     call((api) =>
       api.GET('/api/v1/admin/couriers', {
-        params: { query: data.status ? { status: data.status } : {} },
+        params: {
+          query: {
+            ...(data.status ? { status: data.status } : {}),
+            ...(data.kind ? { kind: data.kind } : {}),
+          },
+        },
+      }),
+    ),
+  );
+
+/** D-014: stop waiting for a store courier and offer the delivery to platform couriers. */
+export const moveToPlatformLeg = createServerFn({ method: 'POST' })
+  .validator(
+    z.object({
+      deliveryId: z.uuid(),
+      reason: z.string().trim().min(3).max(300),
+      expectedVersion: z.number().int().min(0),
+    }),
+  )
+  .handler(async ({ data: { deliveryId, ...body } }) =>
+    call((api) =>
+      api.POST('/api/v1/admin/deliveries/{deliveryId}/platform-leg', {
+        params: { path: { deliveryId } },
+        body,
       }),
     ),
   );

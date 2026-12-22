@@ -212,6 +212,9 @@ model User {
   supportEvents    SupportTicketEvent[]
 
   // Staff directory search (T-WEB-006): substring and suffix matches (ADR-0030).
+  reviews       Review[] @relation("ReviewCustomer")
+  hiddenReviews Review[] @relation("ReviewHider")
+
   @@index([displayName(ops: raw("gin_trgm_ops"))], map: "users_display_name_trgm_idx", type: Gin)
   @@index([phone(ops: raw("gin_trgm_ops"))], map: "users_phone_trgm_idx", type: Gin)
   @@index([email(ops: raw("gin_trgm_ops"))], map: "users_email_trgm_idx", type: Gin)
@@ -575,6 +578,8 @@ model Market {
   ledgerAdjustments     LedgerAdjustment[]
   supportTickets        SupportTicket[]
 
+  reviews Review[]
+
   @@map("markets")
 }
 
@@ -751,6 +756,9 @@ model Store {
   orders            Order[]
   policyRevisions   PolicyRevision[]
   courierScopes     CourierProfileStore[]
+
+  reviews         Review[]
+  ratingAggregate StoreRatingAggregate?
 
   @@index([merchantId])
   @@index([cityId])
@@ -1293,6 +1301,8 @@ model Order {
   feeOwnershipChanges    DeliveryFeeOwnershipChange[]
   supportTickets         SupportTicket[]
 
+  review Review?
+
   @@unique([customerId, idempotencyKey])
   @@index([customerId, createdAt])
   @@index([storeId, status])
@@ -1813,6 +1823,8 @@ model CourierProfile {
   /// The employer ended the employment: suspended, and never reinstated.
   employmentEndedAt  DateTime?             @map("employment_ended_at") @db.Timestamptz(3)
   stores             CourierProfileStore[]
+
+  reviews Review[]
 
   @@index([cityId, status, availability])
   @@index([marketId, status, availability], map: "courier_profiles_dispatch_idx")
@@ -3559,4 +3571,69 @@ model SupportTicketEvent {
 
   @@index([ticketId, createdAt, id])
   @@map("support_ticket_events")
+}
+
+/// Customer reviews of delivered orders (T-REVIEW-001, ADR-0042). Owned by the reviews module.
+/// One per order. It changes no order, payment, pay, ranking or dispatch.
+model Review {
+  id            String           @id @default(uuid(7)) @db.Uuid
+  orderId       String           @unique @map("order_id") @db.Uuid
+  order         Order            @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  customerId    String           @map("customer_id") @db.Uuid
+  customer      User             @relation("ReviewCustomer", fields: [customerId], references: [id], onDelete: Restrict)
+  storeId       String           @map("store_id") @db.Uuid
+  store         Store            @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  marketId      String           @map("market_id") @db.Uuid
+  market        Market           @relation(fields: [marketId], references: [id], onDelete: Restrict)
+  /// The courier who handed the goods over; null when no platform record names one.
+  courierId     String?          @map("courier_id") @db.Uuid
+  courier       CourierProfile?  @relation(fields: [courierId], references: [userId], onDelete: Restrict)
+  storeRating   Int              @map("store_rating") @db.SmallInt
+  /// Visible to staff only.
+  courierRating Int?             @map("courier_rating") @db.SmallInt
+  comment       String?
+  /// 1 for the first version; each edit keeps the previous one in review_revisions.
+  revision      Int              @default(1)
+  /// Stored at creation (DC-004): later policy edits never move it.
+  editableUntil DateTime         @map("editable_until") @db.Timestamptz(3)
+  hiddenAt      DateTime?        @map("hidden_at") @db.Timestamptz(3)
+  hiddenBy      String?          @map("hidden_by") @db.Uuid
+  hider         User?            @relation("ReviewHider", fields: [hiddenBy], references: [id], onDelete: Restrict)
+  hiddenReason  String?          @map("hidden_reason")
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime         @default(now()) @map("updated_at") @db.Timestamptz(3)
+  revisions     ReviewRevision[]
+
+  @@index([storeId, id(sort: Desc)])
+  @@index([marketId, id(sort: Desc)])
+  @@map("reviews")
+}
+
+/// Earlier versions of an edited review. Append-only.
+model ReviewRevision {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  reviewId      String   @map("review_id") @db.Uuid
+  review        Review   @relation(fields: [reviewId], references: [id], onDelete: Restrict)
+  revision      Int
+  storeRating   Int      @map("store_rating") @db.SmallInt
+  courierRating Int?     @map("courier_rating") @db.SmallInt
+  comment       String?
+  /// When the replaced version was written.
+  writtenAt     DateTime @map("written_at") @db.Timestamptz(3)
+  replacedAt    DateTime @default(now()) @map("replaced_at") @db.Timestamptz(3)
+
+  @@unique([reviewId, revision])
+  @@map("review_revisions")
+}
+
+/// Sum and count of the visible store ratings of a branch, kept in the same transaction as the
+/// review. Derived data: the rebuild command recomputes it from reviews.
+model StoreRatingAggregate {
+  storeId     String   @id @map("store_id") @db.Uuid
+  store       Store    @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  ratingSum   BigInt   @map("rating_sum")
+  ratingCount Int      @map("rating_count")
+  updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  @@map("store_rating_aggregates")
 }

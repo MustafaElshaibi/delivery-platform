@@ -224,6 +224,7 @@ class ShopApi {
     'minimumOrderMinor': null,
     'hours': <Object?>[],
     'openNow': {'open': open, 'reason': open ? 'OPEN' : 'OUTSIDE_HOURS'},
+    'rating': null,
   };
 
   static Map<String, Object?> product() => {

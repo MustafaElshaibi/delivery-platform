@@ -24,4 +24,5 @@ Branches could be set to `STORE_ONLY` or `STORE_FIRST_THEN_PLATFORM`, but nobody
 - A `STORE_ONLY` delivery whose couriers all disappear after ordering stays searching and escalates; Operations or the merchant has to act. There is no override to the platform for it.
 - A branch that serves a few couriers can be listed while all of them are offline: availability is not part of the listing condition.
 - Online orders of these branches are refused until D-056 is decided.
-- Not in this slice: merchant web, admin web and courier app screens, and manual assignment by the merchant.
+- Not in slice A: the screens (slice B, below) and manual assignment by the merchant.
+- Screens (slice B): a nominee answers in the **customer app**. `COURIER_APP` sign-in requires the COURIER role, which only Operations approval grants, so a first-time nominee cannot sign in there. Letting a person without the role in would change the approved authentication rules (an owner decision); the API already lets any signed-in account with the nominated, verified phone answer. The courier app only lets an existing courier decline.
