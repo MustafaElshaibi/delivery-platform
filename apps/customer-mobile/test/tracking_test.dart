@@ -135,6 +135,42 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('a screen reader hears state changes, not the passing time', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await open(tester);
+    String announced() {
+      final node = tester.getSemantics(find.byKey(const Key('tracking-state')));
+      expect(node.flagsCollection.isLiveRegion, isTrue);
+      return node.label;
+    }
+
+    expect(announced(), ar.trackingOnTheWay);
+    // The same fix keeps coming back: the age on screen grows, the announcement does not.
+    tracking = view('ON_THE_WAY', lat: 12.7807, recordedAt: start);
+    for (var i = 0; i < 4; i++) {
+      await pass(tester, 5);
+      expect(announced(), ar.trackingOnTheWay);
+    }
+    expect(
+      find.text(ar.trackingUpdated(const Duration(seconds: 20))),
+      findsOneWidget,
+    );
+    // Still readable, outside the announced line.
+    expect(
+      find.bySemanticsLabel(RegExp(RegExp.escape(ar.trackingDistance(111)))),
+      findsOneWidget,
+    );
+
+    await pass(tester, 15);
+    expect(announced(), ar.trackingLastKnown);
+    await pass(tester, 30);
+    expect(announced(), ar.trackingUnavailable);
+    semantics.dispose();
+    await close(tester);
+  });
+
   testWidgets('without a tile provider: text only', (tester) async {
     await open(tester, tiles: false);
 

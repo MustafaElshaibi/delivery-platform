@@ -154,6 +154,7 @@ class AppStrings {
   String get trackingNotStarted => _t(_K.trackingNotStarted);
   String get trackingUnavailable => _t(_K.trackingUnavailable);
   String get trackingLastKnown => _t(_K.trackingLastKnown);
+  String get trackingOnTheWay => _t(_K.trackingOnTheWay);
   String get trackingMapLabel => _t(_K.trackingMapLabel);
 
   /// Always worded as a straight line: it is not a road distance (D-020).
@@ -483,6 +484,7 @@ enum _K {
   trackingNotStarted,
   trackingUnavailable,
   trackingLastKnown,
+  trackingOnTheWay,
   trackingMapLabel,
   trackingMetersTpl,
   trackingKilometersTpl,
@@ -714,6 +716,7 @@ const _ar = <_K, String>{
       'يظهر موقع المندوب هنا عندما يكون الطلب في الطريق إليك.',
   _K.trackingUnavailable: 'موقع المندوب غير متاح حاليًا.',
   _K.trackingLastKnown: 'آخر موقع معروف',
+  _K.trackingOnTheWay: 'المندوب في الطريق إليك',
   _K.trackingMapLabel: 'خريطة تبيّن موقع المندوب وعنوانك',
   _K.trackingMetersTpl: 'على بعد نحو {n} م في خط مستقيم',
   _K.trackingKilometersTpl: 'على بعد نحو {n} كم في خط مستقيم',
@@ -953,6 +956,7 @@ const _en = <_K, String>{
       "The courier's position appears here once your order is on the way.",
   _K.trackingUnavailable: "The courier's position is not available right now.",
   _K.trackingLastKnown: 'Last known position',
+  _K.trackingOnTheWay: 'The courier is on the way to you',
   _K.trackingMapLabel: 'Map showing the courier and your address',
   _K.trackingMetersTpl: 'About {n} m away in a straight line',
   _K.trackingKilometersTpl: 'About {n} km away in a straight line',

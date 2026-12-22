@@ -248,19 +248,24 @@ class _TrackingSectionState extends ConsumerState<TrackingSection>
       view.destination.lat.toDouble(),
       view.destination.lng.toDouble(),
     );
-    final lines = fix == null
-        ? [
-            view.state == TrackingDtoState.notStarted
-                ? s.trackingNotStarted
-                : s.trackingUnavailable,
-          ]
+    // Only this line is announced, and it changes only with the state. The distance and age
+    // change with every redraw: they can be read, but are not announced by themselves.
+    final state = fix != null
+        ? (old ? s.trackingLastKnown : s.trackingOnTheWay)
+        : view.state == TrackingDtoState.notStarted
+        ? s.trackingNotStarted
+        : s.trackingUnavailable;
+    final details = fix == null
+        ? const <String>[]
         : [
-            if (old) s.trackingLastKnown,
             s.trackingDistance(
               const Distance().as(LengthUnit.Meter, fix.point, destination),
             ),
             s.trackingUpdated(age),
           ];
+    final style = old && fix != null
+        ? TextStyle(color: theme.disabledColor)
+        : null;
     final template = tiles?.urlTemplate;
     return Padding(
       padding: const EdgeInsets.only(top: 12),
@@ -271,21 +276,12 @@ class _TrackingSectionState extends ConsumerState<TrackingSection>
           Text(s.trackingTitle, style: theme.textTheme.titleMedium),
           const SizedBox(height: 4),
           Semantics(
+            key: const Key('tracking-state'),
             container: true,
             liveRegion: true,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (final line in lines)
-                  Text(
-                    line,
-                    style: old && fix != null
-                        ? TextStyle(color: theme.disabledColor)
-                        : null,
-                  ),
-              ],
-            ),
+            child: Text(state, style: style),
           ),
+          for (final line in details) Text(line, style: style),
           if (fix != null && tiles != null && tiles.enabled && template != null)
             _TrackingMap(
               template: template,
