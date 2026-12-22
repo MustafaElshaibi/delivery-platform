@@ -1,6 +1,15 @@
 import type { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { HOLDERS, type Persona, PERSONAS, PUBLIC_ROUTES, ROUTES } from '../helpers/authz-matrix.js';
+import { POLICIES, POLICY_KEYS } from '../../src/modules/configuration/domain/policy-registry.js';
+import {
+  HOLDERS,
+  type Persona,
+  PERSONAS,
+  POLICY_STEP_UP,
+  PUBLIC_ROUTES,
+  ROUTES,
+  STEP_UP,
+} from '../helpers/authz-matrix.js';
 import { createTestApp } from '../helpers/create-test-app.js';
 import { type Auth, marketplace, PASSWORD } from '../helpers/marketplace.js';
 import { liveRoutes } from '../helpers/route-inventory.js';
@@ -33,14 +42,19 @@ describe('Authorization: every route (real API + PostgreSQL)', () => {
   };
 
   /** Calls a matrix route with ids that match nothing and an empty body. */
-  async function call(route: string, auth?: Auth) {
+  async function call(
+    route: string,
+    auth?: Auth,
+    options: { params?: Record<string, string>; body?: object } = {},
+  ) {
     const [method, template] = route.split(' ') as [string, string];
-    const path = template.replace(/:(\w+)/g, (_, name: string) => PARAMS[name] ?? randomUUID());
+    const params = { ...PARAMS, ...options.params };
+    const path = template.replace(/:(\w+)/g, (_, name: string) => params[name] ?? randomUUID());
     const request = http()
       [method.toLowerCase() as 'get' | 'post' | 'put' | 'patch' | 'delete'](`/api/v1${path}`)
       .set('Idempotency-Key', `k-${randomUUID()}`);
     if (auth) request.set(auth);
-    const res = method === 'GET' ? await request : await request.send({});
+    const res = method === 'GET' ? await request : await request.send(options.body ?? {});
     return { status: res.status, code: res.body?.error?.code as string | undefined };
   }
 
@@ -187,6 +201,123 @@ describe('Authorization: every route (real API + PostgreSQL)', () => {
         expect(login.body.error.code).toBe('ACCOUNT_SUSPENDED');
       },
       120_000,
+    );
+  });
+
+  /**
+   * Step-up (T-AUTH-018, ADR-0027): the matrix says for each route whether a recent proof of
+   * identity is needed; the metadata must agree, and the real pipeline must behave so.
+   */
+  describe('step-up', () => {
+    const stale: Partial<Record<Persona, Auth>> = {};
+    const byPolicy = matrix.filter((r) => STEP_UP[r.route]?.stepUp === 'by-policy');
+
+    /** Ages the recent sign-in of the session behind `auth`. */
+    async function makeStale(auth: Auth) {
+      const token = auth.Authorization.slice('Bearer '.length);
+      const claims = JSON.parse(Buffer.from(token.split('.')[1]!, 'base64url').toString()) as {
+        sid: string;
+      };
+      const { count } = await world.prisma.userSession.updateMany({
+        where: { id: claims.sid },
+        data: { recentAuthAt: new Date(Date.now() - 24 * 3600_000) },
+      });
+      expect(count).toBe(1);
+      return auth;
+    }
+
+    /** A new session of its own, so that ending it (sign-out) affects no other case. */
+    async function staleCustomer() {
+      return makeStale((await world.customer()).auth);
+    }
+
+    beforeAll(async () => {
+      const shop = await world.merchantWithStore(ops, geo);
+      const made: Record<Persona, Auth> = {
+        CUSTOMER: (await world.customer()).auth,
+        COURIER: (await world.courier(ops, cityId)).auth,
+        MERCHANT: shop.owner,
+        SUPPORT: await world.staff('SUPPORT'),
+        FINANCE: await world.staff('FINANCE'),
+        OPS_ADMIN: await world.staff('OPS_ADMIN'),
+        // Not world.superAdmin(): that session is shared with the other cases.
+        SUPER_ADMIN: await world.staff('SUPER_ADMIN'),
+      };
+      for (const persona of PERSONAS) stale[persona] = await makeStale(made[persona]);
+    }, 120_000);
+
+    it('every mutating route declares it, and nothing is declared that is not a route', () => {
+      const live = liveRoutes(app).filter((r) => !r.isPublic);
+      const missing = live
+        .filter((r) => (!r.route.startsWith('GET ') || r.stepUp) && !STEP_UP[r.route])
+        .map((r) => r.route);
+      expect(missing).toEqual([]);
+      const unknown = Object.keys(STEP_UP).filter((k) => !live.some((r) => r.route === k));
+      expect(unknown).toEqual([]);
+    });
+
+    it('the declared value is the one on the route', () => {
+      const wrong = liveRoutes(app)
+        .filter((r) => !r.isPublic)
+        .filter((r) => r.stepUp !== (STEP_UP[r.route]?.stepUp === true))
+        .map((r) => `${r.route}: route ${r.stepUp}, matrix ${STEP_UP[r.route]?.stepUp ?? 'none'}`);
+      expect(wrong).toEqual([]);
+    });
+
+    it('every business policy is classified', () => {
+      expect(Object.keys(POLICY_STEP_UP).sort()).toEqual([...POLICY_KEYS].sort());
+    });
+
+    it.each(matrix.filter((r) => STEP_UP[r.route]?.stepUp !== 'by-policy'))(
+      'a stale session: $route',
+      async ({ route, permission }) => {
+        const persona = permission === '-' ? undefined : HOLDERS[permission]![0]!;
+        // Routes a session is enough for, or decided by the service: a customer unless the
+        // route itself asks for step-up (role changes), so that nothing staff-owned changes.
+        const needed = STEP_UP[route]?.stepUp === true;
+        const auth = persona
+          ? stale[persona]!
+          : needed
+            ? stale.SUPER_ADMIN!
+            : await staleCustomer();
+        const res = await call(route, auth);
+        if (needed) {
+          expect(res).toEqual({ status: 403, code: 'RECENT_AUTH_REQUIRED' });
+        } else {
+          // Past the guards: whatever the empty request then meets, it is not a refusal to act.
+          expect(res.code).not.toBe('RECENT_AUTH_REQUIRED');
+          expect(res.code).not.toBe('FORBIDDEN');
+          expect(res.status).not.toBe(401);
+          expect(res.status).toBeLessThan(500);
+        }
+      },
+    );
+
+    it.each(byPolicy.map((r) => r.route))(
+      'a stale session, decided by the policy: %s',
+      async (route) => {
+        const wrong: string[] = [];
+        for (const key of POLICY_KEYS) {
+          const { scopes } = POLICIES[key];
+          const scope = (scopes as readonly string[]).includes('PLATFORM')
+            ? 'PLATFORM'
+            : scopes[0]!;
+          const res = await call(route, stale.SUPER_ADMIN, {
+            params: { key, scope },
+            // Never applies: the revision is not the current one.
+            body: {
+              ...(route.startsWith('PUT ') ? { value: null } : {}),
+              reason: 'Step-up test',
+              expectedRevision: 999_999,
+            },
+          });
+          if ((res.code === 'RECENT_AUTH_REQUIRED') !== POLICY_STEP_UP[key]) {
+            wrong.push(`${key} → ${res.status} ${res.code ?? ''}`);
+          }
+        }
+        expect(wrong).toEqual([]);
+      },
+      60_000,
     );
   });
 
