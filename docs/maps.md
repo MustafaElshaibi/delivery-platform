@@ -46,9 +46,9 @@ Platform value (the customer app asks without a market):
 | Provider | Self-hosted (OSM data) |
 | Tile address | `https://<FILES_DOMAIN>/map-tiles/<version>/{z}/{x}/{y}.png` |
 | Attribution | `© OpenStreetMap contributors, Protomaps` |
-| Cache time | empty |
-| Source zooms (when the page has them, T-MOBILE-009) | 8 to 16 |
-| Covered area (same) | west 44.75, south 12.70, east 45.25, north 13.05 |
+| Keep results for | `2592000` (30 days): our own files never change under an address, and phones then download less |
+| Lowest and highest zoom | 8 and 16 |
+| Covered area | west 44.75, south 12.70, east 45.25, north 13.05 |
 
 The zooms and area must match the build (`build.json`).
 

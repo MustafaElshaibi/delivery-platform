@@ -4,6 +4,11 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-22): delivery address on a map (T-MOBILE-009)
+
+- The tiles value of `maps.providers` takes optional `minZoom`, `maxZoom` and `bounds`; `GET /maps/tiles` returns them (null when not stated). Stored values keep their meaning. The admin Maps page has the fields.
+- Customer app: with tiles on, the delivery address can be chosen on a map. Tiles are now cached on the phone when `cacheTtlSeconds` is set (100 MB limit). Deploy the API before the app: the new app shows no map against an older API.
+
 ### Added (2026-12-22): self-hosted map tiles (T-MAPS-002, ADR-0045)
 
 - `deploy/maps/build.sh` renders a city into static tiles; the proxy serves them at `https://<FILES_DOMAIN>/map-tiles/<version>/{z}/{x}/{y}.png` without access-log lines (`docs/maps.md`). The proxy has a new read-only mount (`MAP_TILES_DIR`, default `deploy/map-tiles`): recreate it once. `map-tiles` is now reserved on the files domain. Nothing is switched on by default.
