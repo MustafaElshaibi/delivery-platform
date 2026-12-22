@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-22): design system (T-DESIGN-001)
+
+- `@dp/design-system`: one token file that generates CSS variables, a Tailwind theme and Dart constants (`package:dp_mobile_core/design.dart`), component styles, icons and a preview page (`docs/design-system.md`). No app uses it yet, so nothing looks different.
+
 ### Added (2026-12-22): delivery address on a map (T-MOBILE-009)
 
 - The tiles value of `maps.providers` takes optional `minZoom`, `maxZoom` and `bounds`; `GET /maps/tiles` returns them (null when not stated). Stored values keep their meaning. The admin Maps page has the fields.

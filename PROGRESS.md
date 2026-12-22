@@ -1,23 +1,25 @@
 # Progress
 
-_Last updated: 2026-12-22, session 54. Latest handover: [`docs/sessions/2026-12-22-session-54.md`](docs/sessions/2026-12-22-session-54.md)._
+_Last updated: 2026-12-22, session 55. Latest handover: [`docs/sessions/2026-12-22-session-55.md`](docs/sessions/2026-12-22-session-55.md)._
 
 This file says where the project stands now. Task detail and evidence are in [`TASKS.md`](TASKS.md), changes in [`CHANGELOG.md`](CHANGELOG.md), and earlier sessions in [`docs/sessions/`](docs/sessions/).
 
 ## Latest sessions
 
+- **55** (2026-12-22): design system package and preview page, comparison with talabat; no app changed. [Note](docs/sessions/2026-12-22-session-55.md)
 - **54** (2026-12-22): finance reports, support tickets in every client, merchant couriers, reviews, refund and payment case screens, hold on outgoing provider money, security self-review with fixes, live order tracking, courier applications, cash-order limits, retention purges, key rotation, account security, courier-specific pay rates, incident evidence with photos from the courier app, message delivery receipts, SMS first for codes, own map tiles for Aden and choosing the address on a map. [Note](docs/sessions/2026-12-22-session-54.md)
 - **53** (2026-12-20): courier earnings statements in the courier app. [Note](docs/sessions/2026-12-20-session-53-courier-statements.md)
 - **52** (2026-12-19): online payment postings in the posting-rule registry, finance console, merchant statements. [Note](docs/sessions/2026-12-19-session-52.md)
 
 ## Current phase
 
-163 of 189 tasks are done, 22 in progress, 3 to do, 1 blocked.
+163 of 194 tasks are done, 1 in review, 22 in progress, 7 to do, 1 blocked.
 
 | Phase | Done | What is left |
 |---|---|---|
 | Business policies | 5/5 | – |
 | Identity and storage | 3/4 | Application IDs, logo files, flavours (T-BRAND-003) |
+| Design system | 0/5 | Owner approval of the look (T-DESIGN-001, D-068a), then the four clients (T-DESIGN-002 to 005) |
 | P0 Requirements | 7/11 | Accountant review (T-REQ-005); payment, SMS and map provider research (T-INT-001 to 003) |
 | P1 Foundation | 20/20 | – |
 | P2 Identity and access | 23/24 | Provider evaluation in Yemen; WhatsApp codes stay off until configured (T-AUTH-016) |
@@ -69,6 +71,7 @@ Details and recommendations are in [`docs/open-decisions.md`](docs/open-decision
 7. **Identity:** application IDs, logo files, domain and trademark (T-BRAND-003).
 8. **Payment and settlement rules:** D-027 to D-034, D-044 to D-054, D-056, D-057, D-060.
 9. **Customer and courier rules:** live location wording (D-062), fraud restriction and unresolved debt (D-063), and the customer app's sentence on who sees a review.
+10. **Design:** the look (D-068a) and which talabat-like features to add (D-068b, D-068c).
 
 ## Next recommended tasks
 

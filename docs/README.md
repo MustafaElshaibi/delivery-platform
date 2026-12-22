@@ -35,6 +35,7 @@ Status markers used across these docs: **[Implemented]** means verified in code 
 | [`maps.md`](maps.md) | Self-hosted map tiles: build, host, switch on, update, licences (ADR-0045) |
 | [`background-jobs.md`](background-jobs.md) | `background-jobs.md`: outbox, BullMQ, scheduled work |
 | [`client-apps.md`](client-apps.md) | `frontend-architecture.md` and `mobile-architecture.md` |
+| [`design-system.md`](design-system.md) | Tokens, components, preview page, design rules, comparison with talabat |
 | [`authorization.md`](authorization.md) | Ownership rules, the route coverage matrix and known gaps (T-SEC-001) |
 | [`security.md`](security.md) | `security.md`: implemented controls, threat model, privacy and retention |
 | [`security-review.md`](security-review.md) | OWASP ASVS 5.0 level 2 self-review, open findings and the secret scan (not a certification) |
