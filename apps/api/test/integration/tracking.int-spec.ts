@@ -1,5 +1,4 @@
 import type { INestApplication } from '@nestjs/common';
-import { jest } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import { io, type Socket } from 'socket.io-client';
@@ -156,7 +155,6 @@ describe('Order tracking (real API + PostgreSQL + Redis)', () => {
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
     for (const s of sockets.splice(0)) s.disconnect();
   });
 
@@ -375,16 +373,24 @@ describe('Order tracking (real API + PostgreSQL + Redis)', () => {
   it('a Redis failure never fails the courier’s report', async () => {
     const t = await scene();
     const events = await listen(t.customer.auth);
-    const down = () => Promise.reject(new Error('redis down'));
-    const set = jest.spyOn(redis.client, 'set').mockImplementation(down as never);
-    expect(await report(t.courier)).toEqual({ accepted: true, flag: null });
-    await settle();
-    expect(set).toHaveBeenCalled();
-    set.mockRestore();
-    const publish = jest.spyOn(redis.client, 'publish').mockImplementation(down as never);
-    expect(await report(t.courier)).toEqual({ accepted: true, flag: null });
-    await settle();
-    expect(publish).toHaveBeenCalled();
+    /** Makes one Redis command fail for one report; returns how often it was tried. */
+    async function reportWithout(command: 'set' | 'publish') {
+      const client = redis.client as unknown as Record<string, unknown>;
+      let tried = 0;
+      client[command] = () => {
+        tried++;
+        return Promise.reject(new Error('redis down'));
+      };
+      try {
+        expect(await report(t.courier)).toEqual({ accepted: true, flag: null });
+        await settle();
+      } finally {
+        delete client[command]; // back to the prototype's command
+      }
+      return tried;
+    }
+    expect(await reportWithout('set')).toBe(1);
+    expect(await reportWithout('publish')).toBeGreaterThanOrEqual(1);
     expect(events).toEqual([]);
     expect((await tracking(t.customer.auth, t.orderId)).position).toMatchObject(ROUNDED);
   });
