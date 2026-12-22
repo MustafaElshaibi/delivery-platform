@@ -971,6 +971,31 @@ test('Finance schedules a policy change, then cancels it', async ({ page }) => {
   await expect(card.getByTestId('policy-history')).toContainText('Cancelled');
 });
 
+test('Finance sets an optional cash order limit, in Arabic and English', async ({ page }) => {
+  expect(adminTotp, 'runs after the first test enrolled MFA').toBeDefined();
+  await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
+  await expect(page).toHaveURL(/\/mfa\/verify$/);
+  await page.getByLabel('6-digit code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+  await page.getByRole('button', { name: 'Verify' }).click();
+  await page.getByRole('link', { name: 'Policies' }).click();
+  await page.getByRole('tab', { name: 'Market' }).click();
+  await page.locator('#policy-subject').selectOption({ index: 1 });
+
+  const card = page.getByTestId('policy-customer.cash_value_limit');
+  await expect(card.getByTestId('policy-effective')).toHaveText('Not set');
+  await card.getByRole('button', { name: /^(Override here|Change)$/ }).click();
+  // The second amount stays empty: no limit for established customers.
+  await card.getByLabel(/^New customers: largest cash order/).fill('10000');
+  await card.getByLabel('Reason for the change (kept in the history)').fill('Cash limit trial');
+  await card.getByRole('button', { name: 'Save' }).click();
+  await expect(card.getByTestId('policy-effective')).toContainText('10,000');
+  await expect(card.getByTestId('policy-effective')).toContainText('No limit');
+
+  await page.getByTestId('language-switch').click();
+  await expect(card).toContainText('أكبر طلب نقدي');
+  await expect(card.getByTestId('policy-effective')).toContainText('بلا حد');
+});
+
 test('Finance sees which commission applies to a branch and runs a promotion', async ({ page }) => {
   expect(deliveryMarket, 'runs after the courier journey seeded a market').toBeDefined();
   const market = deliveryMarket!;

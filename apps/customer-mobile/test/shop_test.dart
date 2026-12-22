@@ -298,6 +298,39 @@ void main() {
     },
   );
 
+  for (final (code, online) in [
+    ('CASH_ORDER_VALUE_LIMIT', false),
+    ('CASH_ORDER_VALUE_LIMIT', true),
+    ('CASH_ORDER_FREQUENCY_LIMIT', false),
+    ('CASH_ORDER_FREQUENCY_LIMIT', true),
+  ]) {
+    testWidgets('$code mentions paying online only when allowed: $online', (
+      tester,
+    ) async {
+      final (_, api) = await shop(tester, before: fillCart);
+      api.placeRefusals.add(
+        () => reply(
+          422,
+          failure(
+            code,
+            details: [
+              if (online) {'field': 'alternative', 'issue': 'ONLINE'},
+            ],
+          ),
+        ),
+      );
+
+      await toCheckout(tester);
+      await tapText(tester, ar.placeOrder);
+
+      final own = ar.forCode(code)!;
+      expect(
+        find.text(online ? '$own ${ar.payOnlineInstead}' : own),
+        findsOneWidget,
+      );
+    });
+  }
+
   testWidgets('adding from another store asks before replacing the cart', (
     tester,
   ) async {

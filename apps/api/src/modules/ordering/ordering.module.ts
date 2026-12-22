@@ -12,6 +12,7 @@ import { MerchantsModule } from '../merchants/merchants.module.js';
 import { PaymentsModule } from '../payments/payments.module.js';
 import { PricingModule } from '../pricing/pricing.module.js';
 import { CashBlockService } from './application/cash-block.service.js';
+import { CashOrderLimits } from './application/cash-order-limits.service.js';
 import { OrderReviewModule } from './application/order-review-port.js';
 import { AdminCashBlockController } from './presentation/admin-cash-block.controller.js';
 import { CustomerDirectoryService } from './application/customer-directory.service.js';
@@ -71,6 +72,7 @@ import { OrdersController } from './presentation/orders.controller.js';
     OrderRevisions,
     StaffOrders,
     CashBlockService,
+    CashOrderLimits,
     CustomerDirectoryService,
   ],
   exports: [OrderLifecycle],

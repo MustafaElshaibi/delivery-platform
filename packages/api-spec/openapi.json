@@ -57603,6 +57603,10 @@
           },
           "maxItems": {
             "type": "number"
+          },
+          "optional": {
+            "type": "boolean",
+            "description": "May be left empty"
           }
         },
         "required": [

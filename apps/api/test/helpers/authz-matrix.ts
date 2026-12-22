@@ -880,6 +880,8 @@ export const POLICY_STEP_UP: Record<string, boolean> = {
   'ordering.amendments': false,
   'checkout.quote': false,
   'customer.cash_orders': false,
+  'customer.cash_value_limit': true,
+  'customer.cash_frequency_limit': false,
   'customer.no_show_review': false,
   'delivery.unreachable': false,
   'delivery.pin': false,

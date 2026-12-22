@@ -173,6 +173,7 @@ export async function onlineWorld(app: INestApplication, options: { currency?: s
     shop,
     productId,
     enableOnline,
+    address,
     quoteOnline,
     placeOnline,
     checkout,
