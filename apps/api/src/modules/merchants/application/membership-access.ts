@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DomainError } from '../../../common/errors/domain-error.js';
+import { accessRefusal, DomainError } from '../../../common/errors/domain-error.js';
 import {
   PrismaService,
   type TransactionClient,
@@ -46,7 +46,7 @@ export class MembershipAccess {
     db: TransactionClient = this.prisma,
   ): Promise<MemberContext> {
     const member = await this.load(db, userId, merchantId);
-    if (!member) throw merchantNotFound();
+    if (!member) throw accessRefusal(merchantNotFound());
     this.check(member, capability, opts.write);
     return member;
   }
@@ -66,7 +66,9 @@ export class MembershipAccess {
     });
     if (!store) throw notFound();
     const member = await this.load(db, userId, store.merchantId);
-    if (!member || !(member.allBranches || member.storeIds.includes(storeId))) throw notFound();
+    if (!member || !(member.allBranches || member.storeIds.includes(storeId))) {
+      throw accessRefusal(notFound());
+    }
     this.check(member, capability, opts.write, opts.notFound);
     return member;
   }
@@ -130,7 +132,7 @@ export class MembershipAccess {
     write: boolean,
     notFound: () => DomainError = merchantNotFound,
   ): void {
-    if (member.merchantStatus === 'REJECTED') throw notFound();
+    if (member.merchantStatus === 'REJECTED') throw accessRefusal(notFound());
     if (!merchantAllows(member.merchantStatus, write)) {
       throw new DomainError(
         'FORBIDDEN',
