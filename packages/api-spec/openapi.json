@@ -1806,7 +1806,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/MfaCodeDto"
+                "$ref": "#/components/schemas/ActivateMfaDto"
               }
             }
           }
@@ -2199,6 +2199,96 @@
         ]
       }
     },
+    "/api/v1/admin/users/{userId}/sessions/revoke": {
+      "post": {
+        "operationId": "AdminUsers_endSessions",
+        "parameters": [
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndSessionsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/StatusResponseDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "End all sessions of an account without suspending it",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/admin/users/{userId}/roles": {
       "post": {
         "operationId": "AdminUsers_grant",
@@ -2418,579 +2508,6 @@
         "summary": "Countries a phone number can be entered for",
         "tags": [
           "auth"
-        ],
-        "security": []
-      }
-    },
-    "/api/v1/me/addresses": {
-      "get": {
-        "operationId": "Addresses_list",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "success",
-                    "data",
-                    "meta"
-                  ],
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/AddressDto"
-                      }
-                    },
-                    "meta": {
-                      "$ref": "#/components/schemas/ResponseMetaDto"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "List saved addresses (default first)",
-        "tags": [
-          "me"
-        ]
-      },
-      "post": {
-        "operationId": "Addresses_create",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateAddressDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "success",
-                    "data",
-                    "meta"
-                  ],
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/AddressDto"
-                    },
-                    "meta": {
-                      "$ref": "#/components/schemas/ResponseMetaDto"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Save an address (map pin + description)",
-        "tags": [
-          "me"
-        ]
-      }
-    },
-    "/api/v1/me/addresses/{addressId}": {
-      "get": {
-        "operationId": "Addresses_get",
-        "parameters": [
-          {
-            "name": "addressId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "success",
-                    "data",
-                    "meta"
-                  ],
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/AddressDto"
-                    },
-                    "meta": {
-                      "$ref": "#/components/schemas/ResponseMetaDto"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Get one of your addresses",
-        "tags": [
-          "me"
-        ]
-      },
-      "patch": {
-        "operationId": "Addresses_update",
-        "parameters": [
-          {
-            "name": "addressId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateAddressDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "success",
-                    "data",
-                    "meta"
-                  ],
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/AddressDto"
-                    },
-                    "meta": {
-                      "$ref": "#/components/schemas/ResponseMetaDto"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Edit an address (past orders keep their own snapshot)",
-        "tags": [
-          "me"
-        ]
-      },
-      "delete": {
-        "operationId": "Addresses_remove",
-        "parameters": [
-          {
-            "name": "addressId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "success",
-                    "data",
-                    "meta"
-                  ],
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/DeletedDto"
-                    },
-                    "meta": {
-                      "$ref": "#/components/schemas/ResponseMetaDto"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Delete an address (past orders are not affected)",
-        "tags": [
-          "me"
-        ]
-      }
-    },
-    "/api/v1/me/addresses/{addressId}/default": {
-      "post": {
-        "operationId": "Addresses_setDefault",
-        "parameters": [
-          {
-            "name": "addressId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "success",
-                    "data",
-                    "meta"
-                  ],
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/AddressDto"
-                    },
-                    "meta": {
-                      "$ref": "#/components/schemas/ResponseMetaDto"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Make this the default address",
-        "tags": [
-          "me"
-        ]
-      }
-    },
-    "/api/v1/address-rules/{country}": {
-      "get": {
-        "operationId": "AddressRules_get",
-        "parameters": [
-          {
-            "name": "country",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "success",
-                    "data",
-                    "meta"
-                  ],
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/AddressFieldRuleDto"
-                      }
-                    },
-                    "meta": {
-                      "$ref": "#/components/schemas/ResponseMetaDto"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "summary": "Address fields a country shows and requires",
-        "tags": [
-          "stores"
         ],
         "security": []
       }
@@ -4711,6 +4228,579 @@
           }
         },
         "summary": "Active markets that deliver to a point",
+        "tags": [
+          "stores"
+        ],
+        "security": []
+      }
+    },
+    "/api/v1/me/addresses": {
+      "get": {
+        "operationId": "Addresses_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AddressDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List saved addresses (default first)",
+        "tags": [
+          "me"
+        ]
+      },
+      "post": {
+        "operationId": "Addresses_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAddressDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AddressDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Save an address (map pin + description)",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/me/addresses/{addressId}": {
+      "get": {
+        "operationId": "Addresses_get",
+        "parameters": [
+          {
+            "name": "addressId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AddressDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get one of your addresses",
+        "tags": [
+          "me"
+        ]
+      },
+      "patch": {
+        "operationId": "Addresses_update",
+        "parameters": [
+          {
+            "name": "addressId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAddressDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AddressDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Edit an address (past orders keep their own snapshot)",
+        "tags": [
+          "me"
+        ]
+      },
+      "delete": {
+        "operationId": "Addresses_remove",
+        "parameters": [
+          {
+            "name": "addressId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/DeletedDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Delete an address (past orders are not affected)",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/me/addresses/{addressId}/default": {
+      "post": {
+        "operationId": "Addresses_setDefault",
+        "parameters": [
+          {
+            "name": "addressId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AddressDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Make this the default address",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/address-rules/{country}": {
+      "get": {
+        "operationId": "AddressRules_get",
+        "parameters": [
+          {
+            "name": "country",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AddressFieldRuleDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Address fields a country shows and requires",
         "tags": [
           "stores"
         ],
@@ -7759,7 +7849,7 @@
     },
     "/api/v1/files/uploads": {
       "post": {
-        "description": "BRANDING_ASSET needs branding.manage (public, PNG/JPEG/WebP, 2 MiB). COURIER_DOCUMENT is the courier's own (private, PNG/JPEG/PDF, 10 MiB). PRODUCT_IMAGE needs merchant.portal (public, PNG/JPEG/WebP, 5 MiB; attached to a product with catalog.manage). MERCHANT_DOCUMENT (private, PNG/JPEG/PDF, 10 MiB) is for merchant owners and merchants.manage; it is read only through the merchant document routes. REFUND_EVIDENCE (private, same types) needs refunds.disburse and is read only through the refund disbursement routes. PAYOUT_EVIDENCE (private, same types) needs payouts.reconcile and is read only through settlement. LEDGER_ADJUSTMENT_EVIDENCE (private, same types) needs ledger.adjustments.propose. Images are stored without identifying metadata and at most 8192 px a side. The URL lives 10 minutes.",
+        "description": "BRANDING_ASSET needs branding.manage (public, PNG/JPEG/WebP, 2 MiB). COURIER_DOCUMENT is the courier's own (private, PNG/JPEG/PDF, 10 MiB). PRODUCT_IMAGE needs merchant.portal (public, PNG/JPEG/WebP, 5 MiB; attached to a product with catalog.manage). MERCHANT_DOCUMENT (private, PNG/JPEG/PDF, 10 MiB) is for merchant owners and merchants.manage; it is read only through the merchant document routes. REFUND_EVIDENCE (private, same types) needs refunds.disburse and is read only through the refund disbursement routes. PAYOUT_EVIDENCE (private, same types) needs payouts.reconcile and is read only through settlement. LEDGER_ADJUSTMENT_EVIDENCE (private, same types) needs ledger.adjustments.propose. INCIDENT_EVIDENCE (private, same types) is for couriers and deliveries.manage and is read only through the incident evidence routes. Images are stored without identifying metadata and at most 8192 px a side. The URL lives 10 minutes.",
         "operationId": "Files_start",
         "parameters": [],
         "requestBody": {
@@ -35030,7 +35120,7 @@
             }
           }
         },
-        "summary": "Add a courier addition rate version for a zone, city or market",
+        "summary": "Add a rate version for a zone, city or market, or propose one for a courier",
         "tags": [
           "admin"
         ]
@@ -35146,10 +35236,263 @@
         ]
       }
     },
+    "/api/v1/admin/courier-addition-rules/{ruleId}/approve": {
+      "post": {
+        "operationId": "AdminCourierAdditions_approveRule",
+        "parameters": [
+          {
+            "name": "ruleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideAdditionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AdditionRuleDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Approve a proposed courier rate (not the proposer)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/courier-addition-rules/{ruleId}/reject": {
+      "post": {
+        "operationId": "AdminCourierAdditions_rejectRule",
+        "parameters": [
+          {
+            "name": "ruleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideAdditionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AdditionRuleDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Reject a proposed courier rate (not the proposer)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/admin/courier-pay-additions": {
       "get": {
         "operationId": "AdminCourierAdditions_list",
         "parameters": [
+          {
+            "name": "reversalStatus",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "PROPOSED",
+                "APPROVED",
+                "REJECTED"
+              ],
+              "type": "string"
+            }
+          },
           {
             "name": "courierId",
             "required": false,
@@ -35267,6 +35610,366 @@
           }
         },
         "summary": "Courier pay additions (newest first, at most 200)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/courier-pay-additions/{id}/reversals": {
+      "post": {
+        "operationId": "AdminCourierAdditions_proposeReversal",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposeReversalDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CourierAdditionDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Propose reversing a whole approved addition (refused once posted to the ledger)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/courier-pay-addition-reversals/{id}/approve": {
+      "post": {
+        "operationId": "AdminCourierAdditions_approveReversal",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideAdditionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CourierAdditionDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Approve a reversal (not the proposer). Record only",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/courier-pay-addition-reversals/{id}/reject": {
+      "post": {
+        "operationId": "AdminCourierAdditions_rejectReversal",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideAdditionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CourierAdditionDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Reject a reversal (not the proposer)",
         "tags": [
           "admin"
         ]
@@ -35627,6 +36330,842 @@
           }
         },
         "summary": "Reject (not the proposer)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/courier/deliveries/{deliveryId}/incident-evidence": {
+      "get": {
+        "operationId": "CourierIncidentEvidence_list",
+        "parameters": [
+          {
+            "name": "deliveryId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/IncidentEvidenceDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The files I attached to this failed delivery",
+        "tags": [
+          "couriers"
+        ]
+      },
+      "post": {
+        "operationId": "CourierIncidentEvidence_attach",
+        "parameters": [
+          {
+            "name": "deliveryId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachEvidenceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/IncidentEvidenceDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Attach a file while the incident is open",
+        "tags": [
+          "couriers"
+        ]
+      }
+    },
+    "/api/v1/courier/deliveries/{deliveryId}/incident-evidence/{evidenceId}/supersede": {
+      "post": {
+        "operationId": "CourierIncidentEvidence_supersede",
+        "parameters": [
+          {
+            "name": "deliveryId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "evidenceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupersedeEvidenceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/IncidentEvidenceDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Mark one of my files as wrong (it is kept)",
+        "tags": [
+          "couriers"
+        ]
+      }
+    },
+    "/api/v1/admin/delivery-incidents/{incidentId}/evidence": {
+      "get": {
+        "operationId": "AdminIncidentEvidence_list",
+        "parameters": [
+          {
+            "name": "incidentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/IncidentEvidenceDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The files of an incident, including superseded ones",
+        "tags": [
+          "admin"
+        ]
+      },
+      "post": {
+        "operationId": "AdminIncidentEvidence_attach",
+        "parameters": [
+          {
+            "name": "incidentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachEvidenceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/IncidentEvidenceDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Attach a file to an incident",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/delivery-incidents/{incidentId}/evidence/{evidenceId}/url": {
+      "get": {
+        "operationId": "AdminIncidentEvidence_url",
+        "parameters": [
+          {
+            "name": "incidentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "evidenceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/EvidenceLinkDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "A short-lived link to one file (audited)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/delivery-incidents/{incidentId}/evidence/{evidenceId}/supersede": {
+      "post": {
+        "operationId": "AdminIncidentEvidence_supersede",
+        "parameters": [
+          {
+            "name": "incidentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "evidenceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupersedeEvidenceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/IncidentEvidenceDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Mark a file as wrong, with a reason (it is kept)",
         "tags": [
           "admin"
         ]
@@ -42433,6 +43972,10 @@
             "type": "string",
             "example": "SA",
             "description": "Country the user selected for a national number (ISO 3166-1 alpha-2)"
+          },
+          "presentRefreshToken": {
+            "type": "string",
+            "description": "The refresh token this client still holds. If it is valid and belongs to the same account and application, that session ends (ASVS 7.2.4)."
           }
         },
         "required": [
@@ -42751,12 +44294,17 @@
           "recoveryCodes"
         ]
       },
-      "MfaCodeDto": {
+      "ActivateMfaDto": {
         "type": "object",
         "properties": {
           "code": {
             "type": "string",
             "example": "123456"
+          },
+          "endOtherSessions": {
+            "type": "boolean",
+            "description": "Also end every other session of the account (ASVS 7.4.3)",
+            "default": false
           }
         },
         "required": [
@@ -42882,6 +44430,18 @@
           "reason"
         ]
       },
+      "EndSessionsDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "example": "Lost laptop, ticket #123"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
       "GrantRoleDto": {
         "type": "object",
         "properties": {
@@ -42924,373 +44484,6 @@
           "dialCode",
           "nameEn",
           "nameAr"
-        ]
-      },
-      "LocationDto": {
-        "type": "object",
-        "properties": {
-          "lat": {
-            "type": "number",
-            "example": 15.3694,
-            "minimum": -90,
-            "maximum": 90
-          },
-          "lng": {
-            "type": "number",
-            "example": 44.191,
-            "minimum": -180,
-            "maximum": 180
-          }
-        },
-        "required": [
-          "lat",
-          "lng"
-        ]
-      },
-      "AddressDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "label": {
-            "type": "string"
-          },
-          "details": {
-            "type": "string"
-          },
-          "courierNotes": {
-            "type": "string",
-            "nullable": true
-          },
-          "contactName": {
-            "type": "string",
-            "nullable": true
-          },
-          "contactPhone": {
-            "type": "string",
-            "nullable": true
-          },
-          "location": {
-            "$ref": "#/components/schemas/LocationDto"
-          },
-          "marketId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true,
-            "description": "Bound service region (DC-003); null when none is bound"
-          },
-          "countryCode": {
-            "type": "string",
-            "nullable": true
-          },
-          "region": {
-            "type": "string",
-            "nullable": true
-          },
-          "city": {
-            "type": "string",
-            "nullable": true
-          },
-          "district": {
-            "type": "string",
-            "nullable": true
-          },
-          "street": {
-            "type": "string",
-            "nullable": true
-          },
-          "building": {
-            "type": "string",
-            "nullable": true
-          },
-          "floor": {
-            "type": "string",
-            "nullable": true
-          },
-          "unit": {
-            "type": "string",
-            "nullable": true
-          },
-          "postalCode": {
-            "type": "string",
-            "nullable": true
-          },
-          "landmark": {
-            "type": "string",
-            "nullable": true
-          },
-          "isDefault": {
-            "type": "boolean"
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "label",
-          "details",
-          "courierNotes",
-          "contactName",
-          "contactPhone",
-          "location",
-          "marketId",
-          "countryCode",
-          "region",
-          "city",
-          "district",
-          "street",
-          "building",
-          "floor",
-          "unit",
-          "postalCode",
-          "landmark",
-          "isDefault",
-          "createdAt",
-          "updatedAt"
-        ]
-      },
-      "CreateAddressDto": {
-        "type": "object",
-        "properties": {
-          "label": {
-            "type": "string",
-            "example": "Home",
-            "maxLength": 40
-          },
-          "details": {
-            "type": "string",
-            "example": "Hadda Street, building next to Al-Saeed pharmacy, 3rd floor",
-            "description": "Street, building, district and a nearby landmark",
-            "minLength": 5,
-            "maxLength": 500
-          },
-          "courierNotes": {
-            "type": "string",
-            "maxLength": 300,
-            "nullable": true
-          },
-          "contactName": {
-            "type": "string",
-            "maxLength": 80,
-            "nullable": true
-          },
-          "contactPhone": {
-            "type": "string",
-            "example": "+967771234567",
-            "nullable": true,
-            "description": "Phone to call on arrival; omitted → the account phone"
-          },
-          "phoneCountry": {
-            "type": "string",
-            "example": "SA",
-            "description": "Country the user selected for a national number (ISO 3166-1 alpha-2)"
-          },
-          "location": {
-            "$ref": "#/components/schemas/LocationDto"
-          },
-          "countryCode": {
-            "type": "string",
-            "example": "YE",
-            "description": "ISO 3166-1 alpha-2"
-          },
-          "region": {
-            "type": "string",
-            "maxLength": 80,
-            "nullable": true
-          },
-          "city": {
-            "type": "string",
-            "maxLength": 80,
-            "nullable": true
-          },
-          "district": {
-            "type": "string",
-            "maxLength": 80,
-            "nullable": true
-          },
-          "street": {
-            "type": "string",
-            "maxLength": 80,
-            "nullable": true
-          },
-          "building": {
-            "type": "string",
-            "maxLength": 80,
-            "nullable": true
-          },
-          "floor": {
-            "type": "string",
-            "maxLength": 80,
-            "nullable": true
-          },
-          "unit": {
-            "type": "string",
-            "maxLength": 80,
-            "nullable": true
-          },
-          "postalCode": {
-            "type": "string",
-            "maxLength": 20,
-            "nullable": true
-          },
-          "landmark": {
-            "type": "string",
-            "maxLength": 80,
-            "nullable": true
-          },
-          "marketId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "Service region for this pin. Required where several serve it (409 MARKET_AMBIGUOUS)"
-          },
-          "makeDefault": {
-            "type": "boolean",
-            "description": "Make this the default address (the first one always is)"
-          }
-        },
-        "required": [
-          "label",
-          "details",
-          "location"
-        ]
-      },
-      "UpdateAddressDto": {
-        "type": "object",
-        "properties": {
-          "label": {
-            "type": "string",
-            "maxLength": 40
-          },
-          "details": {
-            "type": "string",
-            "minLength": 5,
-            "maxLength": 500
-          },
-          "courierNotes": {
-            "type": "string",
-            "maxLength": 300,
-            "nullable": true
-          },
-          "contactName": {
-            "type": "string",
-            "maxLength": 80,
-            "nullable": true
-          },
-          "contactPhone": {
-            "type": "string",
-            "nullable": true
-          },
-          "phoneCountry": {
-            "type": "string",
-            "example": "SA",
-            "description": "Country the user selected for a national number (ISO 3166-1 alpha-2)"
-          },
-          "location": {
-            "$ref": "#/components/schemas/LocationDto"
-          },
-          "countryCode": {
-            "type": "string",
-            "example": "YE",
-            "description": "ISO 3166-1 alpha-2"
-          },
-          "region": {
-            "type": "string",
-            "maxLength": 80,
-            "nullable": true
-          },
-          "city": {
-            "type": "string",
-            "maxLength": 80,
-            "nullable": true
-          },
-          "district": {
-            "type": "string",
-            "maxLength": 80,
-            "nullable": true
-          },
-          "street": {
-            "type": "string",
-            "maxLength": 80,
-            "nullable": true
-          },
-          "building": {
-            "type": "string",
-            "maxLength": 80,
-            "nullable": true
-          },
-          "floor": {
-            "type": "string",
-            "maxLength": 80,
-            "nullable": true
-          },
-          "unit": {
-            "type": "string",
-            "maxLength": 80,
-            "nullable": true
-          },
-          "postalCode": {
-            "type": "string",
-            "maxLength": 20,
-            "nullable": true
-          },
-          "landmark": {
-            "type": "string",
-            "maxLength": 80,
-            "nullable": true
-          },
-          "marketId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "Service region for this pin. Required where several serve it (409 MARKET_AMBIGUOUS)"
-          }
-        }
-      },
-      "DeletedDto": {
-        "type": "object",
-        "properties": {
-          "status": {
-            "type": "string",
-            "enum": [
-              "ok"
-            ]
-          }
-        },
-        "required": [
-          "status"
-        ]
-      },
-      "AddressFieldRuleDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "enum": [
-              "region",
-              "city",
-              "district",
-              "street",
-              "building",
-              "floor",
-              "unit",
-              "postalCode",
-              "landmark"
-            ]
-          },
-          "required": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "name",
-          "required"
         ]
       },
       "CountryDto": {
@@ -44099,6 +45292,373 @@
           "covered",
           "ambiguous",
           "markets"
+        ]
+      },
+      "LocationDto": {
+        "type": "object",
+        "properties": {
+          "lat": {
+            "type": "number",
+            "example": 15.3694,
+            "minimum": -90,
+            "maximum": 90
+          },
+          "lng": {
+            "type": "number",
+            "example": 44.191,
+            "minimum": -180,
+            "maximum": 180
+          }
+        },
+        "required": [
+          "lat",
+          "lng"
+        ]
+      },
+      "AddressDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "label": {
+            "type": "string"
+          },
+          "details": {
+            "type": "string"
+          },
+          "courierNotes": {
+            "type": "string",
+            "nullable": true
+          },
+          "contactName": {
+            "type": "string",
+            "nullable": true
+          },
+          "contactPhone": {
+            "type": "string",
+            "nullable": true
+          },
+          "location": {
+            "$ref": "#/components/schemas/LocationDto"
+          },
+          "marketId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Bound service region (DC-003); null when none is bound"
+          },
+          "countryCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "region": {
+            "type": "string",
+            "nullable": true
+          },
+          "city": {
+            "type": "string",
+            "nullable": true
+          },
+          "district": {
+            "type": "string",
+            "nullable": true
+          },
+          "street": {
+            "type": "string",
+            "nullable": true
+          },
+          "building": {
+            "type": "string",
+            "nullable": true
+          },
+          "floor": {
+            "type": "string",
+            "nullable": true
+          },
+          "unit": {
+            "type": "string",
+            "nullable": true
+          },
+          "postalCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "landmark": {
+            "type": "string",
+            "nullable": true
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "details",
+          "courierNotes",
+          "contactName",
+          "contactPhone",
+          "location",
+          "marketId",
+          "countryCode",
+          "region",
+          "city",
+          "district",
+          "street",
+          "building",
+          "floor",
+          "unit",
+          "postalCode",
+          "landmark",
+          "isDefault",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "CreateAddressDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "example": "Home",
+            "maxLength": 40
+          },
+          "details": {
+            "type": "string",
+            "example": "Hadda Street, building next to Al-Saeed pharmacy, 3rd floor",
+            "description": "Street, building, district and a nearby landmark",
+            "minLength": 5,
+            "maxLength": 500
+          },
+          "courierNotes": {
+            "type": "string",
+            "maxLength": 300,
+            "nullable": true
+          },
+          "contactName": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "contactPhone": {
+            "type": "string",
+            "example": "+967771234567",
+            "nullable": true,
+            "description": "Phone to call on arrival; omitted → the account phone"
+          },
+          "phoneCountry": {
+            "type": "string",
+            "example": "SA",
+            "description": "Country the user selected for a national number (ISO 3166-1 alpha-2)"
+          },
+          "location": {
+            "$ref": "#/components/schemas/LocationDto"
+          },
+          "countryCode": {
+            "type": "string",
+            "example": "YE",
+            "description": "ISO 3166-1 alpha-2"
+          },
+          "region": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "city": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "district": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "street": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "building": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "floor": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "unit": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "postalCode": {
+            "type": "string",
+            "maxLength": 20,
+            "nullable": true
+          },
+          "landmark": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "marketId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Service region for this pin. Required where several serve it (409 MARKET_AMBIGUOUS)"
+          },
+          "makeDefault": {
+            "type": "boolean",
+            "description": "Make this the default address (the first one always is)"
+          }
+        },
+        "required": [
+          "label",
+          "details",
+          "location"
+        ]
+      },
+      "UpdateAddressDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "details": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 500
+          },
+          "courierNotes": {
+            "type": "string",
+            "maxLength": 300,
+            "nullable": true
+          },
+          "contactName": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "contactPhone": {
+            "type": "string",
+            "nullable": true
+          },
+          "phoneCountry": {
+            "type": "string",
+            "example": "SA",
+            "description": "Country the user selected for a national number (ISO 3166-1 alpha-2)"
+          },
+          "location": {
+            "$ref": "#/components/schemas/LocationDto"
+          },
+          "countryCode": {
+            "type": "string",
+            "example": "YE",
+            "description": "ISO 3166-1 alpha-2"
+          },
+          "region": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "city": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "district": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "street": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "building": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "floor": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "unit": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "postalCode": {
+            "type": "string",
+            "maxLength": 20,
+            "nullable": true
+          },
+          "landmark": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true
+          },
+          "marketId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Service region for this pin. Required where several serve it (409 MARKET_AMBIGUOUS)"
+          }
+        }
+      },
+      "DeletedDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "AddressFieldRuleDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "enum": [
+              "region",
+              "city",
+              "district",
+              "street",
+              "building",
+              "floor",
+              "unit",
+              "postalCode",
+              "landmark"
+            ]
+          },
+          "required": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "required"
         ]
       },
       "RuleReviewDto": {
@@ -45525,7 +47085,8 @@
               "MERCHANT_DOCUMENT",
               "REFUND_EVIDENCE",
               "PAYOUT_EVIDENCE",
-              "LEDGER_ADJUSTMENT_EVIDENCE"
+              "LEDGER_ADJUSTMENT_EVIDENCE",
+              "INCIDENT_EVIDENCE"
             ]
           },
           "contentType": {
@@ -45564,7 +47125,8 @@
               "MERCHANT_DOCUMENT",
               "REFUND_EVIDENCE",
               "PAYOUT_EVIDENCE",
-              "LEDGER_ADJUSTMENT_EVIDENCE"
+              "LEDGER_ADJUSTMENT_EVIDENCE",
+              "INCIDENT_EVIDENCE"
             ]
           },
           "isPublic": {
@@ -55377,6 +56939,58 @@
           "lng"
         ]
       },
+      "WaitingRateDto": {
+        "type": "object",
+        "properties": {
+          "perMinuteMinor": {
+            "type": "string",
+            "description": "Minor units per whole minute beyond the grace period"
+          },
+          "graceMinutes": {
+            "type": "number",
+            "description": "Minutes at the branch that are not paid"
+          },
+          "capMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Most paid per delivery"
+          }
+        },
+        "required": [
+          "perMinuteMinor",
+          "graceMinutes",
+          "capMinor"
+        ]
+      },
+      "OfferAdditionsDto": {
+        "type": "object",
+        "properties": {
+          "waiting": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WaitingRateDto"
+              }
+            ]
+          },
+          "failedDeliveryMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Paid once when a delivery fails and the courier is not responsible"
+          },
+          "returnTripMinor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Paid once for bringing the goods back after such a failure"
+          }
+        },
+        "required": [
+          "waiting",
+          "failedDeliveryMinor",
+          "returnTripMinor"
+        ]
+      },
       "OfferDto": {
         "type": "object",
         "properties": {
@@ -55419,6 +57033,16 @@
             "nullable": true,
             "description": "Courier pay for this delivery (minor units); what the assignment will carry. Null on the store leg"
           },
+          "additions": {
+            "nullable": true,
+            "description": "Extra pay that could apply, at the rates fixed for this offer; null if none set",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OfferAdditionsDto"
+              }
+            ]
+          },
           "leg": {
             "type": "string",
             "enum": [
@@ -55451,6 +57075,7 @@
           "currency",
           "currencyExponent",
           "payoutMinor",
+          "additions",
           "leg",
           "employerName",
           "expiresAt",
@@ -55536,6 +57161,10 @@
           "createdAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "reversed": {
+            "type": "boolean",
+            "description": "Reversed by Finance: not part of additionsMinor"
           }
         },
         "required": [
@@ -55543,7 +57172,8 @@
           "deliveryId",
           "kind",
           "amountMinor",
-          "createdAt"
+          "createdAt",
+          "reversed"
         ]
       },
       "EarningsDto": {
@@ -57477,10 +59107,43 @@
           "scope": {
             "type": "string",
             "enum": [
+              "COURIER",
               "SERVICE_AREA",
               "CITY",
               "MARKET"
             ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PROPOSED",
+              "APPROVED",
+              "REJECTED"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Courier rates: why"
+          },
+          "proposedBy": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "decidedBy": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "decidedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "decisionNote": {
+            "type": "string",
+            "nullable": true
           },
           "scopeId": {
             "type": "string",
@@ -57531,6 +59194,12 @@
           "marketId",
           "kind",
           "scope",
+          "status",
+          "reason",
+          "proposedBy",
+          "decidedBy",
+          "decidedAt",
+          "decisionNote",
           "scopeId",
           "version",
           "fixedMinor",
@@ -57558,16 +59227,17 @@
           "scope": {
             "type": "string",
             "enum": [
+              "COURIER",
               "SERVICE_AREA",
               "CITY",
               "MARKET"
             ],
-            "description": "Precedence: SERVICE_AREA (delivery zone) > CITY > MARKET"
+            "description": "Precedence: COURIER > SERVICE_AREA (delivery zone) > CITY > MARKET. A COURIER rate is proposed and applies once a second person approves it"
           },
           "scopeId": {
             "type": "string",
             "format": "uuid",
-            "description": "Id of the service area, city or market"
+            "description": "Id of the courier, service area, city or market"
           },
           "fixedMinor": {
             "type": "string",
@@ -57597,6 +59267,11 @@
           "note": {
             "type": "string",
             "nullable": true
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "COURIER scope only, and required there"
           }
         },
         "required": [
@@ -57604,6 +59279,15 @@
           "scope",
           "scopeId"
         ]
+      },
+      "DecideAdditionDto": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string",
+            "description": "Kept with the decision and in the audit log"
+          }
+        }
       },
       "AdditionDetailsDto": {
         "type": "object",
@@ -57627,6 +59311,58 @@
             "type": "string"
           }
         }
+      },
+      "AdditionReversalDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PROPOSED",
+              "APPROVED",
+              "REJECTED"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "proposedBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "decidedBy": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "decidedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "decisionNote": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "reason",
+          "proposedBy",
+          "createdAt",
+          "decidedBy",
+          "decidedAt",
+          "decisionNote"
+        ]
       },
       "CourierAdditionDto": {
         "type": "object",
@@ -57724,6 +59460,19 @@
           "decisionNote": {
             "type": "string",
             "nullable": true
+          },
+          "reversal": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AdditionReversalDto"
+              }
+            ]
+          },
+          "reversible": {
+            "type": "boolean",
+            "description": "Approved and not yet posted to the ledger: can be reversed"
           }
         },
         "required": [
@@ -57745,7 +59494,21 @@
           "createdAt",
           "decidedBy",
           "decidedAt",
-          "decisionNote"
+          "decisionNote",
+          "reversal",
+          "reversible"
+        ]
+      },
+      "ProposeReversalDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "3–500 characters"
+          }
+        },
+        "required": [
+          "reason"
         ]
       },
       "ProposeAdditionDto": {
@@ -57780,14 +59543,104 @@
           "reason"
         ]
       },
-      "DecideAdditionDto": {
+      "IncidentEvidenceDto": {
         "type": "object",
         "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "incidentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "uploader": {
+            "type": "string",
+            "enum": [
+              "COURIER",
+              "STAFF"
+            ]
+          },
+          "uploadedBy": {
+            "type": "string",
+            "format": "uuid"
+          },
           "note": {
             "type": "string",
-            "description": "Kept with the decision and in the audit log"
+            "nullable": true
+          },
+          "fileName": {
+            "type": "string",
+            "nullable": true
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": "number"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "supersededAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "supersededBy": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "supersedeReason": {
+            "type": "string",
+            "nullable": true
           }
-        }
+        },
+        "required": [
+          "id",
+          "incidentId",
+          "uploader",
+          "uploadedBy",
+          "note",
+          "fileName",
+          "contentType",
+          "sizeBytes",
+          "createdAt",
+          "supersededAt",
+          "supersededBy",
+          "supersedeReason"
+        ]
+      },
+      "AttachEvidenceDto": {
+        "type": "object",
+        "properties": {
+          "fileId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A finished INCIDENT_EVIDENCE upload of your own"
+          },
+          "note": {
+            "type": "string",
+            "description": "What it shows (at most 500 characters)"
+          }
+        },
+        "required": [
+          "fileId"
+        ]
+      },
+      "SupersedeEvidenceDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "3–500 characters"
+          }
+        },
+        "required": [
+          "reason"
+        ]
       },
       "FieldSpecDto": {
         "type": "object",
@@ -59330,11 +61183,18 @@
               "type": "string",
               "enum": [
                 "SMS",
-                "EMAIL"
+                "EMAIL",
+                "WHATSAPP"
               ]
             }
           },
           "credentialFields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "optionalCredentialFields": {
             "type": "array",
             "items": {
               "type": "string"
@@ -59344,7 +61204,8 @@
         "required": [
           "key",
           "channels",
-          "credentialFields"
+          "credentialFields",
+          "optionalCredentialFields"
         ]
       },
       "HealthDto": {
@@ -59374,6 +61235,18 @@
           "unknown": {
             "type": "number"
           },
+          "delivered": {
+            "type": "number",
+            "description": "Of accepted, confirmed delivered by a receipt"
+          },
+          "deliveryFailed": {
+            "type": "number",
+            "description": "Of accepted, reported not delivered by a receipt"
+          },
+          "noReceipt": {
+            "type": "number",
+            "description": "Of accepted, with no final receipt (yet, or ever)"
+          },
           "latencyP50Ms": {
             "type": "number",
             "nullable": true
@@ -59399,10 +61272,54 @@
           "rejected",
           "retryable",
           "unknown",
+          "delivered",
+          "deliveryFailed",
+          "noReceipt",
           "latencyP50Ms",
           "latencyP95Ms",
           "lastAttemptAt",
           "lastErrorClass"
+        ]
+      },
+      "CostAmountDto": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null: the provider names none"
+          },
+          "amount": {
+            "type": "string",
+            "description": "Exact decimal string, signed as the provider reports it"
+          },
+          "messages": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "currency",
+          "amount",
+          "messages"
+        ]
+      },
+      "CostDto": {
+        "type": "object",
+        "properties": {
+          "amounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CostAmountDto"
+            }
+          },
+          "unpriced": {
+            "type": "number",
+            "description": "Messages with no reported price: unknown, not free"
+          }
+        },
+        "required": [
+          "amounts",
+          "unpriced"
         ]
       },
       "ProviderDto": {
@@ -59426,6 +61343,14 @@
           },
           "health": {
             "$ref": "#/components/schemas/HealthDto"
+          },
+          "cost": {
+            "$ref": "#/components/schemas/CostDto"
+          },
+          "receiptUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Where the provider reports delivery; null without receipts"
           }
         },
         "required": [
@@ -59434,7 +61359,9 @@
           "adapter",
           "enabled",
           "hasCredentials",
-          "health"
+          "health",
+          "cost",
+          "receiptUrl"
         ]
       },
       "RouteDto": {

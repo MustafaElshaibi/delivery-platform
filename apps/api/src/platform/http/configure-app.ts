@@ -10,6 +10,7 @@ import { requestIdMiddleware } from './request-id.js';
 import { createValidationPipe } from './validation.js';
 
 export const API_PREFIX = 'api/v1';
+const SWAGGER_PATH = 'api/docs';
 export const JSON_BODY_LIMIT = '100kb';
 /**
  * Service-area boundaries only: up to 10 000 positions (MAX_VERTICES) at full GeoJSON precision
@@ -21,6 +22,20 @@ const GEO_ADMIN_PATH = `/${API_PREFIX}/admin/geo/`;
 export const PAYMENT_WEBHOOK_PATH = `/${API_PREFIX}/payments/webhooks/`;
 /** Payout provider webhooks (settlement R7) are verified over the same raw bytes. */
 export const PAYOUT_WEBHOOK_PATH = `/${API_PREFIX}/settlements/payout-webhooks/`;
+
+/** Providers' delivery receipts (ADR-0026): signed over the raw bytes, JSON or a form. */
+export const DELIVERY_RECEIPT_PATH = `/${API_PREFIX}/communications/receipts/`;
+export const DELIVERY_RECEIPT_BODY_LIMIT = '256kb';
+
+/** The API answers data, never a page: nothing loads, frames or rebases it (ASVS 3.4.3, 3.4.6). */
+const API_CONTENT_SECURITY_POLICY = {
+  useDefaults: false,
+  directives: {
+    defaultSrc: ["'none'"],
+    frameAncestors: ["'none'"],
+    baseUri: ["'none'"],
+  },
+};
 
 function isJson(req: IncomingMessage): boolean {
   const type = (req.headers['content-type'] ?? '').toLowerCase();
@@ -48,12 +63,19 @@ export function configureApp(app: INestApplication, env: AppEnv): void {
   express.disable('x-powered-by');
   express.set('trust proxy', trustProxySetting(env));
   express.use(requestIdMiddleware);
-  express.use(helmet());
+  express.use(helmet({ contentSecurityPolicy: API_CONTENT_SECURITY_POLICY }));
+  // Swagger UI (development) is a page with its own scripts and styles: helmet's page policy.
+  if (env.SWAGGER_ENABLED) express.use(`/${SWAGGER_PATH}`, helmet());
   // Answers carry account data: no browser or shared cache may keep them. A route that is meant
   // to be cached (public branding) sets its own header over this one.
   express.use((_req: IncomingMessage, res: ServerResponse, next: () => void) => {
     res.setHeader('Cache-Control', 'no-store');
     next();
+  });
+  // Receipts are read as bytes whatever their type; the signature is checked before parsing.
+  express.useBodyParser('raw', {
+    limit: DELIVERY_RECEIPT_BODY_LIMIT,
+    type: (req: IncomingMessage) => (req.url ?? '').startsWith(DELIVERY_RECEIPT_PATH),
   });
   // The webhook parser keeps `req.rawBody` for the signature and enforces PAYMENT_WEBHOOK_MAX_BYTES.
   express.useBodyParser('json', {
@@ -83,6 +105,6 @@ export function configureApp(app: INestApplication, env: AppEnv): void {
   app.enableShutdownHooks();
 
   if (env.SWAGGER_ENABLED) {
-    SwaggerModule.setup('api/docs', app, () => buildOpenApiDocument(app));
+    SwaggerModule.setup(SWAGGER_PATH, app, () => buildOpenApiDocument(app));
   }
 }

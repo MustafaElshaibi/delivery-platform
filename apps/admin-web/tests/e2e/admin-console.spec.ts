@@ -91,10 +91,25 @@ test('staff sign in with MFA, suspend a customer, and sign out', async ({ page, 
   const api = await request.newContext({ baseURL: API_URL });
   const phone = await unusedPhone();
   const registered = await api.post('/api/v1/auth/register', {
-    data: { phone, password: 'customer passphrase one', displayName: 'E2E Customer' },
+    data: { phone, password: 'meadow passphrase one', displayName: 'E2E Customer' },
   });
   expect(registered.status()).toBe(201);
   const customer = (await registered.json()).data as { userId: string; accessToken: string };
+
+  await test.step('staff end the customer’s sessions without suspending the account', async () => {
+    await page.getByRole('link', { name: 'Users' }).click();
+    await page.getByLabel('User ID').fill(customer.userId);
+    await page.getByRole('button', { name: 'Look up' }).click();
+    const section = page.getByTestId('end-sessions');
+    await section.getByLabel(/Why are you ending them/).fill('E2E lost phone');
+    await section.getByRole('button', { name: 'End all sessions' }).click();
+    await expect(section.getByRole('status')).toBeVisible();
+    await expect(page.getByTestId('user-status')).toHaveAttribute('data-status', 'ACTIVE');
+    const me = await api.get('/api/v1/me', {
+      headers: { Authorization: `Bearer ${customer.accessToken}` },
+    });
+    expect(me.status()).toBe(401);
+  });
 
   let serverFnUrl = '';
   await test.step('staff suspend the customer; the API cuts the customer off at once', async () => {
@@ -154,7 +169,7 @@ test('super admin creates staff who sets a password and gets least privilege', a
   expect(adminTotp, 'runs after the first test enrolled MFA').toBeDefined();
   const totp = adminTotp!;
   const staffEmail = `ops-${randomInt(0, 1e9)}@example.test`;
-  const staffPassword = 'ops staff long passphrase';
+  const staffPassword = 'ops long e2e passphrase';
 
   await test.step('the super admin signs in with a fresh TOTP code', async () => {
     await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
@@ -326,7 +341,7 @@ test('super admin creates staff who sets a password and gets least privilege', a
     const registered = await api.post('/api/v1/auth/register', {
       data: {
         phone: await unusedPhone(),
-        password: 'customer passphrase two',
+        password: 'meadow passphrase two',
         displayName: 'Future Courier',
       },
     });
@@ -593,7 +608,7 @@ test('Operations manages geography and onboards a merchant', async ({ page }) =>
     const accepted = await api.post('/api/v1/merchant-invitations/accept', {
       data: {
         token: invitationToken,
-        password: 'merchant owner passphrase',
+        password: 'cedar e2e passphrase',
         displayName: 'Crater Owner',
       },
     });
@@ -601,7 +616,7 @@ test('Operations manages geography and onboards a merchant', async ({ page }) =>
     const login = await api.post('/api/v1/auth/login', {
       data: {
         identifier: ownerEmail,
-        password: 'merchant owner passphrase',
+        password: 'cedar e2e passphrase',
         clientType: 'MERCHANT_WEB',
       },
     });
@@ -1291,6 +1306,17 @@ test('one person proposes compensation for a failed delivery; another approves i
   await page.getByRole('button', { name: 'Verify' }).click();
   await page.getByRole('link', { name: 'Compensation' }).click();
   await page.getByLabel('Reviewed incident').selectOption(incidentId);
+  // Staff attach a photo of the incident and can open it again.
+  const evidence = page.getByTestId(`evidence-${incidentId}`);
+  await evidence.getByRole('button', { name: 'Show evidence' }).click();
+  await expect(evidence).toContainText('No files attached.');
+  await evidence.getByTestId('incident-evidence-input').setInputFiles({
+    name: 'door.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF-1.4\n%%EOF\n'),
+  });
+  await expect(evidence).toContainText('door.pdf');
+  await expect(evidence).toContainText('From staff');
   await page.getByLabel('Who is compensated').selectOption('MERCHANT');
   await page.getByLabel('Amount (YER)').fill('150');
   await page.getByLabel('Reason').fill('Food prepared for a refused order');
@@ -1356,6 +1382,17 @@ test('one person proposes a courier bonus; another approves it', async ({ page }
   await expect(row).toContainText('70.00 YER');
   await expect(row).toContainText('Waiting for another person to decide.');
   await expect(row.getByRole('button', { name: 'Approve' })).toHaveCount(0);
+
+  // A rate for this courier alone needs a reason and the second person.
+  await page.locator('#addition-scope').selectOption('COURIER');
+  await page.locator('#addition-kind').selectOption('RETURN_TRIP');
+  await page.getByLabel('Courier id').fill(applicant.userId);
+  await page.getByLabel('Why this courier has a rate of their own').fill('Covers a far district');
+  await page.getByLabel('Amount paid once (YER)').fill('90');
+  await page.getByRole('button', { name: 'Save as new version' }).click();
+  const courierRate = page.getByRole('row', { name: /Covers a far district/ });
+  await expect(courierRate.locator('[data-status]')).toHaveAttribute('data-status', 'PROPOSED');
+  await expect(courierRate.getByRole('button', { name: 'Approve' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/login$/);
 
@@ -1373,6 +1410,11 @@ test('one person proposes a courier bonus; another approves it', async ({ page }
   await page.getByLabel('Market', { exact: true }).selectOption({ label: branch.marketLabel });
   await row.getByRole('button', { name: 'Approve' }).click();
   await expect(row.locator('[data-status]')).toHaveAttribute('data-status', 'APPROVED');
+  // Approval records it in the books, so it can no longer be reversed here.
+  await expect(row.getByRole('button', { name: 'Reverse the whole addition' })).toHaveCount(0);
+  const personalRate = page.getByRole('row', { name: /Covers a far district/ });
+  await personalRate.getByRole('button', { name: 'Approve' }).click();
+  await expect(personalRate.locator('[data-status]')).toHaveAttribute('data-status', 'CURRENT');
 });
 
 test('an administrator finds an order by its reference and cancels it while it is prepared', async ({
@@ -1624,6 +1666,11 @@ test('a super admin adds an operator chain and sends a test message', async ({ p
   await page.getByRole('button', { name: 'Send test' }).click();
   await expect(page.getByRole('status')).toContainText('Accepted by the provider');
   await expect(page.getByTestId(`health-${provider}`)).toContainText('1 of 1 accepted');
+  // The development provider has no receipts and reports no price: both are said, not guessed.
+  await expect(page.getByTestId(`delivery-${provider}`)).toHaveText(
+    'No delivery receipts: accepted does not mean delivered.',
+  );
+  await expect(page.getByTestId(`cost-${provider}`)).toContainText('Cost unknown for 1 messages');
 
   // Leave no routing behind: removing the operator removes its chain.
   await page

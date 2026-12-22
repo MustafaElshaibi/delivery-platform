@@ -62,7 +62,8 @@ export class VerificationReadinessCheck implements OnModuleInit {
     );
     return chain.some((route) => {
       const adapter = this.adapters.find((a) => a.key === route.adapter);
-      return adapter !== undefined && !(production && adapter.developmentOnly);
+      // SMS only, as before WhatsApp: it cannot reach a number without that app.
+      return adapter?.channels.includes('SMS') === true && !(production && adapter.developmentOnly);
     });
   }
 }

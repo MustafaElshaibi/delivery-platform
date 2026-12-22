@@ -366,6 +366,14 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
       expect((await outcome(auths.courierB!, 'post', path, body)).status).toBe(404);
     });
 
+    it("courier B and everyone else cannot reach A's incident evidence", async () => {
+      const path = `/courier/deliveries/${ids.deliveryA}/incident-evidence`;
+      expect((await outcome(auths.courierB!, 'get', path)).status).toBe(404);
+      for (const auth of [auths.customerB!, auths.ownerA!]) {
+        expect((await outcome(auth, 'get', path)).status).toBe(403);
+      }
+    });
+
     it('courier B sees no delivery, offer or earnings of A', async () => {
       for (const path of [
         '/courier/deliveries/current',

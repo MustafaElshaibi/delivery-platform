@@ -1,4 +1,5 @@
 import 'package:dp_courier/features/earnings/earnings_screen.dart';
+import 'package:dp_mobile_core/formatting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -41,6 +42,45 @@ void main() {
       expect(find.textContaining('${j.yourPay}: '), findsOneWidget);
     },
   );
+
+  testWidgets('the offer lists only the extra pay rates that are set', (
+    tester,
+  ) async {
+    await online(
+      tester,
+      before: (api) {
+        api.offering = true;
+        api.additions = {
+          'waiting': {
+            'perMinuteMinor': '1000',
+            'graceMinutes': 10,
+            'capMinor': '20000',
+          },
+          'failedDeliveryMinor': '5000',
+          'returnTripMinor': null,
+        };
+      },
+    );
+    String yer(String minor) =>
+        formatMoney(minor, exponent: 2, currency: 'YER');
+    expect(find.text(j.extrasTitle), findsOneWidget);
+    expect(
+      find.text(
+        '${j.extraWaiting(yer('1000'), 10)} (${j.extraCap(yer('20000'))})',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text(j.extraFailed(yer('5000'))), findsOneWidget);
+    expect(find.textContaining(j.extraReturn('')), findsNothing);
+  });
+
+  testWidgets('an offer with no extra rates says nothing about them', (
+    tester,
+  ) async {
+    await online(tester, before: (api) => api.offering = true);
+    expect(find.byKey(const Key('offer-card')), findsOneWidget);
+    expect(find.byKey(const Key('offer-extras')), findsNothing);
+  });
 
   testWidgets(
     'an offer without pay (made before payout rules) shows no pay line',

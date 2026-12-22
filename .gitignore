@@ -51,6 +51,7 @@ packages/api-client-dart/lib/src/generated/
 # Local tooling
 .turbo/
 .claude/settings.local.json
+.claude/worktrees/
 
 # Generated TypeScript client types (regenerated from packages/api-spec/openapi.json)
 packages/api-client-ts/src/schema.ts

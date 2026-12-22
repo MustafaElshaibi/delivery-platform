@@ -1,0 +1,92 @@
+import 'package:dp_api_client/dp_api_client.dart';
+
+import '../networking/api_failure.dart';
+import '../networking/mobile_api.dart';
+
+/// One place the account is signed in.
+class DeviceSession {
+  const DeviceSession({
+    required this.id,
+    required this.app,
+    required this.platform,
+    required this.lastUsed,
+    required this.signedIn,
+    required this.current,
+  });
+
+  final String id;
+
+  /// The API's client type (`CUSTOMER_APP`, `ADMIN_WEB`...).
+  final String app;
+
+  /// Coarse platform name, or null when the session did not tell.
+  final String? platform;
+  final DateTime lastUsed;
+  final DateTime signedIn;
+  final bool current;
+}
+
+/// The platform named by a user agent, without versions or device models.
+String? platformOf(String? userAgent) {
+  if (userAgent == null) return null;
+  const platforms = {
+    'Android': 'Android',
+    'iPhone': 'iOS',
+    'iPad': 'iOS',
+    '(iOS)': 'iOS',
+    'Windows': 'Windows',
+    'Mac OS X': 'macOS',
+    'Macintosh': 'macOS',
+    'CrOS': 'ChromeOS',
+    'Linux': 'Linux',
+  };
+  for (final entry in platforms.entries) {
+    if (userAgent.contains(entry.key)) return entry.value;
+  }
+  return null;
+}
+
+/// Calls of the account security screen. Failures are thrown as [ApiFailure]. Passwords are
+/// passed straight to the request and kept nowhere.
+class SecurityRepository {
+  SecurityRepository(this._mobile);
+
+  final MobileApi _mobile;
+
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) => callApi(
+    () => _mobile.api.me.meChangePassword(
+      body: ChangePasswordDto(
+        currentPassword: currentPassword,
+        newPassword: newPassword,
+      ),
+    ),
+  );
+
+  Future<List<DeviceSession>> sessions() async {
+    final response = await callApi(() => _mobile.api.me.meSessions());
+    return [
+      for (final s in response.data)
+        DeviceSession(
+          id: s.id,
+          app: s.clientType.toJson(),
+          platform: platformOf(s.userAgent),
+          lastUsed: s.lastRefreshedAt,
+          signedIn: s.createdAt,
+          current: s.current,
+        ),
+    ];
+  }
+
+  Future<void> end(String sessionId) =>
+      callApi(() => _mobile.api.me.meRevokeSession(sessionId: sessionId));
+
+  /// Every session but the present one.
+  Future<void> endOthers() async {
+    for (final session in await sessions()) {
+      if (!session.current) await end(session.id);
+    }
+  }
+}

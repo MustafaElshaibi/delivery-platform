@@ -22,6 +22,7 @@ import {
 import {
   AdminUserDto,
   CreateStaffDto,
+  EndSessionsDto,
   GrantRoleDto,
   StatusResponseDto,
   SuspendUserDto,
@@ -96,6 +97,22 @@ export class AdminUsersController {
     @ReqContext() ctx: RequestContext,
   ) {
     await this.admin.activate(actor, userId, ctx);
+    return { status: 'ok' };
+  }
+
+  @RequireRecentAuth()
+  @Post('users/:userId/sessions/revoke')
+  @RequirePermissions(Permission.USERS_SUSPEND)
+  @HttpCode(200)
+  @ApiOperation({ summary: 'End all sessions of an account without suspending it' })
+  @ApiEnvelopedResponse(StatusResponseDto)
+  async endSessions(
+    @CurrentPrincipal() actor: Principal,
+    @Param('userId', new ParseUUIDPipe()) userId: string,
+    @Body() body: EndSessionsDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    await this.admin.endSessions(actor, userId, body.reason, ctx);
     return { status: 'ok' };
   }
 

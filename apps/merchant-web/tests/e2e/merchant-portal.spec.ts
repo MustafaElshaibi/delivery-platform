@@ -25,8 +25,8 @@ import { ENGLISH } from './env';
 test.describe.configure({ mode: 'serial' });
 
 let seeded: SeededMerchant;
-const OWNER_PASSWORD = 'owner e2e passphrase 1';
-const STAFF_PASSWORD = 'staff e2e passphrase 1';
+const OWNER_PASSWORD = 'willow e2e passphrase 1';
+const STAFF_PASSWORD = 'birch e2e passphrase 1';
 let staffEmail = '';
 let staffCode = '';
 
@@ -326,7 +326,7 @@ test('staff see only what their role allows; the owner can remove them', async (
 test('the branch works customer orders on the board: accept, prepare, ready, reject', async ({
   page,
 }) => {
-  const grillPassword = 'grill owner passphrase 1';
+  const grillPassword = 'juniper e2e passphrase 1';
   const branch = await seedOrderingBranch(grillPassword);
   const first = await placeOrder(branch, { quantity: 2, notes: 'No pickles please' });
   const card = page.getByTestId(`order-${first}`);
@@ -404,7 +404,7 @@ test('the branch works customer orders on the board: accept, prepare, ready, rej
 });
 
 test('merchant marks an item unavailable and sees the revised order', async ({ page }) => {
-  const password = 'availability owner passphrase 1';
+  const password = 'quiet e2e passphrase 1';
   // D-015: the missing-items preference is recorded for grocery stores only.
   const branch = await seedOrderingBranch(password, { kind: 'GROCERY' });
   const orderId = await placeOrder(branch, {
@@ -431,7 +431,7 @@ test('the board follows the courier; after a failed delivery the branch confirms
   page,
 }) => {
   test.setTimeout(120_000);
-  const password = 'grill owner passphrase 2';
+  const password = 'juniper e2e passphrase 2';
   const branch = await seedOrderingBranch(password);
   const orderId = await placeOrder(branch);
   const courier = await onlineCourier(branch);

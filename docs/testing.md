@@ -22,6 +22,7 @@ CI (`.github/workflows/ci.yml`) runs lint, format, typecheck, the schema drift c
 ## Running
 
 ```powershell
+pnpm rules:check        # the approved plan and migrations on main are unchanged
 pnpm test:unit          # API unit tests
 pnpm test:e2e           # HTTP pipeline, no database
 pnpm test:integration   # needs infra:up and db:migrate:test

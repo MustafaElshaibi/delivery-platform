@@ -33,6 +33,11 @@ export interface CompensationAccrual {
 export class AccrualPostingService {
   constructor(private readonly posting: PostingService) {}
 
+  /** The additions already in the ledger (and so possibly in a settlement statement). */
+  postedAdditions(tx: TransactionClient, ids: readonly string[]): Promise<Set<string>> {
+    return this.posting.postedSources(tx, 'courier_pay_addition', 'courier.addition_accrued', ids);
+  }
+
   postAddition(
     tx: TransactionClient,
     row: AdditionAccrual,

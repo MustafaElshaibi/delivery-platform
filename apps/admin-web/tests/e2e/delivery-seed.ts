@@ -259,7 +259,7 @@ export async function seedDeliveryBranch(): Promise<DeliveryBranch> {
     token,
   );
   const ownerEmail = `delivery-owner-${randomInt(0, 1e9)}@example.test`;
-  const ownerPassword = 'delivery owner passphrase';
+  const ownerPassword = 'lantern e2e passphrase 2';
   const invitation = await api<{ token: string }>(
     'POST',
     `/admin/merchants/${merchant.id}/invitations`,
@@ -457,7 +457,7 @@ export async function escalate(orderId: string): Promise<string> {
 
 export async function verifiedAccount(displayName: string) {
   const phone = await unusedPhone();
-  const password = 'delivery e2e passphrase';
+  const password = 'lantern e2e passphrase';
   const reg = await api<{ accessToken: string; userId: string }>('POST', '/auth/register', {
     phone,
     password,

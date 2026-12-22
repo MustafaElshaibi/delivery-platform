@@ -140,6 +140,26 @@ export class AdminUsersService {
     });
   }
 
+  /**
+   * Signs an account out everywhere without suspending it (ASVS 7.4.5). The revocation event
+   * disconnects its realtime sockets and revokes the push tokens of those sessions.
+   */
+  async endSessions(actor: Principal, userId: string, reason: string, context: RequestContext) {
+    await this.prisma.$transaction(async (tx) => {
+      await this.loadTarget(tx, actor, userId);
+      // With the account's lock, so a sign-in in progress is either ended too or comes after.
+      await this.sessions.lockAccount(tx, userId);
+      const ended = await this.sessions.revokeAllForUser(tx, userId, 'ENDED_BY_ADMIN', {
+        userId: actor.userId,
+        context,
+      });
+      await this.record(tx, actor, 'user.sessions_ended', userId, context, {
+        reason,
+        count: ended,
+      });
+    });
+  }
+
   async activate(actor: Principal, userId: string, context: RequestContext) {
     await this.prisma.$transaction(async (tx) => {
       await this.loadTarget(tx, actor, userId);

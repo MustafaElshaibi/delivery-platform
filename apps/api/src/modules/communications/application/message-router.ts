@@ -1,16 +1,14 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { parsePhoneNumberFromString } from 'libphonenumber-js';
 import { PinoLogger } from 'nestjs-pino';
-import { keyRing } from '../../../common/security/key-rings.js';
-import { decryptSecret } from '../../../common/security/secret-box.js';
 import { APP_ENV } from '../../../config/config.module.js';
 import type { AppEnv } from '../../../config/env.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
-import { reportUnreadableSecret } from '../../../platform/observability/secret-metrics.js';
 import { PolicyResolver } from '../../configuration/configuration.public.js';
 import { MarketQueries } from '../../geo/geo.public.js';
 import { TemplateResolver } from '../../notifications/notifications.public.js';
 import {
+  carries,
   matchOperator,
   selectChain,
   type Destination,
@@ -19,6 +17,7 @@ import {
   type ProviderResult,
   type RouteEntry,
 } from '../domain/delivery.js';
+import { messageRef, openCredentials, receiptUrl } from './provider-account.js';
 
 export const PROVIDER_ADAPTERS = Symbol('PROVIDER_ADAPTERS');
 export const PROVIDER_TIMEOUT_MS = Symbol('PROVIDER_TIMEOUT_MS');
@@ -74,22 +73,22 @@ export class MessageRouter {
 
   /** One named provider, no chain: the administrator's test send. The attempt is recorded. */
   async sendThrough(
-    provider: { code: string; adapter: string; encryptedCredentials: string | null },
+    provider: { id?: string; code: string; adapter: string; encryptedCredentials: string | null },
     message: OutboundMessage,
   ): Promise<(ProviderResult & { latencyMs: number }) | undefined> {
     const adapter = this.usableAdapter(provider.adapter, message);
     if (!adapter) return undefined;
-    const { code, adapter: key, encryptedCredentials } = provider;
+    const { id, code, adapter: key, encryptedCredentials } = provider;
     return this.handOver(
       adapter,
-      { providerCode: code, adapter: key, encryptedCredentials },
+      { ...(id ? { providerId: id } : {}), providerCode: code, adapter: key, encryptedCredentials },
       message,
     );
   }
 
   private async handOver(
     adapter: ProviderAdapter,
-    route: Pick<RouteEntry, 'providerCode' | 'adapter' | 'encryptedCredentials'>,
+    route: Pick<RouteEntry, 'providerId' | 'providerCode' | 'adapter' | 'encryptedCredentials'>,
     message: OutboundMessage,
   ): Promise<ProviderResult & { latencyMs: number }> {
     const startedAt = Date.now();
@@ -104,6 +103,9 @@ export class MessageRouter {
         outcome: result.outcome,
         errorClass: result.errorClass?.slice(0, 64) ?? null,
         latencyMs,
+        providerMessageHash: result.providerMessageId ? messageRef(result.providerMessageId) : null,
+        priceAmount: result.price?.amount ?? null,
+        priceCurrency: result.price?.currency ?? null,
       },
     });
     return { ...result, latencyMs };
@@ -131,7 +133,7 @@ export class MessageRouter {
 
   private usableAdapter(key: string, message: OutboundMessage): ProviderAdapter | undefined {
     const adapter = this.adapters.find((a) => a.key === key);
-    if (!adapter?.channels.includes(message.channel)) return undefined;
+    if (!adapter || !carries(adapter.channels, message.channel)) return undefined;
     if (adapter.developmentOnly && this.env.NODE_ENV === 'production') return undefined;
     return adapter;
   }
@@ -180,6 +182,7 @@ export class MessageRouter {
     }
     return selectChain(
       rows.map((r) => ({
+        providerId: r.provider.id,
         providerCode: r.provider.code,
         adapter: r.provider.adapter,
         country: r.country,
@@ -192,28 +195,13 @@ export class MessageRouter {
     );
   }
 
-  /** Unreadable credentials count as none: the adapter reports them missing. */
-  private open(sealed: string, provider: string): Record<string, string> | undefined {
-    const ring = keyRing(this.env, 'communication-credentials');
-    let failure: unknown;
-    if (ring) {
-      try {
-        return JSON.parse(decryptSecret(ring, sealed)) as Record<string, string>;
-      } catch (error) {
-        failure = error;
-      }
-    }
-    reportUnreadableSecret(this.logger, 'communication-credentials', { provider }, failure);
-    return undefined;
-  }
-
   private async attempt(
     adapter: ProviderAdapter,
     message: OutboundMessage,
-    route: Pick<RouteEntry, 'providerCode' | 'encryptedCredentials'>,
+    route: Pick<RouteEntry, 'providerId' | 'providerCode' | 'encryptedCredentials'>,
   ): Promise<ProviderResult> {
     const credentials = route.encryptedCredentials
-      ? this.open(route.encryptedCredentials, route.providerCode)
+      ? openCredentials(this.env, this.logger, route.encryptedCredentials, route.providerCode)
       : undefined;
     let timer: NodeJS.Timeout | undefined;
     const timeout = new Promise<ProviderResult>((resolve) => {
@@ -223,7 +211,10 @@ export class MessageRouter {
       );
     });
     try {
-      return await Promise.race([adapter.send(message, credentials), timeout]);
+      const options = {
+        receiptUrl: route.providerId ? receiptUrl(this.env, route.providerId) : undefined,
+      };
+      return await Promise.race([adapter.send(message, credentials, options), timeout]);
     } catch (error) {
       // An adapter that throws gave no verdict, so the message may have gone out.
       return {

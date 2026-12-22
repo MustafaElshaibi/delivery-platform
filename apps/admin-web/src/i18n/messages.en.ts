@@ -76,6 +76,37 @@ export const en = {
     decide: { ACCEPTED: 'Accept', REJECTED: 'Reject' },
   },
 
+  account: {
+    title: 'Account security',
+    password: 'Change password',
+    passwordIntro: 'Changing your password signs out your other devices.',
+    currentPassword: 'Current password',
+    newPassword: 'New password',
+    repeatPassword: 'Repeat the new password',
+    changePassword: 'Change password',
+    passwordChanged: 'Password changed. Your other devices were signed out.',
+    currentWrong:
+      'The current password was not accepted. It is wrong, or there were too many attempts: wait and try again.',
+    required: 'Required',
+    passwordRule: 'Use 10 to 128 characters.',
+    mismatch: 'The two passwords do not match.',
+    devices: 'Signed-in devices',
+    devicesIntro: 'Every place your account is signed in. End any you do not recognise.',
+    loadFailed: 'This could not be done. Try again.',
+    thisDevice: 'This device',
+    lastUsed: 'Last used',
+    signedIn: 'Signed in',
+    endSession: 'Sign out this device',
+    endOthers: 'Sign out all other devices',
+    endOthersOnMfa: 'Also sign out my other devices',
+    apps: {
+      CUSTOMER_APP: 'Customer app',
+      COURIER_APP: 'Courier app',
+      MERCHANT_WEB: 'Merchant portal',
+      ADMIN_WEB: 'Admin console',
+    } as Record<string, string>,
+  },
+
   stepUp: {
     title: 'Confirm it is you',
     intro: 'This action needs a fresh check.',
@@ -116,6 +147,19 @@ export const en = {
     BENEFICIARY_RESPONSIBLE: 'The responsible party cannot be compensated.',
     COMPENSATION_EXISTS: 'This party already has a pending or approved compensation.',
     COMPENSATION_ALREADY_DECIDED: 'This proposal is already decided.',
+    OWN_PAY_FORBIDDEN: 'You cannot propose or decide pay for yourself.',
+    ADDITION_RULE_SUPERSEDED: 'A newer version of this rate is already approved. Reject this one.',
+    ADDITION_RULE_NOT_APPROVED: 'Only an approved rate can be ended. Reject a proposed one.',
+    ADDITION_RULE_ALREADY_DECIDED: 'This courier rate is already decided.',
+    ADDITION_NOT_APPROVED: 'Only an approved addition can be reversed.',
+    ADDITION_ALREADY_POSTED: 'This addition is already in the books and cannot be reversed here.',
+    ADDITION_REVERSAL_EXISTS: 'This addition already has a reversal.',
+    ADDITION_REVERSAL_NOT_FOUND: 'This reversal does not exist.',
+    ADDITION_REVERSAL_ALREADY_DECIDED: 'This reversal is already decided.',
+    EVIDENCE_NOT_FOUND: 'This file is no longer there.',
+    EVIDENCE_ALREADY_SUPERSEDED: 'This file is already marked as wrong.',
+    EVIDENCE_LIMIT_REACHED: 'This incident already holds the most files allowed.',
+    EVIDENCE_FILE_USED: 'This file is already attached elsewhere.',
     ADDITION_NOT_FOUND: 'This proposal does not exist.',
     ADDITION_RULE_NOT_FOUND: 'This rate does not exist.',
     ADDITION_ALREADY_DECIDED: 'This proposal is already decided.',
@@ -146,7 +190,8 @@ export const en = {
     IDENTIFIER_UNAVAILABLE: 'An account with this email already exists.',
     EMAIL_REQUIRED: 'Staff roles need an account with an email address.',
     VERIFICATION_FAILED: 'The code is wrong or has expired. Request a new one.',
-    WEAK_PASSWORD: 'Choose a longer, less common password (at least 10 characters).',
+    WEAK_PASSWORD:
+      'Choose a longer, less common password (at least 10 characters) without your name, phone number, email or the platform name.',
     VALIDATION_FAILED: 'Some fields are not valid.',
     INVALID_INPUT: 'Some fields are not valid.',
     MFA_REQUIRED: 'Complete two-factor authentication first.',
@@ -344,6 +389,11 @@ export const en = {
   } as Record<string, string>,
 
   users: {
+    sessions: 'Sessions',
+    endSessionsIntro: 'Signs this account out of every device without suspending it.',
+    sessionsReason: 'Why are you ending them? (audited)',
+    endSessions: 'End all sessions',
+    sessionsEnded: 'All sessions of this account were ended.',
     cashOrders: 'Cash orders',
     cashBlocked: 'Blocked until reviewed.',
     cashAllowed: 'Allowed.',
@@ -706,6 +756,22 @@ export const en = {
       `Saved as version ${version}. It applies to orders priced from now on.`,
   },
 
+  incidentEvidence: {
+    show: 'Show evidence',
+    hide: 'Hide evidence',
+    none: 'No files attached.',
+    open: 'Open',
+    byCourier: 'From the courier',
+    byStaff: 'From staff',
+    attach: 'Attach a file',
+    uploading: 'Uploading…',
+    failed: 'The file could not be uploaded. Try again.',
+    rules: 'PNG, JPEG or PDF, at most 10 MB.',
+    markWrong: 'Mark as wrong',
+    confirmWrong: 'Mark this file',
+    reason: 'What is wrong with it',
+    wrong: (reason: string) => `Marked as wrong: ${reason}`,
+  },
   compensation: {
     title: 'Compensation',
     intro:
@@ -855,7 +921,7 @@ export const en = {
   additions: {
     title: 'Courier pay additions',
     intro:
-      'Extra pay on top of the delivery pay: waiting at the branch beyond a grace period, a failed delivery that was not the courier’s fault, and the trip back. Finance sets every rate; where no rate applies nothing is added. Bonuses and adjustments are proposed by one person and approved by another. Approved additions show in the courier’s earnings; nothing is posted to the books yet.',
+      'Extra pay on top of the delivery pay: waiting at the branch beyond a grace period, a failed delivery that was not the courier’s fault, and the trip back. Finance sets every rate; where no rate applies nothing is added. Bonuses and adjustments are proposed by one person and approved by another. The rates in force are shown with an offer and fixed when it is accepted. Approved additions show in the courier’s earnings and are recorded in the books; only one not yet recorded there can be reversed.',
     ratesTitle: 'Rates',
     noRates: 'No rates for this market yet, so nothing extra is paid.',
     kind: 'Kind',
@@ -902,6 +968,16 @@ export const en = {
     approve: 'Approve',
     reject: 'Reject',
     waitingOther: 'Waiting for another person to decide.',
+    oneCourier: 'One courier (needs a second person)',
+    courierId: 'Courier id',
+    courierHint: 'From the courier directory. Only this courier sees this rate.',
+    courierReason: 'Why this courier has a rate of their own',
+    courierLabel: (ref: string) => `Courier ${ref}`,
+    enterReason: 'Give a reason of at least 3 characters.',
+    reverse: 'Reverse the whole addition',
+    approveReversal: 'Approve reversal',
+    reversalProposed: (reason: string) => `Reversal proposed: ${reason}`,
+    reversed: (reason: string) => `Reversed: ${reason}`,
   },
 
   deliveries: {
@@ -1172,6 +1248,19 @@ export const en = {
     healthCounts: (accepted: number, total: number, hours: number) =>
       `${accepted} of ${total} accepted in ${hours} hours`,
     latency: (p50: number, p95: number) => `median ${p50} ms, 95th percentile ${p95} ms`,
+    chainChannel: { SMS: 'Phone (SMS, WhatsApp)', EMAIL: 'Email' },
+    optionalField: (field: string) => `${field} (optional)`,
+    delivery: (delivered: number, accepted: number, failed: number, pending: number) =>
+      `Delivery receipts: ${delivered} of ${accepted} accepted were delivered, ${failed} were not, ${pending} have no final receipt`,
+    noReceipts: 'No delivery receipts: accepted does not mean delivered.',
+    receiptUrl: 'Delivery receipt URL:',
+    cost: 'Reported cost:',
+    noCurrency: 'the provider names no currency',
+    pricedMessages: (count: number, hours: number) => `${count} messages in ${hours} hours`,
+    unpriced: (count: number, hours: number) =>
+      `Cost unknown for ${count} messages in ${hours} hours`,
+    whatsappNote:
+      'Sends an approved WhatsApp authentication template. A number without WhatsApp may still be accepted, and then no SMS follows: put SMS first unless you know the recipients use WhatsApp.',
     lastError: 'Last error:',
     testTitle: 'Send a test message',
     testNote:

@@ -1,6 +1,9 @@
 import { Module, type Provider } from '@nestjs/common';
 import { AccountDirectory } from './application/account-directory.js';
 import { AccountQueries } from './application/account-queries.js';
+import { ConfigurationCoreModule } from '../configuration/configuration.public.js';
+import { PasswordAttempts } from './application/password-attempts.service.js';
+import { PasswordRules } from './application/password-rules.service.js';
 import { AccountService } from './application/account.service.js';
 import { AdminUsersService } from './application/admin-users.service.js';
 import { AuthService } from './application/auth.service.js';
@@ -20,6 +23,8 @@ import { PhoneCountriesController } from './presentation/phone-countries.control
 
 const CORE_PROVIDERS: Provider[] = [
   PasswordHasher,
+  PasswordAttempts,
+  PasswordRules,
   AccessTokenService,
   SessionService,
   VerificationService,
@@ -40,6 +45,7 @@ const CORE_PROVIDERS: Provider[] = [
  * Public contract for other modules: AuthGuard/PermissionsGuard, the Principal type, decorators.
  */
 @Module({
+  imports: [ConfigurationCoreModule],
   controllers: [AuthController, MeController, AdminUsersController, PhoneCountriesController],
   providers: [...CORE_PROVIDERS, AuthGuard, PermissionsGuard],
   exports: [

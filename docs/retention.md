@@ -26,6 +26,8 @@ The API and the worker share one database role, so the database cannot tell the 
 
 Financial, order and delivery records have no purge.
 
+**Incident evidence** (`delivery_incident_evidence` and its `INCIDENT_EVIDENCE` files, T-DELIVERY-014) belongs to the delivery records: no retention category, no period decided (D-023) and no purge, superseded files included. Photos may show people or homes; a period needs an owner decision.
+
 **Outside this framework** (technical records, purged by the outbox relay's maintenance, not gated by the production flag and not covered by legal holds): confirmed outbox rows (7 days), processed-event markers (30 days), idempotency responses (72 h).
 
 **Support tickets** (`support_tickets`, `support_ticket_messages`, `support_ticket_events`, T-SUPPORT-001) hold personal data: the requester's account and whatever people write in subjects, messages and notes. **No period is decided (D-023) and nothing is deleted**: messages and history are append-only and tickets cannot be deleted. A purge or anonymisation needs an owner-approved period and a migration that provides a controlled path, as `purge_audit_logs` does. Copies of the text also live for 72 h in the idempotency responses above. Audit rows, outbox events and notifications about tickets carry ids and numbers only.

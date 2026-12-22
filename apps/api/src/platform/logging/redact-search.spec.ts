@@ -19,4 +19,16 @@ describe('redactSearch', () => {
       query: { faq: '1' },
     });
   });
+
+  it('removes a webhook verify token (delivery receipts)', () => {
+    expect(
+      redactSearch({
+        url: '/api/v1/communications/receipts/x?hub.mode=subscribe&hub.verify_token=secret',
+        query: { 'hub.mode': 'subscribe', 'hub.verify_token': 'secret' },
+      }),
+    ).toEqual({
+      url: '/api/v1/communications/receipts/x?hub.mode=subscribe&hub.verify_token=[REDACTED]',
+      query: { 'hub.mode': 'subscribe', 'hub.verify_token': '[REDACTED]' },
+    });
+  });
 });

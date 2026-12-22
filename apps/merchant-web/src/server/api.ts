@@ -77,6 +77,22 @@ export function anonymousApi(): ApiClient {
   return createApiClient({ baseUrl: bffConfig().API_BASE_URL, forwardedFor });
 }
 
+/**
+ * What a sign-in passes on: the browser's user agent (the session list labels the device with
+ * it) and the refresh token this browser still holds, so the API ends that session (ASVS 7.2.4).
+ */
+export function signInContext(): {
+  present: { presentRefreshToken?: string };
+  headers: Record<string, string>;
+} {
+  const held = readSession()?.refreshToken;
+  const userAgent = getRequestHeader('user-agent');
+  return {
+    present: held ? { presentRefreshToken: held } : {},
+    headers: userAgent ? { 'user-agent': userAgent } : {},
+  };
+}
+
 /** Error code + message from the API's standard error envelope (ADR-0004). */
 export interface ApiFailure {
   code: string;

@@ -1,4 +1,5 @@
 import 'package:dp_api_client/dp_api_client.dart';
+import 'package:dp_mobile_core/account.dart';
 import 'package:dp_mobile_core/support.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -72,6 +73,12 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
             tooltip: s.job.openEarnings,
             icon: const Icon(Icons.payments_outlined),
             onPressed: () => context.push(Routes.earnings),
+          ),
+          IconButton(
+            key: const Key('open-security'),
+            tooltip: SecurityStrings.of(context).title,
+            icon: const Icon(Icons.lock_outline),
+            onPressed: () => context.push(Routes.security),
           ),
           IconButton(
             key: const Key('open-support'),

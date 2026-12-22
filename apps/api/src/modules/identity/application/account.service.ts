@@ -12,8 +12,9 @@ import { OutboxWriter } from '../../../platform/messaging/outbox.writer.js';
 import { sealForOutbox } from '../../../common/security/outbox-seal.js';
 import { ACCOUNT_NOTICE_EVENT } from './email.events.js';
 import { maskEmail, maskPhone, normalizeEmail, normalizePhone } from '../domain/identifiers.js';
-import { assertAcceptablePassword } from '../domain/password-policy.js';
 import { permissionsForSession, type Role, type SessionClient } from '../domain/permissions.js';
+import { PasswordAttempts } from './password-attempts.service.js';
+import { PasswordRules } from './password-rules.service.js';
 import { PasswordHasher } from '../infrastructure/password-hasher.js';
 import { isUniqueViolation } from './auth.service.js';
 import type { Principal, RequestContext } from './principal.js';
@@ -40,6 +41,8 @@ export class AccountService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly hasher: PasswordHasher,
+    private readonly attempts: PasswordAttempts,
+    private readonly passwords: PasswordRules,
     private readonly sessions: SessionService,
     private readonly verification: VerificationService,
     private readonly audit: AuditLogService,
@@ -87,14 +90,12 @@ export class AccountService {
     context: RequestContext,
   ): Promise<void> {
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: principal.userId } });
-    if (!(await this.hasher.verify(user.passwordHash, currentPassword))) {
-      throw new DomainError(
-        'UNAUTHENTICATED',
-        'INVALID_CREDENTIALS',
-        'The current password is wrong.',
-      );
-    }
-    assertAcceptablePassword(newPassword, [user.phone ?? '', user.email ?? '']);
+    await this.assertCurrentPassword(user, currentPassword, context);
+    await this.passwords.assertAcceptable(
+      newPassword,
+      [user.phone ?? '', user.email ?? ''],
+      user.displayName,
+    );
     const passwordHash = await this.hasher.hash(newPassword);
     await this.prisma.$transaction(async (tx) => {
       await tx.user.update({ where: { id: user.id }, data: { passwordHash } });
@@ -170,7 +171,11 @@ export class AccountService {
       purposes: ['PASSWORD_RESET'],
     });
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: challenge.userId } });
-    assertAcceptablePassword(input.newPassword, [user.phone ?? '', user.email ?? '']);
+    await this.passwords.assertAcceptable(
+      input.newPassword,
+      [user.phone ?? '', user.email ?? ''],
+      user.displayName,
+    );
     const passwordHash = await this.hasher.hash(input.newPassword);
     await this.prisma.$transaction(async (tx) => {
       await this.verification.markConsumed(tx, challenge.id);
@@ -239,16 +244,11 @@ export class AccountService {
     kind: 'phone' | 'email',
     newValue: string,
     currentPassword: string,
+    context: RequestContext,
     phoneCountry?: string,
   ): Promise<{ challengeId: string }> {
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: principal.userId } });
-    if (!(await this.hasher.verify(user.passwordHash, currentPassword))) {
-      throw new DomainError(
-        'UNAUTHENTICATED',
-        'INVALID_CREDENTIALS',
-        'The current password is wrong.',
-      );
-    }
+    await this.assertCurrentPassword(user, currentPassword, context);
     const target =
       kind === 'phone'
         ? normalizePhone(newValue, this.env.DEFAULT_PHONE_REGION, phoneCountry)
@@ -375,6 +375,24 @@ export class AccountService {
       throw new DomainError('NOT_FOUND', 'SESSION_NOT_FOUND', 'The session was not found.');
     }
     await this.sessions.revoke(sessionId, 'REVOKED_BY_USER', { userId: principal.userId, context });
+  }
+
+  /** A wrong one counts toward the lockout; locked accounts get the same answer. */
+  private async assertCurrentPassword(
+    user: { id: string; passwordHash: string },
+    password: string,
+    context: RequestContext,
+  ): Promise<void> {
+    const outcome = await this.attempts.check(user, password, context, {
+      via: 'current_password',
+    });
+    if (outcome !== 'OK') {
+      throw new DomainError(
+        'UNAUTHENTICATED',
+        'INVALID_CREDENTIALS',
+        'The current password is wrong.',
+      );
+    }
   }
 
   /** Queues an email about the account with the change itself; the worker sends it. */
