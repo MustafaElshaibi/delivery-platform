@@ -14,6 +14,9 @@ abstract final class Routes {
   static const orders = '/orders';
   static const notifications = '/notifications';
 
+  /// Store courier nominations (T-DELIVERY-011).
+  static const nominations = '/nominations';
+
   static String store(String storeId) => '/stores/$storeId';
   static String order(String orderId) => '/orders/$orderId';
 
