@@ -36,6 +36,7 @@ Status markers used across these docs: **[Implemented]** means verified in code 
 | [`client-apps.md`](client-apps.md) | `frontend-architecture.md` and `mobile-architecture.md` |
 | [`authorization.md`](authorization.md) | Ownership rules, the route coverage matrix and known gaps (T-SEC-001) |
 | [`security.md`](security.md) | `security.md`: implemented controls, threat model, privacy and retention |
+| [`security-review.md`](security-review.md) | OWASP ASVS 5.0 level 2 self-review, open findings and the secret scan (not a certification) |
 | [retention.md](retention.md) | Data retention, legal holds and purge runs |
 | [`testing.md`](testing.md) | `testing.md`: strategy, layers, plan §21.2 critical-test status |
 | [`deployment.md`](deployment.md) | `deployment.md` and [`observability.md`](observability.md): environments, topology, release, monitoring, backups |

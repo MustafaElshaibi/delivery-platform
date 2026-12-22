@@ -4,6 +4,14 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Security (2026-12-22): review slice (T-SEC-004)
+
+- Removing a role ends the sessions of the applications it opened; refresh and sign-in apply the same rule.
+- API responses carry `Cache-Control: no-store` unless a route sets its own.
+- The Socket.IO handshake refuses a browser `Origin` outside `CORS_ORIGINS`.
+- AES-GCM decryption requires the full authentication tag (API secrets, merchant-web cookie).
+- Production dependency advisories patched except `cron-parser` (ADR-0002). ASVS self-review in `docs/security-review.md`.
+
 ### Fixed (2026-12-22): processing fee of webhook-applied captures (T-PAYMENT-007)
 
 - The provider fee (P2) of a capture applied without it is now booked from a later report of the same payment, for primary captures and identified unapplied captures; the worker reads the provider status for it (bounded, `FEE_NOT_REPORTED` case afterwards). New case kind `FEE_NOT_REPORTED` (recheckable), adapter capability `reportsFee`, metric `payments.reconciliation.fee_not_reported`, migration `20270114100000_capture_fee_followup`. No posting rule changed. Verified with the fake provider and the Stripe stub only.

@@ -13,6 +13,7 @@ The gateway runs in the API process at path **`/api/v1/socket`** on the API orig
 | Web | `io(origin, { path: '/api/v1/socket', auth: { ticket } })` | The BFF gets the ticket from `POST /api/v1/realtime/tickets` (server function `getRealtimeTicket`). Single use, 30 s TTL (TR-A20). Every reconnect fetches a new ticket |
 
 - **Checks at connect** (Socket.IO middleware, before the connection is accepted): the token or ticket, the session's status, the user's status, MFA (must be satisfied) and that the account still has a role the session's application serves. The session rules are the HTTP guard's (`PrincipalResolver`).
+- **Origin:** a handshake that carries an `Origin` header outside `CORS_ORIGINS` is refused (browsers always send one on a WebSocket; the mobile apps send none).
 - **Refusal:** the client gets `connect_error` whose `data.code` is `UNAUTHENTICATED`, `TOO_MANY_CONNECTIONS` or `UNAVAILABLE`.
 - **Ready signal:** after joining its rooms the server emits `ready` to the socket. Clients treat `ready`, not `connect`, as "live".
 - **Session changes:**
