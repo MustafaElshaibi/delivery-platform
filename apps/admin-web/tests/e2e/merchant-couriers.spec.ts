@@ -149,14 +149,14 @@ test('Operations approves a nominated store courier and moves a delivery to the 
   });
 
   await test.step('the merchant sees the courier', async () => {
-    const couriers = await api<{ userId: string; status: string }[]>(
+    const couriers = await api<{ courierId: string; status: string }[]>(
       'GET',
       `/merchant/merchants/${merchantId}/couriers`,
       undefined,
       branch.ownerToken,
     );
     expect(couriers).toContainEqual(
-      expect.objectContaining({ userId: person.userId, status: 'APPROVED' }),
+      expect.objectContaining({ courierId: person.userId, status: 'APPROVED' }),
     );
   });
 
