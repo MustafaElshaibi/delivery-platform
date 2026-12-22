@@ -12,10 +12,10 @@ Severity is this review's own judgement of the risk for this platform, not part 
 |---|---|---|---|---|---|
 | V1 Encoding and sanitization | 18 | 0 | 0 | 1 | 8 |
 | V2 Validation and business logic | 10 | 0 | 0 | 1 | 0 |
-| V3 Web frontend security | 15 | 0 | 1 | 2 | 1 |
+| V3 Web frontend security | 15 | 0 | 0 | 3 | 1 |
 | V4 API and web service | 7 | 0 | 0 | 1 | 2 |
 | V5 File handling | 6 | 0 | 1 | 1 | 1 |
-| V6 Authentication | 20 | 1 | 3 | 7 | 4 |
+| V6 Authentication | 21 | 1 | 1 | 8 | 4 |
 | V7 Session management | 9 | 0 | 1 | 5 | 3 |
 | V8 Authorization | 6 | 0 | 0 | 1 | 0 |
 | V9 Self-contained tokens | 7 | 0 | 0 | 0 | 0 |
@@ -23,37 +23,38 @@ Severity is this review's own judgement of the risk for this platform, not part 
 | V11 Cryptography | 9 | 0 | 1 | 3 | 1 |
 | V12 Secure communication | 5 | 0 | 2 | 0 | 2 |
 | V13 Configuration | 8 | 0 | 1 | 4 | 0 |
-| V14 Data protection | 3 | 0 | 1 | 5 | 0 |
+| V14 Data protection | 3 | 0 | 0 | 6 | 0 |
 | V15 Secure coding and architecture | 9 | 0 | 2 | 2 | 0 |
-| V16 Security logging and error handling | 6 | 0 | 2 | 8 | 0 |
+| V16 Security logging and error handling | 7 | 0 | 1 | 8 | 0 |
 | V17 WebRTC | 0 | 0 | 0 | 0 | 7 |
-| **Total (253)** | 138 | 1 | 15 | 41 | 58 |
+| **Total (253)** | 140 | 1 | 10 | 44 | 58 |
 
 ## Open findings, most severe first
 
 | # | Severity | Finding | ASVS | What it needs |
 |---|---|---|---|---|
-| 1 | High | Merchant, customer and courier accounts have no second factor. | 6.3.3 | Owner decision: who needs MFA, and by what means. |
-| 2 | Medium | TOTP can be enrolled, and contact details changed, without a fresh or second-factor proof. | 7.5.1 | Owner decision (step-up matrix). |
-| 3 | Medium | A lost second factor with no recovery codes cannot be reset. | 6.4.4 | A support procedure with identity proofing. |
-| 4 | Medium | The proxy access log keeps presigned-URL signatures and staff search terms. | 14.2.1 | Filter the query string in `deploy/Caddyfile`; try it on a running Caddy. |
-| 5 | Medium | Weak password screening: ten blocked passwords, no breached-password check. | 6.2.4, 6.2.12 | A bundled list, or a breach service (owner: third party). |
-| 6 | Medium | Plaintext traffic inside the deployment. | 12.3 | TLS between services, or accept the private network in writing. |
-| 7 | Medium | Refused access is not logged as a security event; logs stay on the host, with no alerting. | 16.3.2, 16.4.3 | Code for the events; owner: a log service. |
-| 8 | Medium | Uploaded files are not virus-scanned. | 5.4.3 | Owner: scanner and cost. |
-| 9 | Medium | Encryption keys cannot be rotated without losing stored values. | 11.2.2 | Key ids and a re-encryption command. |
-| 10 | Medium | Secrets are env files, not a secrets manager. | 13.3.1 | Owner: with the hosting choice (D-026). |
-| 11 | Medium | Console CSP does not restrict scripts or `base-uri`. | 3.4.3 | Nonce-based CSP in both consoles. |
-| 12 | Medium | No remediation time frames for vulnerable dependencies. | 15.1.1 | Owner decision. |
+| 1 | High | Merchant, customer and courier accounts have no second factor. | 6.3.3 | Owner decision (D-061a). |
+| 2 | Medium | TOTP can be enrolled, and contact details changed, without a fresh or second-factor proof. | 7.5.1 | Owner decision (D-061b). |
+| 3 | Medium | A lost second factor with no recovery codes cannot be reset. | 6.4.4 | Owner decision and a support procedure (D-061c). |
+| 4 | Medium | Plaintext traffic inside the deployment. | 12.3 | Owner decision (D-061f). |
+| 5 | Medium | Logs stay on the host, and nothing alerts on them. | 16.4.3 | Owner: a log service (D-061e). |
+| 6 | Medium | Uploaded files are not virus-scanned. | 5.4.3 | Owner: scanner and cost (D-061e). |
+| 7 | Medium | Encryption keys cannot be rotated without losing stored values. | 11.2.2 | Key ids and a re-encryption command. |
+| 8 | Medium | Secrets are env files, not a secrets manager. | 13.3.1 | Owner: with the hosting choice (D-061e, D-026). |
+| 9 | Medium | No remediation time frames for vulnerable dependencies. | 15.1.1 | Owner decision (D-061d). |
 
-The Low findings are the remaining "Not met (Low)" rows below. One belongs to the admin console and was left for the session that owns it: its session cookie still accepts a shortened GCM tag (`apps/admin-web/src/server/session-crypto.ts:36`; add `{ authTagLength: 16 }`, as merchant-web now does). It needs many thousands of millions of online guesses to exploit, so it is Low.
+The Low findings are the remaining "Not met (Low)" rows below.
 
 ## Fixed during this review
 
-- AES-GCM decryption requires the full 16-byte tag (API secret box, merchant-web cookie).
+- AES-GCM decryption requires the full 16-byte tag (API secret box, both consoles' session cookies).
 - API responses carry `Cache-Control: no-store`.
 - The Socket.IO handshake refuses a browser `Origin` outside `CORS_ORIGINS`.
 - Losing a role ends that application's sessions, and production dependency advisories are patched (earlier in T-SEC-004).
+- The proxy logs no query string, credential or cookie.
+- Both consoles send a nonce-based script policy and `Cache-Control: no-store`. `connect-src` and `img-src` are not set: uploads, images and signed links go to the storage origin, which the consoles are not configured with. The browser checks are written and have not been run.
+- Refused access is counted and logged as a security event.
+- 10,000 common passwords are refused.
 
 
 ## V1 Encoding and sanitization
@@ -102,14 +103,14 @@ The Low findings are the remaining "Not met (Low)" rows below. One belongs to th
 | V3.2.2 | Met | React text rendering; no raw HTML sinks in `apps/*-web/src`. |
 | V3.3.1 | Not met (Low) | Session cookies are `Secure` with `__Host-` (`apps/merchant-web/src/server/api.ts:19`; `config.ts:39`). The language cookie `dp_lang` has neither `Secure` nor `__Secure-` (`apps/admin-web/src/i18n/locale.ts:32`, same in merchant-web). |
 | V3.3.2, V3.3.3, V3.3.4 | Met | Session cookie: `SameSite=Strict`, `__Host-`, `HttpOnly`, sealed (`apps/merchant-web/src/server/api.ts:19`, `:24`, `session-crypto.ts`); admin-web is the same design. |
-| V3.4.1 | Met | HSTS one year with subdomains on every site (`deploy/Caddyfile:10`). Configuration only: no live deployment was tested. |
+| V3.4.1 | Met | HSTS one year with subdomains on every site (`deploy/Caddyfile:28`). Configuration only: no live deployment was tested. |
 | V3.4.2 | Met | Exact origin allow-list (`apps/api/src/platform/http/configure-app.ts:73`; e2e "CORS allows configured origins only"). |
-| V3.4.3 | Not met (Medium) | Console CSP is only `frame-ancestors` and `object-src` (`apps/merchant-web/src/start.ts:18`, admin-web likewise): no `base-uri`, no script allow-list or nonces. |
-| V3.4.4 | Met | `deploy/Caddyfile:11`; e2e "sets security headers and hides x-powered-by". |
-| V3.4.5 | Met | `deploy/Caddyfile:12`; `apps/merchant-web/src/start.ts:20`. |
-| V3.4.6 | Not met (Low) | Consoles send `frame-ancestors 'none'`. The API uses helmet's `'self'`, and the files domain sends no `frame-ancestors` (`deploy/Caddyfile:41`). |
-| V3.5.1, V3.5.2, V3.5.3 | Met | Consoles: CSRF middleware on every non-GET request plus `SameSite=Strict` (`apps/merchant-web/src/start.ts:10`). The API takes bearer tokens only, never cookies. |
-| V3.5.4 | Met | API, admin, merchant and files each have their own hostname (`deploy/Caddyfile:21`, `:30`, `:41`, `:49`). |
+| V3.4.3 | Not met (Low) | **Fixed in this follow-up for the consoles:** nonce-based `script-src`, `base-uri 'none'`, `form-action` and `object-src` (`apps/merchant-web/src/lib/csp.ts:12`, admin-web alike). Gaps: the API sends helmet's default, whose `base-uri` is `'self'`, and the files domain sends no policy (`deploy/Caddyfile`). The browser checks (`apps/merchant-web/tests/e2e/csp.spec.ts`, admin-web alike) have not been run. |
+| V3.4.4 | Met | `deploy/Caddyfile:29`; e2e "sets security headers and hides x-powered-by". |
+| V3.4.5 | Met | `deploy/Caddyfile:30`; `apps/merchant-web/src/start.ts:25`. |
+| V3.4.6 | Not met (Low) | Consoles send `frame-ancestors 'none'`. The API uses helmet's `'self'`, and the files domain sends no `frame-ancestors` (`deploy/Caddyfile:57`). |
+| V3.5.1, V3.5.2, V3.5.3 | Met | Consoles: CSRF middleware on every non-GET request plus `SameSite=Strict` (`apps/merchant-web/src/start.ts:11`). The API takes bearer tokens only, never cookies. |
+| V3.5.4 | Met | API, admin, merchant and files each have their own hostname (`deploy/Caddyfile:37`, `:46`, `:57`, `:65`). |
 | V3.5.5 | N/A | No `postMessage` use. |
 | V3.7.1 | Met | React and Flutter only; no plug-ins. |
 | V3.7.2 | Met | Consoles redirect only to their own routes. Links to other hosts are the storage download links the API issues (`apps/merchant-web/src/components/documents-card.tsx:103`). |
@@ -119,11 +120,11 @@ The Low findings are the remaining "Not met (Low)" rows below. One belongs to th
 | Requirement | Result | Evidence or gap |
 |---|---|---|
 | V4.1.1 | Met | Express JSON responses carry a UTF-8 charset; CSV declares `text/csv; charset=utf-8` (`apps/api/src/modules/ledger/presentation/audited-ledger-csv.ts:28`). |
-| V4.1.2 | Not met (Low) | Caddy redirects HTTP to HTTPS for every site, the API domain included (`deploy/Caddyfile:21`). |
+| V4.1.2 | Not met (Low) | Caddy redirects HTTP to HTTPS for every site, the API domain included (`deploy/Caddyfile:37`). |
 | V4.1.3 | Met | The proxy replaces `X-Forwarded-For` and the API trusts only configured ranges (`deploy/compose.yaml:27`; `apps/api/src/platform/http/trust-proxy.spec.ts`, "a forged address before an untrusted hop is not believed"). |
 | V4.2.1 | Met | Standard Caddy and Node HTTP parsers; neither is reconfigured. Not fuzzed. |
 | V4.3.1, V4.3.2 | N/A | No GraphQL. |
-| V4.4.1 | Met | Sockets go through the TLS proxy (`deploy/Caddyfile:21`); release builds of the apps require HTTPS (`packages/mobile-core/lib/src/config/api_config.dart:52`). |
+| V4.4.1 | Met | Sockets go through the TLS proxy (`deploy/Caddyfile:37`); release builds of the apps require HTTPS (`packages/mobile-core/lib/src/config/api_config.dart:52`). |
 | V4.4.2 | Met | **Fixed in this review.** A browser `Origin` outside the allow-list is refused at the handshake (`apps/api/src/platform/realtime/redis-io.adapter.ts:79`; `realtime.int-spec.ts`, "a browser may connect only from a configured origin, whatever it holds"). |
 | V4.4.3, V4.4.4 | Met | One-time 30 s tickets issued to an authenticated session, stored hashed (`apps/api/src/modules/realtime/infrastructure/ticket-store.ts:23`; `realtime.int-spec.ts`, "a ticket connects once"). |
 
@@ -146,17 +147,17 @@ The Low findings are the remaining "Not met (Low)" rows below. One belongs to th
 | V6.1.1 | Met | `docs/adr/0006-identity-and-sessions.md` (lockout, rate limits, OTP limits). |
 | V6.1.2, V6.2.11 | Not met (Low) | No list of context-specific words. |
 | V6.1.3 | Met | `docs/identity-and-access.md`, Part A (login, reset, invitations). |
-| V6.2.1 | Met | Minimum 10 (`apps/api/src/modules/identity/domain/password-policy.ts:4`). |
+| V6.2.1 | Met | Minimum 10 (`apps/api/src/modules/identity/domain/password-policy.ts:5`). |
 | V6.2.2 | Not met (Low) | The API has it (`apps/api/src/modules/identity/presentation/me.controller.ts:76`), but no console or app screen offers it; people can only use password reset. |
 | V6.2.3 | Met | `apps/api/src/modules/identity/application/account.service.ts:83`. |
-| V6.2.4 | Not met (Medium) | Only ten common passwords are blocked, not the top 3000 (`apps/api/src/modules/identity/domain/password-policy.ts:8`). |
-| V6.2.5 | Met | No composition rules (`apps/api/src/modules/identity/domain/password-policy.ts:25`). |
+| V6.2.4 | Met | 10,000 common passwords of at least the minimum length, in any letter case (`apps/api/src/modules/identity/domain/common-passwords.ts`, `identity-domain.spec.ts`). |
+| V6.2.5 | Met | No composition rules (`apps/api/src/modules/identity/domain/password-policy.ts:18`). |
 | V6.2.6 | Met | `apps/admin-web/src/routes/login.tsx:87`; `apps/customer-mobile/lib/shared/widgets/form_parts.dart:112`. |
 | V6.2.7 | Met | No paste handlers; `autocomplete` hints are set (`apps/admin-web/src/routes/login.tsx:89`). |
 | V6.2.8 | Met | Passed unmodified to Argon2id (`apps/api/src/modules/identity/presentation/identity.dto.ts:32`, `apps/api/src/modules/identity/infrastructure/password-hasher.ts:8`). |
-| V6.2.9 | Met | Up to 128 (`apps/api/src/modules/identity/domain/password-policy.ts:5`). |
+| V6.2.9 | Met | Up to 128 (`apps/api/src/modules/identity/domain/password-policy.ts:6`). |
 | V6.2.10 | Met | No rotation or expiry of passwords exists. |
-| V6.2.12 | Not met (Medium) | No breached-password check. |
+| V6.2.12 | Not met (Low) | Only the bundled list of 10,000, taken from leaked data (`apps/api/src/modules/identity/domain/common-passwords.ts`); no full breached-password set or service. |
 | V6.3.1 | Not met (Low) | Progressive lockout and per-IP and per-identifier limits (`apps/api/src/modules/identity/domain/client-policy.ts:38`; `identity.int-spec.ts`, "locks the account after repeated failures"). A wrong *current* password on change-password or change-identifier does not count toward the lockout (`apps/api/src/modules/identity/application/account.service.ts:83`); only the per-IP limit applies. |
 | V6.3.2 | Met | No built-in account; the first admin is created explicitly (`apps/api/src/cli/bootstrap-admin.ts`); demo seeds refuse production (`apps/api/src/cli/seed-demo-store.ts:44`). |
 | V6.3.3 | Not met (High) | Multi-factor is required for platform staff only. Merchant, customer and courier accounts sign in with a password alone. |
@@ -226,7 +227,7 @@ The Low findings are the remaining "Not met (Low)" rows below. One belongs to th
 | V11.2.1 | Met | Node `crypto`, `jose`, `argon2`, `otpauth`. |
 | V11.2.2 | Not met (Medium) | Ciphertexts carry a format version but no key id, and there is no re-encryption path for `MFA_ENCRYPTION_KEY`, `COMMUNICATION_CREDENTIALS_KEY` or `PAYOUT_DETAILS_KEY` (`apps/api/src/common/security/secret-box.ts:6`). Rotating one makes stored values unreadable. |
 | V11.2.3, V11.6.1 | Met | AES-256, SHA-256, Ed25519; keys from the CSPRNG (`apps/api/src/cli/generate-secrets.ts`). TOTP uses HMAC-SHA1 as authenticator apps require (`apps/api/src/modules/identity/application/mfa.service.ts`, `totp`). |
-| V11.3.1, V11.3.2, V11.3.3 | Met | AES-256-GCM (`apps/api/src/common/security/secret-box.ts:6`). **Fixed in this review:** decryption accepted a tag cut to 4 bytes; it now requires 16 (`secret-box.ts:23`, `secret-box.spec.ts`; merchant-web `session-crypto.ts:41`). **Admin-web still has the gap** (`apps/admin-web/src/server/session-crypto.ts:36`). |
+| V11.3.1, V11.3.2, V11.3.3 | Met | AES-256-GCM (`apps/api/src/common/security/secret-box.ts:6`). **Fixed in this review:** decryption accepted a tag cut to 4 bytes; it now requires 16 (`secret-box.ts:23`, `secret-box.spec.ts`; both consoles' `session-crypto.ts:41`, `session-crypto.test.ts`). |
 | V11.4.1, V11.4.3 | Met | SHA-256 and HMAC-SHA256 (`apps/api/src/common/security/codes.ts:16`). |
 | V11.4.2 | Met | Argon2id, m=19 MiB, t=2 (`apps/api/src/modules/identity/infrastructure/password-hasher.ts:8`). |
 | V11.4.4 | N/A | No key is derived from a password. |
@@ -265,12 +266,12 @@ The Low findings are the remaining "Not met (Low)" rows below. One belongs to th
 | Requirement | Result | Evidence or gap |
 |---|---|---|
 | V14.1.1, V14.1.2 | Not met (Low) | Sensitive data is named in `docs/security.md` and AGENTS.md §6, but there are no protection levels with requirements for each. |
-| V14.2.1 | Not met (Medium) | Staff searches put names and phone numbers in the query string (`?q=`). The API redacts its own log (`apps/api/src/platform/logging/redact-search.ts`, `redact-search.spec.ts`), but the proxy access log records the full URI (`deploy/Caddyfile`, `log` block), including these and the signatures of presigned file URLs. |
+| V14.2.1 | Not met (Low) | Staff searches put names and phone numbers in the query string (`?q=`), and so in browser history. **Fixed in this follow-up:** neither the API log nor the proxy log keeps query strings (`apps/api/src/platform/logging/redact-search.ts`, `deploy/Caddyfile:11`). |
 | V14.2.2 | Met | **Fixed in this review** for the API: `Cache-Control: no-store` unless a route sets its own (`apps/api/src/platform/http/configure-app.ts:55`; e2e "forbids caching of every answer"). No caching proxy is configured. |
 | V14.2.3 | Met | No analytics or tracker in the consoles or apps. |
 | V14.2.4 | Not met (Low) | Follows from 14.1: retention, redaction and audit exist, but not per documented level. |
 | V14.3.1 | Not met (Low) | Sign-out ends the session and drops tokens (`packages/mobile-core/lib/src/auth/token_store.dart:90`), but the consoles keep their in-memory query cache until a reload (`apps/merchant-web/src/routes/_authed.tsx`). |
-| V14.3.2 | Not met (Low) | API answers are covered (14.2.2). Console pages, server functions and CSV downloads send no `Cache-Control` (`apps/merchant-web/src/start.ts`, admin-web likewise). |
+| V14.3.2 | Not met (Low) | API answers (14.2.2) and, **fixed in this follow-up**, console pages, server functions and CSV downloads send `no-store` (`apps/merchant-web/src/start.ts`, admin-web alike). Signed downloads from the files domain carry no `Cache-Control` of their own (`deploy/Caddyfile`). |
 | V14.3.3 | Met | Tokens are in an HttpOnly cookie (web) or secure storage (`packages/mobile-core/lib/src/auth/token_store.dart:51`); browser storage holds only a sound preference (`apps/merchant-web/src/lib/chime.ts:43`). |
 
 ## V15 Secure coding and architecture
@@ -297,11 +298,11 @@ The Low findings are the remaining "Not met (Low)" rows below. One belongs to th
 | V16.2.2 | Not met (Low) | Pino timestamps are epoch UTC; time synchronisation of the hosts is not documented. |
 | V16.2.3 | Not met (Low) | Logs go to stdout and Docker's JSON files; the destinations are not written down as an inventory. |
 | V16.2.4 | Met | Structured JSON (`apps/api/src/platform/logging/logging.module.ts`). |
-| V16.2.5 | Not met (Low) | API redaction is tested (`apps/api/src/platform/logging/redaction.spec.ts`), but the proxy log keeps signed URLs and search terms (see 14.2.1). |
-| V16.3.1 | Not met (Low) | Sign-ins, failures, lockout, MFA and step-up are audited (`apps/api/src/modules/identity/application/auth.service.ts:158`, `:201`). Attempts on unknown or locked accounts and refreshes are not. |
-| V16.3.2 | Not met (Medium) | Refused authorization (401/403/404) appears only as a status in the request log, without the user. |
+| V16.2.5 | Met | API redaction is tested (`apps/api/src/platform/logging/redaction.spec.ts`). The proxy log drops query strings, credentials, cookies, `Referer` and `Location` (`deploy/Caddyfile:11`; tried with caddy 2.11.9, no automated test). |
+| V16.3.1 | Not met (Low) | Sign-ins, failures, lockout, MFA and step-up are audited (`apps/api/src/modules/identity/application/auth.service.ts:158`, `:201`); refused sign-ins and refreshes are also security log lines, without the identifier (16.3.2). Successful refreshes are not logged. |
+| V16.3.2 | Not met (Low) | **Fixed in this follow-up:** 401, 403, failed second factor and merchant, branch and file ownership refusals are counted and logged (`apps/api/src/platform/observability/security-events.ts`, `global-exception.filter.spec.ts`; `docs/observability.md`). Ownership checks made inside a query (for example another customer's order) cannot be told from a missing resource. |
 | V16.3.3 | Not met (Low) | Validation failures and rate-limit hits are not logged as security events. |
-| V16.3.4 | Met | `apps/api/src/platform/http/global-exception.filter.ts:25`. |
+| V16.3.4 | Met | `apps/api/src/platform/http/global-exception.filter.ts:32`. |
 | V16.4.1 | Met | Pino JSON encoding; inbound request ids must be UUIDs (`apps/api/src/platform/http/request-id.ts:21`). |
 | V16.4.2 | Not met (Low) | Audit rows are append-only in the database (`apps/api/prisma/migrations/20261124173311_platform_foundation/migration.sql:117`); container log files are not protected against the host administrator. |
 | V16.4.3 | Not met (Medium) | Logs are not shipped to a separate system, and nothing alerts on them. |

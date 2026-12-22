@@ -9,7 +9,11 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - Removing a role ends the sessions of the applications it opened; refresh and sign-in apply the same rule.
 - API responses carry `Cache-Control: no-store` unless a route sets its own.
 - The Socket.IO handshake refuses a browser `Origin` outside `CORS_ORIGINS`.
-- AES-GCM decryption requires the full authentication tag (API secrets, merchant-web cookie).
+- AES-GCM decryption requires the full authentication tag (API secrets, both consoles' cookies).
+- The proxy log holds no query string, `Authorization`, cookie, `Referer` or `Location`.
+- Both consoles send a nonce-based `script-src` (with `base-uri`, `form-action`, `frame-ancestors`, `object-src`) and `Cache-Control: no-store`.
+- Refused access is logged (`Access refused`, rate-limited) and counted (`security.access_refused`).
+- The 10,000 most common passwords of the minimum length are refused (`WEAK_PASSWORD`, unchanged code).
 - Production dependency advisories patched except `cron-parser` (ADR-0002). ASVS self-review in `docs/security-review.md`.
 
 ### Fixed (2026-12-22): processing fee of webhook-applied captures (T-PAYMENT-007)
