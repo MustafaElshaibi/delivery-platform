@@ -1,6 +1,6 @@
 # Database design and ERD
 
-> Every table below exists in `apps/api/prisma/migrations`. Plan §9 lists the source entities. Ownership follows [`architecture.md`](architecture.md#4-business-modules-responsibilities-data-ownership-contracts).
+> Every table below exists in `apps/api/prisma/migrations`. Plan §9 lists the source entities. Ownership follows [`architecture.md`](architecture.md#4-business-modules-responsibilities-data-ownership-contracts). `pnpm openapi:lint` fails when a table of `schema.prisma` is not named here in backticks.
 
 ## Conventions [Implemented]
 
