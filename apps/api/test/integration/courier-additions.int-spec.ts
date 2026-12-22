@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
+import { AccrualBackfillService } from '../../src/modules/delivery/application/accrual-backfill.service.js';
 import { DispatchService } from '../../src/modules/delivery/application/dispatch.service.js';
 import { PrismaService } from '../../src/platform/database/prisma.service.js';
 import { RedisService } from '../../src/platform/redis/redis.service.js';
@@ -659,5 +660,145 @@ describe('Courier pay additions (real API + PostgreSQL)', () => {
   it('an offer with no rate shows none', async () => {
     const t = await offered();
     expect((await currentOffer(t.courier)).additions).toBeNull();
+  });
+
+  /**
+   * An approved addition from before postings existed (D-040): the only kind that is not in the
+   * books. Written directly, as the earlier code left it.
+   */
+  async function unpostedAddition(deliveryId: string, marketId: string, amountMinor: bigint) {
+    const assignment = await prisma.deliveryAssignment.findFirstOrThrow({ where: { deliveryId } });
+    return prisma.courierPayAddition.create({
+      data: {
+        deliveryId,
+        assignmentId: assignment.id,
+        courierId: assignment.courierId,
+        marketId,
+        currency: 'YER',
+        kind: 'BONUS',
+        amountMinor,
+        reason: 'Recorded before postings',
+        status: 'APPROVED',
+        proposedBy: randomUUID(),
+        decidedBy: randomUUID(),
+        decidedAt: new Date(),
+      },
+    });
+  }
+  const reverse = (auth: Auth, id: string) =>
+    http()
+      .post(`/api/v1/admin/courier-pay-additions/${id}/reversals`)
+      .set(auth)
+      .send({ reason: 'Recorded for the wrong delivery' });
+  const decideReversal = (auth: Auth, id: string, step: 'approve' | 'reject') =>
+    http().post(`/api/v1/admin/courier-pay-addition-reversals/${id}/${step}`).set(auth).send({});
+
+  it('reverses a whole unposted addition once, with a second person, editing nothing', async () => {
+    const t = await assigned();
+    const row = await unpostedAddition(t.delivery.id, t.geo.marketId, 4000n);
+    for (const auth of [support, ops, t.courier.auth, t.shop.owner]) {
+      await reverse(auth, row.id).expect(403);
+    }
+    await reverse(finance, randomUUID()).expect(404);
+
+    // Two proposals at once: one.
+    const race = await Promise.all([reverse(finance, row.id), reverse(finance2, row.id)]);
+    expect(race.map((r) => r.status).sort()).toEqual([201, 409]);
+    const proposed = race.find((r) => r.status === 201)!.body.data;
+    const proposer = proposed.reversal.proposedBy;
+    const [first, second] = race[0]!.status === 201 ? [finance, finance2] : [finance2, finance];
+    const own = await decideReversal(first, proposed.reversal.id, 'approve');
+    expect([own.status, own.body.error.code]).toEqual([403, 'FOUR_EYES_REQUIRED']);
+    await expect(
+      prisma.courierPayAdditionReversal.update({
+        where: { id: proposed.reversal.id },
+        data: { status: 'APPROVED', decidedBy: proposer, decidedAt: new Date() },
+      }),
+    ).rejects.toThrow(/decision_check/);
+
+    const since = new Date(Date.now() - 60 * 60_000).toISOString();
+    const earnings = async () =>
+      (await http().get(`/api/v1/courier/earnings?since=${since}`).set(t.courier.auth).expect(200))
+        .body.data;
+    // Proposed: still owed.
+    expect((await earnings()).additionsMinor).toBe('4000');
+
+    const approvals = await Promise.all([
+      decideReversal(second, proposed.reversal.id, 'approve'),
+      decideReversal(second, proposed.reversal.id, 'approve'),
+    ]);
+    expect(approvals.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(await earnings()).toMatchObject({
+      additionsMinor: '0',
+      additions: [expect.objectContaining({ amountMinor: '4000', reversed: true })],
+    });
+    expect(await prisma.courierPayAddition.findUniqueOrThrow({ where: { id: row.id } })).toEqual(
+      row,
+    );
+    const again = await reverse(finance, row.id);
+    expect([again.status, again.body.error.code]).toEqual([409, 'ADDITION_REVERSAL_EXISTS']);
+    // The database also allows one, of the whole amount only, and never deletes it.
+    const copy = {
+      additionId: row.id,
+      courierId: row.courierId,
+      marketId: row.marketId,
+      currency: row.currency,
+      amountMinor: row.amountMinor,
+      reason: 'Once more',
+      proposedBy: randomUUID(),
+    };
+    await expect(prisma.courierPayAdditionReversal.create({ data: copy })).rejects.toThrow(
+      /one_key|Unique constraint/,
+    );
+    await expect(
+      prisma.courierPayAdditionReversal.create({ data: { ...copy, amountMinor: 1n } }),
+    ).rejects.toThrow(/whole of one approved/);
+    await expect(
+      prisma.courierPayAdditionReversal.delete({ where: { id: proposed.reversal.id } }),
+    ).rejects.toThrow();
+    // A reversed addition is never back-posted.
+    await app
+      .get(AccrualBackfillService)
+      .run({ dryRun: false, market: t.geo.marketId, environment: 'test' });
+    expect(
+      await prisma.ledgerTransaction.count({
+        where: { sourceType: 'courier_pay_addition', sourceId: row.id },
+      }),
+    ).toBe(0);
+  });
+
+  it('refuses to reverse an addition that is in the books, or that was back-posted since', async () => {
+    const t = await assigned();
+    const bonus = (
+      await http()
+        .post(`/api/v1/admin/deliveries/${t.delivery.id}/courier-pay-additions`)
+        .set(finance)
+        .send({
+          marketId: t.geo.marketId,
+          kind: 'BONUS',
+          amountMinor: '700',
+          reason: 'Heavy rain',
+        })
+        .expect(201)
+    ).body.data;
+    const early = await reverse(finance, bonus.id);
+    expect([early.status, early.body.error.code]).toEqual([409, 'ADDITION_NOT_APPROVED']);
+    const approved = await http()
+      .post(`/api/v1/admin/courier-pay-additions/${bonus.id}/approve`)
+      .set(finance2)
+      .send({})
+      .expect(200);
+    expect(approved.body.data).toMatchObject({ reversible: false, reversal: null });
+    const posted = await reverse(finance, bonus.id);
+    expect([posted.status, posted.body.error.code]).toEqual([409, 'ADDITION_ALREADY_POSTED']);
+
+    const old = await unpostedAddition(t.delivery.id, t.geo.marketId, 900n);
+    const proposed = (await reverse(finance, old.id).expect(201)).body.data;
+    await app
+      .get(AccrualBackfillService)
+      .run({ dryRun: false, market: t.geo.marketId, environment: 'test' });
+    const late = await decideReversal(finance2, proposed.reversal.id, 'approve');
+    expect([late.status, late.body.error.code]).toEqual([409, 'ADDITION_ALREADY_POSTED']);
+    await decideReversal(finance2, proposed.reversal.id, 'reject').expect(200);
   });
 });

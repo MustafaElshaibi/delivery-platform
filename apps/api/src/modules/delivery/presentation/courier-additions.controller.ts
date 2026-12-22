@@ -162,6 +162,27 @@ class AdditionsQuery {
   @IsOptional()
   @IsUUID()
   courierId?: string;
+  @IsOptional()
+  @IsIn(STATUSES)
+  reversalStatus?: (typeof STATUSES)[number];
+}
+
+export class ProposeReversalDto {
+  @ApiProperty({ description: '3–500 characters' })
+  @IsString()
+  @Length(3, 500)
+  reason!: string;
+}
+
+export class AdditionReversalDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ enum: STATUSES }) status!: string;
+  @ApiProperty() reason!: string;
+  @ApiProperty({ format: 'uuid' }) proposedBy!: string;
+  @ApiProperty() createdAt!: Date;
+  @ApiProperty({ type: String, format: 'uuid', nullable: true }) decidedBy!: string | null;
+  @ApiProperty({ type: Date, nullable: true }) decidedAt!: Date | null;
+  @ApiProperty({ type: String, nullable: true }) decisionNote!: string | null;
 }
 
 /** What a calculated amount came from, for the audit trail. */
@@ -196,6 +217,10 @@ export class CourierAdditionDto {
   @ApiProperty({ type: String, format: 'uuid', nullable: true }) decidedBy!: string | null;
   @ApiProperty({ type: Date, nullable: true }) decidedAt!: Date | null;
   @ApiProperty({ type: String, nullable: true }) decisionNote!: string | null;
+  @ApiProperty({ type: AdditionReversalDto, nullable: true })
+  reversal!: AdditionReversalDto | null;
+  @ApiProperty({ description: 'Approved and not yet posted to the ledger: can be reversed' })
+  reversible!: boolean;
 }
 
 /**
@@ -288,9 +313,60 @@ export class AdminCourierAdditionsController {
   @ApiOperation({ summary: 'Courier pay additions (newest first, at most 200)' })
   @ApiQuery({ name: 'status', required: false, enum: STATUSES })
   @ApiQuery({ name: 'courierId', required: false, format: 'uuid' })
+  @ApiQuery({ name: 'reversalStatus', required: false, enum: STATUSES })
   @ApiEnvelopedResponse(CourierAdditionDto, { isArray: true })
   list(@Query() q: AdditionsQuery) {
-    return this.additions.list({ status: q.status, courierId: q.courierId });
+    return this.additions.list({
+      status: q.status,
+      courierId: q.courierId,
+      reversalStatus: q.reversalStatus,
+    });
+  }
+
+  @Post('courier-pay-additions/:id/reversals')
+  @RequirePermissions(Permission.COURIER_PAY_MANAGE)
+  @RequireRecentAuth()
+  @ApiOperation({
+    summary: 'Propose reversing a whole approved addition (refused once posted to the ledger)',
+  })
+  @ApiEnvelopedResponse(CourierAdditionDto, { status: 201 })
+  proposeReversal(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: ProposeReversalDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.additions.proposeReversal(id, body, { principal, ctx });
+  }
+
+  @Post('courier-pay-addition-reversals/:id/approve')
+  @HttpCode(200)
+  @RequirePermissions(Permission.COURIER_PAY_MANAGE)
+  @RequireRecentAuth()
+  @ApiOperation({ summary: 'Approve a reversal (not the proposer). Record only' })
+  @ApiEnvelopedResponse(CourierAdditionDto)
+  approveReversal(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: DecideAdditionDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.additions.decideReversal(id, 'APPROVED', body.note, { principal, ctx });
+  }
+
+  @Post('courier-pay-addition-reversals/:id/reject')
+  @HttpCode(200)
+  @RequirePermissions(Permission.COURIER_PAY_MANAGE)
+  @RequireRecentAuth()
+  @ApiOperation({ summary: 'Reject a reversal (not the proposer)' })
+  @ApiEnvelopedResponse(CourierAdditionDto)
+  rejectReversal(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: DecideAdditionDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.additions.decideReversal(id, 'REJECTED', body.note, { principal, ctx });
   }
 
   @Post('deliveries/:deliveryId/courier-pay-additions')

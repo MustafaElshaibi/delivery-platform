@@ -26,9 +26,12 @@ export interface AccrualBackfillMarketReport {
 
 const BATCH = 200;
 const NIL_UUID = '00000000-0000-0000-0000-000000000000';
+// A reversed addition is owed nothing, so it is never back-posted.
+const NOT_REVERSED = `NOT EXISTS (SELECT 1 FROM courier_pay_addition_reversals v
+  WHERE v.addition_id = a.id AND v.status = 'APPROVED')`;
 const UNPOSTED_ADDITIONS = `
   SELECT a.id FROM courier_pay_additions a
-  WHERE a.status = 'APPROVED' AND a.market_id = $1::uuid AND a.id > $2::uuid
+  WHERE a.status = 'APPROVED' AND ${NOT_REVERSED} AND a.market_id = $1::uuid AND a.id > $2::uuid
     AND NOT EXISTS (SELECT 1 FROM ledger_transactions t WHERE t.source_type = 'courier_pay_addition'
       AND t.kind = 'courier.addition_accrued' AND t.source_id = a.id::text)
   ORDER BY a.id LIMIT ${BATCH}`;
@@ -117,7 +120,12 @@ export class AccrualBackfillService {
               count(*) FILTER (WHERE EXISTS (SELECT 1 FROM ledger_transactions t
                 WHERE t.source_type = '${sourceType}' AND t.kind = '${kind}'
                   AND t.source_id = r.id::text)) AS posted
-       FROM ${table} r WHERE r.status = 'APPROVED' AND r.market_id = $1::uuid`,
+       FROM ${table} r WHERE r.status = 'APPROVED' AND r.market_id = $1::uuid ${
+         sourceType === 'courier_pay_addition'
+           ? `AND NOT EXISTS (SELECT 1 FROM courier_pay_addition_reversals v
+                WHERE v.addition_id = r.id AND v.status = 'APPROVED')`
+           : ''
+       }`,
       marketId,
     );
     const approved = Number(rows[0]!.approved);
@@ -136,6 +144,12 @@ export class AccrualBackfillService {
       after = ids[ids.length - 1]!;
       for (const id of ids) {
         posted += await this.prisma.$transaction(async (tx) => {
+          // The row lock orders this with a reversal being approved.
+          await tx.$queryRaw`SELECT id FROM courier_pay_additions WHERE id = ${id}::uuid FOR UPDATE`;
+          const reversed = await tx.courierPayAdditionReversal.count({
+            where: { additionId: id, status: 'APPROVED' },
+          });
+          if (reversed > 0) return 0;
           const row = await tx.courierPayAddition.findUniqueOrThrow({ where: { id } });
           const result = await this.accruals.postAddition(tx, row, {
             backfill: true,

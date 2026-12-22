@@ -419,6 +419,9 @@ export const ROUTES: Record<string, string[]> = {
     POST /admin/deliveries/:deliveryId/courier-pay-additions
     POST /admin/courier-pay-additions/:id/approve
     POST /admin/courier-pay-additions/:id/reject
+    POST /admin/courier-pay-additions/:id/reversals
+    POST /admin/courier-pay-addition-reversals/:id/approve
+    POST /admin/courier-pay-addition-reversals/:id/reject
   `),
   'courier_cash.read': lines(`
     GET /admin/couriers/:courierId/cash
@@ -766,6 +769,9 @@ export const STEP_UP: Record<string, StepUp> = {
   'POST /admin/deliveries/:deliveryId/courier-pay-additions': yes,
   'POST /admin/courier-pay-additions/:id/approve': yes,
   'POST /admin/courier-pay-additions/:id/reject': yes,
+  'POST /admin/courier-pay-additions/:id/reversals': yes,
+  'POST /admin/courier-pay-addition-reversals/:id/approve': yes,
+  'POST /admin/courier-pay-addition-reversals/:id/reject': yes,
   'POST /admin/couriers/:courierId/cash/handovers': yes,
   'POST /admin/couriers/:courierId/cash/close': yes,
   'POST /admin/cash-discrepancies/:id/propose': yes,

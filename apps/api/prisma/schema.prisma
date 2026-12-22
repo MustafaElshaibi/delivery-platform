@@ -2145,11 +2145,36 @@ model CourierPayAddition {
   decidedBy    String?               @map("decided_by") @db.Uuid
   decidedAt    DateTime?             @map("decided_at") @db.Timestamptz(3)
   decisionNote String?               @map("decision_note")
+  reversals    CourierPayAdditionReversal[]
 
   @@index([courierId, createdAt])
   @@index([deliveryId])
   @@index([status, createdAt])
   @@map("courier_pay_additions")
+}
+
+/// Owner: delivery. The reversal of one whole approved addition, proposed and approved by two
+/// people; the addition is never edited. At most one live reversal (partial unique index). Refused
+/// once the addition is posted to the ledger. Record only: nothing is posted or deducted.
+model CourierPayAdditionReversal {
+  id           String                @id @default(uuid(7)) @db.Uuid
+  additionId   String                @map("addition_id") @db.Uuid
+  addition     CourierPayAddition    @relation(fields: [additionId], references: [id], onDelete: Restrict)
+  courierId    String                @map("courier_id") @db.Uuid
+  marketId     String                @map("market_id") @db.Uuid
+  currency     String                @db.Char(3)
+  amountMinor  BigInt                @map("amount_minor")
+  reason       String
+  status       CourierAdditionStatus @default(PROPOSED)
+  proposedBy   String                @map("proposed_by") @db.Uuid
+  createdAt    DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  decidedBy    String?               @map("decided_by") @db.Uuid
+  decidedAt    DateTime?             @map("decided_at") @db.Timestamptz(3)
+  decisionNote String?               @map("decision_note")
+
+  @@index([additionId])
+  @@index([status, createdAt])
+  @@map("courier_pay_addition_reversals")
 }
 
 /// Every courier who held the delivery, with how it ended (release, completion, cancellation).

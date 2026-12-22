@@ -92,6 +92,8 @@ class EarnedAdditionDto {
   kind!: string;
   @ApiProperty({ description: 'Minor units' }) amountMinor!: string;
   @ApiProperty() createdAt!: Date;
+  @ApiProperty({ description: 'Reversed by Finance: not part of additionsMinor' })
+  reversed!: boolean;
 }
 
 export class EarningsDto {

@@ -70,6 +70,8 @@ export interface EarningsView {
     kind: string;
     amountMinor: string;
     createdAt: Date;
+    /** Reversed by Finance: listed, not part of additionsMinor. */
+    reversed: boolean;
   }[];
 }
 
