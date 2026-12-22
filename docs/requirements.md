@@ -65,7 +65,7 @@ These were not in the plan, so they are not added.
 | NFR-08 | Security: rate limiting, CORS, headers, CSRF for cookie sessions, size limits, no stack traces | §20.3 | Headers, CORS, limits and envelope **[Implemented]**; rate limiting and CSRF planned |
 | NFR-09 | Pinned versions, lockfile, pinned images | §3.1 | **[Implemented]** |
 | NFR-10 | Backups with tested restore; RPO/RTO defined | §23.2 | D-024 |
-| NFR-11 | Performance | §23.1, §21.1 | **Proposed** (to be confirmed in T-OPS-007): API p95 < 300 ms for reads and < 600 ms for order creation at 20 orders/min sustained, with 200 concurrent courier location streams |
+| NFR-11 | Performance | §23.1, §21.1 | **Proposed** (awaiting the owner; [load-testing.md](load-testing.md) uses them as default thresholds, unmeasured): API p95 < 300 ms for reads and < 600 ms for order creation at 20 orders/min sustained, with 200 concurrent courier location streams |
 | NFR-12 | Availability | – | **Proposed:** 99.5% monthly during operating hours for the pilot. Single-region. |
 | NFR-13 | Arabic-first UI with RTL; English secondary | §19.4 | Client apps |
 | NFR-14 | Location data retention and privacy policy | §16.3, §26 | D-023 |

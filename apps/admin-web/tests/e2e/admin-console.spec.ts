@@ -2141,7 +2141,7 @@ test('Finance: an UNKNOWN payout blocks a second payment until the outcome is co
   });
 
   await test.step('the case is listed and the statement offers no new payout', async () => {
-    await page.getByRole('link', { name: 'Cases' }).click();
+    await page.getByRole('link', { name: 'Cases', exact: true }).click();
     await expect(page.getByTestId('cases-table')).toContainText('Outcome unknown');
     await openStatement(page, finStatementId!);
     await expect(page.getByTestId('status').first()).toHaveAttribute(

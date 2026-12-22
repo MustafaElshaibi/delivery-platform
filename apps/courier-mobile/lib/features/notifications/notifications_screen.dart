@@ -12,7 +12,8 @@ import 'notification_repository.dart';
 
 /// What Operations and support did for the courier (T-NOTIFY-001), newest first: a delivery
 /// assigned by hand, a handover support confirmed. Types this version does not know are skipped.
-/// Opening one marks it read and goes back to the work screen, where the delivery is.
+/// Opening one marks it read and goes back to the work screen, where the delivery is, or to the
+/// support ticket it is about.
 class NotificationsScreen extends ConsumerWidget {
   const NotificationsScreen({super.key});
 
@@ -81,7 +82,12 @@ class NotificationsScreen extends ConsumerWidget {
             .catchError((Object _) {}),
       );
     }
-    // Every courier notification is about the current delivery, shown on the work screen.
+    final ticketId = n.data['ticketId'];
+    if (ticketId != null) {
+      unawaited(context.push(Routes.ticket(ticketId)));
+      return;
+    }
+    // Every other courier notification is about the current delivery, shown on the work screen.
     context.go(Routes.work);
   }
 }

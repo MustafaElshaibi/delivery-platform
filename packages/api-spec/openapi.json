@@ -27942,6 +27942,100 @@
         ]
       }
     },
+    "/api/v1/me/courier-application/cities": {
+      "get": {
+        "operationId": "CourierApplication_cities",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CourierApplicationCityDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Cities a courier application can name (active, in an active market)",
+        "tags": [
+          "couriers"
+        ]
+      }
+    },
     "/api/v1/courier/me": {
       "get": {
         "operationId": "CourierSelf_me",
@@ -54396,6 +54490,26 @@
           "vehicleType"
         ]
       },
+      "CourierApplicationCityDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nameAr",
+          "nameEn"
+        ]
+      },
       "AvailabilityDto": {
         "type": "object",
         "properties": {
@@ -55431,6 +55545,11 @@
             "type": "string",
             "format": "uuid"
           },
+          "orderId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "For a support ticket about this delivery"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -55517,6 +55636,7 @@
         },
         "required": [
           "deliveryId",
+          "orderId",
           "status",
           "version",
           "orderStatus",

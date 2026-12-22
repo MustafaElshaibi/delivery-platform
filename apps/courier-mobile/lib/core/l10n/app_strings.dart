@@ -67,6 +67,8 @@ class AppStrings {
     'DELIVERY_ASSIGNED' => _t(_K.ntDeliveryAssigned),
     'DELIVERY_HANDOVER_CONFIRMED' => _t(_K.ntHandoverConfirmed),
     'DELIVERY_CANCELLED' => _t(_K.ntDeliveryCancelled),
+    'SUPPORT_TICKET_REPLIED' => _t(_K.ntSupportReplied),
+    'SUPPORT_TICKET_RESOLVED' => _t(_K.ntSupportResolved),
     _ => null,
   };
   String get retry => _t(_K.retry);
@@ -138,6 +140,8 @@ enum _K {
   ntDeliveryAssigned,
   ntHandoverConfirmed,
   ntDeliveryCancelled,
+  ntSupportReplied,
+  ntSupportResolved,
   phone,
   phoneHint,
   password,
@@ -212,6 +216,8 @@ const _ar = <_K, String>{
   _K.ntDeliveryAssigned: 'عيّنت لك العمليات توصيلًا.',
   _K.ntHandoverConfirmed: 'أكّد الدعم التسليم. سجّل النقد المحصَّل.',
   _K.ntDeliveryCancelled: 'أُلغي الطلب الذي كنت تتولاه. لا تذهب لاستلامه.',
+  _K.ntSupportReplied: 'ردّ الدعم على طلبك.',
+  _K.ntSupportResolved: 'حلّ الدعم طلبك.',
   _K.phone: 'رقم الجوال',
   _K.phoneHint: '77x xxx xxx',
   _K.password: 'كلمة المرور',
@@ -293,6 +299,8 @@ const _en = <_K, String>{
       'Support confirmed the handover. Record the cash you collected.',
   _K.ntDeliveryCancelled:
       'The order you were handling was cancelled. Do not pick it up.',
+  _K.ntSupportReplied: 'Support replied to your ticket.',
+  _K.ntSupportResolved: 'Support resolved your ticket.',
   _K.phone: 'Mobile number',
   _K.phoneHint: '77x xxx xxx',
   _K.password: 'Password',

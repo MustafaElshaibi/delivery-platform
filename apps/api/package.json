@@ -32,7 +32,8 @@
     "storage:setup": "node dist/cli/storage-setup.js",
     "storage:setup:test": "ENV_FILE=.env.test node dist/cli/storage-setup.js",
     "demo:store": "node --enable-source-maps dist/cli/seed-demo-store.js",
-    "demo:courier": "node --enable-source-maps dist/cli/seed-demo-courier.js"
+    "demo:courier": "node --enable-source-maps dist/cli/seed-demo-courier.js",
+    "load:seed": "node --enable-source-maps dist/cli/seed-load-test.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1178.0",

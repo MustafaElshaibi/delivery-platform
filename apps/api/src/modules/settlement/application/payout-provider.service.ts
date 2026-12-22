@@ -27,6 +27,7 @@ import {
   type StepResult,
 } from './payout.service.js';
 import { type Actor, assertPayoutsEnabled, fourEyesRequired } from './settlement-actor.js';
+import { countInconclusiveLookup } from '../../../platform/observability/lookup-metrics.js';
 
 /** Where an outcome came from; the answer is applied the same way whichever it is. */
 export type OutcomeSource = 'EXECUTE' | 'STATUS' | 'WEBHOOK';
@@ -247,6 +248,7 @@ export class PayoutProviderService {
   }
 
   private logUnconfirmed(payoutId: string, reason: string): void {
+    countInconclusiveLookup('payout');
     if (this.unconfirmed.has(payoutId)) return;
     if (this.unconfirmed.size >= 10_000) this.unconfirmed.clear();
     this.unconfirmed.add(payoutId);

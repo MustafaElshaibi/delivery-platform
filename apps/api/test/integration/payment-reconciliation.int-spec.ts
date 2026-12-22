@@ -411,6 +411,13 @@ describe('Payment reconciliation (real API + PostgreSQL, fake sandbox provider)'
         expect(escalated.some((r) => r.kind === 'ATTEMPT_CREATE_UNKNOWN' && r.count > 0)).toBe(
           true,
         );
+        const open = await new ReconciliationMetrics(
+          app.get(PrismaService),
+          { OTEL_ENABLED: false } as never,
+          { setContext: () => undefined } as never,
+        ).open();
+        const unknown = open.find((r) => r.kind === 'ATTEMPT_CREATE_UNKNOWN')!;
+        expect([unknown.count > 0, unknown.oldestAge > 0]).toEqual([true, true]);
       },
     );
 

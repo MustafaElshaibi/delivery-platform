@@ -6,9 +6,15 @@ import { getRealtimeTicket } from '../server/realtime.functions';
 export type LiveStatus = 'connecting' | 'live' | 'offline';
 
 /** Server-to-client events the board listens to (docs/realtime-events.md). */
-export type LiveEvent = 'order.created' | 'order.status_changed' | 'delivery.status_changed';
+export type LiveEvent =
+  'order.created' | 'order.status_changed' | 'delivery.status_changed' | 'notification.created';
 
-const EVENTS: LiveEvent[] = ['order.created', 'order.status_changed', 'delivery.status_changed'];
+const EVENTS: LiveEvent[] = [
+  'order.created',
+  'order.status_changed',
+  'delivery.status_changed',
+  'notification.created',
+];
 
 /**
  * Live updates for the signed-in member (T-RT-001/002). Opens one Socket.IO connection in the

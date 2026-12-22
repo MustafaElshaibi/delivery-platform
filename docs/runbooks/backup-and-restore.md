@@ -55,7 +55,7 @@ The off-site store must be on another server and account, with HTTPS. A copy on 
    */30 * * * * cd /srv/wassel/deploy && sh backup/run.sh check   >>/var/log/wassel-backup.log 2>&1
    ```
 
-   A failing `check` must reach a person. Alert delivery is not built (T-OPS-002).
+   A failing `check` must reach a person. Alert delivery is not chosen (D-061e). With monitoring ([deploy/monitoring](../../deploy/monitoring/README.md)), add `BACKUP_METRICS_DIR=<node exporter textfile directory>` before `sh backup/run.sh check` in the cron line.
 
 **Topology B:** on the data server set `COMPOSE_ARGS="-f compose.data.yaml -f compose.data.expose.yaml -f compose.backup.yaml -f compose.backup-files.yaml"` for `run.sh`. On the application server run `config` with `COMPOSE_ARGS="-f compose.yaml -f compose.backup-files.yaml"` and its own `BACKUP_HOST_LABEL`.
 

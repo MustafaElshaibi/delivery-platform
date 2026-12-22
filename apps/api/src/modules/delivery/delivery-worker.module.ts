@@ -7,6 +7,7 @@ import {
   DispatchScheduler,
   DispatchSweeper,
 } from './infrastructure/dispatch-jobs.js';
+import { DeliveryMetrics } from './infrastructure/delivery-metrics.js';
 
 /**
  * Worker-side delivery: dispatch start, offer expiry and the recovery sweep (D-008); the daily
@@ -14,6 +15,12 @@ import {
  */
 @Module({
   imports: [WorkerMessagingModule, DeliveryCoreModule],
-  providers: [DispatchScheduler, DispatchConsumer, DispatchSweeper, CashReconciliationSweeper],
+  providers: [
+    DispatchScheduler,
+    DispatchConsumer,
+    DispatchSweeper,
+    CashReconciliationSweeper,
+    DeliveryMetrics,
+  ],
 })
 export class DeliveryWorkerModule {}

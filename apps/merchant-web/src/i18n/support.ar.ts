@@ -1,0 +1,56 @@
+import type { supportEn, supportErrorsEn } from './support.en';
+
+/** Arabic texts of the support pages (T-SUPPORT-002). */
+export const supportAr: typeof supportEn = {
+  link: 'الدعم',
+  title: 'الدعم',
+  intro: 'طلبات الدعم التي فتحتها من هذه البوابة وردود الدعم. فتح طلب لا يغيّر أي طلب شراء أو دفعة.',
+  loadFailed: 'تعذّر تحميل طلباتك. حاول من جديد.',
+  none: 'ليست لديك طلبات دعم.',
+  loadMore: 'عرض المزيد',
+  newTicket: 'طلب دعم جديد',
+  category: 'نوع المشكلة',
+  chooseCategory: 'اختر نوع المشكلة',
+  subject: 'الموضوع',
+  subjectRule: 'من 3 إلى 140 حرفًا.',
+  message: 'الرسالة',
+  messageRule: 'اكتب رسالة لا تزيد على 4000 حرف.',
+  send: 'إرسال',
+  aboutOrder: (ref) => `بخصوص الطلب ${ref}`,
+  removeOrder: 'إزالة الطلب',
+  askAboutOrder: 'اسأل الدعم عن هذا الطلب',
+  number: (n) => `رقم ${n}`,
+  updated: (when) => `آخر رسالة ${when}`,
+  back: '→ كل طلبات الدعم',
+  conversation: 'المحادثة',
+  you: 'أنت',
+  support: 'الدعم',
+  reply: 'ردّك',
+  sendReply: 'إرسال الرد',
+  replyReopens: 'تم حل هذا الطلب. إذا رددت فسيُعاد فتحه.',
+  closed: 'هذا الطلب مغلق. افتح طلبًا جديدًا إذا احتجت إلى المساعدة.',
+  reopenExpired: 'انتهت مهلة إعادة فتح هذا الطلب. افتح طلبًا جديدًا.',
+  categories: {
+    ORDER: 'طلب شراء',
+    DELIVERY: 'التوصيل',
+    PAYMENT: 'الدفع',
+    ACCOUNT: 'الحساب',
+    MERCHANT: 'المتجر',
+    COURIER: 'المندوب',
+    OTHER: 'أخرى',
+  },
+  statuses: {
+    OPEN: 'مفتوح',
+    IN_PROGRESS: 'قيد المعالجة',
+    WAITING_REQUESTER: 'بانتظار ردّك',
+    RESOLVED: 'تم الحل',
+    CLOSED: 'مغلق',
+  },
+};
+
+export const supportErrorsAr: typeof supportErrorsEn = {
+  SUPPORT_TOO_MANY_OPEN_TICKETS: 'لديك أكبر عدد مسموح به من طلبات الدعم المفتوحة. ردّ على أحدها.',
+  SUPPORT_TICKET_NOT_FOUND: 'طلب الدعم غير موجود.',
+  SUPPORT_TICKET_CLOSED: 'هذا الطلب مغلق. افتح طلبًا جديدًا إذا احتجت إلى المساعدة.',
+  SUPPORT_TICKET_REOPEN_EXPIRED: 'انتهت مهلة إعادة فتح هذا الطلب. افتح طلبًا جديدًا.',
+};

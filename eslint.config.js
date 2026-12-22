@@ -41,5 +41,9 @@ export default tseslint.config(
     files: ['**/*.spec.ts', '**/test/**/*.ts'],
     languageOptions: { globals: { ...globals.jest } },
   },
+  {
+    files: ['load/**/*.js'],
+    languageOptions: { globals: { __ENV: 'readonly' } },
+  },
   prettier,
 );

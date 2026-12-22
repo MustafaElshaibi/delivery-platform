@@ -288,6 +288,15 @@ export class CityQueries {
     });
   }
 
+  /** Active cities of active markets, by name: the choices a courier applicant has. */
+  async listServed(): Promise<{ id: string; nameAr: string; nameEn: string }[]> {
+    return this.prisma.city.findMany({
+      where: { status: 'ACTIVE', market: { status: 'ACTIVE' } },
+      orderBy: [{ nameEn: 'asc' }, { id: 'asc' }],
+      select: { id: true, nameAr: true, nameEn: true },
+    });
+  }
+
   async get(cityId: string, db: TransactionClient = this.prisma): Promise<CityInfo | null> {
     const c = await db.city.findUnique({ where: { id: cityId } });
     return c

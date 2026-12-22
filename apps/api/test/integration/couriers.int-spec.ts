@@ -31,6 +31,35 @@ describe('Couriers (real API + PostgreSQL)', () => {
       .post('/api/v1/auth/login')
       .send({ identifier: phone, password: PASSWORD, clientType: 'COURIER_APP' });
 
+  it('lists the cities an application can name, to signed-in accounts only', async () => {
+    await http().get('/api/v1/me/courier-application/cities').expect(401);
+    const applicant = await world.customer();
+    const res = await http()
+      .get('/api/v1/me/courier-application/cities')
+      .set(applicant.auth)
+      .expect(200);
+    const cities = res.body.data as Record<string, unknown>[];
+    expect(cities.find((c) => c['id'] === geo.cityId)).toBeDefined();
+    for (const city of cities) expect(Object.keys(city).sort()).toEqual(['id', 'nameAr', 'nameEn']);
+
+    // A city that is switched off is not offered (an application for it would be refused).
+    await http()
+      .patch(`/api/v1/admin/geo/cities/${geo.cityId}`)
+      .set(ops)
+      .send({ status: 'INACTIVE' })
+      .expect(200);
+    const without = await http()
+      .get('/api/v1/me/courier-application/cities')
+      .set(applicant.auth)
+      .expect(200);
+    expect((without.body.data as { id: string }[]).map((c) => c.id)).not.toContain(geo.cityId);
+    await http()
+      .patch(`/api/v1/admin/geo/cities/${geo.cityId}`)
+      .set(ops)
+      .send({ status: 'ACTIVE' })
+      .expect(200);
+  });
+
   it('applies with a verified phone; Operations approves; the courier app opens', async () => {
     const unverified = await world.customer({ verified: false });
     const refused = await http()

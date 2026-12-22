@@ -1,6 +1,6 @@
 import type { components } from '@dp/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useEffect, useState } from 'react';
 import { Alert, Badge, Button, Card, SelectField } from '../../components/ui';
@@ -123,6 +123,7 @@ function OrdersPage() {
   const [sound, setSound] = useState(true);
   useEffect(() => setSound(soundEnabled()), []);
   const live = useLive((event, payload) => {
+    if (event === 'notification.created') return;
     const p = (payload ?? {}) as { storeId?: unknown; orderId?: unknown };
     // Status events also come for the member's other branches: refresh only this board's data.
     void queryClient.invalidateQueries({ queryKey: ordersKey(storeId) });
@@ -452,7 +453,10 @@ function OrderPanel({
         </Badge>
         {left !== null && <Countdown seconds={left} />}
         <DeliveryBadge order={o} />
-        <Button variant="ghost" className="ms-auto" onClick={onClose}>
+        <Link to="/support" search={{ orderId: o.id }} className="ms-auto text-sm underline">
+          {t.support.askAboutOrder}
+        </Link>
+        <Button variant="ghost" onClick={onClose}>
           {t.common.close}
         </Button>
       </div>

@@ -8,6 +8,7 @@ import { PAYOUT_PROVIDER } from '../../src/modules/settlement/application/payout
 import { PayoutProviderService } from '../../src/modules/settlement/application/payout-provider.service.js';
 import { PayoutReconciliationService } from '../../src/modules/settlement/application/payout-reconciliation.service.js';
 import { PayoutExecuteHandler } from '../../src/modules/settlement/infrastructure/payout-execute.handler.js';
+import { SettlementMetrics } from '../../src/modules/settlement/infrastructure/settlement-metrics.js';
 import { PayoutReturnService } from '../../src/modules/settlement/application/payout-return.service.js';
 import { PayoutWebhookApplyService } from '../../src/modules/settlement/application/payout-webhook-apply.service.js';
 import { PayoutWebhookInboxService } from '../../src/modules/settlement/application/payout-webhook-inbox.service.js';
@@ -415,6 +416,13 @@ describe('Settlement provider payouts (fake sandbox, real PostgreSQL)', () => {
     ).rejects.toMatchObject({ code: 'PAYOUT_PROVIDER_OUTCOME' });
     const open = await casesOf(id);
     expect(open.map((c) => [c.kind, c.status])).toEqual([['UNKNOWN_OUTCOME', 'OPEN']]);
+    // The worker's gauge reads this query (T-OPS-002).
+    const stats = await new SettlementMetrics(
+      prisma,
+      { OTEL_ENABLED: false } as never,
+      { setContext: () => undefined } as never,
+    ).openCases();
+    expect(stats.find((r) => r.kind === 'UNKNOWN_OUTCOME')!.count).toBeGreaterThan(0);
 
     // The provider has not finished: still UNKNOWN→PROCESSING, reservation untouched.
     expect(await readAt(id, new Date(Date.now() + 10 * 60_000))).toBe('PENDING');
