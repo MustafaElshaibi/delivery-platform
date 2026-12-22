@@ -16,6 +16,14 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - The 10,000 most common passwords of the minimum length are refused (`WEAK_PASSWORD`, unchanged code).
 - Production dependency advisories patched except `cron-parser` (ADR-0002). ASVS self-review in `docs/security-review.md`.
 
+### Added (2026-12-22, session 54): store and courier reviews (T-REVIEW-001, ADR-0042)
+
+- Customers rate a delivered order's store and courier with an optional comment, and may edit it for a limited time; earlier versions are kept. Store ratings appear in the customer app from a minimum number of reviews. Merchants with the new `reviews.view` capability read reviews without the customer's identity or the courier rating. Staff (`reviews.read`, `reviews.moderate`) hide or restore a review with a reason, audited. Policy `reviews.rules`; migration `20270116100000`.
+
+### Added (2026-12-22, session 54): merchant courier screens (T-DELIVERY-011)
+
+- Merchant web: nominate couriers, end their employment, see what each delivery owes. Admin web: approve, suspend, and see delivery legs. Customer app: a nominated person accepts or declines there (new courier-nomination routes for the customer app). Courier app: shows who holds the cash.
+
 ### Fixed (2026-12-22): processing fee of webhook-applied captures (T-PAYMENT-007)
 
 - The provider fee (P2) of a capture applied without it is now booked from a later report of the same payment, for primary captures and identified unapplied captures; the worker reads the provider status for it (bounded, `FEE_NOT_REPORTED` case afterwards). New case kind `FEE_NOT_REPORTED` (recheckable), adapter capability `reportsFee`, metric `payments.reconciliation.fee_not_reported`, migration `20270114100000_capture_fee_followup`. No posting rule changed. Verified with the fake provider and the Stripe stub only.
