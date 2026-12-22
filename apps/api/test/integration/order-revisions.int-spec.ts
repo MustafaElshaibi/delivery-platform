@@ -334,6 +334,16 @@ describe('D-015 approved order revisions (real PostgreSQL)', () => {
           .expect(409)
       ).body.error.code,
     ).toBe('AMENDMENT_PENDING');
+    // Another customer can neither decide it (T-SEC-001); the owner does so below.
+    const stranger = await world.customer();
+    for (const decision of ['approve', 'decline']) {
+      await http()
+        .post(`/api/v1/orders/${id}/amendment/${decision}`)
+        .set(stranger.auth)
+        .set('Idempotency-Key', key())
+        .send({ expectedStatus: 'PLACED' })
+        .expect(404);
+    }
     await http()
       .post(`/api/v1/orders/${id}/amendment/approve`)
       .set(customer.auth)
