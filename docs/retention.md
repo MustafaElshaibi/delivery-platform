@@ -7,7 +7,7 @@
 | Category | Table (owner) | Default (range) | Age measured by | Scopes of `retention.<category>` | What a run does |
 |---|---|---|---|---|---|
 | `courier_location_pings` | `courier_location_pings` (delivery) | 30 days (7–3650) | `received_at` (server clock) | platform, country, market | Deletes the ping |
-| `payment_webhook_payloads` | `payment_webhook_events.payload` (payments) | 90 days (7–3650) | `received_at` | platform (events carry no market) | Sets the payload to NULL; the event row, its sha256 and outcome are kept |
+| `payment_webhook_payloads` | `payment_webhook_events.payload` (payments) | 90 days (7–3650) | `received_at` | platform (events carry no market of their own) | Sets the payload of a finished event to NULL; the event row, its sha256 and outcome are kept. Events of an unresolved reconciliation case (about the event, or its payment) are kept |
 | `notification_payloads` | `notifications` (notifications) | 90 days (7–3650) | `created_at` | platform | Sets `data` to `{}` and `erased_at`. Type, recipient, app, times, read state and push results are kept. Erased rows are not listed or counted by `/me/notifications`, and never pushed. Titles and bodies are not stored (they are rendered from `data` when read) |
 | `message_addresses` | `verification_challenges` (identity) | 90 days (7–3650) | `created_at` | platform | Empties `target` (phone or email) and `code_hash`; purpose, channel, times and send result are kept. `push_deliveries` and `message_delivery_attempts` hold no address or content |
 | `courier_latest_positions` | `courier_locations` (delivery) | 1 day (1–30) | `received_at` | platform, country, market | Deletes the position of a courier who is OFFLINE, has no ACTIVE assignment and no delivery under way. The next report stores a new one |
@@ -71,7 +71,9 @@ Implement `RetentionTarget` in the module that owns the table (exclude held rows
 
 ## Holds and rows with no market
 
-Notifications, verification challenges and audit rows belong to an account but to no market. An account hold keeps that account's rows; a **country or market hold keeps every row** of the categories it covers (`retention_hold_active_unplaced`), since nothing shows a row is outside it. Release such a hold, or give it one category, so the others are purged. Webhook payloads are kept only by platform holds.
+Notifications, verification challenges and audit rows belong to an account but to no market. An account hold keeps that account's rows; a **country or market hold keeps every row** of the categories it covers (`retention_hold_active_unplaced`), since nothing shows a row is outside it. Release such a hold, or give it one category, so the others are purged.
+
+A webhook payload matched to a payment attempt or refund follows holds on that market, its country and the order's customer. One matched to neither is kept by a platform hold and by any country or market hold.
 
 ## Metrics
 

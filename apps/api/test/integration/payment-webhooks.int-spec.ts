@@ -10,6 +10,11 @@ import { OrderLifecycle } from '../../src/modules/ordering/application/order-lif
 import { RefundExecutionService } from '../../src/modules/payments/application/refund-execution.service.js';
 import { WebhookApplyService } from '../../src/modules/payments/application/webhook-apply.service.js';
 import { WebhookPayloadRetention } from '../../src/modules/payments/infrastructure/webhook-payload-retention.js';
+import {
+  type PlaceHold,
+  RetentionHoldService,
+} from '../../src/modules/retention/application/retention-hold.service.js';
+import { RetentionService } from '../../src/modules/retention/application/retention.service.js';
 import { WebhookApplyHandler } from '../../src/modules/payments/infrastructure/webhook-apply.handler.js';
 import { dispatchIntegrationEvent } from '../../src/platform/messaging/integration-events.consumer.js';
 import { EventHandlerRegistry } from '../../src/platform/messaging/event-handler.registry.js';
@@ -666,6 +671,129 @@ describe('Payment webhook inbox (real API + PostgreSQL, fake sandbox provider)',
       });
       expect(cases.map((c) => [c.kind, c.status])).toEqual([['WEBHOOK_UNMATCHED', 'ESCALATED']]);
       expect((await eventRow(eventIdOf(raw))).lastError).toBe('PAYLOAD_ERASED');
+    });
+
+    describe('legal holds and open cases', () => {
+      const holds = () => app.get(RetentionHoldService);
+      const retention = () => app.get(RetentionService);
+      const category = 'payment_webhook_payloads';
+      let actor: { userId: string };
+      const placed: string[] = [];
+
+      beforeAll(async () => {
+        const me = await w.http().get('/api/v1/me').set(w.superAdmin).expect(200);
+        actor = { userId: me.body.data.id as string };
+      });
+      afterEach(async () => {
+        for (const id of placed.splice(0)) await holds().release(actor, id, 'Test finished');
+      });
+      const hold = async (subject: Omit<PlaceHold, 'reason' | 'category'>) => {
+        const row = await holds().place(actor, { category, reason: 'Webhook test', ...subject });
+        placed.push(row.id);
+      };
+      const release = async () => {
+        for (const id of placed.splice(0)) await holds().release(actor, id, 'Test finished');
+      };
+
+      /** An old, finished event matched to a payment of this suite's market. */
+      const tied = async () => {
+        const { attempt, orderId } = await paid();
+        const raw = body(attempt);
+        await post(raw);
+        const row = await eventRow(eventIdOf(raw));
+        expect(await process_(row.id)).toBe('PROCESSED');
+        await ageReceived(row.id);
+        const { customerId } = await orderRow(orderId);
+        return { id: row.id, paymentId: attempt.paymentId, customerId };
+      };
+      /** An old, finished event matched to nothing. */
+      const unmatched = async () => {
+        const { attempt } = await paid();
+        const raw = body(attempt, { type: 'customer.updated' });
+        await post(raw);
+        const row = await eventRow(eventIdOf(raw));
+        expect(await process_(row.id)).toBe('IGNORED');
+        await ageReceived(row.id);
+        return row.id;
+      };
+      const erased = async (id: string) =>
+        (await w.prisma.paymentWebhookEvent.findUniqueOrThrow({ where: { id } })).payload === null;
+      /** A dry run and a purge of the same rows; they must agree. */
+      const run = async () => {
+        const dry = await retention().run({ category, mode: 'DRY_RUN', trigger: 'MANUAL' });
+        const purge = await retention().run({ category, mode: 'PURGE', trigger: 'SCHEDULED' });
+        expect(purge.status).toBe('COMPLETED');
+        expect([purge.eligibleCount, purge.heldCount, purge.deletedCount]).toEqual([
+          dry.eligibleCount,
+          dry.heldCount,
+          dry.eligibleCount,
+        ]);
+        return purge;
+      };
+
+      it('platform, country, market and account holds keep matched and unmatched events', async () => {
+        await run(); // nothing older is left to confuse the counts
+        const event = await tied();
+        const other = await unmatched();
+        const cases: [Omit<PlaceHold, 'reason' | 'category'>, boolean][] = [
+          [{ scope: 'PLATFORM' }, true],
+          [{ scope: 'COUNTRY', countryCode: 'YE' }, true],
+          [{ scope: 'MARKET', marketId: w.geo.marketId }, true],
+          [{ scope: 'USER', userId: event.customerId }, false],
+        ];
+        for (const [subject, keepsUnmatched] of cases) {
+          const spare = keepsUnmatched ? other : await unmatched();
+          await hold(subject);
+          await run();
+          expect([subject.scope, await erased(event.id)]).toEqual([subject.scope, false]);
+          expect([subject.scope, await erased(spare)]).toEqual([subject.scope, !keepsUnmatched]);
+          await release();
+        }
+        await run();
+        expect([await erased(event.id), await erased(other)]).toEqual([true, true]);
+      });
+
+      it('a hold on another market keeps only the events that have no market', async () => {
+        await run();
+        const event = await tied();
+        const other = await unmatched();
+        const elsewhere = await w.world.geography(w.ops);
+        await hold({ scope: 'MARKET', marketId: elsewhere.marketId });
+        expect((await run()).heldCount).toBeGreaterThanOrEqual(1);
+        expect([await erased(event.id), await erased(other)]).toEqual([true, false]);
+        await release();
+        await run();
+        expect(await erased(other)).toBe(true);
+      });
+
+      it('evidence of an unresolved reconciliation case stays until it is resolved', async () => {
+        await run();
+        const ofPayment = await tied();
+        const ofEvent = await unmatched();
+        const open = await Promise.all(
+          [
+            { kind: 'ATTEMPT_UNKNOWN', subjectType: 'ATTEMPT', subjectId: randomUUID() },
+            { kind: 'WEBHOOK_UNMATCHED', subjectType: 'WEBHOOK_EVENT', subjectId: ofEvent },
+          ].map((c, i) =>
+            w.prisma.paymentReconciliationCase.create({
+              data: { ...c, paymentId: i === 0 ? ofPayment.paymentId : null, status: 'ESCALATED' },
+            }),
+          ),
+        );
+        expect((await run()).heldCount).toBeGreaterThanOrEqual(2);
+        expect([await erased(ofPayment.id), await erased(ofEvent)]).toEqual([false, false]);
+        await w.withOwner(async (db) => {
+          await db.query('BEGIN');
+          await db.query("SET LOCAL session_replication_role = 'replica'");
+          await db.query(
+            "UPDATE payment_reconciliation_cases SET status = 'RESOLVED', resolution = 'INFORMATIONAL_CLOSED' WHERE id = ANY($1)",
+            [open.map((c) => c.id)],
+          );
+          await db.query('COMMIT');
+        });
+        await run();
+        expect([await erased(ofPayment.id), await erased(ofEvent)]).toEqual([true, true]);
+      });
     });
   });
 });

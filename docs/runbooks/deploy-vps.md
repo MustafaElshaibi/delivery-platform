@@ -94,6 +94,37 @@ docker compose -f compose.yaml run --rm -e BOOTSTRAP_ADMIN_PASSWORD='<long passp
 3. Run `docker compose … up -d`. Containers are replaced one by one; SIGTERM drains requests and jobs (30 s grace).
 4. **Rollback:** put back the previous tags and run `up -d` again. No down-migration is needed.
 
+### If a `CREATE INDEX CONCURRENTLY` migration fails
+
+A migration that builds an index concurrently (one statement, so that writes are not blocked) can be stopped by a lock timeout, a lost connection or a full disk. It then leaves an **invalid** index behind, and `migrate` refuses to continue (`P3009`, naming the failed migration). Running `migrate` again is not enough. The running application is unaffected.
+
+Run the `docker compose` commands with the same `-f` files as in section 4 (topology B: `psql` on the data VPS with `-f compose.data.yaml`, `migrate` on the application VPS).
+
+1. Fix the cause first: free disk space, or end the long-running transaction the build was waiting for.
+2. Find the invalid index:
+
+   ```sh
+   docker compose -f compose.yaml -f compose.data.yaml exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT n.nspname, c.relname FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE NOT i.indisvalid"'
+   ```
+
+   An index that is still being built is also listed as invalid: check that no `CREATE INDEX` is running (`SELECT pid, query FROM pg_stat_activity WHERE query ILIKE 'CREATE INDEX%'`). The name must be the one in the failed migration's `migration.sql`.
+
+3. Drop it (replace `INDEX_NAME`):
+
+   ```sh
+   docker compose -f compose.yaml -f compose.data.yaml exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "DROP INDEX CONCURRENTLY IF EXISTS public.INDEX_NAME"'
+   ```
+
+4. Mark the migration rolled back (replace `MIGRATION_NAME` with the name `migrate` reported):
+
+   ```sh
+   docker compose -f compose.yaml -f compose.data.yaml --profile migrate run --rm migrate ./node_modules/.bin/prisma migrate resolve --rolled-back MIGRATION_NAME
+   ```
+
+5. Run `migrate` again, then repeat step 2: it must list nothing.
+
+The retention indexes: `20270120100200_retention_notifications_index` (`notifications_retention_idx`), `20270120100300_retention_challenges_index` (`verification_challenges_retention_idx`), `20270120100400_retention_audit_index` (`audit_logs_retention_idx`).
+
 ## 7. Not covered yet
 
 - **Backups** are set up separately: [`backup-and-restore.md`](backup-and-restore.md). With them on, add `-f compose.backup.yaml` to every `docker compose` command here that includes `compose.data.yaml`.
