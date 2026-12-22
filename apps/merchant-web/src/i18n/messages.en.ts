@@ -4,9 +4,11 @@
  */
 import { courierErrorsEn, couriersEn } from './couriers.en';
 import { settlementsEn } from './settlements.en';
+import { supportEn, supportErrorsEn } from './support.en';
 
 export const en = {
   settlements: settlementsEn,
+  support: supportEn,
   reviews: {
     intro:
       'What customers said after their orders were delivered. Reviews cannot be changed or removed here; contact support about one that breaks the rules.',
@@ -85,6 +87,7 @@ export const en = {
 
   errors: {
     ...courierErrorsEn,
+    ...supportErrorsEn,
     RECENT_AUTH_REQUIRED: 'Confirm it is you, then do it again.',
     STEP_UP_FAILED: 'That did not match.',
     FILE_CONTENT_REJECTED:

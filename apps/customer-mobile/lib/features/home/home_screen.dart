@@ -11,6 +11,7 @@ import '../../core/providers.dart';
 import '../../core/routing/gate.dart';
 import '../../shared/widgets/async_view.dart';
 import '../addresses/cart_address_check.dart';
+import '../courier_application/courier_application_strings.dart';
 import '../nominations/nominations_entry.dart';
 import '../notifications/notifications_screen.dart';
 import '../reviews/rating_label.dart';
@@ -40,6 +41,12 @@ class HomeScreen extends ConsumerWidget {
             tooltip: s.myOrders,
             icon: const Icon(Icons.receipt_long),
             onPressed: () => context.push(Routes.orders),
+          ),
+          IconButton(
+            key: const Key('open-account'),
+            tooltip: CourierApplicationStrings.of(context).account,
+            icon: const Icon(Icons.account_circle_outlined),
+            onPressed: () => context.push(Routes.account),
           ),
           TextButton(
             onPressed: () => ref.read(authRepositoryProvider).signOut(),

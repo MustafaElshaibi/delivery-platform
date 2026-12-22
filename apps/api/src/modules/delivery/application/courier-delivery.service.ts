@@ -68,6 +68,8 @@ export interface ActionResult {
 /** The courier's current delivery, with customer details only during the assignment (D-023). */
 export interface CurrentDeliveryView {
   deliveryId: string;
+  /** For a support ticket about this delivery (T-SUPPORT-002). */
+  orderId: string;
   status: DeliveryStatus;
   version: number;
   orderStatus: string;
@@ -155,6 +157,7 @@ export class CourierDeliveryService {
       : null;
     return {
       deliveryId: d.id,
+      orderId: d.orderId,
       status: d.status,
       version: d.version,
       orderStatus: details.orderStatus,

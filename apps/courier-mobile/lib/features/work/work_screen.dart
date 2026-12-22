@@ -1,4 +1,5 @@
 import 'package:dp_api_client/dp_api_client.dart';
+import 'package:dp_mobile_core/support.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -71,6 +72,12 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
             tooltip: s.job.openEarnings,
             icon: const Icon(Icons.payments_outlined),
             onPressed: () => context.push(Routes.earnings),
+          ),
+          IconButton(
+            key: const Key('open-support'),
+            tooltip: SupportStrings.of(context).title,
+            icon: const Icon(Icons.support_agent),
+            onPressed: () => context.push(Routes.support),
           ),
           TextButton(
             onPressed: duty.value?.busy ?? false ? null : controller.signOut,

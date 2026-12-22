@@ -10,6 +10,13 @@ abstract final class Routes {
   static const notifications = '/notifications';
   static const nominations = '/nominations';
 
+  /// Support tickets (T-SUPPORT-002).
+  static const support = '/support';
+
+  static String ticket(String ticketId) => '$support/$ticketId';
+  static String newTicket({String? orderId}) =>
+      orderId == null ? '$support/new' : '$support/new?orderId=$orderId';
+
   /// Reachable while signed out.
   static const public = {signIn, resetPassword};
 }

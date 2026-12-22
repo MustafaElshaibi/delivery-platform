@@ -121,6 +121,8 @@ class HandoverItemDto {
 
 export class CurrentDeliveryDto {
   @ApiProperty({ format: 'uuid' }) deliveryId!: string;
+  @ApiProperty({ format: 'uuid', description: 'For a support ticket about this delivery' })
+  orderId!: string;
   @ApiProperty({ enum: DELIVERY_STATUSES }) status!: string;
   @ApiProperty() version!: number;
   @ApiProperty({ example: 'READY' }) orderStatus!: string;

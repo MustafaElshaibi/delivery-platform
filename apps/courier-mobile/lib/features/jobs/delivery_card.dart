@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/app_strings.dart';
+import '../support/support_pages.dart';
 import 'action_sheets.dart';
 import 'external_apps.dart';
 import 'job_controller.dart';
@@ -181,6 +182,7 @@ class DeliveryCard extends ConsumerWidget {
                         : showProblemSheet(context),
               child: Text(beforePickup ? s.giveBack : s.reportProblem),
             ),
+            DeliverySupportButton(orderId: d.orderId),
           ],
         ),
       ),
