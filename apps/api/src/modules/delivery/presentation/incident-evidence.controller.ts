@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import { ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { IsOptional, IsString, IsUUID, Length } from 'class-validator';
+import { EvidenceLinkDto } from '../../../platform/http/evidence-link.dto.js';
 import { ApiEnvelopedResponse, ApiErrorResponses } from '../../../platform/http/openapi.js';
 import {
   CurrentPrincipal,
@@ -46,11 +47,6 @@ export class IncidentEvidenceDto {
   @ApiProperty({ type: Date, nullable: true }) supersededAt!: Date | null;
   @ApiProperty({ type: String, format: 'uuid', nullable: true }) supersededBy!: string | null;
   @ApiProperty({ type: String, nullable: true }) supersedeReason!: string | null;
-}
-
-export class EvidenceLinkDto {
-  @ApiProperty({ description: 'Short-lived download URL' }) url!: string;
-  @ApiProperty() expiresAt!: Date;
 }
 
 /** The responsible courier's photos and PDF of a failed delivery, while it is open. */

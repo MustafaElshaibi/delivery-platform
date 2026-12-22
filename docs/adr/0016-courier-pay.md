@@ -45,3 +45,11 @@ Couriers could take deliveries but no pay was attached to them: `delivery_assign
   - the ledger accrual at `DELIVERED` (`expense_courier_cost` / `courier_payable`), which belongs to T-PAY-CASH-003;
   - paying the money out, which is settlement (Phase 8).
 - Changing the rounding of the distance part, or measuring by road distance later, only affects offers made after the change, because the amount is stored on each offer.
+
+## Addition rates, courier rates and reversals (T-DELIVERY-012)
+
+- The addition rates that apply (waiting, failed delivery, return trip) are resolved when the offer is made, stored as rule ids on the offer, shown to the courier and copied to the assignment; rule values never change, so the id is the rate. Manual assignment and custody transfer take the rates in force then. Calculation reads only the snapshot: a later, retired or new rate changes nothing for that assignment.
+- Offers and assignments from before the migration have no snapshot (`addition_terms_at` NULL) and keep the earlier behaviour: the zone, city or market rate in force when the pay is earned. Courier rates are never applied to them.
+- A rate for one courier beats zone, city and market; it needs a reason and a second person.
+- An approved addition may be reversed whole by two people, only while it is not in the ledger. No ledger reversal is made (not authorised); partial reductions remain open.
+
