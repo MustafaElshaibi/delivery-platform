@@ -2,6 +2,7 @@
 # Checks how the reverse proxy serves map tiles, with the real Caddyfile and compose.yaml: only the
 # proxy and a stand-in for the storage are started (project wassel-maps-check, removed after).
 # Ports: HTTPS_PORT and HTTP_PORT (default 18443, 18080). Needs Docker and curl.
+# shellcheck disable=SC2329 # the helpers are called through check() and trap
 set -euo pipefail
 
 deploy=$(cd "$(dirname "$0")/.." && pwd)
