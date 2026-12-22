@@ -93,7 +93,7 @@ export const financeEn = {
     destinations: 'Destinations',
     collections: 'Collections',
     adjustments: 'Adjustments',
-    cases: 'Cases',
+    cases: 'Payout cases',
     postingRules: 'Posting rules',
     accounting: 'Trial balance',
     ledger: 'Ledger reports',
