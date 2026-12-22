@@ -75,6 +75,12 @@ class DeliveryCard extends ConsumerWidget {
               key: const Key('delivery-status'),
               style: theme.textTheme.headlineSmall,
             ),
+            const SizedBox(height: 4),
+            Text(
+              s.customerSeesPosition,
+              key: const Key('delivery-position-shared'),
+              style: theme.textTheme.bodySmall,
+            ),
             const SizedBox(height: 12),
             _Place(
               heading: s.pickupFrom,
