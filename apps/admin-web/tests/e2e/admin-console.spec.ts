@@ -1830,6 +1830,18 @@ test('a super admin runs ledger reports and downloads a CSV', async ({ page, con
   await page.getByRole('combobox', { name: 'Report', exact: true }).selectOption('custody');
   await page.getByRole('button', { name: 'Run report' }).click();
   await expect(page.getByText('Rows: 0')).toBeVisible();
+  await expect(page.getByTestId('report-empty')).toBeVisible();
+  // A missing identifier and a refused download are both said on the page.
+  await page.getByLabel('Market ID').fill('');
+  await page.getByRole('button', { name: 'Run report' }).click();
+  await expect(page.getByRole('alert')).toContainText('Enter a valid market ID.');
+  await page.getByLabel('Market ID').fill(marketId);
+  await page.route('**/api/ledger-reports/csv?*', (route) =>
+    route.fulfill({ status: 403, json: { error: { code: 'FORBIDDEN', message: 'No.' } } }),
+  );
+  await page.getByRole('button', { name: 'Download CSV' }).click();
+  await expect(page.getByTestId('csv-error')).toContainText('do not have permission');
+  await page.unroute('**/api/ledger-reports/csv?*');
   await context.addCookies([{ name: 'dp_lang', value: 'ar', domain: 'localhost', path: '/' }]);
   await page.goto('/ledger-reports');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
