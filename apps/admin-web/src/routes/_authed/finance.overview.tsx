@@ -8,6 +8,7 @@ import {
   PositionCards,
   PositionWarning,
 } from '../../components/finance-reports';
+import { OutgoingMoneyBanner } from '../../components/outgoing-money-banner';
 import { Card } from '../../components/ui';
 import { useT } from '../../i18n/i18n';
 import { dayEnd, dayStart, financeCsvHref, monthStart, todayUtc } from '../../lib/finance-reports';
@@ -58,6 +59,7 @@ function OverviewPage() {
 
   return (
     <div className="space-y-5">
+      <OutgoingMoneyBanner profile={profile} />
       <Card>
         <MarketSelect
           value={marketId}

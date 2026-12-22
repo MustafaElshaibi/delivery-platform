@@ -11,7 +11,8 @@ export const Route = createFileRoute('/_authed/finance')({
   beforeLoad: ({ context }) => {
     if (
       !hasPermission(context.profile, 'settlements.read') &&
-      !hasPermission(context.profile, 'accounting.read')
+      !hasPermission(context.profile, 'accounting.read') &&
+      !hasPermission(context.profile, 'payments.outgoing.hold')
     ) {
       throw redirect({ to: '/' });
     }
@@ -56,6 +57,11 @@ function FinanceLayout() {
         {settle && (
           <Link to="/finance/collections" className={tab} activeProps={active}>
             {t.finance.tabs.collections}
+          </Link>
+        )}
+        {hasPermission(profile, 'payments.outgoing.hold') && (
+          <Link to="/finance/outgoing-money" className={tab} activeProps={active}>
+            {t.outgoing.tab}
           </Link>
         )}
         {account && (

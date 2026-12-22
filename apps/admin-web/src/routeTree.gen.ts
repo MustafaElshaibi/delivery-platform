@@ -48,6 +48,7 @@ import { Route as AuthedFinanceAdjustmentsRouteImport } from './routes/_authed/f
 import { Route as AuthedFinanceCasesRouteImport } from './routes/_authed/finance.cases'
 import { Route as AuthedFinanceCollectionsRouteImport } from './routes/_authed/finance.collections'
 import { Route as AuthedFinanceDestinationsRouteImport } from './routes/_authed/finance.destinations'
+import { Route as AuthedFinanceOutgoingMoneyRouteImport } from './routes/_authed/finance.outgoing-money'
 import { Route as AuthedFinanceOverviewRouteImport } from './routes/_authed/finance.overview'
 import { Route as AuthedFinancePostingRulesRouteImport } from './routes/_authed/finance.posting-rules'
 import { Route as AuthedFinanceReportsRouteImport } from './routes/_authed/finance.reports'
@@ -270,6 +271,12 @@ const AuthedFinanceDestinationsRoute =
     path: '/destinations',
     getParentRoute: () => AuthedFinanceRoute,
   } as any)
+const AuthedFinanceOutgoingMoneyRoute =
+  AuthedFinanceOutgoingMoneyRouteImport.update({
+    id: '/outgoing-money',
+    path: '/outgoing-money',
+    getParentRoute: () => AuthedFinanceRoute,
+  } as any)
 const AuthedFinanceOverviewRoute = AuthedFinanceOverviewRouteImport.update({
   id: '/overview',
   path: '/overview',
@@ -408,6 +415,7 @@ export interface FileRoutesByFullPath {
   '/finance/cases': typeof AuthedFinanceCasesRoute
   '/finance/collections': typeof AuthedFinanceCollectionsRoute
   '/finance/destinations': typeof AuthedFinanceDestinationsRoute
+  '/finance/outgoing-money': typeof AuthedFinanceOutgoingMoneyRoute
   '/finance/overview': typeof AuthedFinanceOverviewRoute
   '/finance/posting-rules': typeof AuthedFinancePostingRulesRoute
   '/finance/reports': typeof AuthedFinanceReportsRoute
@@ -466,6 +474,7 @@ export interface FileRoutesByTo {
   '/finance/cases': typeof AuthedFinanceCasesRoute
   '/finance/collections': typeof AuthedFinanceCollectionsRoute
   '/finance/destinations': typeof AuthedFinanceDestinationsRoute
+  '/finance/outgoing-money': typeof AuthedFinanceOutgoingMoneyRoute
   '/finance/overview': typeof AuthedFinanceOverviewRoute
   '/finance/posting-rules': typeof AuthedFinancePostingRulesRoute
   '/finance/reports': typeof AuthedFinanceReportsRoute
@@ -527,6 +536,7 @@ export interface FileRoutesById {
   '/_authed/finance/cases': typeof AuthedFinanceCasesRoute
   '/_authed/finance/collections': typeof AuthedFinanceCollectionsRoute
   '/_authed/finance/destinations': typeof AuthedFinanceDestinationsRoute
+  '/_authed/finance/outgoing-money': typeof AuthedFinanceOutgoingMoneyRoute
   '/_authed/finance/overview': typeof AuthedFinanceOverviewRoute
   '/_authed/finance/posting-rules': typeof AuthedFinancePostingRulesRoute
   '/_authed/finance/reports': typeof AuthedFinanceReportsRoute
@@ -588,6 +598,7 @@ export interface FileRouteTypes {
     | '/finance/cases'
     | '/finance/collections'
     | '/finance/destinations'
+    | '/finance/outgoing-money'
     | '/finance/overview'
     | '/finance/posting-rules'
     | '/finance/reports'
@@ -646,6 +657,7 @@ export interface FileRouteTypes {
     | '/finance/cases'
     | '/finance/collections'
     | '/finance/destinations'
+    | '/finance/outgoing-money'
     | '/finance/overview'
     | '/finance/posting-rules'
     | '/finance/reports'
@@ -706,6 +718,7 @@ export interface FileRouteTypes {
     | '/_authed/finance/cases'
     | '/_authed/finance/collections'
     | '/_authed/finance/destinations'
+    | '/_authed/finance/outgoing-money'
     | '/_authed/finance/overview'
     | '/_authed/finance/posting-rules'
     | '/_authed/finance/reports'
@@ -1017,6 +1030,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedFinanceDestinationsRouteImport
       parentRoute: typeof AuthedFinanceRoute
     }
+    '/_authed/finance/outgoing-money': {
+      id: '/_authed/finance/outgoing-money'
+      path: '/outgoing-money'
+      fullPath: '/finance/outgoing-money'
+      preLoaderRoute: typeof AuthedFinanceOutgoingMoneyRouteImport
+      parentRoute: typeof AuthedFinanceRoute
+    }
     '/_authed/finance/overview': {
       id: '/_authed/finance/overview'
       path: '/overview'
@@ -1158,6 +1178,7 @@ interface AuthedFinanceRouteChildren {
   AuthedFinanceCasesRoute: typeof AuthedFinanceCasesRoute
   AuthedFinanceCollectionsRoute: typeof AuthedFinanceCollectionsRoute
   AuthedFinanceDestinationsRoute: typeof AuthedFinanceDestinationsRoute
+  AuthedFinanceOutgoingMoneyRoute: typeof AuthedFinanceOutgoingMoneyRoute
   AuthedFinanceOverviewRoute: typeof AuthedFinanceOverviewRoute
   AuthedFinancePostingRulesRoute: typeof AuthedFinancePostingRulesRoute
   AuthedFinanceReportsRoute: typeof AuthedFinanceReportsRoute
@@ -1173,6 +1194,7 @@ const AuthedFinanceRouteChildren: AuthedFinanceRouteChildren = {
   AuthedFinanceCasesRoute: AuthedFinanceCasesRoute,
   AuthedFinanceCollectionsRoute: AuthedFinanceCollectionsRoute,
   AuthedFinanceDestinationsRoute: AuthedFinanceDestinationsRoute,
+  AuthedFinanceOutgoingMoneyRoute: AuthedFinanceOutgoingMoneyRoute,
   AuthedFinanceOverviewRoute: AuthedFinanceOverviewRoute,
   AuthedFinancePostingRulesRoute: AuthedFinancePostingRulesRoute,
   AuthedFinanceReportsRoute: AuthedFinanceReportsRoute,
