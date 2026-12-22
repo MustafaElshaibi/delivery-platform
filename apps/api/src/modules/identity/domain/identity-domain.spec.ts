@@ -43,6 +43,23 @@ describe('password policy', () => {
     );
   });
 
+  it('rejects words of the account and the platform, four characters or longer', () => {
+    const context = { personName: 'Samira Al-Haddad', platformNames: ['وصّل', 'Wassel'] };
+    const email = ['jane.doe@example.test'];
+    for (const password of [
+      'xx-SAMIRA-2026',
+      'the haddad house',
+      'wassel is great',
+      'كلمة وصل السرية',
+      'jane.doe secret',
+    ]) {
+      expect(() => assertAcceptablePassword(password, email, context)).toThrow(/policy/);
+    }
+    // "Al" is too short to refuse on; so is a three-letter email name.
+    expect(() => assertAcceptablePassword('all calm horses', email, context)).not.toThrow();
+    expect(() => assertAcceptablePassword('bob the builder', ['bob@x.test'])).not.toThrow();
+  });
+
   it('rejects a password of the bundled common list in any letter case', () => {
     for (const password of ['1q2w3e4r5t', '1Q2W3E4R5T', 'Qwertyuiop']) {
       expect(() => assertAcceptablePassword(password)).toThrow(

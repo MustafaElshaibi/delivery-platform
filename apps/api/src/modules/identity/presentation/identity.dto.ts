@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  IsBoolean,
   IsIn,
   IsNotEmpty,
   IsOptional,
@@ -69,6 +70,16 @@ export class LoginDto {
   @IsOptional()
   @Matches(/^[A-Z]{2}$/)
   phoneCountry?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'The refresh token this client still holds. If it is valid and belongs to the same ' +
+      'account and application, that session ends (ASVS 7.2.4).',
+  })
+  @IsOptional()
+  @IsString()
+  @Length(20, 200)
+  presentRefreshToken?: string;
 }
 
 export class RefreshDto {
@@ -160,6 +171,16 @@ export class MfaCodeDto {
   code!: string;
 }
 
+export class ActivateMfaDto extends MfaCodeDto {
+  @ApiPropertyOptional({
+    description: 'Also end every other session of the account (ASVS 7.4.3)',
+    default: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  endOtherSessions?: boolean;
+}
+
 export class MfaVerifyDto {
   @ApiPropertyOptional({ example: '123456' })
   @IsOptional()
@@ -199,6 +220,14 @@ export class CreateStaffDto {
 
 export class SuspendUserDto {
   @ApiProperty({ example: 'Fraud investigation #123' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(500)
+  reason!: string;
+}
+
+export class EndSessionsDto {
+  @ApiProperty({ example: 'Lost laptop, ticket #123' })
   @IsString()
   @IsNotEmpty()
   @MaxLength(500)

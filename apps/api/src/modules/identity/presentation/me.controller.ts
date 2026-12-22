@@ -21,7 +21,7 @@ import {
   ChangeIdentifierDto,
   ChangePasswordDto,
   ConfirmCodeDto,
-  MfaCodeDto,
+  ActivateMfaDto,
   MfaEnrollmentDto,
   MeDto,
   RecoveryCodesDto,
@@ -111,12 +111,17 @@ export class MeController {
   @HttpCode(202)
   @ApiOperation({ summary: 'Change phone: re-enter password, then confirm the code sent to it' })
   @ApiEnvelopedResponse(ChallengeResponseDto, { status: 202 })
-  changePhone(@CurrentPrincipal() principal: Principal, @Body() body: ChangeIdentifierDto) {
+  changePhone(
+    @CurrentPrincipal() principal: Principal,
+    @Body() body: ChangeIdentifierDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
     return this.account.requestIdentifierChange(
       principal,
       'phone',
       body.value,
       body.currentPassword,
+      ctx,
       body.phoneCountry,
     );
   }
@@ -126,12 +131,17 @@ export class MeController {
   @HttpCode(202)
   @ApiOperation({ summary: 'Change email: re-enter password, then confirm the code sent to it' })
   @ApiEnvelopedResponse(ChallengeResponseDto, { status: 202 })
-  changeEmail(@CurrentPrincipal() principal: Principal, @Body() body: ChangeIdentifierDto) {
+  changeEmail(
+    @CurrentPrincipal() principal: Principal,
+    @Body() body: ChangeIdentifierDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
     return this.account.requestIdentifierChange(
       principal,
       'email',
       body.value,
       body.currentPassword,
+      ctx,
     );
   }
 
@@ -168,9 +178,9 @@ export class MeController {
   @ApiEnvelopedResponse(RecoveryCodesDto)
   activate(
     @CurrentPrincipal() principal: Principal,
-    @Body() body: MfaCodeDto,
+    @Body() body: ActivateMfaDto,
     @ReqContext() ctx: RequestContext,
   ) {
-    return this.mfa.activate(principal, body.code, ctx);
+    return this.mfa.activate(principal, body.code, ctx, body.endOtherSessions ?? false);
   }
 }

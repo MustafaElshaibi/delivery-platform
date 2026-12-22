@@ -192,7 +192,11 @@ export class MembershipService {
       where: { tokenHash: hashToken(input.token) },
     });
     if (!pending) throw invitationInvalid();
-    const passwordHash = await this.accounts.preparePassword(pending.email, input.password);
+    const passwordHash = await this.accounts.preparePassword(
+      pending.email,
+      input.password,
+      displayName,
+    );
     return this.prisma.$transaction(async (tx) => {
       const invitation = await this.consume(tx, input.token);
       await this.revalidate(tx, invitation);

@@ -1,4 +1,3 @@
-import { PasswordHasher } from '../infrastructure/password-hasher.js';
 import { Inject, Injectable } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import * as OTPAuth from 'otpauth';
@@ -9,6 +8,7 @@ import { AuditLogService } from '../../../platform/audit/audit-log.service.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { lockMinutesAfter } from '../domain/client-policy.js';
 import { decryptSecret, encryptSecret, hmacCode } from '../infrastructure/security-crypto.js';
+import { CurrentPasswordCheck } from './current-password.service.js';
 import type { Principal, RequestContext } from './principal.js';
 import { SessionService } from './session.service.js';
 
@@ -31,7 +31,7 @@ const invalidCode = () =>
 export class MfaService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly passwords: PasswordHasher,
+    private readonly currentPassword: CurrentPasswordCheck,
     private readonly sessions: SessionService,
     private readonly audit: AuditLogService,
     @Inject(APP_ENV) private readonly env: AppEnv,
@@ -58,6 +58,7 @@ export class MfaService {
     principal: Principal,
     code: string,
     context: RequestContext,
+    endOtherSessions = false,
   ): Promise<{ recoveryCodes: string[] }> {
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: principal.userId } });
     if (user.mfaEnabledAt) {
@@ -93,6 +94,15 @@ export class MfaService {
         where: { id: principal.sessionId },
         data: { mfaVerifiedAt: new Date(), recentAuthAt: new Date() },
       });
+      if (endOtherSessions) {
+        await this.sessions.revokeAllForUser(
+          tx,
+          user.id,
+          'MFA_ENABLED',
+          { userId: user.id, context },
+          principal.sessionId,
+        );
+      }
       await this.audit.record(
         {
           actorType: 'USER',
@@ -168,19 +178,21 @@ export class MfaService {
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: principal.userId } });
     const locked = user.lockedUntil !== null && user.lockedUntil.getTime() > Date.now();
     let method: 'totp' | 'recovery_code' | 'password' | null = null;
+    // Set when the password check already counted this failure against the account.
+    let counted = false;
     if (!locked) {
       if (user.mfaEnabledAt) {
         method = await this.acceptSecondFactor(user, input);
-      } else if (
-        input.password &&
-        user.passwordHash &&
-        (await this.passwords.verify(user.passwordHash, input.password))
-      ) {
-        method = 'password';
+      } else if (input.password && user.passwordHash) {
+        const outcome = await this.currentPassword.check(user, input.password, context, {
+          audit: false,
+        });
+        if (outcome === 'OK') method = 'password';
+        counted = outcome === 'WRONG';
       }
     }
     if (!method) {
-      await this.recordFailure(principal, context);
+      await this.recordFailure(principal, context, counted);
       throw new DomainError('RULE_VIOLATION', 'STEP_UP_FAILED', 'That did not match.');
     }
     await this.prisma.$transaction(async (tx) => {
@@ -236,7 +248,11 @@ export class MfaService {
    * must not reset the budget. Uses the same progressive lockout as password failures; when the
    * account locks, every session still waiting for MFA is revoked. The per-session cap remains.
    */
-  private async recordFailure(principal: Principal, context: RequestContext): Promise<void> {
+  private async recordFailure(
+    principal: Principal,
+    context: RequestContext,
+    accountCounted = false,
+  ): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       const session = await tx.userSession.update({
         where: { id: principal.sessionId },
@@ -245,7 +261,7 @@ export class MfaService {
       });
       const { failedLoginCount } = await tx.user.update({
         where: { id: principal.userId },
-        data: { failedLoginCount: { increment: 1 } },
+        data: { failedLoginCount: { increment: accountCounted ? 0 : 1 } },
         select: { failedLoginCount: true },
       });
       const lockMinutes = lockMinutesAfter(failedLoginCount);

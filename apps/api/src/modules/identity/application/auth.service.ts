@@ -11,9 +11,9 @@ import {
   mayUseClient,
 } from '../domain/client-policy.js';
 import { maskPhone, normalizeEmail, normalizePhone } from '../domain/identifiers.js';
-import { assertAcceptablePassword } from '../domain/password-policy.js';
 import type { Role } from '../domain/permissions.js';
 import { PasswordHasher } from '../infrastructure/password-hasher.js';
+import { PasswordRules } from './password-rules.service.js';
 import type { RequestContext } from './principal.js';
 import { type IssuedTokens, SessionService } from './session.service.js';
 import { VerificationService } from './verification.service.js';
@@ -33,6 +33,7 @@ export class AuthService {
     private readonly sessions: SessionService,
     private readonly verification: VerificationService,
     private readonly audit: AuditLogService,
+    private readonly passwords: PasswordRules,
     @Inject(APP_ENV) private readonly env: AppEnv,
   ) {}
 
@@ -42,7 +43,7 @@ export class AuthService {
     context: RequestContext,
   ): Promise<IssuedTokens & { userId: string; phoneVerificationId: string }> {
     const phone = normalizePhone(input.phone, this.env.DEFAULT_PHONE_REGION, input.phoneCountry);
-    assertAcceptablePassword(input.password, [phone]);
+    await this.passwords.assertAcceptable(input.password, [phone], input.displayName);
     const passwordHash = await this.hasher.hash(input.password);
     try {
       return await this.prisma.$transaction(async (tx) => {
@@ -99,6 +100,7 @@ export class AuthService {
       phoneCountry?: string;
       password: string;
       clientType: ClientTypeValue;
+      presentRefreshToken?: string;
     },
     context: RequestContext,
   ): Promise<IssuedTokens> {
@@ -150,6 +152,15 @@ export class AuthService {
           ...(rehash ? { passwordHash: rehash } : {}),
         },
       });
+      if (input.presentRefreshToken) {
+        await this.sessions.revokeReplaced(
+          tx,
+          input.presentRefreshToken,
+          user.id,
+          input.clientType,
+          context,
+        );
+      }
       const tokens = await this.sessions.issue(tx, user.id, input.clientType, mfa, context);
       await this.audit.record(
         {

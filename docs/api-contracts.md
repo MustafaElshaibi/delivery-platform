@@ -59,7 +59,7 @@ Legend: **Auth** column values are `public`, `C` (customer), `M` (merchant membe
 | Method | Path | Auth | Notes |
 |---|---|---|---|
 | POST | `/auth/register` | public, auth rate limit | Customer: phone + password, returns tokens and `phoneVerificationId`. 409 `IDENTIFIER_UNAVAILABLE`. |
-| POST | `/auth/login` | public, auth rate limit | `{identifier, password, clientType}`. 401 `INVALID_CREDENTIALS` (generic), 403 `ACCOUNT_SUSPENDED` / `CLIENT_NOT_ALLOWED` |
+| POST | `/auth/login` | public, auth rate limit | `{identifier, password, clientType, presentRefreshToken?}`. 401 `INVALID_CREDENTIALS` (generic), 403 `ACCOUNT_SUSPENDED` / `CLIENT_NOT_ALLOWED`. A current, unused refresh token of the same account and application ends its session (`REPLACED_BY_SIGN_IN`); any other value is ignored |
 | POST | `/auth/refresh` | public | Rotation. Reuse gives 401 `INVALID_REFRESH_TOKEN` and revokes the session. 401 `SESSION_EXPIRED`. |
 | POST | `/auth/logout` | bearer (MFA may be pending) | Revokes the current session |
 | POST | `/auth/password-reset/request` | public, auth rate limit | Always 202 `{requestId}` (no enumeration) |
@@ -68,14 +68,15 @@ Legend: **Auth** column values are `public`, `C` (customer), `M` (merchant membe
 | GET / PATCH | `/me` | bearer | Profile, including `permissions` (effective permissions computed by the server, for UI only). PATCH updates `displayName`. |
 | GET | `/me/sessions` | bearer | Own active sessions |
 | DELETE | `/me/sessions/:sessionId` | bearer | Own session only (another user's gives 404) |
-| POST | `/me/password` | bearer | Current password required; signs out other sessions |
+| POST | `/me/password` | bearer | Current password required; signs out other sessions. A wrong current password (here, on phone or email change and on password step-up) is 401 `INVALID_CREDENTIALS` and counts toward the sign-in lockout; a locked account gets the same answer and keeps its sessions. Clients must not treat this 401 as a lost session |
 | POST | `/me/phone/verification`, `/me/email/verification` | bearer | 202 `{challengeId}`. 429 `OTP_RESEND_TOO_SOON` / `OTP_LIMIT_REACHED`, 409 `ALREADY_VERIFIED`. |
 | POST | `/me/phone/change`, `/me/email/change` | bearer | `{value, currentPassword}`, then confirm the code |
 | POST | `/me/verifications/:challengeId/confirm` | bearer | `{code}` |
-| POST | `/me/mfa/totp/enroll`, `/me/mfa/totp/activate` | bearer (MFA pending) | Activation returns the recovery codes once |
+| POST | `/me/mfa/totp/enroll`, `/me/mfa/totp/activate` | bearer (MFA pending) | Activation returns the recovery codes once; `endOtherSessions: true` also ends every other session |
 | POST | `/admin/staff` | `roles.platform.manage` | Creates a staff account; the person sets a password through password reset |
 | GET | `/admin/users/:userId` | `users.read` | Access is audited |
 | POST | `/admin/users/:userId/suspend`, `/admin/users/:userId/activate` | `users.suspend` | Suspension revokes all sessions |
+| POST | `/admin/users/:userId/sessions/revoke` | `users.suspend`, step-up | `{reason}` (audited). Ends every session without suspending; realtime sockets and push tokens of those sessions follow. Not your own account; platform staff need `roles.platform.manage` |
 | POST / DELETE | `/admin/users/:userId/roles[/:role]` | depends on the role | Escalation rules in ADR-0006. DELETE also ends the sessions of every application the account may no longer use |
 | GET / PATCH | `/coverage`, `/admin/geo/markets/:marketId` | | **[Implemented]** Markets have `languages` (`ar`, `en`) and `defaultLanguage`; coverage returns both and Operations (`geo.manage`) set them. 422 `DEFAULT_LANGUAGE_NOT_OFFERED`. |
 | GET | `/address-rules/:country` | public | **[Implemented]** `[{name, required}]`: the typed fields that country's address form shows (ADR-0023). |
