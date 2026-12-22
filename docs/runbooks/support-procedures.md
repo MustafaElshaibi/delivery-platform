@@ -99,7 +99,7 @@ The courier reports the failure in the courier app. The courier keeps the delive
 
 Today the only cash refund is **an overpayment the courier kept** (the customer paid more and got no change), after the courier has handed that cash in. A cash refund of goods on a completed order (D-032) and repaying a failed online refund in cash (D-031) are refused.
 
-1. Open the order. Under **Refunds**, choose **Propose a cash refund**, enter the amount and a note, and **Send for approval**. The screen does not show how much was overpaid: the system refuses more than is owed.
+1. Open the order. Under **Refunds**, **Can still be refunded** shows the kept overpayment that has no refund yet. Choose **Propose a cash refund**, enter the amount and a note, and **Send for approval**. No button means nothing can be proposed. A proposal waiting for approval does not lower the figure: check the list of proposals first.
 2. A different person opens **Finance**, **Refunds** (or **Open in Refunds** on the order) and presses **Approve** or **Reject**. The proposer may **Cancel proposal** while it is undecided.
 3. Before paying, check under **Cash refunds** that the refund says "Approved, not yet paid" and shows no recorded payment.
 4. Hand over the money or make the bank transfer and keep the proof. Press **Record the payment**, choose how it was paid (the screen shows the amount; cash by hand is rounded up to the market's cash unit), attach the proof and **Record payment**.
@@ -121,10 +121,10 @@ Card payments cannot be enabled outside the test environment, so this applies to
 
 Refunds for a cancellation, a rejection, an expiry, an order revision or a late payment are **automatic**. A manual refund is for a completed order, or a closed order with a captured payment (for example a failed delivery).
 
-1. Open the order and read its **Refunds** card: the payment, earlier proposals and open payment cases. Automatic refunds are **not** listed there.
-2. Choose **Propose an online refund**: amount, reason and note, then **Send for approval**. An amount above what can still be refunded is refused.
+1. Open the order and read its **Refunds** card: every refund with its state (automatic ones too), earlier proposals, open payment cases and **Can still be refunded**.
+2. Choose **Propose an online refund**: amount, reason and note, then **Send for approval**. An amount above **Can still be refunded** is refused. No button means nothing can be proposed.
 3. A different person opens **Finance**, **Refunds** and presses **Approve** or **Reject** (a reason is required to reject). For a completed order the system asks who bears the refund (D-032 is not decided): Finance types every part, 0 where nothing applies.
-4. The provider confirms it later. The screens do not show that outcome for an approved proposal: do not tell the customer it is paid. A refund that fails opens a case under **Payment cases**; it stays owed and is retried there with **Propose again**.
+4. The provider confirms it later. Read the order's **Refunds** card again: do not tell the customer it is paid until the refund says "Refunded" ("Being confirmed" is not paid). A refund that fails opens a case under **Payment cases**; it stays owed and is retried there with **Propose again**.
 
 **Customer sees:** for a cancelled or rejected order, "refund in progress", then refunded or failed. No change for a completed order.
 
