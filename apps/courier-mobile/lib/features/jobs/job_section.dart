@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/errors/failure_message.dart';
 import '../../core/l10n/app_strings.dart';
+import '../evidence/evidence_widgets.dart';
 import 'delivery_card.dart';
 import 'job_controller.dart';
 import 'offer_card.dart';
@@ -85,6 +86,7 @@ class JobSection extends ConsumerWidget {
             key: const Key('waiting-offers'),
             textAlign: TextAlign.center,
           ),
+        const IncidentCard(),
       ],
     );
   }

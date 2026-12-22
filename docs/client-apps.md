@@ -194,6 +194,14 @@ Courier offline rule (plan §21.2 #10): before any state-changing action after a
 
 **Earnings (session 24, T-DELIVERY-010):** the work screen's pay icon opens **My earnings**: today or the last 7 days (from local midnight), the total, the number of deliveries (Arabic number agreement) and each delivered order with its pay. Only orders handed to the customer count.
 
+**Photos of a failed delivery (T-DELIVERY-014, D-066; no phone or Android/iOS build tried yet):**
+
+- The report sheet and, after reporting, an incident card on the work screen offer **Take a photo** and **Choose a photo** (`image_picker`, behind `PhotoPicker`). The report is sent first and never waits for a photo; a failed upload is retried alone.
+- The picker is asked for at most 2048 px and quality 80; only JPEG or PNG by their first bytes, at most 10 MiB, is sent. The signed storage URL is used by `SignedUpload` (mobile-core): no API token, no redirects, never logged.
+- The card lists the courier's own files (name, time, marked as wrong) with **Mark as wrong**. There are no download links, so only photos taken in this session have a thumbnail; unsent photos are held in memory and are lost when the app closes.
+- The API lists no open incidents for a courier, so the app remembers the delivery it reported (secure storage) until the courier closes the card; a second failed delivery replaces it. Android: a photo taken while the app was killed is recovered only for the delivery and courier it was opened for.
+- Permissions: none added on Android (the app declares no `CAMERA` permission, so the camera app is used without one). iOS has camera and photo library usage descriptions.
+
 **Courier offers and delivery (session 22, T-MOBILE-006):**
 
 - **Offer card:** store, straight-line distances (marked as estimates), the courier's pay (session 24, D-011), cash to collect and a countdown from the server's `secondsLeft`, measured with a local stopwatch so the device clock does not matter. Accept keeps one Idempotency-Key per offer. No customer details before acceptance (D-023).

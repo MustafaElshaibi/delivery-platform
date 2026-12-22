@@ -8,6 +8,10 @@
 	</array>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>While you are online, your location keeps being shared with the app in the background so nearby delivery offers reach you.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>تُستخدم الكاميرا لتصوير ما حدث عند تعذّر التسليم. The camera is used to photograph what happened when a delivery fails.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>تُستخدم صورك لإرفاق صورة تختارها ببلاغ تعذّر التسليم. Your photos are used to attach the one you choose to a failed delivery report.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>While you are online, your location lets the platform offer you nearby deliveries.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
