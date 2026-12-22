@@ -106,7 +106,8 @@ export class FilesController {
       'REFUND_EVIDENCE (private, same types) needs refunds.disburse and is read only through the ' +
       'refund disbursement routes. PAYOUT_EVIDENCE (private, same types) needs payouts.reconcile ' +
       'and is read only through settlement. LEDGER_ADJUSTMENT_EVIDENCE (private, same types) needs ' +
-      'ledger.adjustments.propose. Images are ' +
+      'ledger.adjustments.propose. INCIDENT_EVIDENCE (private, same types) is for couriers and ' +
+      'deliveries.manage and is read only through the incident evidence routes. Images are ' +
       'stored without identifying metadata and at most 8192 px a side. The URL lives 10 minutes.',
   })
   @ApiEnvelopedResponse(UploadTicketDto, { status: 201 })

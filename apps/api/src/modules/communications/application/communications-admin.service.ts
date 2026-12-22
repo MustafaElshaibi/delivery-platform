@@ -12,14 +12,21 @@ import {
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
 import { MarketQueries } from '../../geo/geo.public.js';
-import { providerHealth, type MessageChannel, type ProviderAdapter } from '../domain/delivery.js';
+import {
+  carries,
+  providerHealth,
+  type ChainChannel,
+  type ProviderAdapter,
+} from '../domain/delivery.js';
 import { MessageRouter, PROVIDER_ADAPTERS } from './message-router.js';
+import { receiptUrl } from './provider-account.js';
 
 /** Test sends allowed per hour: per administrator, and per provider account (they cost money). */
 const TEST_SENDS_PER_ACTOR = 5;
 const TEST_SENDS_PER_PROVIDER = 20;
 const TEST_ACTION = 'communications.test_send';
 const HEALTH_WINDOW_HOURS = 24;
+const MAX_CREDENTIAL_LENGTH = 1000;
 
 /** The first characters and last two digits: enough to recognise, not enough to identify. */
 const mask = (e164: string) => `${e164.slice(0, 4)}…${e164.slice(-2)}`;
@@ -31,6 +38,9 @@ const NO_ATTEMPTS = {
   rejected: 0,
   retryable: 0,
   unknown: 0,
+  delivered: 0,
+  deliveryFailed: 0,
+  noReceipt: 0,
   latencyP50Ms: null,
   latencyP95Ms: null,
   lastAttemptAt: null,
@@ -74,7 +84,7 @@ export class CommunicationsAdminService {
   }
 
   async overview() {
-    const [providers, routes, operators, markets, health] = await Promise.all([
+    const [providers, routes, operators, markets, health, costs] = await Promise.all([
       this.prisma.messageProvider.findMany({ orderBy: { code: 'asc' } }),
       this.prisma.messageRoute.findMany({
         include: { provider: { select: { code: true } } },
@@ -89,12 +99,14 @@ export class CommunicationsAdminService {
       this.prisma.messageOperator.findMany({ orderBy: [{ country: 'asc' }, { code: 'asc' }] }),
       this.markets.list(),
       this.health(),
+      this.costs(),
     ]);
     return {
       adapters: this.usable().map((a) => ({
         key: a.key,
         channels: [...a.channels],
         credentialFields: [...(a.credentialFields ?? [])],
+        optionalCredentialFields: [...(a.optionalCredentialFields ?? [])],
       })),
       canStoreCredentials: Boolean(this.env.COMMUNICATION_CREDENTIALS_KEY),
       providers: providers.map((p) => ({
@@ -104,6 +116,10 @@ export class CommunicationsAdminService {
         enabled: p.enabled,
         hasCredentials: p.encryptedCredentials !== null,
         health: health.get(p.code) ?? NO_ATTEMPTS,
+        cost: costs.get(p.code) ?? { amounts: [], unpriced: 0 },
+        receiptUrl: this.adapters.find((a) => a.key === p.adapter)?.receipts
+          ? (receiptUrl(this.env, p.id) ?? null)
+          : null,
       })),
       healthWindowHours: HEALTH_WINDOW_HOURS,
       operators: operators.map((o) => ({
@@ -125,7 +141,11 @@ export class CommunicationsAdminService {
     };
   }
 
-  /** Counted from the recorded delivery attempts, test sends included. */
+  /**
+   * Counted from the recorded delivery attempts, test sends included. `accepted` is what the
+   * provider took; `delivered` what its receipts later confirmed. The status follows `accepted`
+   * only, and none of this changes routing.
+   */
   private async health() {
     const since = new Date(Date.now() - HEALTH_WINDOW_HOURS * 3600_000);
     const rows = await this.prisma.$queryRaw<
@@ -136,25 +156,37 @@ export class CommunicationsAdminService {
         rejected: number;
         retryable: number;
         unknown: number;
+        delivered: number;
+        deliveryFailed: number;
+        noReceipt: number;
         p50: number;
         p95: number;
         lastAt: Date;
         lastError: string | null;
       }>
     >`
-      SELECT provider_code AS code, count(*)::int AS attempts,
+      SELECT a.provider_code AS code, count(*)::int AS attempts,
              count(*) FILTER (WHERE outcome = 'ACCEPTED')::int AS accepted,
              count(*) FILTER (WHERE outcome = 'REJECTED')::int AS rejected,
              count(*) FILTER (WHERE outcome = 'RETRYABLE')::int AS retryable,
              count(*) FILTER (WHERE outcome = 'UNKNOWN')::int AS unknown,
+             count(*) FILTER (WHERE outcome = 'ACCEPTED' AND r.state = 'DELIVERED')::int
+               AS delivered,
+             count(*) FILTER (WHERE outcome = 'ACCEPTED' AND r.state = 'FAILED')::int
+               AS "deliveryFailed",
+             count(*) FILTER (WHERE outcome = 'ACCEPTED'
+               AND (r.state IS NULL OR r.state IN ('UNKNOWN', 'ACCEPTED')))::int AS "noReceipt",
              percentile_disc(0.5) WITHIN GROUP (ORDER BY latency_ms)::int AS p50,
              percentile_disc(0.95) WITHIN GROUP (ORDER BY latency_ms)::int AS p95,
-             max(created_at) AS "lastAt",
-             (array_agg(error_class ORDER BY created_at DESC, id DESC)
+             max(a.created_at) AS "lastAt",
+             (array_agg(error_class ORDER BY a.created_at DESC, a.id DESC)
                 FILTER (WHERE error_class IS NOT NULL))[1] AS "lastError"
-        FROM message_delivery_attempts
-       WHERE created_at >= ${since}
-       GROUP BY provider_code`;
+        FROM message_delivery_attempts a
+        LEFT JOIN message_delivery_receipts r
+          ON r.provider_code = a.provider_code
+         AND r.provider_message_hash = a.provider_message_hash
+       WHERE a.created_at >= ${since}
+       GROUP BY a.provider_code`;
     return new Map(
       rows.map(({ code, p50, p95, lastAt, lastError, ...counts }) => [
         code,
@@ -168,6 +200,48 @@ export class CommunicationsAdminService {
         },
       ]),
     );
+  }
+
+  /**
+   * What the providers reported in the same window, summed exactly in PostgreSQL, per provider and
+   * currency and never across currencies. A receipt's price replaces the send answer's. `unpriced`
+   * counts messages that went, or may have, without a reported price: unknown, not free.
+   */
+  private async costs() {
+    const since = new Date(Date.now() - HEALTH_WINDOW_HOURS * 3600_000);
+    const rows = await this.prisma.$queryRaw<
+      Array<{ code: string; amount: string | null; currency: string | null; messages: number }>
+    >`
+      SELECT code, currency, sum(amount::numeric)::text AS amount, count(*)::int AS messages
+        FROM (
+          SELECT a.provider_code AS code,
+                 COALESCE(r.price_amount, a.price_amount) AS amount,
+                 CASE WHEN r.price_amount IS NULL THEN a.price_currency
+                      ELSE r.price_currency END AS currency
+            FROM message_delivery_attempts a
+            LEFT JOIN message_delivery_receipts r
+              ON r.provider_code = a.provider_code
+             AND r.provider_message_hash = a.provider_message_hash
+           WHERE a.created_at >= ${since}
+             AND (a.outcome IN ('ACCEPTED', 'UNKNOWN')
+               OR COALESCE(r.price_amount, a.price_amount) IS NOT NULL)
+        ) priced
+       GROUP BY code, (amount IS NULL), currency
+       ORDER BY code, currency`;
+    const costs = new Map<
+      string,
+      {
+        amounts: Array<{ currency: string | null; amount: string; messages: number }>;
+        unpriced: number;
+      }
+    >();
+    for (const { code, amount, currency, messages } of rows) {
+      const entry = costs.get(code) ?? { amounts: [], unpriced: 0 };
+      if (amount === null) entry.unpriced += messages;
+      else entry.amounts.push({ currency, amount, messages });
+      costs.set(code, entry);
+    }
+    return costs;
   }
 
   private adapterFor(key: string): ProviderAdapter {
@@ -186,14 +260,20 @@ export class CommunicationsAdminService {
       );
     }
     const fields = adapter.credentialFields ?? [];
+    const optional = adapter.optionalCredentialFields ?? [];
     const complete =
-      Object.keys(credentials).length === fields.length &&
-      fields.every((f) => {
-        const v = credentials[f];
-        return typeof v === 'string' && v.length > 0 && v.length <= 200;
-      });
+      fields.every((f) => f in credentials) &&
+      Object.entries(credentials).every(
+        ([f, v]) =>
+          (fields.includes(f) || optional.includes(f)) &&
+          typeof v === 'string' &&
+          v.length > 0 &&
+          // Meta's access tokens are long.
+          v.length <= MAX_CREDENTIAL_LENGTH,
+      );
     if (!complete) {
-      throw invalid('INVALID_CREDENTIALS', `Credentials need exactly: ${fields.join(', ')}.`);
+      const also = optional.length ? `, and may have: ${optional.join(', ')}` : '';
+      throw invalid('INVALID_CREDENTIALS', `Credentials need: ${fields.join(', ')}${also}.`);
     }
     return encryptSecret(ring, JSON.stringify(credentials));
   }
@@ -261,7 +341,7 @@ export class CommunicationsAdminService {
   /** Replaces one chain (a channel and one scope, or the default) in the given order. */
   async setRoutes(
     actor: Actor,
-    input: { channel: MessageChannel; providerIds: string[] } & RouteScope,
+    input: { channel: ChainChannel; providerIds: string[] } & RouteScope,
   ) {
     const { channel, providerIds, country, marketId, operatorId } = input;
     const scope: RouteScope = { country, marketId, operatorId };
@@ -283,7 +363,7 @@ export class CommunicationsAdminService {
       const providers = await tx.messageProvider.findMany({ where: { id: { in: providerIds } } });
       if (providers.length !== providerIds.length) throw notFound();
       for (const p of providers) {
-        if (!this.adapterFor(p.adapter).channels.includes(channel)) {
+        if (!carries(this.adapterFor(p.adapter).channels, channel)) {
           throw invalid('CHANNEL_NOT_SUPPORTED', `${p.code} cannot send ${channel}.`);
         }
       }
@@ -352,8 +432,8 @@ export class CommunicationsAdminService {
     });
     if (!provider) throw notFound();
     const adapter = this.adapterFor(provider.adapter);
-    if (!adapter.channels.includes('SMS')) {
-      throw invalid('CHANNEL_NOT_SUPPORTED', `${provider.code} cannot send SMS.`);
+    if (!carries(adapter.channels, 'SMS')) {
+      throw invalid('CHANNEL_NOT_SUPPORTED', `${provider.code} cannot send codes to phones.`);
     }
     this.assertCanEnable(adapter, provider.encryptedCredentials !== null);
 

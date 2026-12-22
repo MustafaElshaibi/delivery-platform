@@ -239,6 +239,9 @@ export const ROUTES: Record<string, string[]> = {
     POST /courier/deliveries/:deliveryId/delivered
     POST /courier/deliveries/:deliveryId/failed
     POST /courier/deliveries/:deliveryId/release
+    GET /courier/deliveries/:deliveryId/incident-evidence
+    POST /courier/deliveries/:deliveryId/incident-evidence
+    POST /courier/deliveries/:deliveryId/incident-evidence/:evidenceId/supersede
   `),
   'audit.read': ['GET /admin/system/storage', 'GET /admin/audit-logs'],
   'support.own': lines(`
@@ -407,6 +410,8 @@ export const ROUTES: Record<string, string[]> = {
   `),
   'compensation.read': lines(`
     GET /admin/compensation-candidates
+    GET /admin/delivery-incidents/:incidentId/evidence
+    GET /admin/delivery-incidents/:incidentId/evidence/:evidenceId/url
     GET /admin/compensation-proposals
   `),
   'compensation.manage': lines(`
@@ -419,6 +424,9 @@ export const ROUTES: Record<string, string[]> = {
     POST /admin/deliveries/:deliveryId/courier-pay-additions
     POST /admin/courier-pay-additions/:id/approve
     POST /admin/courier-pay-additions/:id/reject
+    POST /admin/courier-pay-additions/:id/reversals
+    POST /admin/courier-pay-addition-reversals/:id/approve
+    POST /admin/courier-pay-addition-reversals/:id/reject
   `),
   'courier_cash.read': lines(`
     GET /admin/couriers/:courierId/cash
@@ -458,6 +466,8 @@ export const ROUTES: Record<string, string[]> = {
     GET /admin/deliveries/:deliveryId/custody-transfers
     GET /admin/delivery-incidents
     POST /admin/delivery-incidents/:incidentId/resolve
+    POST /admin/delivery-incidents/:incidentId/evidence
+    POST /admin/delivery-incidents/:incidentId/evidence/:evidenceId/supersede
   `),
   'geo.manage': lines(`
     GET /admin/geo/countries
@@ -512,6 +522,8 @@ export const ROUTES: Record<string, string[]> = {
   'policies.finance.manage': lines(`
     POST /admin/courier-addition-rules
     POST /admin/courier-addition-rules/:ruleId/retire
+    POST /admin/courier-addition-rules/:ruleId/approve
+    POST /admin/courier-addition-rules/:ruleId/reject
     POST /admin/courier-payout-rules
     POST /admin/courier-payout-rules/:ruleId/retire
   `),
@@ -552,12 +564,15 @@ export const ROUTES: Record<string, string[]> = {
 /**
  * Every `@Public()` route, written out by hand: a new public route must be added here on purpose.
  * The payment webhook is public but gated by the provider signature over the raw body
- * (T-PAYMENT-003; its own refusals are asserted in payment-webhooks.int-spec.ts).
+ * (T-PAYMENT-003; its own refusals are asserted in payment-webhooks.int-spec.ts). The same holds
+ * for delivery receipts (T-NOTIFY-007).
  */
 export const PUBLIC_ROUTES: string[] = [
   'GET /address-rules/:country',
   'GET /branding',
   'GET /categories',
+  // Meta's check of the receipt URL; gated by the account's verify token.
+  'GET /communications/receipts/:providerId',
   'GET /coverage',
   'GET /health/live',
   'GET /health/ready',
@@ -573,6 +588,8 @@ export const PUBLIC_ROUTES: string[] = [
   'POST /auth/password-reset/request',
   'POST /auth/refresh',
   'POST /auth/register',
+  // Delivery receipts: gated by the provider's signature (delivery-receipts.int-spec.ts).
+  'POST /communications/receipts/:providerId',
   'POST /merchant-invitations/accept',
   'POST /merchant-invitations/existing-account/accept',
   'POST /merchant-invitations/existing-account/code',
@@ -659,6 +676,8 @@ export const STEP_UP: Record<string, StepUp> = {
   'POST /courier/deliveries/:deliveryId/delivered': no(COURIER),
   'POST /courier/deliveries/:deliveryId/failed': no(COURIER),
   'POST /courier/deliveries/:deliveryId/release': no(COURIER),
+  'POST /courier/deliveries/:deliveryId/incident-evidence': no(COURIER),
+  'POST /courier/deliveries/:deliveryId/incident-evidence/:evidenceId/supersede': no(COURIER),
 
   // Answering a merchant's nomination: Operations still approves before any work.
   'POST /courier/nominations/:nominationId/accept': no('own answer; Operations still approves'),
@@ -742,6 +761,12 @@ export const STEP_UP: Record<string, StepUp> = {
   'POST /admin/delivery-incidents/:incidentId/resolve': no(
     'Open: decides a delivery outcome; money is decided on its own routes',
   ),
+  'POST /admin/delivery-incidents/:incidentId/evidence': no(
+    'adds a file to an incident; kept, audited, no money or access change',
+  ),
+  'POST /admin/delivery-incidents/:incidentId/evidence/:evidenceId/supersede': no(
+    'marks a file as wrong (kept); no money or access change',
+  ),
   'POST /admin/orders/:orderId/cancel': no(
     'Open: order lifecycle; may cause an automatic refund of a captured payment',
   ),
@@ -769,6 +794,9 @@ export const STEP_UP: Record<string, StepUp> = {
   'POST /admin/deliveries/:deliveryId/courier-pay-additions': yes,
   'POST /admin/courier-pay-additions/:id/approve': yes,
   'POST /admin/courier-pay-additions/:id/reject': yes,
+  'POST /admin/courier-pay-additions/:id/reversals': yes,
+  'POST /admin/courier-pay-addition-reversals/:id/approve': yes,
+  'POST /admin/courier-pay-addition-reversals/:id/reject': yes,
   'POST /admin/couriers/:courierId/cash/handovers': yes,
   'POST /admin/couriers/:courierId/cash/close': yes,
   'POST /admin/cash-discrepancies/:id/propose': yes,
@@ -814,6 +842,8 @@ export const STEP_UP: Record<string, StepUp> = {
   'POST /admin/policies/:key/scopes/:scope/scheduled/:revision/cancel': byPolicy,
   'POST /admin/courier-addition-rules': yes,
   'POST /admin/courier-addition-rules/:ruleId/retire': yes,
+  'POST /admin/courier-addition-rules/:ruleId/approve': yes,
+  'POST /admin/courier-addition-rules/:ruleId/reject': yes,
   'POST /admin/courier-payout-rules': yes,
   'POST /admin/courier-payout-rules/:ruleId/retire': yes,
   'POST /admin/pricing/delivery-fee-rules': yes,

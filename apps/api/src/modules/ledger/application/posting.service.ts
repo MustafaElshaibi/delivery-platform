@@ -58,6 +58,20 @@ export class PostingService implements OnModuleInit {
     validatePostingRegistry(this.rules);
   }
 
+  /** Which of these sources already have a posting of this kind. */
+  async postedSources(
+    tx: TransactionClient,
+    sourceType: string,
+    kind: string,
+    sourceIds: readonly string[],
+  ): Promise<Set<string>> {
+    const rows = await tx.ledgerTransaction.findMany({
+      where: { sourceType, kind, sourceId: { in: [...sourceIds] } },
+      select: { sourceId: true },
+    });
+    return new Set(rows.map((r) => r.sourceId));
+  }
+
   /** Returns null when the rule produced no lines (nothing to post). */
   async record(tx: TransactionClient, p: RecordPostingInput): Promise<PostingResult | null> {
     const latest = currentVersion(p.rule, this.rules);

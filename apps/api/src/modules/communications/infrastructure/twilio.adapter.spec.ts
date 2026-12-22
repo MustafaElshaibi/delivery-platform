@@ -50,7 +50,7 @@ describe('TwilioAdapter', () => {
 
   it('posts the code with basic authentication', async () => {
     reply = { status: 201, body: { sid: 'SM1' } };
-    await expect(send()).resolves.toEqual({ outcome: 'ACCEPTED' });
+    await expect(send()).resolves.toEqual({ outcome: 'ACCEPTED', providerMessageId: 'SM1' });
     expect(seen.path).toBe('/2010-04-01/Accounts/ACtest/Messages.json');
     expect(seen.auth).toBe(`Basic ${Buffer.from('ACtest:stub-token').toString('base64')}`);
     expect(seen.body.get('To')).toBe(message.target);

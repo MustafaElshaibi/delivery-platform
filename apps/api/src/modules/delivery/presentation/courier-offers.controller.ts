@@ -20,6 +20,30 @@ import {
 import { CourierWorkService } from '../application/courier-work.service.js';
 import { PointDto } from './point.dto.js';
 
+class WaitingRateDto {
+  @ApiProperty({ description: 'Minor units per whole minute beyond the grace period' })
+  perMinuteMinor!: string;
+  @ApiProperty({ description: 'Minutes at the branch that are not paid' }) graceMinutes!: number;
+  @ApiProperty({ type: String, nullable: true, description: 'Most paid per delivery' })
+  capMinor!: string | null;
+}
+
+export class OfferAdditionsDto {
+  @ApiProperty({ type: WaitingRateDto, nullable: true }) waiting!: WaitingRateDto | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Paid once when a delivery fails and the courier is not responsible',
+  })
+  failedDeliveryMinor!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Paid once for bringing the goods back after such a failure',
+  })
+  returnTripMinor!: string | null;
+}
+
 export class OfferDto {
   @ApiProperty({ format: 'uuid' }) offerId!: string;
   @ApiProperty({ format: 'uuid' }) deliveryId!: string;
@@ -40,6 +64,12 @@ export class OfferDto {
       'Courier pay for this delivery (minor units); what the assignment will carry. Null on the store leg',
   })
   payoutMinor!: string | null;
+  @ApiProperty({
+    type: OfferAdditionsDto,
+    nullable: true,
+    description: 'Extra pay that could apply, at the rates fixed for this offer; null if none set',
+  })
+  additions!: OfferAdditionsDto | null;
   @ApiProperty({ enum: ['STORE', 'PLATFORM'] }) leg!: string;
   @ApiProperty({ type: String, nullable: true, description: 'The merchant, on the store leg' })
   employerName!: string | null;
@@ -62,6 +92,8 @@ class EarnedAdditionDto {
   kind!: string;
   @ApiProperty({ description: 'Minor units' }) amountMinor!: string;
   @ApiProperty() createdAt!: Date;
+  @ApiProperty({ description: 'Reversed by Finance: not part of additionsMinor' })
+  reversed!: boolean;
 }
 
 export class EarningsDto {

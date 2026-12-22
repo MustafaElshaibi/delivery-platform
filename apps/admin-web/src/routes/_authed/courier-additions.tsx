@@ -16,9 +16,12 @@ import {
   type CourierAddition,
   createAdditionRule,
   decideAddition,
+  decideAdditionRule,
+  decideReversal,
   listAdditionRules,
   listAdditions,
   proposeAddition,
+  proposeReversal,
   retireAdditionRule,
 } from '../../server/additions.functions';
 import { type PayoutScopeOptions, payoutScopes } from '../../server/payouts.functions';
@@ -129,6 +132,7 @@ function MarketAdditions({
     return c ? (locale === 'ar' ? c.nameAr : c.nameEn) : t.pay.unknownScope;
   };
   const scopeLabel = (scope: string, scopeId: string) => {
+    if (scope === 'COURIER') return t.additions.courierLabel(shortRef(scopeId));
     if (scope === 'MARKET') return t.pay.wholeMarket(options.marketName);
     if (scope === 'CITY') return t.pay.cityLabel(cityName(scopeId));
     const area = options.areas.find((a) => a.id === scopeId);
@@ -141,6 +145,7 @@ function MarketAdditions({
         options={options}
         scopeLabel={scopeLabel}
         canManage={canSetRates}
+        viewerId={viewerId}
       />
       {canSetRates ? (
         <AddRate options={options} cityName={cityName} />
@@ -158,11 +163,13 @@ function RatesTable({
   options,
   scopeLabel,
   canManage,
+  viewerId,
 }: {
   rules: AdditionRule[];
   options: PayoutScopeOptions;
   scopeLabel: (scope: string, scopeId: string) => string;
   canManage: boolean;
+  viewerId: string;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -172,6 +179,11 @@ function RatesTable({
   const retireFn = useServerFn(retireAdditionRule);
   const retire = useMutation({
     mutationFn: (ruleId: string) => retireFn({ data: { ruleId } }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: rulesKey(options.marketId) }),
+  });
+  const decideFn = useServerFn(decideAdditionRule);
+  const decide = useMutation({
+    mutationFn: (data: { ruleId: string; step: 'approve' | 'reject' }) => decideFn({ data }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: rulesKey(options.marketId) }),
   });
   const money = (minor: string) =>
@@ -184,7 +196,7 @@ function RatesTable({
   const states = new Map<string, string>();
   for (const kind of new Set(rules.map((r) => r.kind))) {
     for (const [id, state] of ruleStates(
-      rules.filter((r) => r.kind === kind),
+      rules.filter((r) => r.kind === kind && r.status === 'APPROVED'),
       Date.now(),
     )) {
       states.set(id, state);
@@ -218,12 +230,14 @@ function RatesTable({
             <tbody className="divide-y divide-slate-100">
               {sorted.map((r) => {
                 const state = states.get(r.id) ?? 'ENDED';
+                const proposed = r.status === 'PROPOSED';
                 return (
                   <tr key={r.id} data-testid={`addition-rule-${r.id}`}>
                     <td className="py-2">{t.additions.kindLabel[r.kind] ?? r.kind}</td>
                     <td className="py-2">
                       {scopeLabel(r.scope, r.scopeId)}
                       {r.note && <div className="text-xs text-slate-500">“{r.note}”</div>}
+                      {r.reason && <div className="text-xs text-slate-500">“{r.reason}”</div>}
                     </td>
                     <td className="py-2">{r.version}</td>
                     <td className="py-2 font-medium">
@@ -241,25 +255,55 @@ function RatesTable({
                       )}
                     </td>
                     <td className="py-2">{dateTime.format(new Date(r.validFrom))}</td>
-                    <td className="py-2" data-status={state}>
-                      {t.pay.stateLabel[state]}
+                    <td className="py-2" data-status={r.status === 'APPROVED' ? state : r.status}>
+                      {r.status === 'APPROVED'
+                        ? t.pay.stateLabel[state]
+                        : t.additions.status[r.status]}
                     </td>
                     <td className="py-2 text-end">
-                      {canManage && (state === 'CURRENT' || state === 'SCHEDULED') && (
-                        <Button
-                          variant="ghost"
-                          disabled={!hydrated || retire.isPending}
-                          onClick={() => retire.mutate(r.id)}
-                        >
-                          {t.pay.retire}
-                        </Button>
+                      {proposed && canManage && r.proposedBy === viewerId && (
+                        <span className="text-xs text-slate-500">{t.additions.waitingOther}</span>
                       )}
+                      {proposed && canManage && r.proposedBy !== viewerId && (
+                        <div className="flex justify-end gap-2">
+                          <Button
+                            disabled={!hydrated || decide.isPending}
+                            onClick={() => decide.mutate({ ruleId: r.id, step: 'approve' })}
+                          >
+                            {t.additions.approve}
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            disabled={!hydrated || decide.isPending}
+                            onClick={() => decide.mutate({ ruleId: r.id, step: 'reject' })}
+                          >
+                            {t.additions.reject}
+                          </Button>
+                        </div>
+                      )}
+                      {canManage &&
+                        !proposed &&
+                        r.status === 'APPROVED' &&
+                        (state === 'CURRENT' || state === 'SCHEDULED') && (
+                          <Button
+                            variant="ghost"
+                            disabled={!hydrated || retire.isPending}
+                            onClick={() => retire.mutate(r.id)}
+                          >
+                            {t.pay.retire}
+                          </Button>
+                        )}
                     </td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
+        </div>
+      )}
+      {decide.data && !decide.data.ok && (
+        <div className="mt-3">
+          <Alert>{describe(decide.data.error)}</Alert>
         </div>
       )}
       {retire.data && !retire.data.ok && (
@@ -291,6 +335,9 @@ function AddRate({
   const [grace, setGrace] = useState('');
   const [cap, setCap] = useState('');
   const [note, setNote] = useState('');
+  const [courierId, setCourierId] = useState('');
+  const [why, setWhy] = useState('');
+  const personal = target === 'COURIER';
   const [problem, setProblem] = useState<string | null>(null);
   const create = useMutation({
     mutationFn: (input: Parameters<typeof createFn>[0]['data']) => createFn({ data: input }),
@@ -300,6 +347,7 @@ function AddRate({
         setGrace('');
         setCap('');
         setNote('');
+        setWhy('');
       }
       await queryClient.invalidateQueries({ queryKey: rulesKey(options.marketId) });
     },
@@ -317,9 +365,14 @@ function AddRate({
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
-          const [scope, scopeId] = target.split(':');
+          const [scope, scopeId] = personal ? ['COURIER', courierId.trim()] : target.split(':');
           if (!scope || !scopeId || !kind) return setProblem(t.pay.chooseScope);
-          const where = { scope: scope as 'MARKET' | 'CITY' | 'SERVICE_AREA', scopeId };
+          if (personal && why.trim().length < 3) return setProblem(t.additions.enterReason);
+          const where = {
+            scope: scope as 'COURIER' | 'MARKET' | 'CITY' | 'SERVICE_AREA',
+            scopeId,
+            ...(personal ? { reason: why.trim() } : {}),
+          };
           const noteText = note.trim() ? { note: note.trim() } : {};
           const amountMinor = positive(amount);
           if (!amountMinor) return setProblem(t.additions.enterPositive);
@@ -378,6 +431,7 @@ function AddRate({
                 ))}
               </optgroup>
             )}
+            <option value="COURIER">{t.additions.oneCourier}</option>
           </select>
         </div>
         <div>
@@ -398,6 +452,24 @@ function AddRate({
             ))}
           </select>
         </div>
+        {personal && (
+          <>
+            <div>
+              <TextField
+                label={t.additions.courierId}
+                dir="ltr"
+                value={courierId}
+                onChange={(e) => setCourierId(e.target.value)}
+              />
+              <p className="mt-1 text-xs text-slate-500">{t.additions.courierHint}</p>
+            </div>
+            <TextField
+              label={t.additions.courierReason}
+              value={why}
+              onChange={(e) => setWhy(e.target.value)}
+            />
+          </>
+        )}
         {kind !== '' && (
           <TextField
             label={
@@ -453,7 +525,9 @@ function AddRate({
             role="status"
             data-testid="addition-rate-added"
           >
-            {t.additions.added(create.data.value.version)}
+            {create.data.value.status === 'PROPOSED'
+              ? t.additions.sent
+              : t.additions.added(create.data.value.version)}
           </p>
         )}
       </form>
@@ -635,6 +709,10 @@ function AdditionRow({
       </div>
       {a.reason && <p className="text-slate-600">“{a.reason}”</p>}
       {details && <p className="text-slate-500">{details}</p>}
+      {canManage && <Reversal addition={a} viewerId={viewerId} />}
+      {!canManage && a.reversal?.status === 'APPROVED' && (
+        <p className="text-amber-700">{t.additions.reversed(a.reversal.reason)}</p>
+      )}
       {pending && a.proposedBy === viewerId && (
         <p className="text-slate-500">{t.additions.waitingOther}</p>
       )}
@@ -654,5 +732,81 @@ function AdditionRow({
       )}
       {decide.data && !decide.data.ok && <Alert>{describe(decide.data.error)}</Alert>}
     </li>
+  );
+}
+
+/** Reversing a whole approved addition: proposed by one person, approved by another. */
+function Reversal({ addition: a, viewerId }: { addition: CourierAddition; viewerId: string }) {
+  const t = useT();
+  const describe = useDescribeError();
+  const hydrated = useHydrated();
+  const queryClient = useQueryClient();
+  const proposeFn = useServerFn(proposeReversal);
+  const decideFn = useServerFn(decideReversal);
+  const [reason, setReason] = useState('');
+  const [open, setOpen] = useState(false);
+  const settled = () => queryClient.invalidateQueries({ queryKey: ADDITIONS_KEY });
+  const propose = useMutation({
+    mutationFn: () => proposeFn({ data: { additionId: a.id, reason } }),
+    onSettled: settled,
+  });
+  const decide = useMutation({
+    mutationFn: (step: 'approve' | 'reject') =>
+      decideFn({ data: { reversalId: a.reversal!.id, step } }),
+    onSettled: settled,
+  });
+  const reversal = a.reversal;
+  return (
+    <div className="space-y-2" data-testid={`reversal-${a.id}`}>
+      {reversal?.status === 'APPROVED' && (
+        <p className="text-amber-700">{t.additions.reversed(reversal.reason)}</p>
+      )}
+      {reversal?.status === 'PROPOSED' && (
+        <>
+          <p className="text-slate-600">{t.additions.reversalProposed(reversal.reason)}</p>
+          {reversal.proposedBy === viewerId ? (
+            <p className="text-slate-500">{t.additions.waitingOther}</p>
+          ) : (
+            <div className="flex gap-2">
+              <Button
+                disabled={!hydrated || decide.isPending}
+                onClick={() => decide.mutate('approve')}
+              >
+                {t.additions.approveReversal}
+              </Button>
+              <Button
+                variant="ghost"
+                disabled={!hydrated || decide.isPending}
+                onClick={() => decide.mutate('reject')}
+              >
+                {t.additions.reject}
+              </Button>
+            </div>
+          )}
+        </>
+      )}
+      {a.reversible && !open && (
+        <Button variant="ghost" disabled={!hydrated} onClick={() => setOpen(true)}>
+          {t.additions.reverse}
+        </Button>
+      )}
+      {a.reversible && open && (
+        <div className="flex flex-wrap items-end gap-2">
+          <TextField
+            label={t.additions.reason}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+          <Button
+            disabled={propose.isPending || reason.trim().length < 3}
+            onClick={() => propose.mutate()}
+          >
+            {t.additions.submit}
+          </Button>
+        </div>
+      )}
+      {propose.data && !propose.data.ok && <Alert>{describe(propose.data.error)}</Alert>}
+      {decide.data && !decide.data.ok && <Alert>{describe(decide.data.error)}</Alert>}
+    </div>
   );
 }

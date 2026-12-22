@@ -10,6 +10,7 @@ import { straightLineDistance, type StraightLineDistance } from '../../../common
 import {
   PAYOUT_SCOPES,
   type PayoutContext,
+  type PayoutScope,
   payoutAmount,
   payoutScopeId,
   selectPayoutRule,
@@ -65,7 +66,13 @@ export class PayoutResolver {
         AND: [{ OR: [{ validUntil: null }, { validUntil: { gt: at } }] }],
       },
     });
-    const rule = selectPayoutRule(rows, context, at, { allowFixtures: this.allowFixtures });
+    const rule = selectPayoutRule(
+      // The database refuses COURIER on payout rules (CHECK).
+      rows as ((typeof rows)[number] & { scope: PayoutScope })[],
+      context,
+      at,
+      { allowFixtures: this.allowFixtures },
+    );
     if (!rule) return null;
     return {
       amountMinor: payoutAmount(rule, tripDistance(trip.pickup, trip.dropoff).meters),
