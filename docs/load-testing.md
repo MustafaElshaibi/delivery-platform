@@ -27,7 +27,7 @@ NFR-11 ([requirements.md](requirements.md)) proposes: p95 below **300 ms** for r
 ## Prepare the server
 
 1. A staging deployment like production ([deploy-vps.md](runbooks/deploy-vps.md)), with the worker running, `NODE_ENV=staging` and `ADMIN_MFA_REQUIRED=true`.
-2. Migrations, `db:seed` and `admin:bootstrap`, then in the API image (or a checkout pointing at that database):
+2. Migrations, `db:seed` and `admin:bootstrap`, then from a built checkout pointing at that database (in the API image: `node dist/cli/seed-load-test.js`):
 
    ```sh
    SEED_ALLOW_STAGING=true LOAD_TEST_PASSWORD='<long passphrase>' pnpm --filter @dp/api load:seed
