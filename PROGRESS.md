@@ -46,8 +46,8 @@ Local gate of 2026-12-22, on the code now in `main`: lint, format, types, build,
 
 ## Not done or not verified
 
-- No server exists yet. Deployment, HTTPS, firewall, backups and restore were tried locally only; no recovery time is claimed.
-- No screen was seen on a real phone, and push with the app closed needs a Firebase project.
+- No server exists yet. Deployment, HTTPS with a local certificate, backups and restore were tried locally only; Let's Encrypt and the firewall rules were not tried (T-OPS-005), and no recovery time is claimed.
+- Early versions of both apps ran on one Android phone (last in session 29). Screens built since were not seen on a device, iOS was never tried, and push with the app closed needs a Firebase project.
 - No real SMS, WhatsApp or email message was sent, so production sign-in codes and invitation emails do not work yet (D-019).
 - Stripe was tested with a fake provider and stubs, never with a live test account.
 - Alerts have rules and tests but no metrics service or alert channel. Load scripts have no measured run on a server.
@@ -67,7 +67,7 @@ Details and recommendations are in [`docs/open-decisions.md`](docs/open-decision
 6. **Commercial amounts,** entered in the dashboard: commission, delivery prices, courier pay, cash limits, compensation.
 7. **Identity:** application IDs, logo files, domain and trademark (T-BRAND-003).
 8. **Payment and settlement rules:** D-027 to D-034, D-044 to D-054, D-056, D-057, D-060.
-9. **Customer and courier rules:** live location wording (D-062), fraud restriction and unresolved debt (D-063).
+9. **Customer and courier rules:** live location wording (D-062), fraud restriction and unresolved debt (D-063), and the customer app's sentence on who sees a review.
 
 ## Next recommended tasks
 

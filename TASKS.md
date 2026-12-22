@@ -243,7 +243,7 @@ _Last updated: 2026-12-22 (session 54: T-SETTLEMENT-005, T-SUPPORT-001, T-WEB-00
 
 - Req: GitHub Actions: install (frozen), lint, typecheck, unit, migrate + integration/e2e against service containers, build, OpenAPI export diff, `pnpm audit --prod` (non-blocking initially), Docker build.
 - Acceptance: workflow file validated; green on first push (cannot be verified until a remote exists).
-- Evidence: **Green on the first push** (2026-11-25, private repo MustafaElshaibi/delivery-platform, [run 45509529941](https://github.com/MustafaElshaibi/delivery-platform/actions/runs/45509529941)): backend job 2m54s (lint, format, typecheck, unit 51, migrations on a fresh PostGIS DB, e2e 13, integration 68, build, admin-web Vitest, Playwright 3, OpenAPI drift + lint) and Docker image job 1m20s. The report-only audit flagged 1 high advisory (effect ≤3.22.0 via @prisma/config, GHSA-7589-6fvf-x4pw), recorded in PROGRESS.
+- Evidence: **Green on the first push** (2026-11-25, private repo MustafaElshaibi/delivery-platform, [run 45509529941](https://github.com/MustafaElshaibi/delivery-platform/actions/runs/45509529941)): backend job 2m54s (lint, format, typecheck, unit 51, migrations on a fresh PostGIS DB, e2e 13, integration 68, build, admin-web Vitest, Playwright 3, OpenAPI drift + lint) and Docker image job 1m20s. The report-only audit flagged 1 high advisory (effect ≤3.22.0 via @prisma/config, GHSA-7589-6fvf-x4pw), recorded in ADR-0002.
 
 ### T-FOUND-014 Test harness
 
