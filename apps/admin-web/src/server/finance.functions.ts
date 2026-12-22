@@ -224,7 +224,11 @@ export const finReturnEvidence = createServerFn({ method: 'GET' })
   );
 
 /** Evidence files (T-STORAGE-001): the BFF starts the upload; the browser PUTs to storage. */
-export const EVIDENCE_PURPOSES = ['PAYOUT_EVIDENCE', 'LEDGER_ADJUSTMENT_EVIDENCE'] as const;
+export const EVIDENCE_PURPOSES = [
+  'PAYOUT_EVIDENCE',
+  'LEDGER_ADJUSTMENT_EVIDENCE',
+  'REFUND_EVIDENCE',
+] as const;
 export const EVIDENCE_FILE_TYPES = ['image/png', 'image/jpeg', 'application/pdf'] as const;
 export const EVIDENCE_MAX_BYTES = 10 * 1024 * 1024;
 

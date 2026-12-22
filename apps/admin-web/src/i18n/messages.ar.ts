@@ -1,4 +1,5 @@
 import { financeAr, financeErrorsAr } from './finance.ar';
+import { refundErrorsAr, refundsAr } from './refunds.ar';
 import type { Messages } from './messages.en';
 
 /** Arabic plural forms: 1, 2, 3–10, then 11 and more (and 0). */
@@ -12,6 +13,7 @@ function plural(n: number, one: string, two: string, few: string, many: string):
 /** Arabic texts of the admin console; the default language (NFR-13). */
 export const ar: Messages = {
   finance: financeAr,
+  refunds: refundsAr,
   common: {
     otherLanguage: 'English',
     pageNotFound: 'الصفحة غير موجودة',
@@ -87,6 +89,7 @@ export const ar: Messages = {
 
   errors: {
     ...financeErrorsAr,
+    ...refundErrorsAr,
     SUPPORT_TICKET_NOT_FOUND: 'هذه التذكرة غير موجودة.',
     SUPPORT_TICKET_CHANGED: 'غيّر شخص آخر هذه التذكرة. أُعيد تحميلها: راجعها وحاول مجددًا.',
     SUPPORT_TICKET_CLOSED: 'هذه التذكرة مغلقة.',
