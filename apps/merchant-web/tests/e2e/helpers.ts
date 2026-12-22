@@ -508,6 +508,25 @@ export async function passAcceptanceDeadline(orderId: string): Promise<void> {
   );
 }
 
+/**
+ * A person with a verified phone and no courier profile, signed in to the customer app: whom a
+ * merchant may nominate (T-DELIVERY-011).
+ */
+export async function verifiedPerson(
+  displayName: string,
+): Promise<{ userId: string; phone: string; token: string }> {
+  const phone = await unusedPhone();
+  const reg = await api<{ accessToken: string; userId: string }>('POST', '/auth/register', {
+    phone,
+    password: 'courier e2e passphrase',
+    displayName,
+  });
+  await withDb((db) =>
+    db.query('UPDATE users SET phone_verified_at = now() WHERE id = $1', [reg.userId]),
+  );
+  return { userId: reg.userId, phone, token: reg.accessToken };
+}
+
 /** A phone no account of this (reused) test database holds: registering a taken one answers 409. */
 async function unusedPhone(): Promise<string> {
   return withDb(async (db) => {
