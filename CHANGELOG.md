@@ -9,6 +9,11 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - **Behaviour change:** refunds and payouts are sent to a provider only while the database is confirmed and nobody holds them. A staging or production database is held until two people confirm it. New permissions `payments.outgoing.hold` / `.release`, admin page `/finance/outgoing-money`, metric `payments.outgoing.held`, migration `20270118100000_outgoing_money_holds`.
 - **Behaviour change:** nothing that might be a repeat is sent before the provider was asked. A refund older than the provider's key window, and every provider payout before each send, is looked up first; what the provider already holds is recorded, not sent again; without a definitive answer it is not sent. A payout provider must support the status read. A changed payout destination now cancels only after that answer.
 
+### Added (2026-12-22): refund and payment case screens (T-WEB-016)
+
+- Admin web `/finance/refunds` and `/finance/payment-cases`, and the refunds of an order on its page. New read `GET /admin/orders/{orderId}/refunds`: the refunds and the largest amount a new proposal would accept.
+- **API document:** two response classes shared a name, so five operations were documented with the wrong schema. Several schemas are renamed; the responses did not change. `openapi:lint` now refuses duplicate names.
+
 ### Security (2026-12-22): review slice (T-SEC-004)
 
 - Removing a role ends the sessions of the applications it opened; refresh and sign-in apply the same rule.
