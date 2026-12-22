@@ -2,9 +2,13 @@ import { defineConfig, devices } from '@playwright/test';
 import { API_PORT, apiTestEnv, ENGLISH, WEB_PORT } from './tests/e2e/env';
 
 const CHROMIUM_PATH = process.env.E2E_CHROMIUM_PATH;
+// CI tests the production build behind its real server: `vite dev` compiles on request, and on a busy
+// machine a page can stay without its scripts. Needs `vite build` and dist/serve.mjs (docs/testing.md).
+const BUILT = process.env.E2E_WEB_BUILT === 'true';
 
 /**
- * End-to-end tests: real browser → admin-web BFF (vite dev) → real NestJS API → real PostgreSQL
+ * End-to-end tests: real browser → admin-web BFF (vite dev, or the build with
+ * E2E_WEB_BUILT=true) → real NestJS API → real PostgreSQL
  * (the *_test database from .env.test) and Redis. Requires `pnpm infra:up`,
  * `pnpm db:migrate:test`, and a built API (the `test:e2e` script builds it).
  * Do not run at the same time as the API integration tests (shared test database; both take
@@ -47,11 +51,14 @@ export default defineConfig({
       timeout: 60_000,
     },
     {
-      command: `pnpm exec vite dev --port ${WEB_PORT}`,
+      command: BUILT
+        ? 'node --env-file=.env dist/serve.mjs'
+        : `pnpm exec vite dev --port ${WEB_PORT}`,
       url: `http://localhost:${WEB_PORT}/login`,
       env: {
         API_BASE_URL: `http://localhost:${API_PORT}`,
         COOKIE_SECURE: 'false',
+        PORT: String(WEB_PORT),
       },
       reuseExistingServer: false,
       timeout: 120_000,

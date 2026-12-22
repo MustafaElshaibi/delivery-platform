@@ -89,7 +89,8 @@ steps:
     image: *image
     environment: *env
     commands:
-      - pnpm build
+      # NODE_ENV=test would give the consoles a development build.
+      - NODE_ENV=production pnpm build
 
   - name: wait for object storage
     image: *image
@@ -104,13 +105,15 @@ steps:
     environment: *env
     commands:
       - cp apps/admin-web/.env.example apps/admin-web/.env
+      - cp infrastructure/docker/web/serve.mjs apps/admin-web/dist/serve.mjs
       - pnpm --filter @dp/admin-web exec playwright install chromium
-      - pnpm --filter @dp/admin-web exec playwright test --trace off
+      - E2E_WEB_BUILT=true pnpm --filter @dp/admin-web exec playwright test --trace off
 
   - name: merchant-web browser tests
     image: *image
     environment: *env
     commands:
       - cp apps/merchant-web/.env.example apps/merchant-web/.env
+      - cp infrastructure/docker/web/serve.mjs apps/merchant-web/dist/serve.mjs
       - pnpm --filter @dp/merchant-web exec playwright install chromium
-      - pnpm --filter @dp/merchant-web exec playwright test --trace off
+      - E2E_WEB_BUILT=true pnpm --filter @dp/merchant-web exec playwright test --trace off

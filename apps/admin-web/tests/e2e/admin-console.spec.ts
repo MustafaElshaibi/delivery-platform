@@ -25,6 +25,7 @@ import {
   financeSignIn,
   localNow,
   makeStale,
+  nextCode,
   seedFinanceWorld,
   waitForStatement,
 } from './finance-seed';
@@ -235,16 +236,9 @@ test('super admin creates staff who sets a password and gets least privilege', a
     await expect(page.getByLabel('Platform name (English)')).toHaveValue(/Wassel/);
     const logo = page.getByTestId('logo-logoLightFileId');
     // An earlier run leaves a logo behind, so its <img> is visible before the upload even starts.
-    // Wait for the upload to be completed instead (the server function name is base64url in the
-    // URL), otherwise "Save" can race with the in-flight upload.
-    const uploadCompleted = page.waitForResponse((r) => {
-      const fn = r.url().split('/_serverFn/')[1];
-      return (
-        r.request().method() === 'POST' &&
-        fn !== undefined &&
-        Buffer.from(fn, 'base64url').toString().includes('completeUpload')
-      );
-    });
+    // Wait for the file to reach storage; the input then stays disabled until the API has checked
+    // it. Otherwise "Save" can race with the in-flight upload.
+    const stored = page.waitForResponse((r) => r.request().method() === 'PUT');
     await logo.getByLabel(/Upload/).setInputFiles({
       name: 'wassel.png',
       mimeType: 'image/png',
@@ -253,7 +247,7 @@ test('super admin creates staff who sets a password and gets least privilege', a
         'base64',
       ),
     });
-    await uploadCompleted;
+    expect((await stored).ok()).toBe(true);
     await expect(logo.getByLabel(/Upload/)).toBeEnabled();
     await expect(logo.getByRole('img')).toBeVisible({ timeout: 15_000 });
     await page.getByLabel('Platform name (English)').fill('Wassel E2E');
@@ -628,24 +622,6 @@ test('Operations manages geography and onboards a merchant', async ({ page }) =>
 });
 
 /**
- * A TOTP code the API will accept for `email`: the API takes the current step ±1 and refuses any
- * step at or before the last one used (replay protection), so wait for the next usable step.
- */
-async function nextTotpCode(email: string, totp: OTPAuth.TOTP): Promise<string> {
-  const last = await withDb(async (db) => {
-    const r = await db.query<{ step: string | null }>(
-      'SELECT mfa_last_used_step::text AS step FROM users WHERE email = $1',
-      [email],
-    );
-    return Number(r.rows[0]?.step ?? 0);
-  });
-  const target = (last + 1) * 30_000;
-  const wait = target - (Date.now() + 30_000);
-  if (wait > 0) await new Promise((r) => setTimeout(r, wait + 500));
-  return totp.generate({ timestamp: Math.max(target + 1_000, Date.now()) });
-}
-
-/**
  * T-WEB-013: Operations approves a courier, assigns a delivery nobody accepted (D-008), and
  * resolves a failed delivery once the branch confirms the goods are back (D-009). The customer,
  * branch and courier act through the real API; Operations works only in the browser.
@@ -658,7 +634,7 @@ test('Operations approves couriers, assigns stuck deliveries and resolves failed
   const ops = opsAccount!;
   expect(adminTotp, 'runs after the first test enrolled MFA').toBeDefined();
   setSeedToken(
-    await adminApiToken(ADMIN_EMAIL, ADMIN_PASSWORD, await nextTotpCode(ADMIN_EMAIL, adminTotp!)),
+    await adminApiToken(ADMIN_EMAIL, ADMIN_PASSWORD, await nextCode(ADMIN_EMAIL, adminTotp!)),
   );
   const branch = await seedDeliveryBranch();
   deliveryMarket = {
@@ -671,7 +647,7 @@ test('Operations approves couriers, assigns stuck deliveries and resolves failed
   await test.step('Operations signs in and sees the application', async () => {
     await signIn(page, ops.email, ops.password);
     await expect(page).toHaveURL(/\/mfa\/verify$/);
-    await page.getByLabel('6-digit code').fill(await nextTotpCode(ops.email, ops.totp));
+    await page.getByLabel('6-digit code').fill(await nextCode(ops.email, ops.totp));
     await page.getByRole('button', { name: 'Verify' }).click();
     await expect(page.getByTestId('roles')).toHaveAttribute('data-roles', 'OPS_ADMIN');
     await page.getByRole('link', { name: 'Couriers' }).click();
@@ -867,9 +843,7 @@ test('the console is Arabic and right to left by default; English is one click a
     await page.getByLabel('كلمة المرور').fill(ADMIN_PASSWORD);
     await page.getByRole('button', { name: 'تسجيل الدخول' }).click();
     await expect(page).toHaveURL(/\/mfa\/verify$/);
-    await page
-      .getByLabel('الرمز المكوّن من 6 أرقام')
-      .fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+    await page.getByLabel('الرمز المكوّن من 6 أرقام').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
     await page.getByRole('button', { name: 'تحقق' }).click();
     await expect(page.getByTestId('roles')).toHaveText('مدير عام');
     await page.getByRole('link', { name: 'السياسات' }).click();
@@ -905,7 +879,7 @@ test('Finance sets courier pay for a delivery zone, then ends it', async ({ page
   await test.step('the super administrator opens Courier pay for the delivery market', async () => {
     await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
     await expect(page).toHaveURL(/\/mfa\/verify$/);
-    await page.getByLabel('6-digit code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+    await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
     await page.getByRole('button', { name: 'Verify' }).click();
     await page.getByRole('link', { name: 'Courier pay' }).click();
     await expect(page.getByRole('heading', { name: 'Courier pay', level: 1 })).toBeVisible();
@@ -941,7 +915,7 @@ test('Finance sets courier pay for a delivery zone, then ends it', async ({ page
     const zone = page.getByRole('row', { name: new RegExp(`Zone: Crater ${market.code}`) });
     await zone.getByRole('button', { name: 'End now' }).click();
     const dialog = page.getByRole('dialog', { name: 'Confirm it is you' });
-    await dialog.getByLabel('Authenticator code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+    await dialog.getByLabel('Authenticator code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
     await dialog.getByRole('button', { name: 'Confirm' }).click();
     await expect(dialog).toBeHidden();
     await expect(zone.locator('[data-status]')).toHaveAttribute('data-status', 'CURRENT');
@@ -960,7 +934,7 @@ test('Finance schedules a policy change, then cancels it', async ({ page }) => {
   expect(adminTotp, 'runs after the first test enrolled MFA').toBeDefined();
   await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
   await expect(page).toHaveURL(/\/mfa\/verify$/);
-  await page.getByLabel('6-digit code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+  await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
   await page.getByRole('button', { name: 'Verify' }).click();
   await page.getByRole('link', { name: 'Policies' }).click();
 
@@ -990,7 +964,7 @@ test('Finance sets an optional cash order limit, in Arabic and English', async (
   expect(adminTotp, 'runs after the first test enrolled MFA').toBeDefined();
   await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
   await expect(page).toHaveURL(/\/mfa\/verify$/);
-  await page.getByLabel('6-digit code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+  await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
   await page.getByRole('button', { name: 'Verify' }).click();
   await page.getByRole('link', { name: 'Policies' }).click();
   await page.getByRole('tab', { name: 'Market' }).click();
@@ -1022,7 +996,7 @@ test('Finance sees which commission applies to a branch and runs a promotion', a
   const market = deliveryMarket!;
   await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
   await expect(page).toHaveURL(/\/mfa\/verify$/);
-  await page.getByLabel('6-digit code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+  await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
   await page.getByRole('button', { name: 'Verify' }).click();
   await page.getByRole('link', { name: 'Commission' }).click();
   await page.getByLabel('Market', { exact: true }).selectOption({ label: market.label });
@@ -1051,7 +1025,7 @@ test('Finance sets a delivery fee from one zone to another, then ends it', async
   expect(deliveryMarket, 'runs after the courier journey seeded a market').toBeDefined();
   const market = deliveryMarket!;
   await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
-  await page.getByLabel('6-digit code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+  await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
   await page.getByRole('button', { name: 'Verify' }).click();
   await page.getByRole('link', { name: 'Delivery fees' }).click();
   await page.getByLabel('Market', { exact: true }).selectOption({ label: market.label });
@@ -1073,7 +1047,7 @@ test('Finance sets waiting and return-trip rates for couriers, then ends one', a
   expect(deliveryMarket, 'runs after the courier journey seeded a market').toBeDefined();
   const market = deliveryMarket!;
   await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
-  await page.getByLabel('6-digit code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+  await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
   await page.getByRole('button', { name: 'Verify' }).click();
   await page.getByRole('link', { name: 'Pay additions' }).click();
   await page.getByLabel('Market', { exact: true }).selectOption({ label: market.label });
@@ -1115,7 +1089,7 @@ test("Finance closes a courier's cash short; a second person approves the write-
   const admin = await adminApiToken(
     ADMIN_EMAIL,
     ADMIN_PASSWORD,
-    await nextTotpCode(ADMIN_EMAIL, adminTotp!),
+    await nextCode(ADMIN_EMAIL, adminTotp!),
   );
   setSeedToken(admin);
 
@@ -1170,7 +1144,7 @@ test("Finance closes a courier's cash short; a second person approves the write-
   await test.step('the super administrator closes the cash: the missing part is a shortage', async () => {
     await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
     await expect(page).toHaveURL(/\/mfa\/verify$/);
-    await page.getByLabel('6-digit code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+    await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
     await page.getByRole('button', { name: 'Verify' }).click();
     await page.getByRole('link', { name: 'Courier cash' }).click();
     await page.getByLabel('Courier ID').fill(applicant.userId);
@@ -1219,7 +1193,7 @@ test("Finance closes a courier's cash short; a second person approves the write-
   await test.step('another Finance person approves; nothing is left to review', async () => {
     await signIn(page, ops.email, ops.password);
     await expect(page).toHaveURL(/\/mfa\/verify$/);
-    await page.getByLabel('6-digit code').fill(await nextTotpCode(ops.email, ops.totp));
+    await page.getByLabel('6-digit code').fill(await nextCode(ops.email, ops.totp));
     await page.getByRole('button', { name: 'Verify' }).click();
     await page.getByRole('link', { name: 'Cash reconciliation' }).click();
     await expect(
@@ -1244,7 +1218,7 @@ test('one person proposes compensation for a failed delivery; another approves i
   const admin = await adminApiToken(
     ADMIN_EMAIL,
     ADMIN_PASSWORD,
-    await nextTotpCode(ADMIN_EMAIL, adminTotp!),
+    await nextCode(ADMIN_EMAIL, adminTotp!),
   );
   setSeedToken(admin);
 
@@ -1302,7 +1276,7 @@ test('one person proposes compensation for a failed delivery; another approves i
 
   await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
   await expect(page).toHaveURL(/\/mfa\/verify$/);
-  await page.getByLabel('6-digit code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+  await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
   await page.getByRole('button', { name: 'Verify' }).click();
   await page.getByRole('link', { name: 'Compensation' }).click();
   await page.getByLabel('Reviewed incident').selectOption(incidentId);
@@ -1329,7 +1303,7 @@ test('one person proposes compensation for a failed delivery; another approves i
 
   await signIn(page, ops.email, ops.password);
   await expect(page).toHaveURL(/\/mfa\/verify$/);
-  await page.getByLabel('6-digit code').fill(await nextTotpCode(ops.email, ops.totp));
+  await page.getByLabel('6-digit code').fill(await nextCode(ops.email, ops.totp));
   await page.getByRole('button', { name: 'Verify' }).click();
   await page.getByRole('link', { name: 'Compensation' }).click();
   await proposal.getByRole('button', { name: 'Approve' }).click();
@@ -1343,7 +1317,7 @@ test('one person proposes a courier bonus; another approves it', async ({ page }
   const admin = await adminApiToken(
     ADMIN_EMAIL,
     ADMIN_PASSWORD,
-    await nextTotpCode(ADMIN_EMAIL, adminTotp!),
+    await nextCode(ADMIN_EMAIL, adminTotp!),
   );
   setSeedToken(admin);
 
@@ -1370,7 +1344,7 @@ test('one person proposes a courier bonus; another approves it', async ({ page }
 
   await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
   await expect(page).toHaveURL(/\/mfa\/verify$/);
-  await page.getByLabel('6-digit code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+  await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
   await page.getByRole('button', { name: 'Verify' }).click();
   await page.getByRole('link', { name: 'Pay additions' }).click();
   await page.getByLabel('Market', { exact: true }).selectOption({ label: branch.marketLabel });
@@ -1404,7 +1378,7 @@ test('one person proposes a courier bonus; another approves it', async ({ page }
   await seedApi('POST', `/admin/users/${opsId}/roles`, { role: 'FINANCE' }, admin);
   await signIn(page, ops.email, ops.password);
   await expect(page).toHaveURL(/\/mfa\/verify$/);
-  await page.getByLabel('6-digit code').fill(await nextTotpCode(ops.email, ops.totp));
+  await page.getByLabel('6-digit code').fill(await nextCode(ops.email, ops.totp));
   await page.getByRole('button', { name: 'Verify' }).click();
   await page.getByRole('link', { name: 'Pay additions' }).click();
   await page.getByLabel('Market', { exact: true }).selectOption({ label: branch.marketLabel });
@@ -1425,7 +1399,7 @@ test('an administrator finds an order by its reference and cancels it while it i
   const admin = await adminApiToken(
     ADMIN_EMAIL,
     ADMIN_PASSWORD,
-    await nextTotpCode(ADMIN_EMAIL, adminTotp!),
+    await nextCode(ADMIN_EMAIL, adminTotp!),
   );
   setSeedToken(admin);
   // A cash order the branch accepted and is preparing (seeded through the real API).
@@ -1438,7 +1412,7 @@ test('an administrator finds an order by its reference and cancels it while it i
   await test.step('the order is found by its reference; the detail shows the customer contact', async () => {
     await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
     await expect(page).toHaveURL(/\/mfa\/verify$/);
-    await page.getByLabel('6-digit code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+    await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
     await page.getByRole('button', { name: 'Verify' }).click();
     await page.getByRole('link', { name: 'Orders', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Orders', level: 1 })).toBeVisible();
@@ -1474,7 +1448,7 @@ test('an administrator finds an order by its reference and cancels it while it i
 test('data retention: dry run, then place and release a legal hold', async ({ page }) => {
   await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
   await expect(page).toHaveURL(/\/mfa\/verify$/);
-  await page.getByLabel('6-digit code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+  await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
   await page.getByRole('button', { name: 'Verify' }).click();
   await page.getByRole('link', { name: 'Data retention' }).click();
   await expect(page.getByRole('cell', { name: 'Courier location history' }).first()).toBeVisible();
@@ -1505,7 +1479,7 @@ test('failed jobs: review and retry an outbox event', async ({ page }) => {
   });
   await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
   await expect(page).toHaveURL(/\/mfa\/verify$/);
-  await page.getByLabel('6-digit code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+  await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
   await page.getByRole('button', { name: 'Verify' }).click();
   await page.getByRole('link', { name: 'Failed jobs' }).click();
   await expect(page.getByText(id)).toBeVisible();
@@ -1542,7 +1516,7 @@ test('after pickup, custody moves to another courier and a late delivery is reco
   const admin = await adminApiToken(
     ADMIN_EMAIL,
     ADMIN_PASSWORD,
-    await nextTotpCode(ADMIN_EMAIL, adminTotp!),
+    await nextCode(ADMIN_EMAIL, adminTotp!),
   );
   setSeedToken(admin);
   const branch = await seedDeliveryBranch();
@@ -1576,7 +1550,7 @@ test('after pickup, custody moves to another courier and a late delivery is reco
   await test.step('the order page records the handover to the second courier', async () => {
     await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
     await expect(page).toHaveURL(/\/mfa\/verify$/);
-    await page.getByLabel('6-digit code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+    await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
     await page.getByRole('button', { name: 'Verify' }).click();
     await expect(page.getByTestId('roles')).toBeVisible();
     await page.goto(`/orders/${orderId}`);
@@ -1636,7 +1610,7 @@ test('a super admin adds an operator chain and sends a test message', async ({ p
   const operator = `op-${suffix}`;
   await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
   await expect(page).toHaveURL(/\/mfa\/verify$/);
-  await page.getByLabel('6-digit code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+  await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
   await page.getByRole('button', { name: 'Verify' }).click();
   await page.getByRole('link', { name: 'Messaging' }).click();
 
@@ -1693,7 +1667,7 @@ test('a super admin adds an operator chain and sends a test message', async ({ p
 test('a super admin configures a sandbox payment method', async ({ page }) => {
   await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
   await expect(page).toHaveURL(/\/mfa\/verify$/);
-  await page.getByLabel('6-digit code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+  await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
   await page.getByRole('button', { name: 'Verify' }).click();
   await page.getByRole('link', { name: 'Payment providers' }).click();
   await expect(page.getByRole('heading', { name: 'Payment providers' })).toBeVisible();
@@ -1737,7 +1711,7 @@ test('Operations searches the courier and customer directories', async ({ page, 
   const token = await adminApiToken(
     ADMIN_EMAIL,
     ADMIN_PASSWORD,
-    await nextTotpCode(ADMIN_EMAIL, adminTotp!),
+    await nextCode(ADMIN_EMAIL, adminTotp!),
   );
   setSeedToken(token);
   const branch = await seedDeliveryBranch();
@@ -1762,7 +1736,7 @@ test('Operations searches the courier and customer directories', async ({ page, 
 
   await signIn(page, ops.email, ops.password);
   await expect(page).toHaveURL(/\/mfa\/verify$/);
-  await page.getByLabel('6-digit code').fill(await nextTotpCode(ops.email, ops.totp));
+  await page.getByLabel('6-digit code').fill(await nextCode(ops.email, ops.totp));
   await page.getByRole('button', { name: 'Verify' }).click();
   await expect(page.getByTestId('roles')).toHaveAttribute('data-roles', /OPS_ADMIN/);
 
@@ -1830,7 +1804,7 @@ test('a super admin reviews accounting reports', async ({ page, context }) => {
   });
   await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
   await expect(page).toHaveURL(/\/mfa\/verify$/);
-  await page.getByLabel('6-digit code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+  await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
   await page.getByRole('button', { name: 'Verify' }).click();
   await page.getByRole('link', { name: 'Accounting reports' }).click();
   await page.getByLabel('Market ID').fill(marketId);
@@ -1863,7 +1837,7 @@ test('a super admin runs ledger reports and downloads a CSV', async ({ page, con
   });
   await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
   await expect(page).toHaveURL(/\/mfa\/verify$/);
-  await page.getByLabel('6-digit code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+  await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
   await page.getByRole('button', { name: 'Verify' }).click();
   await page.getByRole('link', { name: 'Ledger reports' }).click();
   await expect(page.getByRole('heading', { name: 'Ledger reports' })).toBeVisible();
@@ -1907,7 +1881,7 @@ test('a super admin drafts, previews, publishes and rolls back a notification te
   const country = `${letters()}${letters()}`;
   await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
   await expect(page).toHaveURL(/\/mfa\/verify$/);
-  await page.getByLabel('6-digit code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+  await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
   await page.getByRole('button', { name: 'Verify' }).click();
   await page.getByRole('link', { name: 'Notification templates' }).click();
   await expect(page.getByRole('heading', { name: 'Notification templates' })).toBeVisible();
@@ -2012,7 +1986,7 @@ test('Finance: a statement needs two people, then a partial payout is paid in tw
   const admin = await adminApiToken(
     ADMIN_EMAIL,
     ADMIN_PASSWORD,
-    await nextTotpCode(ADMIN_EMAIL, adminTotp!),
+    await nextCode(ADMIN_EMAIL, adminTotp!),
   );
   setSeedToken(admin);
   finWorld = await seedFinanceWorld(admin);
@@ -2295,13 +2269,13 @@ test('staff work a support ticket from an order to resolution and see it in the 
   test.setTimeout(120_000);
   expect(adminTotp, 'runs after the first test enrolled MFA').toBeDefined();
   setSeedToken(
-    await adminApiToken(ADMIN_EMAIL, ADMIN_PASSWORD, await nextTotpCode(ADMIN_EMAIL, adminTotp!)),
+    await adminApiToken(ADMIN_EMAIL, ADMIN_PASSWORD, await nextCode(ADMIN_EMAIL, adminTotp!)),
   );
   const branch = await seedDeliveryBranch();
   const orderId = await placeOrder(branch);
   await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
   await expect(page).toHaveURL(/\/mfa\/verify$/);
-  await page.getByLabel('6-digit code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+  await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
   await page.getByRole('button', { name: 'Verify' }).click();
   await expect(page.getByTestId('roles')).toBeVisible();
 
@@ -2433,7 +2407,7 @@ test('staff hide and restore a customer review', async ({ page }) => {
   const token = await adminApiToken(
     ADMIN_EMAIL,
     ADMIN_PASSWORD,
-    await nextTotpCode(ADMIN_EMAIL, adminTotp!),
+    await nextCode(ADMIN_EMAIL, adminTotp!),
   );
   setSeedToken(token);
   const branch = await seedDeliveryBranch();
@@ -2459,7 +2433,7 @@ test('staff hide and restore a customer review', async ({ page }) => {
 
   await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
   await expect(page).toHaveURL(/\/mfa\/verify$/);
-  await page.getByLabel('6-digit code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+  await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
   await page.getByRole('button', { name: 'Verify' }).click();
   await expect(page.getByTestId('roles')).toBeVisible();
 

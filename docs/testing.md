@@ -59,6 +59,7 @@ Both suites start their own API, worker and web server against `.env.test`. The 
 |---|---|---|
 | `E2E_API_PORT` | 3100 / 3100 | the API under test |
 | `E2E_WEB_PORT` | 3002 / 3001 | the web app under test |
+| `E2E_WEB_BUILT` | unset | `true` tests the production build of the console instead of `vite dev` (CI does). First run `NODE_ENV=production pnpm build` and copy `infrastructure/docker/web/serve.mjs` into the app's `dist/` |
 | `E2E_CHROMIUM_PATH` | unset | run a preinstalled Chromium instead of the Playwright download |
 
 ## Critical tests from plan §21.2

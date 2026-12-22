@@ -6,7 +6,7 @@ GitHub Actions has refused to start jobs since 2026-12-06 (billing). The same ch
 |---|---|---|
 | `checks` | lint, format, types, unit tests (API and consoles), build, API contract, load scripts, dependency audit (report only) | – |
 | `integration` | migrations, schema drift, HTTP and integration tests on real PostgreSQL, Redis and object storage | `checks` |
-| `browser` | Playwright suites of both consoles | `checks` |
+| `browser` | Playwright suites of both consoles, against their production builds | `checks` |
 | `mobile` | Dart client, format, analysis and tests of the apps | – |
 | `image` | every image builds (nothing is pushed), alert rules, deployment files | `integration`, `browser` |
 
