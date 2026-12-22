@@ -561,6 +561,7 @@ const SIGN_IN = 'part of signing in or out; step-up itself must work when stale'
 const OWN_ORDER = "the customer's own cart or order";
 const COURIER = "the courier's own work; no role, payout or configuration change";
 const BRANCH = 'branch operation of a member; no membership or payout change';
+const TICKET = 'support ticket: text and references, no money or access change';
 const GEOGRAPHY = 'Open: geography and market configuration, commercial activation included';
 
 export const STEP_UP: Record<string, StepUp> = {
@@ -789,6 +790,15 @@ export const STEP_UP: Record<string, StepUp> = {
   'PATCH /admin/geo/cities/:cityId': no(GEOGRAPHY),
   'POST /admin/geo/cities/:cityId/service-areas': no(GEOGRAPHY),
   'PATCH /admin/geo/service-areas/:areaId': no(GEOGRAPHY),
+
+  // Support tickets: text and references only; a ticket never moves money or changes access.
+  'POST /support/tickets': no(TICKET),
+  'POST /support/tickets/:ticketId/messages': no(TICKET),
+  'POST /admin/support/tickets': no(TICKET),
+  'POST /admin/support/tickets/:ticketId/messages': no(TICKET),
+  'POST /admin/support/tickets/:ticketId/assign': no(TICKET),
+  'POST /admin/support/tickets/:ticketId/priority': no(TICKET),
+  'POST /admin/support/tickets/:ticketId/status': no(TICKET),
 
   // Operations.
   'POST /admin/failed-jobs/:jobId/retry': no('Open: re-runs a failed job; handlers are idempotent'),
