@@ -14665,6 +14665,7 @@
                 "REFUND_FAILED",
                 "REFUND_FAILED_AFTER_SUCCESS",
                 "FEE_CURRENCY_MISMATCH",
+                "FEE_NOT_REPORTED",
                 "PROVIDER_DISPUTE"
               ],
               "type": "string"
@@ -42714,6 +42715,7 @@
               "REFUND_FAILED",
               "REFUND_FAILED_AFTER_SUCCESS",
               "FEE_CURRENCY_MISMATCH",
+              "FEE_NOT_REPORTED",
               "PROVIDER_DISPUTE"
             ]
           },
@@ -42839,6 +42841,7 @@
               "REFUND_FAILED",
               "REFUND_FAILED_AFTER_SUCCESS",
               "FEE_CURRENCY_MISMATCH",
+              "FEE_NOT_REPORTED",
               "PROVIDER_DISPUTE"
             ]
           },
@@ -43073,6 +43076,9 @@
           },
           "settlementInfo": {
             "type": "boolean"
+          },
+          "reportsFee": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -43085,7 +43091,8 @@
           "refundPartial",
           "verifyWebhook",
           "reconcile",
-          "settlementInfo"
+          "settlementInfo",
+          "reportsFee"
         ]
       },
       "PaymentAdapterDto": {

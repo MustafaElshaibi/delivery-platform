@@ -39,17 +39,31 @@ export class OnlinePostingsService {
       description: 'Online payment captured',
       metadata: { orderId: a.orderId, paymentId: a.paymentId },
     });
-    if (a.feeMinor !== null && a.feeMinor > 0n) {
-      await this.posting.record(tx, {
-        rule: 'online.provider_fee',
-        sourceId: a.attemptId,
-        marketId: a.marketId,
-        currency: a.currency,
-        input: { feeMinor: a.feeMinor },
-        description: 'Online payment provider fee',
-        metadata: { orderId: a.orderId, paymentId: a.paymentId },
-      });
-    }
+    await this.postProviderFee(tx, a);
+  }
+
+  /** P2 alone. A fee that is unknown or zero posts nothing. */
+  async postProviderFee(
+    tx: TransactionClient,
+    a: {
+      attemptId: string;
+      paymentId: string;
+      orderId: string;
+      marketId: string;
+      currency: string;
+      feeMinor: bigint | null;
+    },
+  ): Promise<void> {
+    if (a.feeMinor === null || a.feeMinor <= 0n) return;
+    await this.posting.record(tx, {
+      rule: 'online.provider_fee',
+      sourceId: a.attemptId,
+      marketId: a.marketId,
+      currency: a.currency,
+      input: { feeMinor: a.feeMinor },
+      description: 'Online payment provider fee',
+      metadata: { orderId: a.orderId, paymentId: a.paymentId },
+    });
   }
 
   /**
