@@ -680,6 +680,8 @@ All events carry minimal payloads (ids only); notifications and realtime follow 
 | `settlement.courier_receivable_offset`                        | MARKET           | `policies.finance.manage` | `enabled` (D-038 approved: `true` allowed; it only permits a per-case, four-eyes `COURIER_RECEIVABLE_RECOVERY` adjustment, never an automatic deduction)                                                                                                                     | `false`                                                                                     |
 | `ledger.adjustments`                                          | PLATFORM         | `policies.finance.manage` | `proposalExpiryHours`; `enabledTemplates` (refuses templates gated by an open decision: `COURIER_PAY_REDUCTION`, `MERCHANT_RECEIVABLE_WRITE_OFF`; `REVERSAL` is listed here too)                                                                                             | 72 h; the commission and goodwill templates and `REVERSAL`                                  |
 
+The approved Aden schedule (D-037) is set by an operator with `pnpm --filter @dp/api settlement:aden-schedule -- --market <code> [--apply]` ([deployment runbook](runbooks/deploy-vps.md)): a dry run by default, an audited `SYSTEM` change, never run by a migration or at start, and it never overwrites an earlier setting.
+
 Existing keys used: `courier.cash_remittance` (ADR-0017), the pricing and commission rule tables, courier pay rules and addition rules (Finance).
 
 ### 8.2 Permissions (engineering choice, reversible; D-017 pattern)

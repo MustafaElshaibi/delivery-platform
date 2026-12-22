@@ -65,6 +65,8 @@ export interface FieldSpec {
   filePurpose?: 'BRANDING_ASSET';
   min?: number;
   max?: number;
+  /** May be left empty: the value then has no such field. */
+  optional?: boolean;
   /** int_list only: number of entries. */
   minItems?: number;
   maxItems?: number;
@@ -136,6 +138,44 @@ const customerCashOrders = z
     (v) => v.establishedActiveOrders >= v.newActiveOrders,
     'established customers cannot get fewer active orders than new ones',
   );
+
+const positiveMoney = money.refine((m) => m.amountMinor !== '0', 'more than zero');
+
+/**
+ * D-021 value limit for one cash order. Both amounts are optional and the owner's to set: an empty
+ * value means no limit. Established customers never get a lower limit than new ones, so a limit
+ * for them alone (new customers unlimited) is refused.
+ */
+const customerCashValueLimit = z
+  .object({
+    newMaxPayable: positiveMoney.optional(),
+    establishedMaxPayable: positiveMoney.optional(),
+  })
+  .strict()
+  .refine((v) => !v.establishedMaxPayable || v.newMaxPayable, {
+    path: ['newMaxPayable'],
+    message: 'required when established customers have a limit',
+  })
+  .refine(
+    (v) =>
+      !v.establishedMaxPayable ||
+      !v.newMaxPayable ||
+      (v.establishedMaxPayable.currency === v.newMaxPayable.currency &&
+        BigInt(v.establishedMaxPayable.amountMinor) >= BigInt(v.newMaxPayable.amountMinor)),
+    {
+      path: ['establishedMaxPayable'],
+      message: 'established customers cannot get a lower limit than new ones',
+    },
+  );
+
+/** D-021 frequency limit: at most `maxOrders` cash orders in any `windowHours`; empty = none. */
+const customerCashFrequencyLimit = z
+  .object({ maxOrders: int(1, 1000).optional(), windowHours: int(1, 720).optional() })
+  .strict()
+  .refine((v) => (v.maxOrders === undefined) === (v.windowHours === undefined), {
+    path: ['windowHours'],
+    message: 'set both the number of orders and the hours, or neither',
+  });
 
 const reviewRules = z
   .object({
@@ -747,6 +787,68 @@ export const POLICIES = {
       minAccountAgeDays: 0,
     },
     appliesTo: 'The next order placement. Existing orders are not affected.',
+  }),
+  'customer.cash_value_limit': define({
+    key: 'customer.cash_value_limit',
+    family: 'customers',
+    title: 'Largest cash order',
+    description:
+      'The largest payable total of one cash order, for new and for established customers (as defined under active cash orders). Leave a field empty for no limit. Off until set (D-021).',
+    // Money: only where there is exactly one currency.
+    scopes: ['MARKET'],
+    permission: 'policies.finance.manage',
+    schema: customerCashValueLimit,
+    fields: [
+      {
+        name: 'newMaxPayable',
+        label: 'New customers: largest cash order',
+        unit: 'minor_units',
+        kind: 'money',
+        optional: true,
+      },
+      {
+        name: 'establishedMaxPayable',
+        label: 'Established customers: largest cash order',
+        unit: 'minor_units',
+        kind: 'money',
+        optional: true,
+      },
+    ],
+    defaultValue: null,
+    appliesTo:
+      'The next quote and order placement. Placed orders are not affected, also when a later change raises their total.',
+  }),
+  'customer.cash_frequency_limit': define({
+    key: 'customer.cash_frequency_limit',
+    family: 'customers',
+    title: 'Cash orders in a period',
+    description:
+      'The most cash orders one customer may place in a market within a rolling period. Orders ended by the store, courier or platform are not counted. Leave both fields empty for no limit. Off until set (D-021).',
+    scopes: ['PLATFORM', 'COUNTRY', 'MARKET'],
+    permission: 'policies.operations.manage',
+    schema: customerCashFrequencyLimit,
+    fields: [
+      {
+        name: 'maxOrders',
+        label: 'Most cash orders',
+        unit: 'count',
+        kind: 'int',
+        min: 1,
+        max: 1000,
+        optional: true,
+      },
+      {
+        name: 'windowHours',
+        label: 'Within',
+        unit: 'hours',
+        kind: 'int',
+        min: 1,
+        max: 720,
+        optional: true,
+      },
+    ],
+    defaultValue: null,
+    appliesTo: 'The next quote and order placement. Placed orders are not affected.',
   }),
   'customer.no_show_review': define({
     key: 'customer.no_show_review',

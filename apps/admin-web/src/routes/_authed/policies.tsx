@@ -210,7 +210,7 @@ function SubjectPicker({
 
 /** One field's value, with its unit. Numbers keep ASCII digits and "," grouping in both languages. */
 function show(t: Messages, field: Field, value: unknown, view: View): string {
-  if (value === undefined || value === null) return '—';
+  if (value === undefined || value === null) return field.optional ? t.policies.noLimit : '—';
   const unit = t.policies.units[field.unit] ?? '';
   if (field.kind === 'bool') return value ? t.policies.on : t.policies.off;
   if (field.kind === 'choice') return t.policies.choices[value as string] ?? (value as string);
@@ -520,6 +520,7 @@ function buildValue(
     const raw = toAsciiDigits(text[f.name] ?? '')
       .replace(/،/g, ',')
       .trim();
+    if (f.optional && raw === '') continue;
     if (f.kind === 'bool') {
       value[f.name] = raw === 'true';
     } else if (f.kind === 'choice') {
@@ -606,6 +607,9 @@ function PolicyForm({
         save.mutate(built.value);
       }}
     >
+      {definition.fields.some((f) => f.optional) && (
+        <p className="text-xs text-slate-500">{t.policies.optionalHint}</p>
+      )}
       <div className="grid gap-3 md:grid-cols-2">
         {definition.fields.map((f) => {
           const unit = t.policies.units[f.unit] ?? '';

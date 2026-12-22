@@ -12,6 +12,7 @@ import {
   type QuoteView,
 } from '../../pricing/pricing.public.js';
 import { CartService } from './cart.service.js';
+import { CashOrderLimits } from './cash-order-limits.service.js';
 
 export const addressNotFound = () =>
   new DomainError('NOT_FOUND', 'ADDRESS_NOT_FOUND', 'This address does not exist.');
@@ -24,6 +25,7 @@ export class CheckoutService {
     private readonly carts: CartService,
     private readonly addresses: AddressQueries,
     private readonly quotes: QuoteService,
+    private readonly cashLimits: CashOrderLimits,
   ) {}
 
   async request(
@@ -53,6 +55,9 @@ export class CheckoutService {
     input: { addressId: string; paymentMethod: PaymentMethodValue },
   ): Promise<QuoteView> {
     const request = await this.request(this.prisma, customerId, input);
-    return this.quotes.create(request);
+    // Told early for the customer's sake; placement decides again, under the customer lock.
+    return this.quotes.create(request, async (tx, priced) => {
+      if (priced.paymentMethod === 'CASH') await this.cashLimits.assert(tx, customerId, priced);
+    });
   }
 }

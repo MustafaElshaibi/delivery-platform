@@ -298,6 +298,31 @@ void main() {
     },
   );
 
+  for (final code in ['CASH_ORDER_VALUE_LIMIT', 'CASH_ORDER_FREQUENCY_LIMIT']) {
+    testWidgets('$code shows its own message and never offers to pay online', (
+      tester,
+    ) async {
+      final (_, api) = await shop(tester, before: fillCart);
+      api.placeRefusals.add(
+        () => reply(
+          422,
+          failure(
+            code,
+            // The app has no online checkout yet, so it ignores this.
+            details: [
+              {'field': 'alternative', 'issue': 'ONLINE'},
+            ],
+          ),
+        ),
+      );
+
+      await toCheckout(tester);
+      await tapText(tester, ar.placeOrder);
+
+      expect(find.text(ar.forCode(code)!), findsOneWidget);
+    });
+  }
+
   testWidgets('adding from another store asks before replacing the cart', (
     tester,
   ) async {
