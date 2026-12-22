@@ -103,11 +103,31 @@ const service = (capability: MapCapability) =>
     .strict()
     .superRefine((v, ctx) => checkChoice(capability, v, ctx));
 
+const zoom = z.number().int().min(0).max(22).nullable().default(null);
+const longitude = z.number().min(-180).max(180);
+const latitude = z.number().min(-90).max(90);
+/** The area the tile source covers (degrees, WGS 84). It does not say where delivery is served. */
+const bounds = z
+  .object({ west: longitude, south: latitude, east: longitude, north: latitude })
+  .strict()
+  .refine((b) => b.west < b.east, { path: ['east'], message: 'must be east of west' })
+  .refine((b) => b.south < b.north, { path: ['north'], message: 'must be north of south' });
+
 const tiles = z
-  .object({ ...common, urlTemplate: z.string().trim().max(500).nullable() })
+  .object({
+    ...common,
+    urlTemplate: z.string().trim().max(500).nullable(),
+    // Added by T-MOBILE-009: absent in values stored earlier, which then mean "not stated".
+    minZoom: zoom,
+    maxZoom: zoom,
+    bounds: bounds.nullable().default(null),
+  })
   .strict()
   .superRefine((v, ctx) => {
     checkChoice('tiles', v, ctx);
+    if (v.minZoom !== null && v.maxZoom !== null && v.minZoom > v.maxZoom) {
+      ctx.addIssue({ code: 'custom', path: ['maxZoom'], message: 'must not be below minZoom' });
+    }
     const problem = v.urlTemplate ? tileUrlProblem(v.urlTemplate) : null;
     if (problem) ctx.addIssue({ code: 'custom', path: ['urlTemplate'], message: problem });
     if (v.enabled && !v.urlTemplate) {
@@ -130,7 +150,7 @@ export type MapProvidersValue = z.infer<typeof mapProvidersSchema>;
 const OFF = { provider: null, enabled: false, attribution: null, cacheTtlSeconds: null };
 
 export const NO_MAP_PROVIDERS: MapProvidersValue = {
-  tiles: { ...OFF, urlTemplate: null },
+  tiles: { ...OFF, urlTemplate: null, minZoom: null, maxZoom: null, bounds: null },
   geocoding: OFF,
   reverseGeocoding: OFF,
   routing: OFF,

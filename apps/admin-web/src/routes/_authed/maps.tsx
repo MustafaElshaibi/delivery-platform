@@ -4,6 +4,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { useEffect, useState } from 'react';
 import { Alert, Button, Card, TextField } from '../../components/ui';
 import { useDescribeError, useT } from '../../i18n/i18n';
+import { BOUND_FIELDS, CAPABILITIES, type Capability, type Row, toRows, toValue } from '../../lib/map-form';
 import { hasPermission } from '../../lib/permissions';
 import { useHydrated } from '../../lib/use-hydrated';
 import {
@@ -28,58 +29,6 @@ export const Route = createFileRoute('/_authed/maps')({
 });
 
 const KEY = 'maps.providers';
-const CAPABILITIES = ['tiles', 'geocoding', 'reverseGeocoding', 'routing', 'travelTime'] as const;
-type Capability = (typeof CAPABILITIES)[number];
-
-/** One capability as typed into the form. */
-interface Row {
-  provider: string;
-  enabled: boolean;
-  attribution: string;
-  cacheTtlSeconds: string;
-  urlTemplate: string;
-}
-
-function toRows(value: JsonObject): Record<Capability, Row> {
-  return Object.fromEntries(
-    CAPABILITIES.map((c) => {
-      const v = (value[c] ?? {}) as JsonObject;
-      const text = (name: string) => (v[name] == null ? '' : String(v[name]));
-      return [
-        c,
-        {
-          provider: text('provider'),
-          enabled: v.enabled === true,
-          attribution: text('attribution'),
-          cacheTtlSeconds: text('cacheTtlSeconds'),
-          urlTemplate: text('urlTemplate'),
-        },
-      ];
-    }),
-  ) as Record<Capability, Row>;
-}
-
-function toValue(rows: Record<Capability, Row>): JsonObject {
-  const orNull = (s: string) => (s.trim() === '' ? null : s.trim());
-  return Object.fromEntries(
-    CAPABILITIES.map((c) => {
-      const r = rows[c];
-      const seconds = orNull(r.cacheTtlSeconds);
-      return [
-        c,
-        {
-          provider: orNull(r.provider),
-          enabled: r.enabled,
-          attribution: orNull(r.attribution),
-          // Anything that is not a number is sent as typed, so the API names the field.
-          cacheTtlSeconds: seconds !== null && /^\d+$/.test(seconds) ? Number(seconds) : seconds,
-          ...(c === 'tiles' ? { urlTemplate: orNull(r.urlTemplate) } : {}),
-        },
-      ];
-    }),
-  );
-}
-
 function MapsPage() {
   const t = useT();
   const describe = useDescribeError();
@@ -224,6 +173,37 @@ function MapsForm({ marketId }: { marketId: string }) {
                 value={rows[c].attribution}
                 onChange={(e) => set(c, { attribution: e.target.value })}
               />
+              {c === 'tiles' && (
+                <>
+                  <TextField
+                    label={t.maps.minZoom}
+                    dir="ltr"
+                    inputMode="numeric"
+                    value={rows[c].minZoom}
+                    onChange={(e) => set(c, { minZoom: e.target.value })}
+                  />
+                  <TextField
+                    label={t.maps.maxZoom}
+                    dir="ltr"
+                    inputMode="numeric"
+                    value={rows[c].maxZoom}
+                    onChange={(e) => set(c, { maxZoom: e.target.value })}
+                  />
+                  <fieldset className="grid gap-3 md:col-span-2 md:grid-cols-4">
+                    <legend className="mb-1 text-sm text-slate-600">{t.maps.bounds}</legend>
+                    {BOUND_FIELDS.map((side) => (
+                      <TextField
+                        key={side}
+                        label={t.maps[side]}
+                        dir="ltr"
+                        inputMode="decimal"
+                        value={rows[c][side]}
+                        onChange={(e) => set(c, { [side]: e.target.value })}
+                      />
+                    ))}
+                  </fieldset>
+                </>
+              )}
               <TextField
                 label={t.maps.cacheTtl}
                 dir="ltr"

@@ -381,9 +381,9 @@ Policy keys (session 15): `dispatch.radii`, `dispatch.timing`, `dispatch.escalat
 
 | Method | Path | Access | Contract |
 |---|---|---|---|
-| GET | `/maps/tiles?marketId` | public | `{enabled, urlTemplate, attribution, cacheTtlSeconds}`; all null when off; `cacheTtlSeconds` null: do not store |
+| GET | `/maps/tiles?marketId` | public | `{enabled, urlTemplate, attribution, cacheTtlSeconds, minZoom, maxZoom, bounds}`; all null when off; `cacheTtlSeconds` null: do not store; `minZoom`/`maxZoom` (0..22) and `bounds` `{west, south, east, north}` describe the tile source, null = not stated |
 | GET | `/admin/maps/providers` | `policies.read` | `[{id, name, capabilities}]` |
-| GET / PUT | `/admin/policies/maps.providers/scopes/{PLATFORM|MARKET}` | read `policies.read`; change `maps.manage` | `{tiles, geocoding, reverseGeocoding, routing, travelTime}`, each `{provider, enabled, attribution, cacheTtlSeconds}`; tiles also `urlTemplate`. 400 `POLICY_VALUE_INVALID` |
+| GET / PUT | `/admin/policies/maps.providers/scopes/{PLATFORM|MARKET}` | read `policies.read`; change `maps.manage` | `{tiles, geocoding, reverseGeocoding, routing, travelTime}`, each `{provider, enabled, attribution, cacheTtlSeconds}`; tiles also `urlTemplate` and the optional `minZoom`, `maxZoom` (min <= max), `bounds` (west < east, south < north). 400 `POLICY_VALUE_INVALID` |
 
 ### Files **[Implemented, session 28, T-STORAGE-001, ADR-0022]**
 
