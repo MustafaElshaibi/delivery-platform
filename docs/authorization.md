@@ -52,10 +52,11 @@ D-002c does not clearly cover these, so they do not ask for step-up (`Open:` in 
 | Merchant branches, catalog, stock, closures | every `/merchant/stores/*` route that changes or reads a branch; foreign ids under one's own branch; branch-scoped members | |
 | Merchant team and documents | list, invite, remove, list/add/download documents; OWNER/MANAGER/STAFF; rejected merchant → 404 | |
 | Merchant orders | list, read, accept, reject, prepare, ready, confirm return; unavailable-items checks `orders.handle` and branch membership (cross-merchant 404 in `order-revisions.int-spec.ts`) | |
-| Merchant settlement statements | list and read: another merchant's path and statement id, a draft (`settlement-statements.int-spec.ts`); another merchant, and a branch-scoped MANAGER or STAFF (ownership suite) | |
+| Merchant settlement statements | list and read (T-SETTLEMENT-004 R4, `settlement-statements.int-spec.ts`): another merchant's path and statement id, a draft, a MANAGER without `settlements.view` | |
 | Courier earnings statements | list and read: another courier's statement and a merchant statement by id (same suite) | |
 | Courier offers and deliveries | accept, decline, every delivery action, current offer/delivery | a superseded courier is covered by `reassignment.int-spec.ts` only |
 | Courier location, earnings, cash | location and earnings take no id (own account only); earnings with completed deliveries on both sides never show the other courier's; cash is staff-only | |
+| Settlement statements by branch | the list and one statement: another merchant, and a branch-scoped MANAGER or STAFF (ownership suite) | |
 | Refunds | through another order's payment attempt or failed refund (`online-refunds`, `cash-refunds`); cancelling a colleague's proposal; another person's evidence | |
 | Payouts and destinations | another party's or market's destination or statement is refused (`settlement-payouts.int-spec.ts`) | a destination is proposed for any party id: whether the party exists is not checked |
 | Files | courier documents, merchant documents, product pictures after removal | branding files beyond the permission check |
