@@ -468,7 +468,7 @@ describe('Courier pay additions (real API + PostgreSQL)', () => {
       },
       auth,
     );
-  const decideRate = (auth: Auth, id: string, step: 'approve' | 'reject') =>
+  const decideRate = (auth: Auth, id: string, step: 'approve' | 'reject' | 'retire') =>
     http().post(`/api/v1/admin/courier-addition-rules/${id}/${step}`).set(auth).send({});
   const currentOffer = async (courier: Courier) =>
     (await http().get('/api/v1/courier/offers/current').set(courier.auth).expect(200)).body.data;
