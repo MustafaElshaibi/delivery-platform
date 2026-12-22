@@ -389,6 +389,62 @@ describe('Settlement payouts and collections (real PostgreSQL)', () => {
     expect((await statement(other.s.id)).reservedMinor).toBe(0n);
   });
 
+  it('the API never pays one party with another party’s destination or statement', async () => {
+    const m = await market();
+    const elsewhere = await market();
+    // A neighbour in the same market first: a later run carries its statement, not ours.
+    const neighbour = randomUUID();
+    await post(m.id, CASH, payableOf(neighbour), 100n);
+    const theirs = await approvedStatement(m.id, neighbour);
+    const theirDestination = await destination(m.id, neighbour);
+    const partyId = randomUUID();
+    await post(m.id, CASH, payableOf(partyId), 1_000n);
+    const s = await approvedStatement(m.id, partyId);
+    const o = { m, partyId, s, destinationId: await destination(m.id, partyId) };
+    // The same party in another market.
+    await post(elsewhere.id, CASH, payableOf(partyId), 100n);
+    const otherMarket = await approvedStatement(elsewhere.id, partyId);
+    const otherMarketDestination = await destination(elsewhere.id, partyId);
+
+    const propose = (over: object) =>
+      world
+        .http()
+        .post('/api/v1/admin/settlements/payouts')
+        .set(finance)
+        .set('Idempotency-Key', `k-${randomUUID()}`)
+        .send({
+          partyType: 'MERCHANT',
+          partyId: o.partyId,
+          marketId: o.m.id,
+          method: 'BANK_TRANSFER',
+          destinationId: o.destinationId,
+          ...over,
+        });
+    const refusals: [object, string][] = [
+      [{ amountMinor: '100', destinationId: theirDestination }, 'PAYOUT_DESTINATION_NOT_VERIFIED'],
+      [
+        { amountMinor: '100', destinationId: otherMarketDestination },
+        'PAYOUT_DESTINATION_NOT_VERIFIED',
+      ],
+      [
+        { allocations: [{ statementId: theirs.id, amountMinor: '10' }] },
+        'PAYOUT_ALLOCATION_MISMATCH',
+      ],
+      [
+        { allocations: [{ statementId: otherMarket.id, amountMinor: '10' }] },
+        'PAYOUT_ALLOCATION_MISMATCH',
+      ],
+    ];
+    for (const [over, code] of refusals) {
+      const res = await propose(over);
+      expect([over, res.status, res.body.error?.code]).toEqual([over, 422, code]);
+    }
+    expect(
+      await prisma.settlementPayout.count({ where: { partyId: { in: [o.partyId, neighbour] } } }),
+    ).toBe(0);
+    await propose({ amountMinor: '100' }).expect(201);
+  });
+
   it('refuses a statement with a pending carry, and a cash amount off the increment', async () => {
     const o = await owed(1_000n);
     const cash = await destination(o.m.id, o.partyId, 'CASH');
