@@ -1,5 +1,7 @@
 import type { Provider } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
+import { Queue } from 'bullmq';
+import { parseEnv } from '../../src/config/env.js';
 import { ConfigModule } from '../../src/config/config.module.js';
 import { PrismaService } from '../../src/platform/database/prisma.service.js';
 import { LoggingModule } from '../../src/platform/logging/logging.module.js';
@@ -11,6 +13,8 @@ import {
   BullMqIntegrationEventPublisher,
   INTEGRATION_EVENT_PUBLISHER,
 } from '../../src/platform/messaging/publisher.js';
+import { INTEGRATION_EVENTS_QUEUE } from '../../src/platform/messaging/outbox.types.js';
+import { redisOptionsFromUrl } from '../../src/platform/redis/redis-options.js';
 import { PlatformModule } from '../../src/platform/platform.module.js';
 
 /**
@@ -46,4 +50,18 @@ export async function resetMessagingTables(prisma: PrismaService): Promise<void>
   await prisma.$executeRawUnsafe('DELETE FROM outbox_messages');
   await prisma.$executeRawUnsafe('DELETE FROM processed_messages');
   await prisma.$executeRawUnsafe('DELETE FROM idempotency_records');
+}
+
+/**
+ * Before a suite starts a real worker: drops the events earlier runs left behind, pending in the
+ * database or queued in Redis. The worker would deliver them first, and what the suite waits for
+ * (a verification code, an email) would arrive late in a reused database.
+ */
+export async function emptyEventBacklog(prisma: PrismaService): Promise<void> {
+  await resetMessagingTables(prisma);
+  const queue = new Queue(INTEGRATION_EVENTS_QUEUE, {
+    connection: redisOptionsFromUrl(parseEnv(process.env).REDIS_URL),
+  });
+  await queue.obliterate({ force: true });
+  await queue.close();
 }

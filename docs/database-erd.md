@@ -162,6 +162,16 @@ Slice R5 adds no table or column: approval writes `OWN_POSTING` claims, `normali
 |---|---|---|
 | `notifications` | notifications | FK `user_id → users` (RESTRICT); `app` is the `ClientType` the row belongs to (DC-002). UNIQUE `(source_message_id, user_id, app, type)`. CHECKs: `type` `^[A-Z][A-Z0-9_]{2,63}$`, `data` a JSON object of at most 2 KB, `read_at >= created_at`. Index `(user_id, app, created_at DESC, id DESC)` for pages and a partial index on unread rows. A trigger allows only setting `read_at`, once; the runtime role cannot TRUNCATE |
 
+## Implemented: support tickets (migration `support_tickets`; ADR-0040)
+
+| Table | Owner | Key constraints |
+|---|---|---|
+| `support_tickets` | support | `number` identity, unique. FKs (RESTRICT) to `users` (requester, opener, assignee, resolver), `markets`, `orders`. CHECKs: requester id and application together, never `ADMIN_WEB`; subject 3–140; resolution fields exactly when RESOLVED or CLOSED; `closed_at` exactly when CLOSED; WAITING_REQUESTER needs a requester. A trigger forbids DELETE and TRUNCATE, changes to a CLOSED ticket, and changes to number, requester, opener, market, order, category, subject and `created_at`. Partial index on `resolved_at` for the closing job |
+| `support_ticket_messages` | support | Append-only (triggers for every role; no UPDATE, DELETE or TRUNCATE for the runtime role). CHECKs: body 1–4000, a REQUESTER message is PUBLIC, only SYSTEM has no author |
+| `support_ticket_events` | support | Append-only, the same way. Status, assignee and priority changes with actor and reason |
+
+The same migration adds `audit_logs (request_id)` (partial, where not null).
+
 ## Planned ERD (core MVP flow)
 
 ```mermaid

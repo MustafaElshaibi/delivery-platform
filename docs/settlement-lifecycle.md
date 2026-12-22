@@ -744,6 +744,8 @@ No code, document or UI claims accounting approval. `ACCOUNTING_APPROVED` is set
 
 **Merchant:** `GET /api/v1/merchant/merchants/:merchantId/settlements` (and `/:id`).
 
+**Finance reports (T-SETTLEMENT-005, built):** `reports/payouts` (checked against the ledger) and `reports/in-flight` under admin settlements, and movements, income summary and financial position under the ledger reports ([contracts](api-contracts.md#finance-reports-t-settlement-005)).
+
 **Courier:** `GET /api/v1/courier/earnings/statements` (and `/:id`).
 
 Errors use stable codes:

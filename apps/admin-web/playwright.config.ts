@@ -1,6 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 import { API_PORT, apiTestEnv, ENGLISH, WEB_PORT } from './tests/e2e/env';
 
+const CHROMIUM_PATH = process.env.E2E_CHROMIUM_PATH;
+
 /**
  * End-to-end tests: real browser → admin-web BFF (vite dev) → real NestJS API → real PostgreSQL
  * (the *_test database from .env.test) and Redis. Requires `pnpm infra:up`,
@@ -24,7 +26,18 @@ export default defineConfig({
   },
   // `channel: 'chromium'` runs the full Chromium build in headless mode (installed by
   // `playwright install chromium`), instead of the separate headless-shell download.
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], channel: 'chromium' } }],
+  // E2E_CHROMIUM_PATH: a machine with a preinstalled browser runs that executable instead.
+  projects: [
+    {
+      name: 'chromium',
+      use: {
+        ...devices['Desktop Chrome'],
+        ...(CHROMIUM_PATH
+          ? { launchOptions: { executablePath: CHROMIUM_PATH } }
+          : { channel: 'chromium' }),
+      },
+    },
+  ],
   webServer: [
     {
       command: 'node ../api/dist/main.js',

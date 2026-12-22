@@ -14,6 +14,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthedIndexRouteImport } from './routes/_authed/index'
 import { Route as AuthedAccountingRouteImport } from './routes/_authed/accounting'
+import { Route as AuthedAuditLogRouteImport } from './routes/_authed/audit-log'
 import { Route as AuthedBrandingRouteImport } from './routes/_authed/branding'
 import { Route as AuthedCashReconciliationRouteImport } from './routes/_authed/cash-reconciliation'
 import { Route as AuthedCommissionRouteImport } from './routes/_authed/commission'
@@ -46,14 +47,19 @@ import { Route as AuthedFinanceAdjustmentsRouteImport } from './routes/_authed/f
 import { Route as AuthedFinanceCasesRouteImport } from './routes/_authed/finance.cases'
 import { Route as AuthedFinanceCollectionsRouteImport } from './routes/_authed/finance.collections'
 import { Route as AuthedFinanceDestinationsRouteImport } from './routes/_authed/finance.destinations'
+import { Route as AuthedFinanceOverviewRouteImport } from './routes/_authed/finance.overview'
 import { Route as AuthedFinancePostingRulesRouteImport } from './routes/_authed/finance.posting-rules'
+import { Route as AuthedFinanceReportsRouteImport } from './routes/_authed/finance.reports'
 import { Route as AuthedGeoIndexRouteImport } from './routes/_authed/geo.index'
 import { Route as AuthedGeoCityIdRouteImport } from './routes/_authed/geo.$cityId'
 import { Route as AuthedMerchantsIndexRouteImport } from './routes/_authed/merchants.index'
 import { Route as AuthedMerchantsMerchantIdRouteImport } from './routes/_authed/merchants.$merchantId'
 import { Route as AuthedOrdersIndexRouteImport } from './routes/_authed/orders.index'
 import { Route as AuthedOrdersOrderIdRouteImport } from './routes/_authed/orders.$orderId'
+import { Route as AuthedSupportIndexRouteImport } from './routes/_authed/support.index'
+import { Route as AuthedSupportTicketIdRouteImport } from './routes/_authed/support.$ticketId'
 import { Route as ApiAccountingCsvRouteImport } from './routes/api.accounting.csv'
+import { Route as ApiFinanceReportsCsvRouteImport } from './routes/api.finance-reports.csv'
 import { Route as ApiLedgerReportsCsvRouteImport } from './routes/api.ledger-reports.csv'
 import { Route as ApiSettlementLinesCsvRouteImport } from './routes/api.settlement-lines.csv'
 import { Route as AuthedFinancePayoutsIndexRouteImport } from './routes/_authed/finance.payouts.index'
@@ -83,6 +89,11 @@ const AuthedIndexRoute = AuthedIndexRouteImport.update({
 const AuthedAccountingRoute = AuthedAccountingRouteImport.update({
   id: '/accounting',
   path: '/accounting',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedAuditLogRoute = AuthedAuditLogRouteImport.update({
+  id: '/audit-log',
+  path: '/audit-log',
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedBrandingRoute = AuthedBrandingRouteImport.update({
@@ -253,12 +264,22 @@ const AuthedFinanceDestinationsRoute =
     path: '/destinations',
     getParentRoute: () => AuthedFinanceRoute,
   } as any)
+const AuthedFinanceOverviewRoute = AuthedFinanceOverviewRouteImport.update({
+  id: '/overview',
+  path: '/overview',
+  getParentRoute: () => AuthedFinanceRoute,
+} as any)
 const AuthedFinancePostingRulesRoute =
   AuthedFinancePostingRulesRouteImport.update({
     id: '/posting-rules',
     path: '/posting-rules',
     getParentRoute: () => AuthedFinanceRoute,
   } as any)
+const AuthedFinanceReportsRoute = AuthedFinanceReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
+  getParentRoute: () => AuthedFinanceRoute,
+} as any)
 const AuthedGeoIndexRoute = AuthedGeoIndexRouteImport.update({
   id: '/geo/',
   path: '/geo/',
@@ -290,9 +311,24 @@ const AuthedOrdersOrderIdRoute = AuthedOrdersOrderIdRouteImport.update({
   path: '/orders/$orderId',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedSupportIndexRoute = AuthedSupportIndexRouteImport.update({
+  id: '/support/',
+  path: '/support/',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedSupportTicketIdRoute = AuthedSupportTicketIdRouteImport.update({
+  id: '/support/$ticketId',
+  path: '/support/$ticketId',
+  getParentRoute: () => AuthedRoute,
+} as any)
 const ApiAccountingCsvRoute = ApiAccountingCsvRouteImport.update({
   id: '/api/accounting/csv',
   path: '/api/accounting/csv',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiFinanceReportsCsvRoute = ApiFinanceReportsCsvRouteImport.update({
+  id: '/api/finance-reports/csv',
+  path: '/api/finance-reports/csv',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiLedgerReportsCsvRoute = ApiLedgerReportsCsvRouteImport.update({
@@ -335,6 +371,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/accounting': typeof AuthedAccountingRoute
+  '/audit-log': typeof AuthedAuditLogRoute
   '/branding': typeof AuthedBrandingRoute
   '/cash-reconciliation': typeof AuthedCashReconciliationRoute
   '/commission': typeof AuthedCommissionRoute
@@ -364,11 +401,15 @@ export interface FileRoutesByFullPath {
   '/finance/cases': typeof AuthedFinanceCasesRoute
   '/finance/collections': typeof AuthedFinanceCollectionsRoute
   '/finance/destinations': typeof AuthedFinanceDestinationsRoute
+  '/finance/overview': typeof AuthedFinanceOverviewRoute
   '/finance/posting-rules': typeof AuthedFinancePostingRulesRoute
+  '/finance/reports': typeof AuthedFinanceReportsRoute
   '/geo/$cityId': typeof AuthedGeoCityIdRoute
   '/merchants/$merchantId': typeof AuthedMerchantsMerchantIdRoute
   '/orders/$orderId': typeof AuthedOrdersOrderIdRoute
+  '/support/$ticketId': typeof AuthedSupportTicketIdRoute
   '/api/accounting/csv': typeof ApiAccountingCsvRoute
+  '/api/finance-reports/csv': typeof ApiFinanceReportsCsvRoute
   '/api/ledger-reports/csv': typeof ApiLedgerReportsCsvRoute
   '/api/settlement-lines/csv': typeof ApiSettlementLinesCsvRoute
   '/courier-directory/': typeof AuthedCourierDirectoryIndexRoute
@@ -377,6 +418,7 @@ export interface FileRoutesByFullPath {
   '/geo/': typeof AuthedGeoIndexRoute
   '/merchants/': typeof AuthedMerchantsIndexRoute
   '/orders/': typeof AuthedOrdersIndexRoute
+  '/support/': typeof AuthedSupportIndexRoute
   '/finance/payouts/$payoutId': typeof AuthedFinancePayoutsPayoutIdRoute
   '/finance/statements/$statementId': typeof AuthedFinanceStatementsStatementIdRoute
   '/finance/payouts/': typeof AuthedFinancePayoutsIndexRoute
@@ -386,6 +428,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/accounting': typeof AuthedAccountingRoute
+  '/audit-log': typeof AuthedAuditLogRoute
   '/branding': typeof AuthedBrandingRoute
   '/cash-reconciliation': typeof AuthedCashReconciliationRoute
   '/commission': typeof AuthedCommissionRoute
@@ -415,11 +458,15 @@ export interface FileRoutesByTo {
   '/finance/cases': typeof AuthedFinanceCasesRoute
   '/finance/collections': typeof AuthedFinanceCollectionsRoute
   '/finance/destinations': typeof AuthedFinanceDestinationsRoute
+  '/finance/overview': typeof AuthedFinanceOverviewRoute
   '/finance/posting-rules': typeof AuthedFinancePostingRulesRoute
+  '/finance/reports': typeof AuthedFinanceReportsRoute
   '/geo/$cityId': typeof AuthedGeoCityIdRoute
   '/merchants/$merchantId': typeof AuthedMerchantsMerchantIdRoute
   '/orders/$orderId': typeof AuthedOrdersOrderIdRoute
+  '/support/$ticketId': typeof AuthedSupportTicketIdRoute
   '/api/accounting/csv': typeof ApiAccountingCsvRoute
+  '/api/finance-reports/csv': typeof ApiFinanceReportsCsvRoute
   '/api/ledger-reports/csv': typeof ApiLedgerReportsCsvRoute
   '/api/settlement-lines/csv': typeof ApiSettlementLinesCsvRoute
   '/courier-directory': typeof AuthedCourierDirectoryIndexRoute
@@ -428,6 +475,7 @@ export interface FileRoutesByTo {
   '/geo': typeof AuthedGeoIndexRoute
   '/merchants': typeof AuthedMerchantsIndexRoute
   '/orders': typeof AuthedOrdersIndexRoute
+  '/support': typeof AuthedSupportIndexRoute
   '/finance/payouts/$payoutId': typeof AuthedFinancePayoutsPayoutIdRoute
   '/finance/statements/$statementId': typeof AuthedFinanceStatementsStatementIdRoute
   '/finance/payouts': typeof AuthedFinancePayoutsIndexRoute
@@ -439,6 +487,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/_authed/accounting': typeof AuthedAccountingRoute
+  '/_authed/audit-log': typeof AuthedAuditLogRoute
   '/_authed/branding': typeof AuthedBrandingRoute
   '/_authed/cash-reconciliation': typeof AuthedCashReconciliationRoute
   '/_authed/commission': typeof AuthedCommissionRoute
@@ -469,11 +518,15 @@ export interface FileRoutesById {
   '/_authed/finance/cases': typeof AuthedFinanceCasesRoute
   '/_authed/finance/collections': typeof AuthedFinanceCollectionsRoute
   '/_authed/finance/destinations': typeof AuthedFinanceDestinationsRoute
+  '/_authed/finance/overview': typeof AuthedFinanceOverviewRoute
   '/_authed/finance/posting-rules': typeof AuthedFinancePostingRulesRoute
+  '/_authed/finance/reports': typeof AuthedFinanceReportsRoute
   '/_authed/geo/$cityId': typeof AuthedGeoCityIdRoute
   '/_authed/merchants/$merchantId': typeof AuthedMerchantsMerchantIdRoute
   '/_authed/orders/$orderId': typeof AuthedOrdersOrderIdRoute
+  '/_authed/support/$ticketId': typeof AuthedSupportTicketIdRoute
   '/api/accounting/csv': typeof ApiAccountingCsvRoute
+  '/api/finance-reports/csv': typeof ApiFinanceReportsCsvRoute
   '/api/ledger-reports/csv': typeof ApiLedgerReportsCsvRoute
   '/api/settlement-lines/csv': typeof ApiSettlementLinesCsvRoute
   '/_authed/courier-directory/': typeof AuthedCourierDirectoryIndexRoute
@@ -482,6 +535,7 @@ export interface FileRoutesById {
   '/_authed/geo/': typeof AuthedGeoIndexRoute
   '/_authed/merchants/': typeof AuthedMerchantsIndexRoute
   '/_authed/orders/': typeof AuthedOrdersIndexRoute
+  '/_authed/support/': typeof AuthedSupportIndexRoute
   '/_authed/finance/payouts/$payoutId': typeof AuthedFinancePayoutsPayoutIdRoute
   '/_authed/finance/statements/$statementId': typeof AuthedFinanceStatementsStatementIdRoute
   '/_authed/finance/payouts/': typeof AuthedFinancePayoutsIndexRoute
@@ -494,6 +548,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/reset-password'
     | '/accounting'
+    | '/audit-log'
     | '/branding'
     | '/cash-reconciliation'
     | '/commission'
@@ -523,11 +578,15 @@ export interface FileRouteTypes {
     | '/finance/cases'
     | '/finance/collections'
     | '/finance/destinations'
+    | '/finance/overview'
     | '/finance/posting-rules'
+    | '/finance/reports'
     | '/geo/$cityId'
     | '/merchants/$merchantId'
     | '/orders/$orderId'
+    | '/support/$ticketId'
     | '/api/accounting/csv'
+    | '/api/finance-reports/csv'
     | '/api/ledger-reports/csv'
     | '/api/settlement-lines/csv'
     | '/courier-directory/'
@@ -536,6 +595,7 @@ export interface FileRouteTypes {
     | '/geo/'
     | '/merchants/'
     | '/orders/'
+    | '/support/'
     | '/finance/payouts/$payoutId'
     | '/finance/statements/$statementId'
     | '/finance/payouts/'
@@ -545,6 +605,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/reset-password'
     | '/accounting'
+    | '/audit-log'
     | '/branding'
     | '/cash-reconciliation'
     | '/commission'
@@ -574,11 +635,15 @@ export interface FileRouteTypes {
     | '/finance/cases'
     | '/finance/collections'
     | '/finance/destinations'
+    | '/finance/overview'
     | '/finance/posting-rules'
+    | '/finance/reports'
     | '/geo/$cityId'
     | '/merchants/$merchantId'
     | '/orders/$orderId'
+    | '/support/$ticketId'
     | '/api/accounting/csv'
+    | '/api/finance-reports/csv'
     | '/api/ledger-reports/csv'
     | '/api/settlement-lines/csv'
     | '/courier-directory'
@@ -587,6 +652,7 @@ export interface FileRouteTypes {
     | '/geo'
     | '/merchants'
     | '/orders'
+    | '/support'
     | '/finance/payouts/$payoutId'
     | '/finance/statements/$statementId'
     | '/finance/payouts'
@@ -597,6 +663,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/reset-password'
     | '/_authed/accounting'
+    | '/_authed/audit-log'
     | '/_authed/branding'
     | '/_authed/cash-reconciliation'
     | '/_authed/commission'
@@ -627,11 +694,15 @@ export interface FileRouteTypes {
     | '/_authed/finance/cases'
     | '/_authed/finance/collections'
     | '/_authed/finance/destinations'
+    | '/_authed/finance/overview'
     | '/_authed/finance/posting-rules'
+    | '/_authed/finance/reports'
     | '/_authed/geo/$cityId'
     | '/_authed/merchants/$merchantId'
     | '/_authed/orders/$orderId'
+    | '/_authed/support/$ticketId'
     | '/api/accounting/csv'
+    | '/api/finance-reports/csv'
     | '/api/ledger-reports/csv'
     | '/api/settlement-lines/csv'
     | '/_authed/courier-directory/'
@@ -640,6 +711,7 @@ export interface FileRouteTypes {
     | '/_authed/geo/'
     | '/_authed/merchants/'
     | '/_authed/orders/'
+    | '/_authed/support/'
     | '/_authed/finance/payouts/$payoutId'
     | '/_authed/finance/statements/$statementId'
     | '/_authed/finance/payouts/'
@@ -653,6 +725,7 @@ export interface RootRouteChildren {
   MfaSetupRoute: typeof MfaSetupRoute
   MfaVerifyRoute: typeof MfaVerifyRoute
   ApiAccountingCsvRoute: typeof ApiAccountingCsvRoute
+  ApiFinanceReportsCsvRoute: typeof ApiFinanceReportsCsvRoute
   ApiLedgerReportsCsvRoute: typeof ApiLedgerReportsCsvRoute
   ApiSettlementLinesCsvRoute: typeof ApiSettlementLinesCsvRoute
 }
@@ -692,6 +765,13 @@ declare module '@tanstack/react-router' {
       path: '/accounting'
       fullPath: '/accounting'
       preLoaderRoute: typeof AuthedAccountingRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/audit-log': {
+      id: '/_authed/audit-log'
+      path: '/audit-log'
+      fullPath: '/audit-log'
+      preLoaderRoute: typeof AuthedAuditLogRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/branding': {
@@ -918,11 +998,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedFinanceDestinationsRouteImport
       parentRoute: typeof AuthedFinanceRoute
     }
+    '/_authed/finance/overview': {
+      id: '/_authed/finance/overview'
+      path: '/overview'
+      fullPath: '/finance/overview'
+      preLoaderRoute: typeof AuthedFinanceOverviewRouteImport
+      parentRoute: typeof AuthedFinanceRoute
+    }
     '/_authed/finance/posting-rules': {
       id: '/_authed/finance/posting-rules'
       path: '/posting-rules'
       fullPath: '/finance/posting-rules'
       preLoaderRoute: typeof AuthedFinancePostingRulesRouteImport
+      parentRoute: typeof AuthedFinanceRoute
+    }
+    '/_authed/finance/reports': {
+      id: '/_authed/finance/reports'
+      path: '/reports'
+      fullPath: '/finance/reports'
+      preLoaderRoute: typeof AuthedFinanceReportsRouteImport
       parentRoute: typeof AuthedFinanceRoute
     }
     '/_authed/geo/': {
@@ -967,11 +1061,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedOrdersOrderIdRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/support/': {
+      id: '/_authed/support/'
+      path: '/support'
+      fullPath: '/support/'
+      preLoaderRoute: typeof AuthedSupportIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/support/$ticketId': {
+      id: '/_authed/support/$ticketId'
+      path: '/support/$ticketId'
+      fullPath: '/support/$ticketId'
+      preLoaderRoute: typeof AuthedSupportTicketIdRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/api/accounting/csv': {
       id: '/api/accounting/csv'
       path: '/api/accounting/csv'
       fullPath: '/api/accounting/csv'
       preLoaderRoute: typeof ApiAccountingCsvRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/finance-reports/csv': {
+      id: '/api/finance-reports/csv'
+      path: '/api/finance-reports/csv'
+      fullPath: '/api/finance-reports/csv'
+      preLoaderRoute: typeof ApiFinanceReportsCsvRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/ledger-reports/csv': {
@@ -1024,7 +1139,9 @@ interface AuthedFinanceRouteChildren {
   AuthedFinanceCasesRoute: typeof AuthedFinanceCasesRoute
   AuthedFinanceCollectionsRoute: typeof AuthedFinanceCollectionsRoute
   AuthedFinanceDestinationsRoute: typeof AuthedFinanceDestinationsRoute
+  AuthedFinanceOverviewRoute: typeof AuthedFinanceOverviewRoute
   AuthedFinancePostingRulesRoute: typeof AuthedFinancePostingRulesRoute
+  AuthedFinanceReportsRoute: typeof AuthedFinanceReportsRoute
   AuthedFinanceIndexRoute: typeof AuthedFinanceIndexRoute
   AuthedFinancePayoutsPayoutIdRoute: typeof AuthedFinancePayoutsPayoutIdRoute
   AuthedFinanceStatementsStatementIdRoute: typeof AuthedFinanceStatementsStatementIdRoute
@@ -1037,7 +1154,9 @@ const AuthedFinanceRouteChildren: AuthedFinanceRouteChildren = {
   AuthedFinanceCasesRoute: AuthedFinanceCasesRoute,
   AuthedFinanceCollectionsRoute: AuthedFinanceCollectionsRoute,
   AuthedFinanceDestinationsRoute: AuthedFinanceDestinationsRoute,
+  AuthedFinanceOverviewRoute: AuthedFinanceOverviewRoute,
   AuthedFinancePostingRulesRoute: AuthedFinancePostingRulesRoute,
+  AuthedFinanceReportsRoute: AuthedFinanceReportsRoute,
   AuthedFinanceIndexRoute: AuthedFinanceIndexRoute,
   AuthedFinancePayoutsPayoutIdRoute: AuthedFinancePayoutsPayoutIdRoute,
   AuthedFinanceStatementsStatementIdRoute:
@@ -1052,6 +1171,7 @@ const AuthedFinanceRouteWithChildren = AuthedFinanceRoute._addFileChildren(
 
 interface AuthedRouteChildren {
   AuthedAccountingRoute: typeof AuthedAccountingRoute
+  AuthedAuditLogRoute: typeof AuthedAuditLogRoute
   AuthedBrandingRoute: typeof AuthedBrandingRoute
   AuthedCashReconciliationRoute: typeof AuthedCashReconciliationRoute
   AuthedCommissionRoute: typeof AuthedCommissionRoute
@@ -1079,15 +1199,18 @@ interface AuthedRouteChildren {
   AuthedGeoCityIdRoute: typeof AuthedGeoCityIdRoute
   AuthedMerchantsMerchantIdRoute: typeof AuthedMerchantsMerchantIdRoute
   AuthedOrdersOrderIdRoute: typeof AuthedOrdersOrderIdRoute
+  AuthedSupportTicketIdRoute: typeof AuthedSupportTicketIdRoute
   AuthedCourierDirectoryIndexRoute: typeof AuthedCourierDirectoryIndexRoute
   AuthedCustomersIndexRoute: typeof AuthedCustomersIndexRoute
   AuthedGeoIndexRoute: typeof AuthedGeoIndexRoute
   AuthedMerchantsIndexRoute: typeof AuthedMerchantsIndexRoute
   AuthedOrdersIndexRoute: typeof AuthedOrdersIndexRoute
+  AuthedSupportIndexRoute: typeof AuthedSupportIndexRoute
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedAccountingRoute: AuthedAccountingRoute,
+  AuthedAuditLogRoute: AuthedAuditLogRoute,
   AuthedBrandingRoute: AuthedBrandingRoute,
   AuthedCashReconciliationRoute: AuthedCashReconciliationRoute,
   AuthedCommissionRoute: AuthedCommissionRoute,
@@ -1115,11 +1238,13 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedGeoCityIdRoute: AuthedGeoCityIdRoute,
   AuthedMerchantsMerchantIdRoute: AuthedMerchantsMerchantIdRoute,
   AuthedOrdersOrderIdRoute: AuthedOrdersOrderIdRoute,
+  AuthedSupportTicketIdRoute: AuthedSupportTicketIdRoute,
   AuthedCourierDirectoryIndexRoute: AuthedCourierDirectoryIndexRoute,
   AuthedCustomersIndexRoute: AuthedCustomersIndexRoute,
   AuthedGeoIndexRoute: AuthedGeoIndexRoute,
   AuthedMerchantsIndexRoute: AuthedMerchantsIndexRoute,
   AuthedOrdersIndexRoute: AuthedOrdersIndexRoute,
+  AuthedSupportIndexRoute: AuthedSupportIndexRoute,
 }
 
 const AuthedRouteWithChildren =
@@ -1132,6 +1257,7 @@ const rootRouteChildren: RootRouteChildren = {
   MfaSetupRoute: MfaSetupRoute,
   MfaVerifyRoute: MfaVerifyRoute,
   ApiAccountingCsvRoute: ApiAccountingCsvRoute,
+  ApiFinanceReportsCsvRoute: ApiFinanceReportsCsvRoute,
   ApiLedgerReportsCsvRoute: ApiLedgerReportsCsvRoute,
   ApiSettlementLinesCsvRoute: ApiSettlementLinesCsvRoute,
 }

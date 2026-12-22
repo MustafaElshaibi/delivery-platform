@@ -8,7 +8,7 @@ import { setupStorage } from '../platform/storage/storage-setup.js';
  * node dist/cli/storage-setup.js). See docs/runbooks/deploy-vps.md.
  */
 async function main(): Promise<void> {
-  loadLocalEnvFile(process.env.ENV_FILE ?? '.env');
+  loadLocalEnvFile();
   const env = parseEnv(process.env);
   await setupStorage(env, (line) => process.stdout.write(`${line}\n`));
 }

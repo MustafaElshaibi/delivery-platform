@@ -86,9 +86,13 @@ describe('Couriers (real API + PostgreSQL)', () => {
       .expect(403);
     await http().get('/api/v1/cart').set(auth).expect(403);
     const scoped = await http().get('/api/v1/me').set(auth).expect(200);
-    expect(scoped.body.data.permissions).toEqual(['courier.work']);
+    expect(scoped.body.data.permissions).toEqual(['courier.work', 'support.own']);
     const asCustomer = await http().get('/api/v1/me').set(applicant.auth).expect(200);
-    expect(asCustomer.body.data.permissions).toEqual(['addresses.own', 'orders.own']);
+    expect(asCustomer.body.data.permissions).toEqual([
+      'addresses.own',
+      'orders.own',
+      'support.own',
+    ]);
     expect(asCustomer.body.data.roles).toEqual(expect.arrayContaining(['CUSTOMER', 'COURIER']));
   });
 

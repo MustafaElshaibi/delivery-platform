@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { DispatchService } from '../../src/modules/delivery/application/dispatch.service.js';
 import { NotificationRecorder } from '../../src/modules/notifications/application/notification-recorder.js';
 import { OrderParties } from '../../src/modules/ordering/ordering.public.js';
+import { TicketParties } from '../../src/modules/support/support.public.js';
 import { EventHandlerRegistry } from '../../src/platform/messaging/event-handler.registry.js';
 import { dispatchIntegrationEvent } from '../../src/platform/messaging/integration-events.consumer.js';
 import { OutboxWriter } from '../../src/platform/messaging/outbox.writer.js';
@@ -458,7 +459,12 @@ describe('Delivery confirmation PIN (real API + PostgreSQL)', () => {
       method: 'SUPPORT',
     });
     const registry = new EventHandlerRegistry();
-    new NotificationRecorder(registry, new OrderParties(prisma), new OutboxWriter()).onModuleInit();
+    new NotificationRecorder(
+      registry,
+      new OrderParties(prisma),
+      new OutboxWriter(),
+      new TicketParties(prisma),
+    ).onModuleInit();
     const delivered = await dispatchIntegrationEvent(
       {
         messageId: outbox.id,

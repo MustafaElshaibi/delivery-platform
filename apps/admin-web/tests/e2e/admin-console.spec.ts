@@ -14,6 +14,7 @@ import {
   withDb,
   api as seedApi,
   setSeedToken,
+  unusedPhone,
 } from './delivery-seed';
 import {
   confirmStepUp,
@@ -87,7 +88,7 @@ test('staff sign in with MFA, suspend a customer, and sign out', async ({ page, 
 
   // A real customer created through the public API.
   const api = await request.newContext({ baseURL: API_URL });
-  const phone = `+96777${String(randomInt(0, 10_000_000)).padStart(7, '0')}`;
+  const phone = await unusedPhone();
   const registered = await api.post('/api/v1/auth/register', {
     data: { phone, password: 'customer passphrase one', displayName: 'E2E Customer' },
   });
@@ -323,7 +324,7 @@ test('super admin creates staff who sets a password and gets least privilege', a
     const api = await request.newContext({ baseURL: API_URL });
     const registered = await api.post('/api/v1/auth/register', {
       data: {
-        phone: `+96777${String(randomInt(0, 10_000_000)).padStart(7, '0')}`,
+        phone: await unusedPhone(),
         password: 'customer passphrase two',
         displayName: 'Future Courier',
       },
@@ -1751,6 +1752,11 @@ test('a super admin reviews accounting reports', async ({ page, context }) => {
   await page.getByRole('button', { name: 'Verify' }).click();
   await page.getByRole('link', { name: 'Accounting reports' }).click();
   await page.getByLabel('Market ID').fill(marketId);
+  // A call that never reaches the console's server says so; it used to show nothing at all.
+  await page.route('**/_serverFn/**', (route) => route.abort());
+  await page.getByRole('button', { name: 'Run trial balance' }).click();
+  await expect(page.getByRole('alert')).toContainText('REQUEST_FAILED');
+  await page.unroute('**/_serverFn/**');
   await page.getByRole('button', { name: 'Run trial balance' }).click();
   await expect(page.getByText('Balanced: Yes')).toBeVisible();
   const download = page.waitForEvent('download');
@@ -1930,6 +1936,11 @@ test('Finance: a statement needs two people, then a partial payout is paid in tw
     await financeSignIn(page, a);
     await makeStale(a.email);
     await page.getByRole('link', { name: 'Finance' }).click();
+    await page.getByTestId('finance-tabs').getByRole('link', { name: 'Statements' }).click();
+    // The overview has its own Market select and stays on screen until this page is ready (the URL
+    // changes first): choosing there would cancel the navigation.
+    await expect(page).toHaveURL(/\/finance\/statements/);
+    await expect(page.getByRole('heading', { name: 'Settlement statements' })).toBeVisible();
     await page.getByLabel('Market', { exact: true }).selectOption({ label: world.marketLabel });
     await expect(page.getByTestId('act-run.create')).toBeVisible();
     await page.getByLabel('Cutoff (date and time)').fill(localNow());
@@ -2177,4 +2188,136 @@ test('Finance: an adjustment is proposed by one person and approved by another',
   await expect(rowB).toContainText('Approved and posted');
   await expect(rowB).toContainText('claims the posting');
   await pageB.context().close();
+});
+
+/**
+ * T-SUPPORT-001 / T-WEB-009: from an order, staff open a ticket for the customer, write an
+ * internal note, reply, take it and resolve it; the audit log shows the changes and none of the
+ * text.
+ */
+test('staff work a support ticket from an order to resolution and see it in the audit log', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  expect(adminTotp, 'runs after the first test enrolled MFA').toBeDefined();
+  setSeedToken(
+    await adminApiToken(ADMIN_EMAIL, ADMIN_PASSWORD, await nextTotpCode(ADMIN_EMAIL, adminTotp!)),
+  );
+  const branch = await seedDeliveryBranch();
+  const orderId = await placeOrder(branch);
+  await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
+  await expect(page).toHaveURL(/\/mfa\/verify$/);
+  await page.getByLabel('6-digit code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+  await page.getByRole('button', { name: 'Verify' }).click();
+  await expect(page.getByTestId('roles')).toBeVisible();
+
+  await test.step('a ticket is opened from the order, internal by default', async () => {
+    await page.goto(`/orders/${orderId}`);
+    const panel = page.getByTestId('order-tickets');
+    await panel.getByRole('button', { name: 'New ticket / note' }).click();
+    await page.getByTestId('new-ticket-audience').selectOption('CUSTOMER');
+    await page.getByTestId('new-ticket-subject').fill('Cold food');
+    await page.getByTestId('new-ticket-body').fill('Called by phone about the order.');
+    await page.getByTestId('create-ticket').click();
+    await expect(panel.getByRole('status')).toHaveText(/Ticket \d+ created\./);
+    await panel.getByRole('link').first().click();
+    await expect(page).toHaveURL(/\/support\/[0-9a-f-]{36}$/);
+    await expect(page.getByTestId('ticket-order')).toBeVisible();
+  });
+  const ticketId = page.url().split('/').pop()!;
+  const thread = page.getByTestId('thread');
+
+  await test.step('an internal note, then a reply the customer can read', async () => {
+    await page.getByTestId('message-body').fill('E2E internal note: check the courier bag.');
+    await page.getByTestId('send-message').click();
+    await expect(
+      thread.locator('li[data-visibility="INTERNAL"]').filter({ hasText: 'courier bag' }),
+    ).toBeVisible();
+
+    await page.getByLabel('Reply to the requester').check();
+    await page.getByTestId('message-body').fill('E2E reply: we are looking into it.');
+    await page.getByTestId('send-message').click();
+    await expect(
+      thread.locator('li[data-visibility="PUBLIC"]').filter({ hasText: 'looking into it' }),
+    ).toBeVisible();
+  });
+
+  await test.step('assigned to me, then resolved with a note', async () => {
+    await page.getByTestId('assign-me').click();
+    await expect(page.getByTestId('ticket-assignee')).toHaveText('E2E Admin');
+    await page.getByTestId('ticket-next-status').selectOption('RESOLVED');
+    await expect(page.getByTestId('change-status')).toBeDisabled();
+    await page.getByTestId('resolution-input').fill('Explained and apologised.');
+    await page.getByTestId('change-status').click();
+    await expect(page.getByTestId('resolution-note')).toContainText('Explained and apologised.');
+  });
+
+  await test.step('the audit log shows the changes and no message text', async () => {
+    await page.getByRole('link', { name: 'Audit log' }).click();
+    await page.getByTestId('audit-resourceId').fill(ticketId);
+    await page.getByRole('button', { name: 'Search' }).click();
+    const entries = page.getByTestId('audit-entries');
+    for (const action of [
+      'support.ticket_opened',
+      'support.ticket_assigned',
+      'support.ticket_status_changed',
+    ]) {
+      await expect(entries.locator(`tr[data-action="${action}"]`).first()).toBeVisible();
+    }
+    await expect(entries).not.toContainText('courier bag');
+  });
+});
+
+test('Finance: the overview explains its figures, and a report downloads as CSV', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  expect(finA && finWorld, 'runs after the partial payout').toBeTruthy();
+  const world = finWorld!;
+  await page
+    .context()
+    .addCookies([{ name: 'dp_lang', value: 'en', domain: 'localhost', path: '/' }]);
+  await financeSignIn(page, finA!);
+
+  await test.step('Finance opens on the overview and picks the market', async () => {
+    await page.getByRole('link', { name: 'Finance' }).click();
+    await expect(page).toHaveURL(/\/finance\/overview/);
+    await expect(async () => {
+      await page.getByLabel('Market', { exact: true }).selectOption({ label: world.marketLabel });
+      await expect(page.getByTestId('card-owedByPlatform')).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
+    await expect(page.getByTestId('account-merchant_payable')).toContainText('YER');
+    await expect(page.getByTestId('card-cash')).toContainText('YER');
+    await expect(page.getByTestId('in-flight')).toBeVisible();
+    await expect(page.getByTestId('month-result')).toContainText('YER');
+    await expect(page.getByTestId('position-warning')).toHaveCount(0);
+  });
+
+  await test.step('an amount opens the ledger report that explains it', async () => {
+    await page.getByTestId('account-merchant_payable').getByRole('link').click();
+    await expect(page).toHaveURL(/\/ledger-reports\?.*report=payables/);
+    await expect(page.getByTestId('report-currency')).toContainText('YER');
+  });
+
+  await test.step('the payout report agrees with the ledger and downloads', async () => {
+    await page.goto(`/finance/reports?marketId=${world.marketId}`);
+    await expect(page.getByTestId('development-note')).toBeVisible();
+    await expect(page.getByTestId('ledger-check')).toBeVisible();
+    await expect(page.getByTestId('check-SETTLED')).toHaveAttribute('data-matches', 'true');
+    await expect(page.getByTestId('ledger-mismatch')).toHaveCount(0);
+    const download = page.waitForEvent('download');
+    await page.getByTestId('csv-payouts').click();
+    expect((await download).suggestedFilename()).toBe('finance-payouts.csv');
+  });
+
+  await test.step('the overview is Arabic and right to left', async () => {
+    await page
+      .context()
+      .addCookies([{ name: 'dp_lang', value: 'ar', domain: 'localhost', path: '/' }]);
+    await page.goto(`/finance/overview?marketId=${world.marketId}`);
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(page.getByRole('heading', { name: 'المالية' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'مستحقات على المنصة' })).toBeVisible();
+    await expect(page.getByTestId('account-merchant_payable')).toContainText('YER');
+  });
 });

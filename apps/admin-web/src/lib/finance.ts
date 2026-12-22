@@ -37,6 +37,19 @@ export function exponentMap(
   return new Map(markets.map((m) => [m.currencyCode, m.currencyExponent]));
 }
 
+/** Currency digits from the market picker's list. A market without them adds nothing. */
+export function marketExponents(
+  markets: readonly { currency?: string | null; currencyExponent?: number | null }[],
+): Map<string, number> {
+  return exponentMap(
+    markets.flatMap((m) =>
+      m.currency && typeof m.currencyExponent === 'number'
+        ? [{ currencyCode: m.currency, currencyExponent: m.currencyExponent }]
+        : [],
+    ),
+  );
+}
+
 /** True when the second step of a pair must wait for someone else. */
 export function sameActor(viewerId: string, firstActorId: string | null | undefined): boolean {
   return Boolean(firstActorId) && viewerId === firstActorId;

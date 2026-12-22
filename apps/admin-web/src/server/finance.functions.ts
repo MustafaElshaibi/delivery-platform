@@ -28,6 +28,11 @@ export type Destination = Schemas['DestinationDto'];
 export type Collection = Schemas['CollectionDto'];
 export type Adjustment = Schemas['AdjustmentDto'];
 export type PostingRule = Schemas['PostingRuleDto'];
+export type FinancialPosition = Schemas['FinancialPositionDto'];
+export type IncomeSummary = Schemas['IncomeSummaryDto'];
+export type Movements = Schemas['MovementsReportDto'];
+export type PayoutReport = Schemas['PayoutReportDto'];
+export type InFlightReport = Schemas['InFlightReportDto'];
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
 export type Page<T> = { items: T[]; nextCursor?: string | null };
 
@@ -319,3 +324,49 @@ export const finAct = createServerFn({ method: 'POST' })
       }),
     );
   });
+
+const period = z.object({ marketId: uuid, from: z.iso.datetime(), to: z.iso.datetime() });
+
+export const finFinancialPosition = createServerFn({ method: 'GET' })
+  .validator(z.object({ marketId: uuid, asOf: z.iso.datetime() }))
+  .handler(async ({ data }): Promise<Result<FinancialPosition>> =>
+    call((api) =>
+      api.GET('/api/v1/admin/accounting/ledger-reports/financial-position', {
+        params: { query: data },
+      }),
+    ),
+  );
+
+export const finIncomeSummary = createServerFn({ method: 'GET' })
+  .validator(period)
+  .handler(async ({ data }): Promise<Result<IncomeSummary>> =>
+    call((api) =>
+      api.GET('/api/v1/admin/accounting/ledger-reports/income-summary', {
+        params: { query: data },
+      }),
+    ),
+  );
+
+export const finMovements = createServerFn({ method: 'GET' })
+  .validator(period)
+  .handler(async ({ data }): Promise<Result<Movements>> =>
+    call((api) =>
+      api.GET('/api/v1/admin/accounting/ledger-reports/movements', { params: { query: data } }),
+    ),
+  );
+
+export const finPayoutReport = createServerFn({ method: 'GET' })
+  .validator(period)
+  .handler(async ({ data }): Promise<Result<PayoutReport>> =>
+    call((api) =>
+      api.GET('/api/v1/admin/settlements/reports/payouts', { params: { query: data } }),
+    ),
+  );
+
+export const finInFlight = createServerFn({ method: 'GET' })
+  .validator(z.object({ marketId: uuid }))
+  .handler(async ({ data }): Promise<Result<InFlightReport>> =>
+    call((api) =>
+      api.GET('/api/v1/admin/settlements/reports/in-flight', { params: { query: data } }),
+    ),
+  );

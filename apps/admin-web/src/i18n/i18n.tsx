@@ -1,6 +1,7 @@
 import { createContext, type ReactNode, useCallback, useContext } from 'react';
 import { ar } from './messages.ar';
 import { en, type Messages } from './messages.en';
+import { useHydrated } from '../lib/use-hydrated';
 import { chooseLocale, type Locale } from './locale';
 
 const catalogs: Record<Locale, Messages> = { ar, en };
@@ -52,16 +53,21 @@ export function useDescribeError(): (error: ApiFailureLike) => string {
   return useCallback((error) => describeError(messagesFor(locale), locale, error), [locale]);
 }
 
-/** Switches between Arabic and English. */
+/**
+ * Switches between Arabic and English. Disabled until hydrated: the page arrives server-rendered
+ * after each switch, and a click before React attaches the handler would do nothing.
+ */
 export function LanguageSwitch() {
   const locale = useLocale();
   const t = useT();
+  const hydrated = useHydrated();
   const other: Locale = locale === 'ar' ? 'en' : 'ar';
   return (
     <button
       type="button"
       data-testid="language-switch"
       lang={other}
+      disabled={!hydrated}
       className="rounded-md px-2 py-1 text-sm text-slate-600 hover:bg-slate-100"
       onClick={() => chooseLocale(other)}
     >

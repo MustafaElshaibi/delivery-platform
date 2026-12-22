@@ -8,6 +8,7 @@ import { PrismaService } from '../../src/platform/database/prisma.service.js';
 import { RedisService } from '../../src/platform/redis/redis.service.js';
 import { NotificationRecorder } from '../../src/modules/notifications/application/notification-recorder.js';
 import { OrderParties } from '../../src/modules/ordering/ordering.public.js';
+import { TicketParties } from '../../src/modules/support/support.public.js';
 import { createTestApp } from '../helpers/create-test-app.js';
 import { type Auth, marketplace, PASSWORD } from '../helpers/marketplace.js';
 import { ordering } from '../helpers/ordering.js';
@@ -77,7 +78,12 @@ describe('Notifications (real API + PostgreSQL)', () => {
     if (keys.length) await redis.client.del(...keys);
     registry = new EventHandlerRegistry();
     processed = new ProcessedMessages(prisma);
-    recorder = new NotificationRecorder(registry, new OrderParties(prisma), new OutboxWriter());
+    recorder = new NotificationRecorder(
+      registry,
+      new OrderParties(prisma),
+      new OutboxWriter(),
+      new TicketParties(prisma),
+    );
     recorder.onModuleInit();
     world = marketplace(app);
     orders = ordering(world);
