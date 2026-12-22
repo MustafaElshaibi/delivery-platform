@@ -3,6 +3,24 @@
 # Caddy replaces any X-Forwarded-For a client sends with the real client address (no trusted
 # proxies are configured here), so the consoles and the API can rely on it.
 
+# Logs hold no query string (presigned-URL signatures, search terms) and no credentials. The
+# Referer and Location headers are dropped because they repeat the URL with its query.
+{
+	log default {
+		output stdout
+		format filter {
+			wrap json
+			request>uri regexp "\?.*" ""
+			request>headers>Authorization delete
+			request>headers>Cookie delete
+			request>headers>Proxy-Authorization delete
+			request>headers>Referer delete
+			resp_headers>Location delete
+			resp_headers>Set-Cookie delete
+		}
+	}
+}
+
 (common) {
 	tls {$TLS}
 	encode zstd gzip
@@ -12,10 +30,8 @@
 		Referrer-Policy "strict-origin-when-cross-origin"
 		-Server
 	}
-	log {
-		output stdout
-		format json
-	}
+	# The access log goes to the default logger above, so one filter covers it and the errors.
+	log
 }
 
 {$API_DOMAIN} {
