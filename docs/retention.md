@@ -59,3 +59,7 @@ Implement `RetentionTarget` in the module that owns the table (exclude held rows
 Notification payloads (90 days), audit logs (2 years, through `purge_audit_logs`), removal of unneeded latest courier positions, anonymisation of deleted accounts, and, if the owner requires it, a second-person approval for releasing holds or enabling production purges (open question under D-023 in [open-decisions](open-decisions.md)).
 
 - **Courier nomination phone numbers** (`merchant_courier_nominations.phone`, T-DELIVERY-011) are kept, including for declined, revoked and expired nominations of people without an account. No period is approved, so nothing purges them. Merchants see them masked until the person accepts; audit and outbox rows never carry them.
+
+## Courier position shown to customers (T-MOBILE-004)
+
+Live tracking stores nothing new. It reads the courier's latest position (`courier_locations`, already kept) and sends a rounded copy to the order's customer, only while the delivery is on the way. The position is not written to the outbox, notifications, audit entries, logs, traces or Redis, and responses are marked `no-store`. The customer app keeps it in memory only and stores no map tiles on disk.

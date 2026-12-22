@@ -487,6 +487,12 @@ Nothing here is implemented as a business rule. Until you decide, the code keeps
 | **D-059** Step-up on more staff actions | D-002c does not clearly cover: staff order cancellation (can refund automatically), incident resolution, handover confirmation, lifting a cash block, suspending accounts, courier approval and suspension, merchant and branch administration, geography and activation, operations, branding and map policies, notification drafts, failed-job retry, retention holds ([list](authorization.md#step-up-decisions-left-open)). Which should ask for recent authentication? | **Order cancellation, courier approval, account suspension and activation, market and country activation**; the rest stay as they are | None; they work without it today |
 | **D-060** Provider fee on an unapplied capture | When a capture is not applied because its amount does not match (P11a), the provider may still charge a fee. Is that fee posted (P2)? It is recorded today but not posted. | **Ask the accountant** with the D-013 review | Accounting review |
 
+### Raised while building customer tracking (T-MOBILE-004): **OPEN**
+
+| ID | Question | Recommended default | Blocks |
+|---|---|---|---|
+| **D-062** Telling courier and customer about live location | The courier app now says on the active delivery: "The customer sees your position while the order is on the way to them." (Arabic: «يرى العميل موقعك أثناء توصيل الطلب إليه.»). Is this wording approved, and are the engineering defaults of `delivery.tracking` (on, from `EN_ROUTE`, hidden after 60 s, updates every 10 s, 4 decimals) right? | **Keep the wording and defaults**, reviewed with the location-consent questions before production | Owner and legal review before production |
+
 ## Engineering decisions taken without approval (reversible; recorded as ADRs)
 
 | ID | Decision |

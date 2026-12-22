@@ -233,7 +233,8 @@ Courier offline rule (plan §21.2 #10): before any state-changing action after a
   - **`QUOTE_ALREADY_USED`:** opens my orders.
   - **Unverified phone:** goes to `/verify-phone?next=/checkout`.
   - **Grocery stores** ask what to do with missing items (D-015).
-- **Orders:** an order screen and my orders, with pull-to-refresh. Live tracking is T-MOBILE-004.
+- **Orders:** an order screen and my orders, with pull-to-refresh.
+- **Where the order is (T-MOBILE-004):** while `PICKED_UP`/`EN_ROUTE`, `features/orders/order_tracking.dart` reads `GET /orders/:orderId/tracking` and follows `delivery.location_updated`. With a tile provider on (`GET /maps/tiles`, platform value) it draws a `flutter_map` 8.4.0 map (courier, address, attribution; never mirrored); otherwise the text only (approximate straight-line distance, age). A position is greyed at half of `staleAfterSeconds` and hidden at the limit. It refetches on status events and reconnects, polls no faster than `minIntervalSeconds` (30 s while live) and not while the screen is unseen. Map tiles are not stored on disk. The courier app says on the active delivery that the customer sees the position (wording: D-062). Not done: push while the app is closed (needs Firebase) and a check on a real phone.
 - **Money:** formatted from minor-unit strings with `BigInt` and the store currency's exponent (0, 2 or 3 digits), never a floating-point number. ASCII digits inside a left-to-right isolate, so amounts read correctly in Arabic text.
 - **States:** loading, error with retry, empty and offline are explicit on every screen. Providers do not retry by themselves.
 - **Verified on a phone:** a real cash order placed against the local API.

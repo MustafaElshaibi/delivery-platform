@@ -153,7 +153,7 @@ Edges are enforced by `DELIVERY_EDGES` (`delivery-state.ts`) and the `deliveries
 - Before assignment: store location, approximate drop-off area, estimated fee/payout and straight-line distance only.
 - During the current assignment: customer first name, phone, address snapshot and delivery instructions.
 - Access ends **immediately** when the assignment ends or is transferred. Later access is permission-gated and audited.
-- Live courier location is shown to the customer only during an active authorised delivery (`ASSIGNED` … `EN_ROUTE`).
+- Live courier location is shown to the customer only during an active authorised delivery, and only after pickup (T-MOBILE-004): `EN_ROUTE`, or from `PICKED_UP` if policy `delivery.tracking` says so. Never before pickup, never after `DELIVERED`, `FAILED` or a cancellation. The fix must be the current courier's, accepted (unflagged), taken after both the pickup and their assignment (so it cannot show another customer's door), and younger than `maxAgeSeconds`; a courier holding another delivery shows nothing. Where no position exists (no report, or a courier without the app), the customer is told it is not available.
 
 ## Scenario handling
 
