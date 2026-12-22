@@ -1,0 +1,21 @@
+# CI on the owner's server (Woodpecker)
+
+GitHub Actions has refused to start jobs since 2026-12-06 (billing). The same checks run on the owner's Woodpecker server for every pull request, every push to `main`, and by hand. `.github/workflows/ci.yml` stays; keep both in step.
+
+| Pipeline (`.woodpecker/`) | Checks | Starts after |
+|---|---|---|
+| `checks` | lint, format, types, unit tests (API and consoles), build, API contract, load scripts, dependency audit (report only) | – |
+| `integration` | migrations, schema drift, HTTP and integration tests on real PostgreSQL, Redis and object storage | `checks` |
+| `browser` | Playwright suites of both consoles, against their production builds | `checks` |
+| `mobile` | Dart client, format, analysis and tests of the apps | – |
+| `image` | every image builds (nothing is pushed), alert rules, deployment files | `integration`, `browser` |
+
+The Android build is not ported: it is too heavy for the server. The workflow that publishes images (`release-images.yml`) still needs GitHub Actions.
+
+A pull request is checked with the pipeline files of its own branch: a branch made before these files reached `main` must merge `main` first.
+
+## On the server
+
+- The toolchain images are built there from `infrastructure/docker/ci/Dockerfile` and never pushed. After a change to that file, raise the tag there and in `.woodpecker/`, then rebuild.
+- `image` runs its own Docker daemon and needs **Trusted → Security** for this repository. Keep the repository private, and approval required for pull requests from forks: a privileged step can take over the server.
+- Set `WOODPECKER_HOST` to the address people open. With `localhost` the links on GitHub do not work.

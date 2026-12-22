@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Fixed (2026-12-22): consoles report no Content-Security-Policy violation
+
+- Both consoles tell Zod not to compile schemas in the browser. The policy blocked the attempt, and the browser reported a violation on each page of the production build. Browser tests on the VPS now run against the production builds (`E2E_WEB_BUILT`, `docs/testing.md`).
+
 ### Added (2026-12-22): delivery address on a map (T-MOBILE-009)
 
 - The tiles value of `maps.providers` takes optional `minZoom`, `maxZoom` and `bounds`; `GET /maps/tiles` returns them (null when not stated). Stored values keep their meaning. The admin Maps page has the fields.

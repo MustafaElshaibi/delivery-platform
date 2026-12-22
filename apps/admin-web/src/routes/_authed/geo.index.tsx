@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
-import { z } from 'zod';
+import { z } from '../../lib/zod';
 import { Alert, Button, Card, errorMessages, TextField } from '../../components/ui';
 import { useDescribeError, useT } from '../../i18n/i18n';
 import type { Messages } from '../../i18n/messages.en';

@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { randomInt } from 'node:crypto';
 import * as OTPAuth from 'otpauth';
 import { ADMIN_EMAIL, ADMIN_PASSWORD } from './env';
@@ -33,7 +33,11 @@ export async function createFinanceStaff(label: string): Promise<FinanceStaff> {
   return { email, password: ADMIN_PASSWORD };
 }
 
-/** The next TOTP code that the replay protection accepts (waits for the next 30 s step). */
+/**
+ * A TOTP code the API will accept for `email`: the API takes the current step ±1 and refuses any
+ * step at or before the last one used (replay protection), so wait for the next usable step. That
+ * wait (up to 30 s a code) is the clock's, so the test gets it on top of its own time limit.
+ */
 export async function nextCode(email: string, totp: OTPAuth.TOTP): Promise<string> {
   const last = await withDb(async (db) => {
     const r = await db.query<{ step: string | null }>(
@@ -44,7 +48,10 @@ export async function nextCode(email: string, totp: OTPAuth.TOTP): Promise<strin
   });
   const target = (last + 1) * 30_000;
   const wait = target - (Date.now() + 30_000);
-  if (wait > 0) await new Promise((r) => setTimeout(r, wait + 500));
+  if (wait > 0) {
+    test.setTimeout(test.info().timeout + wait + 500);
+    await new Promise((r) => setTimeout(r, wait + 500));
+  }
   return totp.generate({ timestamp: Math.max(target + 1_000, Date.now()) });
 }
 

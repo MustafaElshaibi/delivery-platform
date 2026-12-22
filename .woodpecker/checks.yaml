@@ -1,0 +1,91 @@
+# First part of the `backend` job of .github/workflows/ci.yml on Woodpecker: everything that needs no
+# database. The job is split so that the status on GitHub names the part that failed and no part
+# comes near the server's time limit. All credentials below are CI-only values.
+when:
+  - event: pull_request
+  - event: push
+    branch: main
+  - event: manual
+
+variables:
+  - &image delivery-platform-ci-backend:1
+  - &env
+    NODE_ENV: test
+    APP_PORT: '0'
+    LOG_LEVEL: silent
+    CORS_ORIGINS: http://localhost:3001
+    TRUST_PROXY_HOPS: '0'
+    DATABASE_URL: postgresql://dp_app:ci-only-app-password@postgres:5432/delivery_test?schema=public
+    MIGRATION_DATABASE_URL: postgresql://dp:ci-only-password@postgres:5432/delivery_test?schema=public
+    REDIS_URL: redis://redis:6379/1
+    SWAGGER_ENABLED: 'false'
+    OTP_HMAC_SECRET: ci-only-otp-hmac-secret-0123456789abcdef
+    OTP_PROVIDER: dev
+    # Test-only key for a throwaway database: 32 bytes of 0x01, as in env.spec.ts.
+    MFA_ENCRYPTION_KEY: AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=
+    # Test-only payout destination key (T-SETTLEMENT-004 R6): 32 bytes of 0x02.
+    PAYOUT_DETAILS_KEY: AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=
+    RATE_LIMIT_PER_MINUTE: '100000'
+    AUTH_RATE_LIMIT_PER_MINUTE: '100000'
+    STORAGE_ENDPOINT: http://storage:8333
+    STORAGE_ACCESS_KEY: ci-only-storage-key
+    STORAGE_SECRET_KEY: ci-only-storage-secret-0123456789
+    STORAGE_PUBLIC_BUCKET: wassel-test-public
+    STORAGE_PRIVATE_BUCKET: wassel-test-private
+    pnpm_config_store_dir: /woodpecker/pnpm-store
+
+steps:
+  - name: install
+    image: *image
+    environment: *env
+    commands:
+      - pnpm install --frozen-lockfile
+
+  - name: lint
+    image: *image
+    environment: *env
+    commands:
+      - pnpm lint
+      - pnpm format:check
+      - pnpm typecheck
+
+  - name: unit tests
+    image: *image
+    environment: *env
+    commands:
+      - pnpm test:unit
+
+  - name: build
+    image: *image
+    environment: *env
+    commands:
+      - pnpm build
+
+  - name: web unit tests
+    image: *image
+    environment: *env
+    commands:
+      - pnpm --filter @dp/admin-web test
+      - pnpm --filter @dp/merchant-web test
+
+  - name: openapi contract
+    image: *image
+    environment: *env
+    commands:
+      - pnpm openapi:export
+      - git diff --exit-code -- packages/api-spec/openapi.json || (echo "openapi.json is stale. Run 'pnpm openapi:export' and commit." && exit 1)
+      - pnpm openapi:lint
+
+  - name: load scripts
+    image: *image
+    environment: *env
+    commands:
+      - pnpm load:check
+
+  # Report only, as on GitHub.
+  - name: dependency audit
+    image: *image
+    environment: *env
+    failure: ignore
+    commands:
+      - pnpm audit --prod --audit-level high

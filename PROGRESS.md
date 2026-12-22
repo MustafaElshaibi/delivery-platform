@@ -36,7 +36,7 @@ Local gate of 2026-12-22, on the code now in `main`: lint, format, types, build,
 
 ## Open issues
 
-- **CI does not run.** The last green GitHub Actions run on `main` was on 2026-12-06. Later runs were refused because of the account's billing limit, and merges rely on the local gate. Pull request 36 (CI on the owner's Woodpecker server) is open.
+- **CI runs on the owner's server only.** The last green GitHub Actions run on `main` was on 2026-12-06; later runs were refused because of the account's billing limit. The same checks run on the owner's Woodpecker server ([`docs/ci-woodpecker.md`](docs/ci-woodpecker.md)); a branch made before 2026-12-23 must merge `main` first. The Android build and the image publishing workflow still need GitHub.
 - **First database start.** The PostgreSQL healthcheck in `deploy/compose.data.yaml` can pass on the temporary server of a first start, and `docs/runbooks/deploy-vps.md` runs `migrate` right after starting the database. Found in session 31, not fixed.
 - **Posting rules are not gated in production.** Every rule is DEVELOPMENT until an accountant reviews it, and the production check currently lets all of them through (D-055). Payouts are refused in production unless enabled by a setting.
 - **Security review:** 1 high (no second factor for merchants, customers and couriers, D-061a), 9 medium and 36 low requirements are not met. See [`docs/security-review.md`](docs/security-review.md).
@@ -60,7 +60,7 @@ Local gate of 2026-12-22, on the code now in `main`: lint, format, types, build,
 
 Details and recommendations are in [`docs/open-decisions.md`](docs/open-decisions.md).
 
-1. **Restore CI:** settle GitHub billing or approve pull request 36.
+1. **GitHub billing:** needed only for the Android build and publishing images; the other checks run on the owner's server.
 2. **Accounting:** review of the chart of accounts and posting rules before real money (D-012, D-013), the production gate (D-055), and how to reverse courier pay already in the ledger (D-064).
 3. **Security:** second factor, recovery, patch times, paid services, internal encryption (D-061a to D-061f), and step-up on more staff actions (D-059).
 4. **Providers:** Stripe eligibility and settlement model (D-018a), SMS and WhatsApp accounts (D-019), an email provider, address search and routing if wanted (D-020), VPS provider (D-026), off-site backup store (D-024).

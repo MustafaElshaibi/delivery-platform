@@ -2,7 +2,7 @@
  * Pure helpers of the finance overview and reports (T-SETTLEMENT-005). Days are UTC: the platform
  * holds no market time zone. Nothing here adds money up: every figure is the API's.
  */
-import { z } from 'zod';
+import { z } from './zod';
 
 export const todayUtc = (now: Date = new Date()) => now.toISOString().slice(0, 10);
 export const monthStart = (day: string) => `${day.slice(0, 7)}-01`;

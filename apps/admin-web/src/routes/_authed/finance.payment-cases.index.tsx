@@ -1,6 +1,6 @@
 import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
-import { z } from 'zod';
+import { z } from '../../lib/zod';
 import { ListState, MarketSelect, StatusBadge, useFinList } from '../../components/finance';
 import { OrderRef, When } from '../../components/refunds';
 import { Card } from '../../components/ui';

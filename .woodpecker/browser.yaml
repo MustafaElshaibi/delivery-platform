@@ -1,0 +1,119 @@
+# Third part of the `backend` job: the browser suites of both consoles against the real API, worker,
+# PostgreSQL, Redis and object storage. CI-only credentials.
+when:
+  - event: pull_request
+  - event: push
+    branch: main
+  - event: manual
+
+depends_on: [checks]
+
+variables:
+  - &image delivery-platform-ci-backend:1
+  - &env
+    NODE_ENV: test
+    APP_PORT: '0'
+    LOG_LEVEL: silent
+    CORS_ORIGINS: http://localhost:3001
+    TRUST_PROXY_HOPS: '0'
+    DATABASE_URL: postgresql://dp_app:ci-only-app-password@postgres:5432/delivery_test?schema=public
+    MIGRATION_DATABASE_URL: postgresql://dp:ci-only-password@postgres:5432/delivery_test?schema=public
+    REDIS_URL: redis://redis:6379/1
+    SWAGGER_ENABLED: 'false'
+    OTP_HMAC_SECRET: ci-only-otp-hmac-secret-0123456789abcdef
+    OTP_PROVIDER: dev
+    # Test-only key for a throwaway database: 32 bytes of 0x01, as in env.spec.ts.
+    MFA_ENCRYPTION_KEY: AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=
+    # Test-only payout destination key (T-SETTLEMENT-004 R6): 32 bytes of 0x02.
+    PAYOUT_DETAILS_KEY: AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=
+    RATE_LIMIT_PER_MINUTE: '100000'
+    AUTH_RATE_LIMIT_PER_MINUTE: '100000'
+    STORAGE_ENDPOINT: http://storage:8333
+    STORAGE_ACCESS_KEY: ci-only-storage-key
+    STORAGE_SECRET_KEY: ci-only-storage-secret-0123456789
+    STORAGE_PUBLIC_BUCKET: wassel-test-public
+    STORAGE_PRIVATE_BUCKET: wassel-test-private
+    pnpm_config_store_dir: /woodpecker/pnpm-store
+
+services:
+  # POSTGRES_DB is not delivery_test: the image installs PostGIS into public of POSTGRES_DB, and the
+  # geo_core migration needs it in the `extensions` schema (ADR-0010).
+  - name: postgres
+    image: postgis/postgis:18-3.6
+    environment:
+      POSTGRES_USER: dp
+      POSTGRES_PASSWORD: ci-only-password
+      POSTGRES_DB: postgres
+  # Services start in the workspace, which the redis user cannot write: keep snapshots in /data, as on GitHub.
+  - name: redis
+    image: redis:8.10.3-trixie
+    entrypoint: [docker-entrypoint.sh, redis-server, --dir, /data]
+  - name: storage
+    image: chrislusf/seaweedfs:4.55
+    environment:
+      STORAGE_ACCESS_KEY: ci-only-storage-key
+      STORAGE_SECRET_KEY: ci-only-storage-secret-0123456789
+    entrypoint:
+      - /bin/sh
+      - -c
+      - >-
+        printf '{"identities":[{"name":"app","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin"]}]}'
+        "$STORAGE_ACCESS_KEY" "$STORAGE_SECRET_KEY" > /tmp/s3.json &&
+        exec weed server -dir=/data -s3 -s3.port=8333 -s3.config=/tmp/s3.json -ip=127.0.0.1 -ip.bind=0.0.0.0
+        -master.volumeSizeLimitMB=256 -volume.max=0
+
+steps:
+  - name: install
+    image: *image
+    environment: *env
+    commands:
+      - pnpm install --frozen-lockfile
+
+  - name: prepare test database
+    image: *image
+    environment:
+      <<: *env
+      PGPASSWORD: ci-only-password
+    commands:
+      - for i in $(seq 1 60); do pg_isready -q -h postgres -U dp -d postgres && break; sleep 2; done
+      - >-
+        psql -h postgres -U dp -d postgres -v ON_ERROR_STOP=1
+        -c "CREATE DATABASE delivery_test OWNER dp"
+        -c "CREATE ROLE app_runtime NOLOGIN"
+        -c "CREATE ROLE dp_app LOGIN PASSWORD 'ci-only-app-password' IN ROLE app_runtime"
+      # schema.prisma matches the migrations (throwaway shadow database, as in ci.yml).
+      - pnpm --filter @dp/api db:drift
+      - pnpm --filter @dp/api exec prisma migrate deploy
+
+  - name: build
+    image: *image
+    environment: *env
+    commands:
+      # NODE_ENV=test would give the consoles a development build.
+      - NODE_ENV=production pnpm build
+
+  - name: wait for object storage
+    image: *image
+    environment: *env
+    commands:
+      - for i in $(seq 1 60); do curl -sf http://storage:8333/healthz && break; sleep 2; done
+      - curl -sf http://storage:8333/healthz
+
+  # One after the other: both suites hold the shared test-database lock.
+  - name: admin-web browser tests
+    image: *image
+    environment: *env
+    commands:
+      - cp apps/admin-web/.env.example apps/admin-web/.env
+      - cp infrastructure/docker/web/serve.mjs apps/admin-web/dist/serve.mjs
+      - pnpm --filter @dp/admin-web exec playwright install chromium
+      - E2E_WEB_BUILT=true pnpm --filter @dp/admin-web exec playwright test --trace off
+
+  - name: merchant-web browser tests
+    image: *image
+    environment: *env
+    commands:
+      - cp apps/merchant-web/.env.example apps/merchant-web/.env
+      - cp infrastructure/docker/web/serve.mjs apps/merchant-web/dist/serve.mjs
+      - pnpm --filter @dp/merchant-web exec playwright install chromium
+      - E2E_WEB_BUILT=true pnpm --filter @dp/merchant-web exec playwright test --trace off
