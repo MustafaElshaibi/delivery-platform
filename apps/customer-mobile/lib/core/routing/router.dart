@@ -7,9 +7,11 @@ import '../../features/authentication/presentation/register_screen.dart';
 import '../../features/authentication/presentation/reset_password_screen.dart';
 import '../../features/authentication/presentation/sign_in_screen.dart';
 import '../../features/authentication/presentation/verify_phone_screen.dart';
+import '../../features/account/account_screen.dart';
 import '../../features/addresses/address_screens.dart';
 import '../../features/cart/cart_screen.dart';
 import '../../features/checkout/checkout_screen.dart';
+import '../../features/courier_application/courier_application_screen.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/nominations/nominations_screen.dart';
 import '../../features/notifications/notifications_screen.dart';
@@ -73,6 +75,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.nominations,
         builder: (_, _) => const NominationsScreen(),
+      ),
+      GoRoute(path: Routes.account, builder: (_, _) => const AccountScreen()),
+      GoRoute(
+        path: Routes.courierApplication,
+        builder: (_, _) => const CourierApplicationScreen(),
       ),
       GoRoute(
         path: '/orders/:orderId',
