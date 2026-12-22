@@ -40,6 +40,10 @@ Every API and worker instance must be able to read a key before any instance wri
 ## When a run says NOT CLEAN
 
 - **Unreadable** values are under a key that is not configured, or are damaged. The command lists up to 20 row ids per table and leaves them untouched. Add the missing key to the previous list and run again. If the key is lost, the value is lost: the person enrols MFA again, the provider credentials are entered again, or a new payout destination is proposed.
+
+Entering provider credentials again on the admin pages replaces the unreadable value. Enter **every field**: a messaging provider refuses anything else (`INVALID_CREDENTIALS`), and Stripe refuses a set without the webhook signing secret (`STORED_CREDENTIALS_UNREADABLE`).
+
+A running server that cannot read provider credentials refuses as if there were none, logs `A stored secret could not be read` (purpose, code, provider or row id) and counts `security.secret_unreadable`.
 - **Previous key** or **old format** after `--apply`: something wrote during the run, usually an instance that still has the old current key. Finish step 3, then run `--apply` again.
 
 ## After a key may have leaked

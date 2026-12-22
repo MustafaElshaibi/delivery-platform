@@ -1,11 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { DomainError } from '../../../common/errors/domain-error.js';
 import { keyRing } from '../../../common/security/key-rings.js';
-import {
-  decryptSecret,
-  encryptSecret,
-  SecretBoxError,
-} from '../../../common/security/secret-box.js';
+import { decryptSecret, encryptSecret } from '../../../common/security/secret-box.js';
 import { APP_ENV } from '../../../config/config.module.js';
 import type { AppEnv } from '../../../config/env.js';
 import { AuditLogService } from '../../../platform/audit/audit-log.service.js';
@@ -83,6 +79,10 @@ export class PaymentRegistryService {
    * key rotation that drops the signing secret would silently stop all webhooks: refused. A
    * non-Connect Stripe account never sends `account`, so an expected account would refuse every
    * event: refused too.
+   *
+   * Saved credentials that cannot be read (a lost or removed key) say nothing about which fields
+   * they held, so only the full set replaces them: a partial one could silently drop the signing
+   * secret.
    */
   private checkStripeWebhookCredentials(
     credentials: Record<string, unknown>,
@@ -94,13 +94,17 @@ export class PaymentRegistryService {
       if (typeof secret !== 'string' || !/^whsec_.{16,}$/.test(secret))
         throw fail('STRIPE_WEBHOOK_SECRET_INVALID');
     } else if (existingSealed && ring) {
+      let existing: Record<string, unknown>;
       try {
-        const existing = JSON.parse(decryptSecret(ring, existingSealed)) as Record<string, unknown>;
-        if (existing['webhookSigningSecret']) throw fail('STRIPE_WEBHOOK_SECRET_REQUIRED');
-      } catch (error) {
-        if (error instanceof DomainError && !(error instanceof SecretBoxError)) throw error;
-        // Unreadable existing credentials: nothing to preserve.
+        existing = JSON.parse(decryptSecret(ring, existingSealed)) as Record<string, unknown>;
+      } catch {
+        throw new DomainError(
+          'INVALID_INPUT',
+          'STORED_CREDENTIALS_UNREADABLE',
+          'The saved credentials cannot be read. Enter every field again.',
+        );
       }
+      if (existing['webhookSigningSecret']) throw fail('STRIPE_WEBHOOK_SECRET_REQUIRED');
     }
     if (credentials['expectedAccountRef'] !== undefined)
       throw fail('STRIPE_ACCOUNT_REF_UNSUPPORTED');
