@@ -4,7 +4,8 @@
 > - **Approved:** D-003/D-003a (money), D-004 (markets), D-012 (custody models, discrepancies, posting principles), D-013 (ledger), D-017b (four-eyes payouts), D-018 (cash-first, provider interfaces, sandbox), D-024 (recovery must not duplicate money movements).
 > - **Development posting rules** below are approved for implementation and tests. The **final chart of accounts, classification, compensation policies and settlement procedures need qualified accounting review before real-money production use** (D-013 condition).
 > - **Deferred:** real online provider (D-018a). Commission rates, fees, payout rates and cash limits are configuration with no approved values.
-> - **T-REQ-005 (2026-12-11):** the commission, fee and settlement model is reflected here and in [`pricing-and-inventory.md`](pricing-and-inventory.md#financial-model-d-011-d-012-d-013-t-req-005). Posting rules, statements and payouts are designed in [`settlement-lifecycle.md`](settlement-lifecycle.md) ([ADR-0038](adr/0038-posting-rules-settlements-and-payouts.md)). The **qualified accounting review is still outstanding**; nothing here claims it.
+> - **T-REQ-005 (2026-12-11):** the commission, fee and settlement model is reflected here and in [`pricing-and-inventory.md`](pricing-and-inventory.md#financial-model-d-011-d-012-d-013-t-req-005). Posting rules, statements and payouts are described in [`settlement-lifecycle.md`](settlement-lifecycle.md) ([ADR-0038](adr/0038-posting-rules-settlements-and-payouts.md)). The **qualified accounting review is still outstanding**; nothing here claims it.
+> - **Built:** cash custody, the posting-rule registry, settlement statements, manual payouts and a fake payout provider, and online card payments for the test environment only. No real provider takes or sends money.
 >
 > Sources: plan §8.8, §8.9, §10.4, §10.5, §14.4, §15. Ledger engine: [ADR-0009](adr/0009-ledger.md).
 
@@ -13,21 +14,21 @@
 | Method | MVP | Notes |
 |---|---|---|
 | Cash on delivery | ✅ launch | Who collects depends on the delivery mode (D-014) |
-| Online (wallet or gateway) | Architecture + sandbox only | `PaymentProvider` port, `SandboxPaymentProvider` refused in production by config. Real payments stay disabled until D-018a. No manual wallet transfers or screenshot verification as a production method. |
+| Online (card; wallets later) | Built for the test environment only | `PaymentProvider` port with the `fake-sandbox` and Stripe test-mode adapters. A market can switch `card` on only when `NODE_ENV=test` (policy `payment.methods`). Real payments stay disabled until D-018a. No manual wallet transfers or screenshot verification as a production method. |
 
 Provider rules: verified webhook signatures, de-duplication by provider event id, forward-only state, `UNKNOWN` outcomes reconciled by a job that queries the provider, refunds as separate records (state machines in [`order-lifecycle.md`](order-lifecycle.md#3-payments-owner-payments)).
 
 ### Provider port (T-PAYMENT-002, ADR-0031)
 
-The payments module now has a typed provider port and capability flags for initiate, authorize, capture, status, void, full/partial refund, webhook verification, reconciliation and settlement information. A mutating request carries an internal attempt ID, `payment-attempt:<id>` idempotency key, `bigint` minor units and currency. `UNKNOWN` means the provider may have acted; reconcile before another attempt. The `fake-sandbox` adapter is in-process and deterministic, supports initiation/status/reconciliation, and returns `UNSUPPORTED` for other operations. It is explicitly enabled with `PAYMENT_PROVIDER=fake-sandbox`; startup and the adapter refuse it in production. There are no online payment routes or durable provider attempts yet. The fake is never suitable for real money.
+The payments module now has a typed provider port and capability flags for initiate, authorize, capture, status, void, full/partial refund, webhook verification, reconciliation and settlement information. A mutating request carries an internal attempt ID, `payment-attempt:<id>` idempotency key, `bigint` minor units and currency. `UNKNOWN` means the provider may have acted; reconcile before another attempt. The `fake-sandbox` adapter is in-process and deterministic, supports initiation, status, reconciliation and refunds, and returns `UNSUPPORTED` for authorize, capture, void and webhook verification (test webhooks have their own fake adapter). It is explicitly enabled with `PAYMENT_PROVIDER=fake-sandbox`; startup and the adapter refuse it in production. There are no online payment routes or durable provider attempts yet. The fake is never suitable for real money.
 
-The `stripe` adapter (T-PAYMENT-007, hosted Checkout, cards) is enabled with `PAYMENT_PROVIDER=stripe` and is **test mode only**: it is configured with a `sk_test_` key in the provider registry (SANDBOX), is refused in PRODUCTION mode, and in `NODE_ENV=production` is not registered unless `PAYMENTS_PRODUCTION_ENABLED=true`. Refunds and webhooks are not part of this adapter slice. See ADR-0036 addendum.
+The `stripe` adapter (T-PAYMENT-007, hosted Checkout, cards) is enabled with `PAYMENT_PROVIDER=stripe` and is **test mode only**: it is configured with a `sk_test_` key in the provider registry (SANDBOX), is refused in PRODUCTION mode, and in `NODE_ENV=production` is not registered unless `PAYMENTS_PRODUCTION_ENABLED=true`. It also makes full and partial refunds and verifies webhooks, in test mode. See ADR-0036 addendum.
 
 T-PAYMENT-006 stores provider configurations and ordered method routes by country, market and currency. Configurations start disabled and hold encrypted, write-only credentials. For new attempts, the resolver selects the most specific scope with an enabled adapter supporting the requested capability. Changes require `payments.providers.manage` and recent authentication; reads use `payments.providers.read`. Connection tests are audited and rate limited. Health, webhook and reconciliation statuses are administrative records until operational integrations are built.
 
-### Online payments (design, ADR-0036)
+### Online payments (ADR-0036)
 
-The online lifecycle is designed in [`payment-lifecycle.md`](payment-lifecycle.md) and not yet built. It covers:
+The online lifecycle is described in [`payment-lifecycle.md`](payment-lifecycle.md). Its slices S1 to S7 are built. It covers:
 
 - the obligation, attempts, refunds and refund proposals;
 - the Stripe Checkout test-mode adapter;
@@ -36,7 +37,9 @@ The online lifecycle is designed in [`payment-lifecycle.md`](payment-lifecycle.m
 - online amendments;
 - the online posting matrix.
 
-Cash behaviour is unchanged by it. The online posting matrix (its §8) supersedes the §4.3 sketch below once it is implemented, and is still subject to accounting review.
+Cash behaviour is unchanged by it. The online posting matrix (its §8) is implemented and supersedes the §4.3 sketch below; it is still subject to accounting review.
+
+**Gate.** The `payment.methods` policy refuses `card: true` outside `NODE_ENV=test` ([payment-lifecycle](payment-lifecycle.md) §12a, point 4), so no real or staging market takes card payments. A failed delivery still has no automatic refund of a prepayment.
 
 ## 2. Financial sequencing
 
@@ -186,7 +189,7 @@ Net: the merchant owes 21793. Cross-check: it holds 310000 and is entitled to B 
   - the courier's cash-in-hand line is what they kept (K), never the amount due (R);
   - a disputed collection uses the same amounts, and the dispute is in the payment and the posting metadata.
 - **Fails closed** (`CASH_POSTING_UNSUPPORTED`) for non-zero service fees or taxes (no approved accounts), and a snapshot whose totals do not add up.
-- **Online payments** post nothing yet (D-018a).
+- **Online payments** are posted by the payments module's `OnlinePostingsService` through the same registry ([payment-lifecycle §8](payment-lifecycle.md#8-ledger-posting-matrix-online-flows)); they exist only where card payments can be switched on (the test environment).
 - **Older data:** deliveries completed before session 24 have no postings. For couriers with such deliveries, the books' cash-in-hand is lower than the cash computed from payments and handovers. The exposure check therefore still uses payments − handovers.
 
 ### 4.8 Courier cash reconciliation (session 24, T-SETTLEMENT-003, ADR-0017)
@@ -208,16 +211,16 @@ Ledger reports (account, merchant and courier statements, custody, receivables, 
 
 ## 5. Settlements
 
-> **Designed, not built** (T-SETTLEMENT-004). See [`settlement-lifecycle.md`](settlement-lifecycle.md) §4–§9 and [ADR-0038](adr/0038-posting-rules-settlements-and-payouts.md). This section summarises how the approved decisions are reflected in that design.
+> **Built** (module `settlement`): runs and schedules, statements, approval, manual payouts and collections, the payout provider port with a fake adapter, reconciliation, returns, reports and screens (admin finance pages, merchant statements, courier earnings statements). **Not built:** a real payout provider (D-018a) and notifications for payout events. Payouts stay disabled in production. See [`settlement-lifecycle.md`](settlement-lifecycle.md) §4–§10 and [ADR-0038](adr/0038-posting-rules-settlements-and-payouts.md). This section summarises how the approved decisions are reflected.
 
 - **Streams.** There are three streams, each settled on its own:
   - **merchant settlement:** `merchant_payable` and `merchant_receivable`;
   - **courier earnings:** `courier_payable`;
   - **courier cash remittance:** `courier_cash_in_hand`, through the §4.8 close.
 
-  Cash in hand is never netted against earnings. A reviewed courier debt is deducted from earnings only per case, if D-038 is approved.
-- **Schedules (D-011 pilot defaults: weekly merchant, weekly courier, daily remittance)** are market policies with a required time zone (`settlement.merchant_schedule`, `settlement.courier_schedule`), effective-dated. No values are seeded until D-037; without a schedule, a market has manual statements only.
-- **Eligible balances come from the ledger.** A statement claims each ledger entry of the party's stream accounts **once**, enforced by a primary key on the entry. An exclusion constraint keeps statement periods from overlapping. A late-committed entry goes to the next statement. Statement lines are an immutable snapshot, and the approval is bound to their hash. The invariant, checked nightly: ledger balance = Σ outstanding of open statements + Σ unclaimed entries.
+  Cash in hand is never netted against earnings. A reviewed courier debt is deducted from earnings only per case (D-038, approved; policy `settlement.courier_receivable_offset`, off by default).
+- **Schedules (D-011 pilot defaults: weekly merchant, weekly courier, daily remittance)** are market policies with a required time zone (`settlement.merchant_schedule`, `settlement.courier_schedule`), effective-dated. D-037 records the approved Aden values, but nothing seeds them; without a schedule, a market has manual statements only.
+- **Eligible balances come from the ledger.** A statement claims each ledger entry of the party's stream accounts **once**, enforced by a primary key on the entry. An exclusion constraint keeps statement periods from overlapping. A late-committed entry goes to the next statement. Statement lines are an immutable snapshot, and the approval is bound to their hash. The invariant is: ledger balance = Σ outstanding of open statements + Σ period nets of drafts + Σ unclaimed entries. `SettlementInvariantService` checks it and tests call it; the nightly job that would run it is not built.
 - **Offset (D-012 "receivables and payables offset through approved settlement rules").** At statement approval, the merchant's position is moved into one account (`settlement.normalised`); the merchant then either is owed money or owes it. A merchant who owes the platform is carried forward or collected (D-042).
 - **Four eyes (D-017b), step-up on every step:**
   - statement submit / approve;
@@ -228,10 +231,10 @@ Ledger reports (account, merchant and courier statements, custody, receivables, 
   - adjustment propose / approve.
 
   Each pair is checked by user id in the service and by CHECK constraints. Approval is bound to a hash of the amount, the allocations and the destination version; any material change cancels it.
-- **Partial payouts.** A payout allocates amounts over approved statements. Database counters (`reserved + paid ≤ payable`) prevent over-allocation, even with concurrent requests. An unpaid remainder is carried into the next statement (D-036 proposes `PARTIALLY_PAID` and `CARRIED_FORWARD`).
+- **Partial payouts.** A payout allocates amounts over approved statements. Database counters (`reserved + paid ≤ payable`) prevent over-allocation, even with concurrent requests. An unpaid remainder is carried into the next statement (states `PARTIALLY_PAID` and `CARRIED_FORWARD`, D-036).
 - **No completed payout before confirmation.** A provider status, a verified webhook, or a second person with evidence confirms a payout. Only then are `payout.settled` lines posted. UNKNOWN keeps its reservation and is reconciled. "Not found" needs age, repeated checks and four eyes. A retry is a new payout, allowed only after the first is proven failed.
-- **Real money stays disabled.** `SETTLEMENT_PAYOUTS_PRODUCTION_ENABLED=false` (default) keeps production payouts at `APPROVED`. Market activation readiness fails while any posting rule it uses is unreviewed (`DEVELOPMENT`).
-- **Posting rules (T-SETTLEMENT-002).** Every posting goes through a code registry of versioned rules ([`settlement-lifecycle.md` §2](settlement-lifecycle.md#2-posting-rule-registry)); administrators cannot author them. The non-online matrix is in its §3. The online P1–P12 are unchanged.
+- **Real money stays disabled.** `SETTLEMENT_PAYOUTS_PRODUCTION_ENABLED=false` (default) keeps production payouts at `APPROVED`. The designed refusal of unreviewed (`DEVELOPMENT`) posting rules is not switched on: no production posting gate is bound, and market readiness has no rule-review check.
+- **Posting rules (T-SETTLEMENT-002).** Every posting goes through a code registry of versioned rules ([`settlement-lifecycle.md` §2](settlement-lifecycle.md#2-posting-rule-registry)); administrators cannot author them. The non-online matrix is in its §3. The online P1–P12 rules are in the same registry; P3m and P12 are registered but not wired.
 
 # Payment provider registry (T-PAYMENT-006, D-018a)
 

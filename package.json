@@ -26,7 +26,7 @@
     "db:migrate:test": "pnpm --filter @dp/api db:migrate:test",
     "db:seed": "pnpm --filter @dp/api db:seed",
     "openapi:export": "pnpm --filter @dp/api openapi:export",
-    "openapi:lint": "redocly lint packages/api-spec/openapi.json --format=stylish",
+    "openapi:lint": "redocly lint packages/api-spec/openapi.json --format=stylish && node --test scripts/check-docs-coverage.test.mjs && node scripts/check-docs-coverage.mjs",
     "mobile:get": "flutter pub get",
     "mobile:generate": "cd packages/api-client-dart && dart run swagger_parser",
     "mobile:format:check": "dart format --output=none --set-exit-if-changed apps/customer-mobile/lib apps/customer-mobile/test apps/courier-mobile/lib apps/courier-mobile/test packages/mobile-core/lib packages/mobile-core/test packages/api-client-dart/lib/dp_api_client.dart",
