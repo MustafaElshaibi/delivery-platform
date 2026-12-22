@@ -248,6 +248,8 @@ Five independently owned domains: Ordering, Delivery, Payments, Inventory Reserv
 
 > **Partly implemented in session 44b (T-OPS-006, [retention](retention.md), [ADR-0029](adr/0029-data-retention.md)):** courier location pings only. Permissions `retention.read` (Operations, SUPER_ADMIN) and `retention.manage` (SUPER_ADMIN, with recent authentication to change a period or release a hold).
 >
+> **Extended 2026-12-22:** notification content, verification message addresses, latest courier positions and part of the audit log. **Open questions for the owner:** (1) only account security events and profile views are purged from the audit log after 2 years; which other audit records, if any, may be? (2) should the audit purge have its own database login?
+>
 > **Open question for the owner:** is that the intended "restricted approval", or must a second person approve releasing a legal hold or enabling production purges? Today one SUPER_ADMIN can release a hold, and production purging is a deployment setting.
 
 ### D-025 Delivery confirmation PIN: **APPROVED WITH MODIFICATIONS**

@@ -1,6 +1,8 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
+import { Prisma } from '../../../generated/prisma/client.js';
 import type { TransactionClient } from '../../../platform/database/prisma.service.js';
 import {
+  platformCutoff,
   type RetentionCount,
   type RetentionDeleted,
   type RetentionRule,
@@ -8,15 +10,22 @@ import {
   RetentionTargetRegistry,
 } from '../../../platform/retention/retention-targets.js';
 
+const CATEGORY = 'payment_webhook_payloads';
+
 /**
  * Payment webhook payloads (D-023, ADR-0036 §3.6). The projection is erased (set to NULL) after
  * the period; the event row, its hash and its outcome are kept as long as financial records.
  * Only finished events (PROCESSED, IGNORED, DEAD) are erased: evidence that may still move money
- * is never erased before it is handled. Events carry no market, so the platform period applies to all of them.
+ * is never erased before it is handled, and neither is evidence of an unresolved reconciliation
+ * case (about the event itself, or about the payment it belongs to).
+ *
+ * The period is the platform's. Holds follow the order of the attempt or refund the event was
+ * matched to (`retention_hold_active_for_order`); an event matched to neither is kept by any
+ * market or country hold.
  */
 @Injectable()
 export class WebhookPayloadRetention implements RetentionTarget, OnModuleInit {
-  readonly category = 'payment_webhook_payloads';
+  readonly category = CATEGORY;
 
   constructor(private readonly registry: RetentionTargetRegistry) {}
 
@@ -24,19 +33,15 @@ export class WebhookPayloadRetention implements RetentionTarget, OnModuleInit {
     this.registry.register(this);
   }
 
-  private cutoff(rules: readonly RetentionRule[]): Date | null {
-    return rules.find((r) => r.marketId === null)?.cutoff ?? null;
-  }
-
   async count(rules: readonly RetentionRule[], db: TransactionClient): Promise<RetentionCount[]> {
-    const cutoff = this.cutoff(rules);
+    const cutoff = platformCutoff(rules);
     if (!cutoff) return [];
     const rows = await db.$queryRaw<{ eligible: number; held: number }[]>`
       SELECT (count(*) FILTER (WHERE NOT h.held))::int AS eligible,
              (count(*) FILTER (WHERE h.held))::int AS held
         FROM payment_webhook_events e
-       CROSS JOIN LATERAL (
-             SELECT retention_hold_active(${this.category}, NULL, NULL, NULL) AS held) h
+        ${TIED_TO}
+       CROSS JOIN LATERAL (SELECT ${KEPT} AS held) h
        WHERE e.payload IS NOT NULL AND e.status IN ('PROCESSED', 'IGNORED', 'DEAD')
          AND e.received_at < ${cutoff}::timestamptz`;
     return [{ marketId: null, eligible: rows[0]?.eligible ?? 0, held: rows[0]?.held ?? 0 }];
@@ -47,17 +52,19 @@ export class WebhookPayloadRetention implements RetentionTarget, OnModuleInit {
     limit: number,
     tx: TransactionClient,
   ): Promise<RetentionDeleted[]> {
-    const cutoff = this.cutoff(rules);
+    const cutoff = platformCutoff(rules);
     if (!cutoff) return [];
     const rows = await tx.$queryRaw<{ deleted: number }[]>`
       WITH doomed AS (
-        SELECT id FROM payment_webhook_events
-         WHERE payload IS NOT NULL AND status IN ('PROCESSED', 'IGNORED', 'DEAD')
-           AND received_at < ${cutoff}::timestamptz
-           AND NOT retention_hold_active(${this.category}, NULL, NULL, NULL)
-         ORDER BY received_at
+        SELECT e.id
+          FROM payment_webhook_events e
+          ${TIED_TO}
+         WHERE e.payload IS NOT NULL AND e.status IN ('PROCESSED', 'IGNORED', 'DEAD')
+           AND e.received_at < ${cutoff}::timestamptz
+           AND NOT ${KEPT}
+         ORDER BY e.received_at
          LIMIT ${limit}
-           FOR UPDATE SKIP LOCKED),
+           FOR UPDATE OF e SKIP LOCKED),
       erased AS (
         UPDATE payment_webhook_events SET payload = NULL, updated_at = now()
          WHERE id IN (SELECT id FROM doomed) RETURNING id)
@@ -65,3 +72,19 @@ export class WebhookPayloadRetention implements RetentionTarget, OnModuleInit {
     return [{ marketId: null, deleted: rows[0]?.deleted ?? 0 }];
   }
 }
+
+/** The attempt or refund event `e` was matched to. */
+const TIED_TO = Prisma.sql`
+  LEFT JOIN payment_attempts a ON a.id = e.related_attempt_id
+  LEFT JOIN refunds f ON f.id = e.related_refund_id`;
+
+/** Kept although past the period: a legal hold, or an unresolved reconciliation case. */
+const KEPT = Prisma.sql`(
+  CASE WHEN COALESCE(a.order_id, f.order_id) IS NULL
+       THEN retention_hold_active_unplaced(${CATEGORY}, NULL)
+       ELSE retention_hold_active_for_order(${CATEGORY}, COALESCE(a.order_id, f.order_id))
+  END
+  OR EXISTS (SELECT 1 FROM payment_reconciliation_cases c
+              WHERE c.status <> 'RESOLVED'
+                AND ((c.subject_type = 'WEBHOOK_EVENT' AND c.subject_id = e.id)
+                     OR c.payment_id = COALESCE(a.payment_id, f.payment_id))))`;

@@ -78,12 +78,12 @@ describe('Platform data guarantees (PostgreSQL, runtime role)', () => {
       expect(row.occurredAt.getUTCFullYear()).toBeGreaterThan(2020);
     });
 
-    it('purge_audit_logs() enforces the retention floor', async () => {
+    it('the audit purge function enforces the retention floor', async () => {
       await expect(
-        prisma.$queryRaw`SELECT purge_audit_logs(now() - interval '30 days')`,
+        prisma.$queryRaw`SELECT purge_audit_log_batch(now() - interval '30 days', 10)`,
       ).rejects.toThrow(/retention floor/);
       const [result] = await prisma.$queryRaw<{ deleted: bigint }[]>`
-        SELECT purge_audit_logs(now() - interval '400 days') AS deleted`;
+        SELECT purge_audit_log_batch(now() - interval '400 days', 10) AS deleted`;
       expect(result?.deleted).toBeGreaterThanOrEqual(0n);
     });
   });

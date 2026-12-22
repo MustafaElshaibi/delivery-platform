@@ -4,6 +4,11 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-22): further data retention purges (T-OPS-006, D-023)
+
+- **Behaviour change (where purging is allowed):** notification content is erased after 90 days and those notifications are no longer listed; verification message addresses after 90 days; the latest position of an off-duty courier after 1 day; sign-in, account security and profile view audit rows after 2 years. All other audit rows are kept. Production still only counts until approved.
+- `purge_audit_logs` is removed; `purge_audit_log_batch` enforces the allow-list, holds, open cases and the 365-day floor. Migrations `20270120100000`–`20270120100400`, four new `retention.*` policies, metrics `retention.runs` and `retention.rows_purged`.
+
 ### Added (2026-12-22): hold on outgoing provider money (T-PAYMENT-008, ADR-0043)
 
 - **Behaviour change:** refunds and payouts are sent to a provider only while the database is confirmed and nobody holds them. A staging or production database is held until two people confirm it. New permissions `payments.outgoing.hold` / `.release`, admin page `/finance/outgoing-money`, metric `payments.outgoing.held`, migration `20270118100000_outgoing_money_holds`.

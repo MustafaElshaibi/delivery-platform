@@ -39278,7 +39278,11 @@
             "schema": {
               "enum": [
                 "courier_location_pings",
-                "payment_webhook_payloads"
+                "payment_webhook_payloads",
+                "notification_payloads",
+                "message_addresses",
+                "courier_latest_positions",
+                "audit_logs"
               ],
               "type": "string"
             }
@@ -59728,7 +59732,11 @@
             "type": "string",
             "enum": [
               "courier_location_pings",
-              "payment_webhook_payloads"
+              "payment_webhook_payloads",
+              "notification_payloads",
+              "message_addresses",
+              "courier_latest_positions",
+              "audit_logs"
             ]
           },
           "marketId": {
@@ -59827,7 +59835,11 @@
             "type": "string",
             "enum": [
               "courier_location_pings",
-              "payment_webhook_payloads"
+              "payment_webhook_payloads",
+              "notification_payloads",
+              "message_addresses",
+              "courier_latest_positions",
+              "audit_logs"
             ]
           },
           "mode": {
@@ -59910,7 +59922,11 @@
             "type": "string",
             "enum": [
               "courier_location_pings",
-              "payment_webhook_payloads"
+              "payment_webhook_payloads",
+              "notification_payloads",
+              "message_addresses",
+              "courier_latest_positions",
+              "audit_logs"
             ],
             "description": "Default: all"
           }
@@ -59999,7 +60015,11 @@
             "type": "string",
             "enum": [
               "courier_location_pings",
-              "payment_webhook_payloads"
+              "payment_webhook_payloads",
+              "notification_payloads",
+              "message_addresses",
+              "courier_latest_positions",
+              "audit_logs"
             ],
             "description": "Default: all"
           },

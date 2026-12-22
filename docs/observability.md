@@ -45,6 +45,7 @@ Polling (relay, sweepers, BullMQ) creates no traces. Outgoing `fetch` calls (SMS
 | `messaging.queue.depth` | queue, state | Queue depth (worker) |
 | `messaging.queue.oldest_waiting_age` (s) | queue | Job age (worker) |
 | `messaging.job.wait`, `messaging.job.duration` (s) | queue, outcome | Job delay and run time |
+| `retention.runs`, `retention.rows_purged` | category, mode, status | Retention runs and the rows they removed or erased ([retention](retention.md)) |
 | `outbox.messages`, `outbox.oldest_age` (s) | state: pending, unconfirmed, parked | Stuck or parked events (worker) |
 | `payments.reconciliation.checks` | kind, result | Provider checks of unconfirmed payments and refunds (worker and admin) |
 | `payments.reconciliation.escalated` | kind, status | Cases waiting for a person (worker); alert rule in the [runbook](runbooks/payment-reconciliation.md) |
