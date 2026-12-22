@@ -233,6 +233,8 @@ class AppStrings {
     'STORE_CLOSED' => _t(_K.errStoreClosed),
     'STORE_BUSY' => _t(_K.errStoreBusy),
     'STORE_UNAVAILABLE' => _t(_K.errStoreUnavailable),
+    // A branch with only its own couriers, and none now (D-014).
+    'DELIVERY_UNAVAILABLE' => _t(_K.errStoreCannotDeliver),
     'OUTSIDE_SERVICE_AREA' => _t(_K.errOutsideArea),
     'ADDRESS_MARKET_MISMATCH' => _t(_K.errAddressOtherMarket),
     'ADDRESS_MARKET_UNAVAILABLE' ||
@@ -473,6 +475,7 @@ enum _K {
   errItemUnavailable,
   errInsufficientStock,
   errStoreClosed,
+  errStoreCannotDeliver,
   errStoreBusy,
   errStoreUnavailable,
   errOutsideArea,
@@ -673,6 +676,7 @@ const _ar = <_K, String>{
   _K.errItemUnavailable: 'أحد المنتجات لم يعد متوفرًا.',
   _K.errInsufficientStock: 'الكمية المطلوبة غير متوفرة.',
   _K.errStoreClosed: 'المتجر مغلق الآن.',
+  _K.errStoreCannotDeliver: 'لا يستطيع هذا المتجر توصيل الطلبات الآن.',
   _K.errStoreBusy: 'المتجر مشغول الآن. حاول بعد قليل.',
   _K.errStoreUnavailable: 'المتجر لا يستقبل الطلبات الآن.',
   _K.errOutsideArea: 'هذا العنوان خارج منطقة توصيل المتجر.',
@@ -882,6 +886,7 @@ const _en = <_K, String>{
   _K.errItemUnavailable: 'An item is no longer available.',
   _K.errInsufficientStock: 'Not enough in stock.',
   _K.errStoreClosed: 'The store is closed now.',
+  _K.errStoreCannotDeliver: 'This store cannot deliver orders right now.',
   _K.errStoreBusy: 'The store is busy now. Try again shortly.',
   _K.errStoreUnavailable: 'The store is not taking orders now.',
   _K.errOutsideArea: 'This address is outside the store\'s delivery area.',
