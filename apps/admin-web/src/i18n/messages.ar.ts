@@ -1165,6 +1165,19 @@ export const ar: Messages = {
     healthCounts: (accepted: number, total: number, hours: number) =>
       `قُبلت ${accepted} من ${total} خلال ${hours} ساعة`,
     latency: (p50: number, p95: number) => `الوسيط ${p50} م.ث، المئين 95: ${p95} م.ث`,
+    chainChannel: { SMS: 'الهاتف (رسالة نصية، واتساب)', EMAIL: 'البريد' },
+    optionalField: (field: string) => `${field} (اختياري)`,
+    delivery: (delivered: number, accepted: number, failed: number, pending: number) =>
+      `إيصالات التسليم: وصلت ${delivered} من ${accepted} مقبولة، ولم تصل ${failed}، وبلا إيصال نهائي ${pending}`,
+    noReceipts: 'لا إيصالات تسليم: قبول المزود لا يعني وصول الرسالة.',
+    receiptUrl: 'رابط إيصالات التسليم:',
+    cost: 'التكلفة كما أبلغ المزود:',
+    noCurrency: 'لم يذكر المزود عملة',
+    pricedMessages: (count: number, hours: number) => `${count} رسالة خلال ${hours} ساعة`,
+    unpriced: (count: number, hours: number) =>
+      `التكلفة غير معروفة لعدد ${count} من الرسائل خلال ${hours} ساعة`,
+    whatsappNote:
+      'يرسل قالب مصادقة واتساب معتمدًا. قد يُقبل رقم لا يستخدم واتساب ولا تتبعه رسالة نصية: قدّم الرسائل النصية ما لم تعلم أن المستلمين يستخدمون واتساب.',
     lastError: 'آخر خطأ:',
     testTitle: 'إرسال رسالة تجريبية',
     testNote:

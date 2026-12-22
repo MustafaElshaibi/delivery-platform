@@ -611,7 +611,8 @@ const _ar = <_K, String>{
   _K.savePassword: 'حفظ كلمة المرور',
   _K.passwordChanged: 'تم تغيير كلمة المرور. سجّل الدخول بها.',
   _K.verifyTitle: 'تأكيد رقم الجوال',
-  _K.verifyIntro: 'أدخل الرمز المكوّن من 6 أرقام الذي وصلك برسالة نصية.',
+  _K.verifyIntro:
+      'أدخل الرمز المكوّن من 6 أرقام الذي وصلك برسالة نصية أو عبر واتساب.',
   _K.verifyNoCodeYet: 'اطلب رمزًا لتأكيد رقم جوالك.',
   _K.confirm: 'تأكيد',
   _K.signOut: 'تسجيل الخروج',
@@ -855,7 +856,7 @@ const _en = <_K, String>{
   _K.savePassword: 'Save password',
   _K.passwordChanged: 'Password changed. Sign in with it.',
   _K.verifyTitle: 'Confirm your number',
-  _K.verifyIntro: 'Enter the 6-digit code we sent by SMS.',
+  _K.verifyIntro: 'Enter the 6-digit code we sent by SMS or WhatsApp.',
   _K.verifyNoCodeYet: 'Request a code to confirm your number.',
   _K.confirm: 'Confirm',
   _K.signOut: 'Sign out',
