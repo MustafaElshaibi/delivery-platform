@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
-import { z } from 'zod';
+import { z } from '../../lib/zod';
 import { hasPermission } from '../../lib/permissions';
 import { useHydrated } from '../../lib/use-hydrated';
 import { Alert, Button, Card, errorMessages, TextField } from '../../components/ui';

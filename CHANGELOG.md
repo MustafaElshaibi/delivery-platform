@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Fixed (2026-12-22): consoles report no Content-Security-Policy violation
+
+- Both consoles tell Zod not to compile schemas in the browser. The policy blocked the attempt, and the browser reported a violation on each page of the production build. Browser tests on the VPS now run against the production builds (`E2E_WEB_BUILT`, `docs/testing.md`).
+
 ### Changed (2026-12-22): SMS first (D-065)
 
 - **Behaviour change:** a phone chain must start with a provider that can send SMS; `PUT /admin/communications/routes` answers 400 `SMS_FIRST_REQUIRED` otherwise. Stored chains keep working.
