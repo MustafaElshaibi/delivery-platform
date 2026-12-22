@@ -17,7 +17,7 @@ import {
 import { AccountingReportsService } from '../application/accounting-reports.service.js';
 import { listPostingRules } from '../application/posting-rules-listing.js';
 
-class BalanceQuery {
+class TrialBalanceQuery {
   @ApiProperty({ format: 'uuid' }) @IsUUID() marketId!: string;
   @ApiProperty({ example: 'YER' }) @Matches(/^[A-Z]{3}$/) currency!: string;
   @ApiProperty({ format: 'date-time' }) @IsDateString() asOf!: string;
@@ -102,7 +102,7 @@ export class AdminAccountingController {
   @RequirePermissions(Permission.ACCOUNTING_READ)
   @ApiOperation({ summary: 'Trial balance by market and currency at an inclusive UTC cutoff' })
   @ApiEnvelopedResponse(TrialBalanceResponse)
-  trialBalance(@Query() q: BalanceQuery) {
+  trialBalance(@Query() q: TrialBalanceQuery) {
     return this.reports.trialBalance(q.marketId, q.currency, new Date(q.asOf));
   }
 

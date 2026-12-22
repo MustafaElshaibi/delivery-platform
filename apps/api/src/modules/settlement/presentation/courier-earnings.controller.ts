@@ -17,21 +17,27 @@ import { LinesQuery, PageQuery, PartyStatementPageDto } from './settlement.dto.j
 @ApiErrorResponses(400, 401, 403, 404)
 @Controller('courier/earnings/statements')
 @RequirePermissions(Permission.COURIER_WORK)
-export class CourierEarningsController {
+export class CourierEarningStatementsController {
   constructor(
     private readonly reads: SettlementReadService,
     private readonly payouts: PayoutReadService,
   ) {}
 
   @Get()
-  @ApiOperation({ summary: 'My earnings statements (approved onwards), newest first' })
+  @ApiOperation({
+    operationId: 'CourierEarnings_list',
+    summary: 'My earnings statements (approved onwards), newest first',
+  })
   @ApiEnvelopedResponse(PartyStatementPageDto)
   list(@CurrentPrincipal() principal: Principal, @Query() query: PageQuery) {
     return this.reads.partyStatements('COURIER', principal.userId, query);
   }
 
   @Get(':statementId')
-  @ApiOperation({ summary: 'One of my statements with a page of its lines' })
+  @ApiOperation({
+    operationId: 'CourierEarnings_detail',
+    summary: 'One of my statements with a page of its lines',
+  })
   @ApiEnvelopedResponse(PartyStatementWithPayoutsDto)
   async detail(
     @CurrentPrincipal() principal: Principal,
