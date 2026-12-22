@@ -1752,6 +1752,11 @@ test('a super admin reviews accounting reports', async ({ page, context }) => {
   await page.getByRole('button', { name: 'Verify' }).click();
   await page.getByRole('link', { name: 'Accounting reports' }).click();
   await page.getByLabel('Market ID').fill(marketId);
+  // A call that never reaches the console's server says so; it used to show nothing at all.
+  await page.route('**/_serverFn/**', (route) => route.abort());
+  await page.getByRole('button', { name: 'Run trial balance' }).click();
+  await expect(page.getByRole('alert')).toContainText('REQUEST_FAILED');
+  await page.unroute('**/_serverFn/**');
   await page.getByRole('button', { name: 'Run trial balance' }).click();
   await expect(page.getByText('Balanced: Yes')).toBeVisible();
   const download = page.waitForEvent('download');
@@ -1931,6 +1936,11 @@ test('Finance: a statement needs two people, then a partial payout is paid in tw
     await financeSignIn(page, a);
     await makeStale(a.email);
     await page.getByRole('link', { name: 'Finance' }).click();
+    await page.getByTestId('finance-tabs').getByRole('link', { name: 'Statements' }).click();
+    // The overview has its own Market select and stays on screen until this page is ready (the URL
+    // changes first): choosing there would cancel the navigation.
+    await expect(page).toHaveURL(/\/finance\/statements/);
+    await expect(page.getByRole('heading', { name: 'Settlement statements' })).toBeVisible();
     await page.getByLabel('Market', { exact: true }).selectOption({ label: world.marketLabel });
     await expect(page.getByTestId('act-run.create')).toBeVisible();
     await page.getByLabel('Cutoff (date and time)').fill(localNow());
@@ -2178,4 +2188,58 @@ test('Finance: an adjustment is proposed by one person and approved by another',
   await expect(rowB).toContainText('Approved and posted');
   await expect(rowB).toContainText('claims the posting');
   await pageB.context().close();
+});
+
+test('Finance: the overview explains its figures, and a report downloads as CSV', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  expect(finA && finWorld, 'runs after the partial payout').toBeTruthy();
+  const world = finWorld!;
+  await page
+    .context()
+    .addCookies([{ name: 'dp_lang', value: 'en', domain: 'localhost', path: '/' }]);
+  await financeSignIn(page, finA!);
+
+  await test.step('Finance opens on the overview and picks the market', async () => {
+    await page.getByRole('link', { name: 'Finance' }).click();
+    await expect(page).toHaveURL(/\/finance\/overview/);
+    await expect(async () => {
+      await page.getByLabel('Market', { exact: true }).selectOption({ label: world.marketLabel });
+      await expect(page.getByTestId('card-owedByPlatform')).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
+    await expect(page.getByTestId('account-merchant_payable')).toContainText('YER');
+    await expect(page.getByTestId('card-cash')).toContainText('YER');
+    await expect(page.getByTestId('in-flight')).toBeVisible();
+    await expect(page.getByTestId('month-result')).toContainText('YER');
+    await expect(page.getByTestId('position-warning')).toHaveCount(0);
+  });
+
+  await test.step('an amount opens the ledger report that explains it', async () => {
+    await page.getByTestId('account-merchant_payable').getByRole('link').click();
+    await expect(page).toHaveURL(/\/ledger-reports\?.*report=payables/);
+    await expect(page.getByTestId('report-currency')).toContainText('YER');
+  });
+
+  await test.step('the payout report agrees with the ledger and downloads', async () => {
+    await page.goto(`/finance/reports?marketId=${world.marketId}`);
+    await expect(page.getByTestId('development-note')).toBeVisible();
+    await expect(page.getByTestId('ledger-check')).toBeVisible();
+    await expect(page.getByTestId('check-SETTLED')).toHaveAttribute('data-matches', 'true');
+    await expect(page.getByTestId('ledger-mismatch')).toHaveCount(0);
+    const download = page.waitForEvent('download');
+    await page.getByTestId('csv-payouts').click();
+    expect((await download).suggestedFilename()).toBe('finance-payouts.csv');
+  });
+
+  await test.step('the overview is Arabic and right to left', async () => {
+    await page
+      .context()
+      .addCookies([{ name: 'dp_lang', value: 'ar', domain: 'localhost', path: '/' }]);
+    await page.goto(`/finance/overview?marketId=${world.marketId}`);
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(page.getByRole('heading', { name: 'المالية' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'مستحقات على المنصة' })).toBeVisible();
+    await expect(page.getByTestId('account-merchant_payable')).toContainText('YER');
+  });
 });

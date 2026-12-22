@@ -10,7 +10,12 @@ import {
   normalBalance,
   validateReportRange,
 } from '../domain/ledger-report-params.js';
-import { csvRow, formatMinor } from '../domain/report-format.js';
+import { csvRow, moneyCells as money } from '../domain/report-format.js';
+import {
+  type ReportScope,
+  resolveReportScope,
+  type ResolvedScope as Scope,
+} from './report-scope.js';
 
 /**
  * Read-only ledger reports (T-SETTLEMENT-001). Never writes to ledger tables and never sums across
@@ -36,16 +41,7 @@ export const SUSPENSE_CODES = [
 
 export type PartyType = 'MERCHANT' | 'COURIER';
 
-export interface ReportScope {
-  marketId: string;
-  /** Optional: a market has exactly one currency; when given it must match. */
-  currency?: string;
-}
-interface Scope {
-  marketId: string;
-  currency: string;
-  exponent: number;
-}
+export type { ReportScope } from './report-scope.js';
 export interface RangeInput extends ReportScope {
   from: Date;
   to: Date;
@@ -156,25 +152,12 @@ function entryView(row: EntryRow) {
 }
 export type EntryLine = ReturnType<typeof entryView>;
 
-const money = (minor: string, exponent: number) => [minor, formatMinor(BigInt(minor), exponent)];
-
 @Injectable()
 export class LedgerReportsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  private async scope(input: ReportScope): Promise<Scope> {
-    const market = await this.prisma.market.findUnique({
-      where: { id: input.marketId },
-      select: { currencyCode: true, currency: { select: { exponent: true } } },
-    });
-    if (!market || (input.currency !== undefined && market.currencyCode !== input.currency)) {
-      throw new DomainError('NOT_FOUND', 'MARKET_NOT_FOUND', 'Market and currency not found.');
-    }
-    return {
-      marketId: input.marketId,
-      currency: market.currencyCode,
-      exponent: market.currency.exponent,
-    };
+  private scope(input: ReportScope): Promise<Scope> {
+    return resolveReportScope(this.prisma, input);
   }
 
   // --- shared queries -------------------------------------------------------------------------

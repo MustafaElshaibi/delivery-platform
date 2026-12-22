@@ -124,6 +124,39 @@ describe('Business policies (real API + PostgreSQL)', () => {
     ).toBe(before + 2);
   });
 
+  it('lists markets with their currency and minor-unit digits; other subjects have none', async () => {
+    // YER has 2 minor-unit digits, BHD has 3.
+    const create = async (currencyCode: string) => {
+      const code = `t-${randomUUID().slice(0, 8)}`;
+      const res = await http()
+        .post('/api/v1/admin/geo/markets')
+        .set(ops)
+        .send({ code, name: code, currencyCode, countryCode: 'YE', cashRoundingMinor: '100' })
+        .expect(201);
+      return res.body.data.id as string;
+    };
+    const twoDigits = await create('YER');
+    const threeDigits = await create('BHD');
+    const subjects = async (scope: string) =>
+      (await http().get(`/api/v1/admin/policies/subjects/${scope}`).set(finance).expect(200)).body
+        .data as { id: string; currency: string | null; currencyExponent: number | null }[];
+
+    const markets = await subjects('MARKET');
+    expect(markets.find((m) => m.id === twoDigits)).toMatchObject({
+      marketId: twoDigits,
+      currency: 'YER',
+      currencyExponent: 2,
+    });
+    expect(markets.find((m) => m.id === threeDigits)).toMatchObject({
+      currency: 'BHD',
+      currencyExponent: 3,
+    });
+
+    const countries = await subjects('COUNTRY');
+    expect(countries.length).toBeGreaterThan(0);
+    expect(countries.filter((c) => c.currency !== null || c.currencyExponent !== null)).toEqual([]);
+  });
+
   it('rejects invalid values, wrong scopes, wrong currencies and unknown subjects', async () => {
     const geo = await world.geography(ops);
     const code = async (res: Promise<{ status: number; body: { error?: { code: string } } }>) => {

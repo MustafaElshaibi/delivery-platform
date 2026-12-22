@@ -314,7 +314,7 @@ Mutations need recent authentication. Approval records a decision only: nothing 
 | Method | Path | Permission | Notes |
 |---|---|---|---|
 | GET | `/admin/policies` | `policies.read` | Catalogue: key, family, title, description, scopes, the permission that changes it, field specs (unit, range), default, what a change affects |
-| GET | `/admin/policies/subjects/:scope` | `policies.read` | Countries, markets, regions, cities, delivery areas, merchants or branches to pick a scope from (couriers by id). Scopes and precedence: ADR-0028; a country’s `subjectId` is derived from its code |
+| GET | `/admin/policies/subjects/:scope` | `policies.read` | Countries, markets, regions, cities, delivery areas, merchants or branches to pick a scope from (couriers by id). Rows `{id, label, marketId, currency, currencyExponent}`; the last two are filled for `MARKET` only (null otherwise), so a console needs no request per market for currency digits. Scopes and precedence: ADR-0028; a country’s `subjectId` is derived from its code |
 | GET | `/admin/policies/:key/scopes/:scope?subjectId` | `policies.read` | `{revision, override, inherited {value, scope, subjectId}, effective, currency, currencyExponent, canEdit}` |
 | PUT | `/admin/policies/:key/scopes/:scope?subjectId` | the policy's permission (`policies.operations.manage` or `policies.finance.manage`) | `{value \| null, reason, expectedRevision}`; null removes the override; rollback = an older value. 400 `POLICY_VALUE_INVALID` (details per field), `POLICY_SCOPE_NOT_ALLOWED`, `POLICY_CURRENCY_MISMATCH`, `REASON_REQUIRED`; 404 `POLICY_NOT_FOUND`, `POLICY_SUBJECT_NOT_FOUND`; 409 `POLICY_REVISION_CONFLICT`. Audited |
 | GET | `/admin/policies/:key/scopes/:scope/history?subjectId` | `policies.read` | Revisions newest first with the previous value, reason, actor, time; `status` (`CURRENT`, `SUPERSEDED`, `SCHEDULED`, `CANCELLED`, `CANCELLATION`), `effectiveFrom`, `cancelsRevision` |
@@ -481,6 +481,24 @@ Read-only reports under `/api/v1/admin/accounting/ledger-reports`, all requiring
 - `GET suspense` (+ `.csv`): collection, remittance and overpayment suspense and the cash loss account, with period summaries and entries.
 
 CSV exports carry a row type column (`OPENING`/`ENTRY`/`CLOSING`, or `ACCOUNT`/`TOTAL`/`NET_POSITION`), minor units plus a decimal column built with integer arithmetic, and are audited as `accounting.ledger_report_exported`. Plain negative amounts stay numeric; any other cell starting with `= + - @` is prefixed with a quote.
+
+### Finance reports (T-SETTLEMENT-005)
+
+Read-only, from immutable ledger rows; one market and its currency per report, decimal minor-unit strings with `exponent`, time = transaction occurrence time with both ends inclusive, the same range errors as above. Each has a `.csv` sibling with minor and formatted amounts, audited.
+
+Under `/api/v1/admin/accounting/ledger-reports` (`accounting.read`):
+
+- `GET movements?marketId&from&to`: per account code with entries up to `to` (all owners summed): `openingMinor`, `periodDebitMinor`, `periodCreditMinor`, `closingMinor` on the normal side, and `kinds[]` (per ledger kind: debit, credit, `transactionCount`). A reversal is listed under the reversed posting's kind with `reversal: true`.
+- `GET income-summary?marketId&from&to`: revenue and expense lines (`netMinor` on the normal side, may be negative) with `kinds[]`; `totalRevenueMinor`, `totalExpenseMinor`, `operatingResultMinor`; `check.otherAccountsNetDebitMinor` (net debit movement of every other account) and `check.balanced`. `reviewStatus` is `DEVELOPMENT`.
+- `GET financial-position?marketId&asOf`: asset, liability and equity codes: `balanceMinor` (normal side, all owners), `contraMinor` (owners on the wrong side), `ownersWithBalance`; totals, `cumulativeResultMinor` and `balanced` (assets − liabilities − equity = result to date).
+
+A code missing from the chart is listed in `unclassified[]` and makes `balanced` false; it is never dropped.
+
+Under `/api/v1/admin/settlements/reports` (`settlements.read`):
+
+- `GET payouts?marketId&from&to`: `settled[]` and `returned[]` by (stream, party type, method), `collections[]` by channel, and `ledgerCheck[]` for `SETTLED`, `FEE`, `RETURNED`, `COLLECTION` (`reportMinor`, `ledgerMinor`, `matches`), with `matches`, `differenceCount` and at most 100 `differences[]` (`NO_RECORD`, `NO_POSTING`, `AMOUNT_DIFFERS`). The ledger posting's occurrence time decides the period for both sides; a fee counts when it was posted. A row whose posting is missing has no ledger time, so its own outcome, return or decision time places it.
+- `GET payouts.csv`: one row per event (`PAYOUT_SETTLED`, `PAYOUT_FEE`, `PAYOUT_RETURNED`, `COLLECTION_CONFIRMED`; `_REVERSED` for a reversed fee or collection) with party name, amounts, ledger transaction and `check_result`; audited as `settlement.report_exported`.
+- `GET in-flight?marketId`: now: payouts `PREPARED`/`APPROVED`/`PROCESSING`/`UNKNOWN` (count, amount), statements waiting for approval, approved statements not fully paid or collected (not carried by an approved statement), recorded unconfirmed collections, and open payout cases by kind with the escalated count.
 
 # T-ORDER-008 pending amendments
 
