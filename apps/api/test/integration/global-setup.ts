@@ -57,9 +57,9 @@ async function warnWhenLarge(client: pg.Client): Promise<void> {
   );
   const { name, mb } = rows[0]!;
   if (mb < WARN_DATABASE_MB) return;
-  console.warn(
+  process.stderr.write(
     `\nThe test database "${name}" has grown to ${mb} MB (warning from ${WARN_DATABASE_MB} MB). ` +
       'Slow or timing-dependent failures are likely; recreate it with ' +
-      '`pnpm --filter @dp/api db:test:reset` (TEST_DB_WARN_MB changes the threshold).\n',
+      '`pnpm --filter @dp/api db:test:reset` (TEST_DB_WARN_MB changes the threshold).\n\n',
   );
 }
