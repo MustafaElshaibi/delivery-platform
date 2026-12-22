@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { DispatchService } from '../../src/modules/delivery/application/dispatch.service.js';
+import { DeliveryMetrics } from '../../src/modules/delivery/infrastructure/delivery-metrics.js';
 import { PrismaService } from '../../src/platform/database/prisma.service.js';
 import { RedisService } from '../../src/platform/redis/redis.service.js';
 import { createTestApp } from '../helpers/create-test-app.js';
@@ -158,6 +159,14 @@ describe('Dispatch (real API + PostgreSQL)', () => {
     await dispatch.offerNext(deliveryId);
     const d = await prisma.delivery.findUniqueOrThrow({ where: { id: deliveryId } });
     expect([d.escalationReason, d.escalatedAt !== null]).toEqual(['SEARCH_TIMEOUT', true]);
+    // The worker's gauge reads this query (T-OPS-002).
+    const unassigned = await new DeliveryMetrics(
+      prisma,
+      { OTEL_ENABLED: false } as never,
+      { setContext: () => undefined } as never,
+    ).unassigned();
+    expect(unassigned.map((r) => r.state).sort()).toEqual(['escalated', 'searching']);
+    expect(unassigned.find((r) => r.state === 'escalated')!.count).toBeGreaterThan(0);
     expect(
       await prisma.outboxMessage.count({
         where: { aggregateId: deliveryId, eventType: 'delivery.escalated' },
