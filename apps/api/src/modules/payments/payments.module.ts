@@ -1,3 +1,4 @@
+import { PinoLogger } from 'nestjs-pino';
 import { Module } from '@nestjs/common';
 import { APP_ENV } from '../../config/config.module.js';
 import type { AppEnv } from '../../config/env.js';
@@ -86,15 +87,19 @@ import { AdminPaymentProvidersController } from './presentation/admin-payment-pr
     RefundOutgoingWaiting,
     {
       provide: PAYMENT_PROVIDER,
-      inject: [APP_ENV, PrismaService],
-      useFactory: (env: AppEnv, prisma: PrismaService) => {
+      inject: [APP_ENV, PrismaService, PinoLogger],
+      useFactory: (env: AppEnv, prisma: PrismaService, logger: PinoLogger) => {
         if (env.PAYMENT_PROVIDER === 'fake-sandbox') return new FakeSandboxPaymentAdapter(env);
         if (
           env.PAYMENT_PROVIDER === 'stripe' &&
           StripePaymentAdapter.registrationAllowed(env.NODE_ENV, env.PAYMENTS_PRODUCTION_ENABLED)
         ) {
           return new StripePaymentAdapter(
-            new RegistryStripeCredentials(prisma, keyRing(env, 'communication-credentials')),
+            new RegistryStripeCredentials(
+              prisma,
+              keyRing(env, 'communication-credentials'),
+              logger,
+            ),
             (key) => createStripeGateway(key),
             { nodeEnv: env.NODE_ENV, productionEnabled: env.PAYMENTS_PRODUCTION_ENABLED },
           );

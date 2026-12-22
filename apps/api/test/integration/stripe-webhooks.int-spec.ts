@@ -57,7 +57,9 @@ describe('Stripe webhooks (real API, inbox and consumer path; no Stripe calls)',
     inject: [PrismaService, APP_ENV],
     factory: (prisma: PrismaService, env: AppEnv) =>
       new StripePaymentAdapter(
-        new RegistryStripeCredentials(prisma, keyRing(env, 'communication-credentials')),
+        new RegistryStripeCredentials(prisma, keyRing(env, 'communication-credentials'), {
+          warn: () => undefined,
+        }),
         () => stub,
         { nodeEnv: env.NODE_ENV, productionEnabled: false },
       ),

@@ -10,6 +10,7 @@ import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { ApiError } from '../../../platform/http/api-error.js';
 import { ErrorCode } from '../../../platform/http/error-codes.js';
 import { OutboxWriter } from '../../../platform/messaging/outbox.writer.js';
+import { reportUnreadableSecret } from '../../../platform/observability/secret-metrics.js';
 import { PolicyResolver } from '../../configuration/configuration.public.js';
 import { WebhookVerifierRegistry } from './webhook-verifier.registry.js';
 
@@ -96,7 +97,7 @@ export class WebhookInboxService {
       );
     }
 
-    const credentials = this.credentials(config.encryptedCredentials);
+    const credentials = this.credentials(config);
     if (!credentials.secret) return refuse('NO_SECRET', rejected());
     const header = input.signatureOf(adapter.signatureHeader);
     if (!header) return refuse('NO_SIGNATURE', rejected());
@@ -151,9 +152,20 @@ export class WebhookInboxService {
     });
   }
 
-  private credentials(sealed: string | null): { secret?: string; expectedAccountRef?: string } {
+  private credentials(config: {
+    id: string;
+    providerKey: string;
+    encryptedCredentials: string | null;
+  }): { secret?: string; expectedAccountRef?: string } {
+    const sealed = config.encryptedCredentials;
+    if (!sealed) return {};
     const ring = keyRing(this.env, 'communication-credentials');
-    if (!sealed || !ring) return {};
+    const unreadable = (error?: unknown) => {
+      const location = { rowId: config.id, provider: config.providerKey };
+      reportUnreadableSecret(this.logger, 'communication-credentials', location, error);
+      return {};
+    };
+    if (!ring) return unreadable();
     try {
       const parsed = JSON.parse(decryptSecret(ring, sealed)) as Record<string, unknown>;
       const secret = parsed.webhookSigningSecret;
@@ -162,8 +174,8 @@ export class WebhookInboxService {
         ...(typeof secret === 'string' && secret ? { secret } : {}),
         ...(typeof account === 'string' && account ? { expectedAccountRef: account } : {}),
       };
-    } catch {
-      return {};
+    } catch (error) {
+      return unreadable(error);
     }
   }
 }
