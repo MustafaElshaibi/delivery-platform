@@ -4,10 +4,32 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-22): encryption key rotation, image publishing, small gaps
+
+- **Key rotation (ASVS V11.2.2, ADR-0044):** stored secrets carry a key id (`v2.`); optional `MFA_ENCRYPTION_PREVIOUS_KEYS`, `COMMUNICATION_CREDENTIALS_PREVIOUS_KEYS`, `PAYOUT_DETAILS_PREVIOUS_KEYS` and `OUTBOX_SEAL_PREVIOUS_SECRETS`; command `keys:rotate`. Migration `20270120110000`. **Releases before this one cannot read `v2` values,** and a server that uses one key for two purposes no longer starts.
+- Unreadable stored secrets are logged and counted (`security.secret_unreadable`); saving part of a credential set over an unreadable one is refused (`STORED_CREDENTIALS_UNREADABLE`).
+- **Release images workflow** (T-OPS-003): publishes to GHCR on a version tag; it has never run.
+- `GET /admin/refund-requests`, `/admin/cash-refunds` and `/admin/payment-cases` page past 200 rows (`cursor`, `limit`, `meta.nextCursor`); payment cases take `sort=queue`.
+- A courier applicant is told when Operations decide (event `courier.decided`); the push text says only that there is an update.
+- **Behaviour change:** `minimumOrderMinor` on the public store reads is the effective minimum, the platform's where it is higher.
+
 ### Added (2026-12-22): further data retention purges (T-OPS-006, D-023)
 
 - **Behaviour change (where purging is allowed):** notification content is erased after 90 days and those notifications are no longer listed; verification message addresses after 90 days; the latest position of an off-duty courier after 1 day; sign-in, account security and profile view audit rows after 2 years. All other audit rows are kept. Production still only counts until approved.
-- `purge_audit_logs` is removed; `purge_audit_log_batch` enforces the allow-list, holds, open cases and the 365-day floor. Migrations `20270120100000`–`20270120100400`, four new `retention.*` policies, metrics `retention.runs` and `retention.rows_purged`.
+- `purge_audit_logs` is removed; `purge_audit_log_batch` enforces the allow-list, holds, open cases and the 365-day floor. Migrations `20270120100000`–`20270120100500`, four new `retention.*` policies, metrics `retention.runs` and `retention.rows_purged`.
+
+### Added (2026-12-22): order tracking, support tickets and courier applications in the apps, cash-order limits
+
+- **Order tracking (T-MOBILE-004):** `GET /orders/{orderId}/tracking` and the live event `delivery.location_updated` show the customer the courier's rounded position while their order is on the way (policy `delivery.tracking`). The courier app says so.
+- **Support tickets (T-SUPPORT-002)** in merchant web and both apps; `GET /courier/deliveries/current` now returns `orderId`.
+- **Apply to become a courier (T-MOBILE-008)** in the customer app; new `GET /me/courier-application/cities`.
+- **Cash-order limits (T-ORDER-010),** off until set: `customer.cash_value_limit` and `customer.cash_frequency_limit`; new errors `CASH_ORDER_VALUE_LIMIT` and `CASH_ORDER_FREQUENCY_LIMIT` at the quote and at placement.
+- **Commands:** `settlement:aden-schedule` (D-037), `monitoring:check`, `load:check`, `load:seed`.
+- **Monitoring (T-OPS-002, T-OPS-007):** alert rules, a dashboard and k6 scripts, not started by default; new gauges for unassigned deliveries and open payment and payout cases.
+
+### Fixed (2026-12-22): case gauges that never returned to zero
+
+- `payments.reconciliation.escalated` kept its last value until a restart once its cases were resolved.
 
 ### Added (2026-12-22): hold on outgoing provider money (T-PAYMENT-008, ADR-0043)
 
