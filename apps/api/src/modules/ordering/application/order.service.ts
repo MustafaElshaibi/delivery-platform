@@ -112,6 +112,7 @@ const orderInclude = {
 };
 
 import { CashBlockService } from './cash-block.service.js';
+import { isTerminal } from '../domain/order-state.js';
 
 /**
  * Orders (T-ORDER-002/003, T-PAY-CASH-001, D-021). Placement runs in ONE transaction with the
@@ -590,6 +591,21 @@ export class OrderService {
   async ensureOwn(orderId: string, customerId: string): Promise<void> {
     const owned = await this.prisma.order.count({ where: { id: orderId, customerId } });
     if (owned !== 1) throw orderNotFound();
+  }
+
+  /** What live tracking needs of one of the customer's own orders (404 for any other). */
+  async trackingSubject(orderId: string, customerId: string) {
+    const o = await this.prisma.order.findFirst({
+      where: { id: orderId, customerId },
+      select: { id: true, status: true, marketId: true, deliveryLat: true, deliveryLng: true },
+    });
+    if (!o) throw orderNotFound();
+    return {
+      orderId: o.id,
+      marketId: o.marketId,
+      open: !isTerminal(o.status),
+      destination: { lat: o.deliveryLat, lng: o.deliveryLng },
+    };
   }
 
   private loadOrder(id: string, db: TransactionClient) {

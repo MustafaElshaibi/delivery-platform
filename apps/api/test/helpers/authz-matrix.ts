@@ -166,6 +166,7 @@ export const ROUTES: Record<string, string[]> = {
     POST /orders
     GET /orders/:orderId
     GET /orders/:orderId/status-history
+    GET /orders/:orderId/tracking
     GET /orders/:orderId/review
     PUT /orders/:orderId/review
     POST /orders/:orderId/cancel
@@ -868,6 +869,7 @@ export const POLICY_STEP_UP: Record<string, boolean> = {
   'delivery.pin': false,
   'delivery.pin_cash_threshold': false,
   'delivery.pin_risk': false,
+  'delivery.tracking': false,
   'settlement.merchant_schedule': true,
   'settlement.courier_schedule': true,
   'settlement.payouts': true,

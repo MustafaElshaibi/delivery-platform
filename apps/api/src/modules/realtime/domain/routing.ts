@@ -18,6 +18,8 @@ export const RealtimeEvent = {
   deliveryAssigned: 'delivery.assigned',
   deliveryStatusChanged: 'delivery.status_changed',
   notificationCreated: 'notification.created',
+  /** Not from the outbox: sent by the courier's location report, never stored. */
+  locationUpdated: 'delivery.location_updated',
 } as const;
 
 /** The outbox event, as the worker receives it. */

@@ -24072,6 +24072,116 @@
         ]
       }
     },
+    "/api/v1/orders/{orderId}/tracking": {
+      "get": {
+        "operationId": "Orders_tracking",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/TrackingDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Where my order is: the courier position only while the delivery is on the way (policy `delivery.tracking`)",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
     "/api/v1/orders/{orderId}/delivery-pin": {
       "get": {
         "operationId": "Orders_deliveryPin",
@@ -50883,6 +50993,110 @@
         "required": [
           "addressId",
           "paymentMethod"
+        ]
+      },
+      "TrackingPositionDto": {
+        "type": "object",
+        "properties": {
+          "lat": {
+            "type": "number"
+          },
+          "lng": {
+            "type": "number"
+          },
+          "recordedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lat",
+          "lng",
+          "recordedAt"
+        ]
+      },
+      "TrackingPointDto": {
+        "type": "object",
+        "properties": {
+          "lat": {
+            "type": "number"
+          },
+          "lng": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "lat",
+          "lng"
+        ]
+      },
+      "TrackingDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "NOT_STARTED",
+              "ON_THE_WAY",
+              "UNAVAILABLE",
+              "ENDED"
+            ]
+          },
+          "position": {
+            "nullable": true,
+            "description": "The courier, rounded by the server; only while ON_THE_WAY",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TrackingPositionDto"
+              }
+            ]
+          },
+          "destination": {
+            "description": "My delivery address",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TrackingPointDto"
+              }
+            ]
+          },
+          "store": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TrackingPointDto"
+              }
+            ]
+          },
+          "straightLineMeters": {
+            "type": "number",
+            "nullable": true,
+            "description": "Approximate straight line, never a road distance (D-020)"
+          },
+          "staleAfterSeconds": {
+            "type": "number",
+            "description": "Hide a position older than this"
+          },
+          "minIntervalSeconds": {
+            "type": "number",
+            "description": "Do not ask again sooner than this"
+          },
+          "asOf": {
+            "format": "date-time",
+            "type": "string",
+            "description": "Server time, to age the position by"
+          }
+        },
+        "required": [
+          "state",
+          "position",
+          "destination",
+          "store",
+          "straightLineMeters",
+          "staleAfterSeconds",
+          "minIntervalSeconds",
+          "asOf"
         ]
       },
       "DeliveryPinDto": {

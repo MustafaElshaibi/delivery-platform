@@ -298,6 +298,20 @@ const merchantCourierNomination = z.object({ validityDays: int(1, 30) }).strict(
 const deliveryUnreachable = z
   .object({ minContactAttempts: int(0, 10), waitMinutes: int(0, 60) })
   .strict();
+// Privacy bounds stay in code (plan §16.3): a position is never shown when older than 10 minutes.
+const deliveryTracking = z
+  .object({
+    enabled: z.boolean(),
+    visibleFrom: z.enum(['PICKED_UP', 'EN_ROUTE']),
+    maxAgeSeconds: int(15, 600),
+    minIntervalSeconds: int(5, 300),
+    decimals: int(3, 5),
+  })
+  .strict()
+  .refine((v) => v.minIntervalSeconds < v.maxAgeSeconds, {
+    message: 'Updates must come more often than a position expires.',
+    path: ['minIntervalSeconds'],
+  });
 // Security bounds stay in code (D-025): at most 10 wrong codes, 5 minutes to 4 hours, 10 issues.
 // maxIssues has a schema default so revisions saved before it existed still read (session 28).
 const deliveryPin = z
@@ -860,6 +874,58 @@ export const POLICIES = {
     ],
     defaultValue: { minContactAttempts: 2, waitMinutes: 10 },
     appliesTo: 'The next failure report.',
+  }),
+  'delivery.tracking': define({
+    key: 'delivery.tracking',
+    family: 'couriers',
+    title: 'Customer live tracking',
+    description:
+      "When the customer sees the courier's position on their own order (plan §16.3): never before pickup or after the delivery ends, only a recent accepted fix, rounded by the server. The defaults are engineering values, not approved ones.",
+    scopes: ['PLATFORM', 'MARKET'],
+    permission: 'policies.operations.manage',
+    schema: deliveryTracking,
+    fields: [
+      { name: 'enabled', label: 'Show the position', unit: 'flag', kind: 'bool' },
+      {
+        name: 'visibleFrom',
+        label: 'Visible from',
+        unit: 'none',
+        kind: 'choice',
+        options: ['PICKED_UP', 'EN_ROUTE'],
+      },
+      {
+        name: 'maxAgeSeconds',
+        label: 'Hide a position older than',
+        unit: 'seconds',
+        kind: 'int',
+        min: 15,
+        max: 600,
+      },
+      {
+        name: 'minIntervalSeconds',
+        label: 'Update the customer at most every',
+        unit: 'seconds',
+        kind: 'int',
+        min: 5,
+        max: 300,
+      },
+      {
+        name: 'decimals',
+        label: 'Coordinate decimals',
+        unit: 'count',
+        kind: 'int',
+        min: 3,
+        max: 5,
+      },
+    ],
+    defaultValue: {
+      enabled: true,
+      visibleFrom: 'EN_ROUTE' as 'PICKED_UP' | 'EN_ROUTE',
+      maxAgeSeconds: 60,
+      minIntervalSeconds: 10,
+      decimals: 4,
+    },
+    appliesTo: 'At once, to the next position shown.',
   }),
   'delivery.pin': define({
     key: 'delivery.pin',
