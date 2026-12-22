@@ -19,9 +19,9 @@ const CATEGORY = 'payment_webhook_payloads';
  * is never erased before it is handled, and neither is evidence of an unresolved reconciliation
  * case (about the event itself, or about the payment it belongs to).
  *
- * The period is the platform's. Holds follow the market of the attempt or refund the event was
- * matched to, and the customer of its order; an event matched to neither is kept by any market
- * or country hold.
+ * The period is the platform's. Holds follow the order of the attempt or refund the event was
+ * matched to (`retention_hold_active_for_order`); an event matched to neither is kept by any
+ * market or country hold.
  */
 @Injectable()
 export class WebhookPayloadRetention implements RetentionTarget, OnModuleInit {
@@ -40,7 +40,7 @@ export class WebhookPayloadRetention implements RetentionTarget, OnModuleInit {
       SELECT (count(*) FILTER (WHERE NOT h.held))::int AS eligible,
              (count(*) FILTER (WHERE h.held))::int AS held
         FROM payment_webhook_events e
-        ${tiedTo(rules)}
+        ${TIED_TO}
        CROSS JOIN LATERAL (SELECT ${KEPT} AS held) h
        WHERE e.payload IS NOT NULL AND e.status IN ('PROCESSED', 'IGNORED', 'DEAD')
          AND e.received_at < ${cutoff}::timestamptz`;
@@ -58,7 +58,7 @@ export class WebhookPayloadRetention implements RetentionTarget, OnModuleInit {
       WITH doomed AS (
         SELECT e.id
           FROM payment_webhook_events e
-          ${tiedTo(rules)}
+          ${TIED_TO}
          WHERE e.payload IS NOT NULL AND e.status IN ('PROCESSED', 'IGNORED', 'DEAD')
            AND e.received_at < ${cutoff}::timestamptz
            AND NOT ${KEPT}
@@ -73,23 +73,16 @@ export class WebhookPayloadRetention implements RetentionTarget, OnModuleInit {
   }
 }
 
-/** The attempt or refund of event `e`, its order, and that market's country from the rules. */
-function tiedTo(rules: readonly RetentionRule[]) {
-  return Prisma.sql`
-    LEFT JOIN payment_attempts a ON a.id = e.related_attempt_id
-    LEFT JOIN refunds f ON f.id = e.related_refund_id
-    LEFT JOIN orders o ON o.id = COALESCE(a.order_id, f.order_id)
-    LEFT JOIN unnest(${rules.map((r) => r.marketId)}::uuid[],
-                     ${rules.map((r) => r.countryCode)}::text[]) AS r(market_id, country_code)
-      ON r.market_id = COALESCE(a.market_id, f.market_id)`;
-}
+/** The attempt or refund event `e` was matched to. */
+const TIED_TO = Prisma.sql`
+  LEFT JOIN payment_attempts a ON a.id = e.related_attempt_id
+  LEFT JOIN refunds f ON f.id = e.related_refund_id`;
 
 /** Kept although past the period: a legal hold, or an unresolved reconciliation case. */
 const KEPT = Prisma.sql`(
-  CASE WHEN COALESCE(a.market_id, f.market_id) IS NULL
-       THEN retention_hold_active_unplaced(${CATEGORY}, o.customer_id)
-       ELSE retention_hold_active(
-              ${CATEGORY}, r.country_code, COALESCE(a.market_id, f.market_id), o.customer_id)
+  CASE WHEN COALESCE(a.order_id, f.order_id) IS NULL
+       THEN retention_hold_active_unplaced(${CATEGORY}, NULL)
+       ELSE retention_hold_active_for_order(${CATEGORY}, COALESCE(a.order_id, f.order_id))
   END
   OR EXISTS (SELECT 1 FROM payment_reconciliation_cases c
               WHERE c.status <> 'RESOLVED'

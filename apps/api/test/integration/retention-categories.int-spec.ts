@@ -14,6 +14,7 @@ import {
   type RetentionCategory,
   RetentionTargetRegistry,
 } from '../../src/platform/retention/retention-targets.js';
+import { withoutCountry } from '../helpers/country-less-market.js';
 import { createTestApp } from '../helpers/create-test-app.js';
 import { type Auth, marketplace } from '../helpers/marketplace.js';
 import { ordering } from '../helpers/ordering.js';
@@ -283,6 +284,18 @@ describe('Data retention: further categories (real API + PostgreSQL)', () => {
     for (const kept of [recent, onDuty, shorter, held]) {
       expect(await hasPosition(kept.courierId)).toBe(true);
     }
+  });
+
+  it('keeps a position in a market without a country while a country hold is active', async () => {
+    const courier = await positioned(3);
+    await withoutCountry(courier.marketId, async () => {
+      await place({ scope: 'COUNTRY', countryCode: 'YE' });
+      expect((await purge('courier_latest_positions')).heldCount).toBeGreaterThanOrEqual(1);
+      expect(await hasPosition(courier.courierId)).toBe(true);
+      await releaseAll();
+      await purge('courier_latest_positions');
+      expect(await hasPosition(courier.courierId)).toBe(false);
+    });
   });
 
   it('keeps the position of a courier on a delivery, whatever their availability says', async () => {

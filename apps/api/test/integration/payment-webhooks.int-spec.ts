@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { encryptSecret } from '../../src/common/security/secret-box.js';
+import { withoutCountry } from '../helpers/country-less-market.js';
 import { createTestApp } from '../helpers/create-test-app.js';
 import { onlineWorld, type OnlineWorld } from '../helpers/online-payments.js';
 import { liveRoutes } from '../helpers/route-inventory.js';
@@ -764,6 +765,32 @@ describe('Payment webhook inbox (real API + PostgreSQL, fake sandbox provider)',
         await release();
         await run();
         expect(await erased(other)).toBe(true);
+      });
+
+      it('a market without a country is kept by a country hold', async () => {
+        await run();
+        const event = await tied();
+        await withoutCountry(w.geo.marketId, async () => {
+          await hold({ scope: 'COUNTRY', countryCode: 'YE' });
+          await run();
+          expect(await erased(event.id)).toBe(false);
+          await release();
+          await run();
+          expect(await erased(event.id)).toBe(true);
+        });
+      });
+
+      it('the order function keeps an unknown order, and a known one only when held', async () => {
+        const { orderId } = await paid();
+        const kept = async (order: string) =>
+          (
+            await w.prisma.$queryRaw<{ kept: boolean }[]>`
+              SELECT retention_hold_active_for_order(${category}, ${order}::uuid) AS kept`
+          )[0]!.kept;
+        expect(await kept(randomUUID())).toBe(true);
+        expect(await kept(orderId)).toBe(false);
+        await hold({ scope: 'MARKET', marketId: w.geo.marketId });
+        expect(await kept(orderId)).toBe(true);
       });
 
       it('evidence of an unresolved reconciliation case stays until it is resolved', async () => {

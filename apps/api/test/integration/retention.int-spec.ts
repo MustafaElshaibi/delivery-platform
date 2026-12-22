@@ -22,6 +22,7 @@ import { PrismaService } from '../../src/platform/database/prisma.service.js';
 import { RETENTION_CATEGORIES } from '../../src/platform/retention/retention-targets.js';
 import { redisOptionsFromUrl } from '../../src/platform/redis/redis-options.js';
 import { RedisService } from '../../src/platform/redis/redis.service.js';
+import { withoutCountry } from '../helpers/country-less-market.js';
 import { createTestApp } from '../helpers/create-test-app.js';
 import { type Auth, marketplace } from '../helpers/marketplace.js';
 
@@ -216,6 +217,29 @@ describe('Data retention (real API + PostgreSQL)', () => {
     const run = await purge();
     expect(detail(run, geo.marketId)).toMatchObject({ eligible: 1, held: 0 });
     expect(await remaining([id])).toEqual([]);
+  });
+
+  it('a market without a country is kept by any country hold on the category', async () => {
+    const geo = await world.geography(ops);
+    const courier = await world.courier(ops, geo.cityId);
+    const id = await ping(courier.userId, 40 * DAY);
+    await withoutCountry(geo.marketId, async () => {
+      const elsewhere = await place({
+        scope: 'COUNTRY',
+        countryCode: 'YE',
+        category: 'payment_webhook_payloads',
+      });
+      const hold = await place({ scope: 'COUNTRY', countryCode: 'YE' });
+      const run = await purge();
+      expect(detail(run, geo.marketId)).toMatchObject({ held: 1, eligible: 0 });
+      expect(await remaining([id])).toEqual([id]);
+      await release(hold).expect(201);
+      // A hold on another category does not keep it.
+      await purge();
+      expect(await remaining([id])).toEqual([]);
+      await release(elsewhere).expect(201);
+      placed.length = 0;
+    });
   });
 
   const newMarket = async () => {

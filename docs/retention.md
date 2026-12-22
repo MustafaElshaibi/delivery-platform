@@ -73,7 +73,9 @@ Implement `RetentionTarget` in the module that owns the table (exclude held rows
 
 Notifications, verification challenges and audit rows belong to an account but to no market. An account hold keeps that account's rows; a **country or market hold keeps every row** of the categories it covers (`retention_hold_active_unplaced`), since nothing shows a row is outside it. Release such a hold, or give it one category, so the others are purged.
 
-A webhook payload matched to a payment attempt or refund follows holds on that market, its country and the order's customer. One matched to neither is kept by a platform hold and by any country or market hold.
+A webhook payload matched to a payment attempt or refund follows holds on its order's market, that country and the customer (`retention_hold_active_for_order`; an unknown order keeps the row). One matched to neither is kept by a platform hold and by any country or market hold.
+
+A market can have no country (rows older than the requirement). Any country hold on the category keeps its rows, in every category.
 
 ## Metrics
 
