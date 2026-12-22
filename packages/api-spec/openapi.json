@@ -60300,6 +60300,29 @@
           "companyLegalName"
         ]
       },
+      "MapBoundsDto": {
+        "type": "object",
+        "properties": {
+          "west": {
+            "type": "number"
+          },
+          "south": {
+            "type": "number"
+          },
+          "east": {
+            "type": "number"
+          },
+          "north": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "west",
+          "south",
+          "east",
+          "north"
+        ]
+      },
       "MapTilesDto": {
         "type": "object",
         "properties": {
@@ -60321,13 +60344,36 @@
             "type": "number",
             "nullable": true,
             "description": "null: do not store tiles"
+          },
+          "minZoom": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Lowest zoom the source has"
+          },
+          "maxZoom": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Highest zoom the source has"
+          },
+          "bounds": {
+            "nullable": true,
+            "description": "Area the tiles cover",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MapBoundsDto"
+              }
+            ]
           }
         },
         "required": [
           "enabled",
           "urlTemplate",
           "attribution",
-          "cacheTtlSeconds"
+          "cacheTtlSeconds",
+          "minZoom",
+          "maxZoom",
+          "bounds"
         ]
       },
       "MapProviderDto": {

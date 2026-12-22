@@ -61,6 +61,9 @@ describe('Map providers (real API + PostgreSQL)', () => {
       urlTemplate: null,
       attribution: null,
       cacheTtlSeconds: null,
+      minZoom: null,
+      maxZoom: null,
+      bounds: null,
     });
     await http().get('/api/v1/admin/maps/providers').expect(401);
     const list = (await http().get('/api/v1/admin/maps/providers').set(ops).expect(200)).body.data;
@@ -80,6 +83,10 @@ describe('Map providers (real API + PostgreSQL)', () => {
       urlTemplate: good.tiles.urlTemplate,
       attribution: good.tiles.attribution,
       cacheTtlSeconds: 86400,
+      // Saved without them, as before T-MOBILE-009: nothing is guessed.
+      minZoom: null,
+      maxZoom: null,
+      bounds: null,
     });
     const audit = await prisma.auditLog.findFirst({
       where: {
@@ -90,5 +97,18 @@ describe('Map providers (real API + PostgreSQL)', () => {
       orderBy: { occurredAt: 'desc' },
     });
     expect(audit?.metadata).toMatchObject({ key: 'maps.providers' });
+  });
+
+  it('returns the source zooms and bounds, and refuses impossible ones', async () => {
+    const base = value('https://tiles.example.com/{z}/{x}/{y}.png');
+    const area = { west: 44.75, south: 12.7, east: 45.25, north: 13.05 };
+    for (const patch of [{ minZoom: 17, maxZoom: 16 }, { bounds: { ...area, east: 44 } }]) {
+      const res = await set(admin, { ...base, tiles: { ...base.tiles, ...patch } });
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('POLICY_VALUE_INVALID');
+    }
+    const next = { ...base, tiles: { ...base.tiles, minZoom: 8, maxZoom: 16, bounds: area } };
+    expect((await set(admin, next)).status).toBe(200);
+    expect(await tiles()).toMatchObject({ minZoom: 8, maxZoom: 16, bounds: area });
   });
 });

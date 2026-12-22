@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest';
+import { toRows, toValue } from '../../src/lib/map-form';
+
+const off = { provider: null, enabled: false, attribution: null, cacheTtlSeconds: null };
+const value = {
+  tiles: {
+    provider: 'self_hosted',
+    enabled: true,
+    attribution: 'credit',
+    cacheTtlSeconds: 3600,
+    urlTemplate: 'https://tiles.example.com/{z}/{x}/{y}.png',
+    minZoom: 0,
+    maxZoom: 16,
+    bounds: { west: 44.75, south: 12.7, east: 45.25, north: 13.05 },
+  },
+  geocoding: off,
+  reverseGeocoding: off,
+  routing: off,
+  travelTime: off,
+};
+
+describe('map providers form', () => {
+  it('keeps the zooms and bounds through the form, zero included', () => {
+    expect(toValue(toRows(value))).toEqual(value);
+  });
+
+  it('empty zoom and bounds fields mean not stated', () => {
+    const tiles = { ...value.tiles, minZoom: null, maxZoom: null, bounds: null };
+    expect(toValue(toRows({ ...value, tiles }))).toEqual({ ...value, tiles });
+  });
+
+  it('sends what is not a number, or a partly filled box, for the API to refuse', () => {
+    const rows = toRows(value);
+    rows.tiles = { ...rows.tiles, maxZoom: 'high', south: '', west: '-44.5' };
+    expect(toValue(rows).tiles).toMatchObject({
+      maxZoom: 'high',
+      bounds: { west: -44.5, south: null, east: 45.25, north: 13.05 },
+    });
+  });
+});

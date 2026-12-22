@@ -102,6 +102,8 @@ docker compose -f compose.yaml run --rm api node dist/cli/set-settlement-schedul
 
 It refuses a market that is not in YER or has a city outside Asia/Aden, and reports `kept` (changing nothing) for a schedule somebody already set for that market or the platform. The first statements cover up to the first Saturday 00:00 after it is applied. Payout methods (`settlement.payouts`) are a separate setting.
 
+**Map tiles** (optional; the app works without a map): run `deploy/maps/build.sh` on the server, or elsewhere and copy the result into `deploy/map-tiles/`, then switch the tiles on in the admin Maps page: [maps.md](../maps.md).
+
 ## 5. Check
 
 - **Containers:** `docker compose ps` shows every service healthy.

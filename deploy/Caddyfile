@@ -51,6 +51,14 @@
 	reverse_proxy admin-web:3000
 }
 
+# Plain HTTP for the files domain redirects like the other sites. It is written out because the
+# automatic redirect would log the tile addresses (see below).
+http://{$FILES_DOMAIN} {
+	log
+	log_skip /map-tiles/*
+	redir https://{host}{uri} 308
+}
+
 # Object storage (ADR-0022). The Host header is passed on unchanged (Caddy's default): presigned
 # URLs are signed for this host, so rewriting it would break every upload and private download.
 # Public files are cacheable; uploads are limited by the signed size, not here.
@@ -62,7 +70,30 @@
 	# Stored files are shown, never run or framed (ASVS 3.4.3, 3.4.6). Browsers show an image or
 	# PDF opened directly with their own inline styles; <img> elsewhere is not affected.
 	header Content-Security-Policy "default-src 'none'; img-src 'self' data:; object-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
-	reverse_proxy {$STORAGE_UPSTREAM}
+	# Our own map tiles (docs/maps.md, ADR-0045): pre-rendered PNG files from a read-only mount.
+	# A tile address says where someone is looking, so it is never written to the access log.
+	log_skip /map-tiles/*
+	handle /map-tiles/* {
+		route {
+			@write not method GET HEAD
+			respond @write 405
+			# Only <version>/<z>/<x>/<y>.png exists: no listing, no other file, and a missing tile
+			# is a 404 here, never a storage request. A new map gets a new version in its address.
+			@tile {
+				path_regexp ^/map-tiles/[0-9A-Za-z_-]+/[0-9]+/[0-9]+/[0-9]+\.png$
+				file {
+					root /srv
+				}
+			}
+			header @tile Cache-Control "public, max-age=31536000, immutable"
+			root @tile /srv
+			file_server @tile
+			respond 404
+		}
+	}
+	handle {
+		reverse_proxy {$STORAGE_UPSTREAM}
+	}
 }
 
 {$MERCHANT_DOMAIN} {

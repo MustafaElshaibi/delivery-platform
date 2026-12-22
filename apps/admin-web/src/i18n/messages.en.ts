@@ -1420,6 +1420,13 @@ export const en = {
     enabled: 'Switched on',
     urlTemplate: 'Tile address with {z}, {x}, {y} (no key in it)',
     attribution: 'Attribution to show',
+    minZoom: 'Lowest zoom the tiles have (0 to 22, empty: not stated)',
+    maxZoom: 'Highest zoom the tiles have (0 to 22, empty: not stated)',
+    bounds: 'Area the tiles cover, in degrees (all empty: not stated)',
+    west: 'West',
+    south: 'South',
+    east: 'East',
+    north: 'North',
     cacheTtl: 'Keep results for (seconds, empty: do not store)',
     terms:
       'Before switching a provider on, check that its licence allows this use, the attribution it requires and how long its results may be stored.',
