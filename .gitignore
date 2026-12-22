@@ -23,6 +23,8 @@ apps/api/src/generated/
 !.env.test.example
 # Deployment secrets: one file per service (deploy/env/<service>.env); only templates are kept.
 deploy/env/*.env
+# Pre-rendered map tiles (deploy/maps/build.sh, docs/maps.md).
+deploy/map-tiles/
 # Working folder of the restore drill (deploy/backup/drill.sh).
 .drill/
 *.pem
