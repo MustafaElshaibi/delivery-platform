@@ -26,10 +26,6 @@ Nobody has walked through these steps with real staff yet.
 
 Roles: **Operations** (`OPS_ADMIN`), **Support** (`SUPPORT`), **Finance** (`FINANCE`). A super admin holds every staff permission.
 
-### Actions with no screen
-
-Refunds (cash and online) and payment reconciliation cases have **API routes but no admin screen**. Until screens exist, a person with the named permission needs a technical operator to send the request with that person's own session. The API documentation page is switched off in production; the routes are listed in [`api-contracts.md`](../api-contracts.md). Never use the database for these.
-
 ## 1. Find an order
 
 **Who:** Operations, Support, Finance (`orders.read`).
@@ -99,15 +95,17 @@ The courier reports the failure in the courier app. The courier keeps the delive
 
 ## 5. Cash refund
 
-**Who:** Support or Finance propose (`refunds.propose`); Finance approves (`refunds.approve`) and pays out (`refunds.disburse`). No screen.
+**Who:** Support or Finance propose (`refunds.propose`); Finance approves (`refunds.approve`) and pays out (`refunds.disburse`).
 
 Today the only cash refund is **an overpayment the courier kept** (the customer paid more and got no change), after the courier has handed that cash in. A cash refund of goods on a completed order (D-032) and repaying a failed online refund in cash (D-031) are refused.
 
-1. Propose: `POST /api/v1/admin/orders/{orderId}/cash-refund-requests`.
-2. A different person approves: `POST /api/v1/admin/refund-requests/{id}/approve` (or `/reject`).
-3. Check `GET /api/v1/admin/cash-refunds` that nothing was already recorded.
-4. Hand over the money or make the bank transfer, keep the proof, upload it as refund evidence, and record it: `POST /api/v1/admin/refunds/{refundId}/disbursement`.
-5. A different person checks the proof and confirms (`POST /api/v1/admin/refund-disbursements/{id}/confirm`) or rejects it.
+1. Open the order. Under **Refunds**, choose **Propose a cash refund**, enter the amount and a note, and **Send for approval**. The screen does not show how much was overpaid: the system refuses more than is owed.
+2. A different person opens **Finance**, **Refunds** (or **Open in Refunds** on the order) and presses **Approve** or **Reject**. The proposer may **Cancel proposal** while it is undecided.
+3. Before paying, check under **Cash refunds** that the refund says "Approved, not yet paid" and shows no recorded payment.
+4. Hand over the money or make the bank transfer and keep the proof. Press **Record the payment**, choose how it was paid (the screen shows the amount; cash by hand is rounded up to the market's cash unit), attach the proof and **Record payment**.
+5. A different person presses **Open proof**, then **Confirm payment** or **Reject payment**. Only then does it read "Refunded".
+
+A rejected payment leaves the refund failed and still owed: **Propose again** on that row, and repeat from step 2.
 
 **Customer sees:** nothing in the app, and no notification. Tell them yourself.
 
@@ -119,14 +117,14 @@ Today the only cash refund is **an overpayment the courier kept** (the customer 
 
 Card payments cannot be enabled outside the test environment, so this applies to testing only today.
 
-**Who:** Support or Finance propose (`refunds.propose`); Finance approves (`refunds.approve`). No screen.
+**Who:** Support or Finance propose (`refunds.propose`); Finance approves (`refunds.approve`).
 
 Refunds for a cancellation, a rejection, an expiry, an order revision or a late payment are **automatic**. A manual refund is for a completed order, or a closed order with a captured payment (for example a failed delivery).
 
-1. Check the order's payment (procedure 1) and `GET /api/v1/admin/refund-requests`.
-2. Propose: `POST /api/v1/admin/orders/{orderId}/refund-requests` with amount, reason code and note.
-3. A different person approves (`/approve`) or rejects (`/reject`). Who bears a refund after completion is not decided (D-032): Finance states it at approval.
-4. The provider confirms it later. A failed refund stays owed; a new proposal that supersedes it retries it.
+1. Open the order and read its **Refunds** card: the payment, earlier proposals and open payment cases. Automatic refunds are **not** listed there.
+2. Choose **Propose an online refund**: amount, reason and note, then **Send for approval**. An amount above what can still be refunded is refused.
+3. A different person opens **Finance**, **Refunds** and presses **Approve** or **Reject** (a reason is required to reject). For a completed order the system asks who bears the refund (D-032 is not decided): Finance types every part, 0 where nothing applies.
+4. The provider confirms it later. The screens do not show that outcome for an approved proposal: do not tell the customer it is paid. A refund that fails opens a case under **Payment cases**; it stays owed and is retried there with **Propose again**.
 
 **Customer sees:** for a cancelled or rejected order, "refund in progress", then refunded or failed. No change for a completed order.
 
@@ -206,9 +204,14 @@ The **Couriers** page refuses to suspend a courier with an active delivery. **Su
 
 ## 12. A payment in doubt
 
-**Who:** Finance (`payments.read`, `payments.reconcile`). No screen.
+**Who:** Finance (`payments.read`, `payments.reconcile`). Operations and Support can read. Two people to declare "not found".
 
 For an online payment or refund with no confirmed outcome, follow [`payment-reconciliation.md`](payment-reconciliation.md). The system checks with the provider by itself and escalates what it cannot settle.
+
+1. Open **Finance**, **Payment cases**, filter **Needs a person**, and open the case. Read **What was seen**.
+2. **Ask the provider now.** Only what the provider answers is applied.
+3. Only when the provider holds nothing (check its dashboard too): **Propose “not found at the provider”** and write what you checked. The system refuses a case that is too recent or not checked often enough. A **different** person opens the case and presses **Approve “not found”** (it cannot be undone) or **Reject proposal**.
+4. A failed refund stays owed: **Propose again** on its case (procedure 6).
 
 For a **cash** dispute (the customer says they paid, the courier recorded less or marked it disputed), use procedure 8.
 
