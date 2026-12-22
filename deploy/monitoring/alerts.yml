@@ -1,0 +1,377 @@
+# Wassel alert rules (T-OPS-002). Prometheus format; optional: nothing in the default deployment
+# loads this file. Setup: deploy/monitoring/README.md. Procedures: docs/runbooks/alerts.md.
+#
+# EVERY NUMBER HERE IS A PROPOSAL, NOT AN APPROVED TARGET. This file is the one place for
+# thresholds and durations; change them after the staging load test and the pilot. The latency
+# numbers come from NFR-11, which is itself marked proposed (docs/requirements.md).
+groups:
+  - name: wassel-api
+    rules:
+      - alert: ApiDown
+        expr: 'probe_success{job="blackbox",instance=~".*/health/live"} == 0'
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: 'The API does not answer its liveness probe'
+          first_step: 'Run docker compose ps and read the api and proxy logs.'
+          runbook: docs/runbooks/alerts.md#api-down-or-not-ready
+      - alert: ApiNotReady
+        expr: 'probe_success{job="blackbox",instance=~".*/health/ready"} == 0'
+        for: 3m
+        labels: { severity: critical }
+        annotations:
+          summary: 'The API cannot reach PostgreSQL or Redis'
+          first_step: 'Call /api/v1/health/ready and read which dependency is down.'
+          runbook: docs/runbooks/alerts.md#api-down-or-not-ready
+      - alert: PublicProbesMissing
+        expr: 'absent(probe_success{job="blackbox"})'
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: 'Nothing is probing the API from outside'
+          first_step: 'Check that the blackbox exporter runs and Prometheus scrapes it.'
+          runbook: docs/runbooks/alerts.md#api-down-or-not-ready
+      - alert: ApiErrorRatioHigh
+        expr: '(sum(rate(http_server_request_duration_seconds_count{job=~".*delivery-api",http_response_status_code=~"5.."}[5m])) / sum(rate(http_server_request_duration_seconds_count{job=~".*delivery-api"}[5m])) > 0.01) and (sum(rate(http_server_request_duration_seconds_count{job=~".*delivery-api"}[5m])) > 0.1)'
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: 'More than 1% of requests answer 5xx'
+          first_step: 'Group the 5xx by http_route, then search the api log for Unhandled error.'
+          runbook: docs/runbooks/alerts.md#api-5xx-ratio
+      - alert: ApiErrorRatioCritical
+        expr: '(sum(rate(http_server_request_duration_seconds_count{job=~".*delivery-api",http_response_status_code=~"5.."}[5m])) / sum(rate(http_server_request_duration_seconds_count{job=~".*delivery-api"}[5m])) > 0.05) and (sum(rate(http_server_request_duration_seconds_count{job=~".*delivery-api"}[5m])) > 0.1)'
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: 'More than 5% of requests answer 5xx'
+          first_step: 'Check /health/ready and the last release; roll back if it began with one.'
+          runbook: docs/runbooks/alerts.md#api-5xx-ratio
+      - alert: ApiReadLatencyHigh
+        expr: 'histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{job=~".*delivery-api",http_request_method="GET"}[10m]))) > 0.3'
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: 'p95 of reads is above 300 ms (NFR-11, proposed)'
+          first_step: 'Find the slow http_route, then look at the database query latency and pool panels.'
+          runbook: docs/runbooks/alerts.md#api-latency
+      - alert: OrderCreateLatencyHigh
+        expr: 'histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{job=~".*delivery-api",http_request_method="POST",http_route="/api/v1/orders"}[10m]))) > 0.6'
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: 'p95 of order creation is above 600 ms (NFR-11, proposed)'
+          first_step: 'Open a slow trace of POST /api/v1/orders and find the slow span.'
+          runbook: docs/runbooks/alerts.md#api-latency
+      - alert: ApiLatencyCritical
+        expr: 'histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{job=~".*delivery-api"}[10m]))) > 2'
+        for: 10m
+        labels: { severity: critical }
+        annotations:
+          summary: 'p95 of all requests is above 2 s'
+          first_step: 'Check the database pool pending requests and PostgreSQL load.'
+          runbook: docs/runbooks/alerts.md#api-latency
+      - alert: UnexpectedErrorsHigh
+        expr: 'sum by (source) (rate(app_errors_total[10m])) > 0.1'
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: 'Unexpected errors are recurring'
+          first_step: 'Search the logs of the named source for the error.'
+          runbook: docs/runbooks/alerts.md#unexpected-errors
+      - alert: AccessRefusedSpike
+        expr: 'sum(rate(security_access_refused_total[5m])) > 1'
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: 'Refused access is far above normal'
+          first_step: 'Break the counter down by code and actor, then read the Access refused log lines.'
+          runbook: docs/runbooks/alerts.md#refused-access-spike
+      - alert: AccessRefusedFlood
+        expr: 'sum(rate(security_access_refused_total[5m])) > 10'
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: 'A flood of refused access'
+          first_step: 'Read the client addresses in the proxy log and block at the firewall if it is an attack.'
+          runbook: docs/runbooks/alerts.md#refused-access-spike
+      - alert: WebhooksRefused
+        expr: 'sum(increase({__name__=~"payments_webhook_refused_total|settlement_payout_webhook_refused_total"}[15m])) > 10'
+        for: 0m
+        labels: { severity: warning }
+        annotations:
+          summary: 'Provider webhooks are being refused'
+          first_step: 'Read the reason label; a signature reason usually means a wrong or rotated secret.'
+          runbook: docs/runbooks/alerts.md#refused-webhooks
+  - name: wassel-worker
+    rules:
+      - alert: WorkerNotReporting
+        expr: 'absent_over_time(outbox_oldest_age_seconds[10m])'
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: 'No worker is sending metrics'
+          first_step: 'Check that the worker container runs and that OTEL_ENABLED is true.'
+          runbook: docs/runbooks/alerts.md#worker-not-reporting
+      - alert: QueueJobsWaiting
+        expr: 'max by (queue) (messaging_queue_oldest_waiting_age_seconds) > 60'
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: 'The oldest waiting job is over 1 minute old'
+          first_step: 'Check the worker logs for the queue and its failed jobs.'
+          runbook: docs/runbooks/alerts.md#queue-age
+      - alert: QueueStalled
+        expr: 'max by (queue) (messaging_queue_oldest_waiting_age_seconds) > 300'
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: 'A queue has not moved for 5 minutes'
+          first_step: 'Restart the worker after reading its logs; check Redis.'
+          runbook: docs/runbooks/alerts.md#queue-age
+      - alert: FailedJobs
+        expr: 'max by (queue) (messaging_queue_depth{state="failed"}) > 0'
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: 'A queue holds failed jobs'
+          first_step: 'Inspect the failed jobs of the queue and fix the handler before retrying.'
+          runbook: docs/runbooks/alerts.md#failed-jobs
+      - alert: FailedJobsGrowing
+        expr: 'max by (queue) (delta(messaging_queue_depth{state="failed"}[15m])) > 10'
+        for: 0m
+        labels: { severity: critical }
+        annotations:
+          summary: 'Failed jobs are growing fast'
+          first_step: 'Read the newest job error in the worker log; suspect the last release or a dependency.'
+          runbook: docs/runbooks/alerts.md#failed-jobs
+      - alert: OutboxBacklog
+        expr: 'max(outbox_oldest_age_seconds{state="pending"}) > 120'
+        for: 2m
+        labels: { severity: warning }
+        annotations:
+          summary: 'Events wait more than 2 minutes to be published'
+          first_step: 'Check the worker and Redis, then run the outbox diagnosis query.'
+          runbook: docs/runbooks/outbox-and-queues.md#diagnose
+      - alert: OutboxStalled
+        expr: 'max(outbox_oldest_age_seconds{state="pending"}) > 600'
+        for: 0m
+        labels: { severity: critical }
+        annotations:
+          summary: 'Events have not been published for 10 minutes'
+          first_step: 'Check the worker and Redis, then run the outbox diagnosis query.'
+          runbook: docs/runbooks/outbox-and-queues.md#diagnose
+      - alert: OutboxParked
+        expr: 'max(outbox_messages{state="parked"}) > 0'
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: 'Events were parked after repeated publish failures'
+          first_step: 'Fix the cause in last_error, then requeue the rows.'
+          runbook: docs/runbooks/outbox-and-queues.md#requeue-failed-outbox-rows-after-fixing-the-cause
+      - alert: OutboxUnconsumed
+        expr: 'max(outbox_oldest_age_seconds{state="unconfirmed"}) > 600'
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: 'Published events have no consumer confirmation'
+          first_step: 'Look for failed or stuck jobs on the integration events queue.'
+          runbook: docs/runbooks/outbox-and-queues.md#diagnose
+  - name: wassel-money
+    rules:
+      - alert: OutgoingMoneyHeld
+        expr: 'max by (cause) (payments_outgoing_held) > 0'
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: 'Outgoing provider money is held (ADR-0043)'
+          first_step: 'If you did not set the hold yourself, find out why before releasing anything.'
+          runbook: docs/runbooks/alerts.md#outgoing-money-held
+      - alert: ProviderLookupInconclusive
+        expr: 'sum by (kind) (increase(payments_lookup_inconclusive_total[30m])) > 0 or sum by (kind) (payments_lookup_inconclusive_total unless payments_lookup_inconclusive_total offset 30m) > 0'
+        for: 0m
+        labels: { severity: warning }
+        annotations:
+          summary: 'The provider could not say whether it holds a refund or payout; it stays held'
+          first_step: 'Look the object up in the provider dashboard with our ids from the worker log.'
+          runbook: docs/runbooks/alerts.md#provider-lookup-inconclusive
+      - alert: UnknownPaymentOutcomeOpen
+        expr: 'max by (kind) (payments_reconciliation_open_oldest_age_seconds{kind=~".*_UNKNOWN"}) > 1800'
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: 'A payment or refund outcome has been unknown for 30 minutes'
+          first_step: 'Open the payment case and read the evidence; never guess an outcome.'
+          runbook: docs/runbooks/payment-reconciliation.md#handling-an-escalated-case
+      - alert: UnknownPaymentOutcomeStale
+        expr: 'max by (kind) (payments_reconciliation_open_oldest_age_seconds{kind=~".*_UNKNOWN"}) > 21600'
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: 'A payment or refund outcome has been unknown for 6 hours'
+          first_step: 'Check the provider status and credentials, then handle the case.'
+          runbook: docs/runbooks/payment-reconciliation.md#handling-an-escalated-case
+      - alert: PaymentCasesEscalated
+        expr: 'max by (kind) (payments_reconciliation_escalated) > 0'
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: 'Payment reconciliation cases are waiting for finance'
+          first_step: 'Finance opens Payment cases on the console.'
+          runbook: docs/runbooks/payment-reconciliation.md#handling-an-escalated-case
+      - alert: ProcessingFeeMissing
+        expr: 'max(payments_reconciliation_fee_not_reported) > 0'
+        for: 1h
+        labels: { severity: warning }
+        annotations:
+          summary: 'The provider never reported a processing fee'
+          first_step: 'Check the payment in the provider dashboard, then recheck the case.'
+          runbook: docs/runbooks/payment-reconciliation.md#processing-fees-payment-lifecycle-47
+      - alert: PayoutCaseOpen
+        expr: 'max by (kind) (settlement_payout_cases_oldest_age_seconds) > 3600'
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: 'A payout case has been open for an hour'
+          first_step: 'Finance opens the payout and reads its case; never send it again by hand.'
+          runbook: docs/runbooks/alerts.md#payout-cases
+      - alert: PayoutCaseStale
+        expr: 'max by (kind) (settlement_payout_cases_oldest_age_seconds) > 86400'
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: 'A payout case has been open for a day'
+          first_step: 'Escalate to Finance: confirm the outcome at the bank or provider.'
+          runbook: docs/runbooks/alerts.md#payout-cases
+  - name: wassel-dispatch
+    rules:
+      - alert: DeliveriesUnassigned
+        expr: 'max(delivery_unassigned{state="escalated"}) > 0'
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: 'Deliveries are waiting for operations to find a courier'
+          first_step: 'Open the escalated deliveries on the console and assign or cancel.'
+          runbook: docs/runbooks/alerts.md#unassigned-deliveries
+      - alert: DeliveriesUnassignedLong
+        expr: 'max(delivery_unassigned_oldest_age_seconds{state="escalated"}) > 1200'
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: 'A delivery has had no courier for 20 minutes'
+          first_step: 'Call the store and the customer; assign a courier by hand.'
+          runbook: docs/runbooks/alerts.md#unassigned-deliveries
+      - alert: DispatchNotProgressing
+        expr: 'max(delivery_unassigned_oldest_age_seconds{state="searching"}) > 900'
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: 'A delivery searches for long without being escalated'
+          first_step: 'Check the dispatch queue and the worker logs.'
+          runbook: docs/runbooks/alerts.md#unassigned-deliveries
+  - name: wassel-infrastructure
+    rules:
+      - alert: DiskSpaceLow
+        expr: 'min by (instance, mountpoint) (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs"}) < 0.2'
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: 'Less than 20% of a disk is free'
+          first_step: 'Run df -h and docker system df; see which volume grew.'
+          runbook: docs/runbooks/alerts.md#disk-space
+      - alert: DiskSpaceCritical
+        expr: 'min by (instance, mountpoint) (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs"}) < 0.1'
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: 'Less than 10% of a disk is free'
+          first_step: 'Free space before PostgreSQL stops; never delete WAL or database files by hand.'
+          runbook: docs/runbooks/alerts.md#disk-space
+      - alert: PostgresDown
+        expr: 'pg_up == 0'
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: 'PostgreSQL does not answer'
+          first_step: 'Check the postgres container, its log and the disk.'
+          runbook: docs/runbooks/alerts.md#postgresql
+      - alert: PostgresConnectionsHigh
+        expr: 'sum by (instance) (pg_stat_activity_count) / max by (instance) (pg_settings_max_connections) > 0.8'
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: 'Over 80% of PostgreSQL connections are used'
+          first_step: 'List pg_stat_activity by application and state.'
+          runbook: docs/runbooks/alerts.md#postgresql
+      - alert: DatabasePoolWaiting
+        expr: 'sum by (job) (db_client_connection_pending_requests) > 0'
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: 'Requests wait for a database connection'
+          first_step: 'Look for slow queries and long transactions.'
+          runbook: docs/runbooks/alerts.md#postgresql
+      - alert: RedisDown
+        expr: 'redis_up == 0'
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: 'Redis does not answer'
+          first_step: 'Check the redis container; the outbox drains itself when it returns.'
+          runbook: docs/runbooks/alerts.md#redis
+      - alert: RedisMemoryHigh
+        expr: 'redis_memory_used_bytes > 400000000'
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: 'Redis uses most of its 512 MB container limit'
+          first_step: 'Check queue depths and failed job sets; the policy is noeviction.'
+          runbook: docs/runbooks/alerts.md#redis
+      - alert: RedisPersistenceFailing
+        expr: 'redis_aof_last_write_status == 0'
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: 'Redis cannot write its append-only file'
+          first_step: 'Check the disk and the redis log.'
+          runbook: docs/runbooks/alerts.md#redis
+      - alert: BackupCheckOld
+        expr: 'time() - max(wassel_backup_last_successful_check_timestamp_seconds) > 7200'
+        for: 0m
+        labels: { severity: warning }
+        annotations:
+          summary: 'No backup check has passed for 2 hours'
+          first_step: 'Run sh backup/run.sh check and read what fails.'
+          runbook: docs/runbooks/alerts.md#backup-age
+      - alert: BackupTooOld
+        expr: 'time() - max(wassel_backup_last_successful_check_timestamp_seconds) > 21600 or absent(wassel_backup_last_successful_check_timestamp_seconds)'
+        for: 30m
+        labels: { severity: critical }
+        annotations:
+          summary: 'No passing backup check for 6 hours, or none recorded'
+          first_step: 'Run sh backup/run.sh check, then take the missing backup.'
+          runbook: docs/runbooks/alerts.md#backup-age
+      - alert: WalArchivingFailing
+        expr: 'increase(pg_stat_archiver_failed_count[30m]) > 0'
+        for: 30m
+        labels: { severity: warning }
+        annotations:
+          summary: 'PostgreSQL cannot archive WAL'
+          first_step: 'Read the postgres log for archive-push errors.'
+          runbook: docs/runbooks/alerts.md#backup-age
+      - alert: CertificateExpiresSoon
+        expr: 'probe_ssl_earliest_cert_expiry - time() < 1814400'
+        for: 1h
+        labels: { severity: warning }
+        annotations:
+          summary: 'A certificate expires within 21 days'
+          first_step: "Read the proxy log for Let's Encrypt errors; check DNS and port 80."
+          runbook: docs/runbooks/alerts.md#certificate-expiry
+      - alert: CertificateExpiryCritical
+        expr: 'probe_ssl_earliest_cert_expiry - time() < 604800'
+        for: 15m
+        labels: { severity: critical }
+        annotations:
+          summary: 'A certificate expires within 7 days'
+          first_step: 'Fix renewal now; restarting the proxy retries it.'
+          runbook: docs/runbooks/alerts.md#certificate-expiry

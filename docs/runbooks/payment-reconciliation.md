@@ -51,21 +51,7 @@ Payment events carry no fee. The worker reads the payment again (up to 24 times 
 
 ## Alert: cases waiting for a person
 
-Metric `payments.reconciliation.escalated` (`kind`, `status`), exported by the worker when telemetry is on. No alerting stack is deployed yet (T-OPS-002); this is the rule to install, in Prometheus naming:
-
-```yaml
-groups:
-  - name: payments-reconciliation
-    rules:
-      - alert: PaymentCasesEscalated
-        # Every worker reports the same count: take the maximum, never the sum.
-        expr: max by (kind) (payments_reconciliation_escalated) > 0
-        for: 15m
-        labels: { severity: ticket }
-        annotations:
-          summary: 'Payment reconciliation cases are waiting for finance'
-          runbook: docs/runbooks/payment-reconciliation.md
-```
+Metric `payments.reconciliation.escalated` (`kind`, `status`), exported by the worker when telemetry is on. The rule is `PaymentCasesEscalated` in [`deploy/monitoring/alerts.yml`](../../deploy/monitoring/alerts.yml). `UnknownPaymentOutcomeOpen` uses the age of unresolved `_UNKNOWN` cases, escalated or not.
 
 `payments.reconciliation.checks` counts checks by kind and result; a sustained run of `ERROR` or `INCONCLUSIVE` points at the provider or its credentials.
 

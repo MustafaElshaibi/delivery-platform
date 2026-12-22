@@ -97,6 +97,6 @@ docker compose -f compose.yaml run --rm -e BOOTSTRAP_ADMIN_PASSWORD='<long passp
 ## 7. Not covered yet
 
 - **Backups** are set up separately: [`backup-and-restore.md`](backup-and-restore.md). With them on, add `-f compose.backup.yaml` to every `docker compose` command here that includes `compose.data.yaml`.
-- **Monitoring and alerts** (T-OPS-001/002).
+- **Monitoring and alerts:** optional files in [`deploy/monitoring/`](../../deploy/monitoring/README.md), not started by this deployment and not yet run; alert delivery is not chosen.
 - **CI image publishing** (T-OPS-003).
 - **Capacity:** 4 vCPU / 8 GB is an evaluation point until load tests (T-OPS-007).
