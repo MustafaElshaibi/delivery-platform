@@ -298,13 +298,11 @@ void main() {
     },
   );
 
-  for (final (code, online) in [
-    ('CASH_ORDER_VALUE_LIMIT', false),
-    ('CASH_ORDER_VALUE_LIMIT', true),
-    ('CASH_ORDER_FREQUENCY_LIMIT', false),
-    ('CASH_ORDER_FREQUENCY_LIMIT', true),
+  for (final code in [
+    'CASH_ORDER_VALUE_LIMIT',
+    'CASH_ORDER_FREQUENCY_LIMIT',
   ]) {
-    testWidgets('$code mentions paying online only when allowed: $online', (
+    testWidgets('$code shows its own message and never offers to pay online', (
       tester,
     ) async {
       final (_, api) = await shop(tester, before: fillCart);
@@ -313,8 +311,9 @@ void main() {
           422,
           failure(
             code,
+            // The app has no online checkout yet, so it ignores this.
             details: [
-              if (online) {'field': 'alternative', 'issue': 'ONLINE'},
+              {'field': 'alternative', 'issue': 'ONLINE'},
             ],
           ),
         ),
@@ -323,11 +322,7 @@ void main() {
       await toCheckout(tester);
       await tapText(tester, ar.placeOrder);
 
-      final own = ar.forCode(code)!;
-      expect(
-        find.text(online ? '$own ${ar.payOnlineInstead}' : own),
-        findsOneWidget,
-      );
+      expect(find.text(ar.forCode(code)!), findsOneWidget);
     });
   }
 

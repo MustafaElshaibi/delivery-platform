@@ -219,7 +219,6 @@ class AppStrings {
   String get errMinimumOrder => _t(_K.errMinimumOrder);
   String get errCashLimit => _t(_K.errCashLimit);
   String get errCashReview => _t(_K.errCashReview);
-  String get payOnlineInstead => _t(_K.payOnlineInstead);
   String get errMissingPolicy => _t(_K.errMissingPolicy);
   String get errAddressLimit => _t(_K.errAddressLimit);
   String get errInvalidLocation => _t(_K.errInvalidLocation);
@@ -548,7 +547,6 @@ enum _K {
   errCashReview,
   errCashValueLimit,
   errCashFrequencyLimit,
-  payOnlineInstead,
   errMissingPolicy,
   errAddressLimit,
   errInvalidLocation,
@@ -786,7 +784,6 @@ const _ar = <_K, String>{
   _K.errCashValueLimit: 'إجمالي هذا الطلب أعلى من حد الدفع نقدًا. يمكنك تقليل الطلب والمحاولة مرة أخرى.',
   _K.errCashFrequencyLimit:
       'وصلت إلى عدد الطلبات النقدية المتاح في هذه المدة. حاول مرة أخرى لاحقًا.',
-  _K.payOnlineInstead: 'يمكنك أيضًا الدفع إلكترونيًا.',
   _K.errMissingPolicy: 'اختر ما نفعله إذا نفد منتج.',
   _K.errAddressLimit: 'وصلت إلى الحد الأقصى للعناوين.',
   _K.errInvalidLocation: 'الموقع غير صالح.',
@@ -1031,7 +1028,6 @@ const _en = <_K, String>{
   _K.errCashReview: 'Cash orders are paused on your account until our team reviews it. Contact support.',
   _K.errCashValueLimit: 'This total is above the limit for paying cash. You can reduce your order and try again.',
   _K.errCashFrequencyLimit: 'You have reached the number of cash orders available for this period. Try again later.',
-  _K.payOnlineInstead: 'You can also pay online.',
   _K.errMissingPolicy: 'Choose what to do if an item is out of stock.',
   _K.errAddressLimit: 'You have reached the address limit.',
   _K.errInvalidLocation: 'The location is not valid.',

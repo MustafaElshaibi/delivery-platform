@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../src/platform/database/prisma.service.js';
 import { RedisService } from '../../src/platform/redis/redis.service.js';
 import { createTestApp } from '../helpers/create-test-app.js';
+import { DispatchService } from '../../src/modules/delivery/application/dispatch.service.js';
 import { type Auth, CRATER } from '../helpers/marketplace.js';
 import { onlineWorld, type OnlineWorld } from '../helpers/online-payments.js';
 
@@ -278,6 +279,176 @@ describe('Cash order value and frequency limits (real API + PostgreSQL)', () => 
       { timeout: 10_000 },
     );
     expect(refusal(await pending!)).toEqual(FREQUENCY_REFUSED);
+  });
+
+  describe('what counts, through the real courier, store and support flows', () => {
+    const near = { lat: CRATER.lat + 0.002, lng: CRATER.lng };
+    const act = (auth: Auth, deliveryId: string, action: string, body: object = {}) =>
+      http()
+        .post(`/api/v1/courier/deliveries/${deliveryId}/${action}`)
+        .set(auth)
+        .set('Idempotency-Key', `k-${randomUUID()}`)
+        .send(body);
+    const couriers = new Map<string, Auth>();
+    let support: Auth;
+
+    beforeAll(async () => {
+      support = await w.world.staff('SUPPORT');
+    });
+
+    /** A new customer whose one allowed order in the window is the one under test. */
+    const oneOrderCustomer = async () => {
+      await setFrequency({ maxOrders: 1, windowHours: 24 });
+      return w.world.customer();
+    };
+    const counted = async (c: Customer) => {
+      const { res } = await quote(c);
+      if (res.status === 201) return false;
+      expect(refusal(res)).toEqual(FREQUENCY_REFUSED);
+      return true;
+    };
+
+    /** An order picked up and on its way, then reported failed by its courier. */
+    const failedDelivery = async (c: Customer, cause: string) => {
+      const courier = await w.world.courier(ops, w.geo.cityId, { online: true, location: near });
+      couriers.set(courier.userId, courier.auth);
+      const orderId = await order(c);
+      await merchant(orderId, 'accept');
+      const d = await prisma.delivery.findFirstOrThrow({ where: { orderId } });
+      await app.get(DispatchService).startDue(d.id);
+      const offer = await prisma.deliveryOffer.findFirstOrThrow({
+        where: { deliveryId: d.id, status: 'PENDING' },
+      });
+      const auth = couriers.get(offer.courierId)!;
+      await http()
+        .post(`/api/v1/courier/offers/${offer.id}/accept`)
+        .set(auth)
+        .set('Idempotency-Key', `k-${randomUUID()}`)
+        .send({})
+        .expect(200);
+      await merchant(orderId, 'start-preparing');
+      await merchant(orderId, 'ready');
+      for (const step of ['arrived', 'picked-up', 'departed']) {
+        await act(auth, d.id, step).expect(200);
+      }
+      await act(auth, d.id, 'failed', { cause, note: 'Reported by the courier' }).expect(200);
+      return { orderId, deliveryId: d.id };
+    };
+
+    const resolve = async (deliveryId: string, responsibleParty: string) => {
+      const incident = await prisma.deliveryIncident.findUniqueOrThrow({ where: { deliveryId } });
+      await http()
+        .post(`/api/v1/admin/delivery-incidents/${incident.id}/resolve`)
+        .set(support)
+        .send({ resolution: 'LOST', responsibleParty, note: 'Reviewed by support' })
+        .expect(200);
+    };
+
+    it('a delivery failure counts only once confirmed as the customer’s', async () => {
+      for (const [cause, party, counts] of [
+        ['CUSTOMER_REFUSED', 'CUSTOMER', true],
+        ['CUSTOMER_REFUSED', 'COURIER', false],
+        ['CUSTOMER_REFUSED', 'MERCHANT', false],
+        ['CUSTOMER_REFUSED', 'PLATFORM', false],
+        ['CUSTOMER_REFUSED', 'UNDETERMINED', false],
+        ['COURIER_PROBLEM', 'COURIER', false],
+      ] as const) {
+        const c = await oneOrderCustomer();
+        const failed = await failedDelivery(c, cause);
+        // Reported but not yet reviewed: nobody has said it was the customer.
+        expect([cause, party, 'unresolved', await counted(c)]).toEqual([
+          cause,
+          party,
+          'unresolved',
+          false,
+        ]);
+        await resolve(failed.deliveryId, party);
+        expect([cause, party, await counted(c)]).toEqual([cause, party, counts]);
+      }
+    });
+
+    it('CUSTOMER_ASKED_SUPPORT counts unless another party is responsible', async () => {
+      for (const [responsibleParty, counts] of [
+        ['CUSTOMER', true],
+        ['UNDETERMINED', true],
+        ['MERCHANT', false],
+        ['COURIER', false],
+        ['PLATFORM', false],
+      ] as const) {
+        const c = await oneOrderCustomer();
+        const orderId = await order(c);
+        await http()
+          .post(`/api/v1/admin/orders/${orderId}/cancel`)
+          .set(ops)
+          .set('Idempotency-Key', `k-${randomUUID()}`)
+          .send({
+            reasonCode: 'CUSTOMER_ASKED_SUPPORT',
+            note: 'Asked on the phone',
+            inventory: 'RELEASE',
+            responsibleParty,
+          })
+          .expect(200);
+        expect([responsibleParty, await counted(c)]).toEqual([responsibleParty, counts]);
+      }
+    });
+
+    it('a customer’s cancellation after the store reported a missing item does not count', async () => {
+      await w.order.setPolicy(ops, 'ordering.amendments', 'MARKET', w.geo.marketId, {
+        responseSeconds: 600,
+        onExpiry: 'CANCEL',
+      });
+      const grocery = await w.world.merchantWithStore(ops, w.geo, { kind: 'GROCERY' });
+      const category = await http()
+        .post(`/api/v1/merchant/stores/${grocery.storeId}/categories`)
+        .set(grocery.owner)
+        .send({ name: 'Grocery' })
+        .expect(201);
+      const milk = (
+        await http()
+          .post(`/api/v1/merchant/stores/${grocery.storeId}/products`)
+          .set(grocery.owner)
+          .send({ categoryId: category.body.data.id, name: 'Milk pack', priceMinor: '90000' })
+          .expect(201)
+      ).body.data.id as string;
+      const stock = await http()
+        .get(`/api/v1/merchant/stores/${grocery.storeId}/inventory`)
+        .set(grocery.owner)
+        .expect(200);
+      const { itemId } = (stock.body.data as { productId: string; itemId: string }[]).find(
+        (r) => r.productId === milk,
+      )!;
+      await http()
+        .post(`/api/v1/merchant/stores/${grocery.storeId}/inventory/${itemId}/adjust`)
+        .set(grocery.owner)
+        .send({ onHand: 100, reason: 'Delivery received' })
+        .expect(201);
+
+      // null: the store reports nothing, so the same cancellation counts.
+      for (const preference of [null, 'ASK_ME', 'REMOVE_AND_CONTINUE'] as const) {
+        const c = await oneOrderCustomer();
+        const { orderId } = await w.order.placeOrder(grocery, milk, {
+          customer: c,
+          quantity: 2,
+          missingItemsPolicy: preference ?? 'ASK_ME',
+        });
+        if (preference) {
+          const line = await prisma.orderItem.findFirstOrThrow({ where: { orderId } });
+          await w.order
+            .merchant(grocery.owner, orderId, 'unavailable-items', {
+              expectedStatus: 'PLACED',
+              items: [{ orderItemId: line.id, unavailableQuantity: 1 }],
+            })
+            .expect(200);
+        }
+        await http()
+          .post(`/api/v1/orders/${orderId}/cancel`)
+          .set(c.auth)
+          .set('Idempotency-Key', `k-${randomUUID()}`)
+          .send({})
+          .expect(200);
+        expect([preference, await counted(c)]).toEqual([preference, preference === null]);
+      }
+    });
   });
 
   it('an idempotent replay is the same order, not a second one', async () => {

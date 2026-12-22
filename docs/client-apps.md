@@ -249,6 +249,10 @@ Contract and rooms: [realtime-events.md](realtime-events.md); reasons: [ADR-0014
   - **Customer:** the open order screen refetches on events for that order only; my orders on any order event; both on reconnect.
 - **Do not name a Dart class `RealtimeClient`:** the generated API client has one (from the `realtime` OpenAPI tag). Run `pnpm mobile:generate` before analysing whenever `openapi.json` changes.
 
+## Customer app cash limits (T-ORDER-010)
+
+`CASH_ORDER_VALUE_LIMIT` and `CASH_ORDER_FREQUENCY_LIMIT` have their own Arabic and English text. The app is cash only, so it does not offer paying online. The API sends `details: [{field: "alternative", issue: "ONLINE"}]` when the order could be paid online; the app starts using it when it gets online checkout.
+
 ## Customer app notifications (T-NOTIFY-001, session 24)
 
 - **Bell and list:** the home app bar has a bell with the unread count (hidden when unknown, never an error). It opens `/notifications`: the newest 50 notifications of this app, unread ones in bold.

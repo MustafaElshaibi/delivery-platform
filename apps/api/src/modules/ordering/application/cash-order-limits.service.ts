@@ -114,6 +114,7 @@ export class CashOrderLimits {
    * PLACED, ACCEPTED, PREPARING, READY and COMPLETED; CANCELLED by the customer
    * (CUSTOMER_REQUEST, unless the store had reported a missing item, or CUSTOMER_ASKED_SUPPORT
    * with no other party responsible); FULFILLMENT_FAILED only once confirmed customer-caused.
+   * Not counted either: an order whose delivery failed and still awaits that confirmation.
    * Not counted: REJECTED, EXPIRED and every other cancellation or failure.
    */
   private async countedOrders(
@@ -122,7 +123,7 @@ export class CashOrderLimits {
     marketId: string,
     windowHours: number,
   ): Promise<number> {
-    const rows = await db.$queryRaw<{ id: string; failed: boolean; since: Date }[]>`
+    const found = await db.$queryRaw<{ id: string; failed: boolean; since: Date }[]>`
       SELECT o.id, o.status = 'FULFILLMENT_FAILED' AS failed,
              now() - make_interval(hours => ${windowHours}) AS since
         FROM orders o
@@ -133,11 +134,18 @@ export class CashOrderLimits {
          AND (o.status IN ('PLACED', 'ACCEPTED', 'PREPARING', 'READY', 'COMPLETED',
                            'FULFILLMENT_FAILED')
               OR (o.status = 'CANCELLED' AND o.closed_reason = 'CUSTOMER_REQUEST'
-                  AND NOT EXISTS (SELECT 1 FROM order_amendments a WHERE a.order_id = o.id))
+                  AND NOT EXISTS (SELECT 1 FROM order_amendments a WHERE a.order_id = o.id)
+                  AND NOT EXISTS (SELECT 1 FROM order_revisions r WHERE r.order_id = o.id))
               OR (o.status = 'CANCELLED' AND o.closed_reason = 'CUSTOMER_ASKED_SUPPORT'
                   AND EXISTS (SELECT 1 FROM order_cancellations c
                                WHERE c.order_id = o.id
                                  AND c.responsible_party IN ('CUSTOMER', 'UNDETERMINED'))))`;
+    // A reported delivery failure leaves the order READY until support resolves it.
+    const delivery = await this.deliveries.statusByOrder(
+      found.filter((r) => !r.failed).map((r) => r.id),
+      db,
+    );
+    const rows = found.filter((r) => r.failed || delivery.get(r.id) !== 'FAILED');
     const failed = rows.filter((r) => r.failed);
     const customerCaused = failed.length
       ? await this.deliveries.customerFaultIncidents(
