@@ -19,6 +19,12 @@ import { OnlinePaymentsService } from './online-payments.service.js';
 import { recordTransition } from './payment-records.js';
 import { ReconciliationService, type CheckReport } from './reconciliation.service.js';
 import { RefundsService } from './refunds.service.js';
+import {
+  CAPPED_PAGE_SIZE,
+  Paged,
+  pageOfRows,
+  unknownCursor,
+} from '../../../platform/http/paging.js';
 
 /** A person may not ask the provider about one case more often than this. */
 const RECHECK_MIN_INTERVAL_SECONDS = 10;
@@ -153,22 +159,57 @@ export class PaymentCaseService {
     private readonly audit: AuditLogService,
   ) {}
 
+  /**
+   * `newest` (the default): latest first seen first. `queue`: what is not resolved, the longest
+   * known first. Both order by the unchanging `firstSeenAt`, so a status change between two pages
+   * neither repeats nor skips a case.
+   */
   async list(filter: {
     status?: CaseStatus;
     kind?: string;
     marketId?: string;
-  }): Promise<PaymentCaseView[]> {
+    orderId?: string;
+    sort?: 'newest' | 'queue';
+    cursor?: string;
+    limit?: number;
+  }): Promise<Paged<PaymentCaseView>> {
+    const { status, kind, marketId, orderId, cursor, limit = CAPPED_PAGE_SIZE } = filter;
+    const queue = filter.sort === 'queue';
+    const direction = queue ? 'asc' : 'desc';
+    const after = cursor
+      ? await this.prisma.paymentReconciliationCase.findUnique({
+          where: { id: cursor },
+          select: { id: true, firstSeenAt: true },
+        })
+      : null;
+    if (cursor && !after) throw unknownCursor();
+    const past = queue ? 'gt' : 'lt';
     const rows = await this.prisma.paymentReconciliationCase.findMany({
       where: {
-        ...(filter.status ? { status: filter.status } : {}),
-        ...(filter.kind ? { kind: filter.kind } : {}),
-        ...(filter.marketId ? { payment: { marketId: filter.marketId } } : {}),
+        AND: [
+          {
+            ...(status ? { status } : {}),
+            ...(kind ? { kind } : {}),
+            ...(marketId || orderId
+              ? { payment: { ...(marketId ? { marketId } : {}), ...(orderId ? { orderId } : {}) } }
+              : {}),
+          },
+          queue ? { status: { not: 'RESOLVED' } } : {},
+          after
+            ? {
+                OR: [
+                  { firstSeenAt: { [past]: after.firstSeenAt } },
+                  { firstSeenAt: after.firstSeenAt, id: { [past]: after.id } },
+                ],
+              }
+            : {},
+        ],
       },
       include: { payment: { select: { orderId: true, marketId: true } } },
-      orderBy: [{ firstSeenAt: 'desc' }, { id: 'desc' }],
-      take: 200,
+      orderBy: [{ firstSeenAt: direction }, { id: direction }],
+      take: limit + 1,
     });
-    return rows.map(view);
+    return pageOfRows(rows, limit, view);
   }
 
   async detail(id: string): Promise<PaymentCaseDetail> {

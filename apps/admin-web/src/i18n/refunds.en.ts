@@ -120,7 +120,6 @@ export const refundsEn = {
     retry: 'Try again',
     allStatuses: 'All statuses',
     allMarkets: 'All markets',
-    onlyNewest: (count: number) => `Only the newest ${count} are listed.`,
     digitsUnknown: 'The decimals of this currency are not loaded, so no amount can be entered.',
   },
   page: {
@@ -244,6 +243,8 @@ export const refundsEn = {
     intro:
       'Payments and refunds whose outcome is uncertain or unexpected. Only the provider can say that money moved: nothing here marks a payment or refund as successful.',
     empty: 'No cases match.',
+    sortLabel: 'Order of the list',
+    sort: { newest: 'Newest first', queue: 'Unresolved, oldest first' },
     kindLabel: 'Kind',
     allKinds: 'All kinds',
     open: 'Open case',

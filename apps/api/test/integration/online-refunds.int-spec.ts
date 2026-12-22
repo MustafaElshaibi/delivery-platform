@@ -564,6 +564,22 @@ describe('Online refunds (real API + PostgreSQL, fake sandbox provider)', () => 
       await decide(financeA, p.body.data.id, 'cancel', body).expect(200);
     });
 
+    it('pages the proposals newest first; data stays an array, the cursor is in meta', async () => {
+      const done = await completedOrder();
+      const older = (await propose(support, done.orderId, '1').expect(201)).body.data.id;
+      const newer = (await propose(support, done.orderId, '2').expect(201)).body.data.id;
+      const get = (query: string) =>
+        w.http().get(`/api/v1/admin/refund-requests?orderId=${done.orderId}&${query}`).set(support);
+      const first = (await get('limit=1').expect(200)).body;
+      expect(first.data.map((r: { id: string }) => r.id)).toEqual([newer]);
+      const second = (await get(`limit=1&cursor=${first.meta.nextCursor}`).expect(200)).body;
+      expect(second.data.map((r: { id: string }) => r.id)).toEqual([older]);
+      expect(second.meta.nextCursor).toBeNull();
+      expect((await get('').expect(200)).body.data).toHaveLength(2);
+      const unknown = await get(`cursor=${randomUUID()}`);
+      expect([unknown.status, unknown.body.error.code]).toEqual([400, 'INVALID_CURSOR']);
+    });
+
     it('proposer cannot approve their own proposal, not even as FINANCE', async () => {
       const done = await completedOrder();
       const p = await propose(financeA, done.orderId, '100').expect(201);

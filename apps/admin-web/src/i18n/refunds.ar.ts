@@ -110,7 +110,6 @@ export const refundsAr: typeof refundsEn = {
     retry: 'إعادة المحاولة',
     allStatuses: 'كل الحالات',
     allMarkets: 'كل الأسواق',
-    onlyNewest: (count: number) => `لا تُعرض إلا أحدث ${count}.`,
     digitsUnknown: 'لم تُحمَّل الخانات العشرية لهذه العملة، فلا يمكن إدخال مبلغ.',
   },
   page: {
@@ -229,6 +228,8 @@ export const refundsAr: typeof refundsEn = {
     intro:
       'مدفوعات وردود نتيجتها غير مؤكدة أو غير متوقعة. المزوّد وحده يقرر أن المال تحرك: لا شيء هنا يجعل دفعة أو ردًّا ناجحًا.',
     empty: 'لا توجد حالات مطابقة.',
+    sortLabel: 'ترتيب القائمة',
+    sort: { newest: 'الأحدث أولًا', queue: 'غير المحسومة، الأقدم أولًا' },
     kindLabel: 'النوع',
     allKinds: 'كل الأنواع',
     open: 'فتح الحالة',

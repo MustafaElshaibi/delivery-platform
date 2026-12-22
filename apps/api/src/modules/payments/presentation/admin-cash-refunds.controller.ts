@@ -19,6 +19,7 @@ import {
 } from '@nestjs/swagger';
 import { IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Min } from 'class-validator';
 import { ApiEnvelopedResponse, ApiErrorResponses } from '../../../platform/http/openapi.js';
+import { CappedPageQuery } from '../../../platform/http/paging.js';
 import {
   CurrentPrincipal,
   Permission,
@@ -57,8 +58,9 @@ class RejectDisbursementDto {
   @ApiProperty({ description: '3–500 characters' }) @IsString() @Length(3, 500) reason!: string;
 }
 
-class CashRefundsQuery {
+class CashRefundsQuery extends CappedPageQuery {
   @ApiPropertyOptional() @IsOptional() @IsUUID() marketId?: string;
+  @ApiPropertyOptional({ format: 'uuid' }) @IsOptional() @IsUUID() orderId?: string;
   @IsOptional() @IsIn(REFUND_STATUSES) status?: (typeof REFUND_STATUSES)[number];
 }
 
@@ -110,14 +112,13 @@ export class AdminCashRefundsController {
 
   @Get('cash-refunds')
   @RequirePermissions(Permission.PAYMENTS_READ)
-  @ApiOperation({ summary: 'Cash refunds and their disbursements (newest first, at most 200)' })
+  @ApiOperation({
+    summary: 'Cash refunds and their disbursements, newest first, paged (`meta.nextCursor`)',
+  })
   @ApiQuery({ name: 'status', required: false, enum: REFUND_STATUSES })
-  @ApiEnvelopedResponse(CashRefundDto, { isArray: true })
+  @ApiEnvelopedResponse(CashRefundDto, { isArray: true, paged: true })
   list(@Query() q: CashRefundsQuery) {
-    return this.cashRefunds.list({
-      ...(q.marketId ? { marketId: q.marketId } : {}),
-      ...(q.status ? { status: q.status } : {}),
-    });
+    return this.cashRefunds.list(q);
   }
 
   @Post('refunds/:refundId/disbursement')

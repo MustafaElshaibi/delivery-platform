@@ -4,6 +4,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import {
   CASE_KINDS,
+  CASE_SORTS,
   CASE_STATUSES,
   CASH_REFUND_STATUSES,
   DISBURSEMENT_CHANNELS,
@@ -66,15 +67,21 @@ export type PaymentCaseDetail = PaymentCase & {
 };
 export type RecheckResult = { result: string; case: PaymentCaseDetail };
 
+/** One page of a list whose `data` is the array and whose cursor is in `meta`. */
+export type Page<T> = { items: T[]; nextCursor?: string | null };
+
 interface ApiResponse {
-  data?: { data: unknown };
+  data?: { data: unknown; meta?: unknown };
   error?: unknown;
   response: Response;
 }
 
 type Api = Parameters<Parameters<typeof withApi>[0]>[0];
 
-async function call<T>(request: (api: Api) => Promise<ApiResponse>): Promise<Result<T>> {
+async function call<T>(
+  request: (api: Api) => Promise<ApiResponse>,
+  read: (body: NonNullable<ApiResponse['data']>) => T = (body) => body.data as T,
+): Promise<Result<T>> {
   try {
     return await withApi(async (api) => {
       const res = await request(api);
@@ -82,12 +89,19 @@ async function call<T>(request: (api: Api) => Promise<ApiResponse>): Promise<Res
         handleUnauthorized(res.response.status);
         return { ok: false as const, error: failureFrom(res.error) };
       }
-      return { ok: true as const, value: res.data.data as T };
+      return { ok: true as const, value: read(res.data) };
     });
   } catch (error) {
     if (error instanceof NotAuthenticatedError) throw redirect({ to: '/login' });
     throw error;
   }
+}
+
+function callPage<T>(request: (api: Api) => Promise<ApiResponse>): Promise<Result<Page<T>>> {
+  return call<Page<T>>(request, (body) => ({
+    items: body.data as T[],
+    nextCursor: (body.meta as { nextCursor?: string | null } | undefined)?.nextCursor ?? null,
+  }));
 }
 
 const uuid = z.uuid();
@@ -109,17 +123,28 @@ export const rfOrderRefunds = createServerFn({ method: 'GET' })
   );
 
 export const rfRequests = createServerFn({ method: 'GET' })
-  .validator(z.object({ status: z.enum(REQUEST_STATUSES).optional(), orderId: uuid.optional() }))
-  .handler(async ({ data }): Promise<Result<RefundRequest[]>> =>
-    call((api) => api.GET('/api/v1/admin/refund-requests', { params: { query: data } })),
+  .validator(
+    z.object({
+      status: z.enum(REQUEST_STATUSES).optional(),
+      orderId: uuid.optional(),
+      cursor: uuid.optional(),
+    }),
+  )
+  .handler(async ({ data }): Promise<Result<Page<RefundRequest>>> =>
+    callPage((api) => api.GET('/api/v1/admin/refund-requests', { params: { query: data } })),
   );
 
 export const rfCashRefunds = createServerFn({ method: 'GET' })
   .validator(
-    z.object({ marketId: uuid.optional(), status: z.enum(CASH_REFUND_STATUSES).optional() }),
+    z.object({
+      marketId: uuid.optional(),
+      status: z.enum(CASH_REFUND_STATUSES).optional(),
+      orderId: uuid.optional(),
+      cursor: uuid.optional(),
+    }),
   )
-  .handler(async ({ data }): Promise<Result<CashRefund[]>> =>
-    call((api) => api.GET('/api/v1/admin/cash-refunds', { params: { query: data } })),
+  .handler(async ({ data }): Promise<Result<Page<CashRefund>>> =>
+    callPage((api) => api.GET('/api/v1/admin/cash-refunds', { params: { query: data } })),
   );
 
 export const rfCases = createServerFn({ method: 'GET' })
@@ -128,10 +153,13 @@ export const rfCases = createServerFn({ method: 'GET' })
       status: z.enum(CASE_STATUSES).optional(),
       kind: z.enum(CASE_KINDS).optional(),
       marketId: uuid.optional(),
+      orderId: uuid.optional(),
+      sort: z.enum(CASE_SORTS).optional(),
+      cursor: uuid.optional(),
     }),
   )
-  .handler(async ({ data }): Promise<Result<PaymentCase[]>> =>
-    call((api) => api.GET('/api/v1/admin/payment-cases', { params: { query: data } })),
+  .handler(async ({ data }): Promise<Result<Page<PaymentCase>>> =>
+    callPage((api) => api.GET('/api/v1/admin/payment-cases', { params: { query: data } })),
   );
 
 export const rfCase = createServerFn({ method: 'GET' })

@@ -201,4 +201,6 @@ One read was added (`GET /admin/orders/:orderId/refunds`); no schema, posting or
 What the screens cannot show without a new read field (the API still enforces each):
 
 - why a cash order has nothing to propose (no overpayment, not handed in, not yet in the books, or already refunded): the card says so in one sentence;
-- the order and market filters of some lists (proposals by market; cash refunds and cases by order are narrowed in the browser from the newest 200).
+- the market filter of the proposals list.
+
+The refunds and payment-case lists load 200 at a time with "load more" (`meta.nextCursor`). Cases can be ordered "newest first" (default) or "unresolved, oldest first" (`?sort=queue`).

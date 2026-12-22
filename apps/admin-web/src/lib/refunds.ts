@@ -41,8 +41,8 @@ export const CASE_KINDS = [
   'PROVIDER_DISPUTE',
 ] as const;
 
-/** The list routes return at most this many, newest first. */
-export const LIST_LIMIT = 200;
+/** `newest` is the default; `queue` is what is not resolved, the longest known first. */
+export const CASE_SORTS = ['newest', 'queue'] as const;
 
 export interface Viewer {
   id: string;

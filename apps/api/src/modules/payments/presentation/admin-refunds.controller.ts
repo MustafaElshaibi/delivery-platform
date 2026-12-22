@@ -32,6 +32,7 @@ import {
 import { ApiError } from '../../../platform/http/api-error.js';
 import { ErrorCode } from '../../../platform/http/error-codes.js';
 import { ApiEnvelopedResponse, ApiErrorResponses } from '../../../platform/http/openapi.js';
+import { CappedPageQuery } from '../../../platform/http/paging.js';
 import {
   CurrentPrincipal,
   Permission,
@@ -144,9 +145,9 @@ class CancelRefundDto {
   @ApiProperty() @IsInt() @Min(0) expectedVersion!: number;
 }
 
-class RefundRequestsQuery {
+class RefundRequestsQuery extends CappedPageQuery {
   @IsOptional() @IsIn(STATUSES) status?: (typeof STATUSES)[number];
-  @IsOptional() @IsUUID() orderId?: string;
+  @ApiPropertyOptional({ format: 'uuid' }) @IsOptional() @IsUUID() orderId?: string;
 }
 
 export class RefundRequestDto {
@@ -217,11 +218,11 @@ export class AdminRefundsController {
 
   @Get('refund-requests')
   @RequirePermissions(Permission.PAYMENTS_READ)
-  @ApiOperation({ summary: 'Manual refund proposals (newest first, at most 200)' })
+  @ApiOperation({ summary: 'Manual refund proposals, newest first, paged (`meta.nextCursor`)' })
   @ApiQuery({ name: 'status', required: false, enum: STATUSES })
-  @ApiEnvelopedResponse(RefundRequestDto, { isArray: true })
+  @ApiEnvelopedResponse(RefundRequestDto, { isArray: true, paged: true })
   list(@Query() q: RefundRequestsQuery) {
-    return this.requests.list(q.status, q.orderId);
+    return this.requests.list(q);
   }
 
   @Get('orders/:orderId/refunds')

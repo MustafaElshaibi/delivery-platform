@@ -5,11 +5,11 @@ import { z } from 'zod';
 import {
   Actor,
   Field,
+  ListState,
   MarketSelect,
   Money,
-  ReportState,
   StatusBadge,
-  useFinReport,
+  useFinList,
 } from '../../components/finance';
 import {
   CashRefundActions,
@@ -26,7 +26,6 @@ import { hasPermission } from '../../lib/permissions';
 import {
   CASH_REFUND_STATUSES,
   hasRetry,
-  LIST_LIMIT,
   refundState,
   REQUEST_STATUSES,
   type Viewer,
@@ -62,33 +61,28 @@ function RefundsPage() {
   const navigate = useNavigate({ from: Route.fullPath });
   const requestsFn = useServerFn(rfRequests);
   const cashFn = useServerFn(rfCashRefunds);
-  const requests = useFinReport(
-    ['refund-requests', requestStatus, orderId],
-    () =>
-      requestsFn({
-        data: {
-          ...(requestStatus ? { status: requestStatus } : {}),
-          ...(orderId ? { orderId } : {}),
-        },
-      }),
-    true,
+  const requests = useFinList(['refund-requests-list', requestStatus, orderId], (cursor) =>
+    requestsFn({
+      data: {
+        ...(cursor ? { cursor } : {}),
+        ...(requestStatus ? { status: requestStatus } : {}),
+        ...(orderId ? { orderId } : {}),
+      },
+    }),
   );
-  const cash = useFinReport(
-    ['cash-refunds', marketId, cashStatus],
-    () =>
-      cashFn({
-        data: {
-          ...(marketId ? { marketId } : {}),
-          ...(cashStatus ? { status: cashStatus } : {}),
-        },
-      }),
-    true,
+  const cash = useFinList(['cash-refunds-list', marketId, cashStatus, orderId], (cursor) =>
+    cashFn({
+      data: {
+        ...(cursor ? { cursor } : {}),
+        ...(orderId ? { orderId } : {}),
+        ...(marketId ? { marketId } : {}),
+        ...(cashStatus ? { status: cashStatus } : {}),
+      },
+    }),
   );
   const setSearch = (next: Partial<ReturnType<typeof Route.useSearch>>) =>
     void navigate({ search: { marketId, orderId, requestStatus, cashStatus, ...next } });
-  // The cash list has no order filter in the API: the listed ones are narrowed here.
-  const cashRows = (cash.data ?? []).filter((r) => !orderId || r.orderId === orderId);
-  const cashByRefund = new Map((cash.data ?? []).map((r) => [r.refundId, r]));
+  const cashByRefund = new Map(cash.items.map((r) => [r.refundId, r]));
 
   return (
     <RefundNotices>
@@ -119,25 +113,17 @@ function RefundsPage() {
             />
             <p className="text-xs text-slate-500">{t.refunds.page.requestsMarketNote}</p>
           </div>
-          <ReportState report={requests} />
-          {requests.data && (
-            <>
-              {requests.data.length === 0 && (
-                <p className="text-sm text-slate-500">{t.refunds.page.requestsEmpty}</p>
-              )}
-              <ul className="divide-y divide-slate-100" data-testid="refund-requests">
-                {requests.data.map((r) => (
-                  <RequestRow
-                    key={r.id}
-                    request={r}
-                    refund={r.refundId ? cashByRefund.get(r.refundId) : undefined}
-                    viewer={profile}
-                  />
-                ))}
-              </ul>
-              <Truncated count={requests.data.length} />
-            </>
-          )}
+          <ul className="divide-y divide-slate-100" data-testid="refund-requests">
+            {requests.items.map((r) => (
+              <RequestRow
+                key={r.id}
+                request={r}
+                refund={r.refundId ? cashByRefund.get(r.refundId) : undefined}
+                viewer={profile}
+              />
+            ))}
+          </ul>
+          <ListState list={requests} empty={t.refunds.page.requestsEmpty} />
         </Card>
 
         <Card title={t.refunds.page.cashTitle}>
@@ -152,25 +138,17 @@ function RefundsPage() {
               onChange={(s) => setSearch({ cashStatus: s as typeof cashStatus })}
             />
           </div>
-          <ReportState report={cash} />
-          {cash.data && (
-            <>
-              {cashRows.length === 0 && (
-                <p className="text-sm text-slate-500">{t.refunds.page.cashEmpty}</p>
-              )}
-              <ul className="divide-y divide-slate-100" data-testid="cash-refunds">
-                {cashRows.map((r) => (
-                  <CashRow
-                    key={r.refundId}
-                    refund={r}
-                    viewer={profile}
-                    retried={hasRetry(r.refundId, cash.data ?? [], requests.data ?? [])}
-                  />
-                ))}
-              </ul>
-              <Truncated count={cash.data.length} />
-            </>
-          )}
+          <ul className="divide-y divide-slate-100" data-testid="cash-refunds">
+            {cash.items.map((r) => (
+              <CashRow
+                key={r.refundId}
+                refund={r}
+                viewer={profile}
+                retried={hasRetry(r.refundId, cash.items, requests.items)}
+              />
+            ))}
+          </ul>
+          <ListState list={cash} empty={t.refunds.page.cashEmpty} />
         </Card>
         <p className="text-sm">
           <Link to="/finance/payment-cases" className="underline">
@@ -379,8 +357,3 @@ function StatusFilter({
 }
 
 /** The API returns at most 200 rows and no cursor: say so when the list may be cut. */
-function Truncated({ count }: { count: number }) {
-  const t = useT();
-  if (count < LIST_LIMIT) return null;
-  return <p className="mt-2 text-xs text-amber-700">{t.refunds.common.onlyNewest(LIST_LIMIT)}</p>;
-}
