@@ -43,7 +43,7 @@ Access tokens are standard JWTs and authorization reads the database. Moving to 
 ## Consequences
 
 - **Per-request cost.** One indexed primary-key query per authenticated request, which is acceptable at MVP scale. A cache can be added later, but only with explicit invalidation on revoke, suspend and role change, and a documented maximum staleness.
-- **Strict reuse detection.** A mobile client that retries a refresh after a lost response gets logged out. This is accepted for security and documented for app developers (single-flight refresh, T-MOBILE-002).
+- **Strict reuse detection.** A mobile client that retries a refresh after a lost response gets logged out. This is accepted for security and documented for app developers (single-flight refresh, T-MOBILE-002). A short grace window would avoid the logout but is less strict; the owner may still choose it.
 - **ESM compatibility.** `@nestjs/throttler` 6.8 is CommonJS and incompatible with ESM Jest on NestJS 12, so rate limiting is an in-house guard of about 120 lines in `platform/rate-limit/rate-limit.ts`.
 - **Not yet built:**
   - the web BFF cookie session with CSRF (T-AUTH-010, with merchant-web or admin-web);
