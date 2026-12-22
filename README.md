@@ -9,7 +9,7 @@ A multi-service delivery platform for **restaurants and groceries**, launching i
 - **Roadmap:** [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md). **Task tracker:** [`TASKS.md`](TASKS.md). **Status:** [`PROGRESS.md`](PROGRESS.md)
 - **Documentation index:** [`docs/README.md`](docs/README.md). **Rules for AI assistants:** [`AGENTS.md`](AGENTS.md)
 
-> **Current state (session 3).** The platform foundation and the **identity & access API** (Phase 2) are implemented and tested. Business modules from Phase 3 onwards (stores, catalog, orders, delivery, payments) are not built yet; several wait on owner decisions in `docs/open-decisions.md`. Web and mobile apps do not exist yet; the typed TypeScript client `@dp/api-client` is ready for them.
+> **Current state:** the top entry of [`PROGRESS.md`](PROGRESS.md) and the summary table in [`TASKS.md`](TASKS.md).
 
 ## Repository layout
 

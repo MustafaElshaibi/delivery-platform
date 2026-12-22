@@ -2,11 +2,11 @@
 
 @AGENTS.md
 
-## Claude Code–specific notes
+## Claude Code notes
 
-- The shared rules above (from `AGENTS.md`) are authoritative; this file only adds Claude-specific workflow notes, so the two never drift apart.
-- Session start: read `PROGRESS.md`, the newest file in `docs/sessions/`, then the `TASKS.md` entries you will work on.
-- Session end: update `TASKS.md` (status + evidence), `PROGRESS.md`, `CHANGELOG.md` (if behaviour/contracts changed) and write `docs/sessions/<date>-session-<n>.md`.
-- Windows dev machine: shell scripts in `package.json` run through pnpm's shell emulator (`shellEmulator: true`), so `VAR=value cmd` syntax works cross-platform. Files use LF endings (`.gitattributes`).
-- Tests run on ESM Jest (`node --experimental-vm-modules`). `jest.mock()` does not work for ESM modules — substitute dependencies through Nest DI (`overrideProvider` / custom providers) instead.
-- The original plan is written in Arabic; documentation in this repo is in English. Keep code identifiers in English.
+`AGENTS.md` holds the rules; this file only adds what is specific to Claude Code, so the two never drift apart.
+
+- While you work, run the tests for what you changed. Run the full relevant suites once at the end, because the integration and browser suites are slow. Re-run a passing suite only if the code it covers changed.
+- For a migration, a money or ledger change, or a bug that is hard to reproduce, check as much as you need to.
+- If you notice other work worth doing, list it at the end instead of doing it.
+- `.claude/settings.json` blocks editing the approved plan, reading secret files, and commands that discard uncommitted work or wipe a database. If one is really needed, ask the owner to run it.
