@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
+import { IncidentEvidencePanel } from '../../components/incident-evidence';
 import { PlatformLegForm } from '../../components/platform-leg-form';
 import { Alert, Button, Card, TextField } from '../../components/ui';
 import { useDescribeError, useT } from '../../i18n/i18n';
@@ -461,6 +462,8 @@ function IncidentRow({ incident }: { incident: Incident }) {
           ? t.deliveries.branchConfirmed(formatAge(t, String(incident.storeConfirmedAt)))
           : t.deliveries.notConfirmed}
       </p>
+      {/* This page already needs deliveries.manage. */}
+      <IncidentEvidencePanel incidentId={incident.id} canAttach />
       {incident.status === 'RESOLVED' ? (
         <p data-testid="incident-resolution">
           {label(t.deliveries.resolution, incident.resolution)} · {t.deliveries.responsible}{' '}

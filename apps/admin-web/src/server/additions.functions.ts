@@ -48,8 +48,10 @@ async function call<T>(
 const minor = z.string().regex(/^[1-9][0-9]{0,15}$/);
 const note = z.string().trim().max(500).optional();
 const target = {
-  scope: z.enum(['SERVICE_AREA', 'CITY', 'MARKET']),
+  scope: z.enum(['COURIER', 'SERVICE_AREA', 'CITY', 'MARKET']),
   scopeId: z.uuid(),
+  /** COURIER rates only; the API requires it there. */
+  reason: z.string().trim().min(3).max(500).optional(),
 };
 
 export const listAdditionRules = createServerFn({ method: 'GET' })
@@ -127,5 +129,38 @@ export const decideAddition = createServerFn({ method: 'POST' })
       return data.step === 'approve'
         ? api.POST('/api/v1/admin/courier-pay-additions/{id}/approve', options)
         : api.POST('/api/v1/admin/courier-pay-additions/{id}/reject', options);
+    }),
+  );
+
+export const decideAdditionRule = createServerFn({ method: 'POST' })
+  .validator(z.object({ ruleId: z.uuid(), step: z.enum(['approve', 'reject']) }))
+  .handler(async ({ data }): Promise<Result<AdditionRule>> =>
+    call((api) => {
+      const options = { params: { path: { ruleId: data.ruleId } }, body: {} };
+      return data.step === 'approve'
+        ? api.POST('/api/v1/admin/courier-addition-rules/{ruleId}/approve', options)
+        : api.POST('/api/v1/admin/courier-addition-rules/{ruleId}/reject', options);
+    }),
+  );
+
+export const proposeReversal = createServerFn({ method: 'POST' })
+  .validator(z.object({ additionId: z.uuid(), reason: z.string().trim().min(3).max(500) }))
+  .handler(async ({ data }): Promise<Result<CourierAddition>> =>
+    call((api) =>
+      api.POST('/api/v1/admin/courier-pay-additions/{id}/reversals', {
+        params: { path: { id: data.additionId } },
+        body: { reason: data.reason },
+      }),
+    ),
+  );
+
+export const decideReversal = createServerFn({ method: 'POST' })
+  .validator(z.object({ reversalId: z.uuid(), step: z.enum(['approve', 'reject']) }))
+  .handler(async ({ data }): Promise<Result<CourierAddition>> =>
+    call((api) => {
+      const options = { params: { path: { id: data.reversalId } }, body: {} };
+      return data.step === 'approve'
+        ? api.POST('/api/v1/admin/courier-pay-addition-reversals/{id}/approve', options)
+        : api.POST('/api/v1/admin/courier-pay-addition-reversals/{id}/reject', options);
     }),
   );
