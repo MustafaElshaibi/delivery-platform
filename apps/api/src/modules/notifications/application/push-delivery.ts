@@ -47,7 +47,8 @@ export class PushDelivery {
     const notification = await this.prisma.notification.findUnique({
       where: { id: notificationId },
     });
-    if (!notification) return result;
+    // Erased content (D-023) is never pushed.
+    if (!notification || notification.erasedAt) return result;
 
     const tokens = await this.prisma.deviceToken.findMany({
       where: {

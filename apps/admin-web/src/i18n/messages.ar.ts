@@ -1291,6 +1291,10 @@ export const ar: Messages = {
     categories: {
       courier_location_pings: 'سجل مواقع المندوبين',
       payment_webhook_payloads: 'محتوى إشعارات الدفع',
+      notification_payloads: 'محتوى التنبيهات',
+      message_addresses: 'عناوين رسائل التحقق',
+      courier_latest_positions: 'آخر مواقع المندوبين',
+      audit_logs: 'سجل التدقيق (الأمان وعرض الملفات)',
     },
     scopes: {
       PLATFORM: 'المنصة كلها',

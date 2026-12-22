@@ -1293,6 +1293,10 @@ export const en = {
     categories: {
       courier_location_pings: 'Courier location history',
       payment_webhook_payloads: 'Payment webhook payloads',
+      notification_payloads: 'Notification content',
+      message_addresses: 'Verification message addresses',
+      courier_latest_positions: 'Latest courier positions',
+      audit_logs: 'Audit log (security and profile views)',
     },
     scopes: {
       PLATFORM: 'Whole platform',

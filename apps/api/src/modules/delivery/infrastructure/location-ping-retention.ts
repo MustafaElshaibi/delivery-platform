@@ -10,8 +10,8 @@ import {
 
 /**
  * Raw courier GPS pings (D-023, T-DELIVERY-002). Age is the server's `received_at`, never the
- * device clock. A ping follows the period and holds of its courier's current market; the latest
- * position (`courier_locations`) and delivery records are not touched.
+ * device clock. A ping follows the period and holds of its courier's current market; delivery
+ * records are not touched, and the latest position has its own rule (LatestPositionRetention).
  */
 @Injectable()
 export class LocationPingRetention implements RetentionTarget, OnModuleInit {

@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { metrics } from '@opentelemetry/api';
 import { PinoLogger } from 'nestjs-pino';
 import { AuditLogService } from '../../../platform/audit/audit-log.service.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
@@ -20,6 +21,10 @@ import { RETENTION_SETTINGS, type RetentionSettings } from './retention.settings
 export const RETENTION_POLICY_KEYS = {
   courier_location_pings: 'retention.courier_location_pings',
   payment_webhook_payloads: 'retention.payment_webhook_payloads',
+  notification_payloads: 'retention.notification_payloads',
+  message_addresses: 'retention.message_addresses',
+  courier_latest_positions: 'retention.courier_latest_positions',
+  audit_logs: 'retention.audit_logs',
 } as const satisfies Record<RetentionCategory, PolicyKey>;
 
 /** Advisory lock: purge batches share it, changing a legal hold takes it exclusively. */
@@ -28,6 +33,11 @@ export const HOLDS_LOCK = 'dp-retention-holds';
 /** A RUNNING run this old belongs to a process that died. */
 const STALE_RUN_HOURS = 6;
 const DAY_MS = 86_400_000;
+
+/** Counts and codes only: no identifiers of people or rows. */
+const meter = metrics.getMeter('delivery-platform');
+const runCount = meter.createCounter('retention.runs');
+const purgedCount = meter.createCounter('retention.rows_purged');
 
 export interface EffectiveRetention {
   category: RetentionCategory;
@@ -181,6 +191,7 @@ export class RetentionService {
         }
         return done;
       });
+      runCount.add(1, { category, mode, status: run.status });
       this.logger.info(
         {
           runId: id,
@@ -195,6 +206,7 @@ export class RetentionService {
       );
       return run;
     } catch (error) {
+      runCount.add(1, { category, mode, status: 'FAILED' });
       await this.prisma.retentionRun.update({
         where: { id },
         data: {
@@ -232,6 +244,10 @@ export class RetentionService {
         return rows;
       });
       total = 0;
+      purgedCount.add(
+        batch.reduce((n, r) => n + r.deleted, 0),
+        { category },
+      );
       for (const row of batch) {
         total += row.deleted;
         const detail = details.find((d) => d.marketId === row.marketId);

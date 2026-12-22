@@ -110,6 +110,8 @@ export class NotificationService {
   ): Promise<NotificationPage> {
     const limit = Math.min(Math.max(options.limit ?? DEFAULT_PAGE_SIZE, 1), MAX_PAGE_SIZE);
     const mine = { userId: reader.userId, app: reader.app };
+    // Content erased by retention (D-023) is not listed; the cursor may still point at such a row.
+    const listed = { ...mine, erasedAt: null };
     let older = {};
     if (options.before) {
       const cursor = await this.prisma.notification.findFirst({
@@ -130,7 +132,7 @@ export class NotificationService {
     }
     const [rows, unreadCount] = await Promise.all([
       this.prisma.notification.findMany({
-        where: { ...mine, ...older },
+        where: { ...listed, ...older },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         take: limit + 1,
         select,
@@ -147,7 +149,7 @@ export class NotificationService {
 
   unreadCount(reader: NotificationReader): Promise<number> {
     return this.prisma.notification.count({
-      where: { userId: reader.userId, app: reader.app, readAt: null },
+      where: { userId: reader.userId, app: reader.app, readAt: null, erasedAt: null },
     });
   }
 
@@ -167,7 +169,7 @@ export class NotificationService {
   /** Marks every unread notification of this account and application read. */
   async markAllRead(reader: NotificationReader): Promise<{ updated: number }> {
     const { count } = await this.prisma.notification.updateMany({
-      where: { userId: reader.userId, app: reader.app, readAt: null },
+      where: { userId: reader.userId, app: reader.app, readAt: null, erasedAt: null },
       data: { readAt: new Date() },
     });
     return { updated: count };

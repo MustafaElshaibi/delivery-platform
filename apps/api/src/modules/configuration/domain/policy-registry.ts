@@ -291,6 +291,9 @@ const orderAcceptance = z
   .refine((v) => v.reminderMinutes < v.timeoutMinutes, 'the reminder must come before the timeout');
 
 const retentionPeriod = z.object({ days: int(7, 3650) }).strict();
+const shortRetentionPeriod = z.object({ days: int(1, 30) }).strict();
+// The database refuses to purge audit rows younger than 365 days.
+const auditRetentionPeriod = z.object({ days: int(365, 3650) }).strict();
 const checkoutQuote = z.object({ validityMinutes: int(1, 60) }).strict();
 const merchantInvitation = z.object({ validityHours: int(1, 168) }).strict();
 const dispatchStoreLeg = z.object({ maxOffers: int(1, 50), maxMinutes: int(1, 120) }).strict();
@@ -1446,6 +1449,58 @@ export const POLICIES = {
       unqueuedAfterSeconds: 120,
     },
     appliesTo: 'Webhooks received after the change.',
+  }),
+  'retention.notification_payloads': define({
+    key: 'retention.notification_payloads',
+    family: 'platform',
+    title: 'Notification content retention',
+    description:
+      'How long the content of an in-app notification is kept (D-023); afterwards it is erased and no longer listed, and only its type, recipient, times and delivery result remain. An initial technical value, not a verified legal period.',
+    scopes: ['PLATFORM'],
+    permission: 'retention.manage',
+    schema: retentionPeriod,
+    fields: [{ name: 'days', label: 'Keep for', unit: 'days', kind: 'int', min: 7, max: 3650 }],
+    defaultValue: { days: 90 },
+    appliesTo: 'The next retention run. Erased content cannot be restored.',
+  }),
+  'retention.message_addresses': define({
+    key: 'retention.message_addresses',
+    family: 'platform',
+    title: 'Verification message address retention',
+    description:
+      'How long the phone number or email address that a code was sent to is kept with the request (D-023). An initial technical value, not a verified legal period.',
+    scopes: ['PLATFORM'],
+    permission: 'retention.manage',
+    schema: retentionPeriod,
+    fields: [{ name: 'days', label: 'Keep for', unit: 'days', kind: 'int', min: 7, max: 3650 }],
+    defaultValue: { days: 90 },
+    appliesTo: 'The next retention run. Erased addresses cannot be restored.',
+  }),
+  'retention.courier_latest_positions': define({
+    key: 'retention.courier_latest_positions',
+    family: 'platform',
+    title: 'Latest courier position retention',
+    description:
+      'How long the last position of an off-duty courier with no delivery is kept (D-023). A courier on duty or on a delivery keeps it. An initial technical value, not a verified legal period.',
+    scopes: ['PLATFORM', 'COUNTRY', 'MARKET'],
+    permission: 'retention.manage',
+    schema: shortRetentionPeriod,
+    fields: [{ name: 'days', label: 'Keep for', unit: 'days', kind: 'int', min: 1, max: 30 }],
+    defaultValue: { days: 1 },
+    appliesTo: 'The next retention run. The next location report stores a new position.',
+  }),
+  'retention.audit_logs': define({
+    key: 'retention.audit_logs',
+    family: 'platform',
+    title: 'Audit log retention',
+    description:
+      'How long sign-in, account security and profile view records are kept in the audit log (D-023). Every other audit record is kept. An initial technical value, not a verified legal period.',
+    scopes: ['PLATFORM'],
+    permission: 'retention.manage',
+    schema: auditRetentionPeriod,
+    fields: [{ name: 'days', label: 'Keep for', unit: 'days', kind: 'int', min: 365, max: 3650 }],
+    defaultValue: { days: 730 },
+    appliesTo: 'The next retention run. Deleted records cannot be restored.',
   }),
   'retention.payment_webhook_payloads': define({
     key: 'retention.payment_webhook_payloads',
