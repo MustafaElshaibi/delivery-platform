@@ -54,6 +54,7 @@ export const financeErrorsAr: Record<keyof typeof financeErrorsEn, string> = {
   ADJUSTMENT_AMOUNT_INVALID: 'أدخل مبلغًا صالحًا.',
   ADJUSTMENT_REASON_REQUIRED: 'السبب مطلوب.',
   ADJUSTMENT_PARTY_NOT_FOUND: 'هذا الطرف غير موجود في هذا السوق.',
+  MERCHANT_COURIER_NOT_PAID_BY_PLATFORM: 'يتقاضى هذا المندوب أجره من التاجر وليس من المنصة.',
   EVIDENCE_NOT_ATTACHABLE: 'لا يمكن إرفاق ملف الإثبات هذا.',
   ADJUSTMENT_COURIER_OFFSET_DISABLED: 'الاسترداد من أرباح المندوب غير مفعّل في هذا السوق.',
   ADJUSTMENT_ABOVE_RECEIVABLE: 'المبلغ أكبر مما يدين به المندوب.',

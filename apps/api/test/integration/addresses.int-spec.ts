@@ -1,14 +1,13 @@
 import type { INestApplication } from '@nestjs/common';
-import { randomInt } from 'node:crypto';
 import request from 'supertest';
 import { AddressQueries } from '../../src/modules/customers/customers.public.js';
 import { MAX_ADDRESSES_PER_CUSTOMER } from '../../src/modules/customers/domain/address-rules.js';
 import { PrismaService } from '../../src/platform/database/prisma.service.js';
 import { RedisService } from '../../src/platform/redis/redis.service.js';
 import { createTestApp } from '../helpers/create-test-app.js';
+import { unusedPhone } from '../helpers/phones.js';
 
 const PASSWORD = 'correct horse battery staple';
-const randomPhone = () => `+96777${String(randomInt(0, 10_000_000)).padStart(7, '0')}`;
 const SANAA = { lat: 15.369445, lng: 44.191006 };
 
 describe('Customer addresses (real API + PostgreSQL)', () => {
@@ -33,7 +32,7 @@ describe('Customer addresses (real API + PostgreSQL)', () => {
   async function customer() {
     const res = await http()
       .post('/api/v1/auth/register')
-      .send({ phone: randomPhone(), password: PASSWORD, displayName: 'Address Tester' })
+      .send({ phone: await unusedPhone(prisma), password: PASSWORD, displayName: 'Address Tester' })
       .expect(201);
     const token = res.body.data.accessToken as string;
     return { userId: res.body.data.userId as string, auth: { Authorization: `Bearer ${token}` } };

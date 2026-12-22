@@ -18,6 +18,7 @@ import {
   type DeliveryStatus,
   deliveryStateConflict,
 } from '../domain/delivery-state.js';
+import { custodyOf } from '../domain/delivery-leg.js';
 import { type CourierHandoverView, DeliveryPinService } from './delivery-pin.service.js';
 import { CourierAdditionsService } from './courier-additions.service.js';
 import { DispatchService } from './dispatch.service.js';
@@ -87,6 +88,9 @@ export interface CurrentDeliveryView {
   currencyExponent: number;
   /** The courier's pay for this delivery, fixed at acceptance (D-011); null for old ones. */
   payoutMinor: string | null;
+  /** STORE: a delivery for the courier's own merchant, whose cash is the merchant's (D-012). */
+  leg: 'STORE' | 'PLATFORM';
+  employerName: string | null;
   /** D-025: the handover needs the customer's code. The code itself is never sent here. */
   pinRequired: boolean;
   /** Handover confirmation state (deliveries that need a PIN), or null. */
@@ -138,6 +142,11 @@ export class CourierDeliveryService {
     const details = await this.fulfilment.get().handover(this.prisma, d.orderId);
     const names = await this.merchants.storeNames([d.storeId]);
     const market = await this.markets.get(d.marketId);
+    const employer = d.leg === 'STORE' ? await this.merchants.storeContext(d.storeId) : null;
+    const employerName = employer
+      ? ((await this.merchants.merchantNames([employer.merchantId])).get(employer.merchantId) ??
+        null)
+      : null;
     const assignment = d.assignmentId
       ? await this.prisma.deliveryAssignment.findUnique({
           where: { id: d.assignmentId },
@@ -164,6 +173,8 @@ export class CourierDeliveryService {
       currency: d.currency,
       currencyExponent: market?.currencyExponent ?? 0,
       payoutMinor: assignment?.payoutMinor?.toString() ?? null,
+      leg: d.leg,
+      employerName,
       pinRequired: d.pinRequired,
       handover:
         d.pinRequired && d.assignmentId ? await this.pins.courierView(d.id, d.assignmentId) : null,
@@ -274,6 +285,7 @@ export class CourierDeliveryService {
           collectedMinor: collected,
           changeReturnedMinor: parseMinor(body.changeReturnedMinor, 'changeReturnedMinor'),
           disputed: body.disputed === true,
+          custody: custodyOf(mine.leg),
         });
         collectionOutcome = recorded.outcome;
       }
@@ -335,7 +347,7 @@ export class CourierDeliveryService {
         currency: market.currency,
         payoutMinor: mine.payoutMinor,
       });
-      await this.fulfilment.get().complete(tx, ref.orderId, courierId);
+      await this.fulfilment.get().complete(tx, ref.orderId, courierId, mine.leg);
     }
     await tx.deliveryStatusHistory.create({
       data: {

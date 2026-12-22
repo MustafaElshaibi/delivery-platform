@@ -6,6 +6,7 @@ import {
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
 import { CityQueries } from '../../geo/geo.public.js';
+import { MerchantQueries } from '../../merchants/merchants.public.js';
 import { straightLineDistance } from '../../../common/geo/distance.js';
 import {
   AccountQueries,
@@ -14,12 +15,14 @@ import {
   type RequestContext,
 } from '../../identity/identity.public.js';
 import { clampRecordedAt, classifyFix } from '../domain/location-rules.js';
+import { lockCourierProfile } from './courier-profile-lock.js';
 import { DeliveryService } from './delivery.service.js';
 import { DispatchService } from './dispatch.service.js';
 
 export type CourierStatusValue = 'APPLIED' | 'APPROVED' | 'REJECTED' | 'SUSPENDED';
 export type VehicleTypeValue = 'MOTORCYCLE' | 'CAR' | 'BICYCLE' | 'ON_FOOT';
 export type CourierDecision = 'approve' | 'reject' | 'suspend' | 'reinstate';
+export type CourierKindValue = 'PLATFORM' | 'MERCHANT';
 
 export interface CourierView {
   userId: string;
@@ -33,6 +36,11 @@ export interface CourierView {
   decidedAt: Date | null;
   location: { lat: number; lng: number; recordedAt: Date } | null;
   createdAt: Date;
+  /** MERCHANT couriers work for one merchant only (D-014). */
+  kind: CourierKindValue;
+  employerMerchantId: string | null;
+  employerName: string | null;
+  employmentEndedAt: Date | null;
 }
 
 export interface AssignableCourierView {
@@ -45,6 +53,9 @@ export interface AssignableCourierView {
   locationAt: Date | null;
   /** Holds an offer for another delivery (a manual assignment withdraws it). */
   pendingOffer: boolean;
+  kind: CourierKindValue;
+  employerMerchantId: string | null;
+  employerName: string | null;
 }
 
 export interface Actor {
@@ -64,7 +75,8 @@ const notFound = () =>
   new DomainError('NOT_FOUND', 'COURIER_NOT_FOUND', 'This courier does not exist.');
 
 /**
- * Platform couriers (T-DELIVERY-001/002, D-022): applications, Operations decisions,
+ * Courier profiles (T-DELIVERY-001/002, D-022): platform couriers' applications, Operations
+ * decisions for every courier (merchant couriers are created by MerchantCourierService),
  * availability and location intake. Every decision is audited. The COURIER role (and so the
  * courier app) follows the APPROVED status through identity's CourierAccountCommands.
  */
@@ -78,9 +90,13 @@ export class CourierService {
     private readonly roles: CourierAccountCommands,
     private readonly deliveries: DeliveryService,
     private readonly dispatch: DispatchService,
+    private readonly merchants: MerchantQueries,
   ) {}
 
-  /** A phone-verified account applies (or re-applies after a rejection) for a city. */
+  /**
+   * A phone-verified account applies for a city as a platform courier: the first time, after a
+   * rejection, or after a merchant ended its employment.
+   */
   async apply(
     userId: string,
     input: { cityId: string; vehicleType: VehicleTypeValue },
@@ -100,8 +116,9 @@ export class CourierService {
     }
     const marketId = city.marketId;
     await this.prisma.$transaction(async (tx) => {
+      await lockCourierProfile(tx, userId);
       const existing = await tx.courierProfile.findUnique({ where: { userId } });
-      if (existing && existing.status !== 'REJECTED') {
+      if (existing && existing.status !== 'REJECTED' && !existing.employmentEndedAt) {
         throw new DomainError(
           'CONFLICT',
           'COURIER_APPLICATION_EXISTS',
@@ -118,8 +135,13 @@ export class CourierService {
         statusReason: null,
         decidedBy: null,
         decidedAt: null,
+        kind: 'PLATFORM' as const,
+        employerMerchantId: null,
+        allBranches: false,
+        employmentEndedAt: null,
       };
       if (existing) {
+        await tx.courierProfileStore.deleteMany({ where: { userId } });
         await tx.courierProfile.update({
           where: { userId },
           data: { ...data, version: { increment: 1 } },
@@ -155,10 +177,19 @@ export class CourierService {
       throw new DomainError('INVALID_INPUT', 'REASON_REQUIRED', 'A reason is required.');
     }
     await this.prisma.$transaction(async (tx) => {
-      const rows = await tx.$queryRaw<{ status: CourierStatusValue; version: number }[]>`
-        SELECT status, version FROM courier_profiles WHERE user_id = ${courierId}::uuid FOR UPDATE`;
+      const rows = await tx.$queryRaw<{ status: CourierStatusValue; endedAt: Date | null }[]>`
+        SELECT status, employment_ended_at AS "endedAt" FROM courier_profiles
+         WHERE user_id = ${courierId}::uuid FOR UPDATE`;
       const current = rows[0];
       if (!current) throw notFound();
+      // The merchant ended the employment: only a new nomination or application brings them back.
+      if (decision === 'reinstate' && current.endedAt) {
+        throw new DomainError(
+          'CONFLICT',
+          'COURIER_EMPLOYMENT_ENDED',
+          'The employer ended this employment; the courier cannot be reinstated.',
+        );
+      }
       if (!rule.from.includes(current.status)) {
         throw new DomainError(
           'CONFLICT',
@@ -286,9 +317,14 @@ export class CourierService {
     return { accepted: flag === null, flag };
   }
 
-  async list(filter: { status?: CourierStatusValue; cityId?: string }): Promise<CourierView[]> {
+  async list(filter: {
+    status?: CourierStatusValue;
+    cityId?: string;
+    kind?: CourierKindValue;
+  }): Promise<CourierView[]> {
     const rows = await this.prisma.courierProfile.findMany({
       where: {
+        ...(filter.kind ? { kind: filter.kind } : {}),
         ...(filter.status ? { status: filter.status } : {}),
         ...(filter.cityId ? { cityId: filter.cityId } : {}),
       },
@@ -306,6 +342,11 @@ export class CourierService {
     });
     if (!p) throw notFound();
     const contact = await this.accounts.contact(courierId, db);
+    const employerName = p.employerMerchantId
+      ? ((await this.merchants.merchantNames([p.employerMerchantId], db)).get(
+          p.employerMerchantId,
+        ) ?? '')
+      : null;
     return {
       userId: p.userId,
       displayName: contact?.displayName ?? '',
@@ -320,23 +361,29 @@ export class CourierService {
         ? { lat: p.location.latitude, lng: p.location.longitude, recordedAt: p.location.recordedAt }
         : null,
       createdAt: p.createdAt,
+      kind: p.kind,
+      employerMerchantId: p.employerMerchantId,
+      employerName,
+      employmentEndedAt: p.employmentEndedAt,
     };
   }
 
   /**
    * T-DELIVERY-008 picker: couriers a searching delivery can be assigned to by hand, nearest first.
-   * Same eligibility as the assignment itself (same market, approved, online, holding nothing);
-   * no radius and no location freshness rule, because staff may override the ranking, never
+   * Same eligibility as the assignment itself (same market, approved, online, holding nothing,
+   * and of the delivery's leg: platform couriers, or the branch's own merchant couriers); no radius and no location freshness rule, because staff may override the ranking, never
    * eligibility. The assignment re-checks everything under locks.
    */
   async assignableFor(deliveryId: string): Promise<AssignableCourierView[]> {
     const delivery = await this.prisma.delivery.findUnique({
       where: { id: deliveryId },
-      select: { id: true },
+      select: { leg: true, storeId: true },
     });
     if (!delivery) {
       throw new DomainError('NOT_FOUND', 'DELIVERY_NOT_FOUND', 'This delivery does not exist.');
     }
+    const { leg, storeId } = delivery;
+    const merchantId = (await this.merchants.storeContext(storeId))?.merchantId ?? null;
     const rows = await this.prisma.$queryRaw<
       {
         courierId: string;
@@ -344,6 +391,8 @@ export class CourierService {
         distanceM: number | null;
         locationAt: Date | null;
         pendingOffer: boolean;
+        kind: CourierKindValue;
+        employerMerchantId: string | null;
       }[]
     >`
       SELECT cp.user_id AS "courierId", cp.vehicle_type::text AS "vehicleType",
@@ -352,7 +401,8 @@ export class CourierService {
                  extensions.ST_SetSRID(extensions.ST_MakePoint(d.pickup_lng, d.pickup_lat), 4326)::extensions.geography,
                  extensions.ST_SetSRID(extensions.ST_MakePoint(cl.longitude, cl.latitude), 4326)::extensions.geography))::int
              END AS "distanceM",
-             cl.recorded_at AS "locationAt",
+             cl.recorded_at AS "locationAt", cp.kind,
+             cp.employer_merchant_id AS "employerMerchantId",
              EXISTS (SELECT 1 FROM delivery_offers o WHERE o.courier_id = cp.user_id
                       AND o.status = 'PENDING') AS "pendingOffer"
         FROM deliveries d
@@ -360,10 +410,19 @@ export class CourierService {
         LEFT JOIN courier_locations cl ON cl.courier_id = cp.user_id
        WHERE d.id = ${deliveryId}::uuid
          AND cp.status = 'APPROVED' AND cp.availability = 'AVAILABLE'
+         AND ((${leg} = 'PLATFORM' AND cp.kind = 'PLATFORM')
+              OR (${leg} = 'STORE' AND cp.kind = 'MERCHANT'
+                  AND cp.employer_merchant_id = ${merchantId}::uuid
+                  AND cp.employment_ended_at IS NULL
+                  AND (cp.all_branches OR EXISTS (SELECT 1 FROM courier_profile_stores s
+                        WHERE s.user_id = cp.user_id AND s.store_id = ${storeId}::uuid))))
          AND NOT EXISTS (SELECT 1 FROM delivery_assignments a WHERE a.courier_id = cp.user_id
                           AND a.status = 'ACTIVE')
        ORDER BY "distanceM" ASC NULLS LAST, cp.user_id
        LIMIT 50`;
+    const employers = await this.merchants.merchantNames(
+      rows.flatMap((r) => r.employerMerchantId ?? []),
+    );
     return Promise.all(
       rows.map(async (r) => {
         const contact = await this.accounts.contact(r.courierId);
@@ -372,6 +431,7 @@ export class CourierService {
           distanceM: r.distanceM === null ? null : straightLineDistance(r.distanceM).meters,
           displayName: contact?.displayName ?? '',
           phone: contact?.phone ?? null,
+          employerName: r.employerMerchantId ? (employers.get(r.employerMerchantId) ?? '') : null,
         };
       }),
     );

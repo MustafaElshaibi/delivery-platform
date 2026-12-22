@@ -72,30 +72,37 @@ Infrastructure (Prisma repositories, provider adapters) implements Application p
 
 ## 4. Business modules: responsibilities, data ownership, contracts
 
-This section answers the prompt's §9 requirement. Each module owns its tables, and no other module reads or writes them directly. Some capabilities from the request are folded into a host module where a separate module would add no value.
+Each module owns its tables. Other modules are meant to use its public contract file, not its repositories or tables. Some capabilities are folded into a host module where a separate module would add no value. Events are outbox rows named after their subject (`order.*`, `delivery.*`, `payment.*`, `refund.*`, `settlement.*`, `payout.*`, `identity.*`, `support.*`; see [background-jobs.md](background-jobs.md)).
 
-| Module | Responsibilities | Owns tables | Public contract (to other modules) | Emits events | Depends on |
-|---|---|---|---|---|---|
-| **identity** | Users, credentials, sessions, OTP, roles/permissions, suspension | `users`, `user_sessions`, `otp_challenges`, `roles`, `user_roles` | `IdentityQueries.getPrincipal(id)`, guards and decorators | `user.suspended`, `session.revoked` | platform, communications |
-| **customers** (Users & Addresses) | Customer profile, addresses | `customer_profiles`, `addresses` | `AddressQueries.snapshotFor(addressId, userId)` | – | identity |
-| **geo** (Cities & Service Areas) | Cities, service-area polygons, point-in-area checks | `cities`, `service_areas` | `ServiceAreaQueries.findAreaFor(point)` | – | platform |
-| **merchants** (Merchants & Stores) | Merchants, stores, hours, closures, delivery settings, merchant membership | `merchants`, `stores`, `store_hours`, `store_closures`, `merchant_members` | `StoreQueries.isOpenAt()`, `MembershipQueries.assertMember()` | `store.status_changed` | identity, geo |
-| **catalog** | Categories, products, variants, option groups, images | `categories`, `products`, `product_variants`, `product_option_groups`, `product_options`, `product_images` | `CatalogQueries.priceableItems(storeId, ids)` | `product.changed` | merchants, files |
-| **inventory** | Stock levels, movements, reservations | `inventory_items`, `inventory_movements`, `inventory_reservations` | `InventoryCommands.reserve/release/commit(tx, …)` | `inventory.low` (later) | catalog |
-| **ordering** (Cart & Pricing + Orders) | Carts, quotes, pricing rules, orders, items snapshot, status history, cancellation | `carts`, `cart_items`, `price_quotes`, `pricing_rules`, `orders`, `order_items`, `order_item_options`, `order_status_history` | `OrderQueries`, `OrderCommands.applyDeliveryEvent(tx, …)` | `order.created`, `order.status_changed`, `order.cancelled` | catalog, inventory, customers, merchants, geo |
-| **delivery** (Dispatch & Delivery + Courier Management) | Courier profiles, availability, location, offers, assignment, delivery states, proof of delivery | `courier_profiles`, `courier_store_memberships`, `deliveries`, `delivery_offers`, `delivery_status_history`, `courier_locations`, `location_pings`, `proof_of_delivery` | `DeliveryQueries` | `delivery.offer_created`, `delivery.assigned`, `delivery.status_changed`, `delivery.location_updated` | ordering (via commands in the same transaction), geo, merchants |
-| **payments** | Payment attempts, provider adapters, webhooks, refunds, reconciliation | `payments`, `payment_events`, `refunds` | `PaymentCommands`, `PaymentQueries` | `payment.succeeded`, `payment.failed`, `refund.completed` | ordering |
-| **ledger** (Ledger & Settlements) | Double-entry ledger, cash collections, settlements | `ledger_accounts`, `ledger_transactions`, `ledger_entries`, `cash_collections`, `settlements`, `settlement_items` | `LedgerCommands.post(tx, …)` | `settlement.closed` | payments, ordering, delivery |
-| **communications** | Provider routing for codes and messages, delivery attempts (ADR-0026) | `message_providers`, `message_routes`, `message_delivery_attempts` | `MessageRouter` | – | platform |
-| **notifications** | In-app records, templates, channel adapters, device tokens | `notifications`, `notification_deliveries`, `notification_templates`, `device_tokens` | Consumes events only | – | identity |
-| **support** (Support + Reviews) | Tickets, notes, reviews | `support_tickets`, `support_notes`, `reviews` | – | – | ordering |
-| **files** | Presigned upload/download, object metadata | `stored_files` | `FileService.presignUpload()` | – | platform |
-| **realtime** | Socket.IO gateway, room authorization, event fan-out | – | – | – | identity, messaging |
-| *platform/audit* | Append-only audit trail **[Implemented]** | `audit_logs` | `AuditLogService.record(entry, tx)` | – | – |
-| *platform/messaging* | Outbox, relay, consumer de-duplication **[Implemented]** | `outbox_messages`, `processed_messages` | `OutboxWriter.append(tx, …)` | – | – |
-| *platform/idempotency* | Idempotency keys **[Implemented]** | `idempotency_records` | `IdempotencyService` | – | – |
+| Module | Responsibilities | Owns tables | Public contract |
+|---|---|---|---|
+| **identity** | Users, credentials, sessions, codes, roles, suspension | `users`, `user_roles`, `user_sessions`, `refresh_tokens`, `verification_challenges`, `mfa_recovery_codes` | `identity.public.ts` |
+| **customers** | Addresses | `addresses` | `customers.public.ts` |
+| **geo** | Countries, regions, currencies, markets, cities, service areas | `countries`, `regions`, `currencies`, `markets`, `cities`, `service_areas` | `geo.public.ts` |
+| **merchants** | Merchants, branches, hours, coverage, memberships, invitations, documents | `merchants`, `stores`, `store_hours`, `store_closures`, `store_coverage_areas`, `merchant_members`, `merchant_member_stores`, `merchant_invitations`, `merchant_documents` | `merchants.public.ts` |
+| **catalog** | Categories, products, variants, options | `categories`, `products`, `product_variants`, `product_option_groups`, `product_options` | `catalog.public.ts` |
+| **inventory** | Stock, movements, reservations | `inventory_items`, `inventory_movements`, `inventory_reservations` | `inventory.public.ts` |
+| **pricing** | Delivery-fee and commission rules, quotes | `pricing_rules`, `commission_rules`, `price_quotes` | `pricing.public.ts`, `quote.public.ts` |
+| **ordering** | Carts, orders, snapshots, history, cancellations, revisions, amendments | `carts`, `cart_items`, `orders`, `order_items`, `order_item_options`, `order_status_history`, `order_cancellations`, `order_revisions`, `order_amendments`, `cash_block_lifts` | `ordering.public.ts` |
+| **delivery** | Couriers, dispatch, deliveries, proof of handover, incidents, courier pay | `courier_profiles`, `courier_profile_stores`, `merchant_courier_nominations`, `courier_locations`, `courier_location_pings`, `deliveries`, `delivery_assignments`, `delivery_offers`, `delivery_status_history`, `delivery_confirmations`, `delivery_incidents`, `delivery_custody_transfers`, `delivery_fee_ownership_changes`, `compensation_proposals`, `courier_payout_rules`, `courier_addition_rules`, `courier_pay_additions` | `delivery.public.ts` |
+| **payments** | Cash and online payments, providers, webhooks, refunds, reconciliation, courier cash | `payments`, `payment_attempts`, `payment_transitions`, `payment_webhook_events`, `payment_reconciliation_cases`, `payment_provider_configs`, `payment_provider_routes`, `refunds`, `refund_requests`, `refund_disbursements`, `cash_discrepancies`, `courier_cash_handovers`, `courier_cash_reconciliations` | `payments.public.ts` |
+| **ledger** | Double-entry ledger, posting rules, adjustments, accounting reports | `ledger_accounts`, `ledger_transactions`, `ledger_entries`, `ledger_adjustments` | `ledger.public.ts`, `account-catalogue.public.ts` |
+| **settlement** | Statements, payouts, destinations, collections | `settlement_runs`, `settlement_statements`, `settlement_statement_lines`, `settlement_entry_claims`, `settlement_carries`, `payout_destinations`, `settlement_payouts`, `settlement_payout_allocations`, `settlement_payout_cases`, `settlement_payout_case_checks`, `settlement_collections`, `payout_webhook_events` | – |
+| **configuration** | Business policies | `policy_revisions` | `configuration.public.ts` |
+| **communications** | Provider routing for codes and messages (ADR-0026) | `message_providers`, `message_operators`, `message_routes`, `message_delivery_attempts` | `communications.public.ts` |
+| **notifications** | In-app records, templates, push devices | `notifications`, `notification_templates`, `notification_template_versions`, `device_tokens`, `push_deliveries` | `notifications.public.ts` |
+| **files** | Uploads and object metadata | `stored_files` | `files.public.ts` |
+| **support** | Support tickets | `support_tickets`, `support_ticket_messages`, `support_ticket_events` | `support.public.ts` |
+| **retention** | Legal holds, purge runs | `retention_holds`, `retention_runs` | – |
+| **audit-log** | Read-only audit log search | – | – |
+| **realtime** | Socket.IO gateway and fan-out | – | – |
+| *platform/audit* | Append-only audit trail | `audit_logs` | `platform/audit` |
+| *platform/messaging* | Outbox, relay, consumer de-duplication | `outbox_messages`, `processed_messages` | `platform/messaging` |
+| *platform/idempotency* | Idempotency keys | `idempotency_records` | `platform/idempotency` |
 
-**Dependency rule.** The graph above is acyclic. Where two modules must change state atomically, the upstream module calls the downstream module's command service with the same transaction client; delivery events updating the order state is the example. Otherwise modules communicate through outbox events. Planned CI enforcement uses `eslint-plugin-boundaries` or `dependency-cruiser` once more than one module exists (task added in T-FOUND-002 follow-up).
+**Dependency rule.** There are no cycles between the Nest modules (several split a `-core` module for this), but at directory level some modules import each other through public contracts (for example configuration and delivery). Where two modules must change state atomically, one calls the other's command service with the same transaction client; otherwise they communicate through outbox events. No lint rule enforces these boundaries yet.
+
+**Known exceptions** (direct reads of another module's table): delivery reads `courier_cash_handovers`, `courier_cash_reconciliations` (payments) and `ledger_transactions` (ledger); ledger reads `settlement_entry_claims` (settlement); several modules read `markets` and `currencies` (geo); communications and payments read `audit_logs`.
 
 ## 5. Key runtime flows
 

@@ -1,6 +1,8 @@
-# Posting rules, settlement statements and payouts (design)
+# Posting rules, settlement statements and payouts
 
-> **Status: design of 2026-12-11.** Slices R1–R3 are built; R4 (runs, statements, claims, carries, read APIs) R5 (approval, normalisation, carry, schedules) and R6 (manual payouts and collections; section 10) are built. The provider port, reconciliation, adjustments and the UI are not.
+> **Status: design of 2026-12-11; slices R1 to R10 are built** (registry, accruals, statements, approval and schedules, manual payouts and collections, provider port with a fake adapter and reconciliation, adjustments, online rules, finance screens; notes in section 10).
+>
+> **Not built:** a real payout adapter (D-018a), the nightly ledger reconciliation job (section 7.4), a bound production posting gate and the rule-review readiness check (section 8.3), payout notifications, and the wiring of P3m and P12.
 >
 > - **Decisions:** [ADR-0038](adr/0038-posting-rules-settlements-and-payouts.md).
 > - **Tasks:** T-SETTLEMENT-002 (posting rules), T-SETTLEMENT-004 (statements and payouts) and T-REQ-005 (commission, fee and settlement model).
@@ -12,7 +14,7 @@
 >   - the cash postings already built in [`payments-and-settlements.md` §4.7–§4.8](payments-and-settlements.md#47-implementation-session-24-t-pay-cash-003);
 >   - the chart of accounts and reports of [ADR-0034](adr/0034-accounting-chart-and-reports.md).
 >
-> New owner questions are D-036 to D-043 in [`open-decisions.md`](open-decisions.md#proposed-with-the-settlement-design-2026-12-11-adr-0038-open).
+> D-036 to D-043 were approved with their recommended defaults (2026-12-11); later questions are D-044 onwards. See [`open-decisions.md`](open-decisions.md#proposed-with-the-settlement-design-2026-12-11-adr-0038-open).
 
 ## Contents
 
@@ -147,7 +149,7 @@ The [accounting review package](accounting-review-package.md) links to it, so th
 | Event                                           | Rule key(s)                                                                                                    | Kind / source                                              | Built?                                                       | Owning task               |
 | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------ | ------------------------- |
 | Cash delivery, platform courier                 | `cash.delivery_collected.platform_courier`                                                                     | `cash.delivery_collected` / `payment`                      | ✅ (v1 = today)                                              | T-PAY-CASH-003            |
-| Cash delivery, merchant courier                 | `cash.delivery_collected.merchant_courier`                                                                     | same kind and source (one collection per payment)          | rule in R2, wiring in T-DELIVERY-011                         | T-DELIVERY-011            |
+| Cash delivery, merchant courier                 | `cash.delivery_collected.merchant_courier`                                                                     | same kind and source (one collection per payment)          | rule in R2, wired by T-DELIVERY-011                          | T-DELIVERY-011            |
 | Courier pay at delivery                         | `courier.payout_accrued`                                                                                       | `courier.payout_accrued` / `delivery_assignment`           | ✅                                                           | T-DELIVERY-010            |
 | Courier cash handover / close shortage / review | `cash.handover_received`, `cash.remittance_shortage`, `cash.discrepancy_resolved.*`                            | existing                                                   | ✅                                                           | T-SETTLEMENT-003          |
 | Courier pay addition                            | `courier.addition_accrued.{cost,compensation}`                                                                 | `courier.addition_accrued` / `courier_pay_addition`        | R3 (D-040)                                                   | T-DELIVERY-012            |
@@ -231,8 +233,7 @@ Every row below was checked by a script: Σ debit = Σ credit. Zero lines are om
 
 ### 3.2 Merchant-courier cash (N6): coordination with T-DELIVERY-011
 
-- R2 adds the rule and tests only. T-DELIVERY-011 wires it into the delivered tx when merchant couriers can deliver.
-- `CASH_POSTING_UNSUPPORTED` stays until then.
+- R2 added the rule and tests. **Wired by T-DELIVERY-011** (ADR-0041): the delivered transaction (also "delivered later by support") uses N6 when the store leg delivered and N1 when the platform leg did. Online orders of those branches stay refused (D-056), so P3m is still not wired.
 - When C + ρ < 0 (zero commission and a rounding loss), the rule posts Cr `merchant_payable` |C + ρ| instead of a negative receivable.
 - The platform never records the merchant courier's cash custody (D-012). The ledger reports already note that the chart has no merchant custody account.
 
@@ -363,7 +364,7 @@ At approval, the position is moved into one account so that the ledger and the s
 | Week 2: order C delivered (N1 Cr 208207); refund of order A's line L2 (N9 Dr 98210) | → 193204                             | S2: claims Cr 208207 and Dr 98210 (period net 109997); carries S1's 83207 (S1 → `CARRIED_FORWARD` when S2 is approved); net 193204 |
 | Payout X2 193204 confirmed                                                          | Dr 193204 → 0                        | S2 `PAID`                                                                                                                          |
 
-**Reconciliation invariant** (checked nightly, section 7.4), per party, market and stream:
+**Reconciliation invariant** (`SettlementInvariantService`; the nightly job of section 7.4 is not built), per party, market and stream:
 
 - **L** = the party's signed ledger position over the stream accounts. Merchant: `merchant_payable` (Cr − Dr) − `merchant_receivable` (Dr − Cr). Courier earnings: `courier_payable` (Cr − Dr), minus `courier_receivable` (Dr − Cr) only under D-038.
 - **Open statements** are non-voided statements that are not yet carried by an _approved_ carrier. A source whose carrier is still a draft counts here. Each counts its signed outstanding: `net − paid + collected`.
@@ -662,7 +663,7 @@ All events carry minimal payloads (ids only); notifications and realtime follow 
 | `SettlementRunBuilder`                        | Outbox plus a sweep of `PENDING` or stale `BUILDING` runs | Run row `SKIP LOCKED` plus lease; per-party advisory lock                                                                                                                                                 |
 | `PayoutProposalExpiry`                        | Hourly                                                    | Per payout: lock its statements (id order), then the payout; expire only if still `PREPARED` and `expires_at < now()`                                                                                     |
 | `PayoutReconciliationJob`                     | `settlement.reconciliation.sweepSeconds`                  | Case `SKIP LOCKED` plus lease                                                                                                                                                                             |
-| `SettlementLedgerReconciliation`              | Nightly per market                                        | Read-only. Checks the invariant of section 4.5 (combined signed position) per party and stream. A mismatch opens a case and alerts (metric `settlement_ledger_mismatch_total`). Nothing is auto-corrected |
+| `SettlementLedgerReconciliation` (**not built**) | Nightly per market                                        | Read-only. Checks the invariant of section 4.5 (combined signed position) per party and stream. A mismatch opens a case and alerts (metric `settlement_ledger_mismatch_total`). Nothing is auto-corrected |
 | `postings:backfill-accruals` (command, D-040) | Once per environment, by an operator                      | Idempotent by ledger key; dry-run first                                                                                                                                                                   |
 
 ## 8. Configuration, permissions and gates
@@ -719,6 +720,8 @@ Every route gets authorization-matrix entries (`docs/authorization.md`). Four ey
 | Fixture rows                                                          | Readiness fails if an active market resolves a `fixture = true` pricing, commission, payout or addition rule (pricing already skips fixtures outside development)                                                                         |
 | `PAYOUT_PROVIDER=fake-sandbox`                                        | Refused at startup in production                                                                                                                                                                                                          |
 | `PAYOUT_DETAILS_KEY`                                                  | Required when any payout method other than `CASH` is enabled                                                                                                                                                                              |
+
+**As built.** The environment flag, the refusal of the fake adapter and the `PAYOUT_DETAILS_KEY` requirement exist (proposing any destination needs the key, `CASH` included). The posting gate is an unbound seam and market readiness has no rule-review check, so the second row is design only. Fixture rules do not count as market defaults in production.
 
 **Open owner question (R9).** Since R9, P1, P2 and P3 post through `PostingService.record`, so they get the market-currency check and, once a production posting gate is bound, the rule-review refusal. A market without approved online rules would then roll back the transaction of a provider-webhook capture of money that is already captured (the provider has the money; the platform books would not). Decide before binding the gate: for example, exempt capture and fee postings (P1, P2, P5), or hold the market's online methods off until its rules are approved. The gate stays a seam that allows everything until then.
 
@@ -904,7 +907,7 @@ Each slice is one Sonnet-sized branch under the AGENTS.md Definition of Done, re
 - **Returns:** R7 added the `SUCCEEDED→RETURNED` edge (four eyes, reversal).
 - **Triggers** also require: nothing left to pay, collect or in flight for `PAID`; a verified destination to approve and send; and no settlement posting claimed as a period line.
 - **Events:** only the §7.3 payout events are written; no handler sends notifications yet.
-- `settlement_payout_cases` is created but unused until R7.
+- `settlement_payout_cases` was unused until R7.
 
 - **Files:** `payout.service.ts`; `payout-destination.service.ts`; `collection.service.ts`; domain hash and state; controllers; Pino redaction; `PAYOUT_DETAILS_KEY` config.
 - **Migration** `…_settlement_payouts`: destinations, payouts, allocations, collections, cases, counter triggers.
@@ -972,6 +975,7 @@ Each slice is one Sonnet-sized branch under the AGENTS.md Definition of Done, re
 - **Admin web:** Statements, Payouts, Destinations, Adjustments, Cases pages (ar/en); Playwright journeys (four eyes with two users, partial payout, UNKNOWN case).
 - **Merchant web:** read-only statements.
 - **Courier app:** earnings statements (Flutter; `dart analyze`, `flutter test`).
+- **Built:** admin `finance.*` pages with journeys in `apps/admin-web/tests/e2e/admin-console.spec.ts`, merchant `settlements.$merchantId` routes, courier statements screens (`apps/courier-mobile/test/statements_test.dart`).
 
 **Dependencies on other work:**
 

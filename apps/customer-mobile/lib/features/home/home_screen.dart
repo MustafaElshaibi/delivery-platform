@@ -11,6 +11,7 @@ import '../../core/providers.dart';
 import '../../core/routing/gate.dart';
 import '../../shared/widgets/async_view.dart';
 import '../addresses/cart_address_check.dart';
+import '../nominations/nominations_entry.dart';
 import '../notifications/notifications_screen.dart';
 import '../reviews/rating_label.dart';
 import '../shop_providers.dart';
@@ -50,6 +51,7 @@ class HomeScreen extends ConsumerWidget {
       body: Column(
         children: [
           if (me != null && !me.phoneVerified) const VerifyPhoneBanner(),
+          const NominationsEntry(),
           if (address.value case final AddressDto a) _DeliverTo(address: a),
           Expanded(
             child: AsyncView(

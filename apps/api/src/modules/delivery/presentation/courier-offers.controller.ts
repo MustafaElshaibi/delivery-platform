@@ -40,9 +40,13 @@ export class OfferDto {
   @ApiProperty({
     type: String,
     nullable: true,
-    description: 'Courier pay for this delivery (minor units); what the assignment will carry',
+    description:
+      'Courier pay for this delivery (minor units); what the assignment will carry. Null on the store leg',
   })
   payoutMinor!: string | null;
+  @ApiProperty({ enum: ['STORE', 'PLATFORM'] }) leg!: string;
+  @ApiProperty({ type: String, nullable: true, description: 'The merchant, on the store leg' })
+  employerName!: string | null;
   @ApiProperty() expiresAt!: Date;
   @ApiProperty({ description: 'By the server clock' }) secondsLeft!: number;
 }

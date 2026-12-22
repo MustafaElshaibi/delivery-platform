@@ -5,6 +5,7 @@ import * as OTPAuth from 'otpauth';
 import request from 'supertest';
 import { PasswordHasher } from '../../src/modules/identity/infrastructure/password-hasher.js';
 import { PrismaService } from '../../src/platform/database/prisma.service.js';
+import { randomPhone, unusedPhone } from './phones.js';
 
 /**
  * Builds marketplace data through the real API for Phase 4+ integration tests: platform staff,
@@ -15,7 +16,7 @@ import { PrismaService } from '../../src/platform/database/prisma.service.js';
 export type Auth = { Authorization: string };
 export const PASSWORD = 'integration long passphrase';
 export const rand = () => randomInt(0, 1e9);
-export const randomPhone = () => `+96777${String(randomInt(0, 10_000_000)).padStart(7, '0')}`;
+export { randomPhone };
 
 /** A 0.1° × 0.1° square around Crater, Aden; CRATER is inside it, OUTSIDE is not. */
 export const AREA_BOX = { minLng: 45.0, minLat: 12.75, maxLng: 45.1, maxLat: 12.85 };
@@ -242,7 +243,7 @@ export function marketplace(app: INestApplication) {
 
   /** A customer account; phone verified unless `verified: false` (D-021 needs it to order). */
   async function customer(options: { verified?: boolean } = {}) {
-    const phone = randomPhone();
+    const phone = await unusedPhone(prisma);
     const res = await http()
       .post('/api/v1/auth/register')
       .send({ phone, password: PASSWORD, displayName: 'Customer' })

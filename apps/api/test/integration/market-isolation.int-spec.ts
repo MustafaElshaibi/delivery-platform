@@ -163,7 +163,7 @@ describe('Market isolation (real API + PostGIS)', () => {
     expect(ids(await browse(ONLY_WEST, east.geo.marketId).expect(200))).toEqual([]);
   });
 
-  it('branches that cannot deliver (merchant-courier modes) are not listed', async () => {
+  it('a STORE_ONLY branch without a courier of its merchant is not listed (D-014)', async () => {
     const storeOnly = await world.merchantWithStore(ops, west.geo);
     expect(ids(await browse(ONLY_WEST).expect(200)).sort()).toEqual(
       [west.shop.storeId, storeOnly.storeId].sort(),

@@ -13,6 +13,9 @@ export type DiscrepancyKind =
   | 'DISPUTED_COLLECTION'
   | 'COURIER_REMITTANCE_SHORTAGE';
 
+export type DiscrepancyCustody = 'PLATFORM' | 'MERCHANT';
+export type Resolution = 'COURIER_RESPONSIBLE' | 'WRITE_OFF' | 'NO_LEDGER_EFFECT';
+
 const conflict = (code: string, message: string) => new DomainError('CONFLICT', code, message);
 
 export const reasonRequired = () =>
@@ -24,6 +27,28 @@ export function cleanReason(reason: string | undefined): string {
   const r = (reason ?? '').trim();
   if (r.length < 3 || r.length > 500) throw reasonRequired();
   return r;
+}
+
+/**
+ * Cash a merchant courier collected is between the courier and the merchant (D-012): the platform
+ * never held it, so its review records a finding and posts nothing. NO_LEDGER_EFFECT is the only
+ * resolution there, and it is never one for platform cash.
+ */
+export function assertResolutionFits(custody: DiscrepancyCustody, resolution: Resolution): void {
+  if (custody === 'MERCHANT' && resolution !== 'NO_LEDGER_EFFECT') {
+    throw new DomainError(
+      'RULE_VIOLATION',
+      'CASH_HELD_BY_MERCHANT',
+      'The merchant holds this cash: the difference can only be closed without a ledger effect.',
+    );
+  }
+  if (custody === 'PLATFORM' && resolution === 'NO_LEDGER_EFFECT') {
+    throw new DomainError(
+      'RULE_VIOLATION',
+      'RESOLUTION_NOT_ALLOWED',
+      'A difference in platform cash must be settled through the books.',
+    );
+  }
 }
 
 /** Whether this discrepancy is a shortage that can be resolved by review (and how much). */

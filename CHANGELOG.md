@@ -4,6 +4,35 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Fixed (2026-12-22): processing fee of webhook-applied captures (T-PAYMENT-007)
+
+- The provider fee (P2) of a capture applied without it is now booked from a later report of the same payment, for primary captures and identified unapplied captures; the worker reads the provider status for it (bounded, `FEE_NOT_REPORTED` case afterwards). New case kind `FEE_NOT_REPORTED` (recheckable), adapter capability `reportsFee`, metric `payments.reconciliation.fee_not_reported`, migration `20270114100000_capture_fee_followup`. No posting rule changed. Verified with the fake provider and the Stripe stub only.
+- A capture that fails the identity checks no longer records the reported fee.
+- The refund backfill no longer posts or refunds a foreign-currency unapplied capture.
+
+### Added (2026-12-22, session 54): merchant couriers, backend (T-DELIVERY-011, ADR-0041)
+
+- Merchants nominate their own couriers; the person accepts and Operations approves. Branches can use only their own couriers or fall back to platform couriers with an unchanged customer total. Cash collected by a merchant's courier is the merchant's, and the platform never pays that courier. Cash orders only (D-056). Policies `merchant.courier_nomination`, `dispatch.store_leg`; migrations `20270111100000`, `20270112100000`.
+
+### Added (2026-12-22, session 54): support tickets and audit log (T-SUPPORT-001, T-WEB-009, ADR-0040)
+
+- Tickets for customers, couriers, merchants and staff with replies, internal notes, assignment, priority and status; admin pages for tickets and the read-only audit log. Policy `support.tickets`; migration `20270110100000`.
+
+### Security (2026-12-22, session 54): step-up sweep (T-SEC-001, T-AUTH-018)
+
+- **Behaviour change:** staff inviting or removing a merchant member, and changes to the `payments.webhooks` policy, need recent authentication.
+- An open realtime connection loses store rooms and revoked roles at the 5-minute re-check.
+- API and worker close queues and the realtime publisher after the jobs that use them. `ENV_FILE=none` makes a process read no env file.
+
+### Added (2026-12-22, session 54): finance overview and reports (T-SETTLEMENT-005)
+
+- Admin web `/finance/overview` (balances per market with links to the records behind them) and `/finance/reports` (income summary, financial position, account movements, payouts, provider fees and collections) with audited CSV downloads. Read-only, additive API, no migration. Months are UTC, a report covers at most 366 days, and all figures come from development posting rules (D-013).
+
+### Fixed (2026-12-22, session 54)
+
+- Admin web: the language switch stays disabled until the page is ready, so an early click is no longer lost.
+- Finance and accounting pages load currency digits with one request instead of one per market (additive `currency`, `currencyExponent` on `GET /admin/policies/subjects/MARKET`); the accounting page shows failed requests.
+
 ### Added (2026-12-20, session 52): courier app earnings statements (T-SETTLEMENT-004)
 
 - Courier app: read-only statements list and detail under Earnings (cursor paging, partial payouts, amount still due, masked destination, lines paged with "showing N of M"), Arabic and English. Money uses the statement's `exponent` with exact string arithmetic; unknown payout outcomes read "being confirmed". No API change.

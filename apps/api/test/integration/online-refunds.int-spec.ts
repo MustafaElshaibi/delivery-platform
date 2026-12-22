@@ -110,7 +110,7 @@ describe('Online refunds (real API + PostgreSQL, fake sandbox provider)', () => 
       );
     }
     const adapter = app.get(OrderFulfilmentAdapter);
-    await w.prisma.$transaction((tx) => adapter.complete(tx, paid.orderId, null));
+    await w.prisma.$transaction((tx) => adapter.complete(tx, paid.orderId, null, 'PLATFORM'));
     return paid;
   }
 
@@ -525,6 +525,43 @@ describe('Online refunds (real API + PostgreSQL, fake sandbox provider)', () => 
       const attempt = await attemptOf(done.orderId);
       const tooMuch = await propose(support, done.orderId, (attempt.capturedMinor + 1n).toString());
       expect([tooMuch.status, tooMuch.body.error.code]).toEqual([409, 'REFUND_LIMIT_EXCEEDED']);
+    });
+
+    it("never refunds one order through another order's payment or refund", async () => {
+      const done = await completedOrder();
+      const other = await completedOrder();
+      const viaAttempt = await propose(support, done.orderId, '100', {
+        attemptId: other.attemptId,
+      });
+      expect([viaAttempt.status, viaAttempt.body.error.code]).toEqual([409, 'REFUND_NOT_ALLOWED']);
+
+      // A failed refund of the other order cannot be retried against this one.
+      const p = await propose(support, other.orderId, '100').expect(201);
+      await decide(financeA, p.body.data.id, 'approve', {
+        expectedVersion: p.body.data.version,
+        allocation: allocationFor(100n),
+      }).expect(200);
+      const [failed] = await refundsOf(other.orderId);
+      w.fake.setRefundScenario(failed!.id, 'fail');
+      await execution.execute(failed!.id);
+      const viaRefund = await propose(support, done.orderId, '100', {
+        supersedesRefundId: failed!.id,
+      });
+      expect([viaRefund.status, viaRefund.body.error.code]).toEqual([
+        409,
+        'REFUND_NOT_SUPERSEDABLE',
+      ]);
+      expect(await w.prisma.refundRequest.count({ where: { orderId: done.orderId } })).toBe(0);
+    });
+
+    it("a proposer cannot cancel another proposer's refund; an approver can", async () => {
+      const done = await completedOrder();
+      const p = await propose(support, done.orderId, '100').expect(201);
+      const colleague = await w.world.staff('SUPPORT');
+      const body = { expectedVersion: p.body.data.version };
+      const refused = await decide(colleague, p.body.data.id, 'cancel', body);
+      expect([refused.status, refused.body.error.code]).toEqual([403, 'FORBIDDEN']);
+      await decide(financeA, p.body.data.id, 'cancel', body).expect(200);
     });
 
     it('proposer cannot approve their own proposal, not even as FINANCE', async () => {

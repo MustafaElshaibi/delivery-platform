@@ -15,6 +15,7 @@ import {
   withDb,
   api as seedApi,
   setSeedToken,
+  unusedPhone,
 } from './delivery-seed';
 import {
   confirmStepUp,
@@ -88,7 +89,7 @@ test('staff sign in with MFA, suspend a customer, and sign out', async ({ page, 
 
   // A real customer created through the public API.
   const api = await request.newContext({ baseURL: API_URL });
-  const phone = `+96777${String(randomInt(0, 10_000_000)).padStart(7, '0')}`;
+  const phone = await unusedPhone();
   const registered = await api.post('/api/v1/auth/register', {
     data: { phone, password: 'customer passphrase one', displayName: 'E2E Customer' },
   });
@@ -324,7 +325,7 @@ test('super admin creates staff who sets a password and gets least privilege', a
     const api = await request.newContext({ baseURL: API_URL });
     const registered = await api.post('/api/v1/auth/register', {
       data: {
-        phone: `+96777${String(randomInt(0, 10_000_000)).padStart(7, '0')}`,
+        phone: await unusedPhone(),
         password: 'customer passphrase two',
         displayName: 'Future Courier',
       },

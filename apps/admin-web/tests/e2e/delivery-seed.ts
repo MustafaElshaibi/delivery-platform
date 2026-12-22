@@ -103,6 +103,17 @@ export async function withDb<T>(fn: (db: pg.Client) => Promise<T>): Promise<T> {
   }
 }
 
+/** A phone no account of this (reused) test database holds: registering a taken one answers 409. */
+export async function unusedPhone(): Promise<string> {
+  return withDb(async (db) => {
+    for (;;) {
+      const phone = `+96777${String(randomInt(0, 10_000_000)).padStart(7, '0')}`;
+      const taken = await db.query('SELECT 1 FROM users WHERE phone = $1', [phone]);
+      if (taken.rowCount === 0) return phone;
+    }
+  });
+}
+
 /**
  * A super administrator's API session for seeding: password sign-in, then the TOTP code the
  * caller provides (the bootstrap CLI creates only one super administrator per run, whose
@@ -445,7 +456,7 @@ export async function escalate(orderId: string): Promise<string> {
 }
 
 async function verifiedAccount(displayName: string) {
-  const phone = `+96777${String(randomInt(0, 10_000_000)).padStart(7, '0')}`;
+  const phone = await unusedPhone();
   const password = 'delivery e2e passphrase';
   const reg = await api<{ accessToken: string; userId: string }>('POST', '/auth/register', {
     phone,

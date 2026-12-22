@@ -20,6 +20,7 @@ import {
   obligationAfterAttempt,
   OPEN_OBLIGATION_STATUSES,
 } from '../domain/online-payment.js';
+import { captureIdentityMatches } from '../domain/capture-fee.js';
 import {
   type PaymentAttemptLookup,
   type PaymentEvidenceMetadata,
@@ -28,6 +29,7 @@ import {
   providerOperationKey,
 } from '../domain/payment-provider.js';
 import { OnlinePostingsService } from './online-postings.service.js';
+import { ProviderFeeService } from './provider-fee.service.js';
 import { RefundsService } from './refunds.service.js';
 import { type LockedOrder, OrderPaymentRegistry } from './order-payment.port.js';
 import { PaymentRegistryService } from './payment-registry.service.js';
@@ -123,6 +125,7 @@ export class OnlinePaymentsService {
     private readonly registry: PaymentRegistryService,
     private readonly postings: OnlinePostingsService,
     private readonly refunds: RefundsService,
+    private readonly fees: ProviderFeeService,
     private readonly outbox: OutboxWriter,
     private readonly markets: MarketQueries,
     private readonly policies: PolicyResolver,
@@ -742,6 +745,8 @@ export class OnlinePaymentsService {
       // The same payment reported again is a duplicate; a DIFFERENT provider payment on the same
       // attempt (two hosted sessions both paid) must not be dropped: record it (§12a 2).
       if (!obs.providerPaymentRef || obs.providerPaymentRef === attempt.providerPaymentRef) {
+        // §4.7: the same payment may now carry the fee the first report did not have.
+        if (obs.providerPaymentRef) await this.fees.applyLateFee(tx, attempt, obs);
         return { outcome: 'DUPLICATE', attemptStatus: attempt.status };
       }
       await openCase(tx, {
@@ -843,15 +848,7 @@ export class OnlinePaymentsService {
       return { outcome: 'ANOMALY', attemptStatus: attempt.status };
     }
     const amountMinor = obs.amountMinor;
-    const m = obs.metadata;
-    const identityOk =
-      m?.attemptId === attempt.id &&
-      m.paymentId === payment.id &&
-      m.orderId === attempt.orderId &&
-      m.marketId === attempt.marketId &&
-      obs.livemode === (attempt.providerMode === 'PRODUCTION') &&
-      (attempt.providerAccountRef === null || obs.account === attempt.providerAccountRef) &&
-      obs.currency?.toUpperCase() === attempt.currency;
+    const identityOk = captureIdentityMatches({ ...attempt, attemptId: attempt.id }, obs);
     const decision = decideCapture({
       identityOk,
       amountMinor,
@@ -861,7 +858,9 @@ export class OnlinePaymentsService {
       obligation: payment.status as ObligationStatus,
       orderStatus: order.status,
     });
-    const feeUsable = obs.fee !== undefined && obs.fee.currency.toUpperCase() === attempt.currency;
+    const foreignFee = obs.fee && obs.fee.currency.toUpperCase() !== attempt.currency;
+    // A report that fails an identity check never writes a fee (§4.7).
+    const feeUsable = identityOk && obs.fee !== undefined && !foreignFee;
     const evidenceRef = obs.providerPaymentRef ?? null;
 
     if (decision.role === 'UNAPPLIED') {
@@ -894,20 +893,8 @@ export class OnlinePaymentsService {
           reason: decision.reason,
         },
       });
-      if (obs.fee && !feeUsable) {
-        await openCase(tx, {
-          kind: 'FEE_CURRENCY_MISMATCH',
-          attemptId: attempt.id,
-          paymentId: payment.id,
-          providerConfigId: attempt.providerConfigId,
-          status: 'OPEN',
-          evidence: {
-            type: 'FEE_CURRENCY',
-            currency: obs.fee.currency,
-            amountMinor: obs.fee.amountMinor.toString(),
-          },
-        });
-      }
+      // No FX engine (D-004): a fee in another currency is never recorded or posted.
+      if (foreignFee) await this.fees.foreignCurrency(tx, moved, obs.fee!);
       if (obs.currency !== undefined && obs.currency.toUpperCase() !== attempt.currency) {
         // No FX engine (D-004): neither booked nor refunded automatically. Finance decides.
         await openCase(tx, {
@@ -931,6 +918,8 @@ export class OnlinePaymentsService {
             identified: decision.reason === 'LATE_CAPTURE' || decision.reason === 'SECOND_CAPTURE',
           },
         );
+        // P2 went with P10 when the fee was known; otherwise it is read later.
+        await this.fees.requestFollowUp(tx, moved);
       }
       return { outcome: 'ANOMALY', attemptStatus: 'CAPTURED', captureRole: 'UNAPPLIED' };
     }
@@ -981,21 +970,9 @@ export class OnlinePaymentsService {
       capturedMinor: amountMinor,
       feeMinor: feeUsable ? obs.fee!.amountMinor : null,
     });
-    if (obs.fee && !feeUsable) {
-      // No FX engine (D-004): a fee in another currency is never posted.
-      await openCase(tx, {
-        kind: 'FEE_CURRENCY_MISMATCH',
-        attemptId: attempt.id,
-        paymentId: payment.id,
-        providerConfigId: attempt.providerConfigId,
-        status: 'OPEN',
-        evidence: {
-          type: 'FEE_CURRENCY',
-          currency: obs.fee.currency,
-          amountMinor: obs.fee.amountMinor.toString(),
-        },
-      });
-    }
+    // No FX engine (D-004): a fee in another currency is never posted.
+    if (foreignFee) await this.fees.foreignCurrency(tx, captured, obs.fee!);
+    else await this.fees.requestFollowUp(tx, captured);
     await this.outbox.append(tx, {
       eventType: 'payment.captured',
       aggregateType: 'payment',

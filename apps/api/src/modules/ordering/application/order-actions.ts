@@ -54,8 +54,8 @@ export interface MerchantOrderSummary {
 
 /**
  * What a branch sees of one order. Customer address and phone are left out (data minimisation,
- * D-023): with platform delivery the branch does not need them. Merchant-courier delivery
- * (STORE_ONLY) will expose the handover details with the delivery, not here.
+ * D-023): the branch does not need them. The courier who delivers, a platform courier or the
+ * merchant's own (D-014), sees the handover details in the courier app.
  */
 export interface MerchantOrderDetail extends MerchantOrderSummary {
   storeId: string;

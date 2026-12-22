@@ -2,6 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { DispatchService } from '../../src/modules/delivery/application/dispatch.service.js';
 import { createTestApp } from '../helpers/create-test-app.js';
+import { merchantCouriers } from '../helpers/merchant-courier.js';
 import { type Auth, CRATER, marketplace, PASSWORD, rand } from '../helpers/marketplace.js';
 import { ordering } from '../helpers/ordering.js';
 
@@ -143,6 +144,19 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
         fileId: ids.documentFileA,
         type: 'COMMERCIAL_REGISTRATION',
       }).expect(201)
+    ).body.data.id;
+
+    // Merchant A's own courier, and a nomination still waiting.
+    const couriers = merchantCouriers(world);
+    ids.merchantCourierA = (
+      await couriers.merchantCourier(ops, a, { storeIds: [a.storeId] })
+    ).userId;
+    const invitee = await world.customer();
+    auths.inviteeA = invitee.auth;
+    ids.nominationA = (
+      await couriers
+        .nominate(a.owner, a.merchantId, invitee.phone, { storeIds: [a.storeId] })
+        .expect(201)
     ).body.data.id;
 
     // Merchant B in the same market.
@@ -303,6 +317,21 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
       await send(a, 'get', `/checkout/quotes/${ids.quoteA}`).expect(200);
       const cart = await send(a, 'get', '/cart').expect(200);
       expect(cart.body.data.items[0]).toMatchObject({ id: ids.cartItemA, quantity: 1 });
+    });
+  });
+
+  describe('a courier nomination belongs to the person with that phone', () => {
+    it('nobody else sees it, accepts it or declines it (404)', async () => {
+      for (const auth of [auths.customerB!, auths.courierB!]) {
+        const listed = await send(auth, 'get', '/courier/nominations').expect(200);
+        expect(JSON.stringify(listed.body.data)).not.toContain(ids.nominationA!);
+        for (const action of ['accept', 'decline']) {
+          const path = `/courier/nominations/${ids.nominationA}/${action}`;
+          expect((await outcome(auth, 'post', path, {})).status).toBe(404);
+        }
+      }
+      const mine = await send(auths.inviteeA!, 'get', '/courier/nominations').expect(200);
+      expect(JSON.stringify(mine.body.data)).toContain(ids.nominationA!);
     });
   });
 
@@ -491,6 +520,10 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
       () => ({ onHand: 40, reason: 'Recount' }),
     );
     add(owner, 'get', team('/members'), 'list the team');
+    // Settlement statements: the owner only, never a branch member (their content and the
+    // drafts are covered in settlement-statements.int-spec.ts).
+    add(owner, 'get', team('/settlements'), 'list settlement statements');
+    add(owner, 'get', team(`/settlements/${randomUUID()}`), 'read a settlement statement');
     add(owner, 'post', team('/invitations'), 'invite a member', () => ({
       email: `x-${rand()}@example.test`,
       role: 'STAFF',
@@ -503,6 +536,27 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
       type: 'OTHER',
     }));
     add(owner, 'get', () => team(`/documents/${ids.documentA}/download`)(), 'download a document');
+    add(managing, 'get', team('/couriers'), 'list the couriers');
+    add(managing, 'get', team('/couriers/nominations'), 'list courier nominations');
+    add(managing, 'post', team('/couriers/nominations'), 'nominate a courier', () => ({
+      phone: `+96777${String(rand() % 10_000_000).padStart(7, '0')}`,
+      allBranches: false,
+      storeIds: [ids.storeA],
+      vehicleType: 'MOTORCYCLE',
+    }));
+    add(
+      managing,
+      'post',
+      () => team(`/couriers/nominations/${ids.nominationA}/revoke`)(),
+      'revoke a nomination',
+    );
+    add(
+      managing,
+      'post',
+      () => team(`/couriers/${ids.merchantCourierA}/end`)(),
+      "end a courier's work",
+      () => ({ reason: 'Not needed any more' }),
+    );
     add(all, 'get', () => `/merchant/orders?storeId=${ids.storeA}`, 'list orders');
     add(all, 'get', order(), 'read an order');
     for (const step of ['accept', 'start-preparing', 'ready']) {
@@ -512,6 +566,12 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
 
     it.each(rows)('merchant B cannot %s of merchant A (404)', async (_, method, path, body) => {
       expect((await outcome(auths.ownerB!, method, path(), body?.())).status).toBe(404);
+    });
+
+    it('the owner reads their own settlement statements, not an unknown one', async () => {
+      await send(auths.ownerA!, 'get', team('/settlements')()).expect(200);
+      const unknown = await outcome(auths.ownerA!, 'get', team(`/settlements/${randomUUID()}`)());
+      expect(unknown).toEqual({ status: 404, code: 'SETTLEMENT_STATEMENT_NOT_FOUND' });
     });
 
     it("another merchant's order answers exactly like an unknown one", async () => {
@@ -541,6 +601,15 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
         ['delete', `${own}/closures/${ids.closureA}`],
         ['delete', `/merchant/merchants/${ids.merchantB}/members/${ids.memberStaffA}`],
         ['get', `/merchant/merchants/${ids.merchantB}/documents/${ids.documentA}/download`],
+        [
+          'post',
+          `/merchant/merchants/${ids.merchantB}/couriers/nominations/${ids.nominationA}/revoke`,
+        ],
+        [
+          'post',
+          `/merchant/merchants/${ids.merchantB}/couriers/${ids.merchantCourierA}/end`,
+          { reason: 'Not ours' },
+        ],
       ];
       for (const [method, path, body] of attempts) {
         const res = await outcome(auths.ownerB!, method, path, body);
@@ -646,6 +715,56 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
       expect(foreign.status).toBe(404);
       expect(foreign).toEqual(unknown);
       await send(auths.staffA!, 'post', path).expect(200);
+    });
+  });
+
+  describe('courier earnings hold the own completed deliveries only', () => {
+    type Done = { auth: Auth; userId: string; deliveryId: string };
+    const done: Done[] = [];
+
+    /** A new courier, the only one online in the city, delivers one cash order. */
+    async function deliverOne(
+      shop: Awaited<ReturnType<ReturnType<typeof ordering>['pricedShop']>>,
+    ) {
+      const courier = await world.courier(ops, shop.geo.cityId, { online: true, location: near });
+      const { orderId } = await orders.placeOrder(shop.shop, shop.productId);
+      await orders.merchant(shop.shop.owner, orderId, 'accept').expect(200);
+      const delivery = await world.prisma.delivery.findFirstOrThrow({ where: { orderId } });
+      await dispatch.startDue(delivery.id);
+      const offer = await world.prisma.deliveryOffer.findFirstOrThrow({
+        where: { deliveryId: delivery.id, courierId: courier.userId, status: 'PENDING' },
+      });
+      await send(courier.auth, 'post', `/courier/offers/${offer.id}/accept`, {}).expect(200);
+      await orders.merchant(shop.shop.owner, orderId, 'start-preparing').expect(200);
+      await orders.merchant(shop.shop.owner, orderId, 'ready').expect(200);
+      const step = (action: string, body: object = {}) =>
+        send(courier.auth, 'post', `/courier/deliveries/${delivery.id}/${action}`, body).expect(
+          200,
+        );
+      for (const action of ['arrived', 'picked-up', 'departed']) await step(action);
+      const order = await world.prisma.order.findUniqueOrThrow({ where: { id: orderId } });
+      await step('delivered', { collectedMinor: order.payableMinor.toString() });
+      await send(courier.auth, 'put', '/courier/me/availability', { available: false }).expect(200);
+      done.push({ auth: courier.auth, userId: courier.userId, deliveryId: delivery.id });
+    }
+
+    beforeAll(async () => {
+      const shop = await orders.pricedShop(ops); // its own market and city
+      await deliverOne(shop);
+      await deliverOne(shop);
+    }, 120_000);
+
+    it.each([0, 1])("courier %i never sees the other courier's delivery", async (i) => {
+      const [own, other] = [done[i]!, done[1 - i]!];
+      const since = new Date(Date.now() - 86_400_000).toISOString();
+      const res = await send(own.auth, 'get', `/courier/earnings?since=${since}`).expect(200);
+      expect(res.body.data.count).toBe(1);
+      expect(res.body.data.totalMinor).toBe(res.body.data.deliveries[0].payoutMinor);
+      const listed = (res.body.data.deliveries as { deliveryId: string }[]).map(
+        (d) => d.deliveryId,
+      );
+      expect(listed).toEqual([own.deliveryId]);
+      expect(JSON.stringify(res.body.data)).not.toContain(other.deliveryId);
     });
   });
 

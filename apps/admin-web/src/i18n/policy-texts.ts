@@ -45,6 +45,13 @@ const AR: Record<string, PolicyTexts> = {
     appliesTo: 'خطوة البحث التالية لكل توصيل قيد البحث.',
     fields: { afterOffers: 'بعد عدد عروض', afterMinutes: 'أو بعد بحث لمدة' },
   },
+  'dispatch.store_leg': {
+    title: 'دور موصّلي التاجر قبل المنصة',
+    description:
+      'للفروع التي تبدأ بموصّليها: بعد هذا العدد من العروض أو الدقائق دون قبول أحدهم، ينتقل التوصيل إلى موصّلي المنصة (D-014).',
+    appliesTo: 'خطوة البحث التالية لكل توصيل ما زال معروضاً على موصّلي الفرع.',
+    fields: { maxOffers: 'بحد أقصى من العروض', maxMinutes: 'بحد أقصى للانتظار' },
+  },
   'order.acceptance': {
     title: 'قبول التاجر',
     description: 'المهلة المتاحة للفرع لقبول طلب جديد، ومتى يُذكَّر.',
@@ -343,6 +350,12 @@ const AR: Record<string, PolicyTexts> = {
     description: 'المدة التي يمكن خلالها قبول دعوة الانضمام إلى تاجر (D-022).',
     appliesTo: 'الدعوات المنشأة بعد التغيير.',
     fields: { validityHours: 'صالحة لمدة' },
+  },
+  'merchant.courier_nomination': {
+    title: 'صلاحية ترشيح موصّل التاجر',
+    description: 'المدة التي يمكن خلالها للشخص قبول ترشيح التاجر له موصّلاً (D-022).',
+    appliesTo: 'الترشيحات المنشأة بعد التغيير.',
+    fields: { validityDays: 'صالح لمدة' },
   },
 };
 

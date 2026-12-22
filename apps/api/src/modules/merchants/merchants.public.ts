@@ -12,6 +12,11 @@ export {
   storeNotVisible,
 } from './application/public-stores.js';
 export {
+  type BranchRef,
+  type StoreCourierPort,
+  StoreCourierRegistry,
+} from './application/store-courier-port.js';
+export {
   StoreCoverageService,
   type StoreCoverageView,
 } from './application/store-coverage.service.js';

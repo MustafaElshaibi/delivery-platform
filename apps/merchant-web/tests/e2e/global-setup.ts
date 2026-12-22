@@ -1,14 +1,16 @@
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import pg from 'pg';
-import { ADMIN_EMAIL, ADMIN_PASSWORD, apiTestEnv, WEB_PORT } from './env';
+import { enrolAdminMfa } from './admin-session';
+import { ADMIN_EMAIL, ADMIN_PASSWORD, apiTestEnv } from './env';
 
 /**
  * Prepares the shared test database:
  * 1. takes the same advisory lock as the API integration tests and the admin-web e2e tests;
  * 2. removes identity rows from earlier runs (memberships first: they reference users);
- * 3. creates a super administrator with the real bootstrap CLI (no hard-coded hash). The journey
- *    uses it only to prepare a market, city, merchant and branch through the real admin API.
+ * 3. creates a super administrator with the real bootstrap CLI (no hard-coded hash) and enrols its
+ *    authenticator through the API (Playwright starts the web servers first). The journey uses it
+ *    only to prepare a market, city, merchant and branch through the real admin API.
  * Returns the teardown that releases the lock. No worker is needed: nothing here sends a code.
  */
 export default async function globalSetup(): Promise<() => Promise<void>> {
@@ -68,15 +70,13 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     { env: { ...process.env, ...env, BOOTSTRAP_ADMIN_PASSWORD: ADMIN_PASSWORD }, stdio: 'pipe' },
   );
 
-  // Storage buckets for product pictures (T-CATALOG-003): the portal uploads from its own origin
-  // (the admin console's origin stays allowed: both suites share the buckets).
+  await enrolAdminMfa();
+
+  // Storage buckets for product pictures (T-CATALOG-003): the portal uploads from its own origin,
+  // which apiTestEnv() allows.
   if (env.STORAGE_ENDPOINT) {
     execFileSync(process.execPath, [resolve(apiDist, 'cli/storage-setup.js')], {
-      env: {
-        ...process.env,
-        ...env,
-        CORS_ORIGINS: `http://localhost:${WEB_PORT},http://localhost:3002`,
-      },
+      env: { ...process.env, ...env },
       stdio: 'pipe',
     });
   }

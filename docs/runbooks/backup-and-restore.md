@@ -117,7 +117,38 @@ Note the start time. Choose the target time in UTC: just before the damage, or l
 
    Requeue only events that must still happen ([`outbox-and-queues.md`](outbox-and-queues.md)).
 
-   **Money:** the platform is cash-first (D-018a) and calls no payment or payout provider today. The ledger rejects a repeated source id. Still compare courier cash handovers, deliveries and orders between the target time and the failure with what couriers and merchants report, because those records are lost. Before online payments go live, this step must add reconciliation with the provider.
+   **A restore never re-executes a payment or a payout.** Never requeue a parked `refund.requested` or `payout.execute_requested` event before the comparison below.
+
+   **Cash:** compare courier cash handovers, deliveries and orders between the target time and the failure with what couriers and merchants report, because those records are lost. The ledger rejects a repeated source id.
+
+   **Payment or payout provider** (`PAYMENT_PROVIDER` or `PAYOUT_PROVIDER` other than `disabled`): parking the outbox is **not enough**. By its own sweeps the worker queues every `REQUESTED` provider refund again (and so calls the provider), closes unpaid online orders past their deadline and expires old proposals and payouts. So do 6a **before** the worker starts.
+
+   6a. **Compare with the provider.** In the provider's dashboard or reports, list everything from at least one day before the target time until now. List the restored rows:
+
+   ```sql
+   SELECT id, order_id, status, amount_minor, captured_minor, provider_payment_ref, updated_at
+     FROM payment_attempts
+    WHERE updated_at > :'since' OR status IN ('CREATED', 'REQUIRES_ACTION', 'PENDING', 'AUTHORIZED', 'UNKNOWN');
+   SELECT id, order_id, status, amount_minor, provider_refund_ref, updated_at
+     FROM refunds
+    WHERE method = 'PROVIDER' AND (updated_at > :'since' OR status IN ('REQUESTED', 'PROCESSING', 'UNKNOWN'));
+   SELECT id, party_type, party_id, method, status, amount_minor, provider_ref, external_reference, provider_call_at
+     FROM settlement_payouts
+    WHERE created_at > :'since' OR status IN ('PREPARED', 'APPROVED', 'PROCESSING', 'UNKNOWN');
+   ```
+
+   Run them in `psql` with `\set since '2026-01-01 00:00:00+00'`. Manual payouts are compared with the bank statement and office receipts instead of a provider.
+
+   | What the provider or bank shows | What the restored database may show | Why it matters |
+   |---|---|---|
+   | A capture | No capture, or no such attempt or order | The customer paid. The order may be closed by the deadline sweep, or not exist |
+   | A refund (match our refund id in the provider's metadata, or the key `refund:<id>`) | `REQUESTED`, or no row | It could be sent, proposed or approved a second time |
+   | A payout (key `payout:<id>`, or the bank reference) | `APPROVED`, `PROCESSING`, or no row | It could be sent again, or the amount put on a new statement |
+
+   **If anything differs, do not start the worker, and do not open the finance screens or refund routes to users.** The system has no tool that records an action the provider already took without the restored row behind it. A provider's protection against a repeated key is time-limited, so do not rely on it. The technical contact, Finance and the accountant decide how each difference is booked (reversing entries, never edits). Write down every difference in the incident record.
+
+   Where nothing differs, the worker may start: provider reads by the reconciliation jobs do not send money. This step has **not** been drilled: the drill uses no provider.
+
 7. Start everything, take a new base backup and run the checks:
 
    ```sh

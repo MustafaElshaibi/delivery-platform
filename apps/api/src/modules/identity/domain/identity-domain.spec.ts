@@ -1,6 +1,6 @@
 import { DomainError } from '../../../common/errors/domain-error.js';
 import { decryptSecret, encryptSecret, hmacCode } from '../infrastructure/security-crypto.js';
-import { lockMinutesAfter, mayUseClient } from './client-policy.js';
+import { type ClientTypeValue, lockMinutesAfter, mayUseClient } from './client-policy.js';
 import { normalizeEmail, normalizePhone } from './identifiers.js';
 import { assertAcceptablePassword } from './password-policy.js';
 import {
@@ -8,6 +8,7 @@ import {
   permissionsFor,
   permissionsForSession,
   permissionToManageRole,
+  type Role,
 } from './permissions.js';
 
 describe('identifier normalization', () => {
@@ -115,4 +116,47 @@ describe('application-scoped sessions (DC-002)', () => {
     );
     expect(permissionsForSession(['OPS_ADMIN'], 'CUSTOMER_APP').size).toBe(0);
   });
+});
+
+describe('whether an application still serves an account', () => {
+  const SERVES: Record<Role, readonly ClientTypeValue[]> = {
+    SUPER_ADMIN: ['ADMIN_WEB'],
+    OPS_ADMIN: ['ADMIN_WEB'],
+    FINANCE: ['ADMIN_WEB'],
+    SUPPORT: ['ADMIN_WEB'],
+    CUSTOMER: ['CUSTOMER_APP'],
+    COURIER: ['COURIER_APP'],
+    MERCHANT: ['MERCHANT_WEB'],
+  };
+  const CLIENTS = ['CUSTOMER_APP', 'COURIER_APP', 'MERCHANT_WEB', 'ADMIN_WEB'] as const;
+
+  it('serves a courier who is also a customer until the COURIER role goes', () => {
+    expect(mayUseClient('COURIER_APP', ['CUSTOMER', 'COURIER'])).toBe(true);
+    expect(mayUseClient('COURIER_APP', ['CUSTOMER'])).toBe(false);
+  });
+
+  it.each(CLIENTS)('%s serves exactly its own roles', (client) => {
+    for (const [role, clients] of Object.entries(SERVES)) {
+      expect([role, mayUseClient(client, [role as Role])]).toEqual([
+        role,
+        clients.includes(client),
+      ]);
+    }
+    expect(mayUseClient(client, [])).toBe(false);
+  });
+
+  it.each([
+    ['COURIER_APP', 'CUSTOMER'],
+    ['CUSTOMER_APP', 'COURIER'],
+    ['CUSTOMER_APP', 'MERCHANT'],
+    ['MERCHANT_WEB', 'CUSTOMER'],
+    ['MERCHANT_WEB', 'COURIER'],
+  ] as const)(
+    '%s is closed to a %s whose only permission there is support.own',
+    (client, remaining) => {
+      // The session still holds a permission, which must not count as belonging.
+      expect([...permissionsForSession([remaining], client)]).toEqual([Permission.SUPPORT_OWN]);
+      expect(mayUseClient(client, [remaining])).toBe(false);
+    },
+  );
 });

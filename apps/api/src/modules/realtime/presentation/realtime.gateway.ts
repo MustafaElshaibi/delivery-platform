@@ -6,7 +6,7 @@ import {
   WebSocketServer,
 } from '@nestjs/websockets';
 import type { Server, Socket } from 'socket.io';
-import { type Principal, PrincipalResolver } from '../../identity/identity.public.js';
+import { mayUseClient, type Principal, PrincipalResolver } from '../../identity/identity.public.js';
 import { MembershipAccess } from '../../merchants/merchants.public.js';
 import { withSpan } from '../../../platform/observability/tracing.js';
 import { rooms } from '../domain/routing.js';
@@ -15,12 +15,23 @@ import { TicketStore } from '../infrastructure/ticket-store.js';
 /** At most this many sockets per account (plan §12.4). */
 export const MAX_SOCKETS_PER_USER = 5;
 
-/** How often a connected socket's session is checked again (revocation, suspension, expiry). */
+/**
+ * How often a connected socket is checked again (session, account, roles, memberships). The bound
+ * for anything taken away that no event announces.
+ */
 export const SESSION_RECHECK_MS = 5 * 60_000;
 
 interface SocketData {
   principal: Principal;
   recheck?: NodeJS.Timeout;
+}
+
+/**
+ * Whether the session may hold a socket: MFA is satisfied and the account still has a role that the
+ * session's application serves (a revoked role does not end the session).
+ */
+function mayListen(principal: Principal): boolean {
+  return principal.mfa === 'SATISFIED' && mayUseClient(principal.clientType, principal.roles);
 }
 
 /** A refused connection: the client receives `connect_error` with this message and data. */
@@ -37,8 +48,9 @@ function refused(code: string): Error & { data: { code: string } } {
  *   client gets `connect_error` with `UNAUTHENTICATED` or `TOO_MANY_CONNECTIONS`.
  * - **Rooms are assigned by the server only:** the account, the session (so a revoked session can
  *   be disconnected), and, for merchant portal sessions, each store of the account's memberships.
- * - **Sessions are checked again** every 5 minutes; revocation and suspension disconnect at once
- *   through the worker (outbox → Redis emitter → this server's adapter).
+ * - **Access is checked again** every 5 minutes: a refused session or account disconnects and the
+ *   store rooms follow the memberships. Revocation and suspension disconnect at once through the
+ *   worker (outbox → Redis emitter → this server's adapter).
  */
 @WebSocketGateway()
 export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect {
@@ -62,7 +74,7 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
   /** Authenticates and applies the connection limit; returns the refusal, or null to admit. */
   private async admit(socket: Socket): Promise<Error | null> {
     const principal = await this.authenticate(socket);
-    if (!principal || principal.mfa !== 'SATISFIED') return refused('UNAUTHENTICATED');
+    if (!principal || !mayListen(principal)) return refused('UNAUTHENTICATED');
     const existing = await this.server.in(rooms.user(principal.userId)).fetchSockets();
     if (existing.length >= MAX_SOCKETS_PER_USER) return refused('TOO_MANY_CONNECTIONS');
     (socket.data as SocketData).principal = principal;
@@ -73,11 +85,11 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
     const data = socket.data as SocketData;
     const principal = data.principal;
     try {
-      const joined = [rooms.user(principal.userId), rooms.session(principal.sessionId)];
-      if (principal.clientType === 'MERCHANT_WEB') {
-        const stores = await this.memberships.storeIdsFor(principal.userId);
-        joined.push(...stores.map(rooms.store));
-      }
+      const joined = [
+        rooms.user(principal.userId),
+        rooms.session(principal.sessionId),
+        ...(await this.storeRooms(principal)),
+      ];
       await socket.join(joined);
       data.recheck = setInterval(() => void this.recheck(socket), SESSION_RECHECK_MS);
       data.recheck.unref();
@@ -111,7 +123,28 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
     const still = await this.principals
       .fromSession(principal.userId, principal.sessionId)
       .catch(() => undefined);
-    // A database hiccup (undefined) keeps the socket; a refused session (null) ends it.
-    if (still === null) socket.disconnect(true);
+    // A database hiccup (undefined) keeps the socket and its rooms; a refusal ends it.
+    if (still === undefined) return;
+    if (still === null || !mayListen(still)) {
+      socket.disconnect(true);
+      return;
+    }
+    await this.syncStoreRooms(socket, still).catch(() => undefined);
+  }
+
+  /** The store rooms of a merchant portal session, from the current memberships. */
+  private async storeRooms(principal: Principal): Promise<string[]> {
+    if (principal.clientType !== 'MERCHANT_WEB') return [];
+    return (await this.memberships.storeIdsFor(principal.userId)).map(rooms.store);
+  }
+
+  /** Leaves the stores no longer in scope (and joins new ones). */
+  private async syncStoreRooms(socket: Socket, principal: Principal): Promise<void> {
+    const wanted = await this.storeRooms(principal);
+    if (!socket.connected) return;
+    for (const room of socket.rooms) {
+      if (room.startsWith(rooms.store('')) && !wanted.includes(room)) await socket.leave(room);
+    }
+    await socket.join(wanted);
   }
 }

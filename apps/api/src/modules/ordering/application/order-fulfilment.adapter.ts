@@ -101,11 +101,42 @@ export class OrderFulfilmentAdapter implements OrderFulfilmentPort, OnModuleInit
     return o.customerId;
   }
 
+  async deliveryFee(
+    db: TransactionClient,
+    orderId: string,
+  ): Promise<{ merchantId: string; deliveryFeeMinor: bigint; currency: string }> {
+    const o = await db.order.findUniqueOrThrow({
+      where: { id: orderId },
+      select: {
+        merchantId: true,
+        currency: true,
+        deliveryFeeMinor: true,
+        revisions: {
+          orderBy: { revisionNumber: 'desc' },
+          take: 1,
+          select: { deliveryFeeMinor: true },
+        },
+      },
+    });
+    return {
+      merchantId: o.merchantId,
+      currency: o.currency,
+      deliveryFeeMinor: o.revisions[0]?.deliveryFeeMinor ?? o.deliveryFeeMinor,
+    };
+  }
+
   /**
-   * Delivered: the order is COMPLETED and, in the same transaction, the cash delivery is recorded
-   * in the books from the order's financial snapshot (cash: T-PAY-CASH-003; online: P3).
+   * Delivered: the order is COMPLETED and, in the same transaction, the delivery is recorded in
+   * the books from the order's financial snapshot (cash: T-PAY-CASH-003; online: P3). The books
+   * follow the leg that delivered it (D-012): a platform courier's cash is platform custody even
+   * on a STORE_FIRST branch; a merchant courier's cash is the merchant's.
    */
-  async complete(tx: TransactionClient, orderId: string, _actorId: string | null): Promise<void> {
+  async complete(
+    tx: TransactionClient,
+    orderId: string,
+    _actorId: string | null,
+    leg: 'STORE' | 'PLATFORM',
+  ): Promise<void> {
     await this.lifecycle.apply(tx, {
       orderId,
       to: 'COMPLETED',
@@ -121,7 +152,6 @@ export class OrderFulfilmentAdapter implements OrderFulfilmentPort, OnModuleInit
       orderId,
       marketId: o.marketId,
       currency: o.currency,
-      deliveryMode: o.deliveryMode,
       merchantId: o.merchantId,
       commissionBaseMinor: revision?.commissionBaseMinor ?? o.commissionBaseMinor,
       commissionMinor: revision?.commissionMinor ?? o.commissionMinor,
@@ -133,8 +163,21 @@ export class OrderFulfilmentAdapter implements OrderFulfilmentPort, OnModuleInit
       cashRoundingMinor: revision?.cashRoundingMinor ?? o.cashRoundingMinor,
       payableMinor: revision?.payableMinor ?? o.payableMinor,
     };
-    if (o.paymentMethod === 'CASH') await this.postings.postCashDelivered(tx, snapshot);
-    else await this.onlinePostings.postCompleted(tx, snapshot);
+    const platform = { ...snapshot, deliveryMode: 'PLATFORM_ONLY' as const };
+    if (leg === 'PLATFORM') {
+      if (o.paymentMethod === 'CASH') await this.postings.postCashDelivered(tx, platform);
+      else await this.onlinePostings.postCompleted(tx, platform);
+      return;
+    }
+    // Online payment on a merchant-courier branch is not wired (D-056 is open; checkout refuses
+    // it), so a store-leg order is always a cash order.
+    if (o.paymentMethod !== 'CASH' || o.deliveryMode === 'PLATFORM_ONLY') {
+      throw new Error(`order ${orderId} cannot be completed on the store leg`);
+    }
+    await this.postings.postCashDeliveredByMerchant(tx, {
+      ...snapshot,
+      deliveryMode: o.deliveryMode,
+    });
   }
 
   async fail(

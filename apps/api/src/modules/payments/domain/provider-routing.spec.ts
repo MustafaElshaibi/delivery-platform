@@ -15,6 +15,7 @@ const adapter = (key: string, developmentOnly = false): PaymentProvider => ({
     verifyWebhook: false,
     reconcile: true,
     settlementInfo: false,
+    reportsFee: false,
   },
   initiate: async () => ({ kind: 'UNSUPPORTED' }),
   authorize: async () => ({ kind: 'UNSUPPORTED' }),

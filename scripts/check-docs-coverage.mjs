@@ -1,0 +1,98 @@
+// Fails when a route of openapi.json is missing from docs/api-contracts.md, or a table of
+// schema.prisma from docs/database-erd.md. Run by `pnpm openapi:lint`.
+//
+// api-contracts.md lists a route in one of two ways, always with the full path after /api/v1:
+//   - a table row whose first cell holds the methods (`GET / POST`) and whose second cell holds
+//     the paths, each in backticks. Every method of the row applies to every path of the row;
+//   - a code span anywhere: `POST /auth/step-up`.
+// A path may hold an optional part (`/roles[/:role]`) and alternatives (`approve|reject`).
+import { readFileSync } from 'node:fs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
+const METHOD_LIST = `(?:${METHODS.join('|')})(?:\\s*[/,]\\s*(?:${METHODS.join('|')}))*`;
+const METHOD_CELL = new RegExp(`^(${METHOD_LIST})(?:\\s*\\*\\*\\(I\\)\\*\\*)?$`);
+const SPAN_WITH_METHOD = new RegExp(`^(${METHOD_LIST})\\s+(/\\S*)`);
+
+const methodsOf = (text) => text.split(/[/,]/).map((m) => m.trim());
+// A pipe inside a table cell is written `\|`.
+const cellsOf = (row) => row.split(/(?<!\\)\|/).slice(1, -1);
+const spansOf = (text) => [...text.matchAll(/`([^`]+)`/g)].map((m) => m[1].replaceAll('\\|', '|'));
+
+/** Every spelled-out form of a documented path, with parameter names removed. */
+export function expandPath(path) {
+  const optional = /\[([^[\]]*)\]/.exec(path);
+  if (optional) {
+    return [optional[1], ''].flatMap((part) => expandPath(path.replace(optional[0], () => part)));
+  }
+  const clean = path.split('?')[0].replace(/^\/api\/v1(?=\/)/, '');
+  return clean.split('/').reduce(
+    (paths, segment, index) => {
+      const forms = /^[:{]/.test(segment) ? ['{}'] : segment.split('|');
+      return paths.flatMap((p) => forms.map((f) => (index === 0 ? f : `${p}/${f}`)));
+    },
+    [''],
+  );
+}
+
+export function documentedRoutes(markdown) {
+  const routes = new Set();
+  const add = (methods, path) => {
+    for (const p of expandPath(path)) for (const m of methods) routes.add(`${m} ${p}`);
+  };
+  for (const line of markdown.split('\n')) {
+    for (const span of spansOf(line)) {
+      const inline = SPAN_WITH_METHOD.exec(span);
+      if (inline) add(methodsOf(inline[1]), inline[2]);
+    }
+    if (!line.startsWith('|')) continue;
+    const [first = '', second = ''] = cellsOf(line);
+    const cell = METHOD_CELL.exec(first.trim());
+    if (!cell) continue;
+    for (const span of spansOf(second)) {
+      if (span.startsWith('/')) add(methodsOf(cell[1]), span);
+    }
+  }
+  return routes;
+}
+
+export function missingRoutes(openapi, markdown) {
+  const documented = documentedRoutes(markdown);
+  return Object.entries(openapi.paths).flatMap(([path, item]) =>
+    Object.keys(item)
+      .map((method) => method.toUpperCase())
+      .filter((method) => METHODS.includes(method))
+      .filter((method) => expandPath(path).some((p) => !documented.has(`${method} ${p}`)))
+      .map((method) => `${method} ${path}`),
+  );
+}
+
+export function tableNames(schema) {
+  return [...schema.matchAll(/^model (\w+) \{$([\s\S]*?)^\}/gm)].map(
+    ([, model, body]) => /@@map\("([^"]+)"\)/.exec(body)?.[1] ?? model,
+  );
+}
+
+/** A table is listed when database-erd.md names it in backticks. */
+export function missingTables(schema, markdown) {
+  const named = new Set(markdown.split('\n').flatMap(spansOf));
+  return tableNames(schema).filter((table) => !named.has(table));
+}
+
+function main() {
+  const read = (path) =>
+    readFileSync(fileURLToPath(new URL(`../${path}`, import.meta.url)), 'utf8');
+  const openapi = JSON.parse(read('packages/api-spec/openapi.json'));
+  const schema = read('apps/api/prisma/schema.prisma');
+  const failures = [
+    ['docs/api-contracts.md', missingRoutes(openapi, read('docs/api-contracts.md'))],
+    ['docs/database-erd.md', missingTables(schema, read('docs/database-erd.md'))],
+  ].filter(([, missing]) => missing.length > 0);
+  for (const [doc, missing] of failures) {
+    console.error(`${doc} does not list ${missing.length}:\n  ${missing.join('\n  ')}`);
+  }
+  if (failures.length > 0) process.exit(1);
+  process.stdout.write('Docs list every API route and database table.\n');
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();

@@ -25,6 +25,15 @@ export const settlementsEn = {
   order: 'Order',
   amount: 'Effect',
   time: 'Time',
+  feeMoved: 'Delivery fees moved to the platform',
+  feeMovedIntro:
+    'These orders were to be delivered by your courier, and a platform courier delivered them instead. Their delivery fee belongs to the platform.',
+  feeReason: {
+    STORE_LEG_TIMEOUT: 'Your couriers did not take it in time',
+    STORE_LEG_DECLINED: 'Your couriers declined it',
+    NO_STORE_COURIER: 'No courier of yours was available',
+    STAFF: 'Platform staff gave it to a platform courier',
+  } as Record<string, string>,
   payouts: 'Payments sent',
   noPayouts: 'No payment has been sent for this statement yet.',
   method: 'Method',

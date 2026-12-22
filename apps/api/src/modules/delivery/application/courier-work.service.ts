@@ -28,8 +28,15 @@ export interface OfferView {
   currency: string;
   /** Minor digits of [currency] (YER 2, KWD 3), so the app formats without guessing. */
   currencyExponent: number;
-  /** Courier pay for this delivery (minor units), fixed when offered; null only for old offers. */
+  /**
+   * Courier pay for this delivery (minor units), fixed when offered; null on the store leg (the
+   * merchant pays its couriers) and for old offers.
+   */
   payoutMinor: string | null;
+  /** STORE: offered by the courier's own merchant; PLATFORM: by the platform (D-014). */
+  leg: 'STORE' | 'PLATFORM';
+  /** The merchant the courier works for, on the store leg. */
+  employerName: string | null;
   expiresAt: Date;
   secondsLeft: number;
 }
@@ -111,15 +118,25 @@ export class CourierWorkService {
       currency: d.currency,
       currencyExponent: market?.currencyExponent ?? 0,
       payoutMinor: o.payoutMinor?.toString() ?? null,
+      leg: d.leg,
+      employerName: await this.employerOf(d),
       expiresAt: o.expiresAt,
       secondsLeft: o.secondsLeft,
     };
   }
 
+  private async employerOf(d: { leg: string; storeId: string }): Promise<string | null> {
+    if (d.leg !== 'STORE') return null;
+    const store = await this.merchants.storeContext(d.storeId);
+    if (!store) return null;
+    return (await this.merchants.merchantNames([store.merchantId])).get(store.merchantId) ?? null;
+  }
+
   /**
-   * Pay of the deliveries this courier delivered since `since` (at most 31 days back). Only
-   * deliveries handed to the customer count: failed-delivery compensation and adjustments are not
-   * implemented yet (D-011 later strategies), and settlement (paying it out) is Phase 8.
+   * Pay of the deliveries this courier delivered since `since` (at most 31 days back), and the
+   * approved pay additions created since then. The delivery list counts only deliveries handed to
+   * the customer, on the platform leg: a merchant courier earns nothing from the platform (D-014).
+   * Compensation is not listed here; what was paid out is on the courier's settlement statements.
    */
   async earnings(courierId: string, since: Date): Promise<EarningsView> {
     const now = Date.now();
@@ -141,6 +158,7 @@ export class CourierWorkService {
       courierId,
       status: 'COMPLETED' as const,
       endReason: 'DELIVERED',
+      leg: 'PLATFORM' as const,
       endedAt: { gte: since },
     };
     const [rows, sum, count] = await Promise.all([

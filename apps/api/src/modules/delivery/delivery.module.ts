@@ -18,6 +18,7 @@ import { CourierService } from './application/courier.service.js';
 import { CustodyTransferService } from './application/custody-transfer.service.js';
 import { IncidentService } from './application/incident.service.js';
 import { LedgerCourierDirectory } from './application/ledger-courier-directory.js';
+import { MerchantCourierService } from './application/merchant-courier.service.js';
 import { PayoutRulesService } from './application/payout-rules.service.js';
 import { DeliveryCoreModule } from './delivery-core.module.js';
 import { ConfigurationCoreModule } from '../configuration/configuration-core.module.js';
@@ -28,6 +29,10 @@ import {
   CourierApplicationController,
   CourierSelfController,
 } from './presentation/courier.controllers.js';
+import {
+  CourierNominationsController,
+  MerchantCouriersController,
+} from './presentation/merchant-couriers.controller.js';
 import { AdminPayoutRulesController } from './presentation/admin-payout-rules.controller.js';
 import {
   AdminCashReconciliationController,
@@ -64,6 +69,8 @@ import {
     CourierApplicationController,
     CourierSelfController,
     AdminCouriersController,
+    MerchantCouriersController,
+    CourierNominationsController,
     AdminCourierDirectoryController,
     CourierOffersController,
     CourierEarningsController,
@@ -80,6 +87,7 @@ import {
     AccrualPostingService,
     AccrualBackfillService,
     CourierService,
+    MerchantCourierService,
     CourierWorkService,
     CourierDeliveryService,
     IncidentService,

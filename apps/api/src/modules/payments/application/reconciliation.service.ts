@@ -11,6 +11,7 @@ import type { PaymentProviderOutcome } from '../domain/payment-provider.js';
 import {
   CHECKABLE_CASE_KINDS,
   nextCheckDelaySeconds,
+  RECHECKABLE_CASE_KINDS,
   sanitizeCode,
   shouldEscalate,
   type CheckResult,
@@ -230,10 +231,11 @@ export class ReconciliationService {
 
   private async claim(caseId: string | null): Promise<ClaimedCase | null> {
     const token = randomUUID();
+    const kinds: readonly string[] = caseId ? RECHECKABLE_CASE_KINDS : CHECKABLE_CASE_KINDS;
     const rows = await this.prisma.$queryRaw<(Omit<ClaimedCase, 'token'> & object)[]>`
       WITH picked AS (
         SELECT c.id FROM payment_reconciliation_cases c
-         WHERE c.kind = ANY(${[...CHECKABLE_CASE_KINDS]}::text[])
+         WHERE c.kind = ANY(${[...kinds]}::text[])
            AND (c.locked_until IS NULL OR c.locked_until < now())
            AND CASE WHEN ${caseId}::uuid IS NULL
                     THEN c.status IN ('OPEN', 'ESCALATED') AND c.next_check_at <= now()
@@ -278,6 +280,7 @@ export class ReconciliationService {
   private async probeAttempt(claim: ClaimedCase): Promise<Probe> {
     const attempt = await this.prisma.paymentAttempt.findUnique({ where: { id: claim.subjectId } });
     if (!attempt) return { result: 'INCONCLUSIVE', code: 'NO_SUBJECT' };
+    if (claim.kind === 'FEE_NOT_REPORTED') return this.probeFee(claim, attempt);
     if (attemptIsCertain(attempt.status, claim.kind)) {
       // Another path (a webhook, the return page) got the evidence first.
       await this.online.expireIfOrderClosed(attempt.id);
@@ -325,6 +328,39 @@ export class ReconciliationService {
     if (found === 'FOUND') return this.attemptProbeAfter(claim);
     if (found === 'NONE') return { result: 'NOT_FOUND' };
     return { result: found === 'ERROR' ? 'ERROR' : 'INCONCLUSIVE', code: `LOOKUP_${found}` };
+  }
+
+  /** A person's later read for a fee the automatic reads never got (§4.7). */
+  private async probeFee(
+    claim: ClaimedCase,
+    attempt: {
+      id: string;
+      providerKey: string;
+      providerPaymentRef: string | null;
+      providerSessionRef: string | null;
+      feeMinor: bigint | null;
+    },
+  ): Promise<Probe> {
+    if (attempt.feeMinor !== null) return { result: 'CONFIRMED' };
+    const adapter = this.registry.adapterFor(attempt.providerKey);
+    if (!adapter) return { result: 'INCONCLUSIVE', code: 'NO_ADAPTER' };
+    const outcome = await adapter.status({
+      providerPaymentId: attempt.providerPaymentRef ?? '',
+      ...(attempt.providerSessionRef ? { providerSessionRef: attempt.providerSessionRef } : {}),
+    });
+    const observation = this.online.observationFrom(outcome, SOURCE);
+    if (observation) {
+      await this.prisma.$transaction((tx) =>
+        this.online.applyProviderObservation(tx, claim.subjectId, observation),
+      );
+    }
+    const after = await this.prisma.paymentAttempt.findUniqueOrThrow({
+      where: { id: attempt.id },
+    });
+    const snapshot = snapshotOf(outcome);
+    return after.feeMinor !== null
+      ? { result: 'CONFIRMED', snapshot }
+      : { result: 'INCONCLUSIVE', code: 'FEE_NOT_REPORTED', snapshot };
   }
 
   private async applyAttemptOutcome(

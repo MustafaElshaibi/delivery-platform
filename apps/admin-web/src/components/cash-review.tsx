@@ -99,6 +99,9 @@ function ReviewRow({
     },
   });
   const short = d.differenceMinor.startsWith('-');
+  const merchant = d.custody === 'MERCHANT';
+  const resolutionName = (code: string) =>
+    code === 'NO_LEDGER_EFFECT' ? t.merchantCouriers.noEffect : (t.recon.resolution[code] ?? code);
   const amount = (
     <bdi dir="ltr">
       {formatMinor(short ? d.differenceMinor.slice(1) : d.differenceMinor, exponent)} {d.currency}
@@ -123,6 +126,12 @@ function ReviewRow({
           {t.recon.status[d.status] ?? d.status}
         </span>
       </div>
+      <p className="text-slate-600" data-testid="discrepancy-custody" data-custody={d.custody}>
+        {t.merchantCouriers.custodyLabel}: {t.merchantCouriers.custody[d.custody] ?? d.custody}
+      </p>
+      {d.status === 'RESOLVED' && d.resolution === 'NO_LEDGER_EFFECT' && (
+        <p className="text-slate-600">{t.merchantCouriers.noEffect}</p>
+      )}
       {d.note && (
         <p className="text-slate-600">
           {t.recon.recordedNote}: “{d.note}”
@@ -130,16 +139,38 @@ function ReviewRow({
       )}
       {d.status === 'PROPOSED' && d.proposedResolution && (
         <p data-testid="discrepancy-proposal">
-          {t.recon.proposed(
-            t.recon.resolution[d.proposedResolution] ?? d.proposedResolution,
-            d.proposalReason ?? '',
-          )}
+          {t.recon.proposed(resolutionName(d.proposedResolution), d.proposalReason ?? '')}
         </p>
       )}
-      {canDecide && d.status === 'OPEN' && !short && (
+      {canDecide && d.status === 'OPEN' && merchant && (
+        <form
+          className="grid gap-2 md:grid-cols-[1fr_auto] md:items-end"
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            decide.mutate({ step: 'propose', id: d.id, resolution: 'NO_LEDGER_EFFECT', reason });
+          }}
+        >
+          <input
+            aria-label={t.recon.reason}
+            placeholder={t.recon.reason}
+            value={reason}
+            maxLength={500}
+            onChange={(e) => setReason(e.target.value)}
+            className="rounded-md border border-slate-300 px-3 py-2"
+          />
+          <Button
+            type="submit"
+            disabled={!hydrated || decide.isPending || reason.trim().length < 3}
+          >
+            {t.merchantCouriers.closeNoEffect}
+          </Button>
+        </form>
+      )}
+      {canDecide && d.status === 'OPEN' && !merchant && !short && (
         <p className="text-slate-500">{t.recon.notResolvable}</p>
       )}
-      {canDecide && d.status === 'OPEN' && short && (
+      {canDecide && d.status === 'OPEN' && !merchant && short && (
         <form
           className="grid gap-2 md:grid-cols-[16rem_1fr_auto] md:items-end"
           noValidate

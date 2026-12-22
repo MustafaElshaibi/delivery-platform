@@ -31,6 +31,14 @@ export const isCheckableKind = (kind: string): kind is CheckableCaseKind =>
   (CHECKABLE_CASE_KINDS as readonly string[]).includes(kind);
 
 /**
+ * What a person may also ask the provider about, though the job does not: a fee that was not
+ * reported within the automatic bounds (§4.7).
+ */
+export const RECHECKABLE_CASE_KINDS = [...CHECKABLE_CASE_KINDS, 'FEE_NOT_REPORTED'] as const;
+export const isRecheckableKind = (kind: string): boolean =>
+  (RECHECKABLE_CASE_KINDS as readonly string[]).includes(kind);
+
+/**
  * What one provider read said.
  * - CONFIRMED: definitive evidence was applied (or the subject already is certain).
  * - PENDING: the provider holds the object, but it is not final.

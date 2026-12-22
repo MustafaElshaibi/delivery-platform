@@ -1,7 +1,7 @@
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { resolve } from 'node:path';
 import pg from 'pg';
-import { ADMIN_EMAIL, ADMIN_PASSWORD, apiTestEnv, WEB_PORT } from './env';
+import { ADMIN_EMAIL, ADMIN_PASSWORD, apiTestEnv } from './env';
 
 /**
  * Prepares the shared test database and starts the real worker:
@@ -100,7 +100,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   // Storage buckets for the branding journey (ADR-0022): the console uploads from its own origin.
   if (env.STORAGE_ENDPOINT) {
     execFileSync(process.execPath, [resolve(apiDist, 'cli/storage-setup.js')], {
-      env: { ...process.env, ...env, CORS_ORIGINS: `http://localhost:${WEB_PORT}` },
+      env: { ...process.env, ...env },
       stdio: 'pipe',
     });
   }

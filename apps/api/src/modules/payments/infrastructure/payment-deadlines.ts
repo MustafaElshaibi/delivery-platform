@@ -3,6 +3,7 @@ import {
   Inject,
   Injectable,
   type OnApplicationBootstrap,
+  type OnApplicationShutdown,
   type OnModuleInit,
 } from '@nestjs/common';
 import { type Job, Queue, Worker } from 'bullmq';
@@ -34,7 +35,7 @@ interface DeadlineJob {
  */
 @Injectable()
 export class PaymentDeadlineScheduler
-  implements ExternalEventHandler, OnModuleInit, BeforeApplicationShutdown
+  implements ExternalEventHandler, OnModuleInit, OnApplicationShutdown
 {
   readonly kind = 'external';
   readonly consumer = 'payments.schedule-payment-deadline';
@@ -79,7 +80,8 @@ export class PaymentDeadlineScheduler
     );
   }
 
-  async beforeApplicationShutdown(): Promise<void> {
+  /** After the consumers stopped: a job still in hand may add to this queue. */
+  async onApplicationShutdown(): Promise<void> {
     await this.queue.close();
   }
 }

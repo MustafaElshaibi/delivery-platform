@@ -1,3 +1,4 @@
+import 'package:dp_api_client/dp_api_client.dart';
 import 'package:dp_mobile_core/formatting.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -133,6 +134,16 @@ class _DeliveredSheetState extends ConsumerState<_DeliveredSheet> {
       if (d.pinRequired) ..._pinSection(context, s),
       Text(s.cashTitle, style: Theme.of(context).textTheme.titleLarge),
       const SizedBox(height: 12),
+      if (d.leg == CurrentDeliveryDtoLeg.store)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(
+            AppStrings.of(context).nominations.handCashTo(
+              d.employerName ?? AppStrings.of(context).nominations.theStore,
+            ),
+            key: const Key('sheet-hand-cash'),
+          ),
+        ),
       Text(
         '${s.amountDue}: ${formatMoney(d.cashToCollectMinor, exponent: d.currencyExponent, currency: d.currency)}',
       ),

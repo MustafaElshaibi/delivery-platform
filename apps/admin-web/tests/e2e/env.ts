@@ -31,7 +31,7 @@ export const ENGLISH = {
 export const ADMIN_EMAIL = 'e2e-admin@example.test';
 export const ADMIN_PASSWORD = 'e2e only admin passphrase';
 
-/** Environment for the API under test: .env.test (test database, Redis DB 1, dev OTP). */
+/** Environment for the API under test: .env.test (test database, its Redis DB, dev OTP). */
 export function apiTestEnv(): Record<string, string> {
   const file = resolve(import.meta.dirname, '../../../../.env.test');
   // Locally: .env.test. In CI the workflow provides the variables in the environment.
@@ -56,5 +56,20 @@ export function apiTestEnv(): Record<string, string> {
     values.STORAGE_PUBLIC_BUCKET = `wassel-e2e-public-${API_PORT}`;
     values.STORAGE_PRIVATE_BUCKET = `wassel-e2e-private-${API_PORT}`;
   }
-  return { ...values, APP_PORT: String(API_PORT), LOG_LEVEL: 'warn', NODE_ENV: 'test' };
+  return {
+    ...values,
+    ...isolatedRun(),
+    APP_PORT: String(API_PORT),
+    LOG_LEVEL: 'warn',
+    NODE_ENV: 'test',
+  };
+}
+
+/** Settings that follow this run's ports, and no root `.env` for the API processes. */
+function isolatedRun(): Record<string, string> {
+  return {
+    ENV_FILE: 'none',
+    CORS_ORIGINS: `http://localhost:${WEB_PORT}`,
+    ADMIN_WEB_URL: `http://localhost:${WEB_PORT}`,
+  };
 }

@@ -1,6 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 import { API_PORT, apiTestEnv, ENGLISH, WEB_PORT } from './tests/e2e/env';
 
+const CHROMIUM_PATH = process.env.E2E_CHROMIUM_PATH;
+
 /**
  * End-to-end tests: real browser → merchant-web BFF (vite dev) → real NestJS API → real PostgreSQL
  * (the *_test database from .env.test) and Redis. Requires `pnpm infra:up`,
@@ -24,7 +26,18 @@ export default defineConfig({
   },
   // `channel: 'chromium'` runs the full Chromium build in headless mode (installed by
   // `playwright install chromium`), instead of the separate headless-shell download.
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], channel: 'chromium' } }],
+  // E2E_CHROMIUM_PATH: a machine with a preinstalled browser runs that executable instead.
+  projects: [
+    {
+      name: 'chromium',
+      use: {
+        ...devices['Desktop Chrome'],
+        ...(CHROMIUM_PATH
+          ? { launchOptions: { executablePath: CHROMIUM_PATH } }
+          : { channel: 'chromium' }),
+      },
+    },
+  ],
   webServer: [
     {
       command: 'node ../api/dist/main.js',
@@ -34,10 +47,12 @@ export default defineConfig({
       timeout: 60_000,
     },
     {
-      command: 'pnpm dev',
+      command: `pnpm exec vite dev --port ${WEB_PORT}`,
       url: `http://localhost:${WEB_PORT}/login`,
       env: {
         API_BASE_URL: `http://localhost:${API_PORT}`,
+        // The live board connects from the browser to this run's API.
+        API_PUBLIC_URL: `http://localhost:${API_PORT}`,
         COOKIE_SECURE: 'false',
       },
       reuseExistingServer: false,

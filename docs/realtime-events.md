@@ -12,14 +12,14 @@ The gateway runs in the API process at path **`/api/v1/socket`** on the API orig
 | Mobile | `io(origin, { path: '/api/v1/socket', auth: { token: <access token> } })` | The token never goes in the query string (it gets logged). `LiveConnection` (mobile-core) asks the session for a valid token on every connect and reconnect |
 | Web | `io(origin, { path: '/api/v1/socket', auth: { ticket } })` | The BFF gets the ticket from `POST /api/v1/realtime/tickets` (server function `getRealtimeTicket`). Single use, 30 s TTL (TR-A20). Every reconnect fetches a new ticket |
 
-- **Checks at connect** (Socket.IO middleware, before the connection is accepted): the token or ticket, the session's status, the user's status and MFA (must be satisfied). The rules are the HTTP guard's (`PrincipalResolver`).
+- **Checks at connect** (Socket.IO middleware, before the connection is accepted): the token or ticket, the session's status, the user's status, MFA (must be satisfied) and that the account still has a role the session's application serves. The session rules are the HTTP guard's (`PrincipalResolver`).
 - **Refusal:** the client gets `connect_error` whose `data.code` is `UNAUTHENTICATED`, `TOO_MANY_CONNECTIONS` or `UNAVAILABLE`.
 - **Ready signal:** after joining its rooms the server emits `ready` to the socket. Clients treat `ready`, not `connect`, as "live".
 - **Session changes:**
   - `identity.sessions_revoked` disconnects that session's sockets;
   - `identity.user_suspended` disconnects all of the user's sockets (TR-A03);
   - `merchant.member_removed` `{userId, storeIds}` makes the member's sockets leave that merchant's store rooms (they stay connected);
-  - every socket is also re-checked every 5 minutes and dropped if its session is no longer valid.
+  - every socket is also re-checked every 5 minutes (`SESSION_RECHECK_MS`, T-SEC-001): it is dropped if its session or account is no longer valid or its role for the application was revoked, and its store rooms follow the current memberships (removed member, narrower branch scope, rejected merchant). This is the bound for whatever no event announces; a role revocation appends no event.
 - **Limits:**
   - at most 5 concurrent sockets per user across all API instances;
   - `maxHttpBufferSize` 16 KB;

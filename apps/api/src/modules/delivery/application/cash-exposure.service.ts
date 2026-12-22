@@ -37,7 +37,8 @@ export class CashExposureService {
   ): Promise<CashExposure> {
     const cash = await this.payments.cashSummary(db, courierId, marketId);
     const active = await db.delivery.aggregate({
-      where: { courierId, status: { in: [...ACTIVE_STATUSES] } },
+      // Store-leg cash is the merchant's, never platform custody (D-012).
+      where: { courierId, leg: 'PLATFORM', status: { in: [...ACTIVE_STATUSES] } },
       _sum: { expectedCashMinor: true },
     });
     const activeExpectedMinor = active._sum.expectedCashMinor ?? 0n;

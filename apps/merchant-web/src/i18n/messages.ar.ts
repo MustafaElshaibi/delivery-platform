@@ -1,4 +1,5 @@
 import type { Messages } from './messages.en';
+import { courierErrorsAr, couriersAr } from './couriers.ar';
 import { settlementsAr } from './settlements.ar';
 
 /** Arabic plural forms: 1, 2, 3–10, then 11 and more (and 0). */
@@ -26,6 +27,7 @@ export const ar: Messages = {
     noComment: 'بلا تعليق',
     stars: (n: number) => `التقييم ${n} من 5`,
   },
+  couriers: couriersAr,
   common: {
     otherLanguage: 'English',
     pageNotFound: 'الصفحة غير موجودة',
@@ -87,6 +89,7 @@ export const ar: Messages = {
   },
 
   errors: {
+    ...courierErrorsAr,
     RECENT_AUTH_REQUIRED: 'أكّد هويتك ثم كرّر الإجراء.',
     STEP_UP_FAILED: 'القيمة غير مطابقة.',
     FILE_CONTENT_REJECTED:

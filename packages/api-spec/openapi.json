@@ -15317,6 +15317,7 @@
                 "REFUND_FAILED",
                 "REFUND_FAILED_AFTER_SUCCESS",
                 "FEE_CURRENCY_MISMATCH",
+                "FEE_NOT_REPORTED",
                 "PROVIDER_DISPUTE"
               ],
               "type": "string"
@@ -23092,6 +23093,7 @@
     },
     "/api/v1/merchant/merchants/{merchantId}/settlements/{statementId}": {
       "get": {
+        "description": "Also the delivery fees that moved to the platform on the statement’s orders, when a store courier did not take them.",
         "operationId": "MerchantSettlements_detail",
         "parameters": [
           {
@@ -23151,7 +23153,7 @@
                       ]
                     },
                     "data": {
-                      "$ref": "#/components/schemas/PartyStatementWithPayoutsDto"
+                      "$ref": "#/components/schemas/MerchantStatementDetailDto"
                     },
                     "meta": {
                       "$ref": "#/components/schemas/ResponseMetaDto"
@@ -27564,6 +27566,18 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "name": "kind",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "PLATFORM",
+                "MERCHANT"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -28196,6 +28210,841 @@
         ]
       }
     },
+    "/api/v1/merchant/merchants/{merchantId}/couriers": {
+      "get": {
+        "operationId": "MerchantCouriers_list",
+        "parameters": [
+          {
+            "name": "merchantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/MerchantCourierDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "My couriers (in my branch scope)",
+        "tags": [
+          "merchant"
+        ]
+      }
+    },
+    "/api/v1/merchant/merchants/{merchantId}/couriers/nominations": {
+      "get": {
+        "operationId": "MerchantCouriers_nominations",
+        "parameters": [
+          {
+            "name": "merchantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CourierNominationDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Courier nominations (newest first, 200)",
+        "tags": [
+          "merchant"
+        ]
+      },
+      "post": {
+        "description": "The response is the same whether or not an account uses the number. The person accepts in their account.",
+        "operationId": "MerchantCouriers_nominate",
+        "parameters": [
+          {
+            "name": "merchantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NominateCourierDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CourierNominationDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Nominate a courier by phone",
+        "tags": [
+          "merchant"
+        ]
+      }
+    },
+    "/api/v1/merchant/merchants/{merchantId}/couriers/nominations/{nominationId}/revoke": {
+      "post": {
+        "operationId": "MerchantCouriers_revoke",
+        "parameters": [
+          {
+            "name": "merchantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "nominationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CourierNominationDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Withdraw a pending nomination",
+        "tags": [
+          "merchant"
+        ]
+      }
+    },
+    "/api/v1/merchant/merchants/{merchantId}/couriers/{courierId}/end": {
+      "post": {
+        "operationId": "MerchantCouriers_end",
+        "parameters": [
+          {
+            "name": "merchantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "courierId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndCourierDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MerchantCourierDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "End the employment (refused while the courier holds a delivery)",
+        "tags": [
+          "merchant"
+        ]
+      }
+    },
+    "/api/v1/courier/nominations": {
+      "get": {
+        "operationId": "CourierNominations_mine",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/MyCourierNominationDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Courier nominations waiting for me",
+        "tags": [
+          "couriers"
+        ]
+      }
+    },
+    "/api/v1/courier/nominations/{nominationId}/accept": {
+      "post": {
+        "operationId": "CourierNominations_accept",
+        "parameters": [
+          {
+            "name": "nominationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CourierDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Accept: a merchant courier application that Operations decides",
+        "tags": [
+          "couriers"
+        ]
+      }
+    },
+    "/api/v1/courier/nominations/{nominationId}/decline": {
+      "post": {
+        "operationId": "CourierNominations_decline",
+        "parameters": [
+          {
+            "name": "nominationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/NominationDeclinedDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Decline the nomination",
+        "tags": [
+          "couriers"
+        ]
+      }
+    },
     "/api/v1/admin/directory/couriers": {
       "get": {
         "operationId": "AdminCourierDirectory_list",
@@ -28238,6 +29087,19 @@
                 "APPROVED",
                 "SUSPENDED",
                 "REJECTED"
+              ]
+            }
+          },
+          {
+            "name": "kind",
+            "required": false,
+            "in": "query",
+            "description": "Platform or merchant couriers",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PLATFORM",
+                "MERCHANT"
               ]
             }
           },
@@ -30147,7 +31009,7 @@
             }
           }
         },
-        "summary": "Couriers this delivery can be assigned to by hand: same market, approved, online, holding nothing; nearest first (50)",
+        "summary": "Couriers this delivery can be assigned to by hand: same market, approved, online, holding nothing, of the delivery's leg; nearest first (50)",
         "tags": [
           "admin"
         ]
@@ -30258,6 +31120,116 @@
           }
         },
         "summary": "Assign a searching delivery to a chosen courier (T-DELIVERY-008): same eligibility checks as an acceptance; audited",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/deliveries/{deliveryId}/platform-leg": {
+      "post": {
+        "operationId": "AdminDeliveries_platformLeg",
+        "parameters": [
+          {
+            "name": "deliveryId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveToPlatformLegDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/PlatformLegDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Move a STORE_FIRST delivery still waiting for a store courier to platform couriers (D-014): recorded, audited; the customer total does not change",
         "tags": [
           "admin"
         ]
@@ -31445,7 +32417,7 @@
             }
           }
         },
-        "summary": "Propose how a shortage is settled (a different person approves)",
+        "summary": "Propose how a difference is settled (a different person approves)",
         "tags": [
           "admin"
         ]
@@ -46549,6 +47521,7 @@
               "REFUND_FAILED",
               "REFUND_FAILED_AFTER_SUCCESS",
               "FEE_CURRENCY_MISMATCH",
+              "FEE_NOT_REPORTED",
               "PROVIDER_DISPUTE"
             ]
           },
@@ -46674,6 +47647,7 @@
               "REFUND_FAILED",
               "REFUND_FAILED_AFTER_SUCCESS",
               "FEE_CURRENCY_MISMATCH",
+              "FEE_NOT_REPORTED",
               "PROVIDER_DISPUTE"
             ]
           },
@@ -46840,8 +47814,10 @@
             "type": "string",
             "enum": [
               "COURIER_RESPONSIBLE",
-              "WRITE_OFF"
-            ]
+              "WRITE_OFF",
+              "NO_LEDGER_EFFECT"
+            ],
+            "description": "NO_LEDGER_EFFECT is the only resolution of a MERCHANT-custody difference"
           },
           "reason": {
             "type": "string",
@@ -46908,6 +47884,9 @@
           },
           "settlementInfo": {
             "type": "boolean"
+          },
+          "reportsFee": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -46920,7 +47899,8 @@
           "refundPartial",
           "verifyWebhook",
           "reconcile",
-          "settlementInfo"
+          "settlementInfo",
+          "reportsFee"
         ]
       },
       "PaymentAdapterDto": {
@@ -49474,6 +50454,78 @@
           "outcomeAt"
         ]
       },
+      "FeeOwnershipChangeDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "deliveryFeeMinor": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "STORE_LEG_TIMEOUT",
+              "STORE_LEG_DECLINED",
+              "NO_STORE_COURIER",
+              "STAFF"
+            ]
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "orderId",
+          "deliveryFeeMinor",
+          "currency",
+          "reason",
+          "changedAt"
+        ]
+      },
+      "MerchantStatementDetailDto": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatementLineDto"
+            }
+          },
+          "nextAfterLine": {
+            "type": "number",
+            "nullable": true
+          },
+          "statement": {
+            "$ref": "#/components/schemas/PartyStatementDto"
+          },
+          "payouts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartyPayoutDto"
+            }
+          },
+          "feeOwnershipChanges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeeOwnershipChangeDto"
+            }
+          }
+        },
+        "required": [
+          "lines",
+          "nextAfterLine",
+          "statement",
+          "payouts",
+          "feeOwnershipChanges"
+        ]
+      },
       "PartyStatementWithPayoutsDto": {
         "type": "object",
         "properties": {
@@ -51261,6 +52313,25 @@
               "CANCELLED"
             ]
           },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "PLATFORM_ONLY",
+              "STORE_ONLY",
+              "STORE_FIRST_THEN_PLATFORM"
+            ]
+          },
+          "leg": {
+            "type": "string",
+            "enum": [
+              "STORE",
+              "PLATFORM"
+            ],
+            "description": "Whose couriers serve it"
+          },
+          "version": {
+            "type": "number"
+          },
           "courierId": {
             "type": "string",
             "format": "uuid",
@@ -51291,6 +52362,9 @@
         "required": [
           "deliveryId",
           "status",
+          "mode",
+          "leg",
+          "version",
           "courierId",
           "assignmentId",
           "escalatedAt",
@@ -52074,6 +53148,27 @@
           "createdAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "PLATFORM",
+              "MERCHANT"
+            ]
+          },
+          "employerMerchantId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "employerName": {
+            "type": "string",
+            "nullable": true
+          },
+          "employmentEndedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -52087,7 +53182,11 @@
           "statusReason",
           "decidedAt",
           "location",
-          "createdAt"
+          "createdAt",
+          "kind",
+          "employerMerchantId",
+          "employerName",
+          "employmentEndedAt"
         ]
       },
       "CourierApplicationDto": {
@@ -52168,6 +53267,288 @@
           "reason"
         ]
       },
+      "MerchantCourierDto": {
+        "type": "object",
+        "properties": {
+          "courierId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "vehicleType": {
+            "type": "string",
+            "enum": [
+              "MOTORCYCLE",
+              "CAR",
+              "BICYCLE",
+              "ON_FOOT"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "APPLIED",
+              "APPROVED",
+              "REJECTED",
+              "SUSPENDED"
+            ]
+          },
+          "availability": {
+            "type": "string",
+            "enum": [
+              "OFFLINE",
+              "AVAILABLE"
+            ]
+          },
+          "allBranches": {
+            "type": "boolean"
+          },
+          "storeIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "holdsDelivery": {
+            "type": "boolean"
+          },
+          "employmentEndedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "courierId",
+          "displayName",
+          "phone",
+          "vehicleType",
+          "status",
+          "availability",
+          "allBranches",
+          "storeIds",
+          "holdsDelivery",
+          "employmentEndedAt"
+        ]
+      },
+      "CourierNominationDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "ACCEPTED",
+              "DECLINED",
+              "REVOKED",
+              "EXPIRED"
+            ]
+          },
+          "phone": {
+            "type": "string",
+            "description": "Masked until the person accepts"
+          },
+          "courierId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string",
+            "nullable": true
+          },
+          "allBranches": {
+            "type": "boolean"
+          },
+          "storeIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "vehicleType": {
+            "type": "string",
+            "enum": [
+              "MOTORCYCLE",
+              "CAR",
+              "BICYCLE",
+              "ON_FOOT"
+            ]
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "respondedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "phone",
+          "courierId",
+          "displayName",
+          "allBranches",
+          "storeIds",
+          "vehicleType",
+          "expiresAt",
+          "createdAt",
+          "respondedAt"
+        ]
+      },
+      "NominateCourierDto": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "example": "0771234567",
+            "description": "The phone the person signs in with"
+          },
+          "phoneCountry": {
+            "type": "string",
+            "description": "ISO 3166-1 alpha-2 for a national number",
+            "example": "YE"
+          },
+          "allBranches": {
+            "type": "boolean",
+            "description": "Every branch of the merchant"
+          },
+          "storeIds": {
+            "description": "The branches served; empty exactly when allBranches is true",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "vehicleType": {
+            "type": "string",
+            "enum": [
+              "MOTORCYCLE",
+              "CAR",
+              "BICYCLE",
+              "ON_FOOT"
+            ]
+          }
+        },
+        "required": [
+          "phone",
+          "allBranches",
+          "storeIds",
+          "vehicleType"
+        ]
+      },
+      "EndCourierDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Recorded in the audit log"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "NominationBranchDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "MyCourierNominationDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "merchantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "merchantName": {
+            "type": "string"
+          },
+          "allBranches": {
+            "type": "boolean"
+          },
+          "branches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NominationBranchDto"
+            }
+          },
+          "vehicleType": {
+            "type": "string",
+            "enum": [
+              "MOTORCYCLE",
+              "CAR",
+              "BICYCLE",
+              "ON_FOOT"
+            ]
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "merchantId",
+          "merchantName",
+          "allBranches",
+          "branches",
+          "vehicleType",
+          "expiresAt",
+          "createdAt"
+        ]
+      },
+      "NominationDeclinedDto": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "example": true
+          }
+        },
+        "required": [
+          "ok"
+        ]
+      },
       "CourierDirectoryRowDto": {
         "type": "object",
         "properties": {
@@ -52220,6 +53601,22 @@
             "format": "date-time",
             "type": "string"
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "PLATFORM",
+              "MERCHANT"
+            ]
+          },
+          "employerMerchantId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "employerName": {
+            "type": "string",
+            "nullable": true
+          },
           "phoneMasked": {
             "type": "string",
             "nullable": true,
@@ -52238,6 +53635,9 @@
           "online",
           "vehicleType",
           "createdAt",
+          "kind",
+          "employerMerchantId",
+          "employerName",
           "phoneMasked"
         ]
       },
@@ -52453,6 +53853,22 @@
             "format": "date-time",
             "type": "string"
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "PLATFORM",
+              "MERCHANT"
+            ]
+          },
+          "employerMerchantId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "employerName": {
+            "type": "string",
+            "nullable": true
+          },
           "phone": {
             "type": "string",
             "nullable": true
@@ -52500,6 +53916,9 @@
           "online",
           "vehicleType",
           "createdAt",
+          "kind",
+          "employerMerchantId",
+          "employerName",
           "phone",
           "statusReason",
           "lastLocationAt",
@@ -52563,7 +53982,19 @@
           "payoutMinor": {
             "type": "string",
             "nullable": true,
-            "description": "Courier pay for this delivery (minor units); what the assignment will carry"
+            "description": "Courier pay for this delivery (minor units); what the assignment will carry. Null on the store leg"
+          },
+          "leg": {
+            "type": "string",
+            "enum": [
+              "STORE",
+              "PLATFORM"
+            ]
+          },
+          "employerName": {
+            "type": "string",
+            "nullable": true,
+            "description": "The merchant, on the store leg"
           },
           "expiresAt": {
             "format": "date-time",
@@ -52585,6 +54016,8 @@
           "currency",
           "currencyExponent",
           "payoutMinor",
+          "leg",
+          "employerName",
           "expiresAt",
           "secondsLeft"
         ]
@@ -52859,6 +54292,19 @@
             "nullable": true,
             "description": "Courier pay for this delivery (minor units), fixed at acceptance"
           },
+          "leg": {
+            "type": "string",
+            "enum": [
+              "STORE",
+              "PLATFORM"
+            ],
+            "description": "STORE: the merchant's own delivery; the cash is the merchant's"
+          },
+          "employerName": {
+            "type": "string",
+            "nullable": true,
+            "description": "The merchant, on the store leg"
+          },
           "pinRequired": {
             "type": "boolean",
             "description": "The handover needs the customer's 6-digit code (D-025)"
@@ -52888,6 +54334,8 @@
           "currency",
           "currencyExponent",
           "payoutMinor",
+          "leg",
+          "employerName",
           "pinRequired",
           "handover"
         ]
@@ -53210,6 +54658,22 @@
           "pendingOffer": {
             "type": "boolean",
             "description": "Holds an offer for another delivery (assigning withdraws it)"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "PLATFORM",
+              "MERCHANT"
+            ]
+          },
+          "employerMerchantId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "employerName": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -53219,7 +54683,10 @@
           "vehicleType",
           "distanceM",
           "locationAt",
-          "pendingOffer"
+          "pendingOffer",
+          "kind",
+          "employerMerchantId",
+          "employerName"
         ]
       },
       "AssignedDto": {
@@ -53250,6 +54717,47 @@
         "required": [
           "courierId",
           "reason"
+        ]
+      },
+      "PlatformLegDto": {
+        "type": "object",
+        "properties": {
+          "deliveryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "leg": {
+            "type": "string",
+            "enum": [
+              "PLATFORM"
+            ]
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "deliveryId",
+          "leg",
+          "version"
+        ]
+      },
+      "MoveToPlatformLegDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Recorded in the audit log"
+          },
+          "expectedVersion": {
+            "type": "number",
+            "minimum": 0,
+            "description": "The delivery version the screen showed; refused if it changed"
+          }
+        },
+        "required": [
+          "reason",
+          "expectedVersion"
         ]
       },
       "CustodyTransferDto": {
@@ -53377,6 +54885,25 @@
           "status": {
             "type": "string"
           },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "PLATFORM_ONLY",
+              "STORE_ONLY",
+              "STORE_FIRST_THEN_PLATFORM"
+            ]
+          },
+          "leg": {
+            "type": "string",
+            "enum": [
+              "STORE",
+              "PLATFORM"
+            ],
+            "description": "Whose couriers are offered it now"
+          },
+          "version": {
+            "type": "number"
+          },
           "offersMade": {
             "type": "number"
           },
@@ -53407,6 +54934,9 @@
           "storeId",
           "storeName",
           "status",
+          "mode",
+          "leg",
+          "version",
           "offersMade",
           "escalationReason",
           "escalatedAt",
@@ -53620,6 +55150,18 @@
             "type": "string",
             "format": "uuid"
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "PLATFORM",
+              "MERCHANT"
+            ]
+          },
+          "employerName": {
+            "type": "string",
+            "nullable": true,
+            "description": "The merchant of a merchant courier (also after the employment ended)"
+          },
           "currency": {
             "type": "string"
           },
@@ -53690,6 +55232,8 @@
         "required": [
           "courierId",
           "marketId",
+          "kind",
+          "employerName",
           "currency",
           "collectedMinor",
           "handedInMinor",
@@ -53770,6 +55314,14 @@
               "RESOLVED"
             ]
           },
+          "custody": {
+            "type": "string",
+            "enum": [
+              "PLATFORM",
+              "MERCHANT"
+            ],
+            "description": "Whose cash: MERCHANT differences post nothing"
+          },
           "courierId": {
             "type": "string",
             "format": "uuid"
@@ -53820,6 +55372,7 @@
             "enum": [
               "COURIER_RESPONSIBLE",
               "WRITE_OFF",
+              "NO_LEDGER_EFFECT",
               null
             ]
           },
@@ -53843,6 +55396,7 @@
             "enum": [
               "COURIER_RESPONSIBLE",
               "WRITE_OFF",
+              "NO_LEDGER_EFFECT",
               null
             ]
           },
@@ -53861,6 +55415,7 @@
           "id",
           "kind",
           "status",
+          "custody",
           "courierId",
           "courierName",
           "marketId",

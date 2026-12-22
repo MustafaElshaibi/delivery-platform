@@ -10,7 +10,13 @@ import { OutboxWriter } from '../../../platform/messaging/outbox.writer.js';
 import { PolicyResolver, type PolicyContext } from '../../configuration/configuration.public.js';
 import { straightLineDistance, type StraightLineDistance } from '../../../common/geo/distance.js';
 import { MerchantQueries } from '../../merchants/merchants.public.js';
+import {
+  type DeliveryLegValue,
+  type LegChangeReasonValue,
+  storeLegExceeded,
+} from '../domain/delivery-leg.js';
 import { CashExposureService } from './cash-exposure.service.js';
+import { StoreCouriers } from './store-couriers.js';
 import { payoutNotConfigured } from '../domain/payout-rules.js';
 import { DeliveryPinService } from './delivery-pin.service.js';
 import { FulfilmentRegistry } from './fulfilment-port.js';
@@ -39,8 +45,10 @@ export const offerNotAvailable = () =>
  * Without an applicable payout rule nobody is offered the delivery: it is escalated to Operations
  * with the reason PAYOUT_NOT_CONFIGURED, and offered as soon as Finance adds a rule.
  *
- * Platform-courier deliveries only for now: merchant-courier modes wait for merchant couriers
- * (D-014) and are never switched to platform couriers silently (fee ownership, payments §4.4).
+ * Each delivery is on one leg (D-014): STORE offers only the merchant's own couriers of that
+ * branch, who are paid nothing by the platform and are not limited by the platform's cash limit;
+ * PLATFORM offers platform couriers. A STORE_FIRST_THEN_PLATFORM delivery moves to the platform
+ * leg, once and on the record, when no store courier takes it.
  */
 @Injectable()
 export class DispatchService {
@@ -54,6 +62,7 @@ export class DispatchService {
     private readonly audit: AuditLogService,
     private readonly payouts: PayoutResolver,
     private readonly pins: DeliveryPinService,
+    private readonly storeCouriers: StoreCouriers,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(DispatchService.name);
@@ -99,14 +108,14 @@ export class DispatchService {
   /** PENDING → SEARCHING once dispatch_at has passed, then the first offer. Idempotent. */
   async startDue(deliveryId: string): Promise<boolean> {
     const started = await this.prisma.$transaction(async (tx) => {
-      const rows = await tx.$queryRaw<{ status: string; due: boolean; mode: string }[]>`
-        SELECT status, dispatch_at <= now() AS due, mode FROM deliveries
+      const rows = await tx.$queryRaw<{ status: string; due: boolean }[]>`
+        SELECT status, dispatch_at <= now() AS due FROM deliveries
          WHERE id = ${deliveryId}::uuid FOR UPDATE`;
       const d = rows[0];
-      if (!d || d.status !== 'PENDING' || !d.due || d.mode !== 'PLATFORM_ONLY') return false;
+      if (!d || d.status !== 'PENDING' || !d.due) return false;
       await tx.$executeRaw`
         UPDATE deliveries SET status = 'SEARCHING', version = version + 1,
-               searching_since = now(), updated_at = now()
+               searching_since = now(), leg_started_at = now(), updated_at = now()
          WHERE id = ${deliveryId}::uuid`;
       await tx.deliveryStatusHistory.create({
         data: { deliveryId, fromStatus: 'PENDING', toStatus: 'SEARCHING', actorType: 'SYSTEM' },
@@ -118,11 +127,26 @@ export class DispatchService {
   }
 
   /**
-   * Offers the delivery to the best eligible courier, if it is SEARCHING and has no PENDING
-   * offer. Escalates once after N offers or M minutes of searching. Returns the offer id or null.
+   * Offers the delivery to the best eligible courier of its leg, if it is SEARCHING and has no
+   * PENDING offer. Escalates once after N offers or M minutes of searching. A STORE_FIRST
+   * delivery whose store leg is over moves to the platform leg first. Returns the offer id or null.
    */
   async offerNext(deliveryId: string): Promise<string | null> {
+    const result = await this.offerStep(deliveryId);
+    return result === 'FELL_BACK' ? this.offerNext(deliveryId) : result;
+  }
+
+  private async offerStep(deliveryId: string): Promise<string | null | 'FELL_BACK'> {
     return this.prisma.$transaction(async (tx) => {
+      // Falling back reads and writes the order's records: lock order is the order, then the
+      // delivery. The leg only ever moves forward, so this peek cannot miss a case.
+      const peek = await tx.delivery.findUnique({
+        where: { id: deliveryId },
+        select: { orderId: true, mode: true, leg: true },
+      });
+      if (!peek) return null;
+      const mayFallBack = peek.mode === 'STORE_FIRST_THEN_PLATFORM' && peek.leg === 'STORE';
+      if (mayFallBack) await this.fulfilment.get().lockOrder(tx, peek.orderId);
       const rows = await tx.$queryRaw<
         {
           status: string;
@@ -137,6 +161,9 @@ export class DispatchService {
           offersMade: number;
           escalatedAt: Date | null;
           searchingMinutes: number | null;
+          legMinutes: number | null;
+          leg: DeliveryLegValue;
+          mode: string;
           pending: number;
         }[]
       >`
@@ -147,6 +174,9 @@ export class DispatchService {
                d.offers_made AS "offersMade",
                d.escalated_at AS "escalatedAt",
                (EXTRACT(EPOCH FROM now() - d.searching_since) / 60)::float8 AS "searchingMinutes",
+               (EXTRACT(EPOCH FROM now() - coalesce(d.leg_started_at, d.searching_since)) / 60)::float8
+                 AS "legMinutes",
+               d.leg, d.mode,
                (SELECT count(*)::int FROM delivery_offers o
                  WHERE o.delivery_id = d.id AND o.status = 'PENDING') AS pending
           FROM deliveries d WHERE d.id = ${deliveryId}::uuid FOR UPDATE`;
@@ -156,6 +186,25 @@ export class DispatchService {
       const escalation = await this.policies.require('dispatch.escalation', ctx, tx);
       const timing = await this.policies.require('dispatch.timing', ctx, tx);
       const radii = (await this.policies.require('dispatch.radii', ctx, tx)).stepsMeters;
+
+      const onStoreLeg = d.leg === 'STORE';
+      const merchantId = ctx.merchantId;
+      if (!merchantId) throw new Error(`store ${d.storeId} of delivery ${deliveryId} is missing`);
+      const fallBack = async (reason: LegChangeReasonValue) => {
+        await this.moveLeg(tx, deliveryId, peek.orderId, reason, { type: 'SYSTEM', id: null });
+        return 'FELL_BACK' as const;
+      };
+      // D-014: only a STORE_FIRST delivery leaves its store leg.
+      const fallback = onStoreLeg && d.mode === 'STORE_FIRST_THEN_PLATFORM';
+      if (fallback) {
+        if (!(await this.storeCouriers.serves({ merchantId, storeId: d.storeId }, tx))) {
+          return fallBack('NO_STORE_COURIER');
+        }
+        const limit = await this.policies.require('dispatch.store_leg', ctx, tx);
+        if (storeLegExceeded(limit, { offersMade: d.offersMade, minutes: d.legMinutes ?? 0 })) {
+          return fallBack('STORE_LEG_TIMEOUT');
+        }
+      }
 
       const escalate = async (reason: string) => {
         await tx.delivery.update({
@@ -171,9 +220,10 @@ export class DispatchService {
       };
 
       // D-011: nobody is offered a delivery without knowing the pay. Operations sees why; the
-      // sweep offers it once Finance has added a rule.
-      const payout = await this.payoutOf(tx, d, ctx.cityId ?? null);
-      if (!payout) {
+      // sweep offers it once Finance has added a rule. Merchant couriers are paid by their
+      // merchant: the store leg carries no platform pay.
+      const payout = onStoreLeg ? null : await this.payoutOf(tx, d, ctx.cityId ?? null);
+      if (!onStoreLeg && !payout) {
         if (!d.escalatedAt) await escalate('PAYOUT_NOT_CONFIGURED');
         this.logger.warn({ deliveryId }, 'No courier payout rule applies; delivery not offered');
         return null;
@@ -190,14 +240,25 @@ export class DispatchService {
       }
 
       // Skipped: couriers another delivery offered at the same moment (the partial unique index
-      // allows one PENDING offer per courier) and, for cash deliveries, couriers whose cash
-      // exposure would pass their limit (D-012), so offers are not wasted on them.
+      // allows one PENDING offer per courier) and, for cash on the platform leg, couriers whose
+      // cash exposure would pass their limit (D-012), so offers are not wasted on them.
       const skipped: string[] = [];
-      const search = { ...d, radii, locationMaxAgeSeconds: timing.locationMaxAgeSeconds };
+      const search = {
+        ...d,
+        merchantId,
+        radii,
+        locationMaxAgeSeconds: timing.locationMaxAgeSeconds,
+      };
       for (let attempt = 0; attempt < 10; attempt += 1) {
         const candidate = await this.findCandidate(tx, deliveryId, search, skipped);
-        if (!candidate) return null;
+        if (!candidate) {
+          if (fallback && (await this.declinedOnStoreLeg(tx, deliveryId))) {
+            return fallBack('STORE_LEG_DECLINED');
+          }
+          return null;
+        }
         if (
+          !onStoreLeg &&
           d.expectedCashMinor > 0n &&
           (await this.exposureProblem(tx, candidate.courierId, deliveryId, d.marketId)) !== null
         ) {
@@ -206,11 +267,12 @@ export class DispatchService {
         }
         const ttl = timing.offerTtlSeconds;
         const created = await tx.$queryRaw<{ id: string; expiresAt: Date }[]>`
-          INSERT INTO delivery_offers (id, delivery_id, courier_id, distance_m, expires_at,
+          INSERT INTO delivery_offers (id, delivery_id, courier_id, leg, distance_m, expires_at,
                                        payout_minor, payout_rule_id, payout_rule_version)
           VALUES (gen_random_uuid(), ${deliveryId}::uuid, ${candidate.courierId}::uuid,
-                  ${candidate.distance.meters}, now() + make_interval(secs => ${ttl}),
-                  ${payout.amountMinor}, ${payout.ruleId}::uuid, ${payout.ruleVersion})
+                  ${d.leg}::"DeliveryLeg", ${candidate.distance.meters},
+                  now() + make_interval(secs => ${ttl}), ${payout?.amountMinor ?? null},
+                  ${payout?.ruleId ?? null}::uuid, ${payout?.ruleVersion ?? null})
           ON CONFLICT DO NOTHING
           RETURNING id, expires_at AS "expiresAt"`;
         const offer = created[0];
@@ -237,6 +299,147 @@ export class DispatchService {
       }
       return null;
     });
+  }
+
+  private async declinedOnStoreLeg(tx: TransactionClient, deliveryId: string): Promise<boolean> {
+    const n = await tx.deliveryOffer.count({
+      where: { deliveryId, leg: 'STORE', status: 'DECLINED' },
+    });
+    return n > 0;
+  }
+
+  /**
+   * STORE → PLATFORM, inside the caller's transaction with the order and the delivery locked and
+   * no pending offer: the leg's clock and counters restart, the delivery fee ownership moves to the
+   * platform on the record (the customer total does not change), and `delivery.leg_changed` goes
+   * out. The database allows the move once.
+   */
+  private async moveLeg(
+    tx: TransactionClient,
+    deliveryId: string,
+    orderId: string,
+    reason: LegChangeReasonValue,
+    actor: { type: 'SYSTEM'; id: null } | { type: 'ADMIN'; id: string },
+  ): Promise<number> {
+    const moved = await tx.$queryRaw<{ version: number }[]>`
+      UPDATE deliveries SET leg = 'PLATFORM', leg_started_at = now(), searching_since = now(),
+             offers_made = 0, escalated_at = NULL, escalation_reason = NULL,
+             version = version + 1, updated_at = now()
+       WHERE id = ${deliveryId}::uuid AND leg = 'STORE' AND status = 'SEARCHING'
+         AND courier_id IS NULL
+       RETURNING version`;
+    const version = moved[0]?.version;
+    if (version === undefined) {
+      throw new DomainError(
+        'CONFLICT',
+        'DELIVERY_NOT_ON_STORE_LEG',
+        'This delivery is not waiting for a store courier.',
+      );
+    }
+    const fee = await this.fulfilment.get().deliveryFee(tx, orderId);
+    await tx.deliveryFeeOwnershipChange.create({
+      data: {
+        deliveryId,
+        orderId,
+        merchantId: fee.merchantId,
+        fromOwner: 'MERCHANT',
+        toOwner: 'PLATFORM',
+        deliveryFeeMinor: fee.deliveryFeeMinor,
+        currency: fee.currency,
+        reason,
+        actorType: actor.type,
+        actorId: actor.id,
+      },
+    });
+    await tx.deliveryStatusHistory.create({
+      data: {
+        deliveryId,
+        fromStatus: 'SEARCHING',
+        toStatus: 'SEARCHING',
+        actorType: actor.type,
+        actorId: actor.id,
+        reasonCode: reason,
+      },
+    });
+    await this.outbox.append(tx, {
+      eventType: 'delivery.leg_changed',
+      aggregateType: 'delivery',
+      aggregateId: deliveryId,
+      aggregateVersion: BigInt(version),
+      payload: { deliveryId, orderId, fromLeg: 'STORE', toLeg: 'PLATFORM', reason },
+    });
+    return version;
+  }
+
+  /**
+   * Staff move a STORE_FIRST delivery that is waiting for a store courier to the platform leg
+   * (before assigning a platform courier, or instead of waiting). Audited.
+   */
+  async moveToPlatformLeg(
+    deliveryId: string,
+    input: { reason: string; expectedVersion: number },
+    actor: { userId: string; requestId: string | null },
+  ): Promise<{ deliveryId: string; leg: DeliveryLegValue; version: number }> {
+    const note = input.reason.trim();
+    if (note.length < 3) {
+      throw new DomainError('INVALID_INPUT', 'REASON_REQUIRED', 'A reason is required.');
+    }
+    const version = await this.prisma.$transaction(async (tx) => {
+      const ref = await tx.delivery.findUnique({
+        where: { id: deliveryId },
+        select: { orderId: true },
+      });
+      if (!ref) {
+        throw new DomainError('NOT_FOUND', 'DELIVERY_NOT_FOUND', 'This delivery does not exist.');
+      }
+      const orderStatus = await this.fulfilment.get().lockOrder(tx, ref.orderId);
+      const rows = await tx.$queryRaw<
+        { status: string; leg: DeliveryLegValue; mode: string; version: number }[]
+      >`
+        SELECT status, leg, mode, version FROM deliveries WHERE id = ${deliveryId}::uuid FOR UPDATE`;
+      const d = rows[0]!;
+      if (
+        d.mode !== 'STORE_FIRST_THEN_PLATFORM' ||
+        d.leg !== 'STORE' ||
+        d.status !== 'SEARCHING' ||
+        !ORDER_OPEN_FOR_DELIVERY.includes(orderStatus)
+      ) {
+        throw new DomainError(
+          'CONFLICT',
+          'DELIVERY_NOT_ON_STORE_LEG',
+          'Only a delivery still waiting for a store courier can move to platform couriers.',
+        );
+      }
+      if (d.version !== input.expectedVersion) {
+        throw new DomainError(
+          'CONFLICT',
+          'DELIVERY_VERSION_CONFLICT',
+          'The delivery changed. Reload it and try again.',
+        );
+      }
+      await tx.$executeRaw`
+        UPDATE delivery_offers SET status = 'WITHDRAWN', responded_at = now()
+         WHERE delivery_id = ${deliveryId}::uuid AND status = 'PENDING'`;
+      const next = await this.moveLeg(tx, deliveryId, ref.orderId, 'STAFF', {
+        type: 'ADMIN',
+        id: actor.userId,
+      });
+      await this.audit.record(
+        {
+          actorType: 'USER',
+          actorId: actor.userId,
+          action: 'delivery.moved_to_platform_leg',
+          resourceType: 'delivery',
+          resourceId: deliveryId,
+          requestId: actor.requestId,
+          metadata: { orderId: ref.orderId, reason: note },
+        },
+        tx,
+      );
+      return next;
+    });
+    await this.offerNextSafely(deliveryId);
+    return { deliveryId, leg: 'PLATFORM', version };
   }
 
   /** offerNext for follow-ups (decline, release, withdrawal): never fails the caller. */
@@ -292,6 +495,13 @@ export class DispatchService {
         CROSS JOIN store
        WHERE cp.market_id = ${d.marketId}::uuid
          AND cp.status = 'APPROVED' AND cp.availability = 'AVAILABLE'
+         -- D-014: the leg's courier pool.
+         AND ((${d.leg} = 'PLATFORM' AND cp.kind = 'PLATFORM')
+              OR (${d.leg} = 'STORE' AND cp.kind = 'MERCHANT'
+                  AND cp.employer_merchant_id = ${d.merchantId}::uuid
+                  AND cp.employment_ended_at IS NULL
+                  AND (cp.all_branches OR EXISTS (SELECT 1 FROM courier_profile_stores s
+                        WHERE s.user_id = cp.user_id AND s.store_id = ${d.storeId}::uuid))))
          AND NOT (cp.user_id = ANY(${[...skip]}::uuid[]))
          AND cl.recorded_at >= now() - make_interval(secs => ${maxAge})
          AND extensions.ST_DWithin(store.g,
@@ -305,10 +515,11 @@ export class DispatchService {
          AND NOT EXISTS (SELECT 1 FROM delivery_offers o WHERE o.courier_id = cp.user_id
                           AND o.status = 'PENDING')
          AND NOT EXISTS (SELECT 1 FROM delivery_offers o WHERE o.courier_id = cp.user_id
-                          AND o.delivery_id = ${deliveryId}::uuid
+                          AND o.delivery_id = ${deliveryId}::uuid AND o.leg = ${d.leg}::"DeliveryLeg"
                           AND (NOT ${allowExpired}::boolean OR o.status <> 'EXPIRED'))
          AND NOT EXISTS (SELECT 1 FROM delivery_assignments a WHERE a.courier_id = cp.user_id
-                          AND a.delivery_id = ${deliveryId}::uuid AND a.status = 'RELEASED')
+                          AND a.delivery_id = ${deliveryId}::uuid AND a.leg = ${d.leg}::"DeliveryLeg"
+                          AND a.status = 'RELEASED')
        ORDER BY "distanceM" ASC, cl.recorded_at DESC, cp.available_since ASC NULLS LAST, cp.user_id
        LIMIT 1`;
     const row = rows[0];
@@ -397,8 +608,8 @@ export class DispatchService {
       throw new DomainError('NOT_FOUND', 'DELIVERY_NOT_FOUND', 'This delivery does not exist.');
     }
     const orderStatus = await this.fulfilment.get().lockOrder(tx, ref.orderId);
-    const locked = await tx.$queryRaw<{ status: string }[]>`
-      SELECT status FROM deliveries WHERE id = ${deliveryId}::uuid FOR UPDATE`;
+    const locked = await tx.$queryRaw<{ status: string; leg: DeliveryLegValue }[]>`
+      SELECT status, leg FROM deliveries WHERE id = ${deliveryId}::uuid FOR UPDATE`;
     if (locked[0]?.status !== 'SEARCHING') {
       if (offerId) throw offerNotAvailable();
       throw new DomainError(
@@ -409,22 +620,25 @@ export class DispatchService {
       );
     }
     const courier = await this.lockCourier(tx, courierId);
+    const { leg } = locked[0]!;
 
     if (offerId) {
       const taken = await tx.$executeRaw`
         UPDATE delivery_offers SET status = 'ACCEPTED', responded_at = now()
          WHERE id = ${offerId}::uuid AND courier_id = ${courierId}::uuid
-           AND status = 'PENDING' AND expires_at > now()`;
+           AND status = 'PENDING' AND expires_at > now() AND leg = ${leg}::"DeliveryLeg"`;
       if (taken !== 1) throw offerNotAvailable();
     }
     if (!ORDER_OPEN_FOR_DELIVERY.includes(orderStatus)) throw offerNotAvailable();
     const market = await tx.delivery.findUniqueOrThrow({
       where: { id: deliveryId },
-      select: { marketId: true, expectedCashMinor: true },
+      select: { marketId: true, storeId: true, expectedCashMinor: true },
     });
     await this.assertEligible(tx, courier, {
       courierId,
       deliveryId,
+      leg,
+      storeId: market.storeId,
       marketId: market.marketId,
       expectedCashMinor: market.expectedCashMinor,
       byOffer: offerId !== null,
@@ -441,7 +655,9 @@ export class DispatchService {
     // D-011: the pay the courier saw on the offer or, for a manual assignment, the pay now.
     // Copied, never recomputed, so a rule change while the offer was open cannot alter it.
     let payout: ResolvedPayout | null;
-    if (offerId) {
+    if (leg === 'STORE') {
+      payout = null;
+    } else if (offerId) {
       const shown = await tx.deliveryOffer.findUniqueOrThrow({
         where: { id: offerId },
         select: { payoutMinor: true, payoutRuleId: true, payoutRuleVersion: true },
@@ -462,6 +678,7 @@ export class DispatchService {
         deliveryId,
         courierId,
         offerId,
+        leg,
         payoutMinor: payout?.amountMinor ?? null,
         payoutRuleId: payout?.ruleId ?? null,
         payoutRuleVersion: payout?.ruleVersion ?? null,
@@ -506,15 +723,21 @@ export class DispatchService {
   /** Locks the courier's row, so parallel assignments to one courier run one at a time. */
   async lockCourier(tx: TransactionClient, courierId: string): Promise<LockedCourier | undefined> {
     const rows = await tx.$queryRaw<LockedCourier[]>`
-      SELECT status, availability, market_id AS "marketId" FROM courier_profiles
+      SELECT status, availability, market_id AS "marketId", kind,
+             employer_merchant_id AS "employerMerchantId", all_branches AS "allBranches",
+             employment_ended_at AS "employmentEndedAt",
+             ARRAY(SELECT s.store_id::text FROM courier_profile_stores s
+                    WHERE s.user_id = courier_profiles.user_id) AS "storeIds"
+        FROM courier_profiles
        WHERE user_id = ${courierId}::uuid FOR UPDATE`;
     return rows[0];
   }
 
   /**
-   * Whether the (locked) courier may take this delivery: approved, online in its market, holding
-   * nothing else, and within the cash limit. Acceptance, manual assignment and reassignment after
-   * pickup all use it.
+   * Whether the (locked) courier may take this delivery: approved, online in its market, of the
+   * delivery's leg (and on the store leg, of the branch), holding nothing else and, on the platform
+   * leg, within the cash limit. Acceptance, manual assignment and reassignment after pickup all
+   * use it.
    */
   async assertEligible(
     tx: TransactionClient,
@@ -523,6 +746,8 @@ export class DispatchService {
       courierId: string;
       deliveryId: string;
       marketId: string;
+      storeId: string;
+      leg: DeliveryLegValue;
       expectedCashMinor: bigint;
       byOffer: boolean;
     },
@@ -540,6 +765,15 @@ export class DispatchService {
           : 'This courier is not online in this market.',
       );
     }
+    if (!(await this.servesLeg(tx, courier, input.leg, input.storeId))) {
+      throw new DomainError(
+        'FORBIDDEN',
+        'COURIER_NOT_ELIGIBLE',
+        input.leg === 'STORE'
+          ? "Only the branch's own couriers can take this delivery."
+          : 'Only platform couriers can take this delivery.',
+      );
+    }
     const holding = await tx.deliveryAssignment.count({
       where: { courierId: input.courierId, status: 'ACTIVE' },
     });
@@ -550,7 +784,8 @@ export class DispatchService {
         'Finish (or hand back) the current delivery first.',
       );
     }
-    if (input.expectedCashMinor > 0n) {
+    // The platform's cash limit is about platform custody; merchant cash is the merchant's.
+    if (input.leg === 'PLATFORM' && input.expectedCashMinor > 0n) {
       const problem = await this.exposureProblem(
         tx,
         input.courierId,
@@ -559,6 +794,22 @@ export class DispatchService {
       );
       if (problem) throw problem;
     }
+  }
+
+  private async servesLeg(
+    tx: TransactionClient,
+    courier: LockedCourier,
+    leg: DeliveryLegValue,
+    storeId: string,
+  ): Promise<boolean> {
+    if (leg === 'PLATFORM') return courier.kind === 'PLATFORM';
+    const store = await this.merchants.storeContext(storeId, tx);
+    return (
+      courier.kind === 'MERCHANT' &&
+      courier.employmentEndedAt === null &&
+      courier.employerMerchantId === store?.merchantId &&
+      (courier.allBranches || courier.storeIds.includes(storeId))
+    );
   }
 
   /** The pay a courier assigned by staff gets: the rule that applies now (D-011), or refusal. */
@@ -623,7 +874,7 @@ export class DispatchService {
       }
     };
     const due = await this.prisma.$queryRaw<{ id: string }[]>`
-      SELECT id FROM deliveries WHERE status = 'PENDING' AND mode = 'PLATFORM_ONLY'
+      SELECT id FROM deliveries WHERE status = 'PENDING'
          AND dispatch_at <= now() ORDER BY dispatch_at LIMIT 100`;
     await each(due, async (id) => {
       if (await this.startDue(id)) result.started += 1;
@@ -687,10 +938,18 @@ interface LockedCourier {
   status: string;
   availability: string;
   marketId: string;
+  kind: 'PLATFORM' | 'MERCHANT';
+  employerMerchantId: string | null;
+  allBranches: boolean;
+  employmentEndedAt: Date | null;
+  storeIds: string[];
 }
 
 interface SearchArea {
   marketId: string;
+  storeId: string;
+  merchantId: string;
+  leg: DeliveryLegValue;
   pickupLat: number;
   pickupLng: number;
   radii: readonly number[];

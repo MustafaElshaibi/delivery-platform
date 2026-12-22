@@ -1,0 +1,78 @@
+/** English texts of the merchant's own couriers (T-DELIVERY-011). `couriers.ar.ts` mirrors them. */
+export const couriersEn = {
+  link: 'Couriers',
+  title: (merchant: string) => `Couriers · ${merchant}`,
+  intro:
+    'Your own couriers deliver only the orders of your branches. The cash they collect on your deliveries is between them and you; the platform does not hold it.',
+  loadFailed: 'Could not load your couriers. Try again.',
+  list: 'Your couriers',
+  none: 'No couriers yet.',
+  unnamed: 'No name',
+  name: 'Name',
+  phone: 'Phone',
+  status: 'Status',
+  branches: 'Branches',
+  vehicle: 'Vehicle',
+  allBranches: 'All branches',
+  otherBranch: 'Another branch',
+  state: {
+    APPLIED: 'Waiting for Operations approval',
+    APPROVED: 'Approved',
+    REJECTED: 'Rejected by Operations',
+    SUSPENDED: 'Suspended',
+    ENDED: 'Employment ended',
+  } as Record<string, string>,
+  online: 'Online',
+  offline: 'Offline',
+  onDelivery: 'Carrying a delivery now',
+  vehicles: {
+    MOTORCYCLE: 'Motorcycle',
+    CAR: 'Car',
+    BICYCLE: 'Bicycle',
+    ON_FOOT: 'On foot',
+  } as Record<string, string>,
+  end: 'End employment',
+  endWarning: (name: string) =>
+    `${name} loses access as your courier: no more offers or deliveries, and they are signed out of the courier app. To work for you again they need a new nomination.`,
+  endReason: 'Reason (recorded)',
+  endConfirm: 'End employment and remove access',
+  endBlocked:
+    'This courier is carrying a delivery. You can end the employment once it is delivered or moved to another courier.',
+  ended: (name: string) => `The employment of ${name} has ended.`,
+  nominations: 'Nominations',
+  noNominations: 'No nominations yet.',
+  nominationStatus: {
+    PENDING: 'Waiting for the person to accept',
+    ACCEPTED: 'Accepted',
+    DECLINED: 'Declined',
+    REVOKED: 'Withdrawn',
+    EXPIRED: 'Expired',
+  } as Record<string, string>,
+  expires: (when: string) => `Expires ${when}`,
+  revoke: 'Withdraw',
+  confirmRevoke: (phone: string) => `Withdraw the nomination of ${phone}?`,
+  nominateTitle: 'Nominate a courier',
+  phoneField: 'Phone number of the courier',
+  phoneHint: 'With the country code, for example +967771234567.',
+  phoneInvalid: 'Enter the number with its country code, starting with +.',
+  chooseBranches: 'Choose at least one branch.',
+  noBranches: 'Add a branch before nominating a courier.',
+  allBranchesFuture: 'All branches, including future ones',
+  nominate: 'Nominate',
+  nominated: (when: string) =>
+    `Nomination created. The person must accept it from the account that has this verified phone number, and then Operations must approve them before they can deliver. It expires ${when}.`,
+};
+
+export const courierErrorsEn = {
+  INVALID_PHONE: 'The phone number is not valid.',
+  INVALID_BRANCH_SCOPE: 'Choose all branches, or at least one branch.',
+  NOMINATION_EXISTS: 'A nomination for this number is already waiting.',
+  NOMINATION_NOT_FOUND: 'This nomination no longer exists.',
+  NOMINATION_STATE_CONFLICT: 'This nomination is no longer open.',
+  NOMINATION_EXPIRED: 'This nomination has expired.',
+  COURIER_NOT_FOUND: 'This courier is not available to your account.',
+  COURIER_HAS_ACTIVE_DELIVERY:
+    'The courier is carrying a delivery. End the employment after it is delivered or moved to another courier.',
+  COURIER_EMPLOYMENT_ENDED: 'This employment has already ended.',
+  COURIER_STATE_CONFLICT: 'There is no employment to end for this courier.',
+};

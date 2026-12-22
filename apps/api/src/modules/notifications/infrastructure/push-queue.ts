@@ -3,6 +3,7 @@ import {
   Inject,
   Injectable,
   type OnApplicationBootstrap,
+  type OnApplicationShutdown,
   type OnModuleInit,
 } from '@nestjs/common';
 import { type Job, Queue, Worker } from 'bullmq';
@@ -34,7 +35,12 @@ interface PushJob {
  */
 @Injectable()
 export class PushQueue
-  implements ExternalEventHandler, OnModuleInit, OnApplicationBootstrap, BeforeApplicationShutdown
+  implements
+    ExternalEventHandler,
+    OnModuleInit,
+    OnApplicationBootstrap,
+    BeforeApplicationShutdown,
+    OnApplicationShutdown
 {
   readonly kind = 'external';
   readonly consumer = 'notifications.push';
@@ -93,6 +99,10 @@ export class PushQueue
 
   async beforeApplicationShutdown(): Promise<void> {
     await this.worker?.close();
+  }
+
+  /** After the consumers stopped: a job still in hand may add to this queue. */
+  async onApplicationShutdown(): Promise<void> {
     await this.queue.close();
   }
 }
