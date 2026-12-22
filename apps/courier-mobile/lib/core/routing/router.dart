@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../features/account/security_page.dart';
 import '../../features/authentication/presentation/reset_password_screen.dart';
 import '../../features/authentication/presentation/sign_in_screen.dart';
 import '../../features/nominations/nominations_screen.dart';
@@ -58,6 +59,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: Routes.nominations,
         builder: (_, _) => const NominationsScreen(),
       ),
+      GoRoute(path: Routes.security, builder: (_, _) => const SecurityPage()),
       GoRoute(path: Routes.support, builder: (_, _) => const SupportListPage()),
       // Before the ticket route, which would otherwise take "new" for an id.
       GoRoute(

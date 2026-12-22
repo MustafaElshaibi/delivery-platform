@@ -1,3 +1,4 @@
+import 'package:dp_mobile_core/account.dart';
 import 'package:dp_mobile_core/support.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,6 +18,13 @@ class AccountScreen extends StatelessWidget {
       appBar: AppBar(title: Text(s.account)),
       body: ListView(
         children: [
+          ListTile(
+            key: const Key('account-security'),
+            leading: const Icon(Icons.lock_outline),
+            title: Text(SecurityStrings.of(context).title),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push(Routes.security),
+          ),
           ListTile(
             key: const Key('account-support'),
             leading: const Icon(Icons.support_agent),

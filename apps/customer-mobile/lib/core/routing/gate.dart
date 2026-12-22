@@ -20,6 +20,9 @@ abstract final class Routes {
   /// The account area, support tickets (T-SUPPORT-002) and the courier application
   /// (T-MOBILE-008).
   static const account = '/account';
+
+  /// Password and signed-in devices (T-SEC-007).
+  static const security = '/account/security';
   static const support = '/support';
   static const courierApplication = '/courier-application';
 
