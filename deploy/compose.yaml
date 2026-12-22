@@ -48,6 +48,8 @@ services:
       - '${HTTPS_PORT:-443}:443/udp'
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Our own map tiles (docs/maps.md). Docker creates the directory if no map was built yet.
+      - ${MAP_TILES_DIR:-./map-tiles}:/srv/map-tiles:ro
       - caddy-data:/data
       - caddy-config:/config
     # backend: to reach the storage container (topology A) for files.<domain>.
