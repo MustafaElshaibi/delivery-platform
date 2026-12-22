@@ -45,7 +45,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   await client.query(
     'DELETE FROM notifications WHERE user_id NOT IN (SELECT customer_id FROM orders UNION SELECT user_id FROM courier_profiles UNION SELECT user_id FROM retention_holds WHERE user_id IS NOT NULL)',
   );
-  // Support records are never deleted either (ADR-0040): their people stay.
+  // Support records and reviews are never deleted either (ADR-0040, ADR-0042): their people stay.
   await client.query(
     `DELETE FROM users WHERE id NOT IN (
        SELECT customer_id FROM orders
@@ -57,6 +57,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
        UNION SELECT resolved_by FROM support_tickets WHERE resolved_by IS NOT NULL
        UNION SELECT author_id FROM support_ticket_messages WHERE author_id IS NOT NULL
        UNION SELECT actor_id FROM support_ticket_events WHERE actor_id IS NOT NULL
+       UNION SELECT hidden_by FROM reviews WHERE hidden_by IS NOT NULL
      )`,
   );
 

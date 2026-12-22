@@ -42,7 +42,8 @@ async function clearIdentityData(prisma: PrismaService): Promise<void> {
     'DELETE FROM notifications WHERE user_id NOT IN (SELECT customer_id FROM orders UNION SELECT user_id FROM courier_profiles UNION SELECT user_id FROM retention_holds WHERE user_id IS NOT NULL)',
   );
   // Orders keep their customer and deliveries their courier forever (never cascade-deleted), and
-  // support records, which are never deleted either, keep their people (ADR-0040).
+  // support records and reviews, which are never deleted either, keep their people (ADR-0040,
+  // ADR-0042; a review's author is its order's customer).
   await prisma.$executeRawUnsafe(
     `DELETE FROM users WHERE id NOT IN (
        SELECT customer_id FROM orders
@@ -54,6 +55,7 @@ async function clearIdentityData(prisma: PrismaService): Promise<void> {
        UNION SELECT resolved_by FROM support_tickets WHERE resolved_by IS NOT NULL
        UNION SELECT author_id FROM support_ticket_messages WHERE author_id IS NOT NULL
        UNION SELECT actor_id FROM support_ticket_events WHERE actor_id IS NOT NULL
+       UNION SELECT hidden_by FROM reviews WHERE hidden_by IS NOT NULL
      )`,
   );
 }
