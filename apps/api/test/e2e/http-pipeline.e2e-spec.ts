@@ -169,6 +169,7 @@ describe('HTTP pipeline (e2e)', () => {
     expect(res.headers['x-powered-by']).toBeUndefined();
     expect(res.headers['x-content-type-options']).toBe('nosniff');
     expect(res.headers['strict-transport-security']).toBeDefined();
+    await request(app.getHttpServer()).trace('/api/v1/health/live').expect(404);
   });
 
   it('forbids caching of every answer, errors included', async () => {
