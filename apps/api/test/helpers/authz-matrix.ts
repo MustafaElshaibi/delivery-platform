@@ -841,6 +841,7 @@ export const POLICY_STEP_UP: Record<string, boolean> = {
   'retention.payment_webhook_payloads': true,
   'retention.courier_location_pings': true,
   'merchant.invitation': false,
+  'support.tickets': false,
   'platform.branding': false,
   'maps.providers': false,
 };
