@@ -169,3 +169,15 @@ Choices made while implementing, each on the cautious side of the design:
 
 Known limits: a replayed Stripe session create can differ in `expires_at` near the payment deadline, so the provider may refuse the reused key; the attempt then stays `UNKNOWN` until the metadata search after the window. Refund mismatch cases on already-terminal refunds have no resolution route yet.
 
+## Addendum: the processing fee of an applied capture (T-PAYMENT-007, 2026-12-22)
+
+Provider events carry no fee and `CAPTURED` is terminal, so a webhook-applied capture never got its P2 line. The design is in payment-lifecycle §4.7. Choices, each on the cautious side:
+
+- **A late fee is not a new transition.** The capture stays a `DUPLICATE`; only `fee_minor` (set-once) and P2 change. No posting rule, rule version or ledger engine change.
+- **The identity checks of a capture apply to a late fee**, plus the amount. A capture that fails them no longer records a fee at capture time either (it used to, for unapplied captures).
+- **Fee anomalies are `STATE_CONFLICT`, not `AMOUNT_MISMATCH`**, because a successful unapplied refund resolves the latter automatically.
+- **Unapplied captures booked by P10 get P2**; P11a and foreign-currency captures do not. Whether such fees are recoverable, or P11a money should carry one, is an accounting question (payment-lifecycle §8).
+- **The automatic reads are bounded** (24 reads or 3 days from the first one) and end in one `FEE_NOT_REPORTED` case that only a person rechecks.
+- **Fixed on the way:** the refund backfill selected foreign-currency unapplied captures and posted P11a with the foreign amount in the attempt's currency. It now skips them.
+
+Verified with the fake sandbox provider and the Stripe gateway stub with SDK-signed events only. Nothing was run against Stripe.

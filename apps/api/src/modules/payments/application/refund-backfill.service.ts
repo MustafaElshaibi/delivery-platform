@@ -48,6 +48,11 @@ export class RefundBackfillService {
       SELECT a.id::text AS id FROM payment_attempts a
        WHERE a.capture_role = 'UNAPPLIED' AND a.captured_minor > 0
          AND NOT EXISTS (SELECT 1 FROM refunds r WHERE r.trigger_key = 'unapplied:' || a.id::text)
+         -- Money in another currency cannot be booked or refunded (D-004). The attempt row holds
+         -- only the amount, so the case evidence written at capture is what says so.
+         AND NOT EXISTS (SELECT 1 FROM payment_reconciliation_cases c
+                          WHERE c.subject_type = 'ATTEMPT' AND c.subject_id = a.id
+                            AND c.evidence @> '[{"type":"UNAPPLIED_FOREIGN_CURRENCY"}]'::jsonb)
        ORDER BY a.created_at LIMIT ${limit}`;
     let created = 0;
     for (const { id } of due) {

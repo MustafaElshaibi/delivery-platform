@@ -10,6 +10,8 @@ export interface PaymentProviderCapabilities {
   readonly verifyWebhook: boolean;
   readonly reconcile: boolean;
   readonly settlementInfo: boolean;
+  /** A status read reports the processing fee of a captured payment (now or later). */
+  readonly reportsFee: boolean;
 }
 
 export interface PaymentMoney {

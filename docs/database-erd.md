@@ -258,6 +258,8 @@ Payments owns `payment_provider_configs` (provider key, sandbox/production mode,
 
 Payments also owns `payment_webhook_events` (T-PAYMENT-003, payment-lifecycle §3.6): the verified inbox, `UNIQUE (provider_config_id, provider_event_id)`, a sanitized payload (erasable only), the body sha256 and the processing columns. A trigger makes the evidence columns immutable and refuses deletes. `payment_reconciliation_cases.payment_id` is nullable for `WEBHOOK_UNMATCHED` only (CHECK).
 
+Migration `20270114100000_capture_fee_followup` (payment-lifecycle §4.7): `payment_attempts` gains `fee_check_count`, `fee_followup_started_at`, `fee_next_check_at` and `fee_followup_ended_at` with a CHECK and a partial index for the sweep; the case-kind CHECK gains `FEE_NOT_REPORTED`.
+
 # Order amendments (T-ORDER-008)
 
 `order_amendments` belongs to ordering and references `orders` with delete restriction. It stores immutable proposed lines, unavailable quantities, recomputed minor-unit totals, snapshotted `on_expiry`, deadline and decision metadata. A partial unique index permits only one `PENDING` amendment per order. A trigger rejects deletion, proposal mutation, terminal-to-any status changes and inserts whose payable exceeds the original confirmed payable. Terminal statuses are `APPROVED`, `DECLINED` and `EXPIRED`.

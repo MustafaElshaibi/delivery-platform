@@ -25,6 +25,7 @@ import {
   resolveCases,
   type TransitionSource,
 } from './payment-records.js';
+import { ProviderFeeService } from './provider-fee.service.js';
 import { RefundPostingsService } from './refund-postings.service.js';
 
 type Attempt = NonNullable<Awaited<ReturnType<TransactionClient['paymentAttempt']['findUnique']>>>;
@@ -83,6 +84,7 @@ export class RefundsService {
     private readonly prisma: PrismaService,
     private readonly orders: OrderPaymentRegistry,
     private readonly postings: RefundPostingsService,
+    private readonly fees: ProviderFeeService,
     private readonly outbox: OutboxWriter,
   ) {}
 
@@ -389,6 +391,8 @@ export class RefundsService {
           actor: { type: 'SYSTEM' },
           source: 'SYSTEM',
         });
+        // The provider kept its fee on this money too: P2 once P10 holds the capture (§4.7).
+        await this.fees.postIfBooked(tx, attempt);
       },
       (error) =>
         openCase(tx, {

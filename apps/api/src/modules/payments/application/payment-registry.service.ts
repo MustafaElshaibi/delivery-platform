@@ -36,6 +36,12 @@ export class PaymentRegistryService {
   private adapters(): PaymentProvider[] {
     return this.configured ? [this.configured] : [];
   }
+  /** Providers whose status reads carry a processing fee (§4.7). */
+  feeReportingKeys(): string[] {
+    return this.adapters()
+      .filter((a) => a.capabilities.reportsFee)
+      .map((a) => a.key);
+  }
   private adapter(key: string): PaymentProvider {
     const found = this.adapters().find((a) => a.key === key);
     if (!found) throw fail('PAYMENT_ADAPTER_UNAVAILABLE');
