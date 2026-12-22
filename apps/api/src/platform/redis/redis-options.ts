@@ -1,4 +1,5 @@
 import type { RedisOptions } from 'ioredis';
+import './bullmq-shutdown.js';
 
 /**
  * Converts a redis:// or rediss:// URL into ioredis options. Used for BullMQ, which accepts

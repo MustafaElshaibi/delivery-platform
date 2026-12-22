@@ -3,6 +3,7 @@ import {
   Inject,
   Injectable,
   type OnApplicationBootstrap,
+  type OnApplicationShutdown,
   type OnModuleInit,
 } from '@nestjs/common';
 import { type Job, Queue, Worker } from 'bullmq';
@@ -34,7 +35,7 @@ interface ExpireJob {
  */
 @Injectable()
 export class OrderDeadlineScheduler
-  implements ExternalEventHandler, OnModuleInit, BeforeApplicationShutdown
+  implements ExternalEventHandler, OnModuleInit, OnApplicationShutdown
 {
   readonly kind = 'external';
   readonly consumer = 'ordering.schedule-acceptance-expiry';
@@ -69,7 +70,8 @@ export class OrderDeadlineScheduler
     await this.queue.add('expire', { orderId }, { jobId: `expire-${orderId}`, delay });
   }
 
-  async beforeApplicationShutdown(): Promise<void> {
+  /** After the consumers stopped: a job still in hand may add to this queue. */
+  async onApplicationShutdown(): Promise<void> {
     await this.queue.close();
   }
 }
