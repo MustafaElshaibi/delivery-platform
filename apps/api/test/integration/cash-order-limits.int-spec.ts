@@ -124,6 +124,7 @@ describe('Cash order value and frequency limits (real API + PostgreSQL)', () => 
   });
 
   afterAll(async () => {
+    await w.cleanup(); // the card route is global: a later file expects none
     await app.close();
   });
 
