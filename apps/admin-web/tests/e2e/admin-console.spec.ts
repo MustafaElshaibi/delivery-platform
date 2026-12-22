@@ -1751,6 +1751,11 @@ test('a super admin reviews accounting reports', async ({ page, context }) => {
   await page.getByRole('button', { name: 'Verify' }).click();
   await page.getByRole('link', { name: 'Accounting reports' }).click();
   await page.getByLabel('Market ID').fill(marketId);
+  // A call that never reaches the console's server says so; it used to show nothing at all.
+  await page.route('**/_serverFn/**', (route) => route.abort());
+  await page.getByRole('button', { name: 'Run trial balance' }).click();
+  await expect(page.getByRole('alert')).toContainText('REQUEST_FAILED');
+  await page.unroute('**/_serverFn/**');
   await page.getByRole('button', { name: 'Run trial balance' }).click();
   await expect(page.getByText('Balanced: Yes')).toBeVisible();
   const download = page.waitForEvent('download');
