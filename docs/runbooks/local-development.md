@@ -217,6 +217,9 @@ recreating is the only way to clear them. It refuses when `NODE_ENV` is `product
 database name does not contain `_test`, when the two URLs name different databases, and while an
 integration run is using that database. Redis and file storage are not touched.
 
+An integration run prints a warning with this command once the database passes 200 MB
+(`TEST_DB_WARN_MB` changes the threshold). Nothing is ever deleted automatically.
+
 ## Schema drift
 
 `pnpm --filter @dp/api db:drift` replays every migration into a throwaway shadow database
