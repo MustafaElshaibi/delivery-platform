@@ -1167,6 +1167,7 @@ test("Finance closes a courier's cash short; a second person approves the write-
     await expect(review.getByTestId('waiting-other')).toBeVisible();
     await expect(review.getByRole('button', { name: 'Approve' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Sign out' }).click();
+    await expect(page).toHaveURL(/\/login$/);
   });
 
   await test.step('another Finance person approves; nothing is left to review', async () => {
@@ -1267,6 +1268,7 @@ test('one person proposes compensation for a failed delivery; another approves i
   await expect(proposal).toContainText('Waiting for another person to decide.');
   await expect(proposal.getByRole('button', { name: 'Approve' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(/\/login$/);
 
   await signIn(page, ops.email, ops.password);
   await expect(page).toHaveURL(/\/mfa\/verify$/);
@@ -1324,6 +1326,7 @@ test('one person proposes a courier bonus; another approves it', async ({ page }
   await expect(row).toContainText('Waiting for another person to decide.');
   await expect(row.getByRole('button', { name: 'Approve' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(/\/login$/);
 
   // The Operations person is also given Finance, to be the second pair of eyes.
   const opsId = await withDb(async (db) => {
