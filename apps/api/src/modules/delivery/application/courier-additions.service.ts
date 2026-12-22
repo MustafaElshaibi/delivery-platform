@@ -19,7 +19,7 @@ import {
 } from '../domain/courier-additions.js';
 import type { PayoutContext } from '../domain/payout-rules.js';
 import { AccrualPostingService } from './accrual-posting.service.js';
-import { CourierAdditionRulesService } from './courier-addition-rules.service.js';
+import { AdditionRates, type AdditionRuleRow, TERM_COLUMN } from './addition-rates.js';
 
 export type AdditionKindValue = AdditionRuleKind | ManualAdditionKind;
 export type AdditionStatusValue = 'PROPOSED' | 'APPROVED' | 'REJECTED';
@@ -84,7 +84,7 @@ interface DeliveryFacts {
 export class CourierAdditionsService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly rules: CourierAdditionRulesService,
+    private readonly rates: AdditionRates,
     private readonly merchants: MerchantQueries,
     private readonly markets: MarketQueries,
     private readonly outbox: OutboxWriter,
@@ -105,7 +105,7 @@ export class CourierAdditionsService {
     if (!arrival) return;
     const facts = await this.facts(tx, deliveryId);
     if (!facts.assignmentId || facts.leg === 'STORE') return;
-    const rule = await this.rules.resolve('WAITING_TIME', await this.contextOf(tx, facts), tx);
+    const rule = await this.ruleFor(tx, facts, 'WAITING_TIME');
     if (!rule) return;
     const clock = await tx.$queryRaw<{ now: Date }[]>`SELECT now() AS now`;
     const calc = waitingAddition(rule, wholeMinutes(arrival.createdAt, clock[0]!.now));
@@ -131,15 +131,41 @@ export class CourierAdditionsService {
     if (kinds.length === 0) return;
     const facts = await this.facts(tx, deliveryId);
     if (!facts.courierId || !facts.assignmentId || facts.leg === 'STORE') return;
-    const context = await this.contextOf(tx, facts);
     for (const kind of kinds) {
-      const rule = await this.rules.resolve(kind, context, tx);
+      const rule = await this.ruleFor(tx, facts, kind);
       if (!rule || rule.fixedMinor === null) continue;
       await this.insertCalculated(tx, facts, facts.courierId, kind, rule.fixedMinor, rule, {
         resolution: input.resolution,
         responsibleParty: input.responsibleParty,
       });
     }
+  }
+
+  /**
+   * The rate that applies to the courier now holding the delivery: the one fixed with their
+   * assignment (shown on the offer), even if it has since been replaced or retired. Assignments
+   * from before the snapshot keep the earlier behaviour: the zone, city or market rate in force
+   * now (never a courier rate, which did not exist and could be lower).
+   */
+  private async ruleFor(
+    tx: TransactionClient,
+    facts: DeliveryFacts,
+    kind: AdditionRuleKind,
+  ): Promise<AdditionRuleRow | null> {
+    const snapshot = await tx.deliveryAssignment.findUniqueOrThrow({
+      where: { id: facts.assignmentId! },
+      select: {
+        additionTermsAt: true,
+        waitingRuleId: true,
+        failedDeliveryRuleId: true,
+        returnTripRuleId: true,
+      },
+    });
+    if (!snapshot.additionTermsAt) {
+      return this.rates.resolve(kind, await this.contextOf(tx, facts), tx);
+    }
+    const ruleId = snapshot[TERM_COLUMN[kind]];
+    return ruleId ? tx.courierAdditionRule.findUniqueOrThrow({ where: { id: ruleId } }) : null;
   }
 
   async list(filter: {

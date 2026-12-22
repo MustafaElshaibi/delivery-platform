@@ -27,10 +27,10 @@ import { CourierAdditionRulesService } from '../application/courier-addition-rul
 import { CourierAdditionsService } from '../application/courier-additions.service.js';
 import {
   ADDITION_RULE_KINDS,
+  ADDITION_SCOPES,
   MANUAL_ADDITION_KINDS,
   MAX_GRACE_MINUTES,
 } from '../domain/courier-additions.js';
-import { PAYOUT_SCOPES } from '../domain/payout-rules.js';
 
 const POSITIVE_MINOR = /^[1-9][0-9]{0,15}$/;
 const STATUSES = ['PROPOSED', 'APPROVED', 'REJECTED'] as const;
@@ -41,12 +41,14 @@ export class CreateAdditionRuleDto {
   @IsIn(ADDITION_RULE_KINDS)
   kind!: (typeof ADDITION_RULE_KINDS)[number];
   @ApiProperty({
-    enum: PAYOUT_SCOPES,
-    description: 'Precedence: SERVICE_AREA (delivery zone) > CITY > MARKET',
+    enum: ADDITION_SCOPES,
+    description:
+      'Precedence: COURIER > SERVICE_AREA (delivery zone) > CITY > MARKET. A COURIER rate is ' +
+      'proposed and applies once a second person approves it',
   })
-  @IsIn(PAYOUT_SCOPES)
-  scope!: (typeof PAYOUT_SCOPES)[number];
-  @ApiProperty({ format: 'uuid', description: 'Id of the service area, city or market' })
+  @IsIn(ADDITION_SCOPES)
+  scope!: (typeof ADDITION_SCOPES)[number];
+  @ApiProperty({ format: 'uuid', description: 'Id of the courier, service area, city or market' })
   @IsUUID()
   scopeId!: string;
   @ApiPropertyOptional({
@@ -88,13 +90,29 @@ export class CreateAdditionRuleDto {
   @IsString()
   @Length(1, 500)
   note?: string | null;
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'COURIER scope only, and required there',
+  })
+  @IsOptional()
+  @IsString()
+  @Length(3, 500)
+  reason?: string | null;
 }
 
 export class AdditionRuleDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ format: 'uuid' }) marketId!: string;
   @ApiProperty({ enum: ADDITION_RULE_KINDS }) kind!: string;
-  @ApiProperty({ enum: PAYOUT_SCOPES }) scope!: string;
+  @ApiProperty({ enum: ADDITION_SCOPES }) scope!: string;
+  @ApiProperty({ enum: STATUSES }) status!: string;
+  @ApiProperty({ type: String, nullable: true, description: 'Courier rates: why' })
+  reason!: string | null;
+  @ApiProperty({ type: String, format: 'uuid', nullable: true }) proposedBy!: string | null;
+  @ApiProperty({ type: String, format: 'uuid', nullable: true }) decidedBy!: string | null;
+  @ApiProperty({ type: Date, nullable: true }) decidedAt!: Date | null;
+  @ApiProperty({ type: String, nullable: true }) decisionNote!: string | null;
   @ApiProperty({ format: 'uuid' }) scopeId!: string;
   @ApiProperty() version!: number;
   @ApiProperty({ type: String, nullable: true }) fixedMinor!: string | null;
@@ -206,7 +224,9 @@ export class AdminCourierAdditionsController {
   @RequireRecentAuth()
   @Post('courier-addition-rules')
   @RequirePermissions(Permission.POLICIES_FINANCE_MANAGE)
-  @ApiOperation({ summary: 'Add a courier addition rate version for a zone, city or market' })
+  @ApiOperation({
+    summary: 'Add a rate version for a zone, city or market, or propose one for a courier',
+  })
   @ApiEnvelopedResponse(AdditionRuleDto, { status: 201 })
   createRule(
     @CurrentPrincipal() principal: Principal,
@@ -231,6 +251,36 @@ export class AdminCourierAdditionsController {
     @ReqContext() ctx: RequestContext,
   ) {
     return this.rules.retire(ruleId, { principal, ctx });
+  }
+
+  @RequireRecentAuth()
+  @Post('courier-addition-rules/:ruleId/approve')
+  @HttpCode(200)
+  @RequirePermissions(Permission.POLICIES_FINANCE_MANAGE)
+  @ApiOperation({ summary: 'Approve a proposed courier rate (not the proposer)' })
+  @ApiEnvelopedResponse(AdditionRuleDto)
+  approveRule(
+    @CurrentPrincipal() principal: Principal,
+    @Param('ruleId', new ParseUUIDPipe()) ruleId: string,
+    @Body() body: DecideAdditionDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.rules.decide(ruleId, 'APPROVED', body.note, { principal, ctx });
+  }
+
+  @RequireRecentAuth()
+  @Post('courier-addition-rules/:ruleId/reject')
+  @HttpCode(200)
+  @RequirePermissions(Permission.POLICIES_FINANCE_MANAGE)
+  @ApiOperation({ summary: 'Reject a proposed courier rate (not the proposer)' })
+  @ApiEnvelopedResponse(AdditionRuleDto)
+  rejectRule(
+    @CurrentPrincipal() principal: Principal,
+    @Param('ruleId', new ParseUUIDPipe()) ruleId: string,
+    @Body() body: DecideAdditionDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.rules.decide(ruleId, 'REJECTED', body.note, { principal, ctx });
   }
 
   @Get('courier-pay-additions')

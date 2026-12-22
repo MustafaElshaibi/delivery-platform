@@ -9,21 +9,17 @@ import type { Principal, RequestContext } from '../../identity/identity.public.j
 import {
   ADDITION_MAX_MINOR,
   type AdditionRuleKind,
+  type AdditionScope,
   MAX_GRACE_MINUTES,
-  selectAdditionRule,
 } from '../domain/courier-additions.js';
-import {
-  PAYOUT_SCOPES,
-  type PayoutContext,
-  type PayoutScope,
-  payoutScopeId,
-} from '../domain/payout-rules.js';
+import type { AdditionRuleRow } from './addition-rates.js';
 import { PayoutResolver } from './payout-resolver.js';
 import { PayoutRulesService } from './payout-rules.service.js';
+import { merchantCourierNotPaid } from './courier-additions.service.js';
 
 export interface AdditionRuleInput {
   kind: AdditionRuleKind;
-  scope: PayoutScope;
+  scope: AdditionScope;
   scopeId: string;
   /** FAILED_DELIVERY and RETURN_TRIP: the amount paid once. */
   fixedMinor?: string | null;
@@ -34,15 +30,23 @@ export interface AdditionRuleInput {
   validFrom?: Date;
   fixture?: boolean;
   note?: string | null;
+  /** COURIER rates only, and required there: why this courier has a rate of their own. */
+  reason?: string | null;
 }
 
 export interface AdditionRuleView {
   id: string;
   marketId: string;
   kind: AdditionRuleKind;
-  scope: PayoutScope;
+  scope: AdditionScope;
   scopeId: string;
   version: number;
+  status: 'PROPOSED' | 'APPROVED' | 'REJECTED';
+  reason: string | null;
+  proposedBy: string | null;
+  decidedBy: string | null;
+  decidedAt: Date | null;
+  decisionNote: string | null;
   fixedMinor: string | null;
   perMinuteMinor: string | null;
   graceMinutes: number | null;
@@ -53,11 +57,6 @@ export interface AdditionRuleView {
   note: string | null;
   createdAt: Date;
 }
-
-/** A rule row as the database returns it. */
-export type AdditionRuleRow = Awaited<
-  ReturnType<PrismaService['courierAdditionRule']['findFirstOrThrow']>
->;
 
 interface Actor {
   principal: Principal;
@@ -71,6 +70,8 @@ const MAX_BACKDATE_MS = 60_000;
  * Entered by Finance in the dashboard; no rate is approved or built in, and with no rule the
  * addition is simply not made. Values never change after creation (database trigger): a change is
  * a new version under an advisory lock; retiring sets valid_until once. Every change is audited.
+ * A rate for one courier (scope COURIER) needs a reason and a second person: it starts as
+ * PROPOSED and applies from the moment someone else approves it.
  */
 @Injectable()
 export class CourierAdditionRulesService {
@@ -115,13 +116,25 @@ export class CourierAdditionRulesService {
         'Development fixture rules cannot be created in production.',
       );
     }
+    const personal = input.scope === 'COURIER';
+    const reason = input.reason?.trim() || null;
+    if (personal && (!reason || reason.length < 3)) {
+      throw invalid('reason', 'required for a courier rate (at least 3 characters)');
+    }
+    if (!personal && reason) throw invalid('reason', 'only for a courier rate');
+    if (personal && input.validFrom) {
+      throw invalid('validFrom', 'a courier rate starts when it is approved');
+    }
     const now = Date.now();
     const validFrom = input.validFrom ?? new Date(now);
     if (validFrom.getTime() < now - MAX_BACKDATE_MS) {
       throw invalid('validFrom', 'cannot start in the past (history must not change)');
     }
     return this.prisma.$transaction(async (tx) => {
-      const marketId = await this.payoutRules.marketOfScope(tx, input.scope, input.scopeId);
+      const marketId =
+        input.scope === 'COURIER'
+          ? await this.marketOfCourier(tx, input.scopeId)
+          : await this.payoutRules.marketOfScope(tx, input.scope, input.scopeId);
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`courier_addition_rules:${input.kind}:${input.scope}:${input.scopeId}`}))`;
       const latest = await tx.courierAdditionRule.aggregate({
         where: { kind: input.kind, scope: input.scope, scopeId: input.scopeId },
@@ -139,7 +152,10 @@ export class CourierAdditionRulesService {
           perMinuteMinor,
           graceMinutes,
           capMinor,
-          validFrom,
+          // A courier rate takes the database clock; approval moves it to the approval time.
+          validFrom: personal ? undefined : validFrom,
+          status: personal ? 'PROPOSED' : 'APPROVED',
+          reason,
           fixture: input.fixture ?? false,
           note: input.note?.trim() || null,
           createdBy: actor.principal.userId,
@@ -155,6 +171,8 @@ export class CourierAdditionRulesService {
         graceMinutes,
         capMinor: capMinor?.toString() ?? null,
         fixture: row.fixture,
+        status: row.status,
+        reason,
       });
       return view(row);
     });
@@ -171,6 +189,13 @@ export class CourierAdditionRulesService {
           'This courier addition rule does not exist.',
         );
       }
+      if (rule.status !== 'APPROVED') {
+        throw new DomainError(
+          'CONFLICT',
+          'ADDITION_RULE_NOT_APPROVED',
+          'Only an approved rate can be ended. Reject a proposed one instead.',
+        );
+      }
       if (rule.validUntil) return view(rule);
       const now = new Date();
       const end = rule.validFrom > now ? new Date(rule.validFrom.getTime() + 1) : now;
@@ -183,37 +208,78 @@ export class CourierAdditionRulesService {
     });
   }
 
+  /** A second person approves or rejects a proposed courier rate; the decision is final. */
+  async decide(
+    ruleId: string,
+    status: 'APPROVED' | 'REJECTED',
+    note: string | undefined,
+    actor: Actor,
+  ): Promise<AdditionRuleView> {
+    return this.prisma.$transaction(async (tx) => {
+      const before = await tx.courierAdditionRule.findUnique({ where: { id: ruleId } });
+      if (!before || before.scope !== 'COURIER') {
+        throw new DomainError(
+          'NOT_FOUND',
+          'ADDITION_RULE_NOT_FOUND',
+          'This courier rate proposal does not exist.',
+        );
+      }
+      if (before.createdBy === actor.principal.userId) {
+        throw new DomainError(
+          'FORBIDDEN',
+          'FOUR_EYES_REQUIRED',
+          'A different person must decide your proposal.',
+        );
+      }
+      const note_ = note?.trim() || null;
+      const changed = await tx.$executeRaw`
+        UPDATE courier_addition_rules
+           SET status = ${status}::"CourierAdditionStatus",
+               decided_by = ${actor.principal.userId}::uuid, decided_at = now(),
+               decision_note = ${note_},
+               valid_from = CASE WHEN ${status} = 'APPROVED'
+                                 THEN GREATEST(valid_from, now()) ELSE valid_from END
+         WHERE id = ${ruleId}::uuid AND status = 'PROPOSED'`;
+      if (changed !== 1) {
+        throw new DomainError(
+          'CONFLICT',
+          'ADDITION_RULE_ALREADY_DECIDED',
+          'This courier rate proposal is already decided.',
+        );
+      }
+      await this.record(
+        tx,
+        actor,
+        status === 'APPROVED'
+          ? 'delivery.addition_rule_approved'
+          : 'delivery.addition_rule_rejected',
+        ruleId,
+        { courierId: before.scopeId, kind: before.kind, decisionNote: note_ },
+      );
+      return view(await tx.courierAdditionRule.findUniqueOrThrow({ where: { id: ruleId } }));
+    });
+  }
+
+  private async marketOfCourier(tx: TransactionClient, courierId: string): Promise<string> {
+    const courier = await tx.courierProfile.findUnique({
+      where: { userId: courierId },
+      select: { marketId: true, kind: true },
+    });
+    if (!courier) {
+      throw new DomainError('NOT_FOUND', 'COURIER_NOT_FOUND', 'This courier does not exist.', [
+        { field: 'scopeId', issue: 'no courier with this id' },
+      ]);
+    }
+    if (courier.kind === 'MERCHANT') throw merchantCourierNotPaid();
+    return courier.marketId;
+  }
+
   async list(marketId: string): Promise<AdditionRuleView[]> {
     const rows = await this.prisma.courierAdditionRule.findMany({
       where: { marketId },
       orderBy: [{ kind: 'asc' }, { scope: 'asc' }, { scopeId: 'asc' }, { version: 'desc' }],
     });
     return rows.map(view);
-  }
-
-  /** The rule of [kind] that applies now in [context], or null (nothing is added). */
-  async resolve(
-    kind: AdditionRuleKind,
-    context: PayoutContext,
-    db: TransactionClient = this.prisma,
-  ): Promise<AdditionRuleRow | null> {
-    const clock = await db.$queryRaw<{ now: Date }[]>`SELECT now() AS now`;
-    const at = clock[0]!.now;
-    const rows = await db.courierAdditionRule.findMany({
-      where: {
-        kind,
-        marketId: context.marketId,
-        OR: PAYOUT_SCOPES.flatMap((scope) => {
-          const scopeId = payoutScopeId(context, scope);
-          return scopeId ? [{ scope, scopeId }] : [];
-        }),
-        validFrom: { lte: at },
-        AND: [{ OR: [{ validUntil: null }, { validUntil: { gt: at } }] }],
-      },
-    });
-    return selectAdditionRule(rows, kind, context, at, {
-      allowFixtures: this.resolver.allowFixtures,
-    });
   }
 
   private record(
@@ -246,6 +312,12 @@ function view(row: AdditionRuleRow): AdditionRuleView {
     scope: row.scope,
     scopeId: row.scopeId,
     version: row.version,
+    status: row.status,
+    reason: row.reason,
+    proposedBy: row.createdBy,
+    decidedBy: row.decidedBy,
+    decidedAt: row.decidedAt,
+    decisionNote: row.decisionNote,
     fixedMinor: row.fixedMinor?.toString() ?? null,
     perMinuteMinor: row.perMinuteMinor?.toString() ?? null,
     graceMinutes: row.graceMinutes,

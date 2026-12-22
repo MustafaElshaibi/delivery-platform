@@ -512,6 +512,8 @@ export const ROUTES: Record<string, string[]> = {
   'policies.finance.manage': lines(`
     POST /admin/courier-addition-rules
     POST /admin/courier-addition-rules/:ruleId/retire
+    POST /admin/courier-addition-rules/:ruleId/approve
+    POST /admin/courier-addition-rules/:ruleId/reject
     POST /admin/courier-payout-rules
     POST /admin/courier-payout-rules/:ruleId/retire
   `),
@@ -809,6 +811,8 @@ export const STEP_UP: Record<string, StepUp> = {
   'POST /admin/policies/:key/scopes/:scope/scheduled/:revision/cancel': byPolicy,
   'POST /admin/courier-addition-rules': yes,
   'POST /admin/courier-addition-rules/:ruleId/retire': yes,
+  'POST /admin/courier-addition-rules/:ruleId/approve': yes,
+  'POST /admin/courier-addition-rules/:ruleId/reject': yes,
   'POST /admin/courier-payout-rules': yes,
   'POST /admin/courier-payout-rules/:ruleId/retire': yes,
   'POST /admin/pricing/delivery-fee-rules': yes,

@@ -5,6 +5,7 @@ import { IdempotencyService } from '../../../platform/idempotency/idempotency.se
 import { hashRequest } from '../../../platform/idempotency/request-hash.js';
 import { MarketQueries } from '../../geo/geo.public.js';
 import { MerchantQueries } from '../../merchants/merchants.public.js';
+import { AdditionRates, type AdditionTermsView } from './addition-rates.js';
 import { CourierAdditionsService } from './courier-additions.service.js';
 import { DispatchService } from './dispatch.service.js';
 import { tripDistance } from './payout-resolver.js';
@@ -33,6 +34,11 @@ export interface OfferView {
    * merchant pays its couriers) and for old offers.
    */
   payoutMinor: string | null;
+  /**
+   * Extra pay that could apply to this delivery, at the rates it will be calculated with if
+   * accepted (D-011); null when no rate is set.
+   */
+  additions: AdditionTermsView | null;
   /** STORE: offered by the courier's own merchant; PLATFORM: by the platform (D-014). */
   leg: 'STORE' | 'PLATFORM';
   /** The merchant the courier works for, on the store leg. */
@@ -80,6 +86,7 @@ export class CourierWorkService {
     private readonly merchants: MerchantQueries,
     private readonly markets: MarketQueries,
     private readonly additionsService: CourierAdditionsService,
+    private readonly rates: AdditionRates,
   ) {}
 
   async currentOffer(courierId: string): Promise<OfferView | null> {
@@ -89,12 +96,18 @@ export class CourierWorkService {
         deliveryId: string;
         distanceM: number;
         payoutMinor: bigint | null;
+        waitingRuleId: string | null;
+        failedDeliveryRuleId: string | null;
+        returnTripRuleId: string | null;
         expiresAt: Date;
         secondsLeft: number;
       }[]
     >`
       SELECT id, delivery_id AS "deliveryId", distance_m AS "distanceM",
              payout_minor AS "payoutMinor", expires_at AS "expiresAt",
+             waiting_rule_id AS "waitingRuleId",
+             failed_delivery_rule_id AS "failedDeliveryRuleId",
+             return_trip_rule_id AS "returnTripRuleId",
              GREATEST(0, floor(EXTRACT(EPOCH FROM expires_at - now())))::int AS "secondsLeft"
         FROM delivery_offers
        WHERE courier_id = ${courierId}::uuid AND status = 'PENDING' AND expires_at > now()
@@ -118,6 +131,7 @@ export class CourierWorkService {
       currency: d.currency,
       currencyExponent: market?.currencyExponent ?? 0,
       payoutMinor: o.payoutMinor?.toString() ?? null,
+      additions: await this.rates.view(o),
       leg: d.leg,
       employerName: await this.employerOf(d),
       expiresAt: o.expiresAt,

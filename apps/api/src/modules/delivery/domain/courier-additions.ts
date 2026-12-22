@@ -3,7 +3,6 @@ import {
   PAYOUT_MAX_MINOR,
   PAYOUT_SCOPES,
   type PayoutContext,
-  type PayoutScope,
   payoutScopeId,
 } from './payout-rules.js';
 
@@ -21,15 +20,30 @@ export type AdditionRuleKind = (typeof ADDITION_RULE_KINDS)[number];
 export const MANUAL_ADDITION_KINDS = ['BONUS', 'ADJUSTMENT'] as const;
 export type ManualAdditionKind = (typeof MANUAL_ADDITION_KINDS)[number];
 
+/** A rate of one courier (decided by a second person) beats zone, city and market. */
+export const ADDITION_SCOPES = ['COURIER', ...PAYOUT_SCOPES] as const;
+export type AdditionScope = (typeof ADDITION_SCOPES)[number];
+
+/** Where a rate applies; without a courier, no courier rate applies. */
+export interface AdditionContext extends PayoutContext {
+  courierId?: string | null;
+}
+
+export function additionScopeId(context: AdditionContext, scope: AdditionScope): string | null {
+  return scope === 'COURIER' ? (context.courierId ?? null) : payoutScopeId(context, scope);
+}
+
 export const ADDITION_MAX_MINOR = PAYOUT_MAX_MINOR;
 export const MAX_GRACE_MINUTES = 1440;
 
 export interface AdditionRuleCandidate {
   id: string;
   kind: string;
-  scope: PayoutScope;
+  scope: AdditionScope;
   scopeId: string;
   version: number;
+  /** Only an APPROVED rate is ever used (courier rates start as PROPOSED). */
+  status?: string;
   fixedMinor: bigint | null;
   perMinuteMinor: bigint | null;
   graceMinutes: number | null;
@@ -39,16 +53,16 @@ export interface AdditionRuleCandidate {
   fixture: boolean;
 }
 
-/** The applicable rule of a kind (zone, then city, then market), or null: no addition is made. */
+/** The applicable rule of a kind (courier, zone, city, market), or null: no addition is made. */
 export function selectAdditionRule<R extends AdditionRuleCandidate>(
   candidates: readonly R[],
   kind: AdditionRuleKind,
-  context: PayoutContext,
+  context: AdditionContext,
   at: Date,
   options: { allowFixtures: boolean },
 ): R | null {
-  for (const scope of PAYOUT_SCOPES) {
-    const scopeId = payoutScopeId(context, scope);
+  for (const scope of ADDITION_SCOPES) {
+    const scopeId = additionScopeId(context, scope);
     if (!scopeId) continue;
     const applicable = candidates
       .filter(
@@ -56,6 +70,7 @@ export function selectAdditionRule<R extends AdditionRuleCandidate>(
           r.kind === kind &&
           r.scope === scope &&
           r.scopeId === scopeId &&
+          (r.status === undefined || r.status === 'APPROVED') &&
           (options.allowFixtures || !r.fixture) &&
           r.validFrom.getTime() <= at.getTime() &&
           (r.validUntil === null || r.validUntil.getTime() > at.getTime()),

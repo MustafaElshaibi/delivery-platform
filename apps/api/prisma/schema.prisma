@@ -2020,6 +2020,8 @@ enum PayoutScope {
   SERVICE_AREA
   CITY
   MARKET
+  /// Addition rates only: one courier (scope_id = the courier's user id). Never on payout rules.
+  COURIER
 }
 
 /// FIXED: base_minor per delivery. BASE_PLUS_DISTANCE: base_minor + per_km_minor per straight-line
@@ -2077,24 +2079,37 @@ enum CourierAdditionStatus {
 /// like payout rules; Finance enters every amount (no built-in rates). WAITING_TIME uses
 /// per_minute_minor after grace_minutes (optional cap_minor); the others use fixed_minor.
 model CourierAdditionRule {
-  id             String               @id @default(uuid(7)) @db.Uuid
-  marketId       String               @map("market_id") @db.Uuid
-  market         Market               @relation(fields: [marketId], references: [id], onDelete: Restrict)
-  kind           CourierAdditionKind
-  scope          PayoutScope
-  scopeId        String               @map("scope_id") @db.Uuid
-  version        Int
-  fixedMinor     BigInt?              @map("fixed_minor")
-  perMinuteMinor BigInt?              @map("per_minute_minor")
-  graceMinutes   Int?                 @map("grace_minutes")
-  capMinor       BigInt?              @map("cap_minor")
-  validFrom      DateTime             @default(now()) @map("valid_from") @db.Timestamptz(3)
-  validUntil     DateTime?            @map("valid_until") @db.Timestamptz(3)
-  fixture        Boolean              @default(false)
-  note           String?
-  createdBy      String?              @map("created_by") @db.Uuid
-  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
-  additions      CourierPayAddition[]
+  id                 String                @id @default(uuid(7)) @db.Uuid
+  marketId           String                @map("market_id") @db.Uuid
+  market             Market                @relation(fields: [marketId], references: [id], onDelete: Restrict)
+  kind               CourierAdditionKind
+  scope              PayoutScope
+  scopeId            String                @map("scope_id") @db.Uuid
+  version            Int
+  fixedMinor         BigInt?               @map("fixed_minor")
+  perMinuteMinor     BigInt?               @map("per_minute_minor")
+  graceMinutes       Int?                  @map("grace_minutes")
+  capMinor           BigInt?               @map("cap_minor")
+  validFrom          DateTime              @default(now()) @map("valid_from") @db.Timestamptz(3)
+  validUntil         DateTime?             @map("valid_until") @db.Timestamptz(3)
+  fixture            Boolean               @default(false)
+  note               String?
+  createdBy          String?               @map("created_by") @db.Uuid
+  createdAt          DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// PROPOSED and REJECTED exist only on COURIER rates, which a second person decides.
+  status             CourierAdditionStatus @default(APPROVED)
+  /// Why this courier has a rate of their own (COURIER scope: required).
+  reason             String?
+  decidedBy          String?               @map("decided_by") @db.Uuid
+  decidedAt          DateTime?             @map("decided_at") @db.Timestamptz(3)
+  decisionNote       String?               @map("decision_note")
+  additions          CourierPayAddition[]
+  waitingOffers      DeliveryOffer[]       @relation("OfferWaitingRule")
+  failedOffers       DeliveryOffer[]       @relation("OfferFailedRule")
+  returnOffers       DeliveryOffer[]       @relation("OfferReturnRule")
+  waitingAssignments DeliveryAssignment[]  @relation("AssignmentWaitingRule")
+  failedAssignments  DeliveryAssignment[]  @relation("AssignmentFailedRule")
+  returnAssignments  DeliveryAssignment[]  @relation("AssignmentReturnRule")
 
   @@unique([kind, scope, scopeId, version])
   @@index([marketId])
@@ -2163,6 +2178,16 @@ model DeliveryAssignment {
   /// The delivery leg this courier served; STORE carries no platform pay.
   leg               DeliveryLeg              @default(PLATFORM)
 
+  /// Addition rates shown with the offer and fixed at acceptance (D-011). Null termsAt: a row from
+  /// before they were stored, which uses the rate in force when the pay is earned.
+  additionTermsAt      DateTime?            @map("addition_terms_at") @db.Timestamptz(3)
+  waitingRuleId        String?              @map("waiting_rule_id") @db.Uuid
+  waitingRule          CourierAdditionRule? @relation("AssignmentWaitingRule", fields: [waitingRuleId], references: [id], onDelete: Restrict)
+  failedDeliveryRuleId String?              @map("failed_delivery_rule_id") @db.Uuid
+  failedDeliveryRule   CourierAdditionRule? @relation("AssignmentFailedRule", fields: [failedDeliveryRuleId], references: [id], onDelete: Restrict)
+  returnTripRuleId     String?              @map("return_trip_rule_id") @db.Uuid
+  returnTripRule       CourierAdditionRule? @relation("AssignmentReturnRule", fields: [returnTripRuleId], references: [id], onDelete: Restrict)
+
   @@index([deliveryId])
   @@index([courierId, assignedAt])
   @@map("delivery_assignments")
@@ -2216,6 +2241,16 @@ model DeliveryOffer {
   createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   respondedAt       DateTime?          @map("responded_at") @db.Timestamptz(3)
   leg               DeliveryLeg        @default(PLATFORM)
+
+  /// Addition rates shown with the offer and fixed at acceptance (D-011). Null termsAt: a row from
+  /// before they were stored, which uses the rate in force when the pay is earned.
+  additionTermsAt      DateTime?            @map("addition_terms_at") @db.Timestamptz(3)
+  waitingRuleId        String?              @map("waiting_rule_id") @db.Uuid
+  waitingRule          CourierAdditionRule? @relation("OfferWaitingRule", fields: [waitingRuleId], references: [id], onDelete: Restrict)
+  failedDeliveryRuleId String?              @map("failed_delivery_rule_id") @db.Uuid
+  failedDeliveryRule   CourierAdditionRule? @relation("OfferFailedRule", fields: [failedDeliveryRuleId], references: [id], onDelete: Restrict)
+  returnTripRuleId     String?              @map("return_trip_rule_id") @db.Uuid
+  returnTripRule       CourierAdditionRule? @relation("OfferReturnRule", fields: [returnTripRuleId], references: [id], onDelete: Restrict)
 
   @@index([deliveryId])
   @@index([status, expiresAt])
@@ -2658,6 +2693,7 @@ enum FilePurpose {
   REFUND_EVIDENCE
   PAYOUT_EVIDENCE
   LEDGER_ADJUSTMENT_EVIDENCE
+  INCIDENT_EVIDENCE
 }
 
 /// PENDING: upload URL issued · READY: checked and stored · REJECTED: content refused at

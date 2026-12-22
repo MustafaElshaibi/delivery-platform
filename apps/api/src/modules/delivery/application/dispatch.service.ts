@@ -20,7 +20,14 @@ import { StoreCouriers } from './store-couriers.js';
 import { payoutNotConfigured } from '../domain/payout-rules.js';
 import { DeliveryPinService } from './delivery-pin.service.js';
 import { FulfilmentRegistry } from './fulfilment-port.js';
+import { AdditionRates, type AdditionTermIds } from './addition-rates.js';
 import { PayoutResolver, type ResolvedPayout } from './payout-resolver.js';
+
+const NO_TERMS: AdditionTermIds = {
+  waitingRuleId: null,
+  failedDeliveryRuleId: null,
+  returnTripRuleId: null,
+};
 
 interface Candidate {
   courierId: string;
@@ -61,6 +68,7 @@ export class DispatchService {
     private readonly merchants: MerchantQueries,
     private readonly audit: AuditLogService,
     private readonly payouts: PayoutResolver,
+    private readonly rates: AdditionRates,
     private readonly pins: DeliveryPinService,
     private readonly storeCouriers: StoreCouriers,
     private readonly logger: PinoLogger,
@@ -265,14 +273,31 @@ export class DispatchService {
           skipped.push(candidate.courierId);
           continue;
         }
+        // D-011: the addition rates this courier is shown, fixed with the offer like the pay.
+        const terms = onStoreLeg
+          ? NO_TERMS
+          : await this.rates.termsFor(
+              {
+                serviceAreaId: d.serviceAreaId,
+                cityId: ctx.cityId ?? null,
+                marketId: d.marketId,
+                courierId: candidate.courierId,
+              },
+              tx,
+            );
         const ttl = timing.offerTtlSeconds;
         const created = await tx.$queryRaw<{ id: string; expiresAt: Date }[]>`
           INSERT INTO delivery_offers (id, delivery_id, courier_id, leg, distance_m, expires_at,
-                                       payout_minor, payout_rule_id, payout_rule_version)
+                                       payout_minor, payout_rule_id, payout_rule_version,
+                                       addition_terms_at, waiting_rule_id,
+                                       failed_delivery_rule_id, return_trip_rule_id)
           VALUES (gen_random_uuid(), ${deliveryId}::uuid, ${candidate.courierId}::uuid,
                   ${d.leg}::"DeliveryLeg", ${candidate.distance.meters},
                   now() + make_interval(secs => ${ttl}), ${payout?.amountMinor ?? null},
-                  ${payout?.ruleId ?? null}::uuid, ${payout?.ruleVersion ?? null})
+                  ${payout?.ruleId ?? null}::uuid, ${payout?.ruleVersion ?? null},
+                  CASE WHEN ${onStoreLeg}::boolean THEN NULL ELSE now() END,
+                  ${terms.waitingRuleId}::uuid, ${terms.failedDeliveryRuleId}::uuid,
+                  ${terms.returnTripRuleId}::uuid)
           ON CONFLICT DO NOTHING
           RETURNING id, expires_at AS "expiresAt"`;
         const offer = created[0];
@@ -673,8 +698,25 @@ export class DispatchService {
     } else {
       payout = await this.payoutNow(tx, deliveryId);
     }
+    // D-011: the addition rates, exactly as shown (an offer made before they were stored keeps
+    // none: its pay uses the rate in force when earned, as before).
+    const terms =
+      leg === 'STORE'
+        ? {}
+        : offerId
+          ? await tx.deliveryOffer.findUniqueOrThrow({
+              where: { id: offerId },
+              select: {
+                additionTermsAt: true,
+                waitingRuleId: true,
+                failedDeliveryRuleId: true,
+                returnTripRuleId: true,
+              },
+            })
+          : await this.additionTermsNow(tx, deliveryId, courierId);
     const assignment = await tx.deliveryAssignment.create({
       data: {
+        ...terms,
         deliveryId,
         courierId,
         offerId,
@@ -819,6 +861,23 @@ export class DispatchService {
     const payout = await this.payoutOf(tx, d, ctx.cityId ?? null);
     if (!payout) throw payoutNotConfigured();
     return payout;
+  }
+
+  /** The addition rates a courier assigned by staff gets: those in force now. */
+  async additionTermsNow(tx: TransactionClient, deliveryId: string, courierId: string) {
+    const d = await tx.delivery.findUniqueOrThrow({ where: { id: deliveryId } });
+    const ctx = await this.contextOf(tx, d);
+    const terms = await this.rates.termsFor(
+      {
+        serviceAreaId: d.serviceAreaId,
+        cityId: ctx.cityId ?? null,
+        marketId: d.marketId,
+        courierId,
+      },
+      tx,
+    );
+    const clock = await tx.$queryRaw<{ now: Date }[]>`SELECT now() AS now`;
+    return { ...terms, additionTermsAt: clock[0]!.now };
   }
 
   /**
