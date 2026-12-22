@@ -169,3 +169,13 @@ Questions for you: G1 (API change or fallback), G3 (API field or helper), and wh
 - Admin read DTOs `StatementDto`, `PayoutDto`, `DestinationDto` and `AdjustmentDto` carry an additive `partyName: string | null` (G1 resolved). Names come from `MerchantQueries.merchantNames` and `AccountDirectory.displayNames` through the ledger's `PartyNames` service: one lookup per party type per page; an unknown party is `null`; nothing but the name is returned. Merchant and courier statement views are unchanged. Collections and cases carry no party, so they have no name.
 - The UI shows the name with the short id and a copy button (`PartyRef`); with no name it shows the id alone.
 - `GET /admin/settlements/payouts` takes an optional `statementId` (uuid): only payouts with an allocation to that statement (the allocation table is already indexed by statement id; no migration). The statement page asks for its payouts with it and follows pages until done. Follow-up m2 is closed.
+
+## As built: overview and reports (T-SETTLEMENT-005)
+
+- `/finance` now opens on **Overview** (section 2 listed Statements first). The Overview and Reports tabs are shown to anyone who reaches Finance; each card and section follows its own permission (`accounting.read` for ledger figures, `settlements.read` for payouts).
+- **Overview** (`/finance/overview?marketId=`): cards for cash and clearing, owed by the platform, owed to the platform (courier cash in hand is the cash exposure), suspense and unapplied receipts, plus "other" only if an account fits none; payouts in flight; the month-to-date result. No figure is added up in the browser. Markets have no time zone, so days and the month are UTC and the page says so.
+- Every amount links to what explains it: a platform account to its statement in `/ledger-reports`, a party-owned code to the balances by owner as of that day, the result to Reports, in-flight counts to the filtered lists (the collections and cases lists have no market filter).
+- **Reports** (`/finance/reports?marketId&from&to`): income summary (kinds expandable), account movements, the payout report with its ledger check, CSV links through `/api/finance-reports/csv`, and a standing note that the posting rules are development rules not reviewed by an accountant. A failed balance or ledger check shows a warning.
+- A returned payout does not reopen its statement: it shows as payable in the ledger at once and in "approved statements still to pay" only from the next statement.
+- `/ledger-reports` takes validated URL parameters (`report`, `marketId`, `from`, `to`, `code`, `ownerType`, `ownerId`, `partyId`) and runs the report once when opened with them; it gained an owner-type filter for the balance reports.
+

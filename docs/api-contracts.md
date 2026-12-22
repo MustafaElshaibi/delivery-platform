@@ -509,6 +509,24 @@ Read-only reports under `/api/v1/admin/accounting/ledger-reports`, all requiring
 
 CSV exports carry a row type column (`OPENING`/`ENTRY`/`CLOSING`, or `ACCOUNT`/`TOTAL`/`NET_POSITION`), minor units plus a decimal column built with integer arithmetic, and are audited as `accounting.ledger_report_exported`. Plain negative amounts stay numeric; any other cell starting with `= + - @` is prefixed with a quote.
 
+### Finance reports (T-SETTLEMENT-005)
+
+Read-only, from immutable ledger rows; one market and its currency per report, decimal minor-unit strings with `exponent`, time = transaction occurrence time with both ends inclusive, the same range errors as above. Each has a `.csv` sibling with minor and formatted amounts, audited.
+
+Under `/api/v1/admin/accounting/ledger-reports` (`accounting.read`):
+
+- `GET movements?marketId&from&to`: per account code with entries up to `to` (all owners summed): `openingMinor`, `periodDebitMinor`, `periodCreditMinor`, `closingMinor` on the normal side, and `kinds[]` (per ledger kind: debit, credit, `transactionCount`). A reversal is listed under the reversed posting's kind with `reversal: true`.
+- `GET income-summary?marketId&from&to`: revenue and expense lines (`netMinor` on the normal side, may be negative) with `kinds[]`; `totalRevenueMinor`, `totalExpenseMinor`, `operatingResultMinor`; `check.otherAccountsNetDebitMinor` (net debit movement of every other account) and `check.balanced`. `reviewStatus` is `DEVELOPMENT`.
+- `GET financial-position?marketId&asOf`: asset, liability and equity codes: `balanceMinor` (normal side, all owners), `contraMinor` (owners on the wrong side), `ownersWithBalance`; totals, `cumulativeResultMinor` and `balanced` (assets − liabilities − equity = result to date).
+
+A code missing from the chart is listed in `unclassified[]` and makes `balanced` false; it is never dropped.
+
+Under `/api/v1/admin/settlements/reports` (`settlements.read`):
+
+- `GET payouts?marketId&from&to`: `settled[]` and `returned[]` by (stream, party type, method), `collections[]` by channel, and `ledgerCheck[]` for `SETTLED`, `FEE`, `RETURNED`, `COLLECTION` (`reportMinor`, `ledgerMinor`, `matches`), with `matches`, `differenceCount` and at most 100 `differences[]` (`NO_RECORD`, `NO_POSTING`, `AMOUNT_DIFFERS`). The ledger posting's occurrence time decides the period for both sides; a fee counts when it was posted. A row whose posting is missing has no ledger time, so its own outcome, return or decision time places it.
+- `GET payouts.csv`: one row per event (`PAYOUT_SETTLED`, `PAYOUT_FEE`, `PAYOUT_RETURNED`, `COLLECTION_CONFIRMED`; `_REVERSED` for a reversed fee or collection) with party name, amounts, ledger transaction and `check_result`; audited as `settlement.report_exported`.
+- `GET in-flight?marketId`: now: payouts `PREPARED`/`APPROVED`/`PROCESSING`/`UNKNOWN` (count, amount), statements waiting for approval, approved statements not fully paid or collected (not carried by an approved statement), recorded unconfirmed collections, and open payout cases by kind with the escalated count.
+
 # T-ORDER-008 pending amendments
 
 For `ASK_ME` cash orders, `POST /api/v1/merchant/orders/:orderId/unavailable-items` creates a pending proposal when the market has an explicit `ordering.amendments` policy. It returns 409 `AMENDMENT_POLICY_NOT_CONFIGURED` otherwise. While pending, further availability changes and acceptance return 409 `AMENDMENT_PENDING`. `GET /api/v1/orders/:orderId` includes `pendingAmendment` with its id, deadline, proposed payable and effective lines; merchant detail includes the id, deadline and proposed payable. The customer can `POST /api/v1/orders/:orderId/amendment/approve` or `/decline` with `Idempotency-Key` and optional `expectedStatus`. Both require order ownership. A missing or elapsed proposal returns 409. Approval applies a revision; decline cancels with `AMENDMENT_DECLINED`.

@@ -254,6 +254,9 @@ export const ROUTES: Record<string, string[]> = {
     GET /admin/payment-providers
   `),
   'settlements.read': lines(`
+    GET /admin/settlements/reports/payouts
+    GET /admin/settlements/reports/payouts.csv
+    GET /admin/settlements/reports/in-flight
     GET /admin/settlements/runs
     GET /admin/settlements/statements
     GET /admin/settlements/statements/:statementId
@@ -315,6 +318,12 @@ export const ROUTES: Record<string, string[]> = {
     POST /admin/ledger/adjustments/:adjustmentId/reject
   `),
   'accounting.read': lines(`
+    GET /admin/accounting/ledger-reports/movements
+    GET /admin/accounting/ledger-reports/movements.csv
+    GET /admin/accounting/ledger-reports/income-summary
+    GET /admin/accounting/ledger-reports/income-summary.csv
+    GET /admin/accounting/ledger-reports/financial-position
+    GET /admin/accounting/ledger-reports/financial-position.csv
     GET /admin/ledger/adjustments
     GET /admin/ledger/adjustments/:adjustmentId
     GET /admin/accounting/posting-rules

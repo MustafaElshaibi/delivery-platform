@@ -348,6 +348,53 @@ export function useFinList<T>(
   };
 }
 
+/** One finance report: the value, or an error text with a retry. */
+export function useFinReport<T>(
+  key: unknown[],
+  fetchReport: () => Promise<Result<T>>,
+  enabled: boolean,
+) {
+  const describe = useDescribeError();
+  const t = useT();
+  const query = useQuery({
+    queryKey: [FIN, ...key],
+    enabled,
+    staleTime: 0,
+    queryFn: async () => {
+      const result = await fetchReport();
+      if (!result.ok) throw new FinanceError(result.error);
+      return result.value;
+    },
+    retry: false,
+  });
+  return {
+    data: query.data,
+    loading: enabled && query.isPending,
+    error:
+      query.error instanceof FinanceError
+        ? describe(query.error.failure)
+        : query.error
+          ? t.common.unexpected('UNEXPECTED')
+          : '',
+    refetch: () => void query.refetch(),
+  };
+}
+
+/** Loading and failure of a report; nothing once it is shown. */
+export function ReportState({ report }: { report: ReturnType<typeof useFinReport> }) {
+  const t = useT();
+  if (report.loading) return <p className="text-sm text-slate-500">{t.finance.common.loading}</p>;
+  if (!report.error) return null;
+  return (
+    <div className="space-y-2">
+      <Alert>{report.error}</Alert>
+      <Button variant="ghost" onClick={report.refetch}>
+        {t.finance.common.retry}
+      </Button>
+    </div>
+  );
+}
+
 export interface FinListState {
   items: readonly unknown[];
   loading: boolean;
