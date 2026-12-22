@@ -693,9 +693,38 @@ export class PolicyAdminService {
     }
   }
 
-  /** Subjects staff can pick for a scope (couriers are chosen by id from the courier screens). */
-  async subjects(
-    scope: PolicyScope,
+  /**
+   * Subjects staff can pick for a scope (couriers are chosen by id from the courier screens).
+   * A market also carries its currency and minor-unit digits, so a console showing amounts needs
+   * no further request per market.
+   */
+  async subjects(scope: PolicyScope): Promise<
+    {
+      id: string;
+      label: string;
+      marketId: string | null;
+      currency: string | null;
+      currencyExponent: number | null;
+    }[]
+  > {
+    if (scope === 'MARKET') {
+      return (await this.markets.listWithCurrency()).map((m) => ({
+        id: m.id,
+        label: `${m.name} (${m.code}, ${m.currencyCode})`,
+        marketId: m.id,
+        currency: m.currencyCode,
+        currencyExponent: m.currencyExponent,
+      }));
+    }
+    return (await this.otherSubjects(scope)).map((s) => ({
+      ...s,
+      currency: null,
+      currencyExponent: null,
+    }));
+  }
+
+  private async otherSubjects(
+    scope: Exclude<PolicyScope, 'MARKET'>,
   ): Promise<{ id: string; label: string; marketId: string | null }[]> {
     switch (scope) {
       case 'COUNTRY':
@@ -721,12 +750,6 @@ export class PolicyAdminService {
           id: m.id,
           label: m.name,
           marketId: m.marketId,
-        }));
-      case 'MARKET':
-        return (await this.markets.list()).map((m) => ({
-          id: m.id,
-          label: `${m.name} (${m.code}, ${m.currencyCode})`,
-          marketId: m.id,
         }));
       case 'CITY':
         return (await this.cities.list()).map((c) => ({

@@ -181,6 +181,14 @@ export class PolicySubjectDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty() label!: string;
   @ApiProperty({ type: String, format: 'uuid', nullable: true }) marketId!: string | null;
+  @ApiProperty({ type: String, nullable: true, description: 'Markets only: currency code' })
+  currency!: string | null;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'Markets only: minor-unit digits of the currency',
+  })
+  currencyExponent!: number | null;
 }
 
 /**
