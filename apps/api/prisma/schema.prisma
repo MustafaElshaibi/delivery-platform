@@ -1517,44 +1517,50 @@ enum PaymentAttemptStatus {
 /// provider config and one idempotency key for life. Money counters only grow; triggers and
 /// partial unique indexes (one live attempt, one PRIMARY capture per payment) are in the migration.
 model PaymentAttempt {
-  id                  String                @id @default(uuid(7)) @db.Uuid
-  paymentId           String                @map("payment_id") @db.Uuid
-  payment             Payment               @relation("PaymentAttempts", fields: [paymentId], references: [id], onDelete: Restrict)
-  primaryOf           Payment[]             @relation("PaymentPrimaryAttempt")
-  orderId             String                @map("order_id") @db.Uuid
-  order               Order                 @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  marketId            String                @map("market_id") @db.Uuid
-  sequence            Int
-  currency            String                @db.Char(3)
-  amountMinor         BigInt                @map("amount_minor")
-  providerConfigId    String                @map("provider_config_id") @db.Uuid
-  providerConfig      PaymentProviderConfig @relation(fields: [providerConfigId], references: [id], onDelete: Restrict)
-  providerKey         String                @map("provider_key")
-  providerMode        String                @map("provider_mode")
-  providerAccountRef  String?               @map("provider_account_ref")
-  idempotencyKey      String                @unique @map("idempotency_key")
-  providerSessionRef  String?               @map("provider_session_ref")
-  providerPaymentRef  String?               @map("provider_payment_ref")
+  id                   String                @id @default(uuid(7)) @db.Uuid
+  paymentId            String                @map("payment_id") @db.Uuid
+  payment              Payment               @relation("PaymentAttempts", fields: [paymentId], references: [id], onDelete: Restrict)
+  primaryOf            Payment[]             @relation("PaymentPrimaryAttempt")
+  orderId              String                @map("order_id") @db.Uuid
+  order                Order                 @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  marketId             String                @map("market_id") @db.Uuid
+  sequence             Int
+  currency             String                @db.Char(3)
+  amountMinor          BigInt                @map("amount_minor")
+  providerConfigId     String                @map("provider_config_id") @db.Uuid
+  providerConfig       PaymentProviderConfig @relation(fields: [providerConfigId], references: [id], onDelete: Restrict)
+  providerKey          String                @map("provider_key")
+  providerMode         String                @map("provider_mode")
+  providerAccountRef   String?               @map("provider_account_ref")
+  idempotencyKey       String                @unique @map("idempotency_key")
+  providerSessionRef   String?               @map("provider_session_ref")
+  providerPaymentRef   String?               @map("provider_payment_ref")
   /// Hosted page URL: sensitive, never logged, cleared when terminal.
-  actionUrl           String?               @map("action_url")
-  actionExpiresAt     DateTime?             @map("action_expires_at") @db.Timestamptz(3)
-  status              PaymentAttemptStatus
-  captureRole         String?               @map("capture_role")
-  authorizedMinor     BigInt                @default(0) @map("authorized_minor")
-  capturedMinor       BigInt                @default(0) @map("captured_minor")
-  refundReservedMinor BigInt                @default(0) @map("refund_reserved_minor")
-  refundedMinor       BigInt                @default(0) @map("refunded_minor")
-  feeMinor            BigInt?               @map("fee_minor")
-  feeCurrency         String?               @map("fee_currency") @db.Char(3)
-  lastFailureCode     String?               @map("last_failure_code")
-  providerStatus      String?               @map("provider_status")
-  lastProviderEventAt DateTime?             @map("last_provider_event_at") @db.Timestamptz(3)
+  actionUrl            String?               @map("action_url")
+  actionExpiresAt      DateTime?             @map("action_expires_at") @db.Timestamptz(3)
+  status               PaymentAttemptStatus
+  captureRole          String?               @map("capture_role")
+  authorizedMinor      BigInt                @default(0) @map("authorized_minor")
+  capturedMinor        BigInt                @default(0) @map("captured_minor")
+  refundReservedMinor  BigInt                @default(0) @map("refund_reserved_minor")
+  refundedMinor        BigInt                @default(0) @map("refunded_minor")
+  feeMinor             BigInt?               @map("fee_minor")
+  feeCurrency          String?               @map("fee_currency") @db.Char(3)
+  /// Follow-up reads for a fee the capture did not carry (docs/payment-lifecycle.md §4.7).
+  feeCheckCount        Int                   @default(0) @map("fee_check_count")
+  feeFollowupStartedAt DateTime?             @map("fee_followup_started_at") @db.Timestamptz(3)
+  feeNextCheckAt       DateTime?             @map("fee_next_check_at") @db.Timestamptz(3)
+  /// No more automatic reads: bound reached, a foreign-currency fee, or the recorded fee posted.
+  feeFollowupEndedAt   DateTime?             @map("fee_followup_ended_at") @db.Timestamptz(3)
+  lastFailureCode      String?               @map("last_failure_code")
+  providerStatus       String?               @map("provider_status")
+  lastProviderEventAt  DateTime?             @map("last_provider_event_at") @db.Timestamptz(3)
   /// Rate limit of the return-page provider read (payment.sync_requested).
-  syncRequestedAt     DateTime?             @map("sync_requested_at") @db.Timestamptz(3)
-  expireRequestedAt   DateTime?             @map("expire_requested_at") @db.Timestamptz(3)
-  version             Int                   @default(0)
-  createdAt           DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt           DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+  syncRequestedAt      DateTime?             @map("sync_requested_at") @db.Timestamptz(3)
+  expireRequestedAt    DateTime?             @map("expire_requested_at") @db.Timestamptz(3)
+  version              Int                   @default(0)
+  createdAt            DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   webhookEvents  PaymentWebhookEvent[]
   refunds        Refund[]
