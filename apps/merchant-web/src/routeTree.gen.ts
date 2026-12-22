@@ -14,6 +14,7 @@ import { Route as AcceptInvitationRouteImport } from './routes/accept-invitation
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthedIndexRouteImport } from './routes/_authed/index'
+import { Route as AuthedAccountRouteImport } from './routes/_authed/account'
 import { Route as MfaSetupRouteImport } from './routes/mfa.setup'
 import { Route as MfaVerifyRouteImport } from './routes/mfa.verify'
 import { Route as AuthedCouriersMerchantIdRouteImport } from './routes/_authed/couriers.$merchantId'
@@ -52,6 +53,11 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
 const AuthedIndexRoute = AuthedIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedAccountRoute = AuthedAccountRouteImport.update({
+  id: '/account',
+  path: '/account',
   getParentRoute: () => AuthedRoute,
 } as any)
 const MfaSetupRoute = MfaSetupRouteImport.update({
@@ -144,6 +150,7 @@ export interface FileRoutesByFullPath {
   '/accept-invitation': typeof AcceptInvitationRoute
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/account': typeof AuthedAccountRoute
   '/mfa/setup': typeof MfaSetupRoute
   '/mfa/verify': typeof MfaVerifyRoute
   '/couriers/$merchantId': typeof AuthedCouriersMerchantIdRoute
@@ -164,6 +171,7 @@ export interface FileRoutesByTo {
   '/accept-invitation': typeof AcceptInvitationRoute
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/account': typeof AuthedAccountRoute
   '/mfa/setup': typeof MfaSetupRoute
   '/mfa/verify': typeof MfaVerifyRoute
   '/': typeof AuthedIndexRoute
@@ -186,6 +194,7 @@ export interface FileRoutesById {
   '/accept-invitation': typeof AcceptInvitationRoute
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/_authed/account': typeof AuthedAccountRoute
   '/mfa/setup': typeof MfaSetupRoute
   '/mfa/verify': typeof MfaVerifyRoute
   '/_authed/': typeof AuthedIndexRoute
@@ -210,6 +219,7 @@ export interface FileRouteTypes {
     | '/accept-invitation'
     | '/login'
     | '/reset-password'
+    | '/account'
     | '/mfa/setup'
     | '/mfa/verify'
     | '/couriers/$merchantId'
@@ -230,6 +240,7 @@ export interface FileRouteTypes {
     | '/accept-invitation'
     | '/login'
     | '/reset-password'
+    | '/account'
     | '/mfa/setup'
     | '/mfa/verify'
     | '/'
@@ -251,6 +262,7 @@ export interface FileRouteTypes {
     | '/accept-invitation'
     | '/login'
     | '/reset-password'
+    | '/_authed/account'
     | '/mfa/setup'
     | '/mfa/verify'
     | '/_authed/'
@@ -313,6 +325,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof AuthedIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/account': {
+      id: '/_authed/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AuthedAccountRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/mfa/setup': {
@@ -443,6 +462,7 @@ const AuthedStoresStoreIdRouteWithChildren =
   AuthedStoresStoreIdRoute._addFileChildren(AuthedStoresStoreIdRouteChildren)
 
 interface AuthedRouteChildren {
+  AuthedAccountRoute: typeof AuthedAccountRoute
   AuthedIndexRoute: typeof AuthedIndexRoute
   AuthedCouriersMerchantIdRoute: typeof AuthedCouriersMerchantIdRoute
   AuthedDocumentsMerchantIdRoute: typeof AuthedDocumentsMerchantIdRoute
@@ -455,6 +475,7 @@ interface AuthedRouteChildren {
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
+  AuthedAccountRoute: AuthedAccountRoute,
   AuthedIndexRoute: AuthedIndexRoute,
   AuthedCouriersMerchantIdRoute: AuthedCouriersMerchantIdRoute,
   AuthedDocumentsMerchantIdRoute: AuthedDocumentsMerchantIdRoute,

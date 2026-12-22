@@ -5,8 +5,8 @@ import {
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
 import { normalizeEmail } from '../domain/identifiers.js';
-import { assertAcceptablePassword } from '../domain/password-policy.js';
 import { type PermissionValue, permissionsFor, type Role } from '../domain/permissions.js';
+import { PasswordRules } from './password-rules.service.js';
 import { PasswordHasher } from '../infrastructure/password-hasher.js';
 import { AuthService } from './auth.service.js';
 import type { RequestContext } from './principal.js';
@@ -34,11 +34,12 @@ export class MerchantAccountCommands {
     private readonly sessions: SessionService,
     private readonly auth: AuthService,
     private readonly verification: VerificationService,
+    private readonly passwords: PasswordRules,
   ) {}
 
   /** Hash outside the transaction (argon2 is deliberately slow). */
-  async preparePassword(email: string, password: string): Promise<string> {
-    assertAcceptablePassword(password, [normalizeEmail(email)]);
+  async preparePassword(email: string, password: string, displayName: string): Promise<string> {
+    await this.passwords.assertAcceptable(password, [normalizeEmail(email)], displayName);
     return this.hasher.hash(password);
   }
 

@@ -13,6 +13,9 @@ abstract final class Routes {
   /// Support tickets (T-SUPPORT-002).
   static const support = '/support';
 
+  /// Password and signed-in devices (T-SEC-007).
+  static const security = '/security';
+
   static String ticket(String ticketId) => '$support/$ticketId';
   static String newTicket({String? orderId}) =>
       orderId == null ? '$support/new' : '$support/new?orderId=$orderId';

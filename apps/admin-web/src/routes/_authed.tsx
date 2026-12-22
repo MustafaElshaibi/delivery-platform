@@ -189,6 +189,9 @@ function AuthedLayout() {
               {t.nav.staff}
             </Link>
           )}
+          <Link to="/account" activeProps={active}>
+            {t.account.title}
+          </Link>
           <span className="ms-auto text-slate-500" data-testid="signed-in-as">
             {profile.displayName} (<bdi>{profile.email}</bdi>)
           </span>

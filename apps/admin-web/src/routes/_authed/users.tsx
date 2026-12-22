@@ -10,6 +10,7 @@ import { Alert, Button, Card, errorMessages, TextField } from '../../components/
 import { useDescribeError, useT } from '../../i18n/i18n';
 import {
   activateUser,
+  endUserSessions,
   getCashBlock,
   getUser,
   grantRole,
@@ -148,9 +149,54 @@ function UserDetails({ userId }: { userId: string }) {
           {t.users.reactivate}
         </Button>
       )}
+      <EndSessionsSection userId={userId} />
       {u.roles.includes('CUSTOMER') && <CashBlockSection userId={userId} />}
       <RolesSection userId={userId} roles={u.roles} />
     </Card>
+  );
+}
+
+/** Signs the account out everywhere, without suspending it. The API decides who may. */
+function EndSessionsSection({ userId }: { userId: string }) {
+  const t = useT();
+  const describe = useDescribeError();
+  const endFn = useServerFn(endUserSessions);
+  const { profile } = Route.useRouteContext();
+  const [reason, setReason] = useState('');
+  const end = useMutation({
+    mutationFn: () => endFn({ data: { userId, reason } }),
+    onSuccess: (result) => {
+      if (result.ok) setReason('');
+    },
+  });
+  if (!hasPermission(profile, 'users.suspend') || profile.id === userId) return null;
+  return (
+    <section className="mt-8 border-t border-slate-200 pt-6" data-testid="end-sessions">
+      <h3 className="mb-3 font-semibold">{t.users.sessions}</h3>
+      <p className="mb-3 text-sm text-slate-600">{t.users.endSessionsIntro}</p>
+      {end.data && !end.data.ok && <Alert>{describe(end.data.error)}</Alert>}
+      {end.data?.ok && (
+        <p role="status" className="mb-3 text-sm text-emerald-800">
+          {t.users.sessionsEnded}
+        </p>
+      )}
+      <div className="flex items-end gap-3">
+        <div className="flex-1">
+          <TextField
+            label={t.users.sessionsReason}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        </div>
+        <Button
+          variant="danger"
+          disabled={reason.trim().length < 3 || end.isPending}
+          onClick={() => end.mutate()}
+        >
+          {t.users.endSessions}
+        </Button>
+      </div>
+    </section>
   );
 }
 

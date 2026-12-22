@@ -10,6 +10,7 @@ import 'api_failure.dart';
 /// - A 401 on an authenticated request refreshes once (shared with every concurrent request,
 ///   see [SessionManager.refresh]) and retries once with the new token. A request that fails
 ///   with 401 again ends the session; there is no refresh loop.
+/// - `INVALID_CREDENTIALS` is the exception: it refuses the password sent, not the token.
 class AuthInterceptor extends Interceptor {
   AuthInterceptor(this._session, this._dio);
 
@@ -52,7 +53,13 @@ class AuthInterceptor extends Interceptor {
     ErrorInterceptorHandler handler,
   ) async {
     final options = err.requestOptions;
-    if (err.response?.statusCode != 401 || isPublic(options)) {
+    final response = err.response;
+    if (response?.statusCode != 401 || isPublic(options)) {
+      return handler.next(err);
+    }
+    // A wrong current password is a 401 too: the session is fine, and replaying the request
+    // would count a second failed attempt.
+    if (rejectionFrom(response!)?.code == 'INVALID_CREDENTIALS') {
       return handler.next(err);
     }
     if (options.extra[_retried] == true) {

@@ -687,7 +687,7 @@ describe('Courier pay additions (real API + PostgreSQL)', () => {
   const refusedAsOwn = (res: { status: number; body: { error?: { code: string } } }) =>
     expect([res.status, res.body.error?.code]).toEqual([403, 'OWN_PAY_FORBIDDEN']);
 
-  it('nobody proposes or decides their own courier rate, addition or reversal', async () => {
+  it('nobody proposes, decides or ends their own courier rate, addition or reversal', async () => {
     const t = await assigned();
     const self = await alsoFinance(t.courier.userId);
 
@@ -696,6 +696,7 @@ describe('Courier pay additions (real API + PostgreSQL)', () => {
     refusedAsOwn(await decideRate(self, rate.id, 'approve'));
     refusedAsOwn(await decideRate(self, rate.id, 'reject'));
     await decideRate(finance2, rate.id, 'approve').expect(200);
+    refusedAsOwn(await decideRate(self, rate.id, 'retire'));
 
     const propose = (auth: Auth) =>
       http()

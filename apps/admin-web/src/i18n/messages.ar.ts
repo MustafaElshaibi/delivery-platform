@@ -81,6 +81,37 @@ export const ar: Messages = {
     decide: { ACCEPTED: 'قبول', REJECTED: 'رفض' },
   },
 
+  account: {
+    title: 'أمان الحساب',
+    password: 'تغيير كلمة المرور',
+    passwordIntro: 'تغيير كلمة المرور يسجّل الخروج من أجهزتك الأخرى.',
+    currentPassword: 'كلمة المرور الحالية',
+    newPassword: 'كلمة المرور الجديدة',
+    repeatPassword: 'أعد كتابة كلمة المرور الجديدة',
+    changePassword: 'تغيير كلمة المرور',
+    passwordChanged: 'تغيّرت كلمة المرور، وسُجّل الخروج من أجهزتك الأخرى.',
+    currentWrong:
+      'لم تُقبل كلمة المرور الحالية: إما أنها خاطئة أو أن المحاولات كثرت. انتظر ثم حاول مرة أخرى.',
+    required: 'مطلوب',
+    passwordRule: 'استخدم من 10 إلى 128 حرفًا.',
+    mismatch: 'كلمتا المرور غير متطابقتين.',
+    devices: 'الأجهزة المسجّل دخولها',
+    devicesIntro: 'كل مكان سُجّل فيه الدخول إلى حسابك. أنهِ ما لا تعرفه منها.',
+    loadFailed: 'تعذّر تنفيذ ذلك. حاول مرة أخرى.',
+    thisDevice: 'هذا الجهاز',
+    lastUsed: 'آخر استخدام',
+    signedIn: 'تاريخ الدخول',
+    endSession: 'تسجيل الخروج من هذا الجهاز',
+    endOthers: 'تسجيل الخروج من كل الأجهزة الأخرى',
+    endOthersOnMfa: 'سجّل الخروج من أجهزتي الأخرى أيضًا',
+    apps: {
+      CUSTOMER_APP: 'تطبيق العملاء',
+      COURIER_APP: 'تطبيق المندوب',
+      MERCHANT_WEB: 'بوابة التاجر',
+      ADMIN_WEB: 'لوحة الإدارة',
+    } as Record<string, string>,
+  },
+
   stepUp: {
     title: 'أكّد هويتك',
     intro: 'يحتاج هذا الإجراء إلى تحقق جديد.',
@@ -160,7 +191,8 @@ export const ar: Messages = {
     IDENTIFIER_UNAVAILABLE: 'يوجد حساب بهذا البريد الإلكتروني.',
     EMAIL_REQUIRED: 'أدوار الموظفين تتطلب حسابًا ببريد إلكتروني.',
     VERIFICATION_FAILED: 'الرمز غير صحيح أو منتهي الصلاحية. اطلب رمزًا جديدًا.',
-    WEAK_PASSWORD: 'اختر كلمة مرور أطول وأقل شيوعًا (10 أحرف على الأقل).',
+    WEAK_PASSWORD:
+      'اختر كلمة مرور أطول وأقل شيوعًا (10 أحرف على الأقل)، دون اسمك أو رقم هاتفك أو بريدك أو اسم المنصة.',
     VALIDATION_FAILED: 'بعض الحقول غير صحيحة.',
     INVALID_INPUT: 'بعض الحقول غير صحيحة.',
     MFA_REQUIRED: 'أكمل التحقق بخطوتين أولًا.',
@@ -348,6 +380,11 @@ export const ar: Messages = {
   },
 
   users: {
+    sessions: 'الجلسات',
+    endSessionsIntro: 'يسجّل خروج هذا الحساب من كل الأجهزة دون إيقافه.',
+    sessionsReason: 'سبب تسجيل الخروج (يُسجَّل في التدقيق)',
+    endSessions: 'إنهاء كل الجلسات',
+    sessionsEnded: 'أُنهيت كل جلسات هذا الحساب.',
     cashOrders: 'الطلبات النقدية',
     cashBlocked: 'محظورة حتى المراجعة.',
     cashAllowed: 'مسموحة.',

@@ -32,7 +32,7 @@ export const ENGLISH = {
  * prepares the market, city, merchant and branch through the real admin API.
  */
 export const ADMIN_EMAIL = 'e2e-merchant-setup-admin@example.test';
-export const ADMIN_PASSWORD = 'e2e only admin passphrase';
+export const ADMIN_PASSWORD = 'e2e only root passphrase';
 
 /** Environment for the API under test: .env.test (test database, its Redis DB, dev OTP). */
 export function apiTestEnv(): Record<string, string> {

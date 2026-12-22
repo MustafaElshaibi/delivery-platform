@@ -190,6 +190,8 @@ export class CourierAdditionRulesService {
           'This courier addition rule does not exist.',
         );
       }
+      // Ending one's own rate raises one's pay when the general rate is higher.
+      if (rule.scope === 'COURIER') assertNotOwnPay(actor.principal.userId, rule.scopeId);
       if (rule.status !== 'APPROVED') {
         throw new DomainError(
           'CONFLICT',

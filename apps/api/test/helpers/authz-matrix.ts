@@ -554,7 +554,11 @@ export const ROUTES: Record<string, string[]> = {
     GET /admin/directory/customers
     GET /admin/directory/customers/options
   `),
-  'users.suspend': ['POST /admin/users/:userId/suspend', 'POST /admin/users/:userId/activate'],
+  'users.suspend': [
+    'POST /admin/users/:userId/suspend',
+    'POST /admin/users/:userId/activate',
+    'POST /admin/users/:userId/sessions/revoke',
+  ],
 };
 
 /**
@@ -719,6 +723,7 @@ export const STEP_UP: Record<string, StepUp> = {
     "Open: ends another account's sessions; not a role change",
   ),
   'POST /admin/users/:userId/activate': no('Open: restores access of another account'),
+  'POST /admin/users/:userId/sessions/revoke': yes,
   'POST /admin/customers/:customerId/cash-block/lift': no('Open: lifts a cash ordering block'),
 
   // Merchants: owner and member actions need step-up (D-002c).

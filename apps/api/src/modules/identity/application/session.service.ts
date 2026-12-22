@@ -143,6 +143,29 @@ export class SessionService {
     return outcome;
   }
 
+  /**
+   * On sign-in, inside its transaction: ends the session whose refresh token the client still
+   * holds, only if that token is current and the session is live, of this account and of this
+   * application (ASVS 7.2.4). Anything else is ignored.
+   */
+  async revokeReplaced(
+    tx: TransactionClient,
+    refreshToken: string,
+    userId: string,
+    clientType: ClientTypeValue,
+    context: RequestContext,
+  ): Promise<void> {
+    const token = await tx.refreshToken.findUnique({
+      where: { tokenHash: sha256(refreshToken) },
+      include: { session: { include: { user: { include: { roles: true } } } } },
+    });
+    if (!token || token.usedAt) return;
+    const session = token.session as unknown as SessionRow;
+    if (session.userId !== userId || session.clientType !== clientType) return;
+    if (!this.isSessionUsable(session)) return;
+    await this.revoke(session.id, 'REPLACED_BY_SIGN_IN', { userId, context }, tx);
+  }
+
   /** Builds the principal for an access token, or null if the session is no longer valid. */
   async resolvePrincipal(userId: string, sessionId: string): Promise<Principal | null> {
     const session = (await this.prisma.userSession.findUnique({

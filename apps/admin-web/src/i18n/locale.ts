@@ -6,6 +6,8 @@ export type Locale = 'ar' | 'en';
 
 export const DEFAULT_LOCALE: Locale = 'ar';
 export const LOCALE_COOKIE = 'dp_lang';
+/** Its name over HTTPS: Secure and bound to this origin (ASVS 3.3.1). */
+export const SECURE_LOCALE_COOKIE = `__Host-${LOCALE_COOKIE}`;
 
 export const parseLocale = (value: string | null | undefined): Locale =>
   value === 'en' ? 'en' : DEFAULT_LOCALE;
@@ -24,12 +26,21 @@ export function cookieValue(cookies: string, name: string): string | null {
  * render and in the browser afterwards, so the page never flips language after hydration.
  */
 export const currentLocale = createIsomorphicFn()
-  .server((): Locale => parseLocale(getCookie(LOCALE_COOKIE)))
-  .client((): Locale => parseLocale(cookieValue(document.cookie, LOCALE_COOKIE)));
+  .server((): Locale => parseLocale(getCookie(SECURE_LOCALE_COOKIE) ?? getCookie(LOCALE_COOKIE)))
+  .client((): Locale =>
+    parseLocale(
+      cookieValue(document.cookie, SECURE_LOCALE_COOKIE) ??
+        cookieValue(document.cookie, LOCALE_COOKIE),
+    ),
+  );
+
+/** The preference cookie as written in the browser; `secure` when the page came over HTTPS. */
+export const localeCookie = (locale: Locale, secure: boolean): string =>
+  `${secure ? SECURE_LOCALE_COOKIE : LOCALE_COOKIE}=${locale}; Path=/; Max-Age=31536000; SameSite=Lax${secure ? '; Secure' : ''}`;
 
 /** Remembers the language for a year and reloads, so every screen and its data follow it. */
 export function chooseLocale(locale: Locale): void {
-  document.cookie = `${LOCALE_COOKIE}=${locale}; Path=/; Max-Age=31536000; SameSite=Lax`;
+  document.cookie = localeCookie(locale, window.location.protocol === 'https:');
   window.location.reload();
 }
 
