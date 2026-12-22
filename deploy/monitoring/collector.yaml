@@ -1,0 +1,19 @@
+# Example, not run: receives OTLP/HTTP from the API and worker and offers Prometheus metrics on
+# :8889. Traces are discarded until a trace store is chosen (D-026).
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+exporters:
+  prometheus:
+    endpoint: 0.0.0.0:8889
+  nop:
+service:
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      exporters: [prometheus]
+    traces:
+      receivers: [otlp]
+      exporters: [nop]

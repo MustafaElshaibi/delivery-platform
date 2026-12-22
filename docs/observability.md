@@ -49,6 +49,12 @@ Polling (relay, sweepers, BullMQ) creates no traces. Outgoing `fetch` calls (SMS
 | `payments.reconciliation.checks` | kind, result | Provider checks of unconfirmed payments and refunds (worker and admin) |
 | `payments.reconciliation.escalated` | kind, status | Cases waiting for a person (worker); alert rule in the [runbook](runbooks/payment-reconciliation.md) |
 | `payments.outgoing.held` | cause | 1 while outgoing money is held for that cause (worker); alert on any 1 you did not cause ([ADR-0043](adr/0043-outgoing-money-hold.md)). The worker also logs once per change of state |
+| `payments.reconciliation.open`, `.open_oldest_age` (s) | kind | Unresolved cases, such as unknown outcomes (worker) |
+| `payments.reconciliation.fee_not_reported` | none | Captures without a reported fee (worker) |
+| `payments.lookup.inconclusive` | kind: refund, payout | Held because the provider could not say |
+| `settlement.payout_cases.open`, `.oldest_age` (s) | kind | Unresolved payout cases (worker) |
+| `payments.webhook.refused`, `settlement.payout_webhook.refused` | reason (and provider) | Webhooks refused before storage |
+| `delivery.unassigned`, `.oldest_age` (s) | state: searching, escalated | Deliveries without a courier (worker) |
 | `app.errors` | source: http, job, worker-loop, process | Unexpected errors |
 | `security.access_refused` | status, code, actor: user or anonymous | Refused access (below); a rise suggests probing or a broken client |
 
@@ -66,7 +72,7 @@ The HTTP exception filter records every 401 and 403, a failed second factor or s
 
 Per process and minute at most 60 lines for anonymous requests, 10 per signed-in user and 600 for all signed-in users are written; `suppressed` says how many were counted but not written since the line before. The counter is never sampled. The ordinary request line is separate and unsampled; in the Compose deployment Docker's log rotation bounds the disk (`deploy/compose.yaml`).
 
-Not covered: ownership checks that are a filter in the query itself (for example a customer asking for another customer's order) cannot be told apart from a missing resource; refused Socket.IO handshakes; 429 rate limiting. No alert rule exists yet (D-061, T-OPS-002).
+Not covered: ownership checks that are a filter in the query itself (for example a customer asking for another customer's order) cannot be told apart from a missing resource; refused Socket.IO handshakes; 429 rate limiting. Alert rules exist as files ([deploy/monitoring](../deploy/monitoring/README.md)); nothing delivers them yet (D-061e).
 
 ## Error tracking
 
@@ -78,6 +84,6 @@ Every span passes `SanitizingSpanExporter` before export: keys from the Pino red
 
 ## Not done
 
-Choice of backend and export in production (D-026), dashboards and alerts (T-OPS-002), an error tracker, browser and mobile telemetry. Telemetry has not been run against a real collector or under load.
+Choice of backend and export in production (D-026), running the alert rules and dashboard of [deploy/monitoring](../deploy/monitoring/README.md) and delivering alerts (D-061e), an error tracker, browser and mobile telemetry. Telemetry has not been run against a real collector or under load.
 
 A refund or payout held because the provider could not say whether it already holds it logs a warning once per worker process, code `REFUND_LOOKUP_INCONCLUSIVE` or `PAYOUT_LOOKUP_INCONCLUSIVE` ([ADR-0043](adr/0043-outgoing-money-hold.md)).

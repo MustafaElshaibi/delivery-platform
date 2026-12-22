@@ -4,6 +4,7 @@ import { PayoutExecuteHandler } from './infrastructure/payout-execute.handler.js
 import { PayoutExpiryJob } from './infrastructure/payout-expiry.job.js';
 import { PayoutReconciliationJob } from './infrastructure/payout-reconciliation.job.js';
 import { PayoutWebhookApplyHandler } from './infrastructure/payout-webhook-apply.handler.js';
+import { SettlementMetrics } from './infrastructure/settlement-metrics.js';
 import { RunBuilderJob, RunBuildHandler } from './infrastructure/run-builder.job.js';
 import { SettlementScheduler } from './infrastructure/settlement-scheduler.js';
 import { SettlementCoreModule } from './settlement-core.module.js';
@@ -22,6 +23,7 @@ import { SettlementCoreModule } from './settlement-core.module.js';
     PayoutExecuteHandler,
     PayoutWebhookApplyHandler,
     PayoutReconciliationJob,
+    SettlementMetrics,
   ],
 })
 export class SettlementWorkerModule {}
