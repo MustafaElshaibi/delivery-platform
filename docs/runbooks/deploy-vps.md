@@ -79,6 +79,16 @@ Topology B: the application VPS's `.env` also sets `STORAGE_UPSTREAM` to the dat
 docker compose -f compose.yaml run --rm -e BOOTSTRAP_ADMIN_PASSWORD='<long passphrase>' api node dist/cli/bootstrap-admin.js --email <email> --name '<name>'
 ```
 
+**Settlement schedule** (once, after the Aden market and its city exist). D-037's approved schedule: merchants and couriers weekly, cutoff Saturday 00:00 Asia/Aden, built 60 minutes later, no minimum. Nothing else sets it: without it a market has manual statement runs only.
+
+```sh
+# dry run: says what it would write
+docker compose -f compose.yaml run --rm api node dist/cli/set-settlement-schedule.js --market aden-yer
+docker compose -f compose.yaml run --rm api node dist/cli/set-settlement-schedule.js --market aden-yer --apply
+```
+
+It refuses a market that is not in YER or has a city outside Asia/Aden, and reports `kept` (changing nothing) for a schedule somebody already set for that market or the platform. The first statements cover up to the first Saturday 00:00 after it is applied. Payout methods (`settlement.payouts`) are a separate setting.
+
 ## 5. Check
 
 - **Containers:** `docker compose ps` shows every service healthy.
