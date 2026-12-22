@@ -204,6 +204,13 @@ model User {
 
   retentionHolds RetentionHold[]
 
+  supportRequested SupportTicket[]        @relation("SupportRequester")
+  supportOpened    SupportTicket[]        @relation("SupportOpener")
+  supportAssigned  SupportTicket[]        @relation("SupportAssignee")
+  supportResolved  SupportTicket[]        @relation("SupportResolver")
+  supportMessages  SupportTicketMessage[]
+  supportEvents    SupportTicketEvent[]
+
   // Staff directory search (T-WEB-006): substring and suffix matches (ADR-0030).
   @@index([displayName(ops: raw("gin_trgm_ops"))], map: "users_display_name_trgm_idx", type: Gin)
   @@index([phone(ops: raw("gin_trgm_ops"))], map: "users_phone_trgm_idx", type: Gin)
@@ -566,6 +573,7 @@ model Market {
   payoutDestinations    PayoutDestination[]
   settlementPayouts     SettlementPayout[]
   ledgerAdjustments     LedgerAdjustment[]
+  supportTickets        SupportTicket[]
 
   @@map("markets")
 }
@@ -1283,6 +1291,7 @@ model Order {
   paymentAttempts        PaymentAttempt[]
   deliveries             Delivery[]
   feeOwnershipChanges    DeliveryFeeOwnershipChange[]
+  supportTickets         SupportTicket[]
 
   @@unique([customerId, idempotencyKey])
   @@index([customerId, createdAt])
@@ -1524,44 +1533,50 @@ enum PaymentAttemptStatus {
 /// provider config and one idempotency key for life. Money counters only grow; triggers and
 /// partial unique indexes (one live attempt, one PRIMARY capture per payment) are in the migration.
 model PaymentAttempt {
-  id                  String                @id @default(uuid(7)) @db.Uuid
-  paymentId           String                @map("payment_id") @db.Uuid
-  payment             Payment               @relation("PaymentAttempts", fields: [paymentId], references: [id], onDelete: Restrict)
-  primaryOf           Payment[]             @relation("PaymentPrimaryAttempt")
-  orderId             String                @map("order_id") @db.Uuid
-  order               Order                 @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  marketId            String                @map("market_id") @db.Uuid
-  sequence            Int
-  currency            String                @db.Char(3)
-  amountMinor         BigInt                @map("amount_minor")
-  providerConfigId    String                @map("provider_config_id") @db.Uuid
-  providerConfig      PaymentProviderConfig @relation(fields: [providerConfigId], references: [id], onDelete: Restrict)
-  providerKey         String                @map("provider_key")
-  providerMode        String                @map("provider_mode")
-  providerAccountRef  String?               @map("provider_account_ref")
-  idempotencyKey      String                @unique @map("idempotency_key")
-  providerSessionRef  String?               @map("provider_session_ref")
-  providerPaymentRef  String?               @map("provider_payment_ref")
+  id                   String                @id @default(uuid(7)) @db.Uuid
+  paymentId            String                @map("payment_id") @db.Uuid
+  payment              Payment               @relation("PaymentAttempts", fields: [paymentId], references: [id], onDelete: Restrict)
+  primaryOf            Payment[]             @relation("PaymentPrimaryAttempt")
+  orderId              String                @map("order_id") @db.Uuid
+  order                Order                 @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  marketId             String                @map("market_id") @db.Uuid
+  sequence             Int
+  currency             String                @db.Char(3)
+  amountMinor          BigInt                @map("amount_minor")
+  providerConfigId     String                @map("provider_config_id") @db.Uuid
+  providerConfig       PaymentProviderConfig @relation(fields: [providerConfigId], references: [id], onDelete: Restrict)
+  providerKey          String                @map("provider_key")
+  providerMode         String                @map("provider_mode")
+  providerAccountRef   String?               @map("provider_account_ref")
+  idempotencyKey       String                @unique @map("idempotency_key")
+  providerSessionRef   String?               @map("provider_session_ref")
+  providerPaymentRef   String?               @map("provider_payment_ref")
   /// Hosted page URL: sensitive, never logged, cleared when terminal.
-  actionUrl           String?               @map("action_url")
-  actionExpiresAt     DateTime?             @map("action_expires_at") @db.Timestamptz(3)
-  status              PaymentAttemptStatus
-  captureRole         String?               @map("capture_role")
-  authorizedMinor     BigInt                @default(0) @map("authorized_minor")
-  capturedMinor       BigInt                @default(0) @map("captured_minor")
-  refundReservedMinor BigInt                @default(0) @map("refund_reserved_minor")
-  refundedMinor       BigInt                @default(0) @map("refunded_minor")
-  feeMinor            BigInt?               @map("fee_minor")
-  feeCurrency         String?               @map("fee_currency") @db.Char(3)
-  lastFailureCode     String?               @map("last_failure_code")
-  providerStatus      String?               @map("provider_status")
-  lastProviderEventAt DateTime?             @map("last_provider_event_at") @db.Timestamptz(3)
+  actionUrl            String?               @map("action_url")
+  actionExpiresAt      DateTime?             @map("action_expires_at") @db.Timestamptz(3)
+  status               PaymentAttemptStatus
+  captureRole          String?               @map("capture_role")
+  authorizedMinor      BigInt                @default(0) @map("authorized_minor")
+  capturedMinor        BigInt                @default(0) @map("captured_minor")
+  refundReservedMinor  BigInt                @default(0) @map("refund_reserved_minor")
+  refundedMinor        BigInt                @default(0) @map("refunded_minor")
+  feeMinor             BigInt?               @map("fee_minor")
+  feeCurrency          String?               @map("fee_currency") @db.Char(3)
+  /// Follow-up reads for a fee the capture did not carry (docs/payment-lifecycle.md §4.7).
+  feeCheckCount        Int                   @default(0) @map("fee_check_count")
+  feeFollowupStartedAt DateTime?             @map("fee_followup_started_at") @db.Timestamptz(3)
+  feeNextCheckAt       DateTime?             @map("fee_next_check_at") @db.Timestamptz(3)
+  /// No more automatic reads: bound reached, a foreign-currency fee, or the recorded fee posted.
+  feeFollowupEndedAt   DateTime?             @map("fee_followup_ended_at") @db.Timestamptz(3)
+  lastFailureCode      String?               @map("last_failure_code")
+  providerStatus       String?               @map("provider_status")
+  lastProviderEventAt  DateTime?             @map("last_provider_event_at") @db.Timestamptz(3)
   /// Rate limit of the return-page provider read (payment.sync_requested).
-  syncRequestedAt     DateTime?             @map("sync_requested_at") @db.Timestamptz(3)
-  expireRequestedAt   DateTime?             @map("expire_requested_at") @db.Timestamptz(3)
-  version             Int                   @default(0)
-  createdAt           DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt           DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+  syncRequestedAt      DateTime?             @map("sync_requested_at") @db.Timestamptz(3)
+  expireRequestedAt    DateTime?             @map("expire_requested_at") @db.Timestamptz(3)
+  version              Int                   @default(0)
+  createdAt            DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   webhookEvents  PaymentWebhookEvent[]
   refunds        Refund[]
@@ -3422,4 +3437,126 @@ model LedgerAdjustment {
   @@index([status, expiresAt])
   @@index([partyId, partyType])
   @@map("ledger_adjustments")
+}
+
+// ─── Support (module: support; T-SUPPORT-001, ADR-0040) ─────────────────────
+// A ticket links to orders and accounts; it never changes them. CHECKs, the append-only triggers
+// and the guard of closed tickets are hand-written in the migration.
+
+enum SupportTicketCategory {
+  ORDER
+  DELIVERY
+  PAYMENT
+  ACCOUNT
+  MERCHANT
+  COURIER
+  OTHER
+}
+
+/// Declaration order is the sort order (PostgreSQL enum): the queue sorts URGENT first.
+enum SupportTicketPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum SupportTicketStatus {
+  OPEN
+  IN_PROGRESS
+  WAITING_REQUESTER
+  RESOLVED
+  CLOSED
+}
+
+enum SupportAuthorType {
+  REQUESTER
+  STAFF
+  SYSTEM
+}
+
+enum SupportMessageVisibility {
+  PUBLIC
+  INTERNAL
+}
+
+enum SupportEventKind {
+  STATUS
+  ASSIGNEE
+  PRIORITY
+}
+
+model SupportTicket {
+  id             String                 @id @default(uuid(7)) @db.Uuid
+  /// Human reference.
+  number         BigInt                 @unique @default(autoincrement())
+  /// Null: a staff note-only ticket (never visible to anyone but staff).
+  requesterId    String?                @map("requester_id") @db.Uuid
+  requester      User?                  @relation("SupportRequester", fields: [requesterId], references: [id], onDelete: Restrict)
+  /// The application the ticket belongs to (DC-002): only its sessions see the ticket.
+  requesterApp   ClientType?            @map("requester_app")
+  openedBy       String                 @map("opened_by") @db.Uuid
+  opener         User                   @relation("SupportOpener", fields: [openedBy], references: [id], onDelete: Restrict)
+  marketId       String?                @map("market_id") @db.Uuid
+  market         Market?                @relation(fields: [marketId], references: [id], onDelete: Restrict)
+  orderId        String?                @map("order_id") @db.Uuid
+  order          Order?                 @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  category       SupportTicketCategory
+  priority       SupportTicketPriority  @default(NORMAL)
+  status         SupportTicketStatus    @default(OPEN)
+  subject        String
+  assigneeId     String?                @map("assignee_id") @db.Uuid
+  assignee       User?                  @relation("SupportAssignee", fields: [assigneeId], references: [id], onDelete: Restrict)
+  resolutionNote String?                @map("resolution_note")
+  resolvedBy     String?                @map("resolved_by") @db.Uuid
+  resolver       User?                  @relation("SupportResolver", fields: [resolvedBy], references: [id], onDelete: Restrict)
+  resolvedAt     DateTime?              @map("resolved_at") @db.Timestamptz(3)
+  closedAt       DateTime?              @map("closed_at") @db.Timestamptz(3)
+  /// The last message the requester can see (or the opening): internal notes never move it.
+  lastMessageAt  DateTime               @default(now()) @map("last_message_at") @db.Timestamptz(3)
+  version        Int                    @default(0)
+  createdAt      DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
+  messages       SupportTicketMessage[]
+  events         SupportTicketEvent[]
+
+  @@index([requesterId, requesterApp, id(sort: Desc)])
+  @@index([priority(sort: Desc), lastMessageAt, id])
+  @@index([assigneeId, id(sort: Desc)])
+  @@index([orderId, id(sort: Desc)])
+  @@map("support_tickets")
+}
+
+/// Append-only: nothing edits or deletes a message.
+model SupportTicketMessage {
+  id         String                   @id @default(uuid(7)) @db.Uuid
+  ticketId   String                   @map("ticket_id") @db.Uuid
+  ticket     SupportTicket            @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+  authorType SupportAuthorType        @map("author_type")
+  authorId   String?                  @map("author_id") @db.Uuid
+  author     User?                    @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  visibility SupportMessageVisibility
+  body       String
+  createdAt  DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([ticketId, createdAt, id])
+  @@map("support_ticket_messages")
+}
+
+/// Append-only history of status, assignee and priority.
+model SupportTicketEvent {
+  id        String            @id @default(uuid(7)) @db.Uuid
+  ticketId  String            @map("ticket_id") @db.Uuid
+  ticket    SupportTicket     @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+  kind      SupportEventKind
+  fromValue String?           @map("from_value")
+  toValue   String?           @map("to_value")
+  actorType SupportAuthorType @map("actor_type")
+  actorId   String?           @map("actor_id") @db.Uuid
+  actor     User?             @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  reason    String?
+  createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([ticketId, createdAt, id])
+  @@map("support_ticket_events")
 }

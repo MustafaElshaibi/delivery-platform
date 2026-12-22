@@ -42,6 +42,7 @@ const input = z.discriminatedUnion('report', [
     ...page,
     asOf: z.iso.datetime(),
     ownerId: z.uuid().optional(),
+    ownerType: z.enum(['MERCHANT', 'COURIER', 'CUSTOMER']).optional(),
     includeZero: z.boolean().optional(),
   }),
   z.object({ report: z.literal('suspense'), ...range, ...page }),

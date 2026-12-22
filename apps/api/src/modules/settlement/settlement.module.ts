@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { DeliveryCoreModule } from '../delivery/delivery.public.js';
 import { MerchantsModule } from '../merchants/merchants.module.js';
 import { AdminPayoutsController } from './presentation/admin-payouts.controller.js';
+import { AdminSettlementReportsController } from './presentation/admin-settlement-reports.controller.js';
 import { AdminSettlementsController } from './presentation/admin-settlements.controller.js';
 import { CourierEarningsController } from './presentation/courier-earnings.controller.js';
 import { MerchantSettlementsController } from './presentation/merchant-settlements.controller.js';
@@ -19,6 +20,7 @@ import { SettlementCoreModule } from './settlement-core.module.js';
   controllers: [
     AdminSettlementsController,
     AdminPayoutsController,
+    AdminSettlementReportsController,
     MerchantSettlementsController,
     CourierEarningsController,
     PayoutWebhooksController,

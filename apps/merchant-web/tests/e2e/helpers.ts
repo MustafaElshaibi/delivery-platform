@@ -1,40 +1,29 @@
 import { createHmac, randomInt, randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { expect, type Page } from '@playwright/test';
-import * as OTPAuth from 'otpauth';
-import { ADMIN_EMAIL, ADMIN_PASSWORD, API_URL, apiTestEnv } from './env';
+import { adminToken, api } from './admin-session';
+import { apiTestEnv } from './env';
 
-/** Minimal JSON client for the real API (seeding only; the journey itself uses the browser). */
-async function api<T>(
-  method: string,
-  path: string,
-  body?: unknown,
-  token?: string,
-  headers: Record<string, string> = {},
-): Promise<T> {
-  const res = await fetch(`${API_URL}/api/v1${path}`, {
-    method,
-    headers: {
-      'content-type': 'application/json',
-      ...(token ? { authorization: `Bearer ${token}` } : {}),
-      ...headers,
-    },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  const json = (await res.json()) as { data?: T; error?: { code: string } };
-  if (!res.ok || json.data === undefined) {
-    throw new Error(`${method} ${path} → ${res.status} ${json.error?.code ?? ''}`);
+/** D-004 hierarchy: Yemen is seeded INACTIVE, and nothing below an inactive parent activates. */
+async function activateYemen(token: string): Promise<void> {
+  const countries = await api<{ code: string; status: string }[]>(
+    'GET',
+    '/admin/geo/countries',
+    undefined,
+    token,
+  );
+  if (countries.find((c) => c.code === 'YE')?.status !== 'ACTIVE') {
+    await api('PATCH', '/admin/geo/countries/YE', { status: 'ACTIVE', reason: 'E2E' }, token);
   }
-  return json.data;
 }
 
-/** D-004 hierarchy: Yemen is seeded INACTIVE; activate it once and create a region for this run. */
 /**
  * D-004 readiness: a market is activated only once configured. Development fixture pricing
  * (never production) and a fixture courier cash limit, then activation. Seeds that need other
  * fees add newer rule versions, which win.
  */
 async function activateConfigured(marketId: string, token: string): Promise<void> {
+  await activateYemen(token);
   await api(
     'POST',
     '/admin/pricing/delivery-fee-rules',
@@ -72,15 +61,6 @@ async function activateConfigured(marketId: string, token: string): Promise<void
 }
 
 async function yemenRegion(token: string): Promise<string> {
-  const countries = await api<{ code: string; status: string }[]>(
-    'GET',
-    '/admin/geo/countries',
-    undefined,
-    token,
-  );
-  if (countries.find((c) => c.code === 'YE')?.status !== 'ACTIVE') {
-    await api('PATCH', '/admin/geo/countries/YE', { status: 'ACTIVE', reason: 'E2E' }, token);
-  }
   const region = await api<{ id: string }>(
     'POST',
     '/admin/geo/countries/YE/regions',
@@ -100,38 +80,10 @@ export interface SeededMerchant {
 }
 
 /**
- * Platform operations as the real admin API does them (D-004, D-022): the super admin signs in,
- * enrols TOTP, then creates an active market, city, approved merchant, a GROCERY branch (TRACKED
+ * Platform operations as the real admin API does them (D-004, D-022): the super admin signs in
+ * with MFA, then creates an active market, city, approved merchant, a GROCERY branch (TRACKED
  * stock, D-010) and an owner invitation. The one-time invitation code is what the owner receives.
  */
-let adminSession: Promise<string> | undefined;
-
-/**
- * The setup super administrator's access token. Signs in and enrols TOTP once per test file run
- * (global setup recreates the account every run); later calls reuse the same session.
- */
-function adminToken(): Promise<string> {
-  adminSession ??= (async () => {
-    const login = await api<{ accessToken: string; mfa: string }>('POST', '/auth/login', {
-      identifier: ADMIN_EMAIL,
-      password: ADMIN_PASSWORD,
-      clientType: 'ADMIN_WEB',
-    });
-    if (login.mfa === 'ENROLLMENT_REQUIRED') {
-      const { secret } = await api<{ secret: string }>(
-        'POST',
-        '/me/mfa/totp/enroll',
-        {},
-        login.accessToken,
-      );
-      const totp = new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(secret) });
-      await api('POST', '/me/mfa/totp/activate', { code: totp.generate() }, login.accessToken);
-    }
-    return login.accessToken;
-  })();
-  return adminSession;
-}
-
 export async function seedMerchant(): Promise<SeededMerchant> {
   const token = await adminToken();
 
@@ -223,7 +175,7 @@ export async function existingCustomer(): Promise<{ email: string; password: str
   const password = 'customer e2e passphrase';
   const email = `customer-${randomInt(0, 1e9)}@example.test`;
   const reg = await api<{ userId: string }>('POST', '/auth/register', {
-    phone: `+96777${String(randomInt(0, 10_000_000)).padStart(7, '0')}`,
+    phone: await unusedPhone(),
     password,
     displayName: 'Existing customer',
   });
@@ -495,7 +447,7 @@ export async function placeOrder(
     missingItemsPolicy?: 'REMOVE_AND_CONTINUE' | 'ASK_ME' | 'CANCEL_ORDER';
   } = {},
 ): Promise<string> {
-  const phone = `+96777${String(randomInt(0, 10_000_000)).padStart(7, '0')}`;
+  const phone = await unusedPhone();
   const reg = await api<{ accessToken: string; userId: string }>('POST', '/auth/register', {
     phone,
     password: 'customer e2e passphrase',
@@ -556,6 +508,17 @@ export async function passAcceptanceDeadline(orderId: string): Promise<void> {
   );
 }
 
+/** A phone no account of this (reused) test database holds: registering a taken one answers 409. */
+async function unusedPhone(): Promise<string> {
+  return withDb(async (db) => {
+    for (;;) {
+      const phone = `+96777${String(randomInt(0, 10_000_000)).padStart(7, '0')}`;
+      const taken = await db.query('SELECT 1 FROM users WHERE phone = $1', [phone]);
+      if (taken.rowCount === 0) return phone;
+    }
+  });
+}
+
 async function withDb<T>(fn: (db: pg.Client) => Promise<T>): Promise<T> {
   const db = new pg.Client({ connectionString: apiTestEnv().DATABASE_URL });
   await db.connect();
@@ -573,7 +536,7 @@ async function withDb<T>(fn: (db: pg.Client) => Promise<T>): Promise<T> {
 export async function onlineCourier(
   branch: OrderingBranch,
 ): Promise<{ userId: string; token: string }> {
-  const phone = `+96777${String(randomInt(0, 10_000_000)).padStart(7, '0')}`;
+  const phone = await unusedPhone();
   const password = 'courier e2e passphrase';
   const reg = await api<{ accessToken: string; userId: string }>('POST', '/auth/register', {
     phone,

@@ -3,6 +3,8 @@ import { Test } from '@nestjs/testing';
 import { randomBytes, randomUUID } from 'node:crypto';
 import Stripe from 'stripe';
 import { PinoLogger } from 'nestjs-pino';
+import { CaptureFeeFollowUpService } from '../../src/modules/payments/application/capture-fee-followup.service.js';
+import { OnlinePaymentsService } from '../../src/modules/payments/payments.public.js';
 import { WebhookInboxService } from '../../src/modules/payments/application/webhook-inbox.service.js';
 import { PolicyResolver } from '../../src/modules/configuration/configuration.public.js';
 import { OutboxWriter } from '../../src/platform/messaging/outbox.writer.js';
@@ -498,5 +500,90 @@ describe('Stripe webhooks (real API, inbox and consumer path; no Stripe calls)',
     ).toBe(1);
     // A settled refund never reopens the order.
     expect(await orderStatus(orderId)).toBe('CANCELLED');
+  });
+
+  // ── the processing fee (docs/payment-lifecycle.md §4.7) ────────────────────
+
+  /** The attempt's postings, by kind: `side code amount`. */
+  async function lines(attemptId: string): Promise<Record<string, string[]>> {
+    const rows = await w.prisma.ledgerTransaction.findMany({
+      where: { sourceId: attemptId },
+      include: { entries: { include: { account: true } } },
+    });
+    return Object.fromEntries(
+      rows.map((t) => [
+        t.kind,
+        t.entries.map((e) => `${e.direction} ${e.account.code} ${e.amountMinor}`).sort(),
+      ]),
+    );
+  }
+  const onePostingOfEach = (a: Attempt, fee: number) => ({
+    'online.captured': [
+      `CREDIT customer_prepayments ${a.amountMinor}`,
+      `DEBIT payment_provider_clearing ${a.amountMinor}`,
+    ],
+    'online.provider_fee': [
+      `CREDIT payment_provider_clearing ${fee}`,
+      `DEBIT expense_processing_fees ${fee}`,
+    ],
+  });
+
+  it('a signed capture carries no fee: the follow-up read books it once', async () => {
+    const { attempt } = await checkedOut();
+    const paymentIntent = stub.pay(attempt.providerSessionRef!);
+    const completed = event('checkout.session.completed', sessionObject(attempt, paymentIntent));
+    await post(completed.raw).expect(200);
+    expect(await work(completed.id)).toMatchObject({ outcomeCode: 'APPLIED' });
+    expect(Object.keys(await lines(attempt.id))).toEqual(['online.captured']);
+
+    // Stripe books the balance transaction after the event.
+    stub.bookFee(paymentIntent, 59);
+    expect(await app.get(CaptureFeeFollowUpService).run(attempt.id)).toBe(true);
+    expect(await lines(attempt.id)).toEqual(onePostingOfEach(attempt, 59));
+
+    const succeeded = event('payment_intent.succeeded', {
+      id: paymentIntent,
+      status: 'succeeded',
+      amount_received: Number(attempt.amountMinor),
+      currency: attempt.currency.toLowerCase(),
+      metadata: metadata(attempt),
+    });
+    await post(succeeded.raw).expect(200);
+    expect(await work(succeeded.id)).toMatchObject({ outcomeCode: 'DUPLICATE' });
+    expect(await lines(attempt.id)).toEqual(onePostingOfEach(attempt, 59));
+    expect(
+      await w.prisma.paymentReconciliationCase.count({ where: { subjectId: attempt.id } }),
+    ).toBe(0);
+  });
+
+  it('a status read with the fee before the signed event: still one P2', async () => {
+    const { attempt } = await checkedOut();
+    stub.feeAmount = 61;
+    const paymentIntent = stub.pay(attempt.providerSessionRef!);
+    stub.feeAmount = 0;
+    await app.get(OnlinePaymentsService).syncAttempt(attempt.id, 'SYSTEM');
+    expect(await lines(attempt.id)).toEqual(onePostingOfEach(attempt, 61));
+    const completed = event('checkout.session.completed', sessionObject(attempt, paymentIntent));
+    await post(completed.raw).expect(200);
+    expect(await work(completed.id)).toMatchObject({ outcomeCode: 'DUPLICATE' });
+    expect(await lines(attempt.id)).toEqual(onePostingOfEach(attempt, 61));
+    expect(await app.get(CaptureFeeFollowUpService).run(attempt.id)).toBe(false);
+  });
+
+  it('a Stripe fee settled in another currency is a case, never a posting', async () => {
+    const { attempt } = await checkedOut();
+    const paymentIntent = stub.pay(attempt.providerSessionRef!);
+    const completed = event('checkout.session.completed', sessionObject(attempt, paymentIntent));
+    await post(completed.raw).expect(200);
+    await work(completed.id);
+    stub.bookFee(paymentIntent, 55, 'eur');
+    expect(await app.get(CaptureFeeFollowUpService).run(attempt.id)).toBe(true);
+    expect(Object.keys(await lines(attempt.id))).toEqual(['online.captured']);
+    expect((await attemptOf(attempt.orderId)).feeMinor).toBeNull();
+    expect(
+      await w.prisma.paymentReconciliationCase.count({
+        where: { subjectId: attempt.id, kind: 'FEE_CURRENCY_MISMATCH' },
+      }),
+    ).toBe(1);
   });
 });

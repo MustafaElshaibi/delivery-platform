@@ -634,6 +634,17 @@ describe('Cash refunds (real API + PostgreSQL)', () => {
     );
   });
 
+  it("another order's failed cash refund cannot be retried against this order", async () => {
+    const theirs = await delivered();
+    const failedId = await liability(theirs.orderId, OVER);
+    const d = (await record(financeA, failedId)).body.data;
+    await rejectDisbursement(financeB, d.id).expect(200);
+    const mine = await delivered();
+    const res = await propose(support, mine.orderId, OVER, { supersedesRefundId: failedId });
+    expect([res.status, res.body.error.code]).toEqual([409, 'REFUND_NOT_SUPERSEDABLE']);
+    expect(await prisma.refundRequest.count({ where: { orderId: mine.orderId } })).toBe(0);
+  });
+
   it('a failed cash refund has one successor, also when two retries race', async () => {
     const t = await delivered();
     const failedId = await liability(t.orderId, OVER);

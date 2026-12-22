@@ -15,4 +15,10 @@
 
 - Sessions that existed before the migration confirm once before their first sensitive action.
 - Refunds, payouts and manual ledger corrections must use the same check when built.
-- Map provider settings and administrator-side merchant invitations are not gated.
+- Map provider settings and administrator-side merchant invitations are not gated (superseded for invitations by the addendum).
+
+## Addendum 2026-12-22 (T-AUTH-018 closing sweep)
+
+- Refunds, payouts, payout destinations, collections and ledger corrections use the check.
+- Added under D-002c: platform staff inviting a merchant member (an owner included) or removing one, and changes to the `payments.webhooks` policy (`payments.providers.manage`, like the other provider configuration).
+- Every mutating authenticated route now declares whether it needs step-up in `apps/api/test/helpers/authz-matrix.ts`, with a reason when it does not. Reasons starting `Open:` are decisions D-002c does not clearly cover; they are listed in [authorization](../authorization.md#step-up-decisions-left-open). Map provider settings stay ungated.

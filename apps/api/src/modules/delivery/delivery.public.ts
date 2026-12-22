@@ -1,3 +1,6 @@
+import { Module } from '@nestjs/common';
+import { CourierAssignmentQueries } from './application/courier-assignment-queries.js';
+
 /** Public contract of the delivery module (AGENTS.md §2). */
 export {
   type CancelledDelivery,
@@ -15,3 +18,8 @@ export {
 export { type CustomerPinView, DeliveryPinService } from './application/delivery-pin.service.js';
 export { DeliveryCoreModule } from './delivery-core.module.js';
 export type { DeliveryStatus } from './domain/delivery-state.js';
+
+/** Read-only queries for other modules; importing it pulls in no delivery use cases. */
+@Module({ providers: [CourierAssignmentQueries], exports: [CourierAssignmentQueries] })
+export class DeliveryQueriesModule {}
+export { CourierAssignmentQueries } from './application/courier-assignment-queries.js';

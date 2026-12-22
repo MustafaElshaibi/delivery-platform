@@ -96,16 +96,23 @@ describe('application-scoped sessions (DC-002)', () => {
     expect([...permissionsForSession(courierCustomer, 'CUSTOMER_APP')].sort()).toEqual([
       Permission.ADDRESSES_OWN,
       Permission.ORDERS_OWN,
+      Permission.SUPPORT_OWN,
     ]);
-    expect([...permissionsForSession(courierCustomer, 'COURIER_APP')]).toEqual([
+    expect([...permissionsForSession(courierCustomer, 'COURIER_APP')].sort()).toEqual([
       Permission.COURIER_WORK,
+      Permission.SUPPORT_OWN,
     ]);
     const staffCourier = permissionsForSession(['OPS_ADMIN', 'COURIER'], 'ADMIN_WEB');
     expect(staffCourier.has(Permission.COURIERS_MANAGE)).toBe(true);
     expect(staffCourier.has(Permission.COURIER_WORK)).toBe(false);
-    expect([...permissionsForSession(['MERCHANT', 'CUSTOMER'], 'MERCHANT_WEB')]).toEqual([
+    expect([...permissionsForSession(['MERCHANT', 'CUSTOMER'], 'MERCHANT_WEB')].sort()).toEqual([
       Permission.MERCHANT_PORTAL,
+      Permission.SUPPORT_OWN,
     ]);
+    // Asking for support is self-service: no staff role implies it.
+    expect(permissionsForSession(['SUPER_ADMIN'], 'ADMIN_WEB').has(Permission.SUPPORT_OWN)).toBe(
+      false,
+    );
     expect(permissionsForSession(['OPS_ADMIN'], 'CUSTOMER_APP').size).toBe(0);
   });
 });

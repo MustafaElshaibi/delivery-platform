@@ -39,6 +39,38 @@ export interface OwnerAmount {
   amountMinor: bigint;
 }
 
+/** One posted transaction of a settlement kind, for the payout report (T-SETTLEMENT-005). */
+export interface PostingSummary {
+  transactionId: string;
+  marketId: string | null;
+  /** Of a reversal: the kind of the posting it reverses. */
+  kind: string;
+  reversal: boolean;
+  sourceId: string;
+  occurredAt: Date;
+  /** Sum of the debit lines. */
+  amountMinor: bigint;
+}
+
+type PostingRow = Omit<PostingSummary, 'amountMinor'> & { amount: string };
+
+const selectPostings = (where: Prisma.Sql, limit: Prisma.Sql) => Prisma.sql`
+  SELECT t.id::text AS "transactionId", t.market_id::text AS "marketId",
+    COALESCE(r.kind, t.kind) AS kind, (t.reverses_id IS NOT NULL) AS reversal,
+    t.source_id AS "sourceId", t.occurred_at AS "occurredAt",
+    COALESCE(SUM(e.amount_minor) FILTER (WHERE e.direction = 'DEBIT'), 0)::text AS amount
+  FROM ledger_transactions t
+  LEFT JOIN ledger_transactions r ON r.id = t.reverses_id
+  JOIN ledger_entries e ON e.transaction_id = t.id
+  WHERE ${where}
+  GROUP BY t.id, r.kind
+  ORDER BY t.occurred_at, t.id ${limit}`;
+
+const postingOf = ({ amount, ...row }: PostingRow): PostingSummary => ({
+  ...row,
+  amountMinor: BigInt(amount),
+});
+
 const UNCLAIMED = Prisma.sql`NOT EXISTS (
   SELECT 1 FROM settlement_entry_claims c WHERE c.ledger_entry_id = e.id)`;
 
@@ -104,6 +136,39 @@ export class LedgerSettlementReader {
         AND ${accounts(scope)}
       ORDER BY e.id`;
     return rows.map((r) => r.id);
+  }
+
+  /**
+   * The market's postings of the kinds, and the reversals of those kinds, whose occurrence time is
+   * within the period (inclusive), oldest first. Keyset pages: pass the last row as `after`.
+   */
+  async postingsInPeriod(
+    db: TransactionClient,
+    filter: { marketId: string; kinds: readonly string[]; from: Date; to: Date },
+    after: PostingSummary | undefined,
+    limit: number,
+  ): Promise<PostingSummary[]> {
+    const next = after
+      ? Prisma.sql`AND (t.occurred_at, t.id) > (${after.occurredAt}::timestamptz, ${after.transactionId}::uuid)`
+      : Prisma.empty;
+    const rows = await db.$queryRaw<PostingRow[]>(
+      selectPostings(
+        Prisma.sql`t.market_id = ${filter.marketId}::uuid
+          AND t.occurred_at >= ${filter.from} AND t.occurred_at <= ${filter.to}
+          AND COALESCE(r.kind, t.kind) = ANY(${[...filter.kinds]}::text[]) ${next}`,
+        Prisma.sql`LIMIT ${limit}`,
+      ),
+    );
+    return rows.map(postingOf);
+  }
+
+  /** The postings with these ids, whatever their time or market; unknown ids are absent. */
+  async postingsById(db: TransactionClient, ids: readonly string[]): Promise<PostingSummary[]> {
+    if (ids.length === 0) return [];
+    const rows = await db.$queryRaw<PostingRow[]>(
+      selectPostings(Prisma.sql`t.id = ANY(${[...ids]}::uuid[])`, Prisma.empty),
+    );
+    return rows.map(postingOf);
   }
 
   /** Signed position per owner over the whole books. */

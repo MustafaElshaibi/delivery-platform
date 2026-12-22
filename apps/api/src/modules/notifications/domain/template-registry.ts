@@ -81,6 +81,7 @@ const REASON = v('reasonCode', 'OUT_OF_STOCK', 'Machine reason code, when there 
   optional: true,
 });
 const DELIVERY_REF = v('deliveryRef', 'E5F6A7B8', 'Short reference of the delivery');
+const TICKET_REF = v('ticketRef', '1024', 'The support ticket number');
 const PLATFORM = v('platformName', 'Wassel', 'The platform name from the branding');
 
 const APP_CHANNELS = ['IN_APP', 'PUSH'] as const;
@@ -143,6 +144,14 @@ const notice = (
   },
 });
 
+const ticketKey = (key: string, description: string): TemplateKeyDef => ({
+  key,
+  description,
+  channels: APP_CHANNELS,
+  // The number only: a ticket's subject and messages never leave the application.
+  variables: [TICKET_REF],
+});
+
 /** Every message the system sends today: the in-app types, the emails and the SMS code. */
 export const TEMPLATE_KEYS: readonly TemplateKeyDef[] = [
   orderKey('order.accepted', 'The store accepted the customer’s order'),
@@ -157,6 +166,8 @@ export const TEMPLATE_KEYS: readonly TemplateKeyDef[] = [
   deliveryKey('delivery.assigned', 'Operations assigned a delivery to the courier'),
   deliveryKey('delivery.handover_confirmed', 'Support confirmed the handover to the courier'),
   deliveryKey('delivery.cancelled', 'Staff cancelled the delivery before pickup'),
+  ticketKey('support.ticket_replied', 'Support replied to a ticket'),
+  ticketKey('support.ticket_resolved', 'Support resolved a ticket'),
   {
     key: 'auth.otp',
     description: 'One-time code by SMS or WhatsApp',
@@ -286,6 +297,8 @@ export const KEY_OF_NOTIFICATION_TYPE: ReadonlyMap<string, string> = new Map([
   ['DELIVERY_ASSIGNED', 'delivery.assigned'],
   ['DELIVERY_HANDOVER_CONFIRMED', 'delivery.handover_confirmed'],
   ['DELIVERY_CANCELLED', 'delivery.cancelled'],
+  ['SUPPORT_TICKET_REPLIED', 'support.ticket_replied'],
+  ['SUPPORT_TICKET_RESOLVED', 'support.ticket_resolved'],
 ]);
 
 /** The email code purposes to their template keys. */

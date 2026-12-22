@@ -9,6 +9,10 @@ import {
   PaymentDeadlineScheduler,
   PaymentDeadlineSweeper,
 } from './infrastructure/payment-deadlines.js';
+import {
+  CaptureFeeFollowUpHandler,
+  CaptureFeeSweeper,
+} from './infrastructure/capture-fee-followup.js';
 import { PaymentReconciliationJob } from './infrastructure/payment-reconciliation.job.js';
 import { ReconciliationMetrics } from './infrastructure/reconciliation-metrics.js';
 import { PaymentRefundSweeper } from './infrastructure/payment-refund-sweeper.js';
@@ -33,6 +37,8 @@ import { WebhookApplyHandler } from './infrastructure/webhook-apply.handler.js';
     PaymentWebhookSweeper,
     RefundExecuteHandler,
     PaymentRefundSweeper,
+    CaptureFeeFollowUpHandler,
+    CaptureFeeSweeper,
     PaymentReconciliationJob,
     ReconciliationMetrics,
   ],

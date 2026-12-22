@@ -219,6 +219,13 @@ export class StripeGatewayStub implements StripeGateway {
     this.mutable(sessionId).status = 'expired';
   }
 
+  /** Stripe booked (or changed) the balance transaction of a payment after it succeeded. */
+  bookFee(piId: string, amount: number, currency: string = this.feeCurrency): void {
+    const p = this.intents.get(piId);
+    if (!p) throw new Error('STUB_NO_INTENT');
+    this.intents.set(piId, { ...p, fee: { amount, currency } });
+  }
+
   /** Overrides a PaymentIntent's metadata (e.g. to model a mismatched capture). */
   setIntentMetadata(piId: string, metadata: Record<string, string>): void {
     const p = this.intents.get(piId);

@@ -4,7 +4,8 @@ import { DispatchService } from '../../src/modules/delivery/application/dispatch
 import { PrismaService } from '../../src/platform/database/prisma.service.js';
 import { RedisService } from '../../src/platform/redis/redis.service.js';
 import { createTestApp } from '../helpers/create-test-app.js';
-import { type Auth, CRATER, marketplace, randomPhone } from '../helpers/marketplace.js';
+import { unusedPhone } from '../helpers/phones.js';
+import { type Auth, CRATER, marketplace } from '../helpers/marketplace.js';
 import { ordering } from '../helpers/ordering.js';
 
 interface Row {
@@ -303,7 +304,7 @@ describe('Admin directories (real API + PostgreSQL)', () => {
     const seed = async () => {
       const user = await prisma.user.create({
         data: {
-          phone: randomPhone(),
+          phone: await unusedPhone(prisma),
           passwordHash: 'not-a-hash',
           displayName: name,
           roles: { create: { role: 'CUSTOMER' } },

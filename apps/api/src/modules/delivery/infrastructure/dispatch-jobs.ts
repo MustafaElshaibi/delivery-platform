@@ -3,6 +3,7 @@ import {
   Inject,
   Injectable,
   type OnApplicationBootstrap,
+  type OnApplicationShutdown,
   type OnModuleInit,
 } from '@nestjs/common';
 import { type Job, Queue, Worker } from 'bullmq';
@@ -47,7 +48,7 @@ function dispatchQueue(env: AppEnv): Queue<DispatchJob> {
  * delays things until the sweep. Job ids are per delivery/offer (BullMQ forbids ':').
  */
 @Injectable()
-export class DispatchScheduler implements OnModuleInit, BeforeApplicationShutdown {
+export class DispatchScheduler implements OnModuleInit, OnApplicationShutdown {
   readonly queue: Queue<DispatchJob>;
 
   constructor(
@@ -104,7 +105,8 @@ export class DispatchScheduler implements OnModuleInit, BeforeApplicationShutdow
     this.registry.register(due);
   }
 
-  async beforeApplicationShutdown(): Promise<void> {
+  /** After the consumers stopped: a job still in hand may add to this queue. */
+  async onApplicationShutdown(): Promise<void> {
     await this.queue.close();
   }
 }

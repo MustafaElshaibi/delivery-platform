@@ -19,11 +19,27 @@ A resource reached through another one (an order through its branch) answers wit
 
 | Suite (`apps/api/test/integration`) | Proves |
 |---|---|
-| `authorization-routes.int-spec.ts` | Every authenticated route. The running app's routes and `@RequirePermissions` match the hand-written [matrix](../apps/api/test/helpers/authz-matrix.ts); no session → 401; each of 7 personas (customer, courier, merchant owner, support, finance, operations, super admin) is refused exactly where the permission is missing; a suspended customer, courier, owner and staff member get 401 on every route; permissions decided in services (role grants, staff accounts, policy changes) |
+| `authorization-routes.int-spec.ts` | Every authenticated route. The running app's routes and `@RequirePermissions` match the hand-written [matrix](../apps/api/test/helpers/authz-matrix.ts); no session → 401; each of 7 personas (customer, courier, merchant owner, support, finance, operations, super admin) is refused exactly where the permission is missing; a suspended customer, courier, owner and staff member get 401 on every route; step-up per route (below); permissions decided in services (role grants, staff accounts, policy changes) |
 | `authorization-ownership.int-spec.ts` | Real resources of one tenant requested by another with the same permission, with positive controls; merchant member roles and branch scope |
-| `realtime.int-spec.ts` | Server-assigned rooms; revoked sessions and removed members leave |
+| `realtime.int-spec.ts` | Server-assigned rooms; revoked sessions and removed members leave; what an open socket loses at the periodic re-check |
 
-A new authenticated route fails the first suite until it is added to the matrix. When it takes a resource id, also add an ownership row to the second.
+A new authenticated route fails the first suite until it is added to the matrix: its permission in `ROUTES` and, unless it is a `GET` without step-up, one line in `STEP_UP` (`yes`, or `no('why')`). A new business policy needs a line in `POLICY_STEP_UP`. When a route takes a resource id, also add an ownership row to the second suite.
+
+## Step-up per route (T-AUTH-018)
+
+The suite fails when a mutating route has no `STEP_UP` line, when the line differs from the route's `@RequireRecentAuth`, and when the real pipeline disagrees: with a stale sign-in every route is called once and answers `RECENT_AUTH_REQUIRED` exactly where the matrix says `yes`. The two policy write routes are decided per policy and checked for every policy key. A `no` route is only proven not to ask for confirmation; its empty request may be refused for other reasons.
+
+### Step-up decisions left open
+
+D-002c does not clearly cover these, so they do not ask for step-up (`Open:` in the matrix). They are for the owner to decide:
+
+- order cancellation by staff (can cause an automatic refund), incident resolution, handover confirmation, lifting a customer's cash block;
+- suspending and activating accounts; courier approve, reject, suspend and reinstate (approval grants the `COURIER` role);
+- merchant creation, status, branches, coverage, branch suspension and verification documents (staff and merchant side);
+- market, country and other geography changes, commercial activation included;
+- operations, branding and map provider policies;
+- notification template drafts and WhatsApp approval records (publishing is gated);
+- failed-job retry and placing a retention hold (releasing one is gated).
 
 ## Ownership coverage by module
 
@@ -31,8 +47,9 @@ A new authenticated route fails the first suite until it is added to the matrix.
 |---|---|---|
 | Customer addresses | read, change, delete, set default, use in a quote | |
 | Customer cart, quotes, orders | cart line change/remove, quote read, order read/history/cancel, delivery code, ordering with another's quote | |
+| Support tickets (T-SUPPORT-001) | read, reply, list by another customer, merchant and courier; opening a ticket on another's order (404 `ORDER_NOT_FOUND`); a colleague's ticket. `support-tickets.int-spec.ts` adds branch scope, offered-but-not-assigned couriers and application isolation of one account | |
 | Account | sessions, notification read, own push device tokens (T-NOTIFY-003), verification confirm, lists | MFA-pending sessions per route |
-| Payments | none: cash only, no customer payment routes yet | everything, when built |
+| Customer payments and amendments | checkout session and payment status (`online-payments.int-spec.ts`), amendment approve and decline (`order-revisions.int-spec.ts`) | |
 | Merchant branches, catalog, stock, closures | every `/merchant/stores/*` route that changes or reads a branch; foreign ids under one's own branch; branch-scoped members | |
 | Merchant team and documents | list, invite, remove, list/add/download documents; OWNER/MANAGER/STAFF; rejected merchant → 404 | |
 | Merchant orders | list, read, accept, reject, prepare, ready, confirm return; unavailable-items checks `orders.handle` and branch membership (cross-merchant 404 in `order-revisions.int-spec.ts`) | |
@@ -40,11 +57,14 @@ A new authenticated route fails the first suite until it is added to the matrix.
 | Merchant settlement statements | list and read (T-SETTLEMENT-004 R4, `settlement-statements.int-spec.ts`): another merchant's path and statement id, a draft, a MANAGER without `settlements.view` | |
 | Courier earnings statements | list and read: another courier's statement and a merchant statement by id (same suite) | |
 | Courier offers and deliveries | accept, decline, every delivery action, current offer/delivery | a superseded courier is covered by `reassignment.int-spec.ts` only |
-| Courier location, earnings, cash | location and earnings take no id (own account only); cash is staff-only | earnings checked with no completed delivery on either side |
+| Courier location, earnings, cash | location and earnings take no id (own account only); earnings with completed deliveries on both sides never show the other courier's; cash is staff-only | |
+| Settlement statements by branch | the list and one statement: another merchant, and a branch-scoped MANAGER or STAFF (ownership suite) | |
+| Refunds | through another order's payment attempt or failed refund (`online-refunds`, `cash-refunds`); cancelling a colleague's proposal; another person's evidence | |
+| Payouts and destinations | another party's or market's destination or statement is refused (`settlement-payouts.int-spec.ts`) | a destination is proposed for any party id: whether the party exists is not checked |
 | Files | courier documents, merchant documents, product pictures after removal | branding files beyond the permission check |
 | Staff (`/admin/*`) | by permission | staff are platform-wide: there is no per-market or per-city staff scope |
 
-Known realtime gaps (not fixed): a socket open when its merchant is rejected stays in the store rooms until it reconnects, and a connection racing a removal could join after the leave event. Re-syncing store rooms in the gateway's periodic session check would close both.
+Realtime bound: session revocation, suspension and member removal act at once through the worker. Everything else (a revoked account role, a rejected merchant, a changed branch scope, a connection racing a removal, a lost event) is applied by the gateway's re-check, at most 5 minutes later ([realtime events](realtime-events.md)). A new connection with a revoked session or role is refused.
 
 Refund permissions (T-PAYMENT-004 S4): `payments.read` (FINANCE, SUPPORT, OPS_ADMIN) lists proposals; `refunds.propose` (FINANCE, SUPPORT) proposes and cancels one's own; `refunds.approve` (FINANCE) approves, rejects and cancels any. SUPER_ADMIN holds all. Four eyes is by user id: the proposer can never decide, whatever their role (service check plus a `refund_requests` CHECK). Every mutation needs a recent sign-in and an `Idempotency-Key`; all are in the authorization matrix (`authz-matrix.ts`).
 
@@ -52,9 +72,11 @@ Cash refund permissions (T-PAYMENT-004 S7): proposing and deciding use `refunds.
 
 Reconciliation permissions (T-PAYMENT-005 S5): `payments.read` lists and reads cases; `payments.reconcile` (FINANCE, SUPER_ADMIN) rechecks, proposes, approves and rejects, always with a recent sign-in. "Not found at the provider" needs two different users (service check plus a table CHECK); no route can mark a payment or refund as succeeded.
 
+Support and audit (T-SUPPORT-001, T-WEB-009): `support.own` is self-service for CUSTOMER, COURIER and MERCHANT accounts in their own applications (no staff role implies it); `support.read` belongs to SUPPORT, OPS_ADMIN, FINANCE and SUPER_ADMIN; `support.manage` to SUPPORT, OPS_ADMIN and SUPER_ADMIN; `audit.read` (OPS_ADMIN, FINANCE, SUPER_ADMIN) reads `GET /admin/audit-logs`, which has no write counterpart. No support permission allows any change to an order, payment or role.
+
 Public routes: `POST /payments/webhooks/:providerKey/:configId` (T-PAYMENT-003) is `@Public()` and gated only by the provider signature over the raw body; `payment-webhooks.int-spec.ts` asserts that it is marked public, refuses an unsigned request with 400 (never 401) and stores nothing for a refused one.
 
-Also outside these suites: other public routes, recent-authentication (step-up) per route (`step-up.int-spec.ts` samples it), four-eyes rules (their own module suites), and the content of realtime events.
+Also outside these suites: other public routes, renewing a stale sign-in (`step-up.int-spec.ts`), four-eyes rules (their own module suites), and the content of realtime events.
 
 ## Defects found and fixed (session 45b)
 

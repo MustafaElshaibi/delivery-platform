@@ -48,6 +48,7 @@ class PaymentCapabilitiesDto {
   @ApiProperty() verifyWebhook!: boolean;
   @ApiProperty() reconcile!: boolean;
   @ApiProperty() settlementInfo!: boolean;
+  @ApiProperty() reportsFee!: boolean;
 }
 class PaymentAdapterDto {
   @ApiProperty() key!: string;

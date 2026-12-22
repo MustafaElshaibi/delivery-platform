@@ -13,6 +13,8 @@ Financial, audit and order history rows have no purge. The latest courier positi
 
 **Outside this framework** (technical records, purged by the outbox relay's maintenance, not gated by the production flag and not covered by legal holds): confirmed outbox rows (7 days), processed-event markers (30 days), idempotency responses (72 h).
 
+**Support tickets** (`support_tickets`, `support_ticket_messages`, `support_ticket_events`, T-SUPPORT-001) hold personal data: the requester's account and whatever people write in subjects, messages and notes. **No period is decided (D-023) and nothing is deleted**: messages and history are append-only and tickets cannot be deleted. A purge or anonymisation needs an owner-approved period and a migration that provides a controlled path, as `purge_audit_logs` does. Copies of the text also live for 72 h in the idempotency responses above. Audit rows, outbox events and notifications about tickets carry ids and numbers only.
+
 ## Periods
 
 Periods are business policies (ADR-0012): versioned, audited, overridable at `PLATFORM`, `COUNTRY` and `MARKET`, edited on the Admin **Policies** page. Changing one needs `retention.manage` and recent authentication. A ping follows the market of its courier's **current** profile; a ping of no known courier follows the platform value.

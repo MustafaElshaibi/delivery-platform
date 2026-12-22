@@ -45,7 +45,7 @@ export class NotificationDto {
     type: 'object',
     additionalProperties: { type: 'string' },
     description:
-      'Ids and codes the type refers to, for example `orderId`, `deliveryId`, `reasonCode`. Never personal data',
+      'Ids and codes the type refers to, for example `orderId`, `deliveryId`, `ticketId`, `ticketNumber`, `reasonCode`. Never personal data',
     example: { orderId: '0193e7c4-8f3a-7b2c-9d41-5a6b7c8d9e0f' },
   })
   data!: Record<string, string>;

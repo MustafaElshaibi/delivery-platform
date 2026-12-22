@@ -7,6 +7,7 @@ import {
   type PaymentAttemptLookup,
   type PaymentMutation,
   type PaymentProvider,
+  type PaymentProviderCapabilities,
   type PaymentProviderOutcome,
   type PaymentRefundOutcome,
   type PaymentRefundRequest,
@@ -47,7 +48,8 @@ interface FakeSession {
   status: SessionStatus;
   url: string;
   expiresAt: Date | undefined;
-  paid?: { amountMinor: bigint; currency: string; feeMinor: bigint; feeCurrency: string };
+  /** `feeMinor` absent: the provider has not reported a fee (yet). */
+  paid?: { amountMinor: bigint; currency: string; feeMinor?: bigint; feeCurrency: string };
   /** Test hook: the metadata echoed back on the capture (default: ours). */
   metadataOverride?: { attemptId?: string };
   /** Additional payments made through the same session (a second paid tab). */
@@ -79,7 +81,7 @@ interface FakeRefund {
 export class FakeSandboxPaymentAdapter implements PaymentProvider {
   readonly key = 'fake-sandbox';
   readonly developmentOnly = true;
-  readonly capabilities = {
+  capabilities: PaymentProviderCapabilities = {
     initiate: true,
     authorize: false,
     capture: false,
@@ -90,7 +92,8 @@ export class FakeSandboxPaymentAdapter implements PaymentProvider {
     verifyWebhook: false,
     reconcile: true,
     settlementInfo: false,
-  } as const;
+    reportsFee: false,
+  };
 
   private readonly attempts = new Map<
     string,
@@ -135,6 +138,21 @@ export class FakeSandboxPaymentAdapter implements PaymentProvider {
     this.defaultScenario = scenario;
   }
 
+  /** Test-only: whether this provider's status reads are expected to carry a fee. */
+  setReportsFee(reportsFee: boolean): void {
+    this.assertNonProduction();
+    this.capabilities = { ...this.capabilities, reportsFee };
+  }
+
+  /** Test-only: the provider now reports (or changes) the fee of a paid session. */
+  reportFee(sessionRef: string, feeMinor: bigint, feeCurrency?: string): void {
+    this.assertNonProduction();
+    const paid = this.session(sessionRef).paid;
+    if (!paid) throw new Error('FAKE_SESSION_NOT_PAID');
+    paid.feeMinor = feeMinor;
+    if (feeCurrency) paid.feeCurrency = feeCurrency;
+  }
+
   /** Test-only: the customer paid in the hosted page (optionally a different amount or fee). */
   pay(
     sessionRef: string,
@@ -156,7 +174,7 @@ export class FakeSandboxPaymentAdapter implements PaymentProvider {
     s.paid = {
       amountMinor: options.amountMinor ?? s.amountMinor,
       currency: options.currency ?? s.currency,
-      feeMinor: options.feeMinor ?? 0n,
+      ...(options.feeMinor !== undefined ? { feeMinor: options.feeMinor } : {}),
       feeCurrency: options.feeCurrency ?? s.currency,
     };
     if (options.attemptIdInMetadata) {
@@ -310,7 +328,7 @@ export class FakeSandboxPaymentAdapter implements PaymentProvider {
           ...(s.orderId ? { orderId: s.orderId } : {}),
           marketId: s.marketId,
         },
-        ...(paid.feeMinor > 0n
+        ...(paid.feeMinor !== undefined
           ? { fee: { amountMinor: paid.feeMinor, currency: paid.feeCurrency } }
           : {}),
       },

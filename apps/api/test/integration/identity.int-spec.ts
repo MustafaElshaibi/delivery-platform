@@ -9,9 +9,10 @@ import { PrismaService } from '../../src/platform/database/prisma.service.js';
 import { RedisService } from '../../src/platform/redis/redis.service.js';
 import { WorkerModule } from '../../src/worker.module.js';
 import { createTestApp } from '../helpers/create-test-app.js';
+import { emptyEventBacklog } from '../helpers/integration-module.js';
+import { randomPhone, unusedPhone } from '../helpers/phones.js';
 
 const PASSWORD = 'correct horse battery staple';
-const randomPhone = () => `+96777${String(randomInt(0, 10_000_000)).padStart(7, '0')}`;
 const randomEmail = (prefix: string) => `${prefix}-${randomInt(0, 1e9)}@example.test`;
 
 /** Removes identity rows from previous runs (runtime role has DELETE; audit rows stay). */
@@ -42,9 +43,20 @@ async function clearIdentityData(prisma: PrismaService): Promise<void> {
   await prisma.$executeRawUnsafe(
     'DELETE FROM notifications WHERE user_id NOT IN (SELECT customer_id FROM orders UNION SELECT user_id FROM courier_profiles UNION SELECT user_id FROM retention_holds WHERE user_id IS NOT NULL)',
   );
-  // Orders keep their customer and deliveries their courier forever (never cascade-deleted).
+  // Orders keep their customer and deliveries their courier forever (never cascade-deleted), and
+  // support records, which are never deleted either, keep their people (ADR-0040).
   await prisma.$executeRawUnsafe(
-    'DELETE FROM users WHERE id NOT IN (SELECT customer_id FROM orders UNION SELECT user_id FROM courier_profiles UNION SELECT user_id FROM retention_holds WHERE user_id IS NOT NULL)',
+    `DELETE FROM users WHERE id NOT IN (
+       SELECT customer_id FROM orders
+       UNION SELECT user_id FROM courier_profiles
+       UNION SELECT user_id FROM retention_holds WHERE user_id IS NOT NULL
+       UNION SELECT requester_id FROM support_tickets WHERE requester_id IS NOT NULL
+       UNION SELECT opened_by FROM support_tickets
+       UNION SELECT assignee_id FROM support_tickets WHERE assignee_id IS NOT NULL
+       UNION SELECT resolved_by FROM support_tickets WHERE resolved_by IS NOT NULL
+       UNION SELECT author_id FROM support_ticket_messages WHERE author_id IS NOT NULL
+       UNION SELECT actor_id FROM support_ticket_events WHERE actor_id IS NOT NULL
+     )`,
   );
 }
 
@@ -72,6 +84,7 @@ describe('Identity & access (real API + PostgreSQL + Redis + worker)', () => {
     await prisma.$queryRaw`SELECT 1`;
     await clearRateLimits(redis);
     await clearIdentityData(prisma);
+    await emptyEventBacklog(prisma);
     // The real worker (outbox relay + consumer + OTP sender) delivers verification codes.
     worker = await Test.createTestingModule({ imports: [WorkerModule] }).compile();
     await worker.get(PrismaService).$queryRaw`SELECT 1`;
@@ -86,7 +99,8 @@ describe('Identity & access (real API + PostgreSQL + Redis + worker)', () => {
   /** Waits until the worker has delivered the code for a challenge (dev provider → Redis). */
   async function otpFor(challengeId: string): Promise<string> {
     await redis.ping();
-    for (let i = 0; i < 100; i += 1) {
+    // Only a guard against a worker that never delivers; the test timeout is 30 s.
+    for (let i = 0; i < 250; i += 1) {
       const code = await redis.client.get(devOtpKey(challengeId));
       if (code) return code;
       await new Promise((r) => setTimeout(r, 100));
@@ -94,7 +108,8 @@ describe('Identity & access (real API + PostgreSQL + Redis + worker)', () => {
     throw new Error(`No OTP delivered for challenge ${challengeId}`);
   }
 
-  async function registerCustomer(phone = randomPhone()) {
+  async function registerCustomer(requested?: string) {
+    const phone = requested ?? (await unusedPhone(prisma));
     const res = await http()
       .post('/api/v1/auth/register')
       .send({ phone, password: PASSWORD, displayName: 'Test Customer' })
@@ -160,14 +175,14 @@ describe('Identity & access (real API + PostgreSQL + Redis + worker)', () => {
   const me = (token: string) => http().get('/api/v1/me').set('Authorization', `Bearer ${token}`);
 
   it('registers a customer, normalizes the phone and verifies it with the delivered OTP', async () => {
-    const national = `0${randomPhone().slice(4)}`; // e.g. 077xxxxxxx
+    const national = `0${(await unusedPhone(prisma)).slice(4)}`; // e.g. 077xxxxxxx
     const customer = await registerCustomer(national);
     const profile = await me(customer.accessToken).expect(200);
     expect(profile.body.data).toMatchObject({
       phone: `+967${national.slice(1)}`,
       phoneVerified: false,
       roles: ['CUSTOMER'],
-      permissions: ['addresses.own', 'orders.own'], // computed by the server
+      permissions: ['addresses.own', 'orders.own', 'support.own'], // computed by the server
     });
 
     const code = await otpFor(customer.phoneVerificationId);
@@ -487,7 +502,7 @@ describe('Redis unavailable', () => {
       const result = await fn();
       return { result, ms: Date.now() - started };
     };
-    const phone = randomPhone();
+    const phone = await unusedPhone(app.get(PrismaService));
     const register = await timed(() =>
       request(app.getHttpServer())
         .post('/api/v1/auth/register')

@@ -60,6 +60,12 @@ export const Permission = {
   REFUNDS_DISBURSE: 'refunds.disburse',
   /** Recheck reconciliation cases and propose or approve "not found" (step-up, four eyes). */
   PAYMENTS_RECONCILE: 'payments.reconcile',
+  /** One's OWN support tickets, in the application they were opened from (T-SUPPORT-001). */
+  SUPPORT_OWN: 'support.own',
+  /** Read support tickets, internal notes included. */
+  SUPPORT_READ: 'support.read',
+  /** Open, answer, assign and move support tickets. No power over money, orders or roles. */
+  SUPPORT_MANAGE: 'support.manage',
   /** Manage one's OWN delivery addresses (customer accounts). */
   ADDRESSES_OWN: 'addresses.own',
   /** One's OWN cart, quotes and orders (customer accounts). */
@@ -128,6 +134,7 @@ const ACCOUNT_PERMISSIONS: readonly PermissionValue[] = [
   Permission.ORDERS_OWN,
   Permission.COURIER_WORK,
   Permission.MERCHANT_PORTAL,
+  Permission.SUPPORT_OWN,
 ];
 
 export const PLATFORM_ROLES = ['SUPER_ADMIN', 'OPS_ADMIN', 'FINANCE', 'SUPPORT'] as const;
@@ -163,6 +170,8 @@ const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
     Permission.COMPENSATION_READ,
     Permission.COURIER_PAY_READ,
     Permission.RETENTION_READ,
+    Permission.SUPPORT_READ,
+    Permission.SUPPORT_MANAGE,
   ],
   FINANCE: [
     Permission.ACCOUNTING_READ,
@@ -195,6 +204,7 @@ const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
     Permission.COMPENSATION_MANAGE,
     Permission.COURIER_PAY_READ,
     Permission.COURIER_PAY_MANAGE,
+    Permission.SUPPORT_READ,
   ],
   SUPPORT: [
     Permission.PAYMENTS_READ,
@@ -207,10 +217,12 @@ const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
     Permission.ORDERS_CANCEL,
     Permission.COMPENSATION_READ,
     Permission.COURIER_PAY_READ,
+    Permission.SUPPORT_READ,
+    Permission.SUPPORT_MANAGE,
   ],
-  CUSTOMER: [Permission.ADDRESSES_OWN, Permission.ORDERS_OWN],
-  COURIER: [Permission.COURIER_WORK],
-  MERCHANT: [Permission.MERCHANT_PORTAL],
+  CUSTOMER: [Permission.ADDRESSES_OWN, Permission.ORDERS_OWN, Permission.SUPPORT_OWN],
+  COURIER: [Permission.COURIER_WORK, Permission.SUPPORT_OWN],
+  MERCHANT: [Permission.MERCHANT_PORTAL, Permission.SUPPORT_OWN],
 };
 
 export function permissionsFor(roles: readonly Role[]): Set<PermissionValue> {
@@ -226,9 +238,10 @@ export type SessionClient = 'CUSTOMER_APP' | 'COURIER_APP' | 'MERCHANT_WEB' | 'A
  * sign-in (after mayUseClient) and kept by refresh, so a session can never widen.
  */
 const CLIENT_PERMISSIONS: Record<SessionClient, (p: PermissionValue) => boolean> = {
-  CUSTOMER_APP: (p) => p === Permission.ADDRESSES_OWN || p === Permission.ORDERS_OWN,
-  COURIER_APP: (p) => p === Permission.COURIER_WORK,
-  MERCHANT_WEB: (p) => p === Permission.MERCHANT_PORTAL,
+  CUSTOMER_APP: (p) =>
+    p === Permission.ADDRESSES_OWN || p === Permission.ORDERS_OWN || p === Permission.SUPPORT_OWN,
+  COURIER_APP: (p) => p === Permission.COURIER_WORK || p === Permission.SUPPORT_OWN,
+  MERCHANT_WEB: (p) => p === Permission.MERCHANT_PORTAL || p === Permission.SUPPORT_OWN,
   ADMIN_WEB: (p) => !ACCOUNT_PERMISSIONS.includes(p),
 };
 

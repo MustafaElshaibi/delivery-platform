@@ -9,10 +9,14 @@ export interface LiveRoute {
   isPublic: boolean;
   /** Required permissions, sorted and joined with `+`; `-` when a session alone is enough. */
   permission: string;
+  /** Whether `@RequireRecentAuth` marks the route (some policy routes also decide in the service). */
+  stepUp: boolean;
 }
 
 /** The metadata key of `@RequirePermissions` (auth.guards.ts). */
 const REQUIRED_PERMISSIONS = 'dp:required-permissions';
+/** The metadata key of `@RequireRecentAuth` (auth.guards.ts). */
+const RECENT_AUTH = 'dp:recent-auth';
 
 /** Every HTTP route of the running application, read the way the guards read it. */
 export function liveRoutes(app: INestApplication): LiveRoute[] {
@@ -39,6 +43,7 @@ export function liveRoutes(app: INestApplication): LiveRoute[] {
           route: `${RequestMethod[method]} ${full}`,
           isPublic: reflector.getAllAndOverride<boolean>(IS_PUBLIC, [handler, type]) === true,
           permission: required?.length ? [...required].sort().join('+') : '-',
+          stepUp: reflector.getAllAndOverride<boolean>(RECENT_AUTH, [handler, type]) === true,
         });
       }
     }

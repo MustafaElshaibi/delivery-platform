@@ -17,6 +17,7 @@ import {
   STAFF_CANCEL_REASONS,
 } from '../../server/orders.functions';
 import { CustodyCard } from '../../components/custody-card';
+import { OrderTickets } from '../../components/order-tickets';
 
 /**
  * One order for staff (T-WEB-003): customer contact, items, payment, delivery, history and any
@@ -79,6 +80,13 @@ function OrderPage() {
             order.data.value.canCancel && (
               <CancelForm order={order.data.value} onCancelled={setNotice} />
             )}
+          {hasPermission(profile, 'support.read') && (
+            <OrderTickets
+              orderId={orderId}
+              customerId={order.data.value.customerId}
+              canManage={hasPermission(profile, 'support.manage')}
+            />
+          )}
         </>
       )}
     </div>

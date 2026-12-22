@@ -455,5 +455,6 @@ describe('Online payments (real API + PostgreSQL, fake sandbox provider)', () =>
     await w.http().get(`/api/v1/orders/${orderId}/payment`).set(other.auth).expect(404);
     await w.http().get(`/api/v1/orders/${orderId}/payment`).expect(401);
     await w.checkout(customer, orderId).expect(200);
+    await w.http().get(`/api/v1/orders/${orderId}/payment`).set(customer.auth).expect(200);
   });
 });

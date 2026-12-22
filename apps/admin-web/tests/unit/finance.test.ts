@@ -3,6 +3,7 @@ import {
   amountToMinor,
   buildBody,
   exponentMap,
+  marketExponents,
   moneyText,
   needsInput,
   payableLeft,
@@ -30,6 +31,21 @@ describe('money in the finance pages', () => {
     ]);
     expect(moneyText('12345', 'QAR', digits.get('QAR'))).toBe('123.45 QAR');
     expect(moneyText('12345', 'KWD', digits.get('KWD'))).toBe('12.345 KWD');
+  });
+  it('reads the digits from the market list; a market without them adds nothing', () => {
+    const digits = marketExponents([
+      { currency: 'YER', currencyExponent: 2 },
+      { currency: 'KWD', currencyExponent: 3 },
+      { currency: 'JPY', currencyExponent: 0 },
+      { currency: 'XXX', currencyExponent: null },
+      { currency: null, currencyExponent: null },
+      {}, // an API that does not send them yet
+    ]);
+    expect([...digits]).toEqual([
+      ['YER', 2],
+      ['KWD', 3],
+      ['JPY', 0],
+    ]);
   });
   it('shows raw minor units when the digits are unknown instead of guessing', () => {
     expect(moneyText('500', 'XXX', undefined)).toBe('500 XXX (minor units)');

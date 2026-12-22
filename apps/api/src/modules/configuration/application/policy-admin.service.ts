@@ -141,6 +141,13 @@ const alreadyEffective = () =>
     'This change has already taken effect.',
   );
 
+/** Policies changed with one of these permissions need step-up. */
+const STEP_UP_PERMISSIONS: ReadonlySet<string> = new Set([
+  'policies.finance.manage',
+  'retention.manage',
+  'payments.providers.manage',
+]);
+
 /**
  * Admin side of business policies (DC-001, ADR-0012): catalogue, scoped views, changes and
  * history. Every change is a new revision (optimistic concurrency on the revision number),
@@ -364,7 +371,10 @@ export class PolicyAdminService {
     });
   }
 
-  /** The policy's own permission, and for financial and retention ones a fresh proof of identity (T-AUTH-020). */
+  /**
+   * The policy's own permission, and for financial, retention and payment provider ones a fresh
+   * proof of identity (T-AUTH-018/020, ADR-0027).
+   */
   private authorize(principal: Principal, def: PolicyDefinition<unknown>): void {
     if (!principal.permissions.has(def.permission as never)) {
       throw new DomainError(
@@ -373,10 +383,7 @@ export class PolicyAdminService {
         'You do not have permission to change this policy.',
       );
     }
-    // Financial and retention policies need a fresh proof of identity (T-AUTH-020).
-    if (def.permission === 'policies.finance.manage' || def.permission === 'retention.manage') {
-      assertRecentAuth(principal);
-    }
+    if (STEP_UP_PERMISSIONS.has(def.permission)) assertRecentAuth(principal);
   }
 
   private reason(raw: string): string {
@@ -693,9 +700,38 @@ export class PolicyAdminService {
     }
   }
 
-  /** Subjects staff can pick for a scope (couriers are chosen by id from the courier screens). */
-  async subjects(
-    scope: PolicyScope,
+  /**
+   * Subjects staff can pick for a scope (couriers are chosen by id from the courier screens).
+   * A market also carries its currency and minor-unit digits, so a console showing amounts needs
+   * no further request per market.
+   */
+  async subjects(scope: PolicyScope): Promise<
+    {
+      id: string;
+      label: string;
+      marketId: string | null;
+      currency: string | null;
+      currencyExponent: number | null;
+    }[]
+  > {
+    if (scope === 'MARKET') {
+      return (await this.markets.listWithCurrency()).map((m) => ({
+        id: m.id,
+        label: `${m.name} (${m.code}, ${m.currencyCode})`,
+        marketId: m.id,
+        currency: m.currencyCode,
+        currencyExponent: m.currencyExponent,
+      }));
+    }
+    return (await this.otherSubjects(scope)).map((s) => ({
+      ...s,
+      currency: null,
+      currencyExponent: null,
+    }));
+  }
+
+  private async otherSubjects(
+    scope: Exclude<PolicyScope, 'MARKET'>,
   ): Promise<{ id: string; label: string; marketId: string | null }[]> {
     switch (scope) {
       case 'COUNTRY':
@@ -721,12 +757,6 @@ export class PolicyAdminService {
           id: m.id,
           label: m.name,
           marketId: m.marketId,
-        }));
-      case 'MARKET':
-        return (await this.markets.list()).map((m) => ({
-          id: m.id,
-          label: `${m.name} (${m.code}, ${m.currencyCode})`,
-          marketId: m.id,
         }));
       case 'CITY':
         return (await this.cities.list()).map((c) => ({

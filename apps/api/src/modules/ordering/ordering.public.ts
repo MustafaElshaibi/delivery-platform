@@ -8,4 +8,8 @@ import { OrderParties } from './application/order-parties.js';
 @Module({ providers: [OrderParties], exports: [OrderParties] })
 export class OrderingQueriesModule {}
 
-export { OrderParties, type OrderPartiesView } from './application/order-parties.js';
+export {
+  OrderParties,
+  type OrderPartiesView,
+  type OrderReferenceView,
+} from './application/order-parties.js';

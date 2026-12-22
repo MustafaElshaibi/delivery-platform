@@ -40,10 +40,17 @@ export { additionRuleKey, compensationRuleKey } from './domain/posting-rules/acc
 export {
   LedgerSettlementReader,
   type OwnerAmount,
+  type PostingSummary,
   type SettlementScope,
   type UnclaimedEntry,
 } from './application/ledger-settlement-reader.js';
-export { csvRow, formatMinor } from './domain/report-format.js';
+export { csvRow, formatMinor, moneyCells } from './domain/report-format.js';
+export { validateReportRange } from './domain/ledger-report-params.js';
+export {
+  type ReportScope,
+  resolveReportScope,
+  type ResolvedScope,
+} from './application/report-scope.js';
 export { AdjustmentService } from './application/adjustment.service.js';
 export { CourierDirectory, type CourierDirectoryPort } from './application/party-directory.js';
 export { PartyNames, type NamedPartyType } from './application/party-names.js';

@@ -137,6 +137,10 @@ const customerCashOrders = z
     'established customers cannot get fewer active orders than new ones',
   );
 
+const supportTickets = z
+  .object({ maxOpenPerRequester: int(1, 50), reopenWindowDays: int(1, 90) })
+  .strict();
+
 const isIanaZone = (zone: string): boolean => {
   // Intl also accepts fixed offsets ("+03:00"), which are not zones with a calendar of changes.
   if (!/^[A-Za-z]/.test(zone)) return false;
@@ -736,6 +740,38 @@ export const POLICIES = {
     ],
     defaultValue: { noShows: 2, windowDays: 30 },
     appliesTo: 'The next order placement. Orders already placed are not affected.',
+  }),
+  'support.tickets': define({
+    key: 'support.tickets',
+    family: 'platform',
+    title: 'Support tickets',
+    description:
+      'How many unresolved tickets an account may have at once, and how long a reply still reopens a resolved ticket before it is closed. A ticket about an order follows the order’s market.',
+    scopes: ['PLATFORM', 'MARKET'],
+    permission: 'policies.operations.manage',
+    schema: supportTickets,
+    fields: [
+      {
+        name: 'maxOpenPerRequester',
+        label: 'Unresolved tickets per account',
+        unit: 'count',
+        kind: 'int',
+        min: 1,
+        max: 50,
+      },
+      {
+        name: 'reopenWindowDays',
+        label: 'A reply reopens a resolved ticket for',
+        unit: 'days',
+        kind: 'int',
+        min: 1,
+        max: 90,
+      },
+    ],
+    // Engineering defaults (T-SUPPORT-001), not an approved service level.
+    defaultValue: { maxOpenPerRequester: 5, reopenWindowDays: 7 },
+    appliesTo:
+      'The next ticket, reply or closing run, including tickets already resolved. Closed tickets stay closed.',
   }),
   'delivery.unreachable': define({
     key: 'delivery.unreachable',

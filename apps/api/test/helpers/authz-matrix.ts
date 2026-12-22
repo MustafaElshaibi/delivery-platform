@@ -24,6 +24,9 @@ export const HOLDERS: Record<string, Persona[]> = {
   'courier.work': ['COURIER'],
   'merchant.portal': ['MERCHANT'],
   'audit.read': ['FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
+  'support.own': ['CUSTOMER', 'COURIER', 'MERCHANT'],
+  'support.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
+  'support.manage': ['SUPPORT', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'communications.manage': ['SUPER_ADMIN'],
   'payments.providers.read': ['FINANCE', 'SUPER_ADMIN'],
   'accounting.read': ['FINANCE', 'SUPER_ADMIN'],
@@ -228,7 +231,24 @@ export const ROUTES: Record<string, string[]> = {
     POST /courier/deliveries/:deliveryId/failed
     POST /courier/deliveries/:deliveryId/release
   `),
-  'audit.read': ['GET /admin/system/storage'],
+  'audit.read': ['GET /admin/system/storage', 'GET /admin/audit-logs'],
+  'support.own': lines(`
+    POST /support/tickets
+    GET /support/tickets
+    GET /support/tickets/:ticketId
+    POST /support/tickets/:ticketId/messages
+  `),
+  'support.read': lines(`
+    GET /admin/support/tickets
+    GET /admin/support/tickets/:ticketId
+  `),
+  'support.manage': lines(`
+    POST /admin/support/tickets
+    POST /admin/support/tickets/:ticketId/messages
+    POST /admin/support/tickets/:ticketId/assign
+    POST /admin/support/tickets/:ticketId/priority
+    POST /admin/support/tickets/:ticketId/status
+  `),
   'communications.manage': lines(`
     GET /admin/communications
     POST /admin/communications/providers
@@ -242,6 +262,9 @@ export const ROUTES: Record<string, string[]> = {
     GET /admin/payment-providers
   `),
   'settlements.read': lines(`
+    GET /admin/settlements/reports/payouts
+    GET /admin/settlements/reports/payouts.csv
+    GET /admin/settlements/reports/in-flight
     GET /admin/settlements/runs
     GET /admin/settlements/statements
     GET /admin/settlements/statements/:statementId
@@ -303,6 +326,12 @@ export const ROUTES: Record<string, string[]> = {
     POST /admin/ledger/adjustments/:adjustmentId/reject
   `),
   'accounting.read': lines(`
+    GET /admin/accounting/ledger-reports/movements
+    GET /admin/accounting/ledger-reports/movements.csv
+    GET /admin/accounting/ledger-reports/income-summary
+    GET /admin/accounting/ledger-reports/income-summary.csv
+    GET /admin/accounting/ledger-reports/financial-position
+    GET /admin/accounting/ledger-reports/financial-position.csv
     GET /admin/ledger/adjustments
     GET /admin/ledger/adjustments/:adjustmentId
     GET /admin/accounting/posting-rules
@@ -521,3 +550,296 @@ export const PUBLIC_ROUTES: string[] = [
   'POST /payments/webhooks/:providerKey/:configId',
   'POST /settlements/payout-webhooks/:providerKey',
 ];
+
+/**
+ * Step-up (T-AUTH-018, ADR-0027, D-002c): whether a route needs a recent proof of identity.
+ * Written out by hand like the rest of this file. EVERY authenticated route that is not a GET
+ * needs a line here, and so does a GET that requires step-up. A `no` says why; `Open:` marks a
+ * decision D-002c does not clearly cover (docs/authorization.md).
+ * `byPolicy`: the service decides from the policy being changed (POLICY_STEP_UP).
+ */
+export type StepUp = { stepUp: true } | { stepUp: false; why: string } | { stepUp: 'by-policy' };
+
+const yes: StepUp = { stepUp: true };
+const byPolicy: StepUp = { stepUp: 'by-policy' };
+const no = (why: string): StepUp => ({ stepUp: false, why });
+
+const OWN = 'own account data';
+const OWN_CREDENTIAL = 'own credential; the current password is asked for in the body';
+const SIGN_IN = 'part of signing in or out; step-up itself must work when stale';
+const OWN_ORDER = "the customer's own cart or order";
+const COURIER = "the courier's own work; no role, payout or configuration change";
+const BRANCH = 'branch operation of a member; no membership or payout change';
+const GEOGRAPHY = 'Open: geography and market configuration, commercial activation included';
+
+export const STEP_UP: Record<string, StepUp> = {
+  // Own account, own session, files.
+  'PATCH /me': no(OWN),
+  'DELETE /me/sessions/:sessionId': no('ends a session of the same account only'),
+  'POST /me/password': no(OWN_CREDENTIAL),
+  'POST /me/phone/change': no(OWN_CREDENTIAL),
+  'POST /me/email/change': no(OWN_CREDENTIAL),
+  'POST /me/phone/verification': no('sends a code to the own phone'),
+  'POST /me/email/verification': no('sends a code to the own email'),
+  'POST /me/verifications/:challengeId/confirm': no('proved by the code itself'),
+  'POST /me/mfa/totp/enroll': no('first enrolment only; refused once a factor exists'),
+  'POST /me/mfa/totp/activate': no('proved by a code of the new factor'),
+  'POST /me/courier-application': no('own application; approval is a staff action'),
+  'POST /me/notifications/read-all': no(OWN),
+  'POST /me/notifications/:notificationId/read': no(OWN),
+  'POST /me/device-tokens': no(OWN),
+  'PUT /me/device-tokens/:deviceTokenId': no(OWN),
+  'DELETE /me/device-tokens/:deviceTokenId': no(OWN),
+  'POST /me/merchant-invitations/accept': no('proved by the one-time invitation code'),
+  'POST /auth/logout': no(SIGN_IN),
+  'POST /auth/mfa/verify': no(SIGN_IN),
+  'POST /auth/step-up': no(SIGN_IN),
+  'POST /realtime/tickets': no('a single-use ticket for the same session'),
+  'POST /files/uploads': no('a private upload; using the file is checked where it is attached'),
+  'POST /files/:fileId/complete': no('own upload'),
+  'DELETE /files/:fileId': no('own upload or picture; documents and evidence cannot be removed'),
+  'POST /me/addresses': no(OWN),
+  'PATCH /me/addresses/:addressId': no(OWN),
+  'DELETE /me/addresses/:addressId': no(OWN),
+  'POST /me/addresses/:addressId/default': no(OWN),
+
+  // Customer ordering.
+  'DELETE /cart': no(OWN_ORDER),
+  'POST /cart/items': no(OWN_ORDER),
+  'PATCH /cart/items/:itemId': no(OWN_ORDER),
+  'DELETE /cart/items/:itemId': no(OWN_ORDER),
+  'POST /checkout/quote': no(OWN_ORDER),
+  'POST /orders': no(OWN_ORDER),
+  'POST /orders/:orderId/cancel': no(OWN_ORDER),
+  'POST /orders/:orderId/amendment/approve': no(OWN_ORDER),
+  'POST /orders/:orderId/amendment/decline': no(OWN_ORDER),
+  'POST /orders/:orderId/payment/checkout-session': no('pays the own order at the provider'),
+  'POST /orders/:orderId/delivery-pin': no(OWN_ORDER),
+
+  // Courier work.
+  'PUT /courier/me/availability': no(COURIER),
+  'POST /courier/me/location': no(COURIER),
+  'POST /courier/offers/:offerId/accept': no(COURIER),
+  'POST /courier/offers/:offerId/decline': no(COURIER),
+  'POST /courier/deliveries/:deliveryId/arrived': no(COURIER),
+  'POST /courier/deliveries/:deliveryId/picked-up': no(COURIER),
+  'POST /courier/deliveries/:deliveryId/departed': no(COURIER),
+  'POST /courier/deliveries/:deliveryId/delivered': no(COURIER),
+  'POST /courier/deliveries/:deliveryId/failed': no(COURIER),
+  'POST /courier/deliveries/:deliveryId/release': no(COURIER),
+
+  // Merchant portal. Member actions of owners need step-up (D-002c).
+  'POST /merchant/merchants/:merchantId/invitations': yes,
+  'DELETE /merchant/merchants/:merchantId/members/:memberId': yes,
+  'POST /merchant/merchants/:merchantId/documents': no(
+    'Open: verification document of the merchant, not a member or payout action',
+  ),
+  'PATCH /merchant/stores/:storeId': no(BRANCH),
+  'POST /merchant/stores/:storeId/status': no(BRANCH),
+  'PUT /merchant/stores/:storeId/hours': no(BRANCH),
+  'PUT /merchant/stores/:storeId/busy': no(BRANCH),
+  'POST /merchant/stores/:storeId/closures': no(BRANCH),
+  'DELETE /merchant/stores/:storeId/closures/:closureId': no(BRANCH),
+  'POST /merchant/stores/:storeId/categories': no(BRANCH),
+  'PATCH /merchant/stores/:storeId/categories/:categoryId': no(BRANCH),
+  'POST /merchant/stores/:storeId/products': no(BRANCH),
+  'PATCH /merchant/stores/:storeId/products/:productId': no(BRANCH),
+  'DELETE /merchant/stores/:storeId/products/:productId': no(BRANCH),
+  'PUT /merchant/stores/:storeId/products/:productId/availability': no(BRANCH),
+  'POST /merchant/stores/:storeId/inventory/:itemId/adjust': no(BRANCH),
+  'POST /merchant/orders/:orderId/accept': no(BRANCH),
+  'POST /merchant/orders/:orderId/unavailable-items': no(BRANCH),
+  'POST /merchant/orders/:orderId/reject': no(BRANCH),
+  'POST /merchant/orders/:orderId/start-preparing': no(BRANCH),
+  'POST /merchant/orders/:orderId/ready': no(BRANCH),
+  'POST /merchant/orders/:orderId/confirm-return': no(BRANCH),
+
+  // Accounts, roles, permissions.
+  'POST /admin/staff': yes,
+  'POST /admin/users/:userId/roles': yes,
+  'DELETE /admin/users/:userId/roles/:role': yes,
+  'POST /admin/users/:userId/suspend': no(
+    "Open: ends another account's sessions; not a role change",
+  ),
+  'POST /admin/users/:userId/activate': no('Open: restores access of another account'),
+  'POST /admin/customers/:customerId/cash-block/lift': no('Open: lifts a cash ordering block'),
+
+  // Merchants: owner and member actions need step-up (D-002c).
+  'POST /admin/merchants/:merchantId/invitations': yes,
+  'DELETE /admin/merchants/:merchantId/members/:memberId': yes,
+  'POST /admin/merchants': no('Open: creates an organisation without members'),
+  'POST /admin/merchants/:merchantId/status': no('Open: approve, suspend or reject a merchant'),
+  'POST /admin/merchants/:merchantId/stores': no('Open: merchant onboarding'),
+  'PATCH /admin/stores/:storeId/admin-settings': no('Open: branch delivery mode'),
+  'PATCH /admin/stores/:storeId/inventory-mode': no('Open: branch stock setting'),
+  'PUT /admin/stores/:storeId/coverage': no('Open: branch delivery coverage'),
+  'POST /admin/stores/:storeId/suspension': no('Open: suspends or restores a branch'),
+  'POST /admin/merchants/:merchantId/documents': no('Open: verification document'),
+  'POST /admin/merchants/:merchantId/documents/:documentId/review': no(
+    'Open: verification decision, not a member or payout action',
+  ),
+
+  // Couriers, deliveries, orders.
+  'POST /admin/couriers/:courierId/approve': no(
+    'Open: onboarding decision; it grants the COURIER account role',
+  ),
+  'POST /admin/couriers/:courierId/reject': no('Open: onboarding decision'),
+  'POST /admin/couriers/:courierId/suspend': no(
+    "Open: removes the COURIER role and ends the courier's sessions",
+  ),
+  'POST /admin/couriers/:courierId/reinstate': no('Open: restores the COURIER role'),
+  'POST /admin/deliveries/:deliveryId/assign': no('dispatch operation, no money'),
+  'POST /admin/deliveries/:deliveryId/reassign': no('dispatch operation, no money'),
+  'POST /admin/deliveries/:deliveryId/handover-confirmation': no(
+    'Open: records a custody handover',
+  ),
+  'POST /admin/delivery-incidents/:incidentId/resolve': no(
+    'Open: decides a delivery outcome; money is decided on its own routes',
+  ),
+  'POST /admin/orders/:orderId/cancel': no(
+    'Open: order lifecycle; may cause an automatic refund of a captured payment',
+  ),
+
+  // Money: refunds, compensation, cash, pay.
+  'POST /admin/orders/:orderId/refund-requests': yes,
+  'POST /admin/orders/:orderId/cash-refund-requests': yes,
+  'POST /admin/refund-requests/:id/approve': yes,
+  'POST /admin/refund-requests/:id/reject': yes,
+  'POST /admin/refund-requests/:id/cancel': yes,
+  'POST /admin/refunds/:refundId/disbursement': yes,
+  'POST /admin/refund-disbursements/:id/confirm': yes,
+  'POST /admin/refund-disbursements/:id/reject': yes,
+  'POST /admin/payment-cases/:id/recheck': yes,
+  'POST /admin/payment-cases/:id/propose-resolution': yes,
+  'POST /admin/payment-cases/:id/approve-resolution': yes,
+  'POST /admin/payment-cases/:id/reject-resolution': yes,
+  'POST /admin/delivery-incidents/:incidentId/compensation-proposals': yes,
+  'POST /admin/compensation-proposals/:id/approve': yes,
+  'POST /admin/compensation-proposals/:id/reject': yes,
+  'POST /admin/deliveries/:deliveryId/courier-pay-additions': yes,
+  'POST /admin/courier-pay-additions/:id/approve': yes,
+  'POST /admin/courier-pay-additions/:id/reject': yes,
+  'POST /admin/couriers/:courierId/cash/handovers': yes,
+  'POST /admin/couriers/:courierId/cash/close': yes,
+  'POST /admin/cash-discrepancies/:id/propose': yes,
+  'POST /admin/cash-discrepancies/:id/approve': yes,
+  'POST /admin/cash-discrepancies/:id/reject': yes,
+
+  // Settlement, payouts, destinations, collections, ledger corrections.
+  'POST /admin/settlements/runs': yes,
+  'POST /admin/settlements/statements/:statementId/submit': yes,
+  'POST /admin/settlements/statements/:statementId/void': yes,
+  'POST /admin/settlements/statements/:statementId/approve': yes,
+  'POST /admin/settlements/statements/:statementId/return': yes,
+  'POST /admin/settlements/payouts': yes,
+  'POST /admin/settlements/payouts/:payoutId/cancel': yes,
+  'POST /admin/settlements/payouts/:payoutId/approve': yes,
+  'POST /admin/settlements/payouts/:payoutId/reject': yes,
+  'POST /admin/settlements/payouts/:payoutId/cancel-unsent': yes,
+  'POST /admin/settlements/payouts/:payoutId/mark-sent': yes,
+  'POST /admin/settlements/payouts/:payoutId/confirm': yes,
+  'POST /admin/settlements/payouts/:payoutId/report-failed': yes,
+  'POST /admin/settlements/payouts/:payoutId/report-unknown': yes,
+  'POST /admin/settlements/payouts/:payoutId/execute': yes,
+  'POST /admin/settlements/payouts/:payoutId/fee': yes,
+  'POST /admin/settlements/payouts/:payoutId/recheck': yes,
+  'POST /admin/settlements/payouts/:payoutId/not-found/propose': yes,
+  'POST /admin/settlements/payouts/:payoutId/not-found/approve': yes,
+  'POST /admin/settlements/payouts/:payoutId/return/propose': yes,
+  'POST /admin/settlements/payouts/:payoutId/return/approve': yes,
+  'GET /admin/settlements/payouts/:payoutId/return-evidence': yes,
+  'POST /admin/settlements/collections': yes,
+  'POST /admin/settlements/collections/:collectionId/confirm': yes,
+  'POST /admin/settlements/collections/:collectionId/reject': yes,
+  'POST /admin/settlements/destinations': yes,
+  'POST /admin/settlements/destinations/:destinationId/verify': yes,
+  'POST /admin/settlements/destinations/:destinationId/reject': yes,
+  'POST /admin/settlements/destinations/:destinationId/retire': yes,
+  'POST /admin/ledger/adjustments': yes,
+  'POST /admin/ledger/adjustments/:adjustmentId/approve': yes,
+  'POST /admin/ledger/adjustments/:adjustmentId/reject': yes,
+
+  // Configuration: policies, pricing, providers.
+  'PUT /admin/policies/:key/scopes/:scope': byPolicy,
+  'POST /admin/policies/:key/scopes/:scope/scheduled/:revision/cancel': byPolicy,
+  'POST /admin/courier-addition-rules': yes,
+  'POST /admin/courier-addition-rules/:ruleId/retire': yes,
+  'POST /admin/courier-payout-rules': yes,
+  'POST /admin/courier-payout-rules/:ruleId/retire': yes,
+  'POST /admin/pricing/delivery-fee-rules': yes,
+  'POST /admin/pricing/commission-rules': yes,
+  'POST /admin/pricing/delivery-fee-rules/:ruleId/retire': yes,
+  'POST /admin/pricing/commission-rules/:ruleId/retire': yes,
+  'POST /admin/payment-providers': yes,
+  'PATCH /admin/payment-providers/:id': yes,
+  'PUT /admin/payment-providers/routes': yes,
+  'POST /admin/payment-providers/:id/test-connection': yes,
+  'POST /admin/communications/providers': yes,
+  'PATCH /admin/communications/providers/:id': yes,
+  'PUT /admin/communications/routes': yes,
+  'POST /admin/communications/operators': yes,
+  'DELETE /admin/communications/operators/:id': yes,
+  'POST /admin/communications/test-send': yes,
+  'POST /admin/notification-templates/preview': no('renders text; changes nothing'),
+  'PUT /admin/notification-templates/draft': no('Open: a draft; publishing needs step-up'),
+  'PUT /admin/notification-templates/:id/versions/:version/whatsapp-approval': no(
+    'Open: approval record; publishing needs step-up',
+  ),
+  'POST /admin/notification-templates/:id/versions/:version/publish': yes,
+  'POST /admin/notification-templates/:id/versions/:version/archive': yes,
+  'POST /admin/notification-templates/:id/versions/:version/rollback': yes,
+  'POST /admin/geo/countries': no(GEOGRAPHY),
+  'PATCH /admin/geo/countries/:code': no(GEOGRAPHY),
+  'POST /admin/geo/countries/:code/regions': no(GEOGRAPHY),
+  'PATCH /admin/geo/regions/:regionId': no(GEOGRAPHY),
+  'POST /admin/geo/markets': no(GEOGRAPHY),
+  'PATCH /admin/geo/markets/:marketId': no(GEOGRAPHY),
+  'POST /admin/geo/cities': no(GEOGRAPHY),
+  'PATCH /admin/geo/cities/:cityId': no(GEOGRAPHY),
+  'POST /admin/geo/cities/:cityId/service-areas': no(GEOGRAPHY),
+  'PATCH /admin/geo/service-areas/:areaId': no(GEOGRAPHY),
+
+  // Operations.
+  'POST /admin/failed-jobs/:jobId/retry': no('Open: re-runs a failed job; handlers are idempotent'),
+  'POST /admin/retention/dry-runs': no('counts only; deletes nothing'),
+  'POST /admin/retention/holds': no('Open: a hold only stops deletion; releasing it needs step-up'),
+  'POST /admin/retention/holds/:holdId/release': yes,
+};
+
+/**
+ * Step-up per business policy, for the two `by-policy` routes above: every policy of the registry
+ * must be listed, so a new one is decided on purpose. `true`: finance, retention and payment
+ * provider policies. `false` (operations, branding, map providers): Open where it matters.
+ */
+export const POLICY_STEP_UP: Record<string, boolean> = {
+  'dispatch.radii': false,
+  'dispatch.timing': false,
+  'dispatch.escalation': false,
+  'order.acceptance': false,
+  'payment.methods': true,
+  'payments.online_collection': true,
+  'order.minimum': true,
+  'ordering.amendments': false,
+  'checkout.quote': false,
+  'customer.cash_orders': false,
+  'customer.no_show_review': false,
+  'delivery.unreachable': false,
+  'delivery.pin': false,
+  'delivery.pin_cash_threshold': false,
+  'delivery.pin_risk': false,
+  'settlement.merchant_schedule': true,
+  'settlement.courier_schedule': true,
+  'settlement.payouts': true,
+  'settlement.reconciliation': true,
+  'ledger.adjustments': true,
+  'settlement.courier_receivable_offset': true,
+  'courier.cash_limit': true,
+  'courier.cash_remittance': true,
+  'payments.reconciliation': true,
+  'payments.webhooks': true,
+  'retention.payment_webhook_payloads': true,
+  'retention.courier_location_pings': true,
+  'merchant.invitation': false,
+  'platform.branding': false,
+  'maps.providers': false,
+};

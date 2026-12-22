@@ -64,6 +64,7 @@ export class StripePaymentAdapter implements PaymentProvider {
     verifyWebhook: true,
     reconcile: true,
     settlementInfo: false,
+    reportsFee: true,
   } as const;
 
   private cached: { key: string; gateway: StripeGateway } | null = null;

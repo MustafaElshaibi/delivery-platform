@@ -21,6 +21,7 @@ import {
   ReqContext,
   type RequestContext,
   RequirePermissions,
+  RequireRecentAuth,
 } from '../../identity/identity.public.js';
 import { MerchantAdminService } from '../application/merchant-admin.service.js';
 import { MembershipService } from '../application/membership.service.js';
@@ -182,6 +183,7 @@ export class AdminMerchantsController {
   }
 
   @Post('merchants/:merchantId/invitations')
+  @RequireRecentAuth()
   @ApiOperation({ summary: 'Invite a member (incl. the first OWNER). The token is returned once.' })
   @ApiEnvelopedResponse(InvitationIssuedDto, { status: 201 })
   invite(
@@ -194,6 +196,7 @@ export class AdminMerchantsController {
   }
 
   @Delete('merchants/:merchantId/members/:memberId')
+  @RequireRecentAuth()
   @ApiOperation({ summary: 'Remove a member (never the last owner)' })
   @ApiEnvelopedResponse(OkDto)
   async removeMember(

@@ -23,6 +23,8 @@ export const NotificationType = {
   deliveryAssigned: 'DELIVERY_ASSIGNED',
   handoverConfirmed: 'DELIVERY_HANDOVER_CONFIRMED',
   deliveryCancelled: 'DELIVERY_CANCELLED',
+  supportReplied: 'SUPPORT_TICKET_REPLIED',
+  supportResolved: 'SUPPORT_TICKET_RESOLVED',
 } as const;
 export type NotificationTypeValue = (typeof NotificationType)[keyof typeof NotificationType];
 
@@ -41,6 +43,9 @@ export const NOTIFICATION_SOURCE_EVENTS = [
   'delivery.custody_transferred',
   'delivery.handover_confirmed',
   'delivery.cancelled',
+  'support.ticket_replied',
+  // Emitted for resolutions only (T-SUPPORT-001).
+  'support.ticket_status_changed',
 ] as const;
 
 /** The outbox event as the policy sees it. */
@@ -52,6 +57,12 @@ export interface NotificationSource {
 /** The order's customer, when the event concerns an order (looked up by the caller). */
 export interface NotificationParties {
   customerId: string;
+}
+
+/** The requester of a support ticket and the application it was opened from (DC-002). */
+export interface NotificationTicketRequester {
+  userId: string;
+  app: NotificationApp;
 }
 
 export interface PlannedNotification {
@@ -78,15 +89,37 @@ const ORDER_EVENTS: Record<string, NotificationTypeValue> = {
   'order.fulfillment_failed': NotificationType.orderNotDelivered,
 };
 
+/** Support events that notify the ticket's requester. */
+const TICKET_EVENTS: Record<string, NotificationTypeValue> = {
+  'support.ticket_replied': NotificationType.supportReplied,
+  'support.ticket_status_changed': NotificationType.supportResolved,
+};
+
 /** Reasons that need no notification: the customer did it themself. */
 const SELF_INFLICTED = new Set(['CUSTOMER_REQUEST']);
 
 export function plan(
   source: NotificationSource,
   parties: NotificationParties | null,
+  requester: NotificationTicketRequester | null = null,
 ): PlannedNotification[] {
   const { eventType, payload } = source;
   const orderId = text(payload, 'orderId');
+
+  const ticketType = TICKET_EVENTS[eventType];
+  if (ticketType) {
+    const ticketId = text(payload, 'ticketId');
+    const ticketNumber = text(payload, 'ticketNumber');
+    if (!requester || !ticketId || !ticketNumber) return [];
+    return [
+      {
+        userId: requester.userId,
+        app: requester.app,
+        type: ticketType,
+        data: { ticketId, ticketNumber },
+      },
+    ];
+  }
 
   const orderType = ORDER_EVENTS[eventType];
   if (orderType) {

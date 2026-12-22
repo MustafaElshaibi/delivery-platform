@@ -45,6 +45,7 @@ export type CaseKind =
   | 'AMOUNT_MISMATCH'
   | 'STATE_CONFLICT'
   | 'FEE_CURRENCY_MISMATCH'
+  | 'FEE_NOT_REPORTED'
   | 'REFUND_UNKNOWN'
   | 'REFUND_FAILED'
   | 'REFUND_FAILED_AFTER_SUCCESS';
@@ -57,6 +58,9 @@ export interface CaseEvidence {
   amountMinor?: string;
   currency?: string;
   reason?: string;
+  /** The value already held, when the report disagrees with it. */
+  recordedAmountMinor?: string;
+  recordedCurrency?: string;
 }
 
 /**
