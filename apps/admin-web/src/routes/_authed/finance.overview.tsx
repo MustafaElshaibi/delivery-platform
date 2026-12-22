@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { MarketSelect, Money, ReportState, useFinReport } from '../../components/finance';
@@ -21,6 +21,14 @@ import {
 
 export const Route = createFileRoute('/_authed/finance/overview')({
   validateSearch: z.object({ marketId: z.uuid().optional() }),
+  beforeLoad: ({ context }) => {
+    if (
+      !hasPermission(context.profile, 'settlements.read') &&
+      !hasPermission(context.profile, 'accounting.read')
+    ) {
+      throw redirect({ to: '/' });
+    }
+  },
   component: OverviewPage,
 });
 
@@ -64,6 +72,19 @@ function OverviewPage() {
           onChange={(id) => void navigate({ search: { marketId: id } })}
         />
       </Card>
+      {hasPermission(profile, 'payments.read') && (
+        <Card title={t.refunds.links.title}>
+          <p className="mb-2 text-sm text-slate-600">{t.refunds.links.intro}</p>
+          <p className="flex flex-wrap gap-4 text-sm">
+            <Link to="/finance/refunds" search={{ marketId }} className="underline">
+              {t.refunds.links.refunds}
+            </Link>
+            <Link to="/finance/payment-cases" search={{ marketId }} className="underline">
+              {t.refunds.links.cases}
+            </Link>
+          </p>
+        </Card>
+      )}
       {!marketId && <p className="text-sm text-slate-500">{t.finance.common.pickMarketFirst}</p>}
       {marketId && account && (
         <>
