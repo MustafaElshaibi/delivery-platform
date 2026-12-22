@@ -7,14 +7,17 @@ import '../../features/authentication/presentation/register_screen.dart';
 import '../../features/authentication/presentation/reset_password_screen.dart';
 import '../../features/authentication/presentation/sign_in_screen.dart';
 import '../../features/authentication/presentation/verify_phone_screen.dart';
+import '../../features/account/account_screen.dart';
 import '../../features/addresses/address_screens.dart';
 import '../../features/cart/cart_screen.dart';
 import '../../features/checkout/checkout_screen.dart';
+import '../../features/courier_application/courier_application_screen.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/nominations/nominations_screen.dart';
 import '../../features/notifications/notifications_screen.dart';
 import '../../features/orders/order_screens.dart';
 import '../../features/stores/store_screen.dart';
+import '../../features/support/support_pages.dart';
 import '../../shared/widgets/splash_screen.dart';
 import '../providers.dart';
 import 'gate.dart';
@@ -73,6 +76,23 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.nominations,
         builder: (_, _) => const NominationsScreen(),
+      ),
+      GoRoute(path: Routes.account, builder: (_, _) => const AccountScreen()),
+      GoRoute(
+        path: Routes.courierApplication,
+        builder: (_, _) => const CourierApplicationScreen(),
+      ),
+      GoRoute(path: Routes.support, builder: (_, _) => const SupportListPage()),
+      // Before the ticket route, which would otherwise take "new" for an id.
+      GoRoute(
+        path: '${Routes.support}/new',
+        builder: (_, state) =>
+            NewTicketPage(orderId: state.uri.queryParameters['orderId']),
+      ),
+      GoRoute(
+        path: '${Routes.support}/:ticketId',
+        builder: (_, state) =>
+            TicketPage(ticketId: state.pathParameters['ticketId']!),
       ),
       GoRoute(
         path: '/orders/:orderId',

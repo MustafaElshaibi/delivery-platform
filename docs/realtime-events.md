@@ -38,7 +38,7 @@ Authenticated, any session. Response `{ ticket, expiresIn: 30, path: '/api/v1/so
 | `session:{sessionId}` | At connect | Every socket of one session (used to disconnect a revoked session) |
 | `store:{storeId}` | At connect, merchant portal sessions only | Each branch of the user's active memberships; all branches of the merchant for an all-branches member |
 
-**Not built yet:** `delivery:{deliveryId}` (live courier position for the customer, with `delivery.location_updated`) and `admin:operations`. They come with live tracking and the admin operations board.
+**No client-joined rooms.** The courier position (T-MOBILE-004) goes to the customer's `user:` room, decided by the server for each report; the `delivery:{id}` room once planned here is not built and not needed. **Not built yet:** `admin:operations` (the admin operations board).
 
 ## Server-to-client events
 
@@ -52,6 +52,17 @@ Payloads are minimal and contain no personal data. Clients refetch over REST for
 | `delivery.assigned` | `user:{courierId}` | `{ deliveryId, occurredAt }` | `delivery.assigned` |
 | `notification.created` | `user:{userId}` | `{ notificationId, app, type, occurredAt }` | `notification.created` (written with the notification record, ADR-0015). Each app keeps only its own `app` and refetches `GET /me/notifications` |
 | `delivery.status_changed` | `store:{storeId}`, `user:{customerId}`, `user:{courierId}` | `{ deliveryId, orderId, status, occurredAt }` | `delivery.assigned` (store and customer, status `ASSIGNED`), `delivery.at_store`, `picked_up`, `en_route`, `delivered`, `failed`, `searching` |
+
+### `delivery.location_updated` (T-MOBILE-004)
+
+| Event | Room | Payload | Produced by |
+|---|---|---|---|
+| `delivery.location_updated` | `user:{customerId}` | `{ orderId, lat, lng, recordedAt }` | The API, after the courier's accepted location report commits (not the outbox) |
+
+- **When:** only when [`GET /orders/:orderId/tracking`](api-contracts.md) would show a position (one shared rule, policy `delivery.tracking`), at most once per `minIntervalSeconds` and delivery (Redis key `tracking:sent:{deliveryId}`, which holds no position).
+- **Volatile and best effort:** nothing is queued, retried or stored. A Redis or socket failure never fails the courier's report; the client keeps its REST view.
+- **Known limits (accepted):** the room is the whole account, so the customer's other signed-in applications (courier, merchant or staff) also receive the event for their own order, although REST refuses those sessions. A delivery that ends between the server's check and the publish can still produce one last event; the app clears the position on the status event.
+- **Privacy:** the coordinates are rounded by the server.
 
 A custody transfer after pickup (`delivery.custody_transferred`) sends `delivery.assigned` to the new courier and `delivery.status_changed` (unchanged status) to the store, the customer and both couriers.
 

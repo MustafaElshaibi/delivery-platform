@@ -153,7 +153,11 @@ describe('Delivery confirmation PIN (real API + PostgreSQL)', () => {
         .get('/api/v1/courier/deliveries/current')
         .set(t.courier.auth)
         .expect(200);
-      expect(current.body.data).toMatchObject({ pinRequired: false, handover: null });
+      expect(current.body.data).toMatchObject({
+        orderId: t.orderId,
+        pinRequired: false,
+        handover: null,
+      });
       await act(t.courier.auth, t.deliveryId, 'delivered', { collectedMinor: CASH }).expect(200);
     }
   });

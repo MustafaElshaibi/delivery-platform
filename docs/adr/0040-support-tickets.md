@@ -27,4 +27,4 @@ A ticket **never** changes an order, payment, refund, delivery or role. The `sup
 
 ## Not in this slice
 
-Ticket screens in the merchant portal and the Flutter apps (the apps also do not yet show the two new notification types in their in-app list), attachments, SLA timers and a rate limit on requester messages beyond the open-ticket cap.
+Ticket screens in the merchant portal and the Flutter apps (added later by T-SUPPORT-002, see [client-apps.md](../client-apps.md)), attachments, SLA timers and a rate limit on requester messages beyond the open-ticket cap.

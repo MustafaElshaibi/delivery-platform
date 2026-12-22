@@ -79,6 +79,16 @@ Topology B: the application VPS's `.env` also sets `STORAGE_UPSTREAM` to the dat
 docker compose -f compose.yaml run --rm -e BOOTSTRAP_ADMIN_PASSWORD='<long passphrase>' api node dist/cli/bootstrap-admin.js --email <email> --name '<name>'
 ```
 
+**Settlement schedule** (once, after the Aden market and its city exist). D-037's approved schedule: merchants and couriers weekly, cutoff Saturday 00:00 Asia/Aden, built 60 minutes later, no minimum. Nothing else sets it: without it a market has manual statement runs only.
+
+```sh
+# dry run: says what it would write
+docker compose -f compose.yaml run --rm api node dist/cli/set-settlement-schedule.js --market aden-yer
+docker compose -f compose.yaml run --rm api node dist/cli/set-settlement-schedule.js --market aden-yer --apply
+```
+
+It refuses a market that is not in YER or has a city outside Asia/Aden, and reports `kept` (changing nothing) for a schedule somebody already set for that market or the platform. The first statements cover up to the first Saturday 00:00 after it is applied. Payout methods (`settlement.payouts`) are a separate setting.
+
 ## 5. Check
 
 - **Containers:** `docker compose ps` shows every service healthy.
@@ -97,6 +107,6 @@ docker compose -f compose.yaml run --rm -e BOOTSTRAP_ADMIN_PASSWORD='<long passp
 ## 7. Not covered yet
 
 - **Backups** are set up separately: [`backup-and-restore.md`](backup-and-restore.md). With them on, add `-f compose.backup.yaml` to every `docker compose` command here that includes `compose.data.yaml`.
-- **Monitoring and alerts** (T-OPS-001/002).
+- **Monitoring and alerts:** optional files in [`deploy/monitoring/`](../../deploy/monitoring/README.md), not started by this deployment and not yet run; alert delivery is not chosen.
 - **CI image publishing** (T-OPS-003).
 - **Capacity:** 4 vCPU / 8 GB is an evaluation point until load tests (T-OPS-007).

@@ -10,6 +10,7 @@ import { PolicyResolver } from '../../configuration/configuration.public.js';
 import { AccountQueries } from '../../identity/identity.public.js';
 import { CashPostingsService, OnlinePostingsService } from '../../payments/payments.public.js';
 import { isEstablishedCustomer } from '../domain/customer-standing.js';
+import { isTerminal } from '../domain/order-state.js';
 import { OrderLifecycle } from './order-lifecycle.js';
 
 /**
@@ -72,6 +73,14 @@ export class OrderFulfilmentAdapter implements OrderFulfilmentPort, OnModuleInit
     if (!rows[0])
       throw new DomainError('NOT_FOUND', 'ORDER_NOT_FOUND', 'This order does not exist.');
     return rows[0].status;
+  }
+
+  async trackingParties(db: TransactionClient, orderId: string) {
+    const order = await db.order.findUniqueOrThrow({
+      where: { id: orderId },
+      select: { customerId: true, status: true },
+    });
+    return { customerId: order.customerId, open: !isTerminal(order.status) };
   }
 
   async handover(db: TransactionClient, orderId: string): Promise<HandoverDetails> {

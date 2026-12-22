@@ -237,6 +237,7 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
       ['make an address default', 'post', () => `${address()}/default`],
       ['read an order', 'get', order],
       ['read order history', 'get', () => `${order()}/status-history`],
+      ['see where the order is', 'get', () => `${order()}/tracking`],
       ['read a review', 'get', () => `${order()}/review`],
       ['write a review', 'put', () => `${order()}/review`, () => ({ storeRating: 1 })],
       ['cancel an order', 'post', () => `${order()}/cancel`, () => ({})],
@@ -314,6 +315,7 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
       expect(kept.body.data.label).toBe('Home');
       await send(a, 'get', order()).expect(200);
       await send(a, 'get', `${order()}/status-history`).expect(200);
+      await send(a, 'get', `${order()}/tracking`).expect(200);
       await send(a, 'get', `/checkout/quotes/${ids.quoteA}`).expect(200);
       const cart = await send(a, 'get', '/cart').expect(200);
       expect(cart.body.data.items[0]).toMatchObject({ id: ids.cartItemA, quantity: 1 });

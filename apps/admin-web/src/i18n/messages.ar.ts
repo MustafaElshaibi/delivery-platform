@@ -1396,6 +1396,7 @@ export const ar: Messages = {
       minor_units: '',
       flag: '',
     },
+    choices: { PICKED_UP: 'بعد الاستلام من المتجر', EN_ROUTE: 'في الطريق إلى العميل' },
     source: {
       PLATFORM: 'المنصة (الافتراضي)',
       COUNTRY: 'الدولة',
@@ -1415,6 +1416,8 @@ export const ar: Messages = {
     open: 'فتح',
     choose: 'اختر…',
     notSet: 'غير مضبوط',
+    noLimit: 'بلا حد',
+    optionalHint: 'اترك الحقل فارغًا إن لم يكن هناك حد.',
     setHere: 'مضبوط هنا',
     setAtThis: (source: string, revision: number) =>
       `مضبوط على مستوى ${source} (المراجعة ${revision}).`,

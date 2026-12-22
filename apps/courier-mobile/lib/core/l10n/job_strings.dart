@@ -84,6 +84,9 @@ class JobStrings {
   String get onDutyTitle => _t(_J.onDutyTitle);
   String get onDutyText => _t(_J.onDutyText);
   String get onDutyChannel => _t(_J.onDutyChannel);
+
+  /// What the customer sees (T-MOBILE-004); wording awaits the owner (D-062).
+  String get customerSeesPosition => _t(_J.customerSeesPosition);
   String get notificationsOff => _t(_J.notificationsOff);
   String get offerAlertTitle => _t(_J.newOffer);
   String offerAlertBody(String store, String cash) =>
@@ -218,6 +221,7 @@ enum _J {
   onDutyTitle,
   onDutyText,
   onDutyChannel,
+  customerSeesPosition,
   notificationsOff,
   offerAlertBodyTpl,
   devLocationOn,
@@ -324,6 +328,7 @@ const _ar = <_J, String>{
   _J.onDutyTitle: 'أنت متصل لاستقبال الطلبات',
   _J.onDutyText: 'تتم مشاركة موقعك لتصلك طلبات التوصيل القريبة.',
   _J.onDutyChannel: 'أثناء العمل',
+  _J.customerSeesPosition: 'يرى العميل موقعك أثناء توصيل الطلب إليه.',
   _J.notificationsOff: 'الإشعارات متوقفة: لن تسمع الطلبات الجديدة والتطبيق في الخلفية. فعّلها من إعدادات الجهاز.',
   _J.offerAlertBodyTpl: '{store} · تحصيل {cash}. افتح التطبيق للقبول.',
   _J.devLocationOn: 'يُستخدم موقع تطويري ثابت (نسخة التطوير فقط)',
@@ -428,6 +433,8 @@ const _en = <_J, String>{
   _J.onDutyTitle: 'You are on duty',
   _J.onDutyText: 'Sharing your location so nearby delivery offers reach you.',
   _J.onDutyChannel: 'On duty',
+  _J.customerSeesPosition:
+      'The customer sees your position while the order is on the way to them.',
   _J.notificationsOff: 'Notifications are off: you will not hear new offers while the app is in the background. Turn them on in the device settings.',
   _J.offerAlertBodyTpl: '{store} · collect {cash}. Open the app to accept.',
   _J.devLocationOn: 'Using a fixed development location (debug builds only)',

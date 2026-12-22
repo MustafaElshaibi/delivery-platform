@@ -10,6 +10,7 @@ import { providerOperationKey, type PaymentRefundOutcome } from '../domain/payme
 import { openCase, recordTransition, type TransitionSource } from './payment-records.js';
 import { PaymentRegistryService } from './payment-registry.service.js';
 import { RefundsService, type RefundObservation } from './refunds.service.js';
+import { countInconclusiveLookup } from '../../../platform/observability/lookup-metrics.js';
 
 type Prepared =
   | { kind: 'SKIP' }
@@ -116,6 +117,7 @@ export class RefundExecutionService {
   }
 
   private logUnconfirmed(refundId: string, reason: string): void {
+    countInconclusiveLookup('refund');
     if (this.unconfirmed.has(refundId)) return;
     if (this.unconfirmed.size >= 10_000) this.unconfirmed.clear();
     this.unconfirmed.add(refundId);

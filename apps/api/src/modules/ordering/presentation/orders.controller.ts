@@ -20,7 +20,7 @@ import {
   type RequestContext,
   RequirePermissions,
 } from '../../identity/identity.public.js';
-import { DeliveryPinService } from '../../delivery/delivery.public.js';
+import { DeliveryPinService, TrackingService } from '../../delivery/delivery.public.js';
 import { QuoteService } from '../../pricing/pricing.public.js';
 import { OrderReviewRegistry } from '../application/order-review-port.js';
 import { OrderService } from '../application/order.service.js';
@@ -31,6 +31,7 @@ import {
   OrderHistoryDto,
   OrderSummaryDto,
   PlaceOrderDto,
+  TrackingDto,
 } from './order.dto.js';
 
 /** The customer's own orders (T-ORDER-002/003). Other customers' orders are 404. */
@@ -44,7 +45,21 @@ export class OrdersController {
     private readonly quotes: QuoteService,
     private readonly pins: DeliveryPinService,
     private readonly reviews: OrderReviewRegistry,
+    private readonly trackingViews: TrackingService,
   ) {}
+
+  @Get('orders/:orderId/tracking')
+  @ApiOperation({
+    summary:
+      'Where my order is: the courier position only while the delivery is on the way (policy `delivery.tracking`)',
+  })
+  @ApiEnvelopedResponse(TrackingDto)
+  async tracking(
+    @CurrentPrincipal() p: Principal,
+    @Param('orderId', new ParseUUIDPipe()) orderId: string,
+  ): Promise<TrackingDto> {
+    return this.trackingViews.view(await this.orders.trackingSubject(orderId, p.userId));
+  }
 
   @Get('orders/:orderId/delivery-pin')
   @ApiOperation({

@@ -167,7 +167,7 @@ For a courier or a merchant, after a **resolved** failed delivery with a determi
 
 **Who:** Operations, Support (`support.manage`); Finance reads (`support.read`).
 
-The customer, courier and merchant apps have **no support screen**. Staff open and follow tickets; answer the person by phone or another channel.
+Customers, couriers and merchant members open tickets themselves (the customer app: account area or an order; the courier app: the work screen or the current delivery; the merchant portal: **Support**). Your public reply reaches them there, with a notification (the merchant portal shows it on the Support pages only). Internal notes are never shown to them. Tickets you open for someone who has not installed or signed in still need a phone call or another channel.
 
 1. **Support** lists tickets. Start one from an order (**New ticket / note**) so that it is linked to it.
 2. Choose whether you write an **Internal note** (staff only) or a **Reply** (stored for the requester, with a notification; they cannot read it in an app today).

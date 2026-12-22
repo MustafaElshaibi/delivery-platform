@@ -17,6 +17,8 @@ export {
 } from './application/fulfilment-port.js';
 export { type CustomerPinView, DeliveryPinService } from './application/delivery-pin.service.js';
 export { DeliveryCoreModule } from './delivery-core.module.js';
+export { TrackingService, type TrackingView } from './application/tracking.service.js';
+export type { TrackingState } from './domain/tracking.js';
 export type { DeliveryStatus } from './domain/delivery-state.js';
 
 /** Read-only queries for other modules; importing it pulls in no delivery use cases. */

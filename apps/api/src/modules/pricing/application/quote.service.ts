@@ -355,10 +355,34 @@ export class QuoteService {
     }
   }
 
-  /** Prices and stores a quote in its own transaction. */
-  async create(request: QuoteRequest): Promise<QuoteView> {
+  /** Whether this order could be paid online instead (market, provider route, delivery mode). */
+  async onlineAvailable(db: TransactionClient, priced: PricedQuote): Promise<boolean> {
+    if (priced.deliveryMode !== 'PLATFORM_ONLY') return false;
+    const methods = await this.policies.require(
+      'payment.methods',
+      { marketId: priced.marketId },
+      db,
+    );
+    try {
+      await this.assertOnlineAvailable(db, priced.marketId, methods.card === true);
+      return true;
+    } catch (error) {
+      if (error instanceof DomainError && error.code === 'PAYMENT_METHOD_UNAVAILABLE') return false;
+      throw error;
+    }
+  }
+
+  /**
+   * Prices and stores a quote in its own transaction. `refuse` may throw on the priced quote
+   * (the caller's per-customer rules); nothing is stored then.
+   */
+  async create(
+    request: QuoteRequest,
+    refuse?: (tx: TransactionClient, priced: PricedQuote) => Promise<void>,
+  ): Promise<QuoteView> {
     return this.prisma.$transaction(async (tx) => {
       const priced = await this.price(tx, request);
+      await refuse?.(tx, priced);
       const row = await this.persist(tx, request, priced);
       return toView(row.id, row.expiresAt, priced);
     });

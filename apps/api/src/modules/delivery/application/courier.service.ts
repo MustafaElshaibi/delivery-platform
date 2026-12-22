@@ -18,6 +18,7 @@ import { clampRecordedAt, classifyFix } from '../domain/location-rules.js';
 import { lockCourierProfile } from './courier-profile-lock.js';
 import { DeliveryService } from './delivery.service.js';
 import { DispatchService } from './dispatch.service.js';
+import { TrackingService } from './tracking.service.js';
 
 export type CourierStatusValue = 'APPLIED' | 'APPROVED' | 'REJECTED' | 'SUSPENDED';
 export type VehicleTypeValue = 'MOTORCYCLE' | 'CAR' | 'BICYCLE' | 'ON_FOOT';
@@ -91,6 +92,7 @@ export class CourierService {
     private readonly deliveries: DeliveryService,
     private readonly dispatch: DispatchService,
     private readonly merchants: MerchantQueries,
+    private readonly tracking: TrackingService,
   ) {}
 
   /**
@@ -163,6 +165,11 @@ export class CourierService {
       );
     });
     return this.view(userId);
+  }
+
+  /** Where an application can be made (T-MOBILE-008): ids and names only. */
+  applicationCities(): Promise<{ id: string; nameAr: string; nameEn: string }[]> {
+    return this.cities.listServed();
   }
 
   async decide(
@@ -314,6 +321,8 @@ export class CourierService {
         });
       }
     });
+    // After the commit and not awaited: telling the customer never delays or fails the report.
+    if (flag === null && active) void this.tracking.publishPosition(courierId);
     return { accepted: flag === null, flag };
   }
 

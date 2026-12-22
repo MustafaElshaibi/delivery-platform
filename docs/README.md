@@ -40,6 +40,7 @@ Status markers used across these docs: **[Implemented]** means verified in code 
 | [retention.md](retention.md) | Data retention, legal holds and purge runs |
 | [`testing.md`](testing.md) | `testing.md`: strategy, layers, plan §21.2 critical-test status |
 | [`deployment.md`](deployment.md) | `deployment.md` and [`observability.md`](observability.md): environments, topology, release, monitoring, backups |
+| [`load-testing.md`](load-testing.md) | k6 load scripts (T-OPS-007): how to run and read them; smoke run only, no load test yet |
 
 Related topics are combined into one file where separate files would duplicate each other, as the brief allowed.
 

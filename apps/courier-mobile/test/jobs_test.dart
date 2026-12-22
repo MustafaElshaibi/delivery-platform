@@ -73,6 +73,7 @@ void main() {
 
       expect(api.keys['accept'], hasLength(1));
       expect(find.byKey(const Key('delivery-card')), findsOneWidget);
+      expect(find.byKey(const Key('delivery-position-shared')), findsOneWidget);
       expect(find.text(j.statusAssigned), findsOneWidget);
       expect(find.text('Fatima'), findsOneWidget);
       expect(

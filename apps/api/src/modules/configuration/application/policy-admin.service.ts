@@ -29,6 +29,7 @@ import {
   type PolicyScope,
 } from '../domain/policy-registry.js';
 import { PolicyResolver } from './policy-resolver.js';
+import { insertPolicyRevision } from './policy-revision.writer.js';
 
 export interface PolicyCatalogueEntry {
   key: string;
@@ -431,24 +432,12 @@ export class PolicyAdminService {
     },
   ): Promise<void> {
     try {
-      await tx.$executeRaw`
-        INSERT INTO policy_revisions
-          (id, key, scope, subject_id, country_code, market_id, region_id, city_id,
-           service_area_id, merchant_id, store_id, courier_id,
-           revision, value, reason, created_by, effective_from, cancels_revision)
-        VALUES (gen_random_uuid(), ${key}, ${subject.scope}::"PolicyScope",
-                ${subject.subjectId}::uuid,
-                ${subject.column === 'country_code' ? (subject.ctx.countryCode ?? null) : null},
-                ${subject.column === 'market_id' ? subject.subjectId : null}::uuid,
-                ${subject.column === 'region_id' ? subject.subjectId : null}::uuid,
-                ${subject.column === 'city_id' ? subject.subjectId : null}::uuid,
-                ${subject.column === 'service_area_id' ? subject.subjectId : null}::uuid,
-                ${subject.column === 'merchant_id' ? subject.subjectId : null}::uuid,
-                ${subject.column === 'store_id' ? subject.subjectId : null}::uuid,
-                ${subject.column === 'courier_id' ? subject.subjectId : null}::uuid,
-                ${row.revision}, ${row.value === null ? null : JSON.stringify(row.value)}::jsonb,
-                ${row.reason}, ${row.createdBy}::uuid,
-                ${row.effectiveFrom}::timestamptz, ${row.cancelsRevision}::int)`;
+      await insertPolicyRevision(
+        tx,
+        key,
+        { ...subject, countryCode: subject.ctx.countryCode ?? null },
+        row,
+      );
     } catch (error) {
       const message = String((error as Error).message);
       if (

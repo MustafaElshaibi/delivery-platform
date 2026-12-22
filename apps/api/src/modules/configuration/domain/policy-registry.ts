@@ -65,6 +65,8 @@ export interface FieldSpec {
   filePurpose?: 'BRANDING_ASSET';
   min?: number;
   max?: number;
+  /** May be left empty: the value then has no such field. */
+  optional?: boolean;
   /** int_list only: number of entries. */
   minItems?: number;
   maxItems?: number;
@@ -136,6 +138,44 @@ const customerCashOrders = z
     (v) => v.establishedActiveOrders >= v.newActiveOrders,
     'established customers cannot get fewer active orders than new ones',
   );
+
+const positiveMoney = money.refine((m) => m.amountMinor !== '0', 'more than zero');
+
+/**
+ * D-021 value limit for one cash order. Both amounts are optional and the owner's to set: an empty
+ * value means no limit. Established customers never get a lower limit than new ones, so a limit
+ * for them alone (new customers unlimited) is refused.
+ */
+const customerCashValueLimit = z
+  .object({
+    newMaxPayable: positiveMoney.optional(),
+    establishedMaxPayable: positiveMoney.optional(),
+  })
+  .strict()
+  .refine((v) => !v.establishedMaxPayable || v.newMaxPayable, {
+    path: ['newMaxPayable'],
+    message: 'required when established customers have a limit',
+  })
+  .refine(
+    (v) =>
+      !v.establishedMaxPayable ||
+      !v.newMaxPayable ||
+      (v.establishedMaxPayable.currency === v.newMaxPayable.currency &&
+        BigInt(v.establishedMaxPayable.amountMinor) >= BigInt(v.newMaxPayable.amountMinor)),
+    {
+      path: ['establishedMaxPayable'],
+      message: 'established customers cannot get a lower limit than new ones',
+    },
+  );
+
+/** D-021 frequency limit: at most `maxOrders` cash orders in any `windowHours`; empty = none. */
+const customerCashFrequencyLimit = z
+  .object({ maxOrders: int(1, 1000).optional(), windowHours: int(1, 720).optional() })
+  .strict()
+  .refine((v) => (v.maxOrders === undefined) === (v.windowHours === undefined), {
+    path: ['windowHours'],
+    message: 'set both the number of orders and the hours, or neither',
+  });
 
 const reviewRules = z
   .object({
@@ -298,6 +338,20 @@ const merchantCourierNomination = z.object({ validityDays: int(1, 30) }).strict(
 const deliveryUnreachable = z
   .object({ minContactAttempts: int(0, 10), waitMinutes: int(0, 60) })
   .strict();
+// Privacy bounds stay in code (plan §16.3): a position is never shown when older than 10 minutes.
+const deliveryTracking = z
+  .object({
+    enabled: z.boolean(),
+    visibleFrom: z.enum(['PICKED_UP', 'EN_ROUTE']),
+    maxAgeSeconds: int(15, 600),
+    minIntervalSeconds: int(5, 300),
+    decimals: int(3, 5),
+  })
+  .strict()
+  .refine((v) => v.minIntervalSeconds < v.maxAgeSeconds, {
+    message: 'Updates must come more often than a position expires.',
+    path: ['minIntervalSeconds'],
+  });
 // Security bounds stay in code (D-025): at most 10 wrong codes, 5 minutes to 4 hours, 10 issues.
 // maxIssues has a schema default so revisions saved before it existed still read (session 28).
 const deliveryPin = z
@@ -734,6 +788,68 @@ export const POLICIES = {
     },
     appliesTo: 'The next order placement. Existing orders are not affected.',
   }),
+  'customer.cash_value_limit': define({
+    key: 'customer.cash_value_limit',
+    family: 'customers',
+    title: 'Largest cash order',
+    description:
+      'The largest payable total of one cash order, for new and for established customers (as defined under active cash orders). Leave a field empty for no limit. Off until set (D-021).',
+    // Money: only where there is exactly one currency.
+    scopes: ['MARKET'],
+    permission: 'policies.finance.manage',
+    schema: customerCashValueLimit,
+    fields: [
+      {
+        name: 'newMaxPayable',
+        label: 'New customers: largest cash order',
+        unit: 'minor_units',
+        kind: 'money',
+        optional: true,
+      },
+      {
+        name: 'establishedMaxPayable',
+        label: 'Established customers: largest cash order',
+        unit: 'minor_units',
+        kind: 'money',
+        optional: true,
+      },
+    ],
+    defaultValue: null,
+    appliesTo:
+      'The next quote and order placement. Placed orders are not affected, also when a later change raises their total.',
+  }),
+  'customer.cash_frequency_limit': define({
+    key: 'customer.cash_frequency_limit',
+    family: 'customers',
+    title: 'Cash orders in a period',
+    description:
+      'The most cash orders one customer may place in a market within a rolling period. Orders ended by the store, courier or platform are not counted. Leave both fields empty for no limit. Off until set (D-021).',
+    scopes: ['PLATFORM', 'COUNTRY', 'MARKET'],
+    permission: 'policies.operations.manage',
+    schema: customerCashFrequencyLimit,
+    fields: [
+      {
+        name: 'maxOrders',
+        label: 'Most cash orders',
+        unit: 'count',
+        kind: 'int',
+        min: 1,
+        max: 1000,
+        optional: true,
+      },
+      {
+        name: 'windowHours',
+        label: 'Within',
+        unit: 'hours',
+        kind: 'int',
+        min: 1,
+        max: 720,
+        optional: true,
+      },
+    ],
+    defaultValue: null,
+    appliesTo: 'The next quote and order placement. Placed orders are not affected.',
+  }),
   'customer.no_show_review': define({
     key: 'customer.no_show_review',
     family: 'customers',
@@ -860,6 +976,58 @@ export const POLICIES = {
     ],
     defaultValue: { minContactAttempts: 2, waitMinutes: 10 },
     appliesTo: 'The next failure report.',
+  }),
+  'delivery.tracking': define({
+    key: 'delivery.tracking',
+    family: 'couriers',
+    title: 'Customer live tracking',
+    description:
+      "When the customer sees the courier's position on their own order (plan §16.3): never before pickup or after the delivery ends, only a recent accepted fix, rounded by the server. The defaults are engineering values, not approved ones.",
+    scopes: ['PLATFORM', 'MARKET'],
+    permission: 'policies.operations.manage',
+    schema: deliveryTracking,
+    fields: [
+      { name: 'enabled', label: 'Show the position', unit: 'flag', kind: 'bool' },
+      {
+        name: 'visibleFrom',
+        label: 'Visible from',
+        unit: 'none',
+        kind: 'choice',
+        options: ['PICKED_UP', 'EN_ROUTE'],
+      },
+      {
+        name: 'maxAgeSeconds',
+        label: 'Hide a position older than',
+        unit: 'seconds',
+        kind: 'int',
+        min: 15,
+        max: 600,
+      },
+      {
+        name: 'minIntervalSeconds',
+        label: 'Update the customer at most every',
+        unit: 'seconds',
+        kind: 'int',
+        min: 5,
+        max: 300,
+      },
+      {
+        name: 'decimals',
+        label: 'Coordinate decimals',
+        unit: 'count',
+        kind: 'int',
+        min: 3,
+        max: 5,
+      },
+    ],
+    defaultValue: {
+      enabled: true,
+      visibleFrom: 'EN_ROUTE' as 'PICKED_UP' | 'EN_ROUTE',
+      maxAgeSeconds: 60,
+      minIntervalSeconds: 10,
+      decimals: 4,
+    },
+    appliesTo: 'At once, to the next position shown.',
   }),
   'delivery.pin': define({
     key: 'delivery.pin',

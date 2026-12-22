@@ -17,6 +17,16 @@ abstract final class Routes {
   /// Store courier nominations (T-DELIVERY-011).
   static const nominations = '/nominations';
 
+  /// The account area, support tickets (T-SUPPORT-002) and the courier application
+  /// (T-MOBILE-008).
+  static const account = '/account';
+  static const support = '/support';
+  static const courierApplication = '/courier-application';
+
+  static String ticket(String ticketId) => '$support/$ticketId';
+  static String newTicket({String? orderId}) =>
+      orderId == null ? '$support/new' : '$support/new?orderId=$orderId';
+
   static String store(String storeId) => '/stores/$storeId';
   static String order(String orderId) => '/orders/$orderId';
 
@@ -25,7 +35,7 @@ abstract final class Routes {
 
   /// Where verification may return to (`/verify-phone?next=...`); anything else goes home, so a
   /// link can never send a user to an arbitrary place.
-  static const afterVerify = {home, checkout};
+  static const afterVerify = {home, checkout, courierApplication};
 
   /// The verify screen, returning to [next] once the phone is confirmed.
   static String verifyThen(String next) =>

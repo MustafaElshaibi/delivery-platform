@@ -54,6 +54,7 @@ class FieldSpecDto {
   @ApiProperty({ required: false }) max?: number;
   @ApiProperty({ required: false }) minItems?: number;
   @ApiProperty({ required: false }) maxItems?: number;
+  @ApiProperty({ required: false, description: 'May be left empty' }) optional?: boolean;
 }
 
 export class PolicyDefinitionDto {

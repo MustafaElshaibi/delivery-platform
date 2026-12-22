@@ -200,3 +200,35 @@ export class DeliveryPinDto {
   })
   pin?: string;
 }
+
+class TrackingPointDto {
+  @ApiProperty() lat!: number;
+  @ApiProperty() lng!: number;
+}
+
+class TrackingPositionDto extends TrackingPointDto {
+  @ApiProperty({ type: Date }) recordedAt!: Date;
+}
+
+export class TrackingDto {
+  @ApiProperty({ enum: ['NOT_STARTED', 'ON_THE_WAY', 'UNAVAILABLE', 'ENDED'] })
+  state!: string;
+  @ApiProperty({
+    type: TrackingPositionDto,
+    nullable: true,
+    description: 'The courier, rounded by the server; only while ON_THE_WAY',
+  })
+  position!: TrackingPositionDto | null;
+  @ApiProperty({ type: TrackingPointDto, description: 'My delivery address' })
+  destination!: TrackingPointDto;
+  @ApiProperty({ type: TrackingPointDto, nullable: true }) store!: TrackingPointDto | null;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'Approximate straight line, never a road distance (D-020)',
+  })
+  straightLineMeters!: number | null;
+  @ApiProperty({ description: 'Hide a position older than this' }) staleAfterSeconds!: number;
+  @ApiProperty({ description: 'Do not ask again sooner than this' }) minIntervalSeconds!: number;
+  @ApiProperty({ type: Date, description: 'Server time, to age the position by' }) asOf!: Date;
+}

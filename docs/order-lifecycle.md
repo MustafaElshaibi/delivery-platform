@@ -336,4 +336,4 @@ Each cancellation records: actor, reason, previous and new state, time, inventor
 | Customer edits or deletes an address | The order keeps its own address snapshot |
 | Grocery item partially unavailable | Row 11 (D-015), only before acceptance |
 | Slow preparation | Admin alert at prep ETA + threshold. No automatic cancellation. |
-| Unverified phone or cash limits exceeded | `403 PHONE_NOT_VERIFIED` / `422 CASH_ORDER_LIMIT` (D-021) |
+| Unverified phone or cash limits exceeded | `403 PHONE_NOT_VERIFIED` / `422 CASH_ORDER_LIMIT`, `CASH_ORDER_VALUE_LIMIT`, `CASH_ORDER_FREQUENCY_LIMIT` (D-021; the value and frequency limits are optional, checked at placement only and never cancel an accepted order) |

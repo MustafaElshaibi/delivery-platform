@@ -4,6 +4,7 @@ import { ConfigurationCoreModule } from '../configuration/configuration-core.mod
 import { InventoryModule } from '../inventory/inventory.module.js';
 import { MerchantsModule } from '../merchants/merchants.module.js';
 import { PaymentsModule } from '../payments/payments.module.js';
+import { LivePublisherModule } from '../realtime/realtime.public.js';
 import { CashExposureService } from './application/cash-exposure.service.js';
 import { CashReconciliationService } from './application/cash-reconciliation.service.js';
 import { DeliveryPinService } from './application/delivery-pin.service.js';
@@ -12,6 +13,7 @@ import { DispatchService } from './application/dispatch.service.js';
 import { FulfilmentRegistry } from './application/fulfilment-port.js';
 import { PayoutResolver } from './application/payout-resolver.js';
 import { StoreCouriers } from './application/store-couriers.js';
+import { TrackingService } from './application/tracking.service.js';
 import { LocationPingRetention } from './infrastructure/location-ping-retention.js';
 
 /**
@@ -20,7 +22,14 @@ import { LocationPingRetention } from './infrastructure/location-ping-retention.
  * (and purges courier_location_pings).
  */
 @Module({
-  imports: [InventoryModule, PaymentsModule, MerchantsModule, ConfigurationCoreModule, GeoModule],
+  imports: [
+    InventoryModule,
+    PaymentsModule,
+    MerchantsModule,
+    ConfigurationCoreModule,
+    GeoModule,
+    LivePublisherModule,
+  ],
   providers: [
     DeliveryService,
     DispatchService,
@@ -30,6 +39,7 @@ import { LocationPingRetention } from './infrastructure/location-ping-retention.
     DeliveryPinService,
     CashExposureService,
     StoreCouriers,
+    TrackingService,
     // Registers the ping purge with retention (T-OPS-006).
     LocationPingRetention,
   ],
@@ -42,6 +52,7 @@ import { LocationPingRetention } from './infrastructure/location-ping-retention.
     DeliveryPinService,
     CashExposureService,
     StoreCouriers,
+    TrackingService,
   ],
 })
 export class DeliveryCoreModule {}

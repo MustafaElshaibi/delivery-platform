@@ -150,6 +150,12 @@ jobs:
       - name: OpenAPI contract lint
         run: pnpm openapi:lint
 
+      - name: Alert rules and dashboard queries (promtool, needs Docker)
+        run: pnpm monitoring:check
+
+      - name: Load scripts (target guard and syntax; no load is run)
+        run: pnpm load:check
+
       - name: Dependency audit (production deps, report only)
         run: pnpm audit --prod --audit-level high
         continue-on-error: true

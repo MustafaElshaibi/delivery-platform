@@ -5,7 +5,7 @@ Design: [ADR-0005](../adr/0005-outbox-and-jobs.md).
 ## Symptoms
 
 - Notifications or realtime updates are late, or not arriving at all, while orders still save correctly.
-- An alert fires on the oldest `PENDING` outbox row (more than 2 minutes) or on `FAILED` outbox rows (more than 0). These alerts are planned in T-OPS-002.
+- An alert fires on the oldest `PENDING` outbox row (more than 2 minutes) or on `FAILED` outbox rows (more than 0). The rules are in [`deploy/monitoring/alerts.yml`](../../deploy/monitoring/alerts.yml); no alert delivery is chosen.
 
 ## Diagnose
 
@@ -23,7 +23,7 @@ SELECT id, event_type, attempts, last_error, available_at
 | Many `PENDING`, `attempts = 0` | The worker is not running | Check the worker process or container and its logs. Restart it. |
 | `PENDING` rows with `last_error` set to a Redis error | Redis is unreachable | Restore Redis. The relay drains the backlog on its own. |
 | `FAILED` rows | 10 publish attempts were exhausted | Fix the cause, then requeue (below) |
-| BullMQ failed-set growing | A consumer handler is failing | Inspect failed jobs (admin DLQ tool planned in T-NOTIFY-006). Fix the handler, then retry. |
+| BullMQ failed-set growing | A consumer handler is failing | Inspect failed jobs (below). Fix the handler, then retry. |
 
 ## Requeue failed outbox rows (after fixing the cause)
 
@@ -42,4 +42,4 @@ On a shared environment, record who requeued which rows and why in the incident 
 
 ## Retry failed BullMQ jobs
 
-The admin tooling is planned. Until it exists, use a one-off script with the BullMQ API from the worker image, `queue.getFailed()` and then `job.retry()`. The consumer de-duplication described above still applies.
+`GET /api/v1/admin/failed-jobs` lists them and `POST /api/v1/admin/failed-jobs/{jobId}/retry` retries one. The consumer de-duplication described above still applies.

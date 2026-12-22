@@ -1398,6 +1398,7 @@ export const en = {
       minor_units: '',
       flag: '',
     } as Record<string, string>,
+    choices: { PICKED_UP: 'Picked up', EN_ROUTE: 'On the way' } as Record<string, string>,
     source: {
       PLATFORM: 'platform default',
       COUNTRY: 'country',
@@ -1417,6 +1418,8 @@ export const en = {
     open: 'Open',
     choose: 'Choose…',
     notSet: 'Not set',
+    noLimit: 'No limit',
+    optionalHint: 'Leave a field empty for no limit.',
     setHere: 'Set here',
     setAtThis: (source: string, revision: number) =>
       `Set at this ${source} (revision ${revision}).`,

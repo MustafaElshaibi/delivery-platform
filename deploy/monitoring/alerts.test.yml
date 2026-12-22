@@ -1,0 +1,1684 @@
+# `promtool test rules` cases for alerts.yml (T-OPS-002). Run: pnpm monitoring:check
+# Every evaluation asserts the EXACT set of firing alerts, so each case also shows what stays silent.
+# Cases include the series that absent() rules watch, so those stay quiet unless under test.
+rule_files:
+  - alerts.yml
+evaluation_interval: 1m
+tests:
+  - name: 'a healthy system raises nothing'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/ready"}',
+          values: '1x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_bucket{job="delivery-platform/delivery-api",http_route="/api/v1/stores",http_request_method="GET",http_response_status_code="200",le="0.1"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_bucket{job="delivery-platform/delivery-api",http_route="/api/v1/stores",http_request_method="GET",http_response_status_code="200",le="0.25"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_bucket{job="delivery-platform/delivery-api",http_route="/api/v1/stores",http_request_method="GET",http_response_status_code="200",le="0.5"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_bucket{job="delivery-platform/delivery-api",http_route="/api/v1/stores",http_request_method="GET",http_response_status_code="200",le="0.75"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_bucket{job="delivery-platform/delivery-api",http_route="/api/v1/stores",http_request_method="GET",http_response_status_code="200",le="1"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_bucket{job="delivery-platform/delivery-api",http_route="/api/v1/stores",http_request_method="GET",http_response_status_code="200",le="2.5"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_bucket{job="delivery-platform/delivery-api",http_route="/api/v1/stores",http_request_method="GET",http_response_status_code="200",le="5"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_bucket{job="delivery-platform/delivery-api",http_route="/api/v1/stores",http_request_method="GET",http_response_status_code="200",le="+Inf"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_bucket{job="delivery-platform/delivery-api",http_route="/api/v1/orders",http_request_method="POST",http_response_status_code="200",le="0.1"}',
+          values: '0+0x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_bucket{job="delivery-platform/delivery-api",http_route="/api/v1/orders",http_request_method="POST",http_response_status_code="200",le="0.25"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_bucket{job="delivery-platform/delivery-api",http_route="/api/v1/orders",http_request_method="POST",http_response_status_code="200",le="0.5"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_bucket{job="delivery-platform/delivery-api",http_route="/api/v1/orders",http_request_method="POST",http_response_status_code="200",le="0.75"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_bucket{job="delivery-platform/delivery-api",http_route="/api/v1/orders",http_request_method="POST",http_response_status_code="200",le="1"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_bucket{job="delivery-platform/delivery-api",http_route="/api/v1/orders",http_request_method="POST",http_response_status_code="200",le="2.5"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_bucket{job="delivery-platform/delivery-api",http_route="/api/v1/orders",http_request_method="POST",http_response_status_code="200",le="5"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_bucket{job="delivery-platform/delivery-api",http_route="/api/v1/orders",http_request_method="POST",http_response_status_code="200",le="+Inf"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_count{job="delivery-platform/delivery-api",http_route="/api/v1/stores",http_request_method="GET",http_response_status_code="200"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_count{job="delivery-platform/delivery-api",http_route="/api/v1/stores",http_request_method="GET",http_response_status_code="500"}',
+          values: '0x600',
+        }
+      - {
+          series: 'app_errors_total{job="delivery-platform/delivery-api",source="http"}',
+          values: '0+1x600',
+        }
+      - {
+          series: 'security_access_refused_total{job="delivery-platform/delivery-api",status="401",code="UNAUTHENTICATED",actor="anonymous"}',
+          values: '0+6x600',
+        }
+      - {
+          series: 'payments_webhook_refused_total{job="delivery-platform/delivery-api",reason="SIGNATURE"}',
+          values: '3x600',
+        }
+      - {
+          series: 'settlement_payout_webhook_refused_total{job="delivery-platform/delivery-api",reason="SIGNATURE"}',
+          values: '3x600',
+        }
+      - {
+          series: 'messaging_queue_oldest_waiting_age_seconds{job="delivery-platform/delivery-worker",queue="push-delivery"}',
+          values: '1x600',
+        }
+      - {
+          series: 'messaging_queue_depth{job="delivery-platform/delivery-worker",queue="push-delivery",state="failed"}',
+          values: '0x600',
+        }
+      - {
+          series: 'messaging_queue_depth{job="delivery-platform/delivery-worker",queue="push-delivery",state="waiting"}',
+          values: '4x600',
+        }
+      - {
+          series: 'outbox_messages{job="delivery-platform/delivery-worker",state="parked"}',
+          values: '0x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="unconfirmed"}',
+          values: '5x600',
+        }
+      - {
+          series: 'payments_outgoing_held{job="delivery-platform/delivery-worker",cause="MANUAL_HOLD"}',
+          values: '0x600',
+        }
+      - {
+          series: 'payments_lookup_inconclusive_total{job="delivery-platform/delivery-worker",kind="refund"}',
+          values: '1x600',
+        }
+      - {
+          series: 'payments_reconciliation_open_oldest_age_seconds{job="delivery-platform/delivery-worker",kind="REFUND_UNKNOWN"}',
+          values: '60x600',
+        }
+      - {
+          series: 'payments_reconciliation_escalated{job="delivery-platform/delivery-worker",kind="REFUND_UNKNOWN",status="ESCALATED"}',
+          values: '0x600',
+        }
+      - {
+          series: 'payments_reconciliation_fee_not_reported{job="delivery-platform/delivery-worker"}',
+          values: '0x600',
+        }
+      - {
+          series: 'settlement_payout_cases_oldest_age_seconds{job="delivery-platform/delivery-worker",kind="UNKNOWN_OUTCOME"}',
+          values: '60x600',
+        }
+      - {
+          series: 'delivery_unassigned{job="delivery-platform/delivery-worker",state="escalated"}',
+          values: '0x600',
+        }
+      - {
+          series: 'delivery_unassigned{job="delivery-platform/delivery-worker",state="searching"}',
+          values: '3x600',
+        }
+      - {
+          series: 'delivery_unassigned_oldest_age_seconds{job="delivery-platform/delivery-worker",state="escalated"}',
+          values: '0x600',
+        }
+      - {
+          series: 'delivery_unassigned_oldest_age_seconds{job="delivery-platform/delivery-worker",state="searching"}',
+          values: '120x600',
+        }
+      - {
+          series: 'node_filesystem_avail_bytes{job="node",instance="vps:9100",mountpoint="/",fstype="ext4"}',
+          values: '50x600',
+        }
+      - {
+          series: 'node_filesystem_size_bytes{job="node",instance="vps:9100",mountpoint="/",fstype="ext4"}',
+          values: '100x600',
+        }
+      - { series: 'pg_up{job="postgres",instance="pg:9187"}', values: '1x600' }
+      - {
+          series: 'pg_stat_activity_count{job="postgres",instance="pg:9187",datname="wassel",state="idle"}',
+          values: '20x600',
+        }
+      - {
+          series: 'pg_settings_max_connections{job="postgres",instance="pg:9187"}',
+          values: '100x600',
+        }
+      - {
+          series: 'pg_stat_archiver_failed_count{job="postgres",instance="pg:9187"}',
+          values: '3x600',
+        }
+      - {
+          series: 'db_client_connection_pending_requests{job="delivery-platform/delivery-api",db_client_connection_pool_name="main"}',
+          values: '0x600',
+        }
+      - { series: 'redis_up{job="redis",instance="redis:9121"}', values: '1x600' }
+      - {
+          series: 'redis_memory_used_bytes{job="redis",instance="redis:9121"}',
+          values: '50000000x600',
+        }
+      - {
+          series: 'redis_aof_last_write_status{job="redis",instance="redis:9121"}',
+          values: '1x600',
+        }
+      - {
+          series: 'probe_ssl_earliest_cert_expiry{job="blackbox",instance="https://api.example.test"}',
+          values: '8640000x600',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 90m
+        exp_samples: []
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 5h
+        exp_samples: []
+  - name: 'liveness probe failing'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x10 0x30',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 5m
+        exp_samples: []
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 20m
+        exp_samples:
+          - { labels: '{alertname="ApiDown"}', value: 1 }
+  - name: 'readiness probe failing, then passing'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/ready"}',
+          values: '0x20 1x20',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 10m
+        exp_samples:
+          - { labels: '{alertname="ApiNotReady"}', value: 1 }
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 30m
+        exp_samples: []
+  - name: 'nothing probes the API'
+    interval: 1m
+    input_series:
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 10m
+        exp_samples: []
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 30m
+        exp_samples:
+          - { labels: '{alertname="PublicProbesMissing"}', value: 1 }
+  - name: '3% of requests answer 5xx'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_count{job="delivery-platform/delivery-api",http_route="/api/v1/stores",http_request_method="GET",http_response_status_code="200"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_count{job="delivery-platform/delivery-api",http_route="/api/v1/orders",http_request_method="POST",http_response_status_code="503"}',
+          values: '0+2x600',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 30m
+        exp_samples:
+          - { labels: '{alertname="ApiErrorRatioHigh"}', value: 1 }
+  - name: '9% of requests answer 5xx'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_count{job="delivery-platform/delivery-api",http_route="/api/v1/stores",http_request_method="GET",http_response_status_code="200"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_count{job="delivery-platform/delivery-api",http_route="/api/v1/stores",http_request_method="GET",http_response_status_code="500"}',
+          values: '0+6x600',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 30m
+        exp_samples:
+          - { labels: '{alertname="ApiErrorRatioHigh"}', value: 1 }
+          - { labels: '{alertname="ApiErrorRatioCritical"}', value: 1 }
+  - name: 'all requests fail but there is almost no traffic'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_count{job="delivery-platform/delivery-api",http_route="/api/v1/stores",http_request_method="GET",http_response_status_code="500"}',
+          values: '0+3x600',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 30m
+        exp_samples: []
+  - name: 'slow reads'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_bucket{job="delivery-platform/delivery-api",http_route="/api/v1/stores",http_request_method="GET",http_response_status_code="200",le="0.1"}',
+          values: '0+0x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_bucket{job="delivery-platform/delivery-api",http_route="/api/v1/stores",http_request_method="GET",http_response_status_code="200",le="0.25"}',
+          values: '0+0x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_bucket{job="delivery-platform/delivery-api",http_route="/api/v1/stores",http_request_method="GET",http_response_status_code="200",le="0.5"}',
+          values: '0+0x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_bucket{job="delivery-platform/delivery-api",http_route="/api/v1/stores",http_request_method="GET",http_response_status_code="200",le="0.75"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_bucket{job="delivery-platform/delivery-api",http_route="/api/v1/stores",http_request_method="GET",http_response_status_code="200",le="1"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_bucket{job="delivery-platform/delivery-api",http_route="/api/v1/stores",http_request_method="GET",http_response_status_code="200",le="2.5"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_bucket{job="delivery-platform/delivery-api",http_route="/api/v1/stores",http_request_method="GET",http_response_status_code="200",le="5"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_bucket{job="delivery-platform/delivery-api",http_route="/api/v1/stores",http_request_method="GET",http_response_status_code="200",le="+Inf"}',
+          values: '0+60x600',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 40m
+        exp_samples:
+          - { labels: '{alertname="ApiReadLatencyHigh"}', value: 1 }
+  - name: 'slow order creation'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_bucket{job="delivery-platform/delivery-api",http_route="/api/v1/orders",http_request_method="POST",http_response_status_code="200",le="0.1"}',
+          values: '0+0x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_bucket{job="delivery-platform/delivery-api",http_route="/api/v1/orders",http_request_method="POST",http_response_status_code="200",le="0.25"}',
+          values: '0+0x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_bucket{job="delivery-platform/delivery-api",http_route="/api/v1/orders",http_request_method="POST",http_response_status_code="200",le="0.5"}',
+          values: '0+0x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_bucket{job="delivery-platform/delivery-api",http_route="/api/v1/orders",http_request_method="POST",http_response_status_code="200",le="0.75"}',
+          values: '0+0x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_bucket{job="delivery-platform/delivery-api",http_route="/api/v1/orders",http_request_method="POST",http_response_status_code="200",le="1"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_bucket{job="delivery-platform/delivery-api",http_route="/api/v1/orders",http_request_method="POST",http_response_status_code="200",le="2.5"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_bucket{job="delivery-platform/delivery-api",http_route="/api/v1/orders",http_request_method="POST",http_response_status_code="200",le="5"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_bucket{job="delivery-platform/delivery-api",http_route="/api/v1/orders",http_request_method="POST",http_response_status_code="200",le="+Inf"}',
+          values: '0+60x600',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 40m
+        exp_samples:
+          - { labels: '{alertname="OrderCreateLatencyHigh"}', value: 1 }
+  - name: 'very slow requests'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_bucket{job="delivery-platform/delivery-api",http_route="/api/v1/checkout/quote",http_request_method="POST",http_response_status_code="200",le="0.1"}',
+          values: '0+0x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_bucket{job="delivery-platform/delivery-api",http_route="/api/v1/checkout/quote",http_request_method="POST",http_response_status_code="200",le="0.25"}',
+          values: '0+0x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_bucket{job="delivery-platform/delivery-api",http_route="/api/v1/checkout/quote",http_request_method="POST",http_response_status_code="200",le="0.5"}',
+          values: '0+0x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_bucket{job="delivery-platform/delivery-api",http_route="/api/v1/checkout/quote",http_request_method="POST",http_response_status_code="200",le="0.75"}',
+          values: '0+0x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_bucket{job="delivery-platform/delivery-api",http_route="/api/v1/checkout/quote",http_request_method="POST",http_response_status_code="200",le="1"}',
+          values: '0+0x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_bucket{job="delivery-platform/delivery-api",http_route="/api/v1/checkout/quote",http_request_method="POST",http_response_status_code="200",le="2.5"}',
+          values: '0+0x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_bucket{job="delivery-platform/delivery-api",http_route="/api/v1/checkout/quote",http_request_method="POST",http_response_status_code="200",le="5"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'http_server_request_duration_seconds_bucket{job="delivery-platform/delivery-api",http_route="/api/v1/checkout/quote",http_request_method="POST",http_response_status_code="200",le="+Inf"}',
+          values: '0+60x600',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 40m
+        exp_samples:
+          - { labels: '{alertname="ApiLatencyCritical"}', value: 1 }
+  - name: 'recurring unexpected errors'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'app_errors_total{job="delivery-platform/delivery-worker",source="job"}',
+          values: '0+12x600',
+        }
+      - {
+          series: 'app_errors_total{job="delivery-platform/delivery-api",source="http"}',
+          values: '0+1x600',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 30m
+        exp_samples:
+          - { labels: '{alertname="UnexpectedErrorsHigh"}', value: 1 }
+  - name: 'refused access spike over two series'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'security_access_refused_total{job="delivery-platform/delivery-api",status="403",code="FORBIDDEN",actor="user"}',
+          values: '0+45x600',
+        }
+      - {
+          series: 'security_access_refused_total{job="delivery-platform/delivery-api",status="401",code="UNAUTHENTICATED",actor="anonymous"}',
+          values: '0+45x600',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 30m
+        exp_samples:
+          - { labels: '{alertname="AccessRefusedSpike"}', value: 1 }
+  - name: 'refused access flood'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'security_access_refused_total{job="delivery-platform/delivery-api",status="403",code="FORBIDDEN",actor="user"}',
+          values: '0+900x600',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 30m
+        exp_samples:
+          - { labels: '{alertname="AccessRefusedSpike"}', value: 1 }
+          - { labels: '{alertname="AccessRefusedFlood"}', value: 1 }
+  - name: 'both webhook counters rise with the same labels'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'payments_webhook_refused_total{job="delivery-platform/delivery-api",reason="SIGNATURE"}',
+          values: '0+1x600',
+        }
+      - {
+          series: 'settlement_payout_webhook_refused_total{job="delivery-platform/delivery-api",reason="SIGNATURE"}',
+          values: '0+1x600',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 30m
+        exp_samples:
+          - { labels: '{alertname="WebhooksRefused"}', value: 1 }
+  - name: 'only payment webhooks are refused'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'payments_webhook_refused_total{job="delivery-platform/delivery-api",reason="SIGNATURE",provider="stripe"}',
+          values: '0+1x600',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 30m
+        exp_samples:
+          - { labels: '{alertname="WebhooksRefused"}', value: 1 }
+  - name: 'only payout webhooks are refused'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'settlement_payout_webhook_refused_total{job="delivery-platform/delivery-api",reason="SIGNATURE"}',
+          values: '0+1x600',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 30m
+        exp_samples:
+          - { labels: '{alertname="WebhooksRefused"}', value: 1 }
+  - name: 'a webhook counter appears already high, then stays'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'settlement_payout_webhook_refused_total{job="delivery-platform/delivery-api",reason="SIGNATURE"}',
+          values: '_x30 15x60',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 20m
+        exp_samples: []
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 35m
+        exp_samples:
+          - { labels: '{alertname="WebhooksRefused"}', value: 1 }
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 60m
+        exp_samples: []
+  - name: 'the worker stops reporting'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x20',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 10m
+        exp_samples: []
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 40m
+        exp_samples:
+          - { labels: '{alertname="WorkerNotReporting"}', value: 1 }
+  - name: 'the worker never reported'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 30m
+        exp_samples:
+          - { labels: '{alertname="WorkerNotReporting"}', value: 1 }
+  - name: 'a job waits 90 seconds, then the queue drains'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'messaging_queue_oldest_waiting_age_seconds{job="delivery-platform/delivery-worker",queue="push-delivery"}',
+          values: '90x20 0x20',
+        }
+      - {
+          series: 'messaging_queue_oldest_waiting_age_seconds{job="delivery-platform/delivery-worker",queue="delivery-dispatch"}',
+          values: '0x600',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 15m
+        exp_samples:
+          - { labels: '{alertname="QueueJobsWaiting"}', value: 1 }
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 30m
+        exp_samples: []
+  - name: 'a queue stalls'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'messaging_queue_oldest_waiting_age_seconds{job="delivery-platform/delivery-worker",queue="push-delivery"}',
+          values: '400x30',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 20m
+        exp_samples:
+          - { labels: '{alertname="QueueJobsWaiting"}', value: 1 }
+          - { labels: '{alertname="QueueStalled"}', value: 1 }
+  - name: 'failed jobs stay, then are cleared'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'messaging_queue_depth{job="delivery-platform/delivery-worker",queue="push-delivery",state="failed"}',
+          values: '2x30 0x20',
+        }
+      - {
+          series: 'messaging_queue_depth{job="delivery-platform/delivery-worker",queue="push-delivery",state="waiting"}',
+          values: '50x600',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 20m
+        exp_samples:
+          - { labels: '{alertname="FailedJobs"}', value: 1 }
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 40m
+        exp_samples: []
+  - name: 'failed jobs grow fast'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'messaging_queue_depth{job="delivery-platform/delivery-worker",queue="push-delivery",state="failed"}',
+          values: '0x20 30x60',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 25m
+        exp_samples:
+          - { labels: '{alertname="FailedJobsGrowing"}', value: 1 }
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 32m
+        exp_samples:
+          - { labels: '{alertname="FailedJobs"}', value: 1 }
+          - { labels: '{alertname="FailedJobsGrowing"}', value: 1 }
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 50m
+        exp_samples:
+          - { labels: '{alertname="FailedJobs"}', value: 1 }
+  - name: 'outbox backlog, then published'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '200x20 0x20',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 10m
+        exp_samples:
+          - { labels: '{alertname="OutboxBacklog"}', value: 1 }
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 30m
+        exp_samples: []
+  - name: 'outbox stalled'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '700x30',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 15m
+        exp_samples:
+          - { labels: '{alertname="OutboxBacklog"}', value: 1 }
+          - { labels: '{alertname="OutboxStalled"}', value: 1 }
+  - name: 'parked events, then requeued'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'outbox_messages{job="delivery-platform/delivery-worker",state="parked"}',
+          values: '3x20 0x20',
+        }
+      - {
+          series: 'outbox_messages{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '9x600',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 15m
+        exp_samples:
+          - { labels: '{alertname="OutboxParked"}', value: 1 }
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 30m
+        exp_samples: []
+  - name: 'published events nobody confirms'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="unconfirmed"}',
+          values: '700x20 0x20',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 15m
+        exp_samples:
+          - { labels: '{alertname="OutboxUnconsumed"}', value: 1 }
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 30m
+        exp_samples: []
+  - name: 'outgoing money is held, then released'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'payments_outgoing_held{job="delivery-platform/delivery-worker",cause="MANUAL_HOLD"}',
+          values: '1x20 0x20',
+        }
+      - {
+          series: 'payments_outgoing_held{job="delivery-platform/delivery-worker",cause="DATABASE_IDENTITY_CHANGED"}',
+          values: '0x600',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 10m
+        exp_samples:
+          - { labels: '{alertname="OutgoingMoneyHeld"}', value: 1 }
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 30m
+        exp_samples: []
+  - name: 'the first inconclusive lookup creates its counter'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'payments_lookup_inconclusive_total{job="delivery-platform/delivery-worker",kind="payout"}',
+          values: '_x40 1x60',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 30m
+        exp_samples: []
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 45m
+        exp_samples:
+          - { labels: '{alertname="ProviderLookupInconclusive"}', value: 1 }
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 90m
+        exp_samples: []
+  - name: 'a later inconclusive lookup'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'payments_lookup_inconclusive_total{job="delivery-platform/delivery-worker",kind="payout"}',
+          values: '1x60 2x60',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 50m
+        exp_samples: []
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 65m
+        exp_samples:
+          - { labels: '{alertname="ProviderLookupInconclusive"}', value: 1 }
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 100m
+        exp_samples: []
+  - name: 'an outcome unknown for over 30 minutes, then resolved'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'payments_reconciliation_open_oldest_age_seconds{job="delivery-platform/delivery-worker",kind="ATTEMPT_UNKNOWN"}',
+          values: '2000x20 0x20',
+        }
+      - {
+          series: 'payments_reconciliation_open_oldest_age_seconds{job="delivery-platform/delivery-worker",kind="DISPUTE"}',
+          values: '90000x600',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 15m
+        exp_samples:
+          - { labels: '{alertname="UnknownPaymentOutcomeOpen"}', value: 1 }
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 30m
+        exp_samples: []
+  - name: 'an outcome unknown for hours'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'payments_reconciliation_open_oldest_age_seconds{job="delivery-platform/delivery-worker",kind="REFUND_UNKNOWN"}',
+          values: '30000x30',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 15m
+        exp_samples:
+          - { labels: '{alertname="UnknownPaymentOutcomeOpen"}', value: 1 }
+          - { labels: '{alertname="UnknownPaymentOutcomeStale"}', value: 1 }
+  - name: 'escalated cases, then handled'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'payments_reconciliation_escalated{job="delivery-platform/delivery-worker",kind="STATE_CONFLICT",status="ESCALATED"}',
+          values: '2x30 0x20',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 10m
+        exp_samples: []
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 25m
+        exp_samples:
+          - { labels: '{alertname="PaymentCasesEscalated"}', value: 1 }
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 40m
+        exp_samples: []
+  - name: 'a missing processing fee, then booked'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'payments_reconciliation_fee_not_reported{job="delivery-platform/delivery-worker"}',
+          values: '1x90 0x20',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 45m
+        exp_samples: []
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 75m
+        exp_samples:
+          - { labels: '{alertname="ProcessingFeeMissing"}', value: 1 }
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 100m
+        exp_samples: []
+  - name: 'a payout case open for an hour, then resolved'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'settlement_payout_cases_oldest_age_seconds{job="delivery-platform/delivery-worker",kind="UNKNOWN_OUTCOME"}',
+          values: '4000x20 0x20',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 10m
+        exp_samples:
+          - { labels: '{alertname="PayoutCaseOpen"}', value: 1 }
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 30m
+        exp_samples: []
+  - name: 'a payout case open for a day'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'settlement_payout_cases_oldest_age_seconds{job="delivery-platform/delivery-worker",kind="UNKNOWN_OUTCOME"}',
+          values: '90000x30',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 10m
+        exp_samples:
+          - { labels: '{alertname="PayoutCaseOpen"}', value: 1 }
+          - { labels: '{alertname="PayoutCaseStale"}', value: 1 }
+  - name: 'an escalated delivery, then assigned'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'delivery_unassigned{job="delivery-platform/delivery-worker",state="escalated"}',
+          values: '1x20 0x20',
+        }
+      - {
+          series: 'delivery_unassigned{job="delivery-platform/delivery-worker",state="searching"}',
+          values: '5x600',
+        }
+      - {
+          series: 'delivery_unassigned_oldest_age_seconds{job="delivery-platform/delivery-worker",state="escalated"}',
+          values: '600x20 0x20',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 10m
+        exp_samples:
+          - { labels: '{alertname="DeliveriesUnassigned"}', value: 1 }
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 30m
+        exp_samples: []
+  - name: 'no courier for over 20 minutes'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'delivery_unassigned{job="delivery-platform/delivery-worker",state="escalated"}',
+          values: '1x30',
+        }
+      - {
+          series: 'delivery_unassigned_oldest_age_seconds{job="delivery-platform/delivery-worker",state="escalated"}',
+          values: '1500x30',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 10m
+        exp_samples:
+          - { labels: '{alertname="DeliveriesUnassigned"}', value: 1 }
+          - { labels: '{alertname="DeliveriesUnassignedLong"}', value: 1 }
+  - name: 'a search that never escalates, then ends'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'delivery_unassigned_oldest_age_seconds{job="delivery-platform/delivery-worker",state="searching"}',
+          values: '1000x20 0x20',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 10m
+        exp_samples:
+          - { labels: '{alertname="DispatchNotProgressing"}', value: 1 }
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 30m
+        exp_samples: []
+  - name: 'a disk 85% full'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'node_filesystem_avail_bytes{job="node",instance="vps:9100",mountpoint="/",fstype="ext4"}',
+          values: '15x40',
+        }
+      - {
+          series: 'node_filesystem_size_bytes{job="node",instance="vps:9100",mountpoint="/",fstype="ext4"}',
+          values: '100x40',
+        }
+      - {
+          series: 'node_filesystem_avail_bytes{job="node",instance="vps:9100",mountpoint="/var/lib/data",fstype="ext4"}',
+          values: '80x40',
+        }
+      - {
+          series: 'node_filesystem_size_bytes{job="node",instance="vps:9100",mountpoint="/var/lib/data",fstype="ext4"}',
+          values: '100x40',
+        }
+      - {
+          series: 'node_filesystem_avail_bytes{job="node",instance="vps:9100",mountpoint="/run",fstype="tmpfs"}',
+          values: '1x40',
+        }
+      - {
+          series: 'node_filesystem_size_bytes{job="node",instance="vps:9100",mountpoint="/run",fstype="tmpfs"}',
+          values: '100x40',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 30m
+        exp_samples:
+          - { labels: '{alertname="DiskSpaceLow"}', value: 1 }
+  - name: 'a disk 95% full'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'node_filesystem_avail_bytes{job="node",instance="vps:9100",mountpoint="/",fstype="ext4"}',
+          values: '5x40',
+        }
+      - {
+          series: 'node_filesystem_size_bytes{job="node",instance="vps:9100",mountpoint="/",fstype="ext4"}',
+          values: '100x40',
+        }
+      - {
+          series: 'node_filesystem_avail_bytes{job="node",instance="vps:9100",mountpoint="/var/lib/data",fstype="ext4"}',
+          values: '80x40',
+        }
+      - {
+          series: 'node_filesystem_size_bytes{job="node",instance="vps:9100",mountpoint="/var/lib/data",fstype="ext4"}',
+          values: '100x40',
+        }
+      - {
+          series: 'node_filesystem_avail_bytes{job="node",instance="vps:9100",mountpoint="/run",fstype="tmpfs"}',
+          values: '1x40',
+        }
+      - {
+          series: 'node_filesystem_size_bytes{job="node",instance="vps:9100",mountpoint="/run",fstype="tmpfs"}',
+          values: '100x40',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 30m
+        exp_samples:
+          - { labels: '{alertname="DiskSpaceLow"}', value: 1 }
+          - { labels: '{alertname="DiskSpaceCritical"}', value: 1 }
+  - name: 'PostgreSQL down'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - { series: 'pg_up{job="postgres",instance="pg:9187"}', values: '0x20' }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 10m
+        exp_samples:
+          - { labels: '{alertname="PostgresDown"}', value: 1 }
+  - name: 'connections near the limit, summed over states'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'pg_stat_activity_count{job="postgres",instance="pg:9187",datname="wassel",state="idle"}',
+          values: '60x30',
+        }
+      - {
+          series: 'pg_stat_activity_count{job="postgres",instance="pg:9187",datname="wassel",state="active"}',
+          values: '25x30',
+        }
+      - {
+          series: 'pg_settings_max_connections{job="postgres",instance="pg:9187"}',
+          values: '100x30',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 20m
+        exp_samples:
+          - { labels: '{alertname="PostgresConnectionsHigh"}', value: 1 }
+  - name: 'requests wait for a connection in the API and the worker'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'db_client_connection_pending_requests{job="delivery-platform/delivery-api",db_client_connection_pool_name="a"}',
+          values: '2x30',
+        }
+      - {
+          series: 'db_client_connection_pending_requests{job="delivery-platform/delivery-worker",db_client_connection_pool_name="b"}',
+          values: '1x30',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 15m
+        exp_samples:
+          - { labels: '{alertname="DatabasePoolWaiting"}', value: 1 }
+  - name: 'Redis down'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - { series: 'redis_up{job="redis",instance="redis:9121"}', values: '0x20' }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 10m
+        exp_samples:
+          - { labels: '{alertname="RedisDown"}', value: 1 }
+  - name: 'Redis memory near its limit'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'redis_memory_used_bytes{job="redis",instance="redis:9121"}',
+          values: '450000000x30',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 20m
+        exp_samples:
+          - { labels: '{alertname="RedisMemoryHigh"}', value: 1 }
+  - name: 'Redis cannot persist'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - { series: 'redis_aof_last_write_status{job="redis",instance="redis:9121"}', values: '0x20' }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 10m
+        exp_samples:
+          - { labels: '{alertname="RedisPersistenceFailing"}', value: 1 }
+  - name: 'the backup check stops passing, then passes again'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0x480 28860+60x120',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 1h
+        exp_samples: []
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 3h
+        exp_samples:
+          - { labels: '{alertname="BackupCheckOld"}', value: 1 }
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 7h
+        exp_samples:
+          - { labels: '{alertname="BackupCheckOld"}', value: 1 }
+          - { labels: '{alertname="BackupTooOld"}', value: 1 }
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 9h
+        exp_samples: []
+  - name: 'no backup check was ever recorded'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 10m
+        exp_samples: []
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 45m
+        exp_samples:
+          - { labels: '{alertname="BackupTooOld"}', value: 1 }
+  - name: 'WAL archiving starts failing'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'pg_stat_archiver_failed_count{job="postgres",instance="pg:9187"}',
+          values: '0x30 0+1x120',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 20m
+        exp_samples: []
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 90m
+        exp_samples:
+          - { labels: '{alertname="WalArchivingFailing"}', value: 1 }
+  - name: 'a certificate with 15 days left'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'probe_ssl_earliest_cert_expiry{job="blackbox",instance="https://api.example.test"}',
+          values: '1296000x120',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 90m
+        exp_samples:
+          - { labels: '{alertname="CertificateExpiresSoon"}', value: 1 }
+  - name: 'a certificate with 3 days left'
+    interval: 1m
+    input_series:
+      - {
+          series: 'probe_success{job="blackbox",instance="https://api.example.test/api/v1/health/live"}',
+          values: '1x600',
+        }
+      - {
+          series: 'outbox_oldest_age_seconds{job="delivery-platform/delivery-worker",state="pending"}',
+          values: '0x600',
+        }
+      - {
+          series: 'wassel_backup_last_successful_check_timestamp_seconds{job="node",instance="vps:9100"}',
+          values: '0+60x600',
+        }
+      - {
+          series: 'probe_ssl_earliest_cert_expiry{job="blackbox",instance="https://api.example.test"}',
+          values: '259200x120',
+        }
+    promql_expr_test:
+      - expr: 'group by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 90m
+        exp_samples:
+          - { labels: '{alertname="CertificateExpiresSoon"}', value: 1 }
+          - { labels: '{alertname="CertificateExpiryCritical"}', value: 1 }

@@ -124,6 +124,7 @@ export const ROUTES: Record<string, string[]> = {
     POST /me/mfa/totp/enroll
     POST /me/mfa/totp/activate
     GET /me/courier-application
+    GET /me/courier-application/cities
     POST /me/courier-application
     GET /courier/nominations
     POST /courier/nominations/:nominationId/accept
@@ -168,6 +169,7 @@ export const ROUTES: Record<string, string[]> = {
     POST /orders
     GET /orders/:orderId
     GET /orders/:orderId/status-history
+    GET /orders/:orderId/tracking
     GET /orders/:orderId/review
     PUT /orders/:orderId/review
     POST /orders/:orderId/cancel
@@ -879,11 +881,14 @@ export const POLICY_STEP_UP: Record<string, boolean> = {
   'ordering.amendments': false,
   'checkout.quote': false,
   'customer.cash_orders': false,
+  'customer.cash_value_limit': true,
+  'customer.cash_frequency_limit': false,
   'customer.no_show_review': false,
   'delivery.unreachable': false,
   'delivery.pin': false,
   'delivery.pin_cash_threshold': false,
   'delivery.pin_risk': false,
+  'delivery.tracking': false,
   'settlement.merchant_schedule': true,
   'settlement.courier_schedule': true,
   'settlement.payouts': true,

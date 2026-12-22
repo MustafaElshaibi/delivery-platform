@@ -210,9 +210,10 @@ function SubjectPicker({
 
 /** One field's value, with its unit. Numbers keep ASCII digits and "," grouping in both languages. */
 function show(t: Messages, field: Field, value: unknown, view: View): string {
-  if (value === undefined || value === null) return '—';
+  if (value === undefined || value === null) return field.optional ? t.policies.noLimit : '—';
   const unit = t.policies.units[field.unit] ?? '';
   if (field.kind === 'bool') return value ? t.policies.on : t.policies.off;
+  if (field.kind === 'choice') return t.policies.choices[value as string] ?? (value as string);
   if (field.kind === 'int_list') {
     return `${(value as number[]).map((v) => v.toLocaleString('en')).join(' → ')} ${unit}`;
   }
@@ -519,8 +520,11 @@ function buildValue(
     const raw = toAsciiDigits(text[f.name] ?? '')
       .replace(/،/g, ',')
       .trim();
+    if (f.optional && raw === '') continue;
     if (f.kind === 'bool') {
       value[f.name] = raw === 'true';
+    } else if (f.kind === 'choice') {
+      value[f.name] = text[f.name] ?? '';
     } else if (f.kind === 'int') {
       if (!/^\d+$/.test(raw)) return { error: t.policies.wholeNumber(label) };
       value[f.name] = Number(raw);
@@ -603,6 +607,9 @@ function PolicyForm({
         save.mutate(built.value);
       }}
     >
+      {definition.fields.some((f) => f.optional) && (
+        <p className="text-xs text-slate-500">{t.policies.optionalHint}</p>
+      )}
       <div className="grid gap-3 md:grid-cols-2">
         {definition.fields.map((f) => {
           const unit = t.policies.units[f.unit] ?? '';
@@ -617,6 +624,24 @@ function PolicyForm({
                   }
                 />
                 {texts.fields[f.name]}
+              </label>
+            );
+          }
+          if (f.kind === 'choice') {
+            return (
+              <label key={f.name} className="block text-sm">
+                {texts.fields[f.name]}
+                <select
+                  className="mt-1 block w-full rounded-md border border-slate-300 bg-white p-2"
+                  value={text[f.name] ?? ''}
+                  onChange={(e) => setText((prev) => ({ ...prev, [f.name]: e.target.value }))}
+                >
+                  {(f.options ?? []).map((o) => (
+                    <option key={o} value={o}>
+                      {t.policies.choices[o] ?? o}
+                    </option>
+                  ))}
+                </select>
               </label>
             );
           }

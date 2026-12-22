@@ -24,6 +24,11 @@ export interface OrderFulfilmentPort {
   /** Locks the order row (`FOR UPDATE`) and returns its status. */
   lockOrder(tx: TransactionClient, orderId: string): Promise<string>;
   handover(db: TransactionClient, orderId: string): Promise<HandoverDetails>;
+  /** For live tracking: the order's customer, and whether the order is still open. */
+  trackingParties(
+    db: TransactionClient,
+    orderId: string,
+  ): Promise<{ customerId: string; open: boolean }>;
   /** The order's customer (the only account that may see the delivery PIN, D-025). */
   customerOf(db: TransactionClient, orderId: string): Promise<string>;
   /**

@@ -92,6 +92,8 @@ class AppStrings {
     'ORDER_ON_THE_WAY' => _t(_K.ntOrderOnTheWay),
     'ORDER_DELIVERED' => _t(_K.ntOrderDelivered),
     'ORDER_NOT_DELIVERED' => _t(_K.ntOrderNotDelivered),
+    'SUPPORT_TICKET_REPLIED' => _t(_K.ntSupportReplied),
+    'SUPPORT_TICKET_RESOLVED' => _t(_K.ntSupportResolved),
     _ => null,
   };
   String get addressesTitle => _t(_K.addressesTitle);
@@ -150,6 +152,23 @@ class AppStrings {
   String get pricesAtCheckout => _t(_K.pricesAtCheckout);
   String get checkoutTitle => _t(_K.checkoutTitle);
   String get payCash => _t(_K.payCash);
+  String get trackingTitle => _t(_K.trackingTitle);
+  String get trackingNotStarted => _t(_K.trackingNotStarted);
+  String get trackingUnavailable => _t(_K.trackingUnavailable);
+  String get trackingLastKnown => _t(_K.trackingLastKnown);
+  String get trackingOnTheWay => _t(_K.trackingOnTheWay);
+  String get trackingMapLabel => _t(_K.trackingMapLabel);
+
+  /// Always worded as a straight line: it is not a road distance (D-020).
+  String trackingDistance(double meters) => meters < 950
+      ? _t(_K.trackingMetersTpl)
+            .replaceAll('{n}', '${(meters / 10).round() * 10}')
+      : _t(_K.trackingKilometersTpl)
+            .replaceAll('{n}', (meters / 1000).toStringAsFixed(1));
+
+  String trackingUpdated(Duration age) => age.inSeconds < 60
+      ? _t(_K.trackingSecondsTpl).replaceAll('{n}', '${age.inSeconds}')
+      : _t(_K.trackingMinutesTpl).replaceAll('{n}', '${age.inMinutes}');
   String get subtotal => _t(_K.subtotal);
   String get discount => _t(_K.discount);
   String get deliveryFee => _t(_K.deliveryFee);
@@ -269,6 +288,8 @@ class AppStrings {
     'PAYMENT_METHOD_UNAVAILABLE' => _t(_K.errPaymentUnavailable),
     'MINIMUM_ORDER_NOT_MET' => _t(_K.errMinimumOrder),
     'CASH_ORDER_LIMIT' => _t(_K.errCashLimit),
+    'CASH_ORDER_VALUE_LIMIT' => _t(_K.errCashValueLimit),
+    'CASH_ORDER_FREQUENCY_LIMIT' => _t(_K.errCashFrequencyLimit),
     'CASH_ORDER_REVIEW_REQUIRED' => _t(_K.errCashReview),
     'PHONE_NOT_VERIFIED' => _t(_K.verifyToOrder),
     'MISSING_ITEMS_POLICY_REQUIRED' => _t(_K.errMissingPolicy),
@@ -407,6 +428,8 @@ enum _K {
   ntOrderOnTheWay,
   ntOrderDelivered,
   ntOrderNotDelivered,
+  ntSupportReplied,
+  ntSupportResolved,
   addressesTitle,
   defaultAddress,
   newAddressTitle,
@@ -463,6 +486,16 @@ enum _K {
   pricesAtCheckout,
   checkoutTitle,
   payCash,
+  trackingTitle,
+  trackingNotStarted,
+  trackingUnavailable,
+  trackingLastKnown,
+  trackingOnTheWay,
+  trackingMapLabel,
+  trackingMetersTpl,
+  trackingKilometersTpl,
+  trackingSecondsTpl,
+  trackingMinutesTpl,
   subtotal,
   discount,
   deliveryFee,
@@ -516,6 +549,8 @@ enum _K {
   errMinimumOrder,
   errCashLimit,
   errCashReview,
+  errCashValueLimit,
+  errCashFrequencyLimit,
   errMissingPolicy,
   errAddressLimit,
   errInvalidLocation,
@@ -627,6 +662,8 @@ const _ar = <_K, String>{
   _K.ntOrderOnTheWay: 'طلبك في الطريق إليك.',
   _K.ntOrderDelivered: 'تم توصيل طلبك. بالهناء والعافية!',
   _K.ntOrderNotDelivered: 'تعذّر توصيل طلبك.',
+  _K.ntSupportReplied: 'ردّ الدعم على طلبك.',
+  _K.ntSupportResolved: 'حلّ الدعم طلبك.',
   _K.addressesTitle: 'عناوين التوصيل',
   _K.defaultAddress: 'الافتراضي',
   _K.newAddressTitle: 'عنوان جديد',
@@ -684,6 +721,17 @@ const _ar = <_K, String>{
   _K.pricesAtCheckout: 'تُحسب الرسوم والإجمالي عند المتابعة.',
   _K.checkoutTitle: 'مراجعة الطلب',
   _K.payCash: 'الدفع نقدًا عند الاستلام',
+  _K.trackingTitle: 'أين طلبك',
+  _K.trackingNotStarted:
+      'يظهر موقع المندوب هنا عندما يكون الطلب في الطريق إليك.',
+  _K.trackingUnavailable: 'موقع المندوب غير متاح حاليًا.',
+  _K.trackingLastKnown: 'آخر موقع معروف',
+  _K.trackingOnTheWay: 'المندوب في الطريق إليك',
+  _K.trackingMapLabel: 'خريطة تبيّن موقع المندوب وعنوانك',
+  _K.trackingMetersTpl: 'على بعد نحو {n} م في خط مستقيم',
+  _K.trackingKilometersTpl: 'على بعد نحو {n} كم في خط مستقيم',
+  _K.trackingSecondsTpl: 'آخر تحديث قبل {n} ثانية',
+  _K.trackingMinutesTpl: 'آخر تحديث قبل {n} دقيقة',
   _K.subtotal: 'المجموع الفرعي',
   _K.discount: 'الخصم',
   _K.deliveryFee: 'رسوم التوصيل',
@@ -739,6 +787,9 @@ const _ar = <_K, String>{
   _K.errCashLimit: 'لديك طلب نقدي قيد التنفيذ. انتظر حتى يُسلَّم.',
   _K.errCashReview:
       'الطلبات النقدية موقوفة على حسابك حتى يراجعها فريقنا. تواصل مع الدعم.',
+  _K.errCashValueLimit: 'إجمالي هذا الطلب أعلى من حد الدفع نقدًا. يمكنك تقليل الطلب والمحاولة مرة أخرى.',
+  _K.errCashFrequencyLimit:
+      'وصلت إلى عدد الطلبات النقدية المتاح في هذه المدة. حاول مرة أخرى لاحقًا.',
   _K.errMissingPolicy: 'اختر ما نفعله إذا نفد منتج.',
   _K.errAddressLimit: 'وصلت إلى الحد الأقصى للعناوين.',
   _K.errInvalidLocation: 'الموقع غير صالح.',
@@ -853,6 +904,8 @@ const _en = <_K, String>{
   _K.ntOrderOnTheWay: 'Your order is on the way.',
   _K.ntOrderDelivered: 'Your order was delivered. Enjoy!',
   _K.ntOrderNotDelivered: 'Your order could not be delivered.',
+  _K.ntSupportReplied: 'Support replied to your ticket.',
+  _K.ntSupportResolved: 'Support resolved your ticket.',
   _K.addressesTitle: 'Delivery addresses',
   _K.defaultAddress: 'Default',
   _K.newAddressTitle: 'New address',
@@ -913,6 +966,17 @@ const _en = <_K, String>{
   _K.pricesAtCheckout: 'Fees and the total are calculated at checkout.',
   _K.checkoutTitle: 'Review your order',
   _K.payCash: 'Cash on delivery',
+  _K.trackingTitle: 'Where your order is',
+  _K.trackingNotStarted:
+      "The courier's position appears here once your order is on the way.",
+  _K.trackingUnavailable: "The courier's position is not available right now.",
+  _K.trackingLastKnown: 'Last known position',
+  _K.trackingOnTheWay: 'The courier is on the way to you',
+  _K.trackingMapLabel: 'Map showing the courier and your address',
+  _K.trackingMetersTpl: 'About {n} m away in a straight line',
+  _K.trackingKilometersTpl: 'About {n} km away in a straight line',
+  _K.trackingSecondsTpl: 'Updated {n} s ago',
+  _K.trackingMinutesTpl: 'Updated {n} min ago',
   _K.subtotal: 'Subtotal',
   _K.discount: 'Discount',
   _K.deliveryFee: 'Delivery fee',
@@ -970,6 +1034,8 @@ const _en = <_K, String>{
   _K.errCashLimit:
       'You already have an active cash order. Wait until it is delivered.',
   _K.errCashReview: 'Cash orders are paused on your account until our team reviews it. Contact support.',
+  _K.errCashValueLimit: 'This total is above the limit for paying cash. You can reduce your order and try again.',
+  _K.errCashFrequencyLimit: 'You have reached the number of cash orders available for this period. Try again later.',
   _K.errMissingPolicy: 'Choose what to do if an item is out of stock.',
   _K.errAddressLimit: 'You have reached the address limit.',
   _K.errInvalidLocation: 'The location is not valid.',

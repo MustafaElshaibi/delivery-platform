@@ -500,6 +500,18 @@ Nothing here is implemented. Who needs MFA and step-up today is unchanged ([secu
 | **D-061e** Malware scan, log and alert service, secrets manager | Each is a new service with a cost, and one may be a third party that receives documents or logs. | **Choose with the hosting decision (D-026):** self-hosted scanner for uploaded documents before the pilot; the host's managed log store with alerts on `security.access_refused` and `app.errors`; the host's secrets manager if it has one, else root-only env files with a written rotation procedure | ASVS 5.4.3, 16.4.3, 13.3.1 |
 | **D-061f** Encryption between services | Traffic between the proxy, the applications, PostgreSQL, Redis and storage is plaintext inside the deployment. | **Accept in writing for topology A** (one host, private Docker network); **require TLS or WireGuard whenever services are on separate hosts** | ASVS 12.3 |
 
+### Raised while building customer tracking (T-MOBILE-004): **OPEN**
+
+| ID | Question | Recommended default | Blocks |
+|---|---|---|---|
+| **D-062** Telling courier and customer about live location | The courier app now says on the active delivery: "The customer sees your position while the order is on the way to them." (Arabic: «يرى العميل موقعك أثناء توصيل الطلب إليه.»). Is this wording approved, and are the engineering defaults of `delivery.tracking` (on, from `EN_ROUTE`, hidden after 60 s, updates every 10 s, 4 decimals) right? | **Keep the wording and defaults**, reviewed with the location-consent questions before production | Owner and legal review before production |
+
+### Raised while building cash order limits (T-ORDER-010): **OPEN**
+
+| ID | Question | Recommended default | Blocks |
+|---|---|---|---|
+| **D-063** Fraud restriction and unresolved financial obligation | D-021 lists both as optional conditions for cash orders, but neither is defined: who records a restriction and on what evidence, and which debts count (and when they clear)? Nothing is built for them. The value and frequency limits exist and are off until you enter amounts | Define them after the pilot shows what Operations actually sees; until then use the no-show block and the limits | Nothing |
+
 ## Engineering decisions taken without approval (reversible; recorded as ADRs)
 
 | ID | Decision |
