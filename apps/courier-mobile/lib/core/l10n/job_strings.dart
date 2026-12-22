@@ -106,6 +106,19 @@ class JobStrings {
   String get earningsNote => _t(_J.earningsNote);
   String get payNotSet => _t(_J.payNotSet);
 
+  // Extra pay shown with an offer (T-DELIVERY-012).
+  String get extrasTitle => _t(_J.extrasTitle);
+  String extraWaiting(String amount, int grace) =>
+      _t(_J.extraWaitingTpl)
+          .replaceAll('{amount}', amount)
+          .replaceAll('{grace}', '$grace');
+  String extraCap(String amount) =>
+      _t(_J.extraCapTpl).replaceAll('{amount}', amount);
+  String extraFailed(String amount) =>
+      _t(_J.extraFailedTpl).replaceAll('{amount}', amount);
+  String extraReturn(String amount) =>
+      _t(_J.extraReturnTpl).replaceAll('{amount}', amount);
+
   /// "n deliveries" with Arabic number agreement (1, 2, 3–10, 11+; 0 as none).
   String deliveries(int n) {
     if (_v == _en) return n == 1 ? '1 delivery' : '$n deliveries';
@@ -246,6 +259,11 @@ enum _J {
   earningsNone,
   earningsNote,
   payNotSet,
+  extrasTitle,
+  extraWaitingTpl,
+  extraCapTpl,
+  extraFailedTpl,
+  extraReturnTpl,
 }
 
 const _ar = <_J, String>{
@@ -267,6 +285,11 @@ const _ar = <_J, String>{
   _J.earningsNone: 'لا توجد توصيلات مكتملة في هذه الفترة.',
   _J.earningsNote: 'يُحتسب الأجر للطلبات التي سُلّمت للعميل فقط.',
   _J.payNotSet: 'غير محدد',
+  _J.extrasTitle: 'أجر إضافي قد ينطبق',
+  _J.extraWaitingTpl: 'الانتظار عند الفرع: {amount} للدقيقة بعد {grace} دقيقة',
+  _J.extraCapTpl: 'بحد أقصى {amount}',
+  _J.extraFailedTpl: 'تعذر التسليم دون خطأ منك: {amount}',
+  _J.extraReturnTpl: 'رحلة الإرجاع إلى الفرع: {amount}',
   _J.waitingForOffers: 'بانتظار طلبات التوصيل القريبة منك…',
   _J.newOffer: 'طلب توصيل جديد',
   _J.accept: 'قبول',
@@ -368,6 +391,12 @@ const _en = <_J, String>{
   _J.earningsNone: 'No completed deliveries in this period.',
   _J.earningsNote: 'Pay counts only for orders handed to the customer.',
   _J.payNotSet: 'Not set',
+  _J.extrasTitle: 'Extra pay that could apply',
+  _J.extraWaitingTpl:
+      'Waiting at the branch: {amount} per minute after {grace} min',
+  _J.extraCapTpl: 'at most {amount}',
+  _J.extraFailedTpl: 'Failed delivery that is not your fault: {amount}',
+  _J.extraReturnTpl: 'Return trip to the branch: {amount}',
   _J.waitingForOffers: 'Waiting for delivery offers near you…',
   _J.newOffer: 'New delivery offer',
   _J.accept: 'Accept',
