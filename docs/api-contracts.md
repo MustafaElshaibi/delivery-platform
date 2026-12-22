@@ -319,7 +319,7 @@ Mutations need recent authentication. Approval posts the accrual to the ledger i
 | Method | Path | Permission | Notes |
 |---|---|---|---|
 | GET | `/admin/couriers?status&cityId`, `/admin/couriers/:id` | `couriers.manage` | Operations, SUPER_ADMIN |
-| POST | `/admin/couriers/:id/approve\|reject\|suspend\|reinstate` | `couriers.manage` | `{reason}` (audited); approve grants COURIER, suspend/reject revoke it and end courier-app sessions; 409 `COURIER_STATE_CONFLICT`, `COURIER_HAS_ACTIVE_DELIVERY` |
+| POST | `/admin/couriers/:id/approve\|reject\|suspend\|reinstate` | `couriers.manage` | `{reason}` (audited); approve grants COURIER, suspend/reject revoke it and end courier-app sessions; 409 `COURIER_STATE_CONFLICT`, `COURIER_HAS_ACTIVE_DELIVERY`. The applicant gets a customer-app notification (`COURIER_APPLICATION_APPROVED`/`_REJECTED`, `COURIER_SUSPENDED`, `COURIER_REINSTATED`), never the reason |
 | GET | `/admin/deliveries/escalated?marketId` | `deliveries.manage` | Operations, Support; rows carry `storeName`; longest waiting first, at most 200; optional `marketId` filter (session 24) |
 | GET | `/admin/deliveries/:deliveryId/assignable-couriers` | `deliveries.manage` | Couriers the delivery can be assigned to by hand: same market, approved, online, holding nothing; nearest first (no radius), 50. `{courierId, displayName, phone, vehicleType, distanceM?, locationAt?, pendingOffer}` |
 | POST | `/admin/deliveries/:deliveryId/assign` | `deliveries.manage` | `{courierId, reason}`: same eligibility as an acceptance (same market, approved, online, no active assignment, exposure); audited. 403 `COURIER_NOT_ELIGIBLE`, 409 `DELIVERY_ALREADY_ASSIGNED`, `COURIER_HAS_ACTIVE_DELIVERY` |

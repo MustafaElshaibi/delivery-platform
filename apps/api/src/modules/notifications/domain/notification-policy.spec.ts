@@ -91,4 +91,21 @@ describe('notification policy', () => {
     expect(plan(ev('delivery.en_route', { orderId: 'o1' }), parties)).toEqual([]);
     expect(new Set(NOTIFICATION_SOURCE_EVENTS).size).toBe(NOTIFICATION_SOURCE_EVENTS.length);
   });
+
+  it.each([
+    ['approve', 'COURIER_APPLICATION_APPROVED'],
+    ['reject', 'COURIER_APPLICATION_REJECTED'],
+    ['suspend', 'COURIER_SUSPENDED'],
+    ['reinstate', 'COURIER_REINSTATED'],
+  ])('a courier %s decision tells the applicant in the customer app (%s)', (decision, type) => {
+    const planned = plan(
+      ev('courier.decided', { courierId: 'c1', decision, reason: 'internal note' }),
+      null,
+    );
+    expect(planned).toEqual([{ userId: 'c1', app: 'CUSTOMER_APP', type, data: {} }]);
+  });
+
+  it('ignores a courier decision it does not know', () => {
+    expect(plan(ev('courier.decided', { courierId: 'c1', decision: 'other' }), null)).toEqual([]);
+  });
 });

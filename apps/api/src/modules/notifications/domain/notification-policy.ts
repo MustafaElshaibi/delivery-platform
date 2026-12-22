@@ -25,6 +25,10 @@ export const NotificationType = {
   deliveryCancelled: 'DELIVERY_CANCELLED',
   supportReplied: 'SUPPORT_TICKET_REPLIED',
   supportResolved: 'SUPPORT_TICKET_RESOLVED',
+  courierApplicationApproved: 'COURIER_APPLICATION_APPROVED',
+  courierApplicationRejected: 'COURIER_APPLICATION_REJECTED',
+  courierSuspended: 'COURIER_SUSPENDED',
+  courierReinstated: 'COURIER_REINSTATED',
 } as const;
 export type NotificationTypeValue = (typeof NotificationType)[keyof typeof NotificationType];
 
@@ -46,6 +50,8 @@ export const NOTIFICATION_SOURCE_EVENTS = [
   'support.ticket_replied',
   // Emitted for resolutions only (T-SUPPORT-001).
   'support.ticket_status_changed',
+  // Operations decided a courier application or suspension (D-022).
+  'courier.decided',
 ] as const;
 
 /** The outbox event as the policy sees it. */
@@ -95,6 +101,18 @@ const TICKET_EVENTS: Record<string, NotificationTypeValue> = {
   'support.ticket_status_changed': NotificationType.supportResolved,
 };
 
+/**
+ * Operations decisions told to the applicant, in the customer app (where the application lives;
+ * a rejected or suspended courier holds no courier-app session). The staff's reason is internal
+ * and is never in the event.
+ */
+const COURIER_DECISIONS: Record<string, NotificationTypeValue> = {
+  approve: NotificationType.courierApplicationApproved,
+  reject: NotificationType.courierApplicationRejected,
+  suspend: NotificationType.courierSuspended,
+  reinstate: NotificationType.courierReinstated,
+};
+
 /** Reasons that need no notification: the customer did it themself. */
 const SELF_INFLICTED = new Set(['CUSTOMER_REQUEST']);
 
@@ -119,6 +137,13 @@ export function plan(
         data: { ticketId, ticketNumber },
       },
     ];
+  }
+
+  if (eventType === 'courier.decided') {
+    const courierId = text(payload, 'courierId');
+    const type = COURIER_DECISIONS[text(payload, 'decision') ?? ''];
+    if (!courierId || !type) return [];
+    return [{ userId: courierId, app: 'CUSTOMER_APP', type, data: {} }];
   }
 
   const orderType = ORDER_EVENTS[eventType];

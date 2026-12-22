@@ -94,6 +94,26 @@ const BUILT_IN: Record<string, BuiltInPush> = {
     'Your support request was resolved',
     'Request resolved.',
   ),
+  COURIER_APPLICATION_APPROVED: pair(
+    'تمت الموافقة على طلبك للعمل مندوبًا',
+    'Your courier application was approved',
+    'Application approved.',
+  ),
+  COURIER_APPLICATION_REJECTED: pair(
+    'لم تتم الموافقة على طلبك للعمل مندوبًا',
+    'Your courier application was not approved',
+    'Application not approved.',
+  ),
+  COURIER_SUSPENDED: pair(
+    'تم إيقاف حسابك كمندوب',
+    'Your courier account was suspended',
+    'Courier account suspended.',
+  ),
+  COURIER_REINSTATED: pair(
+    'تمت إعادة تفعيل حسابك كمندوب',
+    'Your courier account was reactivated',
+    'Courier account reactivated.',
+  ),
 };
 
 function pair(ar: string, en: string, enBody: string): BuiltInPush {

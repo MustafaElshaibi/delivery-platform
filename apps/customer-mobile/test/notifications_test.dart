@@ -121,6 +121,35 @@ void main() {
     );
   });
 
+  for (final type in [
+    'COURIER_APPLICATION_APPROVED',
+    'COURIER_APPLICATION_REJECTED',
+    'COURIER_SUSPENDED',
+    'COURIER_REINSTATED',
+  ]) {
+    testWidgets('$type is shown and opens the courier application', (
+      tester,
+    ) async {
+      final (backend, items) = scripted();
+      items.insert(0, notification('n4', type, data: {}));
+      await launch(tester, backend: backend, store: signedInStore());
+      await tester.tap(find.byKey(const ValueKey('notifications-bell')));
+      await settle(tester);
+      expect(find.text(ar.notificationText(type)!), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('notification-n4')));
+      await settle(tester);
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(CustomerApp)),
+      );
+      expect(
+        container.read(routerProvider).state.matchedLocation,
+        Routes.courierApplication,
+      );
+    });
+  }
+
   testWidgets('mark all as read clears the count', (tester) async {
     final (backend, _) = scripted();
     await launch(tester, backend: backend, store: signedInStore());
