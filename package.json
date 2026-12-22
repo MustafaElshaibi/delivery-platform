@@ -25,6 +25,7 @@
     "db:migrate": "pnpm --filter @dp/api db:migrate",
     "db:migrate:test": "pnpm --filter @dp/api db:migrate:test",
     "db:seed": "pnpm --filter @dp/api db:seed",
+    "load:check": "node --test load/target.test.mjs && node --check load/main.js && node --check load/lib/api.js && node --check load/lib/config.js",
     "openapi:export": "pnpm --filter @dp/api openapi:export",
     "openapi:lint": "redocly lint packages/api-spec/openapi.json --format=stylish && node --test scripts/check-docs-coverage.test.mjs && node scripts/check-docs-coverage.mjs",
     "mobile:get": "flutter pub get",

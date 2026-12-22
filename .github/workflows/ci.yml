@@ -150,6 +150,9 @@ jobs:
       - name: OpenAPI contract lint
         run: pnpm openapi:lint
 
+      - name: Load scripts (target guard and syntax; no load is run)
+        run: pnpm load:check
+
       - name: Dependency audit (production deps, report only)
         run: pnpm audit --prod --audit-level high
         continue-on-error: true
