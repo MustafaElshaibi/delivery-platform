@@ -106,7 +106,7 @@ The server layer is a copy of admin-web's (sealed cookie, CSRF middleware, refre
 
 - **merchant-web** `/couriers/:merchantId` (capability `couriers.manage`): couriers and nominations, nominate by phone (the answer is the same whether or not an account uses the number; a branch-limited manager picks only their branches), withdraw a pending nomination, end an employment with a reason. Statement details list the delivery fees that moved to the platform.
 - **admin-web:** courier kind and employer on the lists and profile, with a kind filter; no cash limit, pay or bonus action for a store courier; the delivery leg in words with "Give to platform couriers" (STORE_FIRST, still searching); cash differences show who holds the cash, and store cash can only be closed with no ledger effect. The Courier cash page takes the kind and employer from the cash response, so Finance needs no `couriers.manage`.
-- **customer app:** where a nominee answers (ADR-0041). While a nomination waits for the account's verified phone, home shows an entry to the list, with accept and decline; after accepting it says that Operations must approve and that they then sign in to the courier app with the same phone. Nothing shows while loading, when there is none or when the request fails. The app has no profile screen, so home carries the entry.
+- **customer app:** where a nominee answers (ADR-0041). While a nomination waits for the account's verified phone, home shows an entry to the list, with accept and decline; after accepting it says that Operations must approve and that they then sign in to the courier app with the same phone. Nothing shows while loading, when there is none or when the request fails. Home carries the entry (the account area added by T-MOBILE-008 repeats it).
 - **courier app:** a signed-in courier already has a profile, so the work screen shows an entry only while a nomination waits, to decline it, and says why it cannot be accepted. On the store leg the employer is named, no pay amount is shown and the cash goes to the employer; earnings and statements say store deliveries are not counted there.
 
 **Tests:** `apps/merchant-web/tests/unit` (Vitest, 18: session cookie, money, branch time zone, hours) and `tests/e2e/merchant-portal.spec.ts` (Playwright, 2 journeys on the real API and test DB; seeding goes through the real admin API, never raw SQL). Run with `pnpm --filter @dp/merchant-web test:e2e`; not at the same time as the other database suites.
@@ -237,6 +237,19 @@ Courier offline rule (plan §21.2 #10): before any state-changing action after a
 - **Money:** formatted from minor-unit strings with `BigInt` and the store currency's exponent (0, 2 or 3 digits), never a floating-point number. ASCII digits inside a left-to-right isolate, so amounts read correctly in Arabic text.
 - **States:** loading, error with retry, empty and offline are explicit on every screen. Providers do not retry by themselves.
 - **Verified on a phone:** a real cash order placed against the local API.
+
+## Support tickets (T-SUPPORT-002)
+
+API and rules: [ADR-0040](adr/0040-support-tickets.md). Requesters list, open, read and reply; there is no close or reopen button, because the API has none (a reply reopens a resolved ticket inside the window, and `canReply` decides whether the reply box shows). No attachments. Internal notes, assignee and priority are not in the requester contract.
+
+- **Both Flutter apps:** the repository, texts (ar/en) and screens are shared in mobile-core (`package:dp_mobile_core/support.dart`); each app adds routes `/support`, `/support/new?orderId=` and `/support/:ticketId`. One Idempotency-Key per content, kept on retry. The list and thread refetch on a live `SUPPORT_*` notification for that app and on reconnect (a half-typed reply is kept). The in-app notification list shows the two support types and opens the ticket.
+  - **Customer:** account area (`/account`, from the home app bar) and "Support" on an order, which names it.
+  - **Courier:** a button on the work screen and "Support" on the current delivery, which names its order (`orderId` on `GET /courier/deliveries/current`). A courier without the courier role (suspended or not approved) cannot sign in to the app, so writes from the customer app instead.
+- **merchant-web:** `/support` and `/support/:ticketId`, for every signed-in member (`support.own`; the API lists the member's own tickets opened from the portal). "Ask support about this order" on the order panel names the order. No notification list: the pages refetch on the live event.
+
+## Courier application (T-MOBILE-008)
+
+Customer app, account area, "Become a courier" (`/courier-application`): the city (`GET /me/courier-application/cities`) and vehicle; no documents, since the API takes none. States: not applied (form), waiting, approved (work is in the courier app with the same account), rejected with the reason (may apply again), suspended with the reason, employment ended (may apply again). An unverified phone is sent to verification first. A waiting store nomination is linked, not repeated. There is no notification of the decision: the screen reads it again on resume and on pull.
 
 ## Live updates (T-RT-001/002, implemented in session 24)
 
