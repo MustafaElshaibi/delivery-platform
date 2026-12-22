@@ -77,6 +77,8 @@ Support and audit (T-SUPPORT-001, T-WEB-009): `support.own` is self-service for 
 
 Reviews (T-REVIEW-001, ADR-0042): the customer writes under `orders.own`; `reviews.read` and `reviews.moderate` belong to SUPPORT, OPS_ADMIN and SUPER_ADMIN; the merchant capability `reviews.view` (branch scope) to OWNER and MANAGER. No merchant can hide or change a review.
 
+Outgoing money (T-PAYMENT-008, ADR-0043): `payments.outgoing.hold` (FINANCE, OPS_ADMIN, SUPER_ADMIN) reads the state and places a hold; `payments.outgoing.release` (FINANCE, SUPER_ADMIN) proposes, approves and rejects a release. Nobody decides their own proposal (service check, CHECKs and triggers). Every mutation needs a recent sign-in and an `Idempotency-Key`.
+
 Public routes: `POST /payments/webhooks/:providerKey/:configId` (T-PAYMENT-003) is `@Public()` and gated only by the provider signature over the raw body; `payment-webhooks.int-spec.ts` asserts that it is marked public, refuses an unsigned request with 400 (never 401) and stores nothing for a refused one.
 
 Also outside these suites: other public routes, renewing a stale sign-in (`step-up.int-spec.ts`), four-eyes rules (their own module suites), and the content of realtime events.

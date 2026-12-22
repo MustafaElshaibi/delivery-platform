@@ -48,6 +48,7 @@ Polling (relay, sweepers, BullMQ) creates no traces. Outgoing `fetch` calls (SMS
 | `outbox.messages`, `outbox.oldest_age` (s) | state: pending, unconfirmed, parked | Stuck or parked events (worker) |
 | `payments.reconciliation.checks` | kind, result | Provider checks of unconfirmed payments and refunds (worker and admin) |
 | `payments.reconciliation.escalated` | kind, status | Cases waiting for a person (worker); alert rule in the [runbook](runbooks/payment-reconciliation.md) |
+| `payments.outgoing.held` | cause | 1 while outgoing money is held for that cause (worker); alert on any 1 you did not cause ([ADR-0043](adr/0043-outgoing-money-hold.md)). The worker also logs once per change of state |
 | `app.errors` | source: http, job, worker-loop, process | Unexpected errors |
 
 Several worker instances report the same queue and outbox gauges: take the maximum, not the sum.

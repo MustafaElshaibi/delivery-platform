@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-22): hold on outgoing provider money (T-PAYMENT-008, ADR-0043)
+
+- **Behaviour change:** refunds and payouts are sent to a provider only while the database is confirmed and nobody holds them. A staging or production database is held until two people confirm it. New permissions `payments.outgoing.hold` / `.release`, admin page `/finance/outgoing-money`, metric `payments.outgoing.held`, migration `20270118100000_outgoing_money_holds`.
+
 ### Fixed (2026-12-22): processing fee of webhook-applied captures (T-PAYMENT-007)
 
 - The provider fee (P2) of a capture applied without it is now booked from a later report of the same payment, for primary captures and identified unapplied captures; the worker reads the provider status for it (bounded, `FEE_NOT_REPORTED` case afterwards). New case kind `FEE_NOT_REPORTED` (recheckable), adapter capability `reportsFee`, metric `payments.reconciliation.fee_not_reported`, migration `20270114100000_capture_fee_followup`. No posting rule changed. Verified with the fake provider and the Stripe stub only.

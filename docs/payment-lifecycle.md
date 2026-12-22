@@ -493,6 +493,8 @@ The refund row is created in the cause's transaction, which also posts the liabi
    - Definitive refusal → R4 + case `REFUND_FAILED`.
    - Timeout or ambiguous → R5 + case `REFUND_UNKNOWN`.
 
+**Hold on outgoing money ([ADR-0043](adr/0043-outgoing-money-hold.md)).** Tx 1 asks the gate before it prepares a call. While held, a `REQUESTED` refund stays `REQUESTED` (the sweep queues it after the release), and a `PROCESSING` one is not called again but still ages to `UNKNOWN`. Payments from customers are never held.
+
 The refund always goes to the attempt's own provider config, even if that config is now disabled (DC-004). A refund is never routed elsewhere.
 
 ### 6.2 Manual (discretionary, four eyes)

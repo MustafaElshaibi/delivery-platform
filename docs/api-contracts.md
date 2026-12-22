@@ -450,6 +450,18 @@ Where the admin routes are indexed:
 
 **Audit log** (`audit.read`: OPS_ADMIN, FINANCE, SUPER_ADMIN). `GET /admin/audit-logs`: `actorId, action` (exact, or a prefix ending in `.`), `resourceType, resourceId, requestId, from, to, cursor, limit` (≤ 100). Newest first, keyset on `(occurred_at, id)`; `{items, nextCursor, from}`. Without `from`: the 7 days before `to` or now, unless `resourceId` or `requestId` is given (`from: null`). Sensitive metadata keys come back as `[REDACTED]`. There is no write route and no export.
 
+## Hold on outgoing money (T-PAYMENT-008)
+
+[ADR-0043](adr/0043-outgoing-money-hold.md). Refund and payout calls to providers only. Every write needs a recent sign-in and an `Idempotency-Key`, is audited, and answers with the state.
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | `/admin/outgoing-money` | `payments.outgoing.hold` | `held`, `causes` (`DATABASE_IDENTITY_UNCONFIRMED`, `DATABASE_IDENTITY_CHANGED`, `MANUAL_HOLD`, `STATE_UNDETERMINABLE`), short database fingerprints, `refundsWaiting`, `payoutsWaiting`, `activeHolds`, `pendingProposal`, `holds`, `proposals` (newest 50) |
+| POST | `/admin/outgoing-money/holds` | `payments.outgoing.hold` | `{reason}` (3–500). One person. Cancels a pending release. 409 `OUTGOING_HOLD_ALREADY_ACTIVE` |
+| POST | `/admin/outgoing-money/release-proposals` | `payments.outgoing.release` | `{evidence}` (20–2000). 409 `OUTGOING_NOT_HELD`, `OUTGOING_RELEASE_PENDING`, `OUTGOING_STATE_UNDETERMINABLE` |
+| POST | `/admin/outgoing-money/release-proposals/approve` | `payments.outgoing.release` | `{proposalId}`. Never the proposer (403 `FOUR_EYES_REQUIRED`). 409 `OUTGOING_IDENTITY_CHANGED`, `OUTGOING_NO_PENDING_RELEASE` |
+| POST | `/admin/outgoing-money/release-proposals/reject` | `payments.outgoing.release` | `{proposalId, note}` (3–500). Never the proposer |
+
 ## Reviews (T-REVIEW-001)
 
 [ADR-0042](adr/0042-reviews.md). A review changes no order, payment, pay, ranking or dispatch. A rating is `{average, count} | null`; `average` is a one-decimal string (`"4.3"`), null below the market's minimum or where reviews are off.

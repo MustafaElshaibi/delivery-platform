@@ -232,3 +232,17 @@ For a **cash** dispute (the customer says they paid, the courier recorded less o
 **Never:** prepare a second payment while one is unknown (the system refuses); send money outside the system "to be safe"; assume failure because nothing arrived yet.
 
 **Escalate:** an amount mismatch or contradictory evidence (nothing is posted and there is no screen to resolve it, D-050): Finance lead and the accountant.
+
+## 14. Outgoing money is held
+
+**Who:** Finance; Operations may only stop. Page: **Finance**, **Outgoing money** (`/finance/outgoing-money`).
+
+- **To stop refunds and payouts** (a doubt, an incident, a restore): write why and press **Stop now**. One person is enough. Calls already on the way still finish.
+- **To release:** compare the provider's reports with the refunds and payouts in the console. One Finance user proposes, writing what was compared, the dates and the result. A different Finance user approves. Waiting refunds and payouts are then sent by the worker.
+- **Held with no one having stopped it:** the database may have been restored or moved. Follow [the restore runbook](backup-and-restore.md), step 6a.
+
+**Customer sees:** a refund still in progress. Card payments keep working.
+
+**Never:** release without comparing; send the refund or payout outside the system while it waits.
+
+**Escalate:** any difference with the provider, or a hold nobody can explain: Finance lead and the technical contact.
