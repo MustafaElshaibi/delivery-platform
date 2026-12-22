@@ -82,6 +82,9 @@ export const en = {
 
   errors: {
     ...financeErrorsEn,
+    REVIEW_NOT_FOUND: 'This review does not exist.',
+    REVIEW_ALREADY_HIDDEN: 'Someone else already hid this review.',
+    REVIEW_NOT_HIDDEN: 'This review is not hidden.',
     SUPPORT_TICKET_NOT_FOUND: 'This ticket does not exist.',
     SUPPORT_TICKET_CHANGED:
       'Someone else changed this ticket. It was reloaded: check it and try again.',
@@ -284,6 +287,7 @@ export const en = {
   } as Record<string, string>,
 
   nav: {
+    reviews: 'Reviews',
     support: 'Support',
     auditLog: 'Audit log',
     courierDirectory: 'Courier directory',
@@ -1647,6 +1651,27 @@ export const en = {
     created: (n: string) => `Ticket ${n} created.`,
   },
 
+  reviews: {
+    title: 'Reviews',
+    intro:
+      'What customers said about delivered orders. A hidden review leaves the rating and the public and merchant lists; its author sees that it is hidden, not why. Courier ratings are shown to staff only.',
+    ratingFilter: 'Store rating',
+    hiddenFilter: 'Hidden',
+    marketFilter: 'Market',
+    oneStore: 'Only reviews of',
+    allStores: 'Show all branches',
+    none: 'No reviews match.',
+    storeRating: (n: number) => `Store ${n}/5`,
+    courierRating: (n: number) => `Courier ${n}/5`,
+    order: 'Order',
+    edited: 'Edited',
+    hidden: 'Hidden',
+    noComment: 'No comment',
+    hiddenNote: (by: string, at: string) => `Hidden by ${by}, ${at}:`,
+    reason: 'Reason (audited)',
+    hide: 'Hide',
+    restore: 'Restore',
+  },
   auditLog: {
     title: 'Audit log',
     intro: 'Who did what, and when. Entries cannot be changed or deleted.',

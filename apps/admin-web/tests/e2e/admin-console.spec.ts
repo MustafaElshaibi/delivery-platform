@@ -10,6 +10,7 @@ import {
   escalate,
   merchantAction,
   placeOrder,
+  reviewOrder,
   seedDeliveryBranch,
   withDb,
   api as seedApi,
@@ -2318,5 +2319,66 @@ test('Finance: the overview explains its figures, and a report downloads as CSV'
     await expect(page.getByRole('heading', { name: 'المالية' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'مستحقات على المنصة' })).toBeVisible();
     await expect(page.getByTestId('account-merchant_payable')).toContainText('YER');
+  });
+});
+
+/**
+ * T-REVIEW-001: a delivered order is reviewed through the real API; staff find it, hide it with a
+ * reason (the branch loses its rating) and restore it.
+ */
+test('staff hide and restore a customer review', async ({ page }) => {
+  test.setTimeout(150_000);
+  expect(adminTotp, 'runs after the first test enrolled MFA').toBeDefined();
+  const token = await adminApiToken(
+    ADMIN_EMAIL,
+    ADMIN_PASSWORD,
+    await nextTotpCode(ADMIN_EMAIL, adminTotp!),
+  );
+  setSeedToken(token);
+  const branch = await seedDeliveryBranch();
+  const orderId = await placeOrder(branch);
+  const applicant = await courierApplicant(branch.cityId);
+  await seedApi('POST', `/admin/couriers/${applicant.userId}/approve`, { reason: 'E2E' }, token);
+  const courier = await courierOnline(applicant);
+  await merchantAction(branch, orderId, 'accept', 'PLACED');
+  const deliveryId = await escalate(orderId);
+  await seedApi(
+    'POST',
+    `/admin/deliveries/${deliveryId}/assign`,
+    { courierId: applicant.userId, reason: 'Reviews e2e' },
+    token,
+  );
+  await merchantAction(branch, orderId, 'start-preparing', 'ACCEPTED');
+  await merchantAction(branch, orderId, 'ready', 'PREPARING');
+  for (const step of ['arrived', 'picked-up', 'departed'] as const) {
+    await courierStep(courier, deliveryId, step);
+  }
+  await courierStep(courier, deliveryId, 'delivered', { collectedMinor: '200000' });
+  await reviewOrder(orderId, { storeRating: 1, courierRating: 2, comment: 'Arrived cold' });
+
+  await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
+  await expect(page).toHaveURL(/\/mfa\/verify$/);
+  await page.getByLabel('6-digit code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+  await page.getByRole('button', { name: 'Verify' }).click();
+  await expect(page.getByTestId('roles')).toBeVisible();
+
+  const review = page.getByTestId(`review-${orderId}`);
+  await test.step('the review is listed with both ratings', async () => {
+    await page.getByRole('link', { name: 'Reviews' }).click();
+    await expect(review.getByTestId('store-rating')).toHaveText('Store 1/5');
+    await expect(review.getByTestId('courier-rating')).toContainText('Courier 2/5');
+    await expect(review.getByTestId('review-comment')).toHaveText('Arrived cold');
+    await review.getByRole('button', { name: branch.storeName }).click();
+    await expect(page.getByTestId('store-filter')).toContainText(branch.storeName);
+    await expect(page.getByTestId('reviews').getByRole('listitem')).toHaveCount(1);
+  });
+
+  await test.step('it is hidden with a reason, then restored', async () => {
+    await review.getByLabel('Reason (audited)').fill('Abusive wording');
+    await review.getByRole('button', { name: 'Hide' }).click();
+    await expect(review.getByTestId('hidden-note')).toContainText('Abusive wording');
+    await review.getByLabel('Reason (audited)').fill('Reviewed again');
+    await review.getByRole('button', { name: 'Restore' }).click();
+    await expect(review.getByTestId('hidden-note')).toHaveCount(0);
   });
 });
