@@ -13,6 +13,7 @@ import '../../shared/widgets/async_view.dart';
 import '../reviews/review_section.dart';
 import '../shop_providers.dart';
 import 'delivery_pin.dart';
+import 'order_tracking.dart';
 
 final orderProvider = FutureProvider.family<OrderDto, String>(
   (ref, orderId) => ref.watch(orderRepositoryProvider).order(orderId),
@@ -89,6 +90,11 @@ class OrderScreen extends ConsumerWidget {
                 Text('${s.deliverTo}: ${order.address.label}'),
                 if (deliveryInProgress(order.deliveryStatus))
                   DeliveryPinCard(orderId: orderId),
+                if (trackingPossible(order.deliveryStatus))
+                  TrackingSection(
+                    orderId: orderId,
+                    deliveryStatus: order.deliveryStatus!,
+                  ),
                 const Divider(height: 24),
                 for (final item in order.items)
                   ListTile(

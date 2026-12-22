@@ -22,6 +22,8 @@ dependencies:
   flutter_riverpod: 3.5.0
   dp_mobile_core:
     path: ../../packages/mobile-core
+  flutter_map: 8.4.0
+  latlong2: 0.10.1
 
 dev_dependencies:
   flutter_test:

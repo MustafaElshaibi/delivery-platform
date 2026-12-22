@@ -9,6 +9,7 @@ import 'package:dp_customer/features/shop_providers.dart';
 import 'package:dp_mobile_core/dp_mobile_core.dart';
 import 'package:dp_mobile_core/testing.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -42,6 +43,7 @@ Future<FakeBackend> launch(
   TokenStore? store,
   Locale? locale = const Locale('ar'),
   LocationSource? location,
+  List<Override> overrides = const [],
 }) async {
   final fake = backend ?? FakeBackend(refreshDelay: Duration.zero);
   // A new customer by default: no saved address and an empty cart.
@@ -81,6 +83,7 @@ Future<FakeBackend> launch(
         locationSourceProvider.overrideWithValue(
           location ?? FixedLocation(const GeoPoint(12.7797, 45.0367)),
         ),
+        ...overrides,
       ],
       child: CustomerApp(locale: locale),
     ),

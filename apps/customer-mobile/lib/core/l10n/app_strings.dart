@@ -150,6 +150,22 @@ class AppStrings {
   String get pricesAtCheckout => _t(_K.pricesAtCheckout);
   String get checkoutTitle => _t(_K.checkoutTitle);
   String get payCash => _t(_K.payCash);
+  String get trackingTitle => _t(_K.trackingTitle);
+  String get trackingNotStarted => _t(_K.trackingNotStarted);
+  String get trackingUnavailable => _t(_K.trackingUnavailable);
+  String get trackingLastKnown => _t(_K.trackingLastKnown);
+  String get trackingMapLabel => _t(_K.trackingMapLabel);
+
+  /// Always worded as a straight line: it is not a road distance (D-020).
+  String trackingDistance(double meters) => meters < 950
+      ? _t(_K.trackingMetersTpl)
+            .replaceAll('{n}', '${(meters / 10).round() * 10}')
+      : _t(_K.trackingKilometersTpl)
+            .replaceAll('{n}', (meters / 1000).toStringAsFixed(1));
+
+  String trackingUpdated(Duration age) => age.inSeconds < 60
+      ? _t(_K.trackingSecondsTpl).replaceAll('{n}', '${age.inSeconds}')
+      : _t(_K.trackingMinutesTpl).replaceAll('{n}', '${age.inMinutes}');
   String get subtotal => _t(_K.subtotal);
   String get discount => _t(_K.discount);
   String get deliveryFee => _t(_K.deliveryFee);
@@ -463,6 +479,15 @@ enum _K {
   pricesAtCheckout,
   checkoutTitle,
   payCash,
+  trackingTitle,
+  trackingNotStarted,
+  trackingUnavailable,
+  trackingLastKnown,
+  trackingMapLabel,
+  trackingMetersTpl,
+  trackingKilometersTpl,
+  trackingSecondsTpl,
+  trackingMinutesTpl,
   subtotal,
   discount,
   deliveryFee,
@@ -684,6 +709,16 @@ const _ar = <_K, String>{
   _K.pricesAtCheckout: 'تُحسب الرسوم والإجمالي عند المتابعة.',
   _K.checkoutTitle: 'مراجعة الطلب',
   _K.payCash: 'الدفع نقدًا عند الاستلام',
+  _K.trackingTitle: 'أين طلبك',
+  _K.trackingNotStarted:
+      'يظهر موقع المندوب هنا عندما يكون الطلب في الطريق إليك.',
+  _K.trackingUnavailable: 'موقع المندوب غير متاح حاليًا.',
+  _K.trackingLastKnown: 'آخر موقع معروف',
+  _K.trackingMapLabel: 'خريطة تبيّن موقع المندوب وعنوانك',
+  _K.trackingMetersTpl: 'على بعد نحو {n} م في خط مستقيم',
+  _K.trackingKilometersTpl: 'على بعد نحو {n} كم في خط مستقيم',
+  _K.trackingSecondsTpl: 'آخر تحديث قبل {n} ثانية',
+  _K.trackingMinutesTpl: 'آخر تحديث قبل {n} دقيقة',
   _K.subtotal: 'المجموع الفرعي',
   _K.discount: 'الخصم',
   _K.deliveryFee: 'رسوم التوصيل',
@@ -913,6 +948,16 @@ const _en = <_K, String>{
   _K.pricesAtCheckout: 'Fees and the total are calculated at checkout.',
   _K.checkoutTitle: 'Review your order',
   _K.payCash: 'Cash on delivery',
+  _K.trackingTitle: 'Where your order is',
+  _K.trackingNotStarted:
+      "The courier's position appears here once your order is on the way.",
+  _K.trackingUnavailable: "The courier's position is not available right now.",
+  _K.trackingLastKnown: 'Last known position',
+  _K.trackingMapLabel: 'Map showing the courier and your address',
+  _K.trackingMetersTpl: 'About {n} m away in a straight line',
+  _K.trackingKilometersTpl: 'About {n} km away in a straight line',
+  _K.trackingSecondsTpl: 'Updated {n} s ago',
+  _K.trackingMinutesTpl: 'Updated {n} min ago',
   _K.subtotal: 'Subtotal',
   _K.discount: 'Discount',
   _K.deliveryFee: 'Delivery fee',

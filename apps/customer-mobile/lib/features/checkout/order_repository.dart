@@ -59,6 +59,15 @@ class OrderRepository {
         () => _mobile.api.orders.ordersIssueDeliveryPin(orderId: orderId),
       )).data;
 
+  /// Where the order is: a position only when the server allows one.
+  Future<TrackingDto> tracking(String orderId) async =>
+      (await callApi(() => _mobile.api.orders.ordersTracking(orderId: orderId)))
+          .data;
+
+  /// The map tile source, if one is switched on.
+  Future<MapTilesDto> mapTiles() async =>
+      (await callApi(() => _mobile.api.maps.mapTilesTiles())).data;
+
   Future<List<OrderSummaryDto>> orders() async =>
       (await callApi(() => _mobile.api.orders.ordersList())).data;
 }
