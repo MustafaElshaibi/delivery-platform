@@ -1,6 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { DomainError } from '../../../common/errors/domain-error.js';
-import { decryptSecret, encryptSecret } from '../../../common/security/secret-box.js';
+import { keyRing } from '../../../common/security/key-rings.js';
+import {
+  decryptSecret,
+  encryptSecret,
+  SecretBoxError,
+} from '../../../common/security/secret-box.js';
 import { APP_ENV } from '../../../config/config.module.js';
 import type { AppEnv } from '../../../config/env.js';
 import { AuditLogService } from '../../../platform/audit/audit-log.service.js';
@@ -63,15 +68,15 @@ export class PaymentRegistryService {
   ): string {
     if (providerKey === 'stripe' && !isStripeTestSecretKey(credentials['secretKey']))
       throw fail('STRIPE_TEST_KEY_REQUIRED');
-    const key = this.env.COMMUNICATION_CREDENTIALS_KEY;
+    const ring = keyRing(this.env, 'communication-credentials');
     if (providerKey === 'stripe') this.checkStripeWebhookCredentials(credentials, existingSealed);
-    if (!key) throw fail('CREDENTIALS_KEY_MISSING');
+    if (!ring) throw fail('CREDENTIALS_KEY_MISSING');
     if (
       !Object.keys(credentials).length ||
       Object.values(credentials).some((v) => typeof v !== 'string' || !v || v.length > 200)
     )
       throw fail('INVALID_CREDENTIALS');
-    return encryptSecret(key, JSON.stringify(credentials));
+    return encryptSecret(ring, JSON.stringify(credentials));
   }
   /**
    * Stripe webhook credentials (T-PAYMENT-007). Replacing credentials replaces every field, so a
@@ -84,17 +89,16 @@ export class PaymentRegistryService {
     existingSealed: string | null,
   ): void {
     const secret = credentials['webhookSigningSecret'];
+    const ring = keyRing(this.env, 'communication-credentials');
     if (secret !== undefined) {
       if (typeof secret !== 'string' || !/^whsec_.{16,}$/.test(secret))
         throw fail('STRIPE_WEBHOOK_SECRET_INVALID');
-    } else if (existingSealed && this.env.COMMUNICATION_CREDENTIALS_KEY) {
+    } else if (existingSealed && ring) {
       try {
-        const existing = JSON.parse(
-          decryptSecret(this.env.COMMUNICATION_CREDENTIALS_KEY, existingSealed),
-        ) as Record<string, unknown>;
+        const existing = JSON.parse(decryptSecret(ring, existingSealed)) as Record<string, unknown>;
         if (existing['webhookSigningSecret']) throw fail('STRIPE_WEBHOOK_SECRET_REQUIRED');
       } catch (error) {
-        if (error instanceof DomainError) throw error;
+        if (error instanceof DomainError && !(error instanceof SecretBoxError)) throw error;
         // Unreadable existing credentials: nothing to preserve.
       }
     }

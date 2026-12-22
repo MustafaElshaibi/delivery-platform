@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { parsePhoneNumberFromString } from 'libphonenumber-js/max';
 import { randomInt, randomUUID } from 'node:crypto';
 import { DomainError } from '../../../common/errors/domain-error.js';
+import { keyRing } from '../../../common/security/key-rings.js';
 import { encryptSecret } from '../../../common/security/secret-box.js';
 import { APP_ENV } from '../../../config/config.module.js';
 import type { AppEnv } from '../../../config/env.js';
@@ -176,8 +177,8 @@ export class CommunicationsAdminService {
   }
 
   private seal(adapter: ProviderAdapter, credentials: Record<string, unknown>): string {
-    const key = this.env.COMMUNICATION_CREDENTIALS_KEY;
-    if (!key) {
+    const ring = keyRing(this.env, 'communication-credentials');
+    if (!ring) {
       throw new DomainError(
         'RULE_VIOLATION',
         'CREDENTIALS_KEY_MISSING',
@@ -194,7 +195,7 @@ export class CommunicationsAdminService {
     if (!complete) {
       throw invalid('INVALID_CREDENTIALS', `Credentials need exactly: ${fields.join(', ')}.`);
     }
-    return encryptSecret(key, JSON.stringify(credentials));
+    return encryptSecret(ring, JSON.stringify(credentials));
   }
 
   private assertCanEnable(adapter: ProviderAdapter, hasCredentials: boolean): void {

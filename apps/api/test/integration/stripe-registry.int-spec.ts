@@ -1,5 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
+import { keyRing } from '../../src/common/security/key-rings.js';
 import { APP_ENV } from '../../src/config/config.module.js';
 import type { AppEnv } from '../../src/config/env.js';
 import { PAYMENT_PROVIDER } from '../../src/modules/payments/application/payment-provider.token.js';
@@ -92,7 +93,7 @@ describe('Stripe adapter registration (real API and PostgreSQL, no Stripe calls)
     const env = app.get<AppEnv>(APP_ENV);
     const stored = await prisma.paymentProviderConfig.findUniqueOrThrow({ where: { id } });
     expect(stored.encryptedCredentials).not.toContain(key);
-    const source = new RegistryStripeCredentials(prisma, env.COMMUNICATION_CREDENTIALS_KEY);
+    const source = new RegistryStripeCredentials(prisma, keyRing(env, 'communication-credentials'));
     expect(await source.secretKey()).toBe(key);
     expect(await new RegistryStripeCredentials(prisma, undefined).secretKey()).toBeNull();
   });
@@ -126,7 +127,7 @@ describe('Stripe adapter registration (real API and PostgreSQL, no Stripe calls)
       webhookSigningSecret: 'whsec_bbbbbbbbbbbbbbbbbbbb',
     }).expect(200);
     const env = app.get<AppEnv>(APP_ENV);
-    const source = new RegistryStripeCredentials(prisma, env.COMMUNICATION_CREDENTIALS_KEY);
+    const source = new RegistryStripeCredentials(prisma, keyRing(env, 'communication-credentials'));
     expect(await source.webhookSigningSecret()).toBe('whsec_bbbbbbbbbbbbbbbbbbbb');
   });
 });

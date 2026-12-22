@@ -6,6 +6,7 @@ import { GeoModule } from '../geo/geo.module.js';
 import { ConfigurationCoreModule } from '../configuration/configuration.public.js';
 import { FilesModule } from '../files/files.public.js';
 import { OutgoingMoneyModule } from '../outgoing-money/outgoing-money.public.js';
+import { keyRing } from '../../common/security/key-rings.js';
 import { RefundOutgoingWaiting } from './infrastructure/refund-outgoing-waiting.js';
 import { CashRefundsService } from './application/cash-refunds.service.js';
 import { AdminCashRefundsController } from './presentation/admin-cash-refunds.controller.js';
@@ -93,7 +94,7 @@ import { AdminPaymentProvidersController } from './presentation/admin-payment-pr
           StripePaymentAdapter.registrationAllowed(env.NODE_ENV, env.PAYMENTS_PRODUCTION_ENABLED)
         ) {
           return new StripePaymentAdapter(
-            new RegistryStripeCredentials(prisma, env.COMMUNICATION_CREDENTIALS_KEY),
+            new RegistryStripeCredentials(prisma, keyRing(env, 'communication-credentials')),
             (key) => createStripeGateway(key),
             { nodeEnv: env.NODE_ENV, productionEnabled: env.PAYMENTS_PRODUCTION_ENABLED },
           );

@@ -1,6 +1,7 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { DomainError } from '../../../common/errors/domain-error.js';
+import { keyRing } from '../../../common/security/key-rings.js';
 import { decryptSecret } from '../../../common/security/secret-box.js';
 import { APP_ENV } from '../../../config/config.module.js';
 import type { AppEnv } from '../../../config/env.js';
@@ -303,9 +304,9 @@ export class PayoutProviderService {
     if (!recall && (await this.payouts.cancelIfChanged(tx, payout, null))) {
       return { kind: 'CANCELLED' as const };
     }
-    const key = this.env.PAYOUT_DETAILS_KEY;
-    if (!key) throw new Error('PAYOUT_DETAILS_KEY_MISSING');
-    const details = JSON.parse(decryptSecret(key, destination.encryptedDetails)) as Record<
+    const ring = keyRing(this.env, 'payout-details');
+    if (!ring) throw new Error('PAYOUT_DETAILS_KEY_MISSING');
+    const details = JSON.parse(decryptSecret(ring, destination.encryptedDetails)) as Record<
       string,
       string
     >;

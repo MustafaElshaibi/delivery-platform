@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { metrics } from '@opentelemetry/api';
 import { PinoLogger } from 'nestjs-pino';
+import { keyRing } from '../../../common/security/key-rings.js';
 import { decryptSecret } from '../../../common/security/secret-box.js';
 import { APP_ENV } from '../../../config/config.module.js';
 import type { AppEnv } from '../../../config/env.js';
@@ -151,10 +152,10 @@ export class WebhookInboxService {
   }
 
   private credentials(sealed: string | null): { secret?: string; expectedAccountRef?: string } {
-    const key = this.env.COMMUNICATION_CREDENTIALS_KEY;
-    if (!sealed || !key) return {};
+    const ring = keyRing(this.env, 'communication-credentials');
+    if (!sealed || !ring) return {};
     try {
-      const parsed = JSON.parse(decryptSecret(key, sealed)) as Record<string, unknown>;
+      const parsed = JSON.parse(decryptSecret(ring, sealed)) as Record<string, unknown>;
       const secret = parsed.webhookSigningSecret;
       const account = parsed.expectedAccountRef;
       return {

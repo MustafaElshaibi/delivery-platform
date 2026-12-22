@@ -45,6 +45,39 @@ describe('parseEnv', () => {
     }
   });
 
+  it('reads previous encryption keys and refuses unusable key sets', () => {
+    const k = (n: number) => Buffer.alloc(32, n).toString('base64');
+    const issues = (extra: Record<string, string>): string => {
+      try {
+        parseEnv({ ...valid, ...extra });
+        return '';
+      } catch (error) {
+        return (error as ConfigValidationError).issues.join('\n');
+      }
+    };
+    expect(parseEnv(valid).MFA_ENCRYPTION_PREVIOUS_KEYS).toEqual([]);
+    expect(
+      parseEnv({ ...valid, MFA_ENCRYPTION_PREVIOUS_KEYS: ` ${k(2)}, ${k(3)} ` })
+        .MFA_ENCRYPTION_PREVIOUS_KEYS,
+    ).toEqual([k(2), k(3)]);
+
+    const short = Buffer.alloc(16, 9).toString('base64');
+    expect(issues({ MFA_ENCRYPTION_PREVIOUS_KEYS: short })).toMatch(/32 bytes/);
+    expect(issues({ MFA_ENCRYPTION_PREVIOUS_KEYS: short })).not.toContain(short);
+    expect(issues({ MFA_ENCRYPTION_PREVIOUS_KEYS: k(1) })).toMatch(/lists a key twice/);
+    expect(issues({ MFA_ENCRYPTION_PREVIOUS_KEYS: `${k(2)},${k(2)}` })).toMatch(
+      /lists a key twice/,
+    );
+    expect(issues({ PAYOUT_DETAILS_PREVIOUS_KEYS: k(2) })).toMatch(/set PAYOUT_DETAILS_KEY/);
+    expect(issues({ PAYOUT_DETAILS_KEY: k(1) })).toMatch(/same key as MFA_ENCRYPTION_KEY/);
+    expect(issues({ COMMUNICATION_CREDENTIALS_KEY: k(4), PAYOUT_DETAILS_KEY: k(4) })).toMatch(
+      /same key as COMMUNICATION_CREDENTIALS_KEY/,
+    );
+    // Moving apart after sharing one key: the old shared key stays readable for one purpose.
+    expect(issues({ PAYOUT_DETAILS_KEY: k(5), PAYOUT_DETAILS_PREVIOUS_KEYS: k(1) })).toBe('');
+    expect(issues({ OUTBOX_SEAL_PREVIOUS_SECRETS: 'too-short' })).toMatch(/32 characters/);
+  });
+
   it('uses the approved D-002c session defaults (minutes)', () => {
     const env = parseEnv(valid);
     const day = 24 * 60;

@@ -1,4 +1,4 @@
-import { decryptSecret } from '../../../../common/security/secret-box.js';
+import { decryptSecret, type KeyRing } from '../../../../common/security/secret-box.js';
 import type { PrismaService } from '../../../../platform/database/prisma.service.js';
 import type { StripeCredentialSource } from './stripe-payment.adapter.js';
 
@@ -9,7 +9,7 @@ import type { StripeCredentialSource } from './stripe-payment.adapter.js';
 export class RegistryStripeCredentials implements StripeCredentialSource {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly encryptionKey: string | undefined,
+    private readonly ring: KeyRing | undefined,
   ) {}
 
   async secretKey(): Promise<string | null> {
@@ -22,16 +22,14 @@ export class RegistryStripeCredentials implements StripeCredentialSource {
   }
 
   private async field(name: 'secretKey' | 'webhookSigningSecret'): Promise<string | null> {
-    if (!this.encryptionKey) return null;
+    if (!this.ring) return null;
     const row = await this.prisma.paymentProviderConfig.findUnique({
       where: { providerKey_mode: { providerKey: 'stripe', mode: 'SANDBOX' } },
       select: { encryptedCredentials: true },
     });
     if (!row?.encryptedCredentials) return null;
     try {
-      const parsed: unknown = JSON.parse(
-        decryptSecret(this.encryptionKey, row.encryptedCredentials),
-      );
+      const parsed: unknown = JSON.parse(decryptSecret(this.ring, row.encryptedCredentials));
       const value = (parsed as Record<string, unknown> | null)?.[name];
       return typeof value === 'string' && value ? value : null;
     } catch {

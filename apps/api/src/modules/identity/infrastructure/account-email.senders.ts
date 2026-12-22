@@ -51,7 +51,11 @@ export class AccountEmailSenders implements OnModuleInit {
     // A changed email is announced to the former address, which the account no longer holds.
     const to =
       typeof sealedTarget === 'string'
-        ? openFromOutbox(this.env.OTP_HMAC_SECRET, sealedTarget)
+        ? openFromOutbox(
+            this.env.OTP_HMAC_SECRET,
+            sealedTarget,
+            this.env.OUTBOX_SEAL_PREVIOUS_SECRETS,
+          )
         : (await this.user(event))?.email;
     if (!to) return;
     await this.email.deliver(event.messageId, to, {

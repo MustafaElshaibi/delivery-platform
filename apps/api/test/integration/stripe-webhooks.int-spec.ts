@@ -9,6 +9,7 @@ import { WebhookInboxService } from '../../src/modules/payments/application/webh
 import { PolicyResolver } from '../../src/modules/configuration/configuration.public.js';
 import { OutboxWriter } from '../../src/platform/messaging/outbox.writer.js';
 import { AppModule } from '../../src/app.module.js';
+import { keyRing } from '../../src/common/security/key-rings.js';
 import { encryptSecret } from '../../src/common/security/secret-box.js';
 import { APP_ENV } from '../../src/config/config.module.js';
 import { type AppEnv, parseEnv } from '../../src/config/env.js';
@@ -36,6 +37,13 @@ import { onlineWorld, type OnlineWorld } from '../helpers/online-payments.js';
  * and the outbox consumer path (plus the worker's dependency graph), against real PostgreSQL. Stripe itself is the
  * deterministic gateway stub and the signatures come from the SDK's test helper: no network, no key.
  */
+/** The key of this run, as the key ring the server builds from it. */
+const testRing = () => ({
+  purpose: 'communication-credentials' as const,
+  current: process.env.COMMUNICATION_CREDENTIALS_KEY!,
+  previous: [],
+});
+
 describe('Stripe webhooks (real API, inbox and consumer path; no Stripe calls)', () => {
   const SECRET = 'whsec_integration_secret_value';
   const stub = new StripeGatewayStub();
@@ -49,7 +57,7 @@ describe('Stripe webhooks (real API, inbox and consumer path; no Stripe calls)',
     inject: [PrismaService, APP_ENV],
     factory: (prisma: PrismaService, env: AppEnv) =>
       new StripePaymentAdapter(
-        new RegistryStripeCredentials(prisma, env.COMMUNICATION_CREDENTIALS_KEY),
+        new RegistryStripeCredentials(prisma, keyRing(env, 'communication-credentials')),
         () => stub,
         { nodeEnv: env.NODE_ENV, productionEnabled: false },
       ),
@@ -73,7 +81,7 @@ describe('Stripe webhooks (real API, inbox and consumer path; no Stripe calls)',
     const data = {
       enabled: true,
       encryptedCredentials: encryptSecret(
-        process.env.COMMUNICATION_CREDENTIALS_KEY,
+        testRing(),
         JSON.stringify({
           secretKey: 'sk_test_integration_key_value',
           webhookSigningSecret: SECRET,
@@ -241,7 +249,7 @@ describe('Stripe webhooks (real API, inbox and consumer path; no Stripe calls)',
         where: { id: configId },
         data: {
           encryptedCredentials: encryptSecret(
-            process.env.COMMUNICATION_CREDENTIALS_KEY!,
+            testRing(),
             JSON.stringify({
               secretKey: 'sk_test_integration_key_value',
               webhookSigningSecret: SECRET,
@@ -378,7 +386,7 @@ describe('Stripe webhooks (real API, inbox and consumer path; no Stripe calls)',
         mode: 'PRODUCTION',
         enabled: false,
         encryptedCredentials: encryptSecret(
-          process.env.COMMUNICATION_CREDENTIALS_KEY!,
+          testRing(),
           JSON.stringify({
             secretKey: 'sk_test_integration_key_value',
             webhookSigningSecret: SECRET,
