@@ -18,11 +18,7 @@ import {
   RequirePermissions,
 } from '../../identity/identity.public.js';
 import { CourierWorkService } from '../application/courier-work.service.js';
-
-class PointDto {
-  @ApiProperty() lat!: number;
-  @ApiProperty() lng!: number;
-}
+import { PointDto } from './point.dto.js';
 
 export class OfferDto {
   @ApiProperty({ format: 'uuid' }) offerId!: string;

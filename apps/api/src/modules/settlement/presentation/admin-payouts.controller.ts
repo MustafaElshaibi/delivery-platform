@@ -48,7 +48,6 @@ import {
   PayoutDto,
   PayoutOutcomeDto,
   PayoutPageDto,
-  EvidenceLinkDto,
   PayoutReasonDto,
   PayoutsQuery,
   PayoutStepDto,
@@ -59,6 +58,7 @@ import {
   RecordFeeDto,
   SendPayoutDto,
 } from './payout.dto.js';
+import { EvidenceLinkDto } from '../../../platform/http/evidence-link.dto.js';
 
 const KEY_PATTERN = /^[A-Za-z0-9_\-:.]{8,128}$/;
 const HEADER = {

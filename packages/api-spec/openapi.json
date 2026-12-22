@@ -13256,7 +13256,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AvailabilityDto"
+                "$ref": "#/components/schemas/ProductAvailabilityDto"
               }
             }
           }
@@ -15715,7 +15715,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ProposeResolutionDto"
+                "$ref": "#/components/schemas/PaymentCaseProposeResolutionDto"
               }
             }
           }
@@ -15993,7 +15993,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RejectResolutionDto"
+                "$ref": "#/components/schemas/PaymentCaseRejectResolutionDto"
               }
             }
           }
@@ -46430,11 +46430,19 @@
           }
         }
       },
-      "AvailabilityDto": {
+      "ProductAvailabilityDto": {
         "type": "object",
         "properties": {
           "available": {
             "type": "boolean"
+          },
+          "variantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "optionId": {
+            "type": "string",
+            "format": "uuid"
           }
         },
         "required": [
@@ -47807,26 +47815,27 @@
           "case"
         ]
       },
-      "ProposeResolutionDto": {
+      "PaymentCaseProposeResolutionDto": {
         "type": "object",
         "properties": {
           "resolution": {
             "type": "string",
             "enum": [
-              "COURIER_RESPONSIBLE",
-              "WRITE_OFF",
-              "NO_LEDGER_EFFECT"
-            ],
-            "description": "NO_LEDGER_EFFECT is the only resolution of a MERCHANT-custody difference"
+              "PROVIDER_NOT_FOUND"
+            ]
           },
-          "reason": {
+          "expectedVersion": {
+            "type": "number"
+          },
+          "note": {
             "type": "string",
             "description": "3–500 characters"
           }
         },
         "required": [
           "resolution",
-          "reason"
+          "expectedVersion",
+          "note"
         ]
       },
       "ApproveResolutionDto": {
@@ -47843,14 +47852,21 @@
           "expectedVersion"
         ]
       },
-      "RejectResolutionDto": {
+      "PaymentCaseRejectResolutionDto": {
         "type": "object",
         "properties": {
-          "reason": {
+          "expectedVersion": {
+            "type": "number"
+          },
+          "note": {
             "type": "string",
-            "description": "Why (kept in the audit log)"
+            "description": "3–500 characters"
           }
-        }
+        },
+        "required": [
+          "expectedVersion",
+          "note"
+        ]
       },
       "PaymentCapabilitiesDto": {
         "type": "object",
@@ -48330,7 +48346,7 @@
           "note"
         ]
       },
-      "AllocationDto": {
+      "RefundAllocationDto": {
         "type": "object",
         "properties": {
           "merchantPayableReversalMinor": {
@@ -48370,7 +48386,7 @@
             "description": "Required after completion: who bears the refund (D-032). Debits must equal the refund plus the discount reversal.",
             "allOf": [
               {
-                "$ref": "#/components/schemas/AllocationDto"
+                "$ref": "#/components/schemas/RefundAllocationDto"
               }
             ]
           }
@@ -49354,6 +49370,23 @@
         "required": [
           "items",
           "nextCursor"
+        ]
+      },
+      "AllocationDto": {
+        "type": "object",
+        "properties": {
+          "statementId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amountMinor": {
+            "type": "string",
+            "description": "Minor units"
+          }
+        },
+        "required": [
+          "statementId",
+          "amountMinor"
         ]
       },
       "PreparePayoutDto": {
@@ -53212,6 +53245,17 @@
           "vehicleType"
         ]
       },
+      "AvailabilityDto": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "available"
+        ]
+      },
       "LocationResultDto": {
         "type": "object",
         "properties": {
@@ -55436,6 +55480,37 @@
           "resolvedAt"
         ]
       },
+      "ProposeResolutionDto": {
+        "type": "object",
+        "properties": {
+          "resolution": {
+            "type": "string",
+            "enum": [
+              "COURIER_RESPONSIBLE",
+              "WRITE_OFF",
+              "NO_LEDGER_EFFECT"
+            ],
+            "description": "NO_LEDGER_EFFECT is the only resolution of a MERCHANT-custody difference"
+          },
+          "reason": {
+            "type": "string",
+            "description": "3–500 characters"
+          }
+        },
+        "required": [
+          "resolution",
+          "reason"
+        ]
+      },
+      "RejectResolutionDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Why (kept in the audit log)"
+          }
+        }
+      },
       "ReconciliationRowDto": {
         "type": "object",
         "properties": {
@@ -55661,6 +55736,55 @@
           "createdAt"
         ]
       },
+      "PayoutRuleScopeCityDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "nameEn",
+          "nameAr"
+        ]
+      },
+      "PayoutRuleScopeAreaDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "cityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "active": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "cityId",
+          "active"
+        ]
+      },
       "PayoutScopeOptionsDto": {
         "type": "object",
         "properties": {
@@ -55681,13 +55805,13 @@
           "cities": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/ScopeCityDto"
+              "$ref": "#/components/schemas/PayoutRuleScopeCityDto"
             }
           },
           "areas": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/ScopeAreaDto"
+              "$ref": "#/components/schemas/PayoutRuleScopeAreaDto"
             }
           }
         },

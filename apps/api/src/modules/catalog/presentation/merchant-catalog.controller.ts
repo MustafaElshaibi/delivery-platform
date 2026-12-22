@@ -23,7 +23,7 @@ import { InventoryService } from '../../inventory/inventory.public.js';
 import { MembershipAccess } from '../../merchants/merchants.public.js';
 import { CatalogService } from '../application/catalog.service.js';
 import {
-  AvailabilityDto,
+  ProductAvailabilityDto,
   CatalogOkDto,
   CategoryDto,
   CategoryInputDto,
@@ -137,7 +137,7 @@ export class MerchantCatalogController {
     @CurrentPrincipal() principal: Principal,
     @Param('storeId', new ParseUUIDPipe()) storeId: string,
     @Param('productId', new ParseUUIDPipe()) productId: string,
-    @Body() body: AvailabilityDto,
+    @Body() body: ProductAvailabilityDto,
     @ReqContext() ctx: RequestContext,
   ) {
     await this.access.forStore(principal.userId, storeId, 'inventory.availability', {

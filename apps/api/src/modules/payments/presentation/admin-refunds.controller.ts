@@ -113,7 +113,7 @@ class ProposeCashRefundDto {
   supersedesRefundId?: string;
 }
 
-class AllocationDto {
+class RefundAllocationDto {
   @ApiProperty() @IsString() @Matches(MINOR) merchantPayableReversalMinor!: string;
   @ApiProperty() @IsString() @Matches(MINOR) commissionReversalMinor!: string;
   @ApiProperty() @IsString() @Matches(MINOR) deliveryFeeReversalMinor!: string;
@@ -125,14 +125,14 @@ class ApproveRefundDto {
   @ApiProperty() @IsInt() @Min(0) expectedVersion!: number;
   @ApiPropertyOptional() @IsOptional() @IsString() @Length(0, 500) note?: string;
   @ApiPropertyOptional({
-    type: AllocationDto,
+    type: RefundAllocationDto,
     description:
       'Required after completion: who bears the refund (D-032). Debits must equal the refund plus the discount reversal.',
   })
   @IsOptional()
   @ValidateNested()
-  @Type(() => AllocationDto)
-  allocation?: AllocationDto;
+  @Type(() => RefundAllocationDto)
+  allocation?: RefundAllocationDto;
 }
 
 class RejectRefundDto {

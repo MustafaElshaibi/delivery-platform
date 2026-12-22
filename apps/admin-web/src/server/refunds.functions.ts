@@ -98,14 +98,6 @@ const note = z.string().trim().min(3).max(500);
 const longNote = z.string().trim().min(3).max(1000);
 
 const idem = (idempotencyKey: string) => ({ 'Idempotency-Key': idempotencyKey });
-/**
- * `openapi.json` shows the wrong body for two payment case routes: their DTO class names
- * (`ProposeResolutionDto`, `RejectResolutionDto`) are also used by the cash-difference routes, and
- * one schema overwrites the other. The API validates the payment case DTOs, whose fields are sent
- * here; only the generated type is bypassed.
- */
-const asSpecBody = (body: object) => body as never;
-
 // ── reads (payments.read) ───────────────────────────────────────────────────
 
 export const rfRequests = createServerFn({ method: 'GET' })
@@ -319,7 +311,7 @@ export const rfProposeNotFound = createServerFn({ method: 'POST' })
       call((api) =>
         api.POST('/api/v1/admin/payment-cases/{id}/propose-resolution', {
           params: { path: { id: caseId }, header: idem(idempotencyKey) },
-          body: asSpecBody({ resolution: 'PROVIDER_NOT_FOUND' as const, ...body }),
+          body: { resolution: 'PROVIDER_NOT_FOUND', ...body },
         }),
       ),
   );
@@ -352,7 +344,7 @@ export const rfRejectResolution = createServerFn({ method: 'POST' })
       call((api) =>
         api.POST('/api/v1/admin/payment-cases/{id}/reject-resolution', {
           params: { path: { id: caseId }, header: idem(idempotencyKey) },
-          body: asSpecBody(body),
+          body,
         }),
       ),
   );

@@ -37,7 +37,6 @@ import {
   MerchantDetailDto,
   MerchantStatusDto,
   MerchantSummaryDto,
-  OkDto,
   SetStoreCoverageDto,
   StoreCoverageDto,
   StoreDto,
@@ -57,6 +56,7 @@ import {
   MerchantDocumentLinkDto,
   ReviewMerchantDocumentDto,
 } from './merchant-document.dto.js';
+import { OkDto } from '../../../platform/http/ok.dto.js';
 
 /**
  * Platform administration of merchants and branches (D-022). `merchants.manage`: Operations and

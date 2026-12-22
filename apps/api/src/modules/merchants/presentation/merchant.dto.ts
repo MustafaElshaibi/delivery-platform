@@ -413,10 +413,6 @@ export class InvitationCodeSentDto {
   challengeId!: string;
 }
 
-export class OkDto {
-  @ApiProperty({ example: 'ok' }) status!: string;
-}
-
 export class StoreRatingDto {
   @ApiProperty({ description: 'One decimal, rounded half up', example: '4.3' }) average!: string;
   @ApiProperty() count!: number;

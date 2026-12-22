@@ -212,11 +212,6 @@ const NullableId = () => ApiProperty({ format: 'uuid', nullable: true, type: Str
 const NullableText = () => ApiProperty({ nullable: true, type: String });
 const NullableTime = () => ApiProperty({ format: 'date-time', nullable: true, type: String });
 
-export class EvidenceLinkDto {
-  @ApiProperty() url!: string;
-  @ApiProperty() expiresAt!: Date;
-}
-
 export class PayoutCaseDto {
   @Id() id!: string;
   @ApiProperty({
