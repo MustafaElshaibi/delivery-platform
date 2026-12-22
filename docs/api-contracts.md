@@ -226,7 +226,7 @@ All merchant routes are scoped by membership. Branch routes carry the branch in 
 | GET, POST | `/merchant/orders/:orderId` and its actions | Another merchant's order answers like an unknown one: 404 `ORDER_NOT_FOUND` (confirm return: `INCIDENT_NOT_FOUND`) (T-SEC-001) |
 | GET | `/merchant/orders/:orderId` | **[Implemented]** Items with options, notes, missing-items choice, totals (incl. the cash rounding line), payment, history. No customer address or phone (D-023): whoever delivers sees them in the courier app |
 | POST | `/merchant/orders/:id/accept` **(I)**, `/reject` **(I)**, `/start-preparing` **(I)**, `/ready` **(I)** | **[Implemented]** Body `{expectedStatus?, note?}` (+ `reasonCode` for reject: `OUT_OF_STOCK, TOO_BUSY, CLOSING, CANNOT_PREPARE, OTHER`). 409 `ORDER_STATE_CONFLICT` on an invalid or stale state; 409 `ACCEPTANCE_DEADLINE_PASSED` after the D-006 deadline |
-| POST | `/merchant/orders/:id/unavailable-items` **(I)** | **[Implemented, D-015 part 2]** `orders.handle` in the order's branch. Body `{ expectedStatus?, items: [{ orderItemId, unavailableQuantity }] }`; Idempotency-Key required. PLACED before the D-006 deadline only. REMOVE_AND_CONTINUE inserts an approved revision and reduces stock and expected cash in one transaction; minimum failure or empty remainder cancels. CANCEL_ORDER cancels. ASK_ME → 409 `AMENDMENT_POLICY_NOT_CONFIGURED` until part 3. Older orders without a preference → 409 `MISSING_ITEMS_POLICY_REQUIRED`; the branch may reject. Online → 409 `ONLINE_REVISION_UNSUPPORTED`. 409 `ORDER_STATE_CONFLICT`, `ACCEPTANCE_DEADLINE_PASSED`, `REVISION_TOTAL_INCREASE`; 400 `UNAVAILABLE_QUANTITY_INVALID`. Customer and merchant read views show effective quantities and totals plus `confirmedPayableMinor` from the original snapshot. |
+| POST | `/merchant/orders/:id/unavailable-items` **(I)** | **[Implemented, D-015 part 2]** `orders.handle` in the order's branch. Body `{ expectedStatus?, items: [{ orderItemId, unavailableQuantity }] }`; Idempotency-Key required. PLACED before the D-006 deadline only. REMOVE_AND_CONTINUE inserts an approved revision and reduces stock and expected cash in one transaction; minimum failure or empty remainder cancels. CANCEL_ORDER cancels. ASK_ME creates a pending amendment when the market has an `ordering.amendments` policy, else 409 `AMENDMENT_POLICY_NOT_CONFIGURED` (see [pending amendments](#t-order-008-pending-amendments)). Older orders without a preference → 409 `MISSING_ITEMS_POLICY_REQUIRED`; the branch may reject. Online → 409 `ONLINE_REVISION_UNSUPPORTED`. 409 `ORDER_STATE_CONFLICT`, `ACCEPTANCE_DEADLINE_PASSED`, `REVISION_TOTAL_INCREASE`; 400 `UNAVAILABLE_QUANTITY_INVALID`. Customer and merchant read views show effective quantities and totals plus `confirmedPayableMinor` from the original snapshot. |
 | – | `/merchant/stores/:storeId/categories`, `…/products` | **[Implemented]** See the catalog table above (option groups are part of the product body; there are no separate option-group routes) |
 | POST | `/merchant/stores/:storeId/inventory/:itemId/adjust` | **[Implemented]** `{onHand, reason}`; creates a movement |
 | – | `/merchant/stores/:storeId` (and `/hours`, `/closures`, `/busy`, `/status`, `/coverage`) | **[Implemented]** See the merchant portal table above |
@@ -285,7 +285,7 @@ Changes to other routes:
 | POST | `/admin/courier-addition-rules/:ruleId/retire` | `policies.finance.manage`, recent auth | Ends the version now (idempotent) |
 | GET | `/admin/courier-pay-additions?status&courierId` | `courier.pay.read` | Newest first, at most 200: calculated additions (waiting, failed delivery, return trip) and manual bonuses and adjustments |
 | POST | `/admin/deliveries/:deliveryId/courier-pay-additions` | `courier.pay.manage`, recent auth | `{marketId, kind: BONUS\|ADJUSTMENT, amountMinor, reason}`; 422 `DELIVERY_MARKET_MISMATCH` when the delivery is in another market, `NO_COURIER`. Proposed, nothing paid |
-| POST | `/admin/courier-pay-additions/:id/approve`, `/reject` | `courier.pay.manage`, recent auth | `{note?}`; not the proposer (403 `FOUR_EYES_REQUIRED`); 409 `ADDITION_ALREADY_DECIDED`. Records the decision only; no ledger posting |
+| POST | `/admin/courier-pay-additions/:id/approve`, `/reject` | `courier.pay.manage`, recent auth | `{note?}`; not the proposer (403 `FOUR_EYES_REQUIRED`); 409 `ADDITION_ALREADY_DECIDED`. Approval posts the accrual to the ledger (D-040); rejection posts nothing |
 
 Dispatch: without an applicable rule a delivery is not offered and is escalated with `PAYOUT_NOT_CONFIGURED`; manual assignment is refused with 422 `PAYOUT_NOT_CONFIGURED`. Market activation needs a current market rule (readiness key `courierPayout`).
 
@@ -304,7 +304,7 @@ Dispatch: without an applicable rule a delivery is not offered and is escalated 
 
 ### Compensation for failed deliveries (admin) **[Implemented, session 40, T-DELIVERY-014]**
 
-Mutations need recent authentication. Approval records a decision only: nothing is paid or posted.
+Mutations need recent authentication. Approval posts the accrual to the ledger in the same transaction (D-040); rejection posts nothing. Nothing is paid out here: payment goes through settlement statements and payouts.
 
 | Method | Path | Permission | Notes |
 |---|---|---|---|
