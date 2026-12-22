@@ -32,6 +32,7 @@ A new authenticated route fails the first suite until it is added to the matrix.
 | Customer addresses | read, change, delete, set default, use in a quote | |
 | Customer cart, quotes, orders | cart line change/remove, quote read, order read/history/cancel, delivery code, ordering with another's quote | |
 | Support tickets (T-SUPPORT-001) | read, reply, list by another customer, merchant and courier; opening a ticket on another's order (404 `ORDER_NOT_FOUND`); a colleague's ticket. `support-tickets.int-spec.ts` adds branch scope, offered-but-not-assigned couriers and application isolation of one account | |
+| Reviews (T-REVIEW-001) | another customer reading or writing a review (404); branch reviews by another merchant (404) and by staff members of the merchant without `reviews.view` (403). `reviews.int-spec.ts` adds another branch's manager and checks that merchant and public answers carry no customer or courier | |
 | Account | sessions, notification read, own push device tokens (T-NOTIFY-003), verification confirm, lists | MFA-pending sessions per route |
 | Payments | none: cash only, no customer payment routes yet | everything, when built |
 | Merchant branches, catalog, stock, closures | every `/merchant/stores/*` route that changes or reads a branch; foreign ids under one's own branch; branch-scoped members | |
@@ -53,6 +54,8 @@ Cash refund permissions (T-PAYMENT-004 S7): proposing and deciding use `refunds.
 Reconciliation permissions (T-PAYMENT-005 S5): `payments.read` lists and reads cases; `payments.reconcile` (FINANCE, SUPER_ADMIN) rechecks, proposes, approves and rejects, always with a recent sign-in. "Not found at the provider" needs two different users (service check plus a table CHECK); no route can mark a payment or refund as succeeded.
 
 Support and audit (T-SUPPORT-001, T-WEB-009): `support.own` is self-service for CUSTOMER, COURIER and MERCHANT accounts in their own applications (no staff role implies it); `support.read` belongs to SUPPORT, OPS_ADMIN, FINANCE and SUPER_ADMIN; `support.manage` to SUPPORT, OPS_ADMIN and SUPER_ADMIN; `audit.read` (OPS_ADMIN, FINANCE, SUPER_ADMIN) reads `GET /admin/audit-logs`, which has no write counterpart. No support permission allows any change to an order, payment or role.
+
+Reviews (T-REVIEW-001, ADR-0042): the customer writes under `orders.own`; `reviews.read` and `reviews.moderate` belong to SUPPORT, OPS_ADMIN and SUPER_ADMIN; the merchant capability `reviews.view` (branch scope) to OWNER and MANAGER. No merchant can hide or change a review.
 
 Public routes: `POST /payments/webhooks/:providerKey/:configId` (T-PAYMENT-003) is `@Public()` and gated only by the provider signature over the raw body; `payment-webhooks.int-spec.ts` asserts that it is marked public, refuses an unsigned request with 400 (never 401) and stores nothing for a refused one.
 

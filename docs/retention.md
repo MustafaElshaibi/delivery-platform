@@ -15,6 +15,8 @@ Financial, audit and order history rows have no purge. The latest courier positi
 
 **Support tickets** (`support_tickets`, `support_ticket_messages`, `support_ticket_events`, T-SUPPORT-001) hold personal data: the requester's account and whatever people write in subjects, messages and notes. **No period is decided (D-023) and nothing is deleted**: messages and history are append-only and tickets cannot be deleted. A purge or anonymisation needs an owner-approved period and a migration that provides a controlled path, as `purge_audit_logs` does. Copies of the text also live for 72 h in the idempotency responses above. Audit rows, outbox events and notifications about tickets carry ids and numbers only.
 
+**Reviews** (`reviews`, `review_revisions`, T-REVIEW-001) hold personal data: the customer, the courier they rated and free text. **No period is decided (D-023) and nothing is deleted**: there is no customer delete, reviews cannot be deleted and earlier versions are append-only. Hiding a review removes it from view, not from storage. A purge or anonymisation needs an owner-approved period and a migration that provides a controlled path. Review responses (with the comment) also live 72 h in the idempotency responses.
+
 ## Periods
 
 Periods are business policies (ADR-0012): versioned, audited, overridable at `PLATFORM`, `COUNTRY` and `MARKET`, edited on the Admin **Policies** page. Changing one needs `retention.manage` and recent authentication. A ping follows the market of its courier's **current** profile; a ping of no known courier follows the platform value.

@@ -172,6 +172,14 @@ Slice R5 adds no table or column: approval writes `OWN_POSTING` claims, `normali
 
 The same migration adds `audit_logs (request_id)` (partial, where not null).
 
+## Implemented: reviews (migration `reviews`; ADR-0042)
+
+| Table | Owner | Notes |
+|---|---|---|
+| `reviews` | reviews | One per order (`order_id` unique). FKs (RESTRICT) to `orders`, `users` (customer, hider), `stores`, `markets`, `courier_profiles`. CHECKs: ratings 1–5, courier rating needs a courier, comment 1–1000 without control characters but the line feed, hidden fields together. A trigger forbids DELETE and TRUNCATE, changes to the order, customer, branch, market, courier, `editable_until` and `created_at`, and an edit that is late, of a hidden review or without the previous version in the history |
+| `review_revisions` | reviews | Earlier versions; unique `(review_id, revision)`; append-only (triggers, REVOKE) |
+| `store_rating_aggregates` | reviews | `rating_sum` BIGINT and `rating_count` per branch, visible reviews only; CHECK sum between count and 5 × count; derived, rebuilt by `reviews:rebuild-aggregates` |
+
 ## Planned ERD (core MVP flow)
 
 ```mermaid

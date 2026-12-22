@@ -426,6 +426,21 @@ Policy keys (session 15): `dispatch.radii`, `dispatch.timing`, `dispatch.escalat
 
 **Audit log** (`audit.read`: OPS_ADMIN, FINANCE, SUPER_ADMIN). `GET /admin/audit-logs`: `actorId, action` (exact, or a prefix ending in `.`), `resourceType, resourceId, requestId, from, to, cursor, limit` (≤ 100). Newest first, keyset on `(occurred_at, id)`; `{items, nextCursor, from}`. Without `from`: the 7 days before `to` or now, unless `resourceId` or `requestId` is given (`from: null`). Sensitive metadata keys come back as `[REDACTED]`. There is no write route and no export.
 
+## Reviews (T-REVIEW-001)
+
+[ADR-0042](adr/0042-reviews.md). A review changes no order, payment, pay, ranking or dispatch. A rating is `{average, count} | null`; `average` is a one-decimal string (`"4.3"`), null below the market's minimum or where reviews are off.
+
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| GET | `/orders/:orderId/review` | `orders.own` | `{canReview, canEdit, canRateCourier, reason, reviewUntil, review}`; 404 for another customer's order |
+| PUT | `/orders/:orderId/review` | `orders.own` | `Idempotency-Key`. `{storeRating 1–5, courierRating? 1–5, comment? ≤ 1000}`; creates or edits (full replace). 422 `REVIEW_ORDER_NOT_COMPLETED`, `REVIEW_ORDER_NOT_DELIVERED`, `REVIEW_WINDOW_CLOSED`, `REVIEW_EDIT_WINDOW_CLOSED`, `REVIEW_HIDDEN`, `REVIEW_NO_COURIER`, `REVIEWS_DISABLED` |
+| GET | `/orders/:orderId` | `orders.own` | Now includes `review: {canReview, reviewed}` |
+| GET | `/stores`, `/stores/:storeId` | public | Each store carries `rating` (one lookup for the list) |
+| GET | `/stores/:storeId/reviews` | public | `{rating, comments: [{comment, date}]}`; comments empty unless the policy shows them; never an author |
+| GET | `/merchant/stores/:storeId/reviews` | `reviews.view` (branch scope) | `cursor`, `limit` (≤ 50). `{items: [{id, orderId, storeRating, comment, createdAt, updatedAt, edited}], nextCursor, rating}`; hidden reviews excluded |
+| GET | `/admin/reviews` | `reviews.read` | `storeId, marketId, rating, hidden, cursor, limit (≤ 50)`; newest first, with courier rating, names and moderation state |
+| POST | `/admin/reviews/:id/hide`, `…/restore` | `reviews.moderate` | `{reason}` (3–500), audited; 404 `REVIEW_NOT_FOUND`, 409 `REVIEW_ALREADY_HIDDEN` / `REVIEW_NOT_HIDDEN` |
+
 ## Admin directories (T-WEB-006, ADR-0030)
 
 Read-only. Pages of 25, newest account first; `cursor` = the last `nextCursor` (a page may be short while it is set). `q`: a name, an email (customers), or at least the last 4 digits of a phone; shorter is 400 `INVALID_SEARCH`. Boolean filters take `true`/`false`.
