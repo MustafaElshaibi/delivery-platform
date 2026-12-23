@@ -136,8 +136,7 @@ export const ar: Messages = {
     ...supportErrorsAr,
     RECENT_AUTH_REQUIRED: 'أكّد هويتك ثم كرّر الإجراء.',
     STEP_UP_FAILED: 'القيمة غير مطابقة.',
-    FILE_CONTENT_REJECTED:
-      'رُفضت الصورة: ليست صورة صالحة أو أنها كبيرة جدًا (8192 بكسل كحد أقصى لكل ضلع).',
+    FILE_CONTENT_REJECTED: 'رُفضت الصورة: ليست صورة يمكن قراءتها أو أبعادها كبيرة جدًا.',
     FILE_TYPE_NOT_ALLOWED: 'استخدم صورة PNG أو JPEG أو WebP.',
     FILE_TOO_LARGE: 'حجم الصورة أكبر من 5 ميغابايت.',
     IMAGE_NOT_USABLE: 'لا يمكن استخدام هذه الصورة. ارفعها مرة أخرى.',
@@ -289,7 +288,8 @@ export const ar: Messages = {
       REJECTED: 'لم تتم الموافقة',
       CLOSED: 'أُغلق الطلب',
     } as Record<string, string>,
-    waiting: 'يراجع فريق المنصة متجرك. يمكنك في الأثناء تجهيز الفرع ومنتجاته.',
+    waiting:
+      'يراجع فريق المنصة متجرك. يمكنك في الأثناء تجهيز الفرع ومنتجاته. يمكنك إضافة صور المتجر ومنتجاته بعد الموافقة.',
     needed: 'ارفع هذه المستندات:',
     nothingMissing: 'لا ينقص أي مستند.',
     reason: 'السبب:',
@@ -407,6 +407,29 @@ export const ar: Messages = {
     until: (zone: string) => `حتى (بتوقيت ${zone})`,
     reason: 'السبب',
     addClosure: 'إضافة إغلاق',
+  },
+
+  pictures: {
+    title: 'الشعار وصورة الغلاف',
+    intro: 'يراهما العملاء في قائمة المتاجر وفي صفحة متجرك.',
+    none: 'لا صورة',
+    afterApproval: 'يمكنك إضافة الصور بعد الموافقة على المتجر.',
+    upload: 'رفع صورة',
+    replace: 'تغيير الصورة',
+    remove: 'إزالة الصورة',
+    uploading: (percent: number) => `جارٍ الرفع ${percent}%`,
+    wrongType: 'استخدم صورة PNG أو JPEG أو WebP.',
+    failed: 'تعذّر رفع الصورة. حاول مرة أخرى.',
+    logo: {
+      label: 'الشعار',
+      hint: 'مربّع. PNG أو JPEG أو WebP، حتى 2 ميغابايت و2048 بكسل لكل ضلع.',
+      tooLarge: 'حجم الشعار أكبر من 2 ميغابايت.',
+    },
+    cover: {
+      label: 'صورة الغلاف',
+      hint: 'عريضة. PNG أو JPEG أو WebP، حتى 5 ميغابايت و4096 بكسل لكل ضلع.',
+      tooLarge: 'حجم صورة الغلاف أكبر من 5 ميغابايت.',
+    },
   },
 
   catalog: {

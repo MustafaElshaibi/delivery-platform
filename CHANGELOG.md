@@ -7,8 +7,22 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 ### Added (2026-12-23): "Add your store" (T-MERCHANT-009, D-070, ADR-0049)
 
 - A customer with a verified phone adds a store from the app's account screen; staff review it on the admin console page "Applications" and approve or reject it through the merchant status change. The applicant is told in the app and by push (templates `merchant.application_approved` and `…_rejected`, no reason in the text). The merchant console shows a waiting or refused store on its home page.
-- **Behaviour change:** while a merchant is `PENDING_REVIEW`, its owners can no longer invite or remove members or manage couriers, no one (staff included) can open a branch of a pending or rejected merchant, and an account whose merchants are all unapproved cannot upload product pictures.
+- **Behaviour change:** while a merchant is `PENDING_REVIEW`, its owners can no longer invite or remove members or manage couriers, no one (staff included) can open a branch of a pending or rejected merchant, an account whose merchants are all unapproved cannot upload product pictures or store logos and covers, and staff who are members of a merchant cannot accept, reject or withdraw its documents (`MERCHANT_DOCUMENT_SELF_REVIEW`).
 - Migration `20270201100000_merchant_applications`.
+
+### Added (2026-12-23): search across stores and products (T-CATALOG-006, D-070)
+
+- Public `GET /search`: the branches that deliver to the point and match by name or sell a matching product, with up to 3 matching products, in Arabic or English, whatever the spelling form. Same visibility rules as `GET /stores`.
+- Customer app: a search field on the home opens search, with recent searches kept on the device only; a product result opens it on the store page.
+- Migration `20270131100000_search` (generated `search_text` columns on `stores` and `products`; rewrites both tables).
+
+### Added (2026-12-23): store logo and cover picture (T-MERCHANT-008, D-070)
+
+- Owners and managers set, replace and remove a branch's logo and cover on the branch page (`PATCH /merchant/stores/:storeId`, `logoFileId` / `coverFileId`; upload purposes `STORE_LOGO`, `STORE_COVER`). Store responses, also the public `GET /stores` and `GET /stores/:storeId`, carry `logoUrl` and `coverUrl`.
+- Staff with `merchants.manage` see both on the merchant page and take one down with a reason (`POST /admin/stores/:storeId/pictures/:slot/removal`). The file is deleted; nobody is notified yet.
+- **Behaviour change:** deleting a file (`DELETE /files/:id`, or a takedown) records it and writes `files.file_deleted`; the worker removes the bytes and retries until storage accepts it. The worker must be running for the bytes to go.
+- Customer app: the logo on the store card (the kind's icon without one, while loading or on error); the cover and logo on the store page.
+- Migration `20270130100000_store_pictures`.
 
 ### Added (2026-12-23): products that need a prescription cannot be ordered (T-CATALOG-005, D-069)
 

@@ -22,7 +22,11 @@ export type CleanResult =
 
 const unreadable: CleanResult = { ok: false, reason: 'image could not be read' };
 
-export function cleanImage(bytes: Uint8Array, type: ImageType): CleanResult {
+export function cleanImage(
+  bytes: Uint8Array,
+  type: ImageType,
+  maxSide = MAX_IMAGE_SIDE,
+): CleanResult {
   let result: CleanResult;
   try {
     result =
@@ -37,10 +41,10 @@ export function cleanImage(bytes: Uint8Array, type: ImageType): CleanResult {
   if (!result.ok) return result;
   const { width, height } = result;
   if (width < 1 || height < 1) return unreadable;
-  if (width > MAX_IMAGE_SIDE || height > MAX_IMAGE_SIDE || width * height > MAX_IMAGE_PIXELS) {
+  if (width > maxSide || height > maxSide || width * height > MAX_IMAGE_PIXELS) {
     return {
       ok: false,
-      reason: `image is larger than ${MAX_IMAGE_SIDE} pixels on a side or ${MAX_IMAGE_PIXELS} pixels`,
+      reason: `image is larger than ${maxSide} pixels on a side or ${MAX_IMAGE_PIXELS} pixels`,
     };
   }
   return result;

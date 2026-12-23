@@ -117,10 +117,6 @@ describe('Store applications (real API + PostgreSQL)', () => {
 
   beforeEach(unlimit);
 
-  afterAll(async () => {
-    await app.close();
-  });
-
   let withPapers: string;
 
   beforeAll(async () => {
@@ -140,8 +136,10 @@ describe('Store applications (real API + PostgreSQL)', () => {
     });
   });
 
+  // One hook: a query after app.close() would reopen the pool and keep Jest open.
   afterAll(async () => {
     await prisma.storeType.update({ where: { code: withPapers }, data: { status: 'INACTIVE' } });
+    await app.close();
   });
 
   describe('what can be named', () => {
@@ -366,7 +364,9 @@ describe('Store applications (real API + PostgreSQL)', () => {
           .post('/api/v1/files/uploads')
           .set(owner)
           .send({ purpose, contentType, sizeBytes: 1000, fileName: 'a' });
-      refused(await upload('PRODUCT_IMAGE', 'image/png').expect(403));
+      for (const purpose of ['PRODUCT_IMAGE', 'STORE_LOGO', 'STORE_COVER']) {
+        refused(await upload(purpose, 'image/png').expect(403));
+      }
       await upload('BRANDING_ASSET', 'image/png').expect(403);
       await upload('MERCHANT_DOCUMENT', 'application/pdf').expect(201);
       await http()

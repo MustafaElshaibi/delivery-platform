@@ -5,6 +5,7 @@ import {
   PrismaService,
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
+import { FileQueries } from '../../files/files.public.js';
 import { CityQueries, MarketQueries } from '../../geo/geo.public.js';
 import type { Principal, RequestContext } from '../../identity/identity.public.js';
 import {
@@ -53,6 +54,11 @@ export interface StoreView {
   hours: { dayOfWeek: number; opens: string; closes: string }[];
   closures: { id: string; startsAt: Date; endsAt: Date; reason: string }[];
   openNow: { open: boolean; reason: OpenReason };
+  /** Pictures (T-MERCHANT-008); the URL is null when there is none or it was removed. */
+  logoFileId: string | null;
+  logoUrl: string | null;
+  coverFileId: string | null;
+  coverUrl: string | null;
 }
 
 export interface CreateStoreInput {
@@ -75,6 +81,9 @@ export interface MerchantStoreSettings {
   phone?: string | null;
   prepTimeMinutes?: number;
   minimumOrderMinor?: string | null;
+  /** A READY STORE_LOGO / STORE_COVER file the same member uploaded; null removes it. */
+  logoFileId?: string | null;
+  coverFileId?: string | null;
 }
 
 export interface Actor {
@@ -93,6 +102,7 @@ export class StoreService {
     private readonly audit: AuditLogService,
     private readonly coverage: StoreCoverageService,
     private readonly types: StoreTypeQueries,
+    private readonly files: FileQueries,
   ) {}
 
   async view(
@@ -138,6 +148,16 @@ export class StoreService {
     for (const id of new Set(rows.map((s) => s.merchant.marketId))) {
       markets.set(id, await this.markets.get(id, db));
     }
+    const logos = await this.files.publicFiles(
+      'STORE_LOGO',
+      rows.flatMap((s) => (s.logoFileId ? [s.logoFileId] : [])),
+      db,
+    );
+    const covers = await this.files.publicFiles(
+      'STORE_COVER',
+      rows.flatMap((s) => (s.coverFileId ? [s.coverFileId] : [])),
+      db,
+    );
     const byId = new Map(rows.map((s) => [s.id, s]));
     return storeIds.flatMap((storeId) => {
       const s = byId.get(storeId);
@@ -189,6 +209,10 @@ export class StoreService {
             },
             at,
           ),
+          logoFileId: s.logoFileId,
+          logoUrl: s.logoFileId ? (logos.get(s.logoFileId)?.url ?? null) : null,
+          coverFileId: s.coverFileId,
+          coverUrl: s.coverFileId ? (covers.get(s.coverFileId)?.url ?? null) : null,
         },
       ];
     });
@@ -253,7 +277,7 @@ export class StoreService {
       select: { id: true },
       orderBy: { createdAt: 'asc' },
     });
-    return Promise.all(rows.map((r) => this.view(r.id)));
+    return this.views(rows.map((r) => r.id));
   }
 
   /** Admin: create a branch. Its city must be in the merchant's market (also a DB trigger). */
@@ -481,6 +505,8 @@ export class StoreService {
       phone?: string | null;
       prepTimeMinutes?: number;
       minimumOrderMinor?: bigint | null;
+      logoFileId?: string | null;
+      coverFileId?: string | null;
     } = {};
     if (input.name !== undefined) data.name = cleanText(input.name, 'name', 1, 150);
     if (input.nameAr !== undefined)
@@ -490,6 +516,22 @@ export class StoreService {
       data.prepTimeMinutes = validatePrepTime(input.prepTimeMinutes);
     if (input.minimumOrderMinor !== undefined)
       data.minimumOrderMinor = parseMinimumOrder(input.minimumOrderMinor);
+    for (const [field, purpose] of [
+      ['logoFileId', 'STORE_LOGO'],
+      ['coverFileId', 'STORE_COVER'],
+    ] as const) {
+      const fileId = input[field];
+      if (fileId === undefined) continue;
+      if (
+        fileId !== null &&
+        !(await this.files.isAttachable(purpose, fileId, actor.principal.userId))
+      ) {
+        throw new DomainError('INVALID_INPUT', 'IMAGE_NOT_USABLE', 'This picture cannot be used.', [
+          { field, issue: 'a finished picture of this kind that you uploaded' },
+        ]);
+      }
+      data[field] = fileId;
+    }
     if (Object.keys(data).length === 0) throw nothingToUpdate();
     return this.prisma.$transaction(async (tx) => {
       await tx.store.update({

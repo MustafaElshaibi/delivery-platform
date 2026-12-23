@@ -38,6 +38,13 @@ abstract final class Routes {
 
   static String store(String storeId) => '/stores/$storeId';
 
+  /// Search across stores and products (T-CATALOG-006).
+  static const search = '/search';
+
+  /// A store page with one product opened.
+  static String storeProduct(String storeId, String productId) =>
+      '${store(storeId)}?product=${Uri.encodeQueryComponent(productId)}';
+
   /// The stores of one kind (T-MOBILE-010).
   static String kind(String code) => '/kinds/${Uri.encodeComponent(code)}';
   static String order(String orderId) => '/orders/$orderId';

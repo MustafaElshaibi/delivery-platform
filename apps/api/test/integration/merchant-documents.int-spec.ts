@@ -240,4 +240,35 @@ describe('Merchant verification documents (real API + PostgreSQL + storage)', ()
     ).rejects.toThrow();
     await expect(prisma.merchantDocument.delete({ where: { id: doc.id } })).rejects.toThrow();
   });
+
+  it('staff who are members of the merchant cannot review or withdraw its documents', async () => {
+    const insider = await world.staff('OPS_ADMIN');
+    const token = insider.Authorization.split('.')[1]!;
+    const { sub } = JSON.parse(Buffer.from(token, 'base64url').toString()) as { sub: string };
+    await prisma.merchantMember.create({
+      data: { merchantId: shop.merchantId, userId: sub, role: 'OWNER', allBranches: true },
+    });
+    const fileId = await upload(shop.owner);
+    const doc = (
+      await add(shop.owner, portal(shop.merchantId), fileId, 'TAX_CERTIFICATE').expect(201)
+    ).body.data;
+    const decision = { decision: 'ACCEPTED', reason: 'looks right' };
+    const own = await review(insider, shop.merchantId, doc.id, decision).expect(403);
+    expect(own.body.error.code).toBe('MERCHANT_DOCUMENT_SELF_REVIEW');
+    await review(ops, shop.merchantId, doc.id, decision).expect(200);
+    const withdrawal = await http()
+      .post(`${admin(shop.merchantId)}/${doc.id as string}/withdrawal`)
+      .set(insider)
+      .send({ reason: 'changed my mind' })
+      .expect(403);
+    expect(withdrawal.body.error.code).toBe('MERCHANT_DOCUMENT_SELF_REVIEW');
+    expect(
+      await prisma.merchantDocument.findUniqueOrThrow({ where: { id: doc.id } }),
+    ).toMatchObject({ status: 'ACCEPTED' });
+    // Their access to another merchant's documents is unchanged.
+    const theirs = await upload(other.owner);
+    const otherDoc = (await add(other.owner, portal(other.merchantId), theirs).expect(201)).body
+      .data;
+    await review(insider, other.merchantId, otherDoc.id, decision).expect(200);
+  });
 });

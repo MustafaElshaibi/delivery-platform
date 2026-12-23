@@ -63,7 +63,7 @@ Nothing is deleted: cities and areas are deactivated.
 | `merchants` | merchants | Market FK; status `PENDING_REVIEW/ACTIVE/SUSPENDED/REJECTED` |
 | `store_types` | merchants | T-MERCHANT-007 (D-068, ADR-0046): `code` UNIQUE, format CHECK, never changes (trigger); name and Arabic name, `icon`, `sort_order`, ACTIVE/INACTIVE, `default_inventory_mode`, `asks_missing_items`, `hides_address`, `regulated`, `required_documents` (enum array), `version`. Seeded by migration. Runtime role cannot DELETE |
 | `store_type_markets` | merchants | PK (type, market); `enabled`, `updated_by`, `updated_at`; FKs RESTRICT; no row means not offered; no DELETE |
-| `stores` | merchants | `kind` references `store_types.code` (RESTRICT); location CHECKs + GiST expression index; prep time 1–240; minimum order 0–10^15 |
+| `stores` | merchants | `kind` references `store_types.code` (RESTRICT); location CHECKs + GiST expression index; prep time 1–240; minimum order 0–10^15; `logo_file_id`, `cover_file_id` (T-MERCHANT-008) name files-module rows, without a foreign key, never the same one (CHECK) |
 | `merchant_applications` | merchants | T-MERCHANT-009 (ADR-0049): merchant (UNIQUE), first branch (UNIQUE), applicant, what was submitted, and once `outcome` APPROVED/REJECTED/CLOSED with decider and reason. Partial UNIQUE (applicant) while undecided; the decider is not the applicant (CHECK); submitted data and a decision never change (trigger); the runtime role cannot DELETE |
 | `store_coverage_areas` | merchants | Session 29 (T-GEO-008): areas a branch includes (SELECTED_AREAS) or excludes (CITY_WIDE); `stores.coverage_mode` and `stores.max_delivery_meters` (100–100000) complete it. Trigger: the area is in the branch's city; a branch's city cannot change while it has rows. Replaced as a whole on change |
 | `store_hours`, `store_closures` | merchants | Minutes from local midnight, overnight when closes ≤ opens; closure ends after start |
@@ -73,6 +73,10 @@ Nothing is deleted: cities and areas are deactivated.
 | `inventory_items` | inventory | One per sellable unit (partial unique indexes); CHECK `0 ≤ reserved ≤ on_hand` |
 | `inventory_movements` | inventory | Append-only (REVOKE + trigger) |
 | `inventory_reservations` | inventory | UNIQUE (order, item); quantity > 0; `expires_at` only while awaiting payment; status edges guarded by trigger, rows never deleted |
+
+Search (T-CATALOG-006, migration `search`): `search_normalize(text)` (immutable SQL) is the one spelling of stored names and typed text. `stores.search_text` and `products.search_text` are generated columns over it (both names), each with a trigram GIN index (products: not deleted). Changing the function needs a migration that rewrites both columns.
+
+Measured on 4 shared, loaded cores (`pnpm --filter @dp/api search:perf`, 20 results, p95 through the API): 300 branches and 100,000 products: 80–260 ms (`GET /stores` itself 280 ms); 1,000 branches and 500,000 products: 130–450 ms (`GET /stores` 360 ms). A word of two letters or a very common one reads every product of the serving branches, so its time grows in step with them: plan a different approach (a search engine or a precomputed per-area index) before about 2,000 branches serve one point or 1.5 million products are behind them; the 2 s statement timeout is the backstop.
 
 ## Implemented: pricing rules (session 12; migration `pricing_rules`)
 

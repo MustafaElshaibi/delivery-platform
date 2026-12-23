@@ -132,7 +132,7 @@ export const en = {
     RECENT_AUTH_REQUIRED: 'Confirm it is you, then do it again.',
     STEP_UP_FAILED: 'That did not match.',
     FILE_CONTENT_REJECTED:
-      'The picture was refused: it is not a readable image or it is too large (at most 8192 pixels a side).',
+      'The picture was refused: it is not a readable image or it has too many pixels.',
     FILE_TYPE_NOT_ALLOWED: 'Use a PNG, JPEG or WebP picture.',
     FILE_TOO_LARGE: 'The picture is larger than 5 MB.',
     IMAGE_NOT_USABLE: 'This picture cannot be used. Upload it again.',
@@ -291,7 +291,7 @@ export const en = {
       CLOSED: 'Application closed',
     } as Record<string, string>,
     waiting:
-      'The platform team is reviewing your store. You can prepare the branch and its products meanwhile.',
+      'The platform team is reviewing your store. You can prepare the branch and its products meanwhile. Pictures of the store and its products can be added after approval.',
     needed: 'Upload these documents:',
     nothingMissing: 'No document is missing.',
     reason: 'Reason:',
@@ -409,6 +409,29 @@ export const en = {
     until: (zone: string) => `Until (${zone} time)`,
     reason: 'Reason',
     addClosure: 'Add closure',
+  },
+
+  pictures: {
+    title: 'Logo and cover',
+    intro: 'Customers see these in the list of stores and on your store page.',
+    none: 'No picture',
+    afterApproval: 'Pictures can be added after the store is approved.',
+    upload: 'Upload picture',
+    replace: 'Replace picture',
+    remove: 'Remove picture',
+    uploading: (percent: number) => `Uploading ${percent}%`,
+    wrongType: 'Use a PNG, JPEG or WebP picture.',
+    failed: 'The picture could not be uploaded. Try again.',
+    logo: {
+      label: 'Logo',
+      hint: 'Square. PNG, JPEG or WebP, up to 2 MB and 2048 pixels a side.',
+      tooLarge: 'The logo is larger than 2 MB.',
+    },
+    cover: {
+      label: 'Cover picture',
+      hint: 'Wide. PNG, JPEG or WebP, up to 5 MB and 4096 pixels a side.',
+      tooLarge: 'The cover picture is larger than 5 MB.',
+    },
   },
 
   catalog: {
