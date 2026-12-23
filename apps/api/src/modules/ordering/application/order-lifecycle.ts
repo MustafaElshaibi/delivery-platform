@@ -9,6 +9,7 @@ import { DeliveryService } from '../../delivery/delivery.public.js';
 import { InventoryService } from '../../inventory/inventory.public.js';
 import { MerchantQueries } from '../../merchants/merchants.public.js';
 import { OnlinePaymentsService, PaymentsService } from '../../payments/payments.public.js';
+import { PromotionRedemptions } from '../../promotions/promotions.public.js';
 import {
   assertTransition,
   isTerminal,
@@ -58,6 +59,7 @@ export class OrderLifecycle {
     private readonly outbox: OutboxWriter,
     private readonly deliveries: DeliveryService,
     private readonly merchants: MerchantQueries,
+    private readonly redemptions: PromotionRedemptions,
   ) {}
 
   async apply(tx: TransactionClient, input: TransitionInput): Promise<TransitionResult> {
@@ -150,6 +152,11 @@ export class OrderLifecycle {
         reasonCode: reason,
       });
     }
+
+    // ADR-0048: the discount's budget is spent when the order completes and comes back when it
+    // ends any other way. The promotion row is locked last.
+    if (input.to === 'COMPLETED') await this.redemptions.spend(tx, input.orderId);
+    else if (terminal) await this.redemptions.release(tx, input.orderId);
 
     if (input.to === 'ACCEPTED') await this.createDelivery(tx, input.orderId);
     if (input.to === 'READY') await this.deliveries.readyForPickup(tx, input.orderId);

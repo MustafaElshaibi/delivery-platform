@@ -42,6 +42,13 @@ class OrderItemDto {
   @ApiProperty() quantity!: number;
   @ApiProperty() unitPriceMinor!: string;
   @ApiProperty() lineTotalMinor!: string;
+  @ApiProperty({ description: "This line's part of the discount" }) discountShareMinor!: string;
+}
+
+class OrderDiscountDto {
+  @ApiProperty({ description: 'Name of the offer or code' }) label!: string;
+  @ApiProperty({ type: String, nullable: true }) labelAr!: string | null;
+  @ApiProperty() amountMinor!: string;
 }
 
 class OrderTotalsDto {
@@ -92,6 +99,7 @@ class ProposedAmendmentLineDto {
   @ApiProperty({ format: 'uuid' }) orderItemId!: string;
   @ApiProperty() quantity!: number;
   @ApiProperty() lineTotalMinor!: string;
+  @ApiProperty() discountShareMinor!: string;
 }
 
 export class PendingAmendmentDto {
@@ -127,6 +135,7 @@ export class OrderDto {
   @ApiProperty({ type: PendingAmendmentDto, nullable: true })
   pendingAmendment!: PendingAmendmentDto | null;
   @ApiProperty({ type: [OrderItemDto] }) items!: OrderItemDto[];
+  @ApiProperty({ type: OrderDiscountDto, nullable: true }) discount!: OrderDiscountDto | null;
   @ApiProperty({ type: OrderTotalsDto }) totals!: OrderTotalsDto;
   @ApiProperty({ type: OrderAddressDto }) address!: OrderAddressDto;
   @ApiProperty({ type: String, nullable: true }) notes!: string | null;

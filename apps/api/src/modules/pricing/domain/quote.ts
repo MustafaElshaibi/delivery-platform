@@ -6,6 +6,7 @@ import { Money, sumMoney } from './money.js';
  * D-003a). The server computes every component; clients never send totals. Pure domain code.
  *
  *   itemsSubtotal     = Σ (unit price + Σ option prices) × quantity
+ *   (one discount: a store offer is merchantDiscounts, a platform code platformDiscounts)
  *   commissionBase    = itemsSubtotal − merchantDiscounts
  *   commission        = PERCENTAGE(bps) | FIXED, capped at commissionBase
  *   exactPayable      = itemsSubtotal − merchantDiscounts − platformDiscounts
@@ -13,8 +14,8 @@ import { Money, sumMoney } from './money.js';
  *   cashRounding      = cash only, half-up once to the market increment
  *   payable           = exactPayable + cashRounding
  *
- * No discount model exists yet (discounts are 0); the service fee is disabled (D-011) and no tax
- * is configured (no invented rates).
+ * The caller chooses the discount and its shares per line (ADR-0048, promotions module). The
+ * service fee is disabled (D-011) and no tax is configured (no invented rates).
  */
 
 export interface QuoteLineInput {
@@ -38,6 +39,13 @@ export interface QuoteInput {
   paymentMethod: 'CASH' | 'ONLINE';
   cashRoundingMinor: bigint;
   minimumOrderMinor: bigint | null;
+  /** The chosen discount, one share per line; absent without a discount. */
+  discount?: DiscountInput | null;
+}
+
+export interface DiscountInput {
+  fundedBy: 'MERCHANT' | 'PLATFORM';
+  shares: readonly bigint[];
 }
 
 export interface QuoteComponents {
@@ -45,6 +53,8 @@ export interface QuoteComponents {
   itemsSubtotal: Money;
   merchantDiscounts: Money;
   platformDiscounts: Money;
+  /** The discount of each line, in the order given (0 without one). */
+  lineDiscounts: bigint[];
   commissionBase: Money;
   commission: Money;
   deliveryFee: Money;
@@ -74,8 +84,17 @@ export function computeQuote(input: QuoteInput): QuoteComponents {
       [{ field: 'itemsSubtotal', issue: `minimum ${input.minimumOrderMinor}` }],
     );
   }
-  const merchantDiscounts = zero;
-  const platformDiscounts = zero;
+  // The minimum above looks at the items before any discount.
+  const lineDiscounts = input.discount ? [...input.discount.shares] : input.lines.map(() => 0n);
+  if (
+    lineDiscounts.length !== lineTotals.length ||
+    lineDiscounts.some((share, i) => share < 0n || share > lineTotals[i]!.minor)
+  ) {
+    throw new DomainError('RULE_VIOLATION', 'DISCOUNT_INVALID', 'The discount is not valid.');
+  }
+  const discount = sumMoney(lineDiscounts.map(money), zero);
+  const merchantDiscounts = input.discount?.fundedBy === 'MERCHANT' ? discount : zero;
+  const platformDiscounts = input.discount?.fundedBy === 'PLATFORM' ? discount : zero;
   const commissionBase = itemsSubtotal.minus(merchantDiscounts);
   const commission =
     input.commission.strategy === 'PERCENTAGE'
@@ -99,6 +118,7 @@ export function computeQuote(input: QuoteInput): QuoteComponents {
     itemsSubtotal,
     merchantDiscounts,
     platformDiscounts,
+    lineDiscounts,
     commissionBase,
     commission,
     deliveryFee,
