@@ -27,7 +27,9 @@ export type MerchantCapability =
   /** Read the merchant's own settlement statements. */
   | 'settlements.view'
   /** Nominate and end the merchant's own couriers (D-014, D-022). */
-  | 'couriers.manage';
+  | 'couriers.manage'
+  /** The store's own offers: the store pays for them (ADR-0048). */
+  | 'offers.manage';
 
 const CAPABILITIES: Record<MerchantRoleValue, readonly MerchantCapability[]> = {
   OWNER: [
@@ -43,6 +45,7 @@ const CAPABILITIES: Record<MerchantRoleValue, readonly MerchantCapability[]> = {
     'documents.manage',
     'settlements.view',
     'couriers.manage',
+    'offers.manage',
   ],
   MANAGER: [
     'merchant.view',
@@ -54,6 +57,7 @@ const CAPABILITIES: Record<MerchantRoleValue, readonly MerchantCapability[]> = {
     'inventory.availability',
     'orders.handle',
     'couriers.manage',
+    'offers.manage',
   ],
   STAFF: ['merchant.view', 'inventory.availability', 'orders.handle'],
 };

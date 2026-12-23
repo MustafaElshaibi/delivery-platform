@@ -20,6 +20,7 @@ import { OutgoingMoneyApiModule } from './modules/outgoing-money/outgoing-money-
 import { SupportModule } from './modules/support/support.module.js';
 import { ReviewsModule } from './modules/reviews/reviews.module.js';
 import { PricingModule } from './modules/pricing/pricing.module.js';
+import { PromotionsModule } from './modules/promotions/promotions.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { RealtimeModule } from './modules/realtime/realtime.module.js';
 import { HealthController } from './platform/health/health.controller.js';
@@ -55,6 +56,7 @@ import { FilesModule } from './modules/files/files.module.js';
     InventoryModule,
     CatalogModule,
     PricingModule,
+    PromotionsModule,
     PaymentsModule,
     SettlementModule,
     OutgoingMoneyApiModule,

@@ -44,6 +44,15 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
     return body ? request.send(body) : request;
   }
 
+  const offer = () => ({
+    name: 'Ten percent',
+    discountType: 'PERCENTAGE',
+    rateBps: 1000,
+    budgetMinor: '1000000',
+    startsAt: new Date().toISOString(),
+    endsAt: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+  });
+
   const outcome = async (auth: Auth, method: Method, path: string, body?: object) => {
     const res = await send(auth, method, path, body);
     return { status: res.status, code: res.body?.error?.code as string | undefined };
@@ -158,6 +167,18 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
       await couriers
         .nominate(a.owner, a.merchantId, invitee.phone, { storeIds: [a.storeId] })
         .expect(201)
+    ).body.data.id;
+
+    // An offer of merchant A's first branch (ADR-0048).
+    await orders.setPolicy(
+      await world.staff('FINANCE'),
+      'promotions.limits',
+      'MARKET',
+      priced.geo.marketId,
+      { maxOfferRateBps: 5000, maxOfferDays: 60 },
+    );
+    ids.promoA = (
+      await send(a.owner, 'post', `/merchant/stores/${a.storeId}/offers`, offer()).expect(201)
     ).body.data.id;
 
     // Merchant B in the same market.
@@ -530,6 +551,22 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
       'adjust stock',
       () => ({ onHand: 40, reason: 'Recount' }),
     );
+    add(managing, 'get', store('/offers'), 'list offers');
+    add(managing, 'get', () => store(`/offers/${ids.promoA}`)(), 'read an offer');
+    add(managing, 'post', store('/offers'), 'draft an offer', offer);
+    // In this order, so that the allowed role walks the offer through its states.
+    for (const [version, step] of ['activate', 'pause', 'resume', 'budget', 'end'].entries()) {
+      add(
+        managing,
+        'post',
+        () => store(`/offers/${ids.promoA}/${step}`)(),
+        `${step} of the offer`,
+        () => ({
+          expectedVersion: version,
+          ...(step === 'budget' ? { budgetMinor: '2000000' } : {}),
+        }),
+      );
+    }
     add(owner, 'get', team('/members'), 'list the team');
     // Settlement statements: the owner only, never a branch member (their content and the
     // drafts are covered in settlement-statements.int-spec.ts).
@@ -610,6 +647,8 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
         ['put', `${own}/products/${ids.productA}/availability`, { available: false }],
         ['post', `${own}/inventory/${ids.itemA}/adjust`, { onHand: 0, reason: 'Recount' }],
         ['delete', `${own}/closures/${ids.closureA}`],
+        ['get', `${own}/offers/${ids.promoA}`],
+        ['post', `${own}/offers/${ids.promoA}/end`, { expectedVersion: 5 }],
         ['delete', `/merchant/merchants/${ids.merchantB}/members/${ids.memberStaffA}`],
         ['get', `/merchant/merchants/${ids.merchantB}/documents/${ids.documentA}/download`],
         [

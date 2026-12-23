@@ -156,6 +156,18 @@ export class CatalogQueries {
     return p ? { ...toPublic(p, await this.images([p])), storeId: p.storeId } : null;
   }
 
+  /** Whether every id is a current product of the store (store offers, ADR-0048). */
+  async allBelongTo(
+    db: TransactionClient,
+    storeId: string,
+    productIds: readonly string[],
+  ): Promise<boolean> {
+    const found = await db.product.count({
+      where: { id: { in: [...productIds] }, storeId, deletedAt: null },
+    });
+    return found === new Set(productIds).size;
+  }
+
   /**
    * Checks every selection against the live catalog of `storeId` and returns current prices.
    * Throws ITEM_UNAVAILABLE (removed, inactive, hidden, sold out, or another branch's item) or
