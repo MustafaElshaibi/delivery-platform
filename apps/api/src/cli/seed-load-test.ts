@@ -158,11 +158,13 @@ async function main(): Promise<void> {
       const members = app.get(MembershipService);
       const invitation = await members.invite(
         merchantId,
-        { email: OWNER_EMAIL, role: 'OWNER', allBranches: true },
+        // A manager, not an owner: owners need a second factor (D-061a), which load/main.js
+        // cannot answer, and a manager works the orders the same way.
+        { email: OWNER_EMAIL, role: 'MANAGER', allBranches: true },
         { ...actor, asPlatformStaff: true },
       );
       await members.acceptWithNewAccount(
-        { token: invitation.token, password, displayName: 'Load test owner' },
+        { token: invitation.token, password, displayName: 'Load test manager' },
         ctx,
       );
     }
