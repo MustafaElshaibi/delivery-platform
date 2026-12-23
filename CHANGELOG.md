@@ -4,6 +4,12 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Changed (2026-12-23): store types are managed data (T-MERCHANT-007, D-068, ADR-0046)
+
+- Store types replace the RESTAURANT/GROCERY enum; administrators add and switch them per market (`/admin/store-types`, admin page "Store types"). New public `GET /store-types`; stores carry `type`; `kind`, `storeKind` and `type=` are plain codes. New document types `ACTIVITY_LICENCE` and `FOOD_SAFETY`, and an accepted document can be withdrawn.
+- **Behaviour change:** a market created from now on offers no store type until one is enabled. A branch opens only when its type is offered and its required documents are accepted.
+- Migrations `20270124100000_store_types`, `20270124100100_store_types_table`.
+
 ### Fixed (2026-12-22): consoles report no Content-Security-Policy violation
 
 - Both consoles tell Zod not to compile schemas in the browser. The policy blocked the attempt, and the browser reported a violation on each page of the production build. Browser tests on the VPS now run against the production builds (`E2E_WEB_BUILT`, `docs/testing.md`).
