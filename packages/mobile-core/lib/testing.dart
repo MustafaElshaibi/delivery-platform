@@ -4,4 +4,5 @@ library;
 
 export 'src/testing/fake_backend.dart';
 export 'src/testing/fake_realtime.dart';
+export 'src/testing/fake_second_factor.dart';
 export 'src/testing/fake_support.dart';

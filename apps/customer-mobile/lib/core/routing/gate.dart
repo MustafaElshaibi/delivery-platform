@@ -3,6 +3,9 @@ import 'package:dp_mobile_core/dp_mobile_core.dart';
 abstract final class Routes {
   static const splash = '/splash';
   static const signIn = '/sign-in';
+
+  /// The second sign-in step (T-AUTH-022).
+  static const secondFactor = '/second-factor';
   static const register = '/register';
   static const resetPassword = '/reset-password';
   static const verifyPhone = '/verify-phone';
@@ -78,13 +81,17 @@ String? gate({
 }) {
   String? go(String target) => location == target ? null : target;
   final entering =
-      Routes.public.contains(location) || location == Routes.splash;
+      Routes.public.contains(location) ||
+      location == Routes.splash ||
+      location == Routes.secondFactor;
 
   switch (session) {
     case SessionRestoring():
       return go(Routes.splash);
     case SignedOut():
       return Routes.public.contains(location) ? null : Routes.signIn;
+    case SecondFactorRequired():
+      return go(Routes.secondFactor);
     case SignedIn():
       switch (profile) {
         case ProfileStatus.none:
