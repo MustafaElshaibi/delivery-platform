@@ -1,4 +1,4 @@
-/** preview/preview.html + the package's own files -> dist/index.html, one page that opens offline. */
+/** preview/*.html + the package's own files -> dist/, each one page that opens offline. */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
@@ -27,13 +27,19 @@ const images = Object.fromEntries(
 const parts = {
   '/* @styles */': [...fonts, read('../css/tokens.css'), read('../css/components.css')].join('\n'),
   '<!-- @sprite -->': read('../assets/sprite.svg'),
+  '<!-- @logos -->': read('../assets/logos.svg'),
   '"@images"': JSON.stringify(images),
   '"@tokens"': JSON.stringify(JSON.parse(read('../tokens/tokens.json'))),
 };
-let page = read('../preview/preview.html');
-for (const [mark, content] of Object.entries(parts)) {
-  if (page.split(mark).length !== 2) throw new Error(`Expected one ${mark} in preview.html`);
-  page = page.replace(mark, () => content);
-}
 mkdirSync(new URL('../dist/', import.meta.url), { recursive: true });
-writeFileSync(new URL('../dist/index.html', import.meta.url), page);
+for (const [source, target] of [
+  ['preview.html', 'index.html'],
+  ['logos.html', 'logos.html'],
+]) {
+  let page = read(`../preview/${source}`);
+  for (const [mark, content] of Object.entries(parts)) {
+    if (page.split(mark).length > 2) throw new Error(`${mark} appears twice in ${source}`);
+    page = page.replace(mark, () => content);
+  }
+  writeFileSync(new URL(`../dist/${target}`, import.meta.url), page);
+}
