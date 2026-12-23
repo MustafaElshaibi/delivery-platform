@@ -1007,7 +1007,7 @@ const _ar = <_K, String>{
   _K.activeOrder: 'طلب جارٍ',
   _K.loadingMore: 'جارٍ تحميل المزيد',
   _K.searchHint: 'ابحث عن متجر أو منتج',
-  _K.searchPrompt: 'اكتب حرفين على الأقل من اسم المتجر أو المنتج.',
+  _K.searchPrompt: 'اكتب حرفين على الأقل من اسم المتجر أو المنتج أو وصفه.',
   _K.recentSearches: 'عمليات البحث الأخيرة',
   _K.clearRecentSearches: 'مسح',
   _K.noSearchResults: 'لا توجد نتائج تطابق بحثك عند هذا العنوان.',
@@ -1375,7 +1375,8 @@ const _en = <_K, String>{
   _K.activeOrder: 'Order in progress',
   _K.loadingMore: 'Loading more',
   _K.searchHint: 'Search stores and products',
-  _K.searchPrompt: 'Type at least two letters of a store or product name.',
+  _K.searchPrompt:
+      'Type at least two letters of a store, a product or its description.',
   _K.recentSearches: 'Recent searches',
   _K.clearRecentSearches: 'Clear',
   _K.noSearchResults: 'Nothing at this address matches your search.',

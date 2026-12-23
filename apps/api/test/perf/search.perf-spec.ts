@@ -40,6 +40,18 @@ const STYLES = [
   ['frozen', 'مجمد'],
 ] as const;
 
+/** About 100 letters, as menus have: three foods and two styles, not the product's own. */
+function descriptionOf(i: number): string {
+  const food = (n: number) => FOODS[(i * 5 + n * 3 + (i >> 5)) % FOODS.length]!;
+  const style = (n: number) => STYLES[(i * 5 + n * 3 + (i >> 6)) % STYLES.length]!;
+  // One in 5,000 names a word no product name has.
+  const rare = i % 5_000 === 23 ? ' cardamom هيل' : '';
+  return (
+    `Served with ${food(1)[0]}, ${food(2)[0]} and ${style(1)[0]} ${food(3)[0]}${rare}. ` +
+    `يقدم مع ${food(1)[1]} و${food(2)[1]} ${style(2)[1]}، يكفي شخصين`
+  );
+}
+
 describe('search at size', () => {
   let app: INestApplication;
   let world: ReturnType<typeof marketplace>;
@@ -92,6 +104,7 @@ describe('search at size', () => {
             categoryId: category.id,
             name: `${style[0]} ${food[0]}${rare[0]} ${i}`,
             nameAr: `${food[1]} ${style[1]}${rare[1]} ${i}`,
+            description: descriptionOf(i),
             priceMinor: BigInt(1000 + (i % 500)),
           };
         }),
@@ -139,6 +152,8 @@ describe('search at size', () => {
       ['two common words', 'دجاج مشوي'],
       ['two letters', 'شا'],
       ['store name', 'house'],
+      ['rare word of descriptions', 'cardamom'],
+      ['common word of descriptions', 'served'],
       ['nothing', 'qqqqq'],
     ] as const;
     for (const [label, q] of queries) {
@@ -146,7 +161,7 @@ describe('search at size', () => {
     }
     for (const q of ['saffron', 'دجاج مشوي']) {
       const terms = await readSearchTerms(prisma, q);
-      const words = containsEveryWord(Prisma.sql`p.search_text`, terms.words);
+      const words = containsEveryWord(Prisma.sql`p.search_details`, terms.words);
       const plan = await prisma.$queryRaw<{ 'QUERY PLAN': string }[]>`
         EXPLAIN (ANALYZE, BUFFERS)
         SELECT DISTINCT p.store_id FROM products p

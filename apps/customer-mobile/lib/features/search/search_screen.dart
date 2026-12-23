@@ -307,6 +307,16 @@ class _Product extends StatelessWidget {
                       localizedName(s, product.name, product.nameAr),
                       style: theme.textTheme.titleSmall,
                     ),
+                    // Only sent when the name alone does not say why it is listed.
+                    if (product.description case final String description)
+                      Text(
+                        description,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
                     // Under the name, so a long name and large text both fit.
                     Text(
                       formatMoney(

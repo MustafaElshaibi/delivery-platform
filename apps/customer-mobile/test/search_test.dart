@@ -41,6 +41,7 @@ void main() {
     String name, {
     bool prescription = false,
     bool more = false,
+    String? description,
   }) => {
     'store': {...ShopApi.store(id), 'name': name, 'nameAr': null},
     'products': [
@@ -48,6 +49,7 @@ void main() {
         'id': ShopApi.productId,
         'name': 'Zurbian',
         'nameAr': 'زربيان',
+        'description': description,
         'priceMinor': '200000',
         'imageUrl': null,
         'requiresPrescription': prescription,
@@ -115,6 +117,16 @@ void main() {
     expect(query, containsPair('q', 'zurb'));
     expect(query, containsPair('lat', 12.7797));
     expect(find.text(en.noSearchResults), findsOneWidget);
+  });
+
+  testWidgets('a product found by its description shows it', (tester) async {
+    await open(
+      tester,
+      (_) => page([found(other(1), 'Grill', description: 'With tamarind')]),
+    );
+    await type(tester, 'tamarind');
+    expect(find.text('Zurbian'), findsOneWidget);
+    expect(find.text('With tamarind'), findsOneWidget);
   });
 
   testWidgets('an older answer never replaces a newer one', (tester) async {

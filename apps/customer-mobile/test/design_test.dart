@@ -262,6 +262,7 @@ void main() {
                 'id': ShopApi.productId,
                 'name': 'Zurbian',
                 'nameAr': 'زربيان',
+                'description': 'Rice with lamb, tamarind and roasted nuts ' * 4,
                 'priceMinor': '200000',
                 'imageUrl': null,
                 'requiresPrescription': true,

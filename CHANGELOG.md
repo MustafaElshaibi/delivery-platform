@@ -4,6 +4,11 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Changed (2026-12-23): search across stores reads product descriptions (T-CATALOG-006)
+
+- `GET /search` also finds products by their description, alone or together with the name. Matches by name come first; a product found through its description carries it (`description`, otherwise null), and the customer app shows it.
+- Migration `20270202100000_search_descriptions` (generated `products.search_details`, index moved to it). It rewrites `products` and locks it meanwhile: about 7 seconds for 100,000 products.
+
 ### Added (2026-12-23): Operations remove unsuitable product pictures (T-MERCHANT-010)
 
 - In a branch's product list in the admin console, staff who manage merchants delete a product's picture with a reason, as they already do a logo or cover. It leaves every product that shows it and cannot be used again. The branch is not told.

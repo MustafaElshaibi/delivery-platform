@@ -36,7 +36,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Latest verification
 
-Pull request 47 with `main` merged, 2026-12-23: API unit 788, e2e 18, integration 1,682 passed with 2 storage tests that need the real storage server, web unit 140 admin and 69 merchant, Playwright 41 admin and 14 merchant on the production builds, Flutter core 77, customer 288, courier 151, all four mobile journey sets. Details are in the session 55 note.
+Pull request 47 with `main` merged, 2026-12-23: API unit 788, e2e 18, integration 1,683 passed with 2 storage tests that need the real storage server, web unit 140 admin and 69 merchant, Playwright 41 admin and 14 merchant on the production builds, Flutter core 77, customer 289, courier 151, all four mobile journey sets. Details are in the session 55 note.
 
 Local gate of 2026-12-23, on `main` before the redesign was merged with it: lint, format, types, build, schema drift and OpenAPI checks pass. API unit 785 passed, 3 skipped (no Stripe key); API e2e passed; integration 109 of 109 files, 1677 passed, 2 skipped; web unit 131 admin and 62 merchant; Flutter core 77, customer 226, courier 134; Playwright 39/39 admin and 14/14 merchant; all four mobile journey sets. The owner server's CI did not decide this merge (session 56 note). Details are in the session 56 note; what each suite covers is in [`docs/testing.md`](docs/testing.md).
 
