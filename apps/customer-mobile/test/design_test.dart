@@ -238,6 +238,28 @@ void main() {
       }
       routerOf(tester).go(Routes.store(ShopApi.storeId));
       await settle(tester);
+      api.backend.overrides['/api/v1/products/search'] = (_) => reply(
+        200,
+        ok([
+          {
+            'store': ShopApi.store(ShopApi.storeId, open: false),
+            'matchCount': 9,
+            'products': [ShopApi.product()],
+          },
+        ]),
+      );
+      routerOf(tester).go(Routes.search);
+      await settle(tester);
+      await tester.enterText(find.byKey(const Key('search')), 'zurbian');
+      await settle(tester);
+      await tester.scrollUntilVisible(
+        find.text((locale.languageCode == 'ar' ? ar : en).moreInStore(8)),
+        100,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(tester.takeException(), isNull, reason: 'dish search');
+      routerOf(tester).go(Routes.store(ShopApi.storeId));
+      await settle(tester);
       await tapKey(tester, 'search-menu');
       expect(tester.takeException(), isNull, reason: 'menu search');
       await tester.binding.handlePopRoute();

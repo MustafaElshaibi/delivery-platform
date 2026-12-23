@@ -88,6 +88,7 @@ class ShopApi {
       o['/api/v1/stores/$id'] = (_) => reply(200, ok(store(id)));
       o['/api/v1/stores/$id/products'] = (_) => reply(200, ok([product()]));
     }
+    o['/api/v1/products/search'] = (_) => reply(200, ok(<Object?>[]));
     o['/api/v1/categories'] = (_) => reply(
       200,
       ok([

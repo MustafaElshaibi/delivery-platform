@@ -19,9 +19,12 @@ import '../shop_providers.dart';
 
 /// One branch's menu: categories, products, and a sheet to choose options and add to the cart.
 class StoreScreen extends ConsumerStatefulWidget {
-  const StoreScreen({super.key, required this.storeId});
+  const StoreScreen({super.key, required this.storeId, this.query});
 
   final String storeId;
+
+  /// Opens with the menu searched for this, when given.
+  final String? query;
 
   @override
   ConsumerState<StoreScreen> createState() => _StoreScreenState();
@@ -34,8 +37,8 @@ class _StoreScreenState extends ConsumerState<StoreScreen> {
   bool _scrolled = false;
 
   /// While the menu is searched, only the box and what it finds are shown.
-  bool _searching = false;
-  final _query = TextEditingController();
+  late bool _searching = widget.query != null;
+  late final _query = TextEditingController(text: widget.query);
 
   @override
   void dispose() {
@@ -80,7 +83,8 @@ class _StoreScreenState extends ConsumerState<StoreScreen> {
               child: SearchField(
                 controller: _query,
                 hint: s.searchMenu,
-                autofocus: true,
+                // The keyboard would hide the results a link has already asked for.
+                autofocus: widget.query == null,
               ),
             ),
           ),
@@ -322,15 +326,15 @@ class _Products extends ConsumerWidget {
       sliver: SliverList.separated(
         itemCount: shown.length,
         separatorBuilder: (_, _) => const SizedBox(height: WasselSpace.s3),
-        itemBuilder: (_, i) => _ProductCard(store: store, product: shown[i]),
+        itemBuilder: (_, i) => ProductCard(store: store, product: shown[i]),
       ),
     );
   }
 }
 
 /// One product: name, description and price beside its picture, if the merchant gave one.
-class _ProductCard extends StatelessWidget {
-  const _ProductCard({required this.store, required this.product});
+class ProductCard extends StatelessWidget {
+  const ProductCard({super.key, required this.store, required this.product});
 
   final PublicStoreDto store;
   final PublicProductDto product;

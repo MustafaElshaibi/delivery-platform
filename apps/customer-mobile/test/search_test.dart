@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'support/harness.dart';
 import 'support/shop_api.dart';
 
-/// Search: stores by name on the search tab, products inside one store.
+/// Search: stores and dishes on the search tab, products inside one store.
 void main() {
   test('Arabic is found however it is spelled', () {
     for (final (query, name) in [
@@ -73,7 +73,7 @@ void main() {
     expect(tester.testTextInput.isVisible, isTrue);
 
     await type(tester, 'بقاله');
-    expect(find.text(ar.searchResults(1)), findsOneWidget);
+    expect(find.byType(StoreCard), findsOneWidget);
     expect(find.text('بقالة الحي'), findsOneWidget);
 
     await type(tester, 'zurbian');
@@ -90,6 +90,82 @@ void main() {
     expect(find.text(ar.noStoreFound), findsOneWidget);
     await tapKey(tester, 'clear-search');
     expect(find.byType(StoreCard), findsNWidgets(2));
+  });
+
+  Map<String, Object?> dishes({int matchCount = 1}) => {
+    'store': ShopApi.store(ShopApi.storeId),
+    'matchCount': matchCount,
+    'products': [ShopApi.product()],
+  };
+
+  testWidgets('a dish is found across stores and opens ready to order', (
+    tester,
+  ) async {
+    await shop(tester);
+    backend.overrides['/api/v1/products/search'] = (_) =>
+        reply(200, ok([dishes()]));
+    await tapKey(tester, 'open-search');
+    await type(tester, 'زربيان');
+    final asked = sent(backend, '/api/v1/products/search').single;
+    expect(asked.queryParameters, containsPair('q', 'زربيان'));
+    expect(asked.queryParameters, containsPair('lat', 12.7797));
+    expect(find.text(ar.dishes), findsOneWidget);
+    expect(find.text(ar.moreInStore(0)), findsNothing);
+    await tester.ensureVisible(find.text('زربيان').last);
+    await tapText(tester, 'Rice and lamb');
+    expect(find.byKey(const Key('add-to-cart')), findsOneWidget);
+  });
+
+  testWidgets('typing asks once, for the last text; one letter asks nothing', (
+    tester,
+  ) async {
+    await shop(tester);
+    await tapKey(tester, 'open-search');
+    await type(tester, 'ش');
+    expect(sent(backend, '/api/v1/products/search'), isEmpty);
+    for (final text in ['شا', 'شاو', 'شاور']) {
+      await tester.enterText(find.byKey(const Key('search')), text);
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await settle(tester);
+    expect(
+      sent(
+        backend,
+        '/api/v1/products/search',
+      ).map((r) => r.queryParameters['q']),
+      ['شاور'],
+    );
+  });
+
+  testWidgets('more matches open the store with its menu searched', (
+    tester,
+  ) async {
+    await shop(tester);
+    backend.overrides['/api/v1/products/search'] = (_) =>
+        reply(200, ok([dishes(matchCount: 5)]));
+    await tapKey(tester, 'open-search');
+    await type(tester, 'rice');
+    await tester.ensureVisible(find.text(ar.moreInStore(4)));
+    await tapText(tester, ar.moreInStore(4));
+    expect(find.widgetWithText(TextField, 'rice'), findsOneWidget);
+    expect(find.text('زربيان'), findsOneWidget);
+    expect(find.text('شاي عدني'), findsNothing);
+  });
+
+  testWidgets('when dishes fail, stores still show and dishes can be retried', (
+    tester,
+  ) async {
+    await shop(tester);
+    backend.overrides['/api/v1/products/search'] = (_) =>
+        reply(500, failure('INTERNAL_ERROR'));
+    await tapKey(tester, 'open-search');
+    await type(tester, 'zurbian');
+    expect(find.byType(StoreCard), findsOneWidget);
+    expect(find.text(ar.retry), findsOneWidget);
+    backend.overrides['/api/v1/products/search'] = (_) =>
+        reply(200, ok([dishes()]));
+    await tapText(tester, ar.retry);
+    expect(find.text(ar.dishes), findsOneWidget);
   });
 
   testWidgets('without an address, search asks for one', (tester) async {

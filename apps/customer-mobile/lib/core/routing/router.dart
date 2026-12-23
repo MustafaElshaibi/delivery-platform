@@ -100,8 +100,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/stores/:storeId',
-        builder: (_, state) =>
-            StoreScreen(storeId: state.pathParameters['storeId']!),
+        builder: (_, state) => StoreScreen(
+          storeId: state.pathParameters['storeId']!,
+          query: state.uri.queryParameters['q'],
+        ),
       ),
       GoRoute(path: Routes.cart, builder: (_, _) => const CartScreen()),
       GoRoute(path: Routes.checkout, builder: (_, _) => const CheckoutScreen()),

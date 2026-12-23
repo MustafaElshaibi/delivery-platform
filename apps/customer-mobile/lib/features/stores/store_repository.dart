@@ -82,6 +82,20 @@ class StoreRepository {
     return const StoresHere([]);
   }
 
+  /// Products named like [query] in the stores that deliver to [point], grouped by store.
+  Future<List<ProductSearchResultDto>> searchProducts(
+    GeoPoint point,
+    String query, {
+    String? marketId,
+  }) async => (await callApi(
+    () => _mobile.api.stores.publicCatalogSearchProducts(
+      lat: point.lat,
+      lng: point.lng,
+      marketId: marketId,
+      q: query,
+    ),
+  )).data;
+
   Future<PublicStoreDto> store(String storeId) async => (await callApi(
     () => _mobile.api.stores.publicStoresGet(storeId: storeId),
   )).data;

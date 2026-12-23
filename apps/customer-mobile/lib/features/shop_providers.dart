@@ -105,6 +105,23 @@ final browseProvider = FutureProvider<BrowseResult?>((ref) async {
       );
 }, retry: noRetry);
 
+/// Dishes and products named like the query, in the stores of [browseProvider]'s address.
+final productSearchProvider = FutureProvider.autoDispose
+    .family<List<ProductSearchResultDto>, String>((ref, query) async {
+      final address = await ref.watch(deliveryAddressProvider.future);
+      if (address == null) return const [];
+      return ref
+          .watch(storeRepositoryProvider)
+          .searchProducts(
+            GeoPoint(
+              address.location.lat.toDouble(),
+              address.location.lng.toDouble(),
+            ),
+            query,
+            marketId: address.marketId,
+          );
+    }, retry: noRetry);
+
 final storeProvider = FutureProvider.family<PublicStoreDto, String>(
   (ref, storeId) => ref.watch(storeRepositoryProvider).store(storeId),
   retry: noRetry,

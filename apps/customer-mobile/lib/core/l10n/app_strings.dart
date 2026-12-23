@@ -69,9 +69,11 @@ class AppStrings {
   String get clearSearch => _t(_K.clearSearch);
   String get noResultsTitle => _t(_K.noResultsTitle);
   String get noStoreFound => _t(_K.noStoreFound);
+  String get dishes => _t(_K.dishes);
+  String moreInStore(int count) =>
+      _t(_K.moreInStore).replaceFirst('{count}', '$count');
   String get noProductFound => _t(_K.noProductFound);
-  String searchResults(int count) =>
-      _t(_K.searchResults).replaceFirst('{count}', '$count');
+  String get storesFound => _t(_K.storesFound);
   String get storesHere => _t(_K.storesHere);
   String get restaurants => _t(_K.restaurants);
   String get groceries => _t(_K.groceries);
@@ -455,7 +457,9 @@ enum _K {
   noResultsTitle,
   noStoreFound,
   noProductFound,
-  searchResults,
+  dishes,
+  moreInStore,
+  storesFound,
   storesHere,
   restaurants,
   groceries,
@@ -721,13 +725,15 @@ const _ar = <_K, String>{
   _K.navHome: 'الرئيسية',
   _K.navOrders: 'الطلبات',
   _K.navSearch: 'البحث',
-  _K.searchStores: 'ابحث عن متجر',
+  _K.searchStores: 'ابحث عن متجر أو صنف',
   _K.searchMenu: 'ابحث في القائمة',
   _K.clearSearch: 'مسح البحث',
   _K.noResultsTitle: 'لا توجد نتائج',
-  _K.noStoreFound: 'لا يوجد متجر بهذا الاسم يوصّل إليك. للبحث عن صنف، افتح المتجر وابحث في قائمته.',
+  _K.noStoreFound: 'لا يوجد متجر أو صنف بهذا الاسم يوصّل إليك. جرّب كلمة أخرى.',
+  _K.dishes: 'أصناف من المتاجر',
+  _K.moreInStore: 'المزيد في هذا المتجر ({count})',
   _K.noProductFound: 'لا يوجد صنف بهذا الاسم في هذا المتجر. جرّب كلمة أخرى.',
-  _K.searchResults: 'النتائج: {count}',
+  _K.storesFound: 'متاجر',
   _K.storesHere: 'متاجر توصّل إليك',
   _K.restaurants: 'مطاعم',
   _K.groceries: 'بقالات',
@@ -999,13 +1005,16 @@ const _en = <_K, String>{
   _K.navHome: 'Home',
   _K.navOrders: 'Orders',
   _K.navSearch: 'Search',
-  _K.searchStores: 'Search stores',
+  _K.searchStores: 'Search stores or dishes',
   _K.searchMenu: 'Search the menu',
   _K.clearSearch: 'Clear search',
   _K.noResultsTitle: 'No results',
-  _K.noStoreFound: 'No store with this name delivers to you. To find a dish, open a store and search its menu.',
+  _K.noStoreFound:
+      'No store or dish with this name delivers to you. Try another word.',
+  _K.dishes: 'Dishes and products',
+  _K.moreInStore: 'More in this store ({count})',
   _K.noProductFound: 'Nothing with this name in this store. Try another word.',
-  _K.searchResults: 'Results: {count}',
+  _K.storesFound: 'Stores',
   _K.storesHere: 'Stores that deliver to you',
   _K.restaurants: 'Restaurants',
   _K.groceries: 'Groceries',

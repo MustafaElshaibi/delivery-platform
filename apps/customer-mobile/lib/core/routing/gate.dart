@@ -32,6 +32,10 @@ abstract final class Routes {
       orderId == null ? '$support/new' : '$support/new?orderId=$orderId';
 
   static String store(String storeId) => '/stores/$storeId';
+
+  /// A store with its menu already searched.
+  static String storeSearch(String storeId, String query) =>
+      '${store(storeId)}?q=${Uri.encodeQueryComponent(query)}';
   static String order(String orderId) => '/orders/$orderId';
 
   /// Reachable while signed out.
