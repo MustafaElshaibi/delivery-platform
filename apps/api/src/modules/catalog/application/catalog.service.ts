@@ -5,6 +5,7 @@ import {
   PrismaService,
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
+import { CAPPED_PAGE_SIZE, type Paged, pageOfRows } from '../../../platform/http/paging.js';
 import type { Principal, RequestContext } from '../../identity/identity.public.js';
 import { FileQueries } from '../../files/files.public.js';
 import { InventoryService } from '../../inventory/inventory.public.js';
@@ -93,6 +94,18 @@ export interface ProductView {
       isAvailable: boolean;
     }[];
   }[];
+}
+
+export interface AdminProductView {
+  id: string;
+  name: string;
+  nameAr: string | null;
+  description: string | null;
+  categoryName: string;
+  categoryNameAr: string | null;
+  isActive: boolean;
+  requiresPrescription: boolean;
+  imageUrl: string | null;
 }
 
 export interface CategoryView {
@@ -486,31 +499,75 @@ export class CatalogService {
     });
   }
 
-  /** Admin: the branch's products that carry the prescription mark (D-069). */
-  async prescriptionProducts(storeId: string) {
+  /**
+   * Admin: every product of a branch that is not deleted, newest first, whatever the branch or the
+   * product is doing: staff review a list before it opens (D-069).
+   */
+  async adminProducts(
+    storeId: string,
+    filter: { q?: string; requiresPrescription?: boolean; cursor?: string; limit?: number },
+  ): Promise<Paged<AdminProductView>> {
     await this.stores.view(storeId);
-    return this.prisma.product.findMany({
-      where: { storeId, deletedAt: null, requiresPrescription: true },
-      orderBy: [{ name: 'asc' }, { id: 'asc' }],
-      select: { id: true, name: true, nameAr: true },
+    const limit = filter.limit ?? CAPPED_PAGE_SIZE;
+    const q = filter.q?.trim();
+    // Keyset on the id (UUIDv7): a mark changed between two pages moves no row.
+    const rows = await this.prisma.product.findMany({
+      where: {
+        storeId,
+        deletedAt: null,
+        ...(filter.cursor ? { id: { lt: filter.cursor } } : {}),
+        ...(filter.requiresPrescription === undefined
+          ? {}
+          : { requiresPrescription: filter.requiresPrescription }),
+        ...(q
+          ? {
+              OR: [
+                { name: { contains: q, mode: 'insensitive' as const } },
+                { nameAr: { contains: q, mode: 'insensitive' as const } },
+              ],
+            }
+          : {}),
+      },
+      orderBy: { id: 'desc' },
+      take: limit + 1,
+      include: { category: { select: { name: true, nameAr: true } } },
     });
+    const images = await this.files.publicFiles(
+      'PRODUCT_IMAGE',
+      rows.flatMap((p) => (p.imageFileId ? [p.imageFileId] : [])),
+    );
+    return pageOfRows(rows, limit, (p) => ({
+      id: p.id,
+      name: p.name,
+      nameAr: p.nameAr,
+      description: p.description,
+      categoryName: p.category.name,
+      categoryNameAr: p.category.nameAr,
+      isActive: p.isActive,
+      requiresPrescription: p.requiresPrescription,
+      imageUrl: p.imageFileId ? (images.get(p.imageFileId)?.url ?? null) : null,
+    }));
   }
 
-  /** Admin: the only way the prescription mark is removed, with a reason on the audit trail. */
-  async clearPrescription(
+  /**
+   * Admin: staff set a missing mark or remove one (the only way it is removed), with a reason on
+   * the audit trail (D-069).
+   */
+  async setPrescriptionMark(
     storeId: string,
     productId: string,
+    required: boolean,
     reason: string,
     actor: Actor,
   ): Promise<void> {
-    const why = text(reason, 'reason', 500);
-    if (why.length < 3) {
+    const why = reason.trim();
+    if (why.length < 3 || why.length > 500) {
       throw invalid('VALIDATION_FAILED', 'A reason is required.', 'reason', '3–500 characters');
     }
     await this.prisma.$transaction(async (tx) => {
       const updated = await tx.product.updateMany({
-        where: { id: productId, storeId, deletedAt: null, requiresPrescription: true },
-        data: { requiresPrescription: false, version: { increment: 1 } },
+        where: { id: productId, storeId, deletedAt: null, requiresPrescription: !required },
+        data: { requiresPrescription: required, version: { increment: 1 } },
       });
       if (updated.count === 0) {
         const exists = await tx.product.findFirst({
@@ -518,16 +575,20 @@ export class CatalogService {
           select: { id: true },
         });
         if (!exists) throw productNotFound();
-        throw new DomainError(
-          'CONFLICT',
-          'PRESCRIPTION_NOT_MARKED',
-          'This product is not marked as needing a prescription.',
-        );
+        throw required
+          ? new DomainError(
+              'CONFLICT',
+              'PRESCRIPTION_ALREADY_MARKED',
+              'This product is already marked as needing a prescription.',
+            )
+          : new DomainError(
+              'CONFLICT',
+              'PRESCRIPTION_NOT_MARKED',
+              'This product is not marked as needing a prescription.',
+            );
       }
-      await this.record(tx, actor, 'catalog.prescription_cleared', 'product', productId, {
-        storeId,
-        reason: why,
-      });
+      const action = required ? 'catalog.prescription_marked' : 'catalog.prescription_cleared';
+      await this.record(tx, actor, action, 'product', productId, { storeId, reason: why });
     });
   }
 

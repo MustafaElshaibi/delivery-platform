@@ -14701,9 +14701,9 @@
         ]
       }
     },
-    "/api/v1/admin/stores/{storeId}/prescription-products": {
+    "/api/v1/admin/stores/{storeId}/products": {
       "get": {
-        "operationId": "AdminCatalog_prescriptionProducts",
+        "operationId": "AdminCatalog_products",
         "parameters": [
           {
             "name": "storeId",
@@ -14711,6 +14711,49 @@
             "in": "path",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "`meta.nextCursor` of the previous page",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 200,
+              "default": 200,
+              "type": "number"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Part of the name, English or Arabic",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "requiresPrescription",
+            "required": false,
+            "in": "query",
+            "description": "Only marked, or only unmarked",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
             }
           }
         ],
@@ -14736,8 +14779,126 @@
                     "data": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/PrescriptionProductDto"
+                        "$ref": "#/components/schemas/AdminProductDto"
                       }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PagedResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Every product of a branch that is not deleted, newest first (up to 200 a page)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/stores/{storeId}/products/{productId}/prescription-mark": {
+      "post": {
+        "operationId": "AdminCatalog_markPrescription",
+        "parameters": [
+          {
+            "name": "storeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "productId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrescriptionReasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CatalogOkDto"
                     },
                     "meta": {
                       "$ref": "#/components/schemas/ResponseMetaDto"
@@ -14798,7 +14959,7 @@
             }
           }
         },
-        "summary": "Products of the branch marked as needing a prescription",
+        "summary": "Set a missing prescription mark, with a reason (audited)",
         "tags": [
           "admin"
         ]
@@ -14830,7 +14991,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ClearPrescriptionDto"
+                "$ref": "#/components/schemas/PrescriptionReasonDto"
               }
             }
           }
@@ -50682,7 +50843,7 @@
           "inventoryMode"
         ]
       },
-      "PrescriptionProductDto": {
+      "AdminProductDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -50695,20 +50856,69 @@
           "nameAr": {
             "type": "string",
             "nullable": true
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "categoryName": {
+            "type": "string"
+          },
+          "categoryNameAr": {
+            "type": "string",
+            "nullable": true
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "requiresPrescription": {
+            "type": "boolean"
+          },
+          "imageUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Public URL of the picture"
           }
         },
         "required": [
           "id",
           "name",
-          "nameAr"
+          "nameAr",
+          "description",
+          "categoryName",
+          "categoryNameAr",
+          "isActive",
+          "requiresPrescription",
+          "imageUrl"
         ]
       },
-      "ClearPrescriptionDto": {
+      "PagedResponseMetaDto": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid",
+            "description": "Pass as `cursor` to read the next page; null when there is none"
+          }
+        },
+        "required": [
+          "requestId",
+          "nextCursor"
+        ]
+      },
+      "PrescriptionReasonDto": {
         "type": "object",
         "properties": {
           "reason": {
             "type": "string",
-            "example": "Sold without a prescription; marked by mistake"
+            "example": "Checked against the licence list",
+            "description": "Kept in the audit log"
           }
         },
         "required": [
@@ -51661,26 +51871,6 @@
           "supersedesRefundId",
           "createdAt",
           "disbursement"
-        ]
-      },
-      "PagedResponseMetaDto": {
-        "type": "object",
-        "properties": {
-          "requestId": {
-            "type": "string",
-            "nullable": true,
-            "format": "uuid"
-          },
-          "nextCursor": {
-            "type": "string",
-            "nullable": true,
-            "format": "uuid",
-            "description": "Pass as `cursor` to read the next page; null when there is none"
-          }
-        },
-        "required": [
-          "requestId",
-          "nextCursor"
         ]
       },
       "RecordDisbursementDto": {

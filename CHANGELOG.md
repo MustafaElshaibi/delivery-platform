@@ -6,7 +6,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added (2026-12-23): products that need a prescription cannot be ordered (T-CATALOG-005, D-069)
 
-- Products carry `requiresPrescription` (any store type). A merchant may set it; only platform staff (`merchants.manage`) clear it, with a reason (`/admin/stores/:storeId/prescription-products`, `…/products/:productId/prescription-clearance`).
+- Products carry `requiresPrescription` (any store type). A merchant may set it; only platform staff (`merchants.manage`) clear it, with a reason. Staff review every product of a branch, also before it opens, and set a missing mark (admin console: merchant page, "Products"; `GET /admin/stores/:storeId/products`, `…/products/:productId/prescription-mark` and `…/prescription-clearance`).
 - **Behaviour change:** adding such a product to a cart, quoting or ordering it answers 422 `PRESCRIPTION_REQUIRED`. Orders already placed are unchanged. The customer app says it is not sold in the app.
 - Migration `20270127100000_product_prescription`.
 

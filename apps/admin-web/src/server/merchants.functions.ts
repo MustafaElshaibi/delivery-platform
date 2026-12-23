@@ -245,44 +245,67 @@ export const setStoreCoverage = createServerFn({ method: 'POST' })
     ),
   );
 
-export type PrescriptionProduct = components['schemas']['PrescriptionProductDto'];
+export type StoreProduct = components['schemas']['AdminProductDto'];
 
-/** A branch's products marked as needing a prescription (D-069). */
-export const listPrescriptionProducts = createServerFn({ method: 'GET' })
-  .validator(z.object({ storeId: z.uuid() }))
-  .handler(async ({ data }): Promise<Result<{ products: PrescriptionProduct[] }>> =>
-    authenticated(() =>
-      withApi(async (api) => {
-        const res = await api.GET('/api/v1/admin/stores/{storeId}/prescription-products', {
-          params: { path: { storeId: data.storeId } },
-        });
-        if (!res.data) {
-          handleUnauthorized(res.response.status);
-          return { ok: false, error: failureFrom(res.error) };
-        }
-        return { ok: true, products: res.data.data };
-      }),
-    ),
+/** One page of a branch's products, also before the branch opens (D-069). */
+export const listStoreProducts = createServerFn({ method: 'GET' })
+  .validator(
+    z.object({
+      storeId: z.uuid(),
+      q: z.string().trim().max(80).optional(),
+      onlyMarked: z.boolean().optional(),
+      cursor: z.uuid().optional(),
+    }),
+  )
+  .handler(
+    async ({ data }): Promise<Result<{ products: StoreProduct[]; nextCursor: string | null }>> =>
+      authenticated(() =>
+        withApi(async (api) => {
+          const res = await api.GET('/api/v1/admin/stores/{storeId}/products', {
+            params: {
+              path: { storeId: data.storeId },
+              query: {
+                ...(data.q ? { q: data.q } : {}),
+                ...(data.onlyMarked ? { requiresPrescription: 'true' as const } : {}),
+                ...(data.cursor ? { cursor: data.cursor } : {}),
+              },
+            },
+          });
+          if (!res.data) {
+            handleUnauthorized(res.response.status);
+            return { ok: false, error: failureFrom(res.error) };
+          }
+          return { ok: true, products: res.data.data, nextCursor: res.data.meta.nextCursor };
+        }),
+      ),
   );
 
-export const clearPrescriptionMark = createServerFn({ method: 'POST' })
+/** Sets or removes a product's prescription mark, with a reason for the audit log. */
+export const setPrescriptionMark = createServerFn({ method: 'POST' })
   .validator(
     z.object({
       storeId: z.uuid(),
       productId: z.uuid(),
+      required: z.boolean(),
       reason: z.string().trim().min(3).max(500),
     }),
   )
   .handler(async ({ data }): Promise<Result<object>> =>
     authenticated(() =>
       withApi(async (api) => {
-        const res = await api.POST(
-          '/api/v1/admin/stores/{storeId}/products/{productId}/prescription-clearance',
-          {
-            params: { path: { storeId: data.storeId, productId: data.productId } },
-            body: { reason: data.reason },
-          },
-        );
+        const request = {
+          params: { path: { storeId: data.storeId, productId: data.productId } },
+          body: { reason: data.reason },
+        };
+        const res = data.required
+          ? await api.POST(
+              '/api/v1/admin/stores/{storeId}/products/{productId}/prescription-mark',
+              request,
+            )
+          : await api.POST(
+              '/api/v1/admin/stores/{storeId}/products/{productId}/prescription-clearance',
+              request,
+            );
         if (!res.data) {
           handleUnauthorized(res.response.status);
           return { ok: false, error: failureFrom(res.error) };

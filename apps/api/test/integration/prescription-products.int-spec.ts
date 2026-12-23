@@ -20,6 +20,7 @@ describe('Products that need a prescription (real API + PostgreSQL)', () => {
   let world: ReturnType<typeof marketplace>;
   let ops: Auth;
   let marketId: string;
+  let cityId: string;
   let shop: { merchantId: string; storeId: string; owner: Auth };
   let other: { merchantId: string; storeId: string; owner: Auth };
   let categoryId: string;
@@ -103,6 +104,7 @@ describe('Products that need a prescription (real API + PostgreSQL)', () => {
     ops = await world.staff('OPS_ADMIN');
     const geo = await world.geography(ops);
     marketId = geo.marketId;
+    cityId = geo.cityId;
     // The rule covers every store type, not only pharmacies; GROCERY also reserves stock.
     shop = await world.merchantWithStore(ops, geo, { kind: 'GROCERY' });
     other = await world.merchantWithStore(ops, geo, { kind: 'GROCERY' });
@@ -375,10 +377,7 @@ describe('Products that need a prescription (real API + PostgreSQL)', () => {
       await edit(other.owner, other.storeId, marked.id, body).expect(404);
     }
     await clear(shop.owner, shop.storeId, marked.id, { reason: 'let me sell it' }).expect(403);
-    await http()
-      .get(`/api/v1/admin/stores/${shop.storeId}/prescription-products`)
-      .set(shop.owner)
-      .expect(403);
+    await http().get(`/api/v1/admin/stores/${shop.storeId}/products`).set(shop.owner).expect(403);
     for (const role of ['SUPPORT', 'FINANCE'] as const) {
       await clear(await world.staff(role), shop.storeId, marked.id, {
         reason: 'not my job',
@@ -391,11 +390,6 @@ describe('Products that need a prescription (real API + PostgreSQL)', () => {
 
   it('staff clear it with a reason, once, on the audit trail; then it can be ordered', async () => {
     const marked = await stocked('Vitamins', { requiresPrescription: true });
-    const listed = await http()
-      .get(`/api/v1/admin/stores/${shop.storeId}/prescription-products`)
-      .set(ops)
-      .expect(200);
-    expect(listed.body.data).toContainEqual({ id: marked.id, name: 'Vitamins', nameAr: null });
     await clear(ops, shop.storeId, marked.id, {}).expect(400);
     await clear(ops, shop.storeId, marked.id, { reason: '   ' }).expect(400);
     await clear(ops, other.storeId, marked.id, { reason: 'wrong branch' }).expect(404);
@@ -412,5 +406,115 @@ describe('Products that need a prescription (real API + PostgreSQL)', () => {
     });
     const b = await quoted(marked.id);
     await order(b, b.quoteId).expect(201);
+  });
+  it('staff review every product of a branch that is not open yet, in pages, with filters', async () => {
+    const m = await http()
+      .post(`/api/v1/admin/merchants/${shop.merchantId}/stores`)
+      .set(ops)
+      .send({
+        name: 'Not open yet',
+        kind: 'GROCERY',
+        cityId,
+        addressText: 'Crater, Queen Arwa Street',
+        location: CRATER,
+        deliveryMode: 'PLATFORM_ONLY',
+        prepTimeMinutes: 15,
+      })
+      .expect(201);
+    const storeId = m.body.data.id as string;
+    expect(m.body.data.status).toBe('PAUSED');
+    const category = (
+      await http()
+        .post(`/api/v1/merchant/stores/${storeId}/categories`)
+        .set(shop.owner)
+        .send({ name: 'Cabinet', nameAr: 'خزانة' })
+        .expect(201)
+    ).body.data.id as string;
+    const make = async (name: string, extra: Record<string, unknown> = {}) =>
+      (
+        await http()
+          .post(`/api/v1/merchant/stores/${storeId}/products`)
+          .set(shop.owner)
+          .send({ categoryId: category, name, priceMinor: '1000', ...extra })
+          .expect(201)
+      ).body.data.id as string;
+    const tablets = await make('Tablets', { requiresPrescription: true, nameAr: 'أقراص' });
+    const cream = await make('Cream', { description: 'For the skin' });
+    const hidden = await make('Old tonic');
+    const gone = await make('Removed');
+    await edit(shop.owner, storeId, hidden, { isActive: false }).expect(200);
+    await http()
+      .delete(`/api/v1/merchant/stores/${storeId}/products/${gone}`)
+      .set(shop.owner)
+      .expect(200);
+
+    const list = async (query: Record<string, string | number> = {}) =>
+      (
+        await http()
+          .get(`/api/v1/admin/stores/${storeId}/products`)
+          .query(query)
+          .set(ops)
+          .expect(200)
+      ).body as { data: { id: string }[]; meta: { nextCursor: string | null } };
+    const ids = async (query: Record<string, string> = {}) =>
+      (await list(query)).data.map((p) => p.id);
+
+    const first = await list({ limit: 2 });
+    expect(first.data.map((p) => p.id)).toEqual([hidden, cream]);
+    expect(first.data[0]).toMatchObject({ isActive: false, categoryName: 'Cabinet' });
+    expect(first.data[1]).toMatchObject({
+      description: 'For the skin',
+      categoryNameAr: 'خزانة',
+      requiresPrescription: false,
+      imageUrl: null,
+    });
+    const second = await list({ limit: 2, cursor: first.meta.nextCursor! });
+    expect(second.data.map((p) => p.id)).toEqual([tablets]);
+    expect(second.meta.nextCursor).toBeNull();
+
+    expect(await ids({ q: 'CREA' })).toEqual([cream]);
+    expect(await ids({ q: 'أقر' })).toEqual([tablets]);
+    expect(await ids({ requiresPrescription: 'true' })).toEqual([tablets]);
+    expect(await ids({ requiresPrescription: 'false' })).toEqual([hidden, cream]);
+    expect(await ids({ requiresPrescription: 'true', q: 'cream' })).toEqual([]);
+    await http()
+      .get(`/api/v1/admin/stores/${storeId}/products?requiresPrescription=yes`)
+      .set(ops)
+      .expect(400);
+    await http().get(`/api/v1/admin/stores/${randomUUID()}/products`).set(ops).expect(404);
+    for (const auth of [shop.owner, await world.staff('SUPPORT'), await world.staff('FINANCE')]) {
+      await http().get(`/api/v1/admin/stores/${storeId}/products`).set(auth).expect(403);
+    }
+  });
+
+  it('staff set a missing mark once, with a reason and an audit row; it then cannot be ordered', async () => {
+    const product = await stocked('Unmarked medicine');
+    const b = await quoted(product.id);
+    const set = (auth: Auth, storeId: string, body: Record<string, unknown>) =>
+      http()
+        .post(`/api/v1/admin/stores/${storeId}/products/${product.id}/prescription-mark`)
+        .set(auth)
+        .send(body);
+    await set(shop.owner, shop.storeId, { reason: 'not mine to do' }).expect(403);
+    for (const role of ['SUPPORT', 'FINANCE'] as const) {
+      await set(await world.staff(role), shop.storeId, { reason: 'not my job' }).expect(403);
+    }
+    await set(ops, shop.storeId, { reason: ' x ' }).expect(400);
+    await set(ops, other.storeId, { reason: 'wrong branch' }).expect(404);
+    await set(ops, shop.storeId, { reason: 'seen on the licence review' }).expect(200);
+    const again = await set(ops, shop.storeId, { reason: 'again' }).expect(409);
+    expect(again.body.error.code).toBe('PRESCRIPTION_ALREADY_MARKED');
+
+    const audit = await db.auditLog.findMany({
+      where: { action: 'catalog.prescription_marked', resourceId: product.id },
+    });
+    expect(audit).toHaveLength(1);
+    expect(audit[0]!.actorId).not.toBeNull();
+    expect(audit[0]!.metadata).toMatchObject({
+      storeId: shop.storeId,
+      reason: 'seen on the licence review',
+    });
+    const res = await order(b, b.quoteId).expect(422);
+    expect(res.body.error.code).toBe('PRESCRIPTION_REQUIRED');
   });
 });

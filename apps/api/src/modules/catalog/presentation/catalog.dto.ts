@@ -3,6 +3,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsBoolean,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -15,6 +16,7 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import { CappedPageQuery } from '../../../platform/http/paging.js';
 
 const MINOR = /^[0-9]{1,16}$/;
 
@@ -153,17 +155,40 @@ export class UpdateProductDto {
   requiresPrescription?: boolean;
 }
 
-export class ClearPrescriptionDto {
-  @ApiProperty({ example: 'Sold without a prescription; marked by mistake' })
+export class PrescriptionReasonDto {
+  @ApiProperty({
+    example: 'Checked against the licence list',
+    description: 'Kept in the audit log',
+  })
   @IsString()
   @Length(3, 500)
   reason!: string;
 }
 
-export class PrescriptionProductDto {
+export class AdminProductsQueryDto extends CappedPageQuery {
+  @ApiPropertyOptional({ description: 'Part of the name, English or Arabic' })
+  @IsOptional()
+  @IsString()
+  @Length(1, 80)
+  q?: string;
+
+  @ApiPropertyOptional({ enum: ['true', 'false'], description: 'Only marked, or only unmarked' })
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  requiresPrescription?: 'true' | 'false';
+}
+
+export class AdminProductDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty() name!: string;
   @ApiProperty({ type: String, nullable: true }) nameAr!: string | null;
+  @ApiProperty({ type: String, nullable: true }) description!: string | null;
+  @ApiProperty() categoryName!: string;
+  @ApiProperty({ type: String, nullable: true }) categoryNameAr!: string | null;
+  @ApiProperty() isActive!: boolean;
+  @ApiProperty() requiresPrescription!: boolean;
+  @ApiProperty({ type: String, nullable: true, description: 'Public URL of the picture' })
+  imageUrl!: string | null;
 }
 
 export class ProductAvailabilityDto {

@@ -128,6 +128,7 @@ export const en = {
 
   errors: {
     PRESCRIPTION_NOT_MARKED: 'This product is no longer marked.',
+    PRESCRIPTION_ALREADY_MARKED: 'This product is already marked.',
     PRODUCT_NOT_FOUND: 'This product no longer exists.',
     STORE_TYPE_CODE_TAKEN: 'A store type with this code already exists.',
     STORE_TYPE_VERSION_CONFLICT: 'Someone else changed this type. Check it and try again.',
@@ -554,15 +555,27 @@ export const en = {
     createMerchant: 'Create merchant',
   },
 
-  prescription: {
-    open: 'Prescription products',
-    title: 'Products that need a prescription',
+  products: {
+    open: 'Products',
+    title: 'Products',
     explain:
-      'These are listed but cannot be ordered in the app. The store cannot remove the mark; you can, with a reason.',
-    none: 'No product of this branch is marked.',
-    reason: 'Reason for removing the mark (kept in the audit log)',
+      'Everything this branch lists, open or not. A product marked as needing a prescription cannot be ordered; the store cannot remove that mark.',
+    search: 'Search by name',
+    find: 'Search',
+    onlyMarked: 'Only marked',
+    none: 'This branch has no products yet.',
+    noMatch: 'No product matches.',
+    loadFailed: 'Could not load the products. Try again.',
+    more: 'Show more',
+    marked: 'Needs a prescription',
+    inactive: 'Inactive',
+    noPicture: 'No picture',
+    mark: 'Mark',
     clear: 'Remove mark',
-    cleared: 'Mark removed.',
+    reason: 'Reason (kept in the audit log)',
+    confirm: 'Confirm',
+    cancel: 'Cancel',
+    saved: 'Saved.',
   },
   coverage: {
     edit: 'Delivery coverage',
