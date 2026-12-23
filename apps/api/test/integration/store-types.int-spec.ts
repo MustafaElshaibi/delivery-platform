@@ -238,6 +238,87 @@ describe('Store types (real API + PostgreSQL + Redis)', () => {
   const open = (shop: { storeId: string; owner: Auth }, status: 'ACTIVE' | 'PAUSED') =>
     http().post(`/api/v1/merchant/stores/${shop.storeId}/status`).set(shop.owner).send({ status });
 
+  const newMerchant = async () =>
+    (
+      await http()
+        .post('/api/v1/admin/merchants')
+        .set(ops)
+        .send({ name: `Licensed ${rand()}`, marketId: geo.marketId })
+        .expect(201)
+    ).body.data.id as string;
+
+  /** A branch with coverage, hours and a signed-in owner; still paused. */
+  async function branchWithOwner(merchantId: string, kind: string) {
+    const store = await http()
+      .post(`/api/v1/admin/merchants/${merchantId}/stores`)
+      .set(ops)
+      .send({
+        name: 'Licensed branch',
+        kind,
+        cityId: geo.cityId,
+        addressText: 'Crater, Queen Arwa Street',
+        location: CRATER,
+        deliveryMode: 'PLATFORM_ONLY',
+        prepTimeMinutes: 15,
+      })
+      .expect(201);
+    await http()
+      .put(`/api/v1/admin/stores/${store.body.data.id}/coverage`)
+      .set(ops)
+      .send({ mode: 'CITY_WIDE', reason: 'test' })
+      .expect(200);
+    const email = `licensed-${rand()}@example.test`;
+    const invitation = await http()
+      .post(`/api/v1/admin/merchants/${merchantId}/invitations`)
+      .set(ops)
+      .send({ email, role: 'OWNER', allBranches: true })
+      .expect(201);
+    await http()
+      .post('/api/v1/merchant-invitations/accept')
+      .send({
+        token: invitation.body.data.token,
+        password: 'integration long passphrase',
+        displayName: 'Owner',
+      })
+      .expect(200);
+    const record = await prisma.merchant.findUniqueOrThrow({ where: { id: merchantId } });
+    if (record.status !== 'ACTIVE') {
+      await http()
+        .post(`/api/v1/admin/merchants/${merchantId}/status`)
+        .set(ops)
+        .send({ status: 'ACTIVE', reason: 'approved' })
+        .expect(200);
+    }
+    const login = await http()
+      .post('/api/v1/auth/login')
+      .send({
+        identifier: email,
+        password: 'integration long passphrase',
+        clientType: 'MERCHANT_WEB',
+      })
+      .expect(200);
+    const shop = {
+      merchantId,
+      storeId: store.body.data.id as string,
+      owner: { Authorization: `Bearer ${login.body.data.accessToken as string}` },
+    };
+    await http()
+      .put(`/api/v1/merchant/stores/${shop.storeId}/hours`)
+      .set(shop.owner)
+      .send({
+        intervals: Array.from({ length: 7 }, (_, dayOfWeek) => ({
+          dayOfWeek,
+          opens: '00:00',
+          closes: '24:00',
+        })),
+      })
+      .expect(200);
+    return shop;
+  }
+
+  const branchStatus = async (storeId: string) =>
+    (await prisma.store.findUniqueOrThrow({ where: { id: storeId } })).status;
+
   beforeAll(async () => {
     app = await createTestApp();
     prisma = app.get(PrismaService);
@@ -522,75 +603,10 @@ describe('Store types (real API + PostgreSQL + Redis)', () => {
       requiredDocuments: ['COMMERCIAL_REGISTRATION', 'ACTIVITY_LICENCE'],
     }).expect(201);
     expect((await setMarket(superAdmin, code, true, 'approval 2')).status).toBe(200);
-    const merchant = await http()
-      .post('/api/v1/admin/merchants')
-      .set(ops)
-      .send({ name: `Licensed ${rand()}`, marketId: geo.marketId })
-      .expect(201);
-    const merchantId = merchant.body.data.id as string;
+    const merchantId = await newMerchant();
     const registration = await document(merchantId, 'COMMERCIAL_REGISTRATION', 'ACCEPTED');
     const licence = await document(merchantId, 'ACTIVITY_LICENCE');
-    const store = await http()
-      .post(`/api/v1/admin/merchants/${merchantId}/stores`)
-      .set(ops)
-      .send({
-        name: 'Licensed branch',
-        kind: code,
-        cityId: geo.cityId,
-        addressText: 'Crater, Queen Arwa Street',
-        location: CRATER,
-        deliveryMode: 'PLATFORM_ONLY',
-        prepTimeMinutes: 15,
-      })
-      .expect(201);
-    await http()
-      .put(`/api/v1/admin/stores/${store.body.data.id}/coverage`)
-      .set(ops)
-      .send({ mode: 'CITY_WIDE', reason: 'test' })
-      .expect(200);
-    const email = `licensed-${rand()}@example.test`;
-    const invitation = await http()
-      .post(`/api/v1/admin/merchants/${merchantId}/invitations`)
-      .set(ops)
-      .send({ email, role: 'OWNER', allBranches: true })
-      .expect(201);
-    await http()
-      .post('/api/v1/merchant-invitations/accept')
-      .send({
-        token: invitation.body.data.token,
-        password: 'integration long passphrase',
-        displayName: 'Owner',
-      })
-      .expect(200);
-    await http()
-      .post(`/api/v1/admin/merchants/${merchantId}/status`)
-      .set(ops)
-      .send({ status: 'ACTIVE', reason: 'approved' })
-      .expect(200);
-    const login = await http()
-      .post('/api/v1/auth/login')
-      .send({
-        identifier: email,
-        password: 'integration long passphrase',
-        clientType: 'MERCHANT_WEB',
-      })
-      .expect(200);
-    const shop = {
-      merchantId,
-      storeId: store.body.data.id as string,
-      owner: { Authorization: `Bearer ${login.body.data.accessToken as string}` },
-    };
-    await http()
-      .put(`/api/v1/merchant/stores/${shop.storeId}/hours`)
-      .set(shop.owner)
-      .send({
-        intervals: Array.from({ length: 7 }, (_, dayOfWeek) => ({
-          dayOfWeek,
-          opens: '00:00',
-          closes: '24:00',
-        })),
-      })
-      .expect(200);
+    const shop = await branchWithOwner(merchantId, code);
 
     const refused = await open(shop, 'ACTIVE');
     expect([refused.status, refused.body.error.code]).toEqual([422, 'STORE_DOCUMENTS_REQUIRED']);
@@ -617,7 +633,12 @@ describe('Store types (real API + PostgreSQL + Redis)', () => {
     const b = await basket({ ...shop, productId: product.body.data.id as string });
     const quote = await b.quote().expect(201);
 
-    expect((await withdraw(merchantId, registration)).status).toBe(200);
+    const withdrawn = await withdraw(merchantId, registration);
+    expect([withdrawn.status, withdrawn.body.data.pausedBranches]).toEqual([200, 1]);
+    expect(await branchStatus(shop.storeId)).toBe('PAUSED');
+    expect((await open(shop, 'ACTIVE')).body.error.code).toBe('STORE_DOCUMENTS_REQUIRED');
+    // The second line: even an open branch of a regulated type takes no order.
+    await prisma.store.update({ where: { id: shop.storeId }, data: { status: 'ACTIVE' } });
     expect((await withdraw(merchantId, registration)).body.error.code).toBe(
       'DOCUMENT_NOT_ACCEPTED',
     );
@@ -635,6 +656,106 @@ describe('Store types (real API + PostgreSQL + Redis)', () => {
         data: { status: 'ACCEPTED' },
       }),
     ).rejects.toThrow();
+  });
+
+  it('pauses the open branches that need a withdrawn document, whether regulated or not', async () => {
+    const code = newCode();
+    const other = newCode();
+    await createType({ code, requiredDocuments: ['FOOD_SAFETY'] }).expect(201);
+    await createType({ code: other }).expect(201);
+    expect((await setMarket(ops, code, true)).status).toBe(200);
+    expect((await setMarket(ops, other, true)).status).toBe(200);
+    const merchantId = await newMerchant();
+    const first = await document(merchantId, 'FOOD_SAFETY', 'ACCEPTED');
+    const second = await document(merchantId, 'FOOD_SAFETY', 'ACCEPTED');
+    const kitchen = await branchWithOwner(merchantId, code);
+    const unaffected = await branchWithOwner(merchantId, other);
+    expect((await open(kitchen, 'ACTIVE')).body).toMatchObject({ success: true });
+    expect((await open(unaffected, 'ACTIVE')).status).toBe(200);
+    const before = await prisma.store.findUniqueOrThrow({ where: { id: kitchen.storeId } });
+
+    // Another accepted document of the type remains: nothing changes.
+    expect((await withdraw(merchantId, first)).body.data.pausedBranches).toBe(0);
+    expect(await branchStatus(kitchen.storeId)).toBe('ACTIVE');
+
+    expect((await withdraw(merchantId, second)).body.data.pausedBranches).toBe(1);
+    const after = await prisma.store.findUniqueOrThrow({ where: { id: kitchen.storeId } });
+    expect([after.status, after.version]).toEqual(['PAUSED', before.version + 1]);
+    expect(await branchStatus(unaffected.storeId)).toBe('ACTIVE');
+    const audit = await prisma.auditLog.findFirstOrThrow({
+      where: { resourceId: kitchen.storeId, action: 'merchant.store_status_changed' },
+      orderBy: { occurredAt: 'desc' },
+    });
+    expect(audit.metadata).toMatchObject({
+      status: 'PAUSED',
+      reason: 'required_document_withdrawn',
+      documentId: second,
+    });
+    expect((await open(kitchen, 'ACTIVE')).body.error.code).toBe('STORE_DOCUMENTS_REQUIRED');
+    await document(merchantId, 'FOOD_SAFETY', 'ACCEPTED');
+    expect((await open(kitchen, 'ACTIVE')).status).toBe(200);
+  });
+
+  it('never leaves a branch open that is opened while its document is withdrawn', async () => {
+    const code = newCode();
+    await createType({ code, requiredDocuments: ['FOOD_SAFETY'] }).expect(201);
+    expect((await setMarket(ops, code, true)).status).toBe(200);
+    const merchantId = await newMerchant();
+    let accepted = await document(merchantId, 'FOOD_SAFETY', 'ACCEPTED');
+    const shop = await branchWithOwner(merchantId, code);
+
+    // Both paths take the merchant row: while it is held, neither may finish.
+    let openDone = false;
+    let pending: Promise<{ body: { error?: { code: string } } }> | undefined;
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT 1 FROM merchants WHERE id = ${merchantId}::uuid FOR NO KEY UPDATE`;
+        pending = open(shop, 'ACTIVE').then((res) => {
+          openDone = true;
+          return res;
+        });
+        await new Promise((r) => setTimeout(r, 500));
+        expect(openDone).toBe(false);
+        await tx.merchantDocument.update({ where: { id: accepted }, data: { status: 'REJECTED' } });
+      },
+      { timeout: 10_000 },
+    );
+    expect((await pending!).body.error?.code).toBe('STORE_DOCUMENTS_REQUIRED');
+
+    for (let round = 0; round < 5; round++) {
+      accepted = await document(merchantId, 'FOOD_SAFETY', 'ACCEPTED');
+      expect((await open(shop, 'PAUSED')).status).toBe(200);
+      const [, withdrawn] = await Promise.all([
+        open(shop, 'ACTIVE'),
+        withdraw(merchantId, accepted),
+      ]);
+      expect(withdrawn.status).toBe(200);
+      expect(await branchStatus(shop.storeId)).toBe('PAUSED');
+    }
+  });
+
+  it('showing a hidden address again needs step-up and a reason once branches exist', async () => {
+    const unused = newCode();
+    const used = newCode();
+    await createType({ code: unused, hidesAddress: true }).expect(201);
+    await createType({ code: used, hidesAddress: true }).expect(201);
+    expect((await setMarket(ops, used, true)).status).toBe(200);
+    await world.merchantWithStore(ops, geo, { kind: used });
+    const person = await world.staff('OPS_ADMIN');
+    await stale(person);
+
+    expect((await update(person, unused, { hidesAddress: false })).status).toBe(200);
+    const old = await update(person, used, { hidesAddress: false, reason: 'owner asked' });
+    expect([old.status, old.body.error.code]).toEqual([403, 'RECENT_AUTH_REQUIRED']);
+    // Operations without markets.activate may do it with a recent sign-in.
+    expect((await update(ops, used, { hidesAddress: false })).status).toBe(400);
+    expect((await update(ops, used, { hidesAddress: false, reason: 'owner asked' })).status).toBe(
+      200,
+    );
+    const audit = await prisma.auditLog.findFirstOrThrow({
+      where: { resourceId: (await type(used)).id, action: 'store_type.updated' },
+    });
+    expect(audit.metadata).toMatchObject({ changed: ['hidesAddress'], reason: 'owner asked' });
   });
 
   it('hides a home kitchen address from customers, never from couriers, owner or staff', async () => {

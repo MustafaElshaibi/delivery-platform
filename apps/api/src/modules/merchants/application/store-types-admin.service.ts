@@ -154,9 +154,15 @@ export class StoreTypesAdminService {
       });
       let why: string | null = reason?.trim() || null;
       if (loosening) why = this.strong(actor, reason);
-      if (fields.status === 'INACTIVE' && before.status !== 'INACTIVE') {
-        const branches = await tx.store.count({ where: { kind: before.code } });
-        if (branches > 0) why = requireReason(reason);
+      // The row lock also holds back a branch being created: its foreign key needs this row.
+      const branches = await tx.store.count({ where: { kind: before.code } });
+      if (fields.status === 'INACTIVE' && before.status !== 'INACTIVE' && branches > 0) {
+        why = requireReason(reason);
+      }
+      // Showing addresses that were hidden exposes people's homes (D-068).
+      if (before.hidesAddress && fields.hidesAddress === false && branches > 0) {
+        assertRecentAuth(actor.principal);
+        why = requireReason(reason);
       }
       await tx.storeType.update({
         where: { id: storeTypeId },

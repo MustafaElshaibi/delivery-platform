@@ -46,6 +46,11 @@ export class MerchantDocumentDto {
   @ApiProperty() createdAt!: Date;
 }
 
+export class WithdrawnMerchantDocumentDto extends MerchantDocumentDto {
+  @ApiProperty({ description: 'Open branches paused because the document is now missing' })
+  pausedBranches!: number;
+}
+
 export class MerchantDocumentLinkDto {
   @ApiProperty({ description: 'Valid until expiresAt (5 minutes)' }) url!: string;
   @ApiProperty() expiresAt!: Date;

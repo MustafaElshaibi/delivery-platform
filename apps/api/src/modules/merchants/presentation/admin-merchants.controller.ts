@@ -56,6 +56,7 @@ import {
   MerchantDocumentLinkDto,
   ReviewMerchantDocumentDto,
   WithdrawMerchantDocumentDto,
+  WithdrawnMerchantDocumentDto,
 } from './merchant-document.dto.js';
 import { OkDto } from '../../../platform/http/ok.dto.js';
 
@@ -270,7 +271,7 @@ export class AdminMerchantsController {
   @Post('merchants/:merchantId/documents/:documentId/withdrawal')
   @HttpCode(200)
   @ApiOperation({ summary: 'Withdraw the acceptance of a document, with a reason' })
-  @ApiEnvelopedResponse(MerchantDocumentDto)
+  @ApiEnvelopedResponse(WithdrawnMerchantDocumentDto)
   documentWithdrawal(
     @CurrentPrincipal() principal: Principal,
     @Param('merchantId', new ParseUUIDPipe()) merchantId: string,

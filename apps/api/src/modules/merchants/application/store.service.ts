@@ -19,7 +19,7 @@ import {
   validatePrepTime,
   validateSchedule,
 } from '../domain/merchant-rules.js';
-import type { StoreTypeSummary } from '../domain/store-types.js';
+import type { MerchantDocumentTypeValue, StoreTypeSummary } from '../domain/store-types.js';
 import { storeNotFound } from './membership-access.js';
 import { StoreCoverageService } from './store-coverage.service.js';
 import { StoreTypeQueries, typeNotAvailable } from './store-types.queries.js';
@@ -294,6 +294,9 @@ export class StoreService {
   async setMerchantStatus(storeId: string, status: 'ACTIVE' | 'PAUSED', actor: Actor) {
     return this.prisma.$transaction(async (tx) => {
       if (status === 'ACTIVE') {
+        // Before the documents are read: a withdrawal of one waits for this, or this for it.
+        await tx.$queryRaw`SELECT 1 FROM merchants m JOIN stores s ON s.merchant_id = m.id
+          WHERE s.id = ${storeId}::uuid FOR NO KEY UPDATE OF m`;
         const store = await tx.store.findUnique({
           where: { id: storeId },
           select: { kind: true, merchantId: true, merchant: { select: { marketId: true } } },
@@ -324,6 +327,45 @@ export class StoreService {
       await this.record(tx, actor, 'merchant.store_status_changed', storeId, { status });
       return this.view(storeId, tx);
     });
+  }
+
+  /**
+   * Pauses the merchant's open branches whose type requires this document, inside the caller's
+   * transaction. The caller holds the merchant row lock and has checked that no accepted
+   * document of the type is left. Returns how many were paused.
+   */
+  async pauseForMissingDocument(
+    tx: TransactionClient,
+    merchantId: string,
+    documentType: MerchantDocumentTypeValue,
+    actor: Actor,
+    documentId: string,
+  ): Promise<number> {
+    const open = await tx.store.findMany({
+      where: {
+        merchantId,
+        status: 'ACTIVE',
+        storeType: { requiredDocuments: { has: documentType } },
+      },
+      orderBy: { id: 'asc' },
+      select: { id: true },
+    });
+    let paused = 0;
+    for (const { id } of open) {
+      const { count } = await tx.store.updateMany({
+        where: { id, status: 'ACTIVE' },
+        data: { status: 'PAUSED', version: { increment: 1 } },
+      });
+      if (count === 0) continue;
+      paused += 1;
+      await this.record(tx, actor, 'merchant.store_status_changed', id, {
+        status: 'PAUSED',
+        reason: 'required_document_withdrawn',
+        documentType,
+        documentId,
+      });
+    }
+    return paused;
   }
 
   async updateMerchantSettings(storeId: string, input: MerchantStoreSettings, actor: Actor) {

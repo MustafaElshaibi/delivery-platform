@@ -10251,7 +10251,7 @@
                       ]
                     },
                     "data": {
-                      "$ref": "#/components/schemas/MerchantDocumentDto"
+                      "$ref": "#/components/schemas/WithdrawnMerchantDocumentDto"
                     },
                     "meta": {
                       "$ref": "#/components/schemas/ResponseMetaDto"
@@ -48810,6 +48810,78 @@
         "required": [
           "decision",
           "reason"
+        ]
+      },
+      "WithdrawnMerchantDocumentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "merchantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "COMMERCIAL_REGISTRATION",
+              "OWNER_ID",
+              "TAX_CERTIFICATE",
+              "ACTIVITY_LICENCE",
+              "FOOD_SAFETY",
+              "OTHER"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SUBMITTED",
+              "ACCEPTED",
+              "REJECTED"
+            ]
+          },
+          "fileName": {
+            "type": "string",
+            "nullable": true
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": "number"
+          },
+          "reviewReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "reviewedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "pausedBranches": {
+            "type": "number",
+            "description": "Open branches paused because the document is now missing"
+          }
+        },
+        "required": [
+          "id",
+          "merchantId",
+          "type",
+          "status",
+          "fileName",
+          "contentType",
+          "sizeBytes",
+          "reviewReason",
+          "reviewedAt",
+          "createdAt",
+          "pausedBranches"
         ]
       },
       "WithdrawMerchantDocumentDto": {

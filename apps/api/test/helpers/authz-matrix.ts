@@ -753,10 +753,10 @@ export const STEP_UP: Record<string, StepUp> = {
     'Open: verification decision, not a member or payout action',
   ),
 
-  // Store types (D-068). Step-up is asked by the service for regulated types only.
+  // Store types (D-068). The service asks for step-up where a change calls for it.
   'POST /admin/store-types': no('Open: a new type is offered nowhere until enabled'),
   'PATCH /admin/store-types/:storeTypeId': no(
-    'loosening a regulated type needs step-up in the service (store-types.int-spec.ts)',
+    'loosening a regulated type, or showing hidden addresses of existing branches, needs step-up in the service (store-types.int-spec.ts)',
   ),
   'PUT /admin/store-types/:storeTypeId/markets/:marketId': no(
     'enabling a regulated type needs step-up in the service (store-types.int-spec.ts)',
