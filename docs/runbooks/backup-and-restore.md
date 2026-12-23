@@ -35,7 +35,7 @@ The off-site store must be on another server and account, with HTTPS. A copy on 
 3. Restart PostgreSQL with archiving, create the stanza and take the first backups:
 
    ```sh
-   docker compose -f compose.yaml -f compose.data.yaml -f compose.backup.yaml up -d postgres
+   docker compose -f compose.yaml -f compose.data.yaml -f compose.backup.yaml up -d --wait postgres
    sh backup/run.sh init
    sh backup/run.sh db
    sh backup/run.sh storage

@@ -55,6 +55,8 @@ export class MessageRouter {
   async dispatch(message: OutboundMessage): Promise<{ result: RoutedResult; retryable: boolean }> {
     let retryable = false;
     const destination = await this.destinationOf(message);
+    // From here on the message names only a market that was checked.
+    message = { ...message, marketId: destination.marketId };
     message = await this.withTemplateText(message, destination);
     for (const route of await this.chainFor(message, destination)) {
       const adapter = this.usableAdapter(route.adapter, message);
@@ -112,11 +114,14 @@ export class MessageRouter {
   }
 
   /**
-   * Country from the number; operator from the configured prefixes; market only when the country
-   * has exactly one, because a message does not say which market its recipient belongs to.
+   * Country from the number; operator from the configured prefixes. The market is the one the
+   * caller named when it is an active market of that country; otherwise the country's market
+   * when it has exactly one. Email has no country.
    */
   private async destinationOf(message: OutboundMessage): Promise<Destination> {
-    if (message.channel !== 'SMS') return {};
+    const named = message.marketId ? await this.markets.get(message.marketId) : null;
+    const active = named?.active ? named : null;
+    if (message.channel !== 'SMS') return { marketId: active?.id };
     const phone = parsePhoneNumberFromString(message.target);
     const country = phone?.country;
     if (!phone || !country) return {};
@@ -124,9 +129,10 @@ export class MessageRouter {
       this.prisma.messageOperator.findMany({ where: { country } }),
       this.markets.inCountry(country),
     ]);
+    const sole = markets.length === 1 ? markets[0] : undefined;
     return {
       country,
-      marketId: markets.length === 1 ? markets[0] : undefined,
+      marketId: active?.countryCode === country ? active.id : sole,
       operatorId: matchOperator(operators, country, phone.nationalNumber),
     };
   }

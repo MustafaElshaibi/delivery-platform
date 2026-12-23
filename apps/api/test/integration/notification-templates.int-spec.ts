@@ -542,6 +542,43 @@ describe('Notification templates (real API + PostgreSQL)', () => {
         );
         expect(await router.send(message())).toBe('SENT');
         expect(capture.texts).toEqual([undefined, 'Your Wassel code 246810']);
+
+        // Two markets in one country: each message gets its own market's text.
+        const market = async (countryCode: string) =>
+          (
+            await prisma.market.create({
+              data: {
+                code: `tpl-${randomUUID().slice(0, 8)}`,
+                name: 'Templates',
+                currencyCode: 'YER',
+                countryCode,
+                cashRoundingMinor: 100n,
+                status: 'ACTIVE',
+              },
+            })
+          ).id;
+        const [north, south, foreign] = [
+          await market('YE'),
+          await market('YE'),
+          await market('SA'),
+        ];
+        for (const [marketId, name] of [
+          [north, 'North'],
+          [south, 'South'],
+          [foreign, 'Foreign'],
+        ] as const) {
+          await publishNew(otp(`${name} {{code}}`, { locale: 'ar', scope: 'MARKET', marketId }));
+        }
+        capture.texts.splice(0);
+        for (const marketId of [north, south, foreign, undefined]) {
+          await router.send({ ...message(), marketId });
+        }
+        expect(capture.texts).toEqual([
+          'North 246810',
+          'South 246810',
+          'Your Wassel code 246810',
+          'Your Wassel code 246810',
+        ]);
       } finally {
         await prisma.messageProvider.deleteMany();
       }
@@ -590,6 +627,50 @@ describe('Notification templates (real API + PostgreSQL)', () => {
       expect(mail).not.toContain('<p>Hello <script>');
       expect(mail).toContain('تأكيد بريدك الإلكتروني'); // the Arabic half is still built-in
       expect(mail).not.toContain('Confirm your email');
+    });
+
+    it("uses the market's email template only when the message names that market", async () => {
+      const adapter = worker.get(SmtpAdapter, { strict: false });
+      const to = `tpl-${randomInt(0, 1e9).toString()}@example.test`;
+      const { id: marketId } = await prisma.market.create({
+        data: {
+          code: `tpl-${randomUUID().slice(0, 8)}`,
+          name: 'Templates',
+          currencyCode: 'YER',
+          countryCode: 'YE',
+          cashRoundingMinor: 100n,
+          status: 'ACTIVE',
+        },
+      });
+      await publishNew({
+        key: 'account.email_verification',
+        channel: 'EMAIL',
+        locale: 'en',
+        scope: 'MARKET',
+        marketId,
+        title: 'Market subject',
+        body: 'Market code {{code}}',
+      });
+      const send = (named?: string) =>
+        adapter.send(
+          {
+            referenceId: randomUUID(),
+            channel: 'EMAIL',
+            target: to,
+            purpose: 'VERIFY_EMAIL',
+            code: '975310',
+            marketId: named,
+          },
+          { host: '127.0.0.1', port: String(port), from: 'noreply@example.test' },
+        );
+      await send(marketId);
+      await send();
+      const [named, plain] = [
+        (await until(() => smtp.to(to)[0]))?.content ?? '',
+        (await until(() => smtp.to(to)[1]))?.content ?? '',
+      ];
+      expect(named).toContain('Market code 975310');
+      expect(plain).not.toContain('Market code');
     });
 
     it('adds the published text to in-app notifications and leaves the rest unchanged', async () => {
