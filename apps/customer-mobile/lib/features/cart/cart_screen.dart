@@ -11,7 +11,7 @@ import '../../core/l10n/localized.dart';
 import '../../core/routing/gate.dart';
 import '../../shared/widgets/async_view.dart';
 import '../../shared/widgets/ui.dart';
-import '../home/home_screen.dart' show StoreTile;
+import '../home/home_screen.dart' show StoreLogo;
 import '../shop_providers.dart';
 
 /// The cart as the server holds it: items, availability and unit prices. No totals here; the
@@ -81,7 +81,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                     if (store != null) ...[
                       Row(
                         children: [
-                          StoreTile(kind: store.kind, size: 44),
+                          StoreLogo(store: store, size: 44),
                           const SizedBox(width: WasselSpace.s3),
                           Expanded(
                             child: Text(

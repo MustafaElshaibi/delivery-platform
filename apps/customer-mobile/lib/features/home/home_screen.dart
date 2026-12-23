@@ -377,7 +377,7 @@ class _KindTile extends StatelessWidget {
   }
 }
 
-/// The icon and tile of a kind of store, until stores have pictures of their own (D-068b).
+/// The icon and tile of a kind of store, where the store has no picture of its own.
 class StoreTile extends StatelessWidget {
   const StoreTile({super.key, required this.kind, required this.size});
 
@@ -398,6 +398,72 @@ class StoreTile extends StatelessWidget {
         );
 }
 
+/// The store's logo, or its kind's icon while there is none or it cannot be loaded.
+class StoreLogo extends StatelessWidget {
+  const StoreLogo({super.key, required this.store, required this.size});
+
+  final PublicStoreDto store;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final fallback = StoreTile(kind: store.kind, size: size);
+    final url = store.logoUrl;
+    if (url == null) return fallback;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(WasselRadius.control),
+      // A logo can be transparent, and dark on nothing cannot be read in the dark theme.
+      child: ColoredBox(
+        color: Colors.white,
+        child: Image.network(
+          url,
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          cacheWidth: (size * MediaQuery.devicePixelRatioOf(context)).round(),
+          loadingBuilder: (_, child, progress) =>
+              progress == null ? child : fallback,
+          errorBuilder: (_, _, _) => fallback,
+          excludeFromSemantics: true, // the name is beside it
+        ),
+      ),
+    );
+  }
+}
+
+/// The store's cover photo, as wide as its parent; its kind's colour while it loads or if it
+/// cannot be loaded.
+class StoreCover extends StatelessWidget {
+  const StoreCover({super.key, required this.store, required this.url});
+
+  final PublicStoreDto store;
+  final String url;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final grocery = store.kind == PublicStoreDtoKind.grocery;
+    final empty = ColoredBox(
+      color: grocery ? palette.tileMint : palette.tilePeach,
+      child: const SizedBox.expand(),
+    );
+    return Image.network(
+      url,
+      width: double.infinity,
+      height: double.infinity,
+      fit: BoxFit.cover,
+      cacheWidth:
+          (MediaQuery.sizeOf(context).width *
+                  MediaQuery.devicePixelRatioOf(context))
+              .round(),
+      loadingBuilder: (_, child, progress) => progress == null ? child : empty,
+      errorBuilder: (_, _, _) => empty,
+      excludeFromSemantics: true,
+    );
+  }
+}
+
+/// A store in a list: its cover photo above the facts when it has one, or a row with its logo.
 class StoreCard extends StatelessWidget {
   const StoreCard({super.key, required this.store});
 
@@ -407,37 +473,53 @@ class StoreCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
     final theme = Theme.of(context);
+    final cover = store.coverUrl;
+    final facts = Padding(
+      padding: const EdgeInsets.all(WasselSpace.s3),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (cover == null || store.logoUrl != null) ...[
+            StoreLogo(store: store, size: cover == null ? 84 : 56),
+            SizedBox(width: cover == null ? WasselSpace.s4 : WasselSpace.s3),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  localizedName(s, store.name, store.nameAr),
+                  style: theme.textTheme.titleMedium,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 2),
+                StoreFacts(store: store),
+                const SizedBox(height: WasselSpace.s2),
+                OpenBadge(openNow: store.openNow),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
     return Card(
       margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => context.push(Routes.store(store.id)),
-        child: Padding(
-          padding: const EdgeInsets.all(WasselSpace.s3),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              StoreTile(kind: store.kind, size: 84),
-              const SizedBox(width: WasselSpace.s4),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      localizedName(s, store.name, store.nameAr),
-                      style: theme.textTheme.titleMedium,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 2),
-                    StoreFacts(store: store),
-                    const SizedBox(height: WasselSpace.s2),
-                    OpenBadge(openNow: store.openNow),
-                  ],
-                ),
+        child: cover == null
+            ? facts
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AspectRatio(
+                    aspectRatio: 2,
+                    child: StoreCover(store: store, url: cover),
+                  ),
+                  facts,
+                ],
               ),
-            ],
-          ),
-        ),
       ),
     );
   }

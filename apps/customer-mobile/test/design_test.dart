@@ -72,6 +72,29 @@ void main() {
         ]),
       );
 
+  /// The first store with a cover and a logo, in the list and on its own page.
+  void withPictures(ShopApi api) {
+    twoKinds(api);
+    final pictured = {
+      ...ShopApi.store(ShopApi.storeId),
+      'coverUrl': 'https://cdn.example/store-images/cover.jpg',
+      'logoUrl': 'https://cdn.example/store-images/logo.png',
+    };
+    api.backend.overrides['/api/v1/stores'] = (_) => reply(
+      200,
+      ok([
+        pictured,
+        {
+          ...ShopApi.store(ShopApi.otherStoreId),
+          'nameAr': 'بقالة الحي',
+          'kind': 'GROCERY',
+        },
+      ]),
+    );
+    api.backend.overrides['/api/v1/stores/${ShopApi.storeId}'] = (_) =>
+        reply(200, ok(pictured));
+  }
+
   testWidgets('the bottom bar switches places and back returns to home first', (
     tester,
   ) async {
@@ -102,6 +125,51 @@ void main() {
     await tapText(tester, ar.groceries);
     expect(find.byType(StoreCard), findsNWidgets(2));
   });
+
+  testWidgets(
+    'a store shows its cover and logo; without them, or if they do not load, its icon',
+    (tester) async {
+      await shop(tester, before: withPictures);
+      final card = find.ancestor(
+        of: find.text('بيت الزربيان'),
+        matching: find.byType(StoreCard),
+      );
+      Finder inCard(Type type) =>
+          find.descendant(of: card, matching: find.byType(type));
+      expect(
+        tester.widget<StoreCover>(inCard(StoreCover)).url,
+        'https://cdn.example/store-images/cover.jpg',
+      );
+      // Pictures never load in this test: the icon stands in for the logo.
+      expect(inCard(StoreTile), findsOneWidget);
+      expect(find.byType(StoreCover), findsOneWidget);
+
+      await tapText(tester, 'بيت الزربيان');
+      expect(find.byType(StoreCover), findsOneWidget);
+      expect(find.byType(StoreLogo), findsOneWidget);
+
+      // The other store has no pictures: a row with its icon, and no empty photo.
+      routerOf(tester).go(Routes.home);
+      await settle(tester);
+      await tester.scrollUntilVisible(
+        find.text('بقالة الحي'),
+        100,
+        scrollable: find.byType(Scrollable).first,
+      );
+      final plain = find.ancestor(
+        of: find.text('بقالة الحي'),
+        matching: find.byType(StoreCard),
+      );
+      expect(
+        find.descendant(of: plain, matching: find.byType(StoreTile)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: plain, matching: find.byType(StoreCover)),
+        findsNothing,
+      );
+    },
+  );
 
   testWidgets('one kind of store only: nothing to choose', (tester) async {
     await shop(tester);
@@ -175,10 +243,23 @@ void main() {
   });
 
   // An overflow fails the test by itself.
-  for (final (name, locale, brightness, scale) in [
-    ('Arabic, light', const Locale('ar'), Brightness.light, 1.0),
-    ('Arabic, large text', const Locale('ar'), Brightness.light, 1.6),
-    ('English, dark, large text', const Locale('en'), Brightness.dark, 1.6),
+  for (final (name, locale, brightness, scale, stores) in [
+    ('Arabic, light', const Locale('ar'), Brightness.light, 1.0, twoKinds),
+    ('Arabic, large text', const Locale('ar'), Brightness.light, 1.6, twoKinds),
+    (
+      'Arabic, large text, pictures',
+      const Locale('ar'),
+      Brightness.light,
+      1.6,
+      withPictures,
+    ),
+    (
+      'English, dark, large text',
+      const Locale('en'),
+      Brightness.dark,
+      1.6,
+      withPictures,
+    ),
   ]) {
     testWidgets('screens fit a 320 px phone: $name', (tester) async {
       tester.view
@@ -193,7 +274,7 @@ void main() {
         tester,
         locale: locale,
         before: (api) {
-          twoKinds(api);
+          stores(api);
           api.cartStoreId = ShopApi.storeId;
           api.cartItems.add({
             'id': 'item-1',
@@ -269,6 +350,9 @@ void main() {
         100,
         scrollable: find.byType(Scrollable).first,
       );
+      // Scrolled right to the top it would lie under the pinned categories.
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, 120));
+      await settle(tester);
       await tapText(tester, locale.languageCode == 'ar' ? 'زربيان' : 'Zurbian');
       expect(find.byKey(const Key('add-to-cart')), findsOneWidget);
     });

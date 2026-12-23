@@ -158,7 +158,8 @@ class _StoreScreenState extends ConsumerState<StoreScreen> {
   }
 }
 
-/// The store's name and facts on a panel that hangs over the brand-coloured top.
+/// The store's name and facts on a panel that hangs over its cover photo, or over the
+/// brand-coloured top when it has none.
 class _StoreHead extends StatelessWidget {
   const _StoreHead({required this.store});
 
@@ -167,24 +168,38 @@ class _StoreHead extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
+    final cover = store.coverUrl;
+    // The photo keeps its shape; the panel covers its lower edge.
+    final photo = cover == null ? 0.0 : MediaQuery.sizeOf(context).width / 2;
     return Stack(
       children: [
-        Container(
-          height: 72,
-          decoration: BoxDecoration(
-            color: context.palette.header,
-            borderRadius: const BorderRadius.vertical(
-              bottom: Radius.circular(WasselRadius.sheet),
+        if (cover != null)
+          SizedBox(
+            height: photo,
+            child: StoreCover(store: store, url: cover),
+          )
+        else
+          Container(
+            height: 72,
+            decoration: BoxDecoration(
+              color: context.palette.header,
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(WasselRadius.sheet),
+              ),
             ),
           ),
-        ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+          padding: EdgeInsets.fromLTRB(
+            16,
+            cover == null ? 4 : photo - 32,
+            16,
+            0,
+          ),
           child: Panel(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                StoreTile(kind: store.kind, size: 64),
+                StoreLogo(store: store, size: 64),
                 const SizedBox(width: WasselSpace.s4),
                 Expanded(
                   child: Column(

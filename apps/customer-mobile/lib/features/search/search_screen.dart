@@ -188,7 +188,7 @@ class _StoreDishes extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  StoreTile(kind: store.kind, size: 36),
+                  StoreLogo(store: store, size: 36),
                   const SizedBox(width: WasselSpace.s3),
                   Expanded(
                     child: Text(
