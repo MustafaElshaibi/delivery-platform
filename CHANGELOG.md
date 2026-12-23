@@ -4,6 +4,12 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-23): customer home by kind of store (T-MOBILE-010, D-068)
+
+- `GET /stores` takes `openNow`, `minRating`, `limit` and `cursor`: filtered and paged, open first, then nearest, then id, with `meta.nextCursor`; closed branches carry `opensNext`. Without them the answer is unchanged.
+- Customer app: home shows a grid of the kinds at the address, what is open now and the order on its way; a screen per kind with "Open now" and "4 stars and more", paging and pull to refresh.
+- **Behaviour change:** in the customer app, Sign out moved from the home bar to the account screen and asks for confirmation.
+
 ### Added (2026-12-23): mobile integration journeys and disk-full drill (T-E2E-001)
 
 - `REALTIME_CHANNEL_PREFIX` (default `socket.io`, unchanged in production) names the Redis channels of realtime events, for installations that share one Redis.
