@@ -22,3 +22,20 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: 6.0.0
+
+# Readex Pro (SIL OFL 1.1, Arabic and Latin), the font of the design system. Bundled, so text looks
+# the same offline and no request goes to a font service. Used as `WasselTheme.fontFamily`.
+flutter:
+  assets:
+    - fonts/OFL.txt
+  fonts:
+    - family: Readex Pro
+      fonts:
+        - asset: fonts/ReadexPro-Regular.ttf
+          weight: 400
+        - asset: fonts/ReadexPro-Medium.ttf
+          weight: 500
+        - asset: fonts/ReadexPro-SemiBold.ttf
+          weight: 600
+        - asset: fonts/ReadexPro-Bold.ttf
+          weight: 700
