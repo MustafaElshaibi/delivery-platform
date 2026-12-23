@@ -132,16 +132,10 @@ class OrderScreen extends ConsumerWidget {
                     money(order.totals.deliveryFeeMinor),
                   ),
                 ],
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(s.total, style: theme.textTheme.titleMedium),
-                    ),
-                    Text(
-                      money(order.totals.payableMinor),
-                      style: theme.textTheme.titleMedium,
-                    ),
-                  ],
+                _AmountRow(
+                  s.total,
+                  money(order.totals.payableMinor),
+                  style: theme.textTheme.titleMedium,
                 ),
                 Text(s.payCash),
                 OrderCancelSection(order: order),
@@ -166,10 +160,11 @@ class OrderScreen extends ConsumerWidget {
 }
 
 class _AmountRow extends StatelessWidget {
-  const _AmountRow(this.label, this.amount);
+  const _AmountRow(this.label, this.amount, {this.style});
 
   final String label;
   final String amount;
+  final TextStyle? style;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -180,7 +175,10 @@ class _AmountRow extends StatelessWidget {
       child: Wrap(
         alignment: WrapAlignment.spaceBetween,
         spacing: 8,
-        children: [Text(label), Text(amount)],
+        children: [
+          Text(label, style: style),
+          Text(amount, style: style),
+        ],
       ),
     ),
   );
