@@ -31,6 +31,9 @@ export const NotificationType = {
   courierReinstated: 'COURIER_REINSTATED',
   accountContactChanged: 'ACCOUNT_CONTACT_CHANGED',
   accountMfaReset: 'ACCOUNT_MFA_RESET',
+  accountMfaEnabled: 'ACCOUNT_MFA_ENABLED',
+  accountMfaDisabled: 'ACCOUNT_MFA_DISABLED',
+  accountRecoveryCodesReplaced: 'ACCOUNT_RECOVERY_CODES_REPLACED',
 } as const;
 export type NotificationTypeValue = (typeof NotificationType)[keyof typeof NotificationType];
 
@@ -120,6 +123,9 @@ const COURIER_DECISIONS: Record<string, NotificationTypeValue> = {
 const SECURITY_TYPES = [
   NotificationType.accountContactChanged,
   NotificationType.accountMfaReset,
+  NotificationType.accountMfaEnabled,
+  NotificationType.accountMfaDisabled,
+  NotificationType.accountRecoveryCodesReplaced,
 ] as const;
 const NOTIFICATION_APPS: readonly NotificationApp[] = [
   'CUSTOMER_APP',

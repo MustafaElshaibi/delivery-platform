@@ -383,6 +383,52 @@ describe('Second factor for merchant owners (T-AUTH-022)', () => {
       });
   });
 
+  describe('the holder is told when the factor is added or turned off', () => {
+    /** The notices queued for an account since it was created: [event, what it says]. */
+    const told = async (userId: string) =>
+      (
+        await prisma.outboxMessage.findMany({
+          where: { aggregateId: userId, eventType: { startsWith: 'identity.account_' } },
+          orderBy: { createdAt: 'asc' },
+        })
+      ).map((e) => {
+        const p = e.payload as { type?: string; notice?: string };
+        return `${e.eventType.slice('identity.'.length)} ${p.type ?? p.notice ?? ''}`;
+      });
+
+    it('by email, or by SMS without one; new recovery codes only in the app', async () => {
+      const person = await member(shop.merchantId, 'MANAGER');
+      const session = await signIn(person.email, 'MERCHANT_WEB');
+      await enrol(session.auth);
+      expect((await told(person.userId)).sort()).toEqual([
+        'account_notice MFA_ENABLED',
+        'account_security_changed ACCOUNT_MFA_ENABLED',
+      ]);
+      await prisma.outboxMessage.deleteMany({ where: { aggregateId: person.userId } });
+      await post(session.auth, '/me/mfa/recovery-codes').expect(200);
+      expect(await told(person.userId)).toEqual([
+        'account_security_changed ACCOUNT_RECOVERY_CODES_REPLACED',
+      ]);
+      await prisma.outboxMessage.deleteMany({ where: { aggregateId: person.userId } });
+      await http().delete('/api/v1/me/mfa/totp').set(session.auth).expect(200);
+      expect((await told(person.userId)).sort()).toEqual([
+        'account_notice MFA_DISABLED',
+        'account_security_changed ACCOUNT_MFA_DISABLED',
+      ]);
+
+      const customer = await world.customer();
+      await enrol(customer.auth);
+      expect((await told(customer.userId)).sort()).toEqual([
+        'account_security_changed ACCOUNT_MFA_ENABLED',
+        'account_sms_notice MFA_ENABLED',
+      ]);
+      const events = await prisma.outboxMessage.findMany({
+        where: { aggregateId: customer.userId },
+      });
+      expect(JSON.stringify(events.map((e) => e.payload))).not.toContain(customer.phone);
+    });
+  });
+
   describe('reset of a lost second factor', () => {
     const body = { reason: 'Phone lost, ticket 12', identityCheck: 'ONBOARDING_DOCUMENTS' };
     const reset = (auth: Auth, userId: string, input: object = body) =>
@@ -440,7 +486,11 @@ describe('Second factor for merchant owners (T-AUTH-022)', () => {
         where: { aggregateId: owner.userId },
         orderBy: { createdAt: 'asc' },
       });
-      const told = events.filter((e) => e.eventType === 'identity.account_security_changed');
+      const told = events.filter(
+        (e) =>
+          e.eventType === 'identity.account_security_changed' &&
+          (e.payload as { type?: string }).type === 'ACCOUNT_MFA_RESET',
+      );
       expect(told).toHaveLength(1);
       expect(events.some((e) => e.eventType === 'identity.account_notice')).toBe(true);
       expect(events.some((e) => e.eventType === 'identity.sessions_revoked')).toBe(true);

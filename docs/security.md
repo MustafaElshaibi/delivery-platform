@@ -49,6 +49,7 @@
 - Platform staff (`ADMIN_MFA_REQUIRED`) and merchant owners (`MERCHANT_OWNER_MFA_REQUIRED`) must have a TOTP factor. Neither setting can be off in a deployed environment. Couriers and customers have none yet.
 - Owner rights are refused by the single membership authority (`MembershipAccess`) unless the account has a factor and the session verified it, whichever application the session belongs to. Nothing is cached.
 - Enrolment, new recovery codes, turning the factor off and phone or email changes need a recent proof. The former contact is told, without any code or new contact; where no provider can send, the change still happens and the in-app notification remains.
+- A first enrolment rests on the password alone. The holder is therefore told (in-app, and email or SMS) when a factor is added or turned off; replaced recovery codes are told in the app.
 - A lost factor is reset by a super administrator ([procedure](runbooks/support-procedures.md)).
 
 ## Planned controls

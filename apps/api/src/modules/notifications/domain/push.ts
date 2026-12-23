@@ -120,6 +120,21 @@ const BUILT_IN: Record<string, BuiltInPush> = {
     'Your sign-in details changed',
     'Open the app for details.',
   ),
+  ACCOUNT_MFA_ENABLED: pair(
+    'تم تغيير أمان حسابك',
+    'Your account security changed',
+    'Open the app for details.',
+  ),
+  ACCOUNT_MFA_DISABLED: pair(
+    'تم تغيير أمان حسابك',
+    'Your account security changed',
+    'Open the app for details.',
+  ),
+  ACCOUNT_RECOVERY_CODES_REPLACED: pair(
+    'تم تغيير أمان حسابك',
+    'Your account security changed',
+    'Open the app for details.',
+  ),
   ACCOUNT_MFA_RESET: pair(
     'تم تغيير أمان حسابك',
     'Your account security changed',

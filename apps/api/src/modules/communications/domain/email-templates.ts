@@ -4,7 +4,13 @@
  */
 export type CodePurpose = 'VERIFY_EMAIL' | 'CHANGE_EMAIL' | 'PASSWORD_RESET' | 'ACCEPT_INVITATION';
 export type AccountNotice =
-  'PASSWORD_CHANGED' | 'PASSWORD_RESET' | 'EMAIL_CHANGED' | 'PHONE_CHANGED' | 'MFA_RESET';
+  | 'PASSWORD_CHANGED'
+  | 'PASSWORD_RESET'
+  | 'EMAIL_CHANGED'
+  | 'PHONE_CHANGED'
+  | 'MFA_RESET'
+  | 'MFA_ENABLED'
+  | 'MFA_DISABLED';
 
 export type EmailTemplate =
   | { kind: 'code'; purpose: string; code: string }
@@ -70,6 +76,20 @@ const NOTICES: Record<AccountNotice, { ar: TitleAndLine; en: TitleAndLine }> = {
   PHONE_CHANGED: {
     ar: ['تم تغيير رقم هاتف حسابك', 'تم تغيير رقم الهاتف المسجل في حسابك.'],
     en: ['Your account phone number was changed', 'The phone number of your account was changed.'],
+  },
+  MFA_ENABLED: {
+    ar: ['أضيفت خطوة تحقق ثانية إلى حسابك', 'أضيف تطبيق مصادقة إلى تسجيل الدخول في حسابك.'],
+    en: [
+      'A second sign-in step was added',
+      'An authenticator app was added to the sign-in of your account.',
+    ],
+  },
+  MFA_DISABLED: {
+    ar: ['أوقفت خطوة التحقق الثانية', 'أوقفت خطوة التحقق الثانية في حسابك.'],
+    en: [
+      'Your second sign-in step was turned off',
+      'The second sign-in step of your account was turned off.',
+    ],
   },
   MFA_RESET: {
     ar: [

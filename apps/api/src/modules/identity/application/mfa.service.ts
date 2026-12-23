@@ -19,6 +19,7 @@ import {
 import { PasswordAttempts } from './password-attempts.service.js';
 import type { Principal, RequestContext } from './principal.js';
 import { SecondFactorPolicy } from './second-factor.js';
+import { SecurityNotices } from './security-notices.js';
 import { SessionService } from './session.service.js';
 
 const PERIOD_SECONDS = 30;
@@ -51,6 +52,7 @@ export class MfaService {
     private readonly sessions: SessionService,
     private readonly audit: AuditLogService,
     private readonly policy: SecondFactorPolicy,
+    private readonly notices: SecurityNotices,
     @Inject(APP_ENV) private readonly env: AppEnv,
   ) {}
 
@@ -97,6 +99,7 @@ export class MfaService {
         throw new DomainError('CONFLICT', 'MFA_ALREADY_ENABLED', 'MFA is already enabled.');
       }
       await this.storeRecoveryCodes(tx, user.id, recoveryCodes);
+      await this.notices.secondFactorAdded(tx, user);
       await tx.userSession.update({
         where: { id: principal.sessionId },
         data: { mfaVerifiedAt: new Date(), recentAuthAt: new Date() },
@@ -239,6 +242,7 @@ export class MfaService {
       await this.sessions.lockAccount(tx, principal.userId);
       await this.assertEnabled(tx, principal.userId);
       await this.storeRecoveryCodes(tx, principal.userId, recoveryCodes);
+      await this.notices.recoveryCodesReplaced(tx, principal.userId);
       await this.record(tx, principal, 'auth.mfa_recovery_codes_replaced', context);
     });
     return { recoveryCodes };
@@ -261,6 +265,13 @@ export class MfaService {
         );
       }
       await this.remove(tx, principal.userId);
+      await this.notices.secondFactorTurnedOff(
+        tx,
+        await tx.user.findUniqueOrThrow({
+          where: { id: principal.userId },
+          select: { id: true, email: true, phone: true },
+        }),
+      );
       await this.sessions.revokeAllForUser(
         tx,
         principal.userId,

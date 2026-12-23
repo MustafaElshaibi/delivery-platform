@@ -26,6 +26,8 @@ const NOTICES: readonly string[] = [
   'EMAIL_CHANGED',
   'PHONE_CHANGED',
   'MFA_RESET',
+  'MFA_ENABLED',
+  'MFA_DISABLED',
 ];
 
 /** SMS notices, Arabic then English. They name no code, address or number. */
@@ -36,6 +38,12 @@ const SMS_NOTICES: Readonly<Record<string, string>> = {
   MFA_RESET:
     'وصّل: أزيلت خطوة التحقق الثانية من حسابك. إن لم تطلب ذلك فتواصل مع الدعم.\n' +
     'Wassel: your second sign-in step was removed. Not you? Contact support.',
+  MFA_ENABLED:
+    'وصّل: أضيفت خطوة تحقق ثانية إلى حسابك. إن لم تكن أنت فتواصل مع الدعم.\n' +
+    'Wassel: a second sign-in step was added to your account. Not you? Contact support.',
+  MFA_DISABLED:
+    'وصّل: أوقفت خطوة التحقق الثانية في حسابك. إن لم تكن أنت فتواصل مع الدعم.\n' +
+    'Wassel: the second sign-in step of your account was turned off. Not you? Contact support.',
 };
 
 /** Staff invitations and account notices (email and SMS): one handler per event type. */

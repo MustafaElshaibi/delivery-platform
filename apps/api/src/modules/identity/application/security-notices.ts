@@ -27,7 +27,7 @@ export interface NoticeAccount {
 }
 
 /**
- * Tells an account's holder about a change to how they sign in (D-061b, D-061c): an in-app
+ * Tells an account's holder about a change to how they sign in (D-061a to D-061c): an in-app
  * record in every application the account uses, and a message to the contact that was there
  * before. All through the outbox, inside the change's transaction; no message holds a code or
  * the new contact, and a channel that is not configured never stops the change.
@@ -53,8 +53,30 @@ export class SecurityNotices {
 
   async secondFactorReset(tx: TransactionClient, account: NoticeAccount) {
     await this.inApp(tx, account.id, 'ACCOUNT_MFA_RESET');
-    if (account.email) await this.email(tx, account.id, 'MFA_RESET');
-    else if (account.phone) await this.sms(tx, account.id, 'MFA_RESET', account.phone);
+    await this.toContact(tx, account, 'MFA_RESET');
+  }
+
+  /** A first enrolment rests on the password alone, so the holder must be able to notice it. */
+  async secondFactorAdded(tx: TransactionClient, account: NoticeAccount) {
+    await this.inApp(tx, account.id, 'ACCOUNT_MFA_ENABLED');
+    await this.toContact(tx, account, 'MFA_ENABLED');
+  }
+
+  /** Turned off by the holder's own session (a reset by support has its own notice). */
+  async secondFactorTurnedOff(tx: TransactionClient, account: NoticeAccount) {
+    await this.inApp(tx, account.id, 'ACCOUNT_MFA_DISABLED');
+    await this.toContact(tx, account, 'MFA_DISABLED');
+  }
+
+  /** In-app only. */
+  async recoveryCodesReplaced(tx: TransactionClient, userId: string) {
+    await this.inApp(tx, userId, 'ACCOUNT_RECOVERY_CODES_REPLACED');
+  }
+
+  /** Email, or SMS for an account without one. */
+  private async toContact(tx: TransactionClient, account: NoticeAccount, notice: string) {
+    if (account.email) await this.email(tx, account.id, notice);
+    else if (account.phone) await this.sms(tx, account.id, notice, account.phone);
   }
 
   private async inApp(tx: TransactionClient, userId: string, type: AccountSecurityType) {

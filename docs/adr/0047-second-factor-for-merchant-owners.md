@@ -19,7 +19,7 @@ Only platform staff had a second factor ([ADR-0006](0006-identity-and-sessions.m
 ## Consequences
 
 - The customer app is not asked to enrol, but once an account has a factor, every sign-in of it asks for the code, and the mobile apps have no screen for that yet: an owner should not use the same account for ordering until they do.
-- A first enrolment rests on the password alone.
+- A first enrolment rests on the password alone. The mitigation is notice: adding or turning off a factor is told in the app and by email, or SMS without one.
 - Couriers and customers still have no second factor.
 - The load test signs in a manager instead of an owner.
 - An invitation an owner sent before this rule stays valid (it cannot grant the owner role).
