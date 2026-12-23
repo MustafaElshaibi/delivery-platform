@@ -3,6 +3,7 @@ import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { DocumentsCard } from '../../components/documents-card';
+import { PicturesCard } from '../../components/pictures-card';
 import {
   Alert,
   BackLink,
@@ -71,6 +72,7 @@ function MerchantPage() {
   const statusFn = useServerFn(setMerchantStatus);
   const suspendFn = useServerFn(setStoreSuspension);
   const [coverageFor, setCoverageFor] = useState<string | null>(null);
+  const [picturesFor, setPicturesFor] = useState<string | null>(null);
   const key = ['admin-merchant', merchantId];
   const merchant = useQuery({ queryKey: key, queryFn: () => getFn({ data: { merchantId } }) });
   const refresh = () => queryClient.invalidateQueries({ queryKey: key });
@@ -111,6 +113,7 @@ function MerchantPage() {
   });
 
   const coverageStore = m.stores.find((s) => s.id === coverageFor) ?? null;
+  const picturesStore = m.stores.find((s) => s.id === picturesFor) ?? null;
   return (
     <div className="space-y-6">
       <BackLink to="/merchants" label={t.merchant.back} />
@@ -197,6 +200,13 @@ function MerchantPage() {
                       <Button
                         size="sm"
                         variant="ghost"
+                        onClick={() => setPicturesFor(picturesFor === s.id ? null : s.id)}
+                      >
+                        {t.pictures.edit}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
                         disabled={suspension.isPending}
                         onClick={() =>
                           suspension.mutate({ storeId: s.id, suspended: s.status !== 'SUSPENDED' })
@@ -220,6 +230,15 @@ function MerchantPage() {
           storeName={coverageStore.name}
           cityId={coverageStore.cityId}
           onClose={() => setCoverageFor(null)}
+        />
+      )}
+
+      {picturesStore && (
+        <PicturesCard
+          key={picturesStore.id}
+          store={picturesStore}
+          onChanged={refresh}
+          onClose={() => setPicturesFor(null)}
         />
       )}
 

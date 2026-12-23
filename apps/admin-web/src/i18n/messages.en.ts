@@ -511,6 +511,25 @@ export const en = {
     servesNobody:
       'This branch serves no area yet: customers cannot see it and it cannot be opened.',
   },
+  pictures: {
+    edit: 'Pictures',
+    title: (store: string) => `Pictures of ${store}`,
+    intro:
+      'The logo, the cover and the product pictures customers see. The branch adds them; remove one that is not suitable.',
+    logo: 'Logo',
+    cover: 'Cover photo',
+    none: 'This branch has no pictures.',
+    remove: 'Remove',
+    removeNamed: (name: string) => `Remove picture: ${name}`,
+    confirm: (name: string) =>
+      `Remove the picture “${name}”? It is deleted and cannot be restored. The branch is not told automatically.`,
+    reason: 'Reason (recorded in the audit log)',
+    removeForGood: 'Delete picture',
+    keep: 'Keep it',
+    removed: 'The picture was removed.',
+    failed: 'The picture could not be removed. Try again.',
+    close: 'Close pictures',
+  },
   merchant: {
     loadFailed: 'Could not load the merchant. Try again.',
     back: 'All merchants',

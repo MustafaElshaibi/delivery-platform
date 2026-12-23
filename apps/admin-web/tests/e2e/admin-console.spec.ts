@@ -12,6 +12,7 @@ import {
   placeOrder,
   reviewOrder,
   seedDeliveryBranch,
+  uploadPicture,
   withDb,
   api as seedApi,
   setSeedToken,
@@ -2481,5 +2482,80 @@ test('staff hide and restore a customer review', async ({ page }) => {
     await review.getByLabel('Reason (audited)').fill('Reviewed again');
     await review.getByRole('button', { name: 'Restore' }).click();
     await expect(review.getByTestId('hidden-note')).toHaveCount(0);
+  });
+});
+
+test('staff take down a cover and a product picture; customers no longer see them', async ({
+  page,
+}) => {
+  test.setTimeout(150_000);
+  expect(adminTotp, 'runs after the first test enrolled MFA').toBeDefined();
+  setSeedToken(
+    await adminApiToken(ADMIN_EMAIL, ADMIN_PASSWORD, await nextTotpCode(ADMIN_EMAIL, adminTotp!)),
+  );
+  const branch = await seedDeliveryBranch();
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+    'base64',
+  );
+  const owner = branch.ownerToken;
+  await seedApi(
+    'PATCH',
+    `/merchant/stores/${branch.storeId}`,
+    {
+      logoFileId: await uploadPicture('STORE_IMAGE', png, owner),
+      coverFileId: await uploadPicture('STORE_IMAGE', png, owner),
+    },
+    owner,
+  );
+  await seedApi(
+    'PATCH',
+    `/merchant/stores/${branch.storeId}/products/${branch.productId}`,
+    { imageFileId: await uploadPicture('PRODUCT_IMAGE', png, owner) },
+    owner,
+  );
+
+  await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
+  await expect(page).toHaveURL(/\/mfa\/verify$/);
+  await page.getByLabel('6-digit code').fill(await nextTotpCode(ADMIN_EMAIL, adminTotp!));
+  await page.getByRole('button', { name: 'Verify' }).click();
+  await expect(page.getByTestId('roles')).toBeVisible();
+  await page.goto(`/merchants/${branch.merchantId}`);
+  await page
+    .getByTestId(`branch-${branch.storeName}`)
+    .getByRole('button', { name: 'Pictures' })
+    .click();
+  const pictures = page.getByTestId('pictures').getByRole('listitem');
+  await expect(pictures).toHaveCount(3);
+
+  await test.step('nothing is deleted without a reason, or when staff keep it', async () => {
+    await page.getByRole('button', { name: 'Remove picture: Cover photo' }).click();
+    await expect(page.getByRole('button', { name: 'Delete picture' })).toBeDisabled();
+    await page.getByRole('button', { name: 'Keep it' }).click();
+    await expect(pictures).toHaveCount(3);
+  });
+
+  await test.step('the cover and the product picture go, the logo stays', async () => {
+    for (const [name, left] of [
+      ['Cover photo', 2],
+      ['Falafel wrap', 1],
+    ] as const) {
+      await page.getByRole('button', { name: `Remove picture: ${name}` }).click();
+      await page.getByLabel('Reason (recorded in the audit log)').last().fill('Another brand');
+      await page.getByRole('button', { name: 'Delete picture' }).click();
+      await expect(page.getByText('The picture was removed.')).toBeVisible();
+      await expect(pictures).toHaveCount(left);
+    }
+    const store = await seedApi<{ logoUrl: string | null; coverUrl: string | null }>(
+      'GET',
+      `/stores/${branch.storeId}`,
+    );
+    expect(store.logoUrl).not.toBeNull();
+    expect(store.coverUrl).toBeNull();
+    const menu = await seedApi<{ imageUrl: string | null }[]>(
+      'GET',
+      `/stores/${branch.storeId}/products`,
+    );
+    expect(menu.map((p) => p.imageUrl)).toEqual([null]);
   });
 });
