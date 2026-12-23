@@ -14701,6 +14701,227 @@
         ]
       }
     },
+    "/api/v1/admin/stores/{storeId}/prescription-products": {
+      "get": {
+        "operationId": "AdminCatalog_prescriptionProducts",
+        "parameters": [
+          {
+            "name": "storeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PrescriptionProductDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Products of the branch marked as needing a prescription",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/stores/{storeId}/products/{productId}/prescription-clearance": {
+      "post": {
+        "operationId": "AdminCatalog_clearPrescription",
+        "parameters": [
+          {
+            "name": "storeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "productId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClearPrescriptionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CatalogOkDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Clear a product's prescription mark, with a reason (audited)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/categories": {
       "get": {
         "operationId": "PublicCatalog_categories",
@@ -50090,6 +50311,9 @@
             "format": "uuid",
             "nullable": true
           },
+          "requiresPrescription": {
+            "type": "boolean"
+          },
           "variants": {
             "type": "array",
             "items": {
@@ -50115,6 +50339,7 @@
           "sortOrder",
           "imageUrl",
           "imageFileId",
+          "requiresPrescription",
           "variants",
           "optionGroups"
         ]
@@ -50307,6 +50532,10 @@
           "sortOrder": {
             "type": "number"
           },
+          "requiresPrescription": {
+            "type": "boolean",
+            "description": "Needs a prescription: listed but never ordered (D-069). Default false"
+          },
           "variants": {
             "type": "array",
             "items": {
@@ -50359,6 +50588,10 @@
             "format": "uuid",
             "nullable": true,
             "description": "A finished PRODUCT_IMAGE upload by the same member (T-CATALOG-003); null removes the picture"
+          },
+          "requiresPrescription": {
+            "type": "boolean",
+            "description": "Needs a prescription (D-069). A merchant may turn it on; false on a marked product is refused (403 PRESCRIPTION_CLEAR_STAFF_ONLY)"
           }
         }
       },
@@ -50447,6 +50680,39 @@
         },
         "required": [
           "inventoryMode"
+        ]
+      },
+      "PrescriptionProductDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "nameAr"
+        ]
+      },
+      "ClearPrescriptionDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "example": "Sold without a prescription; marked by mistake"
+          }
+        },
+        "required": [
+          "reason"
         ]
       },
       "PublicCategoryDto": {
@@ -50597,6 +50863,10 @@
             "nullable": true,
             "description": "Public URL of the picture"
           },
+          "requiresPrescription": {
+            "type": "boolean",
+            "description": "Listed, but not sold in the app (D-069): cannot be ordered"
+          },
           "variants": {
             "type": "array",
             "items": {
@@ -50618,6 +50888,7 @@
           "description",
           "priceMinor",
           "imageUrl",
+          "requiresPrescription",
           "variants",
           "optionGroups"
         ]

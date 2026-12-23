@@ -39,6 +39,7 @@ export interface CreateProductInput {
   description?: string | null;
   priceMinor: string;
   sortOrder?: number;
+  requiresPrescription?: boolean;
   variants?: VariantInput[];
   optionGroups?: OptionGroupInput[];
 }
@@ -52,6 +53,8 @@ export interface UpdateProductInput {
   sortOrder?: number;
   /** A READY PRODUCT_IMAGE file the same member uploaded; null removes the picture. */
   imageFileId?: string | null;
+  /** True marks the product (D-069). This path never clears the mark. */
+  requiresPrescription?: boolean;
 }
 
 export interface ProductView {
@@ -67,6 +70,7 @@ export interface ProductView {
   /** Public URL of the picture, or null (none, or its file was deleted). */
   imageUrl: string | null;
   imageFileId: string | null;
+  requiresPrescription: boolean;
   variants: {
     id: string;
     name: string;
@@ -192,6 +196,7 @@ export class CatalogService {
         sortOrder: p.sortOrder,
         imageUrl: p.imageFileId ? (images.get(p.imageFileId)?.url ?? null) : null,
         imageFileId: p.imageFileId,
+        requiresPrescription: p.requiresPrescription,
         variants: p.variants.map((v) => ({
           id: v.id,
           name: v.name,
@@ -369,6 +374,7 @@ export class CatalogService {
           description,
           priceMinor,
           sortOrder: input.sortOrder ?? 0,
+          requiresPrescription: input.requiresPrescription ?? false,
           variants: { create: variants },
           optionGroups: {
             create: groups.map(({ options, ...g }) => ({ ...g, options: { create: options } })),
@@ -385,6 +391,7 @@ export class CatalogService {
         storeId,
         priceMinor: priceMinor.toString(),
         variants: variants.length,
+        ...(product.requiresPrescription ? { requiresPrescription: true } : {}),
       });
       return product.id;
     });
@@ -406,6 +413,7 @@ export class CatalogService {
       isActive?: boolean;
       sortOrder?: number;
       imageFileId?: string | null;
+      requiresPrescription?: boolean;
     } = {};
     if (input.name !== undefined) data.name = text(input.name, 'name', 150);
     if (input.nameAr !== undefined) data.nameAr = optionalText(input.nameAr, 'nameAr', 150);
@@ -414,6 +422,8 @@ export class CatalogService {
     if (input.priceMinor !== undefined) data.priceMinor = money(input.priceMinor, 'priceMinor');
     if (input.isActive !== undefined) data.isActive = input.isActive;
     if (input.sortOrder !== undefined) data.sortOrder = input.sortOrder;
+    // Only `true` is ever written here: a concurrent mark can never be undone by a stale form.
+    if (input.requiresPrescription) data.requiresPrescription = true;
     if (input.imageFileId !== undefined) {
       if (
         input.imageFileId !== null &&
@@ -437,6 +447,20 @@ export class CatalogService {
         if (!category) throw categoryNotFound();
         data.categoryId = category.id;
       }
+      if (input.requiresPrescription === false) {
+        const marked = await tx.product.findFirst({
+          where: { id: productId, storeId, deletedAt: null, requiresPrescription: true },
+          select: { id: true },
+        });
+        if (marked) {
+          throw new DomainError(
+            'FORBIDDEN',
+            'PRESCRIPTION_CLEAR_STAFF_ONLY',
+            'Only platform support can remove the prescription mark.',
+            [{ field: 'requiresPrescription', issue: 'ask support' }],
+          );
+        }
+      }
       const updated = await tx.product.updateMany({
         where: { id: productId, storeId, deletedAt: null },
         data: { ...data, version: { increment: 1 } },
@@ -459,6 +483,51 @@ export class CatalogService {
       });
       if (updated.count === 0) throw productNotFound();
       await this.record(tx, actor, 'catalog.product_deleted', 'product', productId, { storeId });
+    });
+  }
+
+  /** Admin: the branch's products that carry the prescription mark (D-069). */
+  async prescriptionProducts(storeId: string) {
+    await this.stores.view(storeId);
+    return this.prisma.product.findMany({
+      where: { storeId, deletedAt: null, requiresPrescription: true },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      select: { id: true, name: true, nameAr: true },
+    });
+  }
+
+  /** Admin: the only way the prescription mark is removed, with a reason on the audit trail. */
+  async clearPrescription(
+    storeId: string,
+    productId: string,
+    reason: string,
+    actor: Actor,
+  ): Promise<void> {
+    const why = text(reason, 'reason', 500);
+    if (why.length < 3) {
+      throw invalid('VALIDATION_FAILED', 'A reason is required.', 'reason', '3–500 characters');
+    }
+    await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.product.updateMany({
+        where: { id: productId, storeId, deletedAt: null, requiresPrescription: true },
+        data: { requiresPrescription: false, version: { increment: 1 } },
+      });
+      if (updated.count === 0) {
+        const exists = await tx.product.findFirst({
+          where: { id: productId, storeId, deletedAt: null },
+          select: { id: true },
+        });
+        if (!exists) throw productNotFound();
+        throw new DomainError(
+          'CONFLICT',
+          'PRESCRIPTION_NOT_MARKED',
+          'This product is not marked as needing a prescription.',
+        );
+      }
+      await this.record(tx, actor, 'catalog.prescription_cleared', 'product', productId, {
+        storeId,
+        reason: why,
+      });
     });
   }
 

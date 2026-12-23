@@ -4,6 +4,12 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-23): products that need a prescription cannot be ordered (T-CATALOG-005, D-069)
+
+- Products carry `requiresPrescription` (any store type). A merchant may set it; only platform staff (`merchants.manage`) clear it, with a reason (`/admin/stores/:storeId/prescription-products`, `…/products/:productId/prescription-clearance`).
+- **Behaviour change:** adding such a product to a cart, quoting or ordering it answers 422 `PRESCRIPTION_REQUIRED`. Orders already placed are unchanged. The customer app says it is not sold in the app.
+- Migration `20270127100000_product_prescription`.
+
 ### Changed (2026-12-23): store types are managed data (T-MERCHANT-007, D-068, ADR-0046)
 
 - Store types replace the RESTAURANT/GROCERY enum; administrators add and switch them per market (`/admin/store-types`, admin page "Store types"). New public `GET /store-types`; stores carry `type`; `kind`, `storeKind` and `type=` are plain codes. New document types `ACTIVITY_LICENCE` and `FOOD_SAFETY`, and an accepted document can be withdrawn.

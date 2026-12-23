@@ -97,6 +97,12 @@ export class CreateProductDto {
   @Matches(MINOR)
   priceMinor!: string;
   @ApiPropertyOptional() @IsOptional() @IsInt() @Min(0) @Max(10000) sortOrder?: number;
+  @ApiPropertyOptional({
+    description: 'Needs a prescription: listed but never ordered (D-069). Default false',
+  })
+  @IsOptional()
+  @IsBoolean()
+  requiresPrescription?: boolean;
   @ApiPropertyOptional({ type: [VariantInputDto] })
   @IsOptional()
   @ValidateNested({ each: true })
@@ -138,6 +144,26 @@ export class UpdateProductDto {
   @ValidateIf((_, v) => v !== null)
   @IsUUID()
   imageFileId?: string | null;
+  @ApiPropertyOptional({
+    description:
+      'Needs a prescription (D-069). A merchant may turn it on; false on a marked product is refused (403 PRESCRIPTION_CLEAR_STAFF_ONLY)',
+  })
+  @IsOptional()
+  @IsBoolean()
+  requiresPrescription?: boolean;
+}
+
+export class ClearPrescriptionDto {
+  @ApiProperty({ example: 'Sold without a prescription; marked by mistake' })
+  @IsString()
+  @Length(3, 500)
+  reason!: string;
+}
+
+export class PrescriptionProductDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty({ type: String, nullable: true }) nameAr!: string | null;
 }
 
 export class ProductAvailabilityDto {
@@ -196,6 +222,7 @@ export class ProductDto {
   @ApiProperty({ type: String, nullable: true, description: 'Public URL of the picture' })
   imageUrl!: string | null;
   @ApiProperty({ type: String, format: 'uuid', nullable: true }) imageFileId!: string | null;
+  @ApiProperty() requiresPrescription!: boolean;
   @ApiProperty({ type: [VariantDto] }) variants!: VariantDto[];
   @ApiProperty({ type: [OptionGroupDto] }) optionGroups!: OptionGroupDto[];
 }
