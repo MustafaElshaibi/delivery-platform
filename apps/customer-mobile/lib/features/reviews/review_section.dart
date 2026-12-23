@@ -76,7 +76,8 @@ class OrderReviewSection extends ConsumerWidget {
     // The branch's average may have changed.
     providers
       ..invalidate(storeProvider(storeId))
-      ..invalidate(browseProvider);
+      ..invalidate(browseProvider)
+      ..invalidate(storeFeedProvider);
     messenger.showSnackBar(SnackBar(content: Text(s.reviewThanks)));
   }
 

@@ -24,11 +24,26 @@ final class ChooseMarket extends BrowseResult {
   final List<ServingMarketDto> markets;
 }
 
-/// The branches of one market that deliver here, open or not (may be empty).
-final class StoresHere extends BrowseResult {
-  const StoresHere(this.stores);
-  final List<PublicStoreDto> stores;
+/// The store kinds of the one market that delivers here, each with a store to show (may be
+/// empty).
+final class KindsHere extends BrowseResult {
+  const KindsHere(this.kinds);
+  final List<PublicStoreTypeDto> kinds;
 }
+
+/// One page of the store list; [nextCursor] is null on the last one.
+@immutable
+class StorePage {
+  const StorePage(this.stores, this.nextCursor);
+  final List<PublicStoreDto> stores;
+  final String? nextCursor;
+}
+
+/// How many stores one page asks for.
+const storePageSize = 20;
+
+/// The rating the "4 stars and more" filter asks for.
+const goodRating = 4;
 
 /// Public browse calls: coverage, branches, categories and products.
 class StoreRepository {
@@ -51,19 +66,19 @@ class StoreRepository {
     );
   }
 
-  /// Branches delivering to [point]. Where markets overlap the API refuses with
+  /// The kinds of store at [point]. Where markets overlap the API refuses with
   /// `MARKET_AMBIGUOUS` unless [marketId] is given; an empty list is checked against coverage to
   /// tell "we do not deliver here" from "no stores here yet".
   Future<BrowseResult> browse(GeoPoint point, {String? marketId}) async {
     try {
-      final stores = (await callApi(
-        () => _mobile.api.stores.publicStoresNear(
+      final kinds = (await callApi(
+        () => _mobile.api.stores.publicStoreTypesNear(
           lat: point.lat,
           lng: point.lng,
           marketId: marketId,
         ),
       )).data;
-      if (stores.isNotEmpty) return StoresHere(stores);
+      if (kinds.isNotEmpty) return KindsHere(kinds);
     } on ServerRejection catch (e) {
       if (e.code != 'MARKET_AMBIGUOUS') rethrow;
     }
@@ -79,7 +94,32 @@ class StoreRepository {
     if (stale || (coverage.ambiguous && marketId == null)) {
       return ChooseMarket(coverage.markets);
     }
-    return const StoresHere([]);
+    return const KindsHere([]);
+  }
+
+  /// A page of the stores delivering to [point], open first then nearest, as the server
+  /// filtered them.
+  Future<StorePage> stores(
+    GeoPoint point, {
+    String? marketId,
+    String? kind,
+    bool openNow = false,
+    bool goodOnly = false,
+    String? cursor,
+  }) async {
+    final response = await callApi(
+      () => _mobile.api.stores.publicStoresNear(
+        lat: point.lat,
+        lng: point.lng,
+        marketId: marketId,
+        type: kind,
+        openNow: openNow ? true : null,
+        minRating: goodOnly ? goodRating : null,
+        limit: storePageSize,
+        cursor: cursor,
+      ),
+    );
+    return StorePage(response.data, response.meta.nextCursor);
   }
 
   Future<PublicStoreDto> store(String storeId) async => (await callApi(

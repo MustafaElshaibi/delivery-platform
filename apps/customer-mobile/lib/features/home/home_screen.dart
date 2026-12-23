@@ -2,11 +2,9 @@ import 'package:dp_api_client/dp_api_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:dp_mobile_core/formatting.dart';
 
 import '../../core/errors/failure_message.dart';
 import '../../core/l10n/app_strings.dart';
-import '../../core/l10n/localized.dart';
 import '../../core/providers.dart';
 import '../../core/routing/gate.dart';
 import '../../shared/widgets/async_view.dart';
@@ -14,11 +12,15 @@ import '../addresses/cart_address_check.dart';
 import '../courier_application/courier_application_strings.dart';
 import '../nominations/nominations_entry.dart';
 import '../notifications/notifications_screen.dart';
-import '../reviews/rating_label.dart';
 import '../shop_providers.dart';
+import '../stores/store_feed_view.dart';
 import '../stores/store_repository.dart';
+import 'active_order_card.dart';
+import 'kind_grid.dart';
 
-/// Home: the stores that deliver to the chosen address.
+export '../stores/store_card.dart' show OpenBadge, StoreCard;
+
+/// Home: what can be ordered at the chosen address (T-MOBILE-010).
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
@@ -48,10 +50,19 @@ class HomeScreen extends ConsumerWidget {
             icon: const Icon(Icons.account_circle_outlined),
             onPressed: () => context.push(Routes.account),
           ),
-          TextButton(
-            onPressed: () => ref.read(authRepositoryProvider).signOut(),
-            child: Text(s.signOut),
-          ),
+          // With large text on a narrow phone the words would push the icons off the bar.
+          if (MediaQuery.sizeOf(context).width <
+              MediaQuery.textScalerOf(context).scale(300))
+            IconButton(
+              tooltip: s.signOut,
+              icon: const Icon(Icons.logout),
+              onPressed: () => ref.read(authRepositoryProvider).signOut(),
+            )
+          else
+            TextButton(
+              onPressed: () => ref.read(authRepositoryProvider).signOut(),
+              child: Text(s.signOut),
+            ),
         ],
       ),
       floatingActionButton: const CartButton(),
@@ -73,7 +84,7 @@ class HomeScreen extends ConsumerWidget {
                         child: Text(s.addAddress),
                       ),
                     )
-                  : const _StoreList(),
+                  : const _Browse(),
             ),
           ),
         ],
@@ -106,8 +117,8 @@ class _DeliverTo extends StatelessWidget {
   }
 }
 
-class _StoreList extends ConsumerWidget {
-  const _StoreList();
+class _Browse extends ConsumerWidget {
+  const _Browse();
 
   /// Saves the choice on the address, so browsing, quote and order use the same market.
   Future<void> _chooseMarket(
@@ -130,15 +141,29 @@ class _StoreList extends ConsumerWidget {
     }
   }
 
+  Future<void> _refresh(WidgetRef ref) async {
+    ref
+      ..invalidate(activeOrderProvider)
+      ..invalidate(storeFeedProvider);
+    // A failure shows on the screen itself.
+    await ref.refresh(browseProvider.future).then((_) {}, onError: (_) {});
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = AppStrings.of(context);
+    Widget withOrder(Widget child) => Column(
+      children: [
+        const ActiveOrderCard(),
+        Expanded(child: child),
+      ],
+    );
     return AsyncView(
       value: ref.watch(browseProvider),
       onRetry: () => ref.invalidate(browseProvider),
       data: (result) => switch (result) {
         null => const SizedBox.shrink(),
-        NotCovered() => EmptyPanel(message: s.notCovered),
+        NotCovered() => withOrder(EmptyPanel(message: s.notCovered)),
         ChooseMarket(:final markets) => ListView(
           padding: const EdgeInsets.all(16),
           children: [
@@ -154,82 +179,35 @@ class _StoreList extends ConsumerWidget {
               ),
           ],
         ),
-        StoresHere(:final stores) when stores.isEmpty => EmptyPanel(
-          message: s.noStores,
+        KindsHere(:final kinds) when kinds.isEmpty => withOrder(
+          EmptyPanel(message: s.noStores),
         ),
-        StoresHere(:final stores) => RefreshIndicator(
-          onRefresh: () => ref.refresh(browseProvider.future),
-          child: ListView.builder(
-            padding: const EdgeInsets.fromLTRB(12, 4, 12, 88),
-            itemCount: stores.length,
-            itemBuilder: (_, i) => StoreCard(store: stores[i]),
-          ),
+        // One kind: its stores, with the filters. Several: the kinds, then what is open.
+        KindsHere(:final kinds) when kinds.length == 1 => StoreFeedView(
+          onRefresh: () => _refresh(ref),
+          header: const [SliverToBoxAdapter(child: ActiveOrderCard())],
         ),
-      },
-    );
-  }
-}
-
-class StoreCard extends StatelessWidget {
-  const StoreCard({super.key, required this.store});
-
-  final PublicStoreDto store;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = AppStrings.of(context);
-    final minimum = store.minimumOrderMinor;
-    final details = [
-      localizedName(s, store.type.name, store.type.nameAr),
-      s.prepTime(store.prepTimeMinutes.toInt()),
-      if (minimum != null && !isZeroMinor(minimum))
-        s.minimumOrder(
-          formatMoney(
-            minimum,
-            exponent: store.currency.exponent.toInt(),
-            currency: store.currency.code,
-          ),
-        ),
-    ];
-    return Card(
-      child: ListTile(
-        title: Text(localizedName(s, store.name, store.nameAr)),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (store.rating case final rating?) RatingLabel(rating: rating),
-            Text(details.join(' · ')),
+        KindsHere(:final kinds) => StoreFeedView(
+          onRefresh: () => _refresh(ref),
+          openNowOnly: true,
+          header: [
+            const SliverToBoxAdapter(child: ActiveOrderCard()),
+            KindGrid(kinds: kinds),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    s.openNowTitle,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                ),
+              ),
+            ),
           ],
         ),
-        trailing: OpenBadge(openNow: store.openNow),
-        onTap: () => context.push(Routes.store(store.id)),
-      ),
-    );
-  }
-}
-
-/// Whether a store takes orders now, as the server computed it (hours in the store's zone).
-class OpenBadge extends StatelessWidget {
-  const OpenBadge({super.key, required this.openNow});
-
-  final OpenNowDto openNow;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = AppStrings.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    final label = switch (openNow.reason) {
-      _ when openNow.open => s.storeOpen,
-      OpenNowDtoReason.busy => s.storeBusy,
-      OpenNowDtoReason.outsideHours => s.storeClosedNow,
-      OpenNowDtoReason.temporarilyClosed => s.storeTemporarilyClosed,
-      _ => s.storeUnavailableShort,
-    };
-    return Chip(
-      label: Text(label),
-      backgroundColor: openNow.open
-          ? scheme.primaryContainer
-          : scheme.surfaceContainerHighest,
+      },
     );
   }
 }

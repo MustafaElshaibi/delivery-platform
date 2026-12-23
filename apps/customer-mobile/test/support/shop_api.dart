@@ -76,6 +76,14 @@ class ShopApi {
       ]),
     );
     o['/api/v1/coverage'] = (_) => reply(200, ok(coverage ?? oneMarket));
+    o['/api/v1/store-types'] = (r) {
+      final c = coverage ?? oneMarket;
+      if (c['covered'] == false) return reply(200, ok(<Object?>[]));
+      if (c['ambiguous'] == true && r.queryParameters['marketId'] == null) {
+        return reply(409, failure('MARKET_AMBIGUOUS'));
+      }
+      return reply(200, ok([kind('RESTAURANT', 'Restaurant', 'مطعم')]));
+    };
     o['/api/v1/stores'] = (r) {
       final c = coverage ?? oneMarket;
       if (c['covered'] == false) return reply(200, ok(<Object?>[]));
@@ -209,6 +217,20 @@ class ShopApi {
         'defaultLanguage': 'ar',
       },
     ],
+  };
+
+  static Map<String, Object?> kind(
+    String code,
+    String name,
+    String nameAr, {
+    String? icon,
+    int branches = 1,
+  }) => {
+    'code': code,
+    'name': name,
+    'nameAr': nameAr,
+    'icon': icon ?? code.toLowerCase(),
+    'branchCount': branches,
   };
 
   static Map<String, Object?> store(

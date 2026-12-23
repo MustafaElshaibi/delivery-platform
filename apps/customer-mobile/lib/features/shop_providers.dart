@@ -90,7 +90,7 @@ final marketLanguagesProvider = FutureProvider<MarketLanguages?>((ref) async {
       );
 }, retry: noRetry);
 
-/// Stores delivering to the delivery address; null when there is no address yet.
+/// What there is at the delivery address; null when there is no address yet.
 final browseProvider = FutureProvider<BrowseResult?>((ref) async {
   final address = await ref.watch(deliveryAddressProvider.future);
   if (address == null) return null;
@@ -103,6 +103,105 @@ final browseProvider = FutureProvider<BrowseResult?>((ref) async {
         ),
         marketId: address.marketId,
       );
+}, retry: noRetry);
+
+/// Which stores a list shows: one kind or all, and its filters.
+typedef StoreQuery = ({String? kind, bool openNow, bool goodOnly});
+
+/// The pages read so far of one store list.
+class StoreFeed {
+  const StoreFeed(
+    this.stores,
+    this.nextCursor, {
+    this.loadingMore = false,
+    this.moreError,
+  });
+
+  final List<PublicStoreDto> stores;
+  final String? nextCursor;
+  final bool loadingMore;
+
+  /// Why the next page could not be read; it is asked again only when the customer says so.
+  final Object? moreError;
+}
+
+/// The stores of a [StoreQuery] at the delivery address, page by page.
+class StoreFeedController extends AsyncNotifier<StoreFeed> {
+  StoreFeedController(this.query);
+
+  final StoreQuery query;
+
+  /// Told apart so a page asked before a reload is never appended after it.
+  int _generation = 0;
+  Future<StorePage> Function(String? cursor)? _page;
+
+  @override
+  Future<StoreFeed> build() async {
+    _generation++;
+    final repository = ref.watch(storeRepositoryProvider);
+    final address = await ref.watch(deliveryAddressProvider.future);
+    if (address == null) return const StoreFeed([], null);
+    final point = GeoPoint(
+      address.location.lat.toDouble(),
+      address.location.lng.toDouble(),
+    );
+    Future<StorePage> page(String? cursor) => repository.stores(
+      point,
+      marketId: address.marketId,
+      kind: query.kind,
+      openNow: query.openNow,
+      goodOnly: query.goodOnly,
+      cursor: cursor,
+    );
+    _page = page;
+    final first = await page(null);
+    return StoreFeed(first.stores, first.nextCursor);
+  }
+
+  Future<void> loadMore() async {
+    final feed = state.value;
+    final cursor = feed?.nextCursor;
+    final page = _page;
+    if (feed == null || cursor == null || page == null || feed.loadingMore) {
+      return;
+    }
+    final generation = _generation;
+    state = AsyncData(StoreFeed(feed.stores, cursor, loadingMore: true));
+    StoreFeed next;
+    try {
+      final more = await page(cursor);
+      final seen = {for (final store in feed.stores) store.id};
+      next = StoreFeed([
+        ...feed.stores,
+        ...more.stores.where((store) => !seen.contains(store.id)),
+      ], more.nextCursor);
+    } catch (error) {
+      next = StoreFeed(feed.stores, cursor, moreError: error);
+    }
+    if (ref.mounted && generation == _generation) state = AsyncData(next);
+  }
+}
+
+final storeFeedProvider = AsyncNotifierProvider.autoDispose
+    .family<StoreFeedController, StoreFeed, StoreQuery>(
+      StoreFeedController.new,
+      retry: noRetry,
+    );
+
+/// The newest order still on its way, from the customer's own order list; null without one.
+final activeOrderProvider = FutureProvider.autoDispose<OrderSummaryDto?>((
+  ref,
+) async {
+  if (_sessionKey(ref) == null) return null;
+  final orders = await ref.watch(orderRepositoryProvider).orders();
+  final active = <OrderSummaryDtoStatus>{
+    OrderSummaryDtoStatus.awaitingPayment,
+    OrderSummaryDtoStatus.placed,
+    OrderSummaryDtoStatus.accepted,
+    OrderSummaryDtoStatus.preparing,
+    OrderSummaryDtoStatus.ready,
+  };
+  return orders.where((o) => active.contains(o.status)).firstOrNull;
 }, retry: noRetry);
 
 final storeProvider = FutureProvider.family<PublicStoreDto, String>(
