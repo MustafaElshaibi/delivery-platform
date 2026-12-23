@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
+import { StorePicturesCard } from '../../components/store-pictures-card';
 import { Alert, Button, Card, Notice, SelectField, TextField } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { intlLocale } from '../../i18n/locale';
@@ -61,6 +62,7 @@ function BranchPage() {
     <div className="space-y-6">
       <StatusCard store={s} canEdit={can('store.settings')} />
       <BusyCard store={s} canEdit={can('orders.handle')} />
+      <StorePicturesCard store={s} canEdit={can('store.settings')} />
       {/* Forms keep what the member typed; they start from the branch as loaded. */}
       <SettingsCard store={s} canEdit={can('store.settings')} />
       <HoursCard store={s} canEdit={can('store.hours')} />
