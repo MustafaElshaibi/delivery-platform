@@ -17,12 +17,12 @@ import {
   type TicketStatus,
   UNRESOLVED_STATUSES,
 } from '../domain/ticket-state.js';
+import type { MemberPrincipal } from '../../merchants/merchants.public.js';
 import { type RequesterApp, SupportOrderAccess } from './support-order-access.js';
 import { type TicketActor, TicketRecords } from './ticket-records.js';
 
 /** The signed-in account and the application of its session: tickets belong to both. */
-export interface Requester {
-  userId: string;
+export interface Requester extends MemberPrincipal {
   app: RequesterApp;
   requestId: string | null;
 }
@@ -102,9 +102,7 @@ export class RequesterTickets {
         requestHash: hashRequest(input),
       },
       async (tx) => {
-        const order = input.orderId
-          ? await this.orders.requireOwn(who.userId, who.app, input.orderId, tx)
-          : null;
+        const order = input.orderId ? await this.orders.requireOwn(who, input.orderId, tx) : null;
         const { maxOpenPerRequester } = await this.policies.require(
           'support.tickets',
           order ? { marketId: order.marketId } : {},

@@ -381,7 +381,7 @@ export class FileService {
         : f.ownerId === principal.userId &&
           (f.purpose !== 'PRODUCT_IMAGE' ||
             (principal.permissions.has(Permission.MERCHANT_PORTAL) &&
-              (await this.removal.allows(f.purpose, f.id, principal.userId))));
+              (await this.removal.allows(f.purpose, f.id, principal))));
     if (!allowed) throw accessRefusal(notFound());
     const done = await this.prisma.storedFile.updateMany({
       where: { id: f.id, status: 'READY' },

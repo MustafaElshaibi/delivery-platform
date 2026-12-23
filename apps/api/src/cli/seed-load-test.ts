@@ -80,6 +80,7 @@ async function main(): Promise<void> {
       mfa: 'SATISFIED',
       recentAuth: true,
       stepUpMethod: 'totp',
+      mfaVerified: true,
     };
     const ctx = { requestId: null, userAgent: 'cli/seed-load-test' };
     const actor = { principal, ctx };

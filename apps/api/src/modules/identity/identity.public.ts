@@ -4,6 +4,11 @@
  */
 import type { SealedColumn } from '../../platform/key-rotation/sealed-column.js';
 export type { Principal, RequestContext } from './application/principal.js';
+export {
+  MerchantOwnershipModule,
+  type MerchantOwnershipPort,
+  MerchantOwnershipRegistry,
+} from './application/second-factor.js';
 export { assertRecentAuth } from './application/principal.js';
 export { normalizePhone, maskPhone } from './domain/identifiers.js';
 export { Permission, type PermissionValue } from './domain/permissions.js';

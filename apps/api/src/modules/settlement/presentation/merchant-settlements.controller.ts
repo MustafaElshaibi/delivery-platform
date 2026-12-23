@@ -68,7 +68,7 @@ export class MerchantSettlementsController {
   }
 
   private authorize(principal: Principal, merchantId: string) {
-    return this.access.forMerchant(principal.userId, merchantId, 'settlements.view', {
+    return this.access.forMerchant(principal, merchantId, 'settlements.view', {
       write: false,
     });
   }

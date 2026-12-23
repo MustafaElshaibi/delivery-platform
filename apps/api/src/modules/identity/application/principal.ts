@@ -6,7 +6,9 @@ import type { ClientTypeValue } from '../domain/client-policy.js';
  * MFA state of the current session:
  * - SATISFIED: MFA not required, or verified in this session;
  * - PENDING_VERIFICATION: the account has MFA enabled; the session must verify a code;
- * - ENROLLMENT_REQUIRED: a platform staff account without MFA while ADMIN_MFA_REQUIRED=true.
+ * - ENROLLMENT_REQUIRED: no MFA where it is required: a platform staff account while
+ *   ADMIN_MFA_REQUIRED=true, or a merchant owner on merchant web while
+ *   MERCHANT_OWNER_MFA_REQUIRED=true (D-061a).
  * Only routes marked @AllowMfaPending() are reachable unless SATISFIED.
  */
 export type MfaState = 'SATISFIED' | 'PENDING_VERIFICATION' | 'ENROLLMENT_REQUIRED';
@@ -19,6 +21,8 @@ export interface Principal {
   roles: Role[];
   permissions: ReadonlySet<PermissionValue>;
   mfa: MfaState;
+  /** The account has MFA AND this session verified it (owner rights need it, D-061a). */
+  mfaVerified: boolean;
   /** Whether identity was proved recently enough for sensitive actions (T-AUTH-018). */
   recentAuth: boolean;
   /** How this account proves itself again. */

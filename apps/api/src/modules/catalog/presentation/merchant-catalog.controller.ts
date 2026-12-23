@@ -57,7 +57,7 @@ export class MerchantCatalogController {
     @CurrentPrincipal() p: Principal,
     @Param('storeId', new ParseUUIDPipe()) storeId: string,
   ) {
-    await this.access.forStore(p.userId, storeId, 'merchant.view', { write: false });
+    await this.access.forStore(p, storeId, 'merchant.view', { write: false });
     return this.catalog.view(storeId);
   }
 
@@ -70,7 +70,7 @@ export class MerchantCatalogController {
     @Body() body: CategoryInputDto,
     @ReqContext() ctx: RequestContext,
   ) {
-    await this.access.forStore(principal.userId, storeId, 'catalog.manage', { write: true });
+    await this.access.forStore(principal, storeId, 'catalog.manage', { write: true });
     return this.catalog.createCategory(storeId, body, { principal, ctx });
   }
 
@@ -84,7 +84,7 @@ export class MerchantCatalogController {
     @Body() body: CategoryUpdateDto,
     @ReqContext() ctx: RequestContext,
   ) {
-    await this.access.forStore(principal.userId, storeId, 'catalog.manage', { write: true });
+    await this.access.forStore(principal, storeId, 'catalog.manage', { write: true });
     await this.catalog.updateCategory(storeId, categoryId, body, { principal, ctx });
     return { status: 'ok' };
   }
@@ -98,7 +98,7 @@ export class MerchantCatalogController {
     @Body() body: CreateProductDto,
     @ReqContext() ctx: RequestContext,
   ) {
-    await this.access.forStore(principal.userId, storeId, 'catalog.manage', { write: true });
+    await this.access.forStore(principal, storeId, 'catalog.manage', { write: true });
     return this.catalog.createProduct(storeId, body, { principal, ctx });
   }
 
@@ -112,7 +112,7 @@ export class MerchantCatalogController {
     @Body() body: UpdateProductDto,
     @ReqContext() ctx: RequestContext,
   ) {
-    await this.access.forStore(principal.userId, storeId, 'catalog.manage', { write: true });
+    await this.access.forStore(principal, storeId, 'catalog.manage', { write: true });
     return this.catalog.updateProduct(storeId, productId, body, { principal, ctx });
   }
 
@@ -125,7 +125,7 @@ export class MerchantCatalogController {
     @Param('productId', new ParseUUIDPipe()) productId: string,
     @ReqContext() ctx: RequestContext,
   ) {
-    await this.access.forStore(principal.userId, storeId, 'catalog.manage', { write: true });
+    await this.access.forStore(principal, storeId, 'catalog.manage', { write: true });
     await this.catalog.deleteProduct(storeId, productId, { principal, ctx });
     return { status: 'ok' };
   }
@@ -140,7 +140,7 @@ export class MerchantCatalogController {
     @Body() body: ProductAvailabilityDto,
     @ReqContext() ctx: RequestContext,
   ) {
-    await this.access.forStore(principal.userId, storeId, 'inventory.availability', {
+    await this.access.forStore(principal, storeId, 'inventory.availability', {
       write: true,
     });
     return this.catalog.setAvailability(storeId, productId, body, { principal, ctx });
@@ -153,7 +153,7 @@ export class MerchantCatalogController {
     @CurrentPrincipal() p: Principal,
     @Param('storeId', new ParseUUIDPipe()) storeId: string,
   ) {
-    await this.access.forStore(p.userId, storeId, 'merchant.view', { write: false });
+    await this.access.forStore(p, storeId, 'merchant.view', { write: false });
     return this.inventory.list(storeId);
   }
 
@@ -166,7 +166,7 @@ export class MerchantCatalogController {
     @Param('itemId', new ParseUUIDPipe()) itemId: string,
     @Body() body: StockAdjustDto,
   ) {
-    await this.access.forStore(principal.userId, storeId, 'inventory.manage', { write: true });
+    await this.access.forStore(principal, storeId, 'inventory.manage', { write: true });
     return this.inventory.adjust(itemId, { ...body, actorId: principal.userId, storeId });
   }
 }

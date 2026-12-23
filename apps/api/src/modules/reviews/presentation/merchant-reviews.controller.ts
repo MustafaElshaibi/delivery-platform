@@ -29,6 +29,6 @@ export class MerchantReviewsController {
     @Param('storeId', new ParseUUIDPipe()) storeId: string,
     @Query() query: ReviewPageQueryDto,
   ) {
-    return this.listings.forMember(p.userId, storeId, query);
+    return this.listings.forMember(p, storeId, query);
   }
 }

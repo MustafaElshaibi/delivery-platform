@@ -78,6 +78,7 @@ async function main(): Promise<void> {
       mfa: 'SATISFIED',
       recentAuth: true,
       stepUpMethod: 'totp',
+      mfaVerified: true,
     };
     await couriers.decide(user.id, 'approve', 'Development demo courier (demo:courier)', {
       principal,

@@ -135,7 +135,7 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
   /** The store rooms of a merchant portal session, from the current memberships. */
   private async storeRooms(principal: Principal): Promise<string[]> {
     if (principal.clientType !== 'MERCHANT_WEB') return [];
-    return (await this.memberships.storeIdsFor(principal.userId)).map(rooms.store);
+    return (await this.memberships.storeIdsFor(principal)).map(rooms.store);
   }
 
   /** Leaves the stores no longer in scope (and joins new ones). */
