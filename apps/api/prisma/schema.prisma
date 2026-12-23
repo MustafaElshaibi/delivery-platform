@@ -810,10 +810,13 @@ model Store {
 
   reviews         Review[]
   ratingAggregate StoreRatingAggregate?
+  /// Generated column (search_normalize of both names, T-CATALOG-006): raw search SQL only.
+  searchText String? @default(dbgenerated("search_normalize(((name || ' '::text) || COALESCE(name_ar, ''::text)))")) @map("search_text") @ignore
 
   @@index([merchantId])
   @@index([cityId])
   @@index([kind])
+  @@index([searchText(ops: raw("gin_trgm_ops"))], map: "stores_search_trgm_idx", type: Gin)
   @@map("stores")
 }
 
@@ -951,6 +954,8 @@ model Product {
   variants       ProductVariant[]
   optionGroups   ProductOptionGroup[]
   inventoryItems InventoryItem[]
+  /// Generated column (search_normalize of both names, T-CATALOG-006): raw search SQL only.
+  searchText String? @default(dbgenerated("search_normalize(((name || ' '::text) || COALESCE(name_ar, ''::text)))")) @map("search_text") @ignore
 
   @@unique([id, storeId])
   @@index([storeId])

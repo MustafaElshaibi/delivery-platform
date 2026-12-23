@@ -15359,6 +15359,147 @@
         "security": []
       }
     },
+    "/api/v1/search": {
+      "get": {
+        "operationId": "PublicSearch_find",
+        "parameters": [
+          {
+            "name": "lat",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": 12.7797,
+              "type": "number"
+            }
+          },
+          {
+            "name": "lng",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": 45.0367,
+              "type": "number"
+            }
+          },
+          {
+            "name": "marketId",
+            "required": false,
+            "in": "query",
+            "description": "Required where markets overlap (409 MARKET_AMBIGUOUS lists them; see GET /coverage)",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": true,
+            "in": "query",
+            "description": "2 to 60 characters and at most 6 words after normalising (400 SEARCH_QUERY_INVALID). Every word must appear in the name, in any order; %, _ and \\ are plain characters",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "required": false,
+            "in": "query",
+            "description": "Store type code; an unknown one gives an empty list",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "`meta.nextCursor` of the previous page, same search",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SearchResultDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/OpaquePagedResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Branches of the one market serving a point that match by name or sell a matching product, by the rules of GET /stores: open first, then quality of match, then nearest, then id. Arabic spelling forms and letter case are ignored. 409 MARKET_AMBIGUOUS as GET /stores; 503 SEARCH_TIMEOUT",
+        "tags": [
+          "stores"
+        ],
+        "security": []
+      }
+    },
     "/api/v1/admin/pricing/scopes": {
       "get": {
         "operationId": "AdminPricing_scopes",
@@ -51191,6 +51332,77 @@
           "requiresPrescription",
           "variants",
           "optionGroups"
+        ]
+      },
+      "SearchProductDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string",
+            "nullable": true
+          },
+          "priceMinor": {
+            "type": "string",
+            "description": "Minor units of the branch's currency; with variants, the cheapest available"
+          },
+          "imageUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Public URL of the picture"
+          },
+          "requiresPrescription": {
+            "type": "boolean",
+            "description": "Listed, but not sold in the app (D-069): cannot be ordered"
+          },
+          "available": {
+            "type": "boolean",
+            "description": "False when every variant is sold out"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "nameAr",
+          "priceMinor",
+          "imageUrl",
+          "requiresPrescription",
+          "available"
+        ]
+      },
+      "SearchResultDto": {
+        "type": "object",
+        "properties": {
+          "store": {
+            "description": "The card of the store list",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PublicStoreDto"
+              }
+            ]
+          },
+          "products": {
+            "description": "Up to 3 products whose name matches",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchProductDto"
+            }
+          },
+          "moreProducts": {
+            "type": "boolean",
+            "description": "More products of this branch match"
+          }
+        },
+        "required": [
+          "store",
+          "products",
+          "moreProducts"
         ]
       },
       "ScopeStoreTypeDto": {

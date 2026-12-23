@@ -595,6 +595,7 @@ export const PUBLIC_ROUTES: string[] = [
   'GET /phone-countries',
   'GET /products/:productId',
   'GET /store-types',
+  'GET /search',
   'GET /stores',
   'GET /stores/:storeId',
   'GET /stores/:storeId/products',

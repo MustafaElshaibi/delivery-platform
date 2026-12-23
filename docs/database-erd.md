@@ -73,6 +73,10 @@ Nothing is deleted: cities and areas are deactivated.
 | `inventory_movements` | inventory | Append-only (REVOKE + trigger) |
 | `inventory_reservations` | inventory | UNIQUE (order, item); quantity > 0; `expires_at` only while awaiting payment; status edges guarded by trigger, rows never deleted |
 
+Search (T-CATALOG-006, migration `search`): `search_normalize(text)` (immutable SQL) is the one spelling of stored names and typed text. `stores.search_text` and `products.search_text` are generated columns over it (both names), each with a trigram GIN index (products: not deleted). Changing the function needs a migration that rewrites both columns.
+
+Measured on 4 shared, loaded cores (`pnpm --filter @dp/api search:perf`, 20 results, p95 through the API): 300 branches and 100,000 products: 80–260 ms (`GET /stores` itself 280 ms); 1,000 branches and 500,000 products: 130–450 ms (`GET /stores` 360 ms). A word of two letters or a very common one reads every product of the serving branches, so its time grows in step with them: plan a different approach (a search engine or a precomputed per-area index) before about 2,000 branches serve one point or 1.5 million products are behind them; the 2 s statement timeout is the backstop.
+
 ## Implemented: pricing rules (session 12; migration `pricing_rules`)
 
 | Table | Owner | Key constraints |
