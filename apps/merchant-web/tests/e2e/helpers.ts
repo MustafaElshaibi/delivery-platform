@@ -279,9 +279,15 @@ async function setUpSecondFactor(page: Page, email: string): Promise<void> {
   await page.getByRole('link', { name: 'I have saved them, continue' }).click();
 }
 
-async function verifySecondFactor(page: Page, email: string): Promise<void> {
+/** One of the codes kept at enrolment; each can be used once. */
+export function takeRecoveryCode(email: string): string {
   const recoveryCode = recoveryCodes.get(email)?.pop();
   if (!recoveryCode) throw new Error(`No recovery code left for ${email}`);
+  return recoveryCode;
+}
+
+async function verifySecondFactor(page: Page, email: string): Promise<void> {
+  const recoveryCode = takeRecoveryCode(email);
   await page.getByRole('button', { name: 'Use a recovery code' }).click();
   await page.getByLabel('Recovery code').fill(recoveryCode);
   await page.getByRole('button', { name: 'Verify' }).click();
