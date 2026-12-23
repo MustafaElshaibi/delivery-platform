@@ -24,6 +24,7 @@ class _NominationsScreenState extends ConsumerState<NominationsScreen> {
   Future<void> _answer(Nomination nomination, {required bool accept}) async {
     final s = NominationStrings.of(context);
     final repository = ref.read(nominationRepositoryProvider);
+    final providers = ProviderScope.containerOf(context, listen: false);
     setState(() {
       _busy = true;
       _notice = null;
@@ -42,9 +43,9 @@ class _NominationsScreenState extends ConsumerState<NominationsScreen> {
     } catch (error) {
       problem = error;
     }
-    if (!mounted) return;
     // Either way the list may have changed (answered, withdrawn or expired meanwhile).
-    ref.invalidate(nominationsProvider);
+    providers.invalidate(nominationsProvider);
+    if (!mounted) return;
     setState(() {
       _busy = false;
       _notice = notice;

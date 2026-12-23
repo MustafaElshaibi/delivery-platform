@@ -22,9 +22,10 @@ Future<bool> confirmCartFits(
   bool canKeep = true,
 }) async {
   try {
+    final orders = ref.read(orderRepositoryProvider);
     final cart = await ref.read(cartProvider.future);
     if (cart.items.isEmpty) return true;
-    await ref.read(orderRepositoryProvider).quote(addressId);
+    await orders.quote(addressId);
     return true;
   } on ServerRejection catch (e) {
     if (!_cannotDeliver.contains(e.code)) return true;
@@ -53,6 +54,7 @@ Future<bool> confirmCartFits(
     ),
   );
   if (empty != true) return false;
+  if (!context.mounted) return false;
   try {
     await ref.read(cartProvider.notifier).clear();
   } catch (_) {
