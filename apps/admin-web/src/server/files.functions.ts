@@ -104,7 +104,7 @@ export const documentLink = createServerFn({ method: 'POST' })
 export const withdrawDocument = createServerFn({ method: 'POST' })
   .validator(ofDocument.extend({ reason: z.string().trim().min(3).max(500) }))
   .handler(async ({ data }) =>
-    call((api) => {
+    call<components['schemas']['WithdrawnMerchantDocumentDto']>((api) => {
       const { reason, ...path } = data;
       return api.POST('/api/v1/admin/merchants/{merchantId}/documents/{documentId}/withdrawal', {
         params: { path },

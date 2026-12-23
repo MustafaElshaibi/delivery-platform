@@ -77,6 +77,11 @@ export const en = {
     reviewReason: 'Reason (shown to the owners)',
     withdraw: 'Withdraw acceptance',
     withdrawReason: 'Reason for withdrawing an acceptance',
+    withdrawWarning:
+      'Open branches that need this document will be paused until another one is accepted.',
+    confirmWithdraw: 'Confirm withdrawal',
+    keep: 'Cancel',
+    paused: (n: number) => `${n} branch(es) paused.`,
     decide: { ACCEPTED: 'Accept', REJECTED: 'Reject' },
   },
 
@@ -482,7 +487,8 @@ export const en = {
     close: 'Close',
     markets: 'Offered in',
     approvalReason: 'Reason (needed to switch on a regulated type; kept in the audit log)',
-    changeReason: 'Reason (needed to deactivate a type in use or loosen regulation)',
+    changeReason:
+      'Reason (needed to deactivate a type in use, loosen regulation or show hidden addresses)',
     code: 'Code (capital letters; never changes)',
     name: 'Name',
     nameAr: 'Arabic name',

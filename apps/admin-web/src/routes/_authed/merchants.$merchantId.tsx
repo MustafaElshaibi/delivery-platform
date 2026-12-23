@@ -150,7 +150,11 @@ function MerchantPage() {
         )}
       </Card>
 
-      <DocumentsCard merchantId={merchantId} readOnly={m.status === 'REJECTED'} />
+      <DocumentsCard
+        merchantId={merchantId}
+        readOnly={m.status === 'REJECTED'}
+        onBranchesPaused={refresh}
+      />
 
       <Card title={t.merchant.branches}>
         {suspension.data && !suspension.data.ok && <Alert>{describe(suspension.data.error)}</Alert>}
