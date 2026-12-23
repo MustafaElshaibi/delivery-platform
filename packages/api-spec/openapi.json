@@ -12828,6 +12828,45 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "openNow",
+            "required": false,
+            "in": "query",
+            "description": "true: only branches that take orders now",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "minRating",
+            "required": false,
+            "in": "query",
+            "description": "Only branches with a public rating of at least this; unrated ones are left out",
+            "schema": {
+              "minimum": 1,
+              "maximum": 5,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "`meta.nextCursor` of the previous page, same filters",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -12856,7 +12895,7 @@
                       }
                     },
                     "meta": {
-                      "$ref": "#/components/schemas/ResponseMetaDto"
+                      "$ref": "#/components/schemas/OpaquePagedResponseMetaDto"
                     }
                   }
                 }
@@ -12894,7 +12933,7 @@
             }
           }
         },
-        "summary": "Branches of the one market serving a point (DC-003), with open-now; 409 MARKET_AMBIGUOUS where markets overlap and no marketId is given",
+        "summary": "Branches of the one market serving a point (DC-003), with open-now; 409 MARKET_AMBIGUOUS where markets overlap and no marketId is given. With openNow, minRating, limit or cursor the list is filtered and paged: open first, then nearest (to the rounded point where the address is hidden), then id, with meta.nextCursor (400 INVALID_CURSOR). Without them: every branch by name (at most 100)",
         "tags": [
           "stores"
         ],
@@ -49510,6 +49549,29 @@
           "count"
         ]
       },
+      "NextOpeningDto": {
+        "type": "object",
+        "properties": {
+          "inDays": {
+            "type": "number",
+            "description": "0 = later today, 1 = tomorrow (the branch's calendar), up to 6"
+          },
+          "dayOfWeek": {
+            "type": "number",
+            "description": "0 = Sunday … 6 = Saturday"
+          },
+          "time": {
+            "type": "string",
+            "example": "09:00",
+            "description": "The branch's local time"
+          }
+        },
+        "required": [
+          "inDays",
+          "dayOfWeek",
+          "time"
+        ]
+      },
       "PublicStoreDto": {
         "type": "object",
         "properties": {
@@ -49575,6 +49637,16 @@
                 "$ref": "#/components/schemas/StoreRatingDto"
               }
             ]
+          },
+          "opensNext": {
+            "nullable": true,
+            "description": "Only on a filtered or paged list: when a closed branch opens next; null while open or not within a week",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NextOpeningDto"
+              }
+            ]
           }
         },
         "required": [
@@ -49592,6 +49664,24 @@
           "hours",
           "openNow",
           "rating"
+        ]
+      },
+      "OpaquePagedResponseMetaDto": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Pass as `cursor` to read the next page; null when there is none, absent on an unpaged answer"
+          }
+        },
+        "required": [
+          "requestId"
         ]
       },
       "PublicStoreTypeDto": {

@@ -11,6 +11,7 @@ import {
   cleanText,
   formatTime,
   type HoursInterval,
+  nextOpening,
   openStatus,
   type OpenReason,
   parseMinimumOrder,
@@ -99,8 +100,20 @@ export class StoreService {
     db: TransactionClient = this.prisma,
     at = new Date(),
   ): Promise<StoreView> {
-    const s = await db.store.findUnique({
-      where: { id: storeId },
+    const [view] = await this.views([storeId], db, at);
+    if (!view) throw storeNotFound();
+    return view;
+  }
+
+  /** Several branches in a fixed number of queries, in the order asked; unknown ids are left out. */
+  async views(
+    storeIds: readonly string[],
+    db: TransactionClient = this.prisma,
+    at = new Date(),
+  ): Promise<StoreView[]> {
+    if (storeIds.length === 0) return [];
+    const rows = await db.store.findMany({
+      where: { id: { in: [...storeIds] } },
       include: {
         merchant: { select: { status: true, marketId: true } },
         storeType: {
@@ -117,52 +130,121 @@ export class StoreService {
         closures: { where: { endsAt: { gt: at } }, orderBy: { startsAt: 'asc' } },
       },
     });
-    if (!s) throw storeNotFound();
-    const city = await this.cities.get(s.cityId, db);
-    const timezone = city?.timezone ?? 'UTC';
-    const market = await this.markets.get(s.merchant.marketId, db);
-    return {
-      id: s.id,
-      merchantId: s.merchantId,
-      cityId: s.cityId,
-      timezone,
-      currency: { code: market?.currencyCode ?? '', exponent: market?.currencyExponent ?? 0 },
-      name: s.name,
-      nameAr: s.nameAr,
-      kind: s.kind,
-      type: s.storeType,
-      addressText: s.addressText,
-      location: { lat: s.latitude, lng: s.longitude },
-      phone: s.phone,
-      status: s.status,
-      deliveryMode: s.deliveryMode,
-      inventoryMode: s.inventoryMode,
-      prepTimeMinutes: s.prepTimeMinutes,
-      minimumOrderMinor: s.minimumOrderMinor?.toString() ?? null,
-      busyUntil: s.busyUntil,
-      hours: s.hours.map((h) => ({
-        dayOfWeek: h.dayOfWeek,
-        opens: formatTime(h.opensMinute),
-        closes: formatTime(h.closesMinute),
-      })),
-      closures: s.closures.map((c) => ({
-        id: c.id,
-        startsAt: c.startsAt,
-        endsAt: c.endsAt,
-        reason: c.reason,
-      })),
-      openNow: openStatus(
+    const zones = await this.timezones(
+      rows.map((s) => s.cityId),
+      db,
+    );
+    const markets = new Map<string, { currencyCode: string; currencyExponent: number } | null>();
+    for (const id of new Set(rows.map((s) => s.merchant.marketId))) {
+      markets.set(id, await this.markets.get(id, db));
+    }
+    const byId = new Map(rows.map((s) => [s.id, s]));
+    return storeIds.flatMap((storeId) => {
+      const s = byId.get(storeId);
+      if (!s) return [];
+      const timezone = zones.get(s.cityId)!;
+      const market = markets.get(s.merchant.marketId);
+      return [
         {
-          merchantStatus: s.merchant.status,
-          storeStatus: s.status,
-          timeZone: timezone,
-          hours: s.hours,
-          closures: s.closures,
+          id: s.id,
+          merchantId: s.merchantId,
+          cityId: s.cityId,
+          timezone,
+          currency: {
+            code: market?.currencyCode ?? '',
+            exponent: market?.currencyExponent ?? 0,
+          },
+          name: s.name,
+          nameAr: s.nameAr,
+          kind: s.kind,
+          type: s.storeType,
+          addressText: s.addressText,
+          location: { lat: s.latitude, lng: s.longitude },
+          phone: s.phone,
+          status: s.status,
+          deliveryMode: s.deliveryMode,
+          inventoryMode: s.inventoryMode,
+          prepTimeMinutes: s.prepTimeMinutes,
+          minimumOrderMinor: s.minimumOrderMinor?.toString() ?? null,
           busyUntil: s.busyUntil,
+          hours: s.hours.map((h) => ({
+            dayOfWeek: h.dayOfWeek,
+            opens: formatTime(h.opensMinute),
+            closes: formatTime(h.closesMinute),
+          })),
+          closures: s.closures.map((c) => ({
+            id: c.id,
+            startsAt: c.startsAt,
+            endsAt: c.endsAt,
+            reason: c.reason,
+          })),
+          openNow: openStatus(
+            {
+              merchantStatus: s.merchant.status,
+              storeStatus: s.status,
+              timeZone: timezone,
+              hours: s.hours,
+              closures: s.closures,
+              busyUntil: s.busyUntil,
+            },
+            at,
+          ),
         },
-        at,
-      ),
-    };
+      ];
+    });
+  }
+
+  /**
+   * What ordering a customer's list needs about many branches, in a fixed number of queries:
+   * open at `at`, when a closed one opens next, and where it is (`hidesAddress` says whether
+   * that point may be told).
+   */
+  async openFacts(storeIds: readonly string[], at = new Date()) {
+    const rows = await this.prisma.store.findMany({
+      where: { id: { in: [...storeIds] } },
+      select: {
+        id: true,
+        cityId: true,
+        status: true,
+        busyUntil: true,
+        latitude: true,
+        longitude: true,
+        merchant: { select: { status: true } },
+        storeType: { select: { hidesAddress: true } },
+        hours: { select: { dayOfWeek: true, opensMinute: true, closesMinute: true } },
+        closures: { where: { endsAt: { gt: at } }, select: { startsAt: true, endsAt: true } },
+      },
+    });
+    const zones = await this.timezones(
+      rows.map((s) => s.cityId),
+      this.prisma,
+    );
+    return rows.map((s) => {
+      const input = {
+        merchantStatus: s.merchant.status,
+        storeStatus: s.status,
+        timeZone: zones.get(s.cityId)!,
+        hours: s.hours,
+        closures: s.closures,
+        busyUntil: s.busyUntil,
+      };
+      return {
+        id: s.id,
+        open: openStatus(input, at).open,
+        opensNext: () => nextOpening(input, at),
+        location: { lat: s.latitude, lng: s.longitude },
+        hidesAddress: s.storeType.hidesAddress,
+      };
+    });
+  }
+
+  /** One lookup per distinct city. */
+  private async timezones(cityIds: string[], db: TransactionClient) {
+    const zones = new Map<string, string>();
+    for (const id of new Set(cityIds)) {
+      zones.set(id, (await this.cities.get(id, db))?.timezone ?? 'UTC');
+    }
+    return zones;
   }
 
   async listForMerchant(merchantId: string, onlyIds?: string[]): Promise<StoreView[]> {

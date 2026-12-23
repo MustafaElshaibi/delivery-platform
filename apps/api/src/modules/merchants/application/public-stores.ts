@@ -1,9 +1,18 @@
 import { Injectable } from '@nestjs/common';
 import { DomainError } from '../../../common/errors/domain-error.js';
+import { Paged, unknownCursor } from '../../../platform/http/paging.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { PolicyResolver } from '../../configuration/configuration.public.js';
 import { type MarketAtPoint, ServiceAreaQueries } from '../../geo/geo.public.js';
-import { effectiveMinimumOrder } from '../domain/merchant-rules.js';
+import { effectiveMinimumOrder, type NextOpening } from '../domain/merchant-rules.js';
+import { distanceMeters } from '../domain/store-coverage.js';
+import {
+  compareFeedKeys,
+  decodeFeedCursor,
+  encodeFeedCursor,
+  type FeedKey,
+  feedInstant,
+} from '../domain/store-feed.js';
 import { coarsePoint, type StoreTypeSummary } from '../domain/store-types.js';
 import { StoreCourierRegistry } from './store-courier-port.js';
 import { StoreCoverageService } from './store-coverage.service.js';
@@ -35,6 +44,28 @@ export interface ListedStoreView extends PublicStoreView {
   rating: StoreRatingView | null;
 }
 
+/** A card of the filtered, paged list (T-MOBILE-010). */
+export interface FeedStoreView extends ListedStoreView {
+  /** Only while closed and opening within a week. */
+  opensNext: NextOpening | null;
+}
+
+export interface NearFilter {
+  kind?: string | undefined;
+  q?: string | undefined;
+  marketId?: string | undefined;
+}
+
+export interface PageFilter extends NearFilter {
+  openNow?: boolean | undefined;
+  minRating?: number | undefined;
+  limit?: number | undefined;
+  cursor?: string | undefined;
+}
+
+/** The most branches one page holds, and what a filtered request without `limit` gets. */
+export const STORE_PAGE_MAX = 50;
+
 export const storeNotVisible = () =>
   new DomainError('NOT_FOUND', 'STORE_NOT_FOUND', 'This store is not available.');
 
@@ -60,17 +91,80 @@ export class PublicStores {
 
   async near(
     point: { lat: number; lng: number },
-    filter: { kind?: string; q?: string; marketId?: string } = {},
+    filter: NearFilter = {},
   ): Promise<ListedStoreView[]> {
     const market = await this.marketAt(point, filter.marketId);
     if (!market) return [];
     const serving = await this.serving(market, point, filter, 100);
-    const views = await Promise.all([...serving.keys()].map((id) => this.stores.view(id)));
-    const listed = await this.withMinimum(
+    return this.cards(market.marketId, serving, [...serving.keys()]);
+  }
+
+  /**
+   * The same branches as {@link near}, filtered and paged: open first, then nearest, then id.
+   * Filters apply after the visibility and coverage rules, so they never add a branch. The
+   * distance is measured to the point the customer may know, so the order does not reveal more
+   * about a hidden address than its rounded point. A fixed number of queries at any size.
+   */
+  async page(
+    point: { lat: number; lng: number },
+    filter: PageFilter = {},
+  ): Promise<Paged<FeedStoreView>> {
+    const cursor = filter.cursor === undefined ? null : decodeFeedCursor(filter.cursor);
+    if (filter.cursor !== undefined && !cursor) throw unknownCursor();
+    const market = await this.marketAt(point, filter.marketId);
+    if (!market) return new Paged<FeedStoreView>([], null);
+    const serving = await this.serving(market, point, filter);
+    const at = feedInstant(cursor, new Date());
+    const facts = await this.stores.openFacts([...serving.keys()], at);
+    const ratings =
+      filter.minRating === undefined
+        ? null
+        : await this.ratings.get().publicRatings([...serving.keys()], market.marketId);
+    const matching = facts
+      .filter((f) => !filter.openNow || f.open)
+      .filter(
+        (f) => ratings === null || Number(ratings.get(f.id)?.average ?? 0) >= filter.minRating!,
+      )
+      .map((f) => {
+        const shown = f.hidesAddress ? coarsePoint(f.location) : f.location;
+        const key: FeedKey = {
+          id: f.id,
+          open: f.open,
+          meters: Math.round(distanceMeters(shown, point).meters),
+        };
+        return { key, opensNext: f.opensNext };
+      })
+      .sort((a, b) => compareFeedKeys(a.key, b.key));
+    const rest = cursor ? matching.filter((m) => compareFeedKeys(m.key, cursor) > 0) : matching;
+    const limit = filter.limit ?? STORE_PAGE_MAX;
+    const chosen = rest.slice(0, limit);
+    const cards = await this.cards(
       market.marketId,
+      serving,
+      chosen.map((c) => c.key.id),
+    );
+    const next = new Map(chosen.map((c) => [c.key.id, c.opensNext]));
+    return new Paged(
+      cards.map((card) => ({
+        ...card,
+        opensNext: card.openNow.open ? null : next.get(card.id)!(),
+      })),
+      rest.length > limit ? encodeFeedCursor({ ...chosen.at(-1)!.key, at }) : null,
+    );
+  }
+
+  /** Cards of these serving branches, in this order, with minimum order and rating. */
+  private async cards(
+    marketId: string,
+    serving: Map<string, string>,
+    ids: string[],
+  ): Promise<ListedStoreView[]> {
+    const views = await this.stores.views(ids);
+    const listed = await this.withMinimum(
+      marketId,
       views.map((v) => ({ view: toPublic(v), cityId: v.cityId, areaId: serving.get(v.id)! })),
     );
-    return this.rated(market.marketId, listed);
+    return this.rated(marketId, listed);
   }
 
   /**
