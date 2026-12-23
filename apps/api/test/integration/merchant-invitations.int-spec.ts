@@ -245,6 +245,11 @@ describe('Existing-account merchant invitations (real API + PostgreSQL + Redis +
       target: account.email,
       userId: account.userId,
     });
+    // The merchant's market travels with the code, for that market's template (ADR-0026).
+    const queued = await prisma.outboxMessage.findFirstOrThrow({
+      where: { aggregateId: challengeId },
+    });
+    expect(queued.payload).toEqual({ challengeId, marketId });
 
     // Wrong code: refused, nothing granted.
     const badCode = await acceptExisting(token, challengeId, wrong(code)).expect(422);

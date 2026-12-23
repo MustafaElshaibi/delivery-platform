@@ -12,7 +12,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Current phase
 
-163 of 189 tasks are done, 22 in progress, 3 to do, 1 blocked.
+164 of 203 tasks are done, 24 in progress, 13 to do, 2 blocked. The total grew by 14 on 2026-12-23: Phase 11 (growth) and two tasks in Phases 2 and 10.
 
 | Phase | Done | What is left |
 |---|---|---|
@@ -20,15 +20,16 @@ This file says where the project stands now. Task detail and evidence are in [`T
 | Identity and storage | 3/4 | Application IDs, logo files, flavours (T-BRAND-003) |
 | P0 Requirements | 7/11 | Accountant review (T-REQ-005); payment, SMS and map provider research (T-INT-001 to 003) |
 | P1 Foundation | 20/20 | – |
-| P2 Identity and access | 23/24 | Provider evaluation in Yemen; WhatsApp codes stay off until configured (T-AUTH-016) |
+| P2 Identity and access | 23/25 | Second factor for store owners in progress (T-AUTH-022). Provider evaluation in Yemen; WhatsApp codes stay off until configured (T-AUTH-016) |
 | P3 Geography, merchants, catalog | 22/22 | – |
 | P4 Cart, pricing, orders | 15/16 | Distance-based fees (T-PRICING-005) |
 | P5 Merchant operations | 7/7 | – |
 | P6 Dispatch and delivery | 20/22 | Reversing courier pay already in the ledger (T-DELIVERY-012, D-064); a phone test of incident photos and calculated compensation (T-DELIVERY-014) |
-| P7 Notifications and maps | 8/9 | Market on messages, real delivery tests (T-NOTIFY-007) |
+| P7 Notifications and maps | 8/9 | Real delivery tests (T-NOTIFY-007) |
 | P8 Payments and settlements | 12/15 | Live Stripe test account (T-PAYMENT-007); accountant approval, P3m and P12 (T-SETTLEMENT-002); payout provider accounts (T-SETTLEMENT-007) |
 | P9 Applications | 20/23 | Push with the app closed (T-MOBILE-004); a phone test of the address map (T-MOBILE-009); device tests (T-E2E-001) |
-| P10 Performance, security, pilot | 1/11 | T-OPS-001 to 008 and T-SEC-004 in progress; pilot checklist blocked (T-OPS-009) |
+| P10 Performance, security, pilot | 2/12 | T-OPS-001 to 008 and T-SEC-004 in progress; pilot checklist blocked (T-OPS-009) |
+| P11 Growth | 0/12 | Any kind of store: types as data in progress (T-MERCHANT-007); order of work in [`docs/growth-plan.md`](docs/growth-plan.md) |
 
 ## Latest verification
 
@@ -37,7 +38,6 @@ Local gate of 2026-12-22, on the code now in `main`: lint, format, types, build,
 ## Open issues
 
 - **CI runs on the owner's server only.** The last green GitHub Actions run on `main` was on 2026-12-06; later runs were refused because of the account's billing limit. The same checks run on the owner's Woodpecker server ([`docs/ci-woodpecker.md`](docs/ci-woodpecker.md)); a branch made before 2026-12-23 must merge `main` first. The Android build and the image publishing workflow still need GitHub.
-- **First database start.** The PostgreSQL healthcheck in `deploy/compose.data.yaml` can pass on the temporary server of a first start, and `docs/runbooks/deploy-vps.md` runs `migrate` right after starting the database. Found in session 31, not fixed.
 - **Posting rules are not gated in production.** Every rule is DEVELOPMENT until an accountant reviews it, and the production check currently lets all of them through (D-055). Payouts are refused in production unless enabled by a setting.
 - **Security review:** 1 high (no second factor for merchants, customers and couriers, D-061a), 9 medium and 36 low requirements are not met. See [`docs/security-review.md`](docs/security-review.md).
 - **Dependencies:** one moderate advisory (`cron-parser` under BullMQ 5) waits for BullMQ 6. The `effect` override stays until Prisma ships a patched version (ADR-0002).

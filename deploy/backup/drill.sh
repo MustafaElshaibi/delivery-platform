@@ -134,12 +134,6 @@ psql_in() { # psql_in <src|dst> [psql args]; SQL on standard input
   side=$1; shift
   "$side" exec -T postgres psql -X -q -v ON_ERROR_STOP=1 -U wassel_owner -d wassel "$@"
 }
-# The socket healthcheck can pass on the temporary init server; TCP answers only on the real one.
-for i in $(seq 1 60); do
-  src exec -T postgres pg_isready -q -h 127.0.0.1 && break
-  [ "$i" = 60 ] && die "source database did not start"
-  sleep 1
-done
 for migration in apps/api/prisma/migrations/*/migration.sql; do
   psql_in src <"$migration" >/dev/null || die "migration $migration"
 done

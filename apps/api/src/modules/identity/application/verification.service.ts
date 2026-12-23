@@ -60,6 +60,8 @@ export class VerificationService {
       purpose: ChallengePurposeValue;
       channel: 'SMS' | 'EMAIL';
       target: string;
+      /** Set when the request's own context names a market (ADR-0026). */
+      marketId?: string | undefined;
     },
   ): Promise<string> {
     // Serialize challenge creation per user+purpose so the limits cannot be raced.
@@ -113,7 +115,10 @@ export class VerificationService {
       eventType: VERIFICATION_REQUESTED_EVENT,
       aggregateType: 'verification_challenge',
       aggregateId: challenge.id,
-      payload: { challengeId: challenge.id },
+      payload: {
+        challengeId: challenge.id,
+        ...(input.marketId ? { marketId: input.marketId } : {}),
+      },
     });
     return challenge.id;
   }

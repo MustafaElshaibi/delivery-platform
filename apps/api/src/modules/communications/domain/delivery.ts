@@ -32,6 +32,11 @@ export interface OutboundCode {
   purpose: string;
   code: string;
   /**
+   * The recipient's market when the caller knows it (ADR-0026). Only chooses the chain and the
+   * template: the router drops one that is not an active market of the phone's country.
+   */
+  marketId?: string | undefined;
+  /**
    * The text to send when a published template covers this message (T-NOTIFY-002). Absent: the
    * adapter sends its built-in text.
    */
@@ -45,6 +50,8 @@ export interface OutboundEmail {
   target: string;
   purpose: string;
   template: EmailTemplate;
+  /** As in {@link OutboundCode}; email has no country, so it only chooses templates. */
+  marketId?: string | undefined;
 }
 
 /** A short SMS that is not a code: a notice about an account's own security (D-061b). */
@@ -54,6 +61,8 @@ export interface OutboundText {
   target: string;
   purpose: string;
   text: string;
+  /** As in {@link OutboundCode}: chooses the market's chain. */
+  marketId?: string | undefined;
 }
 
 export type OutboundMessage = OutboundCode | OutboundEmail | OutboundText;

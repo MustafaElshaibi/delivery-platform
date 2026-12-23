@@ -18,6 +18,7 @@ import {
   ACCOUNT_SMS_NOTICE_EVENT,
   STAFF_INVITED_EVENT,
 } from '../application/email.events.js';
+import { RecipientMarkets } from '../application/recipient-markets.js';
 
 const NOTICES: readonly string[] = [
   'PASSWORD_CHANGED',
@@ -45,6 +46,7 @@ export class AccountEmailSenders implements OnModuleInit {
     private readonly registry: EventHandlerRegistry,
     private readonly email: TransactionalEmail,
     private readonly sms: TransactionalSms,
+    private readonly recipientMarkets: RecipientMarkets,
     @Inject(APP_ENV) private readonly env: AppEnv,
   ) {}
 
@@ -83,10 +85,13 @@ export class AccountEmailSenders implements OnModuleInit {
           )
         : (await this.user(event))?.email;
     if (!to) return;
-    await this.email.deliver(event.messageId, to, {
-      kind: 'account_notice',
-      notice: notice as AccountNotice,
-    });
+    const userId = event.payload['userId'];
+    await this.email.deliver(
+      event.messageId,
+      to,
+      { kind: 'account_notice', notice: notice as AccountNotice },
+      typeof userId === 'string' ? await this.recipientMarkets.of(userId) : undefined,
+    );
   }
 
   /** Always to the sealed number: the one the account had when the change was made. */
@@ -100,7 +105,14 @@ export class AccountEmailSenders implements OnModuleInit {
       this.env.OUTBOX_SEAL_PREVIOUS_SECRETS,
     );
     if (!to) return;
-    await this.sms.deliver(event.messageId, to, notice as string, text);
+    const userId = event.payload['userId'];
+    await this.sms.deliver(
+      event.messageId,
+      to,
+      notice as string,
+      text,
+      typeof userId === 'string' ? await this.recipientMarkets.of(userId) : undefined,
+    );
   }
 
   private user(event: IntegrationEventJob) {

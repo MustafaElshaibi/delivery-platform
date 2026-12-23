@@ -9,6 +9,7 @@ import {
 import type { IntegrationEventJob } from '../../../platform/messaging/outbox.types.js';
 import { VERIFICATION_REQUESTED_EVENT } from '../application/verification.service.js';
 import { EmailDeliveryRetry, MessageRouter } from '../../communications/communications.public.js';
+import { RecipientMarkets } from '../application/recipient-markets.js';
 import { generateNumericCode, hmacCode } from './security-crypto.js';
 
 /**
@@ -28,6 +29,7 @@ export class VerificationCodeSender implements ExternalEventHandler, OnModuleIni
     private readonly prisma: PrismaService,
     private readonly registry: EventHandlerRegistry,
     private readonly router: MessageRouter,
+    private readonly recipientMarkets: RecipientMarkets,
     @Inject(APP_ENV) private readonly env: AppEnv,
   ) {}
 
@@ -57,12 +59,16 @@ export class VerificationCodeSender implements ExternalEventHandler, OnModuleIni
     });
     if (claimed.count !== 1) return;
 
+    // Looked up here, not in the request, so a request behaves the same for every identifier.
+    const marketId = event.payload['marketId'];
     const { result, retryable } = await this.router.dispatch({
       referenceId: challenge.id,
       channel: challenge.channel,
       target: challenge.target,
       purpose: challenge.purpose,
       code,
+      marketId:
+        typeof marketId === 'string' ? marketId : await this.recipientMarkets.of(challenge.userId),
     });
     // Email that was definitely not sent is retried with backoff, with a new code (ADR-0026).
     if (retryable && challenge.channel === 'EMAIL') throw new EmailDeliveryRetry();
