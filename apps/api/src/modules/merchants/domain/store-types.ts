@@ -41,6 +41,13 @@ export interface StoreTypeSummary {
 }
 
 /**
+ * For a branch whose type hides its address, the customer sees no courier position while the
+ * courier is this close (straight line) to the exact pickup point: the first positions after
+ * pickup are at the door (D-068). Wide enough to cover the streets around it.
+ */
+export const HIDDEN_PICKUP_RADIUS_METERS = 1000;
+
+/**
  * The point of a branch whose type hides its address: 2 decimals, about a kilometre. Display only;
  * distance, coverage and couriers use the exact point.
  */

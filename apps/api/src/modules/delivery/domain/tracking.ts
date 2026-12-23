@@ -80,6 +80,8 @@ export function decideTracking(input: {
   /** The courier's latest accepted (unflagged) position. */
   fix: StoredFix | null;
   now: Date;
+  /** A pickup point whose surroundings show no position (a branch that hides its address). */
+  conceal?: { point: { lat: number; lng: number }; withinMeters: number } | null;
 }): TrackingDecision {
   const { rules, delivery, fix, now } = input;
   if (!input.orderOpen || (delivery && ENDED.includes(delivery.status))) return none('ENDED');
@@ -99,6 +101,11 @@ export function decideTracking(input: {
     now.getTime() - fix.recordedAt.getTime() >= rules.maxAgeSeconds * 1000
   ) {
     return none('UNAVAILABLE');
+  }
+  const conceal = input.conceal;
+  // "Not started" tells the app that the position appears later.
+  if (conceal && haversineDistance(fix, conceal.point).meters <= conceal.withinMeters) {
+    return none('NOT_STARTED');
   }
   return {
     state: 'ON_THE_WAY',
