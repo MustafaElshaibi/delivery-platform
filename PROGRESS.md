@@ -6,14 +6,14 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Latest sessions
 
-- **55** (2026-12-22): design system package and preview page, comparison with talabat; reworked on 2026-12-23 to a warm look at the owner's request; bag logo chosen; customer and courier apps, merchant portal and admin console redesigned; search for stores and dishes added. [Note](docs/sessions/2026-12-22-session-55.md)
+- **55** (2026-12-22): design system package and preview page, comparison with talabat; reworked on 2026-12-23 to a warm look at the owner's request; bag logo chosen; customer and courier apps, merchant portal and admin console redesigned; search for stores and dishes, store logos and covers added. [Note](docs/sessions/2026-12-22-session-55.md)
 - **54** (2026-12-22): finance reports, support tickets in every client, merchant couriers, reviews, refund and payment case screens, hold on outgoing provider money, security self-review with fixes, live order tracking, courier applications, cash-order limits, retention purges, key rotation, account security, courier-specific pay rates, incident evidence with photos from the courier app, message delivery receipts, SMS first for codes, own map tiles for Aden and choosing the address on a map. [Note](docs/sessions/2026-12-22-session-54.md)
 - **53** (2026-12-20): courier earnings statements in the courier app. [Note](docs/sessions/2026-12-20-session-53-courier-statements.md)
 - **52** (2026-12-19): online payment postings in the posting-rule registry, finance console, merchant statements. [Note](docs/sessions/2026-12-19-session-52.md)
 
 ## Current phase
 
-168 of 196 tasks are done, 24 in progress, 3 to do, 1 blocked.
+169 of 197 tasks are done, 24 in progress, 3 to do, 1 blocked.
 
 | Phase | Done | What is left |
 |---|---|---|
@@ -23,7 +23,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 | P0 Requirements | 7/11 | Accountant review (T-REQ-005); payment, SMS and map provider research (T-INT-001 to 003) |
 | P1 Foundation | 20/20 | – |
 | P2 Identity and access | 23/24 | Provider evaluation in Yemen; WhatsApp codes stay off until configured (T-AUTH-016) |
-| P3 Geography, merchants, catalog | 23/23 | – |
+| P3 Geography, merchants, catalog | 24/24 | – |
 | P4 Cart, pricing, orders | 15/16 | Distance-based fees (T-PRICING-005) |
 | P5 Merchant operations | 7/7 | – |
 | P6 Dispatch and delivery | 20/22 | Reversing courier pay already in the ledger (T-DELIVERY-012, D-064); a phone test of incident photos and calculated compensation (T-DELIVERY-014) |
@@ -71,7 +71,7 @@ Details and recommendations are in [`docs/open-decisions.md`](docs/open-decision
 7. **Identity:** application IDs, logo files, domain and trademark (T-BRAND-003).
 8. **Payment and settlement rules:** D-027 to D-034, D-044 to D-054, D-056, D-057, D-060.
 9. **Customer and courier rules:** live location wording (D-062), fraud restriction and unresolved debt (D-063), and the customer app's sentence on who sees a review.
-10. **Design:** which talabat-like features to add after search (D-068b, D-068c).
+10. **Design:** which talabat-like features to add after search and store pictures (D-068b, D-068c).
 
 ## Next recommended tasks
 

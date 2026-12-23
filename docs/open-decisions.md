@@ -529,7 +529,7 @@ Nothing here is implemented. Who needs MFA and step-up today is unchanged ([secu
 |---|---|---|
 | **D-068a** Look | **Approved by the owner (2026-12-23):** warm orange (`#FF5A00`, `#D13B00`), burgundy and cream, the font Readex Pro and rounded photo tiles, after the first proposal (cobalt) was rejected | The customer app uses it without a dashboard setting (T-DESIGN-002). Have the closeness to talabat's orange checked for trademark risk before launch |
 | **D-068d** Logo | **DECIDED (owner, 2026-12-23): the bag**, with the road wordmark | Trademark check before anything is printed or published (T-BRAND-003) |
-| **D-068b** New features without new money rules | Add search in the app, store logo and cover, reorder, favourites, public merchant application, merchant sales summary? | **Search: approved (owner, 2026-12-23), built (T-DESIGN-006), dishes across stores too (T-CATALOG-005).** The rest is open; recommended: yes, in this order |
+| **D-068b** New features without new money rules | Add search in the app, store logo and cover, reorder, favourites, public merchant application, merchant sales summary? | **Search: approved (owner, 2026-12-23), built (T-DESIGN-006), dishes across stores too (T-CATALOG-005). Store logo and cover: approved (owner, 2026-12-23), built (T-MERCHANT-007).** The rest is open; recommended: yes, in this order |
 | **D-068c** New features with money or scope | Offers and vouchers (who pays), subscription, promoted stores, courier tips, more services, wallet and points? | Offers first, once it is decided who pays and the accountant has reviewed it; the others after launch |
 
 ## Engineering decisions taken without approval (reversible; recorded as ADRs)

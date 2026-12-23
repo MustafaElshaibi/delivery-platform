@@ -4,6 +4,13 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-23): store logos and cover photos (T-MERCHANT-007, D-068b)
+
+- Owners and managers upload a logo and a cover for each branch in the merchant portal, under Branch & hours. Staff see them but cannot change them.
+- The customer app shows the cover on the store list and at the top of the store's page, and the logo there, in search and in the cart. A store without pictures keeps its icon.
+- API: `logoUrl` and `coverUrl` on every public store; `logoFileId` and `coverFileId` on `PATCH /merchant/stores/:storeId`; upload purpose `STORE_IMAGE` (PNG, JPEG or WebP up to 5 MiB, hidden data removed).
+- **Deploy:** migration `20270125100000_store_pictures` and the API first, then the portal and the app.
+
 ### Changed (2026-12-23): admin console redesign (T-DESIGN-005)
 
 - New look in both languages. The links across the top are now a sidebar in groups (operations, people and stores, money, prices and rules, platform, administration), or a menu on a small screen. Each person still sees only what their permissions allow.
