@@ -242,7 +242,10 @@ export const TEMPLATE_KEYS: readonly TemplateKeyDef[] = [
   notice(
     'account.second_factor_removed',
     'Notice that support removed the second sign-in step',
-    ['تمت إزالة خطوة التحقق الثانية', 'أزال فريق الدعم خطوة التحقق الثانية من حسابك وسُجّل خروج كل الأجهزة. سجّل الدخول وأعد إعدادها.'],
+    [
+      'تمت إزالة خطوة التحقق الثانية',
+      'أزال فريق الدعم خطوة التحقق الثانية من حسابك وسُجّل خروج كل الأجهزة. سجّل الدخول وأعد إعدادها.',
+    ],
     [
       'Your second sign-in step was removed',
       'Support removed the second sign-in step of your account and signed out every device. Sign in and set it up again.',

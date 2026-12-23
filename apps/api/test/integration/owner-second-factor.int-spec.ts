@@ -129,8 +129,6 @@ describe('Second factor for merchant owners (T-AUTH-022)', () => {
     });
   };
 
-  const tokenOf = (auth: Auth) => auth.Authorization.slice('Bearer '.length);
-
   beforeAll(async () => {
     app = await createTestApp();
     await app.listen(0, '127.0.0.1');
