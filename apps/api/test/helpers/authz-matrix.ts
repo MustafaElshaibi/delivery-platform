@@ -77,6 +77,7 @@ export const HOLDERS: Record<string, Persona[]> = {
   'roles.platform.manage': ['SUPER_ADMIN'],
   'users.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'users.suspend': ['OPS_ADMIN', 'SUPER_ADMIN'],
+  'users.mfa_reset': ['SUPER_ADMIN'],
 };
 
 const lines = (block: string) =>
@@ -123,6 +124,8 @@ export const ROUTES: Record<string, string[]> = {
     POST /me/verifications/:challengeId/confirm
     POST /me/mfa/totp/enroll
     POST /me/mfa/totp/activate
+    POST /me/mfa/recovery-codes
+    DELETE /me/mfa/totp
     GET /me/courier-application
     GET /me/courier-application/cities
     POST /me/courier-application
@@ -559,6 +562,7 @@ export const ROUTES: Record<string, string[]> = {
     'POST /admin/users/:userId/activate',
     'POST /admin/users/:userId/sessions/revoke',
   ],
+  'users.mfa_reset': ['POST /admin/users/:userId/mfa/reset'],
 };
 
 /**
@@ -625,13 +629,15 @@ export const STEP_UP: Record<string, StepUp> = {
   'PATCH /me': no(OWN),
   'DELETE /me/sessions/:sessionId': no('ends a session of the same account only'),
   'POST /me/password': no(OWN_CREDENTIAL),
-  'POST /me/phone/change': no(OWN_CREDENTIAL),
-  'POST /me/email/change': no(OWN_CREDENTIAL),
+  'POST /me/phone/change': yes,
+  'POST /me/email/change': yes,
   'POST /me/phone/verification': no('sends a code to the own phone'),
   'POST /me/email/verification': no('sends a code to the own email'),
   'POST /me/verifications/:challengeId/confirm': no('proved by the code itself'),
-  'POST /me/mfa/totp/enroll': no('first enrolment only; refused once a factor exists'),
-  'POST /me/mfa/totp/activate': no('proved by a code of the new factor'),
+  'POST /me/mfa/totp/enroll': yes,
+  'POST /me/mfa/totp/activate': yes,
+  'POST /me/mfa/recovery-codes': yes,
+  'DELETE /me/mfa/totp': yes,
   'POST /me/courier-application': no('own application; approval is a staff action'),
   'POST /me/notifications/read-all': no(OWN),
   'POST /me/notifications/:notificationId/read': no(OWN),
@@ -724,6 +730,7 @@ export const STEP_UP: Record<string, StepUp> = {
   ),
   'POST /admin/users/:userId/activate': no('Open: restores access of another account'),
   'POST /admin/users/:userId/sessions/revoke': yes,
+  'POST /admin/users/:userId/mfa/reset': yes,
   'POST /admin/customers/:customerId/cash-block/lift': no('Open: lifts a cash ordering block'),
 
   // Merchants: owner and member actions need step-up (D-002c).
