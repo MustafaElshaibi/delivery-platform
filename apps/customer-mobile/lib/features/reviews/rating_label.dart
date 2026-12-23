@@ -21,8 +21,8 @@ class RatingLabel extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              Icons.star,
-              size: 16,
+              Icons.star_rounded,
+              size: 18,
               color: Theme.of(context).colorScheme.primary,
             ),
             const SizedBox(width: 4),

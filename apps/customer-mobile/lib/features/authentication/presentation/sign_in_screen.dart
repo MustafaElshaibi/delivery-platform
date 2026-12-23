@@ -57,6 +57,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     final s = AppStrings.of(context);
     return FormPage(
       title: s.signInTitle,
+      welcome: true,
       children: [
         Form(
           key: _form,

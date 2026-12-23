@@ -103,7 +103,10 @@ class _DeliveryPinCardState extends ConsumerState<DeliveryPinCard> {
               key: const Key('delivery-pin'),
               textDirection: TextDirection.ltr,
               textAlign: TextAlign.center,
-              style: theme.textTheme.displayMedium?.copyWith(letterSpacing: 12),
+              style: theme.textTheme.displayMedium?.copyWith(
+                letterSpacing: 12,
+                color: theme.colorScheme.primary,
+              ),
             ),
           ),
           const SizedBox(height: 8),
@@ -141,7 +144,7 @@ class _DeliveryPinCardState extends ConsumerState<DeliveryPinCard> {
 
     return Card(
       key: const Key('pin-card'),
-      margin: const EdgeInsets.only(top: 16),
+      margin: const EdgeInsets.only(top: 12),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(

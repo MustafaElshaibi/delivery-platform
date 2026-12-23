@@ -198,6 +198,8 @@ void main() {
       find.byKey(const Key('order-support')),
       200,
     );
+    await tester.ensureVisible(find.byKey(const Key('order-support')));
+    await settle(tester);
     await tapKey(tester, 'order-support');
     expect(find.byKey(const Key('ticket-order')), findsOneWidget);
     await tester.enterText(find.byKey(const Key('ticket-subject')), 'Late');

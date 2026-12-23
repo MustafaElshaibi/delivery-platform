@@ -61,6 +61,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     final s = AppStrings.of(context);
     return FormPage(
       title: s.registerTitle,
+      welcome: true,
       children: [
         Form(
           key: _form,

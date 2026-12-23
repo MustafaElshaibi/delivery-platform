@@ -2,6 +2,7 @@ import 'package:dp_api_client/dp_api_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:dp_mobile_core/design.dart';
 import 'package:dp_mobile_core/formatting.dart';
 
 import '../../core/errors/failure_message.dart';
@@ -10,8 +11,9 @@ import '../../core/l10n/localized.dart';
 import '../../core/providers.dart';
 import '../../core/routing/gate.dart';
 import '../../shared/widgets/async_view.dart';
+import '../../shared/widgets/brand_logo.dart';
+import '../../shared/widgets/ui.dart';
 import '../addresses/cart_address_check.dart';
-import '../courier_application/courier_application_strings.dart';
 import '../nominations/nominations_entry.dart';
 import '../notifications/notifications_screen.dart';
 import '../reviews/rating_label.dart';
@@ -28,38 +30,35 @@ class HomeScreen extends ConsumerWidget {
     final me = ref.watch(profileProvider).value;
     final address = ref.watch(deliveryAddressProvider);
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          appNameOf(
-            ref.watch(brandingProvider),
-            Localizations.localeOf(context),
-          ),
-        ),
-        actions: [
-          const NotificationsBell(),
-          IconButton(
-            tooltip: s.myOrders,
-            icon: const Icon(Icons.receipt_long),
-            onPressed: () => context.push(Routes.orders),
-          ),
-          IconButton(
-            key: const Key('open-account'),
-            tooltip: CourierApplicationStrings.of(context).account,
-            icon: const Icon(Icons.account_circle_outlined),
-            onPressed: () => context.push(Routes.account),
-          ),
-          TextButton(
-            onPressed: () => ref.read(authRepositoryProvider).signOut(),
-            child: Text(s.signOut),
-          ),
-        ],
-      ),
-      floatingActionButton: const CartButton(),
+      bottomNavigationBar: const CartBar(),
       body: Column(
         children: [
+          HeaderBand(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: BrandLogo(height: 34),
+                        ),
+                      ),
+                      NotificationsBell(color: context.palette.onHeader),
+                    ],
+                  ),
+                  if (address.value case final AddressDto a) ...[
+                    const SizedBox(height: WasselSpace.s2),
+                    _DeliverTo(address: a),
+                  ],
+                ],
+              ),
+            ),
+          ),
           if (me != null && !me.phoneVerified) const VerifyPhoneBanner(),
           const NominationsEntry(),
-          if (address.value case final AddressDto a) _DeliverTo(address: a),
           Expanded(
             child: AsyncView(
               value: address,
@@ -82,6 +81,8 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
+/// The delivery address on the header. On a surface of its own: small text on the header colour
+/// would be hard to read.
 class _DeliverTo extends StatelessWidget {
   const _DeliverTo({required this.address});
 
@@ -90,31 +91,62 @@ class _DeliverTo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
-    return ListTile(
-      leading: const Icon(Icons.place_outlined),
-      title: Text('${s.deliverTo}: ${address.label}'),
-      subtitle: Text(
-        address.details,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-      trailing: TextButton(
-        onPressed: () => context.push(Routes.addresses),
-        child: Text(s.changeAddress),
+    final theme = Theme.of(context);
+    return Material(
+      color: theme.colorScheme.surface,
+      borderRadius: BorderRadius.circular(WasselRadius.card),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 6, 8),
+        child: Row(
+          children: [
+            Icon(Icons.place_rounded, color: theme.colorScheme.primary),
+            const SizedBox(width: WasselSpace.s3),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${s.deliverTo}: ${address.label}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  Text(
+                    address.details,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            TextButton(
+              onPressed: () => context.push(Routes.addresses),
+              child: Text(s.changeAddress),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _StoreList extends ConsumerWidget {
+class _StoreList extends ConsumerStatefulWidget {
   const _StoreList();
 
+  @override
+  ConsumerState<_StoreList> createState() => _StoreListState();
+}
+
+class _StoreListState extends ConsumerState<_StoreList> {
+  /// Show only stores of this kind; null shows all.
+  PublicStoreDtoKind? _kind;
+
   /// Saves the choice on the address, so browsing, quote and order use the same market.
-  Future<void> _chooseMarket(
-    BuildContext context,
-    WidgetRef ref,
-    String marketId,
-  ) async {
+  Future<void> _chooseMarket(String marketId) async {
     final s = AppStrings.of(context);
     final messenger = ScaffoldMessenger.of(context);
     try {
@@ -122,7 +154,7 @@ class _StoreList extends ConsumerWidget {
       if (address == null) return;
       await ref.read(addressRepositoryProvider).setMarket(address.id, marketId);
       ref.invalidate(addressesProvider);
-      if (context.mounted) {
+      if (mounted) {
         await confirmCartFits(context, ref, address.id, canKeep: false);
       }
     } catch (error) {
@@ -131,7 +163,7 @@ class _StoreList extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final s = AppStrings.of(context);
     return AsyncView(
       value: ref.watch(browseProvider),
@@ -142,14 +174,14 @@ class _StoreList extends ConsumerWidget {
         ChooseMarket(:final markets) => ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Text(s.chooseMarket),
+            Text(s.chooseMarket, style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
             for (final m in markets)
               Card(
                 child: ListTile(
                   title: Text(m.marketName),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () => _chooseMarket(context, ref, m.marketId),
+                  onTap: () => _chooseMarket(m.marketId),
                 ),
               ),
           ],
@@ -157,17 +189,147 @@ class _StoreList extends ConsumerWidget {
         StoresHere(:final stores) when stores.isEmpty => EmptyPanel(
           message: s.noStores,
         ),
-        StoresHere(:final stores) => RefreshIndicator(
-          onRefresh: () => ref.refresh(browseProvider.future),
-          child: ListView.builder(
-            padding: const EdgeInsets.fromLTRB(12, 4, 12, 88),
-            itemCount: stores.length,
-            itemBuilder: (_, i) => StoreCard(store: stores[i]),
-          ),
-        ),
+        StoresHere(:final stores) => _stores(context, s, stores),
       },
     );
   }
+
+  Widget _stores(
+    BuildContext context,
+    AppStrings s,
+    List<PublicStoreDto> stores,
+  ) {
+    // A choice between kinds only where there are both.
+    final both = stores.map((x) => x.kind).toSet().length > 1;
+    final shown = both && _kind != null
+        ? stores.where((x) => x.kind == _kind).toList()
+        : stores;
+    return RefreshIndicator(
+      onRefresh: () => ref.refresh(browseProvider.future),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        children: [
+          if (both) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: _KindTile(
+                    label: s.restaurants,
+                    icon: Icons.restaurant_rounded,
+                    color: context.palette.tilePeach,
+                    selected: _kind == PublicStoreDtoKind.restaurant,
+                    onTap: () => _pick(PublicStoreDtoKind.restaurant),
+                  ),
+                ),
+                const SizedBox(width: WasselSpace.s3),
+                Expanded(
+                  child: _KindTile(
+                    label: s.groceries,
+                    icon: Icons.shopping_basket_rounded,
+                    color: context.palette.tileMint,
+                    selected: _kind == PublicStoreDtoKind.grocery,
+                    onTap: () => _pick(PublicStoreDtoKind.grocery),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: WasselSpace.s6),
+          ],
+          Semantics(
+            header: true,
+            child: Text(
+              s.storesHere,
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+          ),
+          const SizedBox(height: WasselSpace.s3),
+          for (final store in shown)
+            Padding(
+              padding: const EdgeInsets.only(bottom: WasselSpace.s3),
+              child: StoreCard(store: store),
+            ),
+        ],
+      ),
+    );
+  }
+
+  void _pick(PublicStoreDtoKind kind) =>
+      setState(() => _kind = _kind == kind ? null : kind);
+}
+
+/// One of the two services; tapping it again shows every store.
+class _KindTile extends StatelessWidget {
+  const _KindTile({
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color color;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? palette.deep : color,
+        borderRadius: BorderRadius.circular(WasselRadius.card),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(WasselSpace.s4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  icon,
+                  size: 36,
+                  color: selected ? palette.onDeep : palette.onTile,
+                ),
+                const SizedBox(height: WasselSpace.s4),
+                Text(
+                  label,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: selected ? palette.onDeep : palette.onTile,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The icon and tile of a kind of store, until stores have pictures of their own (D-068b).
+class StoreTile extends StatelessWidget {
+  const StoreTile({super.key, required this.kind, required this.size});
+
+  final PublicStoreDtoKind kind;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => kind == PublicStoreDtoKind.grocery
+      ? IconTile(
+          icon: Icons.shopping_basket_rounded,
+          color: context.palette.tileMint,
+          size: size,
+        )
+      : IconTile(
+          icon: Icons.restaurant_rounded,
+          color: context.palette.tilePeach,
+          size: size,
+        );
 }
 
 class StoreCard extends StatelessWidget {
@@ -178,31 +340,89 @@ class StoreCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
-    final minimum = store.minimumOrderMinor;
-    final details = [
-      store.kind == PublicStoreDtoKind.grocery ? s.grocery : s.restaurant,
-      s.prepTime(store.prepTimeMinutes.toInt()),
-      if (minimum != null && !isZeroMinor(minimum))
-        s.minimumOrder(
-          formatMoney(
-            minimum,
-            exponent: store.currency.exponent.toInt(),
-            currency: store.currency.code,
+    final theme = Theme.of(context);
+    return Card(
+      margin: EdgeInsets.zero,
+      child: InkWell(
+        onTap: () => context.push(Routes.store(store.id)),
+        child: Padding(
+          padding: const EdgeInsets.all(WasselSpace.s3),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              StoreTile(kind: store.kind, size: 84),
+              const SizedBox(width: WasselSpace.s4),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      localizedName(s, store.name, store.nameAr),
+                      style: theme.textTheme.titleMedium,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    StoreFacts(store: store),
+                    const SizedBox(height: WasselSpace.s2),
+                    OpenBadge(openNow: store.openNow),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
-    ];
-    return Card(
-      child: ListTile(
-        title: Text(localizedName(s, store.name, store.nameAr)),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (store.rating case final rating?) RatingLabel(rating: rating),
-            Text(details.join(' · ')),
-          ],
-        ),
-        trailing: OpenBadge(openNow: store.openNow),
-        onTap: () => context.push(Routes.store(store.id)),
+      ),
+    );
+  }
+}
+
+/// Kind, rating, preparation time and minimum order of a store, on as many lines as they need.
+class StoreFacts extends StatelessWidget {
+  const StoreFacts({super.key, required this.store});
+
+  final PublicStoreDto store;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    final theme = Theme.of(context);
+    final minimum = store.minimumOrderMinor;
+    return DefaultTextStyle.merge(
+      style: theme.textTheme.bodySmall?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
+      child: Wrap(
+        spacing: WasselSpace.s3,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          if (store.rating case final rating?) RatingLabel(rating: rating),
+          Text(
+            store.kind == PublicStoreDtoKind.grocery ? s.grocery : s.restaurant,
+          ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.schedule_rounded,
+                size: 16,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 4),
+              Flexible(child: Text(s.prepTime(store.prepTimeMinutes.toInt()))),
+            ],
+          ),
+          if (minimum != null && !isZeroMinor(minimum))
+            Text(
+              s.minimumOrder(
+                formatMoney(
+                  minimum,
+                  exponent: store.currency.exponent.toInt(),
+                  currency: store.currency.code,
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -217,40 +437,49 @@ class OpenBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    final label = switch (openNow.reason) {
-      _ when openNow.open => s.storeOpen,
-      OpenNowDtoReason.busy => s.storeBusy,
-      OpenNowDtoReason.outsideHours => s.storeClosedNow,
-      OpenNowDtoReason.temporarilyClosed => s.storeTemporarilyClosed,
-      _ => s.storeUnavailableShort,
-    };
-    return Chip(
-      label: Text(label),
-      backgroundColor: openNow.open
-          ? scheme.primaryContainer
-          : scheme.surfaceContainerHighest,
+    return StatusPill(
+      tone: openNow.open
+          ? Tone.good
+          : openNow.reason == OpenNowDtoReason.busy
+          ? Tone.waiting
+          : Tone.neutral,
+      label: switch (openNow.reason) {
+        _ when openNow.open => s.storeOpen,
+        OpenNowDtoReason.busy => s.storeBusy,
+        OpenNowDtoReason.outsideHours => s.storeClosedNow,
+        OpenNowDtoReason.temporarilyClosed => s.storeTemporarilyClosed,
+        _ => s.storeUnavailableShort,
+      },
     );
   }
 }
 
-/// Opens the cart; hidden while the cart is empty.
-class CartButton extends ConsumerWidget {
-  const CartButton({super.key});
+/// Opens the cart, across the bottom of the screen; nothing while the cart is empty.
+class CartBar extends ConsumerWidget {
+  const CartBar({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final count = ref.watch(cartCountProvider);
     if (count == 0) return const SizedBox.shrink();
-    return FloatingActionButton.extended(
-      heroTag: 'cart',
-      onPressed: () {
-        // The "added to your cart" note would otherwise cover the checkout button.
-        ScaffoldMessenger.of(context).hideCurrentSnackBar();
-        context.push(Routes.cart);
-      },
-      icon: const Icon(Icons.shopping_cart_outlined),
-      label: Text(AppStrings.of(context).viewCart(count)),
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        child: FilledButton.icon(
+          key: const Key('open-cart'),
+          style: FilledButton.styleFrom(
+            minimumSize: const Size.fromHeight(WasselSize.controlLg),
+          ),
+          onPressed: () {
+            // The "added to your cart" note would otherwise cover the checkout button.
+            ScaffoldMessenger.of(context).hideCurrentSnackBar();
+            context.push(Routes.cart);
+          },
+          icon: const Icon(Icons.shopping_bag_outlined),
+          label: Text(AppStrings.of(context).viewCart(count)),
+        ),
+      ),
     );
   }
 }
@@ -262,14 +491,16 @@ class VerifyPhoneBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
-    return MaterialBanner(
-      content: Text(s.verifyBanner),
-      actions: [
-        TextButton(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: Notice(
+        icon: Icons.phone_iphone_rounded,
+        message: s.verifyBanner,
+        action: TextButton(
           onPressed: () => context.go(Routes.verifyPhone),
           child: Text(s.verifyNow),
         ),
-      ],
+      ),
     );
   }
 }

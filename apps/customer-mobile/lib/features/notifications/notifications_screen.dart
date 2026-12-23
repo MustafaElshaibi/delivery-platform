@@ -128,7 +128,9 @@ class _NotificationTile extends StatelessWidget {
 
 /// The app bar bell with the unread count; hidden count when unknown.
 class NotificationsBell extends ConsumerWidget {
-  const NotificationsBell({super.key});
+  const NotificationsBell({super.key, this.color});
+
+  final Color? color;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -137,6 +139,7 @@ class NotificationsBell extends ConsumerWidget {
     return IconButton(
       key: const ValueKey('notifications-bell'),
       tooltip: s.notifications,
+      color: color,
       icon: Badge(
         isLabelVisible: count > 0,
         label: Text(count > 99 ? '99+' : '$count'),

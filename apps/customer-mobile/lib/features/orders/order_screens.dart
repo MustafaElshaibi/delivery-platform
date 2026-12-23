@@ -2,6 +2,7 @@ import 'package:dp_api_client/dp_api_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:dp_mobile_core/design.dart';
 import 'package:dp_mobile_core/dp_mobile_core.dart' show RealtimeStatus;
 import 'package:dp_mobile_core/formatting.dart';
 
@@ -10,10 +11,12 @@ import '../../core/l10n/localized.dart';
 import '../../core/providers.dart';
 import '../../core/routing/gate.dart';
 import '../../shared/widgets/async_view.dart';
+import '../../shared/widgets/ui.dart';
 import '../reviews/review_section.dart';
 import '../shop_providers.dart';
 import '../support/support_pages.dart';
 import 'delivery_pin.dart';
+import 'order_progress.dart';
 import 'order_tracking.dart';
 
 final orderProvider = FutureProvider.family<OrderDto, String>(
@@ -71,24 +74,20 @@ class OrderScreen extends ConsumerWidget {
                   currency: order.currency,
                 );
           final theme = Theme.of(context);
+          const gap = SizedBox(height: WasselSpace.s3);
           return RefreshIndicator(
             onRefresh: () => ref.refresh(orderProvider(orderId).future),
             child: ListView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
               children: [
-                if (order.status == OrderDtoStatus.placed)
+                if (order.status == OrderDtoStatus.placed) ...[
                   Text(
                     s.orderPlacedTitle,
                     style: theme.textTheme.headlineSmall,
                   ),
-                const SizedBox(height: 4),
-                Text(
-                  s.orderStatus(order.customerStatus),
-                  style: theme.textTheme.titleMedium,
-                ),
-                const SizedBox(height: 4),
-                Text(order.storeName),
-                Text('${s.deliverTo}: ${order.address.label}'),
+                  gap,
+                ],
+                OrderProgress(customerStatus: order.customerStatus),
                 if (deliveryInProgress(order.deliveryStatus))
                   DeliveryPinCard(orderId: orderId),
                 if (trackingPossible(order.deliveryStatus))
@@ -96,43 +95,82 @@ class OrderScreen extends ConsumerWidget {
                     orderId: orderId,
                     deliveryStatus: order.deliveryStatus!,
                   ),
-                const Divider(height: 24),
-                for (final item in order.items)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      '${item.quantity.toInt()} × ${localizedName(s, item.productName, item.productNameAr)}',
-                    ),
-                    subtitle: item.options.isEmpty && item.variantName == null
-                        ? null
-                        : Text(
-                            [
-                              if (item.variantName != null) item.variantName!,
-                              ...item.options.map((o) => o.name),
-                            ].join(' · '),
-                          ),
-                    trailing: Text(money(item.lineTotalMinor)),
-                  ),
-                const Divider(height: 24),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(s.total, style: theme.textTheme.titleMedium),
-                    ),
-                    Text(
-                      money(order.totals.payableMinor),
-                      style: theme.textTheme.titleMedium,
-                    ),
-                  ],
-                ),
-                Text(s.payCash),
-                OrderSupportButton(orderId: orderId),
                 if ((order.review?.canReview ?? false) ||
                     (order.review?.reviewed ?? false)) ...[
-                  const SizedBox(height: 16),
-                  OrderReviewSection(orderId: orderId, storeId: order.storeId),
+                  gap,
+                  Panel(
+                    child: OrderReviewSection(
+                      orderId: orderId,
+                      storeId: order.storeId,
+                    ),
+                  ),
                 ],
-                const SizedBox(height: 24),
+                gap,
+                Panel(
+                  child: Column(
+                    children: [
+                      _Place(
+                        icon: Icons.storefront_rounded,
+                        text: order.storeName,
+                      ),
+                      const SizedBox(height: WasselSpace.s3),
+                      _Place(
+                        icon: Icons.place_rounded,
+                        text: '${s.deliverTo}: ${order.address.label}',
+                      ),
+                    ],
+                  ),
+                ),
+                gap,
+                Panel(
+                  title: s.orderItems,
+                  child: Column(
+                    children: [
+                      for (final item in order.items)
+                        OrderLine(
+                          quantity: item.quantity.toInt(),
+                          name: localizedName(
+                            s,
+                            item.productName,
+                            item.productNameAr,
+                          ),
+                          choices: [
+                            if (item.variantName != null) item.variantName!,
+                            ...item.options.map((o) => o.name),
+                          ],
+                          amount: money(item.lineTotalMinor),
+                        ),
+                      const Divider(height: 24),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              s.total,
+                              style: theme.textTheme.titleMedium,
+                            ),
+                          ),
+                          Text(
+                            money(order.totals.payableMinor),
+                            style: theme.textTheme.titleMedium,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: WasselSpace.s1),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(
+                          s.payCash,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                gap,
+                OrderSupportButton(orderId: orderId),
+                const SizedBox(height: WasselSpace.s2),
                 OutlinedButton(
                   onPressed: () => context.go(Routes.home),
                   child: Text(s.backHome),
@@ -174,19 +212,76 @@ class OrdersScreen extends ConsumerWidget {
             : RefreshIndicator(
                 onRefresh: () => ref.refresh(ordersProvider.future),
                 child: ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                   itemCount: orders.length,
-                  separatorBuilder: (_, _) => const Divider(height: 1),
-                  itemBuilder: (_, i) {
-                    final o = orders[i];
-                    return ListTile(
-                      title: Text(o.storeName),
-                      subtitle: Text(s.orderStatus(o.customerStatus)),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => context.push(Routes.order(o.id)),
-                    );
-                  },
+                  separatorBuilder: (_, _) =>
+                      const SizedBox(height: WasselSpace.s3),
+                  itemBuilder: (_, i) => _OrderCard(order: orders[i]),
                 ),
               ),
+      ),
+    );
+  }
+}
+
+class _Place extends StatelessWidget {
+  const _Place({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Icon(icon, size: 22, color: Theme.of(context).colorScheme.primary),
+      const SizedBox(width: WasselSpace.s3),
+      Expanded(child: Text(text)),
+    ],
+  );
+}
+
+class _OrderCard extends StatelessWidget {
+  const _OrderCard({required this.order});
+
+  final OrderSummaryDto order;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    final theme = Theme.of(context);
+    final loc = MaterialLocalizations.of(context);
+    final at = order.createdAt.toLocal();
+    return Card(
+      margin: EdgeInsets.zero,
+      child: InkWell(
+        onTap: () => context.push(Routes.order(order.id)),
+        child: Padding(
+          padding: const EdgeInsets.all(WasselSpace.s4),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(order.storeName, style: theme.textTheme.titleMedium),
+                    Text(
+                      '${loc.formatMediumDate(at)} · ${loc.formatTimeOfDay(TimeOfDay.fromDateTime(at))}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: WasselSpace.s2),
+                    StatusPill(
+                      label: s.orderStatus(order.customerStatus),
+                      tone: orderTone(order.customerStatus),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right),
+            ],
+          ),
+        ),
       ),
     );
   }

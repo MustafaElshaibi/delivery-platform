@@ -2,12 +2,16 @@ import 'package:dp_api_client/dp_api_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:dp_mobile_core/design.dart';
 import 'package:dp_mobile_core/formatting.dart';
 
 import '../../core/errors/failure_message.dart';
 import '../../core/l10n/app_strings.dart';
+import '../../core/l10n/localized.dart';
 import '../../core/routing/gate.dart';
 import '../../shared/widgets/async_view.dart';
+import '../../shared/widgets/ui.dart';
+import '../home/home_screen.dart' show StoreTile;
 import '../shop_providers.dart';
 
 /// The cart as the server holds it: items, availability and unit prices. No totals here; the
@@ -71,39 +75,58 @@ class _CartScreenState extends ConsumerState<CartScreen> {
           return Column(
             children: [
               Expanded(
-                child: ListView.separated(
-                  itemCount: cart.items.length,
-                  separatorBuilder: (_, _) => const Divider(height: 1),
-                  itemBuilder: (_, i) => _CartLine(
-                    item: cart.items[i],
-                    store: store,
-                    busy: _busy,
-                    onQuantity: (q) => _change(
-                      () => controller.setQuantity(cart.items[i].id, q),
-                    ),
-                    onRemove: () =>
-                        _change(() => controller.remove(cart.items[i].id)),
-                  ),
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                  children: [
+                    if (store != null) ...[
+                      Row(
+                        children: [
+                          StoreTile(kind: store.kind, size: 44),
+                          const SizedBox(width: WasselSpace.s3),
+                          Expanded(
+                            child: Text(
+                              localizedName(s, store.name, store.nameAr),
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: WasselSpace.s4),
+                    ],
+                    for (final item in cart.items)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: WasselSpace.s3),
+                        child: _CartLine(
+                          item: item,
+                          store: store,
+                          busy: _busy,
+                          onQuantity: (q) =>
+                              _change(() => controller.setQuantity(item.id, q)),
+                          onRemove: () =>
+                              _change(() => controller.remove(item.id)),
+                        ),
+                      ),
+                  ],
                 ),
               ),
-              SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(s.pricesAtCheckout, textAlign: TextAlign.center),
-                      const SizedBox(height: 8),
-                      FilledButton(
-                        key: const Key('checkout'),
-                        onPressed: _busy || !ready
-                            ? null
-                            : () => context.push(Routes.checkout),
-                        child: Text(s.goToCheckout),
-                      ),
-                    ],
+              ActionBar(
+                children: [
+                  Text(
+                    s.pricesAtCheckout,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ),
-                ),
+                  const SizedBox(height: WasselSpace.s2),
+                  FilledButton(
+                    key: const Key('checkout'),
+                    onPressed: _busy || !ready
+                        ? null
+                        : () => context.push(Routes.checkout),
+                    child: Text(s.goToCheckout),
+                  ),
+                ],
               ),
             ],
           );
@@ -133,42 +156,68 @@ class _CartLine extends StatelessWidget {
     final s = AppStrings.of(context);
     final unit = item.unitPriceMinor;
     final store = this.store;
-    final details = [
+    final theme = Theme.of(context);
+    final choices = [
       if (item.variantName != null) item.variantName!,
       ...item.options.map((o) => o.name),
-      if (!item.available) s.itemUnavailable,
-      if (item.available && unit != null && store != null)
-        formatMoney(
-          unit,
-          exponent: store.currency.exponent.toInt(),
-          currency: store.currency.code,
-        ),
     ];
     final quantity = item.quantity.toInt();
-    return ListTile(
-      title: Text(item.productName ?? s.unavailable),
-      subtitle: Text(details.join(' · ')),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
+    return Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (item.available) ...[
-            IconButton(
-              tooltip: s.remove,
-              onPressed: busy ? null : () => onQuantity(quantity - 1),
-              icon: const Icon(Icons.remove_circle_outline),
+          Text(
+            item.productName ?? s.unavailable,
+            style: theme.textTheme.titleMedium,
+          ),
+          if (choices.isNotEmpty)
+            Text(
+              choices.join(' · '),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
-            Text('$quantity'),
-            IconButton(
-              onPressed: busy || quantity >= 99
-                  ? null
-                  : () => onQuantity(quantity + 1),
-              icon: const Icon(Icons.add_circle_outline),
-            ),
-          ] else
-            TextButton(
-              onPressed: busy ? null : onRemove,
-              child: Text(s.remove),
-            ),
+          const SizedBox(height: WasselSpace.s2),
+          Row(
+            children: [
+              Expanded(
+                child: !item.available
+                    ? Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: StatusPill(
+                          label: s.itemUnavailable,
+                          tone: Tone.bad,
+                        ),
+                      )
+                    : unit != null && store != null
+                    ? Text(
+                        formatMoney(
+                          unit,
+                          exponent: store.currency.exponent.toInt(),
+                          currency: store.currency.code,
+                        ),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: theme.colorScheme.primary,
+                        ),
+                      )
+                    : const SizedBox.shrink(),
+              ),
+              if (item.available)
+                QuantityStepper(
+                  quantity: quantity,
+                  removes: quantity == 1,
+                  onLess: busy ? null : () => onQuantity(quantity - 1),
+                  onMore: busy || quantity >= 99
+                      ? null
+                      : () => onQuantity(quantity + 1),
+                )
+              else
+                TextButton(
+                  onPressed: busy ? null : onRemove,
+                  child: Text(s.remove),
+                ),
+            ],
+          ),
         ],
       ),
     );

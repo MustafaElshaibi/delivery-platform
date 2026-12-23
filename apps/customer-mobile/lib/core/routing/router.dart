@@ -19,6 +19,7 @@ import '../../features/notifications/notifications_screen.dart';
 import '../../features/orders/order_screens.dart';
 import '../../features/stores/store_screen.dart';
 import '../../features/support/support_pages.dart';
+import '../../shared/widgets/app_shell.dart';
 import '../../shared/widgets/splash_screen.dart';
 import '../providers.dart';
 import 'gate.dart';
@@ -53,7 +54,33 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: Routes.verifyPhone,
         builder: (_, _) => const VerifyPhoneScreen(),
       ),
-      GoRoute(path: Routes.home, builder: (_, _) => const HomeScreen()),
+      // The bottom bar. Each tab keeps its own place while another one is open.
+      StatefulShellRoute.indexedStack(
+        builder: (_, _, shell) => AppShell(shell: shell),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(path: Routes.home, builder: (_, _) => const HomeScreen()),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.orders,
+                builder: (_, _) => const OrdersScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.account,
+                builder: (_, _) => const AccountScreen(),
+              ),
+            ],
+          ),
+        ],
+      ),
       GoRoute(
         path: Routes.addresses,
         builder: (_, _) => const AddressesScreen(),
@@ -69,7 +96,6 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: Routes.cart, builder: (_, _) => const CartScreen()),
       GoRoute(path: Routes.checkout, builder: (_, _) => const CheckoutScreen()),
-      GoRoute(path: Routes.orders, builder: (_, _) => const OrdersScreen()),
       GoRoute(
         path: Routes.notifications,
         builder: (_, _) => const NotificationsScreen(),
@@ -78,7 +104,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: Routes.nominations,
         builder: (_, _) => const NominationsScreen(),
       ),
-      GoRoute(path: Routes.account, builder: (_, _) => const AccountScreen()),
       GoRoute(
         path: Routes.courierApplication,
         builder: (_, _) => const CourierApplicationScreen(),

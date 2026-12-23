@@ -60,6 +60,23 @@ class AppStrings {
   String get mfaNotSupported => _t(_K.mfaNotSupported);
   String welcome(String name) => _t(_K.welcome).replaceAll('{name}', name);
 
+  // The redesign (T-DESIGN-002).
+  String get navHome => _t(_K.navHome);
+  String get navOrders => _t(_K.navOrders);
+  String get storesHere => _t(_K.storesHere);
+  String get restaurants => _t(_K.restaurants);
+  String get groceries => _t(_K.groceries);
+  String fromPrice(String amount) =>
+      _t(_K.fromPriceTpl).replaceAll('{amount}', amount);
+  String get increase => _t(_K.increase);
+  String get decrease => _t(_K.decrease);
+  String get orderItems => _t(_K.orderItems);
+  String get orderSummary => _t(_K.orderSummary);
+  String get stepSent => _t(_K.stepSent);
+  String get stepPreparing => _t(_K.stepPreparing);
+  String get stepOnTheWay => _t(_K.stepOnTheWay);
+  String get stepDelivered => _t(_K.stepDelivered);
+
   String get later => _t(_K.later);
   String get verifyBanner => _t(_K.verifyBanner);
   String get verifyNow => _t(_K.verifyNow);
@@ -348,6 +365,8 @@ class AppStrings {
   String orderStatus(String customerStatus) => switch (customerStatus) {
     'WAITING_FOR_STORE' => _t(_K.stWaitingForStore),
     'BEING_PREPARED' => _t(_K.stBeingPrepared),
+    'READY_FINDING_COURIER' => _t(_K.stReadyFinding),
+    'READY_COURIER_ASSIGNED' => _t(_K.stReadyAssigned),
     'ON_THE_WAY' => _t(_K.stOnTheWay),
     'DELIVERED' => _t(_K.stDelivered),
     'CANCELLED' => _t(_K.stCancelled),
@@ -418,6 +437,22 @@ enum _K {
   errOffline,
   errSessionEnded,
   errGeneric,
+  navHome,
+  navOrders,
+  storesHere,
+  restaurants,
+  groceries,
+  fromPriceTpl,
+  increase,
+  decrease,
+  orderItems,
+  orderSummary,
+  stReadyFinding,
+  stReadyAssigned,
+  stepSent,
+  stepPreparing,
+  stepOnTheWay,
+  stepDelivered,
   later,
   verifyBanner,
   verifyNow,
@@ -666,6 +701,22 @@ const _ar = <_K, String>{
   _K.errOffline: 'لا يوجد اتصال بالإنترنت. تحقق من اتصالك ثم حاول مجددًا.',
   _K.errSessionEnded: 'انتهت الجلسة. سجّل الدخول مجددًا.',
   _K.errGeneric: 'حدث خطأ غير متوقع.',
+  _K.navHome: 'الرئيسية',
+  _K.navOrders: 'الطلبات',
+  _K.storesHere: 'متاجر توصّل إليك',
+  _K.restaurants: 'مطاعم',
+  _K.groceries: 'بقالات',
+  _K.fromPriceTpl: 'من {amount}',
+  _K.increase: 'زيادة الكمية',
+  _K.decrease: 'إنقاص الكمية',
+  _K.orderItems: 'الأصناف',
+  _K.orderSummary: 'ملخص المبلغ',
+  _K.stReadyFinding: 'طلبك جاهز ونبحث عن مندوب',
+  _K.stReadyAssigned: 'طلبك جاهز والمندوب في طريقه إلى المتجر',
+  _K.stepSent: 'أُرسل',
+  _K.stepPreparing: 'التحضير',
+  _K.stepOnTheWay: 'في الطريق',
+  _K.stepDelivered: 'وصل',
   _K.later: 'لاحقًا',
   _K.verifyBanner: 'أكّد رقم جوالك لتتمكن من الطلب.',
   _K.verifyNow: 'تأكيد الرقم',
@@ -920,6 +971,22 @@ const _en = <_K, String>{
   _K.errOffline: 'No internet connection. Check it and try again.',
   _K.errSessionEnded: 'Your session ended. Sign in again.',
   _K.errGeneric: 'Something went wrong.',
+  _K.navHome: 'Home',
+  _K.navOrders: 'Orders',
+  _K.storesHere: 'Stores that deliver to you',
+  _K.restaurants: 'Restaurants',
+  _K.groceries: 'Groceries',
+  _K.fromPriceTpl: 'From {amount}',
+  _K.increase: 'Increase quantity',
+  _K.decrease: 'Decrease quantity',
+  _K.orderItems: 'Items',
+  _K.orderSummary: 'Payment summary',
+  _K.stReadyFinding: 'Ready, finding a courier',
+  _K.stReadyAssigned: 'Ready, the courier is on the way to the store',
+  _K.stepSent: 'Sent',
+  _K.stepPreparing: 'Preparing',
+  _K.stepOnTheWay: 'On the way',
+  _K.stepDelivered: 'Delivered',
   _K.later: 'Later',
   _K.verifyBanner: 'Confirm your number to place orders.',
   _K.verifyNow: 'Confirm number',

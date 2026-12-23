@@ -1,7 +1,9 @@
 import 'package:dp_api_client/dp_api_client.dart';
 import 'package:dp_mobile_core/dp_mobile_core.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:dp_mobile_core/design.dart';
 import 'package:dp_mobile_core/formatting.dart';
 
 import '../../core/errors/failure_message.dart';
@@ -9,8 +11,8 @@ import '../../core/l10n/app_strings.dart';
 import '../../core/l10n/localized.dart';
 import '../../shared/widgets/async_view.dart';
 import '../../shared/widgets/form_parts.dart';
+import '../../shared/widgets/ui.dart';
 import '../home/home_screen.dart';
-import '../reviews/rating_label.dart';
 import '../shop_providers.dart';
 
 /// One branch's menu: categories, products, and a sheet to choose options and add to the cart.
@@ -26,52 +28,127 @@ class StoreScreen extends ConsumerStatefulWidget {
 class _StoreScreenState extends ConsumerState<StoreScreen> {
   String? _categoryId;
 
+  /// Whether the store's panel has scrolled away, so the bar names the store instead.
+  bool _scrolled = false;
+
+  bool _onScroll(ScrollNotification n) {
+    if (n.metrics.axis == Axis.vertical) {
+      final scrolled = n.metrics.pixels > 90;
+      if (scrolled != _scrolled) setState(() => _scrolled = scrolled);
+    }
+    return false;
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
+    final palette = context.palette;
     final store = ref.watch(storeProvider(widget.storeId));
+    final loaded = store.value;
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          store.value == null
-              ? ''
-              : localizedName(s, store.value!.name, store.value!.nameAr),
-        ),
+        backgroundColor: palette.header,
+        foregroundColor: palette.onHeader,
+        systemOverlayStyle: SystemUiOverlayStyle.light,
+        title: loaded == null || !_scrolled
+            ? null
+            : Text(
+                localizedName(s, loaded.name, loaded.nameAr),
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  color: palette.onHeader,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
       ),
-      floatingActionButton: const CartButton(),
+      bottomNavigationBar: const CartBar(),
       body: AsyncView(
         value: store,
         onRetry: () => ref.invalidate(storeProvider(widget.storeId)),
-        data: (store) => Column(
-          children: [
-            if (store.rating case final rating?)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: RatingLabel(rating: rating),
+        data: (store) => NotificationListener<ScrollNotification>(
+          onNotification: _onScroll,
+          child: CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(child: _StoreHead(store: store)),
+              if (!store.openNow.open)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    child: Notice(
+                      icon: Icons.schedule_rounded,
+                      message: s.storeNotTakingOrders,
+                    ),
+                  ),
                 ),
+              _Categories(
+                storeId: widget.storeId,
+                selected: _categoryId,
+                onSelect: (id) => setState(() => _categoryId = id),
               ),
-            if (!store.openNow.open)
-              MaterialBanner(
-                content: Text(s.storeNotTakingOrders),
-                actions: [OpenBadge(openNow: store.openNow)],
-              ),
-            _Categories(
-              storeId: widget.storeId,
-              selected: _categoryId,
-              onSelect: (id) => setState(() => _categoryId = id),
-            ),
-            Expanded(
-              child: _Products(store: store, categoryId: _categoryId),
-            ),
-          ],
+              _Products(store: store, categoryId: _categoryId),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
+/// The store's name and facts on a panel that hangs over the brand-coloured top.
+class _StoreHead extends StatelessWidget {
+  const _StoreHead({required this.store});
+
+  final PublicStoreDto store;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    return Stack(
+      children: [
+        Container(
+          height: 72,
+          decoration: BoxDecoration(
+            color: context.palette.header,
+            borderRadius: const BorderRadius.vertical(
+              bottom: Radius.circular(WasselRadius.sheet),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+          child: Panel(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                StoreTile(kind: store.kind, size: 64),
+                const SizedBox(width: WasselSpace.s4),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          localizedName(s, store.name, store.nameAr),
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      StoreFacts(store: store),
+                      const SizedBox(height: WasselSpace.s2),
+                      OpenBadge(openNow: store.openNow),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The menu's categories; they stay at the top while the menu scrolls.
 class _Categories extends ConsumerWidget {
   const _Categories({
     required this.storeId,
@@ -89,30 +166,59 @@ class _Categories extends ConsumerWidget {
     final categories =
         ref.watch(categoriesProvider(storeId)).value ??
         const <PublicCategoryDto>[];
-    if (categories.isEmpty) return const SizedBox.shrink();
-    return SizedBox(
-      height: 56,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        children: [
-          ChoiceChip(
-            label: Text(s.allCategories),
-            selected: selected == null,
-            onSelected: (_) => onSelect(null),
+    if (categories.isEmpty) {
+      return const SliverToBoxAdapter(child: SizedBox(height: 8));
+    }
+    return SliverPersistentHeader(
+      pinned: true,
+      delegate: _PinnedBar(
+        height: 44 + MediaQuery.textScalerOf(context).scale(20),
+        child: ColoredBox(
+          color: Theme.of(context).scaffoldBackgroundColor,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            children: [
+              ChoiceChip(
+                label: Text(s.allCategories),
+                selected: selected == null,
+                onSelected: (_) => onSelect(null),
+              ),
+              for (final c in categories) ...[
+                const SizedBox(width: 8),
+                ChoiceChip(
+                  label: Text(localizedName(s, c.name, c.nameAr)),
+                  selected: selected == c.id,
+                  onSelected: (_) => onSelect(c.id),
+                ),
+              ],
+            ],
           ),
-          for (final c in categories) ...[
-            const SizedBox(width: 8),
-            ChoiceChip(
-              label: Text(localizedName(s, c.name, c.nameAr)),
-              selected: selected == c.id,
-              onSelected: (_) => onSelect(c.id),
-            ),
-          ],
-        ],
+        ),
       ),
     );
   }
+}
+
+class _PinnedBar extends SliverPersistentHeaderDelegate {
+  const _PinnedBar({required this.height, required this.child});
+
+  final double height;
+  final Widget child;
+
+  @override
+  double get minExtent => height;
+
+  @override
+  double get maxExtent => height;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlaps) =>
+      SizedBox.expand(child: child);
+
+  @override
+  bool shouldRebuild(_PinnedBar old) =>
+      old.height != height || old.child != child;
 }
 
 class _Products extends ConsumerWidget {
@@ -124,56 +230,133 @@ class _Products extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = AppStrings.of(context);
-    return AsyncView(
-      value: ref.watch(productsProvider(store.id)),
-      onRetry: () => ref.invalidate(productsProvider(store.id)),
-      data: (products) {
-        final shown = categoryId == null
-            ? products
-            : products.where((p) => p.categoryId == categoryId).toList();
-        if (shown.isEmpty) return EmptyPanel(message: s.noProducts);
-        return ListView.separated(
-          padding: const EdgeInsets.fromLTRB(0, 0, 0, 88),
-          itemCount: shown.length,
-          separatorBuilder: (_, _) => const Divider(height: 1),
-          itemBuilder: (_, i) {
-            final p = shown[i];
-            final description = p.description;
-            final image = p.imageUrl;
-            return ListTile(
-              // The merchant's picture (T-CATALOG-003); nothing when there is none.
-              leading: image == null ? null : ProductThumbnail(url: image),
-              title: Text(localizedName(s, p.name, p.nameAr)),
-              subtitle: description == null || description.isEmpty
-                  ? null
-                  : Text(
-                      description,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-              trailing: Text(
-                _price(store, p.variants.isEmpty ? p.priceMinor : _lowest(p)),
-              ),
-              onTap: () => showModalBottomSheet<void>(
-                context: context,
-                isScrollControlled: true,
-                showDragHandle: true,
-                builder: (_) => ProductSheet(store: store, product: p),
-              ),
-            );
-          },
-        );
-      },
+    final products = ref.watch(productsProvider(store.id));
+    final all = products.value;
+    final shown = categoryId == null
+        ? all
+        : all?.where((p) => p.categoryId == categoryId).toList();
+    if (shown == null || shown.isEmpty || products.hasError) {
+      return SliverFillRemaining(
+        hasScrollBody: false,
+        child: AsyncView(
+          value: products,
+          onRetry: () => ref.invalidate(productsProvider(store.id)),
+          data: (_) => EmptyPanel(message: s.noProducts),
+        ),
+      );
+    }
+    return SliverPadding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+      sliver: SliverList.separated(
+        itemCount: shown.length,
+        separatorBuilder: (_, _) => const SizedBox(height: WasselSpace.s3),
+        itemBuilder: (_, i) => _ProductCard(store: store, product: shown[i]),
+      ),
     );
   }
+}
 
-  /// The cheapest available variant's price, shown as the "from" price in the list.
-  static String _lowest(PublicProductDto p) {
-    final prices = p.variants
+/// One product: name, description and price beside its picture, if the merchant gave one.
+class _ProductCard extends StatelessWidget {
+  const _ProductCard({required this.store, required this.product});
+
+  final PublicStoreDto store;
+  final PublicProductDto product;
+
+  /// The cheapest available variant's price; null when none is available.
+  String? get _lowest {
+    final prices = product.variants
         .where((v) => v.isAvailable)
         .map((v) => BigInt.parse(v.priceMinor));
-    if (prices.isEmpty) return p.priceMinor;
+    if (prices.isEmpty) return null;
     return prices.reduce((a, b) => a < b ? a : b).toString();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    final theme = Theme.of(context);
+    final description = product.description;
+    final image = product.imageUrl;
+    final lowest = _lowest;
+    final price = _price(store, lowest ?? product.priceMinor);
+    // The whole card opens the product; the plus only shows that something can be added.
+    final plus = ExcludeSemantics(
+      child: Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          color: theme.colorScheme.primary,
+          shape: BoxShape.circle,
+          border: Border.all(color: theme.colorScheme.surface, width: 2),
+        ),
+        child: Icon(
+          Icons.add_rounded,
+          size: 20,
+          color: theme.colorScheme.onPrimary,
+        ),
+      ),
+    );
+    return Card(
+      margin: EdgeInsets.zero,
+      child: InkWell(
+        onTap: () => showModalBottomSheet<void>(
+          context: context,
+          isScrollControlled: true,
+          showDragHandle: true,
+          builder: (_) => ProductSheet(store: store, product: product),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(WasselSpace.s3),
+          child: Row(
+            children: [
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(4, 2, 12, 2),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        localizedName(s, product.name, product.nameAr),
+                        style: theme.textTheme.titleMedium,
+                      ),
+                      if (description != null && description.isNotEmpty)
+                        Text(
+                          description,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      const SizedBox(height: WasselSpace.s2),
+                      Text(
+                        product.variants.length > 1 && lowest != null
+                            ? s.fromPrice(price)
+                            : price,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (image == null)
+                plus
+              else
+                Stack(
+                  children: [
+                    // The merchant's picture (T-CATALOG-003).
+                    ProductThumbnail(url: image, size: 104),
+                    PositionedDirectional(end: 6, bottom: 6, child: plus),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -294,123 +477,224 @@ class _ProductSheetState extends ConsumerState<ProductSheet> {
     final s = AppStrings.of(context);
     final theme = Theme.of(context);
     final description = _p.description;
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewInsetsOf(context).bottom,
+    final image = _p.imageUrl;
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.85,
         ),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * 0.85,
-          ),
-          child: ListView(
-            shrinkWrap: true,
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-            children: [
-              Text(
-                localizedName(s, _p.name, _p.nameAr),
-                style: theme.textTheme.titleLarge,
-              ),
-              if (description != null && description.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                Text(description),
-              ],
-              if (_p.variants.isEmpty) ...[
-                const SizedBox(height: 8),
-                Text(
-                  _price(widget.store, _p.priceMinor),
-                  style: theme.textTheme.titleMedium,
-                ),
-              ],
-              if (_p.variants.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                Text(s.chooseOne, style: theme.textTheme.titleSmall),
-                RadioGroup<String>(
-                  groupValue: _variantId,
-                  onChanged: (v) => setState(() => _variantId = v),
-                  child: Column(
-                    children: [
-                      for (final v in _p.variants)
-                        RadioListTile<String>(
-                          value: v.id,
-                          enabled: v.isAvailable,
-                          title: Text(localizedName(s, v.name, v.nameAr)),
-                          subtitle: Text(
-                            v.isAvailable
-                                ? _price(widget.store, v.priceMinor)
-                                : s.unavailable,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-              for (final g in _p.optionGroups) ...[
-                const SizedBox(height: 12),
-                Text(
-                  localizedName(s, g.name, g.nameAr),
-                  style: theme.textTheme.titleSmall,
-                ),
-                Text(
-                  g.minSelect.toInt() == 0
-                      ? s.chooseUpTo(g.maxSelect.toInt())
-                      : s.chooseRange(g.minSelect.toInt(), g.maxSelect.toInt()),
-                  style: theme.textTheme.bodySmall,
-                ),
-                for (final o in g.options)
-                  CheckboxListTile(
-                    value: _options[g.id]?.contains(o.id) ?? false,
-                    onChanged: o.isAvailable ? (_) => _toggle(g, o.id) : null,
-                    title: Text(localizedName(s, o.name, o.nameAr)),
-                    subtitle: Text(
-                      !o.isAvailable
-                          ? s.unavailable
-                          : isZeroMinor(o.priceMinor)
-                          ? ''
-                          : '+ ${_price(widget.store, o.priceMinor)}',
-                    ),
-                  ),
-              ],
-              const SizedBox(height: 12),
-              Row(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                 children: [
-                  Text(s.quantity),
-                  const Spacer(),
-                  IconButton(
-                    key: const Key('qty-minus'),
-                    onPressed: _quantity > 1
-                        ? () => setState(() => _quantity--)
-                        : null,
-                    icon: const Icon(Icons.remove_circle_outline),
+                  if (image != null) ...[
+                    ProductPhoto(url: image),
+                    const SizedBox(height: WasselSpace.s4),
+                  ],
+                  Text(
+                    localizedName(s, _p.name, _p.nameAr),
+                    style: theme.textTheme.titleLarge,
                   ),
-                  Text('$_quantity', key: const Key('qty')),
-                  IconButton(
-                    key: const Key('qty-plus'),
-                    onPressed: _quantity < 99
-                        ? () => setState(() => _quantity++)
-                        : null,
-                    icon: const Icon(Icons.add_circle_outline),
-                  ),
+                  if (description != null && description.isNotEmpty)
+                    Text(
+                      description,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  if (_p.variants.isEmpty) ...[
+                    const SizedBox(height: WasselSpace.s2),
+                    Text(
+                      _price(widget.store, _p.priceMinor),
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: theme.colorScheme.primary,
+                      ),
+                    ),
+                  ],
+                  if (_p.variants.isNotEmpty) ...[
+                    const SizedBox(height: WasselSpace.s4),
+                    _Choices(
+                      title: s.chooseOne,
+                      child: RadioGroup<String>(
+                        groupValue: _variantId,
+                        onChanged: (v) => setState(() => _variantId = v),
+                        child: Column(
+                          children: [
+                            for (final v in _p.variants)
+                              RadioListTile<String>(
+                                value: v.id,
+                                enabled: v.isAvailable,
+                                title: Text(localizedName(s, v.name, v.nameAr)),
+                                subtitle: Text(
+                                  v.isAvailable
+                                      ? _price(widget.store, v.priceMinor)
+                                      : s.unavailable,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                  for (final g in _p.optionGroups) ...[
+                    const SizedBox(height: WasselSpace.s4),
+                    _Choices(
+                      title: localizedName(s, g.name, g.nameAr),
+                      hint: g.minSelect.toInt() == 1 && g.maxSelect.toInt() == 1
+                          ? s.chooseOne
+                          : g.minSelect.toInt() == 0
+                          ? s.chooseUpTo(g.maxSelect.toInt())
+                          : s.chooseRange(
+                              g.minSelect.toInt(),
+                              g.maxSelect.toInt(),
+                            ),
+                      child: Column(
+                        children: [
+                          for (final o in g.options)
+                            CheckboxListTile(
+                              value: _options[g.id]?.contains(o.id) ?? false,
+                              onChanged: o.isAvailable
+                                  ? (_) => _toggle(g, o.id)
+                                  : null,
+                              title: Text(localizedName(s, o.name, o.nameAr)),
+                              subtitle: !o.isAvailable
+                                  ? Text(s.unavailable)
+                                  : isZeroMinor(o.priceMinor)
+                                  ? null
+                                  : Text(
+                                      '+ ${_price(widget.store, o.priceMinor)}',
+                                    ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ],
               ),
-              const SizedBox(height: 8),
-              ErrorText(_error),
-              FilledButton(
-                key: const Key('add-to-cart'),
-                onPressed: _busy || !_complete ? null : _add,
-                child: _busy
-                    ? const SizedBox.square(
-                        dimension: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Text(s.addToCart),
-              ),
-            ],
-          ),
+            ),
+            ActionBar(
+              children: [
+                ErrorText(_error),
+                Row(
+                  children: [
+                    Semantics(
+                      label: s.quantity,
+                      container: true,
+                      child: QuantityStepper(
+                        quantity: _quantity,
+                        lessKey: const Key('qty-minus'),
+                        moreKey: const Key('qty-plus'),
+                        numberKey: const Key('qty'),
+                        onLess: _quantity > 1
+                            ? () => setState(() => _quantity--)
+                            : null,
+                        onMore: _quantity < 99
+                            ? () => setState(() => _quantity++)
+                            : null,
+                      ),
+                    ),
+                    const SizedBox(width: WasselSpace.s3),
+                    Expanded(
+                      child: FilledButton(
+                        key: const Key('add-to-cart'),
+                        onPressed: _busy || !_complete ? null : _add,
+                        child: _busy
+                            ? const SizedBox.square(
+                                dimension: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : Text(s.addToCart),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );
   }
+}
+
+/// One set of choices in the product sheet.
+class _Choices extends StatelessWidget {
+  const _Choices({required this.title, required this.child, this.hint});
+
+  final String title;
+  final String? hint;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: WasselSpace.s3),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: WasselSpace.s4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: theme.textTheme.titleMedium),
+                  if (hint case final hint?)
+                    Text(
+                      hint,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            child,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The product's picture across the sheet; nothing in its place if it cannot be loaded.
+class ProductPhoto extends StatelessWidget {
+  const ProductPhoto({super.key, required this.url});
+
+  final String url;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(WasselRadius.card),
+    child: Image.network(
+      url,
+      height: 200,
+      width: double.infinity,
+      fit: BoxFit.cover,
+      cacheWidth:
+          (MediaQuery.sizeOf(context).width *
+                  MediaQuery.devicePixelRatioOf(context))
+              .round(),
+      loadingBuilder: (_, child, progress) => progress == null
+          ? child
+          : ColoredBox(
+              color: context.palette.sunken,
+              child: const SizedBox(height: 200, width: double.infinity),
+            ),
+      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+      semanticLabel: '',
+    ),
+  );
 }
 
 /// A product picture in the list: square, rounded, a plain box while it loads or if it fails
@@ -428,7 +712,7 @@ class ProductThumbnail extends StatelessWidget {
       child: SizedBox.square(dimension: size),
     );
     return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(WasselRadius.control),
       child: Image.network(
         url,
         width: size,
