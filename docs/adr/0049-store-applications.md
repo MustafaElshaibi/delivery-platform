@@ -21,4 +21,6 @@ Only staff could create a merchant. D-070 approves store applications; D-022 kee
 
 - An approved application still needs coverage (set by staff) and accepted documents before the branch opens.
 - A rejected merchant row stays; its applicant sees the reason and may apply again within the limit.
-- Applying on the web is not offered.
+- Applying on the web, without the app, is not offered (follow-up).
+- The admin console shows the map position as coordinates; it has no map view.
+- Which mobile number can sign in to the merchant console is an open question (`docs/open-decisions.md`).
