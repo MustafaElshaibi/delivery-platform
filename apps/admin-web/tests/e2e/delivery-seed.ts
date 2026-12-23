@@ -176,11 +176,13 @@ export interface DeliveryBranch {
 }
 
 /**
- * An open restaurant with platform delivery: active market and service area, development
+ * An open restaurant (or another store type) with platform delivery: active market and service area, development
  * fixture pricing (never used in production), approved merchant, ACTIVE branch open all week,
  * one product, and the owner's merchant-web token.
  */
-export async function seedDeliveryBranch(): Promise<DeliveryBranch> {
+export async function seedDeliveryBranch(
+  kind: 'RESTAURANT' | 'GROCERY' = 'RESTAURANT',
+): Promise<DeliveryBranch> {
   const token = await seedToken();
   const code = `dl-${randomInt(0, 1e9)}`;
   const market = await api<{ id: string }>(
@@ -257,7 +259,7 @@ export async function seedDeliveryBranch(): Promise<DeliveryBranch> {
     `/admin/merchants/${merchant.id}/stores`,
     {
       name: storeName,
-      kind: 'RESTAURANT',
+      kind,
       cityId: city.id,
       addressText: 'Queen Arwa Street, near the post office',
       location: STORE_AT,

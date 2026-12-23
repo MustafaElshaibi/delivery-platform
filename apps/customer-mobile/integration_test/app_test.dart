@@ -180,4 +180,47 @@ void main() {
       'status': 'CANCELLED',
     });
   });
+
+  journey('a customer accepts a changed order, then the store accepts it', (
+    tester,
+  ) async {
+    final placed = await control.call('askMeOrder');
+    final orderId = placed['orderId']! as String;
+    final customer = Customer(tester);
+    final s = customer.s;
+    await customer.launch();
+    await customer.signIn(
+      placed['phone']! as String,
+      placed['password']! as String,
+    );
+    await tap(tester, find.byKey(const Key('active-order')));
+    await waitFor(tester, find.text(s.orderStatus('WAITING_FOR_STORE')));
+
+    // Reported while the order is on screen: the live connection brings the question.
+    await control.call('reportMissing', {'orderId': orderId});
+    await waitFor(tester, find.byKey(const Key('amendment-card')));
+    expect(find.text(s.amReduced(2, 1)), findsOneWidget);
+    final total = tester
+        .widgetList<Text>(
+          find.descendant(
+            of: find.byKey(const Key('amendment-new-total')),
+            matching: find.byType(Text),
+          ),
+        )
+        .last
+        .data!;
+    await tap(tester, find.byKey(const Key('amendment-accept')));
+    await waitFor(tester, find.text(s.orderStatus('WAITING_FOR_STORE')));
+    expect(find.byKey(const Key('amendment-card')), findsNothing);
+    // The order now shows the total the card promised.
+    expect(find.text(total), findsOneWidget);
+
+    final seen = await control.call('storeAccepts', {'orderId': orderId});
+    expect(seen['status'], 'ACCEPTED');
+    expect(seen['payableMinor'], isNot(seen['confirmedPayableMinor']));
+    // The amount the customer was shown is the amount the store sees.
+    final digits = total.replaceAll(RegExp('[^0-9]'), '');
+    expect(digits, seen['payableMinor']);
+    await waitFor(tester, find.text(s.orderStatus('BEING_PREPARED')));
+  });
 }

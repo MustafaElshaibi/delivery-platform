@@ -11,7 +11,7 @@
 import './resolve-ts.mjs';
 
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { cpSync, createWriteStream, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
@@ -210,6 +210,7 @@ type Args = Record<string, string>;
 function operations(data: Seed): Record<string, (args: Args) => Promise<unknown>> {
   const redis = new Redis(apiEnv.REDIS_URL!);
   cleanups.push(() => redis.disconnect());
+  let grocery: Seed['branch'] | undefined;
   return {
     seed: async () => ({
       storeName: data.branch.storeName,
@@ -236,6 +237,109 @@ function operations(data: Seed): Record<string, (args: Args) => Promise<unknown>
         account.token,
       );
       return { phone: account.phone, password: account.password };
+    },
+    /**
+     * A grocery in a market of its own (so the other journeys' home pages stay as they are),
+     * with "ask me first" enabled, and a customer's cash order of two units from it.
+     */
+    askMeOrder: async () => {
+      const token = await adminToken();
+      seed.setSeedToken(token);
+      grocery = await seed.seedDeliveryBranch('GROCERY');
+      await seed.api(
+        'PUT',
+        `/admin/policies/ordering.amendments/scopes/MARKET?subjectId=${grocery.marketId}`,
+        {
+          value: { responseSeconds: 600, onExpiry: 'CANCEL' },
+          reason: 'Mobile integration: changed order',
+          expectedRevision: 0,
+        },
+        token,
+      );
+      // A grocery counts its stock.
+      const stock = await seed.api<{ itemId: string; productId: string }[]>(
+        'GET',
+        `/merchant/stores/${grocery.storeId}/inventory`,
+        undefined,
+        grocery.ownerToken,
+      );
+      const { itemId } = stock.find((row) => row.productId === grocery!.productId)!;
+      await seed.api(
+        'POST',
+        `/merchant/stores/${grocery.storeId}/inventory/${itemId}/adjust`,
+        { onHand: 10, reason: 'Mobile integration' },
+        grocery.ownerToken,
+      );
+      const account = await seed.verifiedAccount('Mobile Customer');
+      const address = await seed.api<{ id: string }>(
+        'POST',
+        '/me/addresses',
+        {
+          label: 'Home',
+          region: 'Aden',
+          city: 'Aden',
+          district: 'Crater',
+          details: 'Near the old market, blue door',
+          location: { lat: 12.7824, lng: 45.0367 },
+          marketId: grocery.marketId,
+        },
+        account.token,
+      );
+      await seed.api(
+        'POST',
+        '/cart/items',
+        { storeId: grocery.storeId, productId: grocery.productId, quantity: 2 },
+        account.token,
+      );
+      const quote = await seed.api<{ quoteId: string }>(
+        'POST',
+        '/checkout/quote',
+        { addressId: address.id, paymentMethod: 'CASH' },
+        account.token,
+      );
+      const order = await seed.api<{ id: string }>(
+        'POST',
+        '/orders',
+        {
+          quoteId: quote.quoteId,
+          addressId: address.id,
+          paymentMethod: 'CASH',
+          missingItemsPolicy: 'ASK_ME',
+        },
+        account.token,
+        { 'Idempotency-Key': randomUUID() },
+      );
+      return { phone: account.phone, password: account.password, orderId: order.id };
+    },
+    /** The store has one unit less than ordered. */
+    reportMissing: async ({ orderId }) => {
+      const view = await seed.api<{ items: { orderItemId: string }[] }>(
+        'GET',
+        `/merchant/orders/${orderId}`,
+        undefined,
+        grocery!.ownerToken,
+      );
+      await seed.api(
+        'POST',
+        `/merchant/orders/${orderId}/unavailable-items`,
+        {
+          expectedStatus: 'PLACED',
+          items: [{ orderItemId: view.items[0]!.orderItemId, unavailableQuantity: 1 }],
+        },
+        grocery!.ownerToken,
+        { 'Idempotency-Key': randomUUID() },
+      );
+      return {};
+    },
+    /** The store accepts the changed order; answers what it now sees. */
+    storeAccepts: async ({ orderId }) => {
+      await seed.merchantAction(grocery!, orderId!, 'accept', 'PLACED');
+      return seed.api(
+        'GET',
+        `/merchant/orders/${orderId}`,
+        undefined,
+        grocery!.ownerToken,
+      ) as Promise<{ status: string; payableMinor: string; confirmedPayableMinor: string }>;
     },
     /** The SMS inbox: the code the development sender holds for this phone. */
     otp: async ({ phone }) => {
