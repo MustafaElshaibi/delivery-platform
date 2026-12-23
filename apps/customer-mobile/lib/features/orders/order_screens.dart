@@ -13,6 +13,7 @@ import '../../shared/widgets/async_view.dart';
 import '../reviews/review_section.dart';
 import '../shop_providers.dart';
 import '../support/support_pages.dart';
+import 'amendment_card.dart';
 import 'cancel_order.dart';
 import 'delivery_pin.dart';
 import 'order_tracking.dart';
@@ -72,11 +73,24 @@ class OrderScreen extends ConsumerWidget {
                   currency: order.currency,
                 );
           final theme = Theme.of(context);
+          final pending = order.pendingAmendment;
+          final closed = ref.watch(closedAmendmentsProvider);
+          // "Decline" in the card cancels the order, so the ordinary button would only be a
+          // second way to do the same next to it. It stays whenever the card cannot be answered.
+          final answerable =
+              pending != null && store != null && !closed.contains(pending.id);
+          final ended = s.closedReason(order.closedReason);
           return RefreshIndicator(
             onRefresh: () => ref.refresh(orderProvider(orderId).future),
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                AmendmentRefusedNotice(orderId: orderId),
+                if (pending != null)
+                  AmendmentCard(
+                    key: ValueKey('amendment-${pending.id}'),
+                    order: order,
+                  ),
                 if (order.status == OrderDtoStatus.placed)
                   Text(
                     s.orderPlacedTitle,
@@ -87,6 +101,10 @@ class OrderScreen extends ConsumerWidget {
                   s.orderStatus(order.customerStatus),
                   style: theme.textTheme.titleMedium,
                 ),
+                if (ended != null) ...[
+                  const SizedBox(height: 4),
+                  Text(ended, key: const Key('order-closed-reason')),
+                ],
                 const SizedBox(height: 4),
                 Text(order.storeName),
                 Text('${s.deliverTo}: ${order.address.label}'),
@@ -140,7 +158,7 @@ class OrderScreen extends ConsumerWidget {
                   style: theme.textTheme.titleMedium,
                 ),
                 Text(s.payCash),
-                OrderCancelSection(order: order),
+                OrderCancelSection(order: order, offer: !answerable),
                 OrderSupportButton(orderId: orderId),
                 if ((order.review?.canReview ?? false) ||
                     (order.review?.reviewed ?? false)) ...[
@@ -218,9 +236,23 @@ class OrdersScreen extends ConsumerWidget {
                   separatorBuilder: (_, _) => const Divider(height: 1),
                   itemBuilder: (_, i) {
                     final o = orders[i];
+                    final waits = o.customerStatus == actionRequired;
                     return ListTile(
+                      key: Key('order-row-${o.id}'),
+                      leading: waits
+                          ? Icon(
+                              Icons.error_outline,
+                              key: const Key('order-action-required'),
+                              color: Theme.of(context).colorScheme.error,
+                            )
+                          : null,
                       title: Text(o.storeName),
-                      subtitle: Text(s.orderStatus(o.customerStatus)),
+                      subtitle: Text(
+                        s.orderStatus(o.customerStatus),
+                        style: waits
+                            ? const TextStyle(fontWeight: FontWeight.bold)
+                            : null,
+                      ),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => context.push(Routes.order(o.id)),
                     );

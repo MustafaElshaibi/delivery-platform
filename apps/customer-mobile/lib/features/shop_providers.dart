@@ -180,7 +180,11 @@ final storeFeedProvider = AsyncNotifierProvider.autoDispose
       retry: noRetry,
     );
 
-/// The newest order still on its way, from the customer's own order list; null without one.
+/// The customer status of an order that waits for the customer's answer.
+const actionRequired = 'ACTION_REQUIRED';
+
+/// The newest order still on its way, from the customer's own order list; null without one. An
+/// order that waits for the customer goes first: it has a deadline.
 final activeOrderProvider = FutureProvider.autoDispose<OrderSummaryDto?>((
   ref,
 ) async {
@@ -193,7 +197,11 @@ final activeOrderProvider = FutureProvider.autoDispose<OrderSummaryDto?>((
     OrderSummaryDtoStatus.preparing,
     OrderSummaryDtoStatus.ready,
   };
-  return orders.where((o) => active.contains(o.status)).firstOrNull;
+  final onTheWay = orders.where((o) => active.contains(o.status));
+  return onTheWay
+          .where((o) => o.customerStatus == actionRequired)
+          .firstOrNull ??
+      onTheWay.firstOrNull;
 }, retry: noRetry);
 
 final storeProvider = FutureProvider.family<PublicStoreDto, String>(
