@@ -107,6 +107,11 @@ class ProposedAmendmentLineDto {
 export class PendingAmendmentDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty() deadlineAt!: Date;
+  @ApiProperty({
+    enum: ['CANCEL', 'REMOVE_AND_CONTINUE'],
+    description: 'What happens if the customer does not answer by deadlineAt',
+  })
+  onExpiry!: 'CANCEL' | 'REMOVE_AND_CONTINUE';
   @ApiProperty() proposedPayableMinor!: string;
   @ApiProperty({ description: 'The discount the order would have if approved' })
   proposedDiscountMinor!: string;

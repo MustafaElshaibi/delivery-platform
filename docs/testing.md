@@ -73,7 +73,7 @@ Both suites start their own API, worker and web server against `.env.test`. The 
 | Journeys | File |
 |---|---|
 | Customer registers, confirms the phone, adds an address, puts a product with an option in the cart, orders for cash; a courier gets the offer, accepts, picks up and delivers with the PIN; the order shows delivered (both apps at once) | `integration_test/delivery_test.dart` in each app |
-| Expired access token refreshed; session ended on the server; API down with a retry; an order whose answer is lost is placed once; one order in Arabic, right to left; an order cancelled before the store accepts it (checked in the database) | `apps/customer-mobile/integration_test/app_test.dart` |
+| Expired access token refreshed; session ended on the server; API down with a retry; an order whose answer is lost is placed once; one order in Arabic, right to left; an order cancelled before the store accepts it (checked in the database); a changed order accepted in the app, then accepted by the store with the new total | `apps/customer-mobile/integration_test/app_test.dart` |
 | Suspended courier is sent to sign-in | `apps/courier-mobile/integration_test/app_test.dart` |
 
 **Why the Linux desktop.** No phone or emulator is available. The apps do not ship for Linux, so the runner copies the workspace to the temporary directory and creates the `linux/` folder there; the repository has none. Only the device plugins are replaced, at the providers the app already has (location, secure storage, camera, external links, notifications, keep-alive).

@@ -39,9 +39,12 @@ final refusedCancellationsProvider =
 
 /// "Cancel order" while it is possible, and why it did not happen when the server refused.
 class OrderCancelSection extends ConsumerWidget {
-  const OrderCancelSection({super.key, required this.order});
+  const OrderCancelSection({super.key, required this.order, this.offer = true});
 
   final OrderDto order;
+
+  /// False while the screen already offers to cancel (a changed order waits for an answer).
+  final bool offer;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -71,7 +74,7 @@ class OrderCancelSection extends ConsumerWidget {
             ),
           ),
         ],
-        if (expected != null) ...[
+        if (expected != null && offer) ...[
           const SizedBox(height: 16),
           OutlinedButton(
             key: const Key('cancel-order'),

@@ -34,6 +34,7 @@ class ActiveOrderCard extends ConsumerWidget {
     final s = AppStrings.of(context);
     final theme = Theme.of(context);
     final palette = context.palette;
+    final waits = order.customerStatus == actionRequired;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
       child: Material(
@@ -44,13 +45,20 @@ class ActiveOrderCard extends ConsumerWidget {
         child: ListTile(
           iconColor: palette.onDeep,
           textColor: palette.onDeep,
-          leading: const Icon(Icons.delivery_dining_rounded, size: 32),
+          leading: waits
+              ? const Icon(
+                  Icons.error_rounded,
+                  key: Key('active-order-action-required'),
+                  size: 32,
+                )
+              : const Icon(Icons.delivery_dining_rounded, size: 32),
           title: Text(
             s.activeOrder,
             style: theme.textTheme.titleMedium?.copyWith(color: palette.onDeep),
           ),
           subtitle: Text(
             '${order.storeName} · ${s.orderStatus(order.customerStatus)}',
+            style: waits ? const TextStyle(fontWeight: FontWeight.bold) : null,
           ),
           trailing: const Icon(Icons.chevron_right),
           onTap: () async {

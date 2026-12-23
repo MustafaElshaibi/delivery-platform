@@ -320,7 +320,12 @@ describe('D-015 approved order revisions (real PostgreSQL)', () => {
     expect(proposal.status).toBe('PENDING');
     expect(proposal.payableMinor).toBeLessThanOrEqual(BigInt(confirmed));
     const own = await http().get(`/api/v1/orders/${id}`).set(customer.auth).expect(200);
-    expect(own.body.data.pendingAmendment.id).toBe(proposal.id);
+    expect(own.body.data.pendingAmendment).toMatchObject({ id: proposal.id, onExpiry: 'CANCEL' });
+    expect(own.body.data.customerStatus).toBe('ACTION_REQUIRED');
+    const list = await http().get('/api/v1/orders').set(customer.auth).expect(200);
+    expect(list.body.data.find((o: { id: string }) => o.id === id).customerStatus).toBe(
+      'ACTION_REQUIRED',
+    );
     expect((await action(grocery.owner, id, itemId, 1).expect(409)).body.error.code).toBe(
       'AMENDMENT_PENDING',
     );
@@ -364,6 +369,60 @@ describe('D-015 approved order revisions (real PostgreSQL)', () => {
           .expect(409)
       ).body.error.code,
     ).toBe('AMENDMENT_NOT_PENDING');
+  });
+
+  it('answers only the proposal the customer was shown, and replays with the same key', async () => {
+    await configureAmendments('REMOVE_AND_CONTINUE');
+    const { id, itemId, customer } = await place('ASK_ME', 3);
+    const answer = (decision: 'approve' | 'decline', amendmentId: string, k = key()) =>
+      http()
+        .post(`/api/v1/orders/${id}/amendment/${decision}`)
+        .set(customer.auth)
+        .set('Idempotency-Key', k)
+        .send({ expectedStatus: 'PLACED', amendmentId });
+    const pendingId = async () =>
+      (await db.orderAmendment.findFirstOrThrow({ where: { orderId: id, status: 'PENDING' } })).id;
+    await action(grocery.owner, id, itemId, 1).expect(200);
+    const first = await pendingId();
+    const view = await http().get(`/api/v1/orders/${id}`).set(customer.auth).expect(200);
+    expect(view.body.data.pendingAmendment.onExpiry).toBe('REMOVE_AND_CONTINUE');
+    await answer('approve', 'not-a-uuid').expect(400);
+
+    const firstKey = key();
+    const accepted = await answer('approve', first, firstKey).expect(200);
+    const replay = await answer('approve', first, firstKey).expect(200);
+    expect(replay.body.data).toEqual(accepted.body.data);
+    expect(await db.orderRevision.count({ where: { orderId: id } })).toBe(1);
+
+    await action(grocery.owner, id, itemId, 1).expect(200);
+    const second = await pendingId();
+    expect(second).not.toBe(first);
+    // The same key with another proposal id is another request, not a replay.
+    expect((await answer('approve', second, firstKey).expect(422)).body.error.code).toBe(
+      'IDEMPOTENCY_KEY_REUSED',
+    );
+    const before = await db.order.findUniqueOrThrow({ where: { id } });
+    for (const decision of ['approve', 'decline'] as const) {
+      for (const wrong of [first, randomUUID()]) {
+        expect((await answer(decision, wrong).expect(409)).body.error.code).toBe(
+          'AMENDMENT_CHANGED',
+        );
+      }
+    }
+    const after = await db.order.findUniqueOrThrow({ where: { id } });
+    expect([after.status, after.version]).toEqual([before.status, before.version]);
+    expect(await pendingId()).toBe(second);
+    expect(await db.orderRevision.count({ where: { orderId: id } })).toBe(1);
+
+    const stranger = await world.customer();
+    await http()
+      .post(`/api/v1/orders/${id}/amendment/approve`)
+      .set(stranger.auth)
+      .set('Idempotency-Key', key())
+      .send({ expectedStatus: 'PLACED', amendmentId: second })
+      .expect(404);
+    await answer('approve', second).expect(200);
+    expect(await db.orderRevision.count({ where: { orderId: id } })).toBe(2);
   });
 
   it('decline and order expiry each close the amendment in the order transaction', async () => {

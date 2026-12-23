@@ -154,6 +154,8 @@ class AppStrings {
     'ORDER_ON_THE_WAY' => _t(_K.ntOrderOnTheWay),
     'ORDER_DELIVERED' => _t(_K.ntOrderDelivered),
     'ORDER_NOT_DELIVERED' => _t(_K.ntOrderNotDelivered),
+    'ORDER_REVISED' => _t(_K.ntOrderRevised),
+    'ORDER_AMENDMENT_REQUESTED' => _t(_K.ntAmendmentRequested),
     'SUPPORT_TICKET_REPLIED' => _t(_K.ntSupportReplied),
     'SUPPORT_TICKET_RESOLVED' => _t(_K.ntSupportResolved),
     'COURIER_APPLICATION_APPROVED' => _t(_K.ntCourierApproved),
@@ -288,6 +290,59 @@ class AppStrings {
     'PROMO_DISCOUNT_EXCEEDS_TOTAL' => _t(_K.promoTooLarge),
     _ => null,
   };
+  String get amTitle => _t(_K.amTitle);
+  String get amCurrentTotal => _t(_K.amCurrentTotal);
+  String get amNewTotal => _t(_K.amNewTotal);
+  String get amCurrentDiscount => _t(_K.amCurrentDiscount);
+  String get amNewDiscount => _t(_K.amNewDiscount);
+  String get amDiscountSmaller => _t(_K.amDiscountSmaller);
+  String get amDiscountGone => _t(_K.amDiscountGone);
+  String get amMinimum => _t(_K.amMinimum);
+  String get amAccept => _t(_K.amAccept);
+  String get amDecline => _t(_K.amDecline);
+  String get amDeclineTitle => _t(_K.amDeclineTitle);
+  String get amDeclineBody => _t(_K.amDeclineBody);
+  String get amDeclineConfirm => _t(_K.amDeclineConfirm);
+  String get amDeclineBack => _t(_K.amDeclineBack);
+  String get amTimeOver => _t(_K.amTimeOver);
+  String get amSheetStale => _t(_K.amSheetStale);
+  String get amNoAmounts => _t(_K.amNoAmounts);
+
+  String amRemoved(int old) => _t(_K.amRemovedTpl).replaceAll('{old}', '$old');
+  String amReduced(int old, int now) =>
+      _t(_K.amReducedTpl)
+          .replaceAll('{old}', '$old')
+          .replaceAll('{new}', '$now');
+  String amReducedSpoken(int old, int now) =>
+      _t(_K.amReducedSpokenTpl)
+          .replaceAll('{old}', '$old')
+          .replaceAll('{new}', '$now');
+  String amAnswerBy(String time) =>
+      _t(_K.amAnswerByTpl).replaceAll('{time}', time);
+  String get amIfCancel => _t(_K.amIfCancel);
+  String get amIfRemove => _t(_K.amIfRemove);
+  String get amIfExpires => _t(_K.amIfExpires);
+
+  /// Why an answer to a changed order was refused; null for any other code.
+  String? amendmentRefusal(String code) => switch (code) {
+    'AMENDMENT_NOT_PENDING' => _t(_K.amGoneNotPending),
+    'AMENDMENT_CHANGED' => _t(_K.amGoneChanged),
+    'AMENDMENT_DEADLINE_PASSED' => _t(_K.amGoneDeadline),
+    'ACCEPTANCE_DEADLINE_PASSED' => _t(_K.amGoneAcceptance),
+    'ORDER_STATE_CONFLICT' => _t(_K.amGoneState),
+    _ => null,
+  };
+
+  /// Why a changed order ended, from the order's `closedReason`; null for other reasons.
+  String? closedReason(String? code) => switch (code) {
+    'AMENDMENT_DECLINED' => _t(_K.closedDeclined),
+    'AMENDMENT_RESPONSE_TIMEOUT' => _t(_K.closedNoAnswer),
+    'UNAVAILABLE_CANCEL_POLICY' => _t(_K.closedCancelPolicy),
+    'UNAVAILABLE_NOTHING_REMAINS' => _t(_K.closedNothing),
+    'UNAVAILABLE_MINIMUM_NOT_MET' => _t(_K.closedMinimum),
+    _ => null,
+  };
+
   String get missingItemsTitle => _t(_K.missingItemsTitle);
   String get missingRemove => _t(_K.missingRemove);
   String get missingAsk => _t(_K.missingAsk);
@@ -472,6 +527,42 @@ class AppStrings {
 }
 
 enum _K {
+  amTitle,
+  amRemovedTpl,
+  amReducedTpl,
+  amReducedSpokenTpl,
+  amCurrentTotal,
+  amNewTotal,
+  amCurrentDiscount,
+  amNewDiscount,
+  amDiscountSmaller,
+  amDiscountGone,
+  amAnswerByTpl,
+  amIfCancel,
+  amIfRemove,
+  amIfExpires,
+  amMinimum,
+  amAccept,
+  amDecline,
+  amDeclineTitle,
+  amDeclineBody,
+  amDeclineConfirm,
+  amDeclineBack,
+  amTimeOver,
+  amSheetStale,
+  amNoAmounts,
+  amGoneNotPending,
+  amGoneChanged,
+  amGoneDeadline,
+  amGoneAcceptance,
+  amGoneState,
+  closedDeclined,
+  closedNoAnswer,
+  closedCancelPolicy,
+  closedNothing,
+  closedMinimum,
+  ntOrderRevised,
+  ntAmendmentRequested,
   phone,
   phoneHint,
   password,
@@ -788,6 +879,47 @@ enum _K {
 }
 
 const _ar = <_K, String>{
+  _K.amTitle: 'لا يستطيع المتجر توفير جزء من طلبك',
+  _K.amRemovedTpl: 'حُذف (كان {old})',
+  _K.amReducedTpl: 'كان {old}، وأصبح {new}',
+  _K.amReducedSpokenTpl: 'كان {old}، وأصبح {new}',
+  _K.amCurrentTotal: 'المجموع الحالي',
+  _K.amNewTotal: 'المجموع الجديد',
+  _K.amCurrentDiscount: 'الخصم الحالي',
+  _K.amNewDiscount: 'الخصم بعد التغيير',
+  _K.amDiscountSmaller: 'سيصبح الخصم أقل.',
+  _K.amDiscountGone: 'لن يبقى أي خصم.',
+  _K.amAnswerByTpl: 'أجب قبل {time}.',
+  _K.amIfCancel: 'إذا لم تجب حتى ذلك الوقت فسيُلغى الطلب.',
+  _K.amIfRemove:
+      'إذا لم تجب حتى ذلك الوقت فستُحذف المنتجات الناقصة ويستمر الطلب.',
+  _K.amIfExpires: 'إذا لم تجب حتى ذلك الوقت فسيُلغى الطلب، لأن مهلة قبول المتجر له تنتهي في اللحظة نفسها.',
+  _K.amMinimum: 'إذا كان ما يتبقى أقل من الحد الأدنى للطلب في المتجر فسيُلغى الطلب، حتى لو قبلت.',
+  _K.amAccept: 'اقبل التغيير',
+  _K.amDecline: 'ارفض وألغِ الطلب',
+  _K.amDeclineTitle: 'إلغاء الطلب كله؟',
+  _K.amDeclineBody: 'رفض التغيير يلغي طلبك كله، وليس المنتجات الناقصة فقط.',
+  _K.amDeclineConfirm: 'نعم، ألغِ الطلب كله',
+  _K.amDeclineBack: 'رجوع',
+  _K.amTimeOver: 'انتهى وقت الرد.',
+  _K.amSheetStale:
+      'لم يعد هذا التغيير هو المعروض. أغلق هذه النافذة واقرأ الطلب من جديد.',
+  _K.amNoAmounts: 'تعذّر تحميل الأسعار. حاول مرة أخرى لتتمكن من الرد.',
+  _K.amGoneNotPending: 'لم يعد هذا التغيير بانتظار رد. راجع حالة الطلب.',
+  _K.amGoneChanged:
+      'اقترح المتجر تغييرًا مختلفًا. لم يُسجَّل أي رد: اقرأ التغيير الجديد.',
+  _K.amGoneDeadline: 'انتهى وقت الرد على هذا التغيير، ولم يُسجَّل ردك.',
+  _K.amGoneAcceptance: 'انتهت مهلة قبول المتجر للطلب، ولم يُسجَّل ردك.',
+  _K.amGoneState: 'تغيّرت حالة الطلب ولم يُسجَّل ردك. راجع الحالة.',
+  _K.closedDeclined: 'رفضت التغيير، فأُلغي الطلب.',
+  _K.closedNoAnswer: 'لم يصل رد على التغيير في الوقت المحدد، فأُلغي الطلب.',
+  _K.closedCancelPolicy:
+      'نفدت بعض المنتجات وكنت قد اخترت إلغاء الطلب في هذه الحالة.',
+  _K.closedNothing: 'لم يستطع المتجر توفير أي من المنتجات، فأُلغي الطلب.',
+  _K.closedMinimum:
+      'ما يستطيع المتجر توفيره أقل من الحد الأدنى للطلب، فأُلغي الطلب.',
+  _K.ntOrderRevised: 'عدّل المتجر طلبك لأن بعض المنتجات غير متوفرة.',
+  _K.ntAmendmentRequested: 'المتجر يطلب موافقتك على تغيير في طلبك.',
   _K.phone: 'رقم الجوال',
   _K.phoneHint: '77x xxx xxx',
   _K.password: 'كلمة المرور',
@@ -1113,6 +1245,47 @@ const _ar = <_K, String>{
 };
 
 const _en = <_K, String>{
+  _K.amTitle: 'The store cannot supply part of your order',
+  _K.amRemovedTpl: 'removed (was {old})',
+  _K.amReducedTpl: '{old} → {new}',
+  _K.amReducedSpokenTpl: 'was {old}, now {new}',
+  _K.amCurrentTotal: 'Current total',
+  _K.amNewTotal: 'New total',
+  _K.amCurrentDiscount: 'Discount now',
+  _K.amNewDiscount: 'Discount after the change',
+  _K.amDiscountSmaller: 'The discount gets smaller.',
+  _K.amDiscountGone: 'The discount no longer applies.',
+  _K.amAnswerByTpl: 'Answer before {time}.',
+  _K.amIfCancel: 'If you do not answer by then, the order is cancelled.',
+  _K.amIfRemove: 'If you do not answer by then, the missing items are removed and the order continues.',
+  _K.amIfExpires: 'If you do not answer by then, the order is cancelled, because the time for the store to accept it ends at the same moment.',
+  _K.amMinimum: 'If what remains is below the store’s minimum order, the order is cancelled, even if you accept.',
+  _K.amAccept: 'Accept the change',
+  _K.amDecline: 'Decline and cancel the order',
+  _K.amDeclineTitle: 'Cancel the whole order?',
+  _K.amDeclineBody: 'Declining the change cancels your whole order, not only the missing items.',
+  _K.amDeclineConfirm: 'Yes, cancel the whole order',
+  _K.amDeclineBack: 'Go back',
+  _K.amTimeOver: 'The time to answer is over.',
+  _K.amSheetStale: 'This is no longer the change on your order. Close this and read the order again.',
+  _K.amNoAmounts: 'The amounts could not be loaded. Try again to answer.',
+  _K.amGoneNotPending:
+      'This change is no longer waiting for an answer. Check the order.',
+  _K.amGoneChanged: 'The store proposed a different change. Nothing was answered: read the new one.',
+  _K.amGoneDeadline: 'The time to answer this change has passed. Your answer was not recorded.',
+  _K.amGoneAcceptance: 'The time for the store to accept this order has passed. Your answer was not recorded.',
+  _K.amGoneState:
+      'The order changed and your answer was not recorded. Check its status.',
+  _K.closedDeclined: 'You declined the change, so the order was cancelled.',
+  _K.closedNoAnswer:
+      'The change was not answered in time, so the order was cancelled.',
+  _K.closedCancelPolicy: 'Some items were out of stock, and you chose to cancel the order in that case.',
+  _K.closedNothing: 'The store could not supply any of the items, so the order was cancelled.',
+  _K.closedMinimum: 'What the store could supply was below the minimum order, so the order was cancelled.',
+  _K.ntOrderRevised:
+      'The store changed your order because some items are not available.',
+  _K.ntAmendmentRequested:
+      'The store needs your answer about a change to your order.',
   _K.phone: 'Mobile number',
   _K.phoneHint: '77x xxx xxx',
   _K.password: 'Password',

@@ -145,6 +145,16 @@ describe('realtime routing', () => {
     expect(REALTIME_SOURCE_EVENTS).toContain('delivery.cancelled');
   });
 
+  it.each(['order.amendment_requested', 'order.revised'])(
+    '%s reaches the customer as a status change, so an open order reads again',
+    (type) => {
+      const actions = route(ev(type, { orderId: 'o1', storeId: 'store-1', to: 'PLACED' }), parties);
+      expect(emits(actions)).toEqual([['order.status_changed', ['store:store-1', 'user:cust-1']]]);
+      expect(actions[0]).toMatchObject({ payload: { orderId: 'o1', status: 'PLACED' } });
+      expect(REALTIME_SOURCE_EVENTS).toContain(type);
+    },
+  );
+
   it('listens to every order status and courier step the outbox reports', () => {
     expect(REALTIME_SOURCE_EVENTS).toEqual(
       expect.arrayContaining([

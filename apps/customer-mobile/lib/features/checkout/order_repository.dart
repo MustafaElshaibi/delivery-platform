@@ -59,6 +59,34 @@ class OrderRepository {
     ),
   );
 
+  /// Answers the pending change of an order. [amendmentId] is the proposal the screen showed, so
+  /// a later one is never answered unseen. The same [idempotencyKey] replays the first result.
+  Future<void> answerAmendment({
+    required String orderId,
+    required String amendmentId,
+    required bool approve,
+    required String idempotencyKey,
+  }) {
+    final body = AmendmentDecisionDto(
+      expectedStatus: AmendmentDecisionDtoExpectedStatus.placed,
+      amendmentId: amendmentId,
+    );
+    final orders = _mobile.api.orders;
+    return callApi<Object?>(
+      () => approve
+          ? orders.customerOrderActionsApproveAmendment(
+              orderId: orderId,
+              idempotencyKey: idempotencyKey,
+              body: body,
+            )
+          : orders.customerOrderActionsDeclineAmendment(
+              orderId: orderId,
+              idempotencyKey: idempotencyKey,
+              body: body,
+            ),
+    );
+  }
+
   Future<OrderDto> order(String orderId) async =>
       (await callApi(() => _mobile.api.orders.ordersGet(orderId: orderId)))
           .data;

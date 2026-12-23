@@ -15,6 +15,7 @@ import '../../shared/widgets/ui.dart';
 import '../reviews/review_section.dart';
 import '../shop_providers.dart';
 import '../support/support_pages.dart';
+import 'amendment_card.dart';
 import 'cancel_order.dart';
 import 'delivery_pin.dart';
 import 'order_progress.dart';
@@ -75,6 +76,13 @@ class OrderScreen extends ConsumerWidget {
                   currency: order.currency,
                 );
           final theme = Theme.of(context);
+          final pending = order.pendingAmendment;
+          final closed = ref.watch(closedAmendmentsProvider);
+          // "Decline" in the card cancels the order, so the ordinary button would only be a
+          // second way to do the same next to it. It stays whenever the card cannot be answered.
+          final answerable =
+              pending != null && store != null && !closed.contains(pending.id);
+          final ended = s.closedReason(order.closedReason);
           const gap = SizedBox(height: WasselSpace.s3);
           return RefreshIndicator(
             onRefresh: () => ref.refresh(orderProvider(orderId).future),
@@ -84,6 +92,12 @@ class OrderScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  AmendmentRefusedNotice(orderId: orderId),
+                  if (pending != null)
+                    AmendmentCard(
+                      key: ValueKey('amendment-${pending.id}'),
+                      order: order,
+                    ),
                   if (order.status == OrderDtoStatus.placed) ...[
                     Text(
                       s.orderPlacedTitle,
@@ -92,6 +106,11 @@ class OrderScreen extends ConsumerWidget {
                     gap,
                   ],
                   OrderProgress(customerStatus: order.customerStatus),
+                  if (ended != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                      child: Text(ended, key: const Key('order-closed-reason')),
+                    ),
                   if (deliveryInProgress(order.deliveryStatus))
                     DeliveryPinCard(orderId: orderId),
                   if (trackingPossible(order.deliveryStatus))
@@ -190,7 +209,7 @@ class OrderScreen extends ConsumerWidget {
                       ],
                     ),
                   ),
-                  OrderCancelSection(order: order),
+                  OrderCancelSection(order: order, offer: !answerable),
                   gap,
                   OrderSupportButton(orderId: orderId),
                   const SizedBox(height: WasselSpace.s2),
@@ -300,7 +319,9 @@ class _OrderCard extends StatelessWidget {
     final theme = Theme.of(context);
     final loc = MaterialLocalizations.of(context);
     final at = order.createdAt.toLocal();
+    final waits = order.customerStatus == actionRequired;
     return Card(
+      key: Key('order-row-${order.id}'),
       margin: EdgeInsets.zero,
       child: InkWell(
         onTap: () => context.push(Routes.order(order.id)),
@@ -308,6 +329,14 @@ class _OrderCard extends StatelessWidget {
           padding: const EdgeInsets.all(WasselSpace.s4),
           child: Row(
             children: [
+              if (waits) ...[
+                Icon(
+                  Icons.error_rounded,
+                  key: const Key('order-action-required'),
+                  color: toneColors(context, Tone.waiting).foreground,
+                ),
+                const SizedBox(width: WasselSpace.s3),
+              ],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
