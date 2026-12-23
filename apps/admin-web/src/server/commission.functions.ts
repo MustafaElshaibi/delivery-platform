@@ -73,7 +73,10 @@ export const createCommissionRule = createServerFn({ method: 'POST' })
     z.object({
       scope: z.enum(['STORE', 'MERCHANT', 'SERVICE_AREA', 'CITY', 'CATEGORY', 'MARKET']),
       scopeId: z.uuid(),
-      storeKind: z.enum(['RESTAURANT', 'GROCERY']).optional(),
+      storeKind: z
+        .string()
+        .regex(/^[A-Z][A-Z0-9_]{1,31}$/)
+        .optional(),
       strategy: z.enum(['PERCENTAGE', 'FIXED']),
       rateBps: z.number().int().min(0).max(10_000).optional(),
       fixedMinor: z

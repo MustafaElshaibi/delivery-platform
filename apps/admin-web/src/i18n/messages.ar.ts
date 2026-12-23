@@ -61,6 +61,8 @@ export const ar: Messages = {
     type: {
       COMMERCIAL_REGISTRATION: 'السجل التجاري',
       OWNER_ID: 'هوية المالك',
+      ACTIVITY_LICENCE: 'رخصة مزاولة النشاط',
+      FOOD_SAFETY: 'مستند سلامة الغذاء',
       TAX_CERTIFICATE: 'الشهادة الضريبية',
       OTHER: 'أخرى',
     },
@@ -78,6 +80,8 @@ export const ar: Messages = {
     getLink: 'عرض',
     openFile: 'فتح الملف',
     reviewReason: 'السبب (يظهر للمالكين)',
+    withdraw: 'سحب القبول',
+    withdrawReason: 'سبب سحب القبول',
     decide: { ACCEPTED: 'قبول', REJECTED: 'رفض' },
   },
 
@@ -123,6 +127,12 @@ export const ar: Messages = {
   },
 
   errors: {
+    STORE_TYPE_CODE_TAKEN: 'يوجد نوع متجر بهذا الرمز.',
+    STORE_TYPE_VERSION_CONFLICT: 'عدّل شخص آخر هذا النوع. راجعه وحاول مرة أخرى.',
+    STORE_TYPE_NOT_FOUND: 'نوع المتجر غير موجود.',
+    STORE_TYPE_NOT_AVAILABLE: 'هذا النوع من المتاجر غير متاح في هذا السوق.',
+    STORE_DOCUMENTS_REQUIRED: 'اقبل المستندات المطلوبة لهذا النوع قبل فتح الفرع.',
+    DOCUMENT_NOT_ACCEPTED: 'هذا المستند غير مقبول.',
     ...financeErrorsAr,
     ...outgoingErrorsAr,
     ...refundErrorsAr,
@@ -334,6 +344,7 @@ export const ar: Messages = {
   },
 
   nav: {
+    storeTypes: 'أنواع المتاجر',
     reviews: 'التقييمات',
     support: 'الدعم',
     auditLog: 'سجل التدقيق',
@@ -432,8 +443,6 @@ export const ar: Messages = {
     CLOSED: 'مغلق',
   },
 
-  storeKind: { RESTAURANT: 'مطعم', GROCERY: 'بقالة' },
-
   deliveryMode: {
     PLATFORM_ONLY: 'مندوبو المنصة فقط',
     STORE_ONLY: 'مندوبو المتجر فقط',
@@ -449,6 +458,49 @@ export const ar: Messages = {
     TEMPORARILY_CLOSED: 'مغلق مؤقتًا',
     BUSY: 'مشغول',
     OUTSIDE_HOURS: 'خارج أوقات العمل',
+  },
+
+  storeTypes: {
+    title: 'أنواع المتاجر',
+    intro: 'أنواع المحلات في المنصة. لا يُعرض النوع إلا في الأسواق المفعّل فيها.',
+    failed: 'تعذّر تحميل أنواع المتاجر. حاول مرة أخرى.',
+    addTitle: 'إضافة نوع متجر',
+    add: 'إضافة النوع',
+    save: 'حفظ التغييرات',
+    edit: 'تعديل',
+    close: 'إغلاق',
+    markets: 'متاح في',
+    approvalReason: 'السبب (مطلوب لتفعيل نوع خاضع للتنظيم، ويُحفظ في سجل التدقيق)',
+    changeReason: 'السبب (مطلوب لإيقاف نوع مستخدم أو لتخفيف التنظيم)',
+    code: 'الرمز (حروف إنجليزية كبيرة، لا يتغير)',
+    name: 'الاسم بالإنجليزية',
+    nameAr: 'الاسم بالعربية',
+    icon: 'الأيقونة',
+    sortOrder: 'الترتيب في القوائم',
+    defaultStock: 'مخزون الفروع الجديدة',
+    availabilityOnly: 'التوفر فقط',
+    tracked: 'تتبع الكميات',
+    asksMissingItems: 'اسأل عما يُفعل عند نقص صنف',
+    hidesAddress: 'إخفاء العنوان الدقيق عن العملاء',
+    regulated: 'خاضع للتنظيم: تُفحص المستندات عند كل طلب',
+    requiredDocuments: 'المستندات المطلوبة قبل فتح الفرع',
+    badCode: 'استخدم من 2 إلى 32 حرفًا إنجليزيًا كبيرًا أو رقمًا أو شرطة سفلية، ويبدأ بحرف.',
+    namesNeeded: 'أدخل الاسم بالعربية والإنجليزية.',
+    badOrder: 'أدخل رقمًا صحيحًا من 0 إلى 100000.',
+    branches: (n: number) => `الفروع: ${n}`,
+    status: { ACTIVE: 'مفعّل', INACTIVE: 'موقوف' },
+    icons: {
+      restaurant: 'طبق',
+      grocery: 'سلة',
+      supermarket: 'عربة تسوق',
+      shop: 'واجهة محل',
+      pharmacy: 'صيدلية',
+      home_kitchen: 'مطبخ منزلي',
+      bakery: 'خبز',
+      flowers: 'ورود',
+      electronics: 'إلكترونيات',
+      other: 'أخرى',
+    },
   },
 
   merchants: {
@@ -512,8 +564,6 @@ export const ar: Messages = {
     addBranch: 'إضافة فرع',
     branchCreated: (name: string) => `أُنشئ الفرع ${name} (متوقف حتى يفتحه التاجر).`,
     branchName: 'اسم الفرع',
-    restaurantKind: 'مطعم (التوفر فقط)',
-    groceryKind: 'بقالة (تتبع المخزون)',
     city: 'المدينة',
     chooseCity: 'اختر مدينة…',
     deliveryMode: 'طريقة التوصيل',
@@ -521,6 +571,7 @@ export const ar: Messages = {
     latitude: 'خط العرض',
     longitude: 'خط الطول',
     prepTime: 'وقت التحضير (بالدقائق)',
+    noStoreTypes: 'لا يوجد نوع متجر مفعّل في هذا السوق. فعّل نوعًا من صفحة أنواع المتاجر.',
     createBranch: 'إنشاء الفرع',
     inviteTitle: 'دعوة عضو',
     memberEmail: 'بريد العضو الإلكتروني',
@@ -841,7 +892,6 @@ export const ar: Messages = {
       CATEGORY: 'فئة النشاط',
       MARKET: 'السوق كاملاً',
     } as Record<string, string>,
-    kind: { RESTAURANT: 'المطاعم', GROCERY: 'البقالات' } as Record<string, string>,
     stateLabel: {
       CURRENT: 'سارية',
       SHADOWED: 'مستبدلة حالياً',

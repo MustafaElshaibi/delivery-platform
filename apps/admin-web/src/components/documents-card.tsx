@@ -15,6 +15,7 @@ import {
   listDocuments,
   reviewDocument,
   startDocumentUpload,
+  withdrawDocument,
 } from '../server/files.functions';
 import { Alert, Button, Card, TextField } from './ui';
 
@@ -33,6 +34,7 @@ export function DocumentsCard({ merchantId, readOnly }: { merchantId: string; re
   const addFn = useServerFn(addDocument);
   const linkFn = useServerFn(documentLink);
   const reviewFn = useServerFn(reviewDocument);
+  const withdrawFn = useServerFn(withdrawDocument);
   const [reason, setReason] = useState('');
   const [type, setType] = useState<DocumentType>('COMMERCIAL_REGISTRATION');
   const [error, setError] = useState<string | null>(null);
@@ -89,6 +91,15 @@ export function DocumentsCard({ merchantId, readOnly }: { merchantId: string; re
     },
   });
 
+  const withdraw = useMutation({
+    mutationFn: (documentId: string) => withdrawFn({ data: { merchantId, documentId, reason } }),
+    onSuccess: async (result) => {
+      if (!result.ok) return setError(describe(result.error));
+      setReason('');
+      await refresh();
+    },
+  });
+
   const list = documents.data?.ok ? documents.data.value : [];
 
   return (
@@ -125,6 +136,16 @@ export function DocumentsCard({ merchantId, readOnly }: { merchantId: string; re
                     {t.documents.getLink}
                   </Button>
                 )}
+                {d.status === 'ACCEPTED' && !readOnly && (
+                  <Button
+                    variant="ghost"
+                    aria-label={`${t.documents.withdraw}: ${name}`}
+                    disabled={!hydrated || withdraw.isPending || reason.trim().length < 3}
+                    onClick={() => withdraw.mutate(d.id)}
+                  >
+                    {t.documents.withdraw}
+                  </Button>
+                )}
                 {d.status === 'SUBMITTED' &&
                   (['ACCEPTED', 'REJECTED'] as const).map((decision) => (
                     <Button
@@ -142,10 +163,14 @@ export function DocumentsCard({ merchantId, readOnly }: { merchantId: string; re
           );
         })}
       </ul>
-      {list.some((d) => d.status === 'SUBMITTED') && (
+      {list.some((d) => d.status !== 'REJECTED') && (
         <div className="mt-3">
           <TextField
-            label={t.documents.reviewReason}
+            label={
+              list.some((d) => d.status === 'SUBMITTED')
+                ? t.documents.reviewReason
+                : t.documents.withdrawReason
+            }
             value={reason}
             onChange={(e) => setReason(e.target.value)}
           />

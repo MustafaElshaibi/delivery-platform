@@ -46,6 +46,8 @@ export const DOCUMENT_TYPES = [
   'COMMERCIAL_REGISTRATION',
   'OWNER_ID',
   'TAX_CERTIFICATE',
+  'ACTIVITY_LICENCE',
+  'FOOD_SAFETY',
   'OTHER',
 ] as const;
 export type DocumentType = (typeof DOCUMENT_TYPES)[number];
@@ -97,6 +99,18 @@ export const documentLink = createServerFn({ method: 'POST' })
         params: { path: data },
       }),
     ),
+  );
+
+export const withdrawDocument = createServerFn({ method: 'POST' })
+  .validator(ofDocument.extend({ reason: z.string().trim().min(3).max(500) }))
+  .handler(async ({ data }) =>
+    call((api) => {
+      const { reason, ...path } = data;
+      return api.POST('/api/v1/admin/merchants/{merchantId}/documents/{documentId}/withdrawal', {
+        params: { path },
+        body: { reason },
+      });
+    }),
   );
 
 export const reviewDocument = createServerFn({ method: 'POST' })
