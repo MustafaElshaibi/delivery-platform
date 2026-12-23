@@ -29,6 +29,8 @@ export const NotificationType = {
   courierApplicationRejected: 'COURIER_APPLICATION_REJECTED',
   courierSuspended: 'COURIER_SUSPENDED',
   courierReinstated: 'COURIER_REINSTATED',
+  accountContactChanged: 'ACCOUNT_CONTACT_CHANGED',
+  accountMfaReset: 'ACCOUNT_MFA_RESET',
 } as const;
 export type NotificationTypeValue = (typeof NotificationType)[keyof typeof NotificationType];
 
@@ -52,6 +54,8 @@ export const NOTIFICATION_SOURCE_EVENTS = [
   'support.ticket_status_changed',
   // Operations decided a courier application or suspension (D-022).
   'courier.decided',
+  // How an account signs in was changed (D-061b, D-061c).
+  'identity.account_security_changed',
 ] as const;
 
 /** The outbox event as the policy sees it. */
@@ -113,6 +117,17 @@ const COURIER_DECISIONS: Record<string, NotificationTypeValue> = {
   reinstate: NotificationType.courierReinstated,
 };
 
+const SECURITY_TYPES = [
+  NotificationType.accountContactChanged,
+  NotificationType.accountMfaReset,
+] as const;
+const NOTIFICATION_APPS: readonly NotificationApp[] = [
+  'CUSTOMER_APP',
+  'COURIER_APP',
+  'MERCHANT_WEB',
+  'ADMIN_WEB',
+];
+
 /** Reasons that need no notification: the customer did it themself. */
 const SELF_INFLICTED = new Set(['CUSTOMER_REQUEST']);
 
@@ -137,6 +152,20 @@ export function plan(
         data: { ticketId, ticketNumber },
       },
     ];
+  }
+
+  // Recorded in every application the account uses; the event carries no contact.
+  if (eventType === 'identity.account_security_changed') {
+    const userId = text(payload, 'userId');
+    const type = SECURITY_TYPES.find((t) => t === text(payload, 'type'));
+    const apps = Array.isArray(payload['apps']) ? payload['apps'] : [];
+    if (!userId || !type) return [];
+    return NOTIFICATION_APPS.filter((app) => apps.includes(app)).map((app) => ({
+      userId,
+      app,
+      type,
+      data: {},
+    }));
   }
 
   if (eventType === 'courier.decided') {

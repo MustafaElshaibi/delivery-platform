@@ -100,6 +100,8 @@ class AppStrings {
     'COURIER_APPLICATION_REJECTED' => _t(_K.ntCourierRejected),
     'COURIER_SUSPENDED' => _t(_K.ntCourierSuspended),
     'COURIER_REINSTATED' => _t(_K.ntCourierReinstated),
+    'ACCOUNT_CONTACT_CHANGED' => _t(_K.ntContactChanged),
+    'ACCOUNT_MFA_RESET' => _t(_K.ntMfaReset),
     _ => null,
   };
   String get addressesTitle => _t(_K.addressesTitle);
@@ -456,6 +458,8 @@ enum _K {
   ntCourierRejected,
   ntCourierSuspended,
   ntCourierReinstated,
+  ntContactChanged,
+  ntMfaReset,
   addressesTitle,
   defaultAddress,
   newAddressTitle,
@@ -704,6 +708,9 @@ const _ar = <_K, String>{
   _K.ntCourierRejected: 'لم تتم الموافقة على طلبك للعمل مندوبًا.',
   _K.ntCourierSuspended: 'تم إيقاف حسابك كمندوب.',
   _K.ntCourierReinstated: 'تمت إعادة تفعيل حسابك كمندوب.',
+  _K.ntContactChanged:
+      'تم تغيير رقم الهاتف أو البريد في حسابك. إن لم تكن أنت فتواصل مع الدعم.',
+  _K.ntMfaReset: 'أزال الدعم خطوة التحقق الثانية من حسابك.',
   _K.addressesTitle: 'عناوين التوصيل',
   _K.defaultAddress: 'الافتراضي',
   _K.newAddressTitle: 'عنوان جديد',
@@ -960,6 +967,8 @@ const _en = <_K, String>{
   _K.ntCourierRejected: 'Your courier application was not approved.',
   _K.ntCourierSuspended: 'Your courier account was suspended.',
   _K.ntCourierReinstated: 'Your courier account was reactivated.',
+  _K.ntContactChanged: 'The phone number or email of your account was changed. If this was not you, contact support.',
+  _K.ntMfaReset: 'Support removed the second sign-in step of your account.',
   _K.addressesTitle: 'Delivery addresses',
   _K.defaultAddress: 'Default',
   _K.newAddressTitle: 'New address',

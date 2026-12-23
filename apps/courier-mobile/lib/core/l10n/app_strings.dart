@@ -74,6 +74,8 @@ class AppStrings {
     'DELIVERY_CANCELLED' => _t(_K.ntDeliveryCancelled),
     'SUPPORT_TICKET_REPLIED' => _t(_K.ntSupportReplied),
     'SUPPORT_TICKET_RESOLVED' => _t(_K.ntSupportResolved),
+    'ACCOUNT_CONTACT_CHANGED' => _t(_K.ntContactChanged),
+    'ACCOUNT_MFA_RESET' => _t(_K.ntMfaReset),
     _ => null,
   };
   String get retry => _t(_K.retry);
@@ -148,6 +150,8 @@ enum _K {
   ntDeliveryCancelled,
   ntSupportReplied,
   ntSupportResolved,
+  ntContactChanged,
+  ntMfaReset,
   phone,
   phoneHint,
   password,
@@ -224,6 +228,9 @@ const _ar = <_K, String>{
   _K.ntDeliveryCancelled: 'أُلغي الطلب الذي كنت تتولاه. لا تذهب لاستلامه.',
   _K.ntSupportReplied: 'ردّ الدعم على طلبك.',
   _K.ntSupportResolved: 'حلّ الدعم طلبك.',
+  _K.ntContactChanged:
+      'تم تغيير رقم الهاتف أو البريد في حسابك. إن لم تكن أنت فتواصل مع الدعم.',
+  _K.ntMfaReset: 'أزال الدعم خطوة التحقق الثانية من حسابك.',
   _K.phone: 'رقم الجوال',
   _K.phoneHint: '77x xxx xxx',
   _K.password: 'كلمة المرور',
@@ -307,6 +314,8 @@ const _en = <_K, String>{
       'The order you were handling was cancelled. Do not pick it up.',
   _K.ntSupportReplied: 'Support replied to your ticket.',
   _K.ntSupportResolved: 'Support resolved your ticket.',
+  _K.ntContactChanged: 'The phone number or email of your account was changed. If this was not you, contact support.',
+  _K.ntMfaReset: 'Support removed the second sign-in step of your account.',
   _K.phone: 'Mobile number',
   _K.phoneHint: '77x xxx xxx',
   _K.password: 'Password',

@@ -115,6 +115,16 @@ const BUILT_IN: Record<string, BuiltInPush> = {
   COURIER_APPLICATION_REJECTED: COURIER_APPLICATION_UPDATE,
   COURIER_SUSPENDED: COURIER_ACCOUNT_UPDATE,
   COURIER_REINSTATED: COURIER_ACCOUNT_UPDATE,
+  ACCOUNT_CONTACT_CHANGED: pair(
+    'تم تغيير بيانات الدخول',
+    'Your sign-in details changed',
+    'Open the app for details.',
+  ),
+  ACCOUNT_MFA_RESET: pair(
+    'تم تغيير أمان حسابك',
+    'Your account security changed',
+    'Open the app for details.',
+  ),
 };
 
 function pair(ar: string, en: string, enBody: string): BuiltInPush {

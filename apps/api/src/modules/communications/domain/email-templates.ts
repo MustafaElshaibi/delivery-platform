@@ -3,7 +3,8 @@
  * language preference is stored for an account. Names come from the branding (T-BRAND-002).
  */
 export type CodePurpose = 'VERIFY_EMAIL' | 'CHANGE_EMAIL' | 'PASSWORD_RESET' | 'ACCEPT_INVITATION';
-export type AccountNotice = 'PASSWORD_CHANGED' | 'PASSWORD_RESET' | 'EMAIL_CHANGED';
+export type AccountNotice =
+  'PASSWORD_CHANGED' | 'PASSWORD_RESET' | 'EMAIL_CHANGED' | 'PHONE_CHANGED' | 'MFA_RESET';
 
 export type EmailTemplate =
   | { kind: 'code'; purpose: string; code: string }
@@ -65,6 +66,20 @@ const NOTICES: Record<AccountNotice, { ar: TitleAndLine; en: TitleAndLine }> = {
   EMAIL_CHANGED: {
     ar: ['تم تغيير بريد حسابك', 'لم يعد هذا العنوان بريد حسابك.'],
     en: ['Your account email was changed', 'This address is no longer the email of your account.'],
+  },
+  PHONE_CHANGED: {
+    ar: ['تم تغيير رقم هاتف حسابك', 'تم تغيير رقم الهاتف المسجل في حسابك.'],
+    en: ['Your account phone number was changed', 'The phone number of your account was changed.'],
+  },
+  MFA_RESET: {
+    ar: [
+      'تمت إزالة خطوة التحقق الثانية',
+      'أزال فريق الدعم خطوة التحقق الثانية من حسابك وسُجّل خروج كل الأجهزة. سجّل الدخول وأعد إعدادها.',
+    ],
+    en: [
+      'Your second sign-in step was removed',
+      'Support removed the second sign-in step of your account and signed out every device. Sign in and set it up again.',
+    ],
   },
 };
 

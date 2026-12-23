@@ -180,6 +180,8 @@ export const TEMPLATE_KEYS: readonly TemplateKeyDef[] = [
   courierKey('courier.application_rejected', 'Operations rejected a courier application'),
   courierKey('courier.suspended', 'Operations suspended a courier'),
   courierKey('courier.reinstated', 'Operations reactivated a suspended courier'),
+  courierKey('account.contact_changed', 'The phone number or email of the account was changed'),
+  courierKey('account.mfa_reset', 'Support removed the second sign-in step of the account'),
   {
     key: 'auth.otp',
     description: 'One-time code by SMS or WhatsApp',
@@ -229,6 +231,21 @@ export const TEMPLATE_KEYS: readonly TemplateKeyDef[] = [
     [
       'Your password was reset',
       'The password of your account was reset and every device was signed out.',
+    ],
+  ),
+  notice(
+    'account.phone_changed',
+    'Notice that the phone number was changed',
+    ['تم تغيير رقم هاتف حسابك', 'تم تغيير رقم الهاتف المسجل في حسابك.'],
+    ['Your account phone number was changed', 'The phone number of your account was changed.'],
+  ),
+  notice(
+    'account.second_factor_removed',
+    'Notice that support removed the second sign-in step',
+    ['تمت إزالة خطوة التحقق الثانية', 'أزال فريق الدعم خطوة التحقق الثانية من حسابك وسُجّل خروج كل الأجهزة. سجّل الدخول وأعد إعدادها.'],
+    [
+      'Your second sign-in step was removed',
+      'Support removed the second sign-in step of your account and signed out every device. Sign in and set it up again.',
     ],
   ),
   notice(
@@ -315,6 +332,8 @@ export const KEY_OF_NOTIFICATION_TYPE: ReadonlyMap<string, string> = new Map([
   ['COURIER_APPLICATION_REJECTED', 'courier.application_rejected'],
   ['COURIER_SUSPENDED', 'courier.suspended'],
   ['COURIER_REINSTATED', 'courier.reinstated'],
+  ['ACCOUNT_CONTACT_CHANGED', 'account.contact_changed'],
+  ['ACCOUNT_MFA_RESET', 'account.mfa_reset'],
 ]);
 
 /** The email code purposes to their template keys. */
@@ -330,4 +349,6 @@ export const KEY_OF_NOTICE: ReadonlyMap<string, string> = new Map([
   ['PASSWORD_CHANGED', 'account.password_changed'],
   ['PASSWORD_RESET', 'account.password_reset'],
   ['EMAIL_CHANGED', 'account.email_changed'],
+  ['PHONE_CHANGED', 'account.phone_changed'],
+  ['MFA_RESET', 'account.second_factor_removed'],
 ]);
