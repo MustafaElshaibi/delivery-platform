@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The bag on the adaptive icon, inside the circle every launcher keeps. From packages/design-system/assets/logos.svg (logo-bag). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.46"
+        android:scaleY="0.46"
+        android:translateX="31"
+        android:translateY="31">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M13 12c0-4 3-7 7-7s7 3 7 7v13a9.5 9.5 0 0 0 19 0c0-2.5 1.5-4 4-4s4 1.5 4 4a9.5 9.5 0 0 0 19 0V12c0-4 3-7 7-7s7 3 7 7v14c0 9 5 14 6 26l2 32c.5 7-4 12-11 12H16c-7 0-11.5-5-11-12l2-32c1-12 6-17 6-26z" />
+    </group>
+</vector>
