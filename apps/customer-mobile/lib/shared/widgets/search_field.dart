@@ -10,12 +10,14 @@ class SearchField extends StatelessWidget {
     required this.hint,
     this.focusNode,
     this.autofocus = false,
+    this.onSubmitted,
   });
 
   final TextEditingController controller;
   final String hint;
   final FocusNode? focusNode;
   final bool autofocus;
+  final ValueChanged<String>? onSubmitted;
 
   @override
   Widget build(BuildContext context) {
@@ -27,12 +29,13 @@ class SearchField extends StatelessWidget {
     return ValueListenableBuilder(
       valueListenable: controller,
       builder: (context, value, _) => TextField(
-        key: const Key('search'),
+        key: const Key('search-input'),
         controller: controller,
         focusNode: focusNode,
         autofocus: autofocus,
         autocorrect: false,
-        maxLength: 80,
+        maxLength: 60,
+        onSubmitted: onSubmitted,
         textInputAction: TextInputAction.search,
         decoration: InputDecoration(
           hintText: hint,
@@ -41,7 +44,7 @@ class SearchField extends StatelessWidget {
           suffixIcon: value.text.isEmpty
               ? null
               : IconButton(
-                  key: const Key('clear-search'),
+                  key: const Key('search-clear'),
                   tooltip: AppStrings.of(context).clearSearch,
                   onPressed: controller.clear,
                   icon: const Icon(Icons.close_rounded),

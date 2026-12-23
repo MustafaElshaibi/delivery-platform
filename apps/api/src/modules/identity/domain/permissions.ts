@@ -130,6 +130,12 @@ export const Permission = {
   RETENTION_MANAGE: 'retention.manage',
   /** Inspect and retry failed integration events. Operations and SUPER_ADMIN. */
   FAILED_JOBS: 'operations.failed_jobs',
+  /** Platform promo codes and their use (ADR-0048). Operations, Finance, SUPER_ADMIN. */
+  PROMOTIONS_READ: 'promotions.read',
+  /** Draft, pause and end platform promo codes. Operations and SUPER_ADMIN. */
+  PROMOTIONS_MANAGE: 'promotions.manage',
+  /** Activate or resume a code and raise its budget (step-up). Finance and SUPER_ADMIN. */
+  PROMOTIONS_APPROVE: 'promotions.approve',
   /** See notification templates, the registry of keys and variables, and previews (T-NOTIFY-002). */
   NOTIFICATION_TEMPLATES_READ: 'notifications.templates.read',
   /** Write template drafts and record WhatsApp approvals. Operations and SUPER_ADMIN. */
@@ -162,6 +168,8 @@ const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
   SUPER_ADMIN: Object.values(Permission).filter((p) => !ACCOUNT_PERMISSIONS.includes(p)),
   OPS_ADMIN: [
     Permission.FAILED_JOBS,
+    Permission.PROMOTIONS_READ,
+    Permission.PROMOTIONS_MANAGE,
     Permission.NOTIFICATION_TEMPLATES_READ,
     Permission.NOTIFICATION_TEMPLATES_MANAGE,
     Permission.USERS_READ,
@@ -191,6 +199,8 @@ const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
   ],
   FINANCE: [
     Permission.ACCOUNTING_READ,
+    Permission.PROMOTIONS_READ,
+    Permission.PROMOTIONS_APPROVE,
     Permission.SETTLEMENTS_READ,
     Permission.SETTLEMENTS_PREPARE,
     Permission.SETTLEMENTS_APPROVE,

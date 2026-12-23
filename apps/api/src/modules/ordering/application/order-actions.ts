@@ -73,6 +73,8 @@ export interface MerchantOrderDetail extends MerchantOrderSummary {
   }[];
   totals: {
     itemsSubtotalMinor: string;
+    merchantDiscountMinor: string;
+    platformDiscountMinor: string;
     deliveryFeeMinor: string;
     cashRoundingMinor: string;
     payableMinor: string;
@@ -328,6 +330,12 @@ export class OrderActions {
       })),
       totals: {
         itemsSubtotalMinor: (revision?.itemsSubtotalMinor ?? o.itemsSubtotalMinor).toString(),
+        merchantDiscountMinor: (
+          revision?.merchantDiscountMinor ?? o.merchantDiscountMinor
+        ).toString(),
+        platformDiscountMinor: (
+          revision?.platformDiscountMinor ?? o.platformDiscountMinor
+        ).toString(),
         deliveryFeeMinor: (revision?.deliveryFeeMinor ?? o.deliveryFeeMinor).toString(),
         cashRoundingMinor: (revision?.cashRoundingMinor ?? o.cashRoundingMinor).toString(),
         payableMinor: (revision?.payableMinor ?? o.payableMinor).toString(),

@@ -133,6 +133,7 @@ class _NewAddressScreenState extends ConsumerState<NewAddressScreen> {
     if (point != null && insideTileArea(tiles, point)) {
       return (point: point, isChoice: true);
     }
+    final location = ref.read(locationSourceProvider);
     AddressDto? address;
     try {
       address = await ref.read(deliveryAddressProvider.future);
@@ -154,7 +155,7 @@ class _NewAddressScreenState extends ConsumerState<NewAddressScreen> {
       );
       return (point: middle, isChoice: false);
     }
-    final here = await ref.read(locationSourceProvider).current();
+    final here = await location.current();
     return (point: here, isChoice: true);
   }
 
@@ -221,14 +222,17 @@ class _NewAddressScreenState extends ConsumerState<NewAddressScreen> {
       _busy = true;
       _error = null;
     });
+    // A saved address must show even if the customer has left the form meanwhile.
+    final providers = ProviderScope.containerOf(context, listen: false);
+    final selected = ref.read(selectedAddressProvider.notifier);
     try {
       final previous = ref.read(deliveryAddressProvider).value?.id;
       final created = await _create(point);
-      if (created == null || !mounted) return;
-      final selected = ref.read(selectedAddressProvider.notifier);
+      if (created == null) return;
       selected.select(created.id);
-      ref.invalidate(addressesProvider);
-      if (previous != null &&
+      providers.invalidate(addressesProvider);
+      if (mounted &&
+          previous != null &&
           !await confirmCartFits(context, ref, created.id)) {
         selected.select(previous);
       }
@@ -275,7 +279,9 @@ class _NewAddressScreenState extends ConsumerState<NewAddressScreen> {
           ],
         ),
       );
-      return chosen == null ? null : _create(point, marketId: chosen);
+      // The form is gone: nothing was saved, and nobody is waiting for it.
+      if (chosen == null || !mounted) return null;
+      return _create(point, marketId: chosen);
     }
   }
 

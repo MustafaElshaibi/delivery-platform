@@ -109,6 +109,9 @@ function LoginPage() {
           </form.Subscribe>
         </form>
       </Card>
+      <p className="ws-body-sm text-center text-text-muted" data-testid="add-your-store">
+        {t.login.addStore}
+      </p>
     </AuthPage>
   );
 }

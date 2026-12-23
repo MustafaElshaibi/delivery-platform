@@ -6,9 +6,11 @@
 import { financeEn, financeErrorsEn } from './finance.en';
 import { outgoingEn, outgoingErrorsEn } from './outgoing-money.en';
 import { refundErrorsEn, refundsEn } from './refunds.en';
+import { promotionErrorsEn, promotionsEn } from './promotions.en';
 import { merchantCourierErrorsEn, merchantCouriersEn } from './merchant-couriers.en';
 
 export const en = {
+  promotions: promotionsEn,
   finance: financeEn,
   outgoing: outgoingEn,
   refunds: refundsEn,
@@ -126,7 +128,23 @@ export const en = {
     done: 'Confirmed. Do the action again.',
   },
 
+  storePictures: {
+    logo: 'Logo',
+    cover: 'Cover picture',
+    remove: (picture: string) => `Remove: ${picture}`,
+    reason: 'Reason for removing the picture',
+    explain: 'The picture is deleted and cannot be restored. The merchant is not told yet.',
+    confirm: 'Delete the picture',
+    cancel: 'Keep it',
+  },
+
   errors: {
+    ...promotionErrorsEn,
+    STORE_PICTURE_CHANGED: 'The merchant changed this picture. Reload the page and look again.',
+    STORE_PICTURE_NOT_FOUND: 'This picture was already removed. Reload the page.',
+    PRESCRIPTION_NOT_MARKED: 'This product is no longer marked.',
+    PRESCRIPTION_ALREADY_MARKED: 'This product is already marked.',
+    PRODUCT_NOT_FOUND: 'This product no longer exists.',
     STORE_TYPE_CODE_TAKEN: 'A store type with this code already exists.',
     STORE_TYPE_VERSION_CONFLICT: 'Someone else changed this type. Check it and try again.',
     STORE_TYPE_NOT_FOUND: 'This store type does not exist.',
@@ -221,6 +239,11 @@ export const en = {
     MARKET_NOT_FOUND: 'This market no longer exists.',
     MERCHANT_NOT_FOUND: 'This merchant no longer exists.',
     MERCHANT_STATE_CONFLICT: 'The merchant cannot move to that status from its current one.',
+    MERCHANT_DOCUMENT_SELF_REVIEW: "You cannot review your own merchant's documents.",
+    MERCHANT_APPLICATION_SELF_DECISION: 'You cannot decide your own application.',
+    MERCHANT_APPLICANT_UNAVAILABLE:
+      'The applicant’s account cannot be used, so the store cannot be approved.',
+    MERCHANT_APPLICATION_NOT_FOUND: 'Application not found.',
     STORE_CITY_OUTSIDE_MARKET: "The branch's city is not in the merchant's market.",
     STORE_STATE_CONFLICT: 'The branch is not in a state that allows this.',
     INVALID_LOCATION: 'The map location is not valid.',
@@ -373,6 +396,7 @@ export const en = {
     overview: 'Overview',
     users: 'Users',
     merchants: 'Merchants',
+    applications: 'Applications',
     couriers: 'Couriers',
     deliveries: 'Deliveries',
     orders: 'Orders',
@@ -400,6 +424,7 @@ export const en = {
       operations: 'Operations',
       people: 'People and stores',
       money: 'Money',
+      offers: 'Offers',
       rules: 'Prices and rules',
       platform: 'Platform',
       administration: 'Administration',
@@ -552,6 +577,33 @@ export const en = {
     },
   },
 
+  applications: {
+    title: 'Store applications',
+    empty: 'No applications match.',
+    all: 'All',
+    city: 'City',
+    applicant: 'Applicant',
+    applicantPhone: 'Applicant phone',
+    submitted: 'Submitted',
+    address: 'Address',
+    position: 'Map position',
+    storePhone: 'Store phone',
+    note: 'Note from the applicant',
+    back: '← All applications',
+    openMerchant: 'Open the merchant and its branch',
+    decision: 'Decision',
+    missing: 'Not uploaded',
+    reasonShown: 'The applicant sees this reason when the application is rejected.',
+    loadFailed: 'Could not load the application. Try again.',
+    fromApplication: 'From an application',
+    state: {
+      PENDING_REVIEW: 'Waiting for review',
+      APPROVED: 'Approved',
+      REJECTED: 'Rejected',
+      CLOSED: 'Closed',
+    } as Record<string, string>,
+  },
+
   merchants: {
     title: 'Merchants',
     organisations: 'Merchant organisations',
@@ -568,6 +620,28 @@ export const en = {
     createMerchant: 'Create merchant',
   },
 
+  products: {
+    open: 'Products',
+    title: 'Products',
+    explain:
+      'Everything this branch lists, open or not. A product marked as needing a prescription cannot be ordered; the store cannot remove that mark.',
+    search: 'Search by name',
+    find: 'Search',
+    onlyMarked: 'Only marked',
+    none: 'This branch has no products yet.',
+    noMatch: 'No product matches.',
+    loadFailed: 'Could not load the products. Try again.',
+    more: 'Show more',
+    marked: 'Needs a prescription',
+    inactive: 'Inactive',
+    noPicture: 'No picture',
+    mark: 'Mark',
+    clear: 'Remove mark',
+    reason: 'Reason (kept in the audit log)',
+    confirm: 'Confirm',
+    cancel: 'Cancel',
+    saved: 'Saved.',
+  },
   coverage: {
     edit: 'Delivery coverage',
     title: 'Delivery coverage',
@@ -586,25 +660,6 @@ export const en = {
     saved: 'Coverage saved.',
     servesNobody:
       'This branch serves no area yet: customers cannot see it and it cannot be opened.',
-  },
-  pictures: {
-    edit: 'Pictures',
-    title: (store: string) => `Pictures of ${store}`,
-    intro:
-      'The logo, the cover and the product pictures customers see. The branch adds them; remove one that is not suitable.',
-    logo: 'Logo',
-    cover: 'Cover photo',
-    none: 'This branch has no pictures.',
-    remove: 'Remove',
-    removeNamed: (name: string) => `Remove picture: ${name}`,
-    confirm: (name: string) =>
-      `Remove the picture “${name}”? It is deleted and cannot be restored. The branch is not told automatically.`,
-    reason: 'Reason (recorded in the audit log)',
-    removeForGood: 'Delete picture',
-    keep: 'Keep it',
-    removed: 'The picture was removed.',
-    failed: 'The picture could not be removed. Try again.',
-    close: 'Close pictures',
   },
   merchant: {
     loadFailed: 'Could not load the merchant. Try again.',

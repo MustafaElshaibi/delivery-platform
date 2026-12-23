@@ -580,6 +580,7 @@ model Market {
 
   reviews    Review[]
   storeTypes StoreTypeMarket[]
+  promotions Promotion[]
 
   @@map("markets")
 }
@@ -716,6 +717,7 @@ model Merchant {
   members      MerchantMember[]
   invitations  MerchantInvitation[]
   documents    MerchantDocument[]
+  application  MerchantApplication?
 
   policyRevisions     PolicyRevision[]
   employedCouriers    CourierProfile[]
@@ -761,6 +763,42 @@ model MerchantDocument {
   @@map("merchant_documents")
 }
 
+enum MerchantApplicationOutcome {
+  APPROVED
+  REJECTED
+  CLOSED
+}
+
+/// Owner: merchants. A store application (T-MERCHANT-009, ADR-0049): what was sent, and once,
+/// what was decided. A partial unique index allows one undecided row per applicant.
+model MerchantApplication {
+  id             String                      @id @default(uuid(7)) @db.Uuid
+  merchantId     String                      @unique @map("merchant_id") @db.Uuid
+  merchant       Merchant                    @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  storeId        String                      @unique @map("store_id") @db.Uuid
+  store          Store                       @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  applicantId    String                      @map("applicant_id") @db.Uuid
+  marketId       String                      @map("market_id") @db.Uuid
+  cityId         String                      @map("city_id") @db.Uuid
+  storeType      String                      @map("store_type")
+  name           String
+  nameAr         String?                     @map("name_ar")
+  addressText    String                      @map("address_text")
+  latitude       Float
+  longitude      Float
+  phone          String?
+  note           String?
+  createdAt      DateTime                    @default(now()) @map("created_at") @db.Timestamptz(3)
+  outcome        MerchantApplicationOutcome?
+  decidedById    String?                     @map("decided_by_id") @db.Uuid
+  decisionReason String?                     @map("decision_reason")
+  decidedAt      DateTime?                   @map("decided_at") @db.Timestamptz(3)
+
+  @@index([applicantId, createdAt])
+  @@index([createdAt, id])
+  @@map("merchant_applications")
+}
+
 /// Owner: merchants. A physical branch.
 model Store {
   id                String                @id @default(uuid(7)) @db.Uuid
@@ -779,6 +817,9 @@ model Store {
   phone             String?
   status            StoreStatus           @default(PAUSED)
   /// D-014: who delivers. Admin-only setting (changes fee ownership and dispatch).
+  /// Pictures (T-MERCHANT-008): files-module ids, no foreign key across modules.
+  logoFileId        String?               @map("logo_file_id") @db.Uuid
+  coverFileId       String?               @map("cover_file_id") @db.Uuid
   deliveryMode      DeliveryMode          @map("delivery_mode")
   /// D-010. Admin-only setting (changes reservations).
   inventoryMode     InventoryMode         @map("inventory_mode")
@@ -793,10 +834,6 @@ model Store {
   coverageMode      StoreCoverageMode     @default(SELECTED_AREAS) @map("coverage_mode")
   /// Optional straight-line limit from the branch, on top of the areas (metres).
   maxDeliveryMeters Int?                  @map("max_delivery_meters")
-  /// Pictures customers see (T-MERCHANT-008): READY STORE_IMAGE files. No foreign key, like
-  /// products.image_file_id: a removed file simply no longer shows.
-  logoFileId        String?               @map("logo_file_id") @db.Uuid
-  coverFileId       String?               @map("cover_file_id") @db.Uuid
   version           Int                   @default(0)
   createdAt         DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -814,10 +851,15 @@ model Store {
 
   reviews         Review[]
   ratingAggregate StoreRatingAggregate?
+  /// Generated column (search_normalize of both names, T-CATALOG-006): raw search SQL only.
+  searchText      String?               @default(dbgenerated("search_normalize(((name || ' '::text) || COALESCE(name_ar, ''::text)))")) @map("search_text") @ignore
+
+  application MerchantApplication?
 
   @@index([merchantId])
   @@index([cityId])
   @@index([kind])
+  @@index([searchText(ops: raw("gin_trgm_ops"))], map: "stores_search_trgm_idx", type: Gin)
   @@map("stores")
 }
 
@@ -928,34 +970,35 @@ model Category {
 
 /// Owner: catalog. Soft-deleted only (orders keep their own snapshots).
 model Product {
-  id             String               @id @default(uuid(7)) @db.Uuid
-  storeId        String               @map("store_id") @db.Uuid
-  store          Store                @relation(fields: [storeId], references: [id], onDelete: Restrict)
-  categoryId     String               @map("category_id") @db.Uuid
-  category       Category             @relation(fields: [categoryId, storeId], references: [id, storeId], onDelete: Restrict)
-  name           String
-  nameAr         String?              @map("name_ar")
-  description    String?
+  id                   String               @id @default(uuid(7)) @db.Uuid
+  storeId              String               @map("store_id") @db.Uuid
+  store                Store                @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  categoryId           String               @map("category_id") @db.Uuid
+  category             Category             @relation(fields: [categoryId, storeId], references: [id, storeId], onDelete: Restrict)
+  name                 String
+  nameAr               String?              @map("name_ar")
+  description          String?
   /// Price when the product has no variants (minor units).
-  priceMinor     BigInt               @map("price_minor")
-  isActive       Boolean              @default(true) @map("is_active")
+  priceMinor           BigInt               @map("price_minor")
+  isActive             Boolean              @default(true) @map("is_active")
   /// Availability flag (AVAILABILITY_ONLY stores; also a quick "sold out" switch).
-  isAvailable    Boolean              @default(true) @map("is_available")
-  sortOrder      Int                  @default(0) @map("sort_order")
+  isAvailable          Boolean              @default(true) @map("is_available")
+  sortOrder            Int                  @default(0) @map("sort_order")
   /// Picture (T-CATALOG-003): a READY public PRODUCT_IMAGE file of the files module; no foreign
   /// key across modules, its URL is resolved through FileQueries (gone when the file is deleted).
-  imageFileId    String?              @map("image_file_id") @db.Uuid
-  /// Folded name and description for searching (T-CATALOG-006). Generated by the database and
-  /// left out of the client; only the search query reads them.
-  searchName     String?              @default(dbgenerated("search_fold(((name || ' '::text) || COALESCE(name_ar, ''::text)))")) @map("search_name") @ignore
-  searchDetails  String?              @default(dbgenerated("search_fold(COALESCE(description, ''::text))")) @map("search_details") @ignore
-  deletedAt      DateTime?            @map("deleted_at") @db.Timestamptz(3)
-  version        Int                  @default(0)
-  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
-  variants       ProductVariant[]
-  optionGroups   ProductOptionGroup[]
-  inventoryItems InventoryItem[]
+  imageFileId          String?              @map("image_file_id") @db.Uuid
+  /// Listed but never ordered through the app (D-069). The merchant may only turn it on; platform
+  /// staff clear it with a reason.
+  requiresPrescription Boolean              @default(false) @map("requires_prescription")
+  deletedAt            DateTime?            @map("deleted_at") @db.Timestamptz(3)
+  version              Int                  @default(0)
+  createdAt            DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+  variants             ProductVariant[]
+  optionGroups         ProductOptionGroup[]
+  inventoryItems       InventoryItem[]
+  /// Generated column (search_normalize of both names, T-CATALOG-006): raw search SQL only.
+  searchText           String?              @default(dbgenerated("search_normalize(((name || ' '::text) || COALESCE(name_ar, ''::text)))")) @map("search_text") @ignore
 
   @@unique([id, storeId])
   @@index([storeId])
@@ -1237,6 +1280,12 @@ model PriceQuote {
   expiresAt              DateTime           @map("expires_at") @db.Timestamptz(3)
   createdAt              DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   order                  Order?
+  /// ADR-0048: the offer or code that gave the discount; null without one.
+  promotionId            String?            @map("promotion_id") @db.Uuid
+  promotion              Promotion?         @relation(fields: [promotionId], references: [id], onDelete: Restrict)
+  /// The code the customer entered, even when the store offer was better.
+  promoCode              String?            @map("promo_code")
+  promoNotice           String?           @map("promo_notice")
 
   @@index([customerId, createdAt])
   @@map("price_quotes")
@@ -1362,7 +1411,11 @@ model Order {
   feeOwnershipChanges    DeliveryFeeOwnershipChange[]
   supportTickets         SupportTicket[]
 
-  review Review?
+  review      Review?
+  redemption  PromotionRedemption?
+  /// ADR-0048: the offer or code that gave the discount; null without one.
+  promotionId String?              @map("promotion_id") @db.Uuid
+  promotion   Promotion?           @relation(fields: [promotionId], references: [id], onDelete: Restrict)
 
   @@unique([customerId, idempotencyKey])
   @@index([customerId, createdAt])
@@ -1374,25 +1427,28 @@ model Order {
 
 /// Owner: ordering. Approved effective snapshot; the checkout order and earlier revisions remain immutable.
 model OrderRevision {
-  id                    String   @id @default(uuid(7)) @db.Uuid
-  orderId               String   @map("order_id") @db.Uuid
-  order                 Order    @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  revisionNumber        Int      @map("revision_number")
-  lines                 Json     @db.JsonB
-  itemsSubtotalMinor    BigInt   @map("items_subtotal_minor")
-  merchantDiscountMinor BigInt   @map("merchant_discount_minor")
-  platformDiscountMinor BigInt   @map("platform_discount_minor")
-  commissionBaseMinor   BigInt   @map("commission_base_minor")
-  commissionMinor       BigInt   @map("commission_minor")
-  deliveryFeeMinor      BigInt   @map("delivery_fee_minor")
-  serviceFeeMinor       BigInt   @map("service_fee_minor")
-  taxMinor              BigInt   @map("tax_minor")
-  exactPayableMinor     BigInt   @map("exact_payable_minor")
-  cashRoundingMinor     BigInt   @map("cash_rounding_minor")
-  payableMinor          BigInt   @map("payable_minor")
-  reasonCode            String   @map("reason_code")
-  actorId               String   @map("actor_id") @db.Uuid
-  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  id                    String     @id @default(uuid(7)) @db.Uuid
+  orderId               String     @map("order_id") @db.Uuid
+  order                 Order      @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  revisionNumber        Int        @map("revision_number")
+  lines                 Json       @db.JsonB
+  itemsSubtotalMinor    BigInt     @map("items_subtotal_minor")
+  merchantDiscountMinor BigInt     @map("merchant_discount_minor")
+  platformDiscountMinor BigInt     @map("platform_discount_minor")
+  commissionBaseMinor   BigInt     @map("commission_base_minor")
+  commissionMinor       BigInt     @map("commission_minor")
+  deliveryFeeMinor      BigInt     @map("delivery_fee_minor")
+  serviceFeeMinor       BigInt     @map("service_fee_minor")
+  taxMinor              BigInt     @map("tax_minor")
+  exactPayableMinor     BigInt     @map("exact_payable_minor")
+  cashRoundingMinor     BigInt     @map("cash_rounding_minor")
+  payableMinor          BigInt     @map("payable_minor")
+  reasonCode            String     @map("reason_code")
+  actorId               String     @map("actor_id") @db.Uuid
+  createdAt             DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// ADR-0048: the offer or code that gave the discount; null without one.
+  promotionId           String?    @map("promotion_id") @db.Uuid
+  promotion             Promotion? @relation(fields: [promotionId], references: [id], onDelete: Restrict)
 
   @@unique([orderId, revisionNumber])
   @@map("order_revisions")
@@ -1434,6 +1490,9 @@ model OrderAmendment {
   decidedAt             DateTime?             @map("decided_at") @db.Timestamptz(3)
   decidedBy             String?               @map("decided_by") @db.Uuid
   createdAt             DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// ADR-0048: the offer or code that gave the discount; null without one.
+  promotionId           String?               @map("promotion_id") @db.Uuid
+  promotion             Promotion?            @relation(fields: [promotionId], references: [id], onDelete: Restrict)
 
   @@index([status, deadlineAt])
   @@map("order_amendments")
@@ -1441,19 +1500,21 @@ model OrderAmendment {
 
 /// Owner: ordering. Immutable line snapshot (names and prices at order time).
 model OrderItem {
-  id             String            @id @default(uuid(7)) @db.Uuid
-  orderId        String            @map("order_id") @db.Uuid
-  order          Order             @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  position       Int
-  productId      String?           @map("product_id") @db.Uuid
-  variantId      String?           @map("variant_id") @db.Uuid
-  productName    String            @map("product_name")
-  productNameAr  String?           @map("product_name_ar")
-  variantName    String?           @map("variant_name")
-  quantity       Int
-  unitPriceMinor BigInt            @map("unit_price_minor")
-  lineTotalMinor BigInt            @map("line_total_minor")
-  options        OrderItemOption[]
+  id                 String            @id @default(uuid(7)) @db.Uuid
+  orderId            String            @map("order_id") @db.Uuid
+  order              Order             @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  position           Int
+  productId          String?           @map("product_id") @db.Uuid
+  variantId          String?           @map("variant_id") @db.Uuid
+  productName        String            @map("product_name")
+  productNameAr      String?           @map("product_name_ar")
+  variantName        String?           @map("variant_name")
+  quantity           Int
+  unitPriceMinor     BigInt            @map("unit_price_minor")
+  lineTotalMinor     BigInt            @map("line_total_minor")
+  options            OrderItemOption[]
+  /// This line's part of the order discount (ADR-0048).
+  discountShareMinor BigInt            @default(0) @map("discount_share_minor")
 
   @@unique([orderId, position])
   @@map("order_items")
@@ -2805,7 +2866,8 @@ enum FilePurpose {
   PAYOUT_EVIDENCE
   LEDGER_ADJUSTMENT_EVIDENCE
   INCIDENT_EVIDENCE
-  STORE_IMAGE
+  STORE_LOGO
+  STORE_COVER
 }
 
 /// PENDING: upload URL issued · READY: checked and stored · REJECTED: content refused at
@@ -3877,4 +3939,113 @@ model SettlementPayoutHeldSend {
   payout SettlementPayout @relation(fields: [payoutId], references: [id])
 
   @@map("settlement_payout_held_sends")
+}
+
+// ── Offers and promo codes (ADR-0048, T-PROMO-001) ─────────────────────────
+
+enum PromotionFunding {
+  MERCHANT
+  PLATFORM
+}
+
+enum DiscountType {
+  PERCENTAGE
+  FIXED
+}
+
+enum PromotionProductScope {
+  ALL
+  CHOSEN
+}
+
+enum PromotionStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  ENDED
+}
+
+enum RedemptionStatus {
+  RESERVED
+  SPENT
+  RELEASED
+}
+
+/// Owner: promotions. A store offer (MERCHANT, no code) or a platform code (PLATFORM). The terms
+/// never change after activation. reserved/spent are maintained by the redemption trigger only.
+model Promotion {
+  id               String                @id @default(uuid(7)) @db.Uuid
+  marketId         String                @map("market_id") @db.Uuid
+  market           Market                @relation(fields: [marketId], references: [id], onDelete: Restrict)
+  currency         String                @db.Char(3)
+  fundedBy         PromotionFunding      @map("funded_by")
+  merchantId       String?               @map("merchant_id") @db.Uuid
+  storeId          String?               @map("store_id") @db.Uuid
+  code             String?
+  name             String
+  nameAr           String?               @map("name_ar")
+  discountType     DiscountType          @map("discount_type")
+  rateBps          Int?                  @map("rate_bps")
+  maxDiscountMinor BigInt?               @map("max_discount_minor")
+  amountMinor      BigInt?               @map("amount_minor")
+  productScope     PromotionProductScope @default(ALL) @map("product_scope")
+  /// Platform codes only: chosen stores or store type codes; both empty = the whole market.
+  storeIds         String[]              @default([]) @map("store_ids") @db.Uuid
+  storeTypes       String[]              @default([]) @map("store_types")
+  minItemsMinor    BigInt?               @map("min_items_minor")
+  firstOrderOnly   Boolean               @default(false) @map("first_order_only")
+  startsAt         DateTime              @map("starts_at") @db.Timestamptz(3)
+  endsAt           DateTime              @map("ends_at") @db.Timestamptz(3)
+  budgetMinor      BigInt?               @map("budget_minor")
+  reservedMinor    BigInt                @default(0) @map("reserved_minor")
+  spentMinor       BigInt                @default(0) @map("spent_minor")
+  perCustomerLimit Int?                  @map("per_customer_limit")
+  status           PromotionStatus       @default(DRAFT)
+  version          Int                   @default(0)
+  createdBy        String                @map("created_by") @db.Uuid
+  activatedBy      String?               @map("activated_by") @db.Uuid
+  activatedAt      DateTime?             @map("activated_at") @db.Timestamptz(3)
+  endedAt          DateTime?             @map("ended_at") @db.Timestamptz(3)
+  pausedBy         String?               @map("paused_by") @db.Uuid
+  pausedByStaff    Boolean               @default(false) @map("paused_by_staff")
+  createdAt        DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+  products         PromotionProduct[]
+  redemptions      PromotionRedemption[]
+  quotes           PriceQuote[]
+  orders           Order[]
+  revisions        OrderRevision[]
+  amendments       OrderAmendment[]
+
+  @@index([storeId, status])
+  @@index([marketId, fundedBy, status])
+  @@map("promotions")
+}
+
+/// Owner: promotions. The products of a CHOSEN-scope store offer.
+model PromotionProduct {
+  promotionId String    @map("promotion_id") @db.Uuid
+  promotion   Promotion @relation(fields: [promotionId], references: [id], onDelete: Restrict)
+  productId   String    @map("product_id") @db.Uuid
+
+  @@id([promotionId, productId])
+  @@map("promotion_products")
+}
+
+/// Owner: promotions. One per discounted order: RESERVED, then SPENT or RELEASED.
+model PromotionRedemption {
+  id          String           @id @default(uuid(7)) @db.Uuid
+  promotionId String           @map("promotion_id") @db.Uuid
+  promotion   Promotion        @relation(fields: [promotionId], references: [id], onDelete: Restrict)
+  orderId     String           @unique @map("order_id") @db.Uuid
+  storeId     String           @map("store_id") @db.Uuid
+  order       Order            @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  customerId  String           @map("customer_id") @db.Uuid
+  amountMinor BigInt           @map("amount_minor")
+  status      RedemptionStatus @default(RESERVED)
+  settledAt   DateTime?        @map("settled_at") @db.Timestamptz(3)
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([promotionId, customerId, status])
+  @@map("promotion_redemptions")
 }

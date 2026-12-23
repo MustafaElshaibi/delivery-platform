@@ -232,8 +232,7 @@ export class MerchantStoreSettingsDto {
     type: String,
     format: 'uuid',
     nullable: true,
-    description:
-      'A finished STORE_IMAGE upload by the same member (T-MERCHANT-008); null removes the logo',
+    description: 'A finished STORE_LOGO file you uploaded; null removes the logo',
   })
   @ValidateIf((_, v) => v !== null && v !== undefined)
   @IsUUID()
@@ -242,11 +241,18 @@ export class MerchantStoreSettingsDto {
     type: String,
     format: 'uuid',
     nullable: true,
-    description: 'The cover photo, with the same rules as logoFileId',
+    description: 'A finished STORE_COVER file you uploaded; null removes the cover',
   })
   @ValidateIf((_, v) => v !== null && v !== undefined)
   @IsUUID()
   coverFileId?: string | null;
+}
+
+export class StorePictureRemovalDto {
+  @ApiProperty({ format: 'uuid', description: 'The picture you looked at' })
+  @IsUUID()
+  fileId!: string;
+  @ApiProperty() @IsString() @Length(3, 300) reason!: string;
 }
 
 export class StoreStatusChangeDto {
@@ -371,19 +377,9 @@ export class StoreDto {
   @ApiProperty({ type: [StoreClosureViewDto] }) closures!: StoreClosureViewDto[];
   @ApiProperty({ type: OpenNowDto }) openNow!: OpenNowDto;
   @ApiProperty({ type: String, format: 'uuid', nullable: true }) logoFileId!: string | null;
-  @ApiProperty({
-    type: String,
-    nullable: true,
-    description: 'Public URL of the logo; null when there is none',
-  })
-  logoUrl!: string | null;
+  @ApiProperty({ type: String, nullable: true }) logoUrl!: string | null;
   @ApiProperty({ type: String, format: 'uuid', nullable: true }) coverFileId!: string | null;
-  @ApiProperty({
-    type: String,
-    nullable: true,
-    description: 'Public URL of the cover photo; null when there is none',
-  })
-  coverUrl!: string | null;
+  @ApiProperty({ type: String, nullable: true }) coverUrl!: string | null;
 }
 
 export class MemberDto {
@@ -421,6 +417,8 @@ export class MerchantSummaryDto {
   @ApiProperty({ format: 'uuid' }) marketId!: string;
   @ApiProperty() storeCount!: number;
   @ApiProperty() createdAt!: Date;
+  @ApiProperty({ description: 'Added by its owner through "Add your store"' })
+  fromApplication!: boolean;
 }
 
 export class MerchantDetailDto extends MerchantSummaryDto {

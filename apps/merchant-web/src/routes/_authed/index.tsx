@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
+import { ApplicationsPanel, useApplications } from '../../components/applications-panel';
 import { Icon } from '../../components/icon';
 import {
   Alert,
@@ -27,16 +28,19 @@ function HomePage() {
   const t = useT();
   const describe = useDescribeError();
   const memberships = useMemberships();
+  const applications = useApplications();
 
   if (memberships.isPending) return <Loading>{t.common.loading}</Loading>;
   if (memberships.isError) return <Alert>{t.home.loadFailed}</Alert>;
   if (!memberships.data.ok) return <Alert>{describe(memberships.data.error)}</Alert>;
   const list = memberships.data.value;
+  const waiting = applications.data?.ok ? applications.data.value : [];
 
   return (
     <div className="space-y-6">
       <PageHead title={t.shell.myBranches} />
-      {list.length === 0 && <Empty icon="store">{t.home.noMerchant}</Empty>}
+      {list.length === 0 && waiting.length === 0 && <Empty icon="store">{t.home.noMerchant}</Empty>}
+      <ApplicationsPanel applications={waiting} />
       {list.map((m) => (
         <Merchant key={m.merchantId} membership={m} />
       ))}

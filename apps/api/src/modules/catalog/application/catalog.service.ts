@@ -5,6 +5,7 @@ import {
   PrismaService,
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
+import { CAPPED_PAGE_SIZE, type Paged, pageOfRows } from '../../../platform/http/paging.js';
 import type { Principal, RequestContext } from '../../identity/identity.public.js';
 import { FileQueries } from '../../files/files.public.js';
 import { InventoryService } from '../../inventory/inventory.public.js';
@@ -39,6 +40,7 @@ export interface CreateProductInput {
   description?: string | null;
   priceMinor: string;
   sortOrder?: number;
+  requiresPrescription?: boolean;
   variants?: VariantInput[];
   optionGroups?: OptionGroupInput[];
 }
@@ -52,14 +54,8 @@ export interface UpdateProductInput {
   sortOrder?: number;
   /** A READY PRODUCT_IMAGE file the same member uploaded; null removes the picture. */
   imageFileId?: string | null;
-}
-
-export interface ProductPictureView {
-  productId: string;
-  name: string;
-  nameAr: string | null;
-  fileId: string;
-  url: string;
+  /** True marks the product (D-069). This path never clears the mark. */
+  requiresPrescription?: boolean;
 }
 
 export interface ProductView {
@@ -75,6 +71,7 @@ export interface ProductView {
   /** Public URL of the picture, or null (none, or its file was deleted). */
   imageUrl: string | null;
   imageFileId: string | null;
+  requiresPrescription: boolean;
   variants: {
     id: string;
     name: string;
@@ -97,6 +94,18 @@ export interface ProductView {
       isAvailable: boolean;
     }[];
   }[];
+}
+
+export interface AdminProductView {
+  id: string;
+  name: string;
+  nameAr: string | null;
+  description: string | null;
+  categoryName: string;
+  categoryNameAr: string | null;
+  isActive: boolean;
+  requiresPrescription: boolean;
+  imageUrl: string | null;
 }
 
 export interface CategoryView {
@@ -160,24 +169,6 @@ export class CatalogService {
     private readonly files: FileQueries,
   ) {}
 
-  /** The pictures on a branch's products, for platform staff who check them (T-MERCHANT-010). */
-  async productPictures(storeId: string): Promise<ProductPictureView[]> {
-    await this.stores.view(storeId); // 404 for an unknown branch
-    const products = await this.prisma.product.findMany({
-      where: { storeId, deletedAt: null, imageFileId: { not: null } },
-      select: { id: true, name: true, nameAr: true, imageFileId: true },
-      orderBy: [{ name: 'asc' }, { id: 'asc' }],
-    });
-    const images = await this.files.publicFiles(
-      'PRODUCT_IMAGE',
-      products.flatMap((p) => p.imageFileId ?? []),
-    );
-    return products.flatMap(({ id, name, nameAr, imageFileId }) => {
-      const url = imageFileId ? images.get(imageFileId)?.url : undefined;
-      return imageFileId && url ? [{ productId: id, name, nameAr, fileId: imageFileId, url }] : [];
-    });
-  }
-
   async view(storeId: string): Promise<CategoryView[]> {
     const categories = await this.prisma.category.findMany({
       where: { storeId },
@@ -218,6 +209,7 @@ export class CatalogService {
         sortOrder: p.sortOrder,
         imageUrl: p.imageFileId ? (images.get(p.imageFileId)?.url ?? null) : null,
         imageFileId: p.imageFileId,
+        requiresPrescription: p.requiresPrescription,
         variants: p.variants.map((v) => ({
           id: v.id,
           name: v.name,
@@ -395,6 +387,7 @@ export class CatalogService {
           description,
           priceMinor,
           sortOrder: input.sortOrder ?? 0,
+          requiresPrescription: input.requiresPrescription ?? false,
           variants: { create: variants },
           optionGroups: {
             create: groups.map(({ options, ...g }) => ({ ...g, options: { create: options } })),
@@ -411,6 +404,7 @@ export class CatalogService {
         storeId,
         priceMinor: priceMinor.toString(),
         variants: variants.length,
+        ...(product.requiresPrescription ? { requiresPrescription: true } : {}),
       });
       return product.id;
     });
@@ -432,6 +426,7 @@ export class CatalogService {
       isActive?: boolean;
       sortOrder?: number;
       imageFileId?: string | null;
+      requiresPrescription?: boolean;
     } = {};
     if (input.name !== undefined) data.name = text(input.name, 'name', 150);
     if (input.nameAr !== undefined) data.nameAr = optionalText(input.nameAr, 'nameAr', 150);
@@ -440,6 +435,8 @@ export class CatalogService {
     if (input.priceMinor !== undefined) data.priceMinor = money(input.priceMinor, 'priceMinor');
     if (input.isActive !== undefined) data.isActive = input.isActive;
     if (input.sortOrder !== undefined) data.sortOrder = input.sortOrder;
+    // Only `true` is ever written here: a concurrent mark can never be undone by a stale form.
+    if (input.requiresPrescription) data.requiresPrescription = true;
     if (input.imageFileId !== undefined) {
       if (
         input.imageFileId !== null &&
@@ -463,6 +460,20 @@ export class CatalogService {
         if (!category) throw categoryNotFound();
         data.categoryId = category.id;
       }
+      if (input.requiresPrescription === false) {
+        const marked = await tx.product.findFirst({
+          where: { id: productId, storeId, deletedAt: null, requiresPrescription: true },
+          select: { id: true },
+        });
+        if (marked) {
+          throw new DomainError(
+            'FORBIDDEN',
+            'PRESCRIPTION_CLEAR_STAFF_ONLY',
+            'Only platform support can remove the prescription mark.',
+            [{ field: 'requiresPrescription', issue: 'ask support' }],
+          );
+        }
+      }
       const updated = await tx.product.updateMany({
         where: { id: productId, storeId, deletedAt: null },
         data: { ...data, version: { increment: 1 } },
@@ -485,6 +496,99 @@ export class CatalogService {
       });
       if (updated.count === 0) throw productNotFound();
       await this.record(tx, actor, 'catalog.product_deleted', 'product', productId, { storeId });
+    });
+  }
+
+  /**
+   * Admin: every product of a branch that is not deleted, newest first, whatever the branch or the
+   * product is doing: staff review a list before it opens (D-069).
+   */
+  async adminProducts(
+    storeId: string,
+    filter: { q?: string; requiresPrescription?: boolean; cursor?: string; limit?: number },
+  ): Promise<Paged<AdminProductView>> {
+    await this.stores.view(storeId);
+    const limit = filter.limit ?? CAPPED_PAGE_SIZE;
+    const q = filter.q?.trim();
+    // Keyset on the id (UUIDv7): a mark changed between two pages moves no row.
+    const rows = await this.prisma.product.findMany({
+      where: {
+        storeId,
+        deletedAt: null,
+        ...(filter.cursor ? { id: { lt: filter.cursor } } : {}),
+        ...(filter.requiresPrescription === undefined
+          ? {}
+          : { requiresPrescription: filter.requiresPrescription }),
+        ...(q
+          ? {
+              OR: [
+                { name: { contains: q, mode: 'insensitive' as const } },
+                { nameAr: { contains: q, mode: 'insensitive' as const } },
+              ],
+            }
+          : {}),
+      },
+      orderBy: { id: 'desc' },
+      take: limit + 1,
+      include: { category: { select: { name: true, nameAr: true } } },
+    });
+    const images = await this.files.publicFiles(
+      'PRODUCT_IMAGE',
+      rows.flatMap((p) => (p.imageFileId ? [p.imageFileId] : [])),
+    );
+    return pageOfRows(rows, limit, (p) => ({
+      id: p.id,
+      name: p.name,
+      nameAr: p.nameAr,
+      description: p.description,
+      categoryName: p.category.name,
+      categoryNameAr: p.category.nameAr,
+      isActive: p.isActive,
+      requiresPrescription: p.requiresPrescription,
+      imageUrl: p.imageFileId ? (images.get(p.imageFileId)?.url ?? null) : null,
+    }));
+  }
+
+  /**
+   * Admin: staff set a missing mark or remove one (the only way it is removed), with a reason on
+   * the audit trail (D-069).
+   */
+  async setPrescriptionMark(
+    storeId: string,
+    productId: string,
+    required: boolean,
+    reason: string,
+    actor: Actor,
+  ): Promise<void> {
+    const why = reason.trim();
+    if (why.length < 3 || why.length > 500) {
+      throw invalid('VALIDATION_FAILED', 'A reason is required.', 'reason', '3–500 characters');
+    }
+    await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.product.updateMany({
+        where: { id: productId, storeId, deletedAt: null, requiresPrescription: !required },
+        data: { requiresPrescription: required, version: { increment: 1 } },
+      });
+      if (updated.count === 0) {
+        const exists = await tx.product.findFirst({
+          where: { id: productId, storeId, deletedAt: null },
+          select: { id: true },
+        });
+        if (!exists) throw productNotFound();
+        throw required
+          ? new DomainError(
+              'CONFLICT',
+              'PRESCRIPTION_ALREADY_MARKED',
+              'This product is already marked as needing a prescription.',
+            )
+          : new DomainError(
+              'CONFLICT',
+              'PRESCRIPTION_NOT_MARKED',
+              'This product is not marked as needing a prescription.',
+            );
+      }
+      const action = required ? 'catalog.prescription_marked' : 'catalog.prescription_cleared';
+      await this.record(tx, actor, action, 'product', productId, { storeId, reason: why });
     });
   }
 

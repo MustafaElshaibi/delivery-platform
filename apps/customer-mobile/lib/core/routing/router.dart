@@ -15,10 +15,12 @@ import '../../features/cart/cart_screen.dart';
 import '../../features/checkout/checkout_screen.dart';
 import '../../features/courier_application/courier_application_screen.dart';
 import '../../features/home/home_screen.dart';
+import '../../features/merchant_application/merchant_application_screen.dart';
 import '../../features/nominations/nominations_screen.dart';
 import '../../features/notifications/notifications_screen.dart';
 import '../../features/orders/order_screens.dart';
 import '../../features/search/search_screen.dart';
+import '../../features/stores/kind_stores_screen.dart';
 import '../../features/stores/store_screen.dart';
 import '../../features/support/support_pages.dart';
 import '../../shared/widgets/app_shell.dart';
@@ -108,7 +110,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, state) => StoreScreen(
           storeId: state.pathParameters['storeId']!,
           query: state.uri.queryParameters['q'],
+          productId: state.uri.queryParameters['product'],
         ),
+      ),
+      GoRoute(
+        path: '/kinds/:kind',
+        builder: (_, state) =>
+            KindStoresScreen(kind: state.pathParameters['kind']!),
       ),
       GoRoute(path: Routes.cart, builder: (_, _) => const CartScreen()),
       GoRoute(path: Routes.checkout, builder: (_, _) => const CheckoutScreen()),
@@ -119,6 +127,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.nominations,
         builder: (_, _) => const NominationsScreen(),
+      ),
+      GoRoute(
+        path: Routes.merchantApplication,
+        builder: (_, _) => const MerchantApplicationScreen(),
       ),
       GoRoute(
         path: Routes.courierApplication,

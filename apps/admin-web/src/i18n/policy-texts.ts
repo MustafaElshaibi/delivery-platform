@@ -416,6 +416,19 @@ const AR: Record<string, PolicyTexts> = {
     appliesTo: 'الترشيحات المنشأة بعد التغيير.',
     fields: { validityDays: 'صالح لمدة' },
   },
+  'promotions.limits': {
+    title: 'العروض ورموز الخصم',
+    description:
+      'حدود عروض المتاجر ورموز خصم المنصة (ADR-0048). من دون قيمة لا توجد عروض متاجر (النسبة والمدة)، ولا عروض بمبلغ ثابت (أعلى مبلغ)، ولا يمكن تفعيل أي رمز (مبالغ الرموز). حتى ميزانية الاعتماد الذاتي يمكن لشخص واحد إعداد الرمز وتفعيله، وفوقها يلزم شخصان.',
+    appliesTo: 'العروض والرموز التي تُنشأ أو تُفعَّل بعد التغيير.',
+    fields: {
+      maxOfferRateBps: 'أعلى عرض متجر (نقاط أساس)',
+      maxOfferDays: 'أطول مدة لعرض المتجر',
+      maxOfferAmount: 'أعلى عرض متجر بمبلغ ثابت',
+      maxCodeBudget: 'أعلى ميزانية للرمز',
+      ownApprovalMaxBudget: 'أعلى ميزانية يعتمدها معدّها',
+    },
+  },
 };
 
 /** The policy's texts in `locale`, falling back to the API's (English) texts. */

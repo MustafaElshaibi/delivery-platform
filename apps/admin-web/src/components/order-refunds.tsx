@@ -4,7 +4,13 @@ import { useServerFn } from '@tanstack/react-start';
 import { type ReactNode } from 'react';
 import { useT } from '../i18n/i18n';
 import { hasPermission } from '../lib/permissions';
-import { cardOffer, orderRefundState, refundTone, type Viewer } from '../lib/refunds';
+import {
+  ALLOCATION_FIELDS,
+  cardOffer,
+  orderRefundState,
+  refundTone,
+  type Viewer,
+} from '../lib/refunds';
 import {
   type OrderRefundsView,
   rfCases,
@@ -58,6 +64,9 @@ export function OrderRefunds({ order, viewer }: { order: Order; viewer: Viewer }
           )}
           <ReportState report={refunds} />
           {view && <RefundList view={view} money={money} />}
+          {view?.lineSuggestions?.length ? (
+            <LineSuggestions order={order} view={view} money={money} />
+          ) : null}
           <Proposals order={order} money={money} />
           {order.payment?.method === 'ONLINE' && <CaseList order={order} />}
           <p>
@@ -125,6 +134,46 @@ function RefundList({
                 {t.refunds.card.settled}: <When at={r.settledAt} />
               </span>
             )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** The server's split of each discounted line (D-032 is open): shown, never applied by itself. */
+function LineSuggestions({
+  order,
+  view,
+  money,
+}: {
+  order: Order;
+  view: OrderRefundsView;
+  money: (minor: string) => ReactNode;
+}) {
+  const t = useT();
+  return (
+    <section data-testid="line-suggestions">
+      <h3 className="mb-1 font-semibold">{t.promotions.suggestion.title}</h3>
+      <p className="ws-caption text-text-muted">{t.promotions.suggestion.help}</p>
+      <ul className="divide-y divide-border">
+        {view.lineSuggestions!.map((s) => (
+          <li key={s.orderItemId} className="space-y-1 py-2">
+            <p>
+              {s.quantity} ×{' '}
+              <bdi>
+                {order.items.find((i) => i.orderItemId === s.orderItemId)?.productName ?? ''}
+              </bdi>
+              : {money(s.refundMinor)}
+            </p>
+            <dl className="flex flex-wrap gap-x-4 ws-caption text-text-muted">
+              {ALLOCATION_FIELDS.map((field) => (
+                <div key={field} className="flex gap-1">
+                  <dt>{t.refunds.decide.allocation[field]}:</dt>
+                  <dd>{money(s.allocation[field])}</dd>
+                </div>
+              ))}
+            </dl>
           </li>
         ))}
       </ul>

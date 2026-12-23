@@ -20,6 +20,7 @@ export type IconName =
   | 'receipt'
   | 'star'
   | 'store'
+  | 'tag'
   | 'user';
 
 /** Icons that point somewhere turn round in Arabic. */

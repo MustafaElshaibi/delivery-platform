@@ -69,6 +69,9 @@ export const HOLDERS: Record<string, Persona[]> = {
   'policies.finance.manage': ['FINANCE', 'SUPER_ADMIN'],
   'policies.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'pricing.manage': ['FINANCE', 'SUPER_ADMIN'],
+  'promotions.read': ['FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
+  'promotions.manage': ['OPS_ADMIN', 'SUPER_ADMIN'],
+  'promotions.approve': ['FINANCE', 'SUPER_ADMIN'],
   'retention.manage': ['SUPER_ADMIN'],
   'retention.read': ['OPS_ADMIN', 'SUPER_ADMIN'],
   'operations.failed_jobs': ['OPS_ADMIN', 'SUPER_ADMIN'],
@@ -162,6 +165,9 @@ export const ROUTES: Record<string, string[]> = {
     POST /me/addresses/:addressId/default
   `),
   'orders.own': lines(`
+    GET /me/merchant-application
+    GET /me/merchant-application/options
+    POST /me/merchant-application
     GET /cart
     DELETE /cart
     POST /cart/items
@@ -185,6 +191,7 @@ export const ROUTES: Record<string, string[]> = {
     POST /orders/:orderId/delivery-pin
   `),
   'merchant.portal': lines(`
+    GET /merchant/applications
     GET /merchant/memberships
     GET /merchant/stores/:storeId
     PATCH /merchant/stores/:storeId
@@ -204,6 +211,14 @@ export const ROUTES: Record<string, string[]> = {
     GET /merchant/stores/:storeId/inventory
     POST /merchant/stores/:storeId/inventory/:itemId/adjust
     GET /merchant/stores/:storeId/reviews
+    GET /merchant/stores/:storeId/offers
+    GET /merchant/stores/:storeId/offers/:offerId
+    POST /merchant/stores/:storeId/offers
+    POST /merchant/stores/:storeId/offers/:offerId/activate
+    POST /merchant/stores/:storeId/offers/:offerId/pause
+    POST /merchant/stores/:storeId/offers/:offerId/resume
+    POST /merchant/stores/:storeId/offers/:offerId/end
+    POST /merchant/stores/:storeId/offers/:offerId/budget
     GET /merchant/merchants/:merchantId/settlements
     GET /merchant/merchants/:merchantId/settlements/:statementId
     GET /merchant/merchants/:merchantId/members
@@ -492,6 +507,8 @@ export const ROUTES: Record<string, string[]> = {
     PATCH /admin/geo/service-areas/:areaId
   `),
   'merchants.manage': lines(`
+    GET /admin/merchant-applications
+    GET /admin/merchant-applications/:applicationId
     GET /admin/merchants
     POST /admin/merchants
     GET /admin/merchants/:merchantId
@@ -499,11 +516,13 @@ export const ROUTES: Record<string, string[]> = {
     POST /admin/merchants/:merchantId/stores
     PATCH /admin/stores/:storeId/admin-settings
     PATCH /admin/stores/:storeId/inventory-mode
-    GET /admin/stores/:storeId/product-pictures
-    POST /admin/files/:fileId/take-down
+    GET /admin/stores/:storeId/products
+    POST /admin/stores/:storeId/products/:productId/prescription-mark
+    POST /admin/stores/:storeId/products/:productId/prescription-clearance
     GET /admin/stores/:storeId/coverage
     PUT /admin/stores/:storeId/coverage
     POST /admin/stores/:storeId/suspension
+    POST /admin/stores/:storeId/pictures/:slot/removal
     POST /admin/merchants/:merchantId/invitations
     DELETE /admin/merchants/:merchantId/members/:memberId
     GET /admin/merchants/:merchantId/documents
@@ -539,6 +558,24 @@ export const ROUTES: Record<string, string[]> = {
     POST /admin/courier-addition-rules/:ruleId/reject
     POST /admin/courier-payout-rules
     POST /admin/courier-payout-rules/:ruleId/retire
+  `),
+  'promotions.read': lines(`
+    GET /admin/store-offers
+    GET /admin/promo-codes
+    GET /admin/promo-codes/:codeId
+  `),
+  'promotions.manage': lines(`
+    POST /admin/store-offers/:offerId/pause
+    POST /admin/store-offers/:offerId/release
+    POST /admin/store-offers/:offerId/end
+    POST /admin/promo-codes
+    POST /admin/promo-codes/:codeId/pause
+    POST /admin/promo-codes/:codeId/end
+  `),
+  'promotions.approve': lines(`
+    POST /admin/promo-codes/:codeId/activate
+    POST /admin/promo-codes/:codeId/resume
+    POST /admin/promo-codes/:codeId/budget
   `),
   'pricing.manage': lines(`
     GET /admin/pricing/scopes
@@ -593,10 +630,11 @@ export const PUBLIC_ROUTES: string[] = [
   'GET /maps/tiles',
   'GET /phone-countries',
   'GET /products/:productId',
-  'GET /products/search',
   'GET /store-types',
+  'GET /search',
   'GET /stores',
   'GET /stores/:storeId',
+  'GET /stores/:storeId/offers',
   'GET /stores/:storeId/products',
   'GET /stores/:storeId/reviews',
   'POST /auth/login',
@@ -651,6 +689,7 @@ export const STEP_UP: Record<string, StepUp> = {
   'POST /me/mfa/recovery-codes': yes,
   'DELETE /me/mfa/totp': yes,
   'POST /me/courier-application': no('own application; approval is a staff action'),
+  'POST /me/merchant-application': no('own application; approval is a staff action'),
   'POST /me/notifications/read-all': no(OWN),
   'POST /me/notifications/:notificationId/read': no(OWN),
   'POST /me/device-tokens': no(OWN),
@@ -663,9 +702,6 @@ export const STEP_UP: Record<string, StepUp> = {
   'POST /realtime/tickets': no('a single-use ticket for the same session'),
   'POST /files/uploads': no('a private upload; using the file is checked where it is attached'),
   'POST /files/:fileId/complete': no('own upload'),
-  'POST /admin/files/:fileId/take-down': no(
-    'Open: deletes an unsuitable picture for good; audited',
-  ),
   'DELETE /files/:fileId': no('own upload or picture; documents and evidence cannot be removed'),
   'POST /me/addresses': no(OWN),
   'PATCH /me/addresses/:addressId': no(OWN),
@@ -729,6 +765,22 @@ export const STEP_UP: Record<string, StepUp> = {
   'DELETE /merchant/stores/:storeId/products/:productId': no(BRANCH),
   'PUT /merchant/stores/:storeId/products/:productId/availability': no(BRANCH),
   'POST /merchant/stores/:storeId/inventory/:itemId/adjust': no(BRANCH),
+  // Offers and promo codes (ADR-0048). A store offer is paid by the store itself.
+  'POST /merchant/stores/:storeId/offers': no(BRANCH),
+  'POST /merchant/stores/:storeId/offers/:offerId/activate': no(BRANCH),
+  'POST /merchant/stores/:storeId/offers/:offerId/pause': no(BRANCH),
+  'POST /merchant/stores/:storeId/offers/:offerId/resume': no(BRANCH),
+  'POST /merchant/stores/:storeId/offers/:offerId/end': no(BRANCH),
+  'POST /merchant/stores/:storeId/offers/:offerId/budget': no(BRANCH),
+  'POST /admin/store-offers/:offerId/pause': no('only stops the spending'),
+  'POST /admin/store-offers/:offerId/end': no('only stops the spending'),
+  'POST /admin/store-offers/:offerId/release': no('only lifts the pause; the store resumes'),
+  'POST /admin/promo-codes': no('a draft spends nothing until it is approved'),
+  'POST /admin/promo-codes/:codeId/pause': no('only stops the spending'),
+  'POST /admin/promo-codes/:codeId/end': no('only stops the spending'),
+  'POST /admin/promo-codes/:codeId/activate': yes,
+  'POST /admin/promo-codes/:codeId/resume': yes,
+  'POST /admin/promo-codes/:codeId/budget': yes,
   'POST /merchant/orders/:orderId/accept': no(BRANCH),
   'POST /merchant/orders/:orderId/unavailable-items': no(BRANCH),
   'POST /merchant/orders/:orderId/reject': no(BRANCH),
@@ -756,8 +808,17 @@ export const STEP_UP: Record<string, StepUp> = {
   'POST /admin/merchants/:merchantId/stores': no('Open: merchant onboarding'),
   'PATCH /admin/stores/:storeId/admin-settings': no('Open: branch delivery mode'),
   'PATCH /admin/stores/:storeId/inventory-mode': no('Open: branch stock setting'),
+  'POST /admin/stores/:storeId/products/:productId/prescription-mark': no(
+    'Open: prescription mark; merchants.manage, a reason and an audit row',
+  ),
+  'POST /admin/stores/:storeId/products/:productId/prescription-clearance': no(
+    'Open: prescription mark; merchants.manage, a reason and an audit row',
+  ),
   'PUT /admin/stores/:storeId/coverage': no('Open: branch delivery coverage'),
   'POST /admin/stores/:storeId/suspension': no('Open: suspends or restores a branch'),
+  'POST /admin/stores/:storeId/pictures/:slot/removal': no(
+    'Open: takes down a branch picture that breaks the rules',
+  ),
   'POST /admin/merchants/:merchantId/documents': no('Open: verification document'),
   'POST /admin/merchants/:merchantId/documents/:documentId/review': no(
     'Open: verification decision, not a member or payout action',
@@ -965,6 +1026,7 @@ export const POLICY_STEP_UP: Record<string, boolean> = {
   'ledger.adjustments': true,
   'settlement.courier_receivable_offset': true,
   'courier.cash_limit': true,
+  'promotions.limits': true,
   'courier.cash_remittance': true,
   'payments.reconciliation': true,
   'payments.webhooks': true,

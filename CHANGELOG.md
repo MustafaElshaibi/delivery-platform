@@ -4,6 +4,60 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-23): "Add your store" (T-MERCHANT-009, D-070, ADR-0049)
+
+- A customer with a verified phone adds a store from the app's account screen; staff review it on the admin console page "Applications" and approve or reject it through the merchant status change. The applicant is told in the app and by push (templates `merchant.application_approved` and `…_rejected`, no reason in the text). The merchant console shows a waiting or refused store on its home page, and offers no branch opening or picture upload while it waits.
+- **Behaviour change:** while a merchant is `PENDING_REVIEW`, its owners can no longer invite or remove members or manage couriers, no one (staff included) can open a branch of a pending or rejected merchant, an account whose merchants are all unapproved cannot upload product pictures or store logos and covers, and staff who are members of a merchant cannot accept, reject or withdraw its documents (`MERCHANT_DOCUMENT_SELF_REVIEW`).
+- Migration `20270201100000_merchant_applications`.
+
+### Added (2026-12-23): offers and promo codes, screens (T-PROMO-001 slice S2)
+
+- Merchant console: "Offers" of a branch, and the discount on an order by who pays it.
+- Admin console: "Promo codes" and "Store offers", the discount on an order, and the suggested refund share per line (a person accepts it; nothing is refunded by itself).
+- Customer app: the category buttons of a store page are no longer cut with large text; a promo code at checkout, the discount on the quote and on an order, a store's running offers on its page. The app has no screen to accept a changed order, so none shows its new discount there.
+- API: public `GET /stores/:storeId/offers` (names only); order items carry `orderItemId`; a pending amendment carries `proposedDiscountMinor`; the staff list of store offers carries `storeName`.
+
+### Added (2026-12-23): offers and promo codes, server side (T-PROMO-001 slice S1, D-071, ADR-0048)
+
+- Store offers (`/merchant/stores/:storeId/offers`) and platform promo codes (`/admin/promo-codes`), market policy `promotions.limits` (nothing runs until it is set), permissions `promotions.read`, `promotions.manage`, `promotions.approve`, branch capability `offers.manage`.
+- Quotes take `promoCode` and, with orders, show the discount and each line's share; merchant and staff order views show it too; the refund view proposes each discounted line's allocation.
+- Staff can pause, release and end store offers (`/admin/store-offers`). A code's budget is raised only up to the own-approval amount. A branch holds at most 30 unfinished offers. A code's detail shows uses and amounts per store.
+- Migrations `20270129100000_promotions` and `20270129100100_promotion_review`. No screens yet.
+
+### Added (2026-12-23): search across stores and products (T-CATALOG-006, D-070)
+
+- Public `GET /search`: the branches that deliver to the point and match by name or sell a matching product, with up to 3 matching products, in Arabic or English, whatever the spelling form. Same visibility rules as `GET /stores`.
+- Customer app: a search field on the home opens search, with recent searches kept on the device only; a product result opens it on the store page.
+- Migration `20270131100000_search` (generated `search_text` columns on `stores` and `products`; rewrites both tables).
+
+### Added (2026-12-23): store logo and cover picture (T-MERCHANT-008, D-070)
+
+- Owners and managers set, replace and remove a branch's logo and cover on the branch page (`PATCH /merchant/stores/:storeId`, `logoFileId` / `coverFileId`; upload purposes `STORE_LOGO`, `STORE_COVER`). Store responses, also the public `GET /stores` and `GET /stores/:storeId`, carry `logoUrl` and `coverUrl`.
+- Staff with `merchants.manage` see both on the merchant page and take one down with a reason (`POST /admin/stores/:storeId/pictures/:slot/removal`). The file is deleted; nobody is notified yet.
+- **Behaviour change:** deleting a file (`DELETE /files/:id`, or a takedown) records it and writes `files.file_deleted`; the worker removes the bytes and retries until storage accepts it. The worker must be running for the bytes to go.
+- Customer app: the logo on the store card (the kind's icon without one, while loading or on error); the cover and logo on the store page.
+- Migration `20270130100000_store_pictures`.
+
+### Added (2026-12-23): products that need a prescription cannot be ordered (T-CATALOG-005, D-069)
+
+- Products carry `requiresPrescription` (any store type). A merchant may set it; only platform staff (`merchants.manage`) clear it, with a reason. Staff review every product of a branch, also before it opens, and set a missing mark (admin console: merchant page, "Products"; `GET /admin/stores/:storeId/products`, `…/products/:productId/prescription-mark` and `…/prescription-clearance`).
+- **Behaviour change:** adding such a product to a cart, quoting or ordering it answers 422 `PRESCRIPTION_REQUIRED`. Orders already placed are unchanged. The customer app says it is not sold in the app.
+- Migration `20270127100000_product_prescription`.
+
+### Added (2026-12-23): customer home by kind of store (T-MOBILE-010, D-068)
+
+- `GET /stores` takes `openNow`, `minRating`, `limit` and `cursor`: filtered and paged, open first, then nearest, then id, with `meta.nextCursor`; closed branches carry `opensNext`. Without them the answer is unchanged.
+- Customer app: home shows a grid of the kinds at the address, what is open now and the order on its way; a screen per kind with "Open now" and "4 stars and more", paging and pull to refresh.
+- **Behaviour change:** in the customer app, Sign out moved from the home bar to the account screen and asks for confirmation.
+
+### Added (2026-12-23): mobile integration journeys and disk-full drill (T-E2E-001)
+
+- `REALTIME_CHANNEL_PREFIX` (default `socket.io`, unchanged in production) names the Redis channels of realtime events, for installations that share one Redis.
+- Apps: no uncaught error when the server ends the live connection or the session; after an offline start, Retry also reloads addresses and the cart.
+- `pnpm mobile:integration` and `pnpm disk-full:drill` (`docs/testing.md`).
+- Apps: work that was waiting when its screen or controller was rebuilt or closed no longer raises an error, writes stale state or leaves the courier's location timer or on-duty service running; a confirmed delivery, a cart change, a delivery code, a review and a cancellation still show.
+- Customer app: cancel an order before the store accepts it, without a fee (D-007). When the store accepted in the meantime, the app says so and points to support. No API change.
+
 ### Changed (2026-12-23): store types are managed data (T-MERCHANT-007, D-068, ADR-0046)
 
 - Store types replace the RESTAURANT/GROCERY enum; administrators add and switch them per market (`/admin/store-types`, admin page "Store types"). New public `GET /store-types`; stores carry `type`; `kind`, `storeKind` and `type=` are plain codes. New document types `ACTIVITY_LICENCE` and `FOOD_SAFETY`, and an accepted document can be withdrawn.
@@ -17,19 +71,6 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - Customer and courier apps: an account with a second factor signs in with the authenticator or a recovery code. No enrolment in the apps.
 - The holder is told when a second factor is added or turned off (in-app and email, or SMS without one), and in the app when recovery codes are replaced.
 - New: `POST /me/mfa/recovery-codes`, `DELETE /me/mfa/totp`, `POST /admin/users/:userId/mfa/reset` (`users.mfa_reset`, super admin). `GET /me` adds `mfaState` and `mfaRequired`.
-
-### Added (2026-12-23): Operations remove unsuitable pictures (T-MERCHANT-010)
-
-- On a merchant's page in the admin console, **Pictures** shows a branch's logo, cover and product pictures. Staff who manage merchants delete one with a reason, which goes to the audit log. The picture is deleted from storage and cannot be restored or used again.
-- The branch is not notified; staff contact it themselves.
-- API: `GET /admin/stores/:storeId/product-pictures` and `POST /admin/files/:fileId/take-down`, both `merchants.manage`. No migration.
-
-### Added (2026-12-23): store logos and cover photos (T-MERCHANT-008, D-073b)
-
-- Owners and managers upload a logo and a cover for each branch in the merchant portal, under Branch & hours. Staff see them but cannot change them.
-- The customer app shows the cover on the store list and at the top of the store's page, and the logo there, in search and in the cart. A store without pictures keeps its icon.
-- API: `logoUrl` and `coverUrl` on every public store; `logoFileId` and `coverFileId` on `PATCH /merchant/stores/:storeId`; upload purpose `STORE_IMAGE` (PNG, JPEG or WebP up to 5 MiB, hidden data removed).
-- **Deploy:** migration `20270125100000_store_pictures` and the API first, then the portal and the app.
 
 ### Changed (2026-12-23): admin console redesign (T-DESIGN-005)
 
@@ -55,18 +96,13 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - The app follows the phone's dark setting. It uses the dashboard's accent colour only when that is not the platform default.
 - App icon and Android launch screen show the bag. Notifications have their own flat icon, because Android cannot show the new launcher icon there.
 
-### Added (2026-12-23): dish search across stores (T-CATALOG-006)
-
-- `GET /products/search` finds products in all branches that deliver to a point; the customer app's Search tab shows them under each store.
-- Migration `20270124100000_product_search` adds two generated columns to `products`. It rewrites that table once and locks it meanwhile, so run it at a quiet time. Deploy the migration and API before the app: on an older API the app's dish results show an error with a retry.
-
 ### Added (2026-12-23): search in the customer app (T-DESIGN-006)
 
-- A Search tab and a shortcut on home find stores by name; a store's menu can be searched too. Common Arabic spelling differences do not matter. No API change.
+- Search is a tab of its own, with a shortcut on home, and a store's menu can be searched too, descriptions included. Common Arabic spelling differences do not matter. The tab uses `GET /search` (T-CATALOG-006).
 
 ### Changed (2026-12-23): customer app redesign (T-DESIGN-002)
 
-- New look in light and dark, the bag logo (D-073d), Readex Pro, and a bottom bar (Home, Orders, Account). Signing out moved from the top bar to Account. Home can show the stores of one type only. Checkout keeps the total beside the order button. An order shows its four steps.
+- New look in light and dark, the bag logo (D-073d), Readex Pro, and a bottom bar (Home, Search, Orders, Account). Checkout keeps the total, and that it changed, beside the order button. An order shows its four steps.
 - The app follows the phone's dark setting. It uses the dashboard's colour only when that is not the platform default.
 - Fixed: an order that was ready showed a raw code (`READY_FINDING_COURIER`, `READY_COURIER_ASSIGNED`) instead of words.
 - App icon and Android launch screen of the customer app show the bag.

@@ -83,7 +83,9 @@ export class CartService {
         if (!(error instanceof DomainError)) throw error;
         items.push({
           ...base(item),
-          productName: null,
+          // A prescription refusal names its line, so the customer knows which one to remove.
+          productName:
+            error.code === 'PRESCRIPTION_REQUIRED' ? (error.details[0]?.issue ?? null) : null,
           variantName: null,
           options: [],
           unitPriceMinor: null,
@@ -145,6 +147,11 @@ export class CartService {
   async setQuantity(customerId: string, itemId: string, quantity: number): Promise<CartView> {
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_LINE_QUANTITY)
       throw tooMany();
+    const line = await this.prisma.cartItem.findFirst({
+      where: { id: itemId, cart: { customerId } },
+      select: { productId: true },
+    });
+    if (line) await this.catalog.assertNoPrescription(line.productId);
     const updated = await this.prisma.cartItem.updateMany({
       where: { id: itemId, cart: { customerId } },
       data: { quantity },

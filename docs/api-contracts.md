@@ -110,6 +110,16 @@ Admin (`store_types.manage`: Operations, super admins; audited):
 
 ### Merchants and branches **[Implemented]** (T-MERCHANT-001…004, T-AUTH-006, ADR-0011)
 
+**Store applications (T-MERCHANT-009, [ADR-0049](adr/0049-store-applications.md)).** Customer app (`orders.own`, own application only):
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/me/merchant-application/options` | `{markets[{marketId, cities[], storeTypes[]}]}`: active cities of active markets and the active, enabled, unregulated kinds there |
+| POST | `/me/merchant-application` | `{marketId, cityId, storeType, name, nameAr?, addressText, location, phone?, note?}` with `Idempotency-Key`; rate limited. 201. 403 `PHONE_NOT_VERIFIED`; 404 `CITY_NOT_FOUND`; 409 `MERCHANT_APPLICATION_EXISTS`; 422 `STORE_TYPE_NOT_AVAILABLE`, `MERCHANT_APPLICATION_LIMIT` (3 in 30 days) |
+| GET | `/me/merchant-application` | The latest one: `state` (`PENDING_REVIEW`, `APPROVED`, `REJECTED`, `CLOSED`), `reason`, required `documents` with status, `consoleUrl` (from `MERCHANT_WEB_URL`, else null), `signInEmail` (null: add an email first), `mayApplyAgain`. 404 `MERCHANT_APPLICATION_NOT_FOUND` |
+
+The console reads `GET /merchant/applications` (`merchant.portal`): the caller's applications not yet approved. Staff (`merchants.manage`): `GET /admin/merchant-applications?state&marketId&cityId&storeType` (newest 200), `GET /admin/merchant-applications/:applicationId`; decide with the merchant status route (403 `MERCHANT_APPLICATION_SELF_DECISION`, 409 `MERCHANT_APPLICANT_UNAVAILABLE`). Merchant lists and detail carry `fromApplication`. While `PENDING_REVIEW`, member and courier changes and opening a branch answer 403 `MERCHANT_NOT_ACTIVE`, as does a `PRODUCT_IMAGE`, `STORE_LOGO` or `STORE_COVER` upload.
+
 Admin (`merchants.manage`: Operations, super admins; audited):
 
 | Method | Path | Notes |
@@ -121,12 +131,16 @@ Admin (`merchants.manage`: Operations, super admins; audited):
 | PATCH | `/admin/stores/:storeId/admin-settings` | `{deliveryMode}` |
 | PATCH | `/admin/stores/:storeId/inventory-mode` | `{inventoryMode}`; to TRACKED creates stock rows for existing units; 409 `INVENTORY_MODE_LOCKED` while stock is reserved |
 | POST | `/admin/stores/:storeId/suspension` | `{suspended, reason}` |
+| POST | `/admin/stores/:storeId/pictures/:slot/removal` | T-MERCHANT-008: `slot` = `logo` \| `cover`; `{fileId, reason (3–300)}`. Deletes the file, removes it from every branch that shows it, audited `merchant.store_picture_removed` with the reason; the merchant is not told yet. 404 `STORE_PICTURE_NOT_FOUND`; 409 `STORE_PICTURE_CHANGED` when `fileId` is no longer the branch's picture. The worker removes the bytes (retried) |
+| GET | `/admin/stores/:storeId/products` | T-CATALOG-005 (D-069): every product of the branch that is not deleted, active or not, in any branch state, newest first: `{id, name, nameAr, description, categoryName, categoryNameAr, isActive, requiresPrescription, imageUrl}`. `q` (name, English or Arabic), `requiresPrescription=true\|false`, `cursor`, `limit` (≤ 200); next page in `meta.nextCursor` |
+| POST | `/admin/stores/:storeId/products/:productId/prescription-mark` | `{reason}` (3–500): sets a missing mark; audited `catalog.prescription_marked`. 404 `PRODUCT_NOT_FOUND`; 409 `PRESCRIPTION_ALREADY_MARKED` |
+| POST | `/admin/stores/:storeId/products/:productId/prescription-clearance` | `{reason}` (3–500): the only way the mark is removed (merchants cannot); audited `catalog.prescription_cleared`. 404 `PRODUCT_NOT_FOUND`; 409 `PRESCRIPTION_NOT_MARKED` |
 | GET / PUT | `/admin/stores/:storeId/coverage` | **Session 29 (T-GEO-008).** Delivery coverage. PUT `{mode: CITY_WIDE \| SELECTED_AREAS, includedAreaIds? (SELECTED_AREAS), excludedAreaIds? (CITY_WIDE), maxDistanceMeters? (100–100000 or null), reason}` replaces it as a whole → `{storeId, cityId, mode, includedAreaIds, excludedAreaIds, maxDistanceMeters, areas[{id, name, active, kind}], servesAnyone}`. 400 `COVERAGE_INVALID` (shape, with details), 422 `COVERAGE_AREA_OUTSIDE_CITY`. Audited `merchant.store_coverage_changed` with the reason and before/after. New branches start `SELECTED_AREAS` with no areas |
 | POST | `/admin/merchants/:merchantId/invitations` | `{email, role, allBranches?, storeIds?}` → token returned **once**; recent sign-in (ADR-0027) |
 | DELETE | `/admin/merchants/:merchantId/members/:memberId` | Recent sign-in (ADR-0027); 422 `LAST_OWNER` |
 | GET / POST | `/admin/merchants/:merchantId/documents` | **Session 33 (T-MERCHANT-005).** Verification documents, newest first (up to 200); add `{fileId, type: COMMERCIAL_REGISTRATION \| OWNER_ID \| TAX_CERTIFICATE \| ACTIVITY_LICENCE \| FOOD_SAFETY \| OTHER}` (own finished `MERCHANT_DOCUMENT` upload). 422 `FILE_NOT_ATTACHABLE`; 409 `DOCUMENT_ALREADY_ATTACHED`; 403 `MERCHANT_NOT_ACTIVE` (rejected merchant) |
 | GET | `/admin/merchants/:merchantId/documents/:documentId/download` | `{url, expiresAt}` (5 min); audited (`merchant.document_viewed`) |
-| POST | `/admin/merchants/:merchantId/documents/:documentId/review` | `{decision: ACCEPTED \| REJECTED, reason}`, once; 409 `DOCUMENT_ALREADY_REVIEWED` |
+| POST | `/admin/merchants/:merchantId/documents/:documentId/review` | `{decision: ACCEPTED \| REJECTED, reason}`, once; 409 `DOCUMENT_ALREADY_REVIEWED`; 403 `MERCHANT_DOCUMENT_SELF_REVIEW` for staff who are members of the merchant (also on `…/withdrawal`) |
 | POST | `/admin/merchants/:merchantId/documents/:documentId/withdrawal` | `{reason}`: an ACCEPTED document becomes REJECTED; 409 `DOCUMENT_NOT_ACCEPTED`; audited. If none of its type is left accepted, open branches that require it are paused; answers `pausedBranches` |
 | GET / POST, GET | `/merchant/merchants/:merchantId/documents`, `/merchant/merchants/:merchantId/documents/:documentId/download` | The same list, add and download for the merchant's OWNERs only (other members 403, outsiders 404); a suspended merchant is read-only |
 
@@ -135,7 +149,7 @@ Merchant portal (`merchant.portal` + membership, branch scope and capability; ou
 | Method | Path | Capability |
 |---|---|---|
 | GET | `/merchant/memberships` | – (own memberships, capabilities, visible branches) |
-| GET / PATCH | `/merchant/stores/:storeId` | `merchant.view` / `store.settings` (`name, nameAr, phone, prepTimeMinutes, minimumOrderMinor, logoFileId, coverFileId`). The two pictures (T-MERCHANT-008) are a READY `STORE_IMAGE` file uploaded by the same user, or null to remove, else 400 `IMAGE_NOT_USABLE`; responses add `logoUrl` and `coverUrl`. Every store response carries `timezone` (city) and `currency: {code, exponent}` (merchant market, D-004) so clients can show hours and amounts without assumptions. |
+| GET / PATCH | `/merchant/stores/:storeId` | `merchant.view` / `store.settings` (`name, nameAr, phone, prepTimeMinutes, minimumOrderMinor`; T-MERCHANT-008: `logoFileId`, `coverFileId`, each a READY `STORE_LOGO` / `STORE_COVER` file the same member uploaded, or null to remove, else 400 `IMAGE_NOT_USABLE`). Store responses carry `logoFileId`, `logoUrl`, `coverFileId`, `coverUrl`. Every store response carries `timezone` (city) and `currency: {code, exponent}` (merchant market, D-004) so clients can show hours and amounts without assumptions. |
 | POST | `/merchant/stores/:storeId/status` | `store.settings` (`ACTIVE` / `PAUSED`; never lifts a suspension). **Session 29:** `ACTIVE` needs delivery coverage, else 422 `COVERAGE_MISSING`. T-MERCHANT-007: also a type offered in the market (422 `STORE_TYPE_NOT_AVAILABLE`) and an ACCEPTED document of each type it requires (422 `STORE_DOCUMENTS_REQUIRED`, details list the missing types) |
 | GET | `/merchant/stores/:storeId/coverage` | `merchant.view`; the branch's delivery coverage, read-only (set by Operations) |
 | PUT | `/merchant/stores/:storeId/hours` | `store.hours` (`{intervals: [{dayOfWeek, opens: "HH:MM", closes: "HH:MM"}]}`; 400 `INVALID_HOURS`) |
@@ -151,8 +165,8 @@ Catalog and stock (merchant portal; T-CATALOG-001/002, T-INVENTORY-001):
 |---|---|---|---|
 | GET | `/merchant/stores/:storeId/catalog` | `merchant.view` | Categories → products → variants, option groups, options. Prices are minor-unit strings. |
 | POST / PATCH | `/merchant/stores/:storeId/categories[/:categoryId]` | `catalog.manage` | 409 `CATEGORY_NAME_TAKEN` |
-| POST | `/merchant/stores/:storeId/products` | `catalog.manage` | `{categoryId, name, nameAr?, description?, priceMinor, variants?, optionGroups?}`; 400 `INVALID_PRICE` / `INVALID_OPTION_RULES`; 404 `CATEGORY_NOT_FOUND` (other branch) |
-| PATCH / DELETE | `/merchant/stores/:storeId/products/:productId` | `catalog.manage` | DELETE is a soft delete. **Session 29 (T-CATALOG-003):** PATCH takes `imageFileId` (uuid or null to remove): a READY `PRODUCT_IMAGE` file uploaded by the same user, else 400 `IMAGE_NOT_USABLE`. Product views carry `imageFileId` and `imageUrl` (public URL, or null when none or the file was deleted) |
+| POST | `/merchant/stores/:storeId/products` | `catalog.manage` | `{categoryId, name, nameAr?, description?, priceMinor, requiresPrescription?, variants?, optionGroups?}`; 400 `INVALID_PRICE` / `INVALID_OPTION_RULES`; 404 `CATEGORY_NOT_FOUND` (other branch) |
+| PATCH / DELETE | `/merchant/stores/:storeId/products/:productId` | `catalog.manage` | DELETE is a soft delete. **Session 29 (T-CATALOG-003):** PATCH takes `imageFileId` (uuid or null to remove): a READY `PRODUCT_IMAGE` file uploaded by the same user, else 400 `IMAGE_NOT_USABLE`. Product views carry `imageFileId` and `imageUrl` (public URL, or null when none or the file was deleted). T-CATALOG-005: PATCH `requiresPrescription: true` marks the product; `false` on a marked product is 403 `PRESCRIPTION_CLEAR_STAFF_ONLY` (nothing in the request is applied). Product views carry `requiresPrescription` |
 | PUT | `/merchant/stores/:storeId/products/:productId/availability` | `inventory.availability` | `{available, variantId?, optionId?}` |
 | GET | `/merchant/stores/:storeId/inventory` | `merchant.view` | Stock per sellable unit (TRACKED branches) |
 | POST | `/merchant/stores/:storeId/inventory/:itemId/adjust` | `inventory.manage` | `{onHand, reason}`; 422 `STOCK_BELOW_RESERVED` |
@@ -205,17 +219,18 @@ Scopes: `STORE > MERCHANT > ZONE_PAIR (delivery fee only) > SERVICE_AREA > CITY 
 | Method | Path | Auth | Notes |
 |---|---|---|---|
 | GET | `/store-types?lat&lng&marketId` | public | T-MERCHANT-007: the types enabled and active in the market at the point that have a visible branch, in order: `{code, name, nameAr, icon, branchCount}`. Market resolution as `GET /stores` |
-| GET | `/stores?lat&lng&type&q&marketId` | public | **DC-003 (session 16):** branches of **one** market whose active cities' active areas cover the point; merchant, branch and market ACTIVE; only branches that can deliver: a `STORE_ONLY` branch is listed only while an approved courier of its merchant covers it (T-DELIVERY-011). Where markets overlap and no `marketId` is given: **409 `MARKET_AMBIGUOUS`** (details list `"<marketId> <name>"`); a `marketId` that does not deliver to the point returns `[]`. `openNow {open, reason}`, `currency`, `timezone`, hours. `type` is any store type code (unknown: `[]`). Each branch carries `kind` and `type {code, name, nameAr, icon, asksMissingItems}`; a type not offered in the market hides its branches. A type that hides the address answers `addressText: ""` and a location rounded to 2 decimals, here, on `GET /stores/:storeId` and as the tracking `store` point. Tracking also answers no courier position (`NOT_STARTED`) within 1,000 m of such a pickup point, and sends no live event. `minimumOrderMinor` is the effective minimum a quote would require: the branch's own, or the platform's `order.minimum` for the delivery zone, city or market where higher |
+| GET | `/stores?lat&lng&type&q&marketId` | public | T-MERCHANT-008: each branch carries `logoUrl` and `coverUrl` (public picture or null), here, filtered, and on `/stores/:storeId`. **DC-003 (session 16):** branches of **one** market whose active cities' active areas cover the point; merchant, branch and market ACTIVE; only branches that can deliver: a `STORE_ONLY` branch is listed only while an approved courier of its merchant covers it (T-DELIVERY-011). Where markets overlap and no `marketId` is given: **409 `MARKET_AMBIGUOUS`** (details list `"<marketId> <name>"`); a `marketId` that does not deliver to the point returns `[]`. `openNow {open, reason}`, `currency`, `timezone`, hours. `type` is any store type code (unknown: `[]`). Each branch carries `kind` and `type {code, name, nameAr, icon, asksMissingItems}`; a type not offered in the market hides its branches. A type that hides the address answers `addressText: ""` and a location rounded to 2 decimals, here, on `GET /stores/:storeId` and as the tracking `store` point. Tracking also answers no courier position (`NOT_STARTED`) within 1,000 m of such a pickup point, and sends no live event. `minimumOrderMinor` is the effective minimum a quote would require: the branch's own, or the platform's `order.minimum` for the delivery zone, city or market where higher |
+| GET | `/stores?…&openNow&minRating&limit&cursor` | public | **T-MOBILE-010.** The same branches, filtered and paged. Giving any of the four switches to: open first, then nearest, then id (nearest is measured to the rounded point where the type hides the address); `data` stays an array and `meta.nextCursor` (opaque, send back with the same filters) is null on the last page; 400 `INVALID_CURSOR`. `openNow=true` keeps branches taking orders now; `minRating` (1–5) keeps branches whose public rating is at least that (unrated ones are left out); `limit` 1–50, default 50. A closed card carries `opensNext {inDays 0–6, dayOfWeek, time}` in the branch's local time, or null. "Open" is judged at the first page's time for up to 15 minutes, so a scroll does not reshuffle. Without the four: every branch by name (at most 100), as before |
+| GET | `/search?lat&lng&q&marketId&type&limit&cursor` | public | **T-CATALOG-006.** Branches `GET /stores` would list at the point (same market, coverage and type rules, 409 `MARKET_AMBIGUOUS`; `[]` where nothing delivers) whose name matches, or that sell a matching product (active, available, in an active category). `q`: 2–60 characters and at most 6 words after normalising (400 `SEARCH_QUERY_INVALID`); every word must appear inside the English or Arabic name, any order; letter case, diacritics, tatweel, alef forms, ى/ي, ة/ه, hamza carriers and Arabic-Indic digits do not matter; `%`, `_`, `\` are plain characters. Each result: `{store, products, moreProducts}`: `store` is the list's card; `products` up to 3 matches `{id, name, nameAr, priceMinor, imageUrl, requiresPrescription, available}` (price: the cheapest available variant's). Order: open first, then a name starting with the text, a name containing it, a product match; then nearest (rounded point where the address is hidden), then id. `limit` 1–20, default 20; `meta.nextCursor` (same search), 400 `INVALID_CURSOR`. 503 `SEARCH_TIMEOUT` when a search statement passes 2 s |
 | GET | `/coverage?lat&lng` | public | `{covered, ambiguous, markets: [{marketId, marketCode, marketName, currencyCode}]}`: the active markets delivering to the point (session 16) |
 | GET | `/stores/:storeId` | public | 404 `STORE_NOT_FOUND` when paused, closed, suspended, or the merchant or its market is not active. No delivery point, so `minimumOrderMinor` carries the city or market floor, not a zone's |
-| GET | `/stores/:storeId/products?categoryId&q` | public | Only active, available products in active categories; variants and options carry `isAvailable`; `imageUrl` (public picture or null, session 29) |
-| GET | `/products/search?lat&lng&q&marketId` | public | **T-CATALOG-006.** Products of the branches `GET /stores` would list for the point (same 409 `MARKET_AMBIGUOUS`, same `[]`), without its limit of 100. `q` (2–80): every word must be in the name or description, any order; Arabic spelling differences and a leading "ال" do not matter. `[{store, matchCount, products}]`: at most 30 branches, open ones first, then those with a match in a name; at most 3 products each, `matchCount` counts all |
+| GET | `/stores/:storeId/products?categoryId&q` | public | Only active, available products in active categories; variants and options carry `isAvailable`; `imageUrl` (public picture or null, session 29); `requiresPrescription` (T-CATALOG-005: listed, but cannot be ordered) |
 | GET | `/products/:productId` | public | Includes option groups; 404 `PRODUCT_NOT_FOUND` when hidden |
 | GET | `/categories?storeId` | public | Active categories only |
 
 ### Cart, checkout and orders (customer) — cart and quote **[Implemented]** (T-CART-001, T-PRICING-002)
 
-Cart and quote routes need `orders.own` (customer accounts). Quote errors (422 unless noted): `CART_EMPTY`, `PAYMENT_METHOD_UNAVAILABLE` (also ONLINE for a `STORE_ONLY` or `STORE_FIRST_THEN_PLATFORM` branch, D-056), `DELIVERY_UNAVAILABLE` (a `STORE_ONLY` branch with no approved courier covering it; re-checked when the order is created), `STORE_UNAVAILABLE`, `STORE_CLOSED`, `STORE_BUSY`, `OUTSIDE_SERVICE_AREA`, `ADDRESS_MARKET_MISMATCH` (the branch is in another market than the address), `ADDRESS_MARKET_UNAVAILABLE` (the bound market no longer serves the pin), `MARKET_AMBIGUOUS` (409, unbound address where markets overlap), `ITEM_UNAVAILABLE`, `INVALID_SELECTION`, `INSUFFICIENT_STOCK`, `MINIMUM_ORDER_NOT_MET`, `PRICING_NOT_CONFIGURED`; 404 `ADDRESS_NOT_FOUND`. The quote returns every component as minor-unit strings, including the signed `cashRoundingMinor`; commission is never shown to customers.
+Cart and quote routes need `orders.own` (customer accounts). Quote errors (422 unless noted): `CART_EMPTY`, `PAYMENT_METHOD_UNAVAILABLE` (also ONLINE for a `STORE_ONLY` or `STORE_FIRST_THEN_PLATFORM` branch, D-056), `DELIVERY_UNAVAILABLE` (a `STORE_ONLY` branch with no approved courier covering it; re-checked when the order is created), `STORE_UNAVAILABLE`, `STORE_CLOSED`, `STORE_BUSY`, `OUTSIDE_SERVICE_AREA`, `ADDRESS_MARKET_MISMATCH` (the branch is in another market than the address), `ADDRESS_MARKET_UNAVAILABLE` (the bound market no longer serves the pin), `MARKET_AMBIGUOUS` (409, unbound address where markets overlap), `ITEM_UNAVAILABLE`, `INVALID_SELECTION`, `INSUFFICIENT_STOCK`, `MINIMUM_ORDER_NOT_MET`, `PRICING_NOT_CONFIGURED`, `PRESCRIPTION_REQUIRED`; 404 `ADDRESS_NOT_FOUND`. T-CATALOG-005 (D-069): a product that needs a prescription is refused with 422 `PRESCRIPTION_REQUIRED` (`details: [{field: <productId>, issue: <product name>}]`) when it is added to a cart, when its cart quantity is changed, when quoted and when ordered; `GET /cart` shows the line with `available: false`, `unavailableReason: "PRESCRIPTION_REQUIRED"` and its `productName`. The quote returns every component as minor-unit strings, including the signed `cashRoundingMinor`; commission is never shown to customers.
 
 
 | Method | Path | Auth | Notes |
@@ -224,7 +239,7 @@ Cart and quote routes need `orders.own` (customer accounts). Quote errors (422 u
 | POST | `/cart/items` | C | **[Implemented]** Rejects items from another store (`CART_STORE_MISMATCH`) unless `replaceCart=true` |
 | PATCH / DELETE | `/cart/items/:itemId` | C | **[Implemented]** 404 `CART_ITEM_NOT_FOUND` for other customers' items |
 | DELETE | `/cart` | C | **[Implemented]** Empty the cart |
-| POST | `/checkout/quote` | C | **[Implemented]** `{addressId, paymentMethod}` → server-computed quote with `quoteId` and `expiresAt` |
+| POST | `/checkout/quote` | C | **[Implemented]** `{addressId, paymentMethod, promoCode?}` → server-computed quote with `quoteId` and `expiresAt`, `discount {label, labelAr, amountMinor} \| null`, `promoNotice` and each line's `discountShareMinor` (see [offers and promo codes](#offers-and-promo-codes-t-promo-001-adr-0048)) |
 | POST | `/orders` **(I)** | C | **[Implemented]** Body `{ quoteId, addressId, paymentMethod, notes?, missingItemsPolicy? }`; never accepts totals. 201 with the order (a retry with the same key replays it, header `Idempotent-Replayed: true`). 409 `QUOTE_CHANGED` with `details: [{field: "quoteId", issue: <fresh quote id>}, {field: "reason", issue: "changed"\|"expired"}]` — show the fresh quote (`GET /checkout/quotes/:id`) and retry (the same key is allowed). 403 `PHONE_NOT_VERIFIED`, 422 `CASH_ORDER_LIMIT`, `CASH_ORDER_VALUE_LIMIT`, `CASH_ORDER_FREQUENCY_LIMIT` (D-021, see [cash order limits](#t-order-010-cash-order-limits)), 400 `MISSING_ITEMS_POLICY_REQUIRED` (grocery, D-015), 409 `QUOTE_ALREADY_USED`, plus the quote errors |
 | GET | `/checkout/quotes/:quoteId` | C (own) | **[Implemented]** A stored quote |
 | GET | `/orders`, `/orders/:orderId` | C (own) | **[Implemented]** Other customers' orders return 404; `customerStatus` computed on the server |
@@ -408,13 +423,11 @@ Policy keys (session 15): `dispatch.radii`, `dispatch.timing`, `dispatch.escalat
 
 | Method | Path | Permission | Notes |
 |---|---|---|---|
-| DELETE | `/files/:fileId` | owner | A `PRODUCT_IMAGE` also needs `merchant.portal` and `catalog.manage` in every branch whose product shows it, else 404 (T-SEC-001, session 45b). A `STORE_IMAGE` needs `store.settings` in every branch that shows it. |
-| GET | `/admin/stores/:storeId/product-pictures` | `merchants.manage` | `[{productId, name, nameAr, fileId, url}]` by product name, only products with a picture; the logo and cover are on the store itself (T-MERCHANT-010) |
-| POST | `/admin/files/:fileId/take-down` | `merchants.manage` | `{reason}` (3–500), audited as `file.taken_down`. Only a READY `PRODUCT_IMAGE` or `STORE_IMAGE`, else 404. The bytes are deleted and the file can never be attached again |
-| POST | `/files/uploads` | per purpose | `{purpose: BRANDING_ASSET\|COURIER_DOCUMENT\|PRODUCT_IMAGE\|STORE_IMAGE\|MERCHANT_DOCUMENT, contentType, sizeBytes, fileName?}` → `{fileId, uploadUrl, method: PUT, headers: {Content-Type}, expiresAt}` (10 min; the exact size is signed). `BRANDING_ASSET` needs `branding.manage` (public; PNG/JPEG/WebP ≤ 2 MiB); `COURIER_DOCUMENT` needs `courier.work` (private, owned by the courier; PNG/JPEG/PDF ≤ 10 MiB); `PRODUCT_IMAGE` needs `merchant.portal` (public; PNG/JPEG/WebP ≤ 5 MiB; attached with `catalog.manage`, session 29); `STORE_IMAGE` the same, attached with `store.settings` (T-MERCHANT-008). At completion every image is rewritten without identifying metadata (EXIF/GPS, XMP, IPTC, comments, PNG text; the JPEG orientation is kept) and refused above 8192 px a side or 50 MP (422 `FILE_CONTENT_REJECTED`). `MERCHANT_DOCUMENT` needs `merchant.portal` or `merchants.manage` (private; PNG/JPEG/PDF ≤ 10 MiB; session 33): `/files/:id` and DELETE answer 404 for it, even to the uploader. 400 `FILE_TYPE_NOT_ALLOWED`, `FILE_TOO_LARGE`; 403; 503 `STORAGE_NOT_CONFIGURED` |
+| DELETE | `/files/:fileId` | owner | A `STORE_LOGO` or `STORE_COVER` also needs `merchant.portal` and `store.settings` in every branch that shows it, else 404. A `PRODUCT_IMAGE` also needs `merchant.portal` and `catalog.manage` in every branch whose product shows it, else 404 (T-SEC-001, session 45b). |
+| POST | `/files/uploads` | per purpose | `{purpose: BRANDING_ASSET\|COURIER_DOCUMENT\|PRODUCT_IMAGE\|STORE_LOGO\|STORE_COVER\|MERCHANT_DOCUMENT, contentType, sizeBytes, fileName?}` → `{fileId, uploadUrl, method: PUT, headers: {Content-Type}, expiresAt}` (10 min; the exact size is signed). `BRANDING_ASSET` needs `branding.manage` (public; PNG/JPEG/WebP ≤ 2 MiB); `COURIER_DOCUMENT` needs `courier.work` (private, owned by the courier; PNG/JPEG/PDF ≤ 10 MiB); `PRODUCT_IMAGE` needs `merchant.portal` (public; PNG/JPEG/WebP ≤ 5 MiB; attached with `catalog.manage`, session 29). At completion every image is rewritten without identifying metadata (EXIF/GPS, XMP, IPTC, comments, PNG text; the JPEG orientation is kept) and refused above 8192 px a side or 50 MP (422 `FILE_CONTENT_REJECTED`). `MERCHANT_DOCUMENT` needs `merchant.portal` or `merchants.manage` (private; PNG/JPEG/PDF ≤ 10 MiB; session 33): `/files/:id` and DELETE answer 404 for it, even to the uploader. 400 `FILE_TYPE_NOT_ALLOWED`, `FILE_TOO_LARGE`; 403; 503 `STORAGE_NOT_CONFIGURED` |
 | POST | `/files/:id/complete` | uploader | Reads the upload back: size and real type (file signature) must match, then stores it under its final key → `FileDto` READY. 422 `FILE_CONTENT_REJECTED` (file REJECTED, bytes removed); 409 `UPLOAD_MISSING`, `UPLOAD_EXPIRED`, `UPLOAD_NOT_PENDING`; 404 for anyone else |
 | GET | `/files/:id` | owner or purpose staff | `FileDto` with `url`: permanent for public files, presigned for 5 min for private ones (`urlExpiresAt`). Operations reading a courier's document is audited (`file.viewed`, D-023); others get 404 |
-| DELETE | `/files/:id` | owner (branding: `branding.manage`) | Status DELETED, bytes removed, record kept; audited |
+| DELETE | `/files/:id` | owner (branding: `branding.manage`) | Status DELETED, record kept; audited. The bytes are removed by the worker shortly after (`files.file_deleted`, retried until storage accepts it) |
 | GET | `/admin/system/storage` | `audit.read` | `{configured, reachable, detail, publicBucket, privateBucket}`; no keys or addresses |
 
 ### Payments
@@ -459,6 +472,53 @@ Where the admin routes are indexed:
 - **Audit and support:** `/admin/audit-logs` (read-only), `/admin/support/tickets`
 
 **[Not built]** (in plan §11.3): a payment list (`/admin/payments`) and `POST /payments/:paymentId/refunds` (refunds are proposed per order instead). The plan's `payment-intents` route is `POST /orders/:orderId/payment/checkout-session`.
+
+## Offers and promo codes (T-PROMO-001, ADR-0048)
+
+A customer sees a discount's name and amount, never who pays for it. Staff order detail adds `discountFunding`; the merchant order detail shows `merchantDiscountMinor` and `platformDiscountMinor`.
+
+Code refusals on `POST /checkout/quote` (422, `details[0].field = promoCode`): `PROMO_CODE_UNKNOWN` (also a draft, not yet started or another market's code), `PROMO_CODE_ENDED` (paused, ended or expired), `PROMO_CODE_EXHAUSTED`, `PROMO_CODE_NOT_APPLICABLE`, `PROMO_CODE_ALREADY_USED`. A code worth no more than the store's offer is not an error: `promoNotice = PROMO_STORE_OFFER_BETTER`. Between quote and order a stopped or exhausted promotion gives 409 `QUOTE_CHANGED`. The general rate limits apply.
+
+Store offers need the branch capability `offers.manage` (owners and managers; STAFF 403; another merchant 404):
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/merchant/stores/:storeId/offers` | Newest first, paged |
+| POST | `/merchant/stores/:storeId/offers` | Draft: `{name, nameAr?, discountType, rateBps?, maxDiscountMinor?, amountMinor?, productIds?, minItemsMinor?, firstOrderOnly?, startsAt, endsAt, budgetMinor?, perCustomerLimit?}` |
+| GET | `/merchant/stores/:storeId/offers/:offerId` | With `reservedMinor` and `spentMinor` |
+| POST | `/merchant/stores/:storeId/offers/:offerId/activate` | `{expectedVersion}`; the terms are fixed from here |
+| POST | `/merchant/stores/:storeId/offers/:offerId/pause` | `{expectedVersion}` |
+| POST | `/merchant/stores/:storeId/offers/:offerId/resume` | `{expectedVersion}` |
+| POST | `/merchant/stores/:storeId/offers/:offerId/end` | `{expectedVersion}` |
+| POST | `/merchant/stores/:storeId/offers/:offerId/budget` | `{expectedVersion, budgetMinor}`; raise only |
+
+Platform codes:
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | `/admin/promo-codes` | `promotions.read` | `?marketId&status`, paged |
+| POST | `/admin/promo-codes` | `promotions.manage` | Draft with code, market, budget, end and per-customer limit; 409 `PROMO_CODE_IN_USE` |
+| GET | `/admin/promo-codes/:codeId` | `promotions.read` | Adds `stores`: the 20 stores with the largest amounts, each `{storeId, storeName, uses, reservedMinor, spentMinor}` |
+| POST | `/admin/promo-codes/:codeId/activate` | `promotions.approve` | Step-up, `{expectedVersion, reason}`; 403 `FOUR_EYES_REQUIRED` above the own-approval budget |
+| POST | `/admin/promo-codes/:codeId/resume` | `promotions.approve` | As activate |
+| POST | `/admin/promo-codes/:codeId/budget` | `promotions.approve` | As activate, with `budgetMinor`; only up to the own-approval budget |
+| POST | `/admin/promo-codes/:codeId/pause` | `promotions.manage` | `{expectedVersion, reason}` |
+| POST | `/admin/promo-codes/:codeId/end` | `promotions.manage` | `{expectedVersion, reason}` |
+
+Store offers for staff (they can only stop one):
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | `/admin/store-offers` | `promotions.read` | `?marketId&storeId&status`, paged; each row adds `storeName` |
+| POST | `/admin/store-offers/:offerId/pause` | `promotions.manage` | `{expectedVersion, reason}`; the store cannot resume it (also takes over the store's own pause) |
+| POST | `/admin/store-offers/:offerId/release` | `promotions.manage` | Same body; lifts the staff pause, the offer stays paused |
+| POST | `/admin/store-offers/:offerId/end` | `promotions.manage` | Same body |
+
+Public: `GET /stores/:storeId/offers` answers `[{id, name, nameAr}]` of the running offers of a visible branch (404 otherwise), without money, funding or codes; first-order offers and offers with no budget left are not listed.
+
+A pending amendment on `GET /orders/:orderId` adds `proposedDiscountMinor`. Each order item carries `orderItemId`, the id the refund view's suggested shares name.
+
+Management errors: 404 `PROMOTION_NOT_FOUND`; 409 `VERSION_CONFLICT`, `PROMOTION_STATE_CONFLICT`; 400 `PROMOTION_INVALID`, `PROMOTION_PRODUCTS_INVALID`, `PROMOTION_STORES_INVALID`; 422 `PROMOTION_LIMITS_NOT_CONFIGURED`, `PROMOTION_OVER_LIMIT`, `PROMOTION_BUDGET_NOT_RAISED`, `PROMOTION_RAISE_NEEDS_NEW_CODE` (a code's budget raised above the own-approval amount, in any state), `PROMOTION_STORE_LIMIT` (30 unfinished offers on the branch); 409 `PROMOTION_PAUSED_BY_STAFF` (merchant resume). A draft cannot be edited: end it and make another. Every write is audited.
 
 ## Support tickets and audit log (T-SUPPORT-001, T-WEB-009)
 

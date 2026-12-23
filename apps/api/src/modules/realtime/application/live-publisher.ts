@@ -1,5 +1,7 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Emitter } from '@socket.io/redis-emitter';
+import { APP_ENV } from '../../../config/config.module.js';
+import type { AppEnv } from '../../../config/env.js';
 import { RedisService } from '../../../platform/redis/redis.service.js';
 
 /**
@@ -12,15 +14,21 @@ export class LivePublisher {
   private readonly logger = new Logger(LivePublisher.name);
   private readonly emitter: Emitter;
 
-  constructor(private readonly redis: RedisService) {
+  constructor(
+    private readonly redis: RedisService,
+    @Inject(APP_ENV) env: AppEnv,
+  ) {
     // The emitter ignores the promise of `publish`; unhandled, a failure would end the process.
-    this.emitter = new Emitter({
-      publish: (channel: string, message: Buffer) => {
-        redis.client.publish(channel, message).catch((error: Error) => {
-          this.logger.warn(`Live event not published: ${error.message}`);
-        });
+    this.emitter = new Emitter(
+      {
+        publish: (channel: string, message: Buffer) => {
+          redis.client.publish(channel, message).catch((error: Error) => {
+            this.logger.warn(`Live event not published: ${error.message}`);
+          });
+        },
       },
-    });
+      { key: env.REALTIME_CHANNEL_PREFIX },
+    );
   }
 
   /** False while Redis is not connected (the first call starts connecting). */

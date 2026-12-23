@@ -17,6 +17,10 @@ export const getMemberships = createServerFn({ method: 'GET' }).handler(async ()
   callApi((api) => api.GET('/api/v1/merchant/memberships')),
 );
 
+export const getMyApplications = createServerFn({ method: 'GET' }).handler(async () =>
+  callApi((api) => api.GET('/api/v1/merchant/applications')),
+);
+
 export const getStore = createServerFn({ method: 'GET' })
   .validator(storeRef)
   .handler(async ({ data }) =>
@@ -44,17 +48,14 @@ export const updateStoreSettings = createServerFn({ method: 'POST' })
     ),
   );
 
-/** A branch's logo or cover (T-MERCHANT-008): a finished upload, or null to remove it. */
-export const setStorePictures = createServerFn({ method: 'POST' })
-  .validator(
-    storeRef.extend({
-      logoFileId: z.uuid().nullable().optional(),
-      coverFileId: z.uuid().nullable().optional(),
-    }),
-  )
-  .handler(async ({ data: { storeId, ...body } }) =>
+export const setStorePicture = createServerFn({ method: 'POST' })
+  .validator(storeRef.extend({ slot: z.enum(['logo', 'cover']), fileId: z.uuid().nullable() }))
+  .handler(async ({ data }) =>
     callApi((api) =>
-      api.PATCH('/api/v1/merchant/stores/{storeId}', { params: { path: { storeId } }, body }),
+      api.PATCH('/api/v1/merchant/stores/{storeId}', {
+        params: { path: { storeId: data.storeId } },
+        body: data.slot === 'logo' ? { logoFileId: data.fileId } : { coverFileId: data.fileId },
+      }),
     ),
   );
 

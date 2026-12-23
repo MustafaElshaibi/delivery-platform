@@ -186,6 +186,13 @@ export class OrderRefundDto {
   @ApiProperty({ type: String, format: 'uuid', nullable: true }) supersedesRefundId!: string | null;
 }
 
+export class RefundLineSuggestionDto {
+  @ApiProperty({ format: 'uuid' }) orderItemId!: string;
+  @ApiProperty() quantity!: number;
+  @ApiProperty({ description: 'What the customer paid for the whole line' }) refundMinor!: string;
+  @ApiProperty({ type: RefundAllocationDto }) allocation!: RefundAllocationDto;
+}
+
 export class OrderRefundsDto {
   @ApiProperty({ format: 'uuid' }) orderId!: string;
   @ApiProperty() currency!: string;
@@ -204,6 +211,12 @@ export class OrderRefundsDto {
   })
   refundableMethod!: string | null;
   @ApiProperty({ type: [OrderRefundDto] }) refunds!: OrderRefundDto[];
+  @ApiPropertyOptional({
+    type: [RefundLineSuggestionDto],
+    description:
+      'Completed orders with a discount: the default allocation of each line from its stored share (ADR-0048). The approver still states the allocation.',
+  })
+  lineSuggestions?: RefundLineSuggestionDto[];
 }
 
 /**

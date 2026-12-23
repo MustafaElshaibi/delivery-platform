@@ -11,7 +11,7 @@ import '../../core/l10n/localized.dart';
 import '../../core/routing/gate.dart';
 import '../../shared/widgets/async_view.dart';
 import '../../shared/widgets/ui.dart';
-import '../home/home_screen.dart' show StoreLogo;
+import '../stores/store_pictures.dart';
 import '../shop_providers.dart';
 
 /// The cart as the server holds it: items, availability and unit prices. No totals here; the
@@ -81,7 +81,11 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                     if (store != null) ...[
                       Row(
                         children: [
-                          StoreLogo(store: store, size: 44),
+                          StoreLogo(
+                            url: store.logoUrl,
+                            iconKey: store.type.icon.toJson(),
+                            size: 44,
+                          ),
                           const SizedBox(width: WasselSpace.s3),
                           Expanded(
                             child: Text(
@@ -185,7 +189,10 @@ class _CartLine extends StatelessWidget {
                     ? Align(
                         alignment: AlignmentDirectional.centerStart,
                         child: StatusPill(
-                          label: s.itemUnavailable,
+                          label:
+                              item.unavailableReason == 'PRESCRIPTION_REQUIRED'
+                              ? s.prescriptionNotSold
+                              : s.itemUnavailable,
                           tone: Tone.bad,
                         ),
                       )

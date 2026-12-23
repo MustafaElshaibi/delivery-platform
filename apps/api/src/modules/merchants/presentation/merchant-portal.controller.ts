@@ -22,6 +22,8 @@ import {
   RequireRecentAuth,
 } from '../../identity/identity.public.js';
 import { MembershipAccess } from '../application/membership-access.js';
+import { MerchantApplicationService } from '../application/merchant-application.service.js';
+import { OwnMerchantApplicationDto } from './merchant-application.dto.js';
 import { MembershipService } from '../application/membership.service.js';
 import { MerchantPortalService } from '../application/merchant-portal.service.js';
 import { StoreService } from '../application/store.service.js';
@@ -64,7 +66,17 @@ export class MerchantPortalController {
     private readonly stores: StoreService,
     private readonly memberships: MembershipService,
     private readonly coverage: StoreCoverageService,
+    private readonly applications: MerchantApplicationService,
   ) {}
+
+  @Get('applications')
+  @ApiOperation({
+    summary: 'My store applications still waiting or refused, with the documents they need',
+  })
+  @ApiEnvelopedResponse(OwnMerchantApplicationDto, { isArray: true })
+  myApplications(@CurrentPrincipal() p: Principal) {
+    return this.applications.mineOpen(p.userId);
+  }
 
   @Get('memberships')
   @ApiOperation({ summary: 'Merchants and branches I can work with, with my capabilities' })
@@ -96,9 +108,7 @@ export class MerchantPortalController {
   }
 
   @Patch('stores/:storeId')
-  @ApiOperation({
-    summary: 'Branch settings: names, phone, prep time, minimum order, logo and cover',
-  })
+  @ApiOperation({ summary: 'Branch settings: names, phone, prep time, minimum order' })
   @ApiEnvelopedResponse(StoreDto)
   async settings(
     @CurrentPrincipal() principal: Principal,

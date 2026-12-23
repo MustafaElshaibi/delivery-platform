@@ -14,17 +14,27 @@ import '../../shared/widgets/async_view.dart';
 import '../../shared/widgets/form_parts.dart';
 import '../../shared/widgets/search_field.dart';
 import '../../shared/widgets/ui.dart';
-import '../home/home_screen.dart';
+import '../home/home_screen.dart' show CartBar;
 import '../shop_providers.dart';
+import 'store_card.dart';
+import 'store_pictures.dart';
 
 /// One branch's menu: categories, products, and a sheet to choose options and add to the cart.
 class StoreScreen extends ConsumerStatefulWidget {
-  const StoreScreen({super.key, required this.storeId, this.query});
+  const StoreScreen({
+    super.key,
+    required this.storeId,
+    this.query,
+    this.productId,
+  });
 
   final String storeId;
 
   /// Opens with the menu searched for this, when given.
   final String? query;
+
+  /// A product to open once the menu has loaded (from a search result).
+  final String? productId;
 
   @override
   ConsumerState<StoreScreen> createState() => _StoreScreenState();
@@ -39,6 +49,23 @@ class _StoreScreenState extends ConsumerState<StoreScreen> {
   /// While the menu is searched, only the box and what it finds are shown.
   late bool _searching = widget.query != null;
   late final _query = TextEditingController(text: widget.query);
+
+  bool _productOpened = false;
+
+  /// Opens the asked product's sheet, once; a product no longer on the menu just leaves the
+  /// menu open.
+  void _openAsked(PublicStoreDto? store) {
+    final productId = widget.productId;
+    if (productId == null || _productOpened || store == null) return;
+    final products = ref.watch(productsProvider(widget.storeId)).value;
+    if (products == null) return;
+    _productOpened = true;
+    final product = products.where((p) => p.id == productId).firstOrNull;
+    if (product == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _openProduct(context, store, product);
+    });
+  }
 
   @override
   void dispose() {
@@ -66,6 +93,7 @@ class _StoreScreenState extends ConsumerState<StoreScreen> {
     final palette = context.palette;
     final store = ref.watch(storeProvider(widget.storeId));
     final loaded = store.value;
+    _openAsked(loaded);
     if (_searching && loaded != null) {
       return PopScope(
         // Back closes the search before it leaves the store.
@@ -134,6 +162,7 @@ class _StoreScreenState extends ConsumerState<StoreScreen> {
           child: CustomScrollView(
             slivers: [
               SliverToBoxAdapter(child: _StoreHead(store: store)),
+              SliverToBoxAdapter(child: _Offers(storeId: widget.storeId)),
               if (!store.openNow.open)
                 SliverToBoxAdapter(
                   child: Padding(
@@ -169,6 +198,7 @@ class _StoreHead extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
     final cover = store.coverUrl;
+    final iconKey = store.type.icon.toJson();
     // The photo keeps its shape; the panel covers its lower edge.
     final photo = cover == null ? 0.0 : MediaQuery.sizeOf(context).width / 2;
     return Stack(
@@ -176,7 +206,7 @@ class _StoreHead extends StatelessWidget {
         if (cover != null)
           SizedBox(
             height: photo,
-            child: StoreCover(store: store, url: cover),
+            child: StoreCover(coverUrl: cover, iconKey: iconKey),
           )
         else
           Container(
@@ -199,7 +229,7 @@ class _StoreHead extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                StoreLogo(store: store, size: 64),
+                StoreLogo(url: store.logoUrl, iconKey: iconKey, size: 64),
                 const SizedBox(width: WasselSpace.s4),
                 Expanded(
                   child: Column(
@@ -224,6 +254,32 @@ class _StoreHead extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Names the store's running offers. Nothing when there are none or they could
+/// not be read: the menu does not depend on it.
+class _Offers extends ConsumerWidget {
+  const _Offers({required this.storeId});
+
+  final String storeId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = AppStrings.of(context);
+    final offers = ref.watch(storeOffersProvider(storeId)).value;
+    if (offers == null || offers.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: Notice(
+        key: const Key('store-offers'),
+        icon: Icons.local_offer_outlined,
+        tone: Tone.good,
+        message: s.storeOffers(
+          offers.map((o) => localizedName(s, o.name, o.nameAr)).join(' · '),
+        ),
+      ),
     );
   }
 }
@@ -372,31 +428,28 @@ class ProductCard extends StatelessWidget {
     final lowest = _lowest;
     final price = _price(store, lowest ?? product.priceMinor);
     // The whole card opens the product; the plus only shows that something can be added.
-    final plus = ExcludeSemantics(
-      child: Container(
-        width: 36,
-        height: 36,
-        decoration: BoxDecoration(
-          color: theme.colorScheme.primary,
-          shape: BoxShape.circle,
-          border: Border.all(color: theme.colorScheme.surface, width: 2),
-        ),
-        child: Icon(
-          Icons.add_rounded,
-          size: 20,
-          color: theme.colorScheme.onPrimary,
-        ),
-      ),
-    );
+    final plus = product.requiresPrescription
+        ? null
+        : ExcludeSemantics(
+            child: Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: theme.colorScheme.primary,
+                shape: BoxShape.circle,
+                border: Border.all(color: theme.colorScheme.surface, width: 2),
+              ),
+              child: Icon(
+                Icons.add_rounded,
+                size: 20,
+                color: theme.colorScheme.onPrimary,
+              ),
+            ),
+          );
     return Card(
       margin: EdgeInsets.zero,
       child: InkWell(
-        onTap: () => showModalBottomSheet<void>(
-          context: context,
-          isScrollControlled: true,
-          showDragHandle: true,
-          builder: (_) => ProductSheet(store: store, product: product),
-        ),
+        onTap: () => _openProduct(context, store, product),
         child: Padding(
           padding: const EdgeInsets.all(WasselSpace.s3),
           child: Row(
@@ -429,18 +482,23 @@ class ProductCard extends StatelessWidget {
                           color: theme.colorScheme.primary,
                         ),
                       ),
+                      if (product.requiresPrescription) ...[
+                        const SizedBox(height: WasselSpace.s2),
+                        const PrescriptionPill(),
+                      ],
                     ],
                   ),
                 ),
               ),
               if (image == null)
-                plus
+                ?plus
               else
                 Stack(
                   children: [
                     // The merchant's picture (T-CATALOG-003).
                     ProductThumbnail(url: image, size: 104),
-                    PositionedDirectional(end: 6, bottom: 6, child: plus),
+                    if (plus != null)
+                      PositionedDirectional(end: 6, bottom: 6, child: plus),
                   ],
                 ),
             ],
@@ -449,6 +507,19 @@ class ProductCard extends StatelessWidget {
       ),
     );
   }
+}
+
+void _openProduct(
+  BuildContext context,
+  PublicStoreDto store,
+  PublicProductDto product,
+) {
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (_) => ProductSheet(store: store, product: product),
+  );
 }
 
 String _price(PublicStoreDto store, String minor) => formatMoney(
@@ -525,9 +596,14 @@ class _ProductSheetState extends ConsumerState<ProductSheet> {
             quantity: _quantity,
             replaceCart: replaceCart,
           );
-      navigator.pop();
+      // Closed meanwhile: popping would take the store page away.
+      if (mounted) navigator.pop();
       messenger.showSnackBar(SnackBar(content: Text(s.addedToCart)));
     } on ServerRejection catch (e) {
+      // Marked since the menu was loaded: load it again, so the button goes.
+      if (e.code == 'PRESCRIPTION_REQUIRED') {
+        ref.invalidate(productsProvider(widget.store.id));
+      }
       if (e.code == 'CART_STORE_MISMATCH' && !replaceCart && mounted) {
         setState(() => _busy = false);
         if (await _confirmReplace() && mounted) return _add(replaceCart: true);
@@ -669,51 +745,73 @@ class _ProductSheetState extends ConsumerState<ProductSheet> {
                 ],
               ),
             ),
-            ActionBar(
-              children: [
-                ErrorText(_error),
-                Row(
-                  children: [
-                    Semantics(
-                      label: s.quantity,
-                      container: true,
-                      child: QuantityStepper(
-                        quantity: _quantity,
-                        lessKey: const Key('qty-minus'),
-                        moreKey: const Key('qty-plus'),
-                        numberKey: const Key('qty'),
-                        onLess: _quantity > 1
-                            ? () => setState(() => _quantity--)
-                            : null,
-                        onMore: _quantity < 99
-                            ? () => setState(() => _quantity++)
-                            : null,
+            if (_p.requiresPrescription)
+              ActionBar(
+                children: [
+                  Notice(
+                    key: const Key('prescription-notice'),
+                    icon: Icons.medical_information_outlined,
+                    message: s.prescriptionNotSold,
+                  ),
+                ],
+              )
+            else
+              ActionBar(
+                children: [
+                  ErrorText(_error),
+                  Row(
+                    children: [
+                      Semantics(
+                        label: s.quantity,
+                        container: true,
+                        child: QuantityStepper(
+                          quantity: _quantity,
+                          lessKey: const Key('qty-minus'),
+                          moreKey: const Key('qty-plus'),
+                          numberKey: const Key('qty'),
+                          onLess: _quantity > 1
+                              ? () => setState(() => _quantity--)
+                              : null,
+                          onMore: _quantity < 99
+                              ? () => setState(() => _quantity++)
+                              : null,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: WasselSpace.s3),
-                    Expanded(
-                      child: FilledButton(
-                        key: const Key('add-to-cart'),
-                        onPressed: _busy || !_complete ? null : _add,
-                        child: _busy
-                            ? const SizedBox.square(
-                                dimension: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : Text(s.addToCart),
+                      const SizedBox(width: WasselSpace.s3),
+                      Expanded(
+                        child: FilledButton(
+                          key: const Key('add-to-cart'),
+                          onPressed: _busy || !_complete ? null : _add,
+                          child: _busy
+                              ? const SizedBox.square(
+                                  dimension: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : Text(s.addToCart),
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+                    ],
+                  ),
+                ],
+              ),
           ],
         ),
       ),
     );
   }
+}
+
+/// Says that a product is listed but not sold in the app (D-069).
+class PrescriptionPill extends StatelessWidget {
+  const PrescriptionPill({super.key});
+
+  @override
+  Widget build(BuildContext context) => StatusPill(
+    label: AppStrings.of(context).prescriptionNotSold,
+    tone: Tone.waiting,
+  );
 }
 
 /// One set of choices in the product sheet.

@@ -2,17 +2,16 @@ import { useMutation } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
-import { Icon } from '../../components/icon';
-import { PicturePicker, usePictureUpload } from '../../components/picture-upload';
+import { StorePicturesCard } from '../../components/store-pictures-card';
 import {
   Alert,
   Badge,
   Button,
-  buttonClass,
   Card,
   Notice,
   SelectField,
   TextField,
+  Waiting,
 } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { intlLocale } from '../../i18n/locale';
@@ -27,7 +26,6 @@ import {
   sortIntervals,
 } from '../../lib/hours';
 import { formatMoney, minorToInput, parseMajor } from '../../lib/money';
-import { storeTile } from '../../lib/store-tile';
 import { useHydrated } from '../../lib/use-hydrated';
 import { formatInZone, zonedLocalToIso } from '../../lib/zoned-time';
 import type { Result } from '../../server/call';
@@ -36,7 +34,6 @@ import {
   removeClosure,
   replaceHours,
   setBusy,
-  setStorePictures,
   setStoreStatus,
   updateStoreSettings,
 } from '../../server/portal.functions';
@@ -67,19 +64,24 @@ function useZonedTime(timeZone: string) {
 
 function BranchPage() {
   const { storeId } = Route.useParams();
-  const { store, can } = useBranch(storeId);
+  const { store, membership, can } = useBranch(storeId);
   if (!store.data?.ok) return null; // the layout shows loading and errors
   const s = store.data.value;
+  const awaitingApproval = membership?.merchantStatus === 'PENDING_REVIEW';
   return (
     <div className="space-y-6">
       <div className="grid gap-6 lg:grid-cols-2">
-        <StatusCard store={s} canEdit={can('store.settings')} />
+        <StatusCard store={s} canEdit={can('store.settings')} awaitingApproval={awaitingApproval} />
         <BusyCard store={s} canEdit={can('orders.handle')} />
       </div>
       {/* Forms keep what the member typed; they start from the branch as loaded. */}
       <SettingsCard store={s} canEdit={can('store.settings')} />
       {(can('store.settings') || s.logoUrl || s.coverUrl) && (
-        <PicturesCard store={s} canEdit={can('store.settings')} />
+        <StorePicturesCard
+          store={s}
+          canEdit={can('store.settings')}
+          awaitingApproval={awaitingApproval}
+        />
       )}
       <HoursCard store={s} canEdit={can('store.hours')} />
       <ClosuresCard store={s} canEdit={can('store.hours')} />
@@ -87,7 +89,15 @@ function BranchPage() {
   );
 }
 
-function StatusCard({ store, canEdit }: { store: StoreView; canEdit: boolean }) {
+function StatusCard({
+  store,
+  canEdit,
+  awaitingApproval,
+}: {
+  store: StoreView;
+  canEdit: boolean;
+  awaitingApproval: boolean;
+}) {
   const t = useT();
   const fn = useServerFn(setStoreStatus);
   const hydrated = useHydrated();
@@ -112,7 +122,8 @@ function StatusCard({ store, canEdit }: { store: StoreView; canEdit: boolean }) 
         <p className="ws-body-sm text-text-muted">{t.settings.managedByPlatform(label)}</p>
       )}
       <Failure result={status.data} />
-      {canEdit && !managedByPlatform && (
+      {awaitingApproval && <Waiting>{t.settings.opensAfterApproval}</Waiting>}
+      {canEdit && !managedByPlatform && !awaitingApproval && (
         <div className="mt-3 flex gap-3">
           {store.status === 'PAUSED' ? (
             <Button
@@ -307,99 +318,6 @@ function SettingsCard({ store, canEdit }: { store: StoreView; canEdit: boolean }
         </div>
       </form>
     </Card>
-  );
-}
-
-/**
- * The logo and cover customers see (T-MERCHANT-008), laid out as on the store's page in the app.
- * Each is saved as soon as it is uploaded.
- */
-function PicturesCard({ store, canEdit }: { store: StoreView; canEdit: boolean }) {
-  const t = useT();
-  return (
-    <Card title={t.settings.picturesTitle}>
-      {canEdit && <p className="mb-3 ws-body-sm text-text-muted">{t.settings.picturesHint}</p>}
-      <div className="grid max-w-lg gap-5">
-        <StorePicture store={store} which="cover" canEdit={canEdit} />
-        <StorePicture store={store} which="logo" canEdit={canEdit} />
-      </div>
-    </Card>
-  );
-}
-
-function StorePicture({
-  store,
-  which,
-  canEdit,
-}: {
-  store: StoreView;
-  which: 'logo' | 'cover';
-  canEdit: boolean;
-}) {
-  const t = useT();
-  const hydrated = useHydrated();
-  const fn = useServerFn(setStorePictures);
-  const save = useStoreMutation(store.id, (fileId: string | null) =>
-    fn({
-      data: {
-        storeId: store.id,
-        ...(which === 'logo' ? { logoFileId: fileId } : { coverFileId: fileId }),
-      },
-    }),
-  );
-  const { busy, error, upload } = usePictureUpload('STORE_IMAGE', save.mutateAsync);
-  const url = which === 'logo' ? store.logoUrl : store.coverUrl;
-  const name = which === 'logo' ? t.settings.logo : t.settings.cover;
-  const shape = which === 'logo' ? 'size-24' : 'aspect-[2/1] w-full';
-  return (
-    <div
-      className={which === 'logo' ? 'flex flex-wrap items-center gap-4' : 'grid gap-3'}
-      data-testid={`store-${which}`}
-    >
-      {url ? (
-        <img src={url} alt={name} className={`${shape} rounded-card object-cover`} />
-      ) : (
-        <span
-          className={`ws-tile ${shape} rounded-card text-deep dark:text-on-accent`}
-          title={t.catalog.noPicture}
-        >
-          <Icon name={storeTile(store.type.icon).icon} />
-          <span className="sr-only">{t.catalog.noPicture}</span>
-        </span>
-      )}
-      <div className="grid gap-2">
-        <div>
-          <h3 className="ws-title-sm">{name}</h3>
-          {canEdit && (
-            <p className="ws-caption text-text-muted">
-              {which === 'logo' ? t.settings.logoHint : t.settings.coverHint}
-            </p>
-          )}
-        </div>
-        {canEdit && (
-          <div className="flex flex-wrap gap-2">
-            <PicturePicker
-              label={url ? t.settings.changePicture : t.catalog.uploadPicture}
-              name={name}
-              className={buttonClass({ variant: 'ghost', size: 'sm' })}
-              busy={busy}
-              onPick={upload}
-            />
-            {url && (
-              <Button
-                variant="quiet"
-                size="sm"
-                disabled={!hydrated || busy || save.isPending}
-                onClick={() => save.mutate(null)}
-              >
-                {t.catalog.removePicture}
-              </Button>
-            )}
-          </div>
-        )}
-        {error ? <Alert>{error}</Alert> : <Failure result={save.data} />}
-      </div>
-    </div>
   );
 }
 

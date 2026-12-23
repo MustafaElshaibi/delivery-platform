@@ -6,6 +6,7 @@ import { IdentityModule } from '../identity/identity.module.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
 import { MerchantsModule } from '../merchants/merchants.module.js';
 import { PaymentsModule } from '../payments/payments.module.js';
+import { PromotionsCoreModule } from '../promotions/promotions.public.js';
 import { CommissionInspectionService } from './application/commission-inspection.service.js';
 import { PricingRulesService } from './application/pricing-rules.service.js';
 import { QuoteService } from './application/quote.service.js';
@@ -24,6 +25,7 @@ import { AdminPricingController } from './presentation/admin-pricing.controller.
     CatalogModule,
     InventoryModule,
     PaymentsModule,
+    PromotionsCoreModule,
   ],
   controllers: [AdminPricingController],
   providers: [PricingRulesService, QuoteService, CommissionInspectionService],

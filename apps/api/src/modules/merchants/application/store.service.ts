@@ -12,6 +12,7 @@ import {
   cleanText,
   formatTime,
   type HoursInterval,
+  nextOpening,
   openStatus,
   type OpenReason,
   parseMinimumOrder,
@@ -53,7 +54,7 @@ export interface StoreView {
   hours: { dayOfWeek: number; opens: string; closes: string }[];
   closures: { id: string; startsAt: Date; endsAt: Date; reason: string }[];
   openNow: { open: boolean; reason: OpenReason };
-  /** Pictures customers see: the file, and its public URL while the file is there. */
+  /** Pictures (T-MERCHANT-008); the URL is null when there is none or it was removed. */
   logoFileId: string | null;
   logoUrl: string | null;
   coverFileId: string | null;
@@ -80,7 +81,7 @@ export interface MerchantStoreSettings {
   phone?: string | null;
   prepTimeMinutes?: number;
   minimumOrderMinor?: string | null;
-  /** READY STORE_IMAGE files the same member uploaded; null removes the picture. */
+  /** A READY STORE_LOGO / STORE_COVER file the same member uploaded; null removes it. */
   logoFileId?: string | null;
   coverFileId?: string | null;
 }
@@ -100,8 +101,8 @@ export class StoreService {
     private readonly markets: MarketQueries,
     private readonly audit: AuditLogService,
     private readonly coverage: StoreCoverageService,
-    private readonly files: FileQueries,
     private readonly types: StoreTypeQueries,
+    private readonly files: FileQueries,
   ) {}
 
   async view(
@@ -109,8 +110,20 @@ export class StoreService {
     db: TransactionClient = this.prisma,
     at = new Date(),
   ): Promise<StoreView> {
-    const s = await db.store.findUnique({
-      where: { id: storeId },
+    const [view] = await this.views([storeId], db, at);
+    if (!view) throw storeNotFound();
+    return view;
+  }
+
+  /** Several branches in a fixed number of queries, in the order asked; unknown ids are left out. */
+  async views(
+    storeIds: readonly string[],
+    db: TransactionClient = this.prisma,
+    at = new Date(),
+  ): Promise<StoreView[]> {
+    if (storeIds.length === 0) return [];
+    const rows = await db.store.findMany({
+      where: { id: { in: [...storeIds] } },
       include: {
         merchant: { select: { status: true, marketId: true } },
         storeType: {
@@ -127,61 +140,135 @@ export class StoreService {
         closures: { where: { endsAt: { gt: at } }, orderBy: { startsAt: 'asc' } },
       },
     });
-    if (!s) throw storeNotFound();
-    const city = await this.cities.get(s.cityId, db);
-    const timezone = city?.timezone ?? 'UTC';
-    const market = await this.markets.get(s.merchant.marketId, db);
-    const pictures = await this.files.publicFiles(
-      'STORE_IMAGE',
-      [s.logoFileId, s.coverFileId].filter((id) => id !== null),
+    const zones = await this.timezones(
+      rows.map((s) => s.cityId),
+      db,
     );
-    const urlOf = (id: string | null) => (id && pictures.get(id)?.url) || null;
-    return {
-      id: s.id,
-      merchantId: s.merchantId,
-      cityId: s.cityId,
-      timezone,
-      currency: { code: market?.currencyCode ?? '', exponent: market?.currencyExponent ?? 0 },
-      name: s.name,
-      nameAr: s.nameAr,
-      kind: s.kind,
-      type: s.storeType,
-      addressText: s.addressText,
-      location: { lat: s.latitude, lng: s.longitude },
-      phone: s.phone,
-      status: s.status,
-      deliveryMode: s.deliveryMode,
-      inventoryMode: s.inventoryMode,
-      prepTimeMinutes: s.prepTimeMinutes,
-      minimumOrderMinor: s.minimumOrderMinor?.toString() ?? null,
-      busyUntil: s.busyUntil,
-      hours: s.hours.map((h) => ({
-        dayOfWeek: h.dayOfWeek,
-        opens: formatTime(h.opensMinute),
-        closes: formatTime(h.closesMinute),
-      })),
-      closures: s.closures.map((c) => ({
-        id: c.id,
-        startsAt: c.startsAt,
-        endsAt: c.endsAt,
-        reason: c.reason,
-      })),
-      openNow: openStatus(
+    const markets = new Map<string, { currencyCode: string; currencyExponent: number } | null>();
+    for (const id of new Set(rows.map((s) => s.merchant.marketId))) {
+      markets.set(id, await this.markets.get(id, db));
+    }
+    const logos = await this.files.publicFiles(
+      'STORE_LOGO',
+      rows.flatMap((s) => (s.logoFileId ? [s.logoFileId] : [])),
+      db,
+    );
+    const covers = await this.files.publicFiles(
+      'STORE_COVER',
+      rows.flatMap((s) => (s.coverFileId ? [s.coverFileId] : [])),
+      db,
+    );
+    const byId = new Map(rows.map((s) => [s.id, s]));
+    return storeIds.flatMap((storeId) => {
+      const s = byId.get(storeId);
+      if (!s) return [];
+      const timezone = zones.get(s.cityId)!;
+      const market = markets.get(s.merchant.marketId);
+      return [
         {
-          merchantStatus: s.merchant.status,
-          storeStatus: s.status,
-          timeZone: timezone,
-          hours: s.hours,
-          closures: s.closures,
+          id: s.id,
+          merchantId: s.merchantId,
+          cityId: s.cityId,
+          timezone,
+          currency: {
+            code: market?.currencyCode ?? '',
+            exponent: market?.currencyExponent ?? 0,
+          },
+          name: s.name,
+          nameAr: s.nameAr,
+          kind: s.kind,
+          type: s.storeType,
+          addressText: s.addressText,
+          location: { lat: s.latitude, lng: s.longitude },
+          phone: s.phone,
+          status: s.status,
+          deliveryMode: s.deliveryMode,
+          inventoryMode: s.inventoryMode,
+          prepTimeMinutes: s.prepTimeMinutes,
+          minimumOrderMinor: s.minimumOrderMinor?.toString() ?? null,
           busyUntil: s.busyUntil,
+          hours: s.hours.map((h) => ({
+            dayOfWeek: h.dayOfWeek,
+            opens: formatTime(h.opensMinute),
+            closes: formatTime(h.closesMinute),
+          })),
+          closures: s.closures.map((c) => ({
+            id: c.id,
+            startsAt: c.startsAt,
+            endsAt: c.endsAt,
+            reason: c.reason,
+          })),
+          openNow: openStatus(
+            {
+              merchantStatus: s.merchant.status,
+              storeStatus: s.status,
+              timeZone: timezone,
+              hours: s.hours,
+              closures: s.closures,
+              busyUntil: s.busyUntil,
+            },
+            at,
+          ),
+          logoFileId: s.logoFileId,
+          logoUrl: s.logoFileId ? (logos.get(s.logoFileId)?.url ?? null) : null,
+          coverFileId: s.coverFileId,
+          coverUrl: s.coverFileId ? (covers.get(s.coverFileId)?.url ?? null) : null,
         },
-        at,
-      ),
-      logoFileId: s.logoFileId,
-      logoUrl: urlOf(s.logoFileId),
-      coverFileId: s.coverFileId,
-      coverUrl: urlOf(s.coverFileId),
-    };
+      ];
+    });
+  }
+
+  /**
+   * What ordering a customer's list needs about many branches, in a fixed number of queries:
+   * open at `at`, when a closed one opens next, and where it is (`hidesAddress` says whether
+   * that point may be told).
+   */
+  async openFacts(storeIds: readonly string[], at = new Date()) {
+    const rows = await this.prisma.store.findMany({
+      where: { id: { in: [...storeIds] } },
+      select: {
+        id: true,
+        cityId: true,
+        status: true,
+        busyUntil: true,
+        latitude: true,
+        longitude: true,
+        merchant: { select: { status: true } },
+        storeType: { select: { hidesAddress: true } },
+        hours: { select: { dayOfWeek: true, opensMinute: true, closesMinute: true } },
+        closures: { where: { endsAt: { gt: at } }, select: { startsAt: true, endsAt: true } },
+      },
+    });
+    const zones = await this.timezones(
+      rows.map((s) => s.cityId),
+      this.prisma,
+    );
+    return rows.map((s) => {
+      const input = {
+        merchantStatus: s.merchant.status,
+        storeStatus: s.status,
+        timeZone: zones.get(s.cityId)!,
+        hours: s.hours,
+        closures: s.closures,
+        busyUntil: s.busyUntil,
+      };
+      return {
+        id: s.id,
+        open: openStatus(input, at).open,
+        opensNext: () => nextOpening(input, at),
+        location: { lat: s.latitude, lng: s.longitude },
+        hidesAddress: s.storeType.hidesAddress,
+      };
+    });
+  }
+
+  /** One lookup per distinct city. */
+  private async timezones(cityIds: string[], db: TransactionClient) {
+    const zones = new Map<string, string>();
+    for (const id of new Set(cityIds)) {
+      zones.set(id, (await this.cities.get(id, db))?.timezone ?? 'UTC');
+    }
+    return zones;
   }
 
   async listForMerchant(merchantId: string, onlyIds?: string[]): Promise<StoreView[]> {
@@ -190,11 +277,26 @@ export class StoreService {
       select: { id: true },
       orderBy: { createdAt: 'asc' },
     });
-    return Promise.all(rows.map((r) => this.view(r.id)));
+    return this.views(rows.map((r) => r.id));
   }
 
   /** Admin: create a branch. Its city must be in the merchant's market (also a DB trigger). */
   async create(merchantId: string, input: CreateStoreInput, actor: Actor): Promise<StoreView> {
+    return this.prisma.$transaction(async (tx) =>
+      this.view(await this.createIn(tx, merchantId, input, actor), tx),
+    );
+  }
+
+  /**
+   * The same inside the caller's transaction (a store application creates the merchant with its
+   * first branch). The branch starts PAUSED with no coverage. Returns its id.
+   */
+  async createIn(
+    tx: TransactionClient,
+    merchantId: string,
+    input: CreateStoreInput,
+    actor: Actor,
+  ): Promise<string> {
     const name = cleanText(input.name, 'name', 1, 150);
     const nameAr = input.nameAr ? cleanText(input.nameAr, 'nameAr', 1, 150) : null;
     const addressText = cleanText(input.addressText, 'addressText', 5, 500);
@@ -203,46 +305,43 @@ export class StoreService {
     if (!(Math.abs(lat) <= 90 && Math.abs(lng) <= 180) || (lat === 0 && lng === 0)) {
       throw new DomainError('INVALID_INPUT', 'INVALID_LOCATION', 'The map location is not valid.');
     }
-    return this.prisma.$transaction(async (tx) => {
-      const merchant = await tx.merchant.findUnique({ where: { id: merchantId } });
-      if (!merchant)
-        throw new DomainError('NOT_FOUND', 'MERCHANT_NOT_FOUND', 'Merchant not found.');
-      const city = await this.cities.get(input.cityId, tx);
-      if (!city) throw new DomainError('NOT_FOUND', 'CITY_NOT_FOUND', 'City not found.');
-      if (city.marketId !== merchant.marketId) {
-        throw new DomainError(
-          'RULE_VIOLATION',
-          'STORE_CITY_OUTSIDE_MARKET',
-          "The branch's city is not in the merchant's market.",
-        );
-      }
-      const type = await this.types.offered(input.kind, merchant.marketId, tx);
-      if (!type) throw typeNotAvailable(input.kind);
-      const inventoryMode = input.inventoryMode ?? type.defaultInventoryMode;
-      const store = await tx.store.create({
-        data: {
-          merchantId,
-          cityId: city.id,
-          name,
-          nameAr,
-          kind: input.kind,
-          addressText,
-          latitude: lat,
-          longitude: lng,
-          phone: input.phone?.trim() || null,
-          deliveryMode: input.deliveryMode,
-          inventoryMode,
-          prepTimeMinutes,
-        },
-      });
-      await this.record(tx, actor, 'merchant.store_created', store.id, {
+    const merchant = await tx.merchant.findUnique({ where: { id: merchantId } });
+    if (!merchant) throw new DomainError('NOT_FOUND', 'MERCHANT_NOT_FOUND', 'Merchant not found.');
+    const city = await this.cities.get(input.cityId, tx);
+    if (!city) throw new DomainError('NOT_FOUND', 'CITY_NOT_FOUND', 'City not found.');
+    if (city.marketId !== merchant.marketId) {
+      throw new DomainError(
+        'RULE_VIOLATION',
+        'STORE_CITY_OUTSIDE_MARKET',
+        "The branch's city is not in the merchant's market.",
+      );
+    }
+    const type = await this.types.offered(input.kind, merchant.marketId, tx);
+    if (!type) throw typeNotAvailable(input.kind);
+    const inventoryMode = input.inventoryMode ?? type.defaultInventoryMode;
+    const store = await tx.store.create({
+      data: {
         merchantId,
         cityId: city.id,
+        name,
+        nameAr,
+        kind: input.kind,
+        addressText,
+        latitude: lat,
+        longitude: lng,
+        phone: input.phone?.trim() || null,
         deliveryMode: input.deliveryMode,
         inventoryMode,
-      });
-      return this.view(store.id, tx);
+        prepTimeMinutes,
+      },
     });
+    await this.record(tx, actor, 'merchant.store_created', store.id, {
+      merchantId,
+      cityId: city.id,
+      deliveryMode: input.deliveryMode,
+      inventoryMode,
+    });
+    return store.id;
   }
 
   /** Admin-only settings that change dispatch, fee ownership or reservations (D-014, D-010). */
@@ -318,9 +417,21 @@ export class StoreService {
           WHERE s.id = ${storeId}::uuid FOR NO KEY UPDATE OF m`;
         const store = await tx.store.findUnique({
           where: { id: storeId },
-          select: { kind: true, merchantId: true, merchant: { select: { marketId: true } } },
+          select: {
+            kind: true,
+            merchantId: true,
+            merchant: { select: { marketId: true, status: true } },
+          },
         });
         if (!store) throw storeNotFound();
+        const { status: owner } = store.merchant;
+        if (owner === 'PENDING_REVIEW' || owner === 'REJECTED') {
+          throw new DomainError(
+            'FORBIDDEN',
+            'MERCHANT_NOT_ACTIVE',
+            'A branch opens only after the merchant is approved.',
+          );
+        }
         await this.types.assertMayOpen(
           { kind: store.kind, merchantId: store.merchantId, marketId: store.merchant.marketId },
           tx,
@@ -405,15 +516,18 @@ export class StoreService {
       data.prepTimeMinutes = validatePrepTime(input.prepTimeMinutes);
     if (input.minimumOrderMinor !== undefined)
       data.minimumOrderMinor = parseMinimumOrder(input.minimumOrderMinor);
-    for (const field of ['logoFileId', 'coverFileId'] as const) {
+    for (const [field, purpose] of [
+      ['logoFileId', 'STORE_LOGO'],
+      ['coverFileId', 'STORE_COVER'],
+    ] as const) {
       const fileId = input[field];
       if (fileId === undefined) continue;
       if (
         fileId !== null &&
-        !(await this.files.isAttachable('STORE_IMAGE', fileId, actor.principal.userId))
+        !(await this.files.isAttachable(purpose, fileId, actor.principal.userId))
       ) {
         throw new DomainError('INVALID_INPUT', 'IMAGE_NOT_USABLE', 'This picture cannot be used.', [
-          { field, issue: 'a finished store image you uploaded' },
+          { field, issue: 'a finished picture of this kind that you uploaded' },
         ]);
       }
       data[field] = fileId;

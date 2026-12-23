@@ -31,7 +31,7 @@ export class CheckoutService {
   async request(
     db: TransactionClient,
     customerId: string,
-    input: { addressId: string; paymentMethod: PaymentMethodValue },
+    input: { addressId: string; paymentMethod: PaymentMethodValue; promoCode?: string | null },
   ): Promise<QuoteRequest> {
     const cart = await this.carts.selections(customerId, db);
     if (!cart) throw new DomainError('RULE_VIOLATION', 'CART_EMPTY', 'The cart is empty.');
@@ -47,12 +47,18 @@ export class CheckoutService {
       },
       paymentMethod: input.paymentMethod,
       lines: cart.lines,
+      promoCode: input.promoCode ?? null,
+      // For first-order offers: ended-before-handover orders do not count (ADR-0048).
+      firstOrder:
+        (await db.order.count({
+          where: { customerId, status: { notIn: ['CANCELLED', 'REJECTED', 'EXPIRED'] } },
+        })) === 0,
     };
   }
 
   async quote(
     customerId: string,
-    input: { addressId: string; paymentMethod: PaymentMethodValue },
+    input: { addressId: string; paymentMethod: PaymentMethodValue; promoCode?: string | null },
   ): Promise<QuoteView> {
     const request = await this.request(this.prisma, customerId, input);
     // Told early for the customer's sake; placement decides again, under the customer lock.

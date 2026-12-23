@@ -1,19 +1,20 @@
 # Progress
 
-_Last updated: 2026-12-23, session 55. Latest handover: [`docs/sessions/2026-12-22-session-55.md`](docs/sessions/2026-12-22-session-55.md)._
+_Last updated: 2026-12-23, session 56. Latest handover: [`docs/sessions/2026-12-23-session-56.md`](docs/sessions/2026-12-23-session-56.md)._
 
 This file says where the project stands now. Task detail and evidence are in [`TASKS.md`](TASKS.md), changes in [`CHANGELOG.md`](CHANGELOG.md), and earlier sessions in [`docs/sessions/`](docs/sessions/).
 
 ## Latest sessions
 
-- **55** (2026-12-22): design system package and preview page, comparison with talabat; reworked on 2026-12-23 to a warm look at the owner's request; bag logo chosen; customer and courier apps, merchant portal and admin console redesigned; search for stores and dishes, store logos and covers added, with removal by Operations. [Note](docs/sessions/2026-12-22-session-55.md)
+- **56** (2026-12-23): any kind of store, customer home by kind, prescription products, search, store pictures, store applications, offers and promo codes, second factor for store owners, messages by market, real app journeys. [Note](docs/sessions/2026-12-23-session-56.md)
+- **55** (2026-12-22, on pull request 47): design system, warm look and bag logo chosen by the owner; customer and courier apps, merchant portal and admin console redesigned; `main` with session 56 merged into it. [Note](docs/sessions/2026-12-22-session-55.md)
 - **54** (2026-12-22): finance reports, support tickets in every client, merchant couriers, reviews, refund and payment case screens, hold on outgoing provider money, security self-review with fixes, live order tracking, courier applications, cash-order limits, retention purges, key rotation, account security, courier-specific pay rates, incident evidence with photos from the courier app, message delivery receipts, SMS first for codes, own map tiles for Aden and choosing the address on a map. [Note](docs/sessions/2026-12-22-session-54.md)
 - **53** (2026-12-20): courier earnings statements in the courier app. [Note](docs/sessions/2026-12-20-session-53-courier-statements.md)
 - **52** (2026-12-19): online payment postings in the posting-rule registry, finance console, merchant statements. [Note](docs/sessions/2026-12-19-session-52.md)
 
 ## Current phase
 
-172 of 210 tasks are done, 1 in review, 24 in progress, 11 to do, 2 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
+177 of 211 tasks are done, 24 in progress, 8 to do, 2 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
 
 | Phase | Done | What is left |
 |---|---|---|
@@ -31,19 +32,19 @@ This file says where the project stands now. Task detail and evidence are in [`T
 | P8 Payments and settlements | 12/15 | Live Stripe test account (T-PAYMENT-007); accountant approval, P3m and P12 (T-SETTLEMENT-002); payout provider accounts (T-SETTLEMENT-007) |
 | P9 Applications | 20/23 | Push with the app closed (T-MOBILE-004); a phone test of the address map (T-MOBILE-009); device tests (T-E2E-001) |
 | P10 Performance, security, pilot | 2/12 | T-OPS-001 to 008 and T-SEC-004 in progress; pilot checklist blocked (T-OPS-009) |
-| P11 Growth | 3/13 | Store types and store pictures done; dish search in review (T-CATALOG-006); customer home by category is next (T-MOBILE-010); order of work in [`docs/growth-plan.md`](docs/growth-plan.md) |
+| P11 Growth | 8/14 | Store types, customer home by category, prescription products, search, store pictures, store applications, offers and picture removal by Operations done; accepting a changed order (T-ORDER-013) is recommended next; order of work in [`docs/growth-plan.md`](docs/growth-plan.md) |
 
 ## Latest verification
 
-Session 55 branch with `main` merged, 2026-12-23: API unit 766, e2e 18, integration 1,556 passed with 2 storage tests that need the real storage server, Playwright 39 admin and 12 merchant on the production builds, Flutter core 76, customer 169, courier 136. Details are in the session 55 note.
+Pull request 47 with `main` merged, 2026-12-23: API unit 785, e2e 18, integration 1,679 passed with 2 storage tests that need the real storage server, web unit 140 admin and 69 merchant, Playwright 41 admin and 14 merchant on the production builds, Flutter core 77, customer 240, courier 151, all four mobile journey sets. Details are in the session 55 note.
 
-Local gate of 2026-12-22, on the code now in `main`: lint, format, types, build, schema drift and OpenAPI checks pass. API unit 746 passed, 3 skipped (no Stripe key); API e2e 18; integration 100 of 100 files, 1496 passed, 2 skipped; web unit 119 admin and 52 merchant; Flutter core 66, customer 140, courier 116; Playwright 36/36 admin and 12/12 merchant. On 2026-12-23, after the customer app redesign: Flutter core 66, customer 159 (with search), API unit 754, integration as in the session 55 note (122 file-storage tests could not run), courier 133 after its redesign; after the merchant portal redesign: web unit 59 merchant, Playwright 12/12 merchant; after the admin console redesign: web unit 128 admin, Playwright 37/37 admin. The other suites were not run again (their code is unchanged). Details are in the session 54 note; what each suite covers is in [`docs/testing.md`](docs/testing.md).
+Local gate of 2026-12-23, on `main` before the redesign was merged with it: lint, format, types, build, schema drift and OpenAPI checks pass. API unit 785 passed, 3 skipped (no Stripe key); API e2e passed; integration 109 of 109 files, 1677 passed, 2 skipped; web unit 131 admin and 62 merchant; Flutter core 77, customer 226, courier 134; Playwright 39/39 admin and 14/14 merchant; all four mobile journey sets. The owner server's CI did not decide this merge (session 56 note). Details are in the session 56 note; what each suite covers is in [`docs/testing.md`](docs/testing.md).
 
 ## Open issues
 
 - **CI runs on the owner's server only.** The last green GitHub Actions run on `main` was on 2026-12-06; later runs were refused because of the account's billing limit. The same checks run on the owner's Woodpecker server ([`docs/ci-woodpecker.md`](docs/ci-woodpecker.md)); a branch made before 2026-12-23 must merge `main` first. The Android build and the image publishing workflow still need GitHub.
 - **Posting rules are not gated in production.** Every rule is DEVELOPMENT until an accountant reviews it, and the production check currently lets all of them through (D-055). Payouts are refused in production unless enabled by a setting.
-- **Security review:** 1 high (no second factor for merchants, customers and couriers, D-061a), 9 medium and 36 low requirements are not met. See [`docs/security-review.md`](docs/security-review.md).
+- **Security review:** 1 high (no second factor for customers and couriers; store owners have one since 2026-12-23, D-061a), 9 medium and 36 low requirements are not met. See [`docs/security-review.md`](docs/security-review.md).
 - **Dependencies:** one moderate advisory (`cron-parser` under BullMQ 5) waits for BullMQ 6. The `effect` override stays until Prisma ships a patched version (ADR-0002).
 - **Web sessions:** token-refresh de-duplication is per process, so several instances need sticky sessions or a shared store. The merchant web server code is a copy of the admin one, so security fixes go into both.
 - **Shared Redis in tests:** realtime tests that share one Redis server can disturb each other (T-E2E-001).
@@ -78,7 +79,7 @@ Details and recommendations are in [`docs/open-decisions.md`](docs/open-decision
 ## Next recommended tasks
 
 1. Get CI running again (decision 1), then run the full pipeline on `main`.
-2. Fix the first-start healthcheck and the `migrate` order before any server is set up.
+2. T-ORDER-013: the customer app cannot accept or decline an order the store changed; the server side exists.
 3. Choose the VPS and the off-site store. That unblocks the staging rehearsal, backup drill, alerts and load run (T-OPS-002 to 005, T-OPS-007).
 4. Open the provider accounts, then run the real delivery and payment tests (T-NOTIFY-007, T-PAYMENT-007, T-MOBILE-004).
 5. Book the accountant's review (T-REQ-005, T-SETTLEMENT-002).

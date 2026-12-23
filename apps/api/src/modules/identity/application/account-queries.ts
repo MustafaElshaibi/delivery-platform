@@ -17,21 +17,40 @@ export class AccountQueries {
   ): Promise<{
     phone: string | null;
     phoneVerified: boolean;
+    email: string | null;
     displayName: string;
     createdAt: Date;
   } | null> {
     const user = await db.user.findUnique({
       where: { id: userId },
-      select: { phone: true, phoneVerifiedAt: true, displayName: true, createdAt: true },
+      select: {
+        phone: true,
+        phoneVerifiedAt: true,
+        email: true,
+        displayName: true,
+        createdAt: true,
+      },
     });
     return user
       ? {
           phone: user.phone,
           phoneVerified: user.phoneVerifiedAt !== null,
+          email: user.email,
           displayName: user.displayName,
           createdAt: user.createdAt,
         }
       : null;
+  }
+
+  /** Names and phone numbers for a staff list (one query). */
+  async people(
+    userIds: readonly string[],
+  ): Promise<Map<string, { displayName: string; phone: string | null }>> {
+    const rows = await this.prisma.user.findMany({
+      where: { id: { in: [...new Set(userIds)] } },
+      select: { id: true, displayName: true, phone: true },
+    });
+    return new Map(rows.map((r) => [r.id, { displayName: r.displayName, phone: r.phone }]));
   }
 
   /** Whether an active staff account holds a permission in the admin console. */

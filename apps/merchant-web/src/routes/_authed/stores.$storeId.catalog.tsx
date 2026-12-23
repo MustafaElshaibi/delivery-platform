@@ -5,6 +5,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { Icon } from '../../components/icon';
 import { PicturePicker, usePictureUpload } from '../../components/picture-upload';
+import { PrescriptionField } from '../../components/prescription-field';
 import {
   Alert,
   Badge,
@@ -267,6 +268,9 @@ function ProductRow({
   const remove = useCatalogMutation(storeId, () =>
     deleteFn({ data: { storeId, productId: product.id } }),
   );
+  const markPrescription = useCatalogMutation(storeId, () =>
+    updateFn({ data: { storeId, productId: product.id, requiresPrescription: true } }),
+  );
   const busy = !hydrated || setAvailable.isPending;
 
   return (
@@ -327,6 +331,20 @@ function ProductRow({
           )}
         </div>
       </div>
+      {(manage || product.requiresPrescription) && (
+        <PrescriptionField
+          name={product.name}
+          saved={product.requiresPrescription}
+          checked={markPrescription.isPending}
+          disabled={!hydrated || markPrescription.isPending}
+          texts={prescriptionTexts(t)}
+          onChange={() => {
+            if (window.confirm(t.catalog.confirmPrescription(product.name))) {
+              markPrescription.mutate(undefined);
+            }
+          }}
+        />
+      )}
       {editing && (
         <form
           className="flex items-end gap-3"
@@ -411,9 +429,16 @@ function ProductRow({
       <Failure result={setAvailable.data} />
       <Failure result={savePrice.data} />
       <Failure result={remove.data} />
+      <Failure result={markPrescription.data} />
     </li>
   );
 }
+
+const prescriptionTexts = (t: ReturnType<typeof useT>) => ({
+  label: t.catalog.needsPrescription,
+  hint: t.catalog.prescriptionHint,
+  locked: t.catalog.prescriptionLocked,
+});
 
 interface PricedLine {
   name: string;
@@ -462,6 +487,7 @@ function NewProduct({
   const [nameAr, setNameAr] = useState('');
   const [description, setDescription] = useState('');
   const [price, setPrice] = useState('');
+  const [prescription, setPrescription] = useState(false);
   const [variants, setVariants] = useState<PricedLine[]>([]);
   const [groups, setGroups] = useState<GroupDraft[]>([]);
 
@@ -497,6 +523,7 @@ function NewProduct({
         ...(nameAr.trim() ? { nameAr } : {}),
         ...(description.trim() ? { description } : {}),
         priceMinor: basePrice ?? '',
+        ...(prescription ? { requiresPrescription: true } : {}),
         variants: variantLines ?? [],
         optionGroups: groupLines.map((g) => ({ ...g, options: g.options ?? [] })),
       },
@@ -508,6 +535,7 @@ function NewProduct({
     setNameAr('');
     setDescription('');
     setPrice('');
+    setPrescription(false);
     setVariants([]);
     setGroups([]);
   };
@@ -562,6 +590,13 @@ function NewProduct({
             />
           </div>
         </div>
+
+        <PrescriptionField
+          saved={false}
+          checked={prescription}
+          texts={prescriptionTexts(t)}
+          onChange={setPrescription}
+        />
 
         <fieldset className="space-y-2">
           <legend className="ws-field__label mb-2">{t.catalog.variants}</legend>
@@ -721,13 +756,20 @@ function ProductPicture({
   const attach = useCatalogMutation(storeId, (imageFileId: string | null) =>
     updateFn({ data: { storeId, productId: product.id, imageFileId } }),
   );
-  const { busy, error, upload } = usePictureUpload('PRODUCT_IMAGE', attach.mutateAsync);
+  const { busy, progress, preview, error, upload } = usePictureUpload(
+    'PRODUCT_IMAGE',
+    t.catalog.pictureTooLarge,
+    attach.mutateAsync,
+  );
+  // A merchant waiting for review may not publish pictures yet (T-MERCHANT-009).
+  const awaitingApproval = useBranch(storeId).membership?.merchantStatus === 'PENDING_REVIEW';
+  const shown = preview ?? product.imageUrl;
 
   return (
     <div className="w-24 space-y-1 text-center" data-testid="product-picture">
-      {product.imageUrl ? (
+      {shown ? (
         <img
-          src={product.imageUrl}
+          src={shown}
           alt=""
           className="mx-auto size-20 rounded-control object-cover"
           data-testid="product-picture-image"
@@ -741,13 +783,17 @@ function ProductPicture({
           <span className="sr-only">{t.catalog.noPicture}</span>
         </span>
       )}
-      {manage && (
+      {manage && awaitingApproval && (
+        <p className="ws-caption ws-muted">{t.pictures.afterApproval}</p>
+      )}
+      {manage && !awaitingApproval && (
         <div className="grid justify-items-center gap-1">
           <PicturePicker
             label={t.catalog.uploadPicture}
             name={product.name}
             className="link ws-caption"
-            busy={busy}
+            progress={progress}
+            disabled={attach.isPending}
             onPick={upload}
           />
           {product.imageUrl && (

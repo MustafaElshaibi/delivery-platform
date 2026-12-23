@@ -9,15 +9,17 @@ class OrderRepository {
   final MobileApi _mobile;
 
   /// A fresh, server-computed price for the current cart delivered to [addressId].
-  Future<QuoteDto> quote(String addressId) async => (await callApi(
-    () => _mobile.api.orders.cartQuote(
-      body: QuoteRequestDto(
-        addressId: addressId,
-        // D-018a: cash only until online payments exist.
-        paymentMethod: QuoteRequestDtoPaymentMethod.cash,
-      ),
-    ),
-  )).data;
+  Future<QuoteDto> quote(String addressId, {String? promoCode}) async =>
+      (await callApi(
+        () => _mobile.api.orders.cartQuote(
+          body: QuoteRequestDto(
+            addressId: addressId,
+            // D-018a: cash only until online payments exist.
+            paymentMethod: QuoteRequestDtoPaymentMethod.cash,
+            promoCode: promoCode,
+          ),
+        ),
+      )).data;
 
   /// A stored quote, for example the fresh one a `QUOTE_CHANGED` refusal names.
   Future<QuoteDto> storedQuote(String quoteId) async =>
@@ -42,6 +44,20 @@ class OrderRepository {
       ),
     ),
   )).data;
+
+  /// Cancels the order (D-007: no fee while it is not accepted; the server decides). The same
+  /// [idempotencyKey] with the same [expectedStatus] replays the first result.
+  Future<void> cancel({
+    required String orderId,
+    required OrderActionDtoExpectedStatus expectedStatus,
+    required String idempotencyKey,
+  }) => callApi(
+    () => _mobile.api.orders.customerOrderActionsCancel(
+      orderId: orderId,
+      idempotencyKey: idempotencyKey,
+      body: OrderActionDto(expectedStatus: expectedStatus),
+    ),
+  );
 
   Future<OrderDto> order(String orderId) async =>
       (await callApi(() => _mobile.api.orders.ordersGet(orderId: orderId)))

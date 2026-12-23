@@ -9,12 +9,37 @@ import '../../core/l10n/app_strings.dart';
 import '../../core/providers.dart';
 import '../../core/routing/gate.dart';
 import '../courier_application/courier_application_strings.dart';
+import '../merchant_application/merchant_application_strings.dart';
 import '../nominations/nominations_entry.dart';
 
-/// The account area: who is signed in, addresses, security, help, applying to deliver, and
-/// signing out.
+/// The account area: who is signed in, addresses, security, help, applying to deliver,
+/// adding a store, and signing out.
 class AccountScreen extends ConsumerWidget {
   const AccountScreen({super.key});
+
+  Future<void> _signOut(BuildContext context, WidgetRef ref) async {
+    final s = AppStrings.of(context);
+    final auth = ref.read(authRepositoryProvider);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(s.signOut),
+        content: Text(s.signOutConfirm),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialog).pop(false),
+            child: Text(s.cancel),
+          ),
+          FilledButton(
+            key: const Key('sign-out-confirm'),
+            onPressed: () => Navigator.of(dialog).pop(true),
+            child: Text(s.signOut),
+          ),
+        ],
+      ),
+    );
+    if (confirmed ?? false) await auth.signOut();
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -95,13 +120,19 @@ class AccountScreen extends ConsumerWidget {
                   s.entry,
                   Routes.courierApplication,
                 ),
+                entry(
+                  'account-merchant',
+                  Icons.add_business_outlined,
+                  MerchantApplicationStrings.of(context).entry,
+                  Routes.merchantApplication,
+                ),
               ],
             ),
           ),
           const SizedBox(height: WasselSpace.s3),
           TextButton.icon(
-            key: const Key('sign-out'),
-            onPressed: () => ref.read(authRepositoryProvider).signOut(),
+            key: const Key('account-sign-out'),
+            onPressed: () => _signOut(context, ref),
             style: TextButton.styleFrom(
               foregroundColor: theme.colorScheme.error,
             ),

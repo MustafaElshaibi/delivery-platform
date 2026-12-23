@@ -15,6 +15,7 @@ import '../../shared/widgets/ui.dart';
 import '../reviews/review_section.dart';
 import '../shop_providers.dart';
 import '../support/support_pages.dart';
+import 'cancel_order.dart';
 import 'delivery_pin.dart';
 import 'order_progress.dart';
 import 'order_tracking.dart';
@@ -77,111 +78,159 @@ class OrderScreen extends ConsumerWidget {
           const gap = SizedBox(height: WasselSpace.s3);
           return RefreshIndicator(
             onRefresh: () => ref.refresh(orderProvider(orderId).future),
-            child: ListView(
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-              children: [
-                if (order.status == OrderDtoStatus.placed) ...[
-                  Text(
-                    s.orderPlacedTitle,
-                    style: theme.textTheme.headlineSmall,
-                  ),
-                  gap,
-                ],
-                OrderProgress(customerStatus: order.customerStatus),
-                if (deliveryInProgress(order.deliveryStatus))
-                  DeliveryPinCard(orderId: orderId),
-                if (trackingPossible(order.deliveryStatus))
-                  TrackingSection(
-                    orderId: orderId,
-                    deliveryStatus: order.deliveryStatus!,
-                  ),
-                if ((order.review?.canReview ?? false) ||
-                    (order.review?.reviewed ?? false)) ...[
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (order.status == OrderDtoStatus.placed) ...[
+                    Text(
+                      s.orderPlacedTitle,
+                      style: theme.textTheme.headlineSmall,
+                    ),
+                    gap,
+                  ],
+                  OrderProgress(customerStatus: order.customerStatus),
+                  if (deliveryInProgress(order.deliveryStatus))
+                    DeliveryPinCard(orderId: orderId),
+                  if (trackingPossible(order.deliveryStatus))
+                    TrackingSection(
+                      orderId: orderId,
+                      deliveryStatus: order.deliveryStatus!,
+                    ),
+                  if ((order.review?.canReview ?? false) ||
+                      (order.review?.reviewed ?? false)) ...[
+                    gap,
+                    Panel(
+                      child: OrderReviewSection(
+                        orderId: orderId,
+                        storeId: order.storeId,
+                      ),
+                    ),
+                  ],
                   gap,
                   Panel(
-                    child: OrderReviewSection(
-                      orderId: orderId,
-                      storeId: order.storeId,
+                    child: Column(
+                      children: [
+                        _Place(
+                          icon: Icons.storefront_rounded,
+                          text: order.storeName,
+                        ),
+                        const SizedBox(height: WasselSpace.s3),
+                        _Place(
+                          icon: Icons.place_rounded,
+                          text: '${s.deliverTo}: ${order.address.label}',
+                        ),
+                      ],
                     ),
                   ),
-                ],
-                gap,
-                Panel(
-                  child: Column(
-                    children: [
-                      _Place(
-                        icon: Icons.storefront_rounded,
-                        text: order.storeName,
-                      ),
-                      const SizedBox(height: WasselSpace.s3),
-                      _Place(
-                        icon: Icons.place_rounded,
-                        text: '${s.deliverTo}: ${order.address.label}',
-                      ),
-                    ],
-                  ),
-                ),
-                gap,
-                Panel(
-                  title: s.orderItems,
-                  child: Column(
-                    children: [
-                      for (final item in order.items)
-                        OrderLine(
-                          quantity: item.quantity.toInt(),
-                          name: localizedName(
-                            s,
-                            item.productName,
-                            item.productNameAr,
+                  gap,
+                  Panel(
+                    title: s.orderItems,
+                    child: Column(
+                      children: [
+                        for (final item in order.items)
+                          OrderLine(
+                            quantity: item.quantity.toInt(),
+                            name: localizedName(
+                              s,
+                              item.productName,
+                              item.productNameAr,
+                            ),
+                            choices: [
+                              if (item.variantName != null) item.variantName!,
+                              ...item.options.map((o) => o.name),
+                            ],
+                            amount: money(item.lineTotalMinor),
                           ),
-                          choices: [
-                            if (item.variantName != null) item.variantName!,
-                            ...item.options.map((o) => o.name),
-                          ],
-                          amount: money(item.lineTotalMinor),
+                        const Divider(height: 24),
+                        // Every part of the server's total that is not zero.
+                        _AmountRow(
+                          s.subtotal,
+                          money(order.totals.itemsSubtotalMinor),
                         ),
-                      const Divider(height: 24),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              s.total,
-                              style: theme.textTheme.titleMedium,
+                        for (final (label, minor) in [
+                          if (order.discount case final discount?)
+                            (
+                              s.discountNamed(
+                                localizedName(
+                                  s,
+                                  discount.label,
+                                  discount.labelAr,
+                                ),
+                              ),
+                              '-${discount.amountMinor}',
+                            )
+                          else
+                            (s.discount, '-${order.totals.discountMinor}'),
+                          (s.deliveryFee, order.totals.deliveryFeeMinor),
+                          (s.serviceFee, order.totals.serviceFeeMinor),
+                          (s.tax, order.totals.taxMinor),
+                          (s.cashRounding, order.totals.cashRoundingMinor),
+                        ])
+                          if (BigInt.parse(minor) != BigInt.zero)
+                            _AmountRow(label, money(minor)),
+                        const SizedBox(height: WasselSpace.s1),
+                        _AmountRow(
+                          s.total,
+                          money(order.totals.payableMinor),
+                          style: theme.textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: WasselSpace.s1),
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Text(
+                            s.payCash,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
                             ),
                           ),
-                          Text(
-                            money(order.totals.payableMinor),
-                            style: theme.textTheme.titleMedium,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: WasselSpace.s1),
-                      Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: Text(
-                          s.payCash,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                gap,
-                OrderSupportButton(orderId: orderId),
-                const SizedBox(height: WasselSpace.s2),
-                OutlinedButton(
-                  onPressed: () => context.go(Routes.home),
-                  child: Text(s.backHome),
-                ),
-              ],
+                  OrderCancelSection(order: order),
+                  gap,
+                  OrderSupportButton(orderId: orderId),
+                  const SizedBox(height: WasselSpace.s2),
+                  OutlinedButton(
+                    onPressed: () => context.go(Routes.home),
+                    child: Text(s.backHome),
+                  ),
+                ],
+              ),
             ),
           );
         },
       ),
     );
   }
+}
+
+class _AmountRow extends StatelessWidget {
+  const _AmountRow(this.label, this.amount, {this.style});
+
+  final String label;
+  final String amount;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 2),
+    // With large text the amount moves under its label instead of overflowing.
+    child: SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        spacing: 8,
+        children: [
+          Text(label, style: style),
+          Text(amount, style: style),
+        ],
+      ),
+    ),
+  );
 }
 
 class OrdersScreen extends ConsumerWidget {

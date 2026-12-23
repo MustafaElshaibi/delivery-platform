@@ -2,7 +2,16 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
-import { Alert, Button, Card, Loading, Notice, StatusTag, TextField } from '../../components/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Loading,
+  Notice,
+  StatusTag,
+  TextField,
+} from '../../components/ui';
 import { useDescribeError, useT } from '../../i18n/i18n';
 import { hasPermission } from '../../lib/permissions';
 import { useHydrated } from '../../lib/use-hydrated';
@@ -92,6 +101,11 @@ function MerchantsPage() {
                         <bdi dir="rtl" className="ms-2 text-text-muted">
                           {m.nameAr}
                         </bdi>
+                      )}
+                      {m.fromApplication && (
+                        <span className="ms-2">
+                          <Badge tone="warn">{t.applications.fromApplication}</Badge>
+                        </span>
                       )}
                     </td>
                     <td className="font-mono">{marketCode(m.marketId)}</td>

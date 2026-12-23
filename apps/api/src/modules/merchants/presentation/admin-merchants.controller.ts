@@ -5,13 +5,14 @@ import {
   Get,
   HttpCode,
   Param,
+  ParseEnumPipe,
   ParseUUIDPipe,
   Patch,
   Post,
   Put,
   Query,
 } from '@nestjs/common';
-import { ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiParam, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { DomainError } from '../../../common/errors/domain-error.js';
 import { ApiEnvelopedResponse, ApiErrorResponses } from '../../../platform/http/openapi.js';
 import {
@@ -23,9 +24,16 @@ import {
   RequirePermissions,
   RequireRecentAuth,
 } from '../../identity/identity.public.js';
+import { MerchantApplicationService } from '../application/merchant-application.service.js';
+import {
+  ApplicationQueryDto,
+  MerchantApplicationDetailDto,
+  MerchantApplicationSummaryDto,
+} from './merchant-application.dto.js';
 import { MerchantAdminService } from '../application/merchant-admin.service.js';
 import { MembershipService } from '../application/membership.service.js';
 import { StoreCoverageService } from '../application/store-coverage.service.js';
+import { StorePictures } from '../application/store-pictures.service.js';
 import { StoreService } from '../application/store.service.js';
 import type { MerchantStatusValue } from '../domain/merchant-rules.js';
 import {
@@ -40,9 +48,11 @@ import {
   SetStoreCoverageDto,
   StoreCoverageDto,
   StoreDto,
+  StorePictureRemovalDto,
   StoreSuspensionDto,
 } from './merchant.dto.js';
 
+const PICTURE_SLOTS = ['logo', 'cover'] as const;
 const STATUSES: readonly MerchantStatusValue[] = [
   'PENDING_REVIEW',
   'ACTIVE',
@@ -75,7 +85,25 @@ export class AdminMerchantsController {
     private readonly stores: StoreService,
     private readonly memberships: MembershipService,
     private readonly coverage: StoreCoverageService,
+    private readonly applications: MerchantApplicationService,
+    private readonly pictures: StorePictures,
   ) {}
+
+  @Get('merchant-applications')
+  @ApiOperation({
+    summary: 'Store applications, newest first, up to 200 (decide with the merchant status)',
+  })
+  @ApiEnvelopedResponse(MerchantApplicationSummaryDto, { isArray: true })
+  applicationList(@Query() query: ApplicationQueryDto) {
+    return this.applications.listForStaff(query);
+  }
+
+  @Get('merchant-applications/:applicationId')
+  @ApiOperation({ summary: 'One application: applicant, branch, map position and documents' })
+  @ApiEnvelopedResponse(MerchantApplicationDetailDto)
+  application(@Param('applicationId', new ParseUUIDPipe()) applicationId: string) {
+    return this.applications.getForStaff(applicationId);
+  }
 
   @Get('merchants')
   @ApiOperation({ summary: 'List merchants (newest first, up to 200)' })
@@ -182,6 +210,26 @@ export class AdminMerchantsController {
     @ReqContext() ctx: RequestContext,
   ) {
     return this.stores.setAdminSuspension(storeId, body.suspended, body.reason, { principal, ctx });
+  }
+
+  @Post('stores/:storeId/pictures/:slot/removal')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: "Take down a branch's logo or cover that breaks the rules, with a reason (audited)",
+    description:
+      'The file is deleted and leaves every branch that shows it. 409 STORE_PICTURE_CHANGED ' +
+      'when the merchant replaced it meanwhile. The merchant is not notified.',
+  })
+  @ApiParam({ name: 'slot', enum: PICTURE_SLOTS })
+  @ApiEnvelopedResponse(StoreDto)
+  removePicture(
+    @CurrentPrincipal() principal: Principal,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+    @Param('slot', new ParseEnumPipe(PICTURE_SLOTS)) slot: (typeof PICTURE_SLOTS)[number],
+    @Body() body: StorePictureRemovalDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.pictures.remove(storeId, slot, body, { principal, ctx });
   }
 
   @Post('merchants/:merchantId/invitations')

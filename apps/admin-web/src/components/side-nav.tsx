@@ -28,6 +28,7 @@ const GROUPS: { title: keyof Messages['nav']['groups'] | null; pages: Page[] }[]
     title: 'people',
     pages: [
       { to: '/merchants', label: (t) => t.nav.merchants, all: ['merchants.manage'] },
+      { to: '/applications', label: (t) => t.nav.applications, all: ['merchants.manage'] },
       { to: '/store-types', label: (t) => t.nav.storeTypes, all: ['store_types.manage'] },
       { to: '/couriers', label: (t) => t.nav.couriers, all: ['couriers.manage'] },
       {
@@ -56,6 +57,13 @@ const GROUPS: { title: keyof Messages['nav']['groups'] | null; pages: Page[] }[]
       { to: '/courier-additions', label: (t) => t.nav.additions, all: ['courier.pay.read'] },
       { to: '/accounting', label: (t) => t.nav.accounting, all: ['accounting.read'] },
       { to: '/ledger-reports', label: (t) => t.nav.ledgerReports, all: ['accounting.read'] },
+    ],
+  },
+  {
+    title: 'offers',
+    pages: [
+      { to: '/promo-codes', label: (t) => t.promotions.nav.codes, all: ['promotions.read'] },
+      { to: '/store-offers', label: (t) => t.promotions.nav.offers, all: ['promotions.read'] },
     ],
   },
   {

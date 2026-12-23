@@ -279,10 +279,12 @@ export class CityQueries {
   constructor(private readonly prisma: PrismaService) {}
 
   /** All cities, for pickers in other modules' admin screens. */
-  async list(): Promise<
+  async list(
+    db: TransactionClient = this.prisma,
+  ): Promise<
     { id: string; code: string; nameEn: string; nameAr: string; marketId: string | null }[]
   > {
-    return this.prisma.city.findMany({
+    return db.city.findMany({
       orderBy: { code: 'asc' },
       select: { id: true, code: true, nameEn: true, nameAr: true, marketId: true },
     });
@@ -295,6 +297,18 @@ export class CityQueries {
       orderBy: [{ nameEn: 'asc' }, { id: 'asc' }],
       select: { id: true, nameAr: true, nameEn: true },
     });
+  }
+
+  /** Active cities of active markets with their market, by name: where a store can be added. */
+  async listServedWithMarket(): Promise<
+    { id: string; marketId: string; nameAr: string; nameEn: string }[]
+  > {
+    const rows = await this.prisma.city.findMany({
+      where: { status: 'ACTIVE', market: { status: 'ACTIVE' } },
+      orderBy: [{ nameEn: 'asc' }, { id: 'asc' }],
+      select: { id: true, marketId: true, nameAr: true, nameEn: true },
+    });
+    return rows.flatMap((c) => (c.marketId ? [{ ...c, marketId: c.marketId }] : []));
   }
 
   async get(cityId: string, db: TransactionClient = this.prisma): Promise<CityInfo | null> {

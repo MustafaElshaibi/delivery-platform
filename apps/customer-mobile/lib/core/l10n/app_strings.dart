@@ -52,6 +52,7 @@ class AppStrings {
   String get verifyNoCodeYet => _t(_K.verifyNoCodeYet);
   String get confirm => _t(_K.confirm);
   String get signOut => _t(_K.signOut);
+  String get signOutConfirm => _t(_K.signOutConfirm);
   String get retry => _t(_K.retry);
   String get loadFailed => _t(_K.loadFailed);
   String get homeComingSoon => _t(_K.homeComingSoon);
@@ -64,17 +65,10 @@ class AppStrings {
   String get navHome => _t(_K.navHome);
   String get navOrders => _t(_K.navOrders);
   String get navSearch => _t(_K.navSearch);
-  String get searchStores => _t(_K.searchStores);
   String get searchMenu => _t(_K.searchMenu);
   String get clearSearch => _t(_K.clearSearch);
   String get noResultsTitle => _t(_K.noResultsTitle);
-  String get noStoreFound => _t(_K.noStoreFound);
-  String get dishes => _t(_K.dishes);
-  String moreInStore(int count) =>
-      _t(_K.moreInStore).replaceFirst('{count}', '$count');
   String get noProductFound => _t(_K.noProductFound);
-  String get storesFound => _t(_K.storesFound);
-  String get storesHere => _t(_K.storesHere);
   String fromPrice(String amount) =>
       _t(_K.fromPriceTpl).replaceAll('{amount}', amount);
   String get increase => _t(_K.increase);
@@ -98,6 +92,48 @@ class AppStrings {
   String get notCovered => _t(_K.notCovered);
   String get noStores => _t(_K.noStores);
   String get chooseMarket => _t(_K.chooseMarket);
+  String get openNowTitle => _t(_K.openNowTitle);
+  String get fourStars => _t(_K.fourStars);
+  String get storesTitle => _t(_K.storesTitle);
+  String get noMatchingStores => _t(_K.noMatchingStores);
+  String get clearFilters => _t(_K.clearFilters);
+  String get nothingOpen => _t(_K.nothingOpen);
+  String get activeOrder => _t(_K.activeOrder);
+  String get loadingMore => _t(_K.loadingMore);
+  String get searchHint => _t(_K.searchHint);
+  String get searchPrompt => _t(_K.searchPrompt);
+  String get recentSearches => _t(_K.recentSearches);
+  String get clearRecentSearches => _t(_K.clearRecentSearches);
+  String get noSearchResults => _t(_K.noSearchResults);
+  String get moreMatches => _t(_K.moreMatches);
+
+  /// When a closed branch opens next, as the server computed it in the branch's own calendar.
+  String opensAt({
+    required int inDays,
+    required int dayOfWeek,
+    required String time,
+  }) =>
+      _t(switch (inDays) {
+            0 => _K.opensTodayTpl,
+            1 => _K.opensTomorrowTpl,
+            _ => _K.opensOnTpl,
+          })
+          .replaceAll('{day}', _t(_weekdays[dayOfWeek % 7]))
+          .replaceAll(
+            '{time}',
+            // Kept left to right inside Arabic text.
+            '\u2066$time\u2069',
+          );
+
+  static const _weekdays = [
+    _K.sunday,
+    _K.monday,
+    _K.tuesday,
+    _K.wednesday,
+    _K.thursday,
+    _K.friday,
+    _K.saturday,
+  ];
   String get storeOpen => _t(_K.storeOpen);
   String get storeBusy => _t(_K.storeBusy);
   String get storeClosedNow => _t(_K.storeClosedNow);
@@ -124,6 +160,8 @@ class AppStrings {
     'COURIER_APPLICATION_REJECTED' => _t(_K.ntCourierRejected),
     'COURIER_SUSPENDED' => _t(_K.ntCourierSuspended),
     'COURIER_REINSTATED' => _t(_K.ntCourierReinstated),
+    'MERCHANT_APPLICATION_APPROVED' => _t(_K.ntStoreApproved),
+    'MERCHANT_APPLICATION_REJECTED' => _t(_K.ntStoreRejected),
     'ACCOUNT_CONTACT_CHANGED' => _t(_K.ntContactChanged),
     'ACCOUNT_MFA_RESET' => _t(_K.ntMfaReset),
     'ACCOUNT_MFA_ENABLED' => _t(_K.ntMfaEnabled),
@@ -192,6 +230,13 @@ class AppStrings {
   String get keepAddress => _t(_K.keepAddress);
   String get emptyCart => _t(_K.emptyCart);
   String get cancel => _t(_K.cancel);
+  String get cancelOrder => _t(_K.cancelOrder);
+  String get cancelOrderTitle => _t(_K.cancelOrderTitle);
+  String get cancelOrderNoFee => _t(_K.cancelOrderNoFee);
+  String get cancelOrderConfirm => _t(_K.cancelOrderConfirm);
+  String get keepOrder => _t(_K.keepOrder);
+  String get cancelAccepted => _t(_K.cancelAccepted);
+  String get cancelChanged => _t(_K.cancelChanged);
   String get addedToCart => _t(_K.addedToCart);
   String get cartTitle => _t(_K.cartTitle);
   String get cartEmpty => _t(_K.cartEmpty);
@@ -229,6 +274,20 @@ class AppStrings {
   String get total => _t(_K.total);
   String get placeOrder => _t(_K.placeOrder);
   String get quoteChanged => _t(_K.quoteChanged);
+  String get promoCode => _t(_K.promoCode);
+  String get applyCode => _t(_K.applyCode);
+  String get removeCode => _t(_K.removeCode);
+  String storeOffers(String names) =>
+      _t(_K.storeOffersTpl).replaceAll('{names}', names);
+  String discountNamed(String name) =>
+      _t(_K.discountNamedTpl).replaceAll('{name}', name);
+
+  /// Why the quote carries no discount of the code (the server's `promoNotice`).
+  String? promoNotice(String? notice) => switch (notice) {
+    'PROMO_STORE_OFFER_BETTER' => _t(_K.promoOfferBetter),
+    'PROMO_DISCOUNT_EXCEEDS_TOTAL' => _t(_K.promoTooLarge),
+    _ => null,
+  };
   String get missingItemsTitle => _t(_K.missingItemsTitle);
   String get missingRemove => _t(_K.missingRemove);
   String get missingAsk => _t(_K.missingAsk);
@@ -263,6 +322,9 @@ class AppStrings {
   String get errCartFull => _t(_K.errCartFull);
   String get errInvalidSelection => _t(_K.errInvalidSelection);
   String get errItemUnavailable => _t(_K.errItemUnavailable);
+
+  /// A product that needs a prescription is listed but never sold in the app (D-069).
+  String get prescriptionNotSold => _t(_K.prescriptionNotSold);
   String get errInsufficientStock => _t(_K.errInsufficientStock);
   String get errStoreClosed => _t(_K.errStoreClosed);
   String get errStoreBusy => _t(_K.errStoreBusy);
@@ -325,6 +387,7 @@ class AppStrings {
     'CART_FULL' => _t(_K.errCartFull),
     'INVALID_SELECTION' => _t(_K.errInvalidSelection),
     'ITEM_UNAVAILABLE' => _t(_K.errItemUnavailable),
+    'PRESCRIPTION_REQUIRED' => _t(_K.prescriptionNotSold),
     'INSUFFICIENT_STOCK' => _t(_K.errInsufficientStock),
     'STORE_CLOSED' => _t(_K.errStoreClosed),
     'STORE_BUSY' => _t(_K.errStoreBusy),
@@ -336,6 +399,8 @@ class AppStrings {
     'ADDRESS_MARKET_UNAVAILABLE' ||
     'MARKET_NOT_SERVING_LOCATION' => _t(_K.errMarketUnavailable),
     'MARKET_AMBIGUOUS' => _t(_K.chooseMarket),
+    'SEARCH_QUERY_INVALID' => _t(_K.errSearchQuery),
+    'SEARCH_TIMEOUT' => _t(_K.errSearchTimeout),
     'PAYMENT_METHOD_UNAVAILABLE' => _t(_K.errPaymentUnavailable),
     'MINIMUM_ORDER_NOT_MET' => _t(_K.errMinimumOrder),
     'CASH_ORDER_LIMIT' => _t(_K.errCashLimit),
@@ -345,6 +410,11 @@ class AppStrings {
     'PHONE_NOT_VERIFIED' => _t(_K.verifyToOrder),
     'MISSING_ITEMS_POLICY_REQUIRED' => _t(_K.errMissingPolicy),
     'QUOTE_CHANGED' => _t(_K.quoteChanged),
+    'PROMO_CODE_UNKNOWN' => _t(_K.promoUnknown),
+    'PROMO_CODE_ENDED' => _t(_K.promoEnded),
+    'PROMO_CODE_EXHAUSTED' => _t(_K.promoExhausted),
+    'PROMO_CODE_NOT_APPLICABLE' => _t(_K.promoNotApplicable),
+    'PROMO_CODE_ALREADY_USED' => _t(_K.promoUsed),
     'ADDRESS_LIMIT_REACHED' => _t(_K.errAddressLimit),
     'INVALID_LOCATION' => _t(_K.errInvalidLocation),
     'STORE_NOT_FOUND' ||
@@ -428,6 +498,7 @@ enum _K {
   verifyNoCodeYet,
   confirm,
   signOut,
+  signOutConfirm,
   retry,
   loadFailed,
   homeComingSoon,
@@ -452,16 +523,10 @@ enum _K {
   navHome,
   navOrders,
   navSearch,
-  searchStores,
   searchMenu,
   clearSearch,
   noResultsTitle,
-  noStoreFound,
   noProductFound,
-  dishes,
-  moreInStore,
-  storesFound,
-  storesHere,
   fromPriceTpl,
   increase,
   decrease,
@@ -510,6 +575,8 @@ enum _K {
   ntCourierSuspended,
   ntCourierReinstated,
   ntContactChanged,
+  ntStoreApproved,
+  ntStoreRejected,
   ntMfaReset,
   ntMfaEnabled,
   ntMfaDisabled,
@@ -569,6 +636,13 @@ enum _K {
   errAddressOtherMarket,
   errMarketUnavailable,
   cancel,
+  cancelOrder,
+  cancelOrderTitle,
+  cancelOrderNoFee,
+  cancelOrderConfirm,
+  keepOrder,
+  cancelAccepted,
+  cancelChanged,
   addedToCart,
   cartTitle,
   cartEmpty,
@@ -599,6 +673,18 @@ enum _K {
   total,
   placeOrder,
   quoteChanged,
+  promoCode,
+  applyCode,
+  removeCode,
+  promoOfferBetter,
+  promoTooLarge,
+  promoUnknown,
+  promoEnded,
+  promoExhausted,
+  promoNotApplicable,
+  promoUsed,
+  storeOffersTpl,
+  discountNamedTpl,
   missingItemsTitle,
   missingRemove,
   missingAsk,
@@ -633,6 +719,7 @@ enum _K {
   errCartFull,
   errInvalidSelection,
   errItemUnavailable,
+  prescriptionNotSold,
   errInsufficientStock,
   errStoreClosed,
   errStoreCannotDeliver,
@@ -672,6 +759,32 @@ enum _K {
   errReviewEditWindow,
   errReviewsOff,
   errReviewNotPossible,
+  openNowTitle,
+  fourStars,
+  storesTitle,
+  noMatchingStores,
+  clearFilters,
+  nothingOpen,
+  activeOrder,
+  loadingMore,
+  searchHint,
+  searchPrompt,
+  recentSearches,
+  clearRecentSearches,
+  noSearchResults,
+  moreMatches,
+  errSearchQuery,
+  errSearchTimeout,
+  opensTodayTpl,
+  opensTomorrowTpl,
+  opensOnTpl,
+  sunday,
+  monday,
+  tuesday,
+  wednesday,
+  thursday,
+  friday,
+  saturday,
 }
 
 const _ar = <_K, String>{
@@ -701,6 +814,7 @@ const _ar = <_K, String>{
   _K.verifyNoCodeYet: 'اطلب رمزًا لتأكيد رقم جوالك.',
   _K.confirm: 'تأكيد',
   _K.signOut: 'تسجيل الخروج',
+  _K.signOutConfirm: 'هل تريد تسجيل الخروج من هذا الحساب؟',
   _K.retry: 'إعادة المحاولة',
   _K.loadFailed: 'تعذّر تحميل حسابك.',
   _K.homeComingSoon: 'تصفّح المتاجر قادم قريبًا.',
@@ -727,16 +841,10 @@ const _ar = <_K, String>{
   _K.navHome: 'الرئيسية',
   _K.navOrders: 'الطلبات',
   _K.navSearch: 'البحث',
-  _K.searchStores: 'ابحث عن متجر أو صنف',
   _K.searchMenu: 'ابحث في القائمة',
   _K.clearSearch: 'مسح البحث',
   _K.noResultsTitle: 'لا توجد نتائج',
-  _K.noStoreFound: 'لا يوجد متجر أو صنف بهذا الاسم يوصّل إليك. جرّب كلمة أخرى.',
-  _K.dishes: 'أصناف من المتاجر',
-  _K.moreInStore: 'المزيد في هذا المتجر ({count})',
   _K.noProductFound: 'لا يوجد صنف بهذا الاسم في هذا المتجر. جرّب كلمة أخرى.',
-  _K.storesFound: 'متاجر',
-  _K.storesHere: 'متاجر توصّل إليك',
   _K.fromPriceTpl: 'من {amount}',
   _K.increase: 'زيادة الكمية',
   _K.decrease: 'إنقاص الكمية',
@@ -757,7 +865,33 @@ const _ar = <_K, String>{
   _K.noAddressBody: 'أضف عنوان التوصيل لعرض المتاجر القريبة.',
   _K.addAddress: 'إضافة عنوان',
   _K.notCovered: 'لا نوصل إلى هذا العنوان حاليًا.',
-  _K.noStores: 'لا توجد متاجر تقدم الخدمة هنا الآن.',
+  _K.noStores: 'لا توجد متاجر توصل إلى هنا بعد.',
+  _K.openNowTitle: 'مفتوح الآن',
+  _K.fourStars: '4 نجوم فأكثر',
+  _K.storesTitle: 'المتاجر',
+  _K.noMatchingStores: 'لا توجد متاجر تطابق التصفية.',
+  _K.clearFilters: 'إزالة التصفية',
+  _K.nothingOpen: 'لا يوجد متجر مفتوح الآن. اختر نوعًا لرؤية متاجره.',
+  _K.activeOrder: 'طلب جارٍ',
+  _K.loadingMore: 'جارٍ تحميل المزيد',
+  _K.searchHint: 'ابحث عن متجر أو منتج',
+  _K.searchPrompt: 'اكتب حرفين على الأقل من اسم المتجر أو المنتج.',
+  _K.recentSearches: 'عمليات البحث الأخيرة',
+  _K.clearRecentSearches: 'مسح',
+  _K.noSearchResults: 'لا توجد نتائج تطابق بحثك عند هذا العنوان.',
+  _K.moreMatches: 'منتجات أخرى مطابقة في المتجر',
+  _K.errSearchQuery: 'جرّب بحثًا أقصر: من حرفين، وست كلمات على الأكثر.',
+  _K.errSearchTimeout: 'استغرق البحث وقتًا طويلًا. جرّب كلمة أطول أو مختلفة.',
+  _K.opensTodayTpl: 'يفتح الساعة {time}',
+  _K.opensTomorrowTpl: 'يفتح غدًا الساعة {time}',
+  _K.opensOnTpl: 'يفتح يوم {day} الساعة {time}',
+  _K.sunday: 'الأحد',
+  _K.monday: 'الاثنين',
+  _K.tuesday: 'الثلاثاء',
+  _K.wednesday: 'الأربعاء',
+  _K.thursday: 'الخميس',
+  _K.friday: 'الجمعة',
+  _K.saturday: 'السبت',
   _K.chooseMarket: 'أكثر من منطقة خدمة تغطي هذا العنوان. اختر واحدة:',
   _K.storeOpen: 'مفتوح',
   _K.storeBusy: 'مشغول الآن',
@@ -780,6 +914,8 @@ const _ar = <_K, String>{
   _K.ntOrderNotDelivered: 'تعذّر توصيل طلبك.',
   _K.ntSupportReplied: 'ردّ الدعم على طلبك.',
   _K.ntSupportResolved: 'حلّ الدعم طلبك.',
+  _K.ntStoreApproved: 'تمت الموافقة على متجرك.',
+  _K.ntStoreRejected: 'لم تتم الموافقة على طلب متجرك.',
   _K.ntCourierApproved: 'تمت الموافقة على طلبك للعمل مندوبًا.',
   _K.ntCourierRejected: 'لم تتم الموافقة على طلبك للعمل مندوبًا.',
   _K.ntCourierSuspended: 'تم إيقاف حسابك كمندوب.',
@@ -846,6 +982,13 @@ const _ar = <_K, String>{
   _K.errAddressOtherMarket: 'هذا المتجر خارج منطقة خدمة عنوانك.',
   _K.errMarketUnavailable: 'منطقة الخدمة المختارة لا توصل إلى هذا العنوان. اختر منطقة أو عنوانًا آخر.',
   _K.cancel: 'إلغاء',
+  _K.cancelOrder: 'إلغاء الطلب',
+  _K.cancelOrderTitle: 'إلغاء هذا الطلب؟',
+  _K.cancelOrderNoFee: 'لا توجد أي رسوم على الإلغاء.',
+  _K.cancelOrderConfirm: 'نعم، ألغِ الطلب',
+  _K.keepOrder: 'الإبقاء على الطلب',
+  _K.cancelAccepted: 'قبل المتجر طلبك، فلا يمكن إلغاؤه من هنا. تواصل مع الدعم إذا احتجت إلى المساعدة.',
+  _K.cancelChanged: 'تغيّرت حالة الطلب ولم يتم الإلغاء. راجع الحالة، وتواصل مع الدعم إذا احتجت إلى المساعدة.',
   _K.addedToCart: 'أُضيف إلى السلة',
   _K.cartTitle: 'السلة',
   _K.cartEmpty: 'سلتك فارغة.',
@@ -876,6 +1019,19 @@ const _ar = <_K, String>{
   _K.cashRounding: 'تقريب النقد',
   _K.total: 'الإجمالي',
   _K.placeOrder: 'تأكيد الطلب',
+  _K.promoCode: 'رمز الخصم',
+  _K.applyCode: 'تطبيق',
+  _K.removeCode: 'إزالة الرمز',
+  _K.promoOfferBetter:
+      'عرض المتجر أفضل من هذا الرمز، فطُبِّق العرض. لا يُجمع خصمان.',
+  _K.promoTooLarge: 'لا يمكن تطبيق الخصم لأنه يساوي المبلغ كله أو يزيد عليه. لا خصم على هذا الطلب.',
+  _K.promoUnknown: 'هذا الرمز غير معروف.',
+  _K.promoEnded: 'انتهى هذا الرمز أو أُوقف.',
+  _K.promoExhausted: 'نفدت ميزانية هذا الرمز.',
+  _K.promoNotApplicable: 'لا ينطبق هذا الرمز على هذا الطلب.',
+  _K.promoUsed: 'استخدمتَ هذا الرمز من قبل بالعدد المسموح.',
+  _K.storeOffersTpl: 'عروض المتجر: {names}',
+  _K.discountNamedTpl: 'الخصم: {name}',
   _K.quoteChanged: 'تغيّرت الأسعار أو التوفر. راجع الإجمالي الجديد ثم أكّد.',
   _K.missingItemsTitle: 'إذا نفد منتج',
   _K.missingRemove: 'احذفه وأكمل الطلب',
@@ -912,6 +1068,7 @@ const _ar = <_K, String>{
   _K.errCartFull: 'وصلت سلتك إلى الحد الأقصى من المنتجات.',
   _K.errInvalidSelection: 'اختر الخيارات المطلوبة.',
   _K.errItemUnavailable: 'أحد المنتجات لم يعد متوفرًا.',
+  _K.prescriptionNotSold: 'يحتاج إلى وصفة طبية. لا يُباع في التطبيق.',
   _K.errInsufficientStock: 'الكمية المطلوبة غير متوفرة.',
   _K.errStoreClosed: 'المتجر مغلق الآن.',
   _K.errStoreCannotDeliver: 'لا يستطيع هذا المتجر توصيل الطلبات الآن.',
@@ -983,6 +1140,7 @@ const _en = <_K, String>{
   _K.verifyNoCodeYet: 'Request a code to confirm your number.',
   _K.confirm: 'Confirm',
   _K.signOut: 'Sign out',
+  _K.signOutConfirm: 'Sign out of this account?',
   _K.retry: 'Try again',
   _K.loadFailed: 'Your account could not be loaded.',
   _K.homeComingSoon: 'Browsing stores is coming soon.',
@@ -1009,17 +1167,10 @@ const _en = <_K, String>{
   _K.navHome: 'Home',
   _K.navOrders: 'Orders',
   _K.navSearch: 'Search',
-  _K.searchStores: 'Search stores or dishes',
   _K.searchMenu: 'Search the menu',
   _K.clearSearch: 'Clear search',
   _K.noResultsTitle: 'No results',
-  _K.noStoreFound:
-      'No store or dish with this name delivers to you. Try another word.',
-  _K.dishes: 'Dishes and products',
-  _K.moreInStore: 'More in this store ({count})',
   _K.noProductFound: 'Nothing with this name in this store. Try another word.',
-  _K.storesFound: 'Stores',
-  _K.storesHere: 'Stores that deliver to you',
   _K.fromPriceTpl: 'From {amount}',
   _K.increase: 'Increase quantity',
   _K.decrease: 'Decrease quantity',
@@ -1040,7 +1191,35 @@ const _en = <_K, String>{
   _K.noAddressBody: 'Add a delivery address to see stores near you.',
   _K.addAddress: 'Add address',
   _K.notCovered: 'We don\'t deliver to this address yet.',
-  _K.noStores: 'No stores deliver here right now.',
+  _K.noStores: 'No stores deliver here yet.',
+  _K.openNowTitle: 'Open now',
+  _K.fourStars: '4 stars and more',
+  _K.storesTitle: 'Stores',
+  _K.noMatchingStores: 'No store matches these filters.',
+  _K.clearFilters: 'Clear filters',
+  _K.nothingOpen:
+      'No store is open right now. Choose a kind to see its stores.',
+  _K.activeOrder: 'Order in progress',
+  _K.loadingMore: 'Loading more',
+  _K.searchHint: 'Search stores and products',
+  _K.searchPrompt: 'Type at least two letters of a store or product name.',
+  _K.recentSearches: 'Recent searches',
+  _K.clearRecentSearches: 'Clear',
+  _K.noSearchResults: 'Nothing at this address matches your search.',
+  _K.moreMatches: 'More matching products in this store',
+  _K.errSearchQuery: 'Try another search: 2 letters or more, 6 words at most.',
+  _K.errSearchTimeout:
+      'The search took too long. Try a longer or different word.',
+  _K.opensTodayTpl: 'Opens at {time}',
+  _K.opensTomorrowTpl: 'Opens tomorrow at {time}',
+  _K.opensOnTpl: 'Opens {day} at {time}',
+  _K.sunday: 'Sunday',
+  _K.monday: 'Monday',
+  _K.tuesday: 'Tuesday',
+  _K.wednesday: 'Wednesday',
+  _K.thursday: 'Thursday',
+  _K.friday: 'Friday',
+  _K.saturday: 'Saturday',
   _K.chooseMarket:
       'More than one service area covers this address. Choose one:',
   _K.storeOpen: 'Open',
@@ -1065,6 +1244,8 @@ const _en = <_K, String>{
   _K.ntOrderNotDelivered: 'Your order could not be delivered.',
   _K.ntSupportReplied: 'Support replied to your ticket.',
   _K.ntSupportResolved: 'Support resolved your ticket.',
+  _K.ntStoreApproved: 'Your store was approved.',
+  _K.ntStoreRejected: 'Your store application was not approved.',
   _K.ntCourierApproved: 'Your courier application was approved.',
   _K.ntCourierRejected: 'Your courier application was not approved.',
   _K.ntCourierSuspended: 'Your courier account was suspended.',
@@ -1135,6 +1316,13 @@ const _en = <_K, String>{
       'This store is outside the service area of your address.',
   _K.errMarketUnavailable: 'The chosen service area does not deliver to this address. Choose another area or address.',
   _K.cancel: 'Cancel',
+  _K.cancelOrder: 'Cancel order',
+  _K.cancelOrderTitle: 'Cancel this order?',
+  _K.cancelOrderNoFee: 'There is no fee for cancelling.',
+  _K.cancelOrderConfirm: 'Yes, cancel it',
+  _K.keepOrder: 'Keep order',
+  _K.cancelAccepted: 'The store has already accepted your order, so it can no longer be cancelled here. Contact support if you need help.',
+  _K.cancelChanged: 'The order changed and was not cancelled. Check its status, and contact support if you need help.',
   _K.addedToCart: 'Added to your cart',
   _K.cartTitle: 'Your cart',
   _K.cartEmpty: 'Your cart is empty.',
@@ -1165,6 +1353,18 @@ const _en = <_K, String>{
   _K.cashRounding: 'Cash rounding',
   _K.total: 'Total to pay',
   _K.placeOrder: 'Place order',
+  _K.promoCode: 'Promo code',
+  _K.applyCode: 'Apply',
+  _K.removeCode: 'Remove code',
+  _K.promoOfferBetter: 'The store’s offer is worth more than this code, so the offer applies. Discounts are not combined.',
+  _K.promoTooLarge: 'The discount would cover the whole amount or more, so this order has no discount.',
+  _K.promoUnknown: 'This code is not known.',
+  _K.promoEnded: 'This code has ended or was stopped.',
+  _K.promoExhausted: 'This code has run out.',
+  _K.promoNotApplicable: 'This code does not apply to this order.',
+  _K.promoUsed: 'You have already used this code as often as allowed.',
+  _K.storeOffersTpl: 'Store offers: {names}',
+  _K.discountNamedTpl: 'Discount: {name}',
   _K.quoteChanged:
       'Prices or availability changed. Check the new total, then confirm.',
   _K.missingItemsTitle: 'If an item is out of stock',
@@ -1203,6 +1403,7 @@ const _en = <_K, String>{
   _K.errCartFull: 'Your cart is full.',
   _K.errInvalidSelection: 'Choose the required options.',
   _K.errItemUnavailable: 'An item is no longer available.',
+  _K.prescriptionNotSold: 'Needs a prescription. Not sold in the app.',
   _K.errInsufficientStock: 'Not enough in stock.',
   _K.errStoreClosed: 'The store is closed now.',
   _K.errStoreCannotDeliver: 'This store cannot deliver orders right now.',

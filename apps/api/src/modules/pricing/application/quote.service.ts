@@ -23,6 +23,12 @@ import {
   StoreTypeQueries,
 } from '../../merchants/merchants.public.js';
 import { PaymentRegistryService } from '../../payments/payments.public.js';
+import {
+  type AppliedDiscount,
+  isPromoRefusal,
+  PromotionPricing,
+  type PromoNotice,
+} from '../../promotions/promotions.public.js';
 import { computeQuote, type QuoteComponents } from '../domain/quote.js';
 import { PricingRulesService } from './pricing-rules.service.js';
 
@@ -39,6 +45,10 @@ export interface QuoteRequest {
   };
   paymentMethod: PaymentMethodValue;
   lines: readonly LineSelection[];
+  /** A platform code the customer entered (ADR-0048). */
+  promoCode?: string | null;
+  /** No earlier order that was not cancelled, rejected or expired; unknown means false. */
+  firstOrder?: boolean;
 }
 
 /** A priced line as shown to the customer and snapshotted on the quote and the order. */
@@ -52,6 +62,8 @@ export interface QuotedLine {
   quantity: number;
   unitPriceMinor: string;
   lineTotalMinor: string;
+  /** This line's part of the discount (ADR-0048). */
+  discountShareMinor: string;
 }
 
 /** Everything a quote fixes: what order creation re-checks and snapshots (D-016, D-011). */
@@ -67,6 +79,10 @@ export interface PricedQuote {
   lines: QuotedLine[];
   catalogLines: CatalogLine[];
   components: QuoteComponents;
+  /** The one discount of this quote, if any (ADR-0048). */
+  discount: AppliedDiscount | null;
+  promoCode: string | null;
+  promoNotice: PromoNotice | null;
   deliveryFeeRule: { id: string; version: number };
   commissionRule: {
     id: string;
@@ -83,6 +99,12 @@ export interface PricedQuote {
   deliveryMode: 'PLATFORM_ONLY' | 'STORE_ONLY' | 'STORE_FIRST_THEN_PLATFORM';
 }
 
+export interface QuoteDiscountView {
+  label: string;
+  labelAr: string | null;
+  amountMinor: string;
+}
+
 export interface QuoteView {
   quoteId: string;
   expiresAt: Date;
@@ -92,6 +114,10 @@ export interface QuoteView {
   lines: QuotedLine[];
   itemsSubtotalMinor: string;
   discountMinor: string;
+  /** What the discount is called; who pays for it is not shown to the customer. */
+  discount: QuoteDiscountView | null;
+  /** Why an entered code is not the discount shown. */
+  promoNotice: PromoNotice | null;
   deliveryFeeMinor: string;
   serviceFeeMinor: string;
   taxMinor: string;
@@ -124,9 +150,15 @@ export class QuoteService {
     private readonly paymentRoutes: PaymentRegistryService,
     private readonly storeCouriers: StoreCourierRegistry,
     private readonly storeTypes: StoreTypeQueries,
+    private readonly promotions: PromotionPricing,
   ) {}
 
-  async price(db: TransactionClient, request: QuoteRequest, at = new Date()): Promise<PricedQuote> {
+  async price(
+    db: TransactionClient,
+    request: QuoteRequest,
+    at = new Date(),
+    options: { lockProducts?: boolean } = {},
+  ): Promise<PricedQuote> {
     if (request.lines.length === 0) throw rule('CART_EMPTY', 'The cart is empty.');
     const store = await this.merchants.storeContext(request.storeId, db);
     if (
@@ -201,7 +233,7 @@ export class QuoteService {
       throw rule('OUTSIDE_SERVICE_AREA', 'This address is outside the delivery area of the store.');
     }
 
-    const catalogLines = await this.catalog.priceLines(db, request.storeId, request.lines);
+    const catalogLines = await this.catalog.priceLines(db, request.storeId, request.lines, options);
     if (store.inventoryMode === 'TRACKED') {
       const items = await this.inventory.itemsFor(db, request.storeId, catalogLines);
       const wanted = new Map<string, number>();
@@ -238,7 +270,7 @@ export class QuoteService {
       db,
     );
     const minimumOrderMinor = effectiveMinimumOrder(store.minimumOrderMinor, floor);
-    const components = computeQuote({
+    const formula = {
       currency: market.currencyCode,
       marketId: market.id,
       lines: catalogLines.map((l) => ({
@@ -251,7 +283,30 @@ export class QuoteService {
       paymentMethod: request.paymentMethod,
       cashRoundingMinor: market.cashRoundingMinor,
       minimumOrderMinor,
+    };
+    const undiscounted = computeQuote(formula);
+    const chosen = await this.promotions.choose(db, {
+      marketId: market.id,
+      currency: market.currencyCode,
+      storeId: store.storeId,
+      storeType: store.kind,
+      customerId: request.customerId,
+      firstOrder: request.firstOrder ?? false,
+      promoCode: request.promoCode ?? null,
+      lines: catalogLines.map((l, i) => ({
+        productId: l.productId,
+        lineTotalMinor: undiscounted.lineTotals[i]!.minor,
+      })),
     });
+    let discount = chosen.discount;
+    let promoNotice = chosen.notice;
+    let components = discount ? computeQuote({ ...formula, discount }) : undiscounted;
+    // A discount never makes the payable amount zero: the order then gets none (ADR-0048).
+    if (discount && components.payable.minor === 0n) {
+      discount = null;
+      promoNotice = 'PROMO_DISCOUNT_EXCEEDS_TOTAL';
+      components = undiscounted;
+    }
     const lines: QuotedLine[] = catalogLines.map((l, i) => ({
       productId: l.productId,
       variantId: l.variantId,
@@ -262,6 +317,7 @@ export class QuoteService {
       quantity: l.quantity,
       unitPriceMinor: l.unitPriceMinor.toString(),
       lineTotalMinor: components.lineTotals[i]!.minor.toString(),
+      discountShareMinor: components.lineDiscounts[i]!.toString(),
     }));
     return {
       storeId: store.storeId,
@@ -275,6 +331,9 @@ export class QuoteService {
       lines,
       catalogLines,
       components,
+      discount,
+      promoCode: request.promoCode?.trim().toUpperCase() || null,
+      promoNotice,
       deliveryFeeRule: { id: fee.ruleId, version: fee.version },
       commissionRule: {
         id: commission.ruleId,
@@ -413,6 +472,9 @@ export class QuoteService {
         paymentMethod: priced.paymentMethod,
         cartHash: priced.cartHash,
         lines: priced.lines as unknown as object,
+        promotionId: priced.discount?.promotionId ?? null,
+        promoCode: priced.promoCode,
+        promoNotice: priced.promoNotice,
         itemsSubtotalMinor: c.itemsSubtotal.minor,
         merchantDiscountMinor: c.merchantDiscounts.minor,
         platformDiscountMinor: c.platformDiscounts.minor,
@@ -436,10 +498,23 @@ export class QuoteService {
     });
   }
 
+  /** The code entered with one of the customer's quotes (re-quoting after QUOTE_CHANGED). */
+  async promoCodeOf(customerId: string, quoteId: string): Promise<string | null> {
+    const q = await this.prisma.priceQuote.findFirst({
+      where: { id: quoteId, customerId },
+      select: { promoCode: true },
+    });
+    return q?.promoCode ?? null;
+  }
+
   /** A customer's own stored quote (e.g. the fresh one named by a QUOTE_CHANGED error). */
   async view(customerId: string, quoteId: string): Promise<QuoteView> {
     const q = await this.prisma.priceQuote.findFirst({ where: { id: quoteId, customerId } });
     if (!q) throw new DomainError('NOT_FOUND', 'QUOTE_NOT_FOUND', 'This quote does not exist.');
+    const promotion = q.promotionId
+      ? (await this.promotions.labels(this.prisma, [q.promotionId])).get(q.promotionId)
+      : undefined;
+    const discountMinor = (q.merchantDiscountMinor + q.platformDiscountMinor).toString();
     return {
       quoteId: q.id,
       expiresAt: q.expiresAt,
@@ -448,7 +523,11 @@ export class QuoteService {
       paymentMethod: q.paymentMethod,
       lines: q.lines as unknown as QuotedLine[],
       itemsSubtotalMinor: q.itemsSubtotalMinor.toString(),
-      discountMinor: (q.merchantDiscountMinor + q.platformDiscountMinor).toString(),
+      discountMinor,
+      discount: promotion
+        ? { label: promotion.label, labelAr: promotion.labelAr, amountMinor: discountMinor }
+        : null,
+      promoNotice: q.promoNotice as PromoNotice | null,
       deliveryFeeMinor: q.deliveryFeeMinor.toString(),
       serviceFeeMinor: q.serviceFeeMinor.toString(),
       taxMinor: q.taxMinor.toString(),
@@ -475,7 +554,14 @@ export class QuoteService {
       throw new DomainError('NOT_FOUND', 'QUOTE_NOT_FOUND', 'This quote does not exist.');
     }
     const stored = await tx.priceQuote.findUniqueOrThrow({ where: { id: quoteId } });
-    const priced = await this.price(tx, request);
+    // Order creation: hold the products until the order commits (D-069). The code is part of
+    // what was quoted; one that stopped working is a changed quote.
+    const priced = await this.price(tx, { ...request, promoCode: stored.promoCode }, new Date(), {
+      lockProducts: true,
+    }).catch((error: unknown) => {
+      if (!isPromoRefusal(error)) throw error;
+      throw quoteChanged(rows[0]!.expired);
+    });
     const c = priced.components;
     const same =
       !rows[0].expired &&
@@ -486,25 +572,29 @@ export class QuoteService {
       stored.itemsSubtotalMinor === c.itemsSubtotal.minor &&
       stored.deliveryFeeMinor === c.deliveryFee.minor &&
       stored.commissionMinor === c.commission.minor &&
+      stored.promotionId === (priced.discount?.promotionId ?? null) &&
+      stored.merchantDiscountMinor === c.merchantDiscounts.minor &&
+      stored.platformDiscountMinor === c.platformDiscounts.minor &&
       stored.cashRoundingMinor === c.cashRoundingMinor &&
       stored.deliveryFeeRuleId === priced.deliveryFeeRule.id &&
       stored.deliveryFeeRuleVersion === priced.deliveryFeeRule.version &&
       stored.commissionRuleId === priced.commissionRule.id &&
       stored.commissionRuleVersion === priced.commissionRule.version &&
       canonicalJson(stored.lines) === canonicalJson(priced.lines);
-    if (!same) {
-      throw new DomainError(
-        'CONFLICT',
-        'QUOTE_CHANGED',
-        rows[0].expired
-          ? 'The quote has expired. Please review the new total.'
-          : 'Prices or availability changed. Please review the new total.',
-        [{ field: 'quoteId', issue: rows[0].expired ? 'expired' : 'changed' }],
-      );
-    }
+    if (!same) throw quoteChanged(rows[0].expired);
     return { quoteId, priced };
   }
 }
+
+const quoteChanged = (expired: boolean) =>
+  new DomainError(
+    'CONFLICT',
+    'QUOTE_CHANGED',
+    expired
+      ? 'The quote has expired. Please review the new total.'
+      : 'Prices or availability changed. Please review the new total.',
+    [{ field: 'quoteId', issue: expired ? 'expired' : 'changed' }],
+  );
 
 /** Canonical selection hash: same store, address pin, lines and payment method ⇒ same hash. */
 export function cartHash(request: QuoteRequest): string {
@@ -515,6 +605,8 @@ export function cartHash(request: QuoteRequest): string {
     lng: request.address.location.lng,
     marketId: request.address.marketId,
     paymentMethod: request.paymentMethod,
+    // Only when a code was entered, so a quote without one keeps its hash.
+    ...(request.promoCode ? { promoCode: request.promoCode.trim().toUpperCase() } : {}),
     lines: request.lines.map((l) => ({
       productId: l.productId,
       variantId: l.variantId ?? null,
@@ -536,6 +628,14 @@ export function toView(quoteId: string, expiresAt: Date, priced: PricedQuote): Q
     lines: priced.lines,
     itemsSubtotalMinor: c.itemsSubtotal.minor.toString(),
     discountMinor: (c.merchantDiscounts.minor + c.platformDiscounts.minor).toString(),
+    discount: priced.discount
+      ? {
+          label: priced.discount.label,
+          labelAr: priced.discount.labelAr,
+          amountMinor: priced.discount.amountMinor.toString(),
+        }
+      : null,
+    promoNotice: priced.promoNotice,
     deliveryFeeMinor: c.deliveryFee.minor.toString(),
     serviceFeeMinor: c.serviceFee.minor.toString(),
     taxMinor: c.tax.minor.toString(),

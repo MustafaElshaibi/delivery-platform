@@ -12,6 +12,8 @@ Roles, permissions and sessions are described in [identity-and-access.md](identi
 | Another courier's offer | 409 `OFFER_NOT_AVAILABLE` |
 | Member in scope whose merchant role lacks the capability | 403 `FORBIDDEN` |
 | Suspended merchant | reads allowed, writes 403 `MERCHANT_NOT_ACTIVE` |
+| Merchant waiting for review (ADR-0049) | setup allowed; member and courier changes, opening a branch and public pictures 403 `MERCHANT_NOT_ACTIVE` |
+| Staff who are members of the merchant (ADR-0049) | accepting, rejecting or withdrawing its documents 403 `MERCHANT_DOCUMENT_SELF_REVIEW` |
 | Owner membership without a verified second factor (D-061a) | 403 `MFA_REQUIRED`; left out of lists, branch scope and realtime rooms |
 
 A resource reached through another one (an order through its branch) answers with the resource's own 404 (`MembershipAccess.forStore(..., { notFound })`), so ids of other tenants cannot be probed.
@@ -58,6 +60,7 @@ D-002c does not clearly cover these, so they do not ask for step-up (`Open:` in 
 | Account | sessions, notification read, own push device tokens (T-NOTIFY-003), verification confirm, lists | MFA-pending sessions per route |
 | Customer payments and amendments | checkout session and payment status (`online-payments.int-spec.ts`), amendment approve and decline (`order-revisions.int-spec.ts`) | |
 | Merchant branches, catalog, stock, closures | every `/merchant/stores/*` route that changes or reads a branch; foreign ids under one's own branch; branch-scoped members | |
+| Store offers (ADR-0048) | list, read, draft, activate, pause, resume, budget, end by another merchant (404) and by STAFF (403); another branch's offer id under one's own branch. Platform codes are staff routes by permission. `/admin/store-offers` needs `promotions.read` or `promotions.manage` and only stops an offer | |
 | Merchant team and documents | list, invite, remove, list/add/download documents; OWNER/MANAGER/STAFF; rejected merchant → 404 | |
 | Merchant orders | list, read, accept, reject, prepare, ready, confirm return; unavailable-items checks `orders.handle` and branch membership (cross-merchant 404 in `order-revisions.int-spec.ts`) | |
 | Merchant couriers and nominations | list, nominate, revoke, end (T-DELIVERY-011): another merchant → 404, STAFF → 403, a nomination is visible and answerable only by the verified phone it names | |
@@ -84,6 +87,8 @@ Support and audit (T-SUPPORT-001, T-WEB-009): `support.own` is self-service for 
 Reviews (T-REVIEW-001, ADR-0042): the customer writes under `orders.own`; `reviews.read` and `reviews.moderate` belong to SUPPORT, OPS_ADMIN and SUPER_ADMIN; the merchant capability `reviews.view` (branch scope) to OWNER and MANAGER. No merchant can hide or change a review.
 
 Outgoing money (T-PAYMENT-008, ADR-0043): `payments.outgoing.hold` (FINANCE, OPS_ADMIN, SUPER_ADMIN) reads the state and places a hold; `payments.outgoing.release` (FINANCE, SUPER_ADMIN) proposes, approves and rejects a release. Nobody decides their own proposal (service check, CHECKs and triggers). Every mutation needs a recent sign-in and an `Idempotency-Key`.
+
+Prescription mark (T-CATALOG-005, D-069): the branch product list and setting or removing the mark are `merchants.manage`, without step-up, with a reason and an audit row. A merchant with `catalog.manage` may only turn the mark on.
 
 Store types (T-MERCHANT-007, ADR-0046): `store_types.manage` belongs to OPS_ADMIN and SUPER_ADMIN, as `merchants.manage` does. For a regulated type, enabling it in a market, ending `regulated` or dropping a required document also needs `markets.activate`, step-up and a reason; the service decides, so the matrix marks these routes `no` and `store-types.int-spec.ts` proves the three checks. Turning `hidesAddress` off for a type with branches needs step-up and a reason (not `markets.activate`). Withdrawing a document's acceptance is `merchants.manage`.
 

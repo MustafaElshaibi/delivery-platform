@@ -26,9 +26,11 @@ class RatingLabel extends StatelessWidget {
               color: Theme.of(context).colorScheme.primary,
             ),
             const SizedBox(width: 4),
-            Text(
-              '${rating.average} ($count)',
-              textDirection: TextDirection.ltr,
+            Flexible(
+              child: Text(
+                '${rating.average} ($count)',
+                textDirection: TextDirection.ltr,
+              ),
             ),
           ],
         ),

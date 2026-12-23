@@ -193,6 +193,16 @@ export function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {
   return <span className={`ws-badge ${TONE[tone]}`}>{children}</span>;
 }
 
+/** Something that has to wait for someone else first, for example an approval. */
+export function Waiting({ children, ...rest }: { children: ReactNode; 'data-testid'?: string }) {
+  return (
+    <div className="ws-banner ws-banner--warning" {...rest}>
+      <Icon name="clock" />
+      <div className="min-w-0 flex-1">{children}</div>
+    </div>
+  );
+}
+
 /** While a page loads: its text for everyone, and the shape of what is coming. */
 export function Loading({ children }: { children: ReactNode }) {
   return (

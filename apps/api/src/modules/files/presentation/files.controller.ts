@@ -10,7 +10,7 @@ import {
   Post,
 } from '@nestjs/common';
 import { ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
-import { IsIn, IsInt, IsOptional, IsString, Length, Max, MaxLength, Min } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, Length, Max, Min } from 'class-validator';
 import { ApiEnvelopedResponse, ApiErrorResponses } from '../../../platform/http/openapi.js';
 import { OBJECT_STORAGE, type ObjectStorage } from '../../../platform/storage/object-storage.js';
 import {
@@ -76,13 +76,6 @@ export class FileDto {
   @ApiProperty({ type: Date, nullable: true }) urlExpiresAt!: Date | null;
 }
 
-export class TakeDownPictureDto {
-  @ApiProperty({ minLength: 3, maxLength: 500, description: 'Why (audited)' })
-  @IsString()
-  @MaxLength(1000)
-  reason!: string;
-}
-
 export class StorageStatusDto {
   @ApiProperty() configured!: boolean;
   @ApiProperty() reachable!: boolean;
@@ -108,7 +101,9 @@ export class FilesController {
       'BRANDING_ASSET needs branding.manage (public, PNG/JPEG/WebP, 2 MiB). COURIER_DOCUMENT is ' +
       "the courier's own (private, PNG/JPEG/PDF, 10 MiB). PRODUCT_IMAGE needs merchant.portal " +
       '(public, PNG/JPEG/WebP, 5 MiB; attached to a product with catalog.manage). ' +
-      'STORE_IMAGE is the same for a branch logo or cover (attached with store.settings). ' +
+      'STORE_LOGO (public, PNG/JPEG/WebP, 2 MiB, 2048 px a side) and STORE_COVER (public, same ' +
+      'types, 5 MiB, 4096 px a side) need merchant.portal and are set on a branch with ' +
+      'store.settings. ' +
       'MERCHANT_DOCUMENT (private, PNG/JPEG/PDF, 10 MiB) is for merchant owners and ' +
       'merchants.manage; it is read only through the merchant document routes. ' +
       'REFUND_EVIDENCE (private, same types) needs refunds.disburse and is read only through the ' +
@@ -159,23 +154,6 @@ export class FilesController {
     @ReqContext() ctx: RequestContext,
   ) {
     await this.files.remove(principal, fileId, ctx);
-    return { status: 'ok' };
-  }
-
-  @Post('admin/files/:fileId/take-down')
-  @HttpCode(200)
-  @RequirePermissions(Permission.MERCHANTS_MANAGE)
-  @ApiOperation({
-    summary: 'Remove an unsuitable product or branch picture everywhere (audited, permanent)',
-  })
-  @ApiEnvelopedResponse(OkDto)
-  async takeDown(
-    @CurrentPrincipal() principal: Principal,
-    @Param('fileId', new ParseUUIDPipe()) fileId: string,
-    @Body() body: TakeDownPictureDto,
-    @ReqContext() ctx: RequestContext,
-  ) {
-    await this.files.takeDown(principal, fileId, body.reason, ctx);
     return { status: 'ok' };
   }
 

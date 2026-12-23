@@ -3,6 +3,7 @@
  * provide every key (the compiler checks it). Functions take the values a text includes.
  */
 import { courierErrorsEn, couriersEn } from './couriers.en';
+import { offerErrorsEn, offersEn } from './offers.en';
 import { settlementsEn } from './settlements.en';
 import { supportEn, supportErrorsEn } from './support.en';
 
@@ -25,6 +26,7 @@ export const en = {
     stars: (n: number) => `Rated ${n} out of 5`,
   },
   couriers: couriersEn,
+  offers: offersEn,
   common: {
     otherLanguage: 'العربية',
     pageNotFound: 'Page not found',
@@ -128,11 +130,12 @@ export const en = {
 
   errors: {
     ...courierErrorsEn,
+    ...offerErrorsEn,
     ...supportErrorsEn,
     RECENT_AUTH_REQUIRED: 'Confirm it is you, then do it again.',
     STEP_UP_FAILED: 'That did not match.',
     FILE_CONTENT_REJECTED:
-      'The picture was refused: it is not a readable image or it is too large (at most 8192 pixels a side).',
+      'The picture was refused: it is not a readable image or it has too many pixels.',
     FILE_TYPE_NOT_ALLOWED: 'Use a PNG, JPEG or WebP picture.',
     FILE_TOO_LARGE: 'The picture is larger than 5 MB.',
     IMAGE_NOT_USABLE: 'This picture cannot be used. Upload it again.',
@@ -174,6 +177,7 @@ export const en = {
     CATEGORY_NAME_TAKEN: 'Another category in this branch already has that name.',
     CATEGORY_NOT_FOUND: 'This category no longer exists.',
     PRODUCT_NOT_FOUND: 'This product no longer exists.',
+    PRESCRIPTION_CLEAR_STAFF_ONLY: 'Only support can remove the prescription mark.',
     INVALID_OPTION_RULES:
       'Check the choice limits: the minimum cannot exceed the maximum or the number of choices.',
     INVENTORY_ITEM_NOT_FOUND: 'This stock item no longer exists.',
@@ -200,6 +204,8 @@ export const en = {
     forgot: 'Forgot your password?',
     haveInvitation: 'Have an invitation code? Join a merchant',
     promise: 'Take orders, run your menu and see what you are paid.',
+    addStore:
+      'New store? In the customer app open your account, choose “Add your store”, then sign in here with the email you added there.',
   },
 
   mfa: {
@@ -282,6 +288,22 @@ export const en = {
     myBranches: 'My branches',
   },
 
+  application: {
+    state: {
+      PENDING_REVIEW: 'Waiting for review',
+      APPROVED: 'Approved',
+      REJECTED: 'Not approved',
+      CLOSED: 'Application closed',
+    } as Record<string, string>,
+    waiting:
+      'The platform team is reviewing your store. You can prepare the branch and its products meanwhile. Pictures of the store and its products can be added after approval.',
+    needed: 'Upload these documents:',
+    nothingMissing: 'No document is missing.',
+    reason: 'Reason:',
+    applyAgain: 'You can send a new application from the customer app.',
+    limit: 'No new application can be sent for now.',
+  },
+
   home: {
     loadFailed: 'Could not load your merchants. Try again.',
     noMerchant: 'You are not a member of any merchant.',
@@ -346,17 +368,11 @@ export const en = {
   } as Record<string, string>,
 
   settings: {
-    picturesTitle: 'Logo and cover',
-    picturesHint: 'Customers see these in the app. They are shown as soon as they are uploaded.',
-    logo: 'Logo',
-    logoHint: 'Square, at least 400 by 400 pixels.',
-    cover: 'Cover photo',
-    coverHint: 'Twice as wide as it is high, for example 1600 by 800 pixels.',
-    changePicture: 'Change picture',
     takingOrders: 'Taking orders',
     branchStatus: 'Branch status:',
     managedByPlatform: (status: string) => `This branch is ${status} by the platform.`,
     openBranch: 'Open branch',
+    opensAfterApproval: 'The branch can be opened after the store is approved.',
     pauseBranch: 'Pause branch',
     busyTitle: 'Busy mode',
     busyUntil: (time: string, zone: string) => `No new orders until ${time} (${zone}).`,
@@ -401,14 +417,34 @@ export const en = {
     addClosure: 'Add closure',
   },
 
+  pictures: {
+    title: 'Logo and cover',
+    intro: 'Customers see these in the list of stores and on your store page.',
+    none: 'No picture',
+    afterApproval: 'Pictures can be added after the store is approved.',
+    upload: 'Upload picture',
+    replace: 'Replace picture',
+    remove: 'Remove picture',
+    uploading: (percent: number) => `Uploading ${percent}%`,
+    wrongType: 'Use a PNG, JPEG or WebP picture.',
+    failed: 'The picture could not be uploaded. Try again.',
+    logo: {
+      label: 'Logo',
+      hint: 'Square. PNG, JPEG or WebP, up to 2 MB and 2048 pixels a side.',
+      tooLarge: 'The logo is larger than 2 MB.',
+    },
+    cover: {
+      label: 'Cover picture',
+      hint: 'Wide. PNG, JPEG or WebP, up to 5 MB and 4096 pixels a side.',
+      tooLarge: 'The cover picture is larger than 5 MB.',
+    },
+  },
+
   catalog: {
     noPicture: 'No picture',
     uploadPicture: 'Upload picture',
     removePicture: 'Remove picture',
-    pictureUploading: 'Uploading…',
-    pictureWrongType: 'Use a PNG, JPEG or WebP picture.',
     pictureTooLarge: 'The picture is larger than 5 MB.',
-    pictureUploadFailed: 'The picture could not be uploaded. Try again.',
     loading: 'Loading the menu…',
     loadFailed: 'Could not load the menu. Try again.',
     noCategories: 'No categories yet.',
@@ -453,6 +489,12 @@ export const en = {
     extraPrice: (currency: string) => `Extra price (${currency})`,
     addChoice: 'Add choice',
     addChoiceGroup: 'Add choice group',
+    needsPrescription: 'Needs a prescription',
+    prescriptionHint:
+      'Customers see it, but it cannot be ordered in the app. Only support can remove this mark.',
+    prescriptionLocked: 'Ask support to change it.',
+    confirmPrescription: (name: string) =>
+      `Mark ${name} as needing a prescription? It can no longer be ordered, and only support can undo this.`,
     productAdded: 'Product added.',
     addProduct: 'Add product',
   },
@@ -542,6 +584,8 @@ export const en = {
     itemsTotal: 'Items',
     deliveryFee: 'Delivery fee',
     cashRounding: 'Cash rounding',
+    storeDiscount: 'Discount paid by your store',
+    platformDiscount: 'Discount paid by the platform',
     customerPays: 'Customer pays',
     payment: 'Payment',
     cashOnDelivery: 'Cash on delivery',

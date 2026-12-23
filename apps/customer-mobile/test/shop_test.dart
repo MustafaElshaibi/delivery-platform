@@ -131,6 +131,115 @@ void main() {
     },
   );
 
+  for (final (locale, strings) in [('ar', ar), ('en', en)]) {
+    testWidgets(
+      'a product that needs a prescription says so and has no add button '
+      '($locale, D-069)',
+      (tester) async {
+        final (backend, _) = await shop(
+          tester,
+          locale: Locale(locale),
+          before: (api) {
+            api
+                    .backend
+                    .overrides['/api/v1/stores/${ShopApi.storeId}/products'] =
+                (_) => reply(
+                  200,
+                  ok([ShopApi.product()..['requiresPrescription'] = true]),
+                );
+          },
+        );
+        await tapText(
+          tester,
+          locale == 'ar' ? 'بيت الزربيان' : 'Zurbian House',
+        );
+        expect(find.text(strings.prescriptionNotSold), findsOneWidget);
+        await tapText(tester, locale == 'ar' ? 'زربيان' : 'Zurbian');
+        expect(find.byKey(const Key('prescription-notice')), findsOneWidget);
+        expect(find.byKey(const Key('add-to-cart')), findsNothing);
+        expect(find.byKey(const Key('qty-plus')), findsNothing);
+        expect(sent(backend, '/api/v1/cart/items'), isEmpty);
+      },
+    );
+  }
+
+  testWidgets(
+    'a cart line that needs a prescription is named and can be removed (D-069)',
+    (tester) async {
+      var removed = false;
+      final (backend, _) = await shop(
+        tester,
+        locale: const Locale('en'),
+        before: (api) {
+          fillCart(api);
+          Map<String, Object?> marked() => {
+            'storeId': ShopApi.storeId,
+            'items': [
+              if (!removed)
+                {
+                  ...(api.cart()['items']! as List<Object?>).single!
+                      as Map<String, Object?>,
+                  'productName': 'Amoxicillin',
+                  'options': <Object?>[],
+                  'unitPriceMinor': null,
+                  'available': false,
+                  'unavailableReason': 'PRESCRIPTION_REQUIRED',
+                },
+            ],
+          };
+          api.backend.overrides['/api/v1/cart'] = (_) =>
+              reply(200, ok(marked()));
+          api.backend.overrides['/api/v1/cart/items/item-1'] = (_) {
+            removed = true;
+            return reply(200, ok(marked()));
+          };
+        },
+      );
+      await tapText(tester, en.viewCart(1));
+      expect(find.text('Amoxicillin'), findsOneWidget);
+      expect(find.text(en.prescriptionNotSold), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(find.byKey(const Key('checkout')))
+            .onPressed,
+        isNull,
+      );
+      await tapText(tester, en.remove);
+      expect(sent(backend, '/api/v1/cart/items/item-1'), hasLength(1));
+      expect(find.text(en.cartEmpty), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'checkout says in plain words which line the server refused (D-069)',
+    (tester) async {
+      await shop(
+        tester,
+        locale: const Locale('en'),
+        before: (api) {
+          fillCart(api);
+          api.placeRefusals.add(
+            () => reply(422, {
+              'success': false,
+              'error': {
+                'code': 'PRESCRIPTION_REQUIRED',
+                'message': 'server text the app never shows',
+                'details': [
+                  {'field': ShopApi.productId, 'issue': 'Zurbian'},
+                ],
+              },
+              'meta': {'requestId': 'req-rx'},
+            }),
+          );
+        },
+      );
+      await tapText(tester, en.viewCart(1));
+      await tapKey(tester, 'checkout');
+      await tapText(tester, en.placeOrder);
+      expect(find.text('Zurbian: ${en.prescriptionNotSold}'), findsOneWidget);
+    },
+  );
+
   for (final (locale, shown) in [('ar', 'ورود'), ('en', 'Flowers')]) {
     testWidgets('a store shows the name of its type in $locale (D-068)', (
       tester,
@@ -151,6 +260,14 @@ void main() {
           );
           api.backend.overrides['/api/v1/stores'] = (_) =>
               reply(200, ok([flowers]));
+          // Cards name the kind where the home lists several (T-MOBILE-010).
+          api.backend.overrides['/api/v1/store-types'] = (_) => reply(
+            200,
+            ok([
+              ShopApi.kind('RESTAURANT', 'Restaurant', 'مطعم'),
+              ShopApi.kind('GROCERY', 'Grocery', 'بقالة'),
+            ]),
+          );
         },
       );
       expect(find.textContaining(shown), findsOneWidget);
@@ -621,6 +738,7 @@ void main() {
 
     expect(find.text(ar.errOffline), findsOneWidget);
     online = true;
+    await tester.ensureVisible(find.text(ar.retry));
     await tapText(tester, ar.retry);
     expect(find.text('بيت الزربيان'), findsOneWidget);
   });

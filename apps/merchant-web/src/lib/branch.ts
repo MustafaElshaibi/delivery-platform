@@ -18,7 +18,8 @@ export type Capability =
   | 'orders.handle'
   | 'reviews.view'
   | 'settlements.view'
-  | 'couriers.manage';
+  | 'couriers.manage'
+  | 'offers.manage';
 
 export type StoreView = components['schemas']['StoreDto'];
 export type MembershipView = components['schemas']['MembershipDto'];

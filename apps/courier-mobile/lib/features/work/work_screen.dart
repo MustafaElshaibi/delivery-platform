@@ -100,8 +100,10 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
               data: (d) => RefreshIndicator(
                 onRefresh: () async {
                   ref.invalidate(nominationsProvider);
-                  await ref.read(dutyProvider.notifier).reload();
-                  await ref.read(jobProvider.notifier).refresh();
+                  final duty = ref.read(dutyProvider.notifier);
+                  final job = ref.read(jobProvider.notifier);
+                  await duty.reload();
+                  await job.refresh();
                 },
                 child: SingleChildScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),

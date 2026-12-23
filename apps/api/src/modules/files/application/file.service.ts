@@ -6,6 +6,8 @@ import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { OBJECT_STORAGE, type ObjectStorage } from '../../../platform/storage/object-storage.js';
 import { Permission, type Principal, type RequestContext } from '../../identity/identity.public.js';
 import { FileRemovalRules } from './file-removal-rules.js';
+import { FileUploadRules } from './file-upload-rules.js';
+import { FileTakedown } from './file-takedown.js';
 import {
   type AllowedType,
   cleanFileName,
@@ -63,12 +65,16 @@ type Row = {
   completedAt: Date | null;
 };
 
+/** Pictures a merchant member uploads; the module that shows one decides who may remove it. */
+const MERCHANT_PICTURES: ReadonlySet<FilePurposeValue> = new Set([
+  'PRODUCT_IMAGE',
+  'STORE_LOGO',
+  'STORE_COVER',
+]);
+
 const notFound = () => new DomainError('NOT_FOUND', 'FILE_NOT_FOUND', 'File not found.');
 const forbidden = () =>
   new DomainError('FORBIDDEN', 'FORBIDDEN', 'You do not have permission to do this.');
-
-/** Pictures of a merchant's products and branches: their use decides who may remove them. */
-const MERCHANT_PICTURES: ReadonlySet<string> = new Set(['PRODUCT_IMAGE', 'STORE_IMAGE']);
 
 /** Purposes that only their owning module reads; kept, never removed here. */
 const MODULE_OWNED: ReadonlySet<string> = new Set([
@@ -104,6 +110,8 @@ export class FileService {
     private readonly audit: AuditLogService,
     @Inject(OBJECT_STORAGE) private readonly storage: ObjectStorage,
     private readonly removal: FileRemovalRules,
+    private readonly uploads: FileUploadRules,
+    private readonly takedown: FileTakedown,
   ) {}
 
   private requireStorage(): void {
@@ -123,9 +131,9 @@ export class FileService {
       case 'COURIER_DOCUMENT':
         return principal.permissions.has(Permission.COURIER_WORK);
       case 'PRODUCT_IMAGE':
-      case 'STORE_IMAGE':
-        // Attaching it checks the branch and the member's capability: catalog.manage for a
-        // product (CatalogService), store.settings for the branch itself (StoreService).
+      case 'STORE_LOGO':
+      case 'STORE_COVER':
+        // Attaching it checks the branch and the capability (CatalogService, StoreService).
         return principal.permissions.has(Permission.MERCHANT_PORTAL);
       case 'MERCHANT_DOCUMENT':
         // Attaching it to a merchant checks ownership (MerchantDocumentService).
@@ -157,7 +165,8 @@ export class FileService {
         if (f.ownerId === principal.userId) return 'own';
         return principal.permissions.has(Permission.COURIERS_MANAGE) ? 'staff' : null;
       case 'PRODUCT_IMAGE':
-      case 'STORE_IMAGE':
+      case 'STORE_LOGO':
+      case 'STORE_COVER':
         return f.ownerId === principal.userId ? 'own' : null; // public at its URL anyway
       case 'MERCHANT_DOCUMENT':
       case 'REFUND_EVIDENCE':
@@ -174,6 +183,7 @@ export class FileService {
   ): Promise<UploadTicket> {
     this.requireStorage();
     if (!this.mayUpload(principal, input.purpose)) throw forbidden();
+    await this.uploads.assert(input.purpose, principal);
     const rules = PURPOSES[input.purpose];
     if (!(rules.contentTypes as readonly string[]).includes(input.contentType)) {
       throw new DomainError(
@@ -270,7 +280,7 @@ export class FileService {
     // Images are rewritten without identifying metadata and checked for size (T-CATALOG-003).
     let stored: Uint8Array = bytes;
     if (f.contentType.startsWith('image/')) {
-      const cleaned = cleanImage(bytes, f.contentType as ImageType);
+      const cleaned = cleanImage(bytes, f.contentType as ImageType, rules.maxImageSide);
       if (!cleaned.ok) {
         await this.storage.delete('private', pending);
         await this.prisma.storedFile.updateMany({
@@ -380,7 +390,7 @@ export class FileService {
     const f = (await this.prisma.storedFile.findUnique({ where: { id: fileId } })) as Row | null;
     // Verification documents are kept (D-022 retention): nobody removes them here.
     if (!f || f.status !== 'READY' || MODULE_OWNED.has(f.purpose)) throw notFound();
-    // A product's or branch's picture also needs a portal session and whatever its use requires.
+    // A merchant's picture also needs a portal session and whatever its use requires.
     const allowed =
       f.purpose === 'BRANDING_ASSET'
         ? principal.permissions.has(Permission.BRANDING_MANAGE)
@@ -389,12 +399,11 @@ export class FileService {
             (principal.permissions.has(Permission.MERCHANT_PORTAL) &&
               (await this.removal.allows(f.purpose, f.id, principal))));
     if (!allowed) throw accessRefusal(notFound());
-    const done = await this.prisma.storedFile.updateMany({
-      where: { id: f.id, status: 'READY' },
-      data: { status: 'DELETED', deletedAt: new Date(), deletedById: principal.userId },
-    });
-    if (done.count !== 1) throw notFound();
-    await this.storage.delete(f.isPublic ? 'public' : 'private', f.objectKey);
+    // The worker removes the bytes and retries, so a storage error cannot leave them behind.
+    const done = await this.prisma.$transaction((tx) =>
+      this.takedown.deleteReady(tx, f.id, principal.userId),
+    );
+    if (!done) throw notFound();
     await this.audit.record({
       actorType: 'USER',
       actorId: principal.userId,
@@ -403,50 +412,6 @@ export class FileService {
       resourceId: f.id,
       requestId: ctx.requestId ?? null,
       metadata: { purpose: f.purpose },
-    });
-  }
-
-  /**
-   * Platform staff take down an unsuitable picture of a product or branch (T-MERCHANT-010). It
-   * disappears wherever it is used, and cannot be attached again because it is no longer READY.
-   * The caller's permission is checked by the route; other purposes are not found here.
-   */
-  async takeDown(
-    principal: Principal,
-    fileId: string,
-    input: string,
-    ctx: RequestContext,
-  ): Promise<void> {
-    const reason = input.trim();
-    if (reason.length < 3 || reason.length > 500) {
-      throw new DomainError('INVALID_INPUT', 'REASON_REQUIRED', 'Give a reason.', [
-        { field: 'reason', issue: '3 to 500 characters' },
-      ]);
-    }
-    this.requireStorage();
-    const f = (await this.prisma.storedFile.findUnique({ where: { id: fileId } })) as Row | null;
-    if (!f || f.status !== 'READY' || !MERCHANT_PICTURES.has(f.purpose)) throw notFound();
-    // The bytes go first: if the database step fails, the picture is already offline and the
-    // request can be repeated. The other way round it could stay public with nothing to retry.
-    await this.storage.delete('public', f.objectKey);
-    await this.prisma.$transaction(async (tx) => {
-      const done = await tx.storedFile.updateMany({
-        where: { id: f.id, status: 'READY' },
-        data: { status: 'DELETED', deletedAt: new Date(), deletedById: principal.userId },
-      });
-      if (done.count !== 1) throw notFound(); // someone else was first
-      await this.audit.record(
-        {
-          actorType: 'USER',
-          actorId: principal.userId,
-          action: 'file.taken_down',
-          resourceType: 'stored_file',
-          resourceId: f.id,
-          requestId: ctx.requestId ?? null,
-          metadata: { purpose: f.purpose, ownerId: f.ownerId, reason },
-        },
-        tx,
-      );
     });
   }
 }

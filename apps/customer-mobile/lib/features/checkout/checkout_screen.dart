@@ -25,6 +25,8 @@ import '../shop_providers.dart';
 ///   again. An expired quote is re-priced by the server, so the app needs no clock of its own.
 /// - **`QUOTE_ALREADY_USED`:** the order already exists (an earlier attempt succeeded), so the
 ///   customer goes to the order list instead of seeing an error.
+/// - **A promo code** is kept for this checkout only. Every price with it is the server's; a code
+///   that stopped working is said so next to the field, and the customer confirms the new total.
 /// - **A verified phone** is required to place an order (D-021): unverified customers confirm
 ///   first and come back here.
 class CheckoutScreen extends ConsumerStatefulWidget {
@@ -43,11 +45,71 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   bool _busy = false;
   String? _error;
   PlaceOrderDtoMissingItemsPolicy? _missingItems;
+  final _codeField = TextEditingController();
+
+  /// The code the shown quote was asked with.
+  String? _code;
+  String? _codeError;
+  bool _applying = false;
 
   @override
   void initState() {
     super.initState();
     _requote();
+  }
+
+  @override
+  void dispose() {
+    _codeField.dispose();
+    super.dispose();
+  }
+
+  /// A quote with the kept code. A refused code is dropped, said next to the field, and the
+  /// quote is the one without it.
+  Future<QuoteDto> _quoteWithCode(String addressId, AppStrings s) async {
+    final orders = ref.read(orderRepositoryProvider);
+    try {
+      return await orders.quote(addressId, promoCode: _code);
+    } on ServerRejection catch (e) {
+      if (_code == null || !e.code.startsWith('PROMO_CODE_')) rethrow;
+      _code = null;
+      _codeError = failureMessage(e, s);
+      return orders.quote(addressId);
+    }
+  }
+
+  /// Applies [code], or removes the kept one when null. A refusal leaves the shown quote as it is.
+  Future<void> _useCode(String? code) async {
+    final addressId = _addressId;
+    if (addressId == null || _applying || _busy) return;
+    final s = AppStrings.of(context);
+    setState(() {
+      _applying = true;
+      _codeError = null;
+      _error = null;
+    });
+    try {
+      final quote = await ref
+          .read(orderRepositoryProvider)
+          .quote(addressId, promoCode: code);
+      if (!mounted) return;
+      setState(() {
+        _code = code;
+        if (code == null) _codeField.clear();
+        _adopt(quote, changed: false);
+      });
+    } catch (error) {
+      if (mounted) setState(() => _codeError = failureMessage(error, s));
+    } finally {
+      if (mounted) setState(() => _applying = false);
+    }
+  }
+
+  void _applyTyped() {
+    final typed = _codeField.text.trim().toUpperCase();
+    if (typed.isEmpty) return;
+    _codeField.text = typed;
+    _useCode(typed);
   }
 
   void _adopt(QuoteDto quote, {required bool changed}) {
@@ -63,6 +125,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     });
     try {
       final address = await ref.read(deliveryAddressProvider.future);
+      if (!mounted) return;
       if (address == null) {
         throw const ServerRejection(
           statusCode: 404,
@@ -70,14 +133,24 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           message: '',
         );
       }
-      final quote = await ref.read(orderRepositoryProvider).quote(address.id);
+      if (!mounted) return;
+      final quote = await _quoteWithCode(address.id, AppStrings.of(context));
       if (!mounted) return;
       setState(() {
         _addressId = address.id;
         _adopt(quote, changed: false);
       });
     } catch (error) {
-      if (mounted) setState(() => _loadError = error);
+      if (!mounted) return;
+      _reloadCartIfRefused(error);
+      setState(() => _loadError = error);
+    }
+  }
+
+  /// A line can be marked after it was put in the cart: the cart then shows which one.
+  void _reloadCartIfRefused(Object error) {
+    if (error is ServerRejection && error.code == 'PRESCRIPTION_REQUIRED') {
+      ref.invalidate(cartProvider);
     }
   }
 
@@ -102,6 +175,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       _busy = true;
       _error = null;
     });
+    // The order may be placed after the customer leaves: the cart must still be read again.
+    final providers = ProviderScope.containerOf(context, listen: false);
     try {
       final order = await ref
           .read(orderRepositoryProvider)
@@ -113,9 +188,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 ? _missingItems
                 : null,
           );
-      ref.invalidate(cartProvider);
+      providers.invalidate(cartProvider);
       if (mounted) context.go(Routes.order(order.id));
     } on ServerRejection catch (e) {
+      if (e.code == 'QUOTE_ALREADY_USED') providers.invalidate(cartProvider);
       await _refused(e, s);
     } catch (error) {
       // Offline or a lost response: keep the key, so trying again cannot order twice.
@@ -126,6 +202,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   }
 
   Future<void> _refused(ServerRejection e, AppStrings s) async {
+    // Nobody is on checkout to read the message.
+    if (!mounted) return;
     switch (e.code) {
       case 'QUOTE_CHANGED':
         final freshId = e.details
@@ -133,8 +211,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             .firstOrNull
             ?.issue;
         try {
-          final fresh = freshId == null
-              ? await ref.read(orderRepositoryProvider).quote(_addressId!)
+          // With a code, ask again with it: a code that stopped working then says why.
+          final fresh = freshId == null || _code != null
+              ? await _quoteWithCode(_addressId!, s)
               : await ref.read(orderRepositoryProvider).storedQuote(freshId);
           if (mounted) setState(() => _adopt(fresh, changed: true));
         } catch (error) {
@@ -155,10 +234,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         }
         if (mounted) setState(() => _error = failureMessage(e, s));
       case 'QUOTE_ALREADY_USED':
-        ref.invalidate(cartProvider);
-        if (mounted) context.go(Routes.orders);
+        context.go(Routes.orders);
       default:
-        if (mounted) setState(() => _error = failureMessage(e, s));
+        if (!mounted) return;
+        _reloadCartIfRefused(e);
+        setState(() => _error = failureMessage(e, s));
     }
   }
 
@@ -197,16 +277,13 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       if (!always && isZeroMinor(minor)) return const SizedBox.shrink();
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 2),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                label,
-                style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
-              ),
-            ),
-            Text(money(minor)),
-          ],
+        // With large text the amount moves under its label instead of overflowing.
+        child: _Spread(
+          start: Text(
+            label,
+            style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+          ),
+          end: Text(money(minor)),
         ),
       );
     }
@@ -219,13 +296,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
-              if (_changed) ...[
-                Notice(
-                  icon: Icons.price_change_outlined,
-                  message: s.quoteChanged,
-                ),
-                gap,
-              ],
               if (address != null) ...[
                 Panel(
                   child: Row(
@@ -309,12 +379,22 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 ),
                 gap,
               ],
+              Panel(child: _codeSection(s, q)),
+              gap,
               Panel(
                 title: s.orderSummary,
                 child: Column(
                   children: [
                     row(s.subtotal, q.itemsSubtotalMinor, always: true),
-                    row(s.discount, q.discountMinor),
+                    if (q.discount case final discount?)
+                      row(
+                        s.discountNamed(
+                          localizedName(s, discount.label, discount.labelAr),
+                        ),
+                        '-${discount.amountMinor}',
+                      )
+                    else
+                      row(s.discount, q.discountMinor),
                     row(s.deliveryFee, q.deliveryFeeMinor, always: true),
                     row(s.serviceFee, q.serviceFeeMinor),
                     row(s.tax, q.taxMinor),
@@ -336,22 +416,28 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             ],
           ),
         ),
-        // The amount to pay stands beside the button that agrees to it.
+        // The amount to pay, and that it changed, stand beside the button that agrees to it.
         ActionBar(
           children: [
+            if (_changed) ...[
+              Notice(
+                icon: Icons.price_change_outlined,
+                message: s.quoteChanged,
+              ),
+              gap,
+            ],
             ErrorText(_error),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(s.total, style: theme.textTheme.titleMedium),
-                ),
-                Text(money(q.payableMinor), style: theme.textTheme.titleLarge),
-              ],
+            _Spread(
+              start: Text(s.total, style: theme.textTheme.titleMedium),
+              end: Text(
+                money(q.payableMinor),
+                style: theme.textTheme.titleLarge,
+              ),
             ),
             const SizedBox(height: WasselSpace.s2),
             BusyButton(
               label: s.placeOrder,
-              busy: _busy,
+              busy: _busy || _applying,
               onPressed: () => _place(store),
             ),
           ],
@@ -359,4 +445,87 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       ],
     );
   }
+
+  Widget _codeSection(AppStrings s, QuoteDto q) {
+    final theme = Theme.of(context);
+    final applied = _code;
+    final notice = s.promoNotice(q.promoNotice?.toJson());
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (applied == null)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: TextField(
+                  key: const Key('promo-code'),
+                  controller: _codeField,
+                  // A code is Latin letters and digits, also in the Arabic layout.
+                  textDirection: TextDirection.ltr,
+                  textCapitalization: TextCapitalization.characters,
+                  autocorrect: false,
+                  enabled: !_busy,
+                  maxLength: 20,
+                  decoration: InputDecoration(
+                    labelText: s.promoCode,
+                    counterText: '',
+                  ),
+                  onSubmitted: (_) => _applyTyped(),
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton(
+                key: const Key('apply-code'),
+                onPressed: _applying || _busy ? null : _applyTyped,
+                child: _applying
+                    ? const SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(s.applyCode),
+              ),
+            ],
+          )
+        else
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            children: [
+              Text(
+                applied,
+                textDirection: TextDirection.ltr,
+                style: theme.textTheme.titleSmall,
+              ),
+              TextButton(
+                key: const Key('remove-code'),
+                onPressed: _applying || _busy ? null : () => _useCode(null),
+                child: Text(s.removeCode),
+              ),
+            ],
+          ),
+        if (notice != null) Text(notice, style: theme.textTheme.bodySmall),
+        ErrorText(_codeError),
+      ],
+    );
+  }
+}
+
+/// [start] and [end] at the two sides, on two lines when one is too narrow.
+class _Spread extends StatelessWidget {
+  const _Spread({required this.start, required this.end});
+
+  final Widget start;
+  final Widget end;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: double.infinity,
+    child: Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      spacing: 8,
+      children: [start, end],
+    ),
+  );
 }

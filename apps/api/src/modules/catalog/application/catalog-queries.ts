@@ -5,7 +5,6 @@ import {
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
 import { FileQueries } from '../../files/files.public.js';
-import { searchWords } from '../domain/search-text.js';
 
 /** What a customer selected for one cart or order line. */
 export interface LineSelection {
@@ -47,6 +46,8 @@ export interface PublicProduct {
   priceMinor: string;
   /** Public URL of the picture, or null. */
   imageUrl: string | null;
+  /** Listed, but not sold in the app (D-069). */
+  requiresPrescription: boolean;
   variants: {
     id: string;
     name: string;
@@ -62,13 +63,6 @@ export interface PublicProduct {
     maxSelect: number;
     options: PublicOption[];
   }[];
-}
-
-/** What a search found in one branch: the best matches, and how many there are in all. */
-export interface StoreMatches {
-  storeId: string;
-  matchCount: number;
-  products: PublicProduct[];
 }
 
 export interface PublicCategory {
@@ -90,6 +84,15 @@ const unavailable = (productId: string, issue: string) =>
     { field: productId, issue },
   ]);
 
+/** D-069: names the refused line (the product id and its name). */
+const prescriptionRequired = (productId: string, name: string) =>
+  new DomainError(
+    'RULE_VIOLATION',
+    'PRESCRIPTION_REQUIRED',
+    `${name} needs a prescription and is not sold in the app.`,
+    [{ field: productId, issue: name }],
+  );
+
 const invalidSelection = (productId: string, issue: string) =>
   new DomainError('RULE_VIOLATION', 'INVALID_SELECTION', 'The selected options are not valid.', [
     { field: productId, issue },
@@ -108,14 +111,21 @@ export class CatalogQueries {
   ) {}
 
   /** Public picture URLs of these products (deleted or unfinished files are absent). */
-  private async images(
-    rows: readonly { imageFileId: string | null }[],
-  ): Promise<Map<string, string>> {
+  async images(rows: readonly { imageFileId: string | null }[]): Promise<Map<string, string>> {
     const found = await this.files.publicFiles(
       'PRODUCT_IMAGE',
       rows.flatMap((r) => (r.imageFileId ? [r.imageFileId] : [])),
     );
     return new Map([...found].map(([id, f]) => [id, f.url]));
+  }
+
+  /** Refuses a product that needs a prescription (changing a line already in a cart). */
+  async assertNoPrescription(productId: string): Promise<void> {
+    const p = await this.prisma.product.findUnique({
+      where: { id: productId },
+      select: { name: true, requiresPrescription: true },
+    });
+    if (p?.requiresPrescription) throw prescriptionRequired(productId, p.name);
   }
 
   async publicCategories(storeId: string): Promise<PublicCategory[]> {
@@ -156,66 +166,6 @@ export class CatalogQueries {
     return rows.map((r) => toPublic(r, images));
   }
 
-  /**
-   * Products of these branches with every word of `query` in the name or description, whatever
-   * the Arabic spelling (T-CATALOG-006). Branches with a match in a name come first; each
-   * carries at most `perStore` products.
-   */
-  async searchProducts(
-    storeIds: readonly string[],
-    query: string,
-    limit: { stores: number; perStore: number },
-  ): Promise<StoreMatches[]> {
-    const words = searchWords(query);
-    if (storeIds.length === 0 || words.length === 0) return [];
-    const patterns = words.map((w) => `%${w.replace(/[\\%_]/g, '\\$&')}%`);
-    const hits = await this.prisma.$queryRaw<{ id: string; storeId: string; matchCount: number }[]>`
-      WITH found AS (
-        SELECT p.id, p.store_id, p.sort_order, p.name,
-               p.search_name LIKE ALL(${patterns}::text[]) AS named
-        FROM products p
-        JOIN categories c ON c.id = p.category_id
-        WHERE p.store_id = ANY(${storeIds}::uuid[])
-          AND p.deleted_at IS NULL AND p.is_active AND p.is_available AND c.is_active
-          AND p.search_name || ' ' || p.search_details LIKE ALL(${patterns}::text[])
-      ), ranked AS (
-        SELECT f.*,
-               row_number() OVER (
-                 PARTITION BY store_id ORDER BY named DESC, sort_order, name, id
-               ) AS place,
-               count(*) OVER (PARTITION BY store_id)::int AS matches,
-               bool_or(named) OVER (PARTITION BY store_id) AS store_named
-        FROM found f
-      ), stores AS (
-        SELECT store_id FROM ranked WHERE place = 1
-        ORDER BY store_named DESC, matches DESC, store_id
-        LIMIT ${limit.stores}
-      )
-      SELECT r.id, r.store_id AS "storeId", r.matches AS "matchCount"
-      FROM ranked r JOIN stores s USING (store_id)
-      WHERE r.place <= ${limit.perStore}
-      ORDER BY r.store_named DESC, r.matches DESC, r.store_id, r.place`;
-    const rows = await this.prisma.product.findMany({
-      where: { id: { in: hits.map((h) => h.id) } },
-      include: productInclude,
-    });
-    const images = await this.images(rows);
-    const products = new Map(rows.map((r) => [r.id, toPublic(r, images)]));
-    const found = new Map<string, StoreMatches>();
-    for (const hit of hits) {
-      const product = products.get(hit.id);
-      if (!product) continue;
-      const store = found.get(hit.storeId) ?? {
-        storeId: hit.storeId,
-        matchCount: hit.matchCount,
-        products: [],
-      };
-      store.products.push(product);
-      found.set(hit.storeId, store);
-    }
-    return [...found.values()];
-  }
-
   async publicProduct(productId: string): Promise<(PublicProduct & { storeId: string }) | null> {
     const p = await this.prisma.product.findFirst({
       where: { id: productId, deletedAt: null, isActive: true, category: { isActive: true } },
@@ -224,18 +174,41 @@ export class CatalogQueries {
     return p ? { ...toPublic(p, await this.images([p])), storeId: p.storeId } : null;
   }
 
+  /** Whether every id is a current product of the store (store offers, ADR-0048). */
+  async allBelongTo(
+    db: TransactionClient,
+    storeId: string,
+    productIds: readonly string[],
+  ): Promise<boolean> {
+    const found = await db.product.count({
+      where: { id: { in: [...productIds] }, storeId, deletedAt: null },
+    });
+    return found === new Set(productIds).size;
+  }
+
   /**
    * Checks every selection against the live catalog of `storeId` and returns current prices.
-   * Throws ITEM_UNAVAILABLE (removed, inactive, hidden, sold out, or another branch's item) or
+   * Throws PRESCRIPTION_REQUIRED (D-069), ITEM_UNAVAILABLE (removed, inactive, hidden, sold out, or another branch's item) or
    * INVALID_SELECTION (variant missing or not allowed, unknown or duplicate options, choice
    * limits). Runs in the caller's transaction so order creation prices what it reserves.
+   *
+   * `lockProducts` is for order creation only: the product rows are share-locked until the
+   * transaction ends, so a mark (or any other product change) either committed before and is
+   * seen here, or waits for the order. Cart and quote reads take no lock.
    */
   async priceLines(
     db: TransactionClient,
     storeId: string,
     selections: readonly LineSelection[],
+    options: { lockProducts?: boolean } = {},
   ): Promise<CatalogLine[]> {
     const ids = [...new Set(selections.map((s) => s.productId))];
+    if (options.lockProducts) {
+      await db.$queryRaw`
+        SELECT id FROM products
+         WHERE id = ANY(${ids}::uuid[]) AND store_id = ${storeId}::uuid
+         ORDER BY id FOR SHARE`;
+    }
     const products = await db.product.findMany({
       where: { id: { in: ids }, storeId },
       include: productInclude,
@@ -244,6 +217,7 @@ export class CatalogQueries {
     return selections.map((sel) => {
       const p = byId.get(sel.productId);
       if (!p || p.deletedAt) throw unavailable(sel.productId, 'not on this menu');
+      if (p.requiresPrescription) throw prescriptionRequired(p.id, p.name);
       if (!p.isActive || !p.category.isActive) throw unavailable(p.id, 'not offered');
       if (!p.isAvailable) throw unavailable(p.id, 'sold out');
 
@@ -306,6 +280,7 @@ function toPublic(
     description: string | null;
     priceMinor: bigint;
     imageFileId: string | null;
+    requiresPrescription: boolean;
     variants: {
       id: string;
       name: string;
@@ -338,6 +313,7 @@ function toPublic(
     description: p.description,
     priceMinor: p.priceMinor.toString(),
     imageUrl: p.imageFileId ? (images.get(p.imageFileId) ?? null) : null,
+    requiresPrescription: p.requiresPrescription,
     variants: p.variants.map((v) => ({
       id: v.id,
       name: v.name,

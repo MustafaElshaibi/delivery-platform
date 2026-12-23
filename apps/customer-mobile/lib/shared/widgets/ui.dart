@@ -106,22 +106,26 @@ class OrderLine extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            // With large text the amount moves under the name instead of overflowing.
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: WasselSpace.s3,
               children: [
                 Text(name),
+                Text(amount),
                 if (choices.isNotEmpty)
-                  Text(
-                    choices.join(' · '),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+                  SizedBox(
+                    width: double.infinity,
+                    child: Text(
+                      choices.join(' · '),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
               ],
             ),
           ),
-          const SizedBox(width: WasselSpace.s3),
-          Text(amount),
         ],
       ),
     );

@@ -44,6 +44,15 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
     return body ? request.send(body) : request;
   }
 
+  const offer = () => ({
+    name: 'Ten percent',
+    discountType: 'PERCENTAGE',
+    rateBps: 1000,
+    budgetMinor: '1000000',
+    startsAt: new Date().toISOString(),
+    endsAt: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+  });
+
   const outcome = async (auth: Auth, method: Method, path: string, body?: object) => {
     const res = await send(auth, method, path, body);
     return { status: res.status, code: res.body?.error?.code as string | undefined };
@@ -158,6 +167,18 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
       await couriers
         .nominate(a.owner, a.merchantId, invitee.phone, { storeIds: [a.storeId] })
         .expect(201)
+    ).body.data.id;
+
+    // An offer of merchant A's first branch (ADR-0048).
+    await orders.setPolicy(
+      await world.staff('FINANCE'),
+      'promotions.limits',
+      'MARKET',
+      priced.geo.marketId,
+      { maxOfferRateBps: 5000, maxOfferDays: 60 },
+    );
+    ids.promoA = (
+      await send(a.owner, 'post', `/merchant/stores/${a.storeId}/offers`, offer()).expect(201)
     ).body.data.id;
 
     // Merchant B in the same market.
@@ -530,6 +551,22 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
       'adjust stock',
       () => ({ onHand: 40, reason: 'Recount' }),
     );
+    add(managing, 'get', store('/offers'), 'list offers');
+    add(managing, 'get', () => store(`/offers/${ids.promoA}`)(), 'read an offer');
+    add(managing, 'post', store('/offers'), 'draft an offer', offer);
+    // In this order, so that the allowed role walks the offer through its states.
+    for (const [version, step] of ['activate', 'pause', 'resume', 'budget', 'end'].entries()) {
+      add(
+        managing,
+        'post',
+        () => store(`/offers/${ids.promoA}/${step}`)(),
+        `${step} of the offer`,
+        () => ({
+          expectedVersion: version,
+          ...(step === 'budget' ? { budgetMinor: '2000000' } : {}),
+        }),
+      );
+    }
     add(owner, 'get', team('/members'), 'list the team');
     // Settlement statements: the owner only, never a branch member (their content and the
     // drafts are covered in settlement-statements.int-spec.ts).
@@ -610,6 +647,8 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
         ['put', `${own}/products/${ids.productA}/availability`, { available: false }],
         ['post', `${own}/inventory/${ids.itemA}/adjust`, { onHand: 0, reason: 'Recount' }],
         ['delete', `${own}/closures/${ids.closureA}`],
+        ['get', `${own}/offers/${ids.promoA}`],
+        ['post', `${own}/offers/${ids.promoA}/end`, { expectedVersion: 5 }],
         ['delete', `/merchant/merchants/${ids.merchantB}/members/${ids.memberStaffA}`],
         ['get', `/merchant/merchants/${ids.merchantB}/documents/${ids.documentA}/download`],
         [
@@ -857,25 +896,37 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
       expect(file.status).toBe('READY');
     });
 
-    it("a manager moved to another branch cannot delete the old branch's logo; staff set none", async () => {
-      const mover = await member(ids.merchantA!, 'MANAGER', [ids.storeA!]);
-      const fileId = await upload(mover.auth, 'STORE_IMAGE', 'image/png', PNG);
-      await send(mover.auth, 'patch', `/merchant/stores/${ids.storeA}`, {
-        logoFileId: fileId,
-      }).expect(200);
-      await world.prisma.merchantMemberStore.deleteMany({ where: { memberId: mover.memberId } });
-      expect((await outcome(mover.auth, 'delete', `/files/${fileId}`)).status).toBe(404);
-
-      const clerk = await member(ids.merchantA!, 'STAFF', [ids.storeA!]);
-      const own = await upload(clerk.auth, 'STORE_IMAGE', 'image/png', PNG);
-      await send(clerk.auth, 'patch', `/merchant/stores/${ids.storeA}`, {
-        coverFileId: own,
-      }).expect(403);
-    });
-
     it('the uploader who still manages the branch can delete it', async () => {
       const fileId = await productImage(auths.managerA!);
       await send(auths.managerA!, 'delete', `/files/${fileId}`).expect(200);
     });
+  });
+
+  // T-MERCHANT-009: an application is its applicant's alone.
+  it('a store application is never shown to another account', async () => {
+    const applicant = await world.customer();
+    const geo = await world.prisma.store.findUniqueOrThrow({
+      where: { id: ids.storeA! },
+      select: { cityId: true, merchant: { select: { marketId: true } } },
+    });
+    const sent = await send(applicant.auth, 'post', '/me/merchant-application', {
+      marketId: geo.merchant.marketId,
+      cityId: geo.cityId,
+      storeType: 'RESTAURANT',
+      name: `Applied ${rand()}`,
+      addressText: 'Crater, Queen Arwa Street',
+      location: CRATER,
+    }).expect(201);
+    const mine = await send(applicant.auth, 'get', '/me/merchant-application').expect(200);
+    expect(mine.body.data.id).toBe(sent.body.data.id);
+
+    const stranger = await world.customer();
+    expect(await outcome(stranger.auth, 'get', '/me/merchant-application')).toMatchObject({
+      status: 404,
+    });
+    const theirs = await send(auths.ownerA!, 'get', '/merchant/applications').expect(200);
+    expect(theirs.body.data).toEqual([]);
+    const path = `/merchant/merchants/${sent.body.data.merchantId}/members`;
+    expect(await outcome(auths.ownerA!, 'get', path)).toMatchObject({ status: 404 });
   });
 });

@@ -33,6 +33,8 @@ class OrderItemOptionDto {
 }
 
 class OrderItemDto {
+  @ApiProperty({ format: 'uuid', description: 'Names the line in amendments and refunds' })
+  orderItemId!: string;
   @ApiProperty({ type: String, format: 'uuid', nullable: true }) productId!: string | null;
   @ApiProperty({ type: String, format: 'uuid', nullable: true }) variantId!: string | null;
   @ApiProperty() productName!: string;
@@ -42,6 +44,13 @@ class OrderItemDto {
   @ApiProperty() quantity!: number;
   @ApiProperty() unitPriceMinor!: string;
   @ApiProperty() lineTotalMinor!: string;
+  @ApiProperty({ description: "This line's part of the discount" }) discountShareMinor!: string;
+}
+
+class OrderDiscountDto {
+  @ApiProperty({ description: 'Name of the offer or code' }) label!: string;
+  @ApiProperty({ type: String, nullable: true }) labelAr!: string | null;
+  @ApiProperty() amountMinor!: string;
 }
 
 class OrderTotalsDto {
@@ -92,12 +101,15 @@ class ProposedAmendmentLineDto {
   @ApiProperty({ format: 'uuid' }) orderItemId!: string;
   @ApiProperty() quantity!: number;
   @ApiProperty() lineTotalMinor!: string;
+  @ApiProperty() discountShareMinor!: string;
 }
 
 export class PendingAmendmentDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty() deadlineAt!: Date;
   @ApiProperty() proposedPayableMinor!: string;
+  @ApiProperty({ description: 'The discount the order would have if approved' })
+  proposedDiscountMinor!: string;
   @ApiProperty({ type: [ProposedAmendmentLineDto] }) lines!: ProposedAmendmentLineDto[];
 }
 
@@ -127,6 +139,7 @@ export class OrderDto {
   @ApiProperty({ type: PendingAmendmentDto, nullable: true })
   pendingAmendment!: PendingAmendmentDto | null;
   @ApiProperty({ type: [OrderItemDto] }) items!: OrderItemDto[];
+  @ApiProperty({ type: OrderDiscountDto, nullable: true }) discount!: OrderDiscountDto | null;
   @ApiProperty({ type: OrderTotalsDto }) totals!: OrderTotalsDto;
   @ApiProperty({ type: OrderAddressDto }) address!: OrderAddressDto;
   @ApiProperty({ type: String, nullable: true }) notes!: string | null;

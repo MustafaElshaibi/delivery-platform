@@ -144,7 +144,7 @@ const notice = (
   },
 });
 
-/** Courier decisions carry no variable: the staff's reason never leaves the platform. */
+/** Courier and store-application decisions and account notices carry no variable: the staff's reason never leaves the platform. */
 const courierKey = (key: string, description: string): TemplateKeyDef => ({
   key,
   description,
@@ -180,6 +180,8 @@ export const TEMPLATE_KEYS: readonly TemplateKeyDef[] = [
   courierKey('courier.application_rejected', 'Operations rejected a courier application'),
   courierKey('courier.suspended', 'Operations suspended a courier'),
   courierKey('courier.reinstated', 'Operations reactivated a suspended courier'),
+  courierKey('merchant.application_approved', 'Staff approved a store application'),
+  courierKey('merchant.application_rejected', 'Staff rejected a store application'),
   courierKey('account.contact_changed', 'The phone number or email of the account was changed'),
   courierKey('account.mfa_reset', 'Support removed the second sign-in step of the account'),
   courierKey('account.mfa_enabled', 'A second sign-in step was added to the account'),
@@ -356,6 +358,8 @@ export const KEY_OF_NOTIFICATION_TYPE: ReadonlyMap<string, string> = new Map([
   ['COURIER_APPLICATION_REJECTED', 'courier.application_rejected'],
   ['COURIER_SUSPENDED', 'courier.suspended'],
   ['COURIER_REINSTATED', 'courier.reinstated'],
+  ['MERCHANT_APPLICATION_APPROVED', 'merchant.application_approved'],
+  ['MERCHANT_APPLICATION_REJECTED', 'merchant.application_rejected'],
   ['ACCOUNT_CONTACT_CHANGED', 'account.contact_changed'],
   ['ACCOUNT_MFA_RESET', 'account.mfa_reset'],
   ['ACCOUNT_MFA_ENABLED', 'account.mfa_enabled'],

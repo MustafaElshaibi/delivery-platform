@@ -11,6 +11,7 @@ import { InventoryModule } from '../inventory/inventory.module.js';
 import { MerchantsModule } from '../merchants/merchants.module.js';
 import { PaymentsModule } from '../payments/payments.module.js';
 import { PricingModule } from '../pricing/pricing.module.js';
+import { PromotionsCoreModule } from '../promotions/promotions.public.js';
 import { CashBlockService } from './application/cash-block.service.js';
 import { CashOrderLimits } from './application/cash-order-limits.service.js';
 import { OrderReviewModule } from './application/order-review-port.js';
@@ -47,6 +48,7 @@ import { OrdersController } from './presentation/orders.controller.js';
     MerchantsModule,
     InventoryModule,
     PricingModule,
+    PromotionsCoreModule,
     PaymentsModule,
     DeliveryCoreModule,
     GeoModule,

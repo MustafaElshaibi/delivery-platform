@@ -196,6 +196,40 @@ void main() {
     expect(api.log.where((e) => e.startsWith('PUT')), isEmpty);
   });
 
+  testWidgets('a session that ends between two polls raises no error', (
+    tester,
+  ) async {
+    const poll = Duration(seconds: 5);
+    final (backend, _, _) = await launch(
+      tester,
+      before: (api) => api.availability = 'AVAILABLE',
+      jobPoll: poll,
+    );
+
+    backend.revoked = true;
+    backend.overrides.clear(); // scripted answers would skip the token check
+    await tester.pump(poll);
+    await settle(tester);
+
+    // An error nobody handled would fail the test by itself.
+    expect(find.byKey(const Key('session-ended')), findsOneWidget);
+  });
+
+  testWidgets('a session that ends before a location report raises no error', (
+    tester,
+  ) async {
+    final (backend, _, _) = await launch(
+      tester,
+      before: (api) => api.availability = 'AVAILABLE',
+    );
+
+    backend.revoked = true;
+    backend.overrides.clear();
+    await nextTick(tester);
+
+    expect(find.byKey(const Key('session-ended')), findsOneWidget);
+  });
+
   testWidgets('a session the server ended returns to sign-in and says why', (
     tester,
   ) async {

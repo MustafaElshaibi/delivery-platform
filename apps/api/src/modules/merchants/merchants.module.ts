@@ -5,6 +5,9 @@ import { GeoModule } from '../geo/geo.module.js';
 import { IdentityModule } from '../identity/identity.module.js';
 import { MerchantOwnershipModule } from '../identity/identity.public.js';
 import { MerchantDocumentService } from './application/merchant-document.service.js';
+import { MerchantApplicationService } from './application/merchant-application.service.js';
+import { PublicUploadRule } from './application/public-upload-rule.js';
+import { MerchantApplicationsController } from './presentation/merchant-applications.controller.js';
 import { MerchantAdminService } from './application/merchant-admin.service.js';
 import { MerchantPortalService } from './application/merchant-portal.service.js';
 import { MembershipAccess } from './application/membership-access.js';
@@ -13,8 +16,8 @@ import { PublicStores } from './application/public-stores.js';
 import { StoreCourierRegistry } from './application/store-courier-port.js';
 import { MembershipService } from './application/membership.service.js';
 import { StoreRatingModule } from './application/store-rating-port.js';
-import { StoreImageRemoval } from './application/store-image-removal.js';
 import { StoreService } from './application/store.service.js';
+import { StorePictures } from './application/store-pictures.service.js';
 import { StoreTypeQueries } from './application/store-types.queries.js';
 import { StoreTypesAdminService } from './application/store-types-admin.service.js';
 import { AdminStoreTypesController } from './presentation/admin-store-types.controller.js';
@@ -29,7 +32,7 @@ import { PublicStoresController } from './presentation/public-stores.controller.
  * Merchants & branches (T-MERCHANT-001…004, T-AUTH-006, D-022, ADR-0011). Owns: merchants,
  * stores, store_hours, store_closures, merchant_members, merchant_member_stores,
  * merchant_invitations,
- * merchant_documents, store_types, store_type_markets. Public contract: MembershipAccess and StoreService (merchants.public.ts).
+ * merchant_documents, merchant_applications, store_types, store_type_markets. Public contract: MembershipAccess and StoreService (merchants.public.ts).
  */
 @Module({
   imports: [
@@ -41,6 +44,7 @@ import { PublicStoresController } from './presentation/public-stores.controller.
     StoreRatingModule,
   ],
   controllers: [
+    MerchantApplicationsController,
     AdminMerchantsController,
     MerchantPortalController,
     MerchantInvitationsController,
@@ -52,16 +56,18 @@ import { PublicStoresController } from './presentation/public-stores.controller.
     MembershipAccess,
     MembershipService,
     StoreService,
+    StorePictures,
     StoreTypeQueries,
     StoreTypesAdminService,
     MerchantAdminService,
+    MerchantApplicationService,
+    PublicUploadRule,
     MerchantPortalService,
     MerchantQueries,
     PublicStores,
     StoreCoverageService,
     MerchantDocumentService,
     StoreCourierRegistry,
-    StoreImageRemoval,
   ],
   exports: [
     MembershipAccess,

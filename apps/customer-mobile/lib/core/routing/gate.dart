@@ -30,6 +30,9 @@ abstract final class Routes {
   static const support = '/support';
   static const courierApplication = '/courier-application';
 
+  /// "Add your store" (T-MERCHANT-009).
+  static const merchantApplication = '/merchant-application';
+
   static String ticket(String ticketId) => '$support/$ticketId';
   static String newTicket({String? orderId}) =>
       orderId == null ? '$support/new' : '$support/new?orderId=$orderId';
@@ -39,6 +42,13 @@ abstract final class Routes {
   /// A store with its menu already searched.
   static String storeSearch(String storeId, String query) =>
       '${store(storeId)}?q=${Uri.encodeQueryComponent(query)}';
+
+  /// A store page with one product opened.
+  static String storeProduct(String storeId, String productId) =>
+      '${store(storeId)}?product=${Uri.encodeQueryComponent(productId)}';
+
+  /// The stores of one kind (T-MOBILE-010).
+  static String kind(String code) => '/kinds/${Uri.encodeComponent(code)}';
   static String order(String orderId) => '/orders/$orderId';
 
   /// Reachable while signed out.
@@ -46,7 +56,12 @@ abstract final class Routes {
 
   /// Where verification may return to (`/verify-phone?next=...`); anything else goes home, so a
   /// link can never send a user to an arbitrary place.
-  static const afterVerify = {home, checkout, courierApplication};
+  static const afterVerify = {
+    home,
+    checkout,
+    courierApplication,
+    merchantApplication,
+  };
 
   /// The verify screen, returning to [next] once the phone is confirmed.
   static String verifyThen(String next) =>

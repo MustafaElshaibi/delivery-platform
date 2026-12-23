@@ -7,6 +7,7 @@ import {
   onlineCourier,
   passAcceptanceDeadline,
   placeOrder,
+  pendingApplicant,
   seedMerchant,
   seedOrderingBranch,
   type SeededMerchant,
@@ -25,6 +26,9 @@ import { ENGLISH } from './env';
  */
 test.describe.configure({ mode: 'serial' });
 
+const ONE_PIXEL_PNG =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+
 let seeded: SeededMerchant;
 const OWNER_PASSWORD = 'willow e2e passphrase 1';
 const STAFF_PASSWORD = 'birch e2e passphrase 1';
@@ -34,12 +38,6 @@ let staffCode = '';
 test.beforeAll(async () => {
   seeded = await seedMerchant();
 });
-
-/** A picture of one transparent pixel. */
-const PIXEL = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
-  'base64',
-);
 
 test('an invited owner runs a branch, its menu and its stock', async ({ page, context }) => {
   await test.step('anonymous visitors are sent to the login page', async () => {
@@ -160,34 +158,6 @@ test('an invited owner runs a branch, its menu and its stock', async ({ page, co
     await expect(page.getByLabel('Minimum order (YER)')).toHaveValue('1500.50');
   });
 
-  await test.step('sets a logo and a cover; customers see them (T-MERCHANT-008)', async () => {
-    const logo = page.getByTestId('store-logo');
-    const cover = page.getByTestId('store-cover');
-    // Not a picture: refused in the browser, nothing is uploaded.
-    await logo.getByLabel('Upload picture: Logo').setInputFiles({
-      name: 'logo.svg',
-      mimeType: 'image/svg+xml',
-      buffer: Buffer.from('<svg/>'),
-    });
-    await expect(logo.getByRole('alert')).toHaveText('Use a PNG, JPEG or WebP picture.');
-    const picture = { name: 'picture.png', mimeType: 'image/png', buffer: PIXEL };
-    await logo.getByLabel('Upload picture: Logo').setInputFiles(picture);
-    await expect(logo.getByRole('img', { name: 'Logo' })).toBeVisible({ timeout: 15_000 });
-    await expect(logo.getByRole('alert')).toHaveCount(0);
-    await cover.getByLabel('Upload picture: Cover photo').setInputFiles(picture);
-    const shown = cover.getByRole('img', { name: 'Cover photo' });
-    await expect(shown).toBeVisible({ timeout: 15_000 });
-    const src = await shown.getAttribute('src');
-    expect(src).toContain('/store-images/');
-    expect((await page.request.get(src!)).status()).toBe(200);
-
-    await cover.getByRole('button', { name: 'Remove picture' }).click();
-    await expect(shown).toHaveCount(0);
-    await page.reload(); // saved, not only shown
-    await expect(logo.getByRole('img', { name: 'Logo' })).toBeVisible();
-    await expect(cover.getByLabel('Upload picture: Cover photo')).toBeEnabled();
-  });
-
   await test.step('builds the menu: category, product with variants, simple product', async () => {
     await page.getByRole('link', { name: 'Menu & products' }).click();
     await page.getByLabel('Category name', { exact: true }).fill('Fruit');
@@ -223,20 +193,65 @@ test('an invited owner runs a branch, its menu and its stock', async ({ page, co
     await expect(mango.getByTestId('product-availability')).toHaveText('Available');
   });
 
+  await test.step('marks a product as needing a prescription, once (T-CATALOG-005)', async () => {
+    const mango = page.getByTestId('product-Mango');
+    page.once('dialog', (dialog) => void dialog.accept());
+    await mango.getByRole('checkbox', { name: 'Needs a prescription: Mango' }).click();
+    await expect(mango.getByTestId('prescription-field')).toContainText(
+      'Ask support to change it.',
+    );
+    await expect(mango.getByRole('checkbox', { name: /Needs a prescription/ })).toBeDisabled();
+  });
+
   await test.step('uploads a picture for a product; customers see it (T-CATALOG-003)', async () => {
     const banana = page.getByTestId('product-Banana');
     await banana.getByLabel('Upload picture: Banana').setInputFiles({
       name: 'banana.png',
       mimeType: 'image/png',
-      buffer: PIXEL,
+      buffer: Buffer.from(ONE_PIXEL_PNG, 'base64'),
     });
     const image = banana.getByTestId('product-picture-image');
-    await expect(image).toBeVisible({ timeout: 15_000 });
+    // The chosen file shows as a preview until the stored picture replaces it.
+    await expect(image).toHaveAttribute('src', /\/product-images\//, { timeout: 15_000 });
     const src = await image.getAttribute('src');
-    expect(src).toContain('/product-images/');
     expect((await page.request.get(src!)).status()).toBe(200); // public, like the menu
     await banana.getByRole('button', { name: 'Remove picture' }).click();
     await expect(banana.getByTestId('product-picture-image')).toHaveCount(0);
+  });
+
+  await test.step('sets the logo and cover, then removes the cover (T-MERCHANT-008)', async () => {
+    const menu = page.url();
+    await page.goto(menu.replace(/\/catalog$/, ''));
+    // Not a picture: refused in the browser, nothing is uploaded.
+    await page.getByLabel('Upload picture: Logo').setInputFiles({
+      name: 'logo.svg',
+      mimeType: 'image/svg+xml',
+      buffer: Buffer.from('<svg/>'),
+    });
+    await expect(page.getByTestId('store-logo').getByRole('alert')).toHaveText(
+      'Use a PNG, JPEG or WebP picture.',
+    );
+    for (const [slot, label] of [
+      ['logo', 'Logo'],
+      ['cover', 'Cover picture'],
+    ] as const) {
+      await page.getByLabel(`Upload picture: ${label}`).setInputFiles({
+        name: `${slot}.png`,
+        mimeType: 'image/png',
+        buffer: Buffer.from(ONE_PIXEL_PNG, 'base64'),
+      });
+      const image = page.getByTestId(`store-${slot}`).getByRole('img', { name: label });
+      await expect(image).toHaveAttribute('src', new RegExp(`/store-${slot}s/`), {
+        timeout: 15_000,
+      });
+      const src = await image.getAttribute('src');
+      expect((await page.request.get(src!)).status()).toBe(200); // public, like the store page
+    }
+    await page.getByRole('button', { name: 'Remove picture: Cover picture' }).click();
+    await expect(page.getByTestId('store-cover').getByRole('img')).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByTestId('store-logo').getByRole('img', { name: 'Logo' })).toBeVisible();
+    await page.goto(menu);
   });
 
   await test.step('counts stock; a TRACKED branch has one row per sellable unit', async () => {
@@ -513,6 +528,51 @@ test('the board follows the courier; after a failed delivery the branch confirms
       0,
     );
   });
+});
+
+test('an applicant waiting for review sees what is needed and nothing that is refused', async ({
+  browser,
+}) => {
+  const applicant = await pendingApplicant(seeded.merchantId);
+  const page = await browser.newPage({ storageState: ENGLISH });
+  try {
+    await test.step('the sign-in page says where a store is added', async () => {
+      await page.goto('/login');
+      await expect(page.getByTestId('add-your-store')).toBeVisible();
+    });
+
+    await test.step('home: the waiting panel with the needed documents', async () => {
+      await signIn(page, applicant.email, applicant.password);
+      const panel = page.getByTestId(`application-${applicant.name}`);
+      await expect(panel).toContainText('Waiting for review');
+      await expect(panel).toContainText('Upload these documents:');
+      await expect(panel.getByRole('listitem')).toHaveText(['Commercial registration']);
+      await expect(page.getByText('Awaiting platform approval')).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Documents' }).first()).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Team' })).toHaveCount(0);
+      await expect(page.getByRole('link', { name: 'Couriers' })).toHaveCount(0);
+    });
+
+    await test.step('the branch cannot be opened or given pictures yet', async () => {
+      await page
+        .getByTestId(`branches-${applicant.name}`)
+        .getByRole('link', { name: applicant.name })
+        .click();
+      await expect(page.getByTestId('store-status')).toHaveAttribute('data-status', 'PAUSED');
+      await expect(
+        page.getByText('The branch can be opened after the store is approved.'),
+      ).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Open branch' })).toHaveCount(0);
+      await expect(
+        page.getByText('Pictures can be added after the store is approved.'),
+      ).toBeVisible();
+      await expect(page.getByLabel(/^Upload picture:/)).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Save details' })).toBeVisible();
+    });
+  } finally {
+    await applicant.retireKind();
+    await page.close();
+  }
 });
 
 test('the portal is Arabic and right to left by default; English is one click away', async ({

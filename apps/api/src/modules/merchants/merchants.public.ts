@@ -11,9 +11,10 @@ export { StoreService, type StoreView } from './application/store.service.js';
 export { MerchantQueries, type StoreContext } from './application/merchant-queries.js';
 export {
   type ListedStoreView,
+  type FeedStoreView,
   PublicStores,
   type PublicStoreView,
-  type ServingStores,
+  SEARCH_PAGE_MAX,
   storeNotVisible,
 } from './application/public-stores.js';
 export {
@@ -34,5 +35,5 @@ export {
 export { StoreTypeQueries, type StoreTypeFacts } from './application/store-types.queries.js';
 export { coarsePoint, HIDDEN_PICKUP_RADIUS_METERS } from './domain/store-types.js';
 export { effectiveMinimumOrder, type MerchantCapability } from './domain/merchant-rules.js';
-export { PublicStoreDto, StoresNearQueryDto } from './presentation/public-stores.controller.js';
 export { InventoryModeDto, StoreDto, StoreRatingDto } from './presentation/merchant.dto.js';
+export { PublicStoreDto, StorePointQueryDto } from './presentation/public-stores.controller.js';

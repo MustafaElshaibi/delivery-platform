@@ -2,6 +2,7 @@ import { financeAr, financeErrorsAr } from './finance.ar';
 import { outgoingAr, outgoingErrorsAr } from './outgoing-money.ar';
 import { refundErrorsAr, refundsAr } from './refunds.ar';
 import { merchantCourierErrorsAr, merchantCouriersAr } from './merchant-couriers.ar';
+import { promotionErrorsAr, promotionsAr } from './promotions.ar';
 import type { Messages } from './messages.en';
 
 /** Arabic plural forms: 1, 2, 3–10, then 11 and more (and 0). */
@@ -14,6 +15,7 @@ function plural(n: number, one: string, two: string, few: string, many: string):
 
 /** Arabic texts of the admin console; the default language (NFR-13). */
 export const ar: Messages = {
+  promotions: promotionsAr,
   finance: financeAr,
   outgoing: outgoingAr,
   refunds: refundsAr,
@@ -130,7 +132,23 @@ export const ar: Messages = {
     done: 'تم التأكيد. كرّر الإجراء.',
   },
 
+  storePictures: {
+    logo: 'الشعار',
+    cover: 'صورة الغلاف',
+    remove: (picture: string) => `إزالة: ${picture}`,
+    reason: 'سبب إزالة الصورة',
+    explain: 'تُحذف الصورة ولا يمكن استرجاعها. لا يُبلَّغ التاجر بذلك حاليًا.',
+    confirm: 'احذف الصورة',
+    cancel: 'أبقِها',
+  },
+
   errors: {
+    ...promotionErrorsAr,
+    STORE_PICTURE_CHANGED: 'غيّر التاجر هذه الصورة. أعد تحميل الصفحة وانظر مجددًا.',
+    STORE_PICTURE_NOT_FOUND: 'أُزيلت هذه الصورة من قبل. أعد تحميل الصفحة.',
+    PRESCRIPTION_NOT_MARKED: 'لم تعد على هذا المنتج علامة.',
+    PRESCRIPTION_ALREADY_MARKED: 'على هذا المنتج علامة من قبل.',
+    PRODUCT_NOT_FOUND: 'هذا المنتج لم يعد موجودًا.',
     STORE_TYPE_CODE_TAKEN: 'يوجد نوع متجر بهذا الرمز.',
     STORE_TYPE_VERSION_CONFLICT: 'عدّل شخص آخر هذا النوع. راجعه وحاول مرة أخرى.',
     STORE_TYPE_NOT_FOUND: 'نوع المتجر غير موجود.',
@@ -220,6 +238,10 @@ export const ar: Messages = {
     MARKET_NOT_FOUND: 'هذا السوق لم يعد موجودًا.',
     MERCHANT_NOT_FOUND: 'هذا التاجر لم يعد موجودًا.',
     MERCHANT_STATE_CONFLICT: 'لا يمكن نقل التاجر إلى هذه الحالة من حالته الحالية.',
+    MERCHANT_DOCUMENT_SELF_REVIEW: 'لا يمكنك مراجعة مستندات متجرك أنت.',
+    MERCHANT_APPLICATION_SELF_DECISION: 'لا يمكنك البت في طلبك أنت.',
+    MERCHANT_APPLICANT_UNAVAILABLE: 'حساب مقدّم الطلب لا يمكن استخدامه، لذا لا تمكن الموافقة.',
+    MERCHANT_APPLICATION_NOT_FOUND: 'الطلب غير موجود.',
     STORE_CITY_OUTSIDE_MARKET: 'مدينة الفرع ليست ضمن سوق التاجر.',
     STORE_STATE_CONFLICT: 'حالة الفرع الحالية لا تسمح بذلك.',
     INVALID_LOCATION: 'الموقع على الخريطة غير صحيح.',
@@ -362,6 +384,7 @@ export const ar: Messages = {
     overview: 'نظرة عامة',
     users: 'المستخدمون',
     merchants: 'التجار',
+    applications: 'طلبات المتاجر',
     couriers: 'المندوبون',
     deliveries: 'التوصيلات',
     orders: 'الطلبات',
@@ -388,6 +411,7 @@ export const ar: Messages = {
       operations: 'العمليات',
       people: 'الأشخاص والمتاجر',
       money: 'المال',
+      offers: 'العروض',
       rules: 'الأسعار والقواعد',
       platform: 'المنصة',
       administration: 'الإدارة',
@@ -538,6 +562,33 @@ export const ar: Messages = {
     },
   },
 
+  applications: {
+    title: 'طلبات المتاجر',
+    empty: 'لا توجد طلبات مطابقة.',
+    all: 'الكل',
+    city: 'المدينة',
+    applicant: 'مقدّم الطلب',
+    applicantPhone: 'جوال مقدّم الطلب',
+    submitted: 'تاريخ الإرسال',
+    address: 'العنوان',
+    position: 'الموقع على الخريطة',
+    storePhone: 'هاتف المتجر',
+    note: 'ملاحظة مقدّم الطلب',
+    back: '→ كل الطلبات',
+    openMerchant: 'فتح صفحة التاجر وفرعه',
+    decision: 'القرار',
+    missing: 'لم يُرفع',
+    reasonShown: 'يرى مقدّم الطلب هذا السبب عند الرفض.',
+    loadFailed: 'تعذّر تحميل الطلب. حاول مرة أخرى.',
+    fromApplication: 'من طلب إضافة متجر',
+    state: {
+      PENDING_REVIEW: 'قيد المراجعة',
+      APPROVED: 'مقبول',
+      REJECTED: 'مرفوض',
+      CLOSED: 'مغلق',
+    } as Record<string, string>,
+  },
+
   merchants: {
     title: 'التجار',
     organisations: 'منشآت التجار',
@@ -554,6 +605,28 @@ export const ar: Messages = {
     createMerchant: 'إنشاء التاجر',
   },
 
+  products: {
+    open: 'المنتجات',
+    title: 'المنتجات',
+    explain:
+      'كل ما يعرضه هذا الفرع، مفتوحًا كان أو لا. المنتج الذي يحتاج إلى وصفة طبية لا يمكن طلبه، ولا يستطيع المتجر إزالة هذه العلامة.',
+    search: 'ابحث بالاسم',
+    find: 'بحث',
+    onlyMarked: 'التي عليها علامة فقط',
+    none: 'لا توجد منتجات في هذا الفرع بعد.',
+    noMatch: 'لا يوجد منتج مطابق.',
+    loadFailed: 'تعذّر تحميل المنتجات. حاول مرة أخرى.',
+    more: 'عرض المزيد',
+    marked: 'يحتاج إلى وصفة طبية',
+    inactive: 'غير مفعّل',
+    noPicture: 'بلا صورة',
+    mark: 'وضع العلامة',
+    clear: 'إزالة العلامة',
+    reason: 'السبب (يُحفظ في سجل التدقيق)',
+    confirm: 'تأكيد',
+    cancel: 'إلغاء',
+    saved: 'تم الحفظ.',
+  },
   coverage: {
     edit: 'نطاق التوصيل',
     title: 'نطاق التوصيل',
@@ -571,25 +644,6 @@ export const ar: Messages = {
     close: 'إغلاق',
     saved: 'حُفظ نطاق التوصيل.',
     servesNobody: 'هذا الفرع لا يخدم أي منطقة بعد: لا يراه العملاء ولا يمكن فتحه.',
-  },
-  pictures: {
-    edit: 'الصور',
-    title: (store: string) => `صور ${store}`,
-    intro:
-      'الشعار وصورة الغلاف وصور المنتجات التي يراها العملاء. يضيفها الفرع، ويمكنك حذف غير المناسب منها.',
-    logo: 'الشعار',
-    cover: 'صورة الغلاف',
-    none: 'لا توجد صور لهذا الفرع.',
-    remove: 'حذف',
-    removeNamed: (name: string) => `حذف صورة: ${name}`,
-    confirm: (name: string) =>
-      `هل تريد حذف صورة «${name}»؟ ستُحذف نهائيًا ولا يمكن استعادتها، ولن يصل إشعار إلى الفرع.`,
-    reason: 'السبب (يُسجَّل في سجل التدقيق)',
-    removeForGood: 'حذف الصورة',
-    keep: 'إبقاؤها',
-    removed: 'حُذفت الصورة.',
-    failed: 'تعذّر حذف الصورة. حاول مرة أخرى.',
-    close: 'إغلاق الصور',
   },
   merchant: {
     loadFailed: 'تعذّر تحميل التاجر. حاول مرة أخرى.',

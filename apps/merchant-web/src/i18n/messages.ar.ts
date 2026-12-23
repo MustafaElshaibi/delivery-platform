@@ -1,5 +1,6 @@
 import type { Messages } from './messages.en';
 import { courierErrorsAr, couriersAr } from './couriers.ar';
+import { offerErrorsAr, offersAr } from './offers.ar';
 import { settlementsAr } from './settlements.ar';
 import { supportAr, supportErrorsAr } from './support.ar';
 
@@ -30,6 +31,7 @@ export const ar: Messages = {
     stars: (n: number) => `التقييم ${n} من 5`,
   },
   couriers: couriersAr,
+  offers: offersAr,
   common: {
     otherLanguage: 'English',
     pageNotFound: 'الصفحة غير موجودة',
@@ -133,11 +135,11 @@ export const ar: Messages = {
 
   errors: {
     ...courierErrorsAr,
+    ...offerErrorsAr,
     ...supportErrorsAr,
     RECENT_AUTH_REQUIRED: 'أكّد هويتك ثم كرّر الإجراء.',
     STEP_UP_FAILED: 'القيمة غير مطابقة.',
-    FILE_CONTENT_REJECTED:
-      'رُفضت الصورة: ليست صورة صالحة أو أنها كبيرة جدًا (8192 بكسل كحد أقصى لكل ضلع).',
+    FILE_CONTENT_REJECTED: 'رُفضت الصورة: ليست صورة يمكن قراءتها أو أبعادها كبيرة جدًا.',
     FILE_TYPE_NOT_ALLOWED: 'استخدم صورة PNG أو JPEG أو WebP.',
     FILE_TOO_LARGE: 'حجم الصورة أكبر من 5 ميغابايت.',
     IMAGE_NOT_USABLE: 'لا يمكن استخدام هذه الصورة. ارفعها مرة أخرى.',
@@ -178,6 +180,7 @@ export const ar: Messages = {
     CATEGORY_NAME_TAKEN: 'يوجد قسم آخر في هذا الفرع بالاسم نفسه.',
     CATEGORY_NOT_FOUND: 'هذا القسم لم يعد موجودًا.',
     PRODUCT_NOT_FOUND: 'هذا المنتج لم يعد موجودًا.',
+    PRESCRIPTION_CLEAR_STAFF_ONLY: 'الدعم فقط يمكنه إزالة علامة الوصفة الطبية.',
     INVALID_OPTION_RULES:
       'راجع حدود الاختيار: لا يجوز أن يزيد الحد الأدنى على الحد الأعلى أو على عدد الخيارات.',
     INVENTORY_ITEM_NOT_FOUND: 'هذا الصنف في المخزون لم يعد موجودًا.',
@@ -203,6 +206,8 @@ export const ar: Messages = {
     forgot: 'نسيت كلمة المرور؟',
     haveInvitation: 'لديك رمز دعوة؟ انضم إلى تاجر',
     promise: 'استقبل الطلبات، وأدر قائمتك، واعرف مستحقاتك.',
+    addStore:
+      'متجر جديد؟ افتح حسابك في تطبيق الزبون واختر «أضف متجرك»، ثم سجّل الدخول هنا بالبريد الذي أضفته هناك.',
   },
 
   mfa: {
@@ -281,6 +286,22 @@ export const ar: Messages = {
     myBranches: 'فروعي',
   },
 
+  application: {
+    state: {
+      PENDING_REVIEW: 'قيد المراجعة',
+      APPROVED: 'مقبول',
+      REJECTED: 'لم تتم الموافقة',
+      CLOSED: 'أُغلق الطلب',
+    } as Record<string, string>,
+    waiting:
+      'يراجع فريق المنصة متجرك. يمكنك في الأثناء تجهيز الفرع ومنتجاته. يمكنك إضافة صور المتجر ومنتجاته بعد الموافقة.',
+    needed: 'ارفع هذه المستندات:',
+    nothingMissing: 'لا ينقص أي مستند.',
+    reason: 'السبب:',
+    applyAgain: 'يمكنك إرسال طلب جديد من تطبيق الزبون.',
+    limit: 'لا يمكن إرسال طلب جديد الآن.',
+  },
+
   home: {
     loadFailed: 'تعذّر تحميل التجار. حاول مرة أخرى.',
     noMerchant: 'لست عضوًا لدى أي تاجر.',
@@ -345,17 +366,11 @@ export const ar: Messages = {
   },
 
   settings: {
-    picturesTitle: 'الشعار وصورة الغلاف',
-    picturesHint: 'يراها العملاء في التطبيق، وتظهر فور رفعها.',
-    logo: 'الشعار',
-    logoHint: 'صورة مربعة، 400 × 400 بكسل على الأقل.',
-    cover: 'صورة الغلاف',
-    coverHint: 'عرضها ضعف ارتفاعها، مثل 1600 × 800 بكسل.',
-    changePicture: 'تغيير الصورة',
     takingOrders: 'استقبال الطلبات',
     branchStatus: 'حالة الفرع:',
     managedByPlatform: (status: string) => `حالة هذا الفرع «${status}» بقرار من المنصة.`,
     openBranch: 'فتح الفرع',
+    opensAfterApproval: 'يمكن فتح الفرع بعد الموافقة على المتجر.',
     pauseBranch: 'إيقاف الفرع مؤقتًا',
     busyTitle: 'وضع الانشغال',
     busyUntil: (time: string, zone: string) => `لا طلبات جديدة حتى ${time} (${zone}).`,
@@ -400,14 +415,34 @@ export const ar: Messages = {
     addClosure: 'إضافة إغلاق',
   },
 
+  pictures: {
+    title: 'الشعار وصورة الغلاف',
+    intro: 'يراهما العملاء في قائمة المتاجر وفي صفحة متجرك.',
+    none: 'لا صورة',
+    afterApproval: 'يمكنك إضافة الصور بعد الموافقة على المتجر.',
+    upload: 'رفع صورة',
+    replace: 'تغيير الصورة',
+    remove: 'إزالة الصورة',
+    uploading: (percent: number) => `جارٍ الرفع ${percent}%`,
+    wrongType: 'استخدم صورة PNG أو JPEG أو WebP.',
+    failed: 'تعذّر رفع الصورة. حاول مرة أخرى.',
+    logo: {
+      label: 'الشعار',
+      hint: 'مربّع. PNG أو JPEG أو WebP، حتى 2 ميغابايت و2048 بكسل لكل ضلع.',
+      tooLarge: 'حجم الشعار أكبر من 2 ميغابايت.',
+    },
+    cover: {
+      label: 'صورة الغلاف',
+      hint: 'عريضة. PNG أو JPEG أو WebP، حتى 5 ميغابايت و4096 بكسل لكل ضلع.',
+      tooLarge: 'حجم صورة الغلاف أكبر من 5 ميغابايت.',
+    },
+  },
+
   catalog: {
     noPicture: 'لا صورة',
     uploadPicture: 'رفع صورة',
     removePicture: 'إزالة الصورة',
-    pictureUploading: 'جارٍ الرفع…',
-    pictureWrongType: 'استخدم صورة PNG أو JPEG أو WebP.',
     pictureTooLarge: 'حجم الصورة أكبر من 5 ميغابايت.',
-    pictureUploadFailed: 'تعذّر رفع الصورة. حاول مرة أخرى.',
     loading: 'جارٍ تحميل القائمة…',
     loadFailed: 'تعذّر تحميل القائمة. حاول مرة أخرى.',
     noCategories: 'لا توجد أقسام بعد.',
@@ -452,6 +487,12 @@ export const ar: Messages = {
     extraPrice: (currency: string) => `السعر الإضافي (${currency})`,
     addChoice: 'إضافة خيار',
     addChoiceGroup: 'إضافة مجموعة خيارات',
+    needsPrescription: 'يحتاج إلى وصفة طبية',
+    prescriptionHint:
+      'يراه العملاء، لكن لا يمكن طلبه من التطبيق. الدعم فقط يمكنه إزالة هذه العلامة.',
+    prescriptionLocked: 'اطلب من الدعم تغييره.',
+    confirmPrescription: (name: string) =>
+      `هل تريد وضع علامة «يحتاج إلى وصفة طبية» على ${name}؟ لن يمكن طلبه، والدعم فقط يمكنه التراجع عن ذلك.`,
     productAdded: 'تمت إضافة المنتج.',
     addProduct: 'إضافة المنتج',
   },
@@ -542,6 +583,8 @@ export const ar: Messages = {
     itemsTotal: 'الأصناف',
     deliveryFee: 'رسوم التوصيل',
     cashRounding: 'تقريب النقد',
+    storeDiscount: 'خصم يدفعه متجرك',
+    platformDiscount: 'خصم تدفعه المنصة',
     customerPays: 'يدفع العميل',
     payment: 'الدفع',
     cashOnDelivery: 'نقدًا عند الاستلام',

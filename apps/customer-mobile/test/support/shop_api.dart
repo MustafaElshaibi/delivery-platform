@@ -76,6 +76,14 @@ class ShopApi {
       ]),
     );
     o['/api/v1/coverage'] = (_) => reply(200, ok(coverage ?? oneMarket));
+    o['/api/v1/store-types'] = (r) {
+      final c = coverage ?? oneMarket;
+      if (c['covered'] == false) return reply(200, ok(<Object?>[]));
+      if (c['ambiguous'] == true && r.queryParameters['marketId'] == null) {
+        return reply(409, failure('MARKET_AMBIGUOUS'));
+      }
+      return reply(200, ok([kind('RESTAURANT', 'Restaurant', 'مطعم')]));
+    };
     o['/api/v1/stores'] = (r) {
       final c = coverage ?? oneMarket;
       if (c['covered'] == false) return reply(200, ok(<Object?>[]));
@@ -87,8 +95,8 @@ class ShopApi {
     for (final id in [storeId, otherStoreId]) {
       o['/api/v1/stores/$id'] = (_) => reply(200, ok(store(id)));
       o['/api/v1/stores/$id/products'] = (_) => reply(200, ok([product()]));
+      o['/api/v1/stores/$id/offers'] = (_) => reply(200, ok(<Object?>[]));
     }
-    o['/api/v1/products/search'] = (_) => reply(200, ok(<Object?>[]));
     o['/api/v1/categories'] = (_) => reply(
       200,
       ok([
@@ -212,12 +220,18 @@ class ShopApi {
     ],
   };
 
-  static const groceryType = {
-    'code': 'GROCERY',
-    'name': 'Grocery',
-    'nameAr': 'بقالة',
-    'icon': 'grocery',
-    'asksMissingItems': true,
+  static Map<String, Object?> kind(
+    String code,
+    String name,
+    String nameAr, {
+    String? icon,
+    int branches = 1,
+  }) => {
+    'code': code,
+    'name': name,
+    'nameAr': nameAr,
+    'icon': icon ?? code.toLowerCase(),
+    'branchCount': branches,
   };
 
   static Map<String, Object?> store(
@@ -246,9 +260,9 @@ class ShopApi {
     'minimumOrderMinor': null,
     'hours': <Object?>[],
     'openNow': {'open': open, 'reason': open ? 'OPEN' : 'OUTSIDE_HOURS'},
+    'rating': null,
     'logoUrl': null,
     'coverUrl': null,
-    'rating': null,
   };
 
   static Map<String, Object?> product() => {
@@ -259,6 +273,7 @@ class ShopApi {
     'description': 'Rice and lamb',
     'priceMinor': '200000',
     'imageUrl': null,
+    'requiresPrescription': false,
     'variants': <Object?>[],
     'optionGroups': [
       {
@@ -337,10 +352,13 @@ class ShopApi {
         'quantity': 1,
         'unitPriceMinor': '200000',
         'lineTotalMinor': '200000',
+        'discountShareMinor': '0',
       },
     ],
     'itemsSubtotalMinor': '200000',
     'discountMinor': '0',
+    'discount': null,
+    'promoNotice': null,
     'deliveryFeeMinor': '50000',
     'serviceFeeMinor': '10000',
     'taxMinor': '0',
@@ -362,8 +380,10 @@ class ShopApi {
     'currency': 'YER',
     'confirmedPayableMinor': '260000',
     'pendingAmendment': null,
+    'discount': null,
     'items': [
       {
+        'orderItemId': 'line-1',
         'productId': productId,
         'variantId': null,
         'productName': 'Zurbian',
@@ -375,6 +395,7 @@ class ShopApi {
         'quantity': 1,
         'unitPriceMinor': '200000',
         'lineTotalMinor': '200000',
+        'discountShareMinor': '0',
       },
     ],
     'totals': {

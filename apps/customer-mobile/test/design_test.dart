@@ -59,17 +59,22 @@ void main() {
     return api;
   }
 
-  void twoKinds(ShopApi api) =>
-      api.backend.overrides['/api/v1/stores'] = (_) => reply(
-        200,
-        ok([
-          ShopApi.store(ShopApi.storeId),
-          {
-            ...ShopApi.store(ShopApi.otherStoreId, type: ShopApi.groceryType),
-            'nameAr': 'بقالة الحي',
-          },
-        ]),
-      );
+  void twoKinds(ShopApi api) {
+    api.backend.overrides['/api/v1/store-types'] = (_) => reply(
+      200,
+      ok([
+        ShopApi.kind('RESTAURANT', 'Restaurant', 'مطعم'),
+        ShopApi.kind('GROCERY', 'Grocery', 'بقالة'),
+      ]),
+    );
+    api.backend.overrides['/api/v1/stores'] = (_) => reply(
+      200,
+      ok([
+        ShopApi.store(ShopApi.storeId),
+        {...ShopApi.store(ShopApi.otherStoreId), 'nameAr': 'بقالة الحي'},
+      ]),
+    );
+  }
 
   /// The first store with a cover and a logo, in the list and on its own page.
   void withPictures(ShopApi api) {
@@ -79,16 +84,7 @@ void main() {
       'coverUrl': 'https://cdn.example/store-images/cover.jpg',
       'logoUrl': 'https://cdn.example/store-images/logo.png',
     };
-    api.backend.overrides['/api/v1/stores'] = (_) => reply(
-      200,
-      ok([
-        pictured,
-        {
-          ...ShopApi.store(ShopApi.otherStoreId, type: ShopApi.groceryType),
-          'nameAr': 'بقالة الحي',
-        },
-      ]),
-    );
+    api.backend.overrides['/api/v1/stores'] = (_) => reply(200, ok([pictured]));
     api.backend.overrides['/api/v1/stores/${ShopApi.storeId}'] = (_) =>
         reply(200, ok(pictured));
   }
@@ -108,102 +104,6 @@ void main() {
     await settle(tester);
     expect(find.byType(HomeScreen), findsOneWidget);
     expect(find.text('بيت الزربيان'), findsOneWidget);
-  });
-
-  testWidgets('stores of one type can be shown alone, then together', (
-    tester,
-  ) async {
-    await shop(tester, before: twoKinds);
-    expect(find.byType(StoreCard), findsNWidgets(2));
-
-    await tapKey(tester, 'store-type-GROCERY');
-    expect(find.text('بقالة الحي'), findsOneWidget);
-    expect(find.text('بيت الزربيان'), findsNothing);
-
-    await tapKey(tester, 'store-type-GROCERY');
-    expect(find.byType(StoreCard), findsNWidgets(2));
-  });
-
-  testWidgets(
-    'a store shows its cover and logo; without them, or if they do not load, its icon',
-    (tester) async {
-      await shop(tester, before: withPictures);
-      final card = find.ancestor(
-        of: find.text('بيت الزربيان'),
-        matching: find.byType(StoreCard),
-      );
-      Finder inCard(Type type) =>
-          find.descendant(of: card, matching: find.byType(type));
-      expect(
-        tester.widget<StoreCover>(inCard(StoreCover)).url,
-        'https://cdn.example/store-images/cover.jpg',
-      );
-      // Pictures never load in this test: the icon stands in for the logo.
-      expect(inCard(StoreTile), findsOneWidget);
-      expect(find.byType(StoreCover), findsOneWidget);
-
-      await tapText(tester, 'بيت الزربيان');
-      expect(find.byType(StoreCover), findsOneWidget);
-      expect(find.byType(StoreLogo), findsOneWidget);
-
-      // The other store has no pictures: a row with its icon, and no empty photo.
-      routerOf(tester).go(Routes.home);
-      await settle(tester);
-      await tester.scrollUntilVisible(
-        find.text('بقالة الحي'),
-        100,
-        scrollable: find.byType(Scrollable).first,
-      );
-      final plain = find.ancestor(
-        of: find.text('بقالة الحي'),
-        matching: find.byType(StoreCard),
-      );
-      expect(
-        find.descendant(of: plain, matching: find.byType(StoreTile)),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(of: plain, matching: find.byType(StoreCover)),
-        findsNothing,
-      );
-    },
-  );
-
-  testWidgets(
-    'more than two types scroll sideways; an unknown icon still shows',
-    (tester) async {
-      await shop(
-        tester,
-        before: (api) => api.backend.overrides['/api/v1/stores'] = (_) => reply(
-          200,
-          ok([
-            ShopApi.store(ShopApi.storeId),
-            ShopApi.store(ShopApi.otherStoreId, type: ShopApi.groceryType),
-            for (final (i, icon) in [
-              'pharmacy',
-              'made_later',
-              'flowers',
-            ].indexed)
-              ShopApi.store(
-                '01980000-0000-7000-8000-00000000099$i',
-                type: {...ShopApi.groceryType, 'code': 'T$i', 'icon': icon},
-              ),
-          ]),
-        ),
-      );
-      final last = find.byKey(const Key('store-type-T2'));
-      await tester.ensureVisible(last);
-      await settle(tester);
-      await tester.tap(last);
-      await settle(tester);
-      expect(tester.takeException(), isNull);
-      expect(find.byType(StoreCard), findsOneWidget);
-    },
-  );
-
-  testWidgets('one kind of store only: nothing to choose', (tester) async {
-    await shop(tester);
-    expect(find.byKey(const Key('store-type-RESTAURANT')), findsNothing);
   });
 
   testWidgets('the logo is drawn for Wassel; another name is written out', (
@@ -323,12 +223,14 @@ void main() {
       for (final place in [
         Routes.home,
         Routes.search,
+        Routes.kind('RESTAURANT'),
         Routes.store(ShopApi.storeId),
         Routes.cart,
         Routes.checkout,
         Routes.orders,
         Routes.account,
         Routes.addresses,
+        Routes.merchantApplication,
       ]) {
         routerOf(tester).go(place);
         await settle(tester);
@@ -349,26 +251,37 @@ void main() {
       }
       routerOf(tester).go(Routes.store(ShopApi.storeId));
       await settle(tester);
-      api.backend.overrides['/api/v1/products/search'] = (_) => reply(
-        200,
-        ok([
+      api.backend.overrides['/api/v1/search'] = (_) => reply(200, {
+        'success': true,
+        'data': [
           {
             'store': ShopApi.store(ShopApi.storeId, open: false),
-            'matchCount': 9,
-            'products': [ShopApi.product()],
+            'moreProducts': true,
+            'products': [
+              {
+                'id': ShopApi.productId,
+                'name': 'Zurbian',
+                'nameAr': 'زربيان',
+                'priceMinor': '200000',
+                'imageUrl': null,
+                'requiresPrescription': true,
+                'available': false,
+              },
+            ],
           },
-        ]),
-      );
+        ],
+        'meta': {'requestId': 'req-1', 'nextCursor': null},
+      });
       routerOf(tester).go(Routes.search);
       await settle(tester);
-      await tester.enterText(find.byKey(const Key('search')), 'zurbian');
+      await tester.enterText(find.byKey(const Key('search-input')), 'zurbian');
       await settle(tester);
       await tester.scrollUntilVisible(
-        find.text((locale.languageCode == 'ar' ? ar : en).moreInStore(8)),
+        find.text((locale.languageCode == 'ar' ? ar : en).moreMatches),
         100,
         scrollable: find.byType(Scrollable).last,
       );
-      expect(tester.takeException(), isNull, reason: 'dish search');
+      expect(tester.takeException(), isNull, reason: 'search');
       routerOf(tester).go(Routes.store(ShopApi.storeId));
       await settle(tester);
       await tapKey(tester, 'search-menu');

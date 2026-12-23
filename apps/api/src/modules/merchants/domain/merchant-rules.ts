@@ -27,7 +27,9 @@ export type MerchantCapability =
   /** Read the merchant's own settlement statements. */
   | 'settlements.view'
   /** Nominate and end the merchant's own couriers (D-014, D-022). */
-  | 'couriers.manage';
+  | 'couriers.manage'
+  /** The store's own offers: the store pays for them (ADR-0048). */
+  | 'offers.manage';
 
 const CAPABILITIES: Record<MerchantRoleValue, readonly MerchantCapability[]> = {
   OWNER: [
@@ -43,6 +45,7 @@ const CAPABILITIES: Record<MerchantRoleValue, readonly MerchantCapability[]> = {
     'documents.manage',
     'settlements.view',
     'couriers.manage',
+    'offers.manage',
   ],
   MANAGER: [
     'merchant.view',
@@ -54,6 +57,7 @@ const CAPABILITIES: Record<MerchantRoleValue, readonly MerchantCapability[]> = {
     'inventory.availability',
     'orders.handle',
     'couriers.manage',
+    'offers.manage',
   ],
   STAFF: ['merchant.view', 'inventory.availability', 'orders.handle'],
 };
@@ -66,14 +70,32 @@ export function hasCapability(role: MerchantRoleValue, capability: MerchantCapab
   return CAPABILITIES[role].includes(capability);
 }
 
+/** What reaches other people: refused until the platform has approved the merchant. */
+const OUTWARD: readonly MerchantCapability[] = ['members.manage', 'couriers.manage'];
+
 /**
- * Member access by merchant status: setup is allowed while PENDING_REVIEW; SUSPENDED is
- * read-only; REJECTED has no access.
+ * Member access by merchant status: setup is allowed while PENDING_REVIEW, but nothing outward
+ * (inviting people, nominating couriers; opening a branch is refused by StoreService and public
+ * uploads by the upload rule); SUSPENDED is read-only; REJECTED has no access.
  */
-export function merchantAllows(status: MerchantStatusValue, write: boolean): boolean {
+export function merchantAllows(
+  status: MerchantStatusValue,
+  write: boolean,
+  capability?: MerchantCapability,
+): boolean {
   if (status === 'REJECTED') return false;
   if (status === 'SUSPENDED') return !write;
+  if (status === 'PENDING_REVIEW' && write && capability) return !OUTWARD.includes(capability);
   return true;
+}
+
+/** The capabilities a member can actually use now, for the portal's screens. */
+export function usableCapabilities(
+  role: MerchantRoleValue,
+  status: MerchantStatusValue,
+): readonly MerchantCapability[] {
+  if (status !== 'PENDING_REVIEW') return capabilitiesOf(role);
+  return capabilitiesOf(role).filter((c) => !OUTWARD.includes(c));
 }
 
 function invalid(code: string, message: string, details: ErrorDetail[] = []): DomainError {
@@ -238,4 +260,53 @@ export function openStatus(
   const now = dayOfWeek * 1440 + minute;
   const open = input.hours.flatMap(weekRanges).some(([a, b]) => a <= now && now < b);
   return open ? { open: true, reason: 'OPEN' } : closed('OUTSIDE_HOURS');
+}
+
+const WEEK_MINUTES = 7 * 1440;
+
+/** When a closed branch next takes orders, in its own zone's calendar and clock. */
+export interface NextOpening {
+  /** 0 = later today, 1 = tomorrow, and so on. */
+  inDays: number;
+  /** 0 = Sunday … 6 = Saturday. */
+  dayOfWeek: number;
+  time: string;
+}
+
+/** Further than this the card only says "closed". */
+const NEXT_OPENING_MAX_DAYS = 6;
+
+/**
+ * The first moment after `at` at which {@link openStatus} says open: the start of a weekly
+ * interval, or the end of a closure or of busy mode that falls inside one. Null when the branch
+ * is open, or does not open within a week.
+ */
+export function nextOpening(input: OpenStatusInput, at: Date): NextOpening | null {
+  if (openStatus(input, at).open) return null;
+  const now = at.getTime();
+  const ends = [
+    ...input.closures.map((c) => c.endsAt),
+    ...(input.busyUntil ? [input.busyUntil] : []),
+  ]
+    .map((d) => d.getTime())
+    .filter((t) => t > now);
+  const candidates = [...ends];
+  for (const base of [now, ...ends]) {
+    const local = localTime(new Date(base), input.timeZone);
+    const weekMinute = local.dayOfWeek * 1440 + local.minute;
+    const whole = base - (base % 60_000);
+    for (const interval of input.hours) {
+      const start = interval.dayOfWeek * 1440 + interval.opensMinute;
+      const wait = (start - weekMinute + WEEK_MINUTES) % WEEK_MINUTES || WEEK_MINUTES;
+      candidates.push(whole + wait * 60_000);
+    }
+  }
+  const next = candidates.sort((a, b) => a - b).find((t) => openStatus(input, new Date(t)).open);
+  if (next === undefined) return null;
+  const today = localTime(at, input.timeZone);
+  const then = localTime(new Date(next), input.timeZone);
+  const elapsed = Math.floor(next / 60_000) - Math.floor(now / 60_000);
+  const inDays = Math.round((today.minute + elapsed - then.minute) / 1440);
+  if (inDays > NEXT_OPENING_MAX_DAYS) return null;
+  return { inDays, dayOfWeek: then.dayOfWeek, time: formatTime(then.minute) };
 }

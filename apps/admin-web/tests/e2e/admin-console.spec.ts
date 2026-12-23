@@ -12,7 +12,6 @@ import {
   placeOrder,
   reviewOrder,
   seedDeliveryBranch,
-  uploadPicture,
   withDb,
   api as seedApi,
   setSeedToken,
@@ -563,6 +562,7 @@ test('Operations manages geography and onboards a merchant', async ({ page }) =>
   // D-022: Operations onboards a merchant in the same market.
   const ownerEmail = `owner-${randomInt(0, 1e9)}@example.test`;
   let invitationToken = '';
+  let owner = { headers: { Authorization: '' }, storeId: '' };
 
   await test.step('switches restaurants on: a new market offers no store type', async () => {
     await page.getByRole('link', { name: 'Store types' }).click();
@@ -655,6 +655,168 @@ test('Operations manages geography and onboards a merchant', async ({ page }) =>
     await page.reload();
     await expect(page.getByTestId('members')).toContainText(`${ownerEmail} · Owner`);
   });
+
+  await test.step('reviews the products before the branch opens, and marks one (D-069)', async () => {
+    // The owner adds a product through the real API (owners need a second factor, D-061a).
+    const api = await request.newContext({ baseURL: API_URL });
+    const login = await api.post('/api/v1/auth/login', {
+      data: {
+        identifier: ownerEmail,
+        password: 'cedar e2e passphrase',
+        clientType: 'MERCHANT_WEB',
+      },
+    });
+    const session = (await login.json()) as { data: { accessToken: string } };
+    const headers = { Authorization: `Bearer ${session.data.accessToken}` };
+    const call = async (path: string, data: object = {}) => {
+      const res = await api.post(`/api/v1${path}`, { headers, data });
+      expect(res.ok(), path).toBe(true);
+      return ((await res.json()) as { data: { id: string; secret: string } }).data;
+    };
+    const { secret } = await call('/me/mfa/totp/enroll');
+    const totp = new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(secret) });
+    await call('/me/mfa/totp/activate', { code: totp.generate() });
+    const mine = await api.get('/api/v1/merchant/memberships', { headers });
+    const memberships = (await mine.json()) as { data: { stores: { id: string }[] }[] };
+    const storeId = memberships.data[0]!.stores[0]!.id;
+    owner = { headers, storeId };
+    const category = await call(`/merchant/stores/${storeId}/categories`, { name: 'Cabinet' });
+    await call(`/merchant/stores/${storeId}/products`, {
+      categoryId: category.id,
+      name: 'Syrup',
+      priceMinor: '1000',
+    });
+    await api.dispose();
+
+    const branch = page.getByTestId('branch-Crater');
+    await expect(branch.getByTestId('branch-status')).toHaveAttribute('data-status', 'PAUSED');
+    await branch.getByRole('button', { name: 'Products' }).click();
+    const products = page.getByTestId('store-products');
+    const syrup = products.getByTestId('admin-product-Syrup');
+    await expect(syrup).toContainText('Cabinet');
+    await syrup.getByRole('button', { name: 'Mark: Syrup' }).click();
+    // Keyboard only: the reason field has the focus, Enter confirms.
+    await page.keyboard.type('Licence review: prescription medicine');
+    await page.keyboard.press('Enter');
+    await expect(syrup).toContainText('Needs a prescription');
+    await products.getByLabel('Only marked').check();
+    await expect(syrup).toBeVisible();
+    await products.getByLabel('Search by name').fill('nothing like this');
+    await page.keyboard.press('Enter');
+    await expect(products).toContainText('No product matches.');
+    await products.getByRole('button', { name: 'Close' }).click();
+  });
+
+  await test.step('takes down a branch logo that breaks the rules (T-MERCHANT-008)', async () => {
+    // The owner sets the logo through the real API and storage.
+    const api = await request.newContext({ baseURL: API_URL });
+    const { headers, storeId } = owner;
+    const image = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+      'base64',
+    );
+    const started = await api.post('/api/v1/files/uploads', {
+      headers,
+      data: { purpose: 'STORE_LOGO', contentType: 'image/png', sizeBytes: image.byteLength },
+    });
+    const ticket = (await started.json()) as { data: { fileId: string; uploadUrl: string } };
+    const put = await api.put(ticket.data.uploadUrl, {
+      data: image,
+      headers: { 'Content-Type': 'image/png' },
+    });
+    expect(put.ok()).toBe(true);
+    const fileId = ticket.data.fileId;
+    expect((await api.post(`/api/v1/files/${fileId}/complete`, { headers, data: {} })).ok()).toBe(
+      true,
+    );
+    const set = await api.patch(`/api/v1/merchant/stores/${storeId}`, {
+      headers,
+      data: { logoFileId: fileId },
+    });
+    expect(set.ok()).toBe(true);
+
+    await page.reload();
+    const branch = page.getByTestId('branch-Crater');
+    const logo = branch.getByTestId('store-picture-logo');
+    await expect(logo.getByRole('img', { name: 'Logo' })).toBeVisible();
+    await logo.getByRole('button', { name: 'Remove: Logo' }).click();
+    const confirm = logo.getByRole('button', { name: 'Delete the picture' });
+    await expect(confirm).toBeDisabled(); // a reason is required
+    await logo.getByLabel('Reason for removing the picture').fill('Shows a phone number');
+    await confirm.click();
+    await expect(branch.getByTestId('store-picture-logo')).toHaveCount(0);
+    await page.reload();
+    await expect(branch.getByTestId('branch-status')).toBeVisible();
+    await expect(branch.getByTestId('store-picture-logo')).toHaveCount(0);
+    const after = await api.get(`/api/v1/merchant/stores/${storeId}`, { headers });
+    expect(((await after.json()) as { data: { logoUrl: string | null } }).data.logoUrl).toBeNull();
+    await api.dispose();
+  });
+});
+
+/** T-MERCHANT-009: a customer adds a store through the API; Operations approves it here. */
+test('Operations approves a store application', async ({ page }) => {
+  expect(opsAccount, 'runs after the second test created the Operations account').toBeDefined();
+  const ops = opsAccount!;
+  setSeedToken(
+    await adminApiToken(ADMIN_EMAIL, ADMIN_PASSWORD, await nextCode(ADMIN_EMAIL, adminTotp!)),
+  );
+  // An active market and city that offer restaurants.
+  const branch = await seedDeliveryBranch();
+  const marketId = await withDb(async (db) => {
+    const city = await db.query<{ market_id: string }>(
+      'SELECT market_id FROM cities WHERE id = $1',
+      [branch.cityId],
+    );
+    return city.rows[0]!.market_id;
+  });
+  const api = await request.newContext({ baseURL: API_URL });
+  const registered = await api.post('/api/v1/auth/register', {
+    data: {
+      phone: await unusedPhone(),
+      password: 'harbour e2e passphrase',
+      displayName: 'Store Applicant',
+    },
+  });
+  expect(registered.status()).toBe(201);
+  const applicant = (await registered.json()).data as { userId: string; accessToken: string };
+  // The code is identity's journey; here only a verified phone matters.
+  await withDb((db) =>
+    db.query('UPDATE users SET phone_verified_at = now() WHERE id = $1', [applicant.userId]),
+  );
+  const headers = { Authorization: `Bearer ${applicant.accessToken}` };
+  const name = `Harbour Diner ${applicant.userId.slice(-8)}`;
+  const sent = await api.post('/api/v1/me/merchant-application', {
+    headers: { ...headers, 'Idempotency-Key': `e2e-application-${applicant.userId}` },
+    data: {
+      marketId,
+      cityId: branch.cityId,
+      storeType: 'RESTAURANT',
+      name,
+      addressText: 'Crater, harbour road',
+      location: { lat: 12.7797, lng: 45.0367 },
+    },
+  });
+  expect(sent.status()).toBe(201);
+
+  await signIn(page, ops.email, ops.password);
+  await expect(page).toHaveURL(/\/mfa\/verify$/);
+  await page.getByLabel('6-digit code').fill(await nextCode(ops.email, ops.totp));
+  await page.getByRole('button', { name: 'Verify' }).click();
+  await expect(page.getByTestId('roles')).toHaveAttribute('data-roles', 'OPS_ADMIN');
+  await page.getByRole('link', { name: 'Applications' }).click();
+  await page.getByRole('link', { name }).click();
+  const state = page.getByTestId('application-status');
+  await expect(state).toHaveAttribute('data-status', 'PENDING_REVIEW');
+  await expect(page.getByText('Crater, harbour road')).toBeVisible();
+  const approve = page.getByRole('button', { name: 'Approve', exact: true });
+  await expect(approve).toBeDisabled();
+  await page.getByLabel('Reason (recorded in the audit log)').fill('Visited the shop');
+  await approve.click();
+  await expect(state).toHaveAttribute('data-status', 'APPROVED');
+  const mine = await api.get('/api/v1/me/merchant-application', { headers });
+  expect(((await mine.json()) as { data: { state: string } }).data.state).toBe('APPROVED');
+  await api.dispose();
 });
 
 /**
@@ -2491,80 +2653,5 @@ test('staff hide and restore a customer review', async ({ page }) => {
     await review.getByLabel('Reason (audited)').fill('Reviewed again');
     await review.getByRole('button', { name: 'Restore' }).click();
     await expect(review.getByTestId('hidden-note')).toHaveCount(0);
-  });
-});
-
-test('staff take down a cover and a product picture; customers no longer see them', async ({
-  page,
-}) => {
-  test.setTimeout(150_000);
-  expect(adminTotp, 'runs after the first test enrolled MFA').toBeDefined();
-  setSeedToken(
-    await adminApiToken(ADMIN_EMAIL, ADMIN_PASSWORD, await nextCode(ADMIN_EMAIL, adminTotp!)),
-  );
-  const branch = await seedDeliveryBranch();
-  const png = Buffer.from(
-    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
-    'base64',
-  );
-  const owner = branch.ownerToken;
-  await seedApi(
-    'PATCH',
-    `/merchant/stores/${branch.storeId}`,
-    {
-      logoFileId: await uploadPicture('STORE_IMAGE', png, owner),
-      coverFileId: await uploadPicture('STORE_IMAGE', png, owner),
-    },
-    owner,
-  );
-  await seedApi(
-    'PATCH',
-    `/merchant/stores/${branch.storeId}/products/${branch.productId}`,
-    { imageFileId: await uploadPicture('PRODUCT_IMAGE', png, owner) },
-    owner,
-  );
-
-  await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
-  await expect(page).toHaveURL(/\/mfa\/verify$/);
-  await page.getByLabel('6-digit code').fill(await nextCode(ADMIN_EMAIL, adminTotp!));
-  await page.getByRole('button', { name: 'Verify' }).click();
-  await expect(page.getByTestId('roles')).toBeVisible();
-  await page.goto(`/merchants/${branch.merchantId}`);
-  await page
-    .getByTestId(`branch-${branch.storeName}`)
-    .getByRole('button', { name: 'Pictures' })
-    .click();
-  const pictures = page.getByTestId('pictures').getByRole('listitem');
-  await expect(pictures).toHaveCount(3);
-
-  await test.step('nothing is deleted without a reason, or when staff keep it', async () => {
-    await page.getByRole('button', { name: 'Remove picture: Cover photo' }).click();
-    await expect(page.getByRole('button', { name: 'Delete picture' })).toBeDisabled();
-    await page.getByRole('button', { name: 'Keep it' }).click();
-    await expect(pictures).toHaveCount(3);
-  });
-
-  await test.step('the cover and the product picture go, the logo stays', async () => {
-    for (const [name, left] of [
-      ['Cover photo', 2],
-      ['Falafel wrap', 1],
-    ] as const) {
-      await page.getByRole('button', { name: `Remove picture: ${name}` }).click();
-      await page.getByLabel('Reason (recorded in the audit log)').last().fill('Another brand');
-      await page.getByRole('button', { name: 'Delete picture' }).click();
-      await expect(page.getByText('The picture was removed.')).toBeVisible();
-      await expect(pictures).toHaveCount(left);
-    }
-    const store = await seedApi<{ logoUrl: string | null; coverUrl: string | null }>(
-      'GET',
-      `/stores/${branch.storeId}`,
-    );
-    expect(store.logoUrl).not.toBeNull();
-    expect(store.coverUrl).toBeNull();
-    const menu = await seedApi<{ imageUrl: string | null }[]>(
-      'GET',
-      `/stores/${branch.storeId}/products`,
-    );
-    expect(menu.map((p) => p.imageUrl)).toEqual([null]);
   });
 });
