@@ -74,7 +74,7 @@ Details and recommendations are in [`docs/open-decisions.md`](docs/open-decision
 ## Next recommended tasks
 
 1. Get CI running again (decision 1), then run the full pipeline on `main`.
-2. Repair the owner's CI server: since 2026-12-23 18:52 UTC every job fails within 2 seconds of starting (session 56 note).
+2. T-MOBILE-011: favourite stores and ordering again. Before the pilot, also find why the owner's CI server failed for a short time on 2026-12-23 (session 56 note).
 3. Choose the VPS and the off-site store. That unblocks the staging rehearsal, backup drill, alerts and load run (T-OPS-002 to 005, T-OPS-007).
 4. Open the provider accounts, then run the real delivery and payment tests (T-NOTIFY-007, T-PAYMENT-007, T-MOBILE-004).
 5. Book the accountant's review (T-REQ-005, T-SETTLEMENT-002).
