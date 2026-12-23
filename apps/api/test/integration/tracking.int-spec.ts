@@ -3,11 +3,12 @@ import { randomUUID } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import { io, type Socket } from 'socket.io-client';
 import { DispatchService } from '../../src/modules/delivery/application/dispatch.service.js';
+import { MerchantQueries } from '../../src/modules/merchants/application/merchant-queries.js';
 import { PrismaService } from '../../src/platform/database/prisma.service.js';
 import { REALTIME_PATH } from '../../src/platform/realtime/redis-io.adapter.js';
 import { RedisService } from '../../src/platform/redis/redis.service.js';
 import { createTestApp } from '../helpers/create-test-app.js';
-import { type Auth, CRATER, marketplace } from '../helpers/marketplace.js';
+import { type Auth, CRATER, marketplace, rand } from '../helpers/marketplace.js';
 import { ordering } from '../helpers/ordering.js';
 
 const EVENT = 'delivery.location_updated';
@@ -15,6 +16,7 @@ const EVENT = 'delivery.location_updated';
 const AT_DISPATCH = { lat: CRATER.lat + 0.002, lng: CRATER.lng };
 const EN_ROUTE_AT = { lat: CRATER.lat + 0.001234567, lng: CRATER.lng + 0.000765432 };
 const ROUNDED = { lat: 12.7809, lng: 45.0375 };
+const roundTo4 = (value: number) => Math.round(value * 10_000) / 10_000;
 
 /**
  * T-MOBILE-004 (plan §16.3): when a customer may see the courier's position, against the real API,
@@ -450,5 +452,58 @@ describe('Order tracking (real API + PostgreSQL + Redis)', () => {
     });
     expect((await tracking(other.customer.auth, other.orderId)).position).toBeNull();
     expect(events).toEqual([]);
+  });
+
+  it('shows no courier near the pickup of a branch that hides its address', async () => {
+    const t = await scene();
+    const kind = `T_${rand()}`;
+    await prisma.storeType.create({
+      data: {
+        code: kind,
+        name: 'Home cook',
+        nameAr: 'طبخ منزلي',
+        icon: 'home_kitchen',
+        defaultInventoryMode: 'AVAILABILITY_ONLY',
+        hidesAddress: true,
+      },
+    });
+    await prisma.store.update({ where: { id: t.shop.shop.storeId }, data: { kind } });
+    const events = await listen(t.customer.auth);
+    const at = (north: number) => ({ lat: CRATER.lat + north, lng: CRATER.lng });
+    const send = async (north: number) => {
+      await clearKeys('tracking:sent:*');
+      expect((await report(t.courier, at(north))).accepted).toBe(true);
+      await settle();
+      return tracking(t.customer.auth, t.orderId);
+    };
+
+    // The door itself, then about 890 m away.
+    for (const north of [0, 0.008]) {
+      const near = await send(north);
+      expect([near.state, near.position, near.straightLineMeters]).toEqual([
+        'NOT_STARTED',
+        null,
+        null,
+      ]);
+      expect(near.store).toEqual({ lat: 12.78, lng: 45.04 });
+    }
+    expect(events).toEqual([]);
+
+    const far = await send(0.01); // about 1.1 km
+    expect([far.state, far.position.lat]).toEqual(['ON_THE_WAY', roundTo4(at(0.01).lat)]);
+    expect(events).toHaveLength(1);
+
+    // A failed type lookup hides the courier and keeps the store point rounded.
+    const merchants = app.get(MerchantQueries);
+    merchants.hidesAddress = () => Promise.reject(new Error('unavailable'));
+    try {
+      const doubtful = await send(0.004);
+      expect(doubtful.position).toBeNull();
+      expect(doubtful.store).toEqual({ lat: 12.78, lng: 45.04 });
+      expect(events).toHaveLength(1);
+    } finally {
+      // Back to the class's own method.
+      delete (merchants as Partial<MerchantQueries>).hidesAddress;
+    }
   });
 });

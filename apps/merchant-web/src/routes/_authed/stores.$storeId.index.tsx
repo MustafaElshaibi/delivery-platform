@@ -27,6 +27,7 @@ import {
   sortIntervals,
 } from '../../lib/hours';
 import { formatMoney, minorToInput, parseMajor } from '../../lib/money';
+import { storeTile } from '../../lib/store-tile';
 import { useHydrated } from '../../lib/use-hydrated';
 import { formatInZone, zonedLocalToIso } from '../../lib/zoned-time';
 import type { Result } from '../../server/call';
@@ -362,7 +363,7 @@ function StorePicture({
           className={`ws-tile ${shape} rounded-card text-deep dark:text-on-accent`}
           title={t.catalog.noPicture}
         >
-          <Icon name={store.kind === 'GROCERY' ? 'bag' : 'pot'} />
+          <Icon name={storeTile(store.type.icon).icon} />
           <span className="sr-only">{t.catalog.noPicture}</span>
         </span>
       )}

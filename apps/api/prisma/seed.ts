@@ -127,9 +127,9 @@ try {
   for (const [kind, bps] of Object.entries(FIXTURE.categoryCommissionBps)) {
     const added = await db.query(
       `INSERT INTO commission_rules (id, market_id, scope, scope_id, store_kind, version, strategy, rate_bps, fixture, note)
-       SELECT gen_random_uuid(), $1, 'CATEGORY', $1, $2::"StoreKind", 1, 'PERCENTAGE', $3, true, $4
+       SELECT gen_random_uuid(), $1, 'CATEGORY', $1, $2::text, 1, 'PERCENTAGE', $3, true, $4
         WHERE NOT EXISTS (SELECT 1 FROM commission_rules
-                           WHERE market_id = $1 AND scope = 'CATEGORY' AND store_kind = $2::"StoreKind")`,
+                           WHERE market_id = $1 AND scope = 'CATEGORY' AND store_kind = $2::text)`,
       [market.id, kind, bps, NOTE],
     );
     if (added.rowCount) done.push(`commission_rules ${kind} v1`);
@@ -156,6 +156,16 @@ try {
   await db.query(`UPDATE markets SET status = 'ACTIVE', updated_at = now() WHERE id = $1`, [
     market.id,
   ]);
+
+  // Store types the development market offers (D-068). Only when never set: an administrator's
+  // later switch is not undone.
+  const offered = await db.query(
+    `INSERT INTO store_type_markets (store_type_id, market_id, enabled)
+     SELECT id, $1, true FROM store_types WHERE code IN ('RESTAURANT', 'GROCERY')
+     ON CONFLICT (store_type_id, market_id) DO NOTHING`,
+    [market.id],
+  );
+  if (offered.rowCount) done.push('store types');
 
   // City and its development zone.
   await db.query(

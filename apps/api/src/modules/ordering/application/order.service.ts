@@ -250,13 +250,13 @@ export class OrderService {
       await this.assertCashOrderLimit(tx, customerId, priced);
     }
 
-    const grocery = priced.storeKind === 'GROCERY';
-    if (grocery && !input.missingItemsPolicy) {
+    const asks = priced.asksMissingItems;
+    if (asks && !input.missingItemsPolicy) {
       throw new DomainError(
         'INVALID_INPUT',
         'MISSING_ITEMS_POLICY_REQUIRED',
         'Choose what to do if an item is unavailable.',
-        [{ field: 'missingItemsPolicy', issue: 'required for grocery stores (D-015)' }],
+        [{ field: 'missingItemsPolicy', issue: 'required for this type of store (D-015)' }],
       );
     }
     const address = await this.addresses.snapshotFor(tx, customerId, input.addressId);
@@ -309,7 +309,7 @@ export class OrderService {
         deliveryLng: address.location.lng,
         serviceAreaId: priced.serviceAreaId,
         notes: input.notes?.trim() || null,
-        missingItemsPolicy: grocery ? input.missingItemsPolicy : null,
+        missingItemsPolicy: asks ? input.missingItemsPolicy : null,
         deliveryMode: priced.deliveryMode,
         inventoryMode: priced.inventoryMode,
         prepTimeMinutes: priced.prepTimeMinutes,

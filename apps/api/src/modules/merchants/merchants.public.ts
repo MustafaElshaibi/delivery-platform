@@ -31,6 +31,8 @@ export {
   StoreRatingModule,
   StoreRatingRegistry,
 } from './application/store-rating-port.js';
+export { StoreTypeQueries, type StoreTypeFacts } from './application/store-types.queries.js';
+export { coarsePoint, HIDDEN_PICKUP_RADIUS_METERS } from './domain/store-types.js';
 export { effectiveMinimumOrder, type MerchantCapability } from './domain/merchant-rules.js';
 export { PublicStoreDto, StoresNearQueryDto } from './presentation/public-stores.controller.js';
 export { InventoryModeDto, StoreDto, StoreRatingDto } from './presentation/merchant.dto.js';

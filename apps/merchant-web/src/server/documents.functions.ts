@@ -7,6 +7,8 @@ export const DOCUMENT_TYPES = [
   'COMMERCIAL_REGISTRATION',
   'OWNER_ID',
   'TAX_CERTIFICATE',
+  'ACTIVITY_LICENCE',
+  'FOOD_SAFETY',
   'OTHER',
 ] as const;
 export type DocumentType = (typeof DOCUMENT_TYPES)[number];

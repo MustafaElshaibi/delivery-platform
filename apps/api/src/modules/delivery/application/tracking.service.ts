@@ -12,6 +12,11 @@ import {
 } from '../domain/tracking.js';
 import type { DeliveryStatus } from '../domain/delivery-state.js';
 import { FulfilmentRegistry } from './fulfilment-port.js';
+import {
+  coarsePoint,
+  HIDDEN_PICKUP_RADIUS_METERS,
+  MerchantQueries,
+} from '../../merchants/merchants.public.js';
 
 interface Point {
   lat: number;
@@ -40,6 +45,7 @@ const deliverySelect = {
   marketId: true,
   pickupLat: true,
   pickupLng: true,
+  storeId: true,
 } as const;
 
 interface DeliveryRow {
@@ -48,6 +54,9 @@ interface DeliveryRow {
   courierId: string | null;
   assignmentId: string | null;
   marketId: string;
+  storeId: string;
+  pickupLat: number;
+  pickupLng: number;
 }
 
 /**
@@ -63,6 +72,7 @@ export class TrackingService {
     private readonly policies: PolicyResolver,
     private readonly fulfilment: FulfilmentRegistry,
     private readonly live: LivePublisher,
+    private readonly merchants: MerchantQueries,
   ) {}
 
   /** The caller has checked that the order is the customer's own. */
@@ -79,17 +89,30 @@ export class TrackingService {
     });
     const rules = await this.policies.require('delivery.tracking', { marketId: order.marketId });
     const now = new Date();
-    const { state, position } = await this.decide(delivery, order.open, rules, now);
+    const hidden = delivery ? await this.hidden(delivery.storeId) : false;
+    const { state, position } = await this.decide(delivery, order.open, rules, now, hidden);
+    const pickup = delivery && { lat: delivery.pickupLat, lng: delivery.pickupLng };
     return {
       state,
       position,
       destination: order.destination,
-      store: delivery ? { lat: delivery.pickupLat, lng: delivery.pickupLng } : null,
+      // Rounded for a branch whose type hides its address (D-068).
+      store: pickup && hidden ? coarsePoint(pickup) : pickup,
       straightLineMeters: position ? straightLineMetersTo(position, order.destination) : null,
       staleAfterSeconds: rules.maxAgeSeconds,
       minIntervalSeconds: rules.minIntervalSeconds,
       asOf: now,
     };
+  }
+
+  /** Whether this branch's place must be kept from the customer; any doubt says yes. */
+  private async hidden(storeId: string): Promise<boolean> {
+    try {
+      return await this.merchants.hidesAddress(storeId);
+    } catch (error) {
+      this.logger.warn(`Store type not read, hiding: ${(error as Error).message}`);
+      return true;
+    }
   }
 
   /**
@@ -109,7 +132,8 @@ export class TrackingService {
       const rules = await this.policies.require('delivery.tracking', {
         marketId: delivery.marketId,
       });
-      const { position } = await this.decide(delivery, parties.open, rules, new Date());
+      const hidden = await this.hidden(delivery.storeId);
+      const { position } = await this.decide(delivery, parties.open, rules, new Date(), hidden);
       if (!position) return;
       if (!(await this.live.claim(`tracking:sent:${delivery.id}`, rules.minIntervalSeconds)))
         return;
@@ -131,6 +155,7 @@ export class TrackingService {
     orderOpen: boolean,
     rules: TrackingRules,
     now: Date,
+    hidden: boolean,
   ): Promise<TrackingDecision> {
     const courierId = delivery?.courierId ?? null;
     if (!delivery || !courierId || !['PICKED_UP', 'EN_ROUTE'].includes(delivery.status)) {
@@ -181,6 +206,12 @@ export class TrackingService {
         receivedAt: fix.receivedAt,
       },
       now,
+      conceal: hidden
+        ? {
+            point: { lat: delivery.pickupLat, lng: delivery.pickupLng },
+            withinMeters: HIDDEN_PICKUP_RADIUS_METERS,
+          }
+        : null,
     });
   }
 }

@@ -28,6 +28,7 @@ const GROUPS: { title: keyof Messages['nav']['groups'] | null; pages: Page[] }[]
     title: 'people',
     pages: [
       { to: '/merchants', label: (t) => t.nav.merchants, all: ['merchants.manage'] },
+      { to: '/store-types', label: (t) => t.nav.storeTypes, all: ['store_types.manage'] },
       { to: '/couriers', label: (t) => t.nav.couriers, all: ['couriers.manage'] },
       {
         to: '/courier-directory',

@@ -206,17 +206,18 @@ class _StoreList extends ConsumerStatefulWidget {
 }
 
 class _StoreListState extends ConsumerState<_StoreList> {
-  /// Show only stores of this kind; null shows all.
-  PublicStoreDtoKind? _kind;
+  /// Show only stores of this type (its code); null shows all.
+  String? _type;
 
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
     final stores = widget.stores;
-    // A choice between kinds only where there are both.
-    final both = stores.map((x) => x.kind).toSet().length > 1;
-    final shown = both && _kind != null
-        ? stores.where((x) => x.kind == _kind).toList()
+    final types = {for (final x in stores) x.type.code: x.type}.values.toList();
+    // Nothing to choose with one type; a chosen type may be gone after a refresh.
+    final choice = types.length > 1;
+    final shown = choice && types.any((x) => x.code == _type)
+        ? stores.where((x) => x.type.code == _type).toList()
         : stores;
     return RefreshIndicator(
       onRefresh: () => ref.refresh(browseProvider.future),
@@ -230,30 +231,8 @@ class _StoreListState extends ConsumerState<_StoreList> {
             },
           ),
           const SizedBox(height: WasselSpace.s4),
-          if (both) ...[
-            Row(
-              children: [
-                Expanded(
-                  child: _KindTile(
-                    label: s.restaurants,
-                    icon: Icons.restaurant_rounded,
-                    color: context.palette.tilePeach,
-                    selected: _kind == PublicStoreDtoKind.restaurant,
-                    onTap: () => _pick(PublicStoreDtoKind.restaurant),
-                  ),
-                ),
-                const SizedBox(width: WasselSpace.s3),
-                Expanded(
-                  child: _KindTile(
-                    label: s.groceries,
-                    icon: Icons.shopping_basket_rounded,
-                    color: context.palette.tileMint,
-                    selected: _kind == PublicStoreDtoKind.grocery,
-                    onTap: () => _pick(PublicStoreDtoKind.grocery),
-                  ),
-                ),
-              ],
-            ),
+          if (choice) ...[
+            _TypeChoice(types: types, selected: _type, onPick: _pick),
             const SizedBox(height: WasselSpace.s6),
           ],
           Semantics(
@@ -274,8 +253,101 @@ class _StoreListState extends ConsumerState<_StoreList> {
     );
   }
 
-  void _pick(PublicStoreDtoKind kind) =>
-      setState(() => _kind = _kind == kind ? null : kind);
+  void _pick(String code) =>
+      setState(() => _type = _type == code ? null : code);
+}
+
+/// The picture and tile colour of a store type, from the icon it picked in the console (D-068).
+(IconData, Color) _look(
+  BuildContext context,
+  PublicStoreBranchTypeDtoIcon icon,
+) {
+  final p = context.palette;
+  return switch (icon) {
+    PublicStoreBranchTypeDtoIcon.restaurant => (
+      Icons.restaurant_rounded,
+      p.tilePeach,
+    ),
+    PublicStoreBranchTypeDtoIcon.homeKitchen => (
+      Icons.soup_kitchen_rounded,
+      p.tilePeach,
+    ),
+    PublicStoreBranchTypeDtoIcon.bakery => (
+      Icons.bakery_dining_rounded,
+      p.tileButter,
+    ),
+    PublicStoreBranchTypeDtoIcon.grocery => (
+      Icons.shopping_basket_rounded,
+      p.tileMint,
+    ),
+    PublicStoreBranchTypeDtoIcon.supermarket => (
+      Icons.shopping_cart_rounded,
+      p.tileMint,
+    ),
+    PublicStoreBranchTypeDtoIcon.pharmacy => (
+      Icons.local_pharmacy_rounded,
+      p.tileMint,
+    ),
+    PublicStoreBranchTypeDtoIcon.flowers => (
+      Icons.local_florist_rounded,
+      p.tilePeach,
+    ),
+    PublicStoreBranchTypeDtoIcon.electronics => (
+      Icons.devices_rounded,
+      p.tileButter,
+    ),
+    _ => (Icons.storefront_rounded, p.tileButter),
+  };
+}
+
+/// One tile per store type found here: two share the width, more scroll sideways.
+class _TypeChoice extends StatelessWidget {
+  const _TypeChoice({
+    required this.types,
+    required this.selected,
+    required this.onPick,
+  });
+
+  final List<PublicStoreBranchTypeDto> types;
+  final String? selected;
+  final ValueChanged<String> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    Widget tile(PublicStoreBranchTypeDto type) {
+      final (icon, color) = _look(context, type.icon);
+      return _KindTile(
+        key: Key('store-type-${type.code}'),
+        label: localizedName(s, type.name, type.nameAr),
+        icon: icon,
+        color: color,
+        selected: selected == type.code,
+        onTap: () => onPick(type.code),
+      );
+    }
+
+    if (types.length == 2) {
+      return Row(
+        children: [
+          Expanded(child: tile(types.first)),
+          const SizedBox(width: WasselSpace.s3),
+          Expanded(child: tile(types.last)),
+        ],
+      );
+    }
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (final (i, type) in types.indexed) ...[
+            if (i > 0) const SizedBox(width: WasselSpace.s3),
+            SizedBox(width: 132, child: tile(type)),
+          ],
+        ],
+      ),
+    );
+  }
 }
 
 /// Looks like the search box and opens the search tab.
@@ -323,9 +395,10 @@ class _SearchShortcut extends StatelessWidget {
   }
 }
 
-/// One of the two services; tapping it again shows every store.
+/// One store type; tapping it again shows every store.
 class _KindTile extends StatelessWidget {
   const _KindTile({
+    super.key,
     required this.label,
     required this.icon,
     required this.color,
@@ -377,28 +450,22 @@ class _KindTile extends StatelessWidget {
   }
 }
 
-/// The icon and tile of a kind of store, where the store has no picture of its own.
+/// The icon and tile of a store's type, where the store has no picture of its own.
 class StoreTile extends StatelessWidget {
-  const StoreTile({super.key, required this.kind, required this.size});
+  const StoreTile({super.key, required this.icon, required this.size});
 
-  final PublicStoreDtoKind kind;
+  /// The type's icon key.
+  final PublicStoreBranchTypeDtoIcon icon;
   final double size;
 
   @override
-  Widget build(BuildContext context) => kind == PublicStoreDtoKind.grocery
-      ? IconTile(
-          icon: Icons.shopping_basket_rounded,
-          color: context.palette.tileMint,
-          size: size,
-        )
-      : IconTile(
-          icon: Icons.restaurant_rounded,
-          color: context.palette.tilePeach,
-          size: size,
-        );
+  Widget build(BuildContext context) {
+    final (picture, color) = _look(context, icon);
+    return IconTile(icon: picture, color: color, size: size);
+  }
 }
 
-/// The store's logo, or its kind's icon while there is none or it cannot be loaded.
+/// The store's logo, or its type's icon while there is none or it cannot be loaded.
 class StoreLogo extends StatelessWidget {
   const StoreLogo({super.key, required this.store, required this.size});
 
@@ -407,7 +474,7 @@ class StoreLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fallback = StoreTile(kind: store.kind, size: size);
+    final fallback = StoreTile(icon: store.type.icon, size: size);
     final url = store.logoUrl;
     if (url == null) return fallback;
     return ClipRRect(
@@ -431,7 +498,7 @@ class StoreLogo extends StatelessWidget {
   }
 }
 
-/// The store's cover photo, as wide as its parent; its kind's colour while it loads or if it
+/// The store's cover photo, as wide as its parent; its type's colour while it loads or if it
 /// cannot be loaded.
 class StoreCover extends StatelessWidget {
   const StoreCover({super.key, required this.store, required this.url});
@@ -441,10 +508,8 @@ class StoreCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
-    final grocery = store.kind == PublicStoreDtoKind.grocery;
     final empty = ColoredBox(
-      color: grocery ? palette.tileMint : palette.tilePeach,
+      color: _look(context, store.type.icon).$2,
       child: const SizedBox.expand(),
     );
     return Image.network(
@@ -545,9 +610,7 @@ class StoreFacts extends StatelessWidget {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           if (store.rating case final rating?) RatingLabel(rating: rating),
-          Text(
-            store.kind == PublicStoreDtoKind.grocery ? s.grocery : s.restaurant,
-          ),
+          Text(localizedName(s, store.type.name, store.type.nameAr)),
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [

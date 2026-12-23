@@ -62,6 +62,7 @@ export const HOLDERS: Record<string, Persona[]> = {
   'deliveries.manage': ['SUPPORT', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'geo.manage': ['OPS_ADMIN', 'SUPER_ADMIN'],
   'merchants.manage': ['OPS_ADMIN', 'SUPER_ADMIN'],
+  'store_types.manage': ['OPS_ADMIN', 'SUPER_ADMIN'],
   'orders.cancel': ['SUPPORT', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'orders.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
   'orders.read+users.read': ['SUPPORT', 'FINANCE', 'OPS_ADMIN', 'SUPER_ADMIN'],
@@ -509,6 +510,13 @@ export const ROUTES: Record<string, string[]> = {
     POST /admin/merchants/:merchantId/documents
     GET /admin/merchants/:merchantId/documents/:documentId/download
     POST /admin/merchants/:merchantId/documents/:documentId/review
+    POST /admin/merchants/:merchantId/documents/:documentId/withdrawal
+  `),
+  'store_types.manage': lines(`
+    GET /admin/store-types
+    POST /admin/store-types
+    PATCH /admin/store-types/:storeTypeId
+    PUT /admin/store-types/:storeTypeId/markets/:marketId
   `),
   'orders.read': ['GET /admin/orders', 'GET /admin/orders/:orderId'],
   'orders.cancel': ['POST /admin/orders/:orderId/cancel'],
@@ -586,6 +594,7 @@ export const PUBLIC_ROUTES: string[] = [
   'GET /phone-countries',
   'GET /products/:productId',
   'GET /products/search',
+  'GET /store-types',
   'GET /stores',
   'GET /stores/:storeId',
   'GET /stores/:storeId/products',
@@ -752,6 +761,18 @@ export const STEP_UP: Record<string, StepUp> = {
   'POST /admin/merchants/:merchantId/documents': no('Open: verification document'),
   'POST /admin/merchants/:merchantId/documents/:documentId/review': no(
     'Open: verification decision, not a member or payout action',
+  ),
+  'POST /admin/merchants/:merchantId/documents/:documentId/withdrawal': no(
+    'Open: verification decision, not a member or payout action',
+  ),
+
+  // Store types (D-068). The service asks for step-up where a change calls for it.
+  'POST /admin/store-types': no('Open: a new type is offered nowhere until enabled'),
+  'PATCH /admin/store-types/:storeTypeId': no(
+    'loosening a regulated type, or showing hidden addresses of existing branches, needs step-up in the service (store-types.int-spec.ts)',
+  ),
+  'PUT /admin/store-types/:storeTypeId/markets/:marketId': no(
+    'enabling a regulated type needs step-up in the service (store-types.int-spec.ts)',
   ),
 
   // Couriers, deliveries, orders.

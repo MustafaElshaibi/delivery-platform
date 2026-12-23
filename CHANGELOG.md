@@ -4,6 +4,12 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Changed (2026-12-23): store types are managed data (T-MERCHANT-007, D-068, ADR-0046)
+
+- Store types replace the RESTAURANT/GROCERY enum; administrators add and switch them per market (`/admin/store-types`, admin page "Store types"). New public `GET /store-types`; stores carry `type`; `kind`, `storeKind` and `type=` are plain codes. New document types `ACTIVITY_LICENCE` and `FOOD_SAFETY`, and an accepted document can be withdrawn.
+- **Behaviour change:** a market created from now on offers no store type until one is enabled. A branch opens only when its type is offered and its required documents are accepted.
+- Migrations `20270124100000_store_types`, `20270124100100_store_types_table`.
+
 ### Security (2026-12-23): second factor for merchant owners (T-AUTH-022, ADR-0047)
 
 - **Behaviour change:** merchant owners must set up TOTP. Until they have, the merchant console shows only the set-up, and owner memberships are refused (403 `MFA_REQUIRED`) from every application. New `MERCHANT_OWNER_MFA_REQUIRED` (default true; must be true when deployed). Managers and staff may turn a factor on and off.
@@ -60,7 +66,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Changed (2026-12-23): customer app redesign (T-DESIGN-002)
 
-- New look in light and dark, the bag logo (D-073d), Readex Pro, and a bottom bar (Home, Orders, Account). Signing out moved from the top bar to Account. Home can show restaurants or groceries only. Checkout keeps the total beside the order button. An order shows its four steps.
+- New look in light and dark, the bag logo (D-073d), Readex Pro, and a bottom bar (Home, Orders, Account). Signing out moved from the top bar to Account. Home can show the stores of one type only. Checkout keeps the total beside the order button. An order shows its four steps.
 - The app follows the phone's dark setting. It uses the dashboard's colour only when that is not the platform default.
 - Fixed: an order that was ready showed a raw code (`READY_FINDING_COURIER`, `READY_COURIER_ASSIGNED`) instead of words.
 - App icon and Android launch screen of the customer app show the bag.

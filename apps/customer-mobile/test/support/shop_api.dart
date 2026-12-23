@@ -212,11 +212,32 @@ class ShopApi {
     ],
   };
 
-  static Map<String, Object?> store(String id, {bool open = true}) => {
+  static const groceryType = {
+    'code': 'GROCERY',
+    'name': 'Grocery',
+    'nameAr': 'بقالة',
+    'icon': 'grocery',
+    'asksMissingItems': true,
+  };
+
+  static Map<String, Object?> store(
+    String id, {
+    bool open = true,
+    Map<String, Object?>? type,
+  }) => {
     'id': id,
     'name': id == storeId ? 'Zurbian House' : 'Other Store',
     'nameAr': id == storeId ? 'بيت الزربيان' : null,
-    'kind': 'RESTAURANT',
+    'kind': type?['code'] ?? 'RESTAURANT',
+    'type':
+        type ??
+        {
+          'code': 'RESTAURANT',
+          'name': 'Restaurant',
+          'nameAr': 'مطعم',
+          'icon': 'restaurant',
+          'asksMissingItems': false,
+        },
     'addressText': 'Crater',
     'location': {'lat': 12.78, 'lng': 45.03},
     'timezone': 'Asia/Aden',

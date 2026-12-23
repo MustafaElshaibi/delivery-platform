@@ -19,6 +19,7 @@ import { intlLocale } from '../../i18n/locale';
 import type { Messages } from '../../i18n/messages.en';
 import { toAsciiDigits } from '../../lib/digits';
 import { hasPermission } from '../../lib/permissions';
+import { storeTypeName, typesOfferedIn } from '../../lib/store-types';
 import { useHydrated } from '../../lib/use-hydrated';
 import { listAreas, listCities } from '../../server/geo.functions';
 import {
@@ -30,6 +31,7 @@ import {
   getStoreCoverage,
   setStoreCoverage,
 } from '../../server/merchants.functions';
+import { listStoreTypes } from '../../server/store-types.functions';
 
 export const Route = createFileRoute('/_authed/merchants/$merchantId')({
   beforeLoad: ({ context }) => {
@@ -158,7 +160,11 @@ function MerchantPage() {
         )}
       </Card>
 
-      <DocumentsCard merchantId={merchantId} readOnly={m.status === 'REJECTED'} />
+      <DocumentsCard
+        merchantId={merchantId}
+        readOnly={m.status === 'REJECTED'}
+        onBranchesPaused={refresh}
+      />
 
       <Card title={t.merchant.branches}>
         {suspension.data && !suspension.data.ok && <Alert>{describe(suspension.data.error)}</Alert>}
@@ -183,7 +189,7 @@ function MerchantPage() {
                     <td>
                       <bdi>{s.name}</bdi>
                     </td>
-                    <td>{label(t.storeKind, s.kind)}</td>
+                    <td>{storeTypeName(s.type, locale)}</td>
                     <td>{label(t.deliveryMode, s.deliveryMode)}</td>
                     <td data-testid="branch-status" data-status={s.status}>
                       <StatusTag status={s.status}>{label(t.storeStatus, s.status)}</StatusTag>
@@ -295,11 +301,16 @@ function CreateBranchCard({
   const citiesFn = useServerFn(listCities);
   const createFn = useServerFn(createStore);
   const cities = useQuery({ queryKey: ['admin-geo-cities'], queryFn: () => citiesFn() });
+  const locale = useLocale();
+  const typesFn = useServerFn(listStoreTypes);
+  const types = useQuery({ queryKey: ['admin-store-types'], queryFn: () => typesFn() });
+  // Only types offered in the merchant's market (the API refuses others).
+  const typeList = types.data?.ok ? typesOfferedIn(types.data.types, marketId) : [];
   // Only cities in the merchant's market (the API refuses others).
   const cityList = cities.data?.ok ? cities.data.cities.filter((c) => c.marketId === marketId) : [];
   const [form, setForm] = useState({
     name: '',
-    kind: 'RESTAURANT' as 'RESTAURANT' | 'GROCERY',
+    kind: '',
     cityId: '',
     addressText: '',
     lat: '',
@@ -316,7 +327,7 @@ function CreateBranchCard({
         data: {
           merchantId,
           name: form.name,
-          kind: form.kind,
+          kind: form.kind || typeList[0]!.code,
           cityId: form.cityId,
           addressText: form.addressText,
           lat: typedNumber(form.lat),
@@ -374,12 +385,9 @@ function CreateBranchCard({
         {select(
           'branch-kind',
           t.merchant.kind,
-          form.kind,
-          (v) => setForm({ ...form, kind: v as typeof form.kind }),
-          [
-            ['RESTAURANT', t.merchant.restaurantKind],
-            ['GROCERY', t.merchant.groceryKind],
-          ],
+          form.kind || (typeList[0]?.code ?? ''),
+          (v) => setForm({ ...form, kind: v }),
+          typeList.map((type) => [type.code, storeTypeName(type, locale)] as [string, string]),
         )}
         {select(
           'branch-city',
@@ -426,9 +434,18 @@ function CreateBranchCard({
           value={form.prepTimeMinutes}
           onChange={set('prepTimeMinutes')}
         />
+        {types.data?.ok && typeList.length === 0 && (
+          <p className="sm:col-span-2 ws-body-sm text-text-muted">{t.merchant.noStoreTypes}</p>
+        )}
         <Button
           type="submit"
-          disabled={!hydrated || create.isPending || !form.name.trim() || !form.cityId}
+          disabled={
+            !hydrated ||
+            create.isPending ||
+            !form.name.trim() ||
+            !form.cityId ||
+            typeList.length === 0
+          }
           className="sm:col-span-2 justify-self-start"
         >
           {t.merchant.createBranch}

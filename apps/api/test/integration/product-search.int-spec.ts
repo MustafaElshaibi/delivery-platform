@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { foldForSearch, SEARCH_FOLDED } from '../../src/modules/catalog/domain/search-text.js';
 import { PrismaService } from '../../src/platform/database/prisma.service.js';
@@ -21,8 +22,11 @@ describe('Product search (real API + PostgreSQL)', () => {
   let cafe: Shop;
   const http = () => world.http();
 
-  const open = async (where: { marketId: string; cityId: string }): Promise<Shop> => {
-    const shop = await world.merchantWithStore(ops, where);
+  const open = async (
+    where: { marketId: string; cityId: string },
+    kind?: string,
+  ): Promise<Shop> => {
+    const shop = await world.merchantWithStore(ops, where, { kind });
     const category = await http()
       .post(`/api/v1/merchant/stores/${shop.storeId}/categories`)
       .set(shop.owner)
@@ -158,6 +162,36 @@ describe('Product search (real API + PostgreSQL)', () => {
       .send({ status: 'PAUSED' })
       .expect(200);
     expect((await search('saltah')).map((f) => f.store.id)).toEqual([shut.storeId]);
+  });
+
+  it('follows the store type: off in the market is not found, a hidden address stays hidden', async () => {
+    const types = '/api/v1/admin/store-types';
+    const code = `KITCHEN_${randomInt(0, 1e9)}`;
+    const created = await http()
+      .post(types)
+      .set(ops)
+      .send({
+        code,
+        name: code,
+        nameAr: 'مطبخ',
+        icon: 'home_kitchen',
+        defaultInventoryMode: 'AVAILABILITY_ONLY',
+        hidesAddress: true,
+      })
+      .expect(201);
+    const offer = (enabled: boolean) =>
+      http()
+        .put(`${types}/${created.body.data.id as string}/markets/${geo.marketId}`)
+        .set(ops)
+        .send({ enabled })
+        .expect(200);
+    await offer(true);
+    const kitchen = await open(geo, code);
+    await product(kitchen, { name: 'Aseed' });
+    const [found] = await search('aseed');
+    expect(found!.store).toMatchObject({ id: kitchen.storeId, type: { code }, addressText: '' });
+    await offer(false);
+    expect(await search('aseed')).toEqual([]);
   });
 
   it('stays in the market and coverage of the point', async () => {

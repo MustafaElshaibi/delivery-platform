@@ -15,8 +15,9 @@ import {
   PageHead,
   TextField,
 } from '../../components/ui';
-import { useDescribeError, useT } from '../../i18n/i18n';
+import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { type MembershipView, membershipsKey, useMemberships } from '../../lib/branch';
+import { storeTile } from '../../lib/store-tile';
 import { useHydrated } from '../../lib/use-hydrated';
 import { acceptInvitationSignedIn } from '../../server/portal.functions';
 
@@ -48,6 +49,7 @@ const pill = buttonClass({ variant: 'ghost', size: 'sm' });
 
 function Merchant({ membership: m }: { membership: MembershipView }) {
   const t = useT();
+  const locale = useLocale();
   const params = { merchantId: m.merchantId };
   const handlesOrders = m.capabilities.includes('orders.handle');
   return (
@@ -99,10 +101,10 @@ function Merchant({ membership: m }: { membership: MembershipView }) {
               <span
                 aria-hidden
                 className={`ws-tile size-16 flex-none text-deep dark:text-on-accent ${
-                  s.kind === 'GROCERY' ? 'ws-tile--mint' : 'ws-tile--peach'
+                  storeTile(s.type.icon).tile
                 }`}
               >
-                <Icon name={s.kind === 'GROCERY' ? 'bag' : 'pot'} className="size-7" />
+                <Icon name={storeTile(s.type.icon).icon} className="size-7" />
               </span>
               <div className="min-w-0 flex-1 space-y-1">
                 {/* The whole card opens the branch; the orders button stands above it. */}
@@ -118,7 +120,9 @@ function Merchant({ membership: m }: { membership: MembershipView }) {
                   <Badge tone={s.openNow.open ? 'green' : 'amber'}>
                     {t.openReason[s.openNow.reason] ?? s.openNow.reason}
                   </Badge>
-                  <span className="ws-caption ws-muted">{t.storeKind[s.kind] ?? s.kind}</span>
+                  <span className="ws-caption ws-muted">
+                    {locale === 'ar' ? s.type.nameAr : s.type.name}
+                  </span>
                 </p>
               </div>
               {handlesOrders && (

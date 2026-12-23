@@ -13,7 +13,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Current phase
 
-171 of 210 tasks are done, 1 in review, 25 in progress, 11 to do, 2 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
+172 of 210 tasks are done, 1 in review, 24 in progress, 11 to do, 2 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
 
 | Phase | Done | What is left |
 |---|---|---|
@@ -31,11 +31,11 @@ This file says where the project stands now. Task detail and evidence are in [`T
 | P8 Payments and settlements | 12/15 | Live Stripe test account (T-PAYMENT-007); accountant approval, P3m and P12 (T-SETTLEMENT-002); payout provider accounts (T-SETTLEMENT-007) |
 | P9 Applications | 20/23 | Push with the app closed (T-MOBILE-004); a phone test of the address map (T-MOBILE-009); device tests (T-E2E-001) |
 | P10 Performance, security, pilot | 2/12 | T-OPS-001 to 008 and T-SEC-004 in progress; pilot checklist blocked (T-OPS-009) |
-| P11 Growth | 2/13 | Store pictures done; dish search in review (T-CATALOG-006); store types as data in progress (T-MERCHANT-007); order of work in [`docs/growth-plan.md`](docs/growth-plan.md) |
+| P11 Growth | 3/13 | Store types and store pictures done; dish search in review (T-CATALOG-006); customer home by category is next (T-MOBILE-010); order of work in [`docs/growth-plan.md`](docs/growth-plan.md) |
 
 ## Latest verification
 
-Session 55 branch with `main` merged, 2026-12-23: API unit 757, e2e 18, integration 1,538 passed with 2 storage tests that need the real storage server, Playwright 38 admin and 12 merchant on the production builds, Flutter core 76, customer 166, courier 136. Details are in the session 55 note.
+Session 55 branch with `main` merged, 2026-12-23: API unit 766, e2e 18, integration 1,556 passed with 2 storage tests that need the real storage server, Playwright 39 admin and 12 merchant on the production builds, Flutter core 76, customer 169, courier 136. Details are in the session 55 note.
 
 Local gate of 2026-12-22, on the code now in `main`: lint, format, types, build, schema drift and OpenAPI checks pass. API unit 746 passed, 3 skipped (no Stripe key); API e2e 18; integration 100 of 100 files, 1496 passed, 2 skipped; web unit 119 admin and 52 merchant; Flutter core 66, customer 140, courier 116; Playwright 36/36 admin and 12/12 merchant. On 2026-12-23, after the customer app redesign: Flutter core 66, customer 159 (with search), API unit 754, integration as in the session 55 note (122 file-storage tests could not run), courier 133 after its redesign; after the merchant portal redesign: web unit 59 merchant, Playwright 12/12 merchant; after the admin console redesign: web unit 128 admin, Playwright 37/37 admin. The other suites were not run again (their code is unchanged). Details are in the session 54 note; what each suite covers is in [`docs/testing.md`](docs/testing.md).
 

@@ -65,9 +65,8 @@ void main() {
         ok([
           ShopApi.store(ShopApi.storeId),
           {
-            ...ShopApi.store(ShopApi.otherStoreId),
+            ...ShopApi.store(ShopApi.otherStoreId, type: ShopApi.groceryType),
             'nameAr': 'بقالة الحي',
-            'kind': 'GROCERY',
           },
         ]),
       );
@@ -85,9 +84,8 @@ void main() {
       ok([
         pictured,
         {
-          ...ShopApi.store(ShopApi.otherStoreId),
+          ...ShopApi.store(ShopApi.otherStoreId, type: ShopApi.groceryType),
           'nameAr': 'بقالة الحي',
-          'kind': 'GROCERY',
         },
       ]),
     );
@@ -112,17 +110,17 @@ void main() {
     expect(find.text('بيت الزربيان'), findsOneWidget);
   });
 
-  testWidgets('restaurants and groceries can be shown apart, then together', (
+  testWidgets('stores of one type can be shown alone, then together', (
     tester,
   ) async {
     await shop(tester, before: twoKinds);
     expect(find.byType(StoreCard), findsNWidgets(2));
 
-    await tapText(tester, ar.groceries);
+    await tapKey(tester, 'store-type-GROCERY');
     expect(find.text('بقالة الحي'), findsOneWidget);
     expect(find.text('بيت الزربيان'), findsNothing);
 
-    await tapText(tester, ar.groceries);
+    await tapKey(tester, 'store-type-GROCERY');
     expect(find.byType(StoreCard), findsNWidgets(2));
   });
 
@@ -171,9 +169,41 @@ void main() {
     },
   );
 
+  testWidgets(
+    'more than two types scroll sideways; an unknown icon still shows',
+    (tester) async {
+      await shop(
+        tester,
+        before: (api) => api.backend.overrides['/api/v1/stores'] = (_) => reply(
+          200,
+          ok([
+            ShopApi.store(ShopApi.storeId),
+            ShopApi.store(ShopApi.otherStoreId, type: ShopApi.groceryType),
+            for (final (i, icon) in [
+              'pharmacy',
+              'made_later',
+              'flowers',
+            ].indexed)
+              ShopApi.store(
+                '01980000-0000-7000-8000-00000000099$i',
+                type: {...ShopApi.groceryType, 'code': 'T$i', 'icon': icon},
+              ),
+          ]),
+        ),
+      );
+      final last = find.byKey(const Key('store-type-T2'));
+      await tester.ensureVisible(last);
+      await settle(tester);
+      await tester.tap(last);
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+      expect(find.byType(StoreCard), findsOneWidget);
+    },
+  );
+
   testWidgets('one kind of store only: nothing to choose', (tester) async {
     await shop(tester);
-    expect(find.text(ar.restaurants), findsNothing);
+    expect(find.byKey(const Key('store-type-RESTAURANT')), findsNothing);
   });
 
   testWidgets('the logo is drawn for Wassel; another name is written out', (

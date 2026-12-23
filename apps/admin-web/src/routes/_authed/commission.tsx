@@ -9,6 +9,7 @@ import { intlLocale } from '../../i18n/locale';
 import { toAsciiDigits } from '../../lib/digits';
 import { formatMinor, toMinor } from '../../lib/money';
 import { hasPermission } from '../../lib/permissions';
+import { storeTypeName } from '../../lib/store-types';
 import { useHydrated } from '../../lib/use-hydrated';
 import {
   type CommissionRule,
@@ -33,7 +34,6 @@ export const Route = createFileRoute('/_authed/commission')({
   component: CommissionPage,
 });
 
-const KINDS = ['RESTAURANT', 'GROCERY'] as const;
 const select = 'ws-input';
 
 function CommissionPage() {
@@ -91,6 +91,10 @@ function useLabels(options: PricingScopeOptions) {
     const s = options.stores.find((x) => x.id === id);
     return s ? `${s.merchantName} · ${s.name}` : t.commission.unknown;
   };
+  const kindName = (code: string) => {
+    const type = options.storeTypes.find((x) => x.code === code);
+    return type ? storeTypeName(type, locale) : code;
+  };
   const scopeName = (r: { scope: string; scopeId: string; storeKind?: string | null }) => {
     switch (r.scope) {
       case 'STORE':
@@ -102,7 +106,7 @@ function useLabels(options: PricingScopeOptions) {
       case 'CITY':
         return cityName(r.scopeId);
       case 'CATEGORY':
-        return r.storeKind ? t.commission.kind[r.storeKind] : undefined;
+        return r.storeKind ? kindName(r.storeKind) : undefined;
       default:
         return options.marketName;
     }
@@ -122,7 +126,7 @@ function useLabels(options: PricingScopeOptions) {
     timeStyle: 'short',
   });
   const date = (value: string | null) => (value ? dateTime.format(new Date(value)) : '—');
-  return { cityName, storeLabel, scopeLabel, rate, date };
+  return { cityName, storeLabel, kindName, scopeLabel, rate, date };
 }
 
 function MarketCommission({ marketId }: { marketId: string }) {
@@ -371,7 +375,7 @@ function AddRule({ options }: { options: PricingScopeOptions }) {
   const describe = useDescribeError();
   const hydrated = useHydrated();
   const queryClient = useQueryClient();
-  const { cityName, storeLabel } = useLabels(options);
+  const { cityName, storeLabel, kindName } = useLabels(options);
   const createFn = useServerFn(createCommissionRule);
   const [target, setTarget] = useState('');
   const [strategy, setStrategy] = useState<'PERCENTAGE' | 'FIXED'>('PERCENTAGE');
@@ -430,7 +434,7 @@ function AddRule({ options }: { options: PricingScopeOptions }) {
           create.mutate({
             scope: scope as 'MARKET',
             scopeId,
-            ...(kind ? { storeKind: kind as (typeof KINDS)[number] } : {}),
+            ...(kind ? { storeKind: kind } : {}),
             strategy,
             ...value,
             ...(end ? { promotional: true, validUntil: end.toISOString() } : {}),
@@ -454,10 +458,12 @@ function AddRule({ options }: { options: PricingScopeOptions }) {
             </option>
             {group(
               t.commission.level.CATEGORY!,
-              KINDS.map((k) => ({
-                value: `CATEGORY:${options.marketId}:${k}`,
-                label: t.commission.kind[k]!,
-              })),
+              options.storeTypes
+                .filter((k) => k.status === 'ACTIVE')
+                .map((k) => ({
+                  value: `CATEGORY:${options.marketId}:${k.code}`,
+                  label: kindName(k.code),
+                })),
             )}
             {group(
               t.commission.level.CITY!,

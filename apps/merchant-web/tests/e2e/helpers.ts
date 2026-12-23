@@ -18,12 +18,26 @@ async function activateYemen(token: string): Promise<void> {
   }
 }
 
+/** A new market offers no store type until one is enabled (ADR-0046). */
+async function offerStoreTypes(marketId: string, token: string): Promise<void> {
+  const types = await api<{ id: string; code: string }[]>(
+    'GET',
+    '/admin/store-types',
+    undefined,
+    token,
+  );
+  for (const type of types.filter((t) => ['RESTAURANT', 'GROCERY'].includes(t.code))) {
+    await api('PUT', `/admin/store-types/${type.id}/markets/${marketId}`, { enabled: true }, token);
+  }
+}
+
 /**
  * D-004 readiness: a market is activated only once configured. Development fixture pricing
  * (never production) and a fixture courier cash limit, then activation. Seeds that need other
  * fees add newer rule versions, which win.
  */
 async function activateConfigured(marketId: string, token: string): Promise<void> {
+  await offerStoreTypes(marketId, token);
   await activateYemen(token);
   await api(
     'POST',

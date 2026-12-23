@@ -20,10 +20,11 @@ import {
   validatePrepTime,
   validateSchedule,
 } from '../domain/merchant-rules.js';
+import type { MerchantDocumentTypeValue, StoreTypeSummary } from '../domain/store-types.js';
 import { storeNotFound } from './membership-access.js';
 import { StoreCoverageService } from './store-coverage.service.js';
+import { StoreTypeQueries, typeNotAvailable } from './store-types.queries.js';
 
-export type StoreKindValue = 'RESTAURANT' | 'GROCERY';
 export type DeliveryModeValue = 'PLATFORM_ONLY' | 'STORE_ONLY' | 'STORE_FIRST_THEN_PLATFORM';
 export type InventoryModeValue = 'AVAILABILITY_ONLY' | 'TRACKED';
 
@@ -36,7 +37,9 @@ export interface StoreView {
   currency: { code: string; exponent: number };
   name: string;
   nameAr: string | null;
-  kind: StoreKindValue;
+  /** store_types.code */
+  kind: string;
+  type: StoreTypeSummary & { asksMissingItems: boolean; hidesAddress: boolean };
   addressText: string;
   location: { lat: number; lng: number };
   phone: string | null;
@@ -60,13 +63,13 @@ export interface StoreView {
 export interface CreateStoreInput {
   name: string;
   nameAr?: string | null;
-  kind: StoreKindValue;
+  kind: string;
   cityId: string;
   addressText: string;
   location: { lat: number; lng: number };
   phone?: string | null;
   deliveryMode: DeliveryModeValue;
-  /** Defaults per D-010: restaurants AVAILABILITY_ONLY, grocery TRACKED. */
+  /** Default: the type's (D-010). */
   inventoryMode?: InventoryModeValue;
   prepTimeMinutes: number;
 }
@@ -98,6 +101,7 @@ export class StoreService {
     private readonly audit: AuditLogService,
     private readonly coverage: StoreCoverageService,
     private readonly files: FileQueries,
+    private readonly types: StoreTypeQueries,
   ) {}
 
   async view(
@@ -109,6 +113,16 @@ export class StoreService {
       where: { id: storeId },
       include: {
         merchant: { select: { status: true, marketId: true } },
+        storeType: {
+          select: {
+            code: true,
+            name: true,
+            nameAr: true,
+            icon: true,
+            asksMissingItems: true,
+            hidesAddress: true,
+          },
+        },
         hours: { orderBy: [{ dayOfWeek: 'asc' }, { opensMinute: 'asc' }] },
         closures: { where: { endsAt: { gt: at } }, orderBy: { startsAt: 'asc' } },
       },
@@ -131,6 +145,7 @@ export class StoreService {
       name: s.name,
       nameAr: s.nameAr,
       kind: s.kind,
+      type: s.storeType,
       addressText: s.addressText,
       location: { lat: s.latitude, lng: s.longitude },
       phone: s.phone,
@@ -188,9 +203,6 @@ export class StoreService {
     if (!(Math.abs(lat) <= 90 && Math.abs(lng) <= 180) || (lat === 0 && lng === 0)) {
       throw new DomainError('INVALID_INPUT', 'INVALID_LOCATION', 'The map location is not valid.');
     }
-    const inventoryMode =
-      input.inventoryMode ?? (input.kind === 'RESTAURANT' ? 'AVAILABILITY_ONLY' : 'TRACKED');
-
     return this.prisma.$transaction(async (tx) => {
       const merchant = await tx.merchant.findUnique({ where: { id: merchantId } });
       if (!merchant)
@@ -204,6 +216,9 @@ export class StoreService {
           "The branch's city is not in the merchant's market.",
         );
       }
+      const type = await this.types.offered(input.kind, merchant.marketId, tx);
+      if (!type) throw typeNotAvailable(input.kind);
+      const inventoryMode = input.inventoryMode ?? type.defaultInventoryMode;
       const store = await tx.store.create({
         data: {
           merchantId,
@@ -297,6 +312,20 @@ export class StoreService {
   /** Merchant: pause or open a branch (never lifts a platform suspension or reopens CLOSED). */
   async setMerchantStatus(storeId: string, status: 'ACTIVE' | 'PAUSED', actor: Actor) {
     return this.prisma.$transaction(async (tx) => {
+      if (status === 'ACTIVE') {
+        // Before the documents are read: a withdrawal of one waits for this, or this for it.
+        await tx.$queryRaw`SELECT 1 FROM merchants m JOIN stores s ON s.merchant_id = m.id
+          WHERE s.id = ${storeId}::uuid FOR NO KEY UPDATE OF m`;
+        const store = await tx.store.findUnique({
+          where: { id: storeId },
+          select: { kind: true, merchantId: true, merchant: { select: { marketId: true } } },
+        });
+        if (!store) throw storeNotFound();
+        await this.types.assertMayOpen(
+          { kind: store.kind, merchantId: store.merchantId, marketId: store.merchant.marketId },
+          tx,
+        );
+      }
       if (status === 'ACTIVE' && !(await this.coverage.servesAnyone(storeId, tx))) {
         // T-GEO-008: a branch that serves no area would be open but invisible to everyone.
         await this.mustExist(tx, storeId);
@@ -317,6 +346,45 @@ export class StoreService {
       await this.record(tx, actor, 'merchant.store_status_changed', storeId, { status });
       return this.view(storeId, tx);
     });
+  }
+
+  /**
+   * Pauses the merchant's open branches whose type requires this document, inside the caller's
+   * transaction. The caller holds the merchant row lock and has checked that no accepted
+   * document of the type is left. Returns how many were paused.
+   */
+  async pauseForMissingDocument(
+    tx: TransactionClient,
+    merchantId: string,
+    documentType: MerchantDocumentTypeValue,
+    actor: Actor,
+    documentId: string,
+  ): Promise<number> {
+    const open = await tx.store.findMany({
+      where: {
+        merchantId,
+        status: 'ACTIVE',
+        storeType: { requiredDocuments: { has: documentType } },
+      },
+      orderBy: { id: 'asc' },
+      select: { id: true },
+    });
+    let paused = 0;
+    for (const { id } of open) {
+      const { count } = await tx.store.updateMany({
+        where: { id, status: 'ACTIVE' },
+        data: { status: 'PAUSED', version: { increment: 1 } },
+      });
+      if (count === 0) continue;
+      paused += 1;
+      await this.record(tx, actor, 'merchant.store_status_changed', id, {
+        status: 'PAUSED',
+        reason: 'required_document_withdrawn',
+        documentType,
+        documentId,
+      });
+    }
+    return paused;
   }
 
   async updateMerchantSettings(storeId: string, input: MerchantStoreSettings, actor: Actor) {

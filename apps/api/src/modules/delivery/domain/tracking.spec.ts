@@ -77,6 +77,19 @@ describe('decideTracking', () => {
     });
   });
 
+  it('shows nothing within the concealed radius of the pickup point', () => {
+    const at = (north: number) => ({
+      point: { lat: fix.lat + north, lng: fix.lng },
+      withinMeters: 1000,
+    });
+    expect(decideTracking({ ...base, conceal: at(0.008) })).toEqual({
+      state: 'NOT_STARTED',
+      position: null,
+    });
+    expect(decideTracking({ ...base, conceal: at(0.01) }).position).not.toBeNull();
+    expect(decideTracking({ ...base, conceal: null }).position).not.toBeNull();
+  });
+
   it('rounds, and measures the straight line from the rounded point', () => {
     expect(roundCoordinate(-1.23456789, 3)).toBe(-1.235);
     expect(straightLineMetersTo({ lat: 0, lng: 0 }, { lat: 0.001, lng: 0 })).toBe(111);

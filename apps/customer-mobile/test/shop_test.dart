@@ -131,6 +131,32 @@ void main() {
     },
   );
 
+  for (final (locale, shown) in [('ar', 'ورود'), ('en', 'Flowers')]) {
+    testWidgets('a store shows the name of its type in $locale (D-068)', (
+      tester,
+    ) async {
+      await shop(
+        tester,
+        locale: Locale(locale),
+        before: (api) {
+          final flowers = ShopApi.store(
+            ShopApi.storeId,
+            type: {
+              'code': 'FLOWERS',
+              'name': 'Flowers',
+              'nameAr': 'ورود',
+              'icon': 'flowers',
+              'asksMissingItems': false,
+            },
+          );
+          api.backend.overrides['/api/v1/stores'] = (_) =>
+              reply(200, ok([flowers]));
+        },
+      );
+      expect(find.textContaining(shown), findsOneWidget);
+    });
+  }
+
   testWidgets(
     'a lost response is retried with the same key and never orders twice',
     (tester) async {
