@@ -10,6 +10,7 @@ describe('notification policy', () => {
     ['order.expired', 'ORDER_EXPIRED'],
     ['order.cancelled', 'ORDER_CANCELLED'],
     ['order.revised', 'ORDER_REVISED'],
+    ['order.amendment_requested', 'ORDER_AMENDMENT_REQUESTED'],
     ['order.completed', 'ORDER_DELIVERED'],
     ['order.fulfillment_failed', 'ORDER_NOT_DELIVERED'],
     ['delivery.picked_up', 'ORDER_ON_THE_WAY'],

@@ -4,6 +4,12 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-23): answering a changed order (T-ORDER-013)
+
+- Customer app: an order with a pending change shows what the store cannot supply, the new total and discount, the deadline and what happens without an answer, with "Accept the change" and "Decline and cancel the order". The order list and home card mark such orders; the two amendment notifications are now listed.
+- API: `pendingAmendment.onExpiry`; approve and decline take an optional `amendmentId` (409 `AMENDMENT_CHANGED`).
+- Fixed: `GET /orders` now reports `ACTION_REQUIRED` for an order with a pending change.
+
 ### Added (2026-12-23): "Add your store" (T-MERCHANT-009, D-070, ADR-0049)
 
 - A customer with a verified phone adds a store from the app's account screen; staff review it on the admin console page "Applications" and approve or reject it through the merchant status change. The applicant is told in the app and by push (templates `merchant.application_approved` and `…_rejected`, no reason in the text). The merchant console shows a waiting or refused store on its home page, and offers no branch opening or picture upload while it waits.

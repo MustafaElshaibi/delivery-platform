@@ -104,6 +104,7 @@ Built in T-ORDER-007/008 ([ADR-0035](adr/0035-order-revisions-and-amendments.md)
   - **ASK_ME** creates one `PENDING` `order_amendments` row (unique per order) with `deadline_at` and an `on_expiry` action (`CANCEL` or `REMOVE_AND_CONTINUE`), both snapshotted from the market policy `ordering.amendments`, which has **no default** (`AMENDMENT_POLICY_NOT_CONFIGURED` until a market sets it).
   - Orders with no preference are refused and can be rejected.
 - While an amendment is `PENDING` the merchant cannot accept (`409 AMENDMENT_PENDING`) and the customer status is `ACTION_REQUIRED`. Amendment states `PENDING → APPROVED | DECLINED | EXPIRED` are decided once (DB trigger):
+  - an answer may name the proposal it was shown (`amendmentId`; another one pending → `409 AMENDMENT_CHANGED`), which the customer app always does;
   - customer approves: quantity and minimum are rechecked, then revision, reservations and cash change atomically;
   - customer declines: the order is cancelled with `AMENDMENT_DECLINED` in the same transaction;
   - the deadline passes (worker or sweeper, database clock): the snapshotted action runs, cancellation using `AMENDMENT_RESPONSE_TIMEOUT`;

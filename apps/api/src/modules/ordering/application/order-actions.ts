@@ -140,7 +140,7 @@ export class OrderActions {
     customerId: string,
     orderId: string,
     decision: 'approve' | 'decline',
-    body: { expectedStatus?: OrderStatus },
+    body: { expectedStatus?: OrderStatus; amendmentId?: string },
     key: string,
     ctx: RequestContext,
   ): Promise<TransitionResult> {
@@ -152,14 +152,7 @@ export class OrderActions {
       key,
       body,
       (tx) =>
-        this.revisions.respond(
-          tx,
-          orderId,
-          customerId,
-          decision,
-          body.expectedStatus,
-          ctx.requestId ?? undefined,
-        ),
+        this.revisions.respond(tx, orderId, customerId, decision, body, ctx.requestId ?? undefined),
     );
   }
 

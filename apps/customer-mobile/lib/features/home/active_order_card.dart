@@ -31,14 +31,22 @@ class ActiveOrderCard extends ConsumerWidget {
     final order = ref.watch(activeOrderProvider).value;
     if (order == null) return const SizedBox.shrink();
     final s = AppStrings.of(context);
+    final waits = order.customerStatus == actionRequired;
     return Card(
       key: const Key('active-order'),
       margin: const EdgeInsets.fromLTRB(12, 4, 12, 4),
       child: ListTile(
-        leading: const Icon(Icons.delivery_dining),
+        leading: waits
+            ? Icon(
+                Icons.error_outline,
+                key: const Key('active-order-action-required'),
+                color: Theme.of(context).colorScheme.error,
+              )
+            : const Icon(Icons.delivery_dining),
         title: Text(s.activeOrder),
         subtitle: Text(
           '${order.storeName} · ${s.orderStatus(order.customerStatus)}',
+          style: waits ? const TextStyle(fontWeight: FontWeight.bold) : null,
         ),
         trailing: const Icon(Icons.chevron_right),
         onTap: () async {

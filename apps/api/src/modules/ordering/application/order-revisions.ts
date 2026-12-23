@@ -355,7 +355,8 @@ export class OrderRevisions {
     orderId: string,
     customerId: string,
     decision: 'approve' | 'decline',
-    expectedStatus?: OrderStatus,
+    /** What the caller's screen showed; either may be left out. */
+    shown: { expectedStatus?: OrderStatus; amendmentId?: string },
     requestId?: string,
   ): Promise<TransitionResult> {
     const [locked] = await tx.$queryRaw<
@@ -371,7 +372,7 @@ export class OrderRevisions {
         acceptance_deadline <= now() AS "deadlinePassed"
       FROM orders WHERE id = ${orderId}::uuid FOR UPDATE`;
     if (!locked || locked.customerId !== customerId) throw orderNotFound();
-    if (expectedStatus && expectedStatus !== locked.status)
+    if (shown.expectedStatus && shown.expectedStatus !== locked.status)
       throw orderStateConflict(locked.status, 'PLACED');
     if (locked.status !== 'PLACED') throw orderStateConflict(locked.status, 'PLACED');
     if (locked.deadlinePassed)
@@ -386,6 +387,13 @@ export class OrderRevisions {
         'CONFLICT',
         'AMENDMENT_NOT_PENDING',
         'No amendment is waiting for a response.',
+      );
+    // Consent is for one proposal: a later one must be shown before it can be answered.
+    if (shown.amendmentId && shown.amendmentId.toLowerCase() !== amendment.id)
+      throw new DomainError(
+        'CONFLICT',
+        'AMENDMENT_CHANGED',
+        'The store has proposed a different change. Read the order again.',
       );
     const [clock] = await tx.$queryRaw<{ now: Date }[]>`SELECT now() AS now`;
     if (amendment.deadlineAt <= clock!.now)

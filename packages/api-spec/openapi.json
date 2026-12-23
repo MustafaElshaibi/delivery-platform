@@ -30617,7 +30617,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/OrderActionDto"
+                "$ref": "#/components/schemas/AmendmentDecisionDto"
               }
             }
           }
@@ -30746,7 +30746,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/OrderActionDto"
+                "$ref": "#/components/schemas/AmendmentDecisionDto"
               }
             }
           }
@@ -60913,6 +60913,14 @@
             "format": "date-time",
             "type": "string"
           },
+          "onExpiry": {
+            "type": "string",
+            "enum": [
+              "CANCEL",
+              "REMOVE_AND_CONTINUE"
+            ],
+            "description": "What happens if the customer does not answer by deadlineAt"
+          },
           "proposedPayableMinor": {
             "type": "string"
           },
@@ -60930,6 +60938,7 @@
         "required": [
           "id",
           "deadlineAt",
+          "onExpiry",
           "proposedPayableMinor",
           "proposedDiscountMinor",
           "lines"
@@ -61540,6 +61549,36 @@
           "to",
           "version"
         ]
+      },
+      "AmendmentDecisionDto": {
+        "type": "object",
+        "properties": {
+          "expectedStatus": {
+            "type": "string",
+            "enum": [
+              "AWAITING_PAYMENT",
+              "PLACED",
+              "ACCEPTED",
+              "PREPARING",
+              "READY",
+              "COMPLETED",
+              "REJECTED",
+              "EXPIRED",
+              "CANCELLED",
+              "FULFILLMENT_FAILED"
+            ],
+            "description": "The status your screen showed; a different current status is a 409"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "amendmentId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The proposal your screen showed; if another one is pending now: 409 AMENDMENT_CHANGED"
+          }
+        }
       },
       "OrderActionDto": {
         "type": "object",

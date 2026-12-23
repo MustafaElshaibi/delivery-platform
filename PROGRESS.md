@@ -6,14 +6,14 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Latest sessions
 
-- **56** (2026-12-23): any kind of store, customer home by kind, prescription products, search, store pictures, store applications, offers and promo codes, second factor for store owners, messages by market, real app journeys. Session 55 is the redesign on pull request 47. [Note](docs/sessions/2026-12-23-session-56.md)
+- **56** (2026-12-23): any kind of store, customer home by kind, prescription products, search, store pictures, store applications, offers and promo codes, answering a changed order, second factor for store owners, messages by market, real app journeys. Session 55 is the redesign on pull request 47. [Note](docs/sessions/2026-12-23-session-56.md)
 - **54** (2026-12-22): finance reports, support tickets in every client, merchant couriers, reviews, refund and payment case screens, hold on outgoing provider money, security self-review with fixes, live order tracking, courier applications, cash-order limits, retention purges, key rotation, account security, courier-specific pay rates, incident evidence with photos from the courier app, message delivery receipts, SMS first for codes, own map tiles for Aden and choosing the address on a map. [Note](docs/sessions/2026-12-22-session-54.md)
 - **53** (2026-12-20): courier earnings statements in the courier app. [Note](docs/sessions/2026-12-20-session-53-courier-statements.md)
 - **52** (2026-12-19): online payment postings in the posting-rule registry, finance console, merchant statements. [Note](docs/sessions/2026-12-19-session-52.md)
 
 ## Current phase
 
-172 of 204 tasks are done, 22 in progress, 8 to do, 2 blocked. The total grew by 15 on 2026-12-23: Phase 11 (growth) and two tasks in Phases 2 and 10.
+173 of 204 tasks are done, 22 in progress, 7 to do, 2 blocked. The total grew by 15 on 2026-12-23: Phase 11 (growth) and two tasks in Phases 2 and 10.
 
 | Phase | Done | What is left |
 |---|---|---|
@@ -30,7 +30,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 | P8 Payments and settlements | 12/15 | Live Stripe test account (T-PAYMENT-007); accountant approval, P3m and P12 (T-SETTLEMENT-002); payout provider accounts (T-SETTLEMENT-007) |
 | P9 Applications | 20/23 | Push with the app closed (T-MOBILE-004); a phone test of the address map (T-MOBILE-009); device tests (T-E2E-001) |
 | P10 Performance, security, pilot | 2/12 | T-OPS-001 to 008 and T-SEC-004 in progress; pilot checklist blocked (T-OPS-009) |
-| P11 Growth | 7/13 | Store types, customer home by category, prescription products, search, store pictures, store applications and offers done; accepting a changed order (T-ORDER-013) is recommended next; order of work in [`docs/growth-plan.md`](docs/growth-plan.md) |
+| P11 Growth | 8/13 | Store types, customer home by category, prescription products, search, store pictures, store applications, offers and answering a changed order done; order of work in [`docs/growth-plan.md`](docs/growth-plan.md) |
 
 ## Latest verification
 
@@ -74,7 +74,7 @@ Details and recommendations are in [`docs/open-decisions.md`](docs/open-decision
 ## Next recommended tasks
 
 1. Get CI running again (decision 1), then run the full pipeline on `main`.
-2. T-ORDER-013: the customer app cannot accept or decline an order the store changed; the server side exists.
+2. T-MOBILE-011: favourite stores and ordering again. Before the pilot, also find why the owner's CI server failed for a short time on 2026-12-23 (session 56 note).
 3. Choose the VPS and the off-site store. That unblocks the staging rehearsal, backup drill, alerts and load run (T-OPS-002 to 005, T-OPS-007).
 4. Open the provider accounts, then run the real delivery and payment tests (T-NOTIFY-007, T-PAYMENT-007, T-MOBILE-004).
 5. Book the accountant's review (T-REQ-005, T-SETTLEMENT-002).
