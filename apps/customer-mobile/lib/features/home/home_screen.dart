@@ -50,19 +50,6 @@ class HomeScreen extends ConsumerWidget {
             icon: const Icon(Icons.account_circle_outlined),
             onPressed: () => context.push(Routes.account),
           ),
-          // With large text on a narrow phone the words would push the icons off the bar.
-          if (MediaQuery.sizeOf(context).width <
-              MediaQuery.textScalerOf(context).scale(300))
-            IconButton(
-              tooltip: s.signOut,
-              icon: const Icon(Icons.logout),
-              onPressed: () => ref.read(authRepositoryProvider).signOut(),
-            )
-          else
-            TextButton(
-              onPressed: () => ref.read(authRepositoryProvider).signOut(),
-              child: Text(s.signOut),
-            ),
         ],
       ),
       floatingActionButton: const CartButton(),

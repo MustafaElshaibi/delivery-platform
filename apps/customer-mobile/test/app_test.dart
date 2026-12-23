@@ -67,7 +67,7 @@ void main() {
     expect(body(login), containsPair('clientType', 'CUSTOMER_APP'));
     expect(find.text(ar.noAddressTitle), findsOneWidget); // home
 
-    await tapText(tester, ar.signOut);
+    await signOut(tester);
     expect(find.text(ar.signInTitle), findsOneWidget);
   });
 
@@ -199,10 +199,10 @@ void main() {
     await tapText(tester, ar.register);
     expect(find.byKey(const Key('code')), findsOneWidget);
 
-    // Wrong number: later, sign out from home, then sign in to account B.
+    // Wrong number: later, sign out, then sign in to account B.
     await tapText(tester, ar.later);
     expect(find.text(ar.verifyBanner), findsOneWidget);
-    await tapText(tester, ar.signOut);
+    await signOut(tester);
     await tester.enterText(find.byKey(const Key('phone')), '772222222');
     await tester.enterText(find.byKey(const Key('password')), 'secret-pass-2');
     await tapText(tester, ar.signIn);

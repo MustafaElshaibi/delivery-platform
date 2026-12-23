@@ -52,6 +52,7 @@ class AppStrings {
   String get verifyNoCodeYet => _t(_K.verifyNoCodeYet);
   String get confirm => _t(_K.confirm);
   String get signOut => _t(_K.signOut);
+  String get signOutConfirm => _t(_K.signOutConfirm);
   String get retry => _t(_K.retry);
   String get loadFailed => _t(_K.loadFailed);
   String get homeComingSoon => _t(_K.homeComingSoon);
@@ -443,6 +444,7 @@ enum _K {
   verifyNoCodeYet,
   confirm,
   signOut,
+  signOutConfirm,
   retry,
   loadFailed,
   homeComingSoon,
@@ -717,6 +719,7 @@ const _ar = <_K, String>{
   _K.verifyNoCodeYet: 'اطلب رمزًا لتأكيد رقم جوالك.',
   _K.confirm: 'تأكيد',
   _K.signOut: 'تسجيل الخروج',
+  _K.signOutConfirm: 'هل تريد تسجيل الخروج من هذا الحساب؟',
   _K.retry: 'إعادة المحاولة',
   _K.loadFailed: 'تعذّر تحميل حسابك.',
   _K.homeComingSoon: 'تصفّح المتاجر قادم قريبًا.',
@@ -1000,6 +1003,7 @@ const _en = <_K, String>{
   _K.verifyNoCodeYet: 'Request a code to confirm your number.',
   _K.confirm: 'Confirm',
   _K.signOut: 'Sign out',
+  _K.signOutConfirm: 'Sign out of this account?',
   _K.retry: 'Try again',
   _K.loadFailed: 'Your account could not be loaded.',
   _K.homeComingSoon: 'Browsing stores is coming soon.',

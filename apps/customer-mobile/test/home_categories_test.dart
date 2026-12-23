@@ -328,6 +328,44 @@ void main() {
     expect(find.text(ar.orderTitle), findsOneWidget);
   });
 
+  testWidgets('sign out is on the account screen and asks first', (
+    tester,
+  ) async {
+    await open(tester, kinds: [restaurants]);
+    expect(find.text(ar.signOut), findsNothing);
+
+    await tapKey(tester, 'open-account');
+    await tapKey(tester, 'account-sign-out');
+    expect(find.text(ar.signOutConfirm), findsOneWidget);
+    await tapText(tester, ar.cancel);
+    expect(find.byKey(const Key('account-sign-out')), findsOneWidget);
+
+    await tapKey(tester, 'account-sign-out');
+    await tapKey(tester, 'sign-out-confirm');
+    expect(find.text(ar.signInTitle), findsOneWidget);
+  });
+
+  testWidgets('a card leaves out what its list already says', (tester) async {
+    final card = numbered(1, minimum: '150000');
+    await open(
+      tester,
+      locale: const Locale('en'),
+      kinds: [restaurants, groceries],
+      stores: (_) => page([card]),
+    );
+    // Open now: the kind, not "open".
+    expect(find.text('Restaurant'), findsNWidgets(2)); // grid and card
+    expect(find.text(en.storeOpen), findsNothing);
+    // The amount cannot break before its currency.
+    expect(find.textContaining('1,500.00\u00a0YER'), findsOneWidget);
+    expect(tester.getSize(find.byType(StoreCard)).height, lessThan(110));
+
+    await tapKey(tester, 'kind-GROCERY');
+    expect(find.text('Restaurant'), findsNothing);
+    expect(find.text(en.storeOpen), findsOneWidget);
+    expect(tester.getSize(find.byType(StoreCard)).height, lessThan(110));
+  });
+
   testWidgets('a finished order is not announced', (tester) async {
     await open(tester, kinds: [restaurants]);
     expect(find.byKey(const Key('active-order')), findsNothing);

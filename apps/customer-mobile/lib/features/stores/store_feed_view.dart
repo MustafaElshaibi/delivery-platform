@@ -129,7 +129,13 @@ class _StoreFeedViewState extends ConsumerState<StoreFeedView> {
           sliver: SliverList.builder(
             itemCount: feed.stores.length + (feed.nextCursor == null ? 0 : 1),
             itemBuilder: (context, i) => i < feed.stores.length
-                ? StoreCard(store: feed.stores[i])
+                ? StoreCard(
+                    store: feed.stores[i],
+                    // The home's open list names each kind but not "open"; a list of one
+                    // kind the other way round.
+                    showKind: widget.openNowOnly,
+                    showOpen: !widget.openNowOnly,
+                  )
                 : _more(s, query, feed),
           ),
         ),
