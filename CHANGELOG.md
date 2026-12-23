@@ -9,6 +9,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - `REALTIME_CHANNEL_PREFIX` (default `socket.io`, unchanged in production) names the Redis channels of realtime events, for installations that share one Redis.
 - Apps: no uncaught error when the server ends the live connection or the session; after an offline start, Retry also reloads addresses and the cart.
 - `pnpm mobile:integration` and `pnpm disk-full:drill` (`docs/testing.md`).
+- Apps: work that was waiting when its screen or controller was rebuilt or closed no longer raises an error, writes stale state or leaves the courier's location timer or on-duty service running; a confirmed delivery, a cart change, a delivery code, a review and a cancellation still show.
 - Customer app: cancel an order before the store accepts it, without a fee (D-007). When the store accepted in the meantime, the app says so and points to support. No API change.
 
 ### Changed (2026-12-23): store types are managed data (T-MERCHANT-007, D-068, ADR-0046)

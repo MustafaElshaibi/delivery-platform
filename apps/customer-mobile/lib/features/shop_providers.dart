@@ -66,9 +66,9 @@ final selectedAddressProvider = NotifierProvider<SelectedAddress, String?>(
 /// Null when the customer has no address yet. Stores are listed for this point, and the quote
 /// is asked for the same address, so a store shown is a store that can deliver there.
 final deliveryAddressProvider = FutureProvider<AddressDto?>((ref) async {
+  final chosen = ref.watch(selectedAddressProvider);
   final addresses = await ref.watch(addressesProvider.future);
   if (addresses.isEmpty) return null;
-  final chosen = ref.watch(selectedAddressProvider);
   return addresses.where((a) => a.id == chosen).firstOrNull ??
       addresses.where((a) => a.isDefault).firstOrNull ??
       addresses.first;
@@ -77,32 +77,24 @@ final deliveryAddressProvider = FutureProvider<AddressDto?>((ref) async {
 /// What the delivery address's market offers; null without an address or a single serving
 /// market, and while unknown, so the app then follows the phone.
 final marketLanguagesProvider = FutureProvider<MarketLanguages?>((ref) async {
+  final stores = ref.watch(storeRepositoryProvider);
   final address = await ref.watch(deliveryAddressProvider.future);
   if (address == null) return null;
-  return ref
-      .watch(storeRepositoryProvider)
-      .languages(
-        GeoPoint(
-          address.location.lat.toDouble(),
-          address.location.lng.toDouble(),
-        ),
-        marketId: address.marketId,
-      );
+  return stores.languages(
+    GeoPoint(address.location.lat.toDouble(), address.location.lng.toDouble()),
+    marketId: address.marketId,
+  );
 }, retry: noRetry);
 
 /// Stores delivering to the delivery address; null when there is no address yet.
 final browseProvider = FutureProvider<BrowseResult?>((ref) async {
+  final stores = ref.watch(storeRepositoryProvider);
   final address = await ref.watch(deliveryAddressProvider.future);
   if (address == null) return null;
-  return ref
-      .watch(storeRepositoryProvider)
-      .browse(
-        GeoPoint(
-          address.location.lat.toDouble(),
-          address.location.lng.toDouble(),
-        ),
-        marketId: address.marketId,
-      );
+  return stores.browse(
+    GeoPoint(address.location.lat.toDouble(), address.location.lng.toDouble()),
+    marketId: address.marketId,
+  );
 }, retry: noRetry);
 
 final storeProvider = FutureProvider.family<PublicStoreDto, String>(
@@ -124,8 +116,12 @@ final productsProvider = FutureProvider.family<List<PublicProductDto>, String>(
 /// The customer's cart as the server last returned it. Changes go through the methods below,
 /// which replace the state with the server's answer and rethrow refusals to the caller.
 class CartController extends AsyncNotifier<CartDto> {
+  /// Moves on whenever the build in use ends: rebuild, invalidation or disposal.
+  int _generation = 0;
+
   @override
   Future<CartDto> build() async {
+    ref.onDispose(() => _generation++);
     if (_sessionKey(ref) == null) {
       return const CartDto(storeId: null, items: []);
     }
@@ -135,8 +131,15 @@ class CartController extends AsyncNotifier<CartDto> {
   CartRepository get _repo => ref.read(cartRepositoryProvider);
 
   Future<CartDto> _apply(Future<CartDto> Function() change) async {
+    final generation = _generation;
     final cart = await change();
-    state = AsyncData(cart);
+    if (generation == _generation) {
+      state = AsyncData(cart);
+    } else if (ref.mounted) {
+      // Reloaded or signed in anew meanwhile: the newer build may have read the cart before
+      // this change, and this answer may belong to the earlier session. Read it again.
+      ref.invalidateSelf();
+    }
     return cart;
   }
 
