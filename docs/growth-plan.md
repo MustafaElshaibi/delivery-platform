@@ -40,7 +40,7 @@ One engine, many kinds of store. Ordering, delivery, cash, settlement and suppor
 
 9. Banners on the customer home, set by staff per market and period (T-CONTENT-001).
 10. Orders for a later time (T-ORDER-011), which home kitchens need most.
-11. Offers and promo codes (T-PROMO-001). Waits for D-071, because someone pays for every discount.
+11. Offers and promo codes (T-PROMO-001). The platform pays for its own codes, the store for its own offers (D-071). An accountant confirms the bookkeeping before real use.
 12. Medicines on prescription (T-ORDER-012). Waits for D-072.
 
 ## Not in this plan

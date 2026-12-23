@@ -12,7 +12,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Current phase
 
-163 of 203 tasks are done, 25 in progress, 12 to do, 3 blocked. The total grew by 14 on 2026-12-23: Phase 11 (growth) and two tasks in Phases 2 and 10.
+163 of 203 tasks are done, 25 in progress, 13 to do, 2 blocked. The total grew by 14 on 2026-12-23: Phase 11 (growth) and two tasks in Phases 2 and 10.
 
 | Phase | Done | What is left |
 |---|---|---|

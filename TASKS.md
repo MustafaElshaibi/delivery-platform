@@ -515,5 +515,5 @@ Approved 2026-12-23 (D-068 to D-070). Order and reasons: [`docs/growth-plan.md`]
 | T-CATALOG-007 | Catalogue import from a file | D-070 | P2 | T-CATALOG-001 | TODO | Checked preview, then one all-or-nothing save; amounts parsed as exact minor units |
 | T-CONTENT-001 | Home banners per market | D-070 | P2 | T-MOBILE-010 | TODO | Picture, link to a store or kind, period, order; audited |
 | T-ORDER-011 | Orders for a later time | D-070 | P2 | T-MERCHANT-007 | TODO | Lifecycle rules approved first; stock, price and opening hours checked for the chosen time |
-| T-PROMO-001 | Offers and promo codes | D-071 | P1 | D-071 | BLOCKED | Waits for the owner: who pays for a discount and its effect on commission |
+| T-PROMO-001 | Offers and promo codes | D-071 | P1 | T-MERCHANT-007 | TODO | The platform pays for its codes and the store for its own offers, never both on one order; commission after a store offer and before a platform code; budget, end date and limit per customer hold under concurrent orders; quote, order, ledger, statement and refund agree to the minor unit; postings stay development rules until the accountant confirms them |
 | T-ORDER-012 | Medicines on prescription | D-072 | P2 | D-072 | BLOCKED | Waits for legal advice |
