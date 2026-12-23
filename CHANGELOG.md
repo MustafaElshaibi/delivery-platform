@@ -4,6 +4,11 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-23): Operations remove unsuitable product pictures (T-MERCHANT-010)
+
+- In a branch's product list in the admin console, staff who manage merchants delete a product's picture with a reason, as they already do a logo or cover. It leaves every product that shows it and cannot be used again. The branch is not told.
+- API: `POST /admin/stores/:storeId/products/:productId/picture-removal`; the staff product list carries `imageFileId`. No migration.
+
 ### Added (2026-12-23): "Add your store" (T-MERCHANT-009, D-070, ADR-0049)
 
 - A customer with a verified phone adds a store from the app's account screen; staff review it on the admin console page "Applications" and approve or reject it through the merchant status change. The applicant is told in the app and by push (templates `merchant.application_approved` and `…_rejected`, no reason in the text). The merchant console shows a waiting or refused store on its home page, and offers no branch opening or picture upload while it waits.

@@ -105,6 +105,7 @@ export interface AdminProductView {
   categoryNameAr: string | null;
   isActive: boolean;
   requiresPrescription: boolean;
+  imageFileId: string | null;
   imageUrl: string | null;
 }
 
@@ -545,6 +546,7 @@ export class CatalogService {
       categoryNameAr: p.category.nameAr,
       isActive: p.isActive,
       requiresPrescription: p.requiresPrescription,
+      imageFileId: p.imageFileId,
       imageUrl: p.imageFileId ? (images.get(p.imageFileId)?.url ?? null) : null,
     }));
   }

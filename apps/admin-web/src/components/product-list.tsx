@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, type ReactNode, useState } from 'react';
 import { Badge, Button, TextField } from './ui';
 
 export interface ProductRow {
@@ -10,6 +10,7 @@ export interface ProductRow {
   categoryNameAr: string | null;
   isActive: boolean;
   requiresPrescription: boolean;
+  imageFileId: string | null;
   imageUrl: string | null;
 }
 
@@ -34,6 +35,7 @@ export function ProductList({
   busy,
   texts,
   onChange,
+  pictureAction,
 }: {
   products: ProductRow[];
   locale: string;
@@ -41,6 +43,8 @@ export function ProductList({
   texts: ProductListTexts;
   /** `required` is the new state of the mark. */
   onChange: (productId: string, required: boolean, reason: string) => Promise<boolean>;
+  /** What staff can do with a product's picture. */
+  pictureAction?: (product: ProductRow) => ReactNode;
 }) {
   const [openFor, setOpenFor] = useState<string | null>(null);
   const [reason, setReason] = useState('');
@@ -92,6 +96,7 @@ export function ProductList({
                     <bdi>{p.description}</bdi>
                   </p>
                 )}
+                {p.imageUrl && pictureAction?.(p)}
               </div>
               {openFor !== p.id && (
                 <Button

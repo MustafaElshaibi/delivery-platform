@@ -15935,6 +15935,125 @@
         ]
       }
     },
+    "/api/v1/admin/stores/{storeId}/products/{productId}/picture-removal": {
+      "post": {
+        "description": "The file is deleted and leaves every product that shows it. 409 PRODUCT_PICTURE_CHANGED when the merchant replaced it meanwhile. The merchant is not notified.",
+        "operationId": "AdminCatalog_removePicture",
+        "parameters": [
+          {
+            "name": "storeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "productId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductPictureRemovalDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CatalogOkDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Take down a product's picture that breaks the rules, with a reason (audited)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/categories": {
       "get": {
         "operationId": "PublicCatalog_categories",
@@ -54993,6 +55112,11 @@
           "requiresPrescription": {
             "type": "boolean"
           },
+          "imageFileId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
           "imageUrl": {
             "type": "string",
             "nullable": true,
@@ -55008,6 +55132,7 @@
           "categoryNameAr",
           "isActive",
           "requiresPrescription",
+          "imageFileId",
           "imageUrl"
         ]
       },
@@ -55041,6 +55166,23 @@
           }
         },
         "required": [
+          "reason"
+        ]
+      },
+      "ProductPictureRemovalDto": {
+        "type": "object",
+        "properties": {
+          "fileId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The picture you looked at"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "fileId",
           "reason"
         ]
       },

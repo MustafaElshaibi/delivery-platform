@@ -519,6 +519,7 @@ export const ROUTES: Record<string, string[]> = {
     GET /admin/stores/:storeId/products
     POST /admin/stores/:storeId/products/:productId/prescription-mark
     POST /admin/stores/:storeId/products/:productId/prescription-clearance
+    POST /admin/stores/:storeId/products/:productId/picture-removal
     GET /admin/stores/:storeId/coverage
     PUT /admin/stores/:storeId/coverage
     POST /admin/stores/:storeId/suspension
@@ -813,6 +814,9 @@ export const STEP_UP: Record<string, StepUp> = {
   ),
   'POST /admin/stores/:storeId/products/:productId/prescription-clearance': no(
     'Open: prescription mark; merchants.manage, a reason and an audit row',
+  ),
+  'POST /admin/stores/:storeId/products/:productId/picture-removal': no(
+    'Open: takes down a product picture that breaks the rules',
   ),
   'PUT /admin/stores/:storeId/coverage': no('Open: branch delivery coverage'),
   'POST /admin/stores/:storeId/suspension': no('Open: suspends or restores a branch'),

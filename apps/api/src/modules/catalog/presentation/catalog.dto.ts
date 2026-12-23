@@ -155,6 +155,13 @@ export class UpdateProductDto {
   requiresPrescription?: boolean;
 }
 
+export class ProductPictureRemovalDto {
+  @ApiProperty({ format: 'uuid', description: 'The picture you looked at' })
+  @IsUUID()
+  fileId!: string;
+  @ApiProperty() @IsString() @Length(3, 300) reason!: string;
+}
+
 export class PrescriptionReasonDto {
   @ApiProperty({
     example: 'Checked against the licence list',
@@ -187,6 +194,7 @@ export class AdminProductDto {
   @ApiProperty({ type: String, nullable: true }) categoryNameAr!: string | null;
   @ApiProperty() isActive!: boolean;
   @ApiProperty() requiresPrescription!: boolean;
+  @ApiProperty({ type: String, format: 'uuid', nullable: true }) imageFileId!: string | null;
   @ApiProperty({ type: String, nullable: true, description: 'Public URL of the picture' })
   imageUrl!: string | null;
 }

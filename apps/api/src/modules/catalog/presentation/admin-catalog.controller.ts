@@ -22,23 +22,29 @@ import {
 } from '../../identity/identity.public.js';
 import { InventoryModeDto, StoreDto } from '../../merchants/merchants.public.js';
 import { CatalogService } from '../application/catalog.service.js';
+import { ProductImageRemoval } from '../application/product-image-removal.js';
 import {
   AdminProductDto,
   AdminProductsQueryDto,
   CatalogOkDto,
   PrescriptionReasonDto,
+  ProductPictureRemovalDto,
 } from './catalog.dto.js';
 
 /**
  * Platform staff: switching a branch's inventory mode keeps stock consistent (D-010); they review a
- * branch's products and set or clear the prescription mark (D-069).
+ * branch's products and set or clear the prescription mark (D-069), and
+ * take down a picture that breaks the rules (T-MERCHANT-010).
  */
 @ApiTags('admin')
 @ApiErrorResponses(400, 401, 403, 404, 409)
 @Controller('admin/stores')
 @RequirePermissions(Permission.MERCHANTS_MANAGE)
 export class AdminCatalogController {
-  constructor(private readonly catalog: CatalogService) {}
+  constructor(
+    private readonly catalog: CatalogService,
+    private readonly images: ProductImageRemoval,
+  ) {}
 
   @Patch(':storeId/inventory-mode')
   @ApiOperation({
@@ -100,6 +106,26 @@ export class AdminCatalogController {
   ) {
     const actor = { principal, ctx };
     await this.catalog.setPrescriptionMark(storeId, productId, false, body.reason, actor);
+    return { status: 'ok' };
+  }
+
+  @Post(':storeId/products/:productId/picture-removal')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: "Take down a product's picture that breaks the rules, with a reason (audited)",
+    description:
+      'The file is deleted and leaves every product that shows it. 409 PRODUCT_PICTURE_CHANGED ' +
+      'when the merchant replaced it meanwhile. The merchant is not notified.',
+  })
+  @ApiEnvelopedResponse(CatalogOkDto)
+  async removePicture(
+    @CurrentPrincipal() principal: Principal,
+    @Param('storeId', new ParseUUIDPipe()) storeId: string,
+    @Param('productId', new ParseUUIDPipe()) productId: string,
+    @Body() body: ProductPictureRemovalDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    await this.images.remove(storeId, productId, body, { principal, ctx });
     return { status: 'ok' };
   }
 }

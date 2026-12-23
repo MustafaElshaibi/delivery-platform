@@ -343,6 +343,28 @@ export async function reviewOrder(
   });
 }
 
+/** Uploads a finished picture as the holder of `token`; returns its file id. */
+export async function uploadPicture(
+  purpose: 'STORE_LOGO' | 'STORE_COVER' | 'PRODUCT_IMAGE',
+  bytes: Buffer,
+  token: string,
+): Promise<string> {
+  const ticket = await api<{ fileId: string; uploadUrl: string; headers: Record<string, string> }>(
+    'POST',
+    '/files/uploads',
+    { purpose, contentType: 'image/png', sizeBytes: bytes.byteLength },
+    token,
+  );
+  const put = await fetch(ticket.uploadUrl, {
+    method: 'PUT',
+    headers: ticket.headers,
+    body: new Uint8Array(bytes),
+  });
+  if (!put.ok) throw new Error(`upload → ${put.status}`);
+  await api('POST', `/files/${ticket.fileId}/complete`, {}, token);
+  return ticket.fileId;
+}
+
 /** A new customer (phone verified in the test database) places one cash order. */
 export async function placeOrder(branch: DeliveryBranch): Promise<string> {
   const customer = await verifiedAccount('Customer');

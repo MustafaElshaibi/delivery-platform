@@ -3,7 +3,12 @@ import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { useDescribeError, useLocale, useT } from '../i18n/i18n';
 import { useHydrated } from '../lib/use-hydrated';
-import { listStoreProducts, setPrescriptionMark } from '../server/merchants.functions';
+import {
+  listStoreProducts,
+  removeProductPicture,
+  setPrescriptionMark,
+} from '../server/merchants.functions';
+import { PictureRemoval } from './picture-removal';
 import { ProductList } from './product-list';
 import { Alert, Button, Card, CheckField, Notice, TextField } from './ui';
 
@@ -24,6 +29,7 @@ export function ProductsCard({
   const queryClient = useQueryClient();
   const listFn = useServerFn(listStoreProducts);
   const markFn = useServerFn(setPrescriptionMark);
+  const removeFn = useServerFn(removeProductPicture);
   const [draft, setDraft] = useState('');
   const [q, setQ] = useState('');
   const [onlyMarked, setOnlyMarked] = useState(false);
@@ -106,6 +112,20 @@ export function ProductsCard({
             }}
             onChange={async (productId, required, reason) =>
               (await change.mutateAsync({ productId, required, reason })).ok
+            }
+            pictureAction={({ id, name, imageFileId }) =>
+              imageFileId && (
+                <PictureRemoval
+                  key={imageFileId}
+                  label={t.storePictures.remove(t.products.pictureOf(name))}
+                  remove={(reason) =>
+                    removeFn({
+                      data: { storeId, productId: id, fileId: imageFileId, reason },
+                    })
+                  }
+                  onRemoved={() => void queryClient.invalidateQueries({ queryKey: key })}
+                />
+              )
             }
           />
         )}

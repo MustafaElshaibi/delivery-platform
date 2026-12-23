@@ -1,11 +1,8 @@
 import type { components } from '@dp/api-client';
-import { useMutation } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { useState } from 'react';
-import { useDescribeError, useT } from '../i18n/i18n';
-import { useHydrated } from '../lib/use-hydrated';
+import { useT } from '../i18n/i18n';
 import { removeStorePicture } from '../server/merchants.functions';
-import { Alert, Button, TextField } from './ui';
+import { PictureRemoval } from './picture-removal';
 
 type Store = components['schemas']['StoreDto'];
 type Slot = 'logo' | 'cover';
@@ -47,15 +44,7 @@ function Picture({
   onChanged: () => void;
 }) {
   const t = useT();
-  const describe = useDescribeError();
-  const hydrated = useHydrated();
   const removeFn = useServerFn(removeStorePicture);
-  const [asking, setAsking] = useState(false);
-  const [reason, setReason] = useState('');
-  const removal = useMutation({
-    mutationFn: () => removeFn({ data: { storeId, slot, fileId, reason } }),
-    onSuccess: onChanged,
-  });
   const label = t.storePictures[slot];
   return (
     <div className="space-y-2" data-testid={`store-picture-${slot}`}>
@@ -64,41 +53,11 @@ function Picture({
         alt={label}
         className={`${slot === 'logo' ? 'w-16' : 'w-48'} h-16 rounded-control border border-border bg-white object-cover`}
       />
-      {asking ? (
-        <form
-          className="space-y-2"
-          noValidate
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (reason.trim().length >= 3) removal.mutate();
-          }}
-        >
-          <TextField
-            label={t.storePictures.reason}
-            value={reason}
-            maxLength={300}
-            onChange={(e) => setReason(e.target.value)}
-          />
-          <p className="max-w-64 ws-caption text-text-muted">{t.storePictures.explain}</p>
-          <div className="flex gap-2">
-            <Button
-              type="submit"
-              variant="danger"
-              disabled={!hydrated || removal.isPending || reason.trim().length < 3}
-            >
-              {t.storePictures.confirm}
-            </Button>
-            <Button variant="ghost" onClick={() => setAsking(false)}>
-              {t.storePictures.cancel}
-            </Button>
-          </div>
-        </form>
-      ) : (
-        <Button size="sm" variant="ghost" disabled={!hydrated} onClick={() => setAsking(true)}>
-          {t.storePictures.remove(label)}
-        </Button>
-      )}
-      {removal.data && !removal.data.ok && <Alert>{describe(removal.data.error)}</Alert>}
+      <PictureRemoval
+        label={t.storePictures.remove(label)}
+        remove={(reason) => removeFn({ data: { storeId, slot, fileId, reason } })}
+        onRemoved={onChanged}
+      />
     </div>
   );
 }
