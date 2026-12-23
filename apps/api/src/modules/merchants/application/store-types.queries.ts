@@ -83,7 +83,10 @@ export class StoreTypeQueries {
     db: TransactionClient = this.prisma,
   ): Promise<StoreTypeFacts> {
     const type = await this.offered(store.kind, store.marketId, db);
-    if (!type || (type.regulated && (await this.missingDocumentsOf(store.merchantId, type, db)).length)) {
+    if (
+      !type ||
+      (type.regulated && (await this.missingDocumentsOf(store.merchantId, type, db)).length)
+    ) {
       throw new DomainError(
         'RULE_VIOLATION',
         'STORE_UNAVAILABLE',

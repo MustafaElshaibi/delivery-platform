@@ -310,7 +310,7 @@ describe('Pricing rules (real API + PostgreSQL)', () => {
       prisma.$executeRaw`INSERT INTO commission_rules
         (id, market_id, scope, scope_id, store_kind, version, strategy, rate_bps, promotional)
         VALUES (gen_random_uuid(), ${g.marketId}::uuid, ${scope}::"PricingScope", ${scopeId}::uuid,
-                ${kind}::"StoreKind", ${v}, 'PERCENTAGE', 100, ${promo})`;
+                ${kind}, ${v}, 'PERCENTAGE', 100, ${promo})`;
     await expect(insert('CATEGORY', g.marketId, null, false)).rejects.toThrow(/category_check/);
     await expect(insert('MARKET', g.marketId, 'GROCERY', false)).rejects.toThrow(/category_check/);
     await expect(insert('CATEGORY', g.cityId, 'GROCERY', false)).rejects.toThrow(/category_check/);

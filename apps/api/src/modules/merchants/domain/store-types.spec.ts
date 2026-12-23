@@ -1,4 +1,9 @@
-import { coarsePoint, loosensRegulation, missingDocuments, STORE_TYPE_CODE } from './store-types.js';
+import {
+  coarsePoint,
+  loosensRegulation,
+  missingDocuments,
+  STORE_TYPE_CODE,
+} from './store-types.js';
 
 describe('store type rules', () => {
   it('rounds a hidden branch to two decimals', () => {
