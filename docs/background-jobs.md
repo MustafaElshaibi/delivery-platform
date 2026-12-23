@@ -53,6 +53,12 @@ PostgreSQL deadlines are the source of truth: a merchant accept after the deadli
 | `identity.staff_invited` | `AccountEmailSenders` | New staff account, link to set a password |
 | `identity.account_notice` | `AccountEmailSenders` | Password changed or reset, email changed (to the former address) |
 
+## Implemented: removing deleted files (T-MERCHANT-008, ADR-0022)
+
+| Event | Handler (worker) | Effect |
+|---|---|---|
+| `files.file_deleted` (payload: fileId) | `FileBytesRemoval` (`files/infrastructure`), consumer `files.remove-deleted-object` | Deletes the object of a file whose status is DELETED, from either bucket. Written in the same transaction as the status by `DELETE /files/:id` and by a staff picture takedown. Idempotent (a missing object is fine); a storage error fails the job, which is retried and parked like any other |
+
 ## Implemented: retention (session 44b, T-OPS-006)
 
 `RetentionJob` (worker): BullMQ job scheduler `retention-nightly` on queue `retention`, concurrency 1. See [retention](retention.md).

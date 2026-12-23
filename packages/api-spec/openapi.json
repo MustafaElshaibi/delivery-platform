@@ -8111,7 +8111,7 @@
     },
     "/api/v1/files/uploads": {
       "post": {
-        "description": "BRANDING_ASSET needs branding.manage (public, PNG/JPEG/WebP, 2 MiB). COURIER_DOCUMENT is the courier's own (private, PNG/JPEG/PDF, 10 MiB). PRODUCT_IMAGE needs merchant.portal (public, PNG/JPEG/WebP, 5 MiB; attached to a product with catalog.manage). MERCHANT_DOCUMENT (private, PNG/JPEG/PDF, 10 MiB) is for merchant owners and merchants.manage; it is read only through the merchant document routes. REFUND_EVIDENCE (private, same types) needs refunds.disburse and is read only through the refund disbursement routes. PAYOUT_EVIDENCE (private, same types) needs payouts.reconcile and is read only through settlement. LEDGER_ADJUSTMENT_EVIDENCE (private, same types) needs ledger.adjustments.propose. INCIDENT_EVIDENCE (private, same types) is for couriers and deliveries.manage and is read only through the incident evidence routes. Images are stored without identifying metadata and at most 8192 px a side. The URL lives 10 minutes.",
+        "description": "BRANDING_ASSET needs branding.manage (public, PNG/JPEG/WebP, 2 MiB). COURIER_DOCUMENT is the courier's own (private, PNG/JPEG/PDF, 10 MiB). PRODUCT_IMAGE needs merchant.portal (public, PNG/JPEG/WebP, 5 MiB; attached to a product with catalog.manage). STORE_LOGO (public, PNG/JPEG/WebP, 2 MiB, 2048 px a side) and STORE_COVER (public, same types, 5 MiB, 4096 px a side) need merchant.portal and are set on a branch with store.settings. MERCHANT_DOCUMENT (private, PNG/JPEG/PDF, 10 MiB) is for merchant owners and merchants.manage; it is read only through the merchant document routes. REFUND_EVIDENCE (private, same types) needs refunds.disburse and is read only through the refund disbursement routes. PAYOUT_EVIDENCE (private, same types) needs payouts.reconcile and is read only through settlement. LEDGER_ADJUSTMENT_EVIDENCE (private, same types) needs ledger.adjustments.propose. INCIDENT_EVIDENCE (private, same types) is for couriers and deliveries.manage and is read only through the incident evidence routes. Images are stored without identifying metadata and at most 8192 px a side. The URL lives 10 minutes.",
         "operationId": "Files_start",
         "parameters": [],
         "requestBody": {
@@ -9742,6 +9742,139 @@
           }
         },
         "summary": "Suspend a branch or lift the suspension (back to PAUSED)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/stores/{storeId}/pictures/{slot}/removal": {
+      "post": {
+        "description": "The file is deleted and leaves every branch that shows it. 409 STORE_PICTURE_CHANGED when the merchant replaced it meanwhile. The merchant is not notified.",
+        "operationId": "AdminMerchants_removePicture",
+        "parameters": [
+          {
+            "name": "storeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "slot",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "logo",
+                "cover"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StorePictureRemovalDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/StoreDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Take down a branch's logo or cover that breaks the rules, with a reason (audited)",
         "tags": [
           "admin"
         ]
@@ -15353,6 +15486,147 @@
           }
         },
         "summary": "A product with its variants and option groups",
+        "tags": [
+          "stores"
+        ],
+        "security": []
+      }
+    },
+    "/api/v1/search": {
+      "get": {
+        "operationId": "PublicSearch_find",
+        "parameters": [
+          {
+            "name": "lat",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": 12.7797,
+              "type": "number"
+            }
+          },
+          {
+            "name": "lng",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": 45.0367,
+              "type": "number"
+            }
+          },
+          {
+            "name": "marketId",
+            "required": false,
+            "in": "query",
+            "description": "Required where markets overlap (409 MARKET_AMBIGUOUS lists them; see GET /coverage)",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": true,
+            "in": "query",
+            "description": "2 to 60 characters and at most 6 words after normalising (400 SEARCH_QUERY_INVALID). Every word must appear in the name, in any order; %, _ and \\ are plain characters",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "required": false,
+            "in": "query",
+            "description": "Store type code; an unknown one gives an empty list",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "`meta.nextCursor` of the previous page, same search",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SearchResultDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/OpaquePagedResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Branches of the one market serving a point that match by name or sell a matching product, by the rules of GET /stores: open first, then quality of match, then nearest, then id. Arabic spelling forms and letter case are ignored. 409 MARKET_AMBIGUOUS as GET /stores; 503 SEARCH_TIMEOUT",
         "tags": [
           "stores"
         ],
@@ -48442,6 +48716,8 @@
             "enum": [
               "BRANDING_ASSET",
               "PRODUCT_IMAGE",
+              "STORE_LOGO",
+              "STORE_COVER",
               "COURIER_DOCUMENT",
               "MERCHANT_DOCUMENT",
               "REFUND_EVIDENCE",
@@ -48482,6 +48758,8 @@
             "enum": [
               "BRANDING_ASSET",
               "PRODUCT_IMAGE",
+              "STORE_LOGO",
+              "STORE_COVER",
               "COURIER_DOCUMENT",
               "MERCHANT_DOCUMENT",
               "REFUND_EVIDENCE",
@@ -48875,6 +49153,24 @@
           },
           "openNow": {
             "$ref": "#/components/schemas/OpenNowDto"
+          },
+          "logoFileId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "logoUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "coverFileId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "coverUrl": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -48898,7 +49194,11 @@
           "busyUntil",
           "hours",
           "closures",
-          "openNow"
+          "openNow",
+          "logoFileId",
+          "logoUrl",
+          "coverFileId",
+          "coverUrl"
         ]
       },
       "MemberDto": {
@@ -49337,6 +49637,23 @@
           "reason"
         ]
       },
+      "StorePictureRemovalDto": {
+        "type": "object",
+        "properties": {
+          "fileId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The picture you looked at"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "fileId",
+          "reason"
+        ]
+      },
       "InvitationIssuedDto": {
         "type": "object",
         "properties": {
@@ -49693,6 +50010,18 @@
             "nullable": true,
             "example": "150000",
             "description": "Minor units"
+          },
+          "logoFileId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "A finished STORE_LOGO file you uploaded; null removes the logo"
+          },
+          "coverFileId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "A finished STORE_COVER file you uploaded; null removes the cover"
           }
         }
       },
@@ -50010,6 +50339,16 @@
           "openNow": {
             "$ref": "#/components/schemas/OpenNowDto"
           },
+          "logoUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Square picture; null = none"
+          },
+          "coverUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Wide picture; null = none"
+          },
           "rating": {
             "nullable": true,
             "description": "Null until the branch has enough reviews, or where reviews are off",
@@ -50045,6 +50384,8 @@
           "minimumOrderMinor",
           "hours",
           "openNow",
+          "logoUrl",
+          "coverUrl",
           "rating"
         ]
       },
@@ -51191,6 +51532,77 @@
           "requiresPrescription",
           "variants",
           "optionGroups"
+        ]
+      },
+      "SearchProductDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string",
+            "nullable": true
+          },
+          "priceMinor": {
+            "type": "string",
+            "description": "Minor units of the branch's currency; with variants, the cheapest available"
+          },
+          "imageUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Public URL of the picture"
+          },
+          "requiresPrescription": {
+            "type": "boolean",
+            "description": "Listed, but not sold in the app (D-069): cannot be ordered"
+          },
+          "available": {
+            "type": "boolean",
+            "description": "False when every variant is sold out"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "nameAr",
+          "priceMinor",
+          "imageUrl",
+          "requiresPrescription",
+          "available"
+        ]
+      },
+      "SearchResultDto": {
+        "type": "object",
+        "properties": {
+          "store": {
+            "description": "The card of the store list",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PublicStoreDto"
+              }
+            ]
+          },
+          "products": {
+            "description": "Up to 3 products whose name matches",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchProductDto"
+            }
+          },
+          "moreProducts": {
+            "type": "boolean",
+            "description": "More products of this branch match"
+          }
+        },
+        "required": [
+          "store",
+          "products",
+          "moreProducts"
         ]
       },
       "ScopeStoreTypeDto": {

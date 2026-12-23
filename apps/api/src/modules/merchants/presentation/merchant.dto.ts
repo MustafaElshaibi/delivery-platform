@@ -228,6 +228,31 @@ export class MerchantStoreSettingsDto {
   @ValidateIf((_, v) => v !== null && v !== undefined)
   @Matches(/^[0-9]{1,16}$/)
   minimumOrderMinor?: string | null;
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'A finished STORE_LOGO file you uploaded; null removes the logo',
+  })
+  @ValidateIf((_, v) => v !== null && v !== undefined)
+  @IsUUID()
+  logoFileId?: string | null;
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'A finished STORE_COVER file you uploaded; null removes the cover',
+  })
+  @ValidateIf((_, v) => v !== null && v !== undefined)
+  @IsUUID()
+  coverFileId?: string | null;
+}
+
+export class StorePictureRemovalDto {
+  @ApiProperty({ format: 'uuid', description: 'The picture you looked at' })
+  @IsUUID()
+  fileId!: string;
+  @ApiProperty() @IsString() @Length(3, 300) reason!: string;
 }
 
 export class StoreStatusChangeDto {
@@ -351,6 +376,10 @@ export class StoreDto {
   @ApiProperty({ type: [StoreHoursDto] }) hours!: StoreHoursDto[];
   @ApiProperty({ type: [StoreClosureViewDto] }) closures!: StoreClosureViewDto[];
   @ApiProperty({ type: OpenNowDto }) openNow!: OpenNowDto;
+  @ApiProperty({ type: String, format: 'uuid', nullable: true }) logoFileId!: string | null;
+  @ApiProperty({ type: String, nullable: true }) logoUrl!: string | null;
+  @ApiProperty({ type: String, format: 'uuid', nullable: true }) coverFileId!: string | null;
+  @ApiProperty({ type: String, nullable: true }) coverUrl!: string | null;
 }
 
 export class MemberDto {

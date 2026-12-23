@@ -8,6 +8,7 @@ import { RedisService } from '../../src/platform/redis/redis.service.js';
 import { OBJECT_STORAGE, type ObjectStorage } from '../../src/platform/storage/object-storage.js';
 import { setupStorage } from '../../src/platform/storage/storage-setup.js';
 import { createTestApp } from '../helpers/create-test-app.js';
+import { runFileRemovals } from '../helpers/file-removal.js';
 import { type Auth, marketplace } from '../helpers/marketplace.js';
 
 /** A real 1×1 PNG (signature, IHDR, IDAT, IEND): images are parsed and cleaned at completion. */
@@ -226,6 +227,7 @@ describe('Files on S3-compatible storage (real API + PostgreSQL + SeaweedFS)', (
     expect((await view(courierA.auth, file.id)).status).toBe(404);
     const objectKey = (await prisma.storedFile.findUniqueOrThrow({ where: { id: file.id } }))
       .objectKey;
+    await runFileRemovals(app, file.id);
     expect(await storage.head('private', objectKey)).toBeNull();
     // Database guards: the runtime role cannot delete rows, facts and final states are fixed.
     await expect(
