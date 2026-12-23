@@ -62,6 +62,8 @@ export const ar: Messages = {
     type: {
       COMMERCIAL_REGISTRATION: 'السجل التجاري',
       OWNER_ID: 'هوية المالك',
+      ACTIVITY_LICENCE: 'رخصة مزاولة النشاط',
+      FOOD_SAFETY: 'مستند سلامة الغذاء',
       TAX_CERTIFICATE: 'الشهادة الضريبية',
       OTHER: 'أخرى',
     },
@@ -260,8 +262,6 @@ export const ar: Messages = {
     BUSY: 'مشغول: لا يستقبل طلبات جديدة',
     OUTSIDE_HOURS: 'خارج أوقات العمل',
   },
-
-  storeKind: { GROCERY: 'بقالة', RESTAURANT: 'مطعم' },
 
   days: ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'],
 
