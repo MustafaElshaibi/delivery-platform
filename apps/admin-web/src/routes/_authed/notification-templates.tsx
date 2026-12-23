@@ -34,8 +34,8 @@ export const Route = createFileRoute('/_authed/notification-templates')({
 
 type Channel = 'IN_APP' | 'PUSH' | 'EMAIL' | 'SMS' | 'WHATSAPP';
 type Scope = 'GLOBAL' | 'COUNTRY' | 'MARKET';
-const SELECT = 'w-full rounded-md border border-slate-300 px-3 py-2 text-sm';
-const AREA = 'w-full rounded-md border border-slate-300 px-3 py-2 font-mono text-sm';
+const SELECT = 'ws-input';
+const AREA = 'ws-input font-mono';
 
 function TemplatesPage() {
   const t = useT().notificationTemplates;
@@ -116,14 +116,14 @@ function TemplatesPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">{t.title}</h1>
-      <p className="text-sm text-slate-600">{t.intro}</p>
+      <h1 className="ws-title-lg">{t.title}</h1>
+      <p className="ws-body-sm text-text-muted">{t.intro}</p>
       {failure && <Alert>{describe(failure)}</Alert>}
 
       <Card title={t.choose}>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <label className="block text-sm">
-            <span className="mb-1 block font-medium text-slate-700">{t.key}</span>
+          <label className="ws-field">
+            <span className="ws-field__label">{t.key}</span>
             <select className={SELECT} value={key} onChange={(e) => setKey(e.target.value)}>
               {keys.map((k) => (
                 <option key={k.key} value={k.key}>
@@ -132,8 +132,8 @@ function TemplatesPage() {
               ))}
             </select>
           </label>
-          <label className="block text-sm">
-            <span className="mb-1 block font-medium text-slate-700">{t.channel}</span>
+          <label className="ws-field">
+            <span className="ws-field__label">{t.channel}</span>
             <select
               className={SELECT}
               value={channel}
@@ -146,8 +146,8 @@ function TemplatesPage() {
               ))}
             </select>
           </label>
-          <label className="block text-sm">
-            <span className="mb-1 block font-medium text-slate-700">{t.language}</span>
+          <label className="ws-field">
+            <span className="ws-field__label">{t.language}</span>
             <select
               className={SELECT}
               value={locale}
@@ -157,8 +157,8 @@ function TemplatesPage() {
               <option value="en">{t.languages.en}</option>
             </select>
           </label>
-          <label className="block text-sm">
-            <span className="mb-1 block font-medium text-slate-700">{t.scope}</span>
+          <label className="ws-field">
+            <span className="ws-field__label">{t.scope}</span>
             <select
               className={SELECT}
               value={scope}
@@ -178,8 +178,8 @@ function TemplatesPage() {
             />
           )}
           {scope === 'MARKET' && (
-            <label className="block text-sm">
-              <span className="mb-1 block font-medium text-slate-700">{t.market}</span>
+            <label className="ws-field">
+              <span className="ws-field__label">{t.market}</span>
               <select
                 className={SELECT}
                 value={marketId}
@@ -195,38 +195,34 @@ function TemplatesPage() {
             </label>
           )}
         </div>
-        {def && <p className="mt-3 text-sm text-slate-600">{def.description}</p>}
-        <p className="mt-2 text-sm" data-testid="template-state">
+        {def && <p className="mt-3 ws-body-sm text-text-muted">{def.description}</p>}
+        <p className="mt-2 ws-body-sm" data-testid="template-state">
           {live ? t.liveVersion(live.version) : t.builtInInUse}
         </p>
       </Card>
 
       {def && (
         <Card title={t.variables}>
-          <ul className="flex flex-wrap gap-2 text-sm" data-testid="template-variables">
+          <ul className="flex flex-wrap gap-2 ws-body-sm" data-testid="template-variables">
             {def.variables.map((v) => (
-              <li
-                key={v.name}
-                className="rounded-md border border-slate-300 px-2 py-1 font-mono"
-                title={v.description}
-              >
+              <li key={v.name} className="ws-input font-mono" title={v.description}>
                 {`{{${v.name}}}`}
                 {v.sensitive && (
-                  <span className="ms-2 font-sans text-xs text-red-700">{t.sensitive}</span>
+                  <span className="ms-2 font-sans ws-caption text-danger">{t.sensitive}</span>
                 )}
-                {v.required && <span className="ms-2 font-sans text-xs">{t.requiredVar}</span>}
+                {v.required && <span className="ms-2 font-sans ws-caption">{t.requiredVar}</span>}
               </li>
             ))}
           </ul>
-          {channel === 'PUSH' && <p className="mt-3 text-sm text-slate-600">{t.pushRule}</p>}
+          {channel === 'PUSH' && <p className="mt-3 ws-body-sm text-text-muted">{t.pushRule}</p>}
         </Card>
       )}
 
       {builtIn && (
         <Card title={t.builtInTitle}>
-          <p className="mb-2 text-xs text-slate-500">{t.builtInHint}</p>
+          <p className="mb-2 ws-caption text-text-muted">{t.builtInHint}</p>
           {builtIn.title && <p className="font-medium">{builtIn.title}</p>}
-          <pre className="whitespace-pre-wrap text-sm" data-testid="template-built-in">
+          <pre className="whitespace-pre-wrap ws-body-sm" data-testid="template-built-in">
             {builtIn.body}
           </pre>
         </Card>
@@ -241,8 +237,8 @@ function TemplatesPage() {
               onChange={(e) => setTitle(e.target.value)}
             />
           )}
-          <label className="block text-sm">
-            <span className="mb-1 block font-medium text-slate-700">{t.bodyField}</span>
+          <label className="ws-field">
+            <span className="ws-field__label">{t.bodyField}</span>
             <textarea
               className={AREA}
               rows={6}
@@ -282,8 +278,8 @@ function TemplatesPage() {
             </Button>
           </div>
           {checked && (
-            <div role="status" className="rounded-md border border-slate-200 p-3 text-sm">
-              <p className="mb-1 text-xs font-medium">{t.previewTitle}</p>
+            <div role="status" className="rounded-control border border-border p-3 ws-body-sm">
+              <p className="mb-1 ws-caption font-medium">{t.previewTitle}</p>
               {checked.valid ? (
                 <>
                   {checked.title && <p className="font-medium">{checked.title}</p>}
@@ -313,7 +309,7 @@ function TemplatesPage() {
               <li
                 key={v.id}
                 data-testid={`version-${v.version}`}
-                className="rounded-md border border-slate-200 p-3 text-sm"
+                className="rounded-control border border-border p-3 ws-body-sm"
               >
                 <div className="flex flex-wrap items-center gap-3">
                   <span className="font-medium">{t.versionN(v.version)}</span>

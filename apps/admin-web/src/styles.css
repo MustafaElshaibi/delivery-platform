@@ -1,15 +1,117 @@
 @import 'tailwindcss';
+@import '@dp/design-system/fonts.css';
+@import '@dp/design-system/tokens.css';
+@import '@dp/design-system/tailwind.css';
+/* In a layer, so that a Tailwind class on an element wins over the component's own style. */
+@import '@dp/design-system/components.css' layer(components);
 
-/* Platform colours from the branding (T-BRAND-002), set on <html> by the root route; the
-   Wassel defaults apply until then. */
-@theme inline {
-  --color-brand-primary: var(--brand-primary, #0f766e);
-  --color-brand-secondary: var(--brand-secondary, #0f172a);
-  --color-brand-accent: var(--brand-accent, #f59e0b);
-}
+@layer components {
+  /* A link inside text or a list: coloured, and underlined where colour alone would not do. */
+  .link {
+    color: var(--ws-primary);
+    font-weight: 500;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+  }
+  .link:hover {
+    text-decoration-thickness: 2px;
+  }
 
-@layer base {
-  body {
-    @apply bg-slate-50 text-slate-900 antialiased;
+  /* A label or a hint that is not inside a .ws-field still stands on its own line. */
+  .ws-field__label,
+  .ws-field__hint {
+    display: block;
+  }
+  .ws-field__label:not(.ws-field > *) {
+    margin-block-end: var(--ws-space-1);
+  }
+
+  /* Buttons in a table row are small and stay apart. */
+  .ws-table .ws-btn {
+    min-block-size: var(--ws-size-control-sm);
+    padding: var(--ws-space-1) var(--ws-space-3);
+    white-space: nowrap;
+  }
+  .ws-table .ws-btn + .ws-btn {
+    margin-inline-start: var(--ws-space-2);
+  }
+
+  .file-input {
+    max-inline-size: 100%;
+    font: var(--ws-type-body-sm);
+  }
+  .file-input::file-selector-button {
+    min-block-size: var(--ws-size-control-sm);
+    margin-inline-end: var(--ws-space-3);
+    padding-inline: var(--ws-space-4);
+    border: 0;
+    border-radius: var(--ws-radius-full);
+    background: var(--ws-primary-soft);
+    color: var(--ws-primary-strong);
+    font: var(--ws-type-label);
+    cursor: pointer;
+  }
+
+  /* Page links of the sidebar, and of the menu on a small screen. */
+  .side-link {
+    display: flex;
+    align-items: center;
+    min-block-size: var(--ws-size-touch);
+    padding: var(--ws-space-1) var(--ws-space-3);
+    border-radius: var(--ws-radius-control);
+    color: var(--ws-text-muted);
+    font: var(--ws-type-label);
+  }
+  .side-link:hover {
+    background: var(--ws-surface-sunken);
+    color: var(--ws-text);
+  }
+  .side-link[aria-current] {
+    background: var(--ws-primary-soft);
+    color: var(--ws-primary-strong);
+  }
+  @media (min-width: 64rem) and (pointer: fine) {
+    .side-link {
+      min-block-size: 36px;
+    }
+  }
+
+  /* Sections of one page: finance, courier states, policy levels. */
+  .tab {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ws-space-2);
+    min-block-size: var(--ws-size-touch);
+    padding-inline: var(--ws-space-4);
+    border-radius: var(--ws-radius-full);
+    color: var(--ws-text-muted);
+    font: var(--ws-type-label);
+  }
+  .tab:hover {
+    background: var(--ws-surface-sunken);
+    color: var(--ws-text);
+  }
+  .tab[aria-current],
+  .tab[aria-selected='true'],
+  .tab[aria-pressed='true'] {
+    background: var(--ws-primary-soft);
+    color: var(--ws-primary-strong);
+  }
+
+  dialog::backdrop {
+    background: rgb(23 14 12 / 0.5);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .drawer[open] {
+      animation: drawer-in var(--ws-motion-base) var(--ws-ease);
+    }
+  }
+  @keyframes drawer-in {
+    from {
+      opacity: 0;
+      translate: 0 12px;
+    }
   }
 }

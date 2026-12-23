@@ -15,8 +15,9 @@ test('a page loads and hydrates without a CSP violation', async ({ page }) => {
   const response = await page.goto('/login');
   expect(response?.headers()['content-security-policy']).toContain("'nonce-");
   expect(response?.headers()['cache-control']).toBe('no-store');
-  // The button is disabled until React has hydrated.
-  await expect(page.getByRole('button', { name: 'Sign in' })).toBeEnabled();
+  // The button is disabled until React has hydrated. This is often the first page of a run, and
+  // the development server compiles it then, which can take longer than the usual 5 seconds.
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeEnabled({ timeout: 30_000 });
   // A client-side navigation loads the next route's code.
   await page
     .getByRole('link', { name: 'Forgot your password, or setting it for the first time?' })

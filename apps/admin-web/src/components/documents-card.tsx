@@ -16,7 +16,7 @@ import {
   reviewDocument,
   startDocumentUpload,
 } from '../server/files.functions';
-import { Alert, Button, Card, TextField } from './ui';
+import { Alert, Button, Card, StatusTag, TextField } from './ui';
 
 type FileContentType = (typeof DOCUMENT_FILE_TYPES)[number];
 
@@ -96,23 +96,25 @@ export function DocumentsCard({ merchantId, readOnly }: { merchantId: string; re
       {documents.data && !documents.data.ok && <Alert>{describe(documents.data.error)}</Alert>}
       {error && <Alert>{error}</Alert>}
       {documents.data?.ok && list.length === 0 && (
-        <p className="text-sm text-slate-500">{t.documents.none}</p>
+        <p className="ws-body-sm text-text-muted">{t.documents.none}</p>
       )}
-      <ul className="divide-y divide-slate-100 text-sm" data-testid="documents">
+      <ul className="divide-y divide-border ws-body-sm" data-testid="documents">
         {list.map((d) => {
           const name = d.fileName ?? t.documents.type[d.type as DocumentType];
           return (
             <li key={d.id} className="flex flex-wrap items-center gap-3 py-3">
               <span className="font-medium">{t.documents.type[d.type as DocumentType]}</span>
-              <bdi className="text-slate-500">{name}</bdi>
-              <span className="text-slate-500">{date.format(new Date(String(d.createdAt)))}</span>
+              <bdi className="text-text-muted">{name}</bdi>
+              <span className="text-text-muted">{date.format(new Date(String(d.createdAt)))}</span>
               <span data-testid="document-status" data-status={d.status}>
-                {t.documents.status[d.status as 'SUBMITTED' | 'ACCEPTED' | 'REJECTED']}
+                <StatusTag status={d.status}>
+                  {t.documents.status[d.status as 'SUBMITTED' | 'ACCEPTED' | 'REJECTED']}
+                </StatusTag>
               </span>
-              {d.reviewReason && <bdi className="text-slate-500">({d.reviewReason})</bdi>}
+              {d.reviewReason && <bdi className="text-text-muted">({d.reviewReason})</bdi>}
               <span className="ms-auto flex items-center gap-2">
                 {link?.id === d.id ? (
-                  <a href={link.url} target="_blank" rel="noreferrer" className="underline">
+                  <a href={link.url} target="_blank" rel="noreferrer" className="link">
                     {t.documents.openFile}
                   </a>
                 ) : (
@@ -153,10 +155,10 @@ export function DocumentsCard({ merchantId, readOnly }: { merchantId: string; re
       )}
       {!readOnly && (
         <div className="mt-4 flex flex-wrap items-end gap-3">
-          <label className="text-sm">
-            <span className="mb-1 block font-medium text-slate-700">{t.documents.typeLabel}</span>
+          <label className="ws-body-sm">
+            <span className="ws-field__label">{t.documents.typeLabel}</span>
             <select
-              className="rounded-md border border-slate-300 px-3 py-2"
+              className="ws-input"
               value={type}
               onChange={(e) => setType(e.target.value as DocumentType)}
             >
@@ -167,7 +169,7 @@ export function DocumentsCard({ merchantId, readOnly }: { merchantId: string; re
               ))}
             </select>
           </label>
-          <label className="cursor-pointer text-sm underline">
+          <label className="link cursor-pointer ws-body-sm">
             {upload.isPending ? t.documents.uploading : t.documents.upload}
             <input
               type="file"
@@ -182,7 +184,7 @@ export function DocumentsCard({ merchantId, readOnly }: { merchantId: string; re
               }}
             />
           </label>
-          <p className="w-full text-xs text-slate-500">{t.documents.rules}</p>
+          <p className="w-full ws-caption text-text-muted">{t.documents.rules}</p>
         </div>
       )}
     </Card>

@@ -10,7 +10,7 @@ import {
   decideCashDiscrepancy,
   listCashDiscrepancies,
 } from '../server/cash.functions';
-import { Alert, Button } from './ui';
+import { Alert, Button, Loading, StatusTag } from './ui';
 
 /**
  * Cash differences with their four-eyes review (T-SETTLEMENT-003): propose a settlement with a
@@ -40,15 +40,15 @@ export function CashReview({
     queryFn: () => listFn({ data: { marketId, ...(courierId ? { courierId } : {}) } }),
     staleTime: 0,
   });
-  if (list.isPending) return <p className="text-sm text-slate-500">{t.common.loading}</p>;
+  if (list.isPending) return <Loading>{t.common.loading}</Loading>;
   if (list.data && !list.data.ok) return <Alert>{describe(list.data.error)}</Alert>;
   if (!list.data?.ok) return null;
   const rows = onlyOpen ? list.data.value.filter((d) => d.status !== 'RESOLVED') : list.data.value;
   if (rows.length === 0) {
-    return <p className="text-sm text-slate-500">{t.recon.nothingToReview}</p>;
+    return <p className="ws-body-sm text-text-muted">{t.recon.nothingToReview}</p>;
   }
   return (
-    <ul className="divide-y divide-slate-100" data-testid="cash-review">
+    <ul className="divide-y divide-border" data-testid="cash-review">
       {rows.map((d) => (
         <ReviewRow
           key={d.id}
@@ -114,26 +114,26 @@ function ReviewRow({
   const mine = d.proposedBy === viewerId;
 
   return (
-    <li className="space-y-2 py-3 text-sm" data-testid={`discrepancy-${d.id}`}>
+    <li className="space-y-2 py-3 ws-body-sm" data-testid={`discrepancy-${d.id}`}>
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <span className="font-medium">{t.recon.kind[d.kind] ?? d.kind}</span>
         <span>{d.courierName}</span>
         <span className="font-semibold" data-testid="discrepancy-amount">
           {amount}
         </span>
-        <span className="text-slate-500">{when}</span>
-        <span className="rounded bg-slate-100 px-2 py-0.5 text-xs" data-status={d.status}>
-          {t.recon.status[d.status] ?? d.status}
+        <span className="text-text-muted">{when}</span>
+        <span data-status={d.status}>
+          <StatusTag status={d.status}>{t.recon.status[d.status] ?? d.status}</StatusTag>
         </span>
       </div>
-      <p className="text-slate-600" data-testid="discrepancy-custody" data-custody={d.custody}>
+      <p className="text-text-muted" data-testid="discrepancy-custody" data-custody={d.custody}>
         {t.merchantCouriers.custodyLabel}: {t.merchantCouriers.custody[d.custody] ?? d.custody}
       </p>
       {d.status === 'RESOLVED' && d.resolution === 'NO_LEDGER_EFFECT' && (
-        <p className="text-slate-600">{t.merchantCouriers.noEffect}</p>
+        <p className="text-text-muted">{t.merchantCouriers.noEffect}</p>
       )}
       {d.note && (
-        <p className="text-slate-600">
+        <p className="text-text-muted">
           {t.recon.recordedNote}: “{d.note}”
         </p>
       )}
@@ -157,7 +157,7 @@ function ReviewRow({
             value={reason}
             maxLength={500}
             onChange={(e) => setReason(e.target.value)}
-            className="rounded-md border border-slate-300 px-3 py-2"
+            className="ws-input"
           />
           <Button
             type="submit"
@@ -168,7 +168,7 @@ function ReviewRow({
         </form>
       )}
       {canDecide && d.status === 'OPEN' && !merchant && !short && (
-        <p className="text-slate-500">{t.recon.notResolvable}</p>
+        <p className="text-text-muted">{t.recon.notResolvable}</p>
       )}
       {canDecide && d.status === 'OPEN' && !merchant && short && (
         <form
@@ -189,7 +189,7 @@ function ReviewRow({
             aria-label={t.recon.chooseResolution}
             value={resolution}
             onChange={(e) => setResolution(e.target.value)}
-            className="rounded-md border border-slate-300 px-3 py-2"
+            className="ws-input"
           >
             <option value="">{t.recon.chooseResolution}</option>
             <option value="COURIER_RESPONSIBLE">{t.recon.resolution.COURIER_RESPONSIBLE}</option>
@@ -200,7 +200,7 @@ function ReviewRow({
             placeholder={t.recon.reason}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
-            className="rounded-md border border-slate-300 px-3 py-2"
+            className="ws-input"
           />
           <Button type="submit" disabled={!hydrated || decide.isPending || !resolution}>
             {t.recon.propose}
@@ -208,12 +208,12 @@ function ReviewRow({
         </form>
       )}
       {canDecide && d.status === 'PROPOSED' && mine && (
-        <p className="text-slate-500" data-testid="waiting-other">
+        <p className="text-text-muted" data-testid="waiting-other">
           {t.recon.waitingOther}
         </p>
       )}
       {canDecide && d.status === 'PROPOSED' && !mine && (
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button
             disabled={!hydrated || decide.isPending}
             onClick={() => decide.mutate({ step: 'approve', id: d.id })}

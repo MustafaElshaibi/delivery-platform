@@ -3,7 +3,7 @@ import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useRef, useState } from 'react';
 import { Actor, FIN } from '../../components/finance';
-import { Alert, Button, Card, TextField } from '../../components/ui';
+import { Alert, Button, Card, Loading, TextField } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { hasPermission } from '../../lib/permissions';
 import { askStepUp } from '../../lib/step-up';
@@ -65,7 +65,7 @@ function OutgoingMoneyPage() {
     staleTime: 0,
   });
   if (!state.data) {
-    return <p className="text-sm text-slate-500">{t.finance.common.loading}</p>;
+    return <Loading>{t.finance.common.loading}</Loading>;
   }
   if (!state.data.ok) return <Alert>{describe(state.data.error)}</Alert>;
   return <Loaded state={state.data.value} />;
@@ -85,41 +85,41 @@ function Loaded({ state }: { state: OutgoingState }) {
   const own = pending?.proposedBy === profile.id;
   const causes = t.outgoing.causes as Record<string, string>;
   const code = (value: string | null | undefined) => (
-    <bdi dir="ltr" className="font-mono text-xs">
+    <bdi dir="ltr" className="font-mono ws-caption">
       {value ?? '—'}
     </bdi>
   );
   return (
     <div className="space-y-5">
       <Card title={t.outgoing.title}>
-        <p className="mb-3 text-sm text-slate-600">{t.outgoing.intro}</p>
+        <p className="mb-3 ws-body-sm text-text-muted">{t.outgoing.intro}</p>
         <p
           data-testid="outgoing-state"
           data-held={state.held}
-          className={`font-semibold ${state.held ? 'text-red-700' : 'text-emerald-800'}`}
+          className={`font-semibold ${state.held ? 'text-danger' : 'text-success'}`}
         >
           {state.held ? t.outgoing.held : t.outgoing.open}
         </p>
-        <ul className="mt-2 list-inside list-disc text-sm" data-testid="outgoing-causes">
+        <ul className="mt-2 list-inside list-disc ws-body-sm" data-testid="outgoing-causes">
           {state.causes.map((cause) => (
             <li key={cause}>{causes[cause] ?? cause}</li>
           ))}
         </ul>
-        <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+        <dl className="mt-3 grid gap-2 ws-body-sm sm:grid-cols-2">
           <div>
-            <dt className="text-slate-500">{t.outgoing.refundsWaiting}</dt>
+            <dt className="text-text-muted">{t.outgoing.refundsWaiting}</dt>
             <dd data-testid="refunds-waiting">{state.refundsWaiting}</dd>
           </div>
           <div>
-            <dt className="text-slate-500">{t.outgoing.payoutsWaiting}</dt>
+            <dt className="text-text-muted">{t.outgoing.payoutsWaiting}</dt>
             <dd data-testid="payouts-waiting">{state.payoutsWaiting}</dd>
           </div>
           <div>
-            <dt className="text-slate-500">{t.outgoing.currentDatabase}</dt>
+            <dt className="text-text-muted">{t.outgoing.currentDatabase}</dt>
             <dd>{code(state.currentFingerprint)}</dd>
           </div>
           <div>
-            <dt className="text-slate-500">{t.outgoing.confirmedDatabase}</dt>
+            <dt className="text-text-muted">{t.outgoing.confirmedDatabase}</dt>
             <dd>{code(state.confirmedFingerprint)}</dd>
           </div>
         </dl>
@@ -135,7 +135,7 @@ function Loaded({ state }: { state: OutgoingState }) {
             act.run({ action: 'hold', reason });
           }}
         >
-          <p className="text-sm text-slate-600">{t.outgoing.holdHelp}</p>
+          <p className="ws-body-sm text-text-muted">{t.outgoing.holdHelp}</p>
           <TextField
             label={t.outgoing.reason}
             value={reason}
@@ -155,15 +155,15 @@ function Loaded({ state }: { state: OutgoingState }) {
       {(state.held || pending) && (
         <Card title={pending ? t.outgoing.pending : t.outgoing.releaseTitle}>
           {pending && (
-            <div className="space-y-2 text-sm" data-testid="pending-release">
+            <div className="space-y-2 ws-body-sm" data-testid="pending-release">
               <p className="whitespace-pre-wrap">{pending.evidence}</p>
-              <p className="text-slate-500">
+              <p className="text-text-muted">
                 {t.outgoing.proposedBy}: <Actor id={pending.proposedBy} viewerId={profile.id} /> ·{' '}
                 {when(pending.proposedAt)}
               </p>
               {!canRelease && <p role="note">{t.outgoing.noPermission}</p>}
               {canRelease && own && (
-                <p role="note" className="text-amber-700" data-testid="own-proposal">
+                <p role="note" className="text-warning" data-testid="own-proposal">
                   {t.outgoing.ownProposal}
                 </p>
               )}
@@ -193,7 +193,7 @@ function Loaded({ state }: { state: OutgoingState }) {
               )}
             </div>
           )}
-          {!pending && !canRelease && <p className="text-sm">{t.outgoing.noPermission}</p>}
+          {!pending && !canRelease && <p className="ws-body-sm">{t.outgoing.noPermission}</p>}
           {!pending && canRelease && (
             <form
               className="space-y-2"
@@ -202,16 +202,16 @@ function Loaded({ state }: { state: OutgoingState }) {
                 act.run({ action: 'propose', evidence });
               }}
             >
-              <p className="text-sm text-slate-600">{t.outgoing.releaseHelp}</p>
-              <label className="block text-sm">
-                <span className="mb-1 block font-medium">{t.outgoing.evidence}</span>
+              <p className="ws-body-sm text-text-muted">{t.outgoing.releaseHelp}</p>
+              <label className="ws-field">
+                <span className="ws-field__label">{t.outgoing.evidence}</span>
                 <textarea
                   data-testid="release-evidence"
                   rows={4}
                   maxLength={2000}
                   value={evidence}
                   onChange={(e) => setEvidence(e.target.value)}
-                  className="w-full rounded-md border border-slate-300 px-3 py-2"
+                  className="ws-input"
                 />
               </label>
               <Button
@@ -228,9 +228,9 @@ function Loaded({ state }: { state: OutgoingState }) {
 
       <Card title={t.outgoing.history}>
         {state.holds.length + state.proposals.length === 0 && (
-          <p className="text-sm text-slate-500">{t.outgoing.noHistory}</p>
+          <p className="ws-body-sm text-text-muted">{t.outgoing.noHistory}</p>
         )}
-        <ul className="divide-y divide-slate-100 text-sm" data-testid="outgoing-history">
+        <ul className="divide-y divide-border ws-body-sm" data-testid="outgoing-history">
           {state.holds.map((h) => (
             <li key={h.id} className="py-2">
               <span className="font-medium">

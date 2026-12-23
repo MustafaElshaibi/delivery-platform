@@ -202,6 +202,9 @@ importers:
       '@dp/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client-ts
+      '@dp/design-system':
+        specifier: workspace:*
+        version: link:../../packages/design-system
       '@tanstack/react-form':
         specifier: 1.33.5
         version: 1.33.5(@tanstack/react-start@1.169.7(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.2.19)(supports-color@10.2.2)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

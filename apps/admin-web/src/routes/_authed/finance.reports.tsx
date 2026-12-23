@@ -116,11 +116,13 @@ function ReportsPage() {
             onChange={(e) => e.target.value && set({ to: e.target.value })}
           />
         </div>
-        <p className="mt-3 text-sm text-amber-800" data-testid="development-note">
+        <p className="mt-3 ws-body-sm text-warning" data-testid="development-note">
           {t.finance.reports.developmentNote}
         </p>
       </Card>
-      {!marketId && <p className="text-sm text-slate-500">{t.finance.common.pickMarketFirst}</p>}
+      {!marketId && (
+        <p className="ws-body-sm text-text-muted">{t.finance.common.pickMarketFirst}</p>
+      )}
       {marketId && account && (
         <>
           <Card title={t.finance.reports.incomeSummary}>
@@ -188,9 +190,8 @@ function KindToggle({
   );
 }
 
-const th = 'py-2 text-start font-medium';
-const thEnd = 'py-2 text-end font-medium';
-const tdEnd = 'py-1 text-end';
+const thEnd = 'ws-end';
+const tdEnd = 'ws-end whitespace-nowrap';
 
 function Income({ report, period }: { report: IncomeSummary; period: Period }) {
   const t = useT();
@@ -204,48 +205,50 @@ function Income({ report, period }: { report: IncomeSummary; period: Period }) {
     <div className="mt-3 space-y-3">
       <IncomeWarning income={report} />
       {report.lines.length === 0 ? (
-        <p className="text-sm text-slate-500">{t.finance.reports.empty}</p>
+        <p className="ws-body-sm text-text-muted">{t.finance.reports.empty}</p>
       ) : (
-        <table className="w-full text-sm" data-testid="income-table">
-          <thead className="text-slate-500">
-            <tr>
-              <th className={th}>{t.finance.reports.account}</th>
-              <th className={thEnd}>{t.finance.reports.net}</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {report.lines.map((line) => (
-              <Fragment key={line.code}>
-                <tr data-testid={`income-${line.code}`}>
-                  <td className="py-1">
-                    <KindToggle
-                      open={opened.has(line.code)}
-                      onClick={() => opened.toggle(line.code)}
-                    >
-                      {name(line)}
-                    </KindToggle>
-                  </td>
-                  <td className={tdEnd}>
-                    <ExplainedAmount account={line} period={period}>
-                      {money(line.netMinor)}
-                    </ExplainedAmount>
-                  </td>
-                </tr>
-                {opened.has(line.code) &&
-                  line.kinds.map((k) => (
-                    <tr key={`${k.kind}:${k.reversal}`} className="text-slate-500">
-                      <td className="py-1 ps-6">
-                        {kindName(k)} · <bdi>{k.transactionCount}</bdi>
-                      </td>
-                      <td className={tdEnd}>{money(k.netMinor)}</td>
-                    </tr>
-                  ))}
-              </Fragment>
-            ))}
-          </tbody>
-        </table>
+        <div className="overflow-x-auto">
+          <table className="ws-table" data-testid="income-table">
+            <thead>
+              <tr>
+                <th>{t.finance.reports.account}</th>
+                <th className={thEnd}>{t.finance.reports.net}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {report.lines.map((line) => (
+                <Fragment key={line.code}>
+                  <tr data-testid={`income-${line.code}`}>
+                    <td>
+                      <KindToggle
+                        open={opened.has(line.code)}
+                        onClick={() => opened.toggle(line.code)}
+                      >
+                        {name(line)}
+                      </KindToggle>
+                    </td>
+                    <td className={tdEnd}>
+                      <ExplainedAmount account={line} period={period}>
+                        {money(line.netMinor)}
+                      </ExplainedAmount>
+                    </td>
+                  </tr>
+                  {opened.has(line.code) &&
+                    line.kinds.map((k) => (
+                      <tr key={`${k.kind}:${k.reversal}`} className="text-text-muted">
+                        <td className="ps-6">
+                          {kindName(k)} · <bdi>{k.transactionCount}</bdi>
+                        </td>
+                        <td className={tdEnd}>{money(k.netMinor)}</td>
+                      </tr>
+                    ))}
+                </Fragment>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
-      <ul className="divide-y divide-slate-100 text-sm" data-testid="income-totals">
+      <ul className="divide-y divide-border ws-body-sm" data-testid="income-totals">
         {(
           [
             ['totalRevenue', report.totalRevenueMinor],
@@ -260,7 +263,7 @@ function Income({ report, period }: { report: IncomeSummary; period: Period }) {
         ))}
       </ul>
       {report.check.balanced && (
-        <p className="text-xs text-emerald-800" data-testid="income-agrees">
+        <p className="ws-caption text-success" data-testid="income-agrees">
           {t.finance.reports.agrees}
         </p>
       )}
@@ -277,25 +280,25 @@ function MovementTable({ report, period }: { report: Movements; period: Period }
     <Money minor={minor} currency={report.currency} exponent={report.exponent} />
   );
   if (report.accounts.length === 0) {
-    return <p className="mt-3 text-sm text-slate-500">{t.finance.reports.empty}</p>;
+    return <p className="mt-3 ws-body-sm text-text-muted">{t.finance.reports.empty}</p>;
   }
   return (
-    <div className="mt-3 overflow-x-auto">
-      <table className="w-full text-sm" data-testid="movements-table">
-        <thead className="text-slate-500">
+    <div className="overflow-x-auto">
+      <table className="ws-table" data-testid="movements-table">
+        <thead>
           <tr>
-            <th className={th}>{t.finance.reports.account}</th>
+            <th>{t.finance.reports.account}</th>
             <th className={thEnd}>{t.finance.reports.opening}</th>
             <th className={thEnd}>{t.finance.reports.debit}</th>
             <th className={thEnd}>{t.finance.reports.credit}</th>
             <th className={thEnd}>{t.finance.reports.closing}</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100">
+        <tbody>
           {report.accounts.map((a) => (
             <Fragment key={a.code}>
               <tr data-testid={`movement-${a.code}`}>
-                <td className="py-1">
+                <td>
                   <KindToggle open={opened.has(a.code)} onClick={() => opened.toggle(a.code)}>
                     {name(a)}
                   </KindToggle>
@@ -311,8 +314,8 @@ function MovementTable({ report, period }: { report: Movements; period: Period }
               </tr>
               {opened.has(a.code) &&
                 a.kinds.map((k) => (
-                  <tr key={`${k.kind}:${k.reversal}`} className="text-slate-500">
-                    <td className="py-1 ps-6" colSpan={2}>
+                  <tr key={`${k.kind}:${k.reversal}`} className="text-text-muted">
+                    <td className="ps-6" colSpan={2}>
                       {kindName(k)} · <bdi>{k.transactionCount}</bdi>
                     </td>
                     <td className={tdEnd}>{money(k.debitMinor)}</td>
@@ -342,7 +345,7 @@ function Payouts({ report }: { report: PayoutReport }) {
       ' · ',
     );
   return (
-    <div className="mt-3 space-y-4 text-sm">
+    <div className="mt-3 space-y-4 ws-body-sm">
       {!report.matches && (
         <div data-testid="ledger-mismatch">
           <Alert>{r.mismatch}</Alert>
@@ -357,14 +360,14 @@ function Payouts({ report }: { report: PayoutReport }) {
         <section key={key}>
           <h3 className="font-semibold">{r[key]}</h3>
           {groups.length === 0 ? (
-            <p className="text-slate-500">{r.empty}</p>
+            <p className="text-text-muted">{r.empty}</p>
           ) : (
-            <ul className="divide-y divide-slate-100" data-testid={`payouts-${key}`}>
+            <ul className="divide-y divide-border" data-testid={`payouts-${key}`}>
               {groups.map((g) => (
                 <FigureRow key={`${g.stream}:${g.partyType}:${g.method}`} label={groupLabel(g)}>
                   <bdi>{g.count}</bdi> · {money(g.amountMinor)}
                   {'feeMinor' in g && (
-                    <span className="block text-xs text-slate-500">
+                    <span className="ws-field__hint">
                       {r.fee}: {money(g.feeMinor as string)}
                     </span>
                   )}
@@ -377,9 +380,9 @@ function Payouts({ report }: { report: PayoutReport }) {
       <section>
         <h3 className="font-semibold">{r.collections}</h3>
         {report.collections.length === 0 ? (
-          <p className="text-slate-500">{r.empty}</p>
+          <p className="text-text-muted">{r.empty}</p>
         ) : (
-          <ul className="divide-y divide-slate-100" data-testid="payouts-collections">
+          <ul className="divide-y divide-border" data-testid="payouts-collections">
             {report.collections.map((c) => (
               <FigureRow key={c.channel} label={t.finance.method[c.channel] ?? c.channel}>
                 <bdi>{c.count}</bdi> · {money(c.amountMinor)}
@@ -390,42 +393,44 @@ function Payouts({ report }: { report: PayoutReport }) {
       </section>
       <section>
         <h3 className="font-semibold">{r.ledgerCheck}</h3>
-        <table className="w-full" data-testid="ledger-check">
-          <thead className="text-slate-500">
-            <tr>
-              <th className={th} />
-              <th className={thEnd}>{r.reportSide}</th>
-              <th className={thEnd}>{r.ledgerSide}</th>
-              <th className={thEnd} />
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {report.ledgerCheck.map((c) => (
-              <tr key={c.check} data-testid={`check-${c.check}`} data-matches={c.matches}>
-                <td className="py-1">{r.checkName[c.check] ?? c.check}</td>
-                <td className={tdEnd}>{money(c.reportMinor)}</td>
-                <td className={tdEnd}>{money(c.ledgerMinor)}</td>
-                <td className={`${tdEnd} ${c.matches ? 'text-emerald-800' : 'text-red-700'}`}>
-                  {c.matches ? r.matches : r.differs}
-                </td>
+        <div className="overflow-x-auto">
+          <table className="ws-table" data-testid="ledger-check">
+            <thead>
+              <tr>
+                <th />
+                <th className={thEnd}>{r.reportSide}</th>
+                <th className={thEnd}>{r.ledgerSide}</th>
+                <th className={thEnd} />
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {report.ledgerCheck.map((c) => (
+                <tr key={c.check} data-testid={`check-${c.check}`} data-matches={c.matches}>
+                  <td>{r.checkName[c.check] ?? c.check}</td>
+                  <td className={tdEnd}>{money(c.reportMinor)}</td>
+                  <td className={tdEnd}>{money(c.ledgerMinor)}</td>
+                  <td className={`${tdEnd} ${c.matches ? 'text-success' : 'text-danger'}`}>
+                    {c.matches ? r.matches : r.differs}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
       {report.differences.length > 0 && (
         <section data-testid="differences">
           <h3 className="font-semibold">
             {r.differences} (<bdi>{report.differenceCount}</bdi>)
           </h3>
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-border">
             {report.differences.map((d) => (
               <FigureRow
                 key={`${d.check}:${d.ledgerTransactionId}:${d.recordId ?? ''}`}
                 label={
                   <>
                     {r.checkName[d.check] ?? d.check}: {r.resultName[d.result] ?? d.result}
-                    <span className="block text-xs text-slate-500">
+                    <span className="ws-field__hint">
                       {r.ledgerTransaction}: <bdi dir="ltr">{d.ledgerTransactionId}</bdi>
                       {d.recordId && (
                         <>
@@ -437,7 +442,7 @@ function Payouts({ report }: { report: PayoutReport }) {
                             <Link
                               to="/finance/payouts/$payoutId"
                               params={{ payoutId: d.recordId }}
-                              className="underline"
+                              className="link"
                             >
                               <bdi dir="ltr">{d.recordId}</bdi>
                             </Link>

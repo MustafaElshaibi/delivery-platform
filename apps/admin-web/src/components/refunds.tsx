@@ -43,38 +43,29 @@ import {
   rfRejectRequest,
 } from '../server/refunds.functions';
 import { EvidenceUpload, FIN, Money, StatusBadge, useCurrencyExponents } from './finance';
-import { Alert, Button, TextField } from './ui';
+import { Alert, Button, Notice, TextField } from './ui';
 
 /** Keys of attempts that have not succeeded yet, so closing a form does not lose one. */
 const attempts = attemptKeys();
 
-interface Notice {
+interface Outcome {
   ok: boolean;
   text: string;
 }
 
-const NoticeContext = createContext<(notice: Notice | null) => void>(() => {});
+const NoticeContext = createContext<(notice: Outcome | null) => void>(() => {});
 
 /**
  * Where an outcome is said when the button that caused it may be gone once the lists reload: what
  * was done, and why a write on a changed record was refused.
  */
 export function RefundNotices({ children }: { children: ReactNode }) {
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const [notice, setNotice] = useState<Outcome | null>(null);
   return (
     <NoticeContext.Provider value={setNotice}>
       {notice && (
         <div className="sticky top-2 z-10" data-testid="refund-notice">
-          {notice.ok ? (
-            <p
-              role="status"
-              className="rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
-            >
-              {notice.text}
-            </p>
-          ) : (
-            <Alert>{notice.text}</Alert>
-          )}
+          {notice.ok ? <Notice>{notice.text}</Notice> : <Alert>{notice.text}</Alert>}
         </div>
       )}
       {children}
@@ -177,7 +168,8 @@ export function ActionPanel({
   if (!open) {
     return (
       <Button
-        variant={variant}
+        // Red is for the step that does it, not for every row that offers it.
+        variant={danger ? 'ghost' : 'primary'}
         disabled={!hydrated}
         data-testid={`act-${id}`}
         onClick={() => {
@@ -191,7 +183,7 @@ export function ActionPanel({
   }
   return (
     <form
-      className="w-full max-w-md space-y-2 rounded-md border border-slate-200 p-3 text-start"
+      className="w-full max-w-md space-y-2 rounded-control border border-border p-3 text-start"
       noValidate
       data-testid={`form-${id}`}
       onSubmit={(e) => {
@@ -199,11 +191,11 @@ export function ActionPanel({
         setLocalError(onSubmit() ?? '');
       }}
     >
-      <p className="text-sm font-medium">{label}</p>
-      {help && <p className="text-xs text-slate-600">{help}</p>}
+      <p className="ws-body-sm font-medium">{label}</p>
+      {help && <p className="ws-caption text-text-muted">{help}</p>}
       {children}
       {(localError || error) && <Alert>{localError || error}</Alert>}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button type="submit" variant={variant} disabled={busy} data-testid={`submit-${id}`}>
           {submitLabel}
         </Button>
@@ -239,12 +231,12 @@ export function RequestStatusBadge({ status }: { status: string }) {
 
 export function OrderRef({ orderId, viewer }: { orderId: string; viewer: Viewer }) {
   const label = (
-    <bdi dir="ltr" className="font-mono text-xs">
+    <bdi dir="ltr" className="font-mono ws-caption">
       {shortRef(orderId)}
     </bdi>
   );
   return hasPermission(viewer, 'orders.read') ? (
-    <Link to="/orders/$orderId" params={{ orderId }} className="underline">
+    <Link to="/orders/$orderId" params={{ orderId }} className="link">
       {label}
     </Link>
   ) : (
@@ -255,7 +247,7 @@ export function OrderRef({ orderId, viewer }: { orderId: string; viewer: Viewer 
 export function When({ at }: { at: string }) {
   const locale = useLocale();
   return (
-    <span className="text-slate-500">
+    <span className="text-text-muted">
       {new Intl.DateTimeFormat(intlLocale(locale), {
         dateStyle: 'short',
         timeStyle: 'short',
@@ -266,7 +258,7 @@ export function When({ at }: { at: string }) {
 
 export function Note({ children }: { children: ReactNode }) {
   return (
-    <p role="note" className="max-w-sm text-xs text-amber-700">
+    <p role="note" className="max-w-sm ws-caption text-warning">
       {children}
     </p>
   );
@@ -346,7 +338,7 @@ export function ProposeRefundForm({
       }}
     >
       {retry ? (
-        <p className="text-sm">
+        <p className="ws-body-sm">
           {t.refunds.form.retryAmount}{' '}
           <Money minor={retry.amountMinor} currency={currency} exponent={exponent} />
         </p>
@@ -361,10 +353,10 @@ export function ProposeRefundForm({
         />
       )}
       {method === 'PROVIDER' && (
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium text-slate-700">{t.refunds.form.reason}</span>
+        <label className="ws-field">
+          <span className="ws-field__label">{t.refunds.form.reason}</span>
           <select
-            className="w-full rounded-md border border-slate-300 px-3 py-2"
+            className="ws-input"
             value={reasonCode}
             onChange={(e) => setReasonCode(e.target.value as ManualRefundReason | '')}
             data-testid={`${id}-reason`}
@@ -395,7 +387,7 @@ export function RequestDecisions({ request, viewer }: { request: RefundRequest; 
   const t = useT();
   const offers = requestActions(request, viewer);
   return (
-    <div className="flex flex-col items-start gap-2">
+    <div className="flex flex-wrap items-start gap-2">
       {offers.ownProposal && <Note>{t.refunds.decide.ownProposal}</Note>}
       {offers.approve && <ApprovePanel request={request} />}
       {offers.reject && <RejectPanel request={request} />}
@@ -454,7 +446,7 @@ function ApprovePanel({ request }: { request: RefundRequest }) {
         });
       }}
     >
-      <p className="text-sm">
+      <p className="ws-body-sm">
         <Money minor={request.amountMinor} currency={request.currency} /> ·{' '}
         {t.refunds.reason[request.reasonCode] ?? request.reasonCode}
       </p>
@@ -465,7 +457,7 @@ function ApprovePanel({ request }: { request: RefundRequest }) {
         onChange={(e) => setNote(e.target.value)}
       />
       {mayAllocate && (
-        <label className="flex items-start gap-2 text-sm">
+        <label className="ws-choice">
           <input
             type="checkbox"
             checked={allocate}
@@ -477,7 +469,7 @@ function ApprovePanel({ request }: { request: RefundRequest }) {
       )}
       {mayAllocate && allocate && (
         <fieldset className="space-y-2" data-testid="allocation">
-          <p className="text-xs text-slate-600">{t.refunds.decide.allocationHelp}</p>
+          <p className="ws-caption text-text-muted">{t.refunds.decide.allocationHelp}</p>
           {ALLOCATION_FIELDS.map((field) => (
             <TextField
               key={field}
@@ -570,7 +562,7 @@ export function CashRefundActions({
   const offers = cashActions(refund, viewer, retried);
   const d = refund.disbursement;
   return (
-    <div className="flex flex-col items-start gap-2">
+    <div className="flex flex-wrap items-start gap-2">
       {offers.record && <RecordPanel refund={refund} />}
       {offers.evidence && d && <EvidenceButton disbursementId={d.id} />}
       {offers.ownRecord && <Note>{t.refunds.cash.ownRecord}</Note>}
@@ -618,10 +610,10 @@ function RecordPanel({ refund }: { refund: CashRefund }) {
         act.run({ refundId: refund.refundId, channel, evidenceFileId });
       }}
     >
-      <fieldset className="space-y-1 text-sm">
+      <fieldset className="space-y-1 ws-body-sm">
         <legend className="font-medium">{t.refunds.cash.channel}</legend>
         {DISBURSEMENT_CHANNELS.map((c) => (
-          <label key={c} className="flex items-center gap-2">
+          <label key={c} className="ws-choice">
             <input
               type="radio"
               name={`channel-${refund.refundId}`}
@@ -634,7 +626,7 @@ function RecordPanel({ refund }: { refund: CashRefund }) {
         ))}
       </fieldset>
       {channel && (
-        <p className="text-sm font-semibold" data-testid="to-pay">
+        <p className="ws-body-sm font-semibold" data-testid="to-pay">
           {t.refunds.cash.toPay}:{' '}
           {/* Both figures come from the API: a handover is rounded up, a transfer is exact. */}
           <Money
@@ -668,7 +660,7 @@ function ConfirmPanel({ refund }: { refund: CashRefund }) {
       error={act.error}
       onSubmit={() => act.run({ disbursementId: d.id, expectedVersion: d.version })}
     >
-      <p className="text-sm">
+      <p className="ws-body-sm">
         {t.refunds.channel[d.channel] ?? d.channel}:{' '}
         <Money minor={d.paidMinor} currency={d.currency} />
       </p>

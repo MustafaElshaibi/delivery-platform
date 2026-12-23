@@ -290,6 +290,7 @@ export const en = {
     enterPassword: 'Enter your password',
     signingIn: 'Signing in…',
     forgot: 'Forgot your password, or setting it for the first time?',
+    promise: 'Keep every order moving and every rial accounted for.',
   },
 
   mfa: {
@@ -370,6 +371,21 @@ export const en = {
     branding: 'Branding',
     maps: 'Maps',
     communications: 'Messaging',
+    paymentProviders: 'Payment providers',
+    accounting: 'Accounting reports',
+    ledgerReports: 'Ledger reports',
+    /** Names the list of pages for screen readers; `menu` opens it on a small screen. */
+    pages: 'Pages',
+    menu: 'Menu',
+    closeMenu: 'Close the menu',
+    groups: {
+      operations: 'Operations',
+      people: 'People and stores',
+      money: 'Money',
+      rules: 'Prices and rules',
+      platform: 'Platform',
+      administration: 'Administration',
+    },
   },
 
   staff: {
@@ -497,7 +513,7 @@ export const en = {
   },
   merchant: {
     loadFailed: 'Could not load the merchant. Try again.',
-    back: '← All merchants',
+    back: 'All merchants',
     onboarding: 'Onboarding status',
     statusLabel: 'Status:',
     approve: 'Approve',
@@ -1448,6 +1464,8 @@ export const en = {
       'The one Wassel brand shown in the apps, portals, emails and receipts. Changes apply at once; apps keep the last branding they received until they refresh.',
     names: 'Names and description',
     look: 'Colours and theme',
+    colourNote:
+      'While the primary colour is #0F766E, the apps and portals use Wassel orange. Any other colour replaces it, a little darker or lighter where that is needed to read it.',
     logos: 'Logos',
     logosHint: 'PNG, JPEG or WebP, up to 2 MB. The file is checked before it can be used.',
     contact: 'Support, links and company',
@@ -1521,6 +1539,8 @@ export const en = {
     open: 'Open',
     choose: 'Choose…',
     notSet: 'Not set',
+    /** Between the steps of a list, in reading direction. */
+    then: ' → ',
     noLimit: 'No limit',
     optionalHint: 'Leave a field empty for no limit.',
     setHere: 'Set here',
@@ -1586,7 +1606,7 @@ export const en = {
   },
 
   city: {
-    back: '← All cities',
+    back: 'All cities',
     inactiveNote:
       'This city is inactive: none of its areas are served until it is activated on the cities page.',
     areas: 'Service areas',
@@ -1819,8 +1839,11 @@ export const en = {
     twoFactor: 'Two-factor',
     enabled: 'Enabled',
     notEnabled: 'Not enabled',
-    comingLater:
-      'Orders, dispatch, merchants and finance screens arrive with their backend modules.',
+    attention: 'Needs attention',
+    waitingCourier: 'Waiting for a courier',
+    waitingCode: 'Waiting for a code',
+    toResolve: 'Failed, to resolve',
+    seeAll: 'Work on these',
   },
 };
 

@@ -48,16 +48,12 @@ function StaffPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">{t.staff.title}</h1>
+      <h1 className="ws-title-lg">{t.staff.title}</h1>
       {created && (
-        <div role="status" className="rounded-md border border-green-200 bg-green-50 p-4 text-sm">
+        <div role="status" className="rounded-control bg-success-soft p-4 ws-body-sm">
           <p className="font-medium">{t.staff.created(created.email)}</p>
-          <p className="mt-1 text-slate-700">{t.staff.noPasswordYet}</p>
-          <Link
-            to="/users"
-            search={{ id: created.userId }}
-            className="mt-2 inline-block font-medium underline"
-          >
+          <p className="mt-1 text-text">{t.staff.noPasswordYet}</p>
+          <Link to="/users" search={{ id: created.userId }} className="link mt-2 inline-block">
             {t.staff.viewAccount}
           </Link>
         </div>
@@ -99,13 +95,13 @@ function StaffPage() {
           </form.Field>
           <form.Field name="role">
             {(field) => (
-              <label className="block text-sm">
-                <span className="mb-1 block font-medium text-slate-700">{t.staff.role}</span>
+              <label className="ws-field">
+                <span className="ws-field__label">{t.staff.role}</span>
                 <select
                   name={field.name}
                   value={field.state.value}
                   onChange={(e) => field.handleChange(roleSchema.parse(e.target.value))}
-                  className="w-full rounded-md border border-slate-300 px-3 py-2"
+                  className="ws-input"
                 >
                   {PLATFORM_ROLES.map((role) => (
                     <option key={role} value={role}>

@@ -1,9 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createFileRoute, Link, redirect } from '@tanstack/react-router';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { DocumentsCard } from '../../components/documents-card';
-import { Alert, Button, Card, TextField } from '../../components/ui';
+import {
+  Alert,
+  BackLink,
+  Button,
+  Card,
+  Loading,
+  Notice,
+  StatusTag,
+  TextField,
+} from '../../components/ui';
 import { messagesFor, useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { intlLocale } from '../../i18n/locale';
 import type { Messages } from '../../i18n/messages.en';
@@ -92,7 +101,7 @@ function MerchantPage() {
     },
   });
 
-  if (merchant.isPending) return <p className="text-sm text-slate-500">{t.common.loading}</p>;
+  if (merchant.isPending) return <Loading>{t.common.loading}</Loading>;
   if (merchant.isError) return <Alert>{t.merchant.loadFailed}</Alert>;
   if (!merchant.data.ok) return <Alert>{describe(merchant.data.error)}</Alert>;
   const m = merchant.data.merchant;
@@ -104,29 +113,27 @@ function MerchantPage() {
   const coverageStore = m.stores.find((s) => s.id === coverageFor) ?? null;
   return (
     <div className="space-y-6">
-      <Link to="/merchants" className="text-sm underline">
-        {t.merchant.back}
-      </Link>
-      <h1 className="text-2xl font-semibold">
+      <BackLink to="/merchants" label={t.merchant.back} />
+      <h1 className="ws-title-lg">
         <bdi>{m.name}</bdi>
         {m.nameAr && (
-          <bdi dir="rtl" className="ms-3 text-slate-500">
+          <bdi dir="rtl" className="ms-3 text-text-muted">
             {m.nameAr}
           </bdi>
         )}
       </h1>
 
       <Card title={t.merchant.onboarding}>
-        <p className="mb-3 text-sm">
+        <p className="mb-3 ws-body-sm">
           {t.merchant.statusLabel}{' '}
           <strong data-testid="merchant-status" data-status={m.status}>
-            {label(t.merchantStatus, m.status)}
+            <StatusTag status={m.status}>{label(t.merchantStatus, m.status)}</StatusTag>
           </strong>
-          {m.statusReason && <span className="ms-2 text-slate-500">({m.statusReason})</span>}
+          {m.statusReason && <span className="ms-2 text-text-muted">({m.statusReason})</span>}
         </p>
         {status.data && !status.data.ok && <Alert>{describe(status.data.error)}</Alert>}
         {(ACTIONS[m.status] ?? []).length > 0 && (
-          <div className="flex items-end gap-3">
+          <div className="flex flex-wrap items-end gap-3">
             <div className="flex-1">
               <TextField
                 label={t.merchant.auditReason}
@@ -153,56 +160,56 @@ function MerchantPage() {
       <Card title={t.merchant.branches}>
         {suspension.data && !suspension.data.ok && <Alert>{describe(suspension.data.error)}</Alert>}
         {m.stores.length === 0 ? (
-          <p className="text-sm text-slate-500">{t.merchant.noBranches}</p>
+          <p className="ws-body-sm text-text-muted">{t.merchant.noBranches}</p>
         ) : (
-          <table className="w-full text-start text-sm" data-testid="branches">
-            <thead className="text-slate-500">
-              <tr>
-                <th className="py-2 text-start">{t.common.name}</th>
-                <th className="text-start">{t.merchant.kind}</th>
-                <th className="text-start">{t.merchant.delivery}</th>
-                <th className="text-start">{t.common.status}</th>
-                <th className="text-start">{t.merchant.now}</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {m.stores.map((s) => (
-                <tr
-                  key={s.id}
-                  className="border-t border-slate-100"
-                  data-testid={`branch-${s.name}`}
-                >
-                  <td className="py-2">
-                    <bdi>{s.name}</bdi>
-                  </td>
-                  <td>{label(t.storeKind, s.kind)}</td>
-                  <td>{label(t.deliveryMode, s.deliveryMode)}</td>
-                  <td data-testid="branch-status" data-status={s.status}>
-                    {label(t.storeStatus, s.status)}
-                  </td>
-                  <td>{label(t.openReason, s.openNow.reason)}</td>
-                  <td className="text-end">
-                    <Button
-                      variant="ghost"
-                      onClick={() => setCoverageFor(coverageFor === s.id ? null : s.id)}
-                    >
-                      {t.coverage.edit}
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      disabled={suspension.isPending}
-                      onClick={() =>
-                        suspension.mutate({ storeId: s.id, suspended: s.status !== 'SUSPENDED' })
-                      }
-                    >
-                      {s.status === 'SUSPENDED' ? t.merchant.liftSuspension : t.merchant.suspend}
-                    </Button>
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="ws-table" data-testid="branches">
+              <thead>
+                <tr>
+                  <th>{t.common.name}</th>
+                  <th>{t.merchant.kind}</th>
+                  <th>{t.merchant.delivery}</th>
+                  <th>{t.common.status}</th>
+                  <th>{t.merchant.now}</th>
+                  <th />
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {m.stores.map((s) => (
+                  <tr key={s.id} data-testid={`branch-${s.name}`}>
+                    <td>
+                      <bdi>{s.name}</bdi>
+                    </td>
+                    <td>{label(t.storeKind, s.kind)}</td>
+                    <td>{label(t.deliveryMode, s.deliveryMode)}</td>
+                    <td data-testid="branch-status" data-status={s.status}>
+                      <StatusTag status={s.status}>{label(t.storeStatus, s.status)}</StatusTag>
+                    </td>
+                    <td>{label(t.openReason, s.openNow.reason)}</td>
+                    <td className="ws-end whitespace-nowrap">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setCoverageFor(coverageFor === s.id ? null : s.id)}
+                      >
+                        {t.coverage.edit}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={suspension.isPending}
+                        onClick={() =>
+                          suspension.mutate({ storeId: s.id, suspended: s.status !== 'SUSPENDED' })
+                        }
+                      >
+                        {s.status === 'SUSPENDED' ? t.merchant.liftSuspension : t.merchant.suspend}
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </Card>
 
@@ -221,9 +228,9 @@ function MerchantPage() {
 
       <Card title={t.merchant.members}>
         {m.members.length === 0 ? (
-          <p className="text-sm text-slate-500">{t.merchant.noMembers}</p>
+          <p className="ws-body-sm text-text-muted">{t.merchant.noMembers}</p>
         ) : (
-          <ul className="space-y-1 text-sm" data-testid="members">
+          <ul className="space-y-1 ws-body-sm" data-testid="members">
             {m.members.map((member) => (
               <li key={member.id}>
                 {member.displayName} · <bdi>{member.email}</bdi> ·{' '}
@@ -237,7 +244,7 @@ function MerchantPage() {
           </ul>
         )}
         {m.pendingInvitations.length > 0 && (
-          <div className="mt-4 text-sm">
+          <div className="mt-4 ws-body-sm">
             <p className="font-medium">{t.merchant.pendingInvitations}</p>
             <ul data-testid="pending-invitations">
               {m.pendingInvitations.map((i) => (
@@ -313,16 +320,11 @@ function CreateBranchCard({
     onChange: (v: string) => void,
     options: [string, string][],
   ) => (
-    <div className="text-sm">
-      <label htmlFor={id} className="mb-1 block font-medium text-slate-700">
+    <div className="ws-body-sm">
+      <label htmlFor={id} className="ws-field__label">
         {text}
       </label>
-      <select
-        id={id}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="w-full rounded-md border border-slate-300 px-3 py-2"
-      >
+      <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className="ws-input">
         {options.map(([v, l]) => (
           <option key={v} value={v}>
             {l}
@@ -336,7 +338,7 @@ function CreateBranchCard({
   return (
     <Card title={t.merchant.addBranch}>
       <form
-        className="grid grid-cols-2 gap-4"
+        className="grid gap-4 sm:grid-cols-2"
         noValidate
         method="post"
         onSubmit={(event) => {
@@ -345,13 +347,9 @@ function CreateBranchCard({
           create.mutate();
         }}
       >
-        <div className="col-span-2 space-y-2">
+        <div className="sm:col-span-2 space-y-2">
           {create.data && !create.data.ok && <Alert>{describe(create.data.error)}</Alert>}
-          {created && (
-            <p role="status" className="text-sm text-green-700">
-              {t.merchant.branchCreated(created)}
-            </p>
-          )}
+          {created && <Notice>{t.merchant.branchCreated(created)}</Notice>}
         </div>
         <TextField label={t.merchant.branchName} value={form.name} onChange={set('name')} />
         {select(
@@ -381,7 +379,7 @@ function CreateBranchCard({
           (v) => setForm({ ...form, deliveryMode: v as typeof form.deliveryMode }),
           modes.map((mode) => [mode, label(t.deliveryMode, mode)] as [string, string]),
         )}
-        <div className="col-span-2">
+        <div className="sm:col-span-2">
           <TextField
             label={t.merchant.address}
             value={form.addressText}
@@ -412,7 +410,7 @@ function CreateBranchCard({
         <Button
           type="submit"
           disabled={!hydrated || create.isPending || !form.name.trim() || !form.cityId}
-          className="col-span-2 justify-self-start"
+          className="sm:col-span-2 justify-self-start"
         >
           {t.merchant.createBranch}
         </Button>
@@ -449,7 +447,7 @@ function InviteCard({
   return (
     <Card title={t.merchant.inviteTitle}>
       <form
-        className="flex items-end gap-3"
+        className="flex flex-wrap items-end gap-3"
         noValidate
         method="post"
         onSubmit={(event) => {
@@ -467,15 +465,15 @@ function InviteCard({
             onChange={(e) => setEmail(e.target.value)}
           />
         </div>
-        <div className="text-sm">
-          <label htmlFor="invite-role" className="mb-1 block font-medium text-slate-700">
+        <div className="ws-body-sm">
+          <label htmlFor="invite-role" className="ws-field__label">
             {t.merchant.memberRole}
           </label>
           <select
             id="invite-role"
             value={role}
             onChange={(e) => setRole(e.target.value as typeof role)}
-            className="rounded-md border border-slate-300 px-3 py-2"
+            className="ws-input"
           >
             <option value="OWNER">{label(t.memberRole, 'OWNER')}</option>
             <option value="MANAGER">{label(t.memberRole, 'MANAGER')}</option>
@@ -492,19 +490,16 @@ function InviteCard({
         </div>
       )}
       {issued && (
-        <div
-          role="status"
-          className="mt-4 rounded-md border border-amber-200 bg-amber-50 p-4 text-sm"
-        >
+        <div role="status" className="mt-4 rounded-control bg-warning-soft p-4 ws-body-sm">
           <p className="font-medium">{t.merchant.issued(issued.email)}</p>
           <code
             data-testid="invitation-token"
             dir="ltr"
-            className="mt-2 block break-all font-mono text-xs"
+            className="mt-2 block break-all font-mono ws-caption"
           >
             {issued.token}
           </code>
-          <p className="mt-2 text-slate-700">{t.merchant.sendIt}</p>
+          <p className="mt-2 text-text">{t.merchant.sendIt}</p>
         </div>
       )}
     </Card>
@@ -583,14 +578,10 @@ function CoverageCard({
 
   return (
     <Card title={`${t.coverage.title}: ${storeName}`}>
-      <div className="space-y-4 text-sm" data-testid="coverage">
+      <div className="space-y-4 ws-body-sm" data-testid="coverage">
         {coverage.data && !coverage.data.ok && <Alert>{describe(coverage.data.error)}</Alert>}
         {current && !current.servesAnyone && <Alert>{t.coverage.servesNobody}</Alert>}
-        {saved && (
-          <p role="status" className="text-green-700">
-            {t.coverage.saved}
-          </p>
-        )}
+        {saved && <Notice>{t.coverage.saved}</Notice>}
         {value && (
           <form
             className="space-y-4"
@@ -608,7 +599,7 @@ function CoverageCard({
             <fieldset className="space-y-1">
               <legend className="font-medium">{t.coverage.mode}</legend>
               {(['SELECTED_AREAS', 'CITY_WIDE'] as const).map((mode) => (
-                <label key={mode} className="flex items-center gap-2">
+                <label key={mode} className="ws-choice">
                   <input
                     type="radio"
                     name="coverage-mode"
@@ -623,9 +614,9 @@ function CoverageCard({
               <legend className="font-medium">
                 {value.mode === 'CITY_WIDE' ? t.coverage.excludeAreas : t.coverage.includeAreas}
               </legend>
-              {cityAreas.length === 0 && <p className="text-slate-500">{t.coverage.noAreas}</p>}
+              {cityAreas.length === 0 && <p className="text-text-muted">{t.coverage.noAreas}</p>}
               {cityAreas.map((a) => (
-                <label key={a.id} className="flex items-center gap-2">
+                <label key={a.id} className="ws-choice">
                   <input
                     type="checkbox"
                     checked={value.areaIds.includes(a.id)}
@@ -640,7 +631,7 @@ function CoverageCard({
                   />
                   <bdi>{a.name}</bdi>
                   {a.status !== 'ACTIVE' && (
-                    <span className="text-xs text-slate-500">({t.coverage.inactiveArea})</span>
+                    <span className="ws-caption text-text-muted">({t.coverage.inactiveArea})</span>
                   )}
                 </label>
               ))}
@@ -652,14 +643,14 @@ function CoverageCard({
               value={value.km}
               onChange={(e) => setForm({ ...value, km: e.target.value })}
             />
-            {kmInvalid && <p className="text-red-700">{t.coverage.kmInvalid}</p>}
+            {kmInvalid && <p className="text-danger">{t.coverage.kmInvalid}</p>}
             <TextField
               label={t.coverage.reason}
               value={value.reason}
               onChange={(e) => setForm({ ...value, reason: e.target.value })}
             />
             {save.data && !save.data.ok && <Alert>{describe(save.data.error)}</Alert>}
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button
                 type="submit"
                 disabled={

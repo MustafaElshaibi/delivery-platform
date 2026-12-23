@@ -4,7 +4,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { z } from 'zod';
 import { CashReview } from '../../components/cash-review';
-import { Alert, Button, Card, TextField } from '../../components/ui';
+import { Alert, Button, Card, Loading, TextField } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { intlLocale } from '../../i18n/locale';
 import { formatMinor, toMinor } from '../../lib/money';
@@ -34,10 +34,10 @@ function CourierCashPage() {
   const [courierId, setCourierId] = useState(id ?? '');
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">{t.cash.title}</h1>
+      <h1 className="ws-title-lg">{t.cash.title}</h1>
       <Card title={t.cash.find}>
         <form
-          className="flex items-end gap-3"
+          className="flex flex-wrap items-end gap-3"
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
@@ -113,7 +113,7 @@ function CourierCashCard({
     },
   });
 
-  if (cash.isPending) return <p className="text-sm text-slate-500">{t.common.loading}</p>;
+  if (cash.isPending) return <Loading>{t.common.loading}</Loading>;
   if (cash.data && !cash.data.ok) return <Alert>{describe(cash.data.error)}</Alert>;
   if (!cash.data?.ok) return null;
   const c = cash.data.value;
@@ -134,46 +134,46 @@ function CourierCashCard({
   return (
     <Card title={t.cash.custody}>
       {merchant && (
-        <p className="mb-4 text-sm text-slate-600" data-testid="merchant-cash-note">
+        <p className="mb-4 ws-body-sm text-text-muted" data-testid="merchant-cash-note">
           {t.merchantCouriers.cashNote(employer)}
         </p>
       )}
-      <dl className="grid grid-cols-[14rem_1fr] gap-y-2 text-sm" data-testid="courier-cash">
-        <dt className="text-slate-500">{t.cash.inHand}</dt>
+      <dl className="grid sm:grid-cols-[14rem_1fr] gap-y-2 ws-body-sm" data-testid="courier-cash">
+        <dt className="text-text-muted">{t.cash.inHand}</dt>
         <dd className="font-semibold" data-testid="cash-held">
           {money(c.heldMinor)}
         </dd>
-        <dt className="text-slate-500">{t.cash.books}</dt>
+        <dt className="text-text-muted">{t.cash.books}</dt>
         <dd data-testid="cash-books">
           {money(c.booksMinor)}
           {c.booksMinor !== c.heldMinor && (
-            <span className="ms-2 text-xs text-amber-700">{t.cash.booksDiffer}</span>
+            <span className="ms-2 ws-caption text-warning">{t.cash.booksDiffer}</span>
           )}
         </dd>
-        <dt className="text-slate-500">{t.cash.openShortage}</dt>
+        <dt className="text-text-muted">{t.cash.openShortage}</dt>
         <dd data-testid="cash-open-shortage">{money(c.openShortageMinor)}</dd>
-        <dt className="text-slate-500">{t.cash.inProgress}</dt>
+        <dt className="text-text-muted">{t.cash.inProgress}</dt>
         <dd>{money(c.activeExpectedMinor)}</dd>
-        <dt className="text-slate-500">{t.cash.exposure}</dt>
+        <dt className="text-text-muted">{t.cash.exposure}</dt>
         <dd>{money(c.exposureMinor)}</dd>
         {!merchant && (
           <>
-            <dt className="text-slate-500">{t.cash.marketLimit}</dt>
+            <dt className="text-text-muted">{t.cash.marketLimit}</dt>
             <dd data-testid="cash-market-limit">
               {c.marketLimitMinor === null ? t.cash.noneSet : money(c.marketLimitMinor)}
             </dd>
-            <dt className="text-slate-500">{t.cash.courierLimit}</dt>
+            <dt className="text-text-muted">{t.cash.courierLimit}</dt>
             <dd data-testid="cash-courier-limit">
               {c.courierLimitMinor === null ? t.cash.usesMarket : money(c.courierLimitMinor)}
             </dd>
-            <dt className="text-slate-500">{t.cash.limit}</dt>
+            <dt className="text-text-muted">{t.cash.limit}</dt>
             <dd data-testid="cash-limit">
               {c.limitMinor === null ? (
-                <span className="text-red-700">{t.cash.noLimit}</span>
+                <span className="text-danger">{t.cash.noLimit}</span>
               ) : (
                 <>
                   {money(c.limitMinor)}{' '}
-                  <span className="text-xs text-slate-500">
+                  <span className="ws-caption text-text-muted">
                     ({c.limitSource === 'COURIER' ? t.cash.ownLimit : t.cash.marketDefault})
                   </span>
                 </>
@@ -181,17 +181,17 @@ function CourierCashCard({
               <Link
                 to="/policies"
                 search={{ scope: 'COURIER', subjectId: courierId }}
-                className="text-xs underline"
+                className="link ws-caption"
               >
                 {t.cash.change}
               </Link>
             </dd>
-            <dt className="text-slate-500">{t.cash.remaining}</dt>
+            <dt className="text-text-muted">{t.cash.remaining}</dt>
             <dd data-testid="cash-remaining">
               {c.remainingMinor === null ? (
                 '—'
               ) : c.remainingMinor.startsWith('-') ? (
-                <span className="text-red-700">
+                <span className="text-danger">
                   {money(c.remainingMinor.slice(1))} {t.cash.overLimit}
                 </span>
               ) : (
@@ -200,7 +200,7 @@ function CourierCashCard({
             </dd>
           </>
         )}
-        <dt className="text-slate-500">{t.cash.collectedHandedIn}</dt>
+        <dt className="text-text-muted">{t.cash.collectedHandedIn}</dt>
         <dd>
           {money(c.collectedMinor)} / {money(c.handedInMinor)}
         </dd>
@@ -208,7 +208,7 @@ function CourierCashCard({
 
       {handovers && (
         <form
-          className="mt-6 grid gap-3 rounded-lg bg-slate-50 p-4 md:grid-cols-[12rem_1fr_auto] md:items-end"
+          className="mt-6 grid gap-3 rounded-control bg-surface-sunken p-4 md:grid-cols-[12rem_1fr_auto] md:items-end"
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
@@ -267,13 +267,13 @@ function CourierCashCard({
 
       <h3 className="mt-6 mb-2 font-semibold">{t.cash.handovers}</h3>
       {c.handovers.length === 0 ? (
-        <p className="text-sm text-slate-500">{t.cash.noneRecorded}</p>
+        <p className="ws-body-sm text-text-muted">{t.cash.noneRecorded}</p>
       ) : (
-        <ul className="divide-y divide-slate-100 text-sm" data-testid="handovers">
+        <ul className="divide-y divide-border ws-body-sm" data-testid="handovers">
           {c.handovers.map((h) => (
             <li key={h.id} className="flex gap-4 py-2">
               <span className="font-medium">{money(h.amountMinor)}</span>
-              <span className="text-slate-500">{dateTime.format(new Date(h.createdAt))}</span>
+              <span className="text-text-muted">{dateTime.format(new Date(h.createdAt))}</span>
               {h.note && <span>“{h.note}”</span>}
             </li>
           ))}
@@ -333,7 +333,7 @@ function CloseCash({
 
   return (
     <form
-      className="mt-6 grid gap-3 rounded-lg border border-slate-200 p-4 md:grid-cols-[12rem_1fr_auto] md:items-end"
+      className="mt-6 grid gap-3 rounded-control border border-border p-4 md:grid-cols-[12rem_1fr_auto] md:items-end"
       noValidate
       data-testid="close-cash"
       onSubmit={(e) => {
@@ -345,7 +345,7 @@ function CloseCash({
     >
       <div className="md:col-span-3">
         <h3 className="font-semibold">{t.cash.closeTitle}</h3>
-        <p className="text-sm text-slate-600">{t.cash.closeIntro}</p>
+        <p className="ws-body-sm text-text-muted">{t.cash.closeIntro}</p>
       </div>
       <TextField
         label={t.cash.counted(currency)}
@@ -367,7 +367,7 @@ function CloseCash({
         {t.cash.close}
       </Button>
       {short && (
-        <p className="text-sm text-amber-700 md:col-span-3" data-testid="close-short">
+        <p className="ws-body-sm text-warning md:col-span-3" data-testid="close-short">
           {t.cash.willBeShort(`${formatMinor(short, exponent)} ${currency}`)}
         </p>
       )}

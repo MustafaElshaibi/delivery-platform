@@ -5,7 +5,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { IncidentEvidencePanel } from '../../components/incident-evidence';
 import { PlatformLegForm } from '../../components/platform-leg-form';
-import { Alert, Button, Card, TextField } from '../../components/ui';
+import { Alert, Button, Card, Loading, Notice, StatusTag, TextField } from '../../components/ui';
 import { useDescribeError, useT } from '../../i18n/i18n';
 import { formatAge, formatDistance, shortRef } from '../../lib/delivery-labels';
 import { canGiveToPlatform, pickerFits } from '../../lib/delivery-leg';
@@ -65,28 +65,24 @@ function DeliveriesPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">{t.deliveries.title}</h1>
+      <h1 className="ws-title-lg">{t.deliveries.title}</h1>
       <Card title={t.deliveries.waiting}>
-        <p className="mb-4 text-sm text-slate-500">{t.deliveries.waitingIntro}</p>
-        {notice?.ok && (
-          <p role="status" className="mb-3 text-sm text-green-700">
-            {notice.message}
-          </p>
-        )}
+        <p className="mb-4 ws-body-sm text-text-muted">{t.deliveries.waitingIntro}</p>
+        {notice?.ok && <Notice className="mb-3">{notice.message}</Notice>}
         {notice && !notice.ok && (
           <div className="mb-3">
             <Alert>{notice.message}</Alert>
           </div>
         )}
-        {escalated.isPending && <p className="text-sm text-slate-500">{t.common.loading}</p>}
+        {escalated.isPending && <Loading>{t.common.loading}</Loading>}
         {escalated.data && !escalated.data.ok && <Alert>{describe(escalated.data.error)}</Alert>}
         {escalated.data?.ok && escalated.data.value.length === 0 && (
-          <p className="text-sm text-slate-500" data-testid="no-escalations">
+          <p className="ws-body-sm text-text-muted" data-testid="no-escalations">
             {t.deliveries.nothingWaiting}
           </p>
         )}
         {escalated.data?.ok && escalated.data.value.length > 0 && (
-          <ul className="divide-y divide-slate-100" data-testid="escalated">
+          <ul className="divide-y divide-border" data-testid="escalated">
             {escalated.data.value.map((d) => (
               <EscalatedRow key={d.deliveryId} delivery={d} onResult={setNotice} />
             ))}
@@ -108,21 +104,17 @@ function HandoversCard() {
   const [done, setDone] = useState<string | null>(null);
   return (
     <Card title={t.deliveries.codes}>
-      <p className="mb-4 text-sm text-slate-500">{t.deliveries.codesIntro}</p>
-      {done && (
-        <p role="status" className="mb-3 text-sm text-green-700">
-          {done}
-        </p>
-      )}
-      {pending.isPending && <p className="text-sm text-slate-500">{t.common.loading}</p>}
+      <p className="mb-4 ws-body-sm text-text-muted">{t.deliveries.codesIntro}</p>
+      {done && <Notice className="mb-3">{done}</Notice>}
+      {pending.isPending && <Loading>{t.common.loading}</Loading>}
       {pending.data && !pending.data.ok && <Alert>{describe(pending.data.error)}</Alert>}
       {pending.data?.ok && pending.data.value.length === 0 && (
-        <p className="text-sm text-slate-500" data-testid="no-handovers">
+        <p className="ws-body-sm text-text-muted" data-testid="no-handovers">
           {t.deliveries.noCodes}
         </p>
       )}
       {pending.data?.ok && pending.data.value.length > 0 && (
-        <ul className="divide-y divide-slate-100" data-testid="handovers">
+        <ul className="divide-y divide-border" data-testid="handovers">
           {pending.data.value.map((h) => (
             <HandoverRow key={h.deliveryId} handover={h} onConfirmed={setDone} />
           ))}
@@ -154,26 +146,25 @@ function HandoverRow({
     },
   });
   return (
-    <li className="space-y-3 py-4 text-sm" data-testid={`handover-${handover.orderId}`}>
+    <li className="space-y-3 py-4 ws-body-sm" data-testid={`handover-${handover.orderId}`}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <span dir="ltr" className="font-mono font-semibold">
+        <span dir="ltr" className="ws-num font-semibold">
           {shortRef(handover.orderId)}
         </span>
         <bdi>{handover.storeName}</bdi>
-        <span
-          data-status={handover.state}
-          className={handover.state === 'LOCKED' ? 'text-red-700' : 'text-slate-600'}
-        >
-          {label(t.deliveries.codeState, handover.state)}
+        <span data-status={handover.state}>
+          <StatusTag status={handover.state}>
+            {label(t.deliveries.codeState, handover.state)}
+          </StatusTag>
         </span>
-        <span className="text-slate-600">{t.deliveries.attemptsLeft(handover.attemptsLeft)}</span>
-        <Button variant="ghost" className="ms-auto" onClick={() => setOpen((v) => !v)}>
+        <span className="text-text-muted">{t.deliveries.attemptsLeft(handover.attemptsLeft)}</span>
+        <Button size="sm" variant="ghost" className="ms-auto" onClick={() => setOpen((v) => !v)}>
           {open ? t.common.close : t.deliveries.confirmHandover}
         </Button>
       </div>
       {open && (
         <form
-          className="space-y-3 rounded-lg bg-slate-50 p-4"
+          className="space-y-3 rounded-control bg-surface-sunken p-4"
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
@@ -209,25 +200,25 @@ function EscalatedRow({
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   return (
-    <li className="space-y-3 py-4 text-sm" data-testid={`escalated-${delivery.orderId}`}>
+    <li className="space-y-3 py-4 ws-body-sm" data-testid={`escalated-${delivery.orderId}`}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <span dir="ltr" className="font-mono font-semibold">
+        <span dir="ltr" className="ws-num font-semibold">
           {shortRef(delivery.orderId)}
         </span>
         <bdi>{delivery.storeName}</bdi>
         <span data-testid="delivery-leg" data-leg={delivery.leg} className="font-medium">
           {t.merchantCouriers.leg[delivery.leg] ?? delivery.leg}
         </span>
-        <span className="text-slate-600">
+        <span className="text-text-muted">
           {delivery.searchingSince
             ? t.deliveries.searchingFor(formatAge(t, String(delivery.searchingSince)))
             : t.deliveries.notStarted}
         </span>
-        <span className="text-slate-600">{t.deliveries.offers(delivery.offersMade)}</span>
-        <span className="text-xs text-amber-700">
+        <span className="text-text-muted">{t.deliveries.offers(delivery.offersMade)}</span>
+        <span className="ws-caption text-warning">
           {label(t.deliveries.escalation, delivery.escalationReason)}
         </span>
-        <Button variant="ghost" className="ms-auto" onClick={() => setOpen((v) => !v)}>
+        <Button size="sm" variant="ghost" className="ms-auto" onClick={() => setOpen((v) => !v)}>
           {open ? t.common.close : t.deliveries.assignCourier}
         </Button>
       </div>
@@ -290,20 +281,20 @@ function AssignForm({
 
   return (
     <form
-      className="space-y-3 rounded-lg bg-slate-50 p-4"
+      className="space-y-3 rounded-control bg-surface-sunken p-4"
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
         assign.mutate();
       }}
     >
-      <p className="text-slate-600" data-testid="picker-fits">
+      <p className="text-text-muted" data-testid="picker-fits">
         {t.merchantCouriers.fits[pickerFits(delivery)]}
       </p>
-      {candidates.isPending && <p className="text-slate-500">{t.deliveries.findingCouriers}</p>}
+      {candidates.isPending && <p className="text-text-muted">{t.deliveries.findingCouriers}</p>}
       {candidates.data && !candidates.data.ok && <Alert>{describe(candidates.data.error)}</Alert>}
       {candidates.data?.ok && list.length === 0 && (
-        <p className="text-slate-600" data-testid="no-assignable">
+        <p className="text-text-muted" data-testid="no-assignable">
           {delivery.leg === 'STORE'
             ? t.merchantCouriers.noStoreCourier
             : t.deliveries.noneAssignable}
@@ -311,11 +302,11 @@ function AssignForm({
       )}
       {list.length > 0 && (
         <fieldset>
-          <legend className="mb-2 font-medium text-slate-700">{t.deliveries.nearestFirst}</legend>
+          <legend className="ws-field__label">{t.deliveries.nearestFirst}</legend>
           <ul className="space-y-1">
             {list.map((c) => (
               <li key={c.courierId}>
-                <label className="flex items-center gap-3">
+                <label className="ws-choice">
                   <input
                     type="radio"
                     name={`courier-${delivery.deliveryId}`}
@@ -326,18 +317,18 @@ function AssignForm({
                   />
                   <span className="font-medium">{c.displayName || t.deliveries.unnamed}</span>
                   {c.employerName && (
-                    <bdi className="text-slate-600">
+                    <bdi className="text-text-muted">
                       {t.merchantCouriers.worksFor(c.employerName)}
                     </bdi>
                   )}
-                  <span className="text-slate-600">{formatDistance(t, c.distanceM)}</span>
+                  <span className="text-text-muted">{formatDistance(t, c.distanceM)}</span>
                   {c.locationAt && (
-                    <span className="text-xs text-slate-500">
+                    <span className="ws-caption text-text-muted">
                       {t.deliveries.locationAge(formatAge(t, String(c.locationAt)))}
                     </span>
                   )}
                   {c.pendingOffer && (
-                    <span className="text-xs text-amber-700">{t.deliveries.hasOffer}</span>
+                    <span className="ws-caption text-warning">{t.deliveries.hasOffer}</span>
                   )}
                 </label>
               </li>
@@ -381,23 +372,21 @@ function IncidentsCard() {
             role="tab"
             aria-selected={status === s}
             onClick={() => setStatus(s)}
-            className={`rounded-full px-4 py-1.5 text-sm ${
-              status === s ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'
-            }`}
+            className="tab"
           >
             {s === 'OPEN' ? t.deliveries.open : t.deliveries.resolved}
           </button>
         ))}
       </div>
-      {incidents.isPending && <p className="text-sm text-slate-500">{t.common.loading}</p>}
+      {incidents.isPending && <Loading>{t.common.loading}</Loading>}
       {incidents.data && !incidents.data.ok && <Alert>{describe(incidents.data.error)}</Alert>}
       {incidents.data?.ok && incidents.data.value.length === 0 && (
-        <p className="text-sm text-slate-500">
+        <p className="ws-body-sm text-text-muted">
           {status === 'OPEN' ? t.deliveries.noOpen : t.deliveries.noneResolved}
         </p>
       )}
       {incidents.data?.ok && incidents.data.value.length > 0 && (
-        <ul className="divide-y divide-slate-100" data-testid="incidents">
+        <ul className="divide-y divide-border" data-testid="incidents">
           {incidents.data.value.map((i) => (
             <IncidentRow key={i.id} incident={i} />
           ))}
@@ -440,24 +429,22 @@ function IncidentRow({ incident }: { incident: Incident }) {
   const id = incident.id;
 
   return (
-    <li className="space-y-3 py-4 text-sm" data-testid={`incident-${incident.orderId}`}>
+    <li className="space-y-3 py-4 ws-body-sm" data-testid={`incident-${incident.orderId}`}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <span dir="ltr" className="font-mono font-semibold">
+        <span dir="ltr" className="ws-num font-semibold">
           {shortRef(incident.orderId)}
         </span>
         <bdi>{incident.storeName}</bdi>
-        <span className="font-medium text-red-700">
-          {label(t.deliveries.cause, incident.cause)}
-        </span>
-        <span className="text-slate-600">
+        <span className="font-medium text-danger">{label(t.deliveries.cause, incident.cause)}</span>
+        <span className="text-text-muted">
           {t.deliveries.reported(formatAge(t, String(incident.createdAt)))}
         </span>
       </div>
-      <p className="text-slate-600">
+      <p className="text-text-muted">
         {t.deliveries.contactAttempts(incident.contactAttempts)}
         {incident.note && t.deliveries.courierNote(incident.note)}
       </p>
-      <p className="text-slate-600" data-testid="branch-confirmation">
+      <p className="text-text-muted" data-testid="branch-confirmation">
         {confirmed
           ? t.deliveries.branchConfirmed(formatAge(t, String(incident.storeConfirmedAt)))
           : t.deliveries.notConfirmed}
@@ -472,7 +459,7 @@ function IncidentRow({ incident }: { incident: Incident }) {
         </p>
       ) : (
         <form
-          className="grid gap-3 rounded-lg bg-slate-50 p-4 md:grid-cols-2"
+          className="grid gap-3 rounded-control bg-surface-sunken p-4 md:grid-cols-2"
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
@@ -480,14 +467,14 @@ function IncidentRow({ incident }: { incident: Incident }) {
           }}
         >
           <div>
-            <label htmlFor={`resolution-${id}`} className="mb-1 block font-medium text-slate-700">
+            <label htmlFor={`resolution-${id}`} className="ws-field__label">
               {t.deliveries.outcome}
             </label>
             <select
               id={`resolution-${id}`}
               value={resolution}
               onChange={(e) => setResolution(e.target.value as Resolution)}
-              className="w-full rounded-md border border-slate-300 px-3 py-2"
+              className="ws-input"
             >
               <option value="">{t.deliveries.choose}</option>
               <option value="RETURNED_TO_STORE" disabled={!confirmed}>
@@ -502,14 +489,14 @@ function IncidentRow({ incident }: { incident: Incident }) {
             </select>
           </div>
           <div>
-            <label htmlFor={`party-${id}`} className="mb-1 block font-medium text-slate-700">
+            <label htmlFor={`party-${id}`} className="ws-field__label">
               {t.deliveries.responsibleParty}
             </label>
             <select
               id={`party-${id}`}
               value={party}
               onChange={(e) => setParty(e.target.value as Party)}
-              className="w-full rounded-md border border-slate-300 px-3 py-2"
+              className="ws-input"
             >
               <option value="">{t.deliveries.chooseAfterReview}</option>
               {PARTIES.map((value) => (
@@ -539,7 +526,7 @@ function IncidentRow({ incident }: { incident: Incident }) {
               />
             </div>
           )}
-          <p className="text-xs text-slate-500 md:col-span-2">
+          <p className="ws-caption text-text-muted md:col-span-2">
             {deliveredLater ? t.deliveries.deliveredLaterHelp : t.deliveries.resolveHelp}
           </p>
           {resolve.data && !resolve.data.ok && (

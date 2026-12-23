@@ -77,21 +77,23 @@ function OverviewPage() {
       </Card>
       {hasPermission(profile, 'payments.read') && (
         <Card title={t.refunds.links.title}>
-          <p className="mb-2 text-sm text-slate-600">{t.refunds.links.intro}</p>
-          <p className="flex flex-wrap gap-4 text-sm">
-            <Link to="/finance/refunds" search={{ marketId }} className="underline">
+          <p className="mb-2 ws-body-sm text-text-muted">{t.refunds.links.intro}</p>
+          <p className="flex flex-wrap gap-4 ws-body-sm">
+            <Link to="/finance/refunds" search={{ marketId }} className="link">
               {t.refunds.links.refunds}
             </Link>
-            <Link to="/finance/payment-cases" search={{ marketId }} className="underline">
+            <Link to="/finance/payment-cases" search={{ marketId }} className="link">
               {t.refunds.links.cases}
             </Link>
           </p>
         </Card>
       )}
-      {!marketId && <p className="text-sm text-slate-500">{t.finance.common.pickMarketFirst}</p>}
+      {!marketId && (
+        <p className="ws-body-sm text-text-muted">{t.finance.common.pickMarketFirst}</p>
+      )}
       {marketId && account && (
         <>
-          <p className="text-sm text-slate-600">
+          <p className="ws-body-sm text-text-muted">
             {t.finance.overview.asOf}: <bdi dir="ltr">{today}</bdi>
           </p>
           <CsvDownloadLink
@@ -119,7 +121,7 @@ function OverviewPage() {
       )}
       {marketId && account && (
         <Card title={t.finance.overview.result}>
-          <p className="mb-3 text-sm text-slate-600">
+          <p className="mb-3 ws-body-sm text-text-muted">
             {t.finance.overview.month} <bdi dir="ltr">{period.from}</bdi>
             {' – '}
             <bdi dir="ltr">{period.to}</bdi>
@@ -128,7 +130,7 @@ function OverviewPage() {
           {result && (
             <>
               <IncomeWarning income={result} />
-              <ul className="divide-y divide-slate-100 text-sm" data-testid="month-result">
+              <ul className="divide-y divide-border ws-body-sm" data-testid="month-result">
                 {(
                   [
                     ['totalRevenue', result.totalRevenueMinor],
@@ -137,13 +139,13 @@ function OverviewPage() {
                   ] as const
                 ).map(([key, minor]) => (
                   <FigureRow key={key} label={t.finance.reports[key]} testId={`result-${key}`}>
-                    <Link to="/finance/reports" search={period} className="underline">
+                    <Link to="/finance/reports" search={period} className="link">
                       <Money minor={minor} currency={result.currency} exponent={result.exponent} />
                     </Link>
                   </FigureRow>
                 ))}
               </ul>
-              <p className="mt-3 text-xs text-slate-500">{t.finance.reports.developmentNote}</p>
+              <p className="mt-3 ws-caption text-text-muted">{t.finance.reports.developmentNote}</p>
             </>
           )}
         </Card>
@@ -160,7 +162,7 @@ function InFlight({ report, marketId }: { report: InFlightReport; marketId: stri
   const { statements, collections } = report;
   const cases = report.cases.reduce((sum, c) => sum + c.count, 0);
   return (
-    <ul className="divide-y divide-slate-100 text-sm" data-testid="in-flight">
+    <ul className="divide-y divide-border ws-body-sm" data-testid="in-flight">
       {report.payouts.map((p) => {
         const status = p.status as 'PREPARED' | 'APPROVED' | 'PROCESSING' | 'UNKNOWN';
         return (
@@ -169,7 +171,7 @@ function InFlight({ report, marketId }: { report: InFlightReport; marketId: stri
             testId={`in-flight-${status}`}
             label={`${t.finance.overview.payoutsByStatus}: ${t.finance.payoutStatus[status]}`}
           >
-            <Link to="/finance/payouts" search={{ marketId, status }} className="underline">
+            <Link to="/finance/payouts" search={{ marketId, status }} className="link">
               <bdi>{p.count}</bdi> · {money(p.amountMinor)}
             </Link>
           </FigureRow>
@@ -179,7 +181,7 @@ function InFlight({ report, marketId }: { report: InFlightReport; marketId: stri
         <Link
           to="/finance/statements"
           search={{ marketId, status: 'PENDING_APPROVAL' }}
-          className="underline"
+          className="link"
         >
           <bdi>{statements.pendingApprovalCount}</bdi>
         </Link>
@@ -191,33 +193,33 @@ function InFlight({ report, marketId }: { report: InFlightReport; marketId: stri
         ] as const
       ).map(([key, value]) => (
         <FigureRow key={key} label={t.finance.overview[key]} testId={`in-flight-${key}`}>
-          <Link to="/finance/statements" search={{ marketId }} className="underline">
+          <Link to="/finance/statements" search={{ marketId }} className="link">
             <bdi>{value.count}</bdi> · {money(value.amountMinor)}
           </Link>
         </FigureRow>
       ))}
       <FigureRow label={t.finance.overview.unconfirmedCollections} testId="in-flight-collections">
-        <Link to="/finance/collections" search={{ status: 'RECORDED' }} className="underline">
+        <Link to="/finance/collections" search={{ status: 'RECORDED' }} className="link">
           <bdi>{collections.count}</bdi> · {money(collections.amountMinor)}
         </Link>
       </FigureRow>
       <FigureRow label={t.finance.overview.openCases} testId="in-flight-cases">
-        <Link to="/finance/cases" className="underline">
+        <Link to="/finance/cases" className="link">
           <bdi>{cases}</bdi>
           {report.escalatedCaseCount > 0 && (
-            <span className="text-red-700">
+            <span className="text-danger">
               {' '}
               ({t.finance.overview.escalated}: <bdi>{report.escalatedCaseCount}</bdi>)
             </span>
           )}
         </Link>
         {report.cases.map((c) => (
-          <span key={c.kind} className="block text-xs text-slate-500">
+          <span key={c.kind} className="ws-field__hint">
             {t.finance.caseKind[c.kind] ?? c.kind}: <bdi>{c.count}</bdi>
           </span>
         ))}
       </FigureRow>
-      <li className="pt-2 text-xs text-slate-500">{t.finance.overview.returnedNote}</li>
+      <li className="pt-2 ws-caption text-text-muted">{t.finance.overview.returnedNote}</li>
     </ul>
   );
 }

@@ -39,7 +39,7 @@ const carries = (adapter: Adapter | undefined, channel: Channel) =>
   (adapter.channels.includes(channel) ||
     (channel === 'SMS' && adapter.channels.includes('WHATSAPP')));
 
-const SELECT = 'w-full rounded-md border border-slate-300 px-3 py-2 text-sm';
+const SELECT = 'ws-input';
 
 function CommunicationsPage() {
   const t = useT().communications;
@@ -66,8 +66,8 @@ function CommunicationsPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">{t.title}</h1>
-      <p className="text-sm text-slate-600">{t.intro}</p>
+      <h1 className="ws-title-lg">{t.title}</h1>
+      <p className="ws-body-sm text-text-muted">{t.intro}</p>
       {failure && !chainRefused && <Alert>{describe(failure)}</Alert>}
       {data && (
         <>
@@ -84,7 +84,7 @@ function CommunicationsPage() {
                   busy={mutation.isPending}
                 />
               ))}
-              {data.providers.length === 0 && <li className="text-sm">{t.empty}</li>}
+              {data.providers.length === 0 && <li className="ws-body-sm">{t.empty}</li>}
             </ul>
           </Card>
           <NewProvider adapters={data.adapters} save={save} busy={mutation.isPending} />
@@ -146,13 +146,10 @@ function ProviderRow({
   const fields = adapter?.credentialFields ?? [];
   const optional = adapter?.optionalCredentialFields ?? [];
   return (
-    <li
-      className="space-y-2 border-b border-slate-100 pb-4"
-      data-testid={`provider-${provider.code}`}
-    >
-      <div className="flex flex-wrap items-center gap-3 text-sm">
+    <li className="space-y-2 border-b border-border pb-4" data-testid={`provider-${provider.code}`}>
+      <div className="flex flex-wrap items-center gap-3 ws-body-sm">
         <bdi className="font-semibold">{provider.code}</bdi>
-        <bdi className="text-slate-500">{provider.adapter}</bdi>
+        <bdi className="text-text-muted">{provider.adapter}</bdi>
         <span>{provider.enabled ? t.on : t.off}</span>
         {fields.length > 0 && <span>{provider.hasCredentials ? t.saved : t.missing}</span>}
         <Button
@@ -165,7 +162,7 @@ function ProviderRow({
           {provider.enabled ? t.disable : t.enable}
         </Button>
       </div>
-      <p className="text-sm text-slate-600" data-testid={`health-${provider.code}`}>
+      <p className="ws-body-sm text-text-muted" data-testid={`health-${provider.code}`}>
         <span className="font-medium">{t.health[provider.health.status]}</span>
         {provider.health.attempts > 0 && (
           <>
@@ -183,7 +180,7 @@ function ProviderRow({
         )}
       </p>
       {provider.health.accepted > 0 && (
-        <p className="text-sm text-slate-600" data-testid={`delivery-${provider.code}`}>
+        <p className="ws-body-sm text-text-muted" data-testid={`delivery-${provider.code}`}>
           {provider.receiptUrl
             ? t.delivery(
                 provider.health.delivered,
@@ -195,7 +192,7 @@ function ProviderRow({
         </p>
       )}
       {(provider.cost.amounts.length > 0 || provider.cost.unpriced > 0) && (
-        <ul className="text-sm text-slate-600" data-testid={`cost-${provider.code}`}>
+        <ul className="ws-body-sm text-text-muted" data-testid={`cost-${provider.code}`}>
           {provider.cost.amounts.map((c) => (
             <li key={c.currency ?? ''}>
               {t.cost} <bdi dir="ltr">{c.currency ? `${c.amount} ${c.currency}` : c.amount}</bdi>
@@ -206,12 +203,12 @@ function ProviderRow({
         </ul>
       )}
       {provider.receiptUrl && (
-        <p className="break-all text-sm text-slate-600">
+        <p className="break-all ws-body-sm text-text-muted">
           {t.receiptUrl} <bdi dir="ltr">{provider.receiptUrl}</bdi>
         </p>
       )}
       {adapter?.channels.includes('WHATSAPP') && (
-        <p className="text-sm text-slate-600">{t.whatsappNote}</p>
+        <p className="ws-body-sm text-text-muted">{t.whatsappNote}</p>
       )}
       {fields.length > 0 && (
         <form
@@ -257,8 +254,8 @@ function NewProvider({ adapters, save, busy }: { adapters: Adapter[]; save: Save
           value={code}
           onChange={(e) => setCode(e.target.value)}
         />
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium text-slate-700">{t.adapter}</span>
+        <label className="ws-field">
+          <span className="ws-field__label">{t.adapter}</span>
           <select className={SELECT} value={adapter} onChange={(e) => setAdapter(e.target.value)}>
             <option value="" />
             {adapters.map((a) => (
@@ -325,8 +322,8 @@ function Chains({
       : data.operators.map((o) => ({ id: o.id, name: `${o.country} ${o.code}` }));
   return (
     <Card title={t.chains}>
-      <p className="mb-3 text-sm text-slate-600">{t.precedence}</p>
-      <ul className="mb-4 space-y-1 text-sm">
+      <p className="mb-3 ws-body-sm text-text-muted">{t.precedence}</p>
+      <ul className="mb-4 space-y-1 ws-body-sm">
         {chains.map((chain) => {
           const rows = data.routes.filter((r) => key(r) === chain);
           const [first] = rows;
@@ -360,8 +357,8 @@ function Chains({
         }}
       >
         <div className="grid gap-3 sm:grid-cols-4">
-          <label className="block text-sm">
-            <span className="mb-1 block font-medium text-slate-700">{t.channel}</span>
+          <label className="ws-field">
+            <span className="ws-field__label">{t.channel}</span>
             <select
               className={SELECT}
               value={channel}
@@ -375,8 +372,8 @@ function Chains({
             </select>
           </label>
           {channel === 'SMS' && (
-            <label className="block text-sm">
-              <span className="mb-1 block font-medium text-slate-700">{t.scope}</span>
+            <label className="ws-field">
+              <span className="ws-field__label">{t.scope}</span>
               <select
                 className={SELECT}
                 value={scope}
@@ -403,8 +400,8 @@ function Chains({
             />
           )}
           {(effective === 'market' || effective === 'operator') && (
-            <label className="block text-sm">
-              <span className="mb-1 block font-medium text-slate-700">{t.scopes[effective]}</span>
+            <label className="ws-field">
+              <span className="ws-field__label">{t.scopes[effective]}</span>
               <select className={SELECT} value={value} onChange={(e) => setValue(e.target.value)}>
                 <option value="" />
                 {options.map((o) => (
@@ -415,8 +412,8 @@ function Chains({
               </select>
             </label>
           )}
-          <label className="block text-sm">
-            <span className="mb-1 block font-medium text-slate-700">{t.addToChain}</span>
+          <label className="ws-field">
+            <span className="ws-field__label">{t.addToChain}</span>
             <select
               className={SELECT}
               value=""
@@ -433,12 +430,12 @@ function Chains({
             </select>
           </label>
         </div>
-        {effective === 'market' && <p className="text-sm text-slate-600">{t.marketNote}</p>}
-        {channel === 'SMS' && <p className="text-sm text-slate-600">{t.smsFirst}</p>}
-        <p className="text-sm">
+        {effective === 'market' && <p className="ws-body-sm text-text-muted">{t.marketNote}</p>}
+        {channel === 'SMS' && <p className="ws-body-sm text-text-muted">{t.smsFirst}</p>}
+        <p className="ws-body-sm">
           <bdi>{picked.map(code).join(' → ') || t.emptyChain}</bdi>
         </p>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           <Button type="submit" disabled={busy || !valid}>
             {t.saveChain}
           </Button>
@@ -470,8 +467,8 @@ function Operators({
   const list = prefixes.split(/[\s,،]+/).filter(Boolean);
   return (
     <Card title={t.operators}>
-      <p className="mb-3 text-sm text-slate-600">{t.operatorsNote}</p>
-      <ul className="mb-4 space-y-1 text-sm">
+      <p className="mb-3 ws-body-sm text-text-muted">{t.operatorsNote}</p>
+      <ul className="mb-4 space-y-1 ws-body-sm">
         {data.operators.map((o) => (
           <li key={o.id} className="flex flex-wrap items-center gap-3">
             <bdi className="font-semibold">
@@ -544,7 +541,7 @@ function TestSend({ data }: { data: CommunicationsOverview }) {
   );
   return (
     <Card title={t.testTitle}>
-      <p className="mb-3 text-sm text-slate-600">{t.testNote}</p>
+      <p className="mb-3 ws-body-sm text-text-muted">{t.testNote}</p>
       <form
         method="post"
         className="grid items-end gap-3 sm:grid-cols-3"
@@ -553,8 +550,8 @@ function TestSend({ data }: { data: CommunicationsOverview }) {
           send.mutate();
         }}
       >
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium text-slate-700">{t.testProvider}</span>
+        <label className="ws-field">
+          <span className="ws-field__label">{t.testProvider}</span>
           <select
             className={SELECT}
             value={providerId}
@@ -582,7 +579,7 @@ function TestSend({ data }: { data: CommunicationsOverview }) {
       </form>
       {send.data && !send.data.ok && <Alert>{describe(send.data.error)}</Alert>}
       {send.data?.ok && (
-        <p className="mt-3 text-sm" role="status">
+        <p className="mt-3 ws-body-sm" role="status">
           {t.outcomes[send.data.value.outcome]} · {t.took(send.data.value.latencyMs)}
           {send.data.value.errorClass && (
             <>

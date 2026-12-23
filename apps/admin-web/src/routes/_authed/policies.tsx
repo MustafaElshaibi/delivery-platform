@@ -103,8 +103,8 @@ function PoliciesPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">{t.policies.title}</h1>
-      <p className="text-sm text-slate-600">{t.policies.intro}</p>
+      <h1 className="ws-title-lg">{t.policies.title}</h1>
+      <p className="ws-body-sm text-text-muted">{t.policies.intro}</p>
       <div className="flex flex-wrap gap-2" role="tablist" aria-label={t.policies.scopeTabs}>
         {SCOPES.map((s) => (
           <button
@@ -113,9 +113,7 @@ function PoliciesPage() {
             role="tab"
             aria-selected={scope === s}
             onClick={() => navigate({ search: { scope: s } })}
-            className={`rounded-full px-4 py-1.5 text-sm ${
-              scope === s ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 shadow-sm'
-            }`}
+            className="tab"
           >
             {t.policies.scopes[s] ?? s}
           </button>
@@ -132,7 +130,7 @@ function PoliciesPage() {
       {(scope === 'PLATFORM' || subjectId) &&
         families.map((family) => (
           <section key={family} className="space-y-3">
-            <h2 className="text-lg font-semibold">{t.policies.families[family] ?? family}</h2>
+            <h2 className="ws-title">{t.policies.families[family] ?? family}</h2>
             {definitions
               .filter((d) => d.family === family)
               .map((d) => (
@@ -165,7 +163,7 @@ function SubjectPicker({
   if (scope === 'COURIER') {
     return (
       <form
-        className="flex items-end gap-3"
+        className="flex flex-wrap items-end gap-3"
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
@@ -186,15 +184,15 @@ function SubjectPicker({
   }
   const list = subjects.data?.ok ? subjects.data.value : [];
   return (
-    <div className="max-w-xl text-sm">
-      <label htmlFor="policy-subject" className="mb-1 block font-medium text-slate-700">
+    <div className="max-w-xl ws-body-sm">
+      <label htmlFor="policy-subject" className="ws-field__label">
         {t.policies.scopes[scope] ?? scope}
       </label>
       <select
         id="policy-subject"
         value={subjectId ?? ''}
         onChange={(e) => e.target.value && onPick(e.target.value)}
-        className="w-full rounded-md border border-slate-300 px-3 py-2"
+        className="ws-input"
       >
         <option value="">{t.policies.choose}</option>
         {list.map((s) => (
@@ -215,7 +213,7 @@ function show(t: Messages, field: Field, value: unknown, view: View): string {
   if (field.kind === 'bool') return value ? t.policies.on : t.policies.off;
   if (field.kind === 'choice') return t.policies.choices[value as string] ?? (value as string);
   if (field.kind === 'int_list') {
-    return `${(value as number[]).map((v) => v.toLocaleString('en')).join(' → ')} ${unit}`;
+    return `${(value as number[]).map((v) => v.toLocaleString('en')).join(t.policies.then)} ${unit}`;
   }
   if (field.kind === 'money') {
     const m = value as { amountMinor: string; currency: string };
@@ -239,20 +237,20 @@ function ValueList({
   const texts = usePolicyTexts(definition);
   if (!value)
     return (
-      <p className="text-sm text-slate-500" data-testid={testId}>
+      <p className="ws-body-sm text-text-muted" data-testid={testId}>
         {t.policies.notSet}
       </p>
     );
   return (
     <dl
-      className="grid grid-cols-[minmax(10rem,auto)_1fr] gap-x-4 gap-y-1 text-sm"
+      className="grid grid-cols-[minmax(10rem,auto)_1fr] gap-x-4 gap-y-1 ws-body-sm"
       data-testid={testId}
     >
       {definition.fields.map((f) => (
         <div key={f.name} className="contents">
-          <dt className="text-slate-500">{texts.fields[f.name]}</dt>
+          <dt className="text-text-muted">{texts.fields[f.name]}</dt>
           <dd className="font-medium">
-            <bdi dir="ltr">{show(t, f, value[f.name], view)}</bdi>
+            <bdi dir="auto">{show(t, f, value[f.name], view)}</bdi>
           </dd>
         </div>
       ))}
@@ -269,12 +267,12 @@ function Layers({ definition, view }: { definition: Definition; view: View }) {
     { id: 'override', label: t.policies.layerOverride, value: view.override },
   ];
   return (
-    <details className="text-sm" data-testid="policy-layers">
-      <summary className="cursor-pointer text-slate-600">{t.policies.compare}</summary>
+    <details className="ws-body-sm" data-testid="policy-layers">
+      <summary className="cursor-pointer text-text-muted">{t.policies.compare}</summary>
       <div className="mt-2 grid gap-3 md:grid-cols-3">
         {layers.map((l) => (
           <div key={l.id}>
-            <p className="mb-1 text-xs text-slate-500">{l.label}</p>
+            <p className="mb-1 ws-caption text-text-muted">{l.label}</p>
             <ValueList
               definition={definition}
               value={l.value as Value | null}
@@ -312,20 +310,13 @@ function PolicyCard({
   const source = (s: string) => t.policies.source[s] ?? s;
 
   return (
-    <article
-      className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
-      data-testid={`policy-${definition.key}`}
-    >
+    <article className="space-y-3 ws-card sm:p-6" data-testid={`policy-${definition.key}`}>
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
           <h3 className="font-semibold">{texts.title}</h3>
-          <p className="text-sm text-slate-600">{texts.description}</p>
+          <p className="ws-body-sm text-text-muted">{texts.description}</p>
         </div>
-        {v?.override && (
-          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800">
-            {t.policies.setHere}
-          </span>
-        )}
+        {v?.override && <span className="ws-badge ws-badge--warning">{t.policies.setHere}</span>}
       </div>
       {view.data && !view.data.ok && <Alert>{describe(view.data.error)}</Alert>}
       {v && (
@@ -340,7 +331,7 @@ function PolicyCard({
           {v.upcoming.length > 0 && (
             <Upcoming definition={definition} view={v} scope={scope} subjectId={subjectId} />
           )}
-          <p className="text-xs text-slate-500" data-testid="policy-source">
+          <p className="ws-caption text-text-muted" data-testid="policy-source">
             {v.override
               ? t.policies.setAtThis(source(scope), v.revision)
               : v.inherited.value
@@ -360,7 +351,7 @@ function PolicyCard({
                     : t.policies.overrideHere}
               </Button>
             ) : (
-              <span className="text-xs text-slate-500">
+              <span className="ws-caption text-text-muted">
                 {t.policies.readOnly(
                   definition.permission === 'policies.finance.manage'
                     ? t.policies.finance
@@ -442,13 +433,16 @@ function Upcoming({
     },
   });
   return (
-    <div className="space-y-2 rounded-lg bg-sky-50 p-3 text-sm" data-testid="policy-upcoming">
+    <div
+      className="space-y-2 rounded-control bg-info-soft p-3 ws-body-sm"
+      data-testid="policy-upcoming"
+    >
       <p className="font-semibold">{t.policies.upcoming}</p>
       {cancel.data && !cancel.data.ok && <Alert>{describe(cancel.data.error)}</Alert>}
       <ol className="space-y-2">
         {view.upcoming.map((u) => (
           <li key={u.revision} className="space-y-1">
-            <p className="text-xs text-slate-600">
+            <p className="ws-caption text-text-muted">
               {t.policies.from(dateTime(u.effectiveFrom))} ·{' '}
               {t.policies.by(u.createdByName || t.policies.unknown)} · “{u.reason}”
             </p>
@@ -597,7 +591,7 @@ function PolicyForm({
 
   return (
     <form
-      className="space-y-3 rounded-lg bg-slate-50 p-4"
+      className="space-y-3 rounded-control bg-surface-sunken p-4"
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
@@ -608,14 +602,14 @@ function PolicyForm({
       }}
     >
       {definition.fields.some((f) => f.optional) && (
-        <p className="text-xs text-slate-500">{t.policies.optionalHint}</p>
+        <p className="ws-caption text-text-muted">{t.policies.optionalHint}</p>
       )}
       <div className="grid gap-3 md:grid-cols-2">
         {definition.fields.map((f) => {
           const unit = t.policies.units[f.unit] ?? '';
           if (f.kind === 'bool') {
             return (
-              <label key={f.name} className="flex items-center gap-2 self-end pb-2 text-sm">
+              <label key={f.name} className="ws-choice self-end">
                 <input
                   type="checkbox"
                   checked={text[f.name] === 'true'}
@@ -629,10 +623,10 @@ function PolicyForm({
           }
           if (f.kind === 'choice') {
             return (
-              <label key={f.name} className="block text-sm">
+              <label key={f.name} className="ws-field">
                 {texts.fields[f.name]}
                 <select
-                  className="mt-1 block w-full rounded-md border border-slate-300 bg-white p-2"
+                  className="ws-input"
                   value={text[f.name] ?? ''}
                   onChange={(e) => setText((prev) => ({ ...prev, [f.name]: e.target.value }))}
                 >
@@ -668,7 +662,7 @@ function PolicyForm({
             value={when}
             onChange={(e) => setWhen(e.target.value)}
           />
-          <p className="mt-1 text-xs text-slate-500">{t.policies.effectiveHint}</p>
+          <p className="mt-1 ws-caption text-text-muted">{t.policies.effectiveHint}</p>
         </div>
       )}
       <TextField
@@ -739,19 +733,15 @@ function PolicyHistory({
   const dateTime = useDateTime();
   return (
     <div className="space-y-2" data-testid="policy-history">
-      {rows.length === 0 && <p className="text-sm text-slate-500">{t.policies.noChanges}</p>}
+      {rows.length === 0 && <p className="ws-body-sm text-text-muted">{t.policies.noChanges}</p>}
       {restore.data && !restore.data.ok && <Alert>{describe(restore.data.error)}</Alert>}
       <ol className="space-y-2">
         {rows.map((r) => (
-          <li key={r.revision} className="rounded-lg border border-slate-100 p-3 text-sm">
-            <div className="mb-1 flex flex-wrap items-center gap-3 text-xs text-slate-500">
-              <span className="font-semibold text-slate-700">
-                {t.policies.revision(r.revision)}
-              </span>
+          <li key={r.revision} className="rounded-control border border-border p-3 ws-body-sm">
+            <div className="mb-1 flex flex-wrap items-center gap-3 ws-caption text-text-muted">
+              <span className="font-semibold text-text">{t.policies.revision(r.revision)}</span>
               <span>{dateTime(r.createdAt)}</span>
-              <span className="rounded-full bg-slate-100 px-2 py-0.5">
-                {t.policies.status[r.status]}
-              </span>
+              <span className="ws-badge">{t.policies.status[r.status]}</span>
               {r.effectiveFrom && <span>{t.policies.from(dateTime(r.effectiveFrom))}</span>}
               {r.cancelsRevision !== null && <span>{t.policies.cancels(r.cancelsRevision)}</span>}
               <span data-testid="revision-author">
@@ -778,7 +768,7 @@ function PolicyHistory({
             </div>
             <div className="grid gap-3 md:grid-cols-2" hidden={r.status === 'CANCELLATION'}>
               <div>
-                <p className="mb-1 text-xs text-slate-500">{t.policies.newValue}</p>
+                <p className="mb-1 ws-caption text-text-muted">{t.policies.newValue}</p>
                 <ValueList
                   definition={definition}
                   value={r.value as Value | null}
@@ -787,7 +777,7 @@ function PolicyHistory({
                 />
               </div>
               <div>
-                <p className="mb-1 text-xs text-slate-500">{t.policies.previousValue}</p>
+                <p className="mb-1 ws-caption text-text-muted">{t.policies.previousValue}</p>
                 <ValueList
                   definition={definition}
                   value={r.previousValue as Value | null}

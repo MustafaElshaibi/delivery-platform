@@ -3,7 +3,7 @@ import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-ro
 import { useServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { CashReview } from '../../components/cash-review';
-import { Alert, Card } from '../../components/ui';
+import { Alert, Card, Loading, StatusTag } from '../../components/ui';
 import { useDescribeError, useT } from '../../i18n/i18n';
 import { formatAge } from '../../lib/delivery-labels';
 import { formatMinor } from '../../lib/money';
@@ -37,10 +37,10 @@ function CashReconciliationPage() {
   });
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">{t.recon.title}</h1>
-      <p className="max-w-3xl text-sm text-slate-600">{t.recon.intro}</p>
+      <h1 className="ws-title-lg">{t.recon.title}</h1>
+      <p className="max-w-3xl ws-body-sm text-text-muted">{t.recon.intro}</p>
       <Card>
-        <label htmlFor="recon-market" className="mb-1 block text-sm font-medium">
+        <label htmlFor="recon-market" className="ws-field__label">
           {t.recon.market}
         </label>
         {markets.data && !markets.data.ok ? (
@@ -52,7 +52,7 @@ function CashReconciliationPage() {
             onChange={(e) =>
               e.target.value && void navigate({ search: { marketId: e.target.value } })
             }
-            className="w-full max-w-md rounded-md border border-slate-300 px-3 py-2"
+            className="ws-input max-w-md"
           >
             <option value="">{t.recon.chooseMarket}</option>
             {markets.data?.ok &&
@@ -101,7 +101,7 @@ function MarketCash({
   });
   const exponent = limit.data?.ok ? (limit.data.value.currencyExponent ?? 0) : 0;
   if (report.isPending || limit.isPending) {
-    return <p className="text-sm text-slate-500">{t.common.loading}</p>;
+    return <Loading>{t.common.loading}</Loading>;
   }
   if (report.data && !report.data.ok) return <Alert>{describe(report.data.error)}</Alert>;
   if (!report.data?.ok) return null;
@@ -115,54 +115,53 @@ function MarketCash({
   return (
     <>
       <Card title={t.recon.couriers}>
-        <p className="mb-3 text-sm text-slate-500" data-testid="recon-policy">
+        <p className="mb-3 ws-body-sm text-text-muted" data-testid="recon-policy">
           {t.recon.dueAfter(r.dueAfterHours)}
         </p>
         {r.rows.length === 0 ? (
-          <p className="text-sm text-slate-500">{t.recon.noCouriers}</p>
+          <p className="ws-body-sm text-text-muted">{t.recon.noCouriers}</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm" data-testid="recon-table">
-              <thead className="text-slate-500">
+            <table className="ws-table" data-testid="recon-table">
+              <thead>
                 <tr>
-                  <th className="py-2 text-start font-medium">{t.recon.courier}</th>
-                  <th className="py-2 text-end font-medium">{t.recon.held}</th>
-                  <th className="py-2 text-end font-medium">{t.recon.books}</th>
-                  <th className="py-2 text-end font-medium">{t.recon.difference}</th>
-                  <th className="py-2 text-end font-medium">{t.recon.openShortage}</th>
-                  <th className="py-2 text-start font-medium ps-4">{t.recon.oldest}</th>
-                  <th className="py-2 text-start font-medium">{t.recon.state}</th>
+                  <th>{t.recon.courier}</th>
+                  <th className="ws-end">{t.recon.held}</th>
+                  <th className="ws-end">{t.recon.books}</th>
+                  <th className="ws-end">{t.recon.difference}</th>
+                  <th className="ws-end">{t.recon.openShortage}</th>
+                  <th>{t.recon.oldest}</th>
+                  <th>{t.recon.state}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody>
                 {r.rows.map((row) => (
                   <tr key={row.courierId} data-testid={`recon-${row.courierId}`}>
-                    <td className="py-2">
-                      <Link to="/courier-cash" search={{ id: row.courierId }} className="underline">
+                    <td>
+                      <Link to="/courier-cash" search={{ id: row.courierId }} className="link">
                         {row.courierName || row.courierId}
                       </Link>
                     </td>
-                    <td className="py-2 text-end" data-testid="recon-held">
+                    <td className="ws-end whitespace-nowrap" data-testid="recon-held">
                       {money(row.heldMinor)}
                     </td>
-                    <td className="py-2 text-end">{money(row.booksMinor)}</td>
+                    <td className="ws-end whitespace-nowrap">{money(row.booksMinor)}</td>
                     <td
-                      className={`py-2 text-end ${row.differenceMinor === '0' ? '' : 'text-amber-700'}`}
+                      className={`ws-end whitespace-nowrap ${row.differenceMinor === '0' ? '' : 'text-warning'}`}
                       data-testid="recon-difference"
                     >
                       {money(row.differenceMinor)}
                     </td>
-                    <td className="py-2 text-end" data-testid="recon-open-shortage">
+                    <td className="ws-end whitespace-nowrap" data-testid="recon-open-shortage">
                       {money(row.openShortageMinor)}
                     </td>
-                    <td className="py-2 ps-4">
+                    <td>
                       {row.oldestHeldAt ? formatAge(t, row.oldestHeldAt) : t.recon.nothingHeld}
                     </td>
-                    <td
-                      className={`py-2 ${row.overdue ? 'font-semibold text-red-700' : ''}`}
-                      data-status={row.overdue ? 'OVERDUE' : 'ON_TIME'}
-                    >
-                      {row.overdue ? t.recon.overdue : t.recon.onTime}
+                    <td data-status={row.overdue ? 'OVERDUE' : 'ON_TIME'}>
+                      <StatusTag status={row.overdue ? 'OVERDUE' : 'ON_TIME'}>
+                        {row.overdue ? t.recon.overdue : t.recon.onTime}
+                      </StatusTag>
                     </td>
                   </tr>
                 ))}
@@ -171,7 +170,7 @@ function MarketCash({
           </div>
         )}
         {r.rows.some((row) => row.differenceMinor !== '0') && (
-          <p className="mt-3 text-xs text-amber-700">{t.cash.booksDiffer}</p>
+          <p className="mt-3 ws-caption text-warning">{t.cash.booksDiffer}</p>
         )}
       </Card>
       <Card title={t.recon.review}>

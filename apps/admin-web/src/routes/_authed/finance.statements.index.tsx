@@ -1,3 +1,5 @@
+import { Notice } from '../../components/ui';
+import { useFormatTime } from '../../components/support';
 import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
@@ -59,14 +61,14 @@ function StatementsPage() {
       <Card title={t.finance.statements.title}>
         <div className="grid gap-3 sm:grid-cols-2">
           <MarketSelect value={search.marketId} onChange={(id) => set({ marketId: id })} />
-          <label className="block text-sm">
-            <span className="mb-1 block font-medium">{t.finance.common.stream}</span>
+          <label className="ws-field">
+            <span className="ws-field__label">{t.finance.common.stream}</span>
             <select
               value={search.stream ?? ''}
               onChange={(e) =>
                 set({ stream: (e.target.value || undefined) as (typeof STREAMS)[number] })
               }
-              className="w-full rounded-md border border-slate-300 px-3 py-2"
+              className="ws-input"
             >
               <option value="">{t.finance.common.allStreams}</option>
               {STREAMS.map((s) => (
@@ -76,14 +78,14 @@ function StatementsPage() {
               ))}
             </select>
           </label>
-          <label className="block text-sm">
-            <span className="mb-1 block font-medium">{t.finance.common.status}</span>
+          <label className="ws-field">
+            <span className="ws-field__label">{t.finance.common.status}</span>
             <select
               value={search.status ?? ''}
               onChange={(e) =>
                 set({ status: (e.target.value || undefined) as (typeof STATUSES)[number] })
               }
-              className="w-full rounded-md border border-slate-300 px-3 py-2"
+              className="ws-input"
             >
               <option value="">{t.finance.common.allStatuses}</option>
               {STATUSES.map((s) => (
@@ -97,37 +99,37 @@ function StatementsPage() {
         </div>
       </Card>
       {!search.marketId ? (
-        <p className="text-sm text-slate-500">{t.finance.common.pickMarketFirst}</p>
+        <p className="ws-body-sm text-text-muted">{t.finance.common.pickMarketFirst}</p>
       ) : (
         <>
           <Card>
             <div className="overflow-x-auto">
-              <table className="w-full text-sm" data-testid="statements-table">
-                <thead className="text-slate-500">
+              <table className="ws-table" data-testid="statements-table">
+                <thead>
                   <tr>
-                    <th className="py-2 text-start font-medium">{t.finance.common.party}</th>
-                    <th className="py-2 text-start font-medium">{t.finance.common.stream}</th>
-                    <th className="py-2 text-start font-medium">{t.finance.statements.period}</th>
-                    <th className="py-2 text-start font-medium">{t.finance.common.status}</th>
-                    <th className="py-2 text-end font-medium">{t.finance.statements.net}</th>
-                    <th className="py-2 text-end font-medium">{t.finance.statements.paid}</th>
+                    <th>{t.finance.common.party}</th>
+                    <th>{t.finance.common.stream}</th>
+                    <th>{t.finance.statements.period}</th>
+                    <th>{t.finance.common.status}</th>
+                    <th className="ws-end">{t.finance.statements.net}</th>
+                    <th className="ws-end">{t.finance.statements.paid}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody>
                   {list.items.map((s) => (
                     <tr key={s.id} data-testid={`statement-${s.id}`}>
-                      <td className="py-2">
+                      <td>
                         <PartyRef id={s.partyId} name={s.partyName} />
                       </td>
-                      <td className="py-2">{t.finance.streamName[s.stream] ?? s.stream}</td>
-                      <td className="py-2">
+                      <td>{t.finance.streamName[s.stream] ?? s.stream}</td>
+                      <td>
                         <Period start={s.periodStart} end={s.periodEnd} />
                       </td>
-                      <td className="py-2">
+                      <td>
                         <Link
                           to="/finance/statements/$statementId"
                           params={{ statementId: s.id }}
-                          className="underline"
+                          className="link"
                         >
                           <StatusBadge
                             status={s.status}
@@ -135,10 +137,10 @@ function StatementsPage() {
                           />
                         </Link>
                       </td>
-                      <td className="py-2 text-end">
+                      <td className="ws-end whitespace-nowrap">
                         <Position net={s.netMinor} currency={s.currency} exponent={s.exponent} />
                       </td>
-                      <td className="py-2 text-end">
+                      <td className="ws-end whitespace-nowrap">
                         <Money minor={s.paidMinor} currency={s.currency} exponent={s.exponent} />
                       </td>
                     </tr>
@@ -192,17 +194,17 @@ function PartyFilter({
   const [text, setText] = useState(value ?? '');
   const valid = /^[0-9a-f-]{36}$/i.test(text.trim());
   return (
-    <div className="text-sm">
-      <label htmlFor="fin-party" className="mb-1 block font-medium">
+    <div className="ws-body-sm">
+      <label htmlFor="fin-party" className="ws-field__label">
         {t.finance.common.partyId}
       </label>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <input
           id="fin-party"
           value={text}
           dir="ltr"
           onChange={(e) => setText(e.target.value)}
-          className="w-full rounded-md border border-slate-300 px-3 py-2"
+          className="ws-input"
         />
         <Button
           variant="ghost"
@@ -211,12 +213,13 @@ function PartyFilter({
           {t.finance.common.apply}
         </Button>
       </div>
-      <p className="mt-1 text-xs text-slate-500">{t.finance.common.partyHint}</p>
+      <p className="mt-1 ws-caption text-text-muted">{t.finance.common.partyHint}</p>
     </div>
   );
 }
 
 function RunsPanel({ marketId, canPrepare }: { marketId: string; canPrepare: boolean }) {
+  const formatTime = useFormatTime();
   const t = useT();
   const fetchRuns = useServerFn(finRuns);
   const list = useFinList(['runs', marketId], (_cursor) => fetchRuns({ data: { marketId } }));
@@ -240,12 +243,12 @@ function RunsPanel({ marketId, canPrepare }: { marketId: string; canPrepare: boo
             });
           }}
         >
-          <label className="block text-sm">
-            <span className="mb-1 block font-medium">{t.finance.common.stream}</span>
+          <label className="ws-field">
+            <span className="ws-field__label">{t.finance.common.stream}</span>
             <select
               value={stream}
               onChange={(e) => setStream(e.target.value as (typeof STREAMS)[number])}
-              className="w-full rounded-md border border-slate-300 px-3 py-2"
+              className="ws-input"
             >
               {STREAMS.map((s) => (
                 <option key={s} value={s}>
@@ -254,15 +257,15 @@ function RunsPanel({ marketId, canPrepare }: { marketId: string; canPrepare: boo
               ))}
             </select>
           </label>
-          <label className="block text-sm">
-            <span className="mb-1 block font-medium">{t.finance.statements.runCutoffLabel}</span>
+          <label className="ws-field">
+            <span className="ws-field__label">{t.finance.statements.runCutoffLabel}</span>
             <input
               type="datetime-local"
               value={cutoff}
               onChange={(e) => setCutoff(e.target.value)}
-              className="w-full rounded-md border border-slate-300 px-3 py-2"
+              className="ws-input"
             />
-            <span className="text-xs text-slate-500">{t.finance.statements.runCutoffHint}</span>
+            <span className="ws-caption text-text-muted">{t.finance.statements.runCutoffHint}</span>
           </label>
           <div className="flex items-end">
             <Button type="submit" disabled={act.pending || !cutoff} data-testid="act-run.create">
@@ -271,40 +274,38 @@ function RunsPanel({ marketId, canPrepare }: { marketId: string; canPrepare: boo
           </div>
           <div className="sm:col-span-3">
             {act.error && <Alert>{act.error}</Alert>}
-            {done && !act.error && (
-              <p role="status" className="text-sm text-emerald-700">
-                {t.finance.statements.runDone}
-              </p>
-            )}
+            {done && !act.error && <Notice>{t.finance.statements.runDone}</Notice>}
           </div>
         </form>
       )}
-      <table className="w-full text-sm">
-        <thead className="text-slate-500">
-          <tr>
-            <th className="py-2 text-start font-medium">{t.finance.statements.runCutoff}</th>
-            <th className="py-2 text-start font-medium">{t.finance.common.stream}</th>
-            <th className="py-2 text-start font-medium">{t.finance.statements.runTrigger}</th>
-            <th className="py-2 text-start font-medium">{t.finance.common.status}</th>
-            <th className="py-2 text-end font-medium">{t.finance.statements.runCount}</th>
-            <th className="py-2 text-end font-medium">{t.finance.statements.runSkipped}</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-100">
-          {list.items.map((r) => (
-            <tr key={r.id}>
-              <td className="py-2">
-                <bdi dir="ltr">{new Date(r.cutoffAt).toLocaleString()}</bdi>
-              </td>
-              <td className="py-2">{t.finance.streamName[r.stream] ?? r.stream}</td>
-              <td className="py-2">{r.trigger}</td>
-              <td className="py-2">{r.status}</td>
-              <td className="py-2 text-end">{r.statementCount}</td>
-              <td className="py-2 text-end">{r.skippedPartyIds.length}</td>
+      <div className="overflow-x-auto">
+        <table className="ws-table">
+          <thead>
+            <tr>
+              <th>{t.finance.statements.runCutoff}</th>
+              <th>{t.finance.common.stream}</th>
+              <th>{t.finance.statements.runTrigger}</th>
+              <th>{t.finance.common.status}</th>
+              <th className="ws-end">{t.finance.statements.runCount}</th>
+              <th className="ws-end">{t.finance.statements.runSkipped}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {list.items.map((r) => (
+              <tr key={r.id}>
+                <td>
+                  <bdi>{formatTime(r.cutoffAt)}</bdi>
+                </td>
+                <td>{t.finance.streamName[r.stream] ?? r.stream}</td>
+                <td>{r.trigger}</td>
+                <td>{r.status}</td>
+                <td className="ws-end whitespace-nowrap">{r.statementCount}</td>
+                <td className="ws-end whitespace-nowrap">{r.skippedPartyIds.length}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <ListState list={list} empty={t.finance.statements.noRuns} />
     </Card>
   );

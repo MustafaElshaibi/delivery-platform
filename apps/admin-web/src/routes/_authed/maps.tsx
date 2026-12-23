@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useEffect, useState } from 'react';
-import { Alert, Button, Card, TextField } from '../../components/ui';
+import { Alert, Button, Card, Loading, Notice, TextField } from '../../components/ui';
+import { useFormatTime } from '../../components/support';
 import { useDescribeError, useT } from '../../i18n/i18n';
 import {
   BOUND_FIELDS,
@@ -48,16 +49,12 @@ function MapsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">{t.maps.title}</h1>
-        <p className="mt-1 text-sm text-slate-600">{t.maps.intro}</p>
+        <h1 className="ws-title-lg">{t.maps.title}</h1>
+        <p className="mt-1 ws-body-sm text-text-muted">{t.maps.intro}</p>
       </div>
-      <label className="block max-w-md text-sm">
-        <span className="mb-1 block font-medium text-slate-700">{t.maps.appliesTo}</span>
-        <select
-          className="w-full rounded-md border border-slate-300 px-3 py-2"
-          value={marketId}
-          onChange={(e) => setMarketId(e.target.value)}
-        >
+      <label className="block max-w-md ws-body-sm">
+        <span className="ws-field__label">{t.maps.appliesTo}</span>
+        <select className="ws-input" value={marketId} onChange={(e) => setMarketId(e.target.value)}>
           <option value="">{t.maps.platform}</option>
           {markets.data?.ok &&
             (markets.data.value as { id: string; label: string }[]).map((m) => (
@@ -74,6 +71,7 @@ function MapsPage() {
 }
 
 function MapsForm({ marketId }: { marketId: string }) {
+  const formatTime = useFormatTime();
   const t = useT();
   const describe = useDescribeError();
   const hydrated = useHydrated();
@@ -117,7 +115,7 @@ function MapsForm({ marketId }: { marketId: string }) {
   if (!current || !rows || !providers.data?.ok) {
     const failed = [view.data, providers.data].find((d) => d && !d.ok);
     if (failed && !failed.ok) return <Alert>{describe(failed.error)}</Alert>;
-    return <p className="text-sm text-slate-500">{t.common.loading}</p>;
+    return <Loading>{t.common.loading}</Loading>;
   }
   const available = providers.data.value;
   const set = (capability: Capability, patch: Partial<Row>) => {
@@ -137,15 +135,15 @@ function MapsForm({ marketId }: { marketId: string }) {
         }}
       >
         {marketId && current.override === null && (
-          <p className="text-sm text-slate-600">{t.maps.inherits}</p>
+          <p className="ws-body-sm text-text-muted">{t.maps.inherits}</p>
         )}
         {CAPABILITIES.map((c) => (
           <Card key={c} title={t.maps.capabilities[c]}>
             <div className="grid gap-3 md:grid-cols-2" data-testid={`map-${c}`}>
-              <label className="block text-sm">
-                <span className="mb-1 block font-medium text-slate-700">{t.maps.provider}</span>
+              <label className="ws-field">
+                <span className="ws-field__label">{t.maps.provider}</span>
                 <select
-                  className="w-full rounded-md border border-slate-300 px-3 py-2"
+                  className="ws-input"
                   value={rows[c].provider}
                   onChange={(e) => set(c, { provider: e.target.value })}
                 >
@@ -159,7 +157,7 @@ function MapsForm({ marketId }: { marketId: string }) {
                     ))}
                 </select>
               </label>
-              <label className="flex items-center gap-2 self-end pb-2 text-sm">
+              <label className="ws-choice self-end">
                 <input
                   type="checkbox"
                   checked={rows[c].enabled}
@@ -197,7 +195,7 @@ function MapsForm({ marketId }: { marketId: string }) {
                     onChange={(e) => set(c, { maxZoom: e.target.value })}
                   />
                   <fieldset className="grid gap-3 md:col-span-2 md:grid-cols-4">
-                    <legend className="mb-1 text-sm text-slate-600">{t.maps.bounds}</legend>
+                    <legend className="mb-1 ws-body-sm text-text-muted">{t.maps.bounds}</legend>
                     {BOUND_FIELDS.map((side) => (
                       <TextField
                         key={side}
@@ -221,19 +219,15 @@ function MapsForm({ marketId }: { marketId: string }) {
             </div>
           </Card>
         ))}
-        <p className="text-sm text-slate-600">{t.maps.terms}</p>
+        <p className="ws-body-sm text-text-muted">{t.maps.terms}</p>
         <TextField
           label={t.policies.changeReason}
           value={reason}
           onChange={(e) => setReason(e.target.value)}
         />
         {change.data && !change.data.ok && <Alert>{describe(change.data.error)}</Alert>}
-        {saved && (
-          <p role="status" className="text-sm text-emerald-700">
-            {t.maps.saved}
-          </p>
-        )}
-        <div className="flex gap-3">
+        {saved && <Notice>{t.maps.saved}</Notice>}
+        <div className="flex flex-wrap gap-3">
           <Button type="submit" disabled={!ready}>
             {t.common.save}
           </Button>
@@ -251,13 +245,13 @@ function MapsForm({ marketId }: { marketId: string }) {
       </form>
       <Card title={t.maps.history}>
         {history.data?.ok && history.data.value.length === 0 && (
-          <p className="text-sm text-slate-500">{t.maps.noHistory}</p>
+          <p className="ws-body-sm text-text-muted">{t.maps.noHistory}</p>
         )}
-        <ul className="space-y-1 text-sm" data-testid="maps-history">
+        <ul className="space-y-1 ws-body-sm" data-testid="maps-history">
           {history.data?.ok &&
             history.data.value.map((r) => (
               <li key={r.revision}>
-                <bdi>#{r.revision}</bdi> · {new Date(r.createdAt).toLocaleString()} ·{' '}
+                <bdi>#{r.revision}</bdi> · {formatTime(r.createdAt)} ·{' '}
                 <bdi>{r.createdByName ?? '—'}</bdi> · {r.reason}
               </li>
             ))}

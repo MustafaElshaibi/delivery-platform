@@ -4,7 +4,16 @@ import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { z } from 'zod';
-import { Alert, Button, Card, errorMessages, TextField } from '../../components/ui';
+import {
+  Alert,
+  Button,
+  Card,
+  errorMessages,
+  Loading,
+  Notice,
+  StatusTag,
+  TextField,
+} from '../../components/ui';
 import { useDescribeError, useT } from '../../i18n/i18n';
 import type { Messages } from '../../i18n/messages.en';
 import { toAsciiDigits } from '../../lib/digits';
@@ -82,7 +91,7 @@ function Status({ testId, status }: { testId: string; status: string }) {
   const t = useT();
   return (
     <span data-testid={testId} data-status={status}>
-      {statusText(t, status)}
+      <StatusTag status={status}>{statusText(t, status)}</StatusTag>
     </span>
   );
 }
@@ -111,8 +120,8 @@ function GeographyPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">{t.geo.title}</h1>
-      <p className="text-sm text-slate-600">{t.geo.intro}</p>
+      <h1 className="ws-title-lg">{t.geo.title}</h1>
+      <p className="ws-body-sm text-text-muted">{t.geo.intro}</p>
       <CountriesCard canActivate={canActivate} />
       <MarketsCard
         canActivate={canActivate}
@@ -122,69 +131,64 @@ function GeographyPage() {
         onChanged={() => queryClient.invalidateQueries({ queryKey: MARKETS_KEY })}
       />
       <Card title={t.geo.cities}>
-        {cities.isPending && <p className="text-sm text-slate-500">{t.common.loading}</p>}
+        {cities.isPending && <Loading>{t.common.loading}</Loading>}
         {cities.isError && <Alert>{t.geo.citiesLoadFailed}</Alert>}
         {cities.data && !cities.data.ok && <Alert>{describe(cities.data.error)}</Alert>}
         {toggle.data && !toggle.data.ok && <Alert>{describe(toggle.data.error)}</Alert>}
         {cities.data?.ok && cities.data.cities.length === 0 && (
-          <p className="text-sm text-slate-500">{t.geo.noCities}</p>
+          <p className="ws-body-sm text-text-muted">{t.geo.noCities}</p>
         )}
         {cities.data?.ok && cities.data.cities.length > 0 && (
-          <table className="w-full text-start text-sm" data-testid="cities">
-            <thead className="text-slate-500">
-              <tr>
-                <th className="py-2 text-start">{t.common.code}</th>
-                <th className="text-start">{t.common.name}</th>
-                <th className="text-start">{t.geo.timeZone}</th>
-                <th className="text-start">{t.geo.market}</th>
-                <th className="text-start">{t.common.status}</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {cities.data.cities.map((city) => (
-                <tr
-                  key={city.id}
-                  className="border-t border-slate-100"
-                  data-testid={`city-${city.code}`}
-                >
-                  <td className="py-2 font-mono">
-                    <Link
-                      to="/geo/$cityId"
-                      params={{ cityId: city.id }}
-                      className="font-medium underline"
-                    >
-                      {city.code}
-                    </Link>
-                  </td>
-                  <td>
-                    <bdi>{city.nameEn}</bdi> · <bdi dir="rtl">{city.nameAr}</bdi>
-                  </td>
-                  <td>
-                    <bdi>{city.timezone}</bdi>
-                  </td>
-                  <td className="font-mono">{marketCode(city.marketId)}</td>
-                  <td>
-                    <Status testId="city-status" status={city.status} />
-                  </td>
-                  <td className="text-end">
-                    <Button
-                      variant="ghost"
-                      disabled={toggle.isPending}
-                      onClick={() =>
-                        toggle.mutate({
-                          cityId: city.id,
-                          status: city.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE',
-                        })
-                      }
-                    >
-                      {city.status === 'ACTIVE' ? t.common.deactivate : t.common.activate}
-                    </Button>
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="ws-table" data-testid="cities">
+              <thead>
+                <tr>
+                  <th>{t.common.code}</th>
+                  <th>{t.common.name}</th>
+                  <th>{t.geo.timeZone}</th>
+                  <th>{t.geo.market}</th>
+                  <th>{t.common.status}</th>
+                  <th />
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {cities.data.cities.map((city) => (
+                  <tr key={city.id} data-testid={`city-${city.code}`}>
+                    <td className="font-mono">
+                      <Link to="/geo/$cityId" params={{ cityId: city.id }} className="link">
+                        {city.code}
+                      </Link>
+                    </td>
+                    <td>
+                      <bdi>{city.nameEn}</bdi> · <bdi dir="rtl">{city.nameAr}</bdi>
+                    </td>
+                    <td>
+                      <bdi>{city.timezone}</bdi>
+                    </td>
+                    <td className="font-mono">{marketCode(city.marketId)}</td>
+                    <td>
+                      <Status testId="city-status" status={city.status} />
+                    </td>
+                    <td className="ws-end whitespace-nowrap">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={toggle.isPending}
+                        onClick={() =>
+                          toggle.mutate({
+                            cityId: city.id,
+                            status: city.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE',
+                          })
+                        }
+                      >
+                        {city.status === 'ACTIVE' ? t.common.deactivate : t.common.activate}
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </Card>
       <CreateCityCard
@@ -236,65 +240,68 @@ function CountriesCard({ canActivate }: { canActivate: boolean }) {
   });
   return (
     <Card title={t.geo.countriesTitle}>
-      {query.isPending && <p className="text-sm text-slate-500">{t.common.loading}</p>}
+      {query.isPending && <Loading>{t.common.loading}</Loading>}
       {query.data && !query.data.ok && <Alert>{describe(query.data.error)}</Alert>}
       {toggle.data && !toggle.data.ok && <Alert>{describe(toggle.data.error)}</Alert>}
       {list.length > 0 && (
-        <table className="w-full text-start text-sm" data-testid="countries">
-          <thead className="text-slate-500">
-            <tr>
-              <th className="py-2 text-start">{t.common.code}</th>
-              <th className="text-start">{t.common.name}</th>
-              <th className="text-start">{t.geo.diallingCode}</th>
-              <th className="text-start">{t.geo.regions}</th>
-              <th className="text-start">{t.common.status}</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {list.map((c) => (
-              <tr
-                key={c.code}
-                className="border-t border-slate-100"
-                data-testid={`country-${c.code}`}
-              >
-                <td className="py-2 font-mono">{c.code}</td>
-                <td>
-                  <bdi>{c.nameEn}</bdi> · <bdi dir="rtl">{c.nameAr}</bdi>
-                </td>
-                <td>
-                  <bdi dir="ltr">+{c.dialCode}</bdi>
-                </td>
-                <td>{c.regionCount}</td>
-                <td>
-                  <Status testId="country-status" status={c.status} />
-                </td>
-                <td className="space-x-1 text-end rtl:space-x-reverse">
-                  <Button variant="ghost" onClick={() => setOpen(open === c.code ? null : c.code)}>
-                    {open === c.code ? t.geo.hideRegions : t.geo.regions}
-                  </Button>
-                  {canActivate && (
-                    <Button
-                      variant="ghost"
-                      disabled={toggle.isPending}
-                      onClick={() => {
-                        const reason = askReason(t.geo.activationReason);
-                        if (!reason) return;
-                        toggle.mutate({
-                          code: c.code,
-                          status: c.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE',
-                          reason,
-                        });
-                      }}
-                    >
-                      {c.status === 'ACTIVE' ? t.common.deactivate : t.common.activate}
-                    </Button>
-                  )}
-                </td>
+        <div className="overflow-x-auto">
+          <table className="ws-table" data-testid="countries">
+            <thead>
+              <tr>
+                <th>{t.common.code}</th>
+                <th>{t.common.name}</th>
+                <th>{t.geo.diallingCode}</th>
+                <th>{t.geo.regions}</th>
+                <th>{t.common.status}</th>
+                <th />
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {list.map((c) => (
+                <tr key={c.code} data-testid={`country-${c.code}`}>
+                  <td className="font-mono">{c.code}</td>
+                  <td>
+                    <bdi>{c.nameEn}</bdi> · <bdi dir="rtl">{c.nameAr}</bdi>
+                  </td>
+                  <td>
+                    <bdi dir="ltr">+{c.dialCode}</bdi>
+                  </td>
+                  <td>{c.regionCount}</td>
+                  <td>
+                    <Status testId="country-status" status={c.status} />
+                  </td>
+                  <td className="ws-end whitespace-nowrap">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setOpen(open === c.code ? null : c.code)}
+                    >
+                      {open === c.code ? t.geo.hideRegions : t.geo.regions}
+                    </Button>
+                    {canActivate && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={toggle.isPending}
+                        onClick={() => {
+                          const reason = askReason(t.geo.activationReason);
+                          if (!reason) return;
+                          toggle.mutate({
+                            code: c.code,
+                            status: c.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE',
+                            reason,
+                          });
+                        }}
+                      >
+                        {c.status === 'ACTIVE' ? t.common.deactivate : t.common.activate}
+                      </Button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       {open && <RegionsPanel countryCode={open} />}
     </Card>
@@ -343,20 +350,20 @@ function RegionsPanel({ countryCode }: { countryCode: string }) {
   const labels = { code: t.geo.regionCode, nameEn: t.geo.regionNameEn, nameAr: t.geo.regionNameAr };
   return (
     <section
-      className="mt-4 space-y-3 rounded-lg bg-slate-50 p-4"
+      className="mt-4 space-y-3 rounded-control bg-surface-sunken p-4"
       data-testid={`regions-${countryCode}`}
     >
       <h3 className="font-semibold">{t.geo.regionsOf(countryCode)}</h3>
       {toggle.data && !toggle.data.ok && <Alert>{describe(toggle.data.error)}</Alert>}
-      {list.length === 0 && <p className="text-sm text-slate-500">{t.geo.noRegions}</p>}
-      <ul className="divide-y divide-slate-200 text-sm">
+      {list.length === 0 && <p className="ws-body-sm text-text-muted">{t.geo.noRegions}</p>}
+      <ul className="divide-y divide-border ws-body-sm">
         {list.map((r) => (
           <li key={r.id} className="flex items-center gap-3 py-2" data-testid={`region-${r.code}`}>
             <span className="font-mono">{r.code}</span>
             <span>
               <bdi>{r.nameEn}</bdi> · <bdi dir="rtl">{r.nameAr}</bdi>
             </span>
-            <span className="ms-auto text-xs">
+            <span className="ms-auto ws-caption">
               <Status testId="region-status" status={r.status} />
             </span>
             <Button
@@ -385,11 +392,7 @@ function RegionsPanel({ countryCode }: { countryCode: string }) {
       >
         <div className="col-span-3 space-y-2">
           {error && <Alert>{error}</Alert>}
-          {created && (
-            <p role="status" className="text-sm text-green-700">
-              {t.geo.regionCreated(created)}
-            </p>
-          )}
+          {created && <Notice>{t.geo.regionCreated(created)}</Notice>}
         </div>
         {(['code', 'nameEn', 'nameAr'] as const).map((name) => (
           <form.Field key={name} name={name}>
@@ -517,80 +520,83 @@ function MarketsCard({
 
   return (
     <Card title={t.geo.markets}>
-      {loading && <p className="text-sm text-slate-500">{t.common.loading}</p>}
+      {loading && <Loading>{t.common.loading}</Loading>}
       {failure && <Alert>{failure}</Alert>}
       {toggle.data && !toggle.data.ok && <Alert>{describe(toggle.data.error)}</Alert>}
       {offer.data && !offer.data.ok && <Alert>{describe(offer.data.error)}</Alert>}
       {markets.length > 0 && (
-        <table className="mb-6 w-full text-start text-sm" data-testid="markets">
-          <thead className="text-slate-500">
-            <tr>
-              <th className="py-2 text-start">{t.common.code}</th>
-              <th className="text-start">{t.common.name}</th>
-              <th className="text-start">{t.geo.country}</th>
-              <th className="text-start">{t.geo.currency}</th>
-              <th className="text-start">{t.geo.cashRounding}</th>
-              <th className="text-start">{t.geo.languages}</th>
-              <th className="text-start">{t.common.status}</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {markets.map((m) => (
-              <tr key={m.id} className="border-t border-slate-100" data-testid={`market-${m.code}`}>
-                <td className="py-2 font-mono">{m.code}</td>
-                <td>
-                  <bdi>{m.name}</bdi>
-                </td>
-                <td className="font-mono">{m.countryCode ?? '—'}</td>
-                <td>{m.currencyCode}</td>
-                <td>{t.geo.minorUnits(m.cashRoundingMinor)}</td>
-                <td>
-                  <select
-                    aria-label={t.geo.languagesOf(m.code)}
-                    className="rounded-md border border-slate-300 px-2 py-1"
-                    value={languageChoice(m)}
-                    disabled={offer.isPending}
-                    onChange={(e) =>
-                      offer.mutate({ marketId: m.id, choice: e.target.value as LanguageChoice })
-                    }
-                  >
-                    {LANGUAGE_CHOICES.map((c) => (
-                      <option key={c} value={c}>
-                        {t.geo.languageChoice[c]}
-                      </option>
-                    ))}
-                  </select>
-                </td>
-                <td>
-                  <Status testId="market-status" status={m.status} />
-                </td>
-                <td className="text-end">
-                  {canActivate && (
-                    <Button
-                      variant="ghost"
-                      disabled={toggle.isPending}
-                      onClick={() => {
-                        const reason = askReason(t.geo.activationReason);
-                        if (!reason) return;
-                        toggle.mutate({
-                          marketId: m.id,
-                          status: m.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE',
-                          reason,
-                        });
-                      }}
-                    >
-                      {m.status === 'ACTIVE' ? t.common.deactivate : t.common.activate}
-                    </Button>
-                  )}
-                </td>
+        <div className="overflow-x-auto mb-6">
+          <table className="ws-table" data-testid="markets">
+            <thead>
+              <tr>
+                <th>{t.common.code}</th>
+                <th>{t.common.name}</th>
+                <th>{t.geo.country}</th>
+                <th>{t.geo.currency}</th>
+                <th>{t.geo.cashRounding}</th>
+                <th>{t.geo.languages}</th>
+                <th>{t.common.status}</th>
+                <th />
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {markets.map((m) => (
+                <tr key={m.id} data-testid={`market-${m.code}`}>
+                  <td className="font-mono">{m.code}</td>
+                  <td>
+                    <bdi>{m.name}</bdi>
+                  </td>
+                  <td className="font-mono">{m.countryCode ?? '—'}</td>
+                  <td>{m.currencyCode}</td>
+                  <td>{t.geo.minorUnits(m.cashRoundingMinor)}</td>
+                  <td>
+                    <select
+                      aria-label={t.geo.languagesOf(m.code)}
+                      className="ws-input min-w-36"
+                      value={languageChoice(m)}
+                      disabled={offer.isPending}
+                      onChange={(e) =>
+                        offer.mutate({ marketId: m.id, choice: e.target.value as LanguageChoice })
+                      }
+                    >
+                      {LANGUAGE_CHOICES.map((c) => (
+                        <option key={c} value={c}>
+                          {t.geo.languageChoice[c]}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td>
+                    <Status testId="market-status" status={m.status} />
+                  </td>
+                  <td className="ws-end whitespace-nowrap">
+                    {canActivate && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={toggle.isPending}
+                        onClick={() => {
+                          const reason = askReason(t.geo.activationReason);
+                          if (!reason) return;
+                          toggle.mutate({
+                            marketId: m.id,
+                            status: m.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE',
+                            reason,
+                          });
+                        }}
+                      >
+                        {m.status === 'ACTIVE' ? t.common.deactivate : t.common.activate}
+                      </Button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       <form
-        className="grid grid-cols-2 gap-4"
+        className="grid gap-4 sm:grid-cols-2"
         noValidate
         method="post"
         onSubmit={(event) => {
@@ -598,13 +604,9 @@ function MarketsCard({
           void form.handleSubmit();
         }}
       >
-        <div className="col-span-2 space-y-2">
+        <div className="sm:col-span-2 space-y-2">
           {error && <Alert>{error}</Alert>}
-          {created && (
-            <p role="status" className="text-sm text-green-700">
-              {t.geo.marketCreated(created)}
-            </p>
-          )}
+          {created && <Notice>{t.geo.marketCreated(created)}</Notice>}
         </div>
         {field('code', t.geo.marketCode, 'ltr')}
         {field('name', t.geo.marketName)}
@@ -612,8 +614,8 @@ function MarketsCard({
         {field('cashRoundingMinor', t.geo.roundingField, 'ltr')}
         <form.Field name="countryCode">
           {(f) => (
-            <div className="col-span-2 block text-sm">
-              <label htmlFor="market-country" className="mb-1 block font-medium text-slate-700">
+            <div className="sm:col-span-2 block ws-body-sm">
+              <label htmlFor="market-country" className="ws-field__label">
                 {t.geo.country}
               </label>
               <select
@@ -621,7 +623,7 @@ function MarketsCard({
                 name={f.name}
                 value={f.state.value}
                 onChange={(e) => f.handleChange(e.target.value)}
-                className="w-full rounded-md border border-slate-300 px-3 py-2"
+                className="ws-input"
               >
                 <option value="">{t.geo.chooseCountryOption}</option>
                 {countries.map((c) => (
@@ -631,7 +633,7 @@ function MarketsCard({
                 ))}
               </select>
               {errorMessages(f.state.meta.errors).map((message) => (
-                <span key={message} className="mt-1 block text-xs text-red-600">
+                <span key={message} className="ws-field__error">
                   {message}
                 </span>
               ))}
@@ -643,7 +645,7 @@ function MarketsCard({
             <Button
               type="submit"
               disabled={!hydrated || submitting}
-              className="col-span-2 justify-self-start"
+              className="sm:col-span-2 justify-self-start"
             >
               {t.geo.createMarket}
             </Button>
@@ -710,7 +712,7 @@ function CreateCityCard({
   return (
     <Card title={t.geo.addCity}>
       <form
-        className="grid grid-cols-2 gap-4"
+        className="grid gap-4 sm:grid-cols-2"
         noValidate
         method="post"
         onSubmit={(event) => {
@@ -718,13 +720,9 @@ function CreateCityCard({
           void form.handleSubmit();
         }}
       >
-        <div className="col-span-2 space-y-2">
+        <div className="sm:col-span-2 space-y-2">
           {error && <Alert>{error}</Alert>}
-          {created && (
-            <p role="status" className="text-sm text-green-700">
-              {t.geo.cityCreated(created)}
-            </p>
-          )}
+          {created && <Notice>{t.geo.cityCreated(created)}</Notice>}
         </div>
         {field('code', t.geo.cityCode, 'ltr')}
         {field('timezone', t.geo.timeZone, 'ltr')}
@@ -732,8 +730,8 @@ function CreateCityCard({
         {field('nameAr', t.geo.arabicName, 'rtl')}
         <form.Field name="marketId">
           {(f) => (
-            <div className="col-span-2 block text-sm">
-              <label htmlFor="city-market" className="mb-1 block font-medium text-slate-700">
+            <div className="sm:col-span-2 block ws-body-sm">
+              <label htmlFor="city-market" className="ws-field__label">
                 {t.geo.market}
               </label>
               <select
@@ -741,7 +739,7 @@ function CreateCityCard({
                 name={f.name}
                 value={f.state.value}
                 onChange={(e) => f.handleChange(e.target.value)}
-                className="w-full rounded-md border border-slate-300 px-3 py-2"
+                className="ws-input"
               >
                 <option value="">{t.geo.chooseMarketOption}</option>
                 {markets.map((m) => (
@@ -751,7 +749,7 @@ function CreateCityCard({
                 ))}
               </select>
               {errorMessages(f.state.meta.errors).map((message) => (
-                <span key={message} className="mt-1 block text-xs text-red-600">
+                <span key={message} className="ws-field__error">
                   {message}
                 </span>
               ))}
@@ -777,7 +775,7 @@ function CreateCityCard({
             <Button
               type="submit"
               disabled={!hydrated || submitting}
-              className="col-span-2 justify-self-start"
+              className="sm:col-span-2 justify-self-start"
             >
               {t.geo.createCity}
             </Button>
@@ -809,8 +807,8 @@ function RegionSelect({
   });
   const list = regions.data?.ok ? regions.data.regions : [];
   return (
-    <div className="col-span-2 block text-sm">
-      <label htmlFor="city-region" className="mb-1 block font-medium text-slate-700">
+    <div className="sm:col-span-2 block ws-body-sm">
+      <label htmlFor="city-region" className="ws-field__label">
         {t.geo.region}
       </label>
       <select
@@ -818,7 +816,7 @@ function RegionSelect({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         disabled={!countryCode}
-        className="w-full rounded-md border border-slate-300 px-3 py-2"
+        className="ws-input"
       >
         <option value="">{countryCode ? t.geo.chooseRegionOption : t.geo.chooseMarketFirst}</option>
         {list.map((r) => (
@@ -828,7 +826,7 @@ function RegionSelect({
         ))}
       </select>
       {errors.map((message) => (
-        <span key={message} className="mt-1 block text-xs text-red-600">
+        <span key={message} className="ws-field__error">
           {message}
         </span>
       ))}

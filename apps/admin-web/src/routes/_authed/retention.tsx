@@ -3,6 +3,7 @@ import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { Alert, Button, Card, TextField } from '../../components/ui';
+import { useFormatTime } from '../../components/support';
 import { useDescribeError, useT } from '../../i18n/i18n';
 import { hasPermission } from '../../lib/permissions';
 import { useHydrated } from '../../lib/use-hydrated';
@@ -53,13 +54,13 @@ function RetentionPage() {
   const periods = overview.data?.ok ? overview.data.value.periods : [];
   const marketCode = (id: string | null) =>
     periods.find((p) => p.marketId === id)?.marketCode ?? id;
-  const when = (value: string) => new Date(value).toLocaleString();
+  const when = useFormatTime();
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">{r.title}</h1>
-        <p className="mt-1 text-sm text-slate-600">{r.intro}</p>
+        <h1 className="ws-title-lg">{r.title}</h1>
+        <p className="mt-1 ws-body-sm text-text-muted">{r.intro}</p>
       </div>
       {failed && !failed.ok && <Alert>{describe(failed.error)}</Alert>}
       {overview.data?.ok && !overview.data.value.purgeAllowed && <Alert>{r.purgeDisabled}</Alert>}
@@ -74,7 +75,7 @@ function RetentionPage() {
             </tr>
           ))}
         </Table>
-        <Link to="/policies" className="mt-2 inline-block text-sm underline">
+        <Link to="/policies" className="link mt-2 inline-block ws-body-sm">
           {r.changePeriods}
         </Link>
       </Card>
@@ -107,7 +108,7 @@ function RetentionPage() {
             )}
           />
         )}
-        <ul className="divide-y divide-slate-200">
+        <ul className="divide-y divide-border">
           {holds.data?.ok &&
             holds.data.value.map((hold) => (
               <HoldRow
@@ -119,7 +120,7 @@ function RetentionPage() {
             ))}
         </ul>
         {holds.data?.ok && holds.data.value.length === 0 && (
-          <p className="text-sm text-slate-500">{r.noHolds}</p>
+          <p className="ws-body-sm text-text-muted">{r.noHolds}</p>
         )}
       </Card>
     </div>
@@ -128,10 +129,10 @@ function RetentionPage() {
 
 function Table({ head, children }: { head: string[]; children: React.ReactNode }) {
   return (
-    <div className="overflow-x-auto">
-      <table className="mt-2 w-full text-sm">
+    <div className="overflow-x-auto mt-2">
+      <table className="ws-table">
         <thead>
-          <tr className="text-slate-500">
+          <tr>
             {head.map((h) => (
               <th key={h} className="pe-4 text-start font-medium">
                 {h}
@@ -166,11 +167,11 @@ function HoldRow({
     },
   });
   return (
-    <li className="space-y-1 py-2 text-sm" data-testid="retention-hold">
+    <li className="space-y-1 py-2 ws-body-sm" data-testid="retention-hold">
       <p>
         <span className="font-medium">{r.scopes[hold.scope]}</span>
         {subject && <bdi className="ms-2">{subject}</bdi>}
-        <span className="ms-2 text-slate-600">{hold.reason}</span>
+        <span className="ms-2 text-text-muted">{hold.reason}</span>
         <span className="ms-2">{hold.releasedAt ? r.released : r.active}</span>
       </p>
       {canManage && !hold.releasedAt && (
@@ -231,10 +232,10 @@ function PlaceHoldForm({ markets }: { markets: { id: string; code: string }[] })
         place.mutate();
       }}
     >
-      <label className="block text-sm">
-        <span className="mb-1 block font-medium text-slate-700">{r.appliesTo}</span>
+      <label className="ws-field">
+        <span className="ws-field__label">{r.appliesTo}</span>
         <select
-          className="rounded-md border border-slate-300 px-3 py-2"
+          className="ws-input"
           value={scope}
           onChange={(e) => {
             setScope(e.target.value as Scope);
@@ -249,13 +250,9 @@ function PlaceHoldForm({ markets }: { markets: { id: string; code: string }[] })
         </select>
       </label>
       {scope === 'MARKET' && (
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium text-slate-700">{r.scopes.MARKET}</span>
-          <select
-            className="rounded-md border border-slate-300 px-3 py-2"
-            value={subject}
-            onChange={(e) => setSubject(e.target.value)}
-          >
+        <label className="ws-field">
+          <span className="ws-field__label">{r.scopes.MARKET}</span>
+          <select className="ws-input" value={subject} onChange={(e) => setSubject(e.target.value)}>
             <option value="" />
             {markets.map((m) => (
               <option key={m.id} value={m.id}>

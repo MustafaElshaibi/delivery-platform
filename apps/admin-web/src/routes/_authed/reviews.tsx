@@ -2,9 +2,9 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
-import { Badge, Filter, LoadMore, useYesNo } from '../../components/directory';
+import { Filter, LoadMore, useYesNo } from '../../components/directory';
 import { useFormatTime } from '../../components/support';
-import { Alert, Button, Card, TextField } from '../../components/ui';
+import { Alert, Badge, Button, Card, Loading, TextField } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { hasPermission } from '../../lib/permissions';
 import { useHydrated } from '../../lib/use-hydrated';
@@ -71,9 +71,9 @@ function ReviewsPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">{r.title}</h1>
+      <h1 className="ws-title-lg">{r.title}</h1>
       <Card>
-        <p className="mb-4 text-sm text-slate-500">{r.intro}</p>
+        <p className="mb-4 ws-body-sm text-text-muted">{r.intro}</p>
         <div className="grid items-end gap-3 sm:grid-cols-3">
           <Filter
             label={r.ratingFilter}
@@ -97,7 +97,10 @@ function ReviewsPage() {
           )}
         </div>
         {filters.store && (
-          <p className="mt-3 flex flex-wrap items-center gap-2 text-sm" data-testid="store-filter">
+          <p
+            className="mt-3 flex flex-wrap items-center gap-2 ws-body-sm"
+            data-testid="store-filter"
+          >
             {r.oneStore} <bdi className="font-medium">{filters.store.name}</bdi>
             <Button type="button" variant="ghost" onClick={() => set({ store: null })}>
               {r.allStores}
@@ -106,15 +109,15 @@ function ReviewsPage() {
         )}
       </Card>
       <Card>
-        {reviews.isPending && <p className="text-sm text-slate-500">{t.common.loading}</p>}
+        {reviews.isPending && <Loading>{t.common.loading}</Loading>}
         {failed && !failed.ok && <Alert>{describe(failed.error)}</Alert>}
         {!reviews.isPending && !failed && rows.length === 0 && (
-          <p className="text-sm text-slate-500" data-testid="no-reviews">
+          <p className="ws-body-sm text-text-muted" data-testid="no-reviews">
             {r.none}
           </p>
         )}
         {rows.length > 0 && (
-          <ul className="divide-y divide-slate-100" data-testid="reviews">
+          <ul className="divide-y divide-border" data-testid="reviews">
             {rows.map((review) => (
               <ReviewRow
                 key={review.id}
@@ -175,9 +178,9 @@ function ReviewRow({
   const orderRef = `#${review.orderId.replace(/-/g, '').slice(-6).toUpperCase()}`;
 
   return (
-    <li className="space-y-2 py-4 text-sm" data-testid={`review-${review.orderId}`}>
+    <li className="space-y-2 py-4 ws-body-sm" data-testid={`review-${review.orderId}`}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <button type="button" className="font-semibold underline" onClick={onStore}>
+        <button type="button" className="link" onClick={onStore}>
           <bdi>{review.storeName}</bdi>
         </button>
         <span data-testid="store-rating">{r.storeRating(review.storeRating)}</span>
@@ -192,7 +195,7 @@ function ReviewRow({
           </span>
         )}
         {canSeeOrders ? (
-          <Link to="/orders/$orderId" params={{ orderId: review.orderId }} className="underline">
+          <Link to="/orders/$orderId" params={{ orderId: review.orderId }} className="link">
             {r.order} <bdi dir="ltr">{orderRef}</bdi>
           </Link>
         ) : (
@@ -200,7 +203,7 @@ function ReviewRow({
             {r.order} <bdi dir="ltr">{orderRef}</bdi>
           </span>
         )}
-        <span className="text-slate-500">{formatTime(review.createdAt)}</span>
+        <span className="text-text-muted">{formatTime(review.createdAt)}</span>
         {review.edited && <Badge>{r.edited}</Badge>}
         {isHidden && <Badge tone="warn">{r.hidden}</Badge>}
       </div>
@@ -210,10 +213,10 @@ function ReviewRow({
           {review.comment}
         </p>
       ) : (
-        <p className="text-slate-400">{r.noComment}</p>
+        <p className="text-text-muted">{r.noComment}</p>
       )}
       {isHidden && (
-        <p className="text-slate-500" data-testid="hidden-note">
+        <p className="text-text-muted" data-testid="hidden-note">
           {r.hiddenNote(review.hiddenByName ?? '—', formatTime(String(review.hiddenAt)))}{' '}
           <bdi>{review.hiddenReason}</bdi>
         </p>

@@ -2,9 +2,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useEffect, useState } from 'react';
-import { Alert, Button, Card, TextField } from '../../components/ui';
+import { Alert, Button, Card, Loading, Notice, TextField } from '../../components/ui';
+import { useFormatTime } from '../../components/support';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { policyTexts } from '../../i18n/policy-texts';
+import { ownColours } from '../../lib/brand-colours';
 import { hasPermission } from '../../lib/permissions';
 import { useHydrated } from '../../lib/use-hydrated';
 import { completeUpload, fileView, startBrandingUpload } from '../../server/files.functions';
@@ -87,6 +89,7 @@ function toValues(effective: JsonObject | null): Values {
 }
 
 function BrandingPage() {
+  const formatTime = useFormatTime();
   const t = useT();
   const locale = useLocale();
   const describe = useDescribeError();
@@ -149,10 +152,8 @@ function BrandingPage() {
   if (!definition || !current) {
     return (
       <div className="space-y-4">
-        <h1 className="text-2xl font-semibold">{t.branding.title}</h1>
-        {(catalogue.isPending || view.isPending) && (
-          <p className="text-sm text-slate-500">{t.common.loading}</p>
-        )}
+        <h1 className="ws-title-lg">{t.branding.title}</h1>
+        {(catalogue.isPending || view.isPending) && <Loading>{t.common.loading}</Loading>}
         {view.data && !view.data.ok && <Alert>{describe(view.data.error)}</Alert>}
       </div>
     );
@@ -166,10 +167,10 @@ function BrandingPage() {
   const field = (name: string) => {
     if (name === 'defaultTheme') {
       return (
-        <label key={name} className="block text-sm">
-          <span className="mb-1 block font-medium text-slate-700">{label(name)}</span>
+        <label key={name} className="ws-field">
+          <span className="ws-field__label">{label(name)}</span>
           <select
-            className="w-full rounded-md border border-slate-300 px-3 py-2"
+            className="ws-input"
             value={values[name] ?? 'light'}
             onChange={(e) => set(name, e.target.value)}
           >
@@ -194,7 +195,7 @@ function BrandingPage() {
           <input
             type="color"
             aria-label={label(name)}
-            className="mb-1 h-9 w-12 rounded border border-slate-300"
+            className="ws-input w-14! flex-none p-1!"
             value={/^#[0-9a-fA-F]{6}$/.test(values[name] ?? '') ? values[name] : '#000000'}
             onChange={(e) => set(name, e.target.value.toUpperCase())}
           />
@@ -215,8 +216,8 @@ function BrandingPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">{t.branding.title}</h1>
-        <p className="mt-1 text-sm text-slate-600">{t.branding.intro}</p>
+        <h1 className="ws-title-lg">{t.branding.title}</h1>
+        <p className="mt-1 ws-body-sm text-text-muted">{t.branding.intro}</p>
       </div>
       <Preview values={values} />
       <form
@@ -232,9 +233,10 @@ function BrandingPage() {
         </Card>
         <Card title={t.branding.look}>
           <div className="grid gap-3 md:grid-cols-2">{GROUPS.look.map(field)}</div>
+          <p className="mt-3 ws-body-sm ws-muted">{t.branding.colourNote}</p>
         </Card>
         <Card title={t.branding.logos}>
-          <p className="mb-3 text-sm text-slate-600">{t.branding.logosHint}</p>
+          <p className="mb-3 ws-body-sm text-text-muted">{t.branding.logosHint}</p>
           <div className="grid gap-4 md:grid-cols-3">
             {GROUPS.logos.map((name) => (
               <LogoField
@@ -250,31 +252,27 @@ function BrandingPage() {
         <Card title={t.branding.contact}>
           <div className="grid gap-3 md:grid-cols-2">{GROUPS.contact.map(field)}</div>
         </Card>
-        <p className="text-sm text-slate-600">{t.branding.nativeNote}</p>
+        <p className="ws-body-sm text-text-muted">{t.branding.nativeNote}</p>
         <TextField
           label={t.policies.changeReason}
           value={reason}
           onChange={(e) => setReason(e.target.value)}
         />
         {save.data && !save.data.ok && <Alert>{describe(save.data.error)}</Alert>}
-        {saved && (
-          <p role="status" className="text-sm text-emerald-700">
-            {t.branding.saved}
-          </p>
-        )}
+        {saved && <Notice>{t.branding.saved}</Notice>}
         <Button type="submit" disabled={!hydrated || save.isPending || reason.trim().length < 3}>
           {t.common.save}
         </Button>
       </form>
       <Card title={t.branding.history}>
         {history.data?.ok && history.data.value.length === 0 && (
-          <p className="text-sm text-slate-500">{t.branding.noHistory}</p>
+          <p className="ws-body-sm text-text-muted">{t.branding.noHistory}</p>
         )}
-        <ul className="space-y-1 text-sm" data-testid="branding-history">
+        <ul className="space-y-1 ws-body-sm" data-testid="branding-history">
           {history.data?.ok &&
             [...history.data.value].reverse().map((r) => (
               <li key={r.revision}>
-                <bdi>#{r.revision}</bdi> · {new Date(r.createdAt).toLocaleString()} ·{' '}
+                <bdi>#{r.revision}</bdi> · {formatTime(r.createdAt)} ·{' '}
                 <bdi>{r.createdByName ?? '—'}</bdi> · {r.reason}
               </li>
             ))}
@@ -283,6 +281,10 @@ function BrandingPage() {
     </div>
   );
 }
+
+/** The colour the apps really use for this value: a readable shade, or Wassel's own orange. */
+const shownPrimary = (value: string) =>
+  (/^#[0-9a-f]{6}$/i.test(value) ? ownColours(value)?.light : null) ?? '#d13b00';
 
 /** What the brand looks like with the values being edited. */
 function Preview({ values }: { values: Values }) {
@@ -293,17 +295,17 @@ function Preview({ values }: { values: Values }) {
   return (
     <div
       data-testid="branding-preview"
-      className="flex items-center gap-4 rounded-lg p-4 text-white"
-      style={{ background: values.primaryColor || '#0F766E' }}
+      className="flex flex-wrap items-center gap-4 rounded-card p-5 text-white"
+      style={{ background: shownPrimary(values.primaryColor ?? '') }}
     >
       {logo ? (
-        <img src={logo} alt="" className="h-10 w-auto rounded bg-white p-1" />
+        <img src={logo} alt="" className="h-10 w-auto rounded-sm bg-white p-1" />
       ) : (
-        <span className="rounded bg-white/20 px-2 py-1 text-xs">{t.branding.noLogo}</span>
+        <span className="rounded-sm bg-white/20 px-2 py-1 ws-caption">{t.branding.noLogo}</span>
       )}
-      <span className="text-xl font-semibold">{name}</span>
+      <span className="ws-title-lg">{name}</span>
       <span
-        className="ms-auto rounded px-3 py-1 text-sm font-medium"
+        className="ms-auto rounded-full px-4 py-2 font-medium"
         style={{
           background: values.accentColor || '#F59E0B',
           color: values.secondaryColor || '#0F172A',
@@ -379,17 +381,18 @@ function LogoField({
   }
 
   return (
-    <div className="space-y-2 text-sm" data-testid={`logo-${name}`}>
-      <span className="block font-medium text-slate-700">{label}</span>
-      <div className="flex h-20 items-center justify-center rounded border border-dashed border-slate-300 bg-slate-50">
+    <div className="space-y-2 ws-body-sm" data-testid={`logo-${name}`}>
+      <span className="block font-medium text-text">{label}</span>
+      <div className="flex h-20 items-center justify-center rounded-sm border border-dashed border-border bg-surface-sunken">
         {url ? (
           <img src={url} alt={label} className="max-h-16 max-w-full" />
         ) : (
-          <span className="text-slate-400">{t.branding.noLogo}</span>
+          <span className="text-text-muted">{t.branding.noLogo}</span>
         )}
       </div>
       <input
         type="file"
+        className="file-input"
         aria-label={`${t.branding.upload}: ${label}`}
         accept="image/png,image/jpeg,image/webp"
         disabled={!hydrated || busy}
@@ -399,7 +402,7 @@ function LogoField({
           e.target.value = '';
         }}
       />
-      {busy && <p className="text-slate-500">{t.branding.uploading}</p>}
+      {busy && <p className="text-text-muted">{t.branding.uploading}</p>}
       {fileId && (
         <Button type="button" variant="ghost" onClick={() => onChange('')}>
           {t.branding.removeLogo}

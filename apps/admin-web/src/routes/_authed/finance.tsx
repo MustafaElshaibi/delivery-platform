@@ -1,4 +1,5 @@
-import { createFileRoute, Link, Outlet, redirect } from '@tanstack/react-router';
+import { createFileRoute, Link, Outlet, redirect, useLocation } from '@tanstack/react-router';
+import { useEffect, useRef } from 'react';
 import { useCurrencyExponents } from '../../components/finance';
 import { useT } from '../../i18n/i18n';
 import { hasPermission } from '../../lib/permissions';
@@ -28,80 +29,89 @@ function FinanceLayout() {
   const settle = hasPermission(profile, 'settlements.read');
   const account = hasPermission(profile, 'accounting.read');
   const payments = hasPermission(profile, 'payments.read');
-  const active = { className: 'font-semibold border-b-2 border-slate-900' };
-  const tab = 'pb-1';
+  const tabs = useRef<HTMLElement>(null);
+  const { pathname } = useLocation();
+  // On a phone the tabs are one row that scrolls: keep the open one in sight.
+  useEffect(() => {
+    tabs.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
+  }, [pathname]);
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-semibold">{t.finance.title}</h1>
-      <p className="max-w-3xl text-sm text-slate-600">{t.finance.intro}</p>
-      <nav className="flex flex-wrap gap-x-5 gap-y-2 text-sm" data-testid="finance-tabs">
+      <h1 className="ws-title-lg">{t.finance.title}</h1>
+      <p className="max-w-3xl ws-body-sm text-text-muted">{t.finance.intro}</p>
+      <nav
+        ref={tabs}
+        className="-mx-1 flex gap-1 overflow-x-auto sm:flex-wrap"
+        aria-label={t.finance.nav}
+        data-testid="finance-tabs"
+      >
         {(settle || account) && (
-          <Link to="/finance/overview" className={tab} activeProps={active}>
+          <Link to="/finance/overview" className="tab">
             {t.finance.tabs.overview}
           </Link>
         )}
         {(settle || account) && (
-          <Link to="/finance/reports" className={tab} activeProps={active}>
+          <Link to="/finance/reports" className="tab">
             {t.finance.tabs.reports}
           </Link>
         )}
         {payments && (
-          <Link to="/finance/refunds" className={tab} activeProps={active}>
+          <Link to="/finance/refunds" className="tab">
             {t.refunds.tabs.refunds}
           </Link>
         )}
         {payments && (
-          <Link to="/finance/payment-cases" className={tab} activeProps={active}>
+          <Link to="/finance/payment-cases" className="tab">
             {t.refunds.tabs.cases}
           </Link>
         )}
         {settle && (
-          <Link to="/finance/statements" className={tab} activeProps={active}>
+          <Link to="/finance/statements" className="tab">
             {t.finance.tabs.statements}
           </Link>
         )}
         {settle && (
-          <Link to="/finance/payouts" className={tab} activeProps={active}>
+          <Link to="/finance/payouts" className="tab">
             {t.finance.tabs.payouts}
           </Link>
         )}
         {settle && (
-          <Link to="/finance/destinations" className={tab} activeProps={active}>
+          <Link to="/finance/destinations" className="tab">
             {t.finance.tabs.destinations}
           </Link>
         )}
         {settle && (
-          <Link to="/finance/collections" className={tab} activeProps={active}>
+          <Link to="/finance/collections" className="tab">
             {t.finance.tabs.collections}
           </Link>
         )}
         {hasPermission(profile, 'payments.outgoing.hold') && (
-          <Link to="/finance/outgoing-money" className={tab} activeProps={active}>
+          <Link to="/finance/outgoing-money" className="tab">
             {t.outgoing.tab}
           </Link>
         )}
         {account && (
-          <Link to="/finance/adjustments" className={tab} activeProps={active}>
+          <Link to="/finance/adjustments" className="tab">
             {t.finance.tabs.adjustments}
           </Link>
         )}
         {settle && (
-          <Link to="/finance/cases" className={tab} activeProps={active}>
+          <Link to="/finance/cases" className="tab">
             {t.finance.tabs.cases}
           </Link>
         )}
         {account && (
-          <Link to="/finance/posting-rules" className={tab} activeProps={active}>
+          <Link to="/finance/posting-rules" className="tab">
             {t.finance.tabs.postingRules}
           </Link>
         )}
         {account && (
-          <Link to="/accounting" className={tab}>
+          <Link to="/accounting" className="tab">
             {t.finance.tabs.accounting}
           </Link>
         )}
         {account && (
-          <Link to="/ledger-reports" className={tab}>
+          <Link to="/ledger-reports" className="tab">
             {t.finance.tabs.ledger}
           </Link>
         )}

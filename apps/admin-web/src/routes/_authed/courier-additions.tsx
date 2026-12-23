@@ -3,7 +3,7 @@ import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { z } from 'zod';
-import { Alert, Button, Card, TextField } from '../../components/ui';
+import { Alert, Button, Card, Loading, Notice, StatusTag, TextField } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { intlLocale } from '../../i18n/locale';
 import { shortRef } from '../../lib/delivery-labels';
@@ -56,10 +56,10 @@ function AdditionsPage() {
   });
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">{t.additions.title}</h1>
-      <p className="max-w-3xl text-sm text-slate-600">{t.additions.intro}</p>
+      <h1 className="ws-title-lg">{t.additions.title}</h1>
+      <p className="max-w-3xl ws-body-sm text-text-muted">{t.additions.intro}</p>
       <Card>
-        <label htmlFor="additions-market" className="mb-1 block text-sm font-medium">
+        <label htmlFor="additions-market" className="ws-field__label">
           {t.pay.market}
         </label>
         {markets.data && !markets.data.ok ? (
@@ -71,7 +71,7 @@ function AdditionsPage() {
             onChange={(e) =>
               e.target.value && void navigate({ search: { marketId: e.target.value } })
             }
-            className="w-full max-w-md rounded-md border border-slate-300 px-3 py-2"
+            className="ws-input max-w-md"
           >
             <option value="">{t.pay.chooseMarket}</option>
             {markets.data?.ok &&
@@ -121,7 +121,7 @@ function MarketAdditions({
     staleTime: 0,
   });
   if (scopes.isPending || rules.isPending) {
-    return <p className="text-sm text-slate-500">{t.common.loading}</p>;
+    return <Loading>{t.common.loading}</Loading>;
   }
   if (scopes.data && !scopes.data.ok) return <Alert>{describe(scopes.data.error)}</Alert>;
   if (rules.data && !rules.data.ok) return <Alert>{describe(rules.data.error)}</Alert>;
@@ -150,7 +150,7 @@ function MarketAdditions({
       {canSetRates ? (
         <AddRate options={options} cityName={cityName} />
       ) : (
-        <p className="text-sm text-slate-500">{t.additions.readOnlyRates}</p>
+        <p className="ws-body-sm text-text-muted">{t.additions.readOnlyRates}</p>
       )}
       {canManage && <ProposeCard options={options} />}
       <AdditionsList options={options} viewerId={viewerId} canManage={canManage} />
@@ -212,35 +212,35 @@ function RatesTable({
   return (
     <Card title={t.additions.ratesTitle}>
       {rules.length === 0 ? (
-        <p className="text-sm text-slate-500">{t.additions.noRates}</p>
+        <p className="ws-body-sm text-text-muted">{t.additions.noRates}</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-sm" data-testid="addition-rules">
-            <thead className="text-slate-500">
+          <table className="ws-table" data-testid="addition-rules">
+            <thead>
               <tr>
-                <th className="py-2 text-start font-medium">{t.additions.kind}</th>
-                <th className="py-2 text-start font-medium">{t.pay.appliesTo}</th>
-                <th className="py-2 text-start font-medium">{t.pay.version}</th>
-                <th className="py-2 text-start font-medium">{t.additions.rate}</th>
-                <th className="py-2 text-start font-medium">{t.pay.from}</th>
-                <th className="py-2 text-start font-medium">{t.pay.state}</th>
+                <th>{t.additions.kind}</th>
+                <th>{t.pay.appliesTo}</th>
+                <th>{t.pay.version}</th>
+                <th>{t.additions.rate}</th>
+                <th>{t.pay.from}</th>
+                <th>{t.pay.state}</th>
                 <th />
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody>
               {sorted.map((r) => {
                 const state = states.get(r.id) ?? 'ENDED';
                 const proposed = r.status === 'PROPOSED';
                 return (
                   <tr key={r.id} data-testid={`addition-rule-${r.id}`}>
-                    <td className="py-2">{t.additions.kindLabel[r.kind] ?? r.kind}</td>
-                    <td className="py-2">
+                    <td>{t.additions.kindLabel[r.kind] ?? r.kind}</td>
+                    <td>
                       {scopeLabel(r.scope, r.scopeId)}
-                      {r.note && <div className="text-xs text-slate-500">“{r.note}”</div>}
-                      {r.reason && <div className="text-xs text-slate-500">“{r.reason}”</div>}
+                      {r.note && <div className="ws-caption text-text-muted">“{r.note}”</div>}
+                      {r.reason && <div className="ws-caption text-text-muted">“{r.reason}”</div>}
                     </td>
-                    <td className="py-2">{r.version}</td>
-                    <td className="py-2 font-medium">
+                    <td>{r.version}</td>
+                    <td>
                       <bdi dir="ltr">
                         {r.kind === 'WAITING_TIME'
                           ? t.additions.waitingRate(
@@ -251,28 +251,34 @@ function RatesTable({
                           : money(r.fixedMinor ?? '0')}
                       </bdi>
                       {r.fixture && (
-                        <div className="text-xs font-normal text-amber-700">{t.pay.fixture}</div>
+                        <div className="ws-caption font-normal text-warning">{t.pay.fixture}</div>
                       )}
                     </td>
-                    <td className="py-2">{dateTime.format(new Date(r.validFrom))}</td>
-                    <td className="py-2" data-status={r.status === 'APPROVED' ? state : r.status}>
-                      {r.status === 'APPROVED'
-                        ? t.pay.stateLabel[state]
-                        : t.additions.status[r.status]}
+                    <td>{dateTime.format(new Date(r.validFrom))}</td>
+                    <td data-status={r.status === 'APPROVED' ? state : r.status}>
+                      <StatusTag status={r.status === 'APPROVED' ? state : r.status}>
+                        {r.status === 'APPROVED'
+                          ? t.pay.stateLabel[state]
+                          : t.additions.status[r.status]}
+                      </StatusTag>
                     </td>
-                    <td className="py-2 text-end">
+                    <td className="ws-end whitespace-nowrap">
                       {proposed && canManage && r.proposedBy === viewerId && (
-                        <span className="text-xs text-slate-500">{t.additions.waitingOther}</span>
+                        <span className="ws-caption text-text-muted">
+                          {t.additions.waitingOther}
+                        </span>
                       )}
                       {proposed && canManage && r.proposedBy !== viewerId && (
                         <div className="flex justify-end gap-2">
                           <Button
+                            size="sm"
                             disabled={!hydrated || decide.isPending}
                             onClick={() => decide.mutate({ ruleId: r.id, step: 'approve' })}
                           >
                             {t.additions.approve}
                           </Button>
                           <Button
+                            size="sm"
                             variant="ghost"
                             disabled={!hydrated || decide.isPending}
                             onClick={() => decide.mutate({ ruleId: r.id, step: 'reject' })}
@@ -286,6 +292,7 @@ function RatesTable({
                         r.status === 'APPROVED' &&
                         (state === 'CURRENT' || state === 'SCHEDULED') && (
                           <Button
+                            size="sm"
                             variant="ghost"
                             disabled={!hydrated || retire.isPending}
                             onClick={() => retire.mutate(r.id)}
@@ -400,14 +407,14 @@ function AddRate({
         }}
       >
         <div>
-          <label htmlFor="addition-scope" className="mb-1 block text-sm font-medium">
+          <label htmlFor="addition-scope" className="ws-field__label">
             {t.pay.appliesTo}
           </label>
           <select
             id="addition-scope"
             value={target}
             onChange={(e) => setTarget(e.target.value)}
-            className="w-full rounded-md border border-slate-300 px-3 py-2"
+            className="ws-input"
           >
             <option value="">{t.pay.chooseScope}</option>
             <option value={`MARKET:${options.marketId}`}>
@@ -435,14 +442,14 @@ function AddRate({
           </select>
         </div>
         <div>
-          <label htmlFor="addition-kind" className="mb-1 block text-sm font-medium">
+          <label htmlFor="addition-kind" className="ws-field__label">
             {t.additions.kind}
           </label>
           <select
             id="addition-kind"
             value={kind}
             onChange={(e) => setKind(e.target.value as RateKind | '')}
-            className="w-full rounded-md border border-slate-300 px-3 py-2"
+            className="ws-input"
           >
             <option value="">{t.additions.chooseKind}</option>
             {(['WAITING_TIME', 'FAILED_DELIVERY', 'RETURN_TRIP'] as const).map((k) => (
@@ -461,7 +468,7 @@ function AddRate({
                 value={courierId}
                 onChange={(e) => setCourierId(e.target.value)}
               />
-              <p className="mt-1 text-xs text-slate-500">{t.additions.courierHint}</p>
+              <p className="mt-1 ws-caption text-text-muted">{t.additions.courierHint}</p>
             </div>
             <TextField
               label={t.additions.courierReason}
@@ -520,15 +527,11 @@ function AddRate({
           </div>
         )}
         {create.data?.ok && (
-          <p
-            className="text-sm text-green-700 md:col-span-2"
-            role="status"
-            data-testid="addition-rate-added"
-          >
+          <Notice className="md:col-span-2" data-testid="addition-rate-added">
             {create.data.value.status === 'PROPOSED'
               ? t.additions.sent
               : t.additions.added(create.data.value.version)}
-          </p>
+          </Notice>
         )}
       </form>
     </Card>
@@ -582,14 +585,14 @@ function ProposeCard({ options }: { options: PayoutScopeOptions }) {
             value={deliveryId}
             onChange={(e) => setDeliveryId(e.target.value)}
           />
-          <p className="mt-1 text-xs text-slate-500">{t.additions.deliveryHint}</p>
+          <p className="mt-1 ws-caption text-text-muted">{t.additions.deliveryHint}</p>
         </div>
-        <label className="block text-sm font-medium">
-          {t.additions.kind}
+        <label className="ws-field">
+          <span className="ws-field__label">{t.additions.kind}</span>
           <select
             value={kind}
             onChange={(e) => setKind(e.target.value as 'BONUS' | 'ADJUSTMENT')}
-            className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2"
+            className="ws-input"
           >
             <option value="BONUS">{t.additions.kindLabel.BONUS}</option>
             <option value="ADJUSTMENT">{t.additions.kindLabel.ADJUSTMENT}</option>
@@ -619,11 +622,7 @@ function ProposeCard({ options }: { options: PayoutScopeOptions }) {
         </div>
         {problem && <Alert>{problem}</Alert>}
         {propose.data && !propose.data.ok && <Alert>{describe(propose.data.error)}</Alert>}
-        {propose.data?.ok && (
-          <p role="status" className="text-sm text-green-700" data-testid="addition-proposed">
-            {t.additions.sent}
-          </p>
-        )}
+        {propose.data?.ok && <Notice data-testid="addition-proposed">{t.additions.sent}</Notice>}
       </form>
     </Card>
   );
@@ -645,13 +644,13 @@ function AdditionsList({
   const rows = list.data?.ok ? list.data.value.filter((a) => a.marketId === options.marketId) : [];
   return (
     <Card title={t.additions.listTitle}>
-      {list.isPending && <p className="text-sm text-slate-500">{t.common.loading}</p>}
+      {list.isPending && <Loading>{t.common.loading}</Loading>}
       {list.data && !list.data.ok && <Alert>{describe(list.data.error)}</Alert>}
       {list.data?.ok && rows.length === 0 && (
-        <p className="text-sm text-slate-500">{t.additions.none}</p>
+        <p className="ws-body-sm text-text-muted">{t.additions.none}</p>
       )}
       {rows.length > 0 && (
-        <ul className="divide-y divide-slate-100" data-testid="addition-list">
+        <ul className="divide-y divide-border" data-testid="addition-list">
           {rows.map((a) => (
             <AdditionRow key={a.id} addition={a} canManage={canManage} viewerId={viewerId} />
           ))}
@@ -693,31 +692,33 @@ function AdditionRow({
   const pending = canManage && a.status === 'PROPOSED';
   const details = detailsText(a, t);
   return (
-    <li className="space-y-2 py-3 text-sm" data-testid={`addition-${a.kind}-${a.orderId}`}>
+    <li className="space-y-2 py-3 ws-body-sm" data-testid={`addition-${a.kind}-${a.orderId}`}>
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <span className="font-medium">{shortRef(a.orderId)}</span>
+        <bdi dir="ltr" className="ws-num font-medium">
+          {shortRef(a.orderId)}
+        </bdi>
         <span>{t.additions.kindLabel[a.kind] ?? a.kind}</span>
         <bdi dir="ltr" className="font-semibold">
           {formatMinor(a.amountMinor, a.currencyExponent)} {a.currency}
         </bdi>
-        <span className="rounded bg-slate-100 px-2 py-0.5 text-xs" data-status={a.status}>
-          {t.additions.status[a.status] ?? a.status}
+        <span data-status={a.status}>
+          <StatusTag status={a.status}>{t.additions.status[a.status] ?? a.status}</StatusTag>
         </span>
-        <span className="text-xs text-slate-500">
+        <span className="ws-caption text-text-muted">
           {a.proposedBy === null ? t.additions.calculated : t.additions.byHand}
         </span>
       </div>
-      {a.reason && <p className="text-slate-600">“{a.reason}”</p>}
-      {details && <p className="text-slate-500">{details}</p>}
+      {a.reason && <p className="text-text-muted">“{a.reason}”</p>}
+      {details && <p className="text-text-muted">{details}</p>}
       {canManage && <Reversal addition={a} viewerId={viewerId} />}
       {!canManage && a.reversal?.status === 'APPROVED' && (
-        <p className="text-amber-700">{t.additions.reversed(a.reversal.reason)}</p>
+        <p className="text-warning">{t.additions.reversed(a.reversal.reason)}</p>
       )}
       {pending && a.proposedBy === viewerId && (
-        <p className="text-slate-500">{t.additions.waitingOther}</p>
+        <p className="text-text-muted">{t.additions.waitingOther}</p>
       )}
       {pending && a.proposedBy !== viewerId && (
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button disabled={!hydrated || decide.isPending} onClick={() => decide.mutate('approve')}>
             {t.additions.approve}
           </Button>
@@ -759,15 +760,15 @@ function Reversal({ addition: a, viewerId }: { addition: CourierAddition; viewer
   return (
     <div className="space-y-2" data-testid={`reversal-${a.id}`}>
       {reversal?.status === 'APPROVED' && (
-        <p className="text-amber-700">{t.additions.reversed(reversal.reason)}</p>
+        <p className="text-warning">{t.additions.reversed(reversal.reason)}</p>
       )}
       {reversal?.status === 'PROPOSED' && (
         <>
-          <p className="text-slate-600">{t.additions.reversalProposed(reversal.reason)}</p>
+          <p className="text-text-muted">{t.additions.reversalProposed(reversal.reason)}</p>
           {reversal.proposedBy === viewerId ? (
-            <p className="text-slate-500">{t.additions.waitingOther}</p>
+            <p className="text-text-muted">{t.additions.waitingOther}</p>
           ) : (
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button
                 disabled={!hydrated || decide.isPending}
                 onClick={() => decide.mutate('approve')}

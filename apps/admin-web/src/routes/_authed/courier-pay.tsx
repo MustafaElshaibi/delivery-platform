@@ -3,7 +3,7 @@ import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { z } from 'zod';
-import { Alert, Button, Card, TextField } from '../../components/ui';
+import { Alert, Button, Card, Loading, Notice, StatusTag, TextField } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { intlLocale } from '../../i18n/locale';
 import { formatMinor, toMinor } from '../../lib/money';
@@ -46,10 +46,10 @@ function CourierPayPage() {
   });
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">{t.pay.title}</h1>
-      <p className="max-w-3xl text-sm text-slate-600">{t.pay.intro}</p>
+      <h1 className="ws-title-lg">{t.pay.title}</h1>
+      <p className="max-w-3xl ws-body-sm text-text-muted">{t.pay.intro}</p>
       <Card>
-        <label htmlFor="pay-market" className="mb-1 block text-sm font-medium">
+        <label htmlFor="pay-market" className="ws-field__label">
           {t.pay.market}
         </label>
         {markets.data && !markets.data.ok ? (
@@ -61,7 +61,7 @@ function CourierPayPage() {
             onChange={(e) =>
               e.target.value && void navigate({ search: { marketId: e.target.value } })
             }
-            className="w-full max-w-md rounded-md border border-slate-300 px-3 py-2"
+            className="ws-input max-w-md"
           >
             <option value="">{t.pay.chooseMarket}</option>
             {markets.data?.ok &&
@@ -99,7 +99,7 @@ function MarketPay({ marketId, canManage }: { marketId: string; canManage: boole
     staleTime: 0,
   });
   if (scopes.isPending || rules.isPending) {
-    return <p className="text-sm text-slate-500">{t.common.loading}</p>;
+    return <Loading>{t.common.loading}</Loading>;
   }
   if (scopes.data && !scopes.data.ok) return <Alert>{describe(scopes.data.error)}</Alert>;
   if (rules.data && !rules.data.ok) return <Alert>{describe(rules.data.error)}</Alert>;
@@ -126,7 +126,7 @@ function MarketPay({ marketId, canManage }: { marketId: string; canManage: boole
       {canManage ? (
         <AddRule options={options} cityName={cityName} />
       ) : (
-        <p className="text-sm text-slate-500" data-testid="pay-read-only">
+        <p className="ws-body-sm text-text-muted" data-testid="pay-read-only">
           {t.pay.readOnly}
         </p>
       )}
@@ -182,32 +182,32 @@ function RulesTable({
         </div>
       )}
       {rules.length === 0 ? (
-        <p className="text-sm text-slate-500">{t.pay.none}</p>
+        <p className="ws-body-sm text-text-muted">{t.pay.none}</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-sm" data-testid="pay-rules">
-            <thead className="text-start text-slate-500">
+          <table className="ws-table" data-testid="pay-rules">
+            <thead>
               <tr>
-                <th className="py-2 text-start font-medium">{t.pay.appliesTo}</th>
-                <th className="py-2 text-start font-medium">{t.pay.version}</th>
-                <th className="py-2 text-start font-medium">{t.pay.amount}</th>
-                <th className="py-2 text-start font-medium">{t.pay.from}</th>
-                <th className="py-2 text-start font-medium">{t.pay.until}</th>
-                <th className="py-2 text-start font-medium">{t.pay.state}</th>
+                <th>{t.pay.appliesTo}</th>
+                <th>{t.pay.version}</th>
+                <th>{t.pay.amount}</th>
+                <th>{t.pay.from}</th>
+                <th>{t.pay.until}</th>
+                <th>{t.pay.state}</th>
                 <th />
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody>
               {sorted.map((r) => {
                 const state = states.get(r.id) ?? 'ENDED';
                 return (
                   <tr key={r.id} data-testid={`pay-rule-${r.id}`}>
-                    <td className="py-2">
+                    <td>
                       {scopeLabel(r.scope, r.scopeId)}
-                      {r.note && <div className="text-xs text-slate-500">“{r.note}”</div>}
+                      {r.note && <div className="ws-caption text-text-muted">“{r.note}”</div>}
                     </td>
-                    <td className="py-2">{r.version}</td>
-                    <td className="py-2">
+                    <td>{r.version}</td>
+                    <td>
                       <div>{t.pay.methodLabel[r.strategy] ?? r.strategy}</div>
                       <div className="font-medium">
                         {money(r.baseMinor)}
@@ -218,18 +218,19 @@ function RulesTable({
                           </>
                         )}
                       </div>
-                      {r.fixture && <span className="text-xs text-amber-700">{t.pay.fixture}</span>}
+                      {r.fixture && (
+                        <span className="ws-caption text-warning">{t.pay.fixture}</span>
+                      )}
                     </td>
-                    <td className="py-2">{dateTime.format(new Date(r.validFrom))}</td>
-                    <td className="py-2">
-                      {r.validUntil ? dateTime.format(new Date(r.validUntil)) : '—'}
+                    <td>{dateTime.format(new Date(r.validFrom))}</td>
+                    <td>{r.validUntil ? dateTime.format(new Date(r.validUntil)) : '—'}</td>
+                    <td data-status={state}>
+                      <StatusTag status={state}>{t.pay.stateLabel[state]}</StatusTag>
                     </td>
-                    <td className="py-2" data-status={state}>
-                      {t.pay.stateLabel[state]}
-                    </td>
-                    <td className="py-2 text-end">
+                    <td className="ws-end whitespace-nowrap">
                       {canManage && (state === 'CURRENT' || state === 'SCHEDULED') && (
                         <Button
+                          size="sm"
                           variant="ghost"
                           disabled={!hydrated || retire.isPending}
                           onClick={() => retire.mutate(r.id)}
@@ -310,14 +311,14 @@ function AddRule({
         }}
       >
         <div>
-          <label htmlFor="pay-scope" className="mb-1 block text-sm font-medium">
+          <label htmlFor="pay-scope" className="ws-field__label">
             {t.pay.appliesTo}
           </label>
           <select
             id="pay-scope"
             value={target}
             onChange={(e) => setTarget(e.target.value)}
-            className="w-full rounded-md border border-slate-300 px-3 py-2"
+            className="ws-input"
           >
             <option value="">{t.pay.chooseScope}</option>
             <option value={`MARKET:${options.marketId}`}>
@@ -344,14 +345,14 @@ function AddRule({
           </select>
         </div>
         <div>
-          <label htmlFor="pay-method" className="mb-1 block text-sm font-medium">
+          <label htmlFor="pay-method" className="ws-field__label">
             {t.pay.method}
           </label>
           <select
             id="pay-method"
             value={strategy}
             onChange={(e) => setStrategy(e.target.value as 'FIXED' | 'BASE_PLUS_DISTANCE')}
-            className="w-full rounded-md border border-slate-300 px-3 py-2"
+            className="ws-input"
           >
             <option value="FIXED">{t.pay.methodLabel.FIXED}</option>
             <option value="BASE_PLUS_DISTANCE">{t.pay.methodLabel.BASE_PLUS_DISTANCE}</option>
@@ -375,7 +376,7 @@ function AddRule({
               value={perKm}
               onChange={(e) => setPerKm(e.target.value)}
             />
-            <p className="mt-1 text-xs text-slate-500">{t.pay.distanceHint}</p>
+            <p className="mt-1 ws-caption text-text-muted">{t.pay.distanceHint}</p>
           </div>
         ) : (
           <div />
@@ -399,9 +400,9 @@ function AddRule({
           </div>
         )}
         {create.data?.ok && (
-          <p className="text-sm text-green-700 md:col-span-2" role="status" data-testid="pay-added">
+          <Notice className="md:col-span-2" data-testid="pay-added">
             {t.pay.added(create.data.value.version)}
-          </p>
+          </Notice>
         )}
       </form>
     </Card>

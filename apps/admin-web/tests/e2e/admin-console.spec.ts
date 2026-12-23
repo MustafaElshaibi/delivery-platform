@@ -878,8 +878,8 @@ test('the console is Arabic and right to left by default; English is one click a
     await expect(radii.getByTestId('policy-source')).toContainText(
       'مضبوط على مستوى المنصة (الافتراضي)',
     );
-    // Values stay left to right inside the Arabic layout.
-    await expect(radii.getByTestId('policy-effective')).toContainText('→');
+    // The list and its unit read right to left, so the arrows turn too.
+    await expect(radii.getByTestId('policy-effective')).toContainText('3,000 ← 5,000 ← 8,000 م');
   });
 
   await test.step('switching to English keeps the page; switching back restores Arabic', async () => {

@@ -8,12 +8,12 @@ export function IdRef({ id }: { id: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <span className="inline-flex items-center gap-1">
-      <bdi dir="ltr" title={id} className="font-mono text-xs">
+      <bdi dir="ltr" title={id} className="font-mono ws-caption">
         {shortId(id)}
       </bdi>
       <button
         type="button"
-        className="text-xs text-slate-500 underline"
+        className="link ws-caption"
         onClick={() => {
           void navigator.clipboard?.writeText(id);
           setCopied(true);

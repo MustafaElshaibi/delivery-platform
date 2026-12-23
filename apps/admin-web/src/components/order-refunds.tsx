@@ -49,7 +49,7 @@ export function OrderRefunds({ order, viewer }: { order: Order; viewer: Viewer }
   return (
     <RefundNotices>
       <Card title={t.refunds.card.title}>
-        <div className="space-y-4 text-sm" data-testid="order-refunds">
+        <div className="space-y-4 ws-body-sm" data-testid="order-refunds">
           {state && (
             <p data-testid="order-refund-state" data-refund-state={state}>
               {t.refunds.card.orderState}:{' '}
@@ -61,7 +61,7 @@ export function OrderRefunds({ order, viewer }: { order: Order; viewer: Viewer }
           <Proposals order={order} money={money} />
           {order.payment?.method === 'ONLINE' && <CaseList order={order} />}
           <p>
-            <Link to="/finance/refunds" search={{ orderId: order.id }} className="underline">
+            <Link to="/finance/refunds" search={{ orderId: order.id }} className="link">
               {t.refunds.card.openRefunds}
             </Link>
           </p>
@@ -70,19 +70,19 @@ export function OrderRefunds({ order, viewer }: { order: Order; viewer: Viewer }
               <p className="font-semibold">
                 {t.refunds.card.refundable}: {money(view.refundableMinor)}
               </p>
-              <p className="text-xs text-slate-600">{t.refunds.card.refundableHelp}</p>
+              <p className="ws-caption text-text-muted">{t.refunds.card.refundableHelp}</p>
             </div>
           )}
           {proposes &&
             offer &&
             (offer.kind === 'NONE' ? (
-              <p className="text-slate-600" data-testid="refund-not-offered">
+              <p className="text-text-muted" data-testid="refund-not-offered">
                 {t.refunds.card.offer[offer.why]}
               </p>
             ) : (
               <div className="space-y-2" data-testid="refund-offer">
                 {offer.kind === 'CASH' && (
-                  <p className="text-xs text-slate-600">{t.refunds.card.cashHelp}</p>
+                  <p className="ws-caption text-text-muted">{t.refunds.card.cashHelp}</p>
                 )}
                 <ProposeRefundForm
                   method={offer.kind === 'CASH' ? 'CASH' : 'PROVIDER'}
@@ -109,8 +109,8 @@ function RefundList({
   return (
     <section>
       <h3 className="mb-1 font-semibold">{t.refunds.card.refunds}</h3>
-      {view.refunds.length === 0 && <p className="text-slate-500">{t.refunds.card.noRefunds}</p>}
-      <ul className="divide-y divide-slate-100" data-testid="order-refunds-list">
+      {view.refunds.length === 0 && <p className="text-text-muted">{t.refunds.card.noRefunds}</p>}
+      <ul className="divide-y divide-border" data-testid="order-refunds-list">
         {view.refunds.map((r) => (
           <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
             {money(r.amountMinor)}
@@ -121,7 +121,7 @@ function RefundList({
             {r.supersedesRefundId && <span>{t.refunds.card.retryOf}</span>}
             <When at={r.createdAt} />
             {r.settledAt && (
-              <span className="text-slate-600">
+              <span className="text-text-muted">
                 {t.refunds.card.settled}: <When at={r.settledAt} />
               </span>
             )}
@@ -145,9 +145,9 @@ function Proposals({ order, money }: { order: Order; money: (minor: string) => R
       <h3 className="mb-1 font-semibold">{t.refunds.card.proposals}</h3>
       <ReportState report={requests} />
       {requests.data?.items.length === 0 && (
-        <p className="text-slate-500">{t.refunds.card.noProposals}</p>
+        <p className="text-text-muted">{t.refunds.card.noProposals}</p>
       )}
-      <ul className="divide-y divide-slate-100" data-testid="order-refund-requests">
+      <ul className="divide-y divide-border" data-testid="order-refund-requests">
         {requests.data?.items.map((r) => (
           <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
             {money(r.amountMinor)}
@@ -156,7 +156,9 @@ function Proposals({ order, money }: { order: Order; money: (minor: string) => R
             <RequestStatusBadge status={r.status} />
             <When at={r.proposedAt} />
             {r.status === 'APPROVED' && r.method === 'PROVIDER' && (
-              <span className="w-full text-xs text-slate-500">{t.refunds.page.onlineOutcome}</span>
+              <span className="w-full ws-caption text-text-muted">
+                {t.refunds.page.onlineOutcome}
+              </span>
             )}
           </li>
         ))}
@@ -179,16 +181,12 @@ function CaseList({ order }: { order: Order }) {
       <h3 className="mb-1 font-semibold">{t.refunds.card.cases}</h3>
       <ReportState report={cases} />
       {cases.data && rows.length === 0 && (
-        <p className="text-slate-500">{t.refunds.card.noCases}</p>
+        <p className="text-text-muted">{t.refunds.card.noCases}</p>
       )}
-      <ul className="divide-y divide-slate-100" data-testid="order-payment-cases">
+      <ul className="divide-y divide-border" data-testid="order-payment-cases">
         {rows.map((c) => (
           <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
-            <Link
-              to="/finance/payment-cases/$caseId"
-              params={{ caseId: c.id }}
-              className="underline"
-            >
+            <Link to="/finance/payment-cases/$caseId" params={{ caseId: c.id }} className="link">
               {t.refunds.cases.kind[c.kind] ?? c.kind}
             </Link>
             <StatusBadge status={c.status} label={t.refunds.cases.status[c.status] ?? c.status} />

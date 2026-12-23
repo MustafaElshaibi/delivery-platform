@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
-import { Badge, useFormatDate } from '../../components/directory';
-import { Alert, Card } from '../../components/ui';
+import { useFormatDate } from '../../components/directory';
+import { Alert, Badge, Card, Loading, StatusTag } from '../../components/ui';
 import { useDescribeError, useT } from '../../i18n/i18n';
 import { formatMinor } from '../../lib/money';
 import { hasPermission } from '../../lib/permissions';
@@ -45,7 +45,7 @@ function CustomerProfilePage() {
     staleTime: 0,
   });
 
-  if (!profile.data) return <p className="text-sm text-slate-500">{t.common.loading}</p>;
+  if (!profile.data) return <Loading>{t.common.loading}</Loading>;
   if (!profile.data.ok) return <Alert>{describe(profile.data.error)}</Alert>;
   const c = profile.data.value;
   const account = user.data?.ok ? user.data.user : null;
@@ -53,19 +53,19 @@ function CustomerProfilePage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">{c.displayName || t.couriers.unnamed}</h1>
+      <h1 className="ws-title-lg">{c.displayName || t.couriers.unnamed}</h1>
       <Card>
-        <p className="flex flex-wrap items-center gap-3 text-sm">
+        <p className="flex flex-wrap items-center gap-3 ws-body-sm">
           <bdi dir="ltr" className="font-mono">
             {account?.phone ?? '—'}
           </bdi>
           <bdi dir="ltr">{account?.email ?? ''}</bdi>
           <Badge>{c.phoneVerified ? t.users.verified : t.users.unverified}</Badge>
           {c.suspended && <Badge tone="warn">{t.directory.accountSuspended}</Badge>}
-          <span className="text-xs text-slate-500">{formatDate(String(c.createdAt))}</span>
+          <span className="ws-caption text-text-muted">{formatDate(String(c.createdAt))}</span>
         </p>
-        <p className="mt-2 text-sm">
-          <Link to="/users" search={{ id: customerId }} className="underline">
+        <p className="mt-2 ws-body-sm">
+          <Link to="/users" search={{ id: customerId }} className="link">
             {t.directory.account}
           </Link>
         </p>
@@ -73,21 +73,21 @@ function CustomerProfilePage() {
       <Card title={t.users.cashOrders}>
         {block.data && !block.data.ok && <Alert>{describe(block.data.error)}</Alert>}
         {review && (
-          <p className="text-sm" data-testid="profile-cash-block" data-blocked={review.blocked}>
+          <p className="ws-body-sm" data-testid="profile-cash-block" data-blocked={review.blocked}>
             {review.blocked ? t.users.cashBlocked : t.users.cashAllowed}{' '}
             {t.users.noShows(review.noShows, review.threshold, review.windowDays)}
           </p>
         )}
-        <h3 className="mt-4 mb-2 text-sm font-semibold">{t.directory.liftHistory}</h3>
+        <h3 className="mt-4 mb-2 ws-body-sm font-semibold">{t.directory.liftHistory}</h3>
         {c.cashBlockLifts.length === 0 && (
-          <p className="text-sm text-slate-500">{t.directory.nothing}</p>
+          <p className="ws-body-sm text-text-muted">{t.directory.nothing}</p>
         )}
-        <ul className="divide-y divide-slate-100" data-testid="lift-history">
+        <ul className="divide-y divide-border" data-testid="lift-history">
           {c.cashBlockLifts.map((l) => (
-            <li key={String(l.createdAt)} className="flex flex-wrap gap-3 py-2 text-sm">
+            <li key={String(l.createdAt)} className="flex flex-wrap gap-3 py-2 ws-body-sm">
               <span>{l.reason}</span>
-              <span className="text-slate-600">{l.liftedByName}</span>
-              <span className="ms-auto text-xs text-slate-500">
+              <span className="text-text-muted">{l.liftedByName}</span>
+              <span className="ms-auto ws-caption text-text-muted">
                 {formatDate(String(l.createdAt))}
               </span>
             </li>
@@ -96,20 +96,22 @@ function CustomerProfilePage() {
       </Card>
       <Card title={t.directory.recentOrders}>
         {c.recentOrders.length === 0 && (
-          <p className="text-sm text-slate-500">{t.directory.nothing}</p>
+          <p className="ws-body-sm text-text-muted">{t.directory.nothing}</p>
         )}
-        <ul className="divide-y divide-slate-100" data-testid="recent-orders">
+        <ul className="divide-y divide-border" data-testid="recent-orders">
           {c.recentOrders.map((o) => (
-            <li key={o.orderId} className="flex flex-wrap gap-3 py-2 text-sm">
-              <Link to="/orders/$orderId" params={{ orderId: o.orderId }} className="underline">
+            <li key={o.orderId} className="flex flex-wrap gap-3 py-2 ws-body-sm">
+              <Link to="/orders/$orderId" params={{ orderId: o.orderId }} className="link">
                 <bdi dir="ltr">#{o.orderId.slice(-6).toUpperCase()}</bdi>
               </Link>
               <span>{o.storeName}</span>
-              <span data-status={o.status}>{t.orders.status[o.status] ?? o.status}</span>
+              <span data-status={o.status}>
+                <StatusTag status={o.status}>{t.orders.status[o.status] ?? o.status}</StatusTag>
+              </span>
               <bdi dir="ltr">
                 {formatMinor(o.payableMinor, o.currencyExponent)} {o.currency}
               </bdi>
-              <span className="ms-auto text-xs text-slate-500">
+              <span className="ms-auto ws-caption text-text-muted">
                 {formatDate(String(o.createdAt))}
               </span>
             </li>
@@ -118,11 +120,11 @@ function CustomerProfilePage() {
       </Card>
       <Card title={t.directory.addresses}>
         {c.addresses.length === 0 && (
-          <p className="text-sm text-slate-500">{t.directory.nothing}</p>
+          <p className="ws-body-sm text-text-muted">{t.directory.nothing}</p>
         )}
-        <ul className="divide-y divide-slate-100" data-testid="addresses">
+        <ul className="divide-y divide-border" data-testid="addresses">
           {c.addresses.map((a) => (
-            <li key={a.addressId} className="flex flex-wrap gap-3 py-2 text-sm">
+            <li key={a.addressId} className="flex flex-wrap gap-3 py-2 ws-body-sm">
               <span className="font-medium">{a.label}</span>
               <span>{a.line}</span>
               {a.isDefault && <Badge>{t.directory.defaultAddress}</Badge>}

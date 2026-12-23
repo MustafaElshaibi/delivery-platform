@@ -87,7 +87,7 @@ function RefundsPage() {
   return (
     <RefundNotices>
       <div className="space-y-5">
-        <p className="max-w-3xl text-sm text-slate-600">{t.refunds.page.intro}</p>
+        <p className="max-w-3xl ws-body-sm text-text-muted">{t.refunds.page.intro}</p>
         <Card>
           <div className="grid gap-3 sm:grid-cols-2">
             <MarketSelect
@@ -111,9 +111,9 @@ function RefundsPage() {
               options={REQUEST_STATUSES.map((s) => [s, t.refunds.requestStatus[s] ?? s])}
               onChange={(s) => setSearch({ requestStatus: s as typeof requestStatus })}
             />
-            <p className="text-xs text-slate-500">{t.refunds.page.requestsMarketNote}</p>
+            <p className="ws-caption text-text-muted">{t.refunds.page.requestsMarketNote}</p>
           </div>
-          <ul className="divide-y divide-slate-100" data-testid="refund-requests">
+          <ul className="divide-y divide-border" data-testid="refund-requests">
             {requests.items.map((r) => (
               <RequestRow
                 key={r.id}
@@ -138,7 +138,7 @@ function RefundsPage() {
               onChange={(s) => setSearch({ cashStatus: s as typeof cashStatus })}
             />
           </div>
-          <ul className="divide-y divide-slate-100" data-testid="cash-refunds">
+          <ul className="divide-y divide-border" data-testid="cash-refunds">
             {cash.items.map((r) => (
               <CashRow
                 key={r.refundId}
@@ -150,8 +150,8 @@ function RefundsPage() {
           </ul>
           <ListState list={cash} empty={t.refunds.page.cashEmpty} />
         </Card>
-        <p className="text-sm">
-          <Link to="/finance/payment-cases" className="underline">
+        <p className="ws-body-sm">
+          <Link to="/finance/payment-cases" className="link">
             {t.refunds.links.cases}
           </Link>
         </p>
@@ -173,7 +173,7 @@ function RequestRow({
   const t = useT();
   return (
     <li className="space-y-2 py-4" data-testid={`request-${r.id}`} data-order={r.orderId}>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 ws-body-sm">
         <span className="font-semibold">
           <Money minor={r.amountMinor} currency={r.currency} />
         </span>
@@ -186,10 +186,10 @@ function RequestRow({
           {t.refunds.common.order}: <OrderRef orderId={r.orderId} viewer={viewer} />
         </span>
       </div>
-      <p className="text-sm">
+      <p className="ws-body-sm">
         {t.refunds.reason[r.reasonCode] ?? r.reasonCode} · <bdi>“{r.note}”</bdi>
       </p>
-      <p className="text-xs text-slate-600">
+      <p className="ws-caption text-text-muted">
         {t.refunds.common.proposedBy} <Actor id={r.proposedBy} viewerId={viewer.id} /> ·{' '}
         <When at={r.proposedAt} />
         {r.decidedAt && (
@@ -207,7 +207,7 @@ function RequestRow({
         )}
       </p>
       {r.status === 'APPROVED' && (
-        <p className="text-xs text-slate-500">
+        <p className="ws-caption text-text-muted">
           {r.method === 'CASH' ? t.refunds.page.seeCashRefunds : t.refunds.page.onlineOutcome}
         </p>
       )}
@@ -229,12 +229,12 @@ function CashRow({
   const d = r.disbursement;
   return (
     <li className="space-y-2 py-4" data-testid={`cash-refund-${r.refundId}`} data-order={r.orderId}>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 ws-body-sm">
         <span className="font-semibold">
           <Money minor={r.amountMinor} currency={r.currency} />
         </span>
         {r.cashHandoverMinor !== r.amountMinor && !d && (
-          <span className="text-slate-600">
+          <span className="text-text-muted">
             {t.refunds.cash.handover}: <Money minor={r.cashHandoverMinor} currency={r.currency} />
           </span>
         )}
@@ -250,7 +250,7 @@ function CashRow({
           <Field label={t.refunds.cash.paid}>
             <Money minor={d.paidMinor} currency={d.currency} />
             {d.roundingMinor !== '0' && (
-              <span className="block text-xs text-slate-500">
+              <span className="ws-field__hint">
                 {t.refunds.cash.rounding}: <Money minor={d.roundingMinor} currency={d.currency} />
               </span>
             )}
@@ -264,12 +264,12 @@ function CashRow({
               label={t.refunds.disbursementStatus[d.status] ?? d.status}
             />
             {d.confirmedBy && (
-              <span className="block text-xs">
+              <span className="block ws-caption">
                 <Actor id={d.confirmedBy} viewerId={viewer.id} />
               </span>
             )}
             {d.rejectionReason && (
-              <span className="block text-xs text-red-700">
+              <span className="block ws-caption text-danger">
                 {t.refunds.cash.rejectionReason}: <bdi>{d.rejectionReason}</bdi>
               </span>
             )}
@@ -337,10 +337,10 @@ function StatusFilter({
 }) {
   const t = useT();
   return (
-    <label className="block text-sm">
-      <span className="mb-1 block font-medium">{t.refunds.common.status}</span>
+    <label className="ws-field">
+      <span className="ws-field__label">{t.refunds.common.status}</span>
       <select
-        className="rounded-md border border-slate-300 px-3 py-2"
+        className="ws-input"
         value={value ?? ''}
         onChange={(e) => onChange(e.target.value || undefined)}
         data-testid={testId}

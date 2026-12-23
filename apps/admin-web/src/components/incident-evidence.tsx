@@ -13,7 +13,7 @@ import {
   supersedeEvidence,
 } from '../server/evidence.functions';
 import { completeUpload, DOCUMENT_FILE_TYPES, DOCUMENT_MAX_BYTES } from '../server/files.functions';
-import { Alert, Button, TextField } from './ui';
+import { Alert, Button, Loading, TextField } from './ui';
 
 const evidenceKey = (incidentId: string) => ['admin-incident-evidence', incidentId];
 
@@ -50,14 +50,14 @@ function EvidenceList({ incidentId, canAttach }: { incidentId: string; canAttach
     queryFn: () => listFn({ data: { incidentId } }),
     staleTime: 0,
   });
-  if (list.isPending) return <p className="text-sm text-slate-500">{t.common.loading}</p>;
+  if (list.isPending) return <Loading>{t.common.loading}</Loading>;
   if (list.data && !list.data.ok) return <Alert>{describe(list.data.error)}</Alert>;
   const rows = list.data?.ok ? list.data.value : [];
   return (
-    <div className="space-y-3 rounded-lg bg-slate-50 p-3">
-      {rows.length === 0 && <p className="text-sm text-slate-500">{t.incidentEvidence.none}</p>}
+    <div className="space-y-3 rounded-control bg-surface-sunken p-3">
+      {rows.length === 0 && <p className="ws-body-sm text-text-muted">{t.incidentEvidence.none}</p>}
       {rows.length > 0 && (
-        <ul className="divide-y divide-slate-200">
+        <ul className="divide-y divide-border">
           {rows.map((e) => (
             <EvidenceRow key={e.id} evidence={e} canAttach={canAttach} />
           ))}
@@ -99,25 +99,25 @@ function EvidenceRow({
     timeStyle: 'short',
   }).format(new Date(e.createdAt));
   return (
-    <li className="space-y-1 py-2 text-sm">
+    <li className="space-y-1 py-2 ws-body-sm">
       <div className="flex flex-wrap items-baseline gap-x-3">
         <bdi className="font-medium">{e.fileName ?? e.contentType}</bdi>
-        <span className="text-xs text-slate-500">
+        <span className="ws-caption text-text-muted">
           {e.uploader === 'COURIER' ? t.incidentEvidence.byCourier : t.incidentEvidence.byStaff} ·{' '}
           {when}
         </span>
-        <button type="button" className="underline" onClick={() => view.mutate()}>
+        <button type="button" className="link" onClick={() => view.mutate()}>
           {t.incidentEvidence.open}
         </button>
         {canAttach && !e.supersededAt && (
-          <button type="button" className="underline" onClick={() => setMarking(!marking)}>
+          <button type="button" className="link" onClick={() => setMarking(!marking)}>
             {t.incidentEvidence.markWrong}
           </button>
         )}
       </div>
-      {e.note && <p className="text-slate-600">“{e.note}”</p>}
+      {e.note && <p className="text-text-muted">“{e.note}”</p>}
       {e.supersededAt && (
-        <p className="text-amber-700">{t.incidentEvidence.wrong(e.supersedeReason ?? '')}</p>
+        <p className="text-warning">{t.incidentEvidence.wrong(e.supersedeReason ?? '')}</p>
       )}
       {marking && !e.supersededAt && (
         <div className="flex flex-wrap items-end gap-2">
@@ -177,8 +177,8 @@ function AttachForm({ incidentId }: { incidentId: string }) {
     }
   };
   return (
-    <div className="space-y-1 text-sm">
-      <label className="block cursor-pointer underline">
+    <div className="space-y-1 ws-body-sm">
+      <label className="link block cursor-pointer">
         {busy ? t.incidentEvidence.uploading : t.incidentEvidence.attach}
         <input
           type="file"
@@ -194,7 +194,7 @@ function AttachForm({ incidentId }: { incidentId: string }) {
           }}
         />
       </label>
-      <p className="text-xs text-slate-500">{t.incidentEvidence.rules}</p>
+      <p className="ws-caption text-text-muted">{t.incidentEvidence.rules}</p>
       {error && <Alert>{error}</Alert>}
     </div>
   );

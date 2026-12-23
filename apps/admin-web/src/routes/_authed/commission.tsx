@@ -3,7 +3,7 @@ import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { z } from 'zod';
-import { Alert, Button, Card, TextField } from '../../components/ui';
+import { Alert, Button, Card, Loading, Notice, StatusTag, TextField } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { intlLocale } from '../../i18n/locale';
 import { toAsciiDigits } from '../../lib/digits';
@@ -34,7 +34,7 @@ export const Route = createFileRoute('/_authed/commission')({
 });
 
 const KINDS = ['RESTAURANT', 'GROCERY'] as const;
-const select = 'w-full rounded-md border border-slate-300 px-3 py-2';
+const select = 'ws-input';
 
 function CommissionPage() {
   const t = useT();
@@ -48,10 +48,10 @@ function CommissionPage() {
   });
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">{t.commission.title}</h1>
-      <p className="max-w-3xl text-sm text-slate-600">{t.commission.intro}</p>
+      <h1 className="ws-title-lg">{t.commission.title}</h1>
+      <p className="max-w-3xl ws-body-sm text-text-muted">{t.commission.intro}</p>
       <Card>
-        <label htmlFor="commission-market" className="mb-1 block text-sm font-medium">
+        <label htmlFor="commission-market" className="ws-field__label">
           {t.commission.market}
         </label>
         {markets.data && !markets.data.ok ? (
@@ -140,7 +140,7 @@ function MarketCommission({ marketId }: { marketId: string }) {
     staleTime: 0,
   });
   if (scopes.isPending || rules.isPending) {
-    return <p className="text-sm text-slate-500">{t.common.loading}</p>;
+    return <Loading>{t.common.loading}</Loading>;
   }
   if (scopes.data && !scopes.data.ok) return <Alert>{describe(scopes.data.error)}</Alert>;
   if (rules.data && !rules.data.ok) return <Alert>{describe(rules.data.error)}</Alert>;
@@ -174,7 +174,7 @@ function Effective({ options }: { options: PricingScopeOptions }) {
     <Card title={t.commission.effectiveTitle}>
       <div className="grid gap-3 md:grid-cols-2">
         <div>
-          <label htmlFor="commission-store" className="mb-1 block text-sm font-medium">
+          <label htmlFor="commission-store" className="ws-field__label">
             {t.commission.branch}
           </label>
           <select
@@ -195,7 +195,7 @@ function Effective({ options }: { options: PricingScopeOptions }) {
           </select>
         </div>
         <div>
-          <label htmlFor="commission-area" className="mb-1 block text-sm font-medium">
+          <label htmlFor="commission-area" className="ws-field__label">
             {t.commission.deliveryArea}
           </label>
           <select
@@ -217,8 +217,8 @@ function Effective({ options }: { options: PricingScopeOptions }) {
       </div>
       {query.data && !query.data.ok && <Alert>{describe(query.data.error)}</Alert>}
       {view && (
-        <div className="mt-4 space-y-3 text-sm">
-          <p className="text-base font-medium" role="status" data-testid="commission-effective">
+        <div className="mt-4 space-y-3 ws-body-sm">
+          <p className="ws-title-sm" role="status" data-testid="commission-effective">
             {view.effective ? (
               <>
                 {rate(view.effective)} — {scopeLabel(view.effective)}
@@ -233,11 +233,11 @@ function Effective({ options }: { options: PricingScopeOptions }) {
             {view.levels.map((level) => {
               const current = level.rules.find((r) => r.state === 'CURRENT');
               return (
-                <li key={level.scope} className={level.applies ? 'font-medium' : 'text-slate-600'}>
+                <li key={level.scope} className={level.applies ? 'font-medium' : 'text-text-muted'}>
                   {scopeLabel({ ...level, storeKind: view.storeKind })}:{' '}
                   {current ? rate(current) : t.commission.noRule}
                   {level.applies && ` ← ${t.commission.applies}`}
-                  <span className="text-slate-500">
+                  <span className="text-text-muted">
                     {' '}
                     ({t.commission.versions(level.rules.length)})
                   </span>
@@ -246,7 +246,7 @@ function Effective({ options }: { options: PricingScopeOptions }) {
             })}
           </ol>
           {!areaId && view.areaOverrides.length > 0 && (
-            <p className="text-amber-800">
+            <p className="text-warning">
               {t.commission.areaOverrides(view.areaOverrides.map((a) => a.name).join(', '))}
             </p>
           )}
@@ -295,11 +295,11 @@ function Rules({ options, rules }: { options: PricingScopeOptions; rules: Commis
   return (
     <Card title={t.commission.rules}>
       {rules.length === 0 ? (
-        <p className="text-sm text-slate-500">{t.commission.none}</p>
+        <p className="ws-body-sm text-text-muted">{t.commission.none}</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-sm" data-testid="commission-rules">
-            <thead className="text-slate-500">
+          <table className="ws-table" data-testid="commission-rules">
+            <thead>
               <tr>
                 {[
                   t.commission.appliesTo,
@@ -316,35 +316,36 @@ function Rules({ options, rules }: { options: PricingScopeOptions; rules: Commis
                 <th />
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody>
               {rules.map((r) => {
                 const s = state(r);
                 // A standard rate without an end, or a promotion still to end, can be ended.
                 const endable = s !== 'ENDED' && (r.validUntil === null || r.promotional);
                 return (
                   <tr key={r.id}>
-                    <td className="py-2">
+                    <td>
                       {scopeLabel(r)}
-                      {r.note && <div className="text-xs text-slate-500">“{r.note}”</div>}
+                      {r.note && <div className="ws-caption text-text-muted">“{r.note}”</div>}
                     </td>
-                    <td className="py-2">{r.version}</td>
-                    <td className="py-2">
+                    <td>{r.version}</td>
+                    <td>
                       {rate(r)}
                       {r.promotional && (
-                        <div className="text-xs text-indigo-700">{t.commission.promotion}</div>
+                        <div className="ws-caption text-info">{t.commission.promotion}</div>
                       )}
                       {r.fixture && (
-                        <div className="text-xs text-amber-700">{t.commission.fixture}</div>
+                        <div className="ws-caption text-warning">{t.commission.fixture}</div>
                       )}
                     </td>
-                    <td className="py-2">{date(r.validFrom)}</td>
-                    <td className="py-2">{date(r.validUntil)}</td>
-                    <td className="py-2" data-status={s}>
-                      {t.commission.stateLabel[s]}
+                    <td>{date(r.validFrom)}</td>
+                    <td>{date(r.validUntil)}</td>
+                    <td data-status={s}>
+                      <StatusTag status={s}>{t.commission.stateLabel[s]}</StatusTag>
                     </td>
-                    <td className="py-2 text-end">
+                    <td className="ws-end whitespace-nowrap">
                       {endable && (
                         <Button
+                          size="sm"
                           variant="ghost"
                           disabled={!hydrated || retire.isPending}
                           onClick={() => retire.mutate(r.id)}
@@ -438,7 +439,7 @@ function AddRule({ options }: { options: PricingScopeOptions }) {
         }}
       >
         <div>
-          <label htmlFor="commission-scope" className="mb-1 block text-sm font-medium">
+          <label htmlFor="commission-scope" className="ws-field__label">
             {t.commission.appliesTo}
           </label>
           <select
@@ -480,7 +481,7 @@ function AddRule({ options }: { options: PricingScopeOptions }) {
           </select>
         </div>
         <div>
-          <label htmlFor="commission-method" className="mb-1 block text-sm font-medium">
+          <label htmlFor="commission-method" className="ws-field__label">
             {t.commission.method}
           </label>
           <select
@@ -512,7 +513,7 @@ function AddRule({ options }: { options: PricingScopeOptions }) {
             value={until}
             onChange={(e) => setUntil(e.target.value)}
           />
-          <p className="mt-1 text-xs text-slate-500">{t.commission.promotionHint}</p>
+          <p className="mt-1 ws-caption text-text-muted">{t.commission.promotionHint}</p>
         </div>
         <div className="md:col-span-2">
           <TextField
@@ -537,13 +538,9 @@ function AddRule({ options }: { options: PricingScopeOptions }) {
           </div>
         )}
         {create.data?.ok && (
-          <p
-            className="text-sm text-green-700 md:col-span-2"
-            role="status"
-            data-testid="commission-added"
-          >
+          <Notice className="md:col-span-2" data-testid="commission-added">
             {t.commission.added(create.data.value.version)}
-          </p>
+          </Notice>
         )}
       </form>
     </Card>

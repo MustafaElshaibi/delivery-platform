@@ -3,7 +3,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
-import { Alert, Button, Card, TextField } from '../../components/ui';
+import { Alert, Button, Card, Loading, StatusTag, TextField } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { intlLocale } from '../../i18n/locale';
 import { shortRef } from '../../lib/delivery-labels';
@@ -60,9 +60,9 @@ function OrdersPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">{t.orders.title}</h1>
+      <h1 className="ws-title-lg">{t.orders.title}</h1>
       <Card>
-        <p className="mb-4 text-sm text-slate-500">{t.orders.intro}</p>
+        <p className="mb-4 ws-body-sm text-text-muted">{t.orders.intro}</p>
         <form
           className="flex flex-wrap items-end gap-3"
           noValidate
@@ -79,10 +79,10 @@ function OrdersPage() {
               onChange={(e) => setDraft(e.target.value)}
             />
           </div>
-          <label className="block text-sm">
-            <span className="mb-1 block font-medium text-slate-700">{t.orders.statusFilter}</span>
+          <label className="ws-field">
+            <span className="ws-field__label">{t.orders.statusFilter}</span>
             <select
-              className="rounded-md border border-slate-300 px-3 py-2"
+              className="ws-input"
               value={status}
               onChange={(e) => setStatus(e.target.value as Status | '')}
               data-testid="orders-status"
@@ -110,57 +110,63 @@ function OrdersPage() {
         </form>
       </Card>
       <Card>
-        {orders.isPending && <p className="text-sm text-slate-500">{t.common.loading}</p>}
+        {orders.isPending && <Loading>{t.common.loading}</Loading>}
         {failed && !failed.ok && <Alert>{describe(failed.error)}</Alert>}
         {!orders.isPending && !failed && rows.length === 0 && (
-          <p className="text-sm text-slate-500" data-testid="no-orders">
+          <p className="ws-body-sm text-text-muted" data-testid="no-orders">
             {t.orders.none}
           </p>
         )}
         {rows.length > 0 && (
-          <table className="w-full text-sm" data-testid="orders">
-            <thead className="text-start text-slate-500">
-              <tr>
-                <th className="py-2 text-start font-medium">{t.orders.ref}</th>
-                <th className="py-2 text-start font-medium">{t.orders.store}</th>
-                <th className="py-2 text-start font-medium">{t.orders.statusFilter}</th>
-                <th className="py-2 text-start font-medium">{t.orders.delivery}</th>
-                <th className="py-2 text-start font-medium">{t.orders.total}</th>
-                <th className="py-2 text-start font-medium">{t.orders.placed}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {rows.map((o) => (
-                <tr key={o.id} data-testid={`order-${o.id}`}>
-                  <td className="py-2">
-                    <Link
-                      to="/orders/$orderId"
-                      params={{ orderId: o.id }}
-                      className="font-mono font-semibold text-slate-900 underline"
-                      dir="ltr"
-                    >
-                      {shortRef(o.id)}
-                    </Link>
-                  </td>
-                  <td className="py-2">
-                    <bdi>{o.storeName}</bdi>
-                  </td>
-                  <td className="py-2" data-status={o.status}>
-                    {t.orders.status[o.status] ?? o.status}
-                  </td>
-                  <td className="py-2 text-slate-600">
-                    {o.deliveryStatus
-                      ? (t.orders.deliveryStatus[o.deliveryStatus] ?? o.deliveryStatus)
-                      : t.orders.noDelivery}
-                  </td>
-                  <td className="py-2" dir="ltr">
-                    {formatMinor(o.payableMinor, o.currencyExponent)} {o.currency}
-                  </td>
-                  <td className="py-2 text-slate-600">{placed(o.placedAt as string | null)}</td>
+          <div className="overflow-x-auto">
+            <table className="ws-table" data-testid="orders">
+              <thead>
+                <tr>
+                  <th>{t.orders.ref}</th>
+                  <th>{t.orders.store}</th>
+                  <th>{t.orders.statusFilter}</th>
+                  <th>{t.orders.delivery}</th>
+                  <th className="ws-end">{t.orders.total}</th>
+                  <th>{t.orders.placed}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {rows.map((o) => (
+                  <tr key={o.id} data-testid={`order-${o.id}`}>
+                    <td>
+                      <Link
+                        to="/orders/$orderId"
+                        params={{ orderId: o.id }}
+                        className="link ws-num"
+                        dir="ltr"
+                      >
+                        {shortRef(o.id)}
+                      </Link>
+                    </td>
+                    <td>
+                      <bdi>{o.storeName}</bdi>
+                    </td>
+                    <td data-status={o.status}>
+                      <StatusTag status={o.status}>
+                        {t.orders.status[o.status] ?? o.status}
+                      </StatusTag>
+                    </td>
+                    <td className="text-text-muted">
+                      {o.deliveryStatus
+                        ? (t.orders.deliveryStatus[o.deliveryStatus] ?? o.deliveryStatus)
+                        : t.orders.noDelivery}
+                    </td>
+                    <td className="ws-end whitespace-nowrap">
+                      <bdi dir="ltr">
+                        {formatMinor(o.payableMinor, o.currencyExponent)} {o.currency}
+                      </bdi>
+                    </td>
+                    <td className="text-text-muted">{placed(o.placedAt as string | null)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
         {orders.hasNextPage && (
           <div className="mt-4">

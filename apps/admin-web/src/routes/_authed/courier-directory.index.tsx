@@ -2,8 +2,8 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
-import { Badge, Filter, LoadMore, useYesNo } from '../../components/directory';
-import { Alert, Button, Card, TextField } from '../../components/ui';
+import { Filter, LoadMore, useYesNo } from '../../components/directory';
+import { Alert, Badge, Button, Card, Loading, StatusTag, TextField } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { hasPermission } from '../../lib/permissions';
 import { useHydrated } from '../../lib/use-hydrated';
@@ -51,10 +51,10 @@ function CourierDirectoryPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">{t.directory.couriersTitle}</h1>
+      <h1 className="ws-title-lg">{t.directory.couriersTitle}</h1>
       <Card>
         <form
-          className="grid gap-3 sm:grid-cols-3"
+          className="grid items-end gap-3 sm:grid-cols-3"
           noValidate
           method="post"
           onSubmit={(e) => {
@@ -129,26 +129,26 @@ function CourierDirectoryPage() {
         </form>
       </Card>
       <Card>
-        {pages.isPending && <p className="text-sm text-slate-500">{t.common.loading}</p>}
+        {pages.isPending && <Loading>{t.common.loading}</Loading>}
         {failed && !failed.ok && <Alert>{describe(failed.error)}</Alert>}
         {pages.data && !failed && rows.length === 0 && (
-          <p className="text-sm text-slate-500">{t.directory.none}</p>
+          <p className="ws-body-sm text-text-muted">{t.directory.none}</p>
         )}
-        <ul className="divide-y divide-slate-100" data-testid="courier-directory">
+        <ul className="divide-y divide-border" data-testid="courier-directory">
           {rows.map((c) => (
             <li
               key={c.courierId}
-              className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3 text-sm"
+              className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3 ws-body-sm"
               data-testid={`courier-row-${c.courierId}`}
             >
               <Link
                 to="/courier-directory/$courierId"
                 params={{ courierId: c.courierId }}
-                className="font-medium underline"
+                className="link"
               >
                 {c.displayName || t.couriers.unnamed}
               </Link>
-              <bdi dir="ltr" className="font-mono text-slate-600">
+              <bdi dir="ltr" className="font-mono text-text-muted">
                 {c.phoneMasked ?? '—'}
               </bdi>
               <span>{locale === 'ar' ? c.cityNameAr : c.cityNameEn}</span>
@@ -158,8 +158,8 @@ function CourierDirectoryPage() {
                 {c.online ? t.couriers.online : t.couriers.offline}
               </Badge>
               {c.accountSuspended && <Badge tone="warn">{t.directory.accountSuspended}</Badge>}
-              <span className="ms-auto text-xs text-slate-500" data-status={c.status}>
-                {t.courierStatus[c.status] ?? c.status}
+              <span className="ms-auto" data-status={c.status}>
+                <StatusTag status={c.status}>{t.courierStatus[c.status] ?? c.status}</StatusTag>
               </span>
             </li>
           ))}

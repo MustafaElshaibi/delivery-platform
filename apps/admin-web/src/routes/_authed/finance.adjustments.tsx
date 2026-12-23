@@ -1,3 +1,4 @@
+import { Notice } from '../../components/ui';
 import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
@@ -64,8 +65,8 @@ function AdjustmentsPage() {
             optional={t.finance.payouts.allMarkets}
             onChange={(id) => void navigate({ search: { ...search, marketId: id } })}
           />
-          <label className="block text-sm">
-            <span className="mb-1 block font-medium">{t.finance.adjustments.filterStatus}</span>
+          <label className="ws-field">
+            <span className="ws-field__label">{t.finance.adjustments.filterStatus}</span>
             <select
               value={search.status ?? ''}
               onChange={(e) =>
@@ -76,7 +77,7 @@ function AdjustmentsPage() {
                   },
                 })
               }
-              className="w-full rounded-md border border-slate-300 px-3 py-2"
+              className="ws-input"
             >
               <option value="">{t.finance.common.allStatuses}</option>
               {STATUSES.map((s) => (
@@ -90,50 +91,48 @@ function AdjustmentsPage() {
       </Card>
       <Card>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm" data-testid="adjustments-table">
-            <thead className="text-slate-500">
+          <table className="ws-table" data-testid="adjustments-table">
+            <thead>
               <tr>
-                <th className="py-2 text-start font-medium">{t.finance.adjustments.kind}</th>
-                <th className="py-2 text-start font-medium">{t.finance.common.party}</th>
-                <th className="py-2 text-end font-medium">{t.finance.common.amount}</th>
-                <th className="py-2 text-start font-medium">{t.finance.common.status}</th>
-                <th className="py-2 text-start font-medium">{t.finance.adjustments.proposedBy}</th>
-                <th className="py-2 text-start font-medium">{t.finance.statements.actions}</th>
+                <th>{t.finance.adjustments.kind}</th>
+                <th>{t.finance.common.party}</th>
+                <th className="ws-end">{t.finance.common.amount}</th>
+                <th>{t.finance.common.status}</th>
+                <th>{t.finance.adjustments.proposedBy}</th>
+                <th>{t.finance.statements.actions}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody>
               {list.items.map((a) => (
-                <tr key={a.id} className="align-top" data-testid={`adjustment-${a.id}`}>
-                  <td className="py-2">
+                <tr key={a.id} data-testid={`adjustment-${a.id}`}>
+                  <td>
                     <div>{t.finance.adjustmentKind[a.kind] ?? a.kind}</div>
-                    <div className="max-w-xs text-xs text-slate-500">{a.reason}</div>
+                    <div className="max-w-xs ws-caption text-text-muted">{a.reason}</div>
                     {a.status === 'REJECTED' && a.rejectReason && (
-                      <div className="text-xs text-red-700">
+                      <div className="ws-caption text-danger">
                         {t.finance.adjustments.rejectReason}: {a.rejectReason}
                       </div>
                     )}
                     {a.status === 'APPROVED' && (
-                      <div className="text-xs text-emerald-700">
+                      <div className="ws-caption text-success">
                         {t.finance.adjustments.nextStatement}
                       </div>
                     )}
                   </td>
-                  <td className="py-2">
-                    {a.partyId ? <PartyRef id={a.partyId} name={a.partyName} /> : '—'}
-                  </td>
-                  <td className="py-2 text-end">
+                  <td>{a.partyId ? <PartyRef id={a.partyId} name={a.partyName} /> : '—'}</td>
+                  <td className="ws-end whitespace-nowrap">
                     <Money minor={a.amountMinor} currency={a.currency} />
                   </td>
-                  <td className="py-2">
+                  <td>
                     <StatusBadge
                       status={a.status}
                       label={t.finance.adjustmentStatus[a.status] ?? a.status}
                     />
                   </td>
-                  <td className="py-2">
+                  <td>
                     <Actor id={a.proposedBy} viewerId={profile.id} />
                   </td>
-                  <td className="py-2">
+                  <td>
                     {canApprove && a.status === 'PROPOSED' && (
                       <div className="flex flex-wrap gap-2">
                         <ActionButton
@@ -204,9 +203,7 @@ function ProposeForm({ defaultMarketId }: { defaultMarketId?: string }) {
     return (
       <div className="space-y-2">
         {done && (
-          <p role="status" className="text-sm text-emerald-700" data-testid="adjustment-proposed">
-            {t.finance.adjustments.proposed}
-          </p>
+          <Notice data-testid="adjustment-proposed">{t.finance.adjustments.proposed}</Notice>
         )}
         <Button
           data-testid="act-adjustment.propose"
@@ -257,12 +254,12 @@ function ProposeForm({ defaultMarketId }: { defaultMarketId?: string }) {
           });
         }}
       >
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t.finance.adjustments.kind}</span>
+        <label className="ws-field">
+          <span className="ws-field__label">{t.finance.adjustments.kind}</span>
           <select
             value={kind}
             onChange={(e) => setKind(e.target.value as (typeof TEMPLATES)[number])}
-            className="w-full rounded-md border border-slate-300 px-3 py-2"
+            className="ws-input"
             data-testid="adjustment-kind"
           >
             {TEMPLATES.map((k) => (

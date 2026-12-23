@@ -284,6 +284,7 @@ export const ar: Messages = {
     enterPassword: 'أدخل كلمة المرور',
     signingIn: 'جارٍ تسجيل الدخول…',
     forgot: 'نسيت كلمة المرور، أو تعيّنها لأول مرة؟',
+    promise: 'كل طلب في طريقه، وكل ريال محسوب.',
   },
 
   mfa: {
@@ -361,6 +362,20 @@ export const ar: Messages = {
     branding: 'الهوية',
     maps: 'الخرائط',
     communications: 'المراسلة',
+    paymentProviders: 'مزودو الدفع',
+    accounting: 'التقارير المحاسبية',
+    ledgerReports: 'تقارير دفتر الأستاذ',
+    pages: 'الصفحات',
+    menu: 'القائمة',
+    closeMenu: 'إغلاق القائمة',
+    groups: {
+      operations: 'العمليات',
+      people: 'الأشخاص والمتاجر',
+      money: 'المال',
+      rules: 'الأسعار والقواعد',
+      platform: 'المنصة',
+      administration: 'الإدارة',
+    },
   },
 
   staff: {
@@ -487,7 +502,7 @@ export const ar: Messages = {
   },
   merchant: {
     loadFailed: 'تعذّر تحميل التاجر. حاول مرة أخرى.',
-    back: '→ كل التجار',
+    back: 'كل التجار',
     onboarding: 'حالة الانضمام',
     statusLabel: 'الحالة:',
     approve: 'موافقة',
@@ -1446,6 +1461,8 @@ export const ar: Messages = {
       'هوية وصّل الواحدة التي تظهر في التطبيقات والبوابات والرسائل والإيصالات. تُطبَّق التغييرات فورًا، وتحتفظ التطبيقات بآخر هوية وصلتها حتى تُحدِّثها.',
     names: 'الأسماء والوصف',
     look: 'الألوان والمظهر',
+    colourNote:
+      'ما دام اللون الأساسي ‎#0F766E تستخدم التطبيقات والبوابات برتقالي وصّل. وأي لون آخر يحل محله، بدرجة أغمق أو أفتح قليلًا عند الحاجة ليسهل قراءته.',
     logos: 'الشعارات',
     logosHint: 'صورة PNG أو JPEG أو WebP، حتى 2 ميغابايت. يُفحص الملف قبل استخدامه.',
     contact: 'الدعم والروابط والشركة',
@@ -1519,6 +1536,8 @@ export const ar: Messages = {
     open: 'فتح',
     choose: 'اختر…',
     notSet: 'غير مضبوط',
+    /** Between the steps of a list, in reading direction. */
+    then: ' ← ',
     noLimit: 'بلا حد',
     optionalHint: 'اترك الحقل فارغًا إن لم يكن هناك حد.',
     setHere: 'مضبوط هنا',
@@ -1583,7 +1602,7 @@ export const ar: Messages = {
   },
 
   city: {
-    back: '→ كل المدن',
+    back: 'كل المدن',
     inactiveNote: 'هذه المدينة غير مفعّلة: لا تُخدم أي من مناطقها حتى تُفعَّل من صفحة المدن.',
     areas: 'مناطق الخدمة',
     loadFailed: 'تعذّر تحميل مناطق الخدمة. حاول مرة أخرى.',
@@ -1808,6 +1827,10 @@ export const ar: Messages = {
     twoFactor: 'التحقق بخطوتين',
     enabled: 'مفعّل',
     notEnabled: 'غير مفعّل',
-    comingLater: 'شاشات الطلبات والتوزيع والتجار والمالية تأتي مع وحداتها في الخادم.',
+    attention: 'يحتاج إلى متابعة',
+    waitingCourier: 'بانتظار مندوب',
+    waitingCode: 'بانتظار الرمز',
+    toResolve: 'فاشلة بانتظار المعالجة',
+    seeAll: 'متابعتها الآن',
   },
 };

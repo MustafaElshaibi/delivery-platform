@@ -6,7 +6,16 @@ import { useState } from 'react';
 import { z } from 'zod';
 import { hasPermission } from '../../lib/permissions';
 import { useHydrated } from '../../lib/use-hydrated';
-import { Alert, Button, Card, errorMessages, TextField } from '../../components/ui';
+import {
+  Alert,
+  Button,
+  Card,
+  errorMessages,
+  Loading,
+  Notice,
+  StatusTag,
+  TextField,
+} from '../../components/ui';
 import { useDescribeError, useT } from '../../i18n/i18n';
 import {
   activateUser,
@@ -37,10 +46,10 @@ function UsersPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">{t.users.title}</h1>
+      <h1 className="ws-title-lg">{t.users.title}</h1>
       <Card title={t.users.find}>
         <form
-          className="flex items-end gap-3"
+          className="flex flex-wrap items-end gap-3"
           noValidate
           method="post"
           onSubmit={(event) => {
@@ -66,7 +75,7 @@ function UsersPage() {
             {t.users.lookUp}
           </Button>
         </form>
-        <p className="mt-2 text-xs text-slate-500">{t.users.searchLater}</p>
+        <p className="mt-2 ws-caption text-text-muted">{t.users.searchLater}</p>
       </Card>
       {id && <UserDetails userId={id} />}
     </div>
@@ -97,34 +106,34 @@ function UserDetails({ userId }: { userId: string }) {
     },
   });
 
-  if (user.isPending) return <p className="text-sm text-slate-500">{t.common.loading}</p>;
+  if (user.isPending) return <Loading>{t.common.loading}</Loading>;
   if (user.isError) return <Alert>{t.users.loadFailed}</Alert>;
   if (!user.data.ok) return <Alert>{describe(user.data.error)}</Alert>;
 
   const u = user.data.user;
   return (
     <Card title={u.displayName}>
-      <dl className="mb-6 grid grid-cols-[10rem_1fr] gap-y-2 text-sm">
-        <dt className="text-slate-500">{t.common.status}</dt>
+      <dl className="mb-6 grid sm:grid-cols-[10rem_1fr] gap-y-2 ws-body-sm">
+        <dt className="text-text-muted">{t.common.status}</dt>
         <dd data-testid="user-status" data-status={u.status}>
-          {t.userStatus[u.status] ?? u.status}
+          <StatusTag status={u.status}>{t.userStatus[u.status] ?? u.status}</StatusTag>
         </dd>
-        <dt className="text-slate-500">{t.users.phone}</dt>
+        <dt className="text-text-muted">{t.users.phone}</dt>
         <dd>
           <bdi>{u.phone ?? '—'}</bdi>{' '}
           {u.phone && (u.phoneVerified ? t.users.verified : t.users.unverified)}
         </dd>
-        <dt className="text-slate-500">{t.common.email}</dt>
+        <dt className="text-text-muted">{t.common.email}</dt>
         <dd>
           <bdi>{u.email ?? '—'}</bdi>{' '}
           {u.email && (u.emailVerified ? t.users.verified : t.users.unverified)}
         </dd>
-        <dt className="text-slate-500">{t.users.locked}</dt>
+        <dt className="text-text-muted">{t.users.locked}</dt>
         <dd>{u.locked ? t.users.lockedYes : t.common.no}</dd>
       </dl>
       {action.data && !action.data.ok && <Alert>{describe(action.data.error)}</Alert>}
       {u.status === 'ACTIVE' ? (
-        <div className="mt-4 flex items-end gap-3">
+        <div className="mt-4 flex flex-wrap items-end gap-3">
           <div className="flex-1">
             <TextField
               label={t.users.auditReason}
@@ -171,16 +180,12 @@ function EndSessionsSection({ userId }: { userId: string }) {
   });
   if (!hasPermission(profile, 'users.suspend') || profile.id === userId) return null;
   return (
-    <section className="mt-8 border-t border-slate-200 pt-6" data-testid="end-sessions">
+    <section className="mt-8 border-t border-border pt-6" data-testid="end-sessions">
       <h3 className="mb-3 font-semibold">{t.users.sessions}</h3>
-      <p className="mb-3 text-sm text-slate-600">{t.users.endSessionsIntro}</p>
+      <p className="mb-3 ws-body-sm text-text-muted">{t.users.endSessionsIntro}</p>
       {end.data && !end.data.ok && <Alert>{describe(end.data.error)}</Alert>}
-      {end.data?.ok && (
-        <p role="status" className="mb-3 text-sm text-emerald-800">
-          {t.users.sessionsEnded}
-        </p>
-      )}
-      <div className="flex items-end gap-3">
+      {end.data?.ok && <Notice className="mb-3">{t.users.sessionsEnded}</Notice>}
+      <div className="flex flex-wrap items-end gap-3">
         <div className="flex-1">
           <TextField
             label={t.users.sessionsReason}
@@ -222,15 +227,15 @@ function CashBlockSection({ userId }: { userId: string }) {
   if (!block.data.ok) return <Alert>{describe(block.data.error)}</Alert>;
   const b = block.data.block;
   return (
-    <section className="mt-8 border-t border-slate-200 pt-6" data-testid="cash-block">
+    <section className="mt-8 border-t border-border pt-6" data-testid="cash-block">
       <h3 className="mb-3 font-semibold">{t.users.cashOrders}</h3>
-      <p className="text-sm" data-testid="cash-block-status" data-blocked={b.blocked}>
+      <p className="ws-body-sm" data-testid="cash-block-status" data-blocked={b.blocked}>
         {b.blocked ? t.users.cashBlocked : t.users.cashAllowed}{' '}
         {t.users.noShows(b.noShows, b.threshold, b.windowDays)}
       </p>
       {lift.data && !lift.data.ok && <Alert>{describe(lift.data.error)}</Alert>}
       {b.blocked && hasPermission(profile, 'customers.cash_block.lift') && (
-        <div className="mt-3 flex items-end gap-3">
+        <div className="mt-3 flex flex-wrap items-end gap-3">
           <div className="flex-1">
             <TextField
               label={t.users.reviewReason}
@@ -288,13 +293,13 @@ function RolesSection({ userId, roles }: { userId: string; roles: string[] }) {
   const label = (role: string) => t.roles[role] ?? role;
 
   return (
-    <section className="mt-8 border-t border-slate-200 pt-6">
+    <section className="mt-8 border-t border-border pt-6">
       <h3 className="mb-3 font-semibold">{t.users.roles}</h3>
       {change.data && !change.data.ok && <Alert>{describe(change.data.error)}</Alert>}
       <ul className="my-3 space-y-2" data-testid="user-roles">
-        {roles.length === 0 && <li className="text-sm text-slate-500">{t.users.noRoles}</li>}
+        {roles.length === 0 && <li className="ws-body-sm text-text-muted">{t.users.noRoles}</li>}
         {roles.map((role) => (
-          <li key={role} className="flex items-center justify-between text-sm">
+          <li key={role} className="flex items-center justify-between ws-body-sm">
             <span>{label(role)}</span>
             <Button
               variant="ghost"
@@ -311,13 +316,13 @@ function RolesSection({ userId, roles }: { userId: string; roles: string[] }) {
         ))}
       </ul>
       {available.length > 0 && (
-        <div className="flex items-end gap-3">
-          <label className="block flex-1 text-sm">
-            <span className="mb-1 block font-medium text-slate-700">{t.users.grantRole}</span>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="block flex-1 ws-body-sm">
+            <span className="ws-field__label">{t.users.grantRole}</span>
             <select
               value={selected}
               onChange={(e) => setSelected(ROLE_VALUES.find((r) => r === e.target.value) ?? '')}
-              className="w-full rounded-md border border-slate-300 px-3 py-2"
+              className="ws-input"
             >
               <option value="">{t.users.chooseRole}</option>
               {available.map((role) => (

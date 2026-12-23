@@ -20,7 +20,7 @@ import {
   useRefundAct,
   When,
 } from '../../components/refunds';
-import { Card } from '../../components/ui';
+import { BackLink, Card, StatusTag } from '../../components/ui';
 import { useT } from '../../i18n/i18n';
 import { hasPermission } from '../../lib/permissions';
 import {
@@ -63,9 +63,7 @@ function PaymentCasePage() {
   return (
     <RefundNotices>
       <div className="space-y-5">
-        <Link to="/finance/payment-cases" className="text-sm text-slate-600 underline">
-          {t.refunds.cases.back}
-        </Link>
+        <BackLink to="/finance/payment-cases" label={t.refunds.cases.back} />
         <ReportState report={detail} />
         {detail.data && <CaseDetail c={detail.data} viewer={profile} />}
       </div>
@@ -79,7 +77,7 @@ function CaseDetail({ c, viewer }: { c: PaymentCaseDetail; viewer: Viewer }) {
   const money = (minor: string) =>
     currency ? <Money minor={minor} currency={currency} /> : <bdi dir="ltr">{minor}</bdi>;
   const refundsOfOrder = c.orderId ? (
-    <Link to="/finance/refunds" search={{ orderId: c.orderId }} className="underline">
+    <Link to="/finance/refunds" search={{ orderId: c.orderId }} className="link">
       {t.refunds.cases.refundsOfOrder}
     </Link>
   ) : null;
@@ -136,7 +134,7 @@ function CaseDetail({ c, viewer }: { c: PaymentCaseDetail; viewer: Viewer }) {
               </Field>
             )}
           </dl>
-          <p className="text-sm">{refundsOfOrder}</p>
+          <p className="ws-body-sm">{refundsOfOrder}</p>
         </div>
       </Card>
 
@@ -155,7 +153,9 @@ function CaseDetail({ c, viewer }: { c: PaymentCaseDetail; viewer: Viewer }) {
             <>
               <Field label={t.refunds.cases.attemptState}>
                 <span data-testid="attempt-state" data-status={c.attempt.status}>
-                  {t.refunds.cases.attemptStatus[c.attempt.status] ?? c.attempt.status}
+                  <StatusTag status={c.attempt.status}>
+                    {t.refunds.cases.attemptStatus[c.attempt.status] ?? c.attempt.status}
+                  </StatusTag>
                 </span>
               </Field>
               <Field label={t.refunds.cases.attemptAmount}>{money(c.attempt.amountMinor)}</Field>
@@ -184,7 +184,7 @@ function CaseDetail({ c, viewer }: { c: PaymentCaseDetail; viewer: Viewer }) {
         <EvidenceList entries={evidenceEntries(c.evidence)} currency={currency} />
         {resolved.length > 0 && (
           <div className="mt-4">
-            <h3 className="mb-2 text-sm font-semibold">{t.refunds.cases.resolutionEvidence}</h3>
+            <h3 className="mb-2 ws-body-sm font-semibold">{t.refunds.cases.resolutionEvidence}</h3>
             <EvidenceList entries={resolved} currency={currency} />
           </div>
         )}
@@ -200,7 +200,7 @@ function Ref({ label, value }: { label: string; value: string | null }) {
   if (!value) return null;
   return (
     <Field label={label}>
-      <bdi dir="ltr" className="break-all font-mono text-xs">
+      <bdi dir="ltr" className="break-all font-mono ws-caption">
         {value}
       </bdi>
     </Field>
@@ -218,7 +218,7 @@ function EvidenceList({
   const t = useT();
   const known = useCurrencyExponents();
   if (entries.length === 0) {
-    return <p className="text-sm text-slate-500">{t.refunds.cases.noEvidence}</p>;
+    return <p className="ws-body-sm text-text-muted">{t.refunds.cases.noEvidence}</p>;
   }
   const amount = (minor: string, of: string | undefined) => {
     const code = of ?? currency;
@@ -229,7 +229,7 @@ function EvidenceList({
     );
   };
   return (
-    <ol className="space-y-2 text-sm" data-testid="case-evidence">
+    <ol className="space-y-2 ws-body-sm" data-testid="case-evidence">
       {entries.map((e, n) => (
         <li key={n}>
           {e.at && (
@@ -245,7 +245,7 @@ function EvidenceList({
             <>
               {' · '}
               {t.refunds.cases.code}:{' '}
-              <bdi dir="ltr" className="font-mono text-xs">
+              <bdi dir="ltr" className="font-mono ws-caption">
                 {[e.status, e.reason].filter(Boolean).join(' · ')}
               </bdi>
             </>
@@ -254,7 +254,7 @@ function EvidenceList({
             <>
               {' · '}
               {t.refunds.cases.reference}:{' '}
-              <bdi dir="ltr" className="break-all font-mono text-xs">
+              <bdi dir="ltr" className="break-all font-mono ws-caption">
                 {e.ref}
               </bdi>
             </>
@@ -421,10 +421,10 @@ function NoteField({
   onChange: (value: string) => void;
 }) {
   return (
-    <label className="block text-sm">
-      <span className="mb-1 block font-medium text-slate-700">{label}</span>
+    <label className="ws-field">
+      <span className="ws-field__label">{label}</span>
       <textarea
-        className="w-full rounded-md border border-slate-300 px-3 py-2"
+        className="ws-input"
         rows={2}
         maxLength={500}
         value={value}
