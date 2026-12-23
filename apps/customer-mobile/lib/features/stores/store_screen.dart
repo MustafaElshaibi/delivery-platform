@@ -298,7 +298,8 @@ class _ProductSheetState extends ConsumerState<ProductSheet> {
             quantity: _quantity,
             replaceCart: replaceCart,
           );
-      navigator.pop();
+      // Closed meanwhile: popping would take the store page away.
+      if (mounted) navigator.pop();
       messenger.showSnackBar(SnackBar(content: Text(s.addedToCart)));
     } on ServerRejection catch (e) {
       // Marked since the menu was loaded: load it again, so the button goes.
