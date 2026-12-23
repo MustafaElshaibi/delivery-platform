@@ -2,6 +2,7 @@ import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:material_ui/material_ui.dart';
 
 import '../branding/branding.dart';
+import '../config/api_config.dart';
 import 'wassel_tokens.dart';
 
 /// The design colours Material's [ColorScheme] has no role for. Read with `context.palette`.
@@ -91,13 +92,15 @@ class WasselPalette extends ThemeExtension<WasselPalette> {
     Color? onHeader,
     Color? deep,
     Color? onDeep,
+    Color? accent,
+    Color? onAccent,
   }) => WasselPalette(
     header: header ?? this.header,
     onHeader: onHeader ?? this.onHeader,
     deep: deep ?? this.deep,
     onDeep: onDeep ?? this.onDeep,
-    accent: accent,
-    onAccent: onAccent,
+    accent: accent ?? this.accent,
+    onAccent: onAccent ?? this.onAccent,
     muted: muted,
     sunken: sunken,
     border: border,
@@ -133,19 +136,42 @@ extension WasselContext on BuildContext {
 abstract final class WasselTheme {
   static const fontFamily = 'packages/dp_mobile_core/Readex Pro';
 
-  static ThemeData light([Branding branding = Branding.wassel]) =>
-      _build(WasselColors.light, Brightness.light, branding);
+  /// [app] picks the header: orange in the customer app, burgundy in the courier app, so that
+  /// the two are never confused (T-BRAND-003).
+  static ThemeData light([
+    Branding branding = Branding.wassel,
+    ClientApp app = ClientApp.customer,
+  ]) => _build(WasselColors.light, Brightness.light, branding, app);
 
-  static ThemeData dark([Branding branding = Branding.wassel]) =>
-      _build(WasselColors.dark, Brightness.dark, branding);
+  static ThemeData dark([
+    Branding branding = Branding.wassel,
+    ClientApp app = ClientApp.customer,
+  ]) => _build(WasselColors.dark, Brightness.dark, branding, app);
 
-  /// Whether the dashboard chose its own colours. The untouched platform default says nothing
-  /// about the owner's wishes, so the design's palette stays.
-  static bool hasOwnColours(Branding branding) =>
-      branding.primary != Branding.wassel.primary;
+  /// The dashboard's colour for [app], or null when the dashboard still has the platform's
+  /// default, which says nothing about the owner's wishes, so the design's palette stays. The
+  /// courier app follows the accent instead of the primary colour (T-BRAND-003).
+  static Color? ownColour(Branding branding, ClientApp app) {
+    final (own, untouched) = switch (app) {
+      ClientApp.customer => (branding.primary, Branding.wassel.primary),
+      ClientApp.courier => (branding.accent, Branding.wassel.accent),
+    };
+    return own == untouched ? null : Color(own);
+  }
 
-  static ThemeData _build(WasselColors c, Brightness b, Branding branding) {
+  static ThemeData _build(
+    WasselColors c,
+    Brightness b,
+    Branding branding,
+    ClientApp app,
+  ) {
     var palette = WasselPalette.of(c);
+    if (app == ClientApp.courier) {
+      palette = palette.copyWith(
+        header: palette.deep,
+        onHeader: palette.onDeep,
+      );
+    }
     var scheme = ColorScheme(
       brightness: b,
       primary: Color(c.primary),
@@ -179,12 +205,10 @@ abstract final class WasselTheme {
       inversePrimary: Color(c.accent),
       surfaceTint: Colors.transparent,
     );
-    if (hasOwnColours(branding)) {
+    final ownColour = WasselTheme.ownColour(branding, app);
+    if (ownColour != null) {
       // The seed picks readable shades of whatever colour was typed in the dashboard.
-      final own = ColorScheme.fromSeed(
-        seedColor: Color(branding.primary),
-        brightness: b,
-      );
+      final own = ColorScheme.fromSeed(seedColor: ownColour, brightness: b);
       scheme = scheme.copyWith(
         primary: own.primary,
         onPrimary: own.onPrimary,
@@ -192,6 +216,13 @@ abstract final class WasselTheme {
         onPrimaryContainer: own.onPrimaryContainer,
       );
       palette = palette.copyWith(header: own.primary, onHeader: own.onPrimary);
+      if (app == ClientApp.courier) {
+        // The switch to go online stands on the header, so it cannot stay honey on any colour.
+        palette = palette.copyWith(
+          accent: own.onPrimary,
+          onAccent: own.primary,
+        );
+      }
     }
     final text = _text(scheme.onSurface);
     final bg = Color(c.bg);
@@ -282,6 +313,18 @@ abstract final class WasselTheme {
         focusedErrorBorder: line(scheme.error, 2),
         helperMaxLines: 3,
         errorMaxLines: 3,
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: SegmentedButton.styleFrom(
+          minimumSize: buttonSize,
+          shape: pill,
+          backgroundColor: scheme.surface,
+          foregroundColor: scheme.onSurface,
+          selectedBackgroundColor: palette.deep,
+          selectedForegroundColor: palette.onDeep,
+          side: BorderSide(color: scheme.outlineVariant),
+          textStyle: text.labelLarge,
+        ),
       ),
       chipTheme: ChipThemeData(
         shape: pill,

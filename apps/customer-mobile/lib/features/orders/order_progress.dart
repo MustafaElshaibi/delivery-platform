@@ -2,7 +2,6 @@ import 'package:dp_mobile_core/design.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/app_strings.dart';
-import '../../shared/widgets/ui.dart';
 
 /// The step of the way an order is at (0 sent to 3 delivered), or null for a status that is not
 /// a step of it: ended early, waiting for money or for the customer. The server decides the

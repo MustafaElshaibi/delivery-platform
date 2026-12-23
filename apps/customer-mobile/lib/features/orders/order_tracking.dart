@@ -11,7 +11,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/providers.dart';
 import '../../shared/map/base_map.dart';
-import '../../shared/widgets/ui.dart';
 import '../shop_providers.dart';
 
 /// The delivery statuses in which the server may show a position (policy `delivery.tracking`

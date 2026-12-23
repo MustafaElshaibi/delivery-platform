@@ -12,7 +12,6 @@ import '../../core/providers.dart';
 import '../../core/routing/gate.dart';
 import '../../shared/widgets/async_view.dart';
 import '../../shared/widgets/brand_logo.dart';
-import '../../shared/widgets/ui.dart';
 import '../addresses/cart_address_check.dart';
 import '../nominations/nominations_entry.dart';
 import '../notifications/notifications_screen.dart';

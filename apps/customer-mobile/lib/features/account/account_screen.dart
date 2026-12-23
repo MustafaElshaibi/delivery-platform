@@ -8,7 +8,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/providers.dart';
 import '../../core/routing/gate.dart';
-import '../../shared/widgets/ui.dart';
 import '../courier_application/courier_application_strings.dart';
 import '../nominations/nominations_entry.dart';
 
