@@ -123,7 +123,7 @@ export class PublicCatalogController {
   @ApiErrorResponses(400, 409)
   @ApiOperation({
     summary:
-      'Products by name across the branches that deliver to a point (T-CATALOG-005), at most 30 branches, open ones first; 409 MARKET_AMBIGUOUS as for GET /stores',
+      'Products by name across the branches that deliver to a point (T-CATALOG-006), at most 30 branches, open ones first; 409 MARKET_AMBIGUOUS as for GET /stores',
   })
   @ApiEnvelopedResponse(ProductSearchResultDto, { isArray: true })
   searchProducts(@Query() query: ProductSearchQueryDto) {

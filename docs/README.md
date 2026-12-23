@@ -12,6 +12,7 @@ Status markers used across these docs: **[Implemented]** means verified in code 
 | [`requirements.md`](requirements.md) | Functional and non-functional requirements, MVP scope and exclusions |
 | [`requirements-traceability.md`](requirements-traceability.md) | Plan §25 acceptance criteria and requirements mapped to tasks and evidence |
 | [`risks.md`](risks.md) | Risk register |
+| [`growth-plan.md`](growth-plan.md) | Phase 11: every kind of store, search, store applications, offers; order of work and open questions |
 
 ## Design
 
@@ -41,6 +42,7 @@ Status markers used across these docs: **[Implemented]** means verified in code 
 | [`security-review.md`](security-review.md) | OWASP ASVS 5.0 level 2 self-review, open findings and the secret scan (not a certification) |
 | [retention.md](retention.md) | Data retention, legal holds and purge runs |
 | [`testing.md`](testing.md) | `testing.md`: strategy, layers, plan §21.2 critical-test status |
+| [`ci-woodpecker.md`](ci-woodpecker.md) | CI pipelines on the owner's Woodpecker server: what runs, when, and what the server needs |
 | [`deployment.md`](deployment.md) | `deployment.md` and [`observability.md`](observability.md): environments, topology, release, monitoring, backups |
 | [`load-testing.md`](load-testing.md) | k6 load scripts (T-OPS-007): how to run and read them; smoke run only, no load test yet |
 

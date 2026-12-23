@@ -59,7 +59,7 @@ On the application VPS (and the data VPS for topology B), in `deploy/`:
 **Topology A (one VPS):**
 
 ```sh
-docker compose -f compose.yaml -f compose.data.yaml up -d postgres redis
+docker compose -f compose.yaml -f compose.data.yaml up -d --wait postgres redis
 docker compose -f compose.yaml -f compose.data.yaml --profile migrate run --rm migrate
 docker compose -f compose.yaml -f compose.data.yaml up -d
 ```
@@ -68,15 +68,17 @@ docker compose -f compose.yaml -f compose.data.yaml up -d
 1. On the data VPS: `DATA_BIND_IP` in `.env`, then
 
    ```sh
-   docker compose -f compose.data.yaml -f compose.data.expose.yaml up -d
+   docker compose -f compose.data.yaml -f compose.data.expose.yaml up -d --wait
    ```
 
-2. On the application VPS:
+2. On the application VPS, once the command above has returned:
 
    ```sh
    docker compose -f compose.yaml --profile migrate run --rm migrate
    docker compose -f compose.yaml up -d
    ```
+
+`--wait` returns when the data services are healthy; do not run `migrate` before that. A first start of PostgreSQL runs its init scripts and takes longer. If `--wait` fails, read `docker compose … logs postgres` and run it again.
 
 **Storage buckets** (first start, and after changing `CORS_ORIGINS`; idempotent):
 

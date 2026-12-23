@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
-import { z } from 'zod';
+import { z } from '../../lib/zod';
 import { CashReview } from '../../components/cash-review';
 import { Alert, Button, Card, Loading, TextField } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';

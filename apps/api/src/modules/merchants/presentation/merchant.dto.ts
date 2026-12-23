@@ -226,7 +226,7 @@ export class MerchantStoreSettingsDto {
     format: 'uuid',
     nullable: true,
     description:
-      'A finished STORE_IMAGE upload by the same member (T-MERCHANT-007); null removes the logo',
+      'A finished STORE_IMAGE upload by the same member (T-MERCHANT-008); null removes the logo',
   })
   @ValidateIf((_, v) => v !== null && v !== undefined)
   @IsUUID()

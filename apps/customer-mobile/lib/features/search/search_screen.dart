@@ -24,7 +24,7 @@ final searchFocusProvider = Provider<FocusNode>((ref) {
 });
 
 /// Finds stores and dishes among the stores that deliver to the chosen address. The stores are
-/// already loaded, so they follow every letter; dishes are asked from the server (T-CATALOG-005)
+/// already loaded, so they follow every letter; dishes are asked from the server (T-CATALOG-006)
 /// once typing pauses.
 class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key});

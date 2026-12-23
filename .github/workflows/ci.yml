@@ -32,7 +32,7 @@ jobs:
           POSTGRES_DB: postgres
         ports: ['5432:5432']
         options: >-
-          --health-cmd "pg_isready -U dp -d postgres"
+          --health-cmd "pg_isready -h 127.0.0.1 -U dp -d postgres"
           --health-interval 5s --health-timeout 5s --health-retries 20
       redis:
         image: redis:8.10.3-trixie

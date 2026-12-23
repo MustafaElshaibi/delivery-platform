@@ -18,7 +18,11 @@ const LOCALES = ['ar', 'en'] as const;
 export class EmailTemplateText {
   constructor(private readonly templates: TemplateResolver) {}
 
-  async overridesFor(template: EmailTemplate, brand: EmailBrand): Promise<EmailOverrides> {
+  async overridesFor(
+    template: EmailTemplate,
+    brand: EmailBrand,
+    marketId?: string,
+  ): Promise<EmailOverrides> {
     const overrides: EmailOverrides = {};
     for (const locale of LOCALES) {
       const request = this.requestFor(template, brand, locale);
@@ -27,6 +31,7 @@ export class EmailTemplateText {
         ...request,
         channel: 'EMAIL',
         requestedLocale: locale,
+        marketId,
       });
       // Only a text in the asked language fills that half; the other half keeps its own rule.
       if (rendered && rendered.title && rendered.locale === locale) {

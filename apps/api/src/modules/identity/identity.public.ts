@@ -18,6 +18,8 @@ export { MerchantAccountCommands } from './application/merchant-account.commands
 export { AccountQueries } from './application/account-queries.js';
 export { CourierAccountCommands } from './application/courier-account.commands.js';
 export { normalizeEmail } from './domain/identifiers.js';
+export { RecipientMarkets } from './application/recipient-markets.js';
+export { RecipientMarketsModule } from './recipient-markets.module.js';
 export { PrincipalResolver } from './application/principal-resolver.js';
 export {
   AccountDirectory,

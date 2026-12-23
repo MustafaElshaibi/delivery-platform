@@ -101,6 +101,7 @@ export class MerchantAccountCommands {
     invitedEmail: string,
     password: string,
     context: RequestContext,
+    marketId?: string,
   ): Promise<{ challengeId: string }> {
     const email = normalizeEmail(invitedEmail);
     const user = await this.auth.checkPassword({ email }, password, context);
@@ -110,6 +111,7 @@ export class MerchantAccountCommands {
         purpose: 'ACCEPT_INVITATION',
         channel: 'EMAIL',
         target: email,
+        marketId,
       }),
     );
     return { challengeId };

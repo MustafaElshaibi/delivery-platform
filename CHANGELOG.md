@@ -10,7 +10,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - The branch is not notified; staff contact it themselves.
 - API: `GET /admin/stores/:storeId/product-pictures` and `POST /admin/files/:fileId/take-down`, both `merchants.manage`. No migration.
 
-### Added (2026-12-23): store logos and cover photos (T-MERCHANT-007, D-068b)
+### Added (2026-12-23): store logos and cover photos (T-MERCHANT-008, D-073b)
 
 - Owners and managers upload a logo and a cover for each branch in the merchant portal, under Branch & hours. Staff see them but cannot change them.
 - The customer app shows the cover on the store list and at the top of the store's page, and the logo there, in search and in the cart. A store without pictures keeps its icon.
@@ -41,7 +41,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - The app follows the phone's dark setting. It uses the dashboard's accent colour only when that is not the platform default.
 - App icon and Android launch screen show the bag. Notifications have their own flat icon, because Android cannot show the new launcher icon there.
 
-### Added (2026-12-23): dish search across stores (T-CATALOG-005)
+### Added (2026-12-23): dish search across stores (T-CATALOG-006)
 
 - `GET /products/search` finds products in all branches that deliver to a point; the customer app's Search tab shows them under each store.
 - Migration `20270124100000_product_search` adds two generated columns to `products`. It rewrites that table once and locks it meanwhile, so run it at a quiet time. Deploy the migration and API before the app: on an older API the app's dish results show an error with a retry.
@@ -52,7 +52,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Changed (2026-12-23): customer app redesign (T-DESIGN-002)
 
-- New look in light and dark, the bag logo (D-068d), Readex Pro, and a bottom bar (Home, Orders, Account). Signing out moved from the top bar to Account. Home can show restaurants or groceries only. Checkout keeps the total beside the order button. An order shows its four steps.
+- New look in light and dark, the bag logo (D-073d), Readex Pro, and a bottom bar (Home, Orders, Account). Signing out moved from the top bar to Account. Home can show restaurants or groceries only. Checkout keeps the total beside the order button. An order shows its four steps.
 - The app follows the phone's dark setting. It uses the dashboard's colour only when that is not the platform default.
 - Fixed: an order that was ready showed a raw code (`READY_FINDING_COURIER`, `READY_COURIER_ASSIGNED`) instead of words.
 - App icon and Android launch screen of the customer app show the bag.
@@ -60,6 +60,18 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 ### Added (2026-12-22): design system (T-DESIGN-001)
 
 - `@dp/design-system`: one token file that generates CSS variables, a Tailwind theme and Dart constants (`package:dp_mobile_core/design.dart`), component styles, icons and a preview page (`docs/design-system.md`). No app uses it yet, so nothing looks different.
+
+### Fixed (2026-12-23): first database start (T-OPS-011)
+
+- The PostgreSQL health check connects over TCP to the application database, so it no longer passes on the temporary server a first start runs for its init scripts. The runbook starts the data services with `up -d --wait` before `migrate`. An existing server recreates the `postgres` container at its next `up -d` (short restart).
+
+### Fixed (2026-12-23): market chains and templates in a country with several markets (T-NOTIFY-007)
+
+- A message now carries the recipient's market when it is known: the merchant's market on invitation emails and invitation codes, otherwise the market of the customer's default address (codes and account notices). That market's SMS chain and templates then apply. It must be an active market of the phone's country; otherwise routing is as before. Registration codes have no market yet and use the country chain.
+
+### Fixed (2026-12-22): consoles report no Content-Security-Policy violation
+
+- Both consoles tell Zod not to compile schemas in the browser. The policy blocked the attempt, and the browser reported a violation on each page of the production build. Browser tests on the VPS now run against the production builds (`E2E_WEB_BUILT`, `docs/testing.md`).
 
 ### Added (2026-12-22): delivery address on a map (T-MOBILE-009)
 

@@ -13,7 +13,7 @@ const PNG = Buffer.from(
 );
 
 /**
- * Branch logo and cover (T-MERCHANT-007) on the real API, PostgreSQL and storage: whoever holds
+ * Branch logo and cover (T-MERCHANT-008) on the real API, PostgreSQL and storage: whoever holds
  * store.settings uploads and attaches them, and every customer sees them on the store.
  */
 describe('Store logo and cover (real API + PostgreSQL + storage)', () => {

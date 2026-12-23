@@ -1,5 +1,5 @@
 /**
- * One spelling for searching (T-CATALOG-005). Arabic is often typed without hamza or dots
+ * One spelling for searching (T-CATALOG-006). Arabic is often typed without hamza or dots
  * ("بقاله" for "بقالة"), so the query and the names are folded the same way before they are
  * compared. The database stores the names folded (`search_fold`, migration
  * `product_search`), and the customer app folds alike: `apps/customer-mobile/lib/core/l10n/text_search.dart`.

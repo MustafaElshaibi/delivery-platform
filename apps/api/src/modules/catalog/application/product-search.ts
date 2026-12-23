@@ -11,7 +11,7 @@ export interface ProductSearchResult {
 const LIMIT = { stores: 30, perStore: 3 };
 
 /**
- * Finds a dish or product across the branches a customer can order from (T-CATALOG-005): the
+ * Finds a dish or product across the branches a customer can order from (T-CATALOG-006): the
  * same branches as `GET /stores` for the point, so nothing found cannot be delivered.
  */
 @Injectable()

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
-import { z } from 'zod';
+import { z } from '../../lib/zod';
 import {
   ActionButton,
   Actor,

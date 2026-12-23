@@ -44,7 +44,7 @@ export const updateStoreSettings = createServerFn({ method: 'POST' })
     ),
   );
 
-/** A branch's logo or cover (T-MERCHANT-007): a finished upload, or null to remove it. */
+/** A branch's logo or cover (T-MERCHANT-008): a finished upload, or null to remove it. */
 export const setStorePictures = createServerFn({ method: 'POST' })
   .validator(
     storeRef.extend({

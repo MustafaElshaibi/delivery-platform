@@ -10,7 +10,7 @@ interface Found {
   products: { id: string; name: string; optionGroups: unknown[] }[];
 }
 
-/** T-CATALOG-005: a dish across the branches that deliver to a point. */
+/** T-CATALOG-006: a dish across the branches that deliver to a point. */
 describe('Product search (real API + PostgreSQL)', () => {
   let app: INestApplication;
   let world: ReturnType<typeof marketplace>;

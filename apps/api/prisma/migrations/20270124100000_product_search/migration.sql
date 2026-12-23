@@ -1,4 +1,4 @@
--- Product search across branches (T-CATALOG-005).
+-- Product search across branches (T-CATALOG-006).
 -- One spelling for searching: lower case, Arabic hamza forms, final ya, ta marbuta and digits
 -- folded, vowel marks and the stretching line removed (`translate` drops characters of its second
 -- argument that have no counterpart in the third). Must stay equal to foldForSearch in

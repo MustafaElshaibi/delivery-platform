@@ -159,7 +159,7 @@ test('an invited owner runs a branch, its menu and its stock', async ({ page, co
     await expect(page.getByLabel('Minimum order (YER)')).toHaveValue('1500.50');
   });
 
-  await test.step('sets a logo and a cover; customers see them (T-MERCHANT-007)', async () => {
+  await test.step('sets a logo and a cover; customers see them (T-MERCHANT-008)', async () => {
     const logo = page.getByTestId('store-logo');
     const cover = page.getByTestId('store-cover');
     // Not a picture: refused in the browser, nothing is uploaded.

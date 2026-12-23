@@ -90,7 +90,7 @@ export const PURPOSES: Record<FilePurposeValue, PurposeRules> = {
     contentTypes: ['image/png', 'image/jpeg', 'application/pdf'],
     folder: 'incident-evidence',
   },
-  // A branch's logo or cover photo (T-MERCHANT-007): shown to every customer.
+  // A branch's logo or cover photo (T-MERCHANT-008): shown to every customer.
   STORE_IMAGE: {
     isPublic: true,
     maxBytes: 5 * MiB,

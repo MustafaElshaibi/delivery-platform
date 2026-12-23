@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-/// The bag of the Wassel logo (D-068d), whose two handles and the dip between them draw the
+/// The bag of the Wassel logo (D-073d), whose two handles and the dip between them draw the
 /// shadda of وصّل. Drawn, not an image: sharp at any size and in any colour. The master drawing is
 /// `packages/design-system/assets/logos.svg`.
 class WasselMark extends StatelessWidget {

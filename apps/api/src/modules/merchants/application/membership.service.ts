@@ -266,7 +266,12 @@ export class MembershipService {
     ctx: RequestContext,
   ): Promise<{ challengeId: string }> {
     const pending = await this.pendingByToken(input.token);
-    return this.accounts.startInvitationProof(pending.email, input.password, ctx);
+    return this.accounts.startInvitationProof(
+      pending.email,
+      input.password,
+      ctx,
+      pending.merchant.marketId,
+    );
   }
 
   /**
@@ -388,6 +393,7 @@ export class MembershipService {
   private async pendingByToken(token: string) {
     const pending = await this.prisma.merchantInvitation.findUnique({
       where: { tokenHash: hashToken(token) },
+      include: { merchant: { select: { marketId: true } } },
     });
     if (
       !pending ||

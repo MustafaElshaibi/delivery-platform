@@ -40,7 +40,7 @@ node --experimental-vm-modules node_modules/jest/bin/jest.js -c jest.integration
 
 ## Conventions
 
-- Integration tests run serially (`--runInBand`) against the database and Redis DB named in `.env.test`; an advisory lock stops a second run on the same database.
+- Integration tests run serially (one worker, which `workerIdleMemoryLimit` restarts between files: Jest keeps memory from every file, and the whole suite in one process ran past 4 GB) against the database and Redis DB named in `.env.test`; an advisory lock stops a second run on the same database.
 - **The test database is reused between runs** and append-only rows (audit, ledger, order history) can never be deleted. A test must therefore not assume an empty table:
   - phone numbers come from `customer()` or `unusedPhone(prisma)` (`test/helpers`), never from a bare random number;
   - a test that waits for its own events calls `emptyEventBacklog(prisma)` first, because pending events of earlier files are delivered oldest first;
@@ -59,6 +59,7 @@ Both suites start their own API, worker and web server against `.env.test`. The 
 |---|---|---|
 | `E2E_API_PORT` | 3100 / 3100 | the API under test |
 | `E2E_WEB_PORT` | 3002 / 3001 | the web app under test |
+| `E2E_WEB_BUILT` | unset | `true` tests the production build of the console instead of `vite dev` (CI does). First run `NODE_ENV=production pnpm build` and copy `infrastructure/docker/web/serve.mjs` into the app's `dist/` |
 | `E2E_CHROMIUM_PATH` | unset | run a preinstalled Chromium instead of the Playwright download |
 
 ## Critical tests from plan §21.2

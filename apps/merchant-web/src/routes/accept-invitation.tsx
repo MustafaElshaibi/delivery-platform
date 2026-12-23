@@ -2,7 +2,7 @@ import { useForm } from '@tanstack/react-form';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useEffect, useState } from 'react';
-import { z } from 'zod';
+import { z } from '../lib/zod';
 import { AuthPage } from '../components/auth-page';
 import { Alert, Button, Card, errorMessages, Notice, TextField } from '../components/ui';
 import { useDescribeError, useT } from '../i18n/i18n';

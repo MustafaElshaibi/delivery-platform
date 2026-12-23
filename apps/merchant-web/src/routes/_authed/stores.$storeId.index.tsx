@@ -310,7 +310,7 @@ function SettingsCard({ store, canEdit }: { store: StoreView; canEdit: boolean }
 }
 
 /**
- * The logo and cover customers see (T-MERCHANT-007), laid out as on the store's page in the app.
+ * The logo and cover customers see (T-MERCHANT-008), laid out as on the store's page in the app.
  * Each is saved as soon as it is uploaded.
  */
 function PicturesCard({ store, canEdit }: { store: StoreView; canEdit: boolean }) {

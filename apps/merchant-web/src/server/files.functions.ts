@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { callApi } from './call';
 
 /**
- * Pictures of products (T-CATALOG-003) and branches (T-MERCHANT-007). Upload in three steps: the BFF asks the API for a presigned
+ * Pictures of products (T-CATALOG-003) and branches (T-MERCHANT-008). Upload in three steps: the BFF asks the API for a presigned
  * URL, the browser PUTs the bytes straight to storage (CORS allows the portal's origin), then the
  * BFF asks the API to check and clean the file. Attaching it is `updateProduct`
  * or `setStorePictures`.

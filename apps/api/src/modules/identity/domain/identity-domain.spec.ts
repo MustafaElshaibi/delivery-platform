@@ -109,7 +109,11 @@ describe('secret handling', () => {
     const sealed = encryptSecret(key, 'JBSWY3DPEHPK3PXP');
     expect(sealed).not.toContain('JBSWY3DPEHPK3PXP');
     expect(decryptSecret(key, sealed)).toBe('JBSWY3DPEHPK3PXP');
-    const tampered = sealed.slice(0, -2) + (sealed.endsWith('A') ? 'BB' : 'AA');
+    // Change a byte, not a character: the last base64url character holds unused bits.
+    const parts = sealed.split('.');
+    const ciphertext = Buffer.from(parts.pop()!, 'base64url');
+    ciphertext[ciphertext.length - 1]! ^= 1;
+    const tampered = [...parts, ciphertext.toString('base64url')].join('.');
     expect(() => decryptSecret(key, tampered)).toThrow();
   });
 

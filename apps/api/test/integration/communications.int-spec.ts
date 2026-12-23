@@ -3,16 +3,22 @@ import { Test } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';
 import type { PinoLogger } from 'nestjs-pino';
 import { parseEnv } from '../../src/config/env.js';
+import { CustomersWorkerModule } from '../../src/modules/customers/customers-worker.module.js';
+import { RecipientMarkets } from '../../src/modules/identity/identity.public.js';
 import { VerificationCodeSender } from '../../src/modules/identity/infrastructure/verification-code.sender.js';
 import { MessageRouter } from '../../src/modules/communications/application/message-router.js';
 import { VerificationReadinessCheck } from '../../src/modules/communications/application/verification-readiness.check.js';
 import type {
   DeliveryOutcome,
   OutboundCode,
+  OutboundMessage,
   ProviderAdapter,
 } from '../../src/modules/communications/domain/delivery.js';
 import { MarketQueries } from '../../src/modules/geo/geo.public.js';
+import { ConfigModule } from '../../src/config/config.module.js';
 import { PrismaService } from '../../src/platform/database/prisma.service.js';
+import { LoggingModule } from '../../src/platform/logging/logging.module.js';
+import { PlatformModule } from '../../src/platform/platform.module.js';
 import { WorkerModule } from '../../src/worker.module.js';
 
 /** A scripted provider: records the codes it was handed and answers as told. */
@@ -202,6 +208,138 @@ describe('Communication provider routing (real PostgreSQL)', () => {
     expect([market.codes.length, country.codes.length]).toEqual([1, 1]);
   });
 
+  describe('a country with several markets', () => {
+    const newMarket = async (countryCode: string, status: 'ACTIVE' | 'INACTIVE' = 'ACTIVE') =>
+      (
+        await prisma.market.create({
+          data: {
+            code: `route-${randomUUID().slice(0, 8)}`,
+            name: 'Routing',
+            currencyCode: 'YER',
+            countryCode,
+            cashRoundingMinor: 100n,
+            status,
+          },
+        })
+      ).id;
+
+    /** Country chain plus one chain per market; returns the adapters and the market ids. */
+    async function world() {
+      const [north, south, inactive, foreign] = [
+        await newMarket('YE'),
+        await newMarket('YE'),
+        await newMarket('YE', 'INACTIVE'),
+        await newMarket('SA'),
+      ];
+      const adapters = ['country', 'north', 'south', 'inactive', 'foreign'].map(
+        (key) => new FakeAdapter(key, 'ACCEPTED'),
+      );
+      await routes(['country', 'YE']);
+      for (const [adapter, marketId] of [
+        ['north', north],
+        ['south', south],
+        ['inactive', inactive],
+        ['foreign', foreign],
+      ] as const) {
+        await prisma.messageProvider.create({
+          data: {
+            code: adapter,
+            adapter,
+            enabled: true,
+            routes: { create: { channel: 'SMS', marketId, priority: 0 } },
+          },
+        });
+      }
+      const used = () => adapters.filter((a) => a.codes.length > 0).map((a) => a.key);
+      const reset = () => adapters.forEach((a) => a.codes.splice(0));
+      return { north, south, inactive, foreign, adapters, used, reset };
+    }
+
+    it('uses the chain of the market the caller names, and the country chain otherwise', async () => {
+      const w = await world();
+      const chosen = async (marketId: string | undefined) => {
+        w.reset();
+        await router(w.adapters).send({ ...message(), marketId });
+        return w.used();
+      };
+      expect(await chosen(w.north)).toEqual(['north']);
+      expect(await chosen(w.south)).toEqual(['south']);
+      expect(await chosen(undefined)).toEqual(['country']);
+      expect(await chosen(randomUUID())).toEqual(['country']);
+      expect(await chosen(w.inactive)).toEqual(['country']);
+      expect(await chosen(w.foreign)).toEqual(['country']);
+    });
+
+    it("routes a code by the customer's default address, or the market sent with the event", async () => {
+      const w = await world();
+      const wiring = await Test.createTestingModule({
+        imports: [
+          ConfigModule,
+          LoggingModule.forService('worker'),
+          PlatformModule,
+          CustomersWorkerModule,
+        ],
+      }).compile();
+      await wiring.init();
+      const sent: OutboundMessage[] = [];
+      const sender = new VerificationCodeSender(
+        prisma,
+        { register: () => undefined } as never,
+        {
+          dispatch: (m: OutboundMessage) => {
+            sent.push(m);
+            return router(w.adapters).dispatch(m);
+          },
+        } as never,
+        wiring.get(RecipientMarkets, { strict: false }),
+        parseEnv(process.env),
+      );
+      const user = await prisma.user.create({
+        data: { email: `route-${randomUUID()}@example.test`, passwordHash: 'x', displayName: 'T' },
+      });
+      const address = (marketId: string, isDefault: boolean) =>
+        prisma.address.create({
+          data: {
+            userId: user.id,
+            label: 'Home',
+            details: 'Near the market',
+            latitude: 12.78,
+            longitude: 45.03,
+            marketId,
+            isDefault,
+          },
+        });
+      const code = async (extra: object = {}) => {
+        const { id } = await prisma.verificationChallenge.create({
+          data: {
+            userId: user.id,
+            purpose: 'PASSWORD_RESET',
+            channel: 'SMS',
+            target: '+967771234567',
+            expiresAt: new Date(Date.now() + 60_000),
+          },
+        });
+        w.reset();
+        await sender.handle({ payload: { challengeId: id, ...extra } } as never);
+        return w.used();
+      };
+      try {
+        expect(await code()).toEqual(['country']); // no address yet
+        await address(w.north, false);
+        expect(await code()).toEqual(['country']); // not the default one
+        await address(w.south, true);
+        expect(await code()).toEqual(['south']);
+        expect(await code({ marketId: w.north })).toEqual(['north']);
+        expect(sent).toHaveLength(4);
+      } finally {
+        await prisma.address.deleteMany({ where: { userId: user.id } });
+        await prisma.verificationChallenge.deleteMany({ where: { userId: user.id } });
+        await prisma.user.delete({ where: { id: user.id } });
+        await wiring.close();
+      }
+    });
+  });
+
   it('falls back from WhatsApp to SMS with the one code', async () => {
     const whatsapp = new (class extends FakeAdapter {
       override readonly channels = ['WHATSAPP'] as never;
@@ -258,6 +396,7 @@ describe('Communication provider routing (real PostgreSQL)', () => {
         prisma,
         { register: () => undefined } as never,
         { dispatch: () => Promise.resolve((sends++, { result, retryable: false })) } as never,
+        new RecipientMarkets(),
         parseEnv(process.env),
       );
       const user = await prisma.user.create({

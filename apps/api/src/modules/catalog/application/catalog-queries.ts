@@ -158,7 +158,7 @@ export class CatalogQueries {
 
   /**
    * Products of these branches with every word of `query` in the name or description, whatever
-   * the Arabic spelling (T-CATALOG-005). Branches with a match in a name come first; each
+   * the Arabic spelling (T-CATALOG-006). Branches with a match in a name come first; each
    * carries at most `perStore` products.
    */
   async searchProducts(

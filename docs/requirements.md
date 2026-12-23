@@ -4,7 +4,7 @@
 
 ## MVP scope (plan §2.1)
 
-One city at launch, configured as data (§2.3). Store types are **restaurants and groceries**. Couriers belong either to the **platform** or to a **store**. Payment is **cash** at launch, with an architecture ready for online payment.
+One city at launch, configured as data (§2.3). Store types are **restaurants and groceries** at launch; other kinds follow as data (D-068, [`growth-plan.md`](growth-plan.md)). Couriers belong either to the **platform** or to a **store**. Payment is **cash** at launch, with an architecture ready for online payment.
 
 ### Functional requirements
 
@@ -33,7 +33,7 @@ One city at launch, configured as data (§2.3). Store types are **restaurants an
 ### Explicitly out of MVP scope (plan §2.2)
 
 - General parcel delivery or transport
-- Pharmacies and regulated stores
+- Pharmacies and regulated stores (changed on 2026-12-23: other kinds of store are in scope, and pharmacies are built but stay off until legal approval; D-068, D-069)
 - An internal customer wallet
 - Complex loyalty programmes or subscriptions
 - AI dynamic pricing

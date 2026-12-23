@@ -14304,7 +14304,7 @@
             }
           }
         },
-        "summary": "Products by name across the branches that deliver to a point (T-CATALOG-005), at most 30 branches, open ones first; 409 MARKET_AMBIGUOUS as for GET /stores",
+        "summary": "Products by name across the branches that deliver to a point (T-CATALOG-006), at most 30 branches, open ones first; 409 MARKET_AMBIGUOUS as for GET /stores",
         "tags": [
           "stores"
         ],
@@ -48600,7 +48600,7 @@
             "type": "string",
             "format": "uuid",
             "nullable": true,
-            "description": "A finished STORE_IMAGE upload by the same member (T-MERCHANT-007); null removes the logo"
+            "description": "A finished STORE_IMAGE upload by the same member (T-MERCHANT-008); null removes the logo"
           },
           "coverFileId": {
             "type": "string",

@@ -525,12 +525,14 @@ Nothing here is implemented. Who needs MFA and step-up today is unchanged ([secu
 
 ### Raised with the design system (session 55, [`design-system.md`](design-system.md)): **OPEN**
 
+Called D-068a to D-068d in commits before 2026-12-24; renumbered because D-068 is the kinds of store.
+
 | ID | Question | Recommendation |
 |---|---|---|
-| **D-068a** Look | **Approved by the owner (2026-12-23):** warm orange (`#FF5A00`, `#D13B00`), burgundy and cream, the font Readex Pro and rounded photo tiles, after the first proposal (cobalt) was rejected | The customer app uses it without a dashboard setting (T-DESIGN-002). Have the closeness to talabat's orange checked for trademark risk before launch |
-| **D-068d** Logo | **DECIDED (owner, 2026-12-23): the bag**, with the road wordmark | Trademark check before anything is printed or published (T-BRAND-003) |
-| **D-068b** New features without new money rules | Add search in the app, store logo and cover, reorder, favourites, public merchant application, merchant sales summary? | **Search: approved (owner, 2026-12-23), built (T-DESIGN-006), dishes across stores too (T-CATALOG-005). Store logo and cover: approved (owner, 2026-12-23), built (T-MERCHANT-007), with removal of unsuitable pictures by Operations (T-MERCHANT-010).** The rest is open; recommended: yes, in this order |
-| **D-068c** New features with money or scope | Offers and vouchers (who pays), subscription, promoted stores, courier tips, more services, wallet and points? | Offers first, once it is decided who pays and the accountant has reviewed it; the others after launch |
+| **D-073a** Look | **Approved by the owner (2026-12-23):** warm orange (`#FF5A00`, `#D13B00`), burgundy and cream, the font Readex Pro and rounded photo tiles, after the first proposal (cobalt) was rejected | The customer app uses it without a dashboard setting (T-DESIGN-002). Have the closeness to talabat's orange checked for trademark risk before launch |
+| **D-073d** Logo | **DECIDED (owner, 2026-12-23): the bag**, with the road wordmark | Trademark check before anything is printed or published (T-BRAND-003) |
+| **D-073b** New features without new money rules | Search in the app, store logo and cover, reorder, favourites, public merchant application, merchant sales summary? | **Search and store pictures: approved by the owner and built** (T-DESIGN-006, T-CATALOG-006, T-MERCHANT-008, T-MERCHANT-010). Reorder, favourites and merchant applications are approved in D-070. Only the **merchant sales summary** is open; recommended: yes |
+| **D-073c** New features with money or scope | Offers and vouchers (who pays), subscription, promoted stores, courier tips, more services, wallet and points? | Offers are decided in D-071, more kinds of store in D-068; there is no wallet (D-070). Subscription, promoted stores, tips and points are open; recommended: after launch |
 
 ## Engineering decisions taken without approval (reversible; recorded as ADRs)
 
@@ -577,3 +579,15 @@ Nothing here is implemented. Who needs MFA and step-up today is unchanged ([secu
 | Session 12 | Merchant reject reason codes (`OUT_OF_STOCK, TOO_BUSY, CLOSING, CANNOT_PREPARE, OTHER`) are UX categories for reporting, not compensation rules. |
 | Session 12 | New permission `pricing.manage` for delivery-fee and commission rules, granted to FINANCE and SUPER_ADMIN (least privilege; Operations does not get it). Reversible: change the role mapping in `permissions.ts`. |
 | Session 40 | Compensation (T-DELIVERY-014), engineering choices, reversible: `compensation.read` for Operations, Finance, Support; `compensation.manage` for Finance and SUPER_ADMIN; manual amounts only; the party held responsible is not compensated and UNDETERMINED blocks a proposal; approval does not post to the ledger (waits for the D-013 accounting review, T-SETTLEMENT-006). **Open:** compensation rates and per-reason rules; the brief's incident category list is not in the repository (the 8 D-009 causes are used). |
+
+## Growth phase (2026-12-23)
+
+The owner's words: "take best decision you see. And improve the idea. I wanna the platform to be big like Talabat and can I add the restaurants, shops, markets, and anything I want, pharmacy, and home food". Plan and order of work: [`growth-plan.md`](growth-plan.md).
+
+| ID | Question | Decision or recommendation | Status |
+|---|---|---|---|
+| **D-068** Kinds of store | The plan's first phase allows restaurants and groceries only (plan §1, §2.2). May the platform carry other kinds? | Any kind. A kind is data that the owner manages in the admin console and switches on per market; the two existing kinds keep their behaviour | **Approved** (2026-12-23). Supersedes the plan's scope on this point |
+| **D-069** Regulated kinds (pharmacies) | When may a pharmacy open? | Built but switched off. Switching a regulated kind on in a market needs a super admin, a fresh sign-in proof and the reference of the legal approval; the store's licence is checked first; prescription medicines are not sold (D-072) | **Approved** (2026-12-23) as a rule of the software. What the law requires is **not** confirmed |
+| **D-070** Growth features | Which features follow store types? | Category home, search, store pictures, favourites and order again, store applications, catalogue import, banners, later-time orders, in the order of `growth-plan.md` | **Approved** (2026-12-23, "take best decision"). No customer wallet |
+| **D-071** Offers and promo codes | Who pays for a discount: the platform, the store, or both? Is commission taken on the price before or after it? | The platform pays for platform codes, the store pays for its own offers, never both on one order at first; commission on the price after a store's own offer and before a platform code; each code has a budget, an end date and a limit per customer. Amounts, budgets and limits are settings | **Approved** (2026-12-23, "use your discount plan"). The accountant still confirms the ledger postings, which stay development rules until then (D-055, T-REQ-005) |
+| **D-072** Medicines on prescription | May they be sold and delivered, who checks the prescription, and how long is its picture kept? | Not at launch. Items sold without a prescription first, after legal advice | **Open.** Needs legal advice |

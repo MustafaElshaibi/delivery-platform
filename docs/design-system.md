@@ -1,6 +1,6 @@
 # Design system
 
-> **Status:** package and preview **[Implemented]**; the look is **[Approved, D-068a]**, the logo is the bag **[Approved, D-068d]**. The customer and courier apps (T-DESIGN-002, 003, not yet seen on a phone) the merchant portal (T-DESIGN-004) and the admin console (T-DESIGN-005) use it.
+> **Status:** package and preview **[Implemented]**; the look is **[Approved, D-073a]**, the logo is the bag **[Approved, D-073d]**. The customer and courier apps (T-DESIGN-002, 003, not yet seen on a phone) the merchant portal (T-DESIGN-004) and the admin console (T-DESIGN-005) use it.
 
 `packages/design-system` (`@dp/design-system`) holds the look of all four clients.
 
@@ -34,8 +34,8 @@ pnpm --filter @dp/design-system test       # contrast, stale outputs, raw colour
 ## Identity
 
 - Warm orange, burgundy and cream, close to talabat, at the owner's request of 2026-12-23. This replaces the first proposal (cobalt with arched tiles), which the owner rejected.
-- Wassel keeps its own name, mark and font. talabat's logo, wordmark, typeface and artwork are not used. The colour is close to a competitor's, so a trademark check is advised before launch (D-068a).
-- Logo: the bag with the road wordmark, chosen by the owner on 2026-12-23 (D-068d) from the five proposals in `assets/logos.svg`. A trademark check is still needed before it is printed or published.
+- Wassel keeps its own name, mark and font. talabat's logo, wordmark, typeface and artwork are not used. The colour is close to a competitor's, so a trademark check is advised before launch (D-073a).
+- Logo: the bag with the road wordmark, chosen by the owner on 2026-12-23 (D-073d) from the five proposals in `assets/logos.svg`. A trademark check is still needed before it is printed or published.
 - Font: Readex Pro (SIL OFL 1.1), one family for Arabic and Latin.
 
 ## In the Flutter apps
@@ -46,7 +46,7 @@ pnpm --filter @dp/design-system test       # contrast, stale outputs, raw colour
 - **Dashboard colour:** an app keeps this palette while the branding still has the platform's default primary colour (teal), which nobody chose. Any other colour replaces `primary` and the header, in readable shades. A dashboard set to exactly that teal is therefore read as not set; the Branding page says so.
 - `WasselLogo` and `WasselMark` draw the logo. The drawing is a copy of `assets/logos.svg`: change both. Each app writes the name out once the dashboard renames the app.
 - Readex Pro is bundled in `packages/mobile-core/fonts` with its licence, so no font is downloaded.
-- `StoreLogo` and `StoreCover` (customer app) show a store's own pictures (T-MERCHANT-007). Without a logo, or when it does not load, the icon tile of its kind stands in; without a cover the store is a row, not an empty photo. Logos are square on white, covers 2:1.
+- `StoreLogo` and `StoreCover` (customer app) show a store's own pictures (T-MERCHANT-008). Without a logo, or when it does not load, the icon tile of its kind stands in; without a cover the store is a row, not an empty photo. Logos are square on white, covers 2:1.
 
 ## In the merchant portal
 
@@ -74,10 +74,10 @@ pnpm --filter @dp/design-system test       # contrast, stale outputs, raw colour
 
 | Feature                                                                       | Wassel today                                                           | Proposal                                                  |
 | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------- |
-| Search and filters                                                            | Customer app: stores and dishes across stores, products inside a store (T-DESIGN-006, T-CATALOG-005) | Cuisine tags and filters                 |
+| Search and filters                                                            | Customer app: stores and dishes across stores, products inside a store (T-DESIGN-006, T-CATALOG-006) | Cuisine tags and filters                 |
 | Bottom bar                                                                    | Actions in the top bar                                                 | Home, Search, Orders, Account                             |
 | Store logo and cover                                                          | Product photos only                                                    | Two store images                                          |
 | Reorder, favourites                                                           | None                                                                   | Reorder re-checks price and stock                         |
 | Merchant sign-up                                                              | Staff create merchants; couriers can apply                             | Public application reviewed by Operations                 |
 | Merchant sales summary                                                        | Orders and statements                                                  | Daily sales, top items, rejections                        |
-| Offers, subscription, promoted stores, tips, more services, wallet and points | None                                                                   | Owner decision first (D-068): each changes money or scope |
+| Offers, subscription, promoted stores, tips, more services, wallet and points | None                                                                   | Owner decision first (D-073): each changes money or scope |

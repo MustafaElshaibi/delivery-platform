@@ -42,6 +42,12 @@ export default tseslint.config(
     languageOptions: { globals: { ...globals.jest } },
   },
   {
+    // Code that reaches the browser takes zod from src/lib/zod.ts (Content-Security-Policy).
+    files: ['apps/*-web/src/**/*.{ts,tsx}'],
+    ignores: ['apps/*-web/src/server/**', 'apps/*-web/src/lib/zod.ts'],
+    rules: { 'no-restricted-imports': ['error', { name: 'zod', message: 'Use lib/zod.' }] },
+  },
+  {
     files: ['load/**/*.js'],
     languageOptions: { globals: { __ENV: 'readonly' } },
   },
