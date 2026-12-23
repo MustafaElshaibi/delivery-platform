@@ -466,6 +466,7 @@ export class OrderService {
       !(await this.redemptions.reserve(tx, {
         promotionId: priced.discount.promotionId,
         orderId: order.id,
+        storeId: priced.storeId,
         customerId,
         amountMinor: priced.discount.amountMinor,
       }))

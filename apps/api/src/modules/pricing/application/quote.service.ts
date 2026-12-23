@@ -474,6 +474,7 @@ export class QuoteService {
         lines: priced.lines as unknown as object,
         promotionId: priced.discount?.promotionId ?? null,
         promoCode: priced.promoCode,
+        promoNotice: priced.promoNotice,
         itemsSubtotalMinor: c.itemsSubtotal.minor,
         merchantDiscountMinor: c.merchantDiscounts.minor,
         platformDiscountMinor: c.platformDiscounts.minor,
@@ -526,13 +527,7 @@ export class QuoteService {
       discount: promotion
         ? { label: promotion.label, labelAr: promotion.labelAr, amountMinor: discountMinor }
         : null,
-      promoNotice: !q.promoCode
-        ? null
-        : !promotion
-          ? 'PROMO_DISCOUNT_EXCEEDS_TOTAL'
-          : promotion.code !== q.promoCode
-            ? 'PROMO_STORE_OFFER_BETTER'
-            : null,
+      promoNotice: q.promoNotice as PromoNotice | null,
       deliveryFeeMinor: q.deliveryFeeMinor.toString(),
       serviceFeeMinor: q.serviceFeeMinor.toString(),
       taxMinor: q.taxMinor.toString(),
@@ -561,12 +556,9 @@ export class QuoteService {
     const stored = await tx.priceQuote.findUniqueOrThrow({ where: { id: quoteId } });
     // Order creation: hold the products until the order commits (D-069). The code is part of
     // what was quoted; one that stopped working is a changed quote.
-    const priced = await this.price(
-      tx,
-      { ...request, promoCode: stored.promoCode },
-      new Date(),
-      { lockProducts: true },
-    ).catch((error: unknown) => {
+    const priced = await this.price(tx, { ...request, promoCode: stored.promoCode }, new Date(), {
+      lockProducts: true,
+    }).catch((error: unknown) => {
       if (!isPromoRefusal(error)) throw error;
       throw quoteChanged(rows[0]!.expired);
     });

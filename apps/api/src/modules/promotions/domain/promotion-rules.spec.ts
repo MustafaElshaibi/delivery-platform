@@ -1,5 +1,6 @@
 import {
   assertCodeApproval,
+  assertCodeRaise,
   assertMove,
   assertOfferWithinLimits,
   termsOf,
@@ -71,6 +72,15 @@ describe('promotion rules (ADR-0048)', () => {
         approvedBy: 'b',
       }),
     ).toThrow('not set up');
+  });
+
+  it('raises a budget only up to the own-approval amount', () => {
+    const limits = { maxCodeBudget: money('1000'), ownApprovalMaxBudget: money('100') };
+    const raise = (budgetMinor: bigint) =>
+      assertCodeRaise(limits, { budgetMinor, currency: 'YER' });
+    expect(() => raise(100n)).not.toThrow();
+    expect(() => raise(101n)).toThrow('new code');
+    expect(() => assertCodeRaise(null, { budgetMinor: 1n, currency: 'YER' })).toThrow('not set up');
   });
 
   it('moves only along the lifecycle', () => {

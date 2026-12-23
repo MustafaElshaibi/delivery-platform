@@ -129,6 +129,10 @@ export class PromoCodesQuery extends CappedPageQuery {
   status?: (typeof STATUSES)[number];
 }
 
+export class StoreOffersQuery extends PromoCodesQuery {
+  @ApiPropertyOptional({ format: 'uuid' }) @IsOptional() @IsUUID() storeId?: string;
+}
+
 export class PromotionDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ format: 'uuid' }) marketId!: string;
@@ -155,6 +159,21 @@ export class PromotionDto {
   @ApiProperty({ description: 'Used by completed orders' }) spentMinor!: string;
   @ApiProperty({ type: Number, nullable: true }) perCustomerLimit!: number | null;
   @ApiProperty({ enum: STATUSES }) status!: string;
+  @ApiProperty({ description: 'The platform paused it; the merchant cannot resume it' })
+  pausedByStaff!: boolean;
   @ApiProperty() version!: number;
   @ApiProperty() createdAt!: Date;
+}
+
+export class CodeStoreUseDto {
+  @ApiProperty({ format: 'uuid' }) storeId!: string;
+  @ApiProperty({ type: String, nullable: true }) storeName!: string | null;
+  @ApiProperty({ description: 'Orders holding or having used the code' }) uses!: number;
+  @ApiProperty() reservedMinor!: string;
+  @ApiProperty() spentMinor!: string;
+}
+
+export class PromoCodeDetailDto extends PromotionDto {
+  @ApiProperty({ type: [CodeStoreUseDto], description: 'The 20 stores with the largest amounts' })
+  stores!: CodeStoreUseDto[];
 }

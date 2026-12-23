@@ -12,6 +12,7 @@ import type { Principal, RequestContext } from '../../identity/identity.public.j
 import { MerchantQueries, StoreTypeQueries } from '../../merchants/merchants.public.js';
 import {
   assertCodeApproval,
+  assertCodeRaise,
   assertMove,
   overLimit,
   type PromotionMove,
@@ -38,6 +39,14 @@ export interface NewCodeInput extends TermsInput {
   firstOrderOnly?: boolean;
   budgetMinor: string;
   perCustomerLimit: number;
+}
+
+export interface CodeStoreUse {
+  storeId: string;
+  storeName: string | null;
+  uses: number;
+  reservedMinor: string;
+  spentMinor: string;
 }
 
 interface Actor {
@@ -88,13 +97,38 @@ export class PromoCodesService {
     return pageOfRows(rows, query.limit, promotionView);
   }
 
-  async view(id: string): Promise<PromotionView> {
+  /**
+   * One code and who it was used at. A store with its own courier and cash could collect the
+   * platform's discount with invented customers (ADR-0048); staff watch this figure.
+   */
+  async view(id: string): Promise<PromotionView & { stores: CodeStoreUse[] }> {
     const row = await this.prisma.promotion.findFirst({
       where: { id, fundedBy: 'PLATFORM' },
       include: promotionInclude,
     });
     if (!row) throw promotionNotFound();
-    return promotionView(row);
+    const uses = await this.prisma.$queryRaw<
+      { storeId: string; uses: number; reserved: bigint; spent: bigint }[]
+    >`
+      SELECT store_id::text AS "storeId", count(*)::int AS uses,
+             coalesce(sum(amount_minor) FILTER (WHERE status = 'RESERVED'), 0)::bigint AS reserved,
+             coalesce(sum(amount_minor) FILTER (WHERE status = 'SPENT'), 0)::bigint AS spent
+        FROM promotion_redemptions
+       WHERE promotion_id = ${id}::uuid AND status <> 'RELEASED'
+       GROUP BY store_id
+       ORDER BY sum(amount_minor) DESC, store_id
+       LIMIT 20`;
+    const names = await this.merchants.storeNames(uses.map((u) => u.storeId));
+    return {
+      ...promotionView(row),
+      stores: uses.map((u) => ({
+        storeId: u.storeId,
+        storeName: names.get(u.storeId) ?? null,
+        uses: u.uses,
+        reservedMinor: u.reserved.toString(),
+        spentMinor: u.spent.toString(),
+      })),
+    };
   }
 
   async create(actor: Actor, input: NewCodeInput): Promise<PromotionView> {
@@ -181,6 +215,7 @@ export class PromoCodesService {
         data: {
           status: TARGET[move],
           version: { increment: 1 },
+          pausedBy: move === 'pause' ? actor.principal.userId : null,
           ...(move === 'activate' ? { activatedAt: now, activatedBy: actor.principal.userId } : {}),
           ...(move === 'end' ? { endedAt: now } : {}),
         },
@@ -207,6 +242,7 @@ export class PromoCodesService {
           'A budget can only be raised.',
         );
       }
+      assertCodeRaise(await this.limits(tx, row), { budgetMinor, currency: row.currency });
       await this.assertApproval(tx, row, budgetMinor, actor);
       const updated = await tx.promotion.update({
         where: { id: row.id },
@@ -229,15 +265,16 @@ export class PromoCodesService {
     budgetMinor: bigint,
     actor: Actor,
   ): Promise<void> {
-    assertCodeApproval(
-      await this.policies.get('promotions.limits', { marketId: row.marketId }, tx),
-      {
-        budgetMinor,
-        currency: row.currency,
-        createdBy: row.createdBy,
-        approvedBy: actor.principal.userId,
-      },
-    );
+    assertCodeApproval(await this.limits(tx, row), {
+      budgetMinor,
+      currency: row.currency,
+      createdBy: row.createdBy,
+      approvedBy: actor.principal.userId,
+    });
+  }
+
+  private limits(tx: TransactionClient, row: PromotionRow) {
+    return this.policies.get('promotions.limits', { marketId: row.marketId }, tx);
   }
 
   private record(

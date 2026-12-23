@@ -20605,7 +20605,7 @@
                       ]
                     },
                     "data": {
-                      "$ref": "#/components/schemas/PromotionDto"
+                      "$ref": "#/components/schemas/PromoCodeDetailDto"
                     },
                     "meta": {
                       "$ref": "#/components/schemas/ResponseMetaDto"
@@ -20676,7 +20676,7 @@
             }
           }
         },
-        "summary": "One code, with what is reserved and spent",
+        "summary": "One code, with what is reserved and spent, in all and per store",
         "tags": [
           "admin"
         ]
@@ -21036,7 +21036,7 @@
             }
           }
         },
-        "summary": "Raise the budget. 403 FOUR_EYES_REQUIRED above the own-approval amount",
+        "summary": "Raise the budget, up to the own-approval amount. 422 PROMOTION_RAISE_NEEDS_NEW_CODE above it",
         "tags": [
           "admin"
         ]
@@ -21277,6 +21277,524 @@
           }
         },
         "summary": "End a code for good",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/store-offers": {
+      "get": {
+        "operationId": "AdminStoreOffers_list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "`meta.nextCursor` of the previous page",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 200,
+              "default": 200,
+              "type": "number"
+            }
+          },
+          {
+            "name": "marketId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DRAFT",
+                "ACTIVE",
+                "PAUSED",
+                "ENDED"
+              ]
+            }
+          },
+          {
+            "name": "storeId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PromotionDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PagedResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Store offers, newest first, paged (`meta.nextCursor`)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/store-offers/{offerId}/pause": {
+      "post": {
+        "operationId": "AdminStoreOffers_pause",
+        "parameters": [
+          {
+            "name": "offerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromoCodeActionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/PromotionDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Pause an offer so that the store cannot resume it",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/store-offers/{offerId}/release": {
+      "post": {
+        "operationId": "AdminStoreOffers_release",
+        "parameters": [
+          {
+            "name": "offerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromoCodeActionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/PromotionDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Lift the staff pause; the offer stays paused until the store resumes",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/store-offers/{offerId}/end": {
+      "post": {
+        "operationId": "AdminStoreOffers_end",
+        "parameters": [
+          {
+            "name": "offerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromoCodeActionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/PromotionDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "End an offer for good",
         "tags": [
           "admin"
         ]
@@ -55303,6 +55821,10 @@
               "ENDED"
             ]
           },
+          "pausedByStaff": {
+            "type": "boolean",
+            "description": "The platform paused it; the merchant cannot resume it"
+          },
           "version": {
             "type": "number"
           },
@@ -55336,6 +55858,7 @@
           "spentMinor",
           "perCustomerLimit",
           "status",
+          "pausedByStaff",
           "version",
           "createdAt"
         ]
@@ -55433,6 +55956,202 @@
         "required": [
           "expectedVersion",
           "budgetMinor"
+        ]
+      },
+      "CodeStoreUseDto": {
+        "type": "object",
+        "properties": {
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storeName": {
+            "type": "string",
+            "nullable": true
+          },
+          "uses": {
+            "type": "number",
+            "description": "Orders holding or having used the code"
+          },
+          "reservedMinor": {
+            "type": "string"
+          },
+          "spentMinor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "storeId",
+          "storeName",
+          "uses",
+          "reservedMinor",
+          "spentMinor"
+        ]
+      },
+      "PromoCodeDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "marketId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storeId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "currency": {
+            "type": "string"
+          },
+          "fundedBy": {
+            "type": "string",
+            "enum": [
+              "MERCHANT",
+              "PLATFORM"
+            ]
+          },
+          "code": {
+            "type": "string",
+            "nullable": true
+          },
+          "name": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string",
+            "nullable": true
+          },
+          "discountType": {
+            "type": "string",
+            "enum": [
+              "PERCENTAGE",
+              "FIXED"
+            ]
+          },
+          "rateBps": {
+            "type": "number",
+            "nullable": true
+          },
+          "maxDiscountMinor": {
+            "type": "string",
+            "nullable": true
+          },
+          "amountMinor": {
+            "type": "string",
+            "nullable": true
+          },
+          "productIds": {
+            "nullable": true,
+            "description": "Null: the whole store",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "storeIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "storeTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "minItemsMinor": {
+            "type": "string",
+            "nullable": true
+          },
+          "firstOrderOnly": {
+            "type": "boolean"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "budgetMinor": {
+            "type": "string",
+            "nullable": true
+          },
+          "reservedMinor": {
+            "type": "string",
+            "description": "Held by orders not yet ended"
+          },
+          "spentMinor": {
+            "type": "string",
+            "description": "Used by completed orders"
+          },
+          "perCustomerLimit": {
+            "type": "number",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "ACTIVE",
+              "PAUSED",
+              "ENDED"
+            ]
+          },
+          "pausedByStaff": {
+            "type": "boolean",
+            "description": "The platform paused it; the merchant cannot resume it"
+          },
+          "version": {
+            "type": "number"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "stores": {
+            "description": "The 20 stores with the largest amounts",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CodeStoreUseDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "marketId",
+          "storeId",
+          "currency",
+          "fundedBy",
+          "code",
+          "name",
+          "nameAr",
+          "discountType",
+          "rateBps",
+          "maxDiscountMinor",
+          "amountMinor",
+          "productIds",
+          "storeIds",
+          "storeTypes",
+          "minItemsMinor",
+          "firstOrderOnly",
+          "startsAt",
+          "endsAt",
+          "budgetMinor",
+          "reservedMinor",
+          "spentMinor",
+          "perCustomerLimit",
+          "status",
+          "pausedByStaff",
+          "version",
+          "createdAt",
+          "stores"
         ]
       },
       "CreatePromoCodeDto": {

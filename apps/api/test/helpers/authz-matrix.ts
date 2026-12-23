@@ -553,10 +553,14 @@ export const ROUTES: Record<string, string[]> = {
     POST /admin/courier-payout-rules/:ruleId/retire
   `),
   'promotions.read': lines(`
+    GET /admin/store-offers
     GET /admin/promo-codes
     GET /admin/promo-codes/:codeId
   `),
   'promotions.manage': lines(`
+    POST /admin/store-offers/:offerId/pause
+    POST /admin/store-offers/:offerId/release
+    POST /admin/store-offers/:offerId/end
     POST /admin/promo-codes
     POST /admin/promo-codes/:codeId/pause
     POST /admin/promo-codes/:codeId/end
@@ -758,6 +762,9 @@ export const STEP_UP: Record<string, StepUp> = {
   'POST /merchant/stores/:storeId/offers/:offerId/resume': no(BRANCH),
   'POST /merchant/stores/:storeId/offers/:offerId/end': no(BRANCH),
   'POST /merchant/stores/:storeId/offers/:offerId/budget': no(BRANCH),
+  'POST /admin/store-offers/:offerId/pause': no('only stops the spending'),
+  'POST /admin/store-offers/:offerId/end': no('only stops the spending'),
+  'POST /admin/store-offers/:offerId/release': no('only lifts the pause; the store resumes'),
   'POST /admin/promo-codes': no('a draft spends nothing until it is approved'),
   'POST /admin/promo-codes/:codeId/pause': no('only stops the spending'),
   'POST /admin/promo-codes/:codeId/end': no('only stops the spending'),

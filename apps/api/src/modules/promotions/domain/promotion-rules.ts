@@ -113,6 +113,9 @@ export function assertOfferWithinLimits(
   }
 }
 
+/** Every quote of a store reads its running offers, so a store holds only so many. */
+export const MAX_UNFINISHED_OFFERS_PER_STORE = 30;
+
 export interface CodeLimits {
   maxCodeBudget?: { amountMinor: string; currency: string } | undefined;
   ownApprovalMaxBudget?: { amountMinor: string; currency: string } | undefined;
@@ -138,6 +141,26 @@ export function assertCodeApproval(
       'FORBIDDEN',
       'FOUR_EYES_REQUIRED',
       'Another person must approve a budget of this size.',
+    );
+  }
+}
+
+/**
+ * One approver raises a code only up to the own-approval budget, whoever drafted it and whatever
+ * it was approved at before. A larger campaign is a new code that two people approve.
+ */
+export function assertCodeRaise(
+  limits: CodeLimits | null,
+  input: { budgetMinor: bigint; currency: string },
+): void {
+  const own = limits?.ownApprovalMaxBudget;
+  if (!own || own.currency !== input.currency) throw limitsNotConfigured();
+  if (input.budgetMinor > BigInt(own.amountMinor)) {
+    throw new DomainError(
+      'RULE_VIOLATION',
+      'PROMOTION_RAISE_NEEDS_NEW_CODE',
+      'A budget this large needs a new code that two people approve.',
+      [{ field: 'budgetMinor', issue: `a raise goes up to ${own.amountMinor}` }],
     );
   }
 }

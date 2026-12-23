@@ -14,6 +14,7 @@ import { MembershipAccess, MerchantQueries } from '../../merchants/merchants.pub
 import {
   assertMove,
   assertOfferWithinLimits,
+  MAX_UNFINISHED_OFFERS_PER_STORE,
   overLimit,
   type PromotionMove,
   type TermsInput,
@@ -101,6 +102,23 @@ export class StoreOffersService {
       if (!store || !market) throw promotionNotFound();
       const [clock] = await tx.$queryRaw<{ now: Date }[]>`SELECT now() AS now`;
       const terms = termsOf(input, clock!.now);
+      // One store's drafts are counted one at a time.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`offers:${storeId}`}))`;
+      const unfinished = await tx.promotion.count({
+        where: {
+          storeId,
+          fundedBy: 'MERCHANT',
+          status: { not: 'ENDED' },
+          endsAt: { gt: clock!.now },
+        },
+      });
+      if (unfinished >= MAX_UNFINISHED_OFFERS_PER_STORE) {
+        throw new DomainError(
+          'RULE_VIOLATION',
+          'PROMOTION_STORE_LIMIT',
+          `A branch holds at most ${MAX_UNFINISHED_OFFERS_PER_STORE} unfinished offers. End one first.`,
+        );
+      }
       assertOfferWithinLimits(
         await this.policies.get('promotions.limits', { marketId: market.id }, tx),
         { terms, startsAt: input.startsAt, endsAt: input.endsAt, currency: market.currencyCode },
@@ -160,6 +178,13 @@ export class StoreOffersService {
         expectedVersion,
       );
       assertMove(row.status, move);
+      if (move === 'resume' && row.pausedByStaff) {
+        throw new DomainError(
+          'CONFLICT',
+          'PROMOTION_PAUSED_BY_STAFF',
+          'The platform paused this offer. Only its staff can lift that.',
+        );
+      }
       const [clock] = await tx.$queryRaw<{ now: Date }[]>`SELECT now() AS now`;
       const now = clock!.now;
       if (move === 'activate' || move === 'resume') {
@@ -185,6 +210,8 @@ export class StoreOffersService {
         data: {
           status: TARGET[move],
           version: { increment: 1 },
+          pausedBy: move === 'pause' ? actor.principal.userId : null,
+          pausedByStaff: false,
           ...(move === 'activate' ? { activatedAt: now, activatedBy: actor.principal.userId } : {}),
           ...(move === 'end' ? { endedAt: now } : {}),
         },

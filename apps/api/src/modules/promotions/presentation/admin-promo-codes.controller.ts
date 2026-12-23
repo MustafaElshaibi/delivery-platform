@@ -16,6 +16,7 @@ import {
   CreatePromoCodeDto,
   PromoCodeActionDto,
   PromoCodeBudgetDto,
+  PromoCodeDetailDto,
   PromoCodesQuery,
   PromotionDto,
 } from './promotion.dto.js';
@@ -37,8 +38,8 @@ export class AdminPromoCodesController {
 
   @Get(':codeId')
   @RequirePermissions(Permission.PROMOTIONS_READ)
-  @ApiOperation({ summary: 'One code, with what is reserved and spent' })
-  @ApiEnvelopedResponse(PromotionDto)
+  @ApiOperation({ summary: 'One code, with what is reserved and spent, in all and per store' })
+  @ApiEnvelopedResponse(PromoCodeDetailDto)
   view(@Param('codeId', new ParseUUIDPipe()) id: string) {
     return this.codes.view(id);
   }
@@ -93,7 +94,8 @@ export class AdminPromoCodesController {
   @RequirePermissions(Permission.PROMOTIONS_APPROVE)
   @RequireRecentAuth()
   @ApiOperation({
-    summary: 'Raise the budget. 403 FOUR_EYES_REQUIRED above the own-approval amount',
+    summary:
+      'Raise the budget, up to the own-approval amount. 422 PROMOTION_RAISE_NEEDS_NEW_CODE above it',
   })
   @ApiEnvelopedResponse(PromotionDto)
   budget(

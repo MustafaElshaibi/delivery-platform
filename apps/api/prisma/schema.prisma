@@ -1238,6 +1238,7 @@ model PriceQuote {
   promotion              Promotion?         @relation(fields: [promotionId], references: [id], onDelete: Restrict)
   /// The code the customer entered, even when the store offer was better.
   promoCode              String?            @map("promo_code")
+  promoNotice           String?           @map("promo_notice")
 
   @@index([customerId, createdAt])
   @@map("price_quotes")
@@ -3956,6 +3957,8 @@ model Promotion {
   activatedBy      String?               @map("activated_by") @db.Uuid
   activatedAt      DateTime?             @map("activated_at") @db.Timestamptz(3)
   endedAt          DateTime?             @map("ended_at") @db.Timestamptz(3)
+  pausedBy         String?               @map("paused_by") @db.Uuid
+  pausedByStaff    Boolean               @default(false) @map("paused_by_staff")
   createdAt        DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
   products         PromotionProduct[]
@@ -3986,6 +3989,7 @@ model PromotionRedemption {
   promotionId String           @map("promotion_id") @db.Uuid
   promotion   Promotion        @relation(fields: [promotionId], references: [id], onDelete: Restrict)
   orderId     String           @unique @map("order_id") @db.Uuid
+  storeId     String           @map("store_id") @db.Uuid
   order       Order            @relation(fields: [orderId], references: [id], onDelete: Restrict)
   customerId  String           @map("customer_id") @db.Uuid
   amountMinor BigInt           @map("amount_minor")

@@ -151,12 +151,12 @@ export class PromotionPricing {
   async labels(
     db: TransactionClient,
     ids: readonly string[],
-  ): Promise<Map<string, { label: string; labelAr: string | null; code: string | null }>> {
+  ): Promise<Map<string, { label: string; labelAr: string | null }>> {
     if (ids.length === 0) return new Map();
     const rows = await db.promotion.findMany({
       where: { id: { in: [...ids] } },
-      select: { id: true, name: true, nameAr: true, code: true },
+      select: { id: true, name: true, nameAr: true },
     });
-    return new Map(rows.map((r) => [r.id, { label: r.name, labelAr: r.nameAr, code: r.code }]));
+    return new Map(rows.map((r) => [r.id, { label: r.name, labelAr: r.nameAr }]));
   }
 }

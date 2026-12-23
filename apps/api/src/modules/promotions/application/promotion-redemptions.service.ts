@@ -14,7 +14,13 @@ export class PromotionRedemptions {
    */
   async reserve(
     tx: TransactionClient,
-    input: { promotionId: string; orderId: string; customerId: string; amountMinor: bigint },
+    input: {
+      promotionId: string;
+      orderId: string;
+      storeId: string;
+      customerId: string;
+      amountMinor: bigint;
+    },
   ): Promise<boolean> {
     // NO KEY UPDATE: the order rows that reference the promotion do not block on this lock.
     const [row] = await tx.$queryRaw<

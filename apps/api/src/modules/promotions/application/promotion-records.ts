@@ -36,6 +36,8 @@ export interface PromotionView {
   spentMinor: string;
   perCustomerLimit: number | null;
   status: 'DRAFT' | 'ACTIVE' | 'PAUSED' | 'ENDED';
+  /** A store offer the platform paused: the merchant cannot resume it. */
+  pausedByStaff: boolean;
   version: number;
   createdAt: Date;
 }
@@ -68,6 +70,7 @@ export function promotionView(row: PromotionRow): PromotionView {
     spentMinor: row.spentMinor.toString(),
     perCustomerLimit: row.perCustomerLimit,
     status: row.status,
+    pausedByStaff: row.pausedByStaff,
     version: row.version,
     createdAt: row.createdAt,
   };

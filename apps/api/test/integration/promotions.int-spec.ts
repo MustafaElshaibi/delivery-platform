@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { DispatchService } from '../../src/modules/delivery/application/dispatch.service.js';
 import { OrderFulfilmentAdapter } from '../../src/modules/ordering/application/order-fulfilment.adapter.js';
 import { OrderLifecycle } from '../../src/modules/ordering/application/order-lifecycle.js';
+import { OrderRevisions } from '../../src/modules/ordering/application/order-revisions.js';
 import { OnlinePaymentsService } from '../../src/modules/payments/application/online-payments.service.js';
 import { PaymentDeadlineService } from '../../src/modules/payments/payments.public.js';
 import { PromotionRedemptions } from '../../src/modules/promotions/promotions.public.js';
@@ -579,6 +580,14 @@ describe('Offers and promo codes (real API + PostgreSQL)', () => {
         promoNotice: 'PROMO_DISCOUNT_EXCEEDS_TOTAL',
         payableMinor: '140000',
       });
+      // Read back, the stored quote says the same.
+      const again = await basket(free, [[free.a, 1]]);
+      const created = await quote(again).expect(201);
+      const stored = await get(
+        again.c.auth,
+        `/checkout/quotes/${created.body.data.quoteId}`,
+      ).expect(200);
+      expect(stored.body.data.promoNotice).toBe('PROMO_DISCOUNT_EXCEEDS_TOTAL');
     });
 
     it('a discounted total is rounded to the cash step like any other', async () => {
@@ -595,6 +604,33 @@ describe('Offers and promo codes (real API + PostgreSQL)', () => {
   });
 
   // ── between quote and order ─────────────────────────────────────────────────
+
+  it.each(['pause', 'end', 'exhaust'] as const)(
+    'a store offer changed by "%s" between quote and order gives QUOTE_CHANGED',
+    async (change) => {
+      const shop = await workedShop();
+      const mine = await offer(shop.shop, { amountMinor: '15000', budgetMinor: '15000' });
+      const b = await basket(shop, [[shop.a, 1]]);
+      const q = await quote(b).expect(201);
+      expect(q.body.data.discountMinor).toBe('15000');
+      if (change === 'exhaust') await placed(shop, [[shop.a, 1]]);
+      else {
+        await post(
+          shop.shop.owner,
+          `/merchant/stores/${shop.shop.storeId}/offers/${mine.id}/${change}`,
+          { expectedVersion: mine.version },
+        ).expect(200);
+      }
+      const res = await order(b, q.body.data.quoteId).expect(409);
+      expect(res.body.error.code).toBe('QUOTE_CHANGED');
+      const fresh = res.body.error.details.find(
+        (d: { field: string }) => d.field === 'quoteId',
+      ).issue;
+      const again = await order(b, fresh).expect(201);
+      expect(again.body.data.discount).toBeNull();
+      expect(await redemptionOf(again.body.data.id)).toBeNull();
+    },
+  );
 
   it.each(['pause', 'end', 'exhaust'] as const)(
     'a code changed by "%s" between quote and order gives QUOTE_CHANGED with a fresh quote',
@@ -649,6 +685,50 @@ describe('Offers and promo codes (real API + PostgreSQL)', () => {
     }
     const results = await Promise.all(quotes.map((id) => order(b, id)));
     expect(results.filter((r) => r.status === 201)).toHaveLength(1);
+    expect((await promotionOf(code.id)).reservedMinor).toBe(15000n);
+  });
+
+  it('the per-customer limit holds at the promotion row lock itself', async () => {
+    const shop = await workedShop();
+    const code = await promoCode(shop.geo.marketId);
+    const customer = await w.world.customer();
+    // Two orders of one customer carrying the code, both without their redemption. Each is
+    // cancelled so that the next can be placed (one active cash order for a new customer).
+    const orderIds: string[] = [];
+    for (let i = 0; i < 2; i++) {
+      const t = await placed(shop, [[shop.a, 1]], code.code, customer);
+      await post(t.c.auth, `/orders/${t.orderId}/cancel`).expect(200);
+      orderIds.push(t.orderId);
+      await w.withOwner(async (db) => {
+        await db.query('BEGIN');
+        await db.query("SET LOCAL session_replication_role = 'replica'");
+        await db.query('DELETE FROM promotion_redemptions WHERE order_id = $1', [t.orderId]);
+        await db.query('COMMIT');
+      });
+    }
+    const redemptions = app.get(PromotionRedemptions);
+    let firstHolds!: () => void;
+    const holding = new Promise<void>((resolve) => (firstHolds = resolve));
+    const reserve = (orderId: string, hold: boolean) =>
+      w.prisma.$transaction(async (tx) => {
+        const taken = await redemptions.reserve(tx, {
+          promotionId: code.id,
+          orderId,
+          storeId: shop.shop.storeId,
+          customerId: customer.userId,
+          amountMinor: 15000n,
+        });
+        if (hold) {
+          firstHolds();
+          // Not committed yet: the second must wait at the row lock, then see this one.
+          await new Promise((resolve) => setTimeout(resolve, 500));
+        }
+        return taken;
+      });
+    const first = reserve(orderIds[0]!, true);
+    await holding;
+    const second = reserve(orderIds[1]!, false);
+    expect(await Promise.all([first, second])).toEqual([true, false]);
     expect((await promotionOf(code.id)).reservedMinor).toBe(15000n);
   });
 
@@ -764,7 +844,7 @@ describe('Offers and promo codes (real API + PostgreSQL)', () => {
       }
     });
 
-    async function grocery(policy: 'REMOVE_AND_CONTINUE' | 'ASK_ME', code: string) {
+    async function grocery(policy: 'REMOVE_AND_CONTINUE' | 'ASK_ME', code?: string) {
       const b = await basket(shop, [
         [shop.a, 3],
         [shop.b, 1],
@@ -816,6 +896,76 @@ describe('Offers and promo codes (real API + PostgreSQL)', () => {
       await unavailable(t.orderId, t.items[1]!.id, 1).expect(200);
       expect((await latest(t.orderId)).platformDiscountMinor).toBe(27996n);
       expect((await promotionOf(code.id)).reservedMinor).toBe(27996n);
+    });
+
+    it('a store offer: commission on the new base, shares, reservation and the books', async () => {
+      const mine = await offer(shop.shop, {
+        discountType: 'PERCENTAGE',
+        rateBps: 1000,
+        amountMinor: undefined,
+        budgetMinor: '1000000',
+      });
+      const t = await grocery('REMOVE_AND_CONTINUE');
+      const before = await orderOf(t.orderId);
+      expect(before.merchantDiscountMinor).toBe(54490n);
+      await unavailable(t.orderId, t.items[0]!.id, 1).expect(200);
+      const r = await latest(t.orderId);
+      // Items 2 × 1,399.75 + 1,249.75 = 4,049.25; kept shares 279.96 + 124.97 = 404.93;
+      // commission 15 % of 3,644.32 = 546.65.
+      expect([r.itemsSubtotalMinor, r.merchantDiscountMinor, r.platformDiscountMinor]).toEqual([
+        404925n,
+        40493n,
+        0n,
+      ]);
+      expect(r.commissionBaseMinor).toBe(364432n);
+      expect(r.commissionMinor).toBe(54665n);
+      expect((await redemptionOf(t.orderId))?.amountMinor).toBe(40493n);
+      expect((await promotionOf(mine.id)).reservedMinor).toBe(40493n);
+
+      await deliver(shop, t.orderId, await platformCourier(shop));
+      const lines = await ledgerOf(t.orderId);
+      expect(lines['CREDIT merchant_payable']).toBe(364432n - 54665n);
+      expect(lines['CREDIT revenue_commission']).toBe(54665n);
+      expect(lines['DEBIT courier_cash_in_hand']).toBe(r.payableMinor);
+      expect(lines['DEBIT expense_platform_discount']).toBeUndefined();
+      const after = await promotionOf(mine.id);
+      expect([after.reservedMinor, after.spentMinor]).toEqual([0n, 40493n]);
+      // Later tests of this branch use codes.
+      await post(shop.shop.owner, `/merchant/stores/${shop.shop.storeId}/offers/${mine.id}/end`, {
+        expectedVersion: mine.version,
+      }).expect(200);
+    });
+
+    it('an amendment that expires releases, or keeps the reduced reservation', async () => {
+      const expire = async (onExpiry: 'CANCEL' | 'REMOVE_AND_CONTINUE') => {
+        await w.order.setPolicy(w.ops, 'ordering.amendments', 'MARKET', shop.geo.marketId, {
+          responseSeconds: 600,
+          onExpiry,
+        });
+        const code = await tenPercent();
+        const t = await grocery('ASK_ME', code.code);
+        await unavailable(t.orderId, t.items[0]!.id, 1).expect(200);
+        await w.withOwner(async (db) => {
+          await db.query('BEGIN');
+          await db.query("SET LOCAL session_replication_role = 'replica'");
+          await db.query(
+            `UPDATE order_amendments SET deadline_at = now() - interval '1 second' WHERE order_id = $1`,
+            [t.orderId],
+          );
+          await db.query('COMMIT');
+        });
+        await app.get(OrderRevisions).expireDue();
+        const held = (await promotionOf(code.id)).reservedMinor;
+        return { redemption: await redemptionOf(t.orderId), held };
+      };
+      expect(await expire('CANCEL')).toMatchObject({
+        redemption: { status: 'RELEASED' },
+        held: 0n,
+      });
+      expect(await expire('REMOVE_AND_CONTINUE')).toMatchObject({
+        redemption: { status: 'RESERVED', amountMinor: 40493n },
+        held: 40493n,
+      });
     });
 
     it('everything removed ends the order and releases the whole reservation', async () => {
@@ -964,6 +1114,111 @@ describe('Offers and promo codes (real API + PostgreSQL)', () => {
           where: { resourceId: draft.body.data.id, action: { startsWith: 'promotion.' } },
         }),
       ).toBe(2);
+    });
+
+    it('one approver never raises a code above the own-approval amount', async () => {
+      const raise = async (id: string, expectedVersion: number) => {
+        const res = await post(financeB, `/admin/promo-codes/${id}/budget`, {
+          expectedVersion,
+          reason: 'More',
+          budgetMinor: '1000001',
+        }).expect(422);
+        expect(res.body.error.code).toBe('PROMOTION_RAISE_NEEDS_NEW_CODE');
+      };
+      const draft = await draftCode(shop.geo.marketId, { budgetMinor: '100000' }).expect(201);
+      await raise(draft.body.data.id, 0);
+      const active = await promoCode(shop.geo.marketId, { budgetMinor: '100000' });
+      await raise(active.id, 1);
+      await post(financeB, `/admin/promo-codes/${active.id}/budget`, {
+        expectedVersion: 1,
+        reason: 'Up to the own-approval amount',
+        budgetMinor: '1000000',
+      }).expect(200);
+    });
+
+    it('staff stop a store offer, and only they lift their own pause', async () => {
+      const mine = await offer(shop.shop, { amountMinor: '100' });
+      const base = `/merchant/stores/${shop.shop.storeId}/offers/${mine.id}`;
+      const staff = (action: string, expectedVersion: number) =>
+        post(w.ops, `/admin/store-offers/${mine.id}/${action}`, {
+          expectedVersion,
+          reason: 'Misleading offer',
+        });
+      const list = await get(
+        w.finance,
+        `/admin/store-offers?storeId=${shop.shop.storeId}&status=ACTIVE&marketId=${shop.geo.marketId}`,
+      ).expect(200);
+      expect(list.body.data.map((o: { id: string }) => o.id)).toContain(mine.id);
+      await post(w.finance, `/admin/store-offers/${mine.id}/pause`, {
+        expectedVersion: 1,
+        reason: 'No permission',
+      }).expect(403);
+      // The store's own pause is taken over.
+      await post(shop.shop.owner, `${base}/pause`, { expectedVersion: 1 }).expect(200);
+      await staff('release', 2).expect(409);
+      const held = await staff('pause', 2).expect(200);
+      expect(held.body.data).toMatchObject({ status: 'PAUSED', pausedByStaff: true });
+      const refused = await post(shop.shop.owner, `${base}/resume`, { expectedVersion: 3 }).expect(
+        409,
+      );
+      expect(refused.body.error.code).toBe('PROMOTION_PAUSED_BY_STAFF');
+      await expect(
+        w.prisma
+          .$executeRaw`UPDATE promotions SET status = 'ACTIVE', paused_by = NULL, paused_by_staff = false WHERE id = ${mine.id}::uuid`,
+      ).rejects.toThrow(/staff paused/);
+      for (const action of ['resume', 'activate', 'budget']) {
+        await staff(action, 3).expect(404);
+      }
+      await staff('release', 3).expect(200);
+      await post(shop.shop.owner, `${base}/resume`, { expectedVersion: 4 }).expect(200);
+      const ended = await staff('end', 5).expect(200);
+      expect(ended.body.data.status).toBe('ENDED');
+      expect(
+        await w.prisma.auditLog.count({
+          where: { resourceId: mine.id, action: { startsWith: 'promotion.staff_' } },
+        }),
+      ).toBe(3);
+    });
+
+    it('a branch holds at most 30 unfinished offers', async () => {
+      const full = await workedShop();
+      const base = `/merchant/stores/${full.shop.storeId}/offers`;
+      const draft = () =>
+        post(full.shop.owner, base, {
+          name: 'Offer',
+          discountType: 'FIXED',
+          amountMinor: '100',
+          ...period(),
+        });
+      const first = await draft().expect(201);
+      for (let i = 1; i < 29; i++) await draft().expect(201);
+      // Two at once for the last place: one gets it.
+      const last = await Promise.all([draft(), draft()]);
+      expect(last.map((r) => r.status).sort()).toEqual([201, 422]);
+      expect(last.find((r) => r.status === 422)!.body.error.code).toBe('PROMOTION_STORE_LIMIT');
+      await post(full.shop.owner, `${base}/${first.body.data.id}/end`, {
+        expectedVersion: 0,
+      }).expect(200);
+      await draft().expect(201);
+    });
+
+    it('the code detail shows what each store used', async () => {
+      const code = await promoCode(shop.geo.marketId, { perCustomerLimit: 5 });
+      const done = await placed(shop, [[shop.a, 1]], code.code);
+      await deliver(shop, done.orderId, await platformCourier(shop));
+      await placed(shop, [[shop.a, 1]], code.code);
+      const gone = await placed(shop, [[shop.a, 1]], code.code);
+      await post(gone.c.auth, `/orders/${gone.orderId}/cancel`).expect(200);
+      const detail = await get(w.finance, `/admin/promo-codes/${code.id}`).expect(200);
+      expect(detail.body.data.stores).toEqual([
+        {
+          storeId: shop.shop.storeId,
+          storeName: expect.any(String),
+          uses: 2,
+          reservedMinor: '15000',
+          spentMinor: '15000',
+        },
+      ]);
     });
 
     it('the database itself keeps the terms, the history and the budget', async () => {
