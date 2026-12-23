@@ -8,6 +8,7 @@ import {
   ServiceAreaQueries,
 } from '../../src/modules/geo/geo.public.js';
 import { MerchantQueries } from '../../src/modules/merchants/merchants.public.js';
+import { StoreTypeQueries } from '../../src/modules/merchants/application/store-types.queries.js';
 import { PricingRulesService } from '../../src/modules/pricing/pricing.public.js';
 import type { PricingContext } from '../../src/modules/pricing/pricing.public.js';
 import { AuditLogService } from '../../src/platform/audit/audit-log.service.js';
@@ -182,6 +183,7 @@ describe('Pricing rules (real API + PostgreSQL)', () => {
       app.get(CityQueries),
       app.get(ServiceAreaQueries),
       app.get(MerchantQueries),
+      app.get(StoreTypeQueries),
       { ...env, NODE_ENV: 'production' },
     );
     const shop2 = await world.merchantWithStore(ops, geo);

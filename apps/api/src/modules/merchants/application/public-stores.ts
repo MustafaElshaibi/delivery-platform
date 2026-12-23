@@ -2,19 +2,23 @@ import { Injectable } from '@nestjs/common';
 import { DomainError } from '../../../common/errors/domain-error.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { PolicyResolver } from '../../configuration/configuration.public.js';
-import { ServiceAreaQueries } from '../../geo/geo.public.js';
+import { type MarketAtPoint, ServiceAreaQueries } from '../../geo/geo.public.js';
 import { effectiveMinimumOrder } from '../domain/merchant-rules.js';
+import { coarsePoint, type StoreTypeSummary } from '../domain/store-types.js';
 import { StoreCourierRegistry } from './store-courier-port.js';
 import { StoreCoverageService } from './store-coverage.service.js';
 import { StoreRatingRegistry, type StoreRatingView } from './store-rating-port.js';
 import { StoreService, type StoreView } from './store.service.js';
+import { offeredIn, StoreTypeQueries } from './store-types.queries.js';
 
 /** What customers may see of a branch (no internal settings such as modes or stock policy). */
 export interface PublicStoreView {
   id: string;
   name: string;
   nameAr: string | null;
-  kind: 'RESTAURANT' | 'GROCERY';
+  kind: string;
+  type: StoreTypeSummary & { asksMissingItems: boolean };
+  /** Empty, with a rounded location, when the type hides the address. */
   addressText: string;
   location: { lat: number; lng: number };
   timezone: string;
@@ -51,20 +55,60 @@ export class PublicStores {
     private readonly coverage: StoreCoverageService,
     private readonly storeCouriers: StoreCourierRegistry,
     private readonly policies: PolicyResolver,
+    private readonly types: StoreTypeQueries,
   ) {}
 
   async near(
     point: { lat: number; lng: number },
-    filter: { kind?: 'RESTAURANT' | 'GROCERY'; q?: string; marketId?: string } = {},
+    filter: { kind?: string; q?: string; marketId?: string } = {},
   ): Promise<ListedStoreView[]> {
+    const market = await this.marketAt(point, filter.marketId);
+    if (!market) return [];
+    const serving = await this.serving(market, point, filter, 100);
+    const views = await Promise.all([...serving.keys()].map((id) => this.stores.view(id)));
+    const listed = await this.withMinimum(
+      market.marketId,
+      views.map((v) => ({ view: toPublic(v), cityId: v.cityId, areaId: serving.get(v.id)! })),
+    );
+    return this.rated(market.marketId, listed);
+  }
+
+  /**
+   * The store types a customer can choose at a point: offered in the market there, with at least
+   * one branch `near` would show. Same market resolution as `near`.
+   */
+  async typesNear(
+    point: { lat: number; lng: number },
+    marketId?: string,
+  ): Promise<(StoreTypeSummary & { branchCount: number })[]> {
+    const market = await this.marketAt(point, marketId);
+    if (!market) return [];
+    const serving = await this.serving(market, point, {});
+    const counts = await this.prisma.store.groupBy({
+      by: ['kind'],
+      where: { id: { in: [...serving.keys()] } },
+      _count: { _all: true },
+    });
+    const rows = await this.prisma.storeType.findMany({
+      where: { code: { in: counts.map((c) => c.kind) } },
+      orderBy: [{ sortOrder: 'asc' }, { code: 'asc' }],
+      select: { code: true, name: true, nameAr: true, icon: true },
+    });
+    return rows.map((type) => ({
+      ...type,
+      branchCount: counts.find((c) => c.kind === type.code)!._count._all,
+    }));
+  }
+
+  /** The one market a customer at this point sees, or null when none delivers there. */
+  private async marketAt(
+    point: { lat: number; lng: number },
+    marketId?: string,
+  ): Promise<MarketAtPoint | null> {
     const markets = await this.areas.marketsAt(point);
-    if (markets.length === 0) return [];
-    let market = markets[0]!;
-    if (filter.marketId) {
-      const chosen = markets.find((m) => m.marketId === filter.marketId);
-      if (!chosen) return []; // that market does not deliver here
-      market = chosen;
-    } else if (markets.length > 1) {
+    if (markets.length === 0) return null;
+    if (marketId) return markets.find((m) => m.marketId === marketId) ?? null;
+    if (markets.length > 1) {
       throw new DomainError(
         'CONFLICT',
         'MARKET_AMBIGUOUS',
@@ -72,12 +116,23 @@ export class PublicStores {
         markets.map((m) => ({ field: 'marketId', issue: `${m.marketId} ${m.marketName}` })),
       );
     }
+    return markets[0]!;
+  }
+
+  /** The visible branches that deliver to the point (name order), each with the area it uses. */
+  private async serving(
+    market: MarketAtPoint,
+    point: { lat: number; lng: number },
+    filter: { kind?: string; q?: string },
+    take?: number,
+  ): Promise<Map<string, string>> {
     const q = filter.q?.trim();
     const rows = await this.prisma.store.findMany({
       where: {
         cityId: { in: market.cityIds },
         status: 'ACTIVE',
         merchant: { status: 'ACTIVE', marketId: market.marketId },
+        storeType: offeredIn(market.marketId),
         ...(filter.kind ? { kind: filter.kind } : {}),
         ...(q
           ? {
@@ -90,7 +145,7 @@ export class PublicStores {
       },
       select: { id: true, merchantId: true, deliveryMode: true },
       orderBy: [{ name: 'asc' }, { id: 'asc' }],
-      take: 100,
+      take,
     });
     // Only branches that can deliver: one that only uses its own couriers needs an approved one
     // (the same condition the quote applies). One query for the whole list.
@@ -102,18 +157,16 @@ export class PublicStores {
       : new Set<string>();
     const deliverable = rows.filter((r) => r.deliveryMode !== 'STORE_ONLY' || served.has(r.id));
     // Branch coverage (T-GEO-008): only branches whose own delivery areas include the point.
-    const serving = await this.coverage.servingStores(
+    const areas = await this.coverage.servingStores(
       deliverable.map((r) => r.id),
       point,
     );
-    const views = await Promise.all(
-      deliverable.filter((r) => serving.has(r.id)).map((r) => this.stores.view(r.id)),
+    return new Map(
+      deliverable.flatMap((r) => {
+        const area = areas.get(r.id);
+        return area ? [[r.id, area] as const] : [];
+      }),
     );
-    const listed = await this.withMinimum(
-      market.marketId,
-      views.map((v) => ({ view: toPublic(v), cityId: v.cityId, areaId: serving.get(v.id)! })),
-    );
-    return this.rated(market.marketId, listed);
   }
 
   /**
@@ -157,38 +210,34 @@ export class PublicStores {
   }
 
   async get(storeId: string): Promise<PublicStoreView> {
-    const visible = await this.prisma.store.findFirst({
-      where: {
-        id: storeId,
-        status: 'ACTIVE',
-        merchant: { status: 'ACTIVE', market: { status: 'ACTIVE' } },
-      },
-      select: { id: true },
-    });
-    if (!visible) throw storeNotVisible();
+    if (!(await this.isVisible(storeId))) throw storeNotVisible();
     return toPublic(await this.stores.view(storeId));
   }
 
   async isVisible(storeId: string): Promise<boolean> {
-    const n = await this.prisma.store.count({
+    const store = await this.prisma.store.findFirst({
       where: {
         id: storeId,
         status: 'ACTIVE',
         merchant: { status: 'ACTIVE', market: { status: 'ACTIVE' } },
       },
+      select: { kind: true, merchant: { select: { marketId: true } } },
     });
-    return n === 1;
+    if (!store) return false;
+    return (await this.types.offered(store.kind, store.merchant.marketId)) !== null;
   }
 }
 
 function toPublic(s: StoreView): PublicStoreView {
+  const { hidesAddress, ...type } = s.type;
   return {
     id: s.id,
     name: s.name,
     nameAr: s.nameAr,
     kind: s.kind,
-    addressText: s.addressText,
-    location: s.location,
+    type,
+    addressText: hidesAddress ? '' : s.addressText,
+    location: hidesAddress ? coarsePoint(s.location) : s.location,
     timezone: s.timezone,
     currency: s.currency,
     prepTimeMinutes: s.prepTimeMinutes,

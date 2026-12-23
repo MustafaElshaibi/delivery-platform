@@ -10200,6 +10200,134 @@
         ]
       }
     },
+    "/api/v1/admin/merchants/{merchantId}/documents/{documentId}/withdrawal": {
+      "post": {
+        "operationId": "AdminMerchants_documentWithdrawal",
+        "parameters": [
+          {
+            "name": "merchantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "documentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WithdrawMerchantDocumentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MerchantDocumentDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Withdraw the acceptance of a document, with a reason",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/merchant/memberships": {
       "get": {
         "operationId": "MerchantPortal_memberships_",
@@ -12412,15 +12540,22 @@
             }
           },
           {
+            "name": "marketId",
+            "required": false,
+            "in": "query",
+            "description": "Required where markets overlap (409 MARKET_AMBIGUOUS lists them; see GET /coverage)",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
             "name": "type",
             "required": false,
             "in": "query",
+            "description": "Store type code; an unknown one gives an empty list",
             "schema": {
-              "type": "string",
-              "enum": [
-                "RESTAURANT",
-                "GROCERY"
-              ]
+              "type": "string"
             }
           },
           {
@@ -12429,16 +12564,6 @@
             "in": "query",
             "description": "Name contains (Arabic or English)",
             "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "marketId",
-            "required": false,
-            "in": "query",
-            "description": "Required where markets overlap (409 MARKET_AMBIGUOUS lists them; see GET /coverage)",
-            "schema": {
-              "format": "uuid",
               "type": "string"
             }
           }
@@ -12593,6 +12718,521 @@
           "stores"
         ],
         "security": []
+      }
+    },
+    "/api/v1/store-types": {
+      "get": {
+        "operationId": "PublicStoreTypes_near",
+        "parameters": [
+          {
+            "name": "lat",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": 12.7797,
+              "type": "number"
+            }
+          },
+          {
+            "name": "lng",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": 45.0367,
+              "type": "number"
+            }
+          },
+          {
+            "name": "marketId",
+            "required": false,
+            "in": "query",
+            "description": "Required where markets overlap (409 MARKET_AMBIGUOUS lists them; see GET /coverage)",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PublicStoreTypeDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Store types with at least one visible branch at the point, in the one market serving it; 409 MARKET_AMBIGUOUS as GET /stores",
+        "tags": [
+          "stores"
+        ],
+        "security": []
+      }
+    },
+    "/api/v1/admin/store-types": {
+      "get": {
+        "operationId": "AdminStoreTypes_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/StoreTypeDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Every store type, with its market switches and branch counts",
+        "tags": [
+          "admin"
+        ]
+      },
+      "post": {
+        "operationId": "AdminStoreTypes_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStoreTypeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/StoreTypeDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Create a store type (offered nowhere until enabled per market)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/store-types/{storeTypeId}": {
+      "patch": {
+        "operationId": "AdminStoreTypes_update",
+        "parameters": [
+          {
+            "name": "storeTypeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateStoreTypeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/StoreTypeDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Change a store type (409 when expectedVersion is stale)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/store-types/{storeTypeId}/markets/{marketId}": {
+      "put": {
+        "operationId": "AdminStoreTypes_setMarket",
+        "parameters": [
+          {
+            "name": "storeTypeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "marketId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetStoreTypeMarketDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/StoreTypeDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Offer or withdraw a type in a market",
+        "tags": [
+          "admin"
+        ]
       }
     },
     "/api/v1/merchant/stores/{storeId}/catalog": {
@@ -47298,6 +47938,42 @@
           "exponent"
         ]
       },
+      "StoreTypeSummaryDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "RESTAURANT"
+          },
+          "name": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "icon": {
+            "type": "string",
+            "enum": [
+              "restaurant",
+              "grocery",
+              "supermarket",
+              "shop",
+              "pharmacy",
+              "home_kitchen",
+              "bakery",
+              "flowers",
+              "electronics",
+              "other"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "nameAr",
+          "icon"
+        ]
+      },
       "StoreLocationDto": {
         "type": "object",
         "properties": {
@@ -47413,10 +48089,10 @@
           },
           "kind": {
             "type": "string",
-            "enum": [
-              "RESTAURANT",
-              "GROCERY"
-            ]
+            "description": "Store type code"
+          },
+          "type": {
+            "$ref": "#/components/schemas/StoreTypeSummaryDto"
           },
           "addressText": {
             "type": "string"
@@ -47489,6 +48165,7 @@
           "name",
           "nameAr",
           "kind",
+          "type",
           "addressText",
           "location",
           "phone",
@@ -47734,10 +48411,8 @@
           },
           "kind": {
             "type": "string",
-            "enum": [
-              "RESTAURANT",
-              "GROCERY"
-            ]
+            "example": "RESTAURANT",
+            "description": "An active store type enabled in the merchant's market (GET /admin/store-types)"
           },
           "cityId": {
             "type": "string",
@@ -47767,7 +48442,7 @@
               "AVAILABILITY_ONLY",
               "TRACKED"
             ],
-            "description": "Default: restaurants AVAILABILITY_ONLY, grocery TRACKED (D-010)"
+            "description": "Default: the store type's (D-010)"
           },
           "prepTimeMinutes": {
             "type": "number",
@@ -48025,6 +48700,8 @@
               "COMMERCIAL_REGISTRATION",
               "OWNER_ID",
               "TAX_CERTIFICATE",
+              "ACTIVITY_LICENCE",
+              "FOOD_SAFETY",
               "OTHER"
             ]
           },
@@ -48087,6 +48764,8 @@
               "COMMERCIAL_REGISTRATION",
               "OWNER_ID",
               "TAX_CERTIFICATE",
+              "ACTIVITY_LICENCE",
+              "FOOD_SAFETY",
               "OTHER"
             ]
           }
@@ -48130,6 +48809,18 @@
         },
         "required": [
           "decision",
+          "reason"
+        ]
+      },
+      "WithdrawMerchantDocumentDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Shown to the merchant owners"
+          }
+        },
+        "required": [
           "reason"
         ]
       },
@@ -48389,6 +49080,47 @@
           "token"
         ]
       },
+      "PublicStoreBranchTypeDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "RESTAURANT"
+          },
+          "name": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "icon": {
+            "type": "string",
+            "enum": [
+              "restaurant",
+              "grocery",
+              "supermarket",
+              "shop",
+              "pharmacy",
+              "home_kitchen",
+              "bakery",
+              "flowers",
+              "electronics",
+              "other"
+            ]
+          },
+          "asksMissingItems": {
+            "type": "boolean",
+            "description": "Checkout must send missingItemsPolicy (D-015)"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "nameAr",
+          "icon",
+          "asksMissingItems"
+        ]
+      },
       "StoreRatingDto": {
         "type": "object",
         "properties": {
@@ -48422,16 +49154,22 @@
           },
           "kind": {
             "type": "string",
-            "enum": [
-              "RESTAURANT",
-              "GROCERY"
-            ]
+            "description": "Store type code"
+          },
+          "type": {
+            "$ref": "#/components/schemas/PublicStoreBranchTypeDto"
           },
           "addressText": {
-            "type": "string"
+            "type": "string",
+            "description": "Empty when the store type hides the address"
           },
           "location": {
-            "$ref": "#/components/schemas/StoreLocationDto"
+            "description": "Rounded to 2 decimals when the store type hides the address",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StoreLocationDto"
+              }
+            ]
           },
           "timezone": {
             "type": "string"
@@ -48472,6 +49210,7 @@
           "name",
           "nameAr",
           "kind",
+          "type",
           "addressText",
           "location",
           "timezone",
@@ -48481,6 +49220,360 @@
           "hours",
           "openNow",
           "rating"
+        ]
+      },
+      "PublicStoreTypeDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "RESTAURANT"
+          },
+          "name": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "icon": {
+            "type": "string",
+            "enum": [
+              "restaurant",
+              "grocery",
+              "supermarket",
+              "shop",
+              "pharmacy",
+              "home_kitchen",
+              "bakery",
+              "flowers",
+              "electronics",
+              "other"
+            ]
+          },
+          "branchCount": {
+            "type": "number",
+            "description": "Visible branches of this type at the point"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "nameAr",
+          "icon",
+          "branchCount"
+        ]
+      },
+      "StoreTypeMarketDto": {
+        "type": "object",
+        "properties": {
+          "marketId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "branchCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "marketId",
+          "code",
+          "name",
+          "enabled",
+          "branchCount"
+        ]
+      },
+      "StoreTypeDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "RESTAURANT"
+          },
+          "name": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "icon": {
+            "type": "string",
+            "enum": [
+              "restaurant",
+              "grocery",
+              "supermarket",
+              "shop",
+              "pharmacy",
+              "home_kitchen",
+              "bakery",
+              "flowers",
+              "electronics",
+              "other"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sortOrder": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE"
+            ]
+          },
+          "defaultInventoryMode": {
+            "type": "string",
+            "enum": [
+              "AVAILABILITY_ONLY",
+              "TRACKED"
+            ]
+          },
+          "asksMissingItems": {
+            "type": "boolean"
+          },
+          "hidesAddress": {
+            "type": "boolean"
+          },
+          "regulated": {
+            "type": "boolean"
+          },
+          "requiredDocuments": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "COMMERCIAL_REGISTRATION",
+                "OWNER_ID",
+                "TAX_CERTIFICATE",
+                "ACTIVITY_LICENCE",
+                "FOOD_SAFETY",
+                "OTHER"
+              ]
+            }
+          },
+          "version": {
+            "type": "number"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "branchCount": {
+            "type": "number",
+            "description": "Branches of this type, whatever their status"
+          },
+          "markets": {
+            "description": "Every market",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StoreTypeMarketDto"
+            }
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "nameAr",
+          "icon",
+          "id",
+          "sortOrder",
+          "status",
+          "defaultInventoryMode",
+          "asksMissingItems",
+          "hidesAddress",
+          "regulated",
+          "requiredDocuments",
+          "version",
+          "createdAt",
+          "updatedAt",
+          "branchCount",
+          "markets"
+        ]
+      },
+      "CreateStoreTypeDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "FLOWERS",
+            "description": "Never changes after creation"
+          },
+          "name": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "icon": {
+            "type": "string",
+            "enum": [
+              "restaurant",
+              "grocery",
+              "supermarket",
+              "shop",
+              "pharmacy",
+              "home_kitchen",
+              "bakery",
+              "flowers",
+              "electronics",
+              "other"
+            ]
+          },
+          "sortOrder": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE"
+            ]
+          },
+          "defaultInventoryMode": {
+            "type": "string",
+            "enum": [
+              "AVAILABILITY_ONLY",
+              "TRACKED"
+            ],
+            "description": "Used when a branch is created without a mode"
+          },
+          "asksMissingItems": {
+            "type": "boolean"
+          },
+          "hidesAddress": {
+            "type": "boolean"
+          },
+          "regulated": {
+            "type": "boolean"
+          },
+          "requiredDocuments": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "COMMERCIAL_REGISTRATION",
+                "OWNER_ID",
+                "TAX_CERTIFICATE",
+                "ACTIVITY_LICENCE",
+                "FOOD_SAFETY",
+                "OTHER"
+              ]
+            }
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "nameAr",
+          "icon",
+          "defaultInventoryMode"
+        ]
+      },
+      "UpdateStoreTypeDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "icon": {
+            "type": "string",
+            "enum": [
+              "restaurant",
+              "grocery",
+              "supermarket",
+              "shop",
+              "pharmacy",
+              "home_kitchen",
+              "bakery",
+              "flowers",
+              "electronics",
+              "other"
+            ]
+          },
+          "sortOrder": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE"
+            ]
+          },
+          "defaultInventoryMode": {
+            "type": "string",
+            "enum": [
+              "AVAILABILITY_ONLY",
+              "TRACKED"
+            ]
+          },
+          "asksMissingItems": {
+            "type": "boolean"
+          },
+          "hidesAddress": {
+            "type": "boolean"
+          },
+          "regulated": {
+            "type": "boolean"
+          },
+          "requiredDocuments": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "COMMERCIAL_REGISTRATION",
+                "OWNER_ID",
+                "TAX_CERTIFICATE",
+                "ACTIVITY_LICENCE",
+                "FOOD_SAFETY",
+                "OTHER"
+              ]
+            }
+          },
+          "reason": {
+            "type": "string",
+            "description": "Required to deactivate a type that has branches, and to loosen a regulated type (which also needs markets.activate and step-up)"
+          }
+        },
+        "required": [
+          "expectedVersion"
+        ]
+      },
+      "SetStoreTypeMarketDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Required to enable a regulated type (the approval reference)"
+          }
+        },
+        "required": [
+          "enabled"
         ]
       },
       "VariantDto": {
@@ -49157,6 +50250,33 @@
           "optionGroups"
         ]
       },
+      "ScopeStoreTypeDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "nameAr",
+          "status"
+        ]
+      },
       "ScopeCityDto": {
         "type": "object",
         "properties": {
@@ -49242,6 +50362,12 @@
       "PricingScopeOptionsDto": {
         "type": "object",
         "properties": {
+          "storeTypes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScopeStoreTypeDto"
+            }
+          },
           "marketId": {
             "type": "string",
             "format": "uuid"
@@ -49281,6 +50407,7 @@
           }
         },
         "required": [
+          "storeTypes",
           "marketId",
           "marketName",
           "currency",
@@ -49348,11 +50475,6 @@
           },
           "storeKind": {
             "type": "string",
-            "enum": [
-              "RESTAURANT",
-              "GROCERY",
-              null
-            ],
             "nullable": true
           },
           "promotional": {
@@ -49449,11 +50571,6 @@
           },
           "storeKind": {
             "type": "string",
-            "enum": [
-              "RESTAURANT",
-              "GROCERY",
-              null
-            ],
             "nullable": true
           },
           "promotional": {
@@ -49569,10 +50686,7 @@
           },
           "storeKind": {
             "type": "string",
-            "enum": [
-              "RESTAURANT",
-              "GROCERY"
-            ]
+            "description": "Store type code"
           },
           "merchantId": {
             "type": "string",
@@ -49705,13 +50819,8 @@
           },
           "storeKind": {
             "type": "string",
-            "enum": [
-              "RESTAURANT",
-              "GROCERY",
-              null
-            ],
             "nullable": true,
-            "description": "CATEGORY scope only"
+            "description": "CATEGORY scope only: the code of an active store type"
           },
           "promotional": {
             "type": "boolean",

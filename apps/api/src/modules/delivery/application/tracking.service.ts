@@ -12,6 +12,7 @@ import {
 } from '../domain/tracking.js';
 import type { DeliveryStatus } from '../domain/delivery-state.js';
 import { FulfilmentRegistry } from './fulfilment-port.js';
+import { coarsePoint, MerchantQueries } from '../../merchants/merchants.public.js';
 
 interface Point {
   lat: number;
@@ -40,6 +41,7 @@ const deliverySelect = {
   marketId: true,
   pickupLat: true,
   pickupLng: true,
+  storeId: true,
 } as const;
 
 interface DeliveryRow {
@@ -63,6 +65,7 @@ export class TrackingService {
     private readonly policies: PolicyResolver,
     private readonly fulfilment: FulfilmentRegistry,
     private readonly live: LivePublisher,
+    private readonly merchants: MerchantQueries,
   ) {}
 
   /** The caller has checked that the order is the customer's own. */
@@ -84,12 +87,22 @@ export class TrackingService {
       state,
       position,
       destination: order.destination,
-      store: delivery ? { lat: delivery.pickupLat, lng: delivery.pickupLng } : null,
+      store: delivery ? await this.storePoint(delivery) : null,
       straightLineMeters: position ? straightLineMetersTo(position, order.destination) : null,
       staleAfterSeconds: rules.maxAgeSeconds,
       minIntervalSeconds: rules.minIntervalSeconds,
       asOf: now,
     };
+  }
+
+  /** The pickup point, rounded for a branch whose type hides its address (D-068). */
+  private async storePoint(delivery: {
+    storeId: string;
+    pickupLat: number;
+    pickupLng: number;
+  }): Promise<Point> {
+    const exact = { lat: delivery.pickupLat, lng: delivery.pickupLng };
+    return (await this.merchants.hidesAddress(delivery.storeId)) ? coarsePoint(exact) : exact;
   }
 
   /**

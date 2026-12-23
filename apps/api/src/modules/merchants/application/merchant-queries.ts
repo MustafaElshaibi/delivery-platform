@@ -12,7 +12,8 @@ export interface StoreContext {
   cityId: string;
   storeStatus: 'ACTIVE' | 'PAUSED' | 'CLOSED' | 'SUSPENDED';
   merchantStatus: 'PENDING_REVIEW' | 'ACTIVE' | 'SUSPENDED' | 'REJECTED';
-  kind: 'RESTAURANT' | 'GROCERY';
+  /** store_types.code */
+  kind: string;
   deliveryMode: 'PLATFORM_ONLY' | 'STORE_ONLY' | 'STORE_FIRST_THEN_PLATFORM';
   inventoryMode: 'AVAILABILITY_ONLY' | 'TRACKED';
   prepTimeMinutes: number;
@@ -48,6 +49,15 @@ export class MerchantQueries {
       minimumOrderMinor: s.minimumOrderMinor,
       location: { lat: s.latitude, lng: s.longitude },
     };
+  }
+
+  /** Whether customers must not see this branch's exact address or point (its type says so). */
+  async hidesAddress(storeId: string, db: TransactionClient = this.prisma): Promise<boolean> {
+    const s = await db.store.findUnique({
+      where: { id: storeId },
+      select: { storeType: { select: { hidesAddress: true } } },
+    });
+    return s?.storeType.hidesAddress ?? true;
   }
 
   /** A merchant's branches (id order), with what a courier's branch scope needs. */

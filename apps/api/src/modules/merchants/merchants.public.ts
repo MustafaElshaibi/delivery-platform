@@ -26,5 +26,7 @@ export {
   StoreRatingModule,
   StoreRatingRegistry,
 } from './application/store-rating-port.js';
+export { StoreTypeQueries, type StoreTypeFacts } from './application/store-types.queries.js';
+export { coarsePoint } from './domain/store-types.js';
 export { effectiveMinimumOrder, type MerchantCapability } from './domain/merchant-rules.js';
 export { InventoryModeDto, StoreDto, StoreRatingDto } from './presentation/merchant.dto.js';

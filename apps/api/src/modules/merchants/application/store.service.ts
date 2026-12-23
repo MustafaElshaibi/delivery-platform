@@ -19,10 +19,11 @@ import {
   validatePrepTime,
   validateSchedule,
 } from '../domain/merchant-rules.js';
+import type { StoreTypeSummary } from '../domain/store-types.js';
 import { storeNotFound } from './membership-access.js';
 import { StoreCoverageService } from './store-coverage.service.js';
+import { StoreTypeQueries, typeNotAvailable } from './store-types.queries.js';
 
-export type StoreKindValue = 'RESTAURANT' | 'GROCERY';
 export type DeliveryModeValue = 'PLATFORM_ONLY' | 'STORE_ONLY' | 'STORE_FIRST_THEN_PLATFORM';
 export type InventoryModeValue = 'AVAILABILITY_ONLY' | 'TRACKED';
 
@@ -35,7 +36,9 @@ export interface StoreView {
   currency: { code: string; exponent: number };
   name: string;
   nameAr: string | null;
-  kind: StoreKindValue;
+  /** store_types.code */
+  kind: string;
+  type: StoreTypeSummary & { asksMissingItems: boolean; hidesAddress: boolean };
   addressText: string;
   location: { lat: number; lng: number };
   phone: string | null;
@@ -54,13 +57,13 @@ export interface StoreView {
 export interface CreateStoreInput {
   name: string;
   nameAr?: string | null;
-  kind: StoreKindValue;
+  kind: string;
   cityId: string;
   addressText: string;
   location: { lat: number; lng: number };
   phone?: string | null;
   deliveryMode: DeliveryModeValue;
-  /** Defaults per D-010: restaurants AVAILABILITY_ONLY, grocery TRACKED. */
+  /** Default: the type's (D-010). */
   inventoryMode?: InventoryModeValue;
   prepTimeMinutes: number;
 }
@@ -88,6 +91,7 @@ export class StoreService {
     private readonly markets: MarketQueries,
     private readonly audit: AuditLogService,
     private readonly coverage: StoreCoverageService,
+    private readonly types: StoreTypeQueries,
   ) {}
 
   async view(
@@ -99,6 +103,16 @@ export class StoreService {
       where: { id: storeId },
       include: {
         merchant: { select: { status: true, marketId: true } },
+        storeType: {
+          select: {
+            code: true,
+            name: true,
+            nameAr: true,
+            icon: true,
+            asksMissingItems: true,
+            hidesAddress: true,
+          },
+        },
         hours: { orderBy: [{ dayOfWeek: 'asc' }, { opensMinute: 'asc' }] },
         closures: { where: { endsAt: { gt: at } }, orderBy: { startsAt: 'asc' } },
       },
@@ -116,6 +130,7 @@ export class StoreService {
       name: s.name,
       nameAr: s.nameAr,
       kind: s.kind,
+      type: s.storeType,
       addressText: s.addressText,
       location: { lat: s.latitude, lng: s.longitude },
       phone: s.phone,
@@ -169,9 +184,6 @@ export class StoreService {
     if (!(Math.abs(lat) <= 90 && Math.abs(lng) <= 180) || (lat === 0 && lng === 0)) {
       throw new DomainError('INVALID_INPUT', 'INVALID_LOCATION', 'The map location is not valid.');
     }
-    const inventoryMode =
-      input.inventoryMode ?? (input.kind === 'RESTAURANT' ? 'AVAILABILITY_ONLY' : 'TRACKED');
-
     return this.prisma.$transaction(async (tx) => {
       const merchant = await tx.merchant.findUnique({ where: { id: merchantId } });
       if (!merchant)
@@ -185,6 +197,9 @@ export class StoreService {
           "The branch's city is not in the merchant's market.",
         );
       }
+      const type = await this.types.offered(input.kind, merchant.marketId, tx);
+      if (!type) throw typeNotAvailable(input.kind);
+      const inventoryMode = input.inventoryMode ?? type.defaultInventoryMode;
       const store = await tx.store.create({
         data: {
           merchantId,
@@ -278,6 +293,17 @@ export class StoreService {
   /** Merchant: pause or open a branch (never lifts a platform suspension or reopens CLOSED). */
   async setMerchantStatus(storeId: string, status: 'ACTIVE' | 'PAUSED', actor: Actor) {
     return this.prisma.$transaction(async (tx) => {
+      if (status === 'ACTIVE') {
+        const store = await tx.store.findUnique({
+          where: { id: storeId },
+          select: { kind: true, merchantId: true, merchant: { select: { marketId: true } } },
+        });
+        if (!store) throw storeNotFound();
+        await this.types.assertMayOpen(
+          { kind: store.kind, merchantId: store.merchantId, marketId: store.merchant.marketId },
+          tx,
+        );
+      }
       if (status === 'ACTIVE' && !(await this.coverage.servesAnyone(storeId, tx))) {
         // T-GEO-008: a branch that serves no area would be open but invisible to everyone.
         await this.mustExist(tx, storeId);

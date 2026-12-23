@@ -1,7 +1,7 @@
 import { Controller, Get, Param, ParseUUIDPipe, Query } from '@nestjs/common';
 import { ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsIn, IsNumber, IsOptional, IsString, IsUUID, Length, Max, Min } from 'class-validator';
+import { IsNumber, IsOptional, IsString, IsUUID, Length, Max, Min } from 'class-validator';
 import { ApiEnvelopedResponse, ApiErrorResponses } from '../../../platform/http/openapi.js';
 import { Public } from '../../../platform/http/public.decorator.js';
 import { PublicStores } from '../application/public-stores.js';
@@ -12,8 +12,9 @@ import {
   StoreLocationDto,
   StoreRatingDto,
 } from './merchant.dto.js';
+import { PublicStoreTypeDto, StoreTypeSummaryDto } from './store-type.dto.js';
 
-export class StoresNearQueryDto {
+export class StorePointQueryDto {
   @ApiProperty({ example: 12.7797 })
   @Type(() => Number)
   @IsNumber({ allowNaN: false, allowInfinity: false })
@@ -26,15 +27,6 @@ export class StoresNearQueryDto {
   @Min(-180)
   @Max(180)
   lng!: number;
-  @ApiPropertyOptional({ enum: ['RESTAURANT', 'GROCERY'] })
-  @IsOptional()
-  @IsIn(['RESTAURANT', 'GROCERY'])
-  type?: 'RESTAURANT' | 'GROCERY';
-  @ApiPropertyOptional({ description: 'Name contains (Arabic or English)' })
-  @IsOptional()
-  @IsString()
-  @Length(1, 80)
-  q?: string;
   @ApiPropertyOptional({
     format: 'uuid',
     description:
@@ -45,13 +37,37 @@ export class StoresNearQueryDto {
   marketId?: string;
 }
 
+export class StoresNearQueryDto extends StorePointQueryDto {
+  @ApiPropertyOptional({ description: 'Store type code; an unknown one gives an empty list' })
+  @IsOptional()
+  @IsString()
+  @Length(1, 32)
+  type?: string;
+  @ApiPropertyOptional({ description: 'Name contains (Arabic or English)' })
+  @IsOptional()
+  @IsString()
+  @Length(1, 80)
+  q?: string;
+}
+
+export class PublicStoreBranchTypeDto extends StoreTypeSummaryDto {
+  @ApiProperty({ description: 'Checkout must send missingItemsPolicy (D-015)' })
+  asksMissingItems!: boolean;
+}
+
 export class PublicStoreDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty() name!: string;
   @ApiProperty({ type: String, nullable: true }) nameAr!: string | null;
-  @ApiProperty({ enum: ['RESTAURANT', 'GROCERY'] }) kind!: string;
-  @ApiProperty() addressText!: string;
-  @ApiProperty({ type: StoreLocationDto }) location!: StoreLocationDto;
+  @ApiProperty({ description: 'Store type code' }) kind!: string;
+  @ApiProperty({ type: PublicStoreBranchTypeDto }) type!: PublicStoreBranchTypeDto;
+  @ApiProperty({ description: 'Empty when the store type hides the address' })
+  addressText!: string;
+  @ApiProperty({
+    type: StoreLocationDto,
+    description: 'Rounded to 2 decimals when the store type hides the address',
+  })
+  location!: StoreLocationDto;
   @ApiProperty() timezone!: string;
   @ApiProperty({ type: StoreCurrencyDto }) currency!: StoreCurrencyDto;
   @ApiProperty() prepTimeMinutes!: number;
@@ -98,5 +114,24 @@ export class PublicStoresController {
   @ApiEnvelopedResponse(PublicStoreDto)
   get(@Param('storeId', new ParseUUIDPipe()) storeId: string) {
     return this.stores.detail(storeId);
+  }
+}
+
+/** The store types a customer can choose at a point (D-068). */
+@ApiTags('stores')
+@ApiErrorResponses(400, 409)
+@Controller('store-types')
+@Public()
+export class PublicStoreTypesController {
+  constructor(private readonly stores: PublicStores) {}
+
+  @Get()
+  @ApiOperation({
+    summary:
+      'Store types with at least one visible branch at the point, in the one market serving it; 409 MARKET_AMBIGUOUS as GET /stores',
+  })
+  @ApiEnvelopedResponse(PublicStoreTypeDto, { isArray: true })
+  near(@Query() query: StorePointQueryDto) {
+    return this.stores.typesNear({ lat: query.lat, lng: query.lng }, query.marketId);
   }
 }

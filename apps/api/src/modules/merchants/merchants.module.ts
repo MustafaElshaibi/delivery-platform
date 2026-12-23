@@ -13,6 +13,10 @@ import { StoreCourierRegistry } from './application/store-courier-port.js';
 import { MembershipService } from './application/membership.service.js';
 import { StoreRatingModule } from './application/store-rating-port.js';
 import { StoreService } from './application/store.service.js';
+import { StoreTypeQueries } from './application/store-types.queries.js';
+import { StoreTypesAdminService } from './application/store-types-admin.service.js';
+import { AdminStoreTypesController } from './presentation/admin-store-types.controller.js';
+import { PublicStoreTypesController } from './presentation/public-stores.controller.js';
 import { StoreCoverageService } from './application/store-coverage.service.js';
 import { AdminMerchantsController } from './presentation/admin-merchants.controller.js';
 import { MerchantInvitationsController } from './presentation/invitations.controller.js';
@@ -23,7 +27,7 @@ import { PublicStoresController } from './presentation/public-stores.controller.
  * Merchants & branches (T-MERCHANT-001…004, T-AUTH-006, D-022, ADR-0011). Owns: merchants,
  * stores, store_hours, store_closures, merchant_members, merchant_member_stores,
  * merchant_invitations,
- * merchant_documents. Public contract: MembershipAccess and StoreService (merchants.public.ts).
+ * merchant_documents, store_types, store_type_markets. Public contract: MembershipAccess and StoreService (merchants.public.ts).
  */
 @Module({
   imports: [ConfigurationCoreModule, IdentityModule, GeoModule, FilesModule, StoreRatingModule],
@@ -32,11 +36,15 @@ import { PublicStoresController } from './presentation/public-stores.controller.
     MerchantPortalController,
     MerchantInvitationsController,
     PublicStoresController,
+    PublicStoreTypesController,
+    AdminStoreTypesController,
   ],
   providers: [
     MembershipAccess,
     MembershipService,
     StoreService,
+    StoreTypeQueries,
+    StoreTypesAdminService,
     MerchantAdminService,
     MerchantPortalService,
     MerchantQueries,
@@ -48,6 +56,7 @@ import { PublicStoresController } from './presentation/public-stores.controller.
   exports: [
     MembershipAccess,
     StoreService,
+    StoreTypeQueries,
     MerchantQueries,
     PublicStores,
     StoreCoverageService,

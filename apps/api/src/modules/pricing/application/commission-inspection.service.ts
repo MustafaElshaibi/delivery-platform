@@ -4,7 +4,7 @@ import { APP_ENV } from '../../../config/config.module.js';
 import type { AppEnv } from '../../../config/env.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { CityQueries, GeoDirectory, MarketQueries } from '../../geo/geo.public.js';
-import { MerchantQueries } from '../../merchants/merchants.public.js';
+import { MerchantQueries, StoreTypeQueries } from '../../merchants/merchants.public.js';
 import {
   type BusinessCategory,
   COMMISSION_SCOPES,
@@ -48,6 +48,8 @@ export interface PricingScopeOptions {
   areas: { id: string; name: string; cityId: string }[];
   merchants: { id: string; name: string }[];
   stores: { id: string; name: string; merchantName: string; cityId: string }[];
+  /** Every store type, for CATEGORY rules and their names (D-068). */
+  storeTypes: { code: string; name: string; nameAr: string; status: string }[];
 }
 
 /** Read side of commission rules for Finance (T-PRICING-004): which rule applies, and why. */
@@ -59,6 +61,7 @@ export class CommissionInspectionService {
     private readonly cities: CityQueries,
     private readonly geo: GeoDirectory,
     private readonly merchants: MerchantQueries,
+    private readonly types: StoreTypeQueries,
     @Inject(APP_ENV) private readonly env: AppEnv,
   ) {}
 
@@ -75,7 +78,9 @@ export class CommissionInspectionService {
     ]);
     const mine = <T extends { marketId: string | null }>(rows: T[]) =>
       rows.filter((r) => r.marketId === marketId);
+    const storeTypes = await this.types.list();
     return {
+      storeTypes,
       marketId,
       marketName: (await this.markets.list()).find((m) => m.id === marketId)?.name ?? market.code,
       currency: market.currencyCode,

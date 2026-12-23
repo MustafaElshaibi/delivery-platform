@@ -41,8 +41,8 @@ export const COMMISSION_SCOPES = [
   'MARKET',
 ] as const;
 
-export const BUSINESS_CATEGORIES = ['RESTAURANT', 'GROCERY'] as const;
-export type BusinessCategory = (typeof BUSINESS_CATEGORIES)[number];
+/** A store type code (D-068): category rates are set per store type. */
+export type BusinessCategory = string;
 
 /** Where an order is priced: one id per scope (the service area may be unknown). */
 export interface PricingContext {

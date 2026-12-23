@@ -8,6 +8,7 @@ import { PasswordHasher } from '../../src/modules/identity/infrastructure/passwo
 import { PrismaService } from '../../src/platform/database/prisma.service.js';
 import { RedisService } from '../../src/platform/redis/redis.service.js';
 import { WorkerModule } from '../../src/worker.module.js';
+import { offerStoreTypes } from '../helpers/store-types.js';
 import { createTestApp } from '../helpers/create-test-app.js';
 import { emptyEventBacklog } from '../helpers/integration-module.js';
 import { newRegion } from '../helpers/hierarchy.js';
@@ -197,6 +198,7 @@ describe('Existing-account merchant invitations (real API + PostgreSQL + Redis +
       })
       .expect(201);
     marketId = market.body.data.id as string;
+    await offerStoreTypes(app, ops, marketId);
     const city = await http()
       .post('/api/v1/admin/geo/cities')
       .set(ops)

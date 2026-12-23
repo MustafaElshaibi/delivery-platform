@@ -80,6 +80,8 @@ export const Permission = {
   ORDERS_OWN: 'orders.own',
   /** Platform administration of merchant organisations, branches and owner invitations (D-022). */
   MERCHANTS_MANAGE: 'merchants.manage',
+  /** Store types and where they are offered (D-068). Operations and SUPER_ADMIN. */
+  STORE_TYPES_MANAGE: 'store_types.manage',
   /**
    * Entry to the merchant portal API. Grants NO data access by itself: every merchant endpoint
    * checks the caller's membership, branch scope and capability (ADR-0011).
@@ -166,6 +168,7 @@ const ROLE_PERMISSIONS: Record<Role, readonly PermissionValue[]> = {
     Permission.AUDIT_READ,
     Permission.GEO_MANAGE,
     Permission.MERCHANTS_MANAGE,
+    Permission.STORE_TYPES_MANAGE,
     Permission.COURIERS_MANAGE,
     Permission.DELIVERIES_MANAGE,
     Permission.POLICIES_READ,

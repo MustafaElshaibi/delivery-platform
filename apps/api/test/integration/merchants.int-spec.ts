@@ -5,6 +5,7 @@ import request from 'supertest';
 import { PasswordHasher } from '../../src/modules/identity/infrastructure/password-hasher.js';
 import { PrismaService } from '../../src/platform/database/prisma.service.js';
 import { RedisService } from '../../src/platform/redis/redis.service.js';
+import { offerStoreTypes } from '../helpers/store-types.js';
 import { createTestApp } from '../helpers/create-test-app.js';
 import { unusedPhone } from '../helpers/phones.js';
 import { newRegion } from '../helpers/hierarchy.js';
@@ -68,6 +69,7 @@ describe('Merchants, branches and memberships (real API + PostgreSQL)', () => {
       .set(ops)
       .send({ code, name: code, currencyCode: 'YER', countryCode: 'YE', cashRoundingMinor: '100' })
       .expect(201);
+    await offerStoreTypes(app, ops, res.body.data.id as string);
     return res.body.data.id as string;
   }
 

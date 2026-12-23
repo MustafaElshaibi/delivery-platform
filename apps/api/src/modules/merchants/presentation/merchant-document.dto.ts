@@ -1,8 +1,10 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsIn, IsString, IsUUID, Length } from 'class-validator';
-import type { MerchantDocumentTypeValue } from '../application/merchant-document.service.js';
+import {
+  MERCHANT_DOCUMENT_TYPES as TYPES,
+  type MerchantDocumentTypeValue,
+} from '../domain/store-types.js';
 
-const TYPES = ['COMMERCIAL_REGISTRATION', 'OWNER_ID', 'TAX_CERTIFICATE', 'OTHER'] as const;
 const STATUSES = ['SUBMITTED', 'ACCEPTED', 'REJECTED'] as const;
 const DECISIONS = ['ACCEPTED', 'REJECTED'] as const;
 
@@ -18,6 +20,13 @@ export class AddMerchantDocumentDto {
 
 export class ReviewMerchantDocumentDto {
   @ApiProperty({ enum: DECISIONS }) @IsIn(DECISIONS) decision!: (typeof DECISIONS)[number];
+  @ApiProperty({ description: 'Shown to the merchant owners' })
+  @IsString()
+  @Length(3, 500)
+  reason!: string;
+}
+
+export class WithdrawMerchantDocumentDto {
   @ApiProperty({ description: 'Shown to the merchant owners' })
   @IsString()
   @Length(3, 500)
