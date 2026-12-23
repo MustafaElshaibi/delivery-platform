@@ -4,6 +4,12 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-23): search across stores and products (T-CATALOG-006, D-070)
+
+- Public `GET /search`: the branches that deliver to the point and match by name or sell a matching product, with up to 3 matching products, in Arabic or English, whatever the spelling form. Same visibility rules as `GET /stores`.
+- Customer app: a search field on the home opens search, with recent searches kept on the device only; a product result opens it on the store page.
+- Migration `20270131100000_search` (generated `search_text` columns on `stores` and `products`; rewrites both tables).
+
 ### Added (2026-12-23): products that need a prescription cannot be ordered (T-CATALOG-005, D-069)
 
 - Products carry `requiresPrescription` (any store type). A merchant may set it; only platform staff (`merchants.manage`) clear it, with a reason. Staff review every product of a branch, also before it opens, and set a missing mark (admin console: merchant page, "Products"; `GET /admin/stores/:storeId/products`, `…/products/:productId/prescription-mark` and `…/prescription-clearance`).
