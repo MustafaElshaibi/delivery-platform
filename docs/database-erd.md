@@ -327,3 +327,13 @@ Migration `20270114100000_capture_fee_followup` (payment-lifecycle §4.7): `paym
 # Order amendments (T-ORDER-008)
 
 `order_amendments` belongs to ordering and references `orders` with delete restriction. It stores immutable proposed lines, unavailable quantities, recomputed minor-unit totals, snapshotted `on_expiry`, deadline and decision metadata. A partial unique index permits only one `PENDING` amendment per order. A trigger rejects deletion, proposal mutation, terminal-to-any status changes and inserts whose payable exceeds the original confirmed payable. Terminal statuses are `APPROVED`, `DECLINED` and `EXPIRED`.
+
+# Offers and promo codes (T-PROMO-001, ADR-0048; migration `20270129100000_promotions`)
+
+| Table | Owner | Key constraints |
+|---|---|---|
+| `promotions` | promotions | Market, currency, `funded_by` (MERCHANT: a store and no code; PLATFORM: a code, no store, a budget and a per-customer limit). CHECKs on terms by type, period, `reserved + spent ≤ budget`. Partial UNIQUE `(market_id, code)` among unfinished promotions. Triggers: terms, scope, start and code fixed after activation, budget only raised, counters change only through redemptions, no delete or truncate |
+| `promotion_products` | promotions | Chosen products of a store offer; written only while the parent is a draft, never changed |
+| `promotion_redemptions` | promotions | One per order (UNIQUE `order_id`); RESERVED → SPENT or RELEASED; the amount only falls; a trigger keeps the promotion's counters |
+
+`price_quotes`, `orders`, `order_revisions` and `order_amendments` gain `promotion_id` (RESTRICT; `price_quotes` also `promo_code`), and `order_items` gains `discount_share_minor` (0 to the line total; the shares of an order sum to its discount at commit). CHECKs: at most one funding per row, and a discount only with a promotion. Existing rows are valid (no discount, share 0).

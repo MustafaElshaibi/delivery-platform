@@ -58,6 +58,7 @@ D-002c does not clearly cover these, so they do not ask for step-up (`Open:` in 
 | Account | sessions, notification read, own push device tokens (T-NOTIFY-003), verification confirm, lists | MFA-pending sessions per route |
 | Customer payments and amendments | checkout session and payment status (`online-payments.int-spec.ts`), amendment approve and decline (`order-revisions.int-spec.ts`) | |
 | Merchant branches, catalog, stock, closures | every `/merchant/stores/*` route that changes or reads a branch; foreign ids under one's own branch; branch-scoped members | |
+| Store offers (ADR-0048) | list, read, draft, activate, pause, resume, budget, end by another merchant (404) and by STAFF (403); another branch's offer id under one's own branch. Platform codes are staff routes by permission | |
 | Merchant team and documents | list, invite, remove, list/add/download documents; OWNER/MANAGER/STAFF; rejected merchant → 404 | |
 | Merchant orders | list, read, accept, reject, prepare, ready, confirm return; unavailable-items checks `orders.handle` and branch membership (cross-merchant 404 in `order-revisions.int-spec.ts`) | |
 | Merchant couriers and nominations | list, nominate, revoke, end (T-DELIVERY-011): another merchant → 404, STAFF → 403, a nomination is visible and answerable only by the verified phone it names | |

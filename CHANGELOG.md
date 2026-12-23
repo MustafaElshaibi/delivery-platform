@@ -4,6 +4,12 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-23): offers and promo codes, server side (T-PROMO-001 slice S1, D-071, ADR-0048)
+
+- Store offers (`/merchant/stores/:storeId/offers`) and platform promo codes (`/admin/promo-codes`), market policy `promotions.limits` (nothing runs until it is set), permissions `promotions.read`, `promotions.manage`, `promotions.approve`, branch capability `offers.manage`.
+- Quotes take `promoCode` and, with orders, show the discount and each line's share; merchant and staff order views show it too; the refund view proposes each discounted line's allocation.
+- Migration `20270129100000_promotions`. No screens yet.
+
 ### Changed (2026-12-23): store types are managed data (T-MERCHANT-007, D-068, ADR-0046)
 
 - Store types replace the RESTAURANT/GROCERY enum; administrators add and switch them per market (`/admin/store-types`, admin page "Store types"). New public `GET /store-types`; stores carry `type`; `kind`, `storeKind` and `type=` are plain codes. New document types `ACTIVITY_LICENCE` and `FOOD_SAFETY`, and an accepted document can be withdrawn.

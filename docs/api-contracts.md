@@ -223,7 +223,7 @@ Cart and quote routes need `orders.own` (customer accounts). Quote errors (422 u
 | POST | `/cart/items` | C | **[Implemented]** Rejects items from another store (`CART_STORE_MISMATCH`) unless `replaceCart=true` |
 | PATCH / DELETE | `/cart/items/:itemId` | C | **[Implemented]** 404 `CART_ITEM_NOT_FOUND` for other customers' items |
 | DELETE | `/cart` | C | **[Implemented]** Empty the cart |
-| POST | `/checkout/quote` | C | **[Implemented]** `{addressId, paymentMethod}` → server-computed quote with `quoteId` and `expiresAt` |
+| POST | `/checkout/quote` | C | **[Implemented]** `{addressId, paymentMethod, promoCode?}` → server-computed quote with `quoteId` and `expiresAt`, `discount {label, labelAr, amountMinor} \| null`, `promoNotice` and each line's `discountShareMinor` (see [offers and promo codes](#offers-and-promo-codes-t-promo-001-adr-0048)) |
 | POST | `/orders` **(I)** | C | **[Implemented]** Body `{ quoteId, addressId, paymentMethod, notes?, missingItemsPolicy? }`; never accepts totals. 201 with the order (a retry with the same key replays it, header `Idempotent-Replayed: true`). 409 `QUOTE_CHANGED` with `details: [{field: "quoteId", issue: <fresh quote id>}, {field: "reason", issue: "changed"\|"expired"}]` — show the fresh quote (`GET /checkout/quotes/:id`) and retry (the same key is allowed). 403 `PHONE_NOT_VERIFIED`, 422 `CASH_ORDER_LIMIT`, `CASH_ORDER_VALUE_LIMIT`, `CASH_ORDER_FREQUENCY_LIMIT` (D-021, see [cash order limits](#t-order-010-cash-order-limits)), 400 `MISSING_ITEMS_POLICY_REQUIRED` (grocery, D-015), 409 `QUOTE_ALREADY_USED`, plus the quote errors |
 | GET | `/checkout/quotes/:quoteId` | C (own) | **[Implemented]** A stored quote |
 | GET | `/orders`, `/orders/:orderId` | C (own) | **[Implemented]** Other customers' orders return 404; `customerStatus` computed on the server |
@@ -456,6 +456,40 @@ Where the admin routes are indexed:
 - **Audit and support:** `/admin/audit-logs` (read-only), `/admin/support/tickets`
 
 **[Not built]** (in plan §11.3): a payment list (`/admin/payments`) and `POST /payments/:paymentId/refunds` (refunds are proposed per order instead). The plan's `payment-intents` route is `POST /orders/:orderId/payment/checkout-session`.
+
+## Offers and promo codes (T-PROMO-001, ADR-0048)
+
+A customer sees a discount's name and amount, never who pays for it. Staff order detail adds `discountFunding`; the merchant order detail shows `merchantDiscountMinor` and `platformDiscountMinor`.
+
+Code refusals on `POST /checkout/quote` (422, `details[0].field = promoCode`): `PROMO_CODE_UNKNOWN` (also a draft, not yet started or another market's code), `PROMO_CODE_ENDED` (paused, ended or expired), `PROMO_CODE_EXHAUSTED`, `PROMO_CODE_NOT_APPLICABLE`, `PROMO_CODE_ALREADY_USED`. A code worth no more than the store's offer is not an error: `promoNotice = PROMO_STORE_OFFER_BETTER`. Between quote and order a stopped or exhausted promotion gives 409 `QUOTE_CHANGED`. The general rate limits apply.
+
+Store offers need the branch capability `offers.manage` (owners and managers; STAFF 403; another merchant 404):
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/merchant/stores/:storeId/offers` | Newest first, paged |
+| POST | `/merchant/stores/:storeId/offers` | Draft: `{name, nameAr?, discountType, rateBps?, maxDiscountMinor?, amountMinor?, productIds?, minItemsMinor?, firstOrderOnly?, startsAt, endsAt, budgetMinor?, perCustomerLimit?}` |
+| GET | `/merchant/stores/:storeId/offers/:offerId` | With `reservedMinor` and `spentMinor` |
+| POST | `/merchant/stores/:storeId/offers/:offerId/activate` | `{expectedVersion}`; the terms are fixed from here |
+| POST | `/merchant/stores/:storeId/offers/:offerId/pause` | `{expectedVersion}` |
+| POST | `/merchant/stores/:storeId/offers/:offerId/resume` | `{expectedVersion}` |
+| POST | `/merchant/stores/:storeId/offers/:offerId/end` | `{expectedVersion}` |
+| POST | `/merchant/stores/:storeId/offers/:offerId/budget` | `{expectedVersion, budgetMinor}`; raise only |
+
+Platform codes:
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | `/admin/promo-codes` | `promotions.read` | `?marketId&status`, paged |
+| POST | `/admin/promo-codes` | `promotions.manage` | Draft with code, market, budget, end and per-customer limit; 409 `PROMO_CODE_IN_USE` |
+| GET | `/admin/promo-codes/:codeId` | `promotions.read` | |
+| POST | `/admin/promo-codes/:codeId/activate` | `promotions.approve` | Step-up, `{expectedVersion, reason}`; 403 `FOUR_EYES_REQUIRED` above the own-approval budget |
+| POST | `/admin/promo-codes/:codeId/resume` | `promotions.approve` | As activate |
+| POST | `/admin/promo-codes/:codeId/budget` | `promotions.approve` | As activate, with `budgetMinor` |
+| POST | `/admin/promo-codes/:codeId/pause` | `promotions.manage` | `{expectedVersion, reason}` |
+| POST | `/admin/promo-codes/:codeId/end` | `promotions.manage` | `{expectedVersion, reason}` |
+
+Management errors: 404 `PROMOTION_NOT_FOUND`; 409 `VERSION_CONFLICT`, `PROMOTION_STATE_CONFLICT`; 400 `PROMOTION_INVALID`, `PROMOTION_PRODUCTS_INVALID`, `PROMOTION_STORES_INVALID`; 422 `PROMOTION_LIMITS_NOT_CONFIGURED`, `PROMOTION_OVER_LIMIT`, `PROMOTION_BUDGET_NOT_RAISED`. A draft cannot be edited: end it and make another. Every write is audited.
 
 ## Support tickets and audit log (T-SUPPORT-001, T-WEB-009)
 

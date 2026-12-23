@@ -141,6 +141,8 @@ Net: the merchant owes 21793. Cross-check: it holds 310000 and is entitled to B 
 | Refund **SUCCEEDED** (provider confirmed) | `refunds_payable` 309950 | `payment_provider_clearing` 309950 | disbursement |
 | Refund `FAILED` | – (liability stays; retry or alternative refund) | – | |
 
+**Discounts (ADR-0048, built).** An order carries one discount, so the example above with both `Dm` and `Dp` illustrates the posting rules, not an order the system makes. Each half alone is tested from quote to ledger and statement (`promotions.int-spec.ts`): store offer `Dm` 20000 → `C` 36743, cash `R` 325000, merchant owed 208207; platform code `Dp` 15000 → `C` 39743, `R` 330000, merchant owed 225207. No posting rule or account changed. The refund view of a completed discounted order (`GET /admin/orders/:orderId/refunds`, `lineSuggestions`) proposes each line's allocation from its stored share; the approver still states it (D-032). A completed cash order has no line-refund route.
+
 **Partial refund after completion** of line L2 (customer is owed L2 − its discounts = 124975 − 9434 − 7075 = 108466):
 
 | Event | Debit | Credit | Check |

@@ -94,6 +94,15 @@ Questions for the accountant: the classification of goodwill as compensation exp
 4. **Cash shortage:** expected R 12,000, K 11,700. Existing delivery rule adds Dr collection suspense 300. If a separate remittance of 11,700 is counted as 11,500, existing close moves 200 from courier cash to remittance suspense. Neither shortage automatically becomes courier debt. Four-eyes review decides receivable or loss.
 5. **Refund (proposal):** an approved 1,000 refund first creates a 1,000 liability (`refunds_payable`) against an accountant-approved reversal of the original allocation. Confirmed payment later Dr refunds payable 1,000 / Cr bank clearing 1,000. The approval and disbursement must have distinct source keys.
 
+## Offers and promo codes (ADR-0048; needs accountant confirmation)
+
+No account or posting rule was added. The accountant is asked to confirm:
+
+1. A **store offer** (`Dm`) is a price reduction by the merchant: merchant payable and commission are computed on `S0 − Dm`, nothing is posted for `Dm` itself, and commission is charged on the reduced amount.
+2. A **platform code** (`Dp`) is a platform expense (`expense_platform_discount`), recognised at completion, with merchant payable and commission unchanged; whether it is instead a reduction of revenue, and its tax treatment, are open.
+3. A **merchant-courier cash order** with a platform code makes the platform owe `Dp` to the merchant (`merchant_payable`), offset against the commission receivable.
+4. A **refund** of a discounted line returns what the customer paid for it; `Dp` of that line is reversed from the expense account. A refund gives nothing back to the code's budget or the customer's use of it.
+
 ## Open principal-or-agent decision
 
 **Owner and qualified accountant must decide whether the platform is principal or agent for each relevant transaction component and market.** Principal treatment may require gross merchandise revenue and a corresponding cost/payable; agent treatment may recognize only commission and platform-owned delivery fees. The current development postings follow the latter presentation for cash orders, but that is not a final revenue-recognition decision. Review contracts, control of goods/service, refund responsibility, fee ownership, taxes, and timing before commercial launch. D-013 remains conditional.
