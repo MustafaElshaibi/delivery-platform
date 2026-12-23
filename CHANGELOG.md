@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-23): search in the customer app (T-DESIGN-006)
+
+- A Search tab and a shortcut on home find stores by name; a store's menu can be searched too. Common Arabic spelling differences do not matter. No API change.
+
 ### Changed (2026-12-23): customer app redesign (T-DESIGN-002)
 
 - New look in light and dark, the bag logo (D-068d), Readex Pro, and a bottom bar (Home, Orders, Account). Signing out moved from the top bar to Account. Home can show restaurants or groceries only. Checkout keeps the total beside the order button. An order shows its four steps.

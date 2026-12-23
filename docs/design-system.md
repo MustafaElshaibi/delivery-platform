@@ -44,7 +44,7 @@ pnpm --filter @dp/design-system test       # contrast, stale outputs, raw colour
 - **Dashboard colour:** an app keeps this palette while the branding still has the platform's default primary colour (teal), which nobody chose. Any other colour replaces `primary` and the header, in readable shades. A dashboard set to exactly that teal is therefore read as not set. The default itself changes with the consoles (T-DESIGN-004, 005), which still use it.
 - `WasselLogo` and `WasselMark` draw the logo. The drawing is a copy of `assets/logos.svg`: change both. The customer app writes the name out once the dashboard renames the app.
 - Readex Pro is bundled in `packages/mobile-core/fonts` with its licence, so no font is downloaded.
-- Stores have no pictures in the API, so a store shows an icon tile until D-068b is decided. Search gets its place in the bottom bar with the same decision.
+- Stores have no pictures in the API, so a store shows an icon tile until D-068b is decided.
 
 ## Where it came from
 
@@ -57,7 +57,7 @@ pnpm --filter @dp/design-system test       # contrast, stale outputs, raw colour
 
 | Feature                                                                       | Wassel today                                                           | Proposal                                                  |
 | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------- |
-| Search and filters                                                            | `GET /stores?q=` and products `q` exist; no search in the customer app | Search tab, then cuisine tags and filters                 |
+| Search and filters                                                            | Customer app: stores by name, products inside a store (T-DESIGN-006) | Dishes across stores (needs an endpoint), then cuisine tags and filters                 |
 | Bottom bar                                                                    | Actions in the top bar                                                 | Home, Search, Orders, Account                             |
 | Store logo and cover                                                          | Product photos only                                                    | Two store images                                          |
 | Reorder, favourites                                                           | None                                                                   | Reorder re-checks price and stock                         |
