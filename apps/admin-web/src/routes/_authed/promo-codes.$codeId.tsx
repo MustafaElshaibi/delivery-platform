@@ -13,7 +13,7 @@ import { Alert, Card } from '../../components/ui';
 import { useDescribeError, useT } from '../../i18n/i18n';
 import { moneyText } from '../../lib/finance';
 import { hasPermission } from '../../lib/permissions';
-import { positiveMinor } from '../../lib/promotions';
+import { canRaise, positiveMinor } from '../../lib/promotions';
 import { askStepUp } from '../../lib/step-up';
 import {
   actOnPromoCode,
@@ -165,7 +165,7 @@ function PromoCodePage() {
                 }
               />
             ))}
-            {approves && (
+            {approves && canRaise(c.budgetMinor, own?.amountMinor) && (
               <Action
                 id="raise"
                 label={t.promotions.actions.raise}

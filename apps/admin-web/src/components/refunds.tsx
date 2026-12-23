@@ -11,6 +11,7 @@ import {
   ALLOCATION_FIELDS,
   type AllocationField,
   allocationFrom,
+  suggestedAllocation,
   attemptKeys,
   cashActions,
   type DisbursementChannel,
@@ -538,7 +539,7 @@ function SuggestedShares({
     () => refundsFn({ data: { orderId: request.orderId } }),
     true,
   );
-  const match = refunds.data?.lineSuggestions?.find((s) => s.refundMinor === request.amountMinor);
+  const match = suggestedAllocation(refunds.data?.lineSuggestions ?? [], request.amountMinor);
   if (!match) return null;
   return (
     <Button
@@ -546,7 +547,7 @@ function SuggestedShares({
       variant="ghost"
       className="border border-slate-300"
       data-testid="use-suggestion"
-      onClick={() => onUse(match.allocation)}
+      onClick={() => onUse(match)}
     >
       {t.promotions.suggestion.use}
     </Button>

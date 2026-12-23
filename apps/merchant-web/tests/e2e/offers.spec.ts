@@ -19,6 +19,7 @@ test('the owner drafts an offer, activates it and sees it on an order', async ({
   const fill = async (percent: string) => {
     await form.getByLabel('Name customers see').fill('Lunch offer');
     await form.getByLabel('Percent off').fill(percent);
+    await form.getByLabel('Budget, optional (YER)').fill('1,000');
     await form.getByLabel('Starts').fill(adenWallTime(-1));
     await form.getByLabel('Ends').fill(adenWallTime(7));
     await form.getByRole('button', { name: 'Save draft' }).click();
@@ -65,6 +66,28 @@ test('the owner drafts an offer, activates it and sees it on an order', async ({
     await expect(page.getByTestId('discount-platform')).toHaveCount(0);
     await page.getByRole('link', { name: 'Offers' }).click();
     await page.reload();
+    await expect(offer.getByTestId('offer-reserved')).toHaveText('150.00 YER');
+  });
+
+  const confirm = async (action: 'Pause' | 'Resume' | 'Raise budget' | 'End') => {
+    await offer.getByRole('button', { name: action }).click();
+    await offer.getByRole('button', { name: 'Confirm' }).click();
+  };
+  const status = offer.getByTestId('offer-status');
+
+  await test.step('paused, resumed, given a larger budget and ended', async () => {
+    await confirm('Pause');
+    await expect(status).toHaveText('Paused');
+    await confirm('Resume');
+    await expect(status).toHaveText('Active');
+    await offer.getByRole('button', { name: 'Raise budget' }).click();
+    await offer.getByLabel('New budget (YER)').fill('2,000');
+    await offer.getByRole('button', { name: 'Confirm' }).click();
+    await expect(offer.getByTestId('offer-budget')).toHaveText('2,000.00 YER');
+    await confirm('End');
+    await expect(status).toHaveText('Ended');
+    await expect(offer.getByRole('button')).toHaveCount(0);
+    // The open order keeps what it was given.
     await expect(offer.getByTestId('offer-reserved')).toHaveText('150.00 YER');
   });
 });

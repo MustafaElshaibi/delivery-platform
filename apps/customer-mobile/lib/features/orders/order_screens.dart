@@ -115,23 +115,25 @@ class OrderScreen extends ConsumerWidget {
                     trailing: Text(money(item.lineTotalMinor)),
                   ),
                 const Divider(height: 24),
-                // What was taken off and why; the total below is the server's.
-                if (order.discount case final discount?) ...[
-                  _AmountRow(
-                    s.subtotal,
-                    money(order.totals.itemsSubtotalMinor),
-                  ),
-                  _AmountRow(
-                    s.discountNamed(
-                      localizedName(s, discount.label, discount.labelAr),
-                    ),
-                    money('-${discount.amountMinor}'),
-                  ),
-                  _AmountRow(
-                    s.deliveryFee,
-                    money(order.totals.deliveryFeeMinor),
-                  ),
-                ],
+                // Every part of the server's total that is not zero.
+                _AmountRow(s.subtotal, money(order.totals.itemsSubtotalMinor)),
+                for (final (label, minor) in [
+                  if (order.discount case final discount?)
+                    (
+                      s.discountNamed(
+                        localizedName(s, discount.label, discount.labelAr),
+                      ),
+                      '-${discount.amountMinor}',
+                    )
+                  else
+                    (s.discount, '-${order.totals.discountMinor}'),
+                  (s.deliveryFee, order.totals.deliveryFeeMinor),
+                  (s.serviceFee, order.totals.serviceFeeMinor),
+                  (s.tax, order.totals.taxMinor),
+                  (s.cashRounding, order.totals.cashRoundingMinor),
+                ])
+                  if (BigInt.parse(minor) != BigInt.zero)
+                    _AmountRow(label, money(minor)),
                 _AmountRow(
                   s.total,
                   money(order.totals.payableMinor),

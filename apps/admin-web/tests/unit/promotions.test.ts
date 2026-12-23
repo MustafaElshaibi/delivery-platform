@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { codeBody, emptyCodeForm, percentText, type CodeForm } from '../../src/lib/promotions';
+import {
+  canRaise,
+  codeBody,
+  emptyCodeForm,
+  percentText,
+  type CodeForm,
+} from '../../src/lib/promotions';
 
 const market = { marketId: 'm', exponent: 2, timeZone: 'Asia/Aden' };
 const now = new Date('2026-12-01T00:00:00Z');
@@ -52,5 +58,14 @@ describe('promo code form (ADR-0048)', () => {
 
   it('shows basis points as a percentage', () => {
     expect([percentText(1250), percentText(1000), percentText(5)]).toEqual(['12.5', '10', '0.05']);
+  });
+});
+
+describe('raising a code budget', () => {
+  it('is offered only below the amount that is never exceeded', () => {
+    expect(canRaise('99999', '100000')).toBe(true);
+    expect(canRaise('100000', '100000')).toBe(false);
+    expect(canRaise('500000', '100000')).toBe(false);
+    expect(canRaise('500000', undefined)).toBe(true);
   });
 });

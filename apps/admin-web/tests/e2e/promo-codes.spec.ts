@@ -74,12 +74,9 @@ test('a promo code is drafted by one person and approved by another', async ({ p
     await expect(second.getByTestId('action-pause')).toHaveCount(0);
   });
 
-  await test.step('a budget this large is never reached by raising', async () => {
-    await second.getByTestId('action-raise').click();
-    await second.getByLabel('New budget (YER)').fill('6,000');
-    await second.getByLabel('Reason (recorded)').fill('More orders expected');
-    await second.getByRole('button', { name: 'Confirm' }).click();
-    await expect(second.getByRole('alert')).toContainText('Make a new code');
+  await test.step('a budget above the own-approval amount offers no raise', async () => {
+    await expect(second.getByTestId('approver-rule')).toContainText('can never be raised');
+    await expect(second.getByTestId('action-raise')).toHaveCount(0);
   });
   await context.close();
 });

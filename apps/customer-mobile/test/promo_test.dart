@@ -193,6 +193,106 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  /// The amount shown beside [label] on the order, in minor units.
+  int shownBeside(WidgetTester tester, String label) {
+    final row = find.ancestor(
+      of: find.text(label),
+      matching: find.byType(Wrap),
+    );
+    final amount = tester
+        .widgetList<Text>(
+          find.descendant(of: row.first, matching: find.byType(Text)),
+        )
+        .last
+        .data!;
+    return int.parse(amount.replaceAll(RegExp(r'[^0-9-]'), ''));
+  }
+
+  testWidgets('the lines of a discounted order add up to its total', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final backend = FakeBackend(refreshDelay: Duration.zero);
+    final api = ShopApi(backend);
+    final order = ShopApi.order('order-1')
+      ..['discount'] = {
+        'label': 'Welcome',
+        'labelAr': 'ترحيب',
+        'amountMinor': '20000',
+      };
+    (order['totals']! as Map<String, Object?>)
+      ..['discountMinor'] = '20000'
+      ..['taxMinor'] = '1250'
+      ..['cashRoundingMinor'] = '50'
+      ..['payableMinor'] = '241300';
+    api.placedByKey['k'] = order;
+    backend.overrides['/api/v1/orders/order-1'] = (_) => reply(200, ok(order));
+    await launch(
+      tester,
+      backend: backend,
+      store: signedInStore(),
+      locale: const Locale('en'),
+    );
+    await tester.tap(find.byTooltip(en.myOrders));
+    await settle(tester);
+    await tapText(tester, 'Zurbian House');
+
+    final parts = [
+      en.subtotal,
+      en.discountNamed('Welcome'),
+      en.deliveryFee,
+      en.serviceFee,
+      en.tax,
+      en.cashRounding,
+    ];
+    final sum = parts.fold(
+      0,
+      (total, label) => total + shownBeside(tester, label),
+    );
+    expect(sum, shownBeside(tester, en.total));
+    expect(sum, 241300);
+  });
+
+  testWidgets('the store page fits its pictures and offers with large text', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final backend = FakeBackend(refreshDelay: Duration.zero);
+    ShopApi(backend);
+    final store = ShopApi.store(ShopApi.storeId)
+      ..['coverUrl'] = 'https://cdn.example/cover.jpg'
+      ..['logoUrl'] = 'https://cdn.example/logo.jpg'
+      ..['rating'] = {'average': '4.6', 'count': 12}
+      ..['openNow'] = {'open': false, 'reason': 'OUTSIDE_HOURS'};
+    backend.overrides['/api/v1/stores/${ShopApi.storeId}'] = (_) =>
+        reply(200, ok(store));
+    backend.overrides['/api/v1/stores/${ShopApi.storeId}/offers'] = (_) =>
+        reply(
+          200,
+          ok([
+            {
+              'id': 'o-1',
+              'name': 'Lunch',
+              'nameAr': 'خصم الغداء على كل الأطباق',
+            },
+            {'id': 'o-2', 'name': 'Family', 'nameAr': 'عرض العائلة في الأسبوع'},
+          ]),
+        );
+    await launch(tester, backend: backend, store: signedInStore());
+    await tester.ensureVisible(find.text('بيت الزربيان'));
+    await settle(tester);
+    await tapText(tester, 'بيت الزربيان');
+
+    expect(find.byKey(const Key('store-offers')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final (language, strings) in [('ar', ar), ('en', en)]) {
     testWidgets('an order shows what was taken off ($language)', (
       tester,

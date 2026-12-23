@@ -26,6 +26,14 @@ export interface CodeForm {
   storeTypes: string[];
 }
 
+/**
+ * A code's budget is never raised above the own-approval amount, so at or above it there is
+ * nothing to raise. Unknown limits leave the action: the server decides.
+ */
+export function canRaise(budgetMinor: string | null, ceilingMinor: string | undefined): boolean {
+  return !ceilingMinor || !budgetMinor || BigInt(budgetMinor) < BigInt(ceilingMinor);
+}
+
 export const emptyCodeForm: CodeForm = {
   code: '',
   name: '',
