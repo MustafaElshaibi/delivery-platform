@@ -4,6 +4,12 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-23): Operations remove unsuitable pictures (T-MERCHANT-010)
+
+- On a merchant's page in the admin console, **Pictures** shows a branch's logo, cover and product pictures. Staff who manage merchants delete one with a reason, which goes to the audit log. The picture is deleted from storage and cannot be restored or used again.
+- The branch is not notified; staff contact it themselves.
+- API: `GET /admin/stores/:storeId/product-pictures` and `POST /admin/files/:fileId/take-down`, both `merchants.manage`. No migration.
+
 ### Added (2026-12-23): store logos and cover photos (T-MERCHANT-007, D-068b)
 
 - Owners and managers upload a logo and a cover for each branch in the merchant portal, under Branch & hours. Staff see them but cannot change them.
