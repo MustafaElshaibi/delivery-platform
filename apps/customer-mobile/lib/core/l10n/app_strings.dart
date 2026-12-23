@@ -237,6 +237,9 @@ class AppStrings {
   String get errCartFull => _t(_K.errCartFull);
   String get errInvalidSelection => _t(_K.errInvalidSelection);
   String get errItemUnavailable => _t(_K.errItemUnavailable);
+
+  /// A product that needs a prescription is listed but never sold in the app (D-069).
+  String get prescriptionNotSold => _t(_K.prescriptionNotSold);
   String get errInsufficientStock => _t(_K.errInsufficientStock);
   String get errStoreClosed => _t(_K.errStoreClosed);
   String get errStoreBusy => _t(_K.errStoreBusy);
@@ -299,6 +302,7 @@ class AppStrings {
     'CART_FULL' => _t(_K.errCartFull),
     'INVALID_SELECTION' => _t(_K.errInvalidSelection),
     'ITEM_UNAVAILABLE' => _t(_K.errItemUnavailable),
+    'PRESCRIPTION_REQUIRED' => _t(_K.prescriptionNotSold),
     'INSUFFICIENT_STOCK' => _t(_K.errInsufficientStock),
     'STORE_CLOSED' => _t(_K.errStoreClosed),
     'STORE_BUSY' => _t(_K.errStoreBusy),
@@ -581,6 +585,7 @@ enum _K {
   errCartFull,
   errInvalidSelection,
   errItemUnavailable,
+  prescriptionNotSold,
   errInsufficientStock,
   errStoreClosed,
   errStoreCannotDeliver,
@@ -836,6 +841,7 @@ const _ar = <_K, String>{
   _K.errCartFull: 'وصلت سلتك إلى الحد الأقصى من المنتجات.',
   _K.errInvalidSelection: 'اختر الخيارات المطلوبة.',
   _K.errItemUnavailable: 'أحد المنتجات لم يعد متوفرًا.',
+  _K.prescriptionNotSold: 'يحتاج إلى وصفة طبية. لا يُباع في التطبيق.',
   _K.errInsufficientStock: 'الكمية المطلوبة غير متوفرة.',
   _K.errStoreClosed: 'المتجر مغلق الآن.',
   _K.errStoreCannotDeliver: 'لا يستطيع هذا المتجر توصيل الطلبات الآن.',
@@ -1102,6 +1108,7 @@ const _en = <_K, String>{
   _K.errCartFull: 'Your cart is full.',
   _K.errInvalidSelection: 'Choose the required options.',
   _K.errItemUnavailable: 'An item is no longer available.',
+  _K.prescriptionNotSold: 'Needs a prescription. Not sold in the app.',
   _K.errInsufficientStock: 'Not enough in stock.',
   _K.errStoreClosed: 'The store is closed now.',
   _K.errStoreCannotDeliver: 'This store cannot deliver orders right now.',

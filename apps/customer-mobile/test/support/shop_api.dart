@@ -248,6 +248,7 @@ class ShopApi {
     'description': 'Rice and lamb',
     'priceMinor': '200000',
     'imageUrl': null,
+    'requiresPrescription': false,
     'variants': <Object?>[],
     'optionGroups': [
       {
