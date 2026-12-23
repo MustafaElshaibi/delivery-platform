@@ -120,6 +120,10 @@ class DutyController extends AsyncNotifier<DutyState> {
   /// rebuild `ref` is the new one.)
   int _generation = 0;
 
+  /// Moves on when going online or offline starts and when going offline ends: a report or a
+  /// reload that was under way then holds an older picture, and must not write it back.
+  int _revision = 0;
+
   /// What the courier must still be told by the build that replaced the one that asked.
   ({String courierId, Object? problem, bool notificationsAllowed})? _carried;
 
@@ -186,6 +190,7 @@ class DutyController extends AsyncNotifier<DutyState> {
     state = AsyncData(current.copyWith(busy: true, clearProblem: true));
     final generation = _generation;
     final courierId = current.courier.userId;
+    final revision = ++_revision;
     var allowed = true;
     try {
       allowed = await ref
@@ -215,6 +220,8 @@ class DutyController extends AsyncNotifier<DutyState> {
           notificationsAllowed: allowed,
         );
       }
+      // Gone offline again while the first position was on its way.
+      if (revision != _revision) return;
       state = AsyncData(next);
       _sync(next);
     } catch (error) {
@@ -239,12 +246,14 @@ class DutyController extends AsyncNotifier<DutyState> {
     state = AsyncData(current.copyWith(busy: true, clearProblem: true));
     final generation = _generation;
     final courierId = current.courier.userId;
+    _revision++;
     final keepAlive = _keepAlive;
     try {
       final courier = await _repo.setAvailable(false);
       // Off duty on the server: the service stops even if this build is over.
       await keepAlive.stop();
       if (generation != _generation) return _reread(courierId);
+      _revision++;
       state = AsyncData(
         DutyState(courier: courier, lastSentAt: current.lastSentAt),
       );
@@ -296,15 +305,18 @@ class DutyController extends AsyncNotifier<DutyState> {
     final current = state.value;
     if (current == null) return;
     final generation = _generation;
+    final revision = _revision;
     try {
       final courier = await _repo.me();
-      // A newer build reads the profile itself.
-      if (generation != _generation) return;
+      // A newer build reads the profile itself; going on or off duty sets its own.
+      if (generation != _generation || revision != _revision) return;
       final next = current.copyWith(courier: courier);
       state = AsyncData(next);
       _sync(next, sendNow: true);
     } catch (_) {
-      if (generation == _generation) _sync(current, sendNow: true);
+      if (generation == _generation && revision == _revision) {
+        _sync(current, sendNow: true);
+      }
     }
   }
 
@@ -355,6 +367,7 @@ class DutyController extends AsyncNotifier<DutyState> {
     if (current == null || !current.online) return _stopTimer();
     _sending = true;
     final generation = _generation;
+    final revision = _revision;
     try {
       final fix = await ref.read(locationSourceProvider).current();
       // Stopped while locating.
@@ -365,9 +378,10 @@ class DutyController extends AsyncNotifier<DutyState> {
         if (!sent.online) _reread(sent.courier.userId);
         return;
       }
+      if (revision != _revision) return;
       state = AsyncData(sent);
     } on LocationUnavailable {
-      if (generation != _generation) return;
+      if (generation != _generation || revision != _revision) return;
       final s = state.value;
       if (s != null) state = AsyncData(s.copyWith(reportFailing: true));
     } on SessionEnded {

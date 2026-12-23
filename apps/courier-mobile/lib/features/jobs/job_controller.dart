@@ -105,6 +105,10 @@ class JobController extends AsyncNotifier<JobState> {
   /// invalidation or disposal. Work that began before an await compares it.
   int _generation = 0;
 
+  /// Moves on when an action starts and when it ends: a refresh that was under way across
+  /// either holds an older picture, and would take the action's outcome off the screen.
+  int _revision = 0;
+
   /// The outcome of an action whose build ended while it ran, for the next build to show.
   ({String? session, JobNotice? notice, Object? problem})? _carried;
   final _acceptKeys = <String, String>{};
@@ -219,6 +223,7 @@ class JobController extends AsyncNotifier<JobState> {
   /// over, the current one reads the server again and shows the notice and problem on top.
   void _settle(int generation, String? session, JobState next) {
     if (generation == _generation) {
+      _revision++;
       state = AsyncData(next);
       return;
     }
@@ -261,11 +266,17 @@ class JobController extends AsyncNotifier<JobState> {
         _refreshAgain = false;
         if (!ref.mounted) return;
         final generation = _generation;
+        final revision = _revision;
         final current = state.value ?? const JobState();
         try {
           final next = await _load(current);
           // A newer build loads for itself; go round only if asked again since.
           if (generation != _generation) continue;
+          if (revision != _revision || (state.value?.busy ?? false)) {
+            // An action is under way (it reloads by itself) or has just ended (ask again).
+            if (!(state.value?.busy ?? false)) _refreshAgain = true;
+            continue;
+          }
           _resync = false;
           _ticksSinceRefresh = 0;
           state = AsyncData(next);
@@ -380,7 +391,9 @@ class JobController extends AsyncNotifier<JobState> {
         if (now == null ||
             now.deliveryId != d.deliveryId ||
             now.status.toJson() != d.status.toJson()) {
-          state = AsyncData(
+          _settle(
+            generation,
+            session,
             JobState(delivery: now, notice: JobNotice.deliveryChanged),
           );
           return false;
@@ -458,12 +471,15 @@ class JobController extends AsyncNotifier<JobState> {
     if (generation == _generation) _start();
   }
 
-  JobState _busy(JobState s) => JobState(
-    offer: s.offer,
-    offerClock: s.offerClock,
-    delivery: s.delivery,
-    busy: true,
-  );
+  JobState _busy(JobState s) {
+    _revision++;
+    return JobState(
+      offer: s.offer,
+      offerClock: s.offerClock,
+      delivery: s.delivery,
+      busy: true,
+    );
+  }
 
   /// Reloads after an action, showing [problem] or [notice]. If the reload fails, the last
   /// delivery ([keep]) stays on screen and the next action resyncs.

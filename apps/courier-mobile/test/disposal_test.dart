@@ -69,6 +69,18 @@ void main() {
     return gate;
   }
 
+  /// Like [hold], but the server has already answered; only the answer is slow.
+  Gate holdAnswer(String path) {
+    final gate = Gate();
+    final answer = backend.overrides[path]!;
+    backend.overrides[path] = (RequestOptions o) async {
+      final response = await answer(o);
+      await gate.pass();
+      return response;
+    };
+    return gate;
+  }
+
   Future<DutyController> duty({bool online = false, String? delivery}) async {
     backend = FakeBackend(refreshDelay: Duration.zero);
     api = CourierApi(backend, availability: online ? 'AVAILABLE' : 'OFFLINE')
@@ -128,6 +140,19 @@ void main() {
 
       expect(api.locationPosts, sent);
       expect(keepAlive.active, isFalse);
+    });
+
+    test('a report under way does not put the courier back online', () async {
+      final controller = await duty(online: true);
+      final gate = holdAnswer(position);
+      await gate.reached;
+
+      await controller.goOffline();
+      gate.open();
+      await wait();
+
+      expect(container.read(dutyProvider).value!.online, isFalse);
+      expect(controller.sharing, isFalse);
     });
 
     test('taken off duty while the profile reloads', () async {
@@ -275,5 +300,35 @@ void main() {
       final state = await container.read(jobProvider.future);
       expect(state.notice, JobNotice.delivered);
     });
+
+    test(
+      'a refresh from before it does not take the confirmation off',
+      () async {
+        await duty(online: true, delivery: 'EN_ROUTE');
+        container.listen(jobProvider, (_, _) {});
+        await container.read(jobProvider.future);
+        final job = container.read(jobProvider.notifier);
+        const current = '/api/v1/courier/deliveries/current';
+        final answer = backend.overrides[current]!;
+        final slow = hold(current);
+        final refreshing = job.refresh();
+        await slow.reached;
+        backend.overrides[current] = answer; // only that one request is slow
+
+        expect(
+          await job.act(
+            DeliveryAction.delivered,
+            const ActionInput(collectedMinor: '170000'),
+          ),
+          isTrue,
+        );
+        slow.open();
+        await refreshing;
+
+        final state = container.read(jobProvider).value!;
+        expect(state.notice, JobNotice.delivered);
+        expect(state.delivery, isNull);
+      },
+    );
   });
 }
