@@ -61,6 +61,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     });
     try {
       final address = await ref.read(deliveryAddressProvider.future);
+      if (!mounted) return;
       if (address == null) {
         throw const ServerRejection(
           statusCode: 404,
@@ -109,6 +110,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       _busy = true;
       _error = null;
     });
+    // The order may be placed after the customer leaves: the cart must still be read again.
+    final providers = ProviderScope.containerOf(context, listen: false);
     try {
       final order = await ref
           .read(orderRepositoryProvider)
@@ -120,9 +123,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 ? _missingItems
                 : null,
           );
-      ref.invalidate(cartProvider);
+      providers.invalidate(cartProvider);
       if (mounted) context.go(Routes.order(order.id));
     } on ServerRejection catch (e) {
+      if (e.code == 'QUOTE_ALREADY_USED') providers.invalidate(cartProvider);
       await _refused(e, s);
     } catch (error) {
       // Offline or a lost response: keep the key, so trying again cannot order twice.
@@ -133,6 +137,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   }
 
   Future<void> _refused(ServerRejection e, AppStrings s) async {
+    // Nobody is on checkout to read the message.
+    if (!mounted) return;
     switch (e.code) {
       case 'QUOTE_CHANGED':
         final freshId = e.details
@@ -162,8 +168,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         }
         if (mounted) setState(() => _error = failureMessage(e, s));
       case 'QUOTE_ALREADY_USED':
-        ref.invalidate(cartProvider);
-        if (mounted) context.go(Routes.orders);
+        context.go(Routes.orders);
       default:
         if (!mounted) return;
         _reloadCartIfRefused(e);

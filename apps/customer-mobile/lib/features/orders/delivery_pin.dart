@@ -49,23 +49,25 @@ class _DeliveryPinCardState extends ConsumerState<DeliveryPinCard> {
 
   Future<void> _issue() async {
     final s = AppStrings.of(context);
+    final orderId = widget.orderId;
     setState(() {
       _busy = true;
       _error = null;
     });
+    // The code comes only in this answer: kept even if the customer has left the screen.
+    final providers = ProviderScope.containerOf(context, listen: false);
+    final pins = ref.read(issuedPinsProvider.notifier);
     try {
       final issued = await ref
           .read(orderRepositoryProvider)
-          .issueDeliveryPin(widget.orderId);
+          .issueDeliveryPin(orderId);
       if (issued.confirmationId != null && issued.pin != null) {
-        ref
-            .read(issuedPinsProvider.notifier)
-            .remember(issued.confirmationId!, issued.pin!);
+        pins.remember(issued.confirmationId!, issued.pin!);
       }
-      ref.invalidate(deliveryPinProvider(widget.orderId));
+      providers.invalidate(deliveryPinProvider(orderId));
     } catch (error) {
       if (mounted) setState(() => _error = failureMessage(error, s));
-      ref.invalidate(deliveryPinProvider(widget.orderId));
+      providers.invalidate(deliveryPinProvider(orderId));
     } finally {
       if (mounted) setState(() => _busy = false);
     }

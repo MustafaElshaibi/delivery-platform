@@ -208,12 +208,14 @@ class EvidenceController extends Notifier<EvidenceState> {
 
   Future<void> _restore(String courierId) async {
     if (!_current(courierId)) return;
+    // Read before the await: a photo the plugin holds is taken out even if this goes meanwhile.
+    final picker = ref.read(photoPickerProvider);
     final raw = await ref.read(evidenceStoreProvider).read();
     // Taken out of the plugin whoever it belongs to, so it is never picked up later.
     Uint8List? lost;
     PhotoProblem? lostProblem;
     try {
-      lost = await ref.read(photoPickerProvider).retrieveLost();
+      lost = await picker.retrieveLost();
     } on PhotoPickFailed catch (e) {
       lostProblem = e.problem;
     } on Object {
@@ -240,6 +242,7 @@ class EvidenceController extends Notifier<EvidenceState> {
       }
     }
     await _save();
+    if (!_current(courierId)) return;
     final job = ref.read(jobProvider).value;
     if (job != null) await _jobChanged(job);
     if (!_current(courierId)) return;
@@ -360,6 +363,7 @@ class EvidenceController extends Notifier<EvidenceState> {
     try {
       _capture = delivery;
       await _save();
+      if (!_current(courierId)) return;
       final bytes = await ref.read(photoPickerProvider).pick(source);
       if (!_current(courierId)) return;
       if (bytes == null) {
