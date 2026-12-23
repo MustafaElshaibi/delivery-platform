@@ -12,6 +12,7 @@ Status markers used across these docs: **[Implemented]** means verified in code 
 | [`requirements.md`](requirements.md) | Functional and non-functional requirements, MVP scope and exclusions |
 | [`requirements-traceability.md`](requirements-traceability.md) | Plan §25 acceptance criteria and requirements mapped to tasks and evidence |
 | [`risks.md`](risks.md) | Risk register |
+| [`growth-plan.md`](growth-plan.md) | Phase 11: every kind of store, search, store applications, offers; order of work and open questions |
 
 ## Design
 
