@@ -23,8 +23,8 @@ _Last updated: 2026-12-22 (session 54: T-SETTLEMENT-005, T-SUPPORT-001, T-WEB-00
 | P8 Payments & settlements | 15 | 12 | 0 | 3 | 0 | 0 |
 | P9 Applications | 23 | 20 | 0 | 3 | 0 | 0 |
 | P10 Perf, security, pilot | 12 | 2 | 0 | 9 | 1 | 0 |
-| P11 Growth | 12 | 5 | 0 | 0 | 1 | 6 |
-| **Total** | **203** | **170** | **0** | **22** | **2** | **9** |
+| P11 Growth | 12 | 6 | 0 | 0 | 1 | 5 |
+| **Total** | **203** | **171** | **0** | **22** | **2** | **8** |
 
 `BLOCKED` in P2–P10 means "waiting on an upstream phase and/or an open decision"; the specific blocker is listed per task.
 
@@ -512,7 +512,7 @@ Approved 2026-12-23 (D-068 to D-070). Order and reasons: [`docs/growth-plan.md`]
 | T-CATALOG-006 | Search across stores and products | D-070 | P1 | T-MERCHANT-007 | DONE | Same visibility and market rules as the store list; tolerant of Arabic spelling forms; indexed and measured. Evidence (branch `claude/t-catalog-006-search`): public `GET /search`; `search.int-spec.ts` (12), unit tests for terms and result order, `search_test.dart` (8); `pnpm --filter @dp/api search:perf` at 300 branches and 100,000 products: p95 80–260 ms (size limit in `database-erd.md`). Device journey not run |
 | T-MERCHANT-008 | Store logo and cover picture | D-070 | P2 | T-STORAGE-001 | DONE | Uploaded by the merchant through the existing checked upload; shown on cards and the store page. Evidence (branch `claude/t-merchant-008-store-pictures`): `store-pictures.int-spec.ts` 9, `merchant-web` unit `picture.test.ts`, merchant-portal journey step (6 passed), customer-mobile `store_pictures_test.dart` 7 |
 | T-MOBILE-011 | Favourite stores and order again | D-070 | P2 | T-MOBILE-010 | TODO | Order again fills the cart at today's prices and says what is no longer available |
-| T-MERCHANT-009 | Store applications ("add your store") | D-070, D-022 | P1 | T-MERCHANT-007 | TODO | Apply with a verified phone or email, documents, staff review with a reason; nothing opens without approval. Evidence (branch `claude/t-merchant-009-store-applications`, ADR-0049): `merchant-applications.int-spec.ts` (17: refusals before approval, parallel requests, limit, self-decision, suspension), `merchant_application_test.dart`, admin journey "Operations approves a store application" (production build) Review repairs: `search` merged; public pictures include store logo and cover; own-merchant document review refused; merchant-portal Playwright journey 7/7 on the production build (with a pending-owner step). |
+| T-MERCHANT-009 | Store applications ("add your store") | D-070, D-022 | P1 | T-MERCHANT-007 | DONE | Apply with a verified phone or email, documents, staff review with a reason; nothing opens without approval. Evidence (branch `claude/t-merchant-009-store-applications`, ADR-0049): `merchant-applications.int-spec.ts` (17: refusals before approval, parallel requests, limit, self-decision, suspension), `merchant_application_test.dart`, admin journey "Operations approves a store application" (production build). Review repairs: `search` merged; public pictures include store logo and cover; own-merchant document review refused; merchant-portal Playwright journey 7/7 on the production build (with a pending-owner step). Full gate: integration 108 files, 1610 passed, 2 skipped; Playwright on production builds admin 38, merchant 13. The console signs in with email, so the applicant confirms one in the app; applying on the web is not built. |
 | T-CATALOG-007 | Catalogue import from a file | D-070 | P2 | T-CATALOG-001 | TODO | Checked preview, then one all-or-nothing save; amounts parsed as exact minor units |
 | T-CONTENT-001 | Home banners per market | D-070 | P2 | T-MOBILE-010 | TODO | Picture, link to a store or kind, period, order; audited |
 | T-ORDER-011 | Orders for a later time | D-070 | P2 | T-MERCHANT-007 | TODO | Lifecycle rules approved first; stock, price and opening hours checked for the chosen time |
