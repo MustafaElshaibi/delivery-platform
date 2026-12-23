@@ -7,7 +7,7 @@ import '../../core/l10n/app_strings.dart';
 import '../../core/l10n/localized.dart';
 import '../../core/routing/gate.dart';
 import '../reviews/rating_label.dart';
-import 'store_type_icon.dart';
+import 'store_pictures.dart';
 
 /// A store in a list: whether it takes orders, rating, preparation time and minimum order, all
 /// as the server computed them. A list that already says the kind or that its stores are open
@@ -68,7 +68,10 @@ class StoreCard extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                StoreTypeTile(iconKey: store.type.icon.toJson()),
+                StoreLogo(
+                  url: store.logoUrl,
+                  iconKey: store.type.icon.toJson(),
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(

@@ -12,6 +12,7 @@ import '../../shared/widgets/form_parts.dart';
 import '../home/home_screen.dart';
 import '../reviews/rating_label.dart';
 import '../shop_providers.dart';
+import 'store_pictures.dart';
 
 /// One branch's menu: categories, products, and a sheet to choose options and add to the cart.
 class StoreScreen extends ConsumerStatefulWidget {
@@ -44,12 +45,28 @@ class _StoreScreenState extends ConsumerState<StoreScreen> {
         onRetry: () => ref.invalidate(storeProvider(widget.storeId)),
         data: (store) => Column(
           children: [
-            if (store.rating case final rating?)
+            if (store.coverUrl case final cover?)
+              StoreCover(
+                coverUrl: cover,
+                logoUrl: store.logoUrl,
+                iconKey: store.type.icon.toJson(),
+              ),
+            // Without a cover, a logo sits beside the rating.
+            if (store.rating != null ||
+                (store.coverUrl == null && store.logoUrl != null))
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: RatingLabel(rating: rating),
+                child: Row(
+                  spacing: 12,
+                  children: [
+                    if (store.coverUrl == null && store.logoUrl != null)
+                      StoreLogo(
+                        url: store.logoUrl,
+                        iconKey: store.type.icon.toJson(),
+                      ),
+                    if (store.rating case final rating?)
+                      RatingLabel(rating: rating),
+                  ],
                 ),
               ),
             if (!store.openNow.open)
