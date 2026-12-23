@@ -49,7 +49,7 @@ export class SmtpAdapter implements ProviderAdapter {
         ? message.template
         : { kind: 'code', purpose: message.purpose, code: message.code };
     // Published template text, per language; without it the built-in email is sent unchanged.
-    const overrides = (await this.texts?.overridesFor(template, brand)) ?? {};
+    const overrides = (await this.texts?.overridesFor(template, brand, message.marketId)) ?? {};
     const email = renderEmail(template, brand, overrides);
     const transport = createTransport({
       host: settings.host,
