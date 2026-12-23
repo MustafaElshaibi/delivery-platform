@@ -28,7 +28,6 @@ class HomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final me = ref.watch(profileProvider).value;
     final address = ref.watch(deliveryAddressProvider);
     return Scaffold(
       bottomNavigationBar: const CartBar(),
@@ -58,19 +57,55 @@ class HomeScreen extends ConsumerWidget {
               ),
             ),
           ),
-          if (me != null && !me.phoneVerified) const VerifyPhoneBanner(),
-          const NominationsEntry(),
           Expanded(
-            child: AsyncView(
-              value: address,
-              onRetry: () => ref.invalidate(addressesProvider),
-              data: (a) => a == null ? const NoAddressPanel() : const _Browse(),
-            ),
+            child: address is AsyncData && address.value != null
+                ? const _Browse()
+                : _BelowNotices(
+                    child: AsyncView(
+                      value: address,
+                      onRetry: () => ref.invalidate(addressesProvider),
+                      data: (_) => const NoAddressPanel(),
+                    ),
+                  ),
           ),
         ],
       ),
     );
   }
+}
+
+/// What needs the customer's attention first. It scrolls with the page: with large text on a small
+/// phone it can fill the screen.
+class _Notices extends ConsumerWidget {
+  const _Notices();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final me = ref.watch(profileProvider).value;
+    return Column(
+      children: [
+        if (me != null && !me.phoneVerified) const VerifyPhoneBanner(),
+        const NominationsEntry(),
+      ],
+    );
+  }
+}
+
+/// A message in the space the notices and [top] leave, or below them.
+class _BelowNotices extends StatelessWidget {
+  const _BelowNotices({this.top, required this.child});
+
+  final Widget? top;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => CustomScrollView(
+    slivers: [
+      const SliverToBoxAdapter(child: _Notices()),
+      SliverToBoxAdapter(child: top),
+      SliverFillRemaining(hasScrollBody: false, child: child),
+    ],
+  );
 }
 
 /// The delivery address on the header. On a surface of its own: small text on the header colour
@@ -164,29 +199,44 @@ class _Browse extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = AppStrings.of(context);
-    Widget withOrder(Widget child) => Column(
-      children: [
-        const ActiveOrderCard(),
-        Expanded(child: child),
-      ],
-    );
+    Widget withOrder(Widget child) =>
+        _BelowNotices(top: const ActiveOrderCard(), child: child);
+    final browse = ref.watch(browseProvider);
+    if (browse is! AsyncData) {
+      return _BelowNotices(
+        child: AsyncView(
+          value: browse,
+          onRetry: () => ref.invalidate(browseProvider),
+          data: (_) => const SizedBox.shrink(),
+        ),
+      );
+    }
     return AsyncView(
-      value: ref.watch(browseProvider),
+      value: browse,
       onRetry: () => ref.invalidate(browseProvider),
       data: (result) => switch (result) {
         null => const SizedBox.shrink(),
         NotCovered() => withOrder(EmptyPanel(message: s.notCovered)),
         ChooseMarket(:final markets) => ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.only(bottom: 16),
           children: [
-            Text(s.chooseMarket, style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 8),
+            const _Notices(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: Text(
+                s.chooseMarket,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+            ),
             for (final m in markets)
-              Card(
-                child: ListTile(
-                  title: Text(m.marketName),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => _chooseMarket(context, ref, m.marketId),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Card(
+                  child: ListTile(
+                    title: Text(m.marketName),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => _chooseMarket(context, ref, m.marketId),
+                  ),
                 ),
               ),
           ],
@@ -198,6 +248,7 @@ class _Browse extends ConsumerWidget {
         KindsHere(:final kinds) when kinds.length == 1 => StoreFeedView(
           onRefresh: () => _refresh(ref),
           header: const [
+            SliverToBoxAdapter(child: _Notices()),
             SliverToBoxAdapter(child: ActiveOrderCard()),
             SliverToBoxAdapter(child: _SearchShortcut()),
           ],
@@ -206,6 +257,7 @@ class _Browse extends ConsumerWidget {
           onRefresh: () => _refresh(ref),
           openNowOnly: true,
           header: [
+            const SliverToBoxAdapter(child: _Notices()),
             const SliverToBoxAdapter(child: ActiveOrderCard()),
             const SliverToBoxAdapter(child: _SearchShortcut()),
             KindGrid(kinds: kinds),

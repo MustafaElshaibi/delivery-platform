@@ -180,14 +180,14 @@ void main() {
       'Arabic, large text, pictures',
       const Locale('ar'),
       Brightness.light,
-      1.6,
+      2.0,
       withPictures,
     ),
     (
       'English, dark, large text',
       const Locale('en'),
       Brightness.dark,
-      1.6,
+      2.0,
       withPictures,
     ),
   ]) {
@@ -298,6 +298,81 @@ void main() {
       await settle(tester);
       await tapText(tester, locale.languageCode == 'ar' ? 'زربيان' : 'Zurbian');
       expect(find.byKey(const Key('add-to-cart')), findsOneWidget);
+    });
+  }
+
+  // "Confirm your phone" and a courier nomination come above everything else on the home screen.
+  for (final (name, change) in <(String, void Function(ShopApi))>[
+    ('stores', (_) {}),
+    ('kinds of store', twoKinds),
+    ('no address', (api) => api.addresses.clear()),
+    (
+      'no stores, order under way',
+      (api) {
+        api.backend.overrides['/api/v1/store-types'] = (_) =>
+            reply(200, ok(<Object?>[]));
+        api.placedByKey['k'] = ShopApi.order('order-1');
+      },
+    ),
+    (
+      'failed to load',
+      (api) =>
+          api.backend.overrides['/api/v1/me/addresses'] = (_) =>
+              reply(500, failure('INTERNAL_ERROR')),
+    ),
+  ]) {
+    testWidgets('home with both notices fits large text: $name', (
+      tester,
+    ) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(320, 568);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      await shop(
+        tester,
+        before: (api) {
+          api.verified = false;
+          api.backend.overrides['/api/v1/courier/nominations'] = (_) => reply(
+            200,
+            ok([
+              {
+                'id': 'n1',
+                'merchantId': 'aaaaaaaa-0000-4000-8000-000000000001',
+                'merchantName': 'Crater Grill',
+                'allBranches': true,
+                'branches': <Object?>[],
+                'vehicleType': 'CAR',
+                'expiresAt': '2027-01-01T09:00:00.000Z',
+                'createdAt': '2026-12-01T09:00:00.000Z',
+              },
+            ]),
+          );
+          change(api);
+        },
+      );
+      expect(tester.takeException(), isNull);
+      // Everything below the notices can be reached.
+      final last = switch (name) {
+        'no address' => find.text(ar.addAddress),
+        'failed to load' => find.text(ar.retry),
+        'no stores, order under way' => find.text(ar.noStores),
+        _ => find.text('بيت الزربيان'),
+      };
+      await tester.scrollUntilVisible(
+        last,
+        100,
+        scrollable: find
+            .descendant(
+              of: find.byType(HomeScreen),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+      expect(last.hitTestable(), findsOneWidget);
     });
   }
 }
