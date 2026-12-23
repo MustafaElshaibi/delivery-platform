@@ -42,6 +42,34 @@ export const changePassword = createServerFn({ method: 'POST' })
     ),
   );
 
+/** The new codes are returned once and kept only in the page that shows them (D-061a). */
+export const newRecoveryCodes = createServerFn({ method: 'POST' }).handler(
+  async (): Promise<{ ok: true; recoveryCodes: string[] } | { ok: false; error: ApiFailure }> =>
+    authenticated(() =>
+      withApi(async (api) => {
+        const res = await api.POST('/api/v1/me/mfa/recovery-codes');
+        if (!res.data) {
+          handleUnauthorized(res.response.status);
+          return { ok: false, error: failureFrom(res.error) };
+        }
+        return { ok: true, recoveryCodes: res.data.data.recoveryCodes };
+      }),
+    ),
+);
+
+export const turnOffMfa = createServerFn({ method: 'POST' }).handler(async (): Promise<Done> =>
+  authenticated(() =>
+    withApi(async (api) => {
+      const res = await api.DELETE('/api/v1/me/mfa/totp');
+      if (!res.data) {
+        handleUnauthorized(res.response.status);
+        return { ok: false, error: failureFrom(res.error) };
+      }
+      return { ok: true };
+    }),
+  ),
+);
+
 export const listSessions = createServerFn({ method: 'GET' }).handler(async () =>
   authenticated(() =>
     withApi(async (api) => {
