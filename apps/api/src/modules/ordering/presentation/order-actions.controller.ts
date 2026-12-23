@@ -68,6 +68,17 @@ export class RejectOrderDto extends OrderActionDto {
   @ApiProperty({ enum: REJECT_REASONS }) @IsIn(REJECT_REASONS) reasonCode!: string;
 }
 
+export class AmendmentDecisionDto extends OrderActionDto {
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'The proposal your screen showed; if another one is pending now: 409 AMENDMENT_CHANGED',
+  })
+  @IsOptional()
+  @IsUUID()
+  amendmentId?: string;
+}
+
 class UnavailableOrderItemDto {
   @ApiProperty({ format: 'uuid' }) @IsUUID() orderItemId!: string;
   @ApiProperty({ minimum: 1, maximum: 1000 })
@@ -210,7 +221,7 @@ export class CustomerOrderActionsController {
   approveAmendment(
     @CurrentPrincipal() p: Principal,
     @Param('orderId', new ParseUUIDPipe()) orderId: string,
-    @Body() body: OrderActionDto,
+    @Body() body: AmendmentDecisionDto,
     @Headers('idempotency-key') key: string | undefined,
     @ReqContext() ctx: RequestContext,
   ) {
@@ -225,7 +236,7 @@ export class CustomerOrderActionsController {
   declineAmendment(
     @CurrentPrincipal() p: Principal,
     @Param('orderId', new ParseUUIDPipe()) orderId: string,
-    @Body() body: OrderActionDto,
+    @Body() body: AmendmentDecisionDto,
     @Headers('idempotency-key') key: string | undefined,
     @ReqContext() ctx: RequestContext,
   ) {

@@ -57,6 +57,8 @@ export interface OrderView {
   pendingAmendment: {
     id: string;
     deadlineAt: Date;
+    /** What happens without an answer, as snapshotted on the proposal. */
+    onExpiry: 'CANCEL' | 'REMOVE_AND_CONTINUE';
     proposedPayableMinor: string;
     proposedDiscountMinor: string;
     lines: {
@@ -498,6 +500,7 @@ export class OrderService {
         payableMinor: true,
         revisions: { orderBy: { revisionNumber: 'desc' }, take: 1, select: { payableMinor: true } },
         createdAt: true,
+        amendments: { where: { status: 'PENDING' }, take: 1, select: { id: true } },
       },
     });
     const names = await this.merchants.storeNames(rows.map((r) => r.storeId));
@@ -511,6 +514,7 @@ export class OrderService {
       customerStatus: customerStatusOf({
         order: r.status,
         delivery: delivery.get(r.id),
+        pendingAmendment: r.amendments.length > 0,
         refund: refunds.get(r.id),
       }).customerStatus,
       currency: r.currency,
@@ -592,6 +596,7 @@ export class OrderService {
         ? {
             id: pending.id,
             deadlineAt: pending.deadlineAt,
+            onExpiry: pending.onExpiry,
             proposedPayableMinor: pending.payableMinor.toString(),
             proposedDiscountMinor: (
               pending.merchantDiscountMinor + pending.platformDiscountMinor
