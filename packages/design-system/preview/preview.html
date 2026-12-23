@@ -216,9 +216,30 @@
         display: grid;
         place-items: start center;
       }
-      .cover img {
-        width: 214px;
-        margin-block-start: 14px;
+      /* Drawn for this page, where a store or product has no picture of its own. */
+      .pic {
+        inline-size: 46%;
+        aspect-ratio: 1;
+        max-block-size: 62%;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.5;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .ws-tile .pic,
+      .cover .pic {
+        color: var(--ws-plum-900);
+      }
+      .ws-promo > .pic {
+        justify-self: center;
+        inline-size: 104px;
+        max-block-size: none;
+      }
+      .cover .pic {
+        inline-size: 120px;
+        max-block-size: none;
+        margin-block-start: 32px;
       }
       .cover .bar {
         position: absolute;
@@ -634,7 +655,53 @@
     </style>
   </head>
   <body class="ws">
-    <div class="sprite" aria-hidden="true"><!-- @sprite --></div>
+    <div class="sprite" aria-hidden="true">
+      <!-- @sprite -->
+      <svg hidden>
+        <symbol id="p-burger" viewBox="0 0 24 24">
+          <path
+            d="M4 10a8 5.5 0 0 1 16 0zM3.5 13.500c1.5-1.3 2.8-1.3 4.2 0s2.9 1.3 4.3 0 2.9-1.3 4.3 0 2.7 1.3 4.2 0M4.5 17h15a3 3 0 0 1-3 3h-9a3 3 0 0 1-3-3zM9 7.500h.01M12.5 6.700h.01M15.5 7.800h.01"
+          />
+        </symbol>
+        <symbol id="p-shawarma" viewBox="0 0 24 24">
+          <path
+            d="M8 9.5 10.5 21h3L16 9.500M6.5 9.500h11M8 9.500a2.5 2.5 0 0 1 1.5-4 3 3 0 0 1 5.5 0 2.5 2.5 0 0 1 1 4M9.2 15l5.8-2.5"
+          />
+        </symbol>
+        <symbol id="p-pizza" viewBox="0 0 24 24">
+          <path
+            d="M12 21 3.5 7c5.5-3.3 11.5-3.3 17 0zM5 9.500c4.6-2.5 9.4-2.5 14 0M10 13h.01M14 12.500h.01M12 16.500h.01"
+          />
+        </symbol>
+        <symbol id="p-chicken" viewBox="0 0 24 24">
+          <path
+            d="M13.5 14.500a5.5 5.5 0 1 0-4-4c.3 1.6-.2 2.6-1.2 3.600l1.6 1.600c1-1 2-1.5 3.6-1.200zM8.3 14.100l-3 3a1.8 1.8 0 1 0 .8 2 1.8 1.8 0 1 0 2-.4l3-3"
+          />
+        </symbol>
+        <symbol id="p-mezze" viewBox="0 0 24 24">
+          <path
+            d="M3 11h18a9 9 0 0 1-6 8H9a9 9 0 0 1-6-8zM7 11a2.5 2.5 0 0 1 5 0M12 11a3 3 0 0 1 5.5 0M10 5c0 1 1 1 1 2M14 4.500c0 1 1 1 1 2"
+          />
+        </symbol>
+        <symbol id="p-cake" viewBox="0 0 24 24">
+          <path
+            d="M4 20V11h16v9zM3 20h18M4 15c1.3 1.3 2.7 1.3 4 0s2.7-1.3 4 0 2.7 1.3 4 0 2.7-1.3 4 0M12 11V7.500M12 5v-.8"
+          />
+        </symbol>
+        <symbol id="p-food" viewBox="0 0 24 24">
+          <path d="M7 3v18M4.5 3v4.500a2.5 2.5 0 0 0 5 0V3M17 21V3c-2.5 1.5-3.5 4.5-3.5 9H17" />
+        </symbol>
+        <symbol id="p-grocery" viewBox="0 0 24 24">
+          <path d="M3.5 10h17l-1.8 10H5.300zM8 10l3-6M16 10l-3-6M9.5 13.500v3M14.5 13.500v3" />
+        </symbol>
+        <symbol id="p-pharmacy" viewBox="0 0 24 24">
+          <path d="M5 8h14v12H5zM9 8V4.500h6V8M12 11v6M9 14h6" />
+        </symbol>
+        <symbol id="p-dine" viewBox="0 0 24 24">
+          <path d="M4 9h16M12 9v11M8.5 20h7M6 9a6 5 0 0 1 12 0" />
+        </symbol>
+      </svg>
+    </div>
 
     <header class="top">
       <div class="wrap">
@@ -771,13 +838,12 @@
           <h3 class="sub">What came from your Figma file and from talabat</h3>
           <p style="max-width: 75ch">
             From the Figma file: the three wireframes (home, food delivery and store page), the
-            orange, the 3D category pictures on cream, and the food photos. From talabat's sites:
-            the orange, deep orange, burgundy and cream colours, rounded cards, and the store card
-            with time and fee on the photo. Wassel keeps its own name, mark and font, and uses none
-            of talabat's logo or artwork. The orange is close to talabat's, so have it checked for
-            trademark risk before launch. Restaurant and card logos in the file are left out. Real
-            store photos must replace the sample photos before launch, because the file does not say
-            who owns them.
+            orange and the category tiles on cream. From talabat's sites: the orange, deep orange,
+            burgundy and cream colours, rounded cards, and the store card with time and fee on the
+            photo. Wassel keeps its own name, mark and font, and uses none of talabat's logo or
+            artwork. The orange is close to talabat's, so have it checked for trademark risk before
+            launch. The file's photos and its restaurant and card logos are left out, because it
+            does not say who owns them; the drawings here are Wassel's own.
           </p>
           <h3 class="sub">Sources</h3>
           <p style="max-width: 75ch">
@@ -811,14 +877,10 @@
     </main>
     <footer class="foot">
       <div class="wrap">
-        Source: packages/design-system. Sample stores, people and prices are invented. Food pictures
-        come from your Figma starter kit and are for this preview only.
+        Source: packages/design-system. Sample stores, people and prices are invented.
       </div>
     </footer>
 
-    <script type="application/json" id="images">
-      "@images"
-    </script>
     <script type="application/json" id="tokens">
       "@tokens"
     </script>
@@ -839,10 +901,8 @@
         const t = (ar, en) => (state.lang === 'ar' ? ar : en);
         const icon = (name, cls = '') =>
           `<svg class="ws-icon ${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
-        const images = JSON.parse(document.getElementById('images').textContent);
-        const cutout = { burger: 1, chicken: 1 };
         const pic = (name) =>
-          `<img src="${images[name]}" alt="" ${cutout[name] ? 'data-cutout' : ''} />`;
+          `<svg class="pic" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-${name}"/></svg>`;
         const tile = (tone, name) => `<span class="ws-tile ws-tile--${tone}">${pic(name)}</span>`;
         const yer = (n) => `<bdi>${n.toLocaleString('en-US')} ${t('ر.ي', 'YER')}</bdi>`;
         const price = (n) => `<span class="ws-price">${yer(n)}</span>`;

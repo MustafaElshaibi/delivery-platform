@@ -1,5 +1,5 @@
 /** preview/*.html + the package's own files -> dist/, each one page that opens offline. */
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
@@ -16,19 +16,11 @@ const fonts = [
   face('Readex Pro Variable', '160 700', `${readex}-arabic-wght-normal.woff2`, ARABIC),
   face('Readex Pro Variable', '160 700', `${readex}-latin-wght-normal.woff2`, LATIN),
 ];
-const folder = new URL('../preview/images/', import.meta.url);
-const images = Object.fromEntries(
-  readdirSync(folder).map((file) => [
-    file.replace('.webp', ''),
-    `data:image/webp;base64,${readFileSync(new URL(file, folder)).toString('base64')}`,
-  ]),
-);
 
 const parts = {
   '/* @styles */': [...fonts, read('../css/tokens.css'), read('../css/components.css')].join('\n'),
   '<!-- @sprite -->': read('../assets/sprite.svg'),
   '<!-- @logos -->': read('../assets/logos.svg'),
-  '"@images"': JSON.stringify(images),
   '"@tokens"': JSON.stringify(JSON.parse(read('../tokens/tokens.json'))),
 };
 mkdirSync(new URL('../dist/', import.meta.url), { recursive: true });

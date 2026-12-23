@@ -11,7 +11,7 @@
 | `packages/mobile-core/lib/src/design/wassel_tokens.dart` | Generated: the same values for Flutter (`package:dp_mobile_core/design.dart`)                             |
 | `css/fonts.css`, `css/components.css`                    | Self-hosted font; component classes (`ws-btn`, `ws-store`, `ws-track`…)                                   |
 | `assets/sprite.svg`                                      | Brand mark, icons (`i-*`)                                                                                 |
-| `preview/preview.html`, `preview/images/`                | The preview page and its sample pictures (not for the apps, see below)                                    |
+| `preview/preview.html` | The preview page; its food drawings are its own (not for the apps) |
 
 ```bash
 pnpm --filter @dp/design-system generate   # after editing tokens.json
@@ -65,8 +65,7 @@ pnpm --filter @dp/design-system test       # contrast, stale outputs, raw colour
 
 ## Where it came from
 
-- **Figma file** "Talabat Mobile UI Design System, Starter Kit (ICA Lab 03, GIU)": the three wireframes (home, food delivery, store page) set the screen structure, and its 3D category pictures and food photos are the sample pictures. Its brand logos are not used.
-- **The sample pictures have no known owner or licence.** They stay inside `preview/`; real store photos replace them before anything ships.
+- **Figma file** "Talabat Mobile UI Design System, Starter Kit (ICA Lab 03, GIU)": the three wireframes (home, food delivery, store page) set the screen structure. Its pictures and brand logos are not used: they have no known owner or licence.
 - **talabat's sites** (UAE home, corporate, UAE partner page), read on 2026-12-22 and 23: colours `#FF5A00`, `#D13B00`, `#411517`, `#F4EDE3`, taken from their page source; and the store card (wide photo, time and delivery fee on it, logo tile over the corner), from the app picture on their home page.
 - Press reports for the subscription and advertising figures, through search summaries.
 
