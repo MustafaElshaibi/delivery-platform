@@ -31,8 +31,8 @@ function themeLines(t, mode) {
     }
     lines.push(`--ws-${name}: ${value};`);
   }
-  for (const [name, def] of Object.entries(t.pane)) {
-    lines.push(`--ws-pane-${name}: ${kebabRef(def[mode])};`);
+  for (const [name, def] of Object.entries(t.tile)) {
+    lines.push(`--ws-tile-${name}: ${kebabRef(def[mode])};`);
   }
   for (const [name, def] of Object.entries(t.shadow)) {
     lines.push(`--ws-shadow-${name}: ${def[mode]};`);
@@ -65,8 +65,8 @@ function tokensCss(t) {
 function tailwindCss(t) {
   const lines = [];
   for (const name of Object.keys(t.semantic)) lines.push(`--color-${name}: var(--ws-${name});`);
-  for (const name of Object.keys(t.pane))
-    lines.push(`--color-pane-${name}: var(--ws-pane-${name});`);
+  for (const name of Object.keys(t.tile))
+    lines.push(`--color-tile-${name}: var(--ws-tile-${name});`);
   for (const name of Object.keys(t.font)) lines.push(`--font-${name}: var(--ws-font-${name});`);
   for (const name of Object.keys(t.radius))
     lines.push(`--radius-${name}: var(--ws-radius-${name});`);
@@ -84,13 +84,13 @@ function dart(t) {
   const colours = (mode) =>
     [
       ...Object.entries(t.semantic).map(([n, d]) => [camel(n), d[mode]]),
-      ...Object.entries(t.pane).map(([n, d]) => [camel(`pane-${n}`), d[mode]]),
+      ...Object.entries(t.tile).map(([n, d]) => [camel(`tile-${n}`), d[mode]]),
     ]
       .map(([n, v]) => `    ${n}: ${argb(resolve(t, v))},`)
       .join('\n');
   const names = [
     ...Object.keys(t.semantic).map(camel),
-    ...Object.keys(t.pane).map((n) => camel(`pane-${n}`)),
+    ...Object.keys(t.tile).map((n) => camel(`tile-${n}`)),
   ];
   const doubles = (cls, doc, entries, prefix = '') => `
 /// ${doc}

@@ -557,10 +557,7 @@ importers:
 
   packages/design-system:
     dependencies:
-      '@fontsource-variable/alexandria':
-        specifier: 5.3.1
-        version: 5.3.1
-      '@fontsource/ibm-plex-sans-arabic':
+      '@fontsource-variable/readex-pro':
         specifier: 5.3.1
         version: 5.3.1
     devDependencies:
@@ -950,11 +947,8 @@ packages:
     resolution: {integrity: sha512-gH8uzWK4Iar/utbiSDqYTaCFVI9rGDGgbGt6eebInKmobQ+jm5aWvDPsFG8YJ9aP+rk/gOYNWa7XFSTS1+aXbA==}
     engines: {node: '>=24.12.0'}
 
-  '@fontsource-variable/alexandria@5.3.1':
-    resolution: {integrity: sha512-RTmjLP2IPu10/GocMUsbu85p1oe5xTQX4GqqdpUoL4WGQHhucchzhojDnXDyZV9oySec8nz8S/fGCx8wUwDnaA==}
-
-  '@fontsource/ibm-plex-sans-arabic@5.3.1':
-    resolution: {integrity: sha512-MGCFBnmbHH3AAsJCVVQE6MteuXGHhTub4RiRkgWog/Gqso7U1tGVQfH7Y6QgxKaF5am/b3i4g1wMvA/OpKuafw==}
+  '@fontsource-variable/readex-pro@5.3.1':
+    resolution: {integrity: sha512-tYuNncdsbfN/r/LyeiU7Qytq7TmNsEVBI1sjUPvEvYdUgUxrWYt9HDNWZMZuY9uBluQN2pV3g89U2xzhb1lBWw==}
 
   '@google-cloud/firestore-api@0.7.1':
     resolution: {integrity: sha512-CM6Xm8P/eU59AgH94whcJxA4jaUUgH8Lj4Ki425yFlICEsOaw7Sc6XuezvrZGoXec+W5iVsQgPrZHnwF5g98Kg==}
@@ -6135,9 +6129,7 @@ snapshots:
     dependencies:
       tslib: 2.9.1
 
-  '@fontsource-variable/alexandria@5.3.1': {}
-
-  '@fontsource/ibm-plex-sans-arabic@5.3.1': {}
+  '@fontsource-variable/readex-pro@5.3.1': {}
 
   '@google-cloud/firestore-api@0.7.1(supports-color@10.2.2)':
     dependencies:

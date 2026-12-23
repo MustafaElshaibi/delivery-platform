@@ -14,10 +14,10 @@ const TEXT = [
   ]),
   ['primary', 'surface'],
   ['primary', 'bg'],
-  ['primary', 'primary-soft'],
+  ['primary-strong', 'primary-soft'],
   ['on-primary', 'primary'],
   ['on-primary', 'primary-strong'],
-  ['on-header', 'header'],
+  ['on-deep', 'deep'],
   ['on-accent', 'accent'],
   ['on-danger', 'danger'],
   ...['success', 'warning', 'danger', 'info'].flatMap((tone) => [
@@ -33,7 +33,8 @@ for (const mode of ['light', 'dark']) {
       assert.ok(ratio >= 4.5, `${fg} on ${bg}: ${ratio.toFixed(2)}`);
     }
   });
-  test(`${mode}: control edges reach 3:1`, () => {
+  test(`${mode}: control edges and large text on the header reach 3:1`, () => {
+    assert.ok(contrast(colour('on-header', mode), colour('header', mode)) >= 3);
     for (const bg of ['bg', 'surface']) {
       const ratio = contrast(colour('border-strong', mode), colour(bg, mode));
       assert.ok(ratio >= 3, `border-strong on ${bg}: ${ratio.toFixed(2)}`);

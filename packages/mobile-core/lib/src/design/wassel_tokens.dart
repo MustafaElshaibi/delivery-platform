@@ -16,6 +16,8 @@ class WasselColors {
     required this.primarySoft,
     required this.header,
     required this.onHeader,
+    required this.deep,
+    required this.onDeep,
     required this.accent,
     required this.onAccent,
     required this.success,
@@ -27,29 +29,30 @@ class WasselColors {
     required this.dangerSoft,
     required this.info,
     required this.infoSoft,
-    required this.paneFood,
-    required this.paneGrocery,
-    required this.panePharmacy,
-    required this.paneSweets,
-    required this.paneParcel,
+    required this.tileCream,
+    required this.tilePeach,
+    required this.tileButter,
+    required this.tileMint,
   });
 
   static const light = WasselColors(
-    bg: 0xFFF6F6F8,
+    bg: 0xFFFBF7F2,
     surface: 0xFFFFFFFF,
-    surfaceSunken: 0xFFEDEDF1,
-    text: 0xFF1A1A23,
-    textMuted: 0xFF545463,
-    border: 0xFFDEDEE5,
-    borderStrong: 0xFF6E6E7E,
-    primary: 0xFF2438D1,
-    primaryStrong: 0xFF1B2BA8,
+    surfaceSunken: 0xFFF4EDE3,
+    text: 0xFF231714,
+    textMuted: 0xFF665349,
+    border: 0xFFE9DED0,
+    borderStrong: 0xFF7F6D62,
+    primary: 0xFFD13B00,
+    primaryStrong: 0xFFAB3601,
     onPrimary: 0xFFFFFFFF,
-    primarySoft: 0xFFEEF1FF,
-    header: 0xFF2438D1,
+    primarySoft: 0xFFFFE6D7,
+    header: 0xFFFF5A00,
     onHeader: 0xFFFFFFFF,
+    deep: 0xFF411517,
+    onDeep: 0xFFF4EDE3,
     accent: 0xFFFFC629,
-    onAccent: 0xFF101017,
+    onAccent: 0xFF170E0C,
     success: 0xFF0A7442,
     successSoft: 0xFFEAF9F0,
     warning: 0xFF8F5B00,
@@ -59,43 +62,43 @@ class WasselColors {
     dangerSoft: 0xFFFFF0F2,
     info: 0xFF0A669C,
     infoSoft: 0xFFEAF6FF,
-    paneFood: 0xFFE32148,
-    paneGrocery: 0xFF12A05B,
-    panePharmacy: 0xFF1194DB,
-    paneSweets: 0xFFFFC629,
-    paneParcel: 0xFF5F74F7,
+    tileCream: 0xFFF9EDDB,
+    tilePeach: 0xFFFFDCC6,
+    tileButter: 0xFFFFE9B0,
+    tileMint: 0xFFDDEFD8,
   );
 
   static const dark = WasselColors(
-    bg: 0xFF101017,
-    surface: 0xFF1A1A23,
-    surfaceSunken: 0xFF272732,
-    text: 0xFFF6F6F8,
-    textMuted: 0xFFC4C4CF,
-    border: 0xFF3D3D4A,
-    borderStrong: 0xFF9E9EAD,
-    primary: 0xFF8E9FFF,
-    primaryStrong: 0xFFB9C4FF,
-    onPrimary: 0xFF101017,
-    primarySoft: 0xFF272732,
-    header: 0xFF16227F,
+    bg: 0xFF170E0C,
+    surface: 0xFF231714,
+    surfaceSunken: 0xFF33241F,
+    text: 0xFFFBF7F2,
+    textMuted: 0xFFD3C3B3,
+    border: 0xFF4A3831,
+    borderStrong: 0xFFAC9A8C,
+    primary: 0xFFFF8142,
+    primaryStrong: 0xFFFFC9AB,
+    onPrimary: 0xFF170E0C,
+    primarySoft: 0xFF33241F,
+    header: 0xFFAB3601,
     onHeader: 0xFFFFFFFF,
+    deep: 0xFF5A2022,
+    onDeep: 0xFFF4EDE3,
     accent: 0xFFFFC629,
-    onAccent: 0xFF101017,
+    onAccent: 0xFF170E0C,
     success: 0xFF6FD79B,
     successSoft: 0xFF0C3220,
     warning: 0xFFFFD766,
     warningSoft: 0xFF3A2500,
     danger: 0xFFFF93A4,
-    onDanger: 0xFF101017,
+    onDanger: 0xFF170E0C,
     dangerSoft: 0xFF43101C,
     info: 0xFF7CC8F8,
     infoSoft: 0xFF0B2D42,
-    paneFood: 0xFFE32148,
-    paneGrocery: 0xFF12A05B,
-    panePharmacy: 0xFF1194DB,
-    paneSweets: 0xFFFFC629,
-    paneParcel: 0xFF5F74F7,
+    tileCream: 0xFFF9EDDB,
+    tilePeach: 0xFFFFDCC6,
+    tileButter: 0xFFFFE9B0,
+    tileMint: 0xFFDDEFD8,
   );
 
   final int bg;
@@ -111,6 +114,8 @@ class WasselColors {
   final int primarySoft;
   final int header;
   final int onHeader;
+  final int deep;
+  final int onDeep;
   final int accent;
   final int onAccent;
   final int success;
@@ -122,11 +127,10 @@ class WasselColors {
   final int dangerSoft;
   final int info;
   final int infoSoft;
-  final int paneFood;
-  final int paneGrocery;
-  final int panePharmacy;
-  final int paneSweets;
-  final int paneParcel;
+  final int tileCream;
+  final int tilePeach;
+  final int tileButter;
+  final int tileMint;
 }
 
 /// One text style: family, size and line height in logical pixels, weight 100 to 900.
@@ -138,14 +142,14 @@ class WasselType {
   final double line;
   final int weight;
 
-  static const display = WasselType('Alexandria', 40, 50, 700);
-  static const titleLg = WasselType('Alexandria', 28, 38, 700);
-  static const title = WasselType('Alexandria', 21, 30, 600);
-  static const titleSm = WasselType('Alexandria', 17, 26, 600);
-  static const body = WasselType('IBM Plex Sans Arabic', 16, 26, 400);
-  static const bodySm = WasselType('IBM Plex Sans Arabic', 14, 22, 400);
-  static const label = WasselType('IBM Plex Sans Arabic', 15, 22, 600);
-  static const caption = WasselType('IBM Plex Sans Arabic', 13, 20, 500);
+  static const display = WasselType('Readex Pro', 40, 50, 700);
+  static const titleLg = WasselType('Readex Pro', 26, 36, 700);
+  static const title = WasselType('Readex Pro', 20, 30, 600);
+  static const titleSm = WasselType('Readex Pro', 16, 24, 600);
+  static const body = WasselType('Readex Pro', 15, 25, 400);
+  static const bodySm = WasselType('Readex Pro', 14, 22, 400);
+  static const label = WasselType('Readex Pro', 15, 22, 600);
+  static const caption = WasselType('Readex Pro', 12.5, 19, 400);
 }
 
 /// Spacing steps.
@@ -165,16 +169,16 @@ abstract final class WasselSpace {
 /// Corner radii.
 abstract final class WasselRadius {
   static const double sm = 8;
-  static const double control = 12;
-  static const double card = 18;
+  static const double control = 14;
+  static const double card = 20;
   static const double sheet = 28;
   static const double full = 999;
 }
 
 /// Control heights and the smallest touch target.
 abstract final class WasselSize {
-  static const double controlSm = 36;
-  static const double control = 48;
+  static const double controlSm = 40;
+  static const double control = 50;
   static const double controlLg = 56;
   static const double touch = 44;
 }

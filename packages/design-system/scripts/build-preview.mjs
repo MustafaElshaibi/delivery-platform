@@ -1,5 +1,5 @@
 /** preview/preview.html + the package's own files -> dist/index.html, one page that opens offline. */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
@@ -11,20 +11,23 @@ function face(family, weight, file, range) {
 }
 const ARABIC = 'U+0600-06FF,U+0750-077F,U+200C-200F,U+FB50-FDFF,U+FE70-FEFC';
 const LATIN = 'U+0000-00FF,U+2013-2014,U+2018-201E,U+2022,U+2026,U+20AC,U+2212';
-const display = '@fontsource-variable/alexandria/files/alexandria';
-const text = '@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic';
+const readex = '@fontsource-variable/readex-pro/files/readex-pro';
 const fonts = [
-  face('Alexandria Variable', '100 900', `${display}-arabic-wght-normal.woff2`, ARABIC),
-  face('Alexandria Variable', '100 900', `${display}-latin-wght-normal.woff2`, LATIN),
-  ...[400, 500, 600].flatMap((w) => [
-    face('IBM Plex Sans Arabic', w, `${text}-arabic-${w}-normal.woff2`, ARABIC),
-    face('IBM Plex Sans Arabic', w, `${text}-latin-${w}-normal.woff2`, LATIN),
-  ]),
+  face('Readex Pro Variable', '160 700', `${readex}-arabic-wght-normal.woff2`, ARABIC),
+  face('Readex Pro Variable', '160 700', `${readex}-latin-wght-normal.woff2`, LATIN),
 ];
+const folder = new URL('../preview/images/', import.meta.url);
+const images = Object.fromEntries(
+  readdirSync(folder).map((file) => [
+    file.replace('.webp', ''),
+    `data:image/webp;base64,${readFileSync(new URL(file, folder)).toString('base64')}`,
+  ]),
+);
 
 const parts = {
   '/* @styles */': [...fonts, read('../css/tokens.css'), read('../css/components.css')].join('\n'),
   '<!-- @sprite -->': read('../assets/sprite.svg'),
+  '"@images"': JSON.stringify(images),
   '"@tokens"': JSON.stringify(JSON.parse(read('../tokens/tokens.json'))),
 };
 let page = read('../preview/preview.html');

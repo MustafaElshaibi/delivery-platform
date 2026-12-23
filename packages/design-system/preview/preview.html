@@ -6,7 +6,7 @@
     <title>Wassel design system</title>
     <meta
       name="claude:search"
-      content="Preview of the Wassel delivery platform's design system: customer, courier, merchant and admin screens, colours, type, shapes and components, with a comparison of delivery-app features and a rollout order. Switch the samples between Arabic and English and between light and dark. Cobalt blue with arched, stained-glass coloured tiles."
+      content="Preview of the Wassel delivery platform's design system: customer, courier, merchant and admin screens, colours, type, shapes and components, with a comparison of delivery-app features and a rollout order. Switch the samples between Arabic and English and between light and dark. Warm orange, burgundy and cream with rounded photo tiles."
     />
     <style>
       /* @styles */
@@ -22,6 +22,9 @@
       body {
         margin: 0;
         overflow-x: clip;
+      }
+      bdi {
+        white-space: nowrap;
       }
       .sprite {
         position: absolute;
@@ -80,43 +83,32 @@
         min-width: 44px;
       }
       .hero {
-        background: var(--ws-cobalt-600);
-        color: var(--ws-ink-0);
-        overflow: hidden;
+        background: var(--ws-header);
+        color: var(--ws-on-header);
+        padding-block: 56px 330px;
       }
       .hero .wrap {
         display: grid;
-        grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-        gap: 48px;
+        grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+        gap: 20px 48px;
         align-items: end;
-        min-height: 470px;
-      }
-      .hero__words {
-        align-self: center;
-        padding-block: 48px;
-        display: grid;
-        gap: 18px;
       }
       .hero h1 {
-        font: 700 clamp(2.1rem, 4.6vw, 3.25rem) / 1.12 var(--ws-font-display);
+        font: 700 clamp(2.5rem, 6.2vw, 4.75rem) / 1.06 var(--ws-font-text);
+        letter-spacing: -0.02em;
+        text-wrap: balance;
       }
       .hero p {
-        max-width: 46ch;
-        font-size: 1.0625rem;
+        max-width: 34ch;
+        font-size: 1.1875rem;
+        font-weight: 700;
+        line-height: 1.5;
       }
-      .windows {
-        display: grid;
-        grid-template-columns: repeat(5, minmax(0, 1fr));
-        gap: 10px;
-        align-items: end;
+      #screens {
+        padding-block-start: 0;
       }
-      .windows .ws-pane {
-        border-radius: 999px 999px 0 0;
-        box-shadow: 0 0 0 5px var(--ws-ink-0);
-      }
-      .windows .ws-pane svg {
-        inline-size: 84%;
-        margin-block-end: 14%;
+      #screens .phones {
+        margin-block-start: -290px;
       }
       .band {
         padding-block: 72px;
@@ -131,7 +123,7 @@
         max-width: 70ch;
       }
       .band__head h2 {
-        font: 700 clamp(1.6rem, 3vw, 2.1rem) / 1.25 var(--ws-font-display);
+        font: 700 clamp(1.6rem, 3vw, 2.1rem) / 1.25 var(--ws-font-text);
       }
       .sub {
         font: var(--ws-type-title);
@@ -157,10 +149,7 @@
         scroll-snap-align: start;
       }
       .phone__cap {
-        margin-block-end: 10px;
-      }
-      .phone__cap p {
-        min-height: 44px;
+        padding: 14px 8px 0;
       }
       .phone__screen {
         position: relative;
@@ -168,9 +157,10 @@
         flex-direction: column;
         height: 720px;
         overflow: hidden;
-        border: 8px solid var(--ws-ink-900);
-        border-radius: 40px;
+        border: 8px solid var(--ws-plum-950);
+        border-radius: 44px;
         background: var(--ws-surface);
+        box-shadow: var(--ws-shadow-float);
       }
       .phone__scroll {
         flex: 1;
@@ -204,28 +194,45 @@
         grid-template-columns: 1fr 1fr;
         gap: 14px;
       }
-      .duo .ws-pane {
-        --ws-pane-rise: 56%;
-        aspect-ratio: 1.12;
+      .two {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px 12px;
+      }
+      .bleed {
+        margin-inline: -16px;
+        padding-inline: 16px;
+        scroll-padding-inline: 16px;
+      }
+      .sunken {
+        margin-inline: -16px;
+        padding: 18px 16px 8px;
+        background: var(--ws-bg);
       }
       .cover {
         position: relative;
-        height: 176px;
-        border-radius: 0;
-        background: var(--ws-pane-food);
+        height: 214px;
+        background: var(--ws-tile-peach);
         display: grid;
-        place-items: end center;
+        place-items: start center;
       }
-      .cover svg.pic {
-        width: 148px;
-        height: 148px;
-        margin-block-end: 14px;
+      .cover img {
+        width: 214px;
+        margin-block-start: 14px;
       }
       .cover .bar {
         position: absolute;
         inset: 14px 14px auto;
         display: flex;
         justify-content: space-between;
+      }
+      .float {
+        margin: -44px 16px 0;
+      }
+      .logo {
+        inline-size: 64px;
+        block-size: 64px;
+        border-radius: var(--ws-radius-control);
       }
       .store-info {
         position: relative;
@@ -279,8 +286,24 @@
         color: var(--ws-on-primary);
       }
       .offer-pay {
-        font: 700 2.4rem/1.2 var(--ws-font-display);
+        font: 700 2.4rem/1.2 var(--ws-font-text);
         font-variant-numeric: tabular-nums;
+      }
+      .place {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 44px;
+        padding: 0;
+        border: 0;
+        background: none;
+        cursor: pointer;
+      }
+      .ws .place {
+        color: inherit;
+      }
+      .search-line .ws-search {
+        background: var(--ws-surface-sunken);
       }
       .legs {
         display: grid;
@@ -470,7 +493,7 @@
       }
       .facts b {
         display: block;
-        font: 700 2.1rem/1.25 var(--ws-font-display);
+        font: 700 2.1rem/1.25 var(--ws-font-text);
         color: var(--ws-primary);
       }
       .compare td:first-child {
@@ -512,18 +535,14 @@
         margin-block-start: 14px !important;
       }
       .foot {
-        padding-block: 32px;
-        background: var(--ws-cobalt-600);
-        color: var(--ws-ink-0);
+        padding-block: 40px;
+        background: var(--ws-deep);
+        color: var(--ws-on-deep);
       }
 
       @media (max-width: 1000px) {
         .hero .wrap {
           grid-template-columns: minmax(0, 1fr);
-          gap: 0;
-        }
-        .hero__words {
-          padding-block: 48px 40px;
         }
         .kit {
           columns: 2;
@@ -557,11 +576,8 @@
         .band {
           padding-block: 52px;
         }
-        .windows .ws-pane:nth-child(n + 5) {
-          display: none;
-        }
-        .windows {
-          grid-template-columns: repeat(4, minmax(0, 1fr));
+        .hero {
+          padding-block: 36px 320px;
         }
         .kit {
           columns: 1;
@@ -645,31 +661,16 @@
     <main id="top">
       <section class="hero">
         <div class="wrap">
-          <div class="hero__words">
-            <h1>Wassel design system</h1>
-            <p>
-              One look for the customer app, the courier app, the merchant portal and the admin
-              console. Arabic first, English equal. Every sample below is drawn with the package's
-              own styles.
-            </p>
-            <p>
-              Colour comes from stained-glass windows: each service has its own pane. The mark is
-              the shadda of <span lang="ar">وصّل</span>, which also reads as a w.
-            </p>
-          </div>
-          <div class="windows" id="windows" aria-hidden="true"></div>
+          <h1>Wassel, warm and close to home</h1>
+          <p>
+            One design for customers, couriers, stores and staff, in Arabic and English. Try the
+            screens below: they respond.
+          </p>
         </div>
       </section>
 
       <section class="band" id="screens">
         <div class="wrap">
-          <div class="band__head">
-            <h2>Screens</h2>
-            <p class="ws-muted">
-              Proposed screens with sample stores, people and prices. The plus and minus buttons,
-              the heart, the order steps and the filters work.
-            </p>
-          </div>
           <div class="phones" id="phones"></div>
           <h3 class="sub">Merchant portal: live orders</h3>
           <div id="merchant"></div>
@@ -763,13 +764,16 @@
             statements. The new design gives these more room, because they answer real problems with
             cash orders.
           </p>
-          <h3 class="sub">What the Figma kit gave</h3>
+          <h3 class="sub">What came from your Figma file and from talabat</h3>
           <p style="max-width: 75ch">
-            The kit is a student lab file: three colours, six Poppins text styles, a sitemap and
-            three wireframes, with no components or Arabic. We kept its structure: address and
-            search in a solid brand header, service tiles, a floating store panel, a plus button on
-            each item, and a bottom bar. We did not use its talabat colour, logo, artwork or
-            restaurant photos.
+            From the Figma file: the three wireframes (home, food delivery and store page), the
+            orange, the 3D category pictures on cream, and the food photos. From talabat's sites:
+            the orange, deep orange, burgundy and cream colours, rounded cards, and the store card
+            with time and fee on the photo. Wassel keeps its own name, mark and font, and uses none
+            of talabat's logo or artwork. The orange is close to talabat's, so have it checked for
+            trademark risk before launch. Restaurant and card logos in the file are left out. Real
+            store photos must replace the sample photos before launch, because the file does not say
+            who owns them.
           </p>
           <h3 class="sub">Sources</h3>
           <p style="max-width: 75ch">
@@ -803,10 +807,14 @@
     </main>
     <footer class="foot">
       <div class="wrap">
-        Source: packages/design-system. Sample stores, people and prices are invented.
+        Source: packages/design-system. Sample stores, people and prices are invented. Food pictures
+        come from your Figma starter kit and are for this preview only.
       </div>
     </footer>
 
+    <script type="application/json" id="images">
+      "@images"
+    </script>
     <script type="application/json" id="tokens">
       "@tokens"
     </script>
@@ -817,9 +825,9 @@
         const $ = (id) => document.getElementById(id);
         const state = {
           lang: 'ar',
-          qty: { mandi: 1, juice: 0, bread: 0 },
+          qty: { classic: 1, mushroom: 0, chicken: 0, cake: 0 },
           step: 2,
-          filter: 'open',
+          filter: 'rated',
           fav: false,
           open: true,
           pay: 'cash',
@@ -827,64 +835,86 @@
         const t = (ar, en) => (state.lang === 'ar' ? ar : en);
         const icon = (name, cls = '') =>
           `<svg class="ws-icon ${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
-        const pic = (name, cls = 'pic') =>
-          `<svg class="${cls}" viewBox="0 0 64 64" aria-hidden="true"><use href="#p-${name}"/></svg>`;
-        const pane = (kind, name) => `<span class="ws-pane ws-pane--${kind}">${pic(name)}</span>`;
+        const images = JSON.parse(document.getElementById('images').textContent);
+        const cutout = { burger: 1, chicken: 1 };
+        const pic = (name) =>
+          `<img src="${images[name]}" alt="" ${cutout[name] ? 'data-cutout' : ''} />`;
+        const tile = (tone, name) => `<span class="ws-tile ws-tile--${tone}">${pic(name)}</span>`;
         const yer = (n) => `<bdi>${n.toLocaleString('en-US')} ${t('ر.ي', 'YER')}</bdi>`;
         const price = (n) => `<span class="ws-price">${yer(n)}</span>`;
         const sample = () => `lang="${state.lang}" dir="${t('rtl', 'ltr')}"`;
         const pressed = (on) => `aria-pressed="${on}"`;
-        const cost = { mandi: 7500, juice: 1500, bread: 500 };
+        const cost = { classic: 3500, mushroom: 4200, chicken: 5500, cake: 2000 };
         const count = () => Object.values(state.qty).reduce((a, b) => a + b, 0);
         const total = () => Object.entries(state.qty).reduce((a, [k, n]) => a + n * cost[k], 0);
 
         const stores = () => [
           {
-            kind: 'food',
-            pic: 'mandi',
-            name: t('مندي البندر', 'Al Bandar Mandi'),
+            tone: 'peach',
+            pic: 'burger',
+            name: t('برجر الساحل', 'Coast Burger'),
+            what: t('برجر، دجاج مقلي', 'Burgers, fried chicken'),
             rating: '4.8',
-            time: 35,
-            min: 5000,
+            time: 25,
+            fee: 800,
             open: true,
           },
           {
-            kind: 'food',
-            pic: 'burger',
-            name: t('برجر الساحل', 'Coast Burger'),
-            rating: '4.5',
-            time: 25,
-            min: 3000,
+            tone: 'cream',
+            pic: 'shawarma',
+            name: t('شاورما المعلا', 'Al Mualla Shawarma'),
+            what: t('شاورما، مشويات', 'Shawarma, grills'),
+            rating: '4.6',
+            time: 15,
+            fee: 600,
             open: true,
             busy: true,
           },
           {
-            kind: 'grocery',
-            pic: 'veg',
-            name: t('بقالة الحي', 'Al Hai Grocery'),
-            rating: '4.6',
-            time: 20,
-            min: 2000,
+            tone: 'cream',
+            pic: 'pizza',
+            name: t('فرن عدن', 'Aden Oven'),
+            what: t('بيتزا، معجنات', 'Pizza, pastries'),
+            rating: '4.5',
+            time: 35,
+            fee: 900,
             open: true,
           },
           {
-            kind: 'food',
-            pic: 'bread',
-            name: t('مخبز الفجر', 'Al Fajr Bakery'),
+            tone: 'cream',
+            pic: 'mezze',
+            name: t('مطعم الشام', 'Al Sham Kitchen'),
+            what: t('مقبلات، مشويات', 'Mezze, grills'),
             rating: '4.9',
-            time: 15,
-            min: 1000,
+            time: 40,
+            fee: 700,
             open: false,
           },
         ];
         const badge = (tone, text) => `<span class="ws-badge ws-badge--${tone}">${text}</span>`;
         const rating = (r) => `<span class="ws-rating">${icon('star', 'ws-icon--sm')}${r}</span>`;
-        const storeRow = (
-          s,
-        ) => `<a class="ws-store" href="#screens" ${s.open ? '' : 'data-closed'}>${pane(s.kind, s.pic)}
-    <span class="stack" style="gap:4px"><span class="line"><span class="ws-title-sm">${s.name}</span></span>
-    <span class="ws-store__meta">${rating(s.rating)}<span class="ws-num">${s.time} ${t('دقيقة تحضير', 'min to prepare')}</span></span>
-    <span class="ws-store__meta"><span>${t('الحد الأدنى', 'Minimum')} ${yer(s.min)}</span>${!s.open ? badge('muted', t('مغلق الآن', 'Closed now')) : s.busy ? badge('warning', t('مشغول', 'Busy')) : ''}</span></span></a>`;
+        const state_ = (s) =>
+          !s.open
+            ? badge('muted', t('مغلق الآن', 'Closed now'))
+            : s.busy
+              ? badge('warning', t('مشغول', 'Busy'))
+              : '';
+        const minutes = (n) => `<span class="ws-num">${n} ${t('دقيقة', 'min')}</span>`;
+        const storeRow = (s) =>
+          `<a class="ws-store" href="#screens" ${s.open ? '' : 'data-closed'}>${tile(s.tone, s.pic)}<span class="stack" style="gap:3px"><span class="line"><span class="ws-title-sm">${s.name}</span><span class="end">${state_(s)}</span></span><span class="ws-body-sm ws-muted">${s.what}</span><span class="ws-store__meta">${rating(s.rating)}${minutes(s.time)}</span></span></a>`;
+        const storeCard = (s, width) =>
+          `<a class="ws-store-card" href="#screens" ${s.open ? '' : 'data-closed'} style="flex:none;width:${width}"><span class="ws-store-card__media">${tile(s.tone, s.pic)}<span class="ws-store-card__facts"><span>${icon('clock', 'ws-icon--sm')}${minutes(s.time)}</span><span>${icon('bike', 'ws-icon--sm')}${yer(s.fee)}</span></span><span class="ws-store-card__logo" aria-hidden="true">${s.name.replace(/^(Al |(مطعم|فرن|برجر|شاورما) (ال)?)/, '')[0]}</span></span><span class="line"><span class="ws-title-sm">${s.name}</span>${state_(s)}</span><span class="line ws-body-sm ws-muted">${s.what}<span class="end" style="color:var(--ws-text)">${rating(s.rating)}</span></span></a>`;
+        const cuisines = () =>
+          `<div class="ws-row bleed">${[
+            ['peach', 'burger', t('برجر', 'Burgers')],
+            ['cream', 'shawarma', t('شاورما', 'Shawarma')],
+            ['cream', 'pizza', t('بيتزا', 'Pizza')],
+            ['butter', 'chicken', t('دجاج', 'Chicken')],
+            ['cream', 'mezze', t('مقبلات', 'Mezze')],
+            ['cream', 'cake', t('حلويات', 'Desserts')],
+          ]
+            .map(([k, p, l]) => `<a class="ws-cuisine" href="#screens">${tile(k, p)}${l}</a>`)
+            .join('')}</div>`;
         const nav = (current) =>
           `<nav class="ws-nav" aria-label="${t('التنقل', 'Main')}">${[
             ['home', t('الرئيسية', 'Home')],
@@ -901,8 +931,8 @@
           state.qty[id]
             ? `<span class="ws-stepper"><button type="button" class="ws-icon-btn" data-qty="${id}" data-by="-1" aria-label="${t('أقل', 'One less')}: ${name}">${icon('minus')}</button><output>${state.qty[id]}</output><button type="button" class="ws-icon-btn" data-qty="${id}" data-by="1" aria-label="${t('أكثر', 'One more')}: ${name}">${icon('plus')}</button></span>`
             : `<button type="button" class="ws-icon-btn ws-icon-btn--primary" data-qty="${id}" data-by="1" aria-label="${t('أضف', 'Add')}: ${name}">${icon('plus')}</button>`;
-        const item = (id, p, name, text) =>
-          `<li class="ws-item"><div class="stack" style="gap:6px;align-content:start"><h4 class="ws-title-sm">${name}</h4><p class="ws-body-sm ws-muted">${text}</p>${price(cost[id])}</div><div class="ws-item__media">${pic(p)}${stepper(id, name)}</div></li>`;
+        const item = (id, tone, name, text, card) =>
+          `<li class="ws-item ${card ? 'ws-item--card' : ''}">${card ? '' : `<div class="stack" style="gap:4px;align-content:start"><h4 class="ws-title-sm">${name}</h4><p class="ws-body-sm ws-muted">${text}</p>${price(cost[id])}</div>`}<div class="ws-item__media">${tile(tone, { classic: 'food', mushroom: 'burger' }[id] ?? id)}${stepper(id, name)}</div>${card ? `<div><h4 class="ws-title-sm">${name}</h4>${price(cost[id])}</div>` : ''}</li>`;
         const cartBar = () =>
           count()
             ? `<button type="button" class="ws-cart-bar"><span class="ws-cart-bar__count ws-num">${count()}</span>${t('عرض السلة', 'View cart')}${price(total())}</button>`
@@ -921,37 +951,49 @@
             )
             .join('')}</ol>`;
 
+        const search = (id) =>
+          `<label class="ws-search">${icon('search')}<input id="${id}" type="search" placeholder="${t('ابحث عن مطعم أو صنف', 'Search stores or dishes')}" aria-label="${t('بحث', 'Search')}" /></label>`;
         const home = () => `<div class="phone__scroll"><div class="ws-header">
-      <div class="line">${icon('pin')}<span><small>${t('التوصيل إلى', 'Deliver to')}</small><br /><b>${t('البيت، المعلا', 'Home, Al Mualla')}</b></span><button type="button" class="ws-icon-btn end" aria-label="${t('تغيير العنوان', 'Change address')}">${icon('chevron', 'ws-flip')}</button></div>
-      <label class="ws-search">${icon('search')}<input id="q-home" type="search" placeholder="${t('ابحث عن مطعم أو صنف', 'Search stores or dishes')}" aria-label="${t('بحث', 'Search')}" /></label></div>
-    <div class="pad stack"><div class="duo"><a class="ws-service" href="#screens">${pane('food', 'mandi')}${t('مطاعم', 'Restaurants')}</a><a class="ws-service" href="#screens">${pane('grocery', 'veg')}${t('بقالة', 'Groceries')}</a></div>
-    <div class="ws-row">${[
-      ['open', t('مفتوح الآن', 'Open now')],
-      ['near', t('الأقرب', 'Nearest')],
-      ['rated', t('الأعلى تقييمًا', 'Top rated')],
-    ]
-      .map(
-        ([k, l]) =>
-          `<button type="button" class="ws-chip" data-filter="${k}" ${pressed(state.filter === k)}>${l}</button>`,
-      )
-      .join('')}</div>
-    <h4 class="ws-title">${t('يوصّل إليك الآن', 'Delivers to you now')}</h4><div>${stores()
-      .filter((s) => state.filter !== 'open' || s.open)
-      .sort((a, b) =>
-        state.filter === 'rated'
-          ? b.rating - a.rating
-          : state.filter === 'near'
-            ? a.time - b.time
-            : 0,
-      )
-      .map(storeRow)
+      <button type="button" class="place">${icon('pin')}<b>${t('البيت، المعلا', 'Home, Al Mualla')}</b>${icon('down')}</button>${search('q-home')}</div>
+    <div class="pad stack" style="gap:18px"><div class="two"><a class="ws-service" href="#screens">${tile('cream', 'food')}${t('مطاعم', 'Restaurants')}</a><a class="ws-service" href="#screens">${tile('cream', 'grocery')}${t('بقالة', 'Groceries')}</a></div>
+    <div class="ws-promo"><div><p class="ws-title">${t('ليلة برجر؟', 'Burger night?')}</p><button type="button" class="ws-btn">${t('اختر مطعمك', 'Pick a place')}</button></div>${pic('burger')}</div>
+    <h4 class="ws-title">${t('قريب منك', 'Close to you')}</h4><div class="ws-row bleed" style="gap:14px">${stores()
+      .filter((s) => s.open)
+      .sort((a, b) => a.time - b.time)
+      .map((s) => storeCard(s, '250px'))
       .join('')}</div></div></div>${nav('home')}`;
+        const restaurants =
+          () => `<div class="phone__scroll"><div class="pad stack" style="gap:16px">
+      <div class="line"><button type="button" class="ws-icon-btn" aria-label="${t('رجوع', 'Back')}">${icon('back', 'ws-flip')}</button><h4 class="ws-title">${t('مطاعم', 'Restaurants')}</h4></div><div class="search-line">${search('q-food')}</div>${cuisines()}
+      <div class="ws-row bleed">${[
+        ['rated', t('الأعلى تقييمًا', 'Top rated')],
+        ['fast', t('الأسرع', 'Fastest')],
+        ['open', t('مفتوح الآن', 'Open now')],
+      ]
+        .map(
+          ([k, l]) =>
+            `<button type="button" class="ws-chip" data-filter="${k}" ${pressed(state.filter === k)}>${l}</button>`,
+        )
+        .join('')}</div>
+      <div class="stack" style="gap:20px">${stores()
+        .filter((s) => state.filter !== 'open' || s.open)
+        .sort(
+          (a, b) =>
+            b.open - a.open ||
+            (state.filter === 'rated'
+              ? b.rating - a.rating
+              : state.filter === 'fast'
+                ? a.time - b.time
+                : 0),
+        )
+        .map((s) => storeCard(s, '100%'))
+        .join('')}</div></div></div>${nav('search')}`;
         const store =
-          () => `<div class="phone__scroll"><div class="cover">${pic('mandi')}<div class="bar"><button type="button" class="ws-icon-btn" aria-label="${t('رجوع', 'Back')}">${icon('back', 'ws-flip')}</button><button type="button" class="ws-icon-btn" data-fav ${pressed(state.fav)} aria-label="${t('المفضلة', 'Favourite')}">${icon('heart')}</button></div></div>
-    <div class="store-info stack"><div class="line"><h4 class="ws-title-lg" style="font-size:1.5rem">${t('مندي البندر', 'Al Bandar Mandi')}</h4><span class="end">${badge('success', t('مفتوح', 'Open'))}</span></div>
-    <div class="ws-store__meta">${rating('4.8')}<span class="line ws-num" style="gap:4px">${icon('clock', 'ws-icon--sm')}35 ${t('دقيقة', 'min')}</span><span>${t('الحد الأدنى', 'Minimum')} ${yer(5000)}</span></div>
-    <div class="ws-row"><button type="button" class="ws-chip" aria-pressed="true">${t('الأطباق', 'Mains')}</button><button type="button" class="ws-chip" aria-pressed="false">${t('المشروبات', 'Drinks')}</button><button type="button" class="ws-chip" aria-pressed="false">${t('إضافات', 'Extras')}</button></div>
-    <ul>${item('mandi', 'mandi', t('مندي دجاج', 'Chicken mandi'), t('نصف دجاجة مع أرز وسحاوق', 'Half a chicken, rice and sahawiq'))}${item('juice', 'juice', t('عصير ليمون', 'Lemon juice'), t('طازج، نصف لتر', 'Fresh, half a litre'))}${item('bread', 'bread', t('خبز ملوّح', 'Malooga bread'), t('رغيف كبير من التنور', 'One large loaf from the clay oven'))}</ul></div></div>
+          () => `<div class="phone__scroll"><div class="cover">${pic('burger')}<div class="bar"><button type="button" class="ws-icon-btn" aria-label="${t('رجوع', 'Back')}">${icon('back', 'ws-flip')}</button><button type="button" class="ws-icon-btn" data-fav ${pressed(state.fav)} aria-label="${t('المفضلة', 'Favourite')}">${icon('heart')}</button></div></div>
+    <div class="ws-panel float stack"><div class="line" style="gap:12px"><span class="ws-tile logo">${pic('food')}</span><span><b class="ws-title">${t('برجر الساحل', 'Coast Burger')}</b><br /><span class="ws-body-sm ws-muted">${t('برجر، دجاج مقلي', 'Burgers, fried chicken')}</span></span></div>
+    <div class="line ws-body-sm" style="justify-content:space-between">${rating('4.8')}<span class="line" style="gap:4px">${icon('clock', 'ws-icon--sm')}${minutes(25)}</span><span class="line" style="gap:4px">${icon('bike', 'ws-icon--sm')}${yer(800)}</span></div></div>
+    <div class="pad stack" style="gap:16px"><h4 class="ws-title">${t('برجر', 'Burgers')}</h4><ul class="two">${item('classic', 'cream', t('برجر كلاسيك', 'Classic burger'), '', true)}${item('mushroom', 'peach', t('برجر الفطر', 'Mushroom burger'), '', true)}</ul>
+    <h4 class="ws-title" style="margin-block-start:8px">${t('معها أيضًا', 'Goes well with')}</h4><ul>${item('chicken', 'butter', t('دجاج مقرمش', 'Crispy chicken'), t('أربع قطع مع صلصة ثوم', 'Four pieces with garlic sauce'))}${item('cake', 'cream', t('تشيز كيك', 'Cheesecake'), t('مع التوت الطازج', 'With fresh berries'))}</ul></div></div>
     ${count() ? `<div style="padding:10px 14px 14px">${cartBar()}</div>` : ''}`;
         const tracking = () => {
           const head = [
@@ -973,39 +1015,40 @@
     <button type="button" class="ws-btn ws-btn--soft ws-btn--block" data-step>${t('معاينة الخطوة التالية', 'Preview the next step')}</button></div></div>`;
         };
         const courier =
-          () => `<div class="phone__scroll"><div class="ws-header"><div class="line"><b>${t('مندوب وصّل', 'Wassel Courier')}</b><span class="end line">${state.open ? t('متاح', 'Online') : t('غير متاح', 'Offline')}<button type="button" class="ws-switch" role="switch" data-open aria-checked="${state.open}" aria-label="${t('استقبال الطلبات', 'Receive offers')}"></button></span></div>
-    <div class="duo" style="font:var(--ws-type-body-sm)"><span>${t('أرباح اليوم', 'Earned today')}<br />${price(9200)}</span><span>${t('نقد معك', 'Cash with you')}<br />${price(31500)}</span></div></div>
+          () => `<div class="phone__scroll"><div class="ws-header" style="padding-block-end:60px"><div class="line"><b>${state.open ? t('أنت متاح', 'You are online') : t('أنت غير متاح', 'You are offline')}</b><span class="end line"><button type="button" class="ws-switch" role="switch" data-open aria-checked="${state.open}" aria-label="${t('استقبال الطلبات', 'Receive offers')}"></button></span></div>
+    </div><div class="ws-panel float two"><span class="ws-body-sm ws-muted">${t('أرباح اليوم', 'Earned today')}<br /><span style="color:var(--ws-text)">${price(9200)}</span></span><span class="ws-body-sm ws-muted">${t('نقد معك', 'Cash with you')}<br /><span style="color:var(--ws-text)">${price(31500)}</span></span></div>
     <div class="pad stack">${
       state.open
         ? `<div class="ws-ticket" data-new><div class="ws-ticket__head"><b>${t('عرض توصيل', 'Delivery offer')}</b><span class="ws-badge ws-badge--warning ws-num">${icon('clock', 'ws-icon--sm')}0:24</span></div><div class="ws-meter"><span style="width:60%"></span></div><p class="offer-pay">${yer(1800)}</p>
-    <ul class="legs"><li>${icon('store')}<span><b>${t('مندي البندر', 'Al Bandar Mandi')}</b><br /><span class="ws-body-sm ws-muted">${t('على بُعد 1.2 كم', '1.2 km away')}</span></span></li><li>${icon('home')}<span><b>${t('المعلا', 'Al Mualla')}</b><br /><span class="ws-body-sm ws-muted">${t('3.4 كم من المتجر', '3.4 km from the store')}</span></span></li></ul>
+    <ul class="legs"><li>${icon('store')}<span><b>${t('برجر الساحل', 'Coast Burger')}</b><br /><span class="ws-body-sm ws-muted">${t('على بُعد 1.2 كم', '1.2 km away')}</span></span></li><li>${icon('home')}<span><b>${t('المعلا', 'Al Mualla')}</b><br /><span class="ws-body-sm ws-muted">${t('3.4 كم من المتجر', '3.4 km from the store')}</span></span></li></ul>
     <div class="ws-banner ws-banner--warning">${icon('cash')}<p class="ws-body-sm">${t('حصّل نقدًا من الزبون', 'Collect cash from the customer')} <b>${yer(9300)}</b></p></div>
     <button type="button" class="ws-btn ws-btn--lg ws-btn--block">${t('قبول', 'Accept')}</button><button type="button" class="ws-btn ws-btn--quiet ws-btn--block">${t('رفض', 'Decline')}</button></div>`
-        : `<div class="ws-empty">${pane('parcel', 'parcel')}<h4 class="ws-title-sm">${t('أنت غير متاح', 'You are offline')}</h4><p class="ws-muted">${t('فعّل الاستقبال من الأعلى لتصلك العروض.', 'Turn the switch on above to get offers.')}</p></div>`
+        : `<div class="ws-empty">${tile('butter', 'dine')}<h4 class="ws-title-sm">${t('لا عروض الآن', 'No offers right now')}</h4><p class="ws-muted">${t('فعّل الاستقبال من الأعلى لتصلك العروض.', 'Turn the switch on above to get offers.')}</p></div>`
     }</div></div>`;
 
         const phones = () =>
           [
-            ['Customer: home', 'Address and search first, then the two services Wassel has.', home],
-            ['Customer: store', 'Prices and add buttons line up, so a menu can be scanned.', store],
-            ['Customer: tracking', 'One line joins the store, the courier and the door.', tracking],
-            ['Courier: offer', 'Pay, distance and cash to collect before accepting.', courier],
+            ['Home', 'Address and search, then the two services Wassel has.', home],
+            ['Restaurants', 'Time and delivery fee sit on each photo.', restaurants],
+            ['Store', 'The add button sits on each photo.', store],
+            ['Tracking', 'One line joins the store, the courier and the door.', tracking],
+            ['Courier app', 'Pay, distance and cash to collect before accepting.', courier],
           ]
             .map(
               ([title, text, fn], i) =>
-                `<figure class="phone"><figcaption class="phone__cap"><b>${title}</b><p class="ws-body-sm ws-muted">${text}</p></figcaption><div class="phone__screen" data-phone="${i}" ${sample()}>${fn()}</div></figure>`,
+                `<figure class="phone"><div class="phone__screen" data-phone="${i}" ${sample()}>${fn()}</div><figcaption class="phone__cap"><b>${title}</b><p class="ws-body-sm ws-muted">${text}</p></figcaption></figure>`,
             )
             .join('');
 
         const ticket = (no, when, lines, foot, isNew) =>
           `<article class="ws-ticket" ${isNew ? 'data-new' : ''}><div class="ws-ticket__head"><b class="ws-num"><bdi>${no}</bdi></b>${when}</div><ul class="ws-ticket__lines">${lines.map(([n, l]) => `<li><b><bdi>${n}×</bdi></b>${l}</li>`).join('')}</ul>${foot}</article>`;
         const merchant =
-          () => `<div class="desk" ${sample()}><div class="desk__bar"><b class="ws-title-sm">${t('مندي البندر، المعلا', 'Al Bandar Mandi, Al Mualla')}</b>${badge('success', t('مفتوح', 'Open'))}<button type="button" class="ws-btn ws-btn--outline ws-btn--sm" style="margin-inline-start:auto">${t('تفعيل وضع مشغول', 'Set to busy')}</button></div><div class="desk__body board">
+          () => `<div class="desk" ${sample()}><div class="desk__bar"><b class="ws-title-sm">${t('برجر الساحل، المعلا', 'Coast Burger, Al Mualla')}</b>${badge('success', t('مفتوح', 'Open'))}<button type="button" class="ws-btn ws-btn--outline ws-btn--sm" style="margin-inline-start:auto">${t('تفعيل وضع مشغول', 'Set to busy')}</button></div><div class="desk__body board">
     <div><h4 class="ws-title-sm">${t('جديدة', 'New')} (1)</h4>${ticket(
       '#1048',
       badge('warning', t('بقي 3:12', '3:12 left')),
       [
-        [2, t('مندي دجاج', 'Chicken mandi')],
+        [2, t('برجر كلاسيك', 'Classic burger')],
         [1, t('عصير ليمون', 'Lemon juice')],
       ],
       `<p class="ws-body-sm ws-muted">${t('عند نقص صنف: اسأل الزبون', 'If an item is missing: ask the customer')}</p><div class="line"><button type="button" class="ws-btn" style="flex:1">${t('قبول', 'Accept')}</button><button type="button" class="ws-btn ws-btn--outline">${t('رفض', 'Reject')}</button></div>`,
@@ -1015,17 +1058,17 @@
       '#1046',
       badge('info', t('المندوب وصل', 'Courier is here')),
       [
-        [1, t('مندي لحم', 'Lamb mandi')],
-        [2, t('خبز ملوّح', 'Malooga bread')],
+        [1, t('برجر الفطر', 'Mushroom burger')],
+        [2, t('بطاطس', 'Fries')],
       ],
       `<button type="button" class="ws-btn ws-btn--soft">${t('جاهز للاستلام', 'Mark as ready')}</button>`,
-    )}${ticket('#1047', badge('muted', t('منذ 6 دقائق', '6 min ago')), [[3, t('مندي دجاج', 'Chicken mandi')]], `<button type="button" class="ws-btn ws-btn--soft">${t('جاهز للاستلام', 'Mark as ready')}</button>`)}</div>
+    )}${ticket('#1047', badge('muted', t('منذ 6 دقائق', '6 min ago')), [[3, t('برجر كلاسيك', 'Classic burger')]], `<button type="button" class="ws-btn ws-btn--soft">${t('جاهز للاستلام', 'Mark as ready')}</button>`)}</div>
     <div><h4 class="ws-title-sm">${t('جاهزة', 'Ready')} (1)</h4>${ticket(
       '#1045',
       badge('success', t('جاهز', 'Ready')),
       [
-        [1, t('مندي دجاج', 'Chicken mandi')],
-        [1, t('خبز ملوّح', 'Malooga bread')],
+        [1, t('برجر كلاسيك', 'Classic burger')],
+        [1, t('بطاطس', 'Fries')],
       ],
       `<p class="ws-body-sm ws-muted">${t('سالم على بُعد دقيقتين', 'Salem is 2 minutes away')}</p>`,
     )}</div></div></div>`;
@@ -1033,14 +1076,14 @@
           const rows = [
             [
               '#1048',
-              t('مندي البندر', 'Al Bandar Mandi'),
+              t('برجر الساحل', 'Coast Burger'),
               t('بانتظار المتجر', 'Waiting for store'),
               'warning',
               16500,
             ],
             [
               '#1046',
-              t('مندي البندر', 'Al Bandar Mandi'),
+              t('برجر الساحل', 'Coast Burger'),
               t('قيد التحضير', 'Preparing'),
               'info',
               12800,
@@ -1054,12 +1097,12 @@
             ],
             [
               '#1041',
-              t('برجر الساحل', 'Coast Burger'),
+              t('شاورما المعلا', 'Al Mualla Shawarma'),
               t('تم التوصيل', 'Delivered'),
               'success',
               6200,
             ],
-            ['#1039', t('مخبز الفجر', 'Al Fajr Bakery'), t('ملغى', 'Cancelled'), 'danger', 2100],
+            ['#1039', t('فرن عدن', 'Aden Oven'), t('ملغى', 'Cancelled'), 'danger', 2100],
           ];
           const stats = [
             [t('طلبات نشطة', 'Active orders'), '3'],
@@ -1086,6 +1129,7 @@
           'close',
           'back',
           'chevron',
+          'down',
           'phone',
           'chat',
           'pot',
@@ -1116,17 +1160,21 @@
             ],
             ['Order progress', `<div class="ws-card">${track()}</div>`],
             [
-              'Service panes',
+              'Service tiles',
               `<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px">${[
-                ['food', 'burger', t('مطاعم', 'Food')],
-                ['grocery', 'milk', t('بقالة', 'Grocery')],
-                ['pharmacy', 'pills', t('صيدلية', 'Pharmacy')],
-                ['sweets', 'cake', t('حلويات', 'Sweets')],
+                ['food', t('مطاعم', 'Food')],
+                ['grocery', t('بقالة', 'Grocery')],
+                ['pharmacy', t('صيدلية', 'Pharmacy')],
+                ['dine', t('جلسات', 'Dine in')],
               ]
-                .map(([k, p, l]) => `<span class="ws-service">${pane(k, p)}${l}</span>`)
+                .map(([p, l]) => `<span class="ws-service">${tile('cream', p)}${l}</span>`)
                 .join(
                   '',
-                )}</div><p class="ws-caption ws-muted" lang="en" dir="ltr">Pharmacy and sweets are reserved colours. Wassel has only restaurants and groceries today.</p>`,
+                )}</div><p class="ws-caption ws-muted" lang="en" dir="ltr">Wassel has restaurants and groceries today. The others show how the row grows.</p>`,
+            ],
+            [
+              'Compact store row',
+              `<div class="ws-card" style="padding-block:4px">${stores().slice(1, 3).map(storeRow).join('')}</div>`,
             ],
             [
               'Messages',
@@ -1134,7 +1182,7 @@
             ],
             [
               'Empty screen',
-              `<div class="ws-card ws-empty">${pane('sweets', 'juice')}<h4 class="ws-title-sm">${t('سلتك فارغة', 'Your cart is empty')}</h4><p class="ws-muted">${t('اختر متجرًا وابدأ بإضافة ما تريد.', 'Choose a store and add what you want.')}</p><button type="button" class="ws-btn">${t('تصفح المتاجر', 'Browse stores')}</button></div>`,
+              `<div class="ws-card ws-empty">${tile('cream', 'grocery')}<h4 class="ws-title-sm">${t('سلتك فارغة', 'Your cart is empty')}</h4><p class="ws-muted">${t('اختر متجرًا وابدأ بإضافة ما تريد.', 'Choose a store and add what you want.')}</p><button type="button" class="ws-btn">${t('تصفح المتاجر', 'Browse stores')}</button></div>`,
             ],
             [
               'Missing item: bottom sheet',
@@ -1142,7 +1190,7 @@
             ],
             [
               'Loading',
-              `<div class="ws-store" aria-hidden="true"><span class="ws-skeleton" style="height:92px;border-radius:50% 50% 18px 18px / 45% 45% 18px 18px"></span><span class="stack"><span class="ws-skeleton" style="height:18px;width:70%"></span><span class="ws-skeleton" style="height:14px;width:45%"></span></span></div>`,
+              `<div class="ws-store" aria-hidden="true"><span class="ws-skeleton" style="height:84px;border-radius:20px"></span><span class="stack"><span class="ws-skeleton" style="height:18px;width:70%"></span><span class="ws-skeleton" style="height:14px;width:45%"></span></span></div>`,
             ],
             [
               'Icons',
@@ -1161,21 +1209,9 @@
             .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
           return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
         };
-        $('windows').innerHTML = [
-          ['grocery', 'veg', 62],
-          ['sweets', 'juice', 76],
-          ['food', 'mandi', 100],
-          ['pharmacy', 'pills', 84],
-          ['parcel', 'parcel', 66],
-        ]
-          .map(
-            ([k, p, h]) =>
-              `<span class="ws-pane ws-pane--${k}" style="height:${h * 3.7}px">${pic(p)}</span>`,
-          )
-          .join('');
         $('roles').innerHTML = [
           ...Object.entries(tokens.semantic),
-          ...Object.entries(tokens.pane).map(([n, d]) => [`pane-${n}`, d]),
+          ...Object.entries(tokens.tile).map(([n, d]) => [`tile-${n}`, d]),
         ]
           .map(
             ([n, d]) =>
@@ -1188,7 +1224,7 @@
               `<div class="ramp"><b>${ramp}</b><div>${Object.entries(steps)
                 .map(
                   ([s, hex]) =>
-                    `<i title="${ramp} ${s} ${hex}" style="background:${hex};color:${lum(hex) > 0.18 ? '#101017' : '#fff'}">${s}</i>`,
+                    `<i title="${ramp} ${s} ${hex}" style="background:${hex};color:${lum(hex) > 0.18 ? '#170E0C' : '#fff'}">${s}</i>`,
                 )
                 .join('')}</div></div>`,
           )
@@ -1200,12 +1236,11 @@
           )
           .join('');
         $('shapes').innerHTML = [
-          ['Pane', '50% 50% 18px 18px / 78% 78% 18px 18px', 'Only for places to go into'],
-          ['Sheet 28', '28px 28px 0 0', 'Rises from the bottom'],
-          ['Card 18', '18px', 'Groups that belong together'],
-          ['Control 12', '12px', 'Buttons, fields, messages'],
+          ['Tile and card 20', '20px', 'Pictures, cards, tickets'],
+          ['Sheet 28', '28px 28px 0 0', 'Bottom sheets and app headers'],
+          ['Field 14', '14px', 'Fields and messages'],
           ['Small 8', '8px', 'Badges, code digits'],
-          ['Full', '999px', 'Chips, icon buttons'],
+          ['Full', '999px', 'Buttons, search, chips'],
         ]
           .map(
             ([n, r, u]) =>
@@ -1238,7 +1273,7 @@
             'Store logo and cover',
             'Every store has a logo and a cover photo',
             'Products have photos; stores have none',
-            'Two uploads per store, with a coloured pane until they exist',
+            'Two uploads per store, with a warm tile until they exist',
           ],
           [
             'Order again and favourites',
@@ -1300,7 +1335,7 @@
         $('plan').innerHTML = [
           [
             'You approve the look',
-            'Colours, fonts, shapes and the shadda mark. The new blue is then set on the dashboard Branding page; until then the apps keep their teal.',
+            'Colours, font, shapes and the shadda mark. The new orange is then set on the dashboard Branding page; until then the apps keep their teal.',
           ],
           [
             'Customer app',
