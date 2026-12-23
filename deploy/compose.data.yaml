@@ -18,11 +18,17 @@ services:
       # Creates only the restricted runtime login (ADR-0007); no test database in production.
       - ./postgres/init:/docker-entrypoint-initdb.d:ro
     networks: [backend]
+    # Over TCP and against the application database: on a first start the image runs a temporary
+    # server for the init scripts that listens on the socket only, and it must not count.
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      test:
+        - CMD-SHELL
+        - PGPASSWORD="$${POSTGRES_PASSWORD}" psql -w -h 127.0.0.1 -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}" -qtAc 'SELECT 1'
       interval: 5s
       timeout: 5s
       retries: 20
+      # Failures while a first start runs the init scripts do not count.
+      start_period: 120s
     logging:
       driver: json-file
       options: { max-size: '10m', max-file: '5' }
