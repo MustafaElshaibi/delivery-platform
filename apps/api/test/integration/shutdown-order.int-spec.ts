@@ -58,7 +58,7 @@ describe('worker shutdown with a job in flight', () => {
     const subscriber = new Redis(env.REDIS_URL);
     const published: string[] = [];
     subscriber.on('pmessage', (_pattern, _channel, message: string) => published.push(message));
-    await subscriber.psubscribe('socket.io-request#*');
+    await subscriber.psubscribe(`${env.REALTIME_CHANNEL_PREFIX}-request#*`);
     const dispatches = new Queue(DISPATCH_QUEUE, {
       connection: redisOptionsFromUrl(env.REDIS_URL),
     });
