@@ -126,6 +126,12 @@ class StoreRepository {
     () => _mobile.api.stores.publicStoresGet(storeId: storeId),
   )).data;
 
+  /// The names of the branch's running offers; a quote says what one is worth.
+  Future<List<PublicStoreOfferDto>> offers(String storeId) async =>
+      (await callApi(
+        () => _mobile.api.stores.publicStoreOffersList(storeId: storeId),
+      )).data;
+
   Future<List<PublicCategoryDto>> categories(String storeId) async =>
       (await callApi(
         () => _mobile.api.stores.publicCatalogCategories(storeId: storeId),

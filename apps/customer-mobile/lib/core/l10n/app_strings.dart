@@ -247,6 +247,20 @@ class AppStrings {
   String get total => _t(_K.total);
   String get placeOrder => _t(_K.placeOrder);
   String get quoteChanged => _t(_K.quoteChanged);
+  String get promoCode => _t(_K.promoCode);
+  String get applyCode => _t(_K.applyCode);
+  String get removeCode => _t(_K.removeCode);
+  String storeOffers(String names) =>
+      _t(_K.storeOffersTpl).replaceAll('{names}', names);
+  String discountNamed(String name) =>
+      _t(_K.discountNamedTpl).replaceAll('{name}', name);
+
+  /// Why the quote carries no discount of the code (the server's `promoNotice`).
+  String? promoNotice(String? notice) => switch (notice) {
+    'PROMO_STORE_OFFER_BETTER' => _t(_K.promoOfferBetter),
+    'PROMO_DISCOUNT_EXCEEDS_TOTAL' => _t(_K.promoTooLarge),
+    _ => null,
+  };
   String get missingItemsTitle => _t(_K.missingItemsTitle);
   String get missingRemove => _t(_K.missingRemove);
   String get missingAsk => _t(_K.missingAsk);
@@ -367,6 +381,11 @@ class AppStrings {
     'PHONE_NOT_VERIFIED' => _t(_K.verifyToOrder),
     'MISSING_ITEMS_POLICY_REQUIRED' => _t(_K.errMissingPolicy),
     'QUOTE_CHANGED' => _t(_K.quoteChanged),
+    'PROMO_CODE_UNKNOWN' => _t(_K.promoUnknown),
+    'PROMO_CODE_ENDED' => _t(_K.promoEnded),
+    'PROMO_CODE_EXHAUSTED' => _t(_K.promoExhausted),
+    'PROMO_CODE_NOT_APPLICABLE' => _t(_K.promoNotApplicable),
+    'PROMO_CODE_ALREADY_USED' => _t(_K.promoUsed),
     'ADDRESS_LIMIT_REACHED' => _t(_K.errAddressLimit),
     'INVALID_LOCATION' => _t(_K.errInvalidLocation),
     'STORE_NOT_FOUND' ||
@@ -603,6 +622,18 @@ enum _K {
   total,
   placeOrder,
   quoteChanged,
+  promoCode,
+  applyCode,
+  removeCode,
+  promoOfferBetter,
+  promoTooLarge,
+  promoUnknown,
+  promoEnded,
+  promoExhausted,
+  promoNotApplicable,
+  promoUsed,
+  storeOffersTpl,
+  discountNamedTpl,
   missingItemsTitle,
   missingRemove,
   missingAsk,
@@ -901,6 +932,19 @@ const _ar = <_K, String>{
   _K.cashRounding: 'تقريب النقد',
   _K.total: 'الإجمالي',
   _K.placeOrder: 'تأكيد الطلب',
+  _K.promoCode: 'رمز الخصم',
+  _K.applyCode: 'تطبيق',
+  _K.removeCode: 'إزالة الرمز',
+  _K.promoOfferBetter:
+      'عرض المتجر أفضل من هذا الرمز، فطُبِّق العرض. لا يُجمع خصمان.',
+  _K.promoTooLarge: 'لا يمكن تطبيق الخصم لأنه يساوي المبلغ كله أو يزيد عليه. لا خصم على هذا الطلب.',
+  _K.promoUnknown: 'هذا الرمز غير معروف.',
+  _K.promoEnded: 'انتهى هذا الرمز أو أُوقف.',
+  _K.promoExhausted: 'نفدت ميزانية هذا الرمز.',
+  _K.promoNotApplicable: 'لا ينطبق هذا الرمز على هذا الطلب.',
+  _K.promoUsed: 'استخدمتَ هذا الرمز من قبل بالعدد المسموح.',
+  _K.storeOffersTpl: 'عروض المتجر: {names}',
+  _K.discountNamedTpl: 'الخصم: {name}',
   _K.quoteChanged: 'تغيّرت الأسعار أو التوفر. راجع الإجمالي الجديد ثم أكّد.',
   _K.missingItemsTitle: 'إذا نفد منتج',
   _K.missingRemove: 'احذفه وأكمل الطلب',
@@ -1193,6 +1237,18 @@ const _en = <_K, String>{
   _K.cashRounding: 'Cash rounding',
   _K.total: 'Total to pay',
   _K.placeOrder: 'Place order',
+  _K.promoCode: 'Promo code',
+  _K.applyCode: 'Apply',
+  _K.removeCode: 'Remove code',
+  _K.promoOfferBetter: 'The store’s offer is worth more than this code, so the offer applies. Discounts are not combined.',
+  _K.promoTooLarge: 'The discount would cover the whole amount or more, so this order has no discount.',
+  _K.promoUnknown: 'This code is not known.',
+  _K.promoEnded: 'This code has ended or was stopped.',
+  _K.promoExhausted: 'This code has run out.',
+  _K.promoNotApplicable: 'This code does not apply to this order.',
+  _K.promoUsed: 'You have already used this code as often as allowed.',
+  _K.storeOffersTpl: 'Store offers: {names}',
+  _K.discountNamedTpl: 'Discount: {name}',
   _K.quoteChanged:
       'Prices or availability changed. Check the new total, then confirm.',
   _K.missingItemsTitle: 'If an item is out of stock',

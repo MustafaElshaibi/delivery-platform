@@ -115,6 +115,23 @@ class OrderScreen extends ConsumerWidget {
                     trailing: Text(money(item.lineTotalMinor)),
                   ),
                 const Divider(height: 24),
+                // What was taken off and why; the total below is the server's.
+                if (order.discount case final discount?) ...[
+                  _AmountRow(
+                    s.subtotal,
+                    money(order.totals.itemsSubtotalMinor),
+                  ),
+                  _AmountRow(
+                    s.discountNamed(
+                      localizedName(s, discount.label, discount.labelAr),
+                    ),
+                    money('-${discount.amountMinor}'),
+                  ),
+                  _AmountRow(
+                    s.deliveryFee,
+                    money(order.totals.deliveryFeeMinor),
+                  ),
+                ],
                 Row(
                   children: [
                     Expanded(
@@ -146,6 +163,27 @@ class OrderScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+class _AmountRow extends StatelessWidget {
+  const _AmountRow(this.label, this.amount);
+
+  final String label;
+  final String amount;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 2),
+    // With large text the amount moves under its label instead of overflowing.
+    child: SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        spacing: 8,
+        children: [Text(label), Text(amount)],
+      ),
+    ),
+  );
 }
 
 class OrdersScreen extends ConsumerWidget {

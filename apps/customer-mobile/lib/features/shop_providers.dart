@@ -209,6 +209,12 @@ final storeProvider = FutureProvider.family<PublicStoreDto, String>(
   retry: noRetry,
 );
 
+final storeOffersProvider =
+    FutureProvider.family<List<PublicStoreOfferDto>, String>(
+      (ref, storeId) => ref.watch(storeRepositoryProvider).offers(storeId),
+      retry: noRetry,
+    );
+
 final categoriesProvider =
     FutureProvider.family<List<PublicCategoryDto>, String>(
       (ref, storeId) => ref.watch(storeRepositoryProvider).categories(storeId),

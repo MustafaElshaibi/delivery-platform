@@ -52,6 +52,7 @@ class _StoreScreenState extends ConsumerState<StoreScreen> {
                   child: RatingLabel(rating: rating),
                 ),
               ),
+            _Offers(storeId: widget.storeId),
             if (!store.openNow.open)
               MaterialBanner(
                 content: Text(s.storeNotTakingOrders),
@@ -66,6 +67,36 @@ class _StoreScreenState extends ConsumerState<StoreScreen> {
               child: _Products(store: store, categoryId: _categoryId),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One short line naming the store's running offers. Nothing when there are none or they could
+/// not be read: the menu does not depend on it.
+class _Offers extends ConsumerWidget {
+  const _Offers({required this.storeId});
+
+  final String storeId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = AppStrings.of(context);
+    final offers = ref.watch(storeOffersProvider(storeId)).value;
+    if (offers == null || offers.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Text(
+          s.storeOffers(
+            offers.map((o) => localizedName(s, o.name, o.nameAr)).join(' · '),
+          ),
+          key: const Key('store-offers'),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.titleSmall,
         ),
       ),
     );
