@@ -249,3 +249,24 @@ For a **cash** dispute (the customer says they paid, the courier recorded less o
 **Never:** release without comparing; send the refund or payout outside the system while it waits.
 
 **Escalate:** any difference with the provider, or a hold nobody can explain: Finance lead and the technical contact.
+
+## 14. A lost second factor
+
+**Who:** super administrator only (`users.mfa_reset`). Never for your own account: ask another super administrator.
+
+Use it when a person has lost their authenticator **and** their recovery codes. Someone who still has a recovery code signs in with it and gets new codes.
+
+1. **Check who is asking**, with one of these. A phone call, a message or an email asking for a reset proves nothing.
+   - **Seen in person** (staff).
+   - **Confirmed by their known manager**, contacted by you on a number you already hold (staff).
+   - **Checked against the documents held at onboarding** (merchants and couriers).
+2. Open **Users**, find the account, and check the name and roles.
+3. Under **Lost second factor**, choose the check you made, write the reason, and press **Reset second factor**. Confirm your own identity if asked.
+4. Tell the person to sign in with their password. Staff and merchant owners must set up a new authenticator before they can do anything else.
+
+The system removes the factor and recovery codes, signs the account out everywhere, writes the audit record and notifies the person.
+
+**Never:** write identity document numbers, codes or passwords in the reason; reset on the strength of a request alone; reset if the person could still use a recovery code.
+
+**Escalate:** the person did not ask for it, or says their password may be known to someone else: suspend the account and tell the Operations lead. A password reset does not remove the second factor.
+

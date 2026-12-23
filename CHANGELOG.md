@@ -4,6 +4,12 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Security (2026-12-23): second factor for merchant owners (T-AUTH-022, ADR-0047)
+
+- **Behaviour change:** merchant owners must set up TOTP. Until they have, the merchant console shows only the set-up, and owner memberships are refused (403 `MFA_REQUIRED`) from every application. New `MERCHANT_OWNER_MFA_REQUIRED` (default true; must be true when deployed). Managers and staff may turn a factor on and off.
+- **Behaviour change:** enrolment and phone or email changes answer 403 `RECENT_AUTH_REQUIRED` without a recent confirmation. The former contact is told.
+- New: `POST /me/mfa/recovery-codes`, `DELETE /me/mfa/totp`, `POST /admin/users/:userId/mfa/reset` (`users.mfa_reset`, super admin). `GET /me` adds `mfaState` and `mfaRequired`.
+
 ### Fixed (2026-12-22): consoles report no Content-Security-Policy violation
 
 - Both consoles tell Zod not to compile schemas in the browser. The policy blocked the attempt, and the browser reported a violation on each page of the production build. Browser tests on the VPS now run against the production builds (`E2E_WEB_BUILT`, `docs/testing.md`).
