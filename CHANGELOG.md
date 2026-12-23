@@ -14,7 +14,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 - Merchant console: "Offers" of a branch, and the discount on an order by who pays it.
 - Admin console: "Promo codes" and "Store offers", the discount on an order, and the suggested refund share per line (a person accepts it; nothing is refunded by itself).
-- Customer app: a promo code at checkout, the discount on the quote and on an order, a store's running offers on its page. The app has no screen to accept a changed order, so none shows its new discount there.
+- Customer app: the category buttons of a store page are no longer cut with large text; a promo code at checkout, the discount on the quote and on an order, a store's running offers on its page. The app has no screen to accept a changed order, so none shows its new discount there.
 - API: public `GET /stores/:storeId/offers` (names only); order items carry `orderItemId`; a pending amendment carries `proposedDiscountMinor`; the staff list of store offers carries `storeName`.
 
 ### Added (2026-12-23): offers and promo codes, server side (T-PROMO-001 slice S1, D-071, ADR-0048)

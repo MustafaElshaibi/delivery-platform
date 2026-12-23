@@ -158,26 +158,29 @@ class _Categories extends ConsumerWidget {
         ref.watch(categoriesProvider(storeId)).value ??
         const <PublicCategoryDto>[];
     if (categories.isEmpty) return const SizedBox.shrink();
+    // As tall as its chips: a fixed height would cut them with large text.
     return SizedBox(
-      height: 56,
-      child: ListView(
+      width: double.infinity,
+      child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        children: [
-          ChoiceChip(
-            label: Text(s.allCategories),
-            selected: selected == null,
-            onSelected: (_) => onSelect(null),
-          ),
-          for (final c in categories) ...[
-            const SizedBox(width: 8),
+        child: Row(
+          children: [
             ChoiceChip(
-              label: Text(localizedName(s, c.name, c.nameAr)),
-              selected: selected == c.id,
-              onSelected: (_) => onSelect(c.id),
+              label: Text(s.allCategories),
+              selected: selected == null,
+              onSelected: (_) => onSelect(null),
             ),
+            for (final c in categories) ...[
+              const SizedBox(width: 8),
+              ChoiceChip(
+                label: Text(localizedName(s, c.name, c.nameAr)),
+                selected: selected == c.id,
+                onSelected: (_) => onSelect(c.id),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

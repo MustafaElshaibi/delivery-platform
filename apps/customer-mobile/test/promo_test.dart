@@ -290,6 +290,13 @@ void main() {
     await tapText(tester, 'بيت الزربيان');
 
     expect(find.byKey(const Key('store-offers')), findsOneWidget);
+    // The category buttons grow with the text instead of cutting it.
+    final chip = find.byType(ChoiceChip).first;
+    final label = find.descendant(of: chip, matching: find.byType(Text));
+    expect(
+      tester.getRect(chip).bottom,
+      greaterThanOrEqualTo(tester.getRect(label).bottom),
+    );
     expect(tester.takeException(), isNull);
   });
 
