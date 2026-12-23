@@ -654,6 +654,56 @@ test('Operations manages geography and onboards a merchant', async ({ page }) =>
     await page.reload();
     await expect(page.getByTestId('members')).toContainText(`${ownerEmail} · Owner`);
   });
+
+  await test.step('reviews the products before the branch opens, and marks one (D-069)', async () => {
+    // The owner adds a product through the real API (owners need a second factor, D-061a).
+    const api = await request.newContext({ baseURL: API_URL });
+    const login = await api.post('/api/v1/auth/login', {
+      data: {
+        identifier: ownerEmail,
+        password: 'cedar e2e passphrase',
+        clientType: 'MERCHANT_WEB',
+      },
+    });
+    const session = (await login.json()) as { data: { accessToken: string } };
+    const headers = { Authorization: `Bearer ${session.data.accessToken}` };
+    const call = async (path: string, data: object = {}) => {
+      const res = await api.post(`/api/v1${path}`, { headers, data });
+      expect(res.ok(), path).toBe(true);
+      return ((await res.json()) as { data: { id: string; secret: string } }).data;
+    };
+    const { secret } = await call('/me/mfa/totp/enroll');
+    const totp = new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(secret) });
+    await call('/me/mfa/totp/activate', { code: totp.generate() });
+    const mine = await api.get('/api/v1/merchant/memberships', { headers });
+    const memberships = (await mine.json()) as { data: { stores: { id: string }[] }[] };
+    const storeId = memberships.data[0]!.stores[0]!.id;
+    const category = await call(`/merchant/stores/${storeId}/categories`, { name: 'Cabinet' });
+    await call(`/merchant/stores/${storeId}/products`, {
+      categoryId: category.id,
+      name: 'Syrup',
+      priceMinor: '1000',
+    });
+    await api.dispose();
+
+    const branch = page.getByTestId('branch-Crater');
+    await expect(branch.getByTestId('branch-status')).toHaveAttribute('data-status', 'PAUSED');
+    await branch.getByRole('button', { name: 'Products' }).click();
+    const products = page.getByTestId('store-products');
+    const syrup = products.getByTestId('admin-product-Syrup');
+    await expect(syrup).toContainText('Cabinet');
+    await syrup.getByRole('button', { name: 'Mark: Syrup' }).click();
+    // Keyboard only: the reason field has the focus, Enter confirms.
+    await page.keyboard.type('Licence review: prescription medicine');
+    await page.keyboard.press('Enter');
+    await expect(syrup).toContainText('Needs a prescription');
+    await products.getByLabel('Only marked').check();
+    await expect(syrup).toBeVisible();
+    await products.getByLabel('Search by name').fill('nothing like this');
+    await page.keyboard.press('Enter');
+    await expect(products).toContainText('No product matches.');
+    await products.getByRole('button', { name: 'Close' }).click();
+  });
 });
 
 /**

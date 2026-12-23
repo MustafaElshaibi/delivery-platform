@@ -100,12 +100,27 @@ class JobController extends AsyncNotifier<JobState> {
 
   /// Poll ticks since the last successful load (counts timer ticks, so tests drive it).
   int _ticksSinceRefresh = 0;
+
+  /// Moves on whenever the build in use ends: rebuild (signed out, on or off duty),
+  /// invalidation or disposal. Work that began before an await compares it.
+  int _generation = 0;
+
+  /// Moves on when an action starts and when it ends: a refresh that was under way across
+  /// either holds an older picture, and would take the action's outcome off the screen.
+  int _revision = 0;
+
+  /// The outcome of an action whose build ended while it ran, for the next build to show.
+  ({String? session, JobNotice? notice, Object? problem})? _carried;
   final _acceptKeys = <String, String>{};
   final _actionKeys = <String, String>{};
 
   JobRepository get _repo => ref.read(jobRepositoryProvider);
 
   bool get _online => ref.read(dutyProvider).value?.online ?? false;
+  String? get _sessionId => switch (ref.read(sessionStateProvider).value) {
+    SignedIn(:final sessionId) => sessionId,
+    _ => null,
+  };
   OfferAlerts get _alerts => ref.read(offerAlertsProvider);
 
   /// On duty in the background: the keep-alive runs, so checks continue (T-MOBILE-007).
@@ -134,7 +149,10 @@ class JobController extends AsyncNotifier<JobState> {
     final session = ref.watch(sessionStateProvider).value;
     // Rebuild when the courier goes online or offline.
     ref.watch(dutyProvider.select((d) => d.value?.online ?? false));
-    ref.onDispose(_stop);
+    ref.onDispose(() {
+      _generation++;
+      _stop();
+    });
     // A new offer rings and shows a notification (heard in the background too); an offer that is
     // gone (accepted, declined, expired, taken) takes its notification with it.
     listenSelf((previous, next) {
@@ -171,20 +189,60 @@ class JobController extends AsyncNotifier<JobState> {
         unawaited(statuses.cancel());
       });
     }
-    final next = await _load(const JobState());
+    final generation = _generation;
+    final held = _carried;
+    final carried = held != null && held.session == session.sessionId
+        ? held
+        : null;
+    JobState next;
+    try {
+      next = await _load(JobState(notice: carried?.notice));
+    } catch (error) {
+      if (carried == null) rethrow;
+      // Offline now: still say what happened.
+      _resync = true;
+      next = JobState(problem: toApiFailure(error), notice: carried.notice);
+    }
+    if (generation != _generation) return next;
+    if (identical(_carried, held)) _carried = null;
+    if (carried?.problem != null) {
+      next = JobState(
+        offer: next.offer,
+        offerClock: next.offerClock,
+        delivery: next.delivery,
+        problem: carried!.problem,
+        notice: next.notice,
+      );
+    }
     _ticksSinceRefresh = 0;
     _start();
     return next;
   }
 
+  /// Shows the outcome of work that began in build [generation] of [session]. If that build is
+  /// over, the current one reads the server again and shows the notice and problem on top.
+  void _settle(int generation, String? session, JobState next) {
+    if (generation == _generation) {
+      _revision++;
+      state = AsyncData(next);
+      return;
+    }
+    if (!ref.mounted) return; // gone: nobody to show it to
+    _carried = (session: session, notice: next.notice, problem: next.problem);
+    ref.invalidateSelf();
+  }
+
   /// Fetches the delivery, then an offer when online and free.
   Future<JobState> _load(JobState from) async {
-    final delivery = await _repo.currentDelivery();
+    // Read now: `ref` may not be usable after an await.
+    final repo = _repo;
+    final online = _online;
+    final delivery = await repo.currentDelivery();
     if (delivery != null) {
       return JobState(delivery: delivery, notice: from.notice);
     }
-    if (!_online) return JobState(notice: from.notice);
-    final offer = await _repo.currentOffer();
+    if (!online) return JobState(notice: from.notice);
+    final offer = await repo.currentOffer();
     final sameOffer = offer != null && offer.offerId == from.offer?.offerId;
     return JobState(
       offer: offer,
@@ -206,16 +264,28 @@ class JobController extends AsyncNotifier<JobState> {
     try {
       do {
         _refreshAgain = false;
+        if (!ref.mounted) return;
+        final generation = _generation;
+        final revision = _revision;
         final current = state.value ?? const JobState();
         try {
           final next = await _load(current);
+          // A newer build loads for itself; go round only if asked again since.
+          if (generation != _generation) continue;
+          if (revision != _revision || (state.value?.busy ?? false)) {
+            // An action is under way (it reloads by itself) or has just ended (ask again).
+            if (!(state.value?.busy ?? false)) _refreshAgain = true;
+            continue;
+          }
           _resync = false;
           _ticksSinceRefresh = 0;
           state = AsyncData(next);
         } on SessionEnded {
-          rethrow;
+          // Polls, live events and the countdown call this without listening. The session
+          // change already sends the app to sign-in.
+          return;
         } catch (_) {
-          _resync = true;
+          if (generation == _generation) _resync = true;
         }
       } while (_refreshAgain);
     } finally {
@@ -234,11 +304,16 @@ class JobController extends AsyncNotifier<JobState> {
     final offer = s?.offer;
     if (s == null || offer == null || s.busy) return;
     state = AsyncData(_busy(s));
+    final generation = _generation;
+    final session = _sessionId;
     final key = _acceptKeys.putIfAbsent(offer.offerId, newRequestId);
     try {
       await _repo.accept(offer.offerId, key);
       _acceptKeys.remove(offer.offerId);
-      state = AsyncData(await _load(const JobState()));
+      if (generation != _generation) {
+        return _settle(generation, session, const JobState());
+      }
+      _settle(generation, session, await _load(const JobState()));
     } catch (error) {
       final failure = toApiFailure(error);
       if (failure is ServerRejection) {
@@ -247,13 +322,17 @@ class JobController extends AsyncNotifier<JobState> {
             failure.code == 'OFFER_NOT_AVAILABLE' ||
             failure.code == 'DELIVERY_ALREADY_ASSIGNED';
         await _reloadAfter(
+          generation,
+          session,
           gone ? null : failure,
           gone ? JobNotice.offerGone : null,
         );
         return;
       }
       if (failure is NetworkUnavailable) _resync = true;
-      state = AsyncData(
+      _settle(
+        generation,
+        session,
         JobState(offer: offer, offerClock: s.offerClock, problem: failure),
       );
     }
@@ -264,17 +343,24 @@ class JobController extends AsyncNotifier<JobState> {
     final offer = s?.offer;
     if (s == null || offer == null || s.busy) return;
     state = AsyncData(_busy(s));
+    final generation = _generation;
+    final session = _sessionId;
     try {
       await _repo.decline(offer.offerId);
-      state = AsyncData(await _load(const JobState()));
+      if (generation != _generation) {
+        return _settle(generation, session, const JobState());
+      }
+      _settle(generation, session, await _load(const JobState()));
     } catch (error) {
       final failure = toApiFailure(error);
       if (failure is ServerRejection) {
         // Already expired or taken: nothing to decline.
-        await _reloadAfter(null, null);
+        await _reloadAfter(generation, session, null, null);
         return;
       }
-      state = AsyncData(
+      _settle(
+        generation,
+        session,
         JobState(offer: offer, offerClock: s.offerClock, problem: failure),
       );
     }
@@ -289,23 +375,36 @@ class JobController extends AsyncNotifier<JobState> {
     var d = s?.delivery;
     if (s == null || d == null || s.busy) return false;
     state = AsyncData(_busy(s));
+    final generation = _generation;
+    final session = _sessionId;
 
     if (_resync) {
       // The connection dropped since the courier last saw the delivery: check it first.
       try {
         final now = await _repo.currentDelivery();
+        if (generation != _generation) {
+          // Not sent: the new build shows the delivery as it is.
+          _settle(generation, session, const JobState());
+          return false;
+        }
         _resync = false;
         if (now == null ||
             now.deliveryId != d.deliveryId ||
             now.status.toJson() != d.status.toJson()) {
-          state = AsyncData(
+          _settle(
+            generation,
+            session,
             JobState(delivery: now, notice: JobNotice.deliveryChanged),
           );
           return false;
         }
         d = now;
       } catch (error) {
-        state = AsyncData(JobState(delivery: d, problem: toApiFailure(error)));
+        _settle(
+          generation,
+          session,
+          JobState(delivery: d, problem: toApiFailure(error)),
+        );
         return false;
       }
     }
@@ -328,11 +427,12 @@ class JobController extends AsyncNotifier<JobState> {
         DeliveryAction.release => JobNotice.released,
         _ => null,
       };
-      await _reloadAfter(null, notice, keep: d);
+      await _reloadAfter(generation, session, null, notice, keep: d);
       return true;
     } catch (error) {
       final failure = toApiFailure(error);
-      if (failure is SessionEnded) rethrow;
+      // The session change already sends the app to sign-in; the button does not listen.
+      if (failure is SessionEnded) return false;
       if (failure is ServerRejection) {
         _actionKeys.remove(keyId);
         final moved = const {
@@ -341,6 +441,8 @@ class JobController extends AsyncNotifier<JobState> {
           'DELIVERY_NOT_FOUND',
         }.contains(failure.code);
         await _reloadAfter(
+          generation,
+          session,
           moved ? null : failure,
           moved ? JobNotice.deliveryChanged : null,
           keep: d,
@@ -350,7 +452,7 @@ class JobController extends AsyncNotifier<JobState> {
       // Offline or an unreadable answer: the server may or may not have applied it. The same key
       // is kept, and the next tap checks the delivery first.
       _resync = true;
-      state = AsyncData(JobState(delivery: d, problem: failure));
+      _settle(generation, session, JobState(delivery: d, problem: failure));
       return false;
     }
   }
@@ -363,27 +465,43 @@ class JobController extends AsyncNotifier<JobState> {
       if (!_onDutyInBackground) _stop();
       return;
     }
+    final generation = _generation;
     await refresh();
-    _start();
+    // A newer build starts its own polling.
+    if (generation == _generation) _start();
   }
 
-  JobState _busy(JobState s) => JobState(
-    offer: s.offer,
-    offerClock: s.offerClock,
-    delivery: s.delivery,
-    busy: true,
-  );
+  JobState _busy(JobState s) {
+    _revision++;
+    return JobState(
+      offer: s.offer,
+      offerClock: s.offerClock,
+      delivery: s.delivery,
+      busy: true,
+    );
+  }
 
   /// Reloads after an action, showing [problem] or [notice]. If the reload fails, the last
   /// delivery ([keep]) stays on screen and the next action resyncs.
   Future<void> _reloadAfter(
+    int generation,
+    String? session,
     Object? problem,
     JobNotice? notice, {
     ActiveDelivery? keep,
   }) async {
+    if (generation != _generation) {
+      return _settle(
+        generation,
+        session,
+        JobState(problem: problem, notice: notice),
+      );
+    }
     try {
       final next = await _load(JobState(notice: notice));
-      state = AsyncData(
+      _settle(
+        generation,
+        session,
         JobState(
           offer: next.offer,
           offerClock: next.offerClock,
@@ -393,8 +511,10 @@ class JobController extends AsyncNotifier<JobState> {
         ),
       );
     } catch (error) {
-      _resync = true;
-      state = AsyncData(
+      if (generation == _generation) _resync = true;
+      _settle(
+        generation,
+        session,
         JobState(
           delivery: keep,
           problem: problem ?? toApiFailure(error),

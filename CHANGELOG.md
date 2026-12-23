@@ -4,6 +4,26 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-23): products that need a prescription cannot be ordered (T-CATALOG-005, D-069)
+
+- Products carry `requiresPrescription` (any store type). A merchant may set it; only platform staff (`merchants.manage`) clear it, with a reason. Staff review every product of a branch, also before it opens, and set a missing mark (admin console: merchant page, "Products"; `GET /admin/stores/:storeId/products`, `…/products/:productId/prescription-mark` and `…/prescription-clearance`).
+- **Behaviour change:** adding such a product to a cart, quoting or ordering it answers 422 `PRESCRIPTION_REQUIRED`. Orders already placed are unchanged. The customer app says it is not sold in the app.
+- Migration `20270127100000_product_prescription`.
+
+### Added (2026-12-23): customer home by kind of store (T-MOBILE-010, D-068)
+
+- `GET /stores` takes `openNow`, `minRating`, `limit` and `cursor`: filtered and paged, open first, then nearest, then id, with `meta.nextCursor`; closed branches carry `opensNext`. Without them the answer is unchanged.
+- Customer app: home shows a grid of the kinds at the address, what is open now and the order on its way; a screen per kind with "Open now" and "4 stars and more", paging and pull to refresh.
+- **Behaviour change:** in the customer app, Sign out moved from the home bar to the account screen and asks for confirmation.
+
+### Added (2026-12-23): mobile integration journeys and disk-full drill (T-E2E-001)
+
+- `REALTIME_CHANNEL_PREFIX` (default `socket.io`, unchanged in production) names the Redis channels of realtime events, for installations that share one Redis.
+- Apps: no uncaught error when the server ends the live connection or the session; after an offline start, Retry also reloads addresses and the cart.
+- `pnpm mobile:integration` and `pnpm disk-full:drill` (`docs/testing.md`).
+- Apps: work that was waiting when its screen or controller was rebuilt or closed no longer raises an error, writes stale state or leaves the courier's location timer or on-duty service running; a confirmed delivery, a cart change, a delivery code, a review and a cancellation still show.
+- Customer app: cancel an order before the store accepts it, without a fee (D-007). When the store accepted in the meantime, the app says so and points to support. No API change.
+
 ### Changed (2026-12-23): store types are managed data (T-MERCHANT-007, D-068, ADR-0046)
 
 - Store types replace the RESTAURANT/GROCERY enum; administrators add and switch them per market (`/admin/store-types`, admin page "Store types"). New public `GET /store-types`; stores carry `type`; `kind`, `storeKind` and `type=` are plain codes. New document types `ACTIVITY_LICENCE` and `FOOD_SAFETY`, and an accepted document can be withdrawn.

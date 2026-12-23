@@ -14,10 +14,10 @@
 | Contract | OpenAPI drift check and lint; Dart client regenerated and analysed | `packages/api-spec`, `packages/mobile-core/test/contract_test.dart` | none | Implemented (CI) |
 | Web UI E2E | Playwright | `apps/admin-web/tests/e2e`, `apps/merchant-web/tests/e2e` | the full local stack | Implemented |
 | Flutter unit and widget | `flutter_test` | `packages/mobile-core/test`, `apps/*-mobile/test` | none | Implemented (CI) |
-| Flutter integration | `integration_test` | none | devices or emulators | **Missing** |
+| Flutter integration | `integration_test` on the Linux desktop | `apps/*-mobile/integration_test` | the full local stack, `xvfb` and GTK | Implemented, not in CI. **Not a device test** ([below](#mobile-integration-journeys)) |
 | Load | k6 | none | a staging environment | **Missing** |
 
-CI (`.github/workflows/ci.yml`) runs lint, format, typecheck, the schema drift check, the API unit, e2e and integration suites, both web unit and browser suites, the OpenAPI lint, the dependency audit and the Flutter analysis and tests.
+CI (`.github/workflows/ci.yml`) runs lint, format, typecheck, the schema drift check, the API unit, e2e and integration suites, both web unit and browser suites, the OpenAPI lint, the dependency audit and the Flutter analysis and tests. It does not run the mobile integration journeys or the disk-full drill.
 
 ## Running
 
@@ -30,6 +30,9 @@ pnpm --filter @dp/admin-web test
 pnpm --filter @dp/merchant-web test
 pnpm --filter @dp/admin-web test:e2e       # builds the API and client, then Playwright
 pnpm --filter @dp/merchant-web test:e2e
+pnpm mobile:integration                    # both Flutter apps against a real API and worker
+pnpm disk-full:drill                       # needs Docker; about 30 s
+pnpm monitoring:check                      # alert rules and their promtool tests; needs Docker
 ```
 
 One integration file (from `apps/api`, after `pnpm prisma:generate`):
@@ -50,6 +53,7 @@ node --experimental-vm-modules node_modules/jest/bin/jest.js -c jest.integration
 - **Mocking** uses Nest DI (custom providers), because ESM forbids `jest.mock`. Only external providers are faked, and every fake is clearly named.
 - **Probe routes.** Test-only HTTP controllers live in the test files (for example `__probe`) and are never registered in application modules.
 - A wall-clock wait in a test is a guard against a hang, never the thing being asserted.
+- Realtime events cross Redis pub/sub, which **ignores the database number**: each test database gets its own `REALTIME_CHANNEL_PREFIX` (`test/load-test-env.ts`, the Playwright `env.ts` files), so runs that share one Redis do not hear each other.
 
 ## Browser tests
 
@@ -62,13 +66,47 @@ Both suites start their own API, worker and web server against `.env.test`. The 
 | `E2E_WEB_BUILT` | unset | `true` tests the production build of the console instead of `vite dev` (CI does). First run `NODE_ENV=production pnpm build` and copy `infrastructure/docker/web/serve.mjs` into the app's `dist/` |
 | `E2E_CHROMIUM_PATH` | unset | run a preinstalled Chromium instead of the Playwright download |
 
+## Mobile integration journeys
+
+`pnpm mobile:integration` builds the API, starts it and the worker on the database of `.env.test` (with its advisory lock and `ENV_FILE=none`, like the browser suites), seeds a market, a store and couriers, and runs the apps' own screens, routing, generated client, session handling and realtime client against them. SMS codes are read from the development sender's outbox; there is no test-only API. It stops what it started, also after a failure. Logs, a screenshot and the screen texts of a failed journey are in `test-results/mobile-integration/`. A run took under 5 minutes on the development machine.
+
+| Journeys | File |
+|---|---|
+| Customer registers, confirms the phone, adds an address, puts a product with an option in the cart, orders for cash; a courier gets the offer, accepts, picks up and delivers with the PIN; the order shows delivered (both apps at once) | `integration_test/delivery_test.dart` in each app |
+| Expired access token refreshed; session ended on the server; API down with a retry; an order whose answer is lost is placed once; one order in Arabic, right to left; an order cancelled before the store accepts it (checked in the database) | `apps/customer-mobile/integration_test/app_test.dart` |
+| Suspended courier is sent to sign-in | `apps/courier-mobile/integration_test/app_test.dart` |
+
+**Why the Linux desktop.** No phone or emulator is available. The apps do not ship for Linux, so the runner copies the workspace to the temporary directory and creates the `linux/` folder there; the repository has none. Only the device plugins are replaced, at the providers the app already has (location, secure storage, camera, external links, notifications, keep-alive).
+
+**Not tested by this, and by nothing else:** the camera and photo picker, GPS, push notifications, secure storage, background duty and the Android and iOS builds on a real phone.
+
+| Variable | Use |
+|---|---|
+| `MOBILE_ONLY` | any of `delivery`, `customer`, `courier` |
+| `MOBILE_SKIP_BUILD` | `true` reuses the built API |
+| `MOBILE_API_PORT`, `MOBILE_PROXY_PORT`, `MOBILE_CONTROL_PORT` | default 5430, 5431, 5433 |
+| `MOBILE_RUN_TIMEOUT_MS` | limit of one `flutter test` run, default 15 minutes |
+| `MOBILE_INTEGRATION_DIR` | where the Linux copy is made |
+
+Needs Flutter, `xvfb`, `clang`, `cmake`, `ninja-build`, `pkg-config`, `libgtk-3-dev`, `libsecret-1-dev`, PostgreSQL, Redis and object storage.
+
+**CI.** Neither pipeline runs it. The Woodpecker `mobile` image (`infrastructure/docker/ci`) has no Node.js, pnpm, `xvfb` or the build packages above, and the `mobile` jobs of both pipelines have no PostgreSQL, Redis or object storage.
+
+## Disk-full drill
+
+`pnpm disk-full:drill` starts a throwaway PostgreSQL (`wassel-diskfull`, port 5434, `DISK_FULL_PORT`) with its data directory and its WAL on two small memory filesystems, fills them, and removes everything afterwards. The host disk is not filled. It shows:
+
+- **Data volume full:** an order that cannot be stored gets a plain 500 or 503 with no internal detail, and leaves nothing behind. Readiness stays 200, truthfully: the server is up and answers reads. The signals are the disk and error-ratio alerts.
+- **WAL volume full:** PostgreSQL stops, readiness answers 503, liveness 200.
+- In both cases orders are accepted again once space is freed.
+
 ## Critical tests from plan §21.2
 
-Checked against the specs on 2026-12-21. Files are under `apps/api/test/integration` unless a path is given.
+Checked against the specs on 2026-12-23. Files are under `apps/api/test/integration` unless a path is given.
 
 | # | Scenario | Proven by | State |
 |---|---|---|---|
-| 1 | The same `Idempotency-Key` twice creates no second order | `orders.int-spec.ts` | Covered |
+| 1 | The same `Idempotency-Key` twice creates no second order | `orders.int-spec.ts`, `apps/customer-mobile/integration_test/app_test.dart` (lost answer) | Covered |
 | 2 | Two customers want the last unit: reserved once | `orders.int-spec.ts`, `catalog-inventory.int-spec.ts` | Covered |
 | 3 | Two acceptances of one offer at the same time: one wins | `dispatch.int-spec.ts` (parallel accepts; one pending offer per delivery and per courier), `authorization-ownership.int-spec.ts` (another courier's offer) | Covered. A delivery is offered to one courier at a time, so two couriers never hold the same offer |
 | 4 | The same payment webhook more than once: one effect | `payment-webhooks.int-spec.ts` (50 concurrent copies), `stripe-webhooks.int-spec.ts` | Covered |
@@ -77,8 +115,8 @@ Checked against the specs on 2026-12-21. Files are under `apps/api/test/integrat
 | 7 | A member changes a store that is not theirs: refused | `authorization-ownership.int-spec.ts` | Covered |
 | 8 | Push fails after the order is saved: order intact, push retried | `push.int-spec.ts` | Covered (fake provider) |
 | 9 | Worker fails and restarts: work recovered | `outbox.int-spec.ts` (expired lease, fencing), `payment-webhooks.int-spec.ts` (stored but never queued), `online-refunds.int-spec.ts` (crash around the provider call) | Covered at the outbox and handler level. No test kills a running worker process |
-| 10 | Courier loses the network: state resynced before a sensitive action | `apps/courier-mobile/test/jobs_test.dart`, `live_test.dart` | Covered by widget tests against a fake API; no device test |
+| 10 | Courier loses the network: state resynced before a sensitive action | `apps/courier-mobile/test/jobs_test.dart`, `live_test.dart` | Covered by widget tests against a fake API. The integration journeys do not cut the courier's network; no device test |
 | 11 | Cancel after stock was reserved: reservation released consistently | `order-lifecycle.int-spec.ts`, `staff-orders.int-spec.ts`, `lifecycle-invariants.int-spec.ts` | Covered |
 | 12 | Partial refund: payment and settlement records updated with an audit trail | `online-orders.int-spec.ts` (a revision refunds the difference), `online-refunds.int-spec.ts`, `cash-refunds.int-spec.ts` | Covered |
-| 13 | Database down or disk full: clear alerts and procedures | `readiness.int-spec.ts` (503 when a dependency is down) | **Partly missing**: no alerting stack (T-OPS-002), nothing tests a full disk |
+| 13 | Database down or disk full: clear alerts and procedures | `readiness.int-spec.ts`, `pnpm disk-full:drill`, `deploy/monitoring/alerts.test.yml` (`pnpm monitoring:check`), [runbook](runbooks/alerts.md) | Covered locally. The disk alerts depend on the node exporter seeing the database volume; not exercised on a deployed stack |
 | 14 | A backup restores into a new environment | `deploy/backup/drill.sh` | **No automated test**: a manual local drill (T-OPS-004); CI only validates the backup configuration |

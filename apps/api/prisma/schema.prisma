@@ -941,6 +941,9 @@ model Product {
   /// Picture (T-CATALOG-003): a READY public PRODUCT_IMAGE file of the files module; no foreign
   /// key across modules, its URL is resolved through FileQueries (gone when the file is deleted).
   imageFileId    String?              @map("image_file_id") @db.Uuid
+  /// Listed but never ordered through the app (D-069). The merchant may only turn it on; platform
+  /// staff clear it with a reason.
+  requiresPrescription Boolean          @default(false) @map("requires_prescription")
   deletedAt      DateTime?            @map("deleted_at") @db.Timestamptz(3)
   version        Int                  @default(0)
   createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)

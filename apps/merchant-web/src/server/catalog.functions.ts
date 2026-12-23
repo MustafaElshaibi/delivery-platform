@@ -77,6 +77,7 @@ export const createProduct = createServerFn({ method: 'POST' })
         .array(z.object({ name: z.string().trim().min(1).max(100), priceMinor: minor }))
         .max(30),
       optionGroups: z.array(optionGroup).max(20),
+      requiresPrescription: z.boolean().optional(),
     }),
   )
   .handler(async ({ data: { storeId, description, variants, optionGroups, ...body } }) =>
@@ -103,6 +104,8 @@ export const updateProduct = createServerFn({ method: 'POST' })
       isActive: z.boolean().optional(),
       // A finished picture this member uploaded; null removes it (T-CATALOG-003).
       imageFileId: z.uuid().nullable().optional(),
+      // Only `true`: the mark is removed by platform support (D-069).
+      requiresPrescription: z.literal(true).optional(),
     }),
   )
   .handler(async ({ data: { storeId, productId, ...body } }) =>

@@ -68,6 +68,7 @@ A custody transfer after pickup (`delivery.custody_transferred`) sends `delivery
 
 - **Cancellations.** A cancellation is an `order.status_changed` with `status: 'CANCELLED'` and its `reasonCode`. There is no separate `order.cancelled` socket event.
 - **Producer.** The worker's `RealtimeFanout` handles each outbox event once (BullMQ, at least once). It looks up the order's store and customer through ordering's public `OrderParties`. Then it emits through the Socket.IO Redis emitter, and the API's Redis adapter delivers to the sockets (plan §12.5).
+- **Channels.** Redis pub/sub ignores the database number, so the channel names start with `REALTIME_CHANNEL_PREFIX` (default `socket.io`), the same for the API and the worker. Installations or test runs that share one Redis server use different prefixes; the test set-ups derive one per test database.
 - **Ordering.** `order.status_changed` carries the order `version`. Clients refetch anyway, so they need no ordering logic.
 
 ## Reconnection contract

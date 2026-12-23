@@ -178,6 +178,7 @@ export const ar: Messages = {
     CATEGORY_NAME_TAKEN: 'يوجد قسم آخر في هذا الفرع بالاسم نفسه.',
     CATEGORY_NOT_FOUND: 'هذا القسم لم يعد موجودًا.',
     PRODUCT_NOT_FOUND: 'هذا المنتج لم يعد موجودًا.',
+    PRESCRIPTION_CLEAR_STAFF_ONLY: 'الدعم فقط يمكنه إزالة علامة الوصفة الطبية.',
     INVALID_OPTION_RULES:
       'راجع حدود الاختيار: لا يجوز أن يزيد الحد الأدنى على الحد الأعلى أو على عدد الخيارات.',
     INVENTORY_ITEM_NOT_FOUND: 'هذا الصنف في المخزون لم يعد موجودًا.',
@@ -442,6 +443,12 @@ export const ar: Messages = {
     extraPrice: (currency: string) => `السعر الإضافي (${currency})`,
     addChoice: 'إضافة خيار',
     addChoiceGroup: 'إضافة مجموعة خيارات',
+    needsPrescription: 'يحتاج إلى وصفة طبية',
+    prescriptionHint:
+      'يراه العملاء، لكن لا يمكن طلبه من التطبيق. الدعم فقط يمكنه إزالة هذه العلامة.',
+    prescriptionLocked: 'اطلب من الدعم تغييره.',
+    confirmPrescription: (name: string) =>
+      `هل تريد وضع علامة «يحتاج إلى وصفة طبية» على ${name}؟ لن يمكن طلبه، والدعم فقط يمكنه التراجع عن ذلك.`,
     productAdded: 'تمت إضافة المنتج.',
     addProduct: 'إضافة المنتج',
   },

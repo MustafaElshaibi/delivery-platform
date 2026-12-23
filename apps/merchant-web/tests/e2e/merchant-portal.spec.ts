@@ -189,6 +189,16 @@ test('an invited owner runs a branch, its menu and its stock', async ({ page, co
     await expect(mango.getByTestId('product-availability')).toHaveText('Available');
   });
 
+  await test.step('marks a product as needing a prescription, once (T-CATALOG-005)', async () => {
+    const mango = page.getByTestId('product-Mango');
+    page.once('dialog', (dialog) => void dialog.accept());
+    await mango.getByRole('checkbox', { name: 'Needs a prescription: Mango' }).click();
+    await expect(mango.getByTestId('prescription-field')).toContainText(
+      'Ask support to change it.',
+    );
+    await expect(mango.getByRole('checkbox', { name: /Needs a prescription/ })).toBeDisabled();
+  });
+
   await test.step('uploads a picture for a product; customers see it (T-CATALOG-003)', async () => {
     const banana = page.getByTestId('product-Banana');
     await banana.getByLabel('Upload picture: Banana').setInputFiles({

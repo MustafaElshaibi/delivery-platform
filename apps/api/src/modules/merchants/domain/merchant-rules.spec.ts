@@ -4,6 +4,7 @@ import {
   hasCapability,
   localTime,
   merchantAllows,
+  nextOpening,
   openStatus,
   type OpenStatusInput,
   parseMinimumOrder,
@@ -146,5 +147,59 @@ describe('openStatus (Asia/Aden, UTC+3, no DST)', () => {
     expect(openStatus({ ...base, merchantStatus: 'PENDING_REVIEW' }, at).reason).toBe(
       'MERCHANT_NOT_ACTIVE',
     );
+  });
+});
+
+describe('nextOpening (Asia/Aden)', () => {
+  const at = (local: string) => new Date(`${local}+03:00`);
+  // 2026-11-26 is a Thursday (4).
+  const input = {
+    merchantStatus: 'ACTIVE' as const,
+    storeStatus: 'ACTIVE' as const,
+    timeZone: 'Asia/Aden',
+    hours: [
+      { dayOfWeek: 4, opensMinute: 600, closesMinute: 720 },
+      { dayOfWeek: 4, opensMinute: 1080, closesMinute: 120 },
+    ],
+    closures: [] as { startsAt: Date; endsAt: Date }[],
+    busyUntil: null as Date | null,
+  };
+
+  it('is the next interval start, today or in the coming days', () => {
+    expect(nextOpening(input, at('2026-11-26T09:00:30'))).toEqual({
+      inDays: 0,
+      dayOfWeek: 4,
+      time: '10:00',
+    });
+    expect(nextOpening(input, at('2026-11-26T13:00:00'))).toEqual({
+      inDays: 0,
+      dayOfWeek: 4,
+      time: '18:00',
+    });
+    expect(nextOpening(input, at('2026-11-27T12:00:00'))).toEqual({
+      inDays: 6,
+      dayOfWeek: 4,
+      time: '10:00',
+    });
+  });
+
+  it('is the end of busy mode or of a closure that falls inside opening hours', () => {
+    const busy = { ...input, busyUntil: at('2026-11-26T11:15:00') };
+    expect(nextOpening(busy, at('2026-11-26T11:00:00'))?.time).toBe('11:15');
+    const closed = {
+      ...input,
+      closures: [{ startsAt: at('2026-11-26T08:00:00'), endsAt: at('2026-11-26T14:00:00') }],
+    };
+    expect(nextOpening(closed, at('2026-11-26T09:00:00'))?.time).toBe('18:00');
+  });
+
+  it('is null while open, without hours, or further than six days', () => {
+    expect(nextOpening(input, at('2026-11-26T11:00:00'))).toBeNull();
+    expect(nextOpening({ ...input, hours: [] }, at('2026-11-26T11:00:00'))).toBeNull();
+    const month = {
+      ...input,
+      closures: [{ startsAt: at('2026-11-26T00:00:00'), endsAt: at('2026-12-26T00:00:00') }],
+    };
+    expect(nextOpening(month, at('2026-11-26T11:00:00'))).toBeNull();
   });
 });

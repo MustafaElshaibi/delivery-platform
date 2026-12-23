@@ -1,9 +1,13 @@
+import { randomUUID } from 'node:crypto';
 import { createServer as createHttpServer } from 'node:http';
 import type { AddressInfo, Server, Socket } from 'node:net';
 import { connect, createServer } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { type INestApplicationContext, Logger } from '@nestjs/common';
-import { RedisIoAdapter } from '../../src/platform/realtime/redis-io.adapter.js';
+import { Emitter } from '@socket.io/redis-emitter';
+import { Redis } from 'ioredis';
+import { io as connectSocket } from 'socket.io-client';
+import { REALTIME_PATH, RedisIoAdapter } from '../../src/platform/realtime/redis-io.adapter.js';
 
 /**
  * Shutting the Socket.IO Redis adapter down must not abandon commands in flight.
@@ -42,11 +46,12 @@ describe('Socket.IO Redis adapter shutdown (real Redis)', () => {
     return url.toString();
   }
 
-  function startAdapter(url: string) {
+  function startAdapter(url: string, prefix = process.env.REALTIME_CHANNEL_PREFIX!) {
     const adapter = new RedisIoAdapter(
       createHttpServer() as unknown as INestApplicationContext,
       url,
       [],
+      prefix,
     );
     return { adapter, server: adapter.createIOServer(0) };
   }
@@ -93,5 +98,40 @@ describe('Socket.IO Redis adapter shutdown (real Redis)', () => {
     await sleep(500);
     // Abandoned by necessity: reported, not left unhandled.
     expect(warnings).toContain('Redis unsubscribe failed: Connection is closed.');
+  });
+
+  it('keeps installations that share one Redis server apart by channel prefix', async () => {
+    // Redis channels ignore the database number, so only the prefix separates two runs.
+    const own = `socket.io.a-${randomUUID()}`;
+    const http = createHttpServer();
+    const adapter = new RedisIoAdapter(
+      http as unknown as INestApplicationContext,
+      process.env.REDIS_URL!,
+      [],
+      own,
+    );
+    const server = adapter.createIOServer(0);
+    server.on('connection', (socket) => void socket.join('operations'));
+    await new Promise<void>((resolve) => http.listen(0, '127.0.0.1', resolve));
+    const client = connectSocket(`http://127.0.0.1:${(http.address() as AddressInfo).port}`, {
+      path: REALTIME_PATH,
+      transports: ['websocket'],
+    });
+    const redis = new Redis(process.env.REDIS_URL!);
+    const received: unknown[] = [];
+    client.on('e', (value) => received.push(value));
+    try {
+      await new Promise<void>((resolve) => client.on('connect', resolve));
+      await sleep(500); // subscribed
+      const other = new Emitter(redis, { key: `socket.io.b-${randomUUID()}` });
+      other.to('operations').emit('e', 'other');
+      new Emitter(redis, { key: own }).to('operations').emit('e', 'mine');
+      await sleep(500);
+      expect(received).toEqual(['mine']);
+    } finally {
+      client.disconnect();
+      await redis.quit();
+      await adapter.close(server);
+    }
   });
 });

@@ -52,6 +52,7 @@ class AppStrings {
   String get verifyNoCodeYet => _t(_K.verifyNoCodeYet);
   String get confirm => _t(_K.confirm);
   String get signOut => _t(_K.signOut);
+  String get signOutConfirm => _t(_K.signOutConfirm);
   String get retry => _t(_K.retry);
   String get loadFailed => _t(_K.loadFailed);
   String get homeComingSoon => _t(_K.homeComingSoon);
@@ -72,6 +73,42 @@ class AppStrings {
   String get notCovered => _t(_K.notCovered);
   String get noStores => _t(_K.noStores);
   String get chooseMarket => _t(_K.chooseMarket);
+  String get openNowTitle => _t(_K.openNowTitle);
+  String get fourStars => _t(_K.fourStars);
+  String get storesTitle => _t(_K.storesTitle);
+  String get noMatchingStores => _t(_K.noMatchingStores);
+  String get clearFilters => _t(_K.clearFilters);
+  String get nothingOpen => _t(_K.nothingOpen);
+  String get activeOrder => _t(_K.activeOrder);
+  String get loadingMore => _t(_K.loadingMore);
+
+  /// When a closed branch opens next, as the server computed it in the branch's own calendar.
+  String opensAt({
+    required int inDays,
+    required int dayOfWeek,
+    required String time,
+  }) =>
+      _t(switch (inDays) {
+            0 => _K.opensTodayTpl,
+            1 => _K.opensTomorrowTpl,
+            _ => _K.opensOnTpl,
+          })
+          .replaceAll('{day}', _t(_weekdays[dayOfWeek % 7]))
+          .replaceAll(
+            '{time}',
+            // Kept left to right inside Arabic text.
+            '\u2066$time\u2069',
+          );
+
+  static const _weekdays = [
+    _K.sunday,
+    _K.monday,
+    _K.tuesday,
+    _K.wednesday,
+    _K.thursday,
+    _K.friday,
+    _K.saturday,
+  ];
   String get storeOpen => _t(_K.storeOpen);
   String get storeBusy => _t(_K.storeBusy);
   String get storeClosedNow => _t(_K.storeClosedNow);
@@ -166,6 +203,13 @@ class AppStrings {
   String get keepAddress => _t(_K.keepAddress);
   String get emptyCart => _t(_K.emptyCart);
   String get cancel => _t(_K.cancel);
+  String get cancelOrder => _t(_K.cancelOrder);
+  String get cancelOrderTitle => _t(_K.cancelOrderTitle);
+  String get cancelOrderNoFee => _t(_K.cancelOrderNoFee);
+  String get cancelOrderConfirm => _t(_K.cancelOrderConfirm);
+  String get keepOrder => _t(_K.keepOrder);
+  String get cancelAccepted => _t(_K.cancelAccepted);
+  String get cancelChanged => _t(_K.cancelChanged);
   String get addedToCart => _t(_K.addedToCart);
   String get cartTitle => _t(_K.cartTitle);
   String get cartEmpty => _t(_K.cartEmpty);
@@ -237,6 +281,9 @@ class AppStrings {
   String get errCartFull => _t(_K.errCartFull);
   String get errInvalidSelection => _t(_K.errInvalidSelection);
   String get errItemUnavailable => _t(_K.errItemUnavailable);
+
+  /// A product that needs a prescription is listed but never sold in the app (D-069).
+  String get prescriptionNotSold => _t(_K.prescriptionNotSold);
   String get errInsufficientStock => _t(_K.errInsufficientStock);
   String get errStoreClosed => _t(_K.errStoreClosed);
   String get errStoreBusy => _t(_K.errStoreBusy);
@@ -299,6 +346,7 @@ class AppStrings {
     'CART_FULL' => _t(_K.errCartFull),
     'INVALID_SELECTION' => _t(_K.errInvalidSelection),
     'ITEM_UNAVAILABLE' => _t(_K.errItemUnavailable),
+    'PRESCRIPTION_REQUIRED' => _t(_K.prescriptionNotSold),
     'INSUFFICIENT_STOCK' => _t(_K.errInsufficientStock),
     'STORE_CLOSED' => _t(_K.errStoreClosed),
     'STORE_BUSY' => _t(_K.errStoreBusy),
@@ -400,6 +448,7 @@ enum _K {
   verifyNoCodeYet,
   confirm,
   signOut,
+  signOutConfirm,
   retry,
   loadFailed,
   homeComingSoon,
@@ -517,6 +566,13 @@ enum _K {
   errAddressOtherMarket,
   errMarketUnavailable,
   cancel,
+  cancelOrder,
+  cancelOrderTitle,
+  cancelOrderNoFee,
+  cancelOrderConfirm,
+  keepOrder,
+  cancelAccepted,
+  cancelChanged,
   addedToCart,
   cartTitle,
   cartEmpty,
@@ -581,6 +637,7 @@ enum _K {
   errCartFull,
   errInvalidSelection,
   errItemUnavailable,
+  prescriptionNotSold,
   errInsufficientStock,
   errStoreClosed,
   errStoreCannotDeliver,
@@ -620,6 +677,24 @@ enum _K {
   errReviewEditWindow,
   errReviewsOff,
   errReviewNotPossible,
+  openNowTitle,
+  fourStars,
+  storesTitle,
+  noMatchingStores,
+  clearFilters,
+  nothingOpen,
+  activeOrder,
+  loadingMore,
+  opensTodayTpl,
+  opensTomorrowTpl,
+  opensOnTpl,
+  sunday,
+  monday,
+  tuesday,
+  wednesday,
+  thursday,
+  friday,
+  saturday,
 }
 
 const _ar = <_K, String>{
@@ -649,6 +724,7 @@ const _ar = <_K, String>{
   _K.verifyNoCodeYet: 'اطلب رمزًا لتأكيد رقم جوالك.',
   _K.confirm: 'تأكيد',
   _K.signOut: 'تسجيل الخروج',
+  _K.signOutConfirm: 'هل تريد تسجيل الخروج من هذا الحساب؟',
   _K.retry: 'إعادة المحاولة',
   _K.loadFailed: 'تعذّر تحميل حسابك.',
   _K.homeComingSoon: 'تصفّح المتاجر قادم قريبًا.',
@@ -681,7 +757,25 @@ const _ar = <_K, String>{
   _K.noAddressBody: 'أضف عنوان التوصيل لعرض المتاجر القريبة.',
   _K.addAddress: 'إضافة عنوان',
   _K.notCovered: 'لا نوصل إلى هذا العنوان حاليًا.',
-  _K.noStores: 'لا توجد متاجر تقدم الخدمة هنا الآن.',
+  _K.noStores: 'لا توجد متاجر توصل إلى هنا بعد.',
+  _K.openNowTitle: 'مفتوح الآن',
+  _K.fourStars: '4 نجوم فأكثر',
+  _K.storesTitle: 'المتاجر',
+  _K.noMatchingStores: 'لا توجد متاجر تطابق التصفية.',
+  _K.clearFilters: 'إزالة التصفية',
+  _K.nothingOpen: 'لا يوجد متجر مفتوح الآن. اختر نوعًا لرؤية متاجره.',
+  _K.activeOrder: 'طلب جارٍ',
+  _K.loadingMore: 'جارٍ تحميل المزيد',
+  _K.opensTodayTpl: 'يفتح الساعة {time}',
+  _K.opensTomorrowTpl: 'يفتح غدًا الساعة {time}',
+  _K.opensOnTpl: 'يفتح يوم {day} الساعة {time}',
+  _K.sunday: 'الأحد',
+  _K.monday: 'الاثنين',
+  _K.tuesday: 'الثلاثاء',
+  _K.wednesday: 'الأربعاء',
+  _K.thursday: 'الخميس',
+  _K.friday: 'الجمعة',
+  _K.saturday: 'السبت',
   _K.chooseMarket: 'أكثر من منطقة خدمة تغطي هذا العنوان. اختر واحدة:',
   _K.storeOpen: 'مفتوح',
   _K.storeBusy: 'مشغول الآن',
@@ -770,6 +864,13 @@ const _ar = <_K, String>{
   _K.errAddressOtherMarket: 'هذا المتجر خارج منطقة خدمة عنوانك.',
   _K.errMarketUnavailable: 'منطقة الخدمة المختارة لا توصل إلى هذا العنوان. اختر منطقة أو عنوانًا آخر.',
   _K.cancel: 'إلغاء',
+  _K.cancelOrder: 'إلغاء الطلب',
+  _K.cancelOrderTitle: 'إلغاء هذا الطلب؟',
+  _K.cancelOrderNoFee: 'لا توجد أي رسوم على الإلغاء.',
+  _K.cancelOrderConfirm: 'نعم، ألغِ الطلب',
+  _K.keepOrder: 'الإبقاء على الطلب',
+  _K.cancelAccepted: 'قبل المتجر طلبك، فلا يمكن إلغاؤه من هنا. تواصل مع الدعم إذا احتجت إلى المساعدة.',
+  _K.cancelChanged: 'تغيّرت حالة الطلب ولم يتم الإلغاء. راجع الحالة، وتواصل مع الدعم إذا احتجت إلى المساعدة.',
   _K.addedToCart: 'أُضيف إلى السلة',
   _K.cartTitle: 'السلة',
   _K.cartEmpty: 'سلتك فارغة.',
@@ -836,6 +937,7 @@ const _ar = <_K, String>{
   _K.errCartFull: 'وصلت سلتك إلى الحد الأقصى من المنتجات.',
   _K.errInvalidSelection: 'اختر الخيارات المطلوبة.',
   _K.errItemUnavailable: 'أحد المنتجات لم يعد متوفرًا.',
+  _K.prescriptionNotSold: 'يحتاج إلى وصفة طبية. لا يُباع في التطبيق.',
   _K.errInsufficientStock: 'الكمية المطلوبة غير متوفرة.',
   _K.errStoreClosed: 'المتجر مغلق الآن.',
   _K.errStoreCannotDeliver: 'لا يستطيع هذا المتجر توصيل الطلبات الآن.',
@@ -907,6 +1009,7 @@ const _en = <_K, String>{
   _K.verifyNoCodeYet: 'Request a code to confirm your number.',
   _K.confirm: 'Confirm',
   _K.signOut: 'Sign out',
+  _K.signOutConfirm: 'Sign out of this account?',
   _K.retry: 'Try again',
   _K.loadFailed: 'Your account could not be loaded.',
   _K.homeComingSoon: 'Browsing stores is coming soon.',
@@ -939,7 +1042,26 @@ const _en = <_K, String>{
   _K.noAddressBody: 'Add a delivery address to see stores near you.',
   _K.addAddress: 'Add address',
   _K.notCovered: 'We don\'t deliver to this address yet.',
-  _K.noStores: 'No stores deliver here right now.',
+  _K.noStores: 'No stores deliver here yet.',
+  _K.openNowTitle: 'Open now',
+  _K.fourStars: '4 stars and more',
+  _K.storesTitle: 'Stores',
+  _K.noMatchingStores: 'No store matches these filters.',
+  _K.clearFilters: 'Clear filters',
+  _K.nothingOpen:
+      'No store is open right now. Choose a kind to see its stores.',
+  _K.activeOrder: 'Order in progress',
+  _K.loadingMore: 'Loading more',
+  _K.opensTodayTpl: 'Opens at {time}',
+  _K.opensTomorrowTpl: 'Opens tomorrow at {time}',
+  _K.opensOnTpl: 'Opens {day} at {time}',
+  _K.sunday: 'Sunday',
+  _K.monday: 'Monday',
+  _K.tuesday: 'Tuesday',
+  _K.wednesday: 'Wednesday',
+  _K.thursday: 'Thursday',
+  _K.friday: 'Friday',
+  _K.saturday: 'Saturday',
   _K.chooseMarket:
       'More than one service area covers this address. Choose one:',
   _K.storeOpen: 'Open',
@@ -1034,6 +1156,13 @@ const _en = <_K, String>{
       'This store is outside the service area of your address.',
   _K.errMarketUnavailable: 'The chosen service area does not deliver to this address. Choose another area or address.',
   _K.cancel: 'Cancel',
+  _K.cancelOrder: 'Cancel order',
+  _K.cancelOrderTitle: 'Cancel this order?',
+  _K.cancelOrderNoFee: 'There is no fee for cancelling.',
+  _K.cancelOrderConfirm: 'Yes, cancel it',
+  _K.keepOrder: 'Keep order',
+  _K.cancelAccepted: 'The store has already accepted your order, so it can no longer be cancelled here. Contact support if you need help.',
+  _K.cancelChanged: 'The order changed and was not cancelled. Check its status, and contact support if you need help.',
   _K.addedToCart: 'Added to your cart',
   _K.cartTitle: 'Your cart',
   _K.cartEmpty: 'Your cart is empty.',
@@ -1102,6 +1231,7 @@ const _en = <_K, String>{
   _K.errCartFull: 'Your cart is full.',
   _K.errInvalidSelection: 'Choose the required options.',
   _K.errItemUnavailable: 'An item is no longer available.',
+  _K.prescriptionNotSold: 'Needs a prescription. Not sold in the app.',
   _K.errInsufficientStock: 'Not enough in stock.',
   _K.errStoreClosed: 'The store is closed now.',
   _K.errStoreCannotDeliver: 'This store cannot deliver orders right now.',

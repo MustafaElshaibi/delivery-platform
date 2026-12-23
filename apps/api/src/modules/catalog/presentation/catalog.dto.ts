@@ -3,6 +3,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsBoolean,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -15,6 +16,7 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import { CappedPageQuery } from '../../../platform/http/paging.js';
 
 const MINOR = /^[0-9]{1,16}$/;
 
@@ -97,6 +99,12 @@ export class CreateProductDto {
   @Matches(MINOR)
   priceMinor!: string;
   @ApiPropertyOptional() @IsOptional() @IsInt() @Min(0) @Max(10000) sortOrder?: number;
+  @ApiPropertyOptional({
+    description: 'Needs a prescription: listed but never ordered (D-069). Default false',
+  })
+  @IsOptional()
+  @IsBoolean()
+  requiresPrescription?: boolean;
   @ApiPropertyOptional({ type: [VariantInputDto] })
   @IsOptional()
   @ValidateNested({ each: true })
@@ -138,6 +146,49 @@ export class UpdateProductDto {
   @ValidateIf((_, v) => v !== null)
   @IsUUID()
   imageFileId?: string | null;
+  @ApiPropertyOptional({
+    description:
+      'Needs a prescription (D-069). A merchant may turn it on; false on a marked product is refused (403 PRESCRIPTION_CLEAR_STAFF_ONLY)',
+  })
+  @IsOptional()
+  @IsBoolean()
+  requiresPrescription?: boolean;
+}
+
+export class PrescriptionReasonDto {
+  @ApiProperty({
+    example: 'Checked against the licence list',
+    description: 'Kept in the audit log',
+  })
+  @IsString()
+  @Length(3, 500)
+  reason!: string;
+}
+
+export class AdminProductsQueryDto extends CappedPageQuery {
+  @ApiPropertyOptional({ description: 'Part of the name, English or Arabic' })
+  @IsOptional()
+  @IsString()
+  @Length(1, 80)
+  q?: string;
+
+  @ApiPropertyOptional({ enum: ['true', 'false'], description: 'Only marked, or only unmarked' })
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  requiresPrescription?: 'true' | 'false';
+}
+
+export class AdminProductDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty({ type: String, nullable: true }) nameAr!: string | null;
+  @ApiProperty({ type: String, nullable: true }) description!: string | null;
+  @ApiProperty() categoryName!: string;
+  @ApiProperty({ type: String, nullable: true }) categoryNameAr!: string | null;
+  @ApiProperty() isActive!: boolean;
+  @ApiProperty() requiresPrescription!: boolean;
+  @ApiProperty({ type: String, nullable: true, description: 'Public URL of the picture' })
+  imageUrl!: string | null;
 }
 
 export class ProductAvailabilityDto {
@@ -196,6 +247,7 @@ export class ProductDto {
   @ApiProperty({ type: String, nullable: true, description: 'Public URL of the picture' })
   imageUrl!: string | null;
   @ApiProperty({ type: String, format: 'uuid', nullable: true }) imageFileId!: string | null;
+  @ApiProperty() requiresPrescription!: boolean;
   @ApiProperty({ type: [VariantDto] }) variants!: VariantDto[];
   @ApiProperty({ type: [OptionGroupDto] }) optionGroups!: OptionGroupDto[];
 }

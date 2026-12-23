@@ -115,22 +115,70 @@ class DutyController extends AsyncNotifier<DutyState> {
   bool _foreground = true;
   bool _sending = false;
 
+  /// Moves on whenever the build in use ends: rebuild, invalidation or disposal. Work that
+  /// began before an await compares it and stops. (`ref.mounted` cannot say so here: after a
+  /// rebuild `ref` is the new one.)
+  int _generation = 0;
+
+  /// Moves on when going online or offline starts and when going offline ends: a report or a
+  /// reload that was under way then holds an older picture, and must not write it back.
+  int _revision = 0;
+
+  /// What the courier must still be told by the build that replaced the one that asked.
+  ({String courierId, Object? problem, bool notificationsAllowed})? _carried;
+
   CourierRepository get _repo => ref.read(courierRepositoryProvider);
   DutyKeepAlive get _keepAlive => ref.read(dutyKeepAliveProvider);
 
   @override
   Future<DutyState> build() async {
     final session = ref.watch(sessionStateProvider).value;
-    ref.onDispose(_stopTimer);
+    final keepAlive = _keepAlive;
+    ref.onDispose(() {
+      _generation++;
+      _stopTimer();
+      // A rebuild has a new ref by now; a controller that is gone leaves no service running.
+      scheduleMicrotask(() {
+        if (!ref.mounted) unawaited(keepAlive.stop());
+      });
+    });
     if (session is! SignedIn) {
       _stopTimer();
-      unawaited(_keepAlive.stop());
+      unawaited(keepAlive.stop());
       throw const SessionEnded();
     }
+    final generation = _generation;
     final courier = await _repo.me();
-    final next = DutyState(courier: courier);
+    final carried = _carried;
+    final next = carried == null || carried.courierId != courier.userId
+        ? DutyState(courier: courier)
+        : DutyState(
+            courier: courier,
+            problem: carried.problem,
+            notificationsAllowed: carried.notificationsAllowed,
+          );
+    if (generation != _generation) return next;
+    _carried = null;
     _sync(next);
     return next;
+  }
+
+  /// The server may have changed under a build that is over: have the current one read it
+  /// again, and tell it what to show.
+  void _reread(
+    String courierId, {
+    Object? problem,
+    bool notificationsAllowed = true,
+  }) {
+    if (!ref.mounted) return; // gone: nobody to show it to
+    if (problem != null || !notificationsAllowed) {
+      _carried = (
+        courierId: courierId,
+        problem: problem,
+        notificationsAllowed: notificationsAllowed,
+      );
+    }
+    ref.invalidateSelf();
   }
 
   /// Whether the periodic sender runs right now (for tests and the UI).
@@ -140,13 +188,23 @@ class DutyController extends AsyncNotifier<DutyState> {
     final current = state.value;
     if (current == null || current.busy) return;
     state = AsyncData(current.copyWith(busy: true, clearProblem: true));
+    final generation = _generation;
+    final courierId = current.courier.userId;
+    final revision = ++_revision;
+    var allowed = true;
     try {
-      final allowed = await ref
+      allowed = await ref
           .read(offerAlertsProvider)
           .requestPermission()
           .catchError((Object _) => false);
+      // Nothing was sent yet: the new build shows the courier offline, to try again.
+      if (generation != _generation) return;
       final fix = await ref.read(locationSourceProvider).current();
+      if (generation != _generation) return;
       final courier = await _repo.setAvailable(true);
+      if (generation != _generation) {
+        return _reread(courierId, notificationsAllowed: allowed);
+      }
       var next = current.copyWith(
         courier: courier,
         busy: false,
@@ -155,12 +213,28 @@ class DutyController extends AsyncNotifier<DutyState> {
       );
       state = AsyncData(next);
       next = await _send(next, fix);
+      if (generation != _generation) {
+        return _reread(
+          courierId,
+          problem: next.problem,
+          notificationsAllowed: allowed,
+        );
+      }
+      // Gone offline again while the first position was on its way.
+      if (revision != _revision) return;
       state = AsyncData(next);
       _sync(next);
     } catch (error) {
       final failure = error is LocationUnavailable
           ? error
           : toApiFailure(error);
+      if (generation != _generation) {
+        return _reread(
+          courierId,
+          problem: failure,
+          notificationsAllowed: allowed,
+        );
+      }
       state = AsyncData(current.copyWith(busy: false, problem: failure));
     }
   }
@@ -170,14 +244,25 @@ class DutyController extends AsyncNotifier<DutyState> {
     if (current == null || current.busy) return;
     _stopTimer();
     state = AsyncData(current.copyWith(busy: true, clearProblem: true));
+    final generation = _generation;
+    final courierId = current.courier.userId;
+    _revision++;
+    final keepAlive = _keepAlive;
     try {
       final courier = await _repo.setAvailable(false);
-      await _keepAlive.stop();
+      // Off duty on the server: the service stops even if this build is over.
+      await keepAlive.stop();
+      if (generation != _generation) return _reread(courierId);
+      _revision++;
       state = AsyncData(
         DutyState(courier: courier, lastSentAt: current.lastSentAt),
       );
     } catch (error) {
-      final next = current.copyWith(busy: false, problem: toApiFailure(error));
+      final failure = toApiFailure(error);
+      if (generation != _generation) {
+        return _reread(courierId, problem: failure);
+      }
+      final next = current.copyWith(busy: false, problem: failure);
       state = AsyncData(next);
       _sync(next); // still online on the server: keep sharing
     }
@@ -192,15 +277,19 @@ class DutyController extends AsyncNotifier<DutyState> {
   /// Best effort: go offline, then sign out, so dispatch stops offering at once.
   Future<void> signOut() async {
     _stopTimer();
+    // Read before any await: signing out completes even if this controller goes meanwhile.
+    final online = state.value?.online ?? false;
+    final repo = _repo;
+    final session = ref.read(mobileApiProvider).session;
     await _keepAlive.stop();
-    if (state.value?.online ?? false) {
+    if (online) {
       try {
-        await _repo.setAvailable(false);
+        await repo.setAvailable(false);
       } on Object {
         // Signing out never waits on the network; the position goes stale within 2 minutes.
       }
     }
-    await ref.read(mobileApiProvider).session.signOut();
+    await session.signOut();
   }
 
   /// Called by the work screen on app lifecycle changes.
@@ -215,13 +304,19 @@ class DutyController extends AsyncNotifier<DutyState> {
     // Back in front: what changed while away?
     final current = state.value;
     if (current == null) return;
+    final generation = _generation;
+    final revision = _revision;
     try {
       final courier = await _repo.me();
+      // A newer build reads the profile itself; going on or off duty sets its own.
+      if (generation != _generation || revision != _revision) return;
       final next = current.copyWith(courier: courier);
       state = AsyncData(next);
       _sync(next, sendNow: true);
     } catch (_) {
-      _sync(current, sendNow: true);
+      if (generation == _generation && revision == _revision) {
+        _sync(current, sendNow: true);
+      }
     }
   }
 
@@ -250,14 +345,19 @@ class DutyController extends AsyncNotifier<DutyState> {
 
   Future<void> _startKeepAlive() async {
     final s = ref.read(deviceStringsProvider).job;
+    final keepAlive = _keepAlive;
     try {
-      await _keepAlive.start(
+      await keepAlive.start(
         title: s.onDutyTitle,
         text: s.onDutyText,
         channelName: s.onDutyChannel,
       );
     } on Object {
       // Without it the app still works in front; sharing pauses in the background.
+    }
+    // Gone, or signed out, while the service was starting.
+    if (!ref.mounted || ref.read(sessionStateProvider).value is! SignedIn) {
+      await keepAlive.stop();
     }
   }
 
@@ -266,13 +366,26 @@ class DutyController extends AsyncNotifier<DutyState> {
     final current = state.value;
     if (current == null || !current.online) return _stopTimer();
     _sending = true;
+    final generation = _generation;
+    final revision = _revision;
     try {
       final fix = await ref.read(locationSourceProvider).current();
-      if (_timer == null) return; // stopped while locating
-      state = AsyncData(await _send(state.value ?? current, fix));
+      // Stopped while locating.
+      if (generation != _generation || _timer == null) return;
+      final sent = await _send(state.value ?? current, fix);
+      if (generation != _generation) {
+        // Only the server taking the courier off duty must reach the newer build.
+        if (!sent.online) _reread(sent.courier.userId);
+        return;
+      }
+      if (revision != _revision) return;
+      state = AsyncData(sent);
     } on LocationUnavailable {
+      if (generation != _generation || revision != _revision) return;
       final s = state.value;
       if (s != null) state = AsyncData(s.copyWith(reportFailing: true));
+    } on SessionEnded {
+      // Nobody listens to the report timer; the session change sends the app to sign-in.
     } finally {
       _sending = false;
     }
@@ -280,24 +393,29 @@ class DutyController extends AsyncNotifier<DutyState> {
 
   /// Sends one fix and folds the outcome into the state.
   Future<DutyState> _send(DutyState s, LocationFix fix) async {
+    final generation = _generation;
+    final repo = _repo;
     try {
-      final flag = await _repo.report(fix);
+      final flag = await repo.report(fix);
       return flag == null
           ? s.copyWith(lastSentAt: DateTime.now(), reportFailing: false)
           : s.copyWith(reportFailing: true);
     } on ServerRejection catch (e) {
       if (e.code == 'COURIER_NOT_ON_DUTY') {
-        _stopTimer();
-        unawaited(_keepAlive.stop());
+        // The timer and service of a newer build are its own business.
+        if (generation == _generation) {
+          _stopTimer();
+          unawaited(_keepAlive.stop());
+        }
         try {
-          return s.copyWith(courier: await _repo.me(), reportFailing: false);
+          return s.copyWith(courier: await repo.me(), reportFailing: false);
         } catch (_) {
           return s.copyWith(reportFailing: true);
         }
       }
       return s.copyWith(reportFailing: true, problem: e);
     } on SessionEnded {
-      _stopTimer();
+      if (generation == _generation) _stopTimer();
       rethrow;
     } catch (_) {
       return s.copyWith(reportFailing: true);

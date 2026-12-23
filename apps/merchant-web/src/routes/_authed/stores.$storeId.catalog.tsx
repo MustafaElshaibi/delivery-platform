@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
+import { PrescriptionField } from '../../components/prescription-field';
 import { Alert, Badge, Button, Card, Notice, SelectField, TextField } from '../../components/ui';
 import { useDescribeError, useT } from '../../i18n/i18n';
 import { catalogKey, stockKey, type StoreView, useBranch } from '../../lib/branch';
@@ -244,6 +245,9 @@ function ProductRow({
   const remove = useCatalogMutation(storeId, () =>
     deleteFn({ data: { storeId, productId: product.id } }),
   );
+  const markPrescription = useCatalogMutation(storeId, () =>
+    updateFn({ data: { storeId, productId: product.id, requiresPrescription: true } }),
+  );
   const busy = !hydrated || setAvailable.isPending;
 
   return (
@@ -291,6 +295,20 @@ function ProductRow({
         </div>
       </div>
       {product.description && <p className="text-slate-500">{product.description}</p>}
+      {(manage || product.requiresPrescription) && (
+        <PrescriptionField
+          name={product.name}
+          saved={product.requiresPrescription}
+          checked={markPrescription.isPending}
+          disabled={!hydrated || markPrescription.isPending}
+          texts={prescriptionTexts(t)}
+          onChange={() => {
+            if (window.confirm(t.catalog.confirmPrescription(product.name))) {
+              markPrescription.mutate(undefined);
+            }
+          }}
+        />
+      )}
       {editing && (
         <form
           className="flex items-end gap-3"
@@ -369,9 +387,16 @@ function ProductRow({
       <Failure result={setAvailable.data} />
       <Failure result={savePrice.data} />
       <Failure result={remove.data} />
+      <Failure result={markPrescription.data} />
     </li>
   );
 }
+
+const prescriptionTexts = (t: ReturnType<typeof useT>) => ({
+  label: t.catalog.needsPrescription,
+  hint: t.catalog.prescriptionHint,
+  locked: t.catalog.prescriptionLocked,
+});
 
 interface PricedLine {
   name: string;
@@ -420,6 +445,7 @@ function NewProduct({
   const [nameAr, setNameAr] = useState('');
   const [description, setDescription] = useState('');
   const [price, setPrice] = useState('');
+  const [prescription, setPrescription] = useState(false);
   const [variants, setVariants] = useState<PricedLine[]>([]);
   const [groups, setGroups] = useState<GroupDraft[]>([]);
 
@@ -455,6 +481,7 @@ function NewProduct({
         ...(nameAr.trim() ? { nameAr } : {}),
         ...(description.trim() ? { description } : {}),
         priceMinor: basePrice ?? '',
+        ...(prescription ? { requiresPrescription: true } : {}),
         variants: variantLines ?? [],
         optionGroups: groupLines.map((g) => ({ ...g, options: g.options ?? [] })),
       },
@@ -466,6 +493,7 @@ function NewProduct({
     setNameAr('');
     setDescription('');
     setPrice('');
+    setPrescription(false);
     setVariants([]);
     setGroups([]);
   };
@@ -520,6 +548,13 @@ function NewProduct({
             />
           </div>
         </div>
+
+        <PrescriptionField
+          saved={false}
+          checked={prescription}
+          texts={prescriptionTexts(t)}
+          onChange={setPrescription}
+        />
 
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium text-slate-700">{t.catalog.variants}</legend>

@@ -42,6 +42,8 @@ export class PublicProductDto {
   priceMinor!: string;
   @ApiProperty({ type: String, nullable: true, description: 'Public URL of the picture' })
   imageUrl!: string | null;
+  @ApiProperty({ description: 'Listed, but not sold in the app (D-069): cannot be ordered' })
+  requiresPrescription!: boolean;
   @ApiProperty({ type: [PublicVariantDto] }) variants!: PublicVariantDto[];
   @ApiProperty({ type: [PublicOptionGroupDto] }) optionGroups!: PublicOptionGroupDto[];
 }

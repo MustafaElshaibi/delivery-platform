@@ -12828,6 +12828,45 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "openNow",
+            "required": false,
+            "in": "query",
+            "description": "true: only branches that take orders now",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "minRating",
+            "required": false,
+            "in": "query",
+            "description": "Only branches with a public rating of at least this; unrated ones are left out",
+            "schema": {
+              "minimum": 1,
+              "maximum": 5,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "`meta.nextCursor` of the previous page, same filters",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -12856,7 +12895,7 @@
                       }
                     },
                     "meta": {
-                      "$ref": "#/components/schemas/ResponseMetaDto"
+                      "$ref": "#/components/schemas/OpaquePagedResponseMetaDto"
                     }
                   }
                 }
@@ -12894,7 +12933,7 @@
             }
           }
         },
-        "summary": "Branches of the one market serving a point (DC-003), with open-now; 409 MARKET_AMBIGUOUS where markets overlap and no marketId is given",
+        "summary": "Branches of the one market serving a point (DC-003), with open-now; 409 MARKET_AMBIGUOUS where markets overlap and no marketId is given. With openNow, minRating, limit or cursor the list is filtered and paged: open first, then nearest (to the rounded point where the address is hidden), then id, with meta.nextCursor (400 INVALID_CURSOR). Without them: every branch by name (at most 100)",
         "tags": [
           "stores"
         ],
@@ -14696,6 +14735,388 @@
           }
         },
         "summary": "Switch AVAILABILITY_ONLY ⇄ TRACKED (creates stock rows; refused with open reservations)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/stores/{storeId}/products": {
+      "get": {
+        "operationId": "AdminCatalog_products",
+        "parameters": [
+          {
+            "name": "storeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "`meta.nextCursor` of the previous page",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 200,
+              "default": 200,
+              "type": "number"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Part of the name, English or Arabic",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "requiresPrescription",
+            "required": false,
+            "in": "query",
+            "description": "Only marked, or only unmarked",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AdminProductDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PagedResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Every product of a branch that is not deleted, newest first (up to 200 a page)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/stores/{storeId}/products/{productId}/prescription-mark": {
+      "post": {
+        "operationId": "AdminCatalog_markPrescription",
+        "parameters": [
+          {
+            "name": "storeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "productId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrescriptionReasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CatalogOkDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Set a missing prescription mark, with a reason (audited)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/stores/{storeId}/products/{productId}/prescription-clearance": {
+      "post": {
+        "operationId": "AdminCatalog_clearPrescription",
+        "parameters": [
+          {
+            "name": "storeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "productId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrescriptionReasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CatalogOkDto"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Clear a product's prescription mark, with a reason (audited)",
         "tags": [
           "admin"
         ]
@@ -49510,6 +49931,29 @@
           "count"
         ]
       },
+      "NextOpeningDto": {
+        "type": "object",
+        "properties": {
+          "inDays": {
+            "type": "number",
+            "description": "0 = later today, 1 = tomorrow (the branch's calendar), up to 6"
+          },
+          "dayOfWeek": {
+            "type": "number",
+            "description": "0 = Sunday … 6 = Saturday"
+          },
+          "time": {
+            "type": "string",
+            "example": "09:00",
+            "description": "The branch's local time"
+          }
+        },
+        "required": [
+          "inDays",
+          "dayOfWeek",
+          "time"
+        ]
+      },
       "PublicStoreDto": {
         "type": "object",
         "properties": {
@@ -49575,6 +50019,16 @@
                 "$ref": "#/components/schemas/StoreRatingDto"
               }
             ]
+          },
+          "opensNext": {
+            "nullable": true,
+            "description": "Only on a filtered or paged list: when a closed branch opens next; null while open or not within a week",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NextOpeningDto"
+              }
+            ]
           }
         },
         "required": [
@@ -49592,6 +50046,24 @@
           "hours",
           "openNow",
           "rating"
+        ]
+      },
+      "OpaquePagedResponseMetaDto": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Pass as `cursor` to read the next page; null when there is none, absent on an unpaged answer"
+          }
+        },
+        "required": [
+          "requestId"
         ]
       },
       "PublicStoreTypeDto": {
@@ -50090,6 +50562,9 @@
             "format": "uuid",
             "nullable": true
           },
+          "requiresPrescription": {
+            "type": "boolean"
+          },
           "variants": {
             "type": "array",
             "items": {
@@ -50115,6 +50590,7 @@
           "sortOrder",
           "imageUrl",
           "imageFileId",
+          "requiresPrescription",
           "variants",
           "optionGroups"
         ]
@@ -50307,6 +50783,10 @@
           "sortOrder": {
             "type": "number"
           },
+          "requiresPrescription": {
+            "type": "boolean",
+            "description": "Needs a prescription: listed but never ordered (D-069). Default false"
+          },
           "variants": {
             "type": "array",
             "items": {
@@ -50359,6 +50839,10 @@
             "format": "uuid",
             "nullable": true,
             "description": "A finished PRODUCT_IMAGE upload by the same member (T-CATALOG-003); null removes the picture"
+          },
+          "requiresPrescription": {
+            "type": "boolean",
+            "description": "Needs a prescription (D-069). A merchant may turn it on; false on a marked product is refused (403 PRESCRIPTION_CLEAR_STAFF_ONLY)"
           }
         }
       },
@@ -50447,6 +50931,88 @@
         },
         "required": [
           "inventoryMode"
+        ]
+      },
+      "AdminProductDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "categoryName": {
+            "type": "string"
+          },
+          "categoryNameAr": {
+            "type": "string",
+            "nullable": true
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "requiresPrescription": {
+            "type": "boolean"
+          },
+          "imageUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Public URL of the picture"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "nameAr",
+          "description",
+          "categoryName",
+          "categoryNameAr",
+          "isActive",
+          "requiresPrescription",
+          "imageUrl"
+        ]
+      },
+      "PagedResponseMetaDto": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid",
+            "description": "Pass as `cursor` to read the next page; null when there is none"
+          }
+        },
+        "required": [
+          "requestId",
+          "nextCursor"
+        ]
+      },
+      "PrescriptionReasonDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "example": "Checked against the licence list",
+            "description": "Kept in the audit log"
+          }
+        },
+        "required": [
+          "reason"
         ]
       },
       "PublicCategoryDto": {
@@ -50597,6 +51163,10 @@
             "nullable": true,
             "description": "Public URL of the picture"
           },
+          "requiresPrescription": {
+            "type": "boolean",
+            "description": "Listed, but not sold in the app (D-069): cannot be ordered"
+          },
           "variants": {
             "type": "array",
             "items": {
@@ -50618,6 +51188,7 @@
           "description",
           "priceMinor",
           "imageUrl",
+          "requiresPrescription",
           "variants",
           "optionGroups"
         ]
@@ -51390,26 +51961,6 @@
           "supersedesRefundId",
           "createdAt",
           "disbursement"
-        ]
-      },
-      "PagedResponseMetaDto": {
-        "type": "object",
-        "properties": {
-          "requestId": {
-            "type": "string",
-            "nullable": true,
-            "format": "uuid"
-          },
-          "nextCursor": {
-            "type": "string",
-            "nullable": true,
-            "format": "uuid",
-            "description": "Pass as `cursor` to read the next page; null when there is none"
-          }
-        },
-        "required": [
-          "requestId",
-          "nextCursor"
         ]
       },
       "RecordDisbursementDto": {

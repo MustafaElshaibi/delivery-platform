@@ -76,7 +76,8 @@ class OrderReviewSection extends ConsumerWidget {
     // The branch's average may have changed.
     providers
       ..invalidate(storeProvider(storeId))
-      ..invalidate(browseProvider);
+      ..invalidate(browseProvider)
+      ..invalidate(storeFeedProvider);
     messenger.showSnackBar(SnackBar(content: Text(s.reviewThanks)));
   }
 
@@ -190,6 +191,8 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
       _error = null;
     });
     final orderId = widget.state.orderId;
+    // The review is saved, or refused, even if the sheet is gone: the order must show it.
+    final providers = ProviderScope.containerOf(context, listen: false);
     try {
       await ref
           .read(reviewRepositoryProvider)
@@ -200,15 +203,15 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
             courierRating: _courier == 0 ? null : _courier,
             comment: comment.isEmpty ? null : comment,
           );
+      providers.invalidate(reviewStateProvider(orderId));
       if (!mounted) return;
-      ref.invalidate(reviewStateProvider(orderId));
       Navigator.of(context).pop(true);
     } catch (error) {
-      if (!mounted) return;
       // A refusal can mean the window closed meanwhile: the order screen reads the state again.
       if (toApiFailure(error) is ServerRejection) {
-        ref.invalidate(reviewStateProvider(orderId));
+        providers.invalidate(reviewStateProvider(orderId));
       }
+      if (!mounted) return;
       setState(() => _error = failureMessage(error, s));
     } finally {
       if (mounted) setState(() => _busy = false);

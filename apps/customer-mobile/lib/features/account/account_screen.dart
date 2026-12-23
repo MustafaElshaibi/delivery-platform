@@ -1,18 +1,45 @@
 import 'package:dp_mobile_core/account.dart';
 import 'package:dp_mobile_core/support.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/l10n/app_strings.dart';
+import '../../core/providers.dart';
 import '../../core/routing/gate.dart';
 import '../courier_application/courier_application_strings.dart';
 import '../nominations/nominations_entry.dart';
 
 /// The account area: help, and applying to deliver.
-class AccountScreen extends StatelessWidget {
+class AccountScreen extends ConsumerWidget {
   const AccountScreen({super.key});
 
+  Future<void> _signOut(BuildContext context, WidgetRef ref) async {
+    final s = AppStrings.of(context);
+    final auth = ref.read(authRepositoryProvider);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(s.signOut),
+        content: Text(s.signOutConfirm),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialog).pop(false),
+            child: Text(s.cancel),
+          ),
+          FilledButton(
+            key: const Key('sign-out-confirm'),
+            onPressed: () => Navigator.of(dialog).pop(true),
+            child: Text(s.signOut),
+          ),
+        ],
+      ),
+    );
+    if (confirmed ?? false) await auth.signOut();
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final s = CourierApplicationStrings.of(context);
     return Scaffold(
       appBar: AppBar(title: Text(s.account)),
@@ -40,6 +67,12 @@ class AccountScreen extends StatelessWidget {
             onTap: () => context.push(Routes.courierApplication),
           ),
           const NominationsEntry(),
+          ListTile(
+            key: const Key('account-sign-out'),
+            leading: const Icon(Icons.logout),
+            title: Text(AppStrings.of(context).signOut),
+            onTap: () => _signOut(context, ref),
+          ),
         ],
       ),
     );

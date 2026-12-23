@@ -144,7 +144,9 @@ class _Products extends ConsumerWidget {
               // The merchant's picture (T-CATALOG-003); nothing when there is none.
               leading: image == null ? null : ProductThumbnail(url: image),
               title: Text(localizedName(s, p.name, p.nameAr)),
-              subtitle: description == null || description.isEmpty
+              subtitle: p.requiresPrescription
+                  ? Text(s.prescriptionNotSold)
+                  : description == null || description.isEmpty
                   ? null
                   : Text(
                       description,
@@ -251,9 +253,14 @@ class _ProductSheetState extends ConsumerState<ProductSheet> {
             quantity: _quantity,
             replaceCart: replaceCart,
           );
-      navigator.pop();
+      // Closed meanwhile: popping would take the store page away.
+      if (mounted) navigator.pop();
       messenger.showSnackBar(SnackBar(content: Text(s.addedToCart)));
     } on ServerRejection catch (e) {
+      // Marked since the menu was loaded: load it again, so the button goes.
+      if (e.code == 'PRESCRIPTION_REQUIRED') {
+        ref.invalidate(productsProvider(widget.store.id));
+      }
       if (e.code == 'CART_STORE_MISMATCH' && !replaceCart && mounted) {
         setState(() => _busy = false);
         if (await _confirmReplace() && mounted) return _add(replaceCart: true);
@@ -371,40 +378,49 @@ class _ProductSheetState extends ConsumerState<ProductSheet> {
                     ),
                   ),
               ],
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Text(s.quantity),
-                  const Spacer(),
-                  IconButton(
-                    key: const Key('qty-minus'),
-                    onPressed: _quantity > 1
-                        ? () => setState(() => _quantity--)
-                        : null,
-                    icon: const Icon(Icons.remove_circle_outline),
-                  ),
-                  Text('$_quantity', key: const Key('qty')),
-                  IconButton(
-                    key: const Key('qty-plus'),
-                    onPressed: _quantity < 99
-                        ? () => setState(() => _quantity++)
-                        : null,
-                    icon: const Icon(Icons.add_circle_outline),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              ErrorText(_error),
-              FilledButton(
-                key: const Key('add-to-cart'),
-                onPressed: _busy || !_complete ? null : _add,
-                child: _busy
-                    ? const SizedBox.square(
-                        dimension: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Text(s.addToCart),
-              ),
+              if (_p.requiresPrescription) ...[
+                const SizedBox(height: 12),
+                Text(
+                  s.prescriptionNotSold,
+                  key: const Key('prescription-notice'),
+                  style: theme.textTheme.titleSmall,
+                ),
+              ] else ...[
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Text(s.quantity),
+                    const Spacer(),
+                    IconButton(
+                      key: const Key('qty-minus'),
+                      onPressed: _quantity > 1
+                          ? () => setState(() => _quantity--)
+                          : null,
+                      icon: const Icon(Icons.remove_circle_outline),
+                    ),
+                    Text('$_quantity', key: const Key('qty')),
+                    IconButton(
+                      key: const Key('qty-plus'),
+                      onPressed: _quantity < 99
+                          ? () => setState(() => _quantity++)
+                          : null,
+                      icon: const Icon(Icons.add_circle_outline),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                ErrorText(_error),
+                FilledButton(
+                  key: const Key('add-to-cart'),
+                  onPressed: _busy || !_complete ? null : _add,
+                  child: _busy
+                      ? const SizedBox.square(
+                          dimension: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Text(s.addToCart),
+                ),
+              ],
             ],
           ),
         ),
