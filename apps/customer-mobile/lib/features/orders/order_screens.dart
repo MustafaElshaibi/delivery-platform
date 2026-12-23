@@ -13,6 +13,7 @@ import '../../shared/widgets/async_view.dart';
 import '../reviews/review_section.dart';
 import '../shop_providers.dart';
 import '../support/support_pages.dart';
+import 'cancel_order.dart';
 import 'delivery_pin.dart';
 import 'order_tracking.dart';
 
@@ -126,6 +127,7 @@ class OrderScreen extends ConsumerWidget {
                   ],
                 ),
                 Text(s.payCash),
+                OrderCancelSection(order: order),
                 OrderSupportButton(orderId: orderId),
                 if ((order.review?.canReview ?? false) ||
                     (order.review?.reviewed ?? false)) ...[
