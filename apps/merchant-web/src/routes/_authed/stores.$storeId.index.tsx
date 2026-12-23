@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
-import { Alert, Button, Card, Notice, SelectField, TextField } from '../../components/ui';
+import { Alert, Badge, Button, Card, Notice, SelectField, TextField } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { intlLocale } from '../../i18n/locale';
 import { type StoreView, useBranch, useStoreCache } from '../../lib/branch';
@@ -59,8 +59,10 @@ function BranchPage() {
   const s = store.data.value;
   return (
     <div className="space-y-6">
-      <StatusCard store={s} canEdit={can('store.settings')} />
-      <BusyCard store={s} canEdit={can('orders.handle')} />
+      <div className="grid gap-6 lg:grid-cols-2">
+        <StatusCard store={s} canEdit={can('store.settings')} />
+        <BusyCard store={s} canEdit={can('orders.handle')} />
+      </div>
       {/* Forms keep what the member typed; they start from the branch as loaded. */}
       <SettingsCard store={s} canEdit={can('store.settings')} />
       <HoursCard store={s} canEdit={can('store.hours')} />
@@ -80,14 +82,18 @@ function StatusCard({ store, canEdit }: { store: StoreView; canEdit: boolean }) 
   const label = t.storeStatus[store.status] ?? store.status;
   return (
     <Card title={t.settings.takingOrders}>
-      <p className="mb-3 text-sm">
+      <p className="mb-3 ws-body-sm">
         {t.settings.branchStatus}{' '}
-        <strong data-testid="store-status" data-status={store.status}>
-          {label}
-        </strong>
+        <Badge
+          tone={store.status === 'ACTIVE' ? 'green' : store.status === 'PAUSED' ? 'amber' : 'red'}
+        >
+          <span data-testid="store-status" data-status={store.status}>
+            {label}
+          </span>
+        </Badge>
       </p>
       {managedByPlatform && (
-        <p className="text-sm text-slate-500">{t.settings.managedByPlatform(label)}</p>
+        <p className="ws-body-sm text-text-muted">{t.settings.managedByPlatform(label)}</p>
       )}
       <Failure result={status.data} />
       {canEdit && !managedByPlatform && (
@@ -101,7 +107,7 @@ function StatusCard({ store, canEdit }: { store: StoreView; canEdit: boolean }) 
             </Button>
           ) : (
             <Button
-              variant="danger"
+              variant="ghost"
               disabled={!hydrated || status.isPending}
               onClick={() => status.mutate('PAUSED')}
             >
@@ -131,12 +137,12 @@ function BusyCard({ store, canEdit }: { store: StoreView; canEdit: boolean }) {
       : null;
   return (
     <Card title={t.settings.busyTitle}>
-      <p className="mb-3 text-sm text-slate-600">
+      <p className="mb-3 ws-body-sm text-text-muted">
         {busyUntil ? t.settings.busyUntil(at(busyUntil), store.timezone) : t.settings.busyIntro}
       </p>
       <Failure result={busy.data} />
       {canEdit && (
-        <div className="flex items-end gap-3">
+        <div className="flex flex-wrap items-end gap-3">
           <div className="w-48">
             <SelectField
               label={t.settings.busyFor}
@@ -150,7 +156,11 @@ function BusyCard({ store, canEdit }: { store: StoreView; canEdit: boolean }) {
               ))}
             </SelectField>
           </div>
-          <Button disabled={!hydrated || busy.isPending} onClick={() => busy.mutate(minutes)}>
+          <Button
+            variant="ghost"
+            disabled={!hydrated || busy.isPending}
+            onClick={() => busy.mutate(minutes)}
+          >
             {t.settings.setBusy}
           </Button>
           {busyUntil && (
@@ -204,10 +214,10 @@ function SettingsCard({ store, canEdit }: { store: StoreView; canEdit: boolean }
   if (!canEdit) {
     return (
       <Card title={t.settings.detailsTitle}>
-        <dl className="grid grid-cols-2 gap-2 text-sm">
-          <dt className="text-slate-500">{t.settings.prepTime}</dt>
+        <dl className="grid grid-cols-2 gap-2 ws-body-sm">
+          <dt className="text-text-muted">{t.settings.prepTime}</dt>
           <dd>{t.settings.minutes(store.prepTimeMinutes)}</dd>
-          <dt className="text-slate-500">{t.settings.minimumOrder}</dt>
+          <dt className="text-text-muted">{t.settings.minimumOrder}</dt>
           <dd>
             {store.minimumOrderMinor ? (
               <bdi>{formatMoney(store.minimumOrderMinor, store.currency)}</bdi>
@@ -215,7 +225,7 @@ function SettingsCard({ store, canEdit }: { store: StoreView; canEdit: boolean }
               t.settings.none
             )}
           </dd>
-          <dt className="text-slate-500">{t.settings.phone}</dt>
+          <dt className="text-text-muted">{t.settings.phone}</dt>
           <dd>
             <bdi>{store.phone ?? '—'}</bdi>
           </dd>
@@ -226,7 +236,7 @@ function SettingsCard({ store, canEdit }: { store: StoreView; canEdit: boolean }
   return (
     <Card title={t.settings.detailsTitle}>
       <form
-        className="grid grid-cols-2 gap-4"
+        className="grid gap-4 sm:grid-cols-2"
         onSubmit={(e) => {
           e.preventDefault();
           save.mutate(undefined);
@@ -272,7 +282,7 @@ function SettingsCard({ store, canEdit }: { store: StoreView; canEdit: boolean }
             minimum.trim() !== '' && minimumMinor === null ? [t.settings.maxDecimals(exp)] : []
           }
         />
-        <div className="col-span-2 space-y-3">
+        <div className="sm:col-span-2 space-y-3">
           <Failure result={save.data} />
           {save.data?.ok && <Notice>{t.settings.detailsSaved}</Notice>}
           <Button type="submit" disabled={!hydrated || !valid || save.isPending}>
@@ -299,9 +309,9 @@ function HoursCard({ store, canEdit }: { store: StoreView; canEdit: boolean }) {
     <Card title={t.settings.hoursTitle(store.timezone)}>
       {!canEdit ? (
         store.hours.length === 0 ? (
-          <p className="text-sm text-slate-500">{t.settings.noHoursAlwaysClosed}</p>
+          <p className="ws-body-sm text-text-muted">{t.settings.noHoursAlwaysClosed}</p>
         ) : (
-          <ul className="space-y-1 text-sm">
+          <ul className="space-y-1 ws-body-sm">
             {sortIntervals(store.hours).map((h) => (
               <li key={`${h.dayOfWeek}-${h.opens}`}>
                 {t.days[h.dayOfWeek]}: <bdi>{describeInterval(h, t.settings.pastMidnight)}</bdi>
@@ -317,10 +327,14 @@ function HoursCard({ store, canEdit }: { store: StoreView; canEdit: boolean }) {
             save.mutate(undefined);
           }}
         >
-          {rows.length === 0 && <p className="text-sm text-slate-500">{t.settings.noHours}</p>}
+          {rows.length === 0 && <p className="ws-body-sm text-text-muted">{t.settings.noHours}</p>}
           {rows.map((r, i) => (
-            <div key={i} className="flex items-end gap-3" data-testid="hours-row">
-              <div className="w-40">
+            <div
+              key={i}
+              className="grid grid-cols-2 items-end gap-3 border-b border-border pb-4 sm:flex sm:flex-wrap"
+              data-testid="hours-row"
+            >
+              <div className="col-span-2 sm:w-44">
                 <SelectField
                   label={t.settings.day}
                   value={r.dayOfWeek}
@@ -345,10 +359,15 @@ function HoursCard({ store, canEdit }: { store: StoreView; canEdit: boolean }) {
                 value={closingForInput(r.closes)}
                 onChange={(e) => update(i, { closes: e.target.value })}
               />
-              <span className="w-32 pb-2 text-xs text-slate-500">
+              <span className="ws-caption ws-muted sm:w-32 sm:pb-4">
                 {endsNextDay(r) ? t.settings.closesNextDay : ''}
               </span>
-              <Button variant="ghost" onClick={() => setRows(rows.filter((_, j) => j !== i))}>
+              <Button
+                variant="quiet"
+                size="sm"
+                className="sm:mb-1"
+                onClick={() => setRows(rows.filter((_, j) => j !== i))}
+              >
                 {t.common.remove}
               </Button>
             </div>
@@ -375,7 +394,7 @@ function HoursCard({ store, canEdit }: { store: StoreView; canEdit: boolean }) {
           </div>
           <Failure result={save.data} />
           {save.data?.ok && <Notice>{t.settings.hoursSaved}</Notice>}
-          <p className="text-xs text-slate-500">{t.settings.hoursHelp}</p>
+          <p className="ws-caption text-text-muted">{t.settings.hoursHelp}</p>
         </form>
       )}
     </Card>
@@ -403,9 +422,9 @@ function ClosuresCard({ store, canEdit }: { store: StoreView; canEdit: boolean }
   return (
     <Card title={t.settings.closuresTitle}>
       {store.closures.length === 0 ? (
-        <p className="mb-4 text-sm text-slate-500">{t.settings.noClosures}</p>
+        <p className="mb-4 ws-body-sm text-text-muted">{t.settings.noClosures}</p>
       ) : (
-        <ul className="mb-4 divide-y divide-slate-100 text-sm" data-testid="closures">
+        <ul className="mb-4 divide-y divide-border ws-body-sm" data-testid="closures">
           {store.closures.map((c) => (
             <li key={c.id} className="flex items-center gap-3 py-2">
               <span>
@@ -413,7 +432,7 @@ function ClosuresCard({ store, canEdit }: { store: StoreView; canEdit: boolean }
                 {t.settings.rangeArrow}
                 {at(String(c.endsAt))}
               </span>
-              <span className="text-slate-500">{c.reason}</span>
+              <span className="text-text-muted">{c.reason}</span>
               {canEdit && (
                 <Button
                   variant="ghost"
@@ -431,7 +450,7 @@ function ClosuresCard({ store, canEdit }: { store: StoreView; canEdit: boolean }
       <Failure result={remove.data} />
       {canEdit && (
         <form
-          className="grid grid-cols-2 gap-4"
+          className="grid gap-4 sm:grid-cols-2"
           onSubmit={(e) => {
             e.preventDefault();
             add.mutate(undefined);
@@ -449,7 +468,7 @@ function ClosuresCard({ store, canEdit }: { store: StoreView; canEdit: boolean }
             value={endsAt}
             onChange={(e) => setEndsAt(e.target.value)}
           />
-          <div className="col-span-2">
+          <div className="sm:col-span-2">
             <TextField
               label={t.settings.reason}
               value={reason}
@@ -457,7 +476,7 @@ function ClosuresCard({ store, canEdit }: { store: StoreView; canEdit: boolean }
               onChange={(e) => setReason(e.target.value)}
             />
           </div>
-          <div className="col-span-2 space-y-3">
+          <div className="sm:col-span-2 space-y-3">
             <Failure result={add.data} />
             <Button
               type="submit"

@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
-import { Alert, Button, Card, TextField } from '../../components/ui';
+import { Alert, Button, Card, Loading, TextField } from '../../components/ui';
 import { useDescribeError, useT } from '../../i18n/i18n';
 import { catalogKey, stockKey, useBranch } from '../../lib/branch';
 import { toAsciiDigits } from '../../lib/digits';
@@ -41,12 +41,11 @@ function StockPage() {
   if (!tracked) {
     return (
       <Card title={t.stock.title}>
-        <p className="text-sm text-slate-600">{t.stock.availabilityOnly}</p>
+        <p className="ws-body-sm text-text-muted">{t.stock.availabilityOnly}</p>
       </Card>
     );
   }
-  if (stock.isPending || catalog.isPending)
-    return <p className="text-sm text-slate-500">{t.common.loading}</p>;
+  if (stock.isPending || catalog.isPending) return <Loading>{t.common.loading}</Loading>;
   if (stock.isError || catalog.isError) return <Alert>{t.stock.loadFailed}</Alert>;
   if (!stock.data.ok) return <Alert>{describe(stock.data.error)}</Alert>;
 
@@ -66,34 +65,40 @@ function StockPage() {
   return (
     <Card title={t.stock.title}>
       {stock.data.value.length === 0 ? (
-        <p className="text-sm text-slate-500">{t.stock.empty}</p>
+        <p className="ws-body-sm text-text-muted">{t.stock.empty}</p>
       ) : (
-        <table className="w-full text-start text-sm">
-          <thead className="text-slate-500">
-            <tr>
-              <th className="py-2 text-start">{t.stock.product}</th>
-              <th className="text-start">{t.stock.onHand}</th>
-              <th className="text-start">{t.stock.reserved}</th>
-              <th className="text-start">{t.stock.available}</th>
-              {can('inventory.manage') && <th className="text-start">{t.stock.stockCount}</th>}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {stock.data.value.map((r) => (
-              <StockLine
-                key={r.itemId}
-                storeId={storeId}
-                row={r}
-                label={label(r)}
-                canAdjust={can('inventory.manage')}
-              />
-            ))}
-          </tbody>
-        </table>
+        <div className="lg:overflow-x-auto">
+          <table className="ws-table">
+            <thead className="max-lg:sr-only">
+              <tr>
+                <th>{t.stock.product}</th>
+                <th>{t.stock.onHand}</th>
+                <th>{t.stock.reserved}</th>
+                <th>{t.stock.available}</th>
+                {can('inventory.manage') && <th>{t.stock.stockCount}</th>}
+              </tr>
+            </thead>
+            <tbody className="max-lg:block">
+              {stock.data.value.map((r) => (
+                <StockLine
+                  key={r.itemId}
+                  storeId={storeId}
+                  row={r}
+                  label={label(r)}
+                  canAdjust={can('inventory.manage')}
+                />
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </Card>
   );
 }
+
+/** The column's name inside the cell, where the table's head is not shown. */
+const labelled =
+  'ws-num max-lg:before:block max-lg:before:text-xs max-lg:before:font-normal max-lg:before:text-text-muted max-lg:before:content-[attr(data-label)]';
 
 function StockLine({
   storeId,
@@ -126,15 +131,28 @@ function StockLine({
     },
   });
   return (
-    <tr data-testid={`stock-${label}`}>
-      <td className="py-2">{label}</td>
-      <td data-testid="on-hand">{row.onHand}</td>
-      <td>{row.reserved}</td>
-      <td data-testid="available">{row.available}</td>
+    <tr
+      data-testid={`stock-${label}`}
+      className="max-lg:grid max-lg:grid-cols-3 max-lg:border-t max-lg:border-border max-lg:py-3 max-lg:[&>td]:border-0 max-lg:[&>td]:p-1"
+    >
+      <td className="font-medium max-lg:col-span-3">{label}</td>
+      <td className={labelled} data-label={t.stock.onHand} data-testid="on-hand">
+        {row.onHand}
+      </td>
+      <td className={labelled} data-label={t.stock.reserved}>
+        {row.reserved}
+      </td>
+      <td
+        className={`${labelled} font-semibold`}
+        data-label={t.stock.available}
+        data-testid="available"
+      >
+        {row.available}
+      </td>
       {canAdjust && (
-        <td className="py-2">
+        <td className="max-lg:col-span-3">
           <form
-            className="flex items-end gap-2"
+            className="flex flex-wrap items-end sm:flex-nowrap gap-2"
             onSubmit={(e) => {
               e.preventDefault();
               adjust.mutate();
@@ -154,6 +172,7 @@ function StockLine({
               onChange={(e) => setReason(e.target.value)}
             />
             <Button
+              variant="ghost"
               type="submit"
               disabled={
                 !hydrated || adjust.isPending || Number.isNaN(onHand) || reason.trim().length < 3

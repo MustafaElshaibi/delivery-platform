@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { createFileRoute } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useRef, useState } from 'react';
-import { Alert, Badge, Button, Card } from '../../components/ui';
+import { Alert, BackLink, Badge, Button, Card, Loading, TextArea } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { intlLocale } from '../../i18n/locale';
 import { useLive } from '../../lib/live';
@@ -64,12 +64,8 @@ function TicketPage() {
     },
   });
 
-  const back = (
-    <Link to="/support" search={{}} className="text-sm underline">
-      {t.support.back}
-    </Link>
-  );
-  if (ticket.isPending) return <p className="text-sm text-slate-500">{t.common.loading}</p>;
+  const back = <BackLink to="/support" search={{}} label={t.support.back} />;
+  if (ticket.isPending) return <Loading>{t.common.loading}</Loading>;
   if (ticket.isError || !ticket.data.ok) {
     return (
       <div className="space-y-4">
@@ -91,10 +87,10 @@ function TicketPage() {
     <div className="space-y-6">
       {back}
       <div className="space-y-2">
-        <h1 className="text-2xl font-semibold">
+        <h1 className="ws-title-lg">
           <bdi>{v.subject}</bdi>
         </h1>
-        <p className="flex flex-wrap items-center gap-3 text-sm text-slate-600">
+        <p className="flex flex-wrap items-center gap-3 ws-body-sm text-text-muted">
           <span>{t.support.number(v.number)}</span>
           <span data-testid="ticket-status" data-status={v.status}>
             <Badge tone={ticketTone(v.status)}>{t.support.statuses[v.status] ?? v.status}</Badge>
@@ -108,8 +104,8 @@ function TicketPage() {
           {v.messages.map((m) => (
             <li
               key={m.id}
-              className={`max-w-[85%] rounded-lg p-3 text-sm ${
-                m.author === 'YOU' ? 'ms-auto bg-slate-100' : 'border border-slate-200'
+              className={`max-w-[85%] rounded-card px-4 py-3 ${
+                m.author === 'YOU' ? 'ms-auto bg-primary-soft' : 'bg-surface-sunken'
               }`}
             >
               <p className="font-medium">
@@ -119,7 +115,7 @@ function TicketPage() {
               <p dir="auto" className="whitespace-pre-line">
                 {m.body}
               </p>
-              <p className="mt-1 text-xs text-slate-500">{when(m.createdAt)}</p>
+              <p className="mt-1 ws-caption text-text-muted">{when(m.createdAt)}</p>
             </li>
           ))}
         </ul>
@@ -136,24 +132,22 @@ function TicketPage() {
           }}
         >
           {v.status === 'RESOLVED' && (
-            <p className="text-sm text-slate-600">{t.support.replyReopens}</p>
+            <p className="ws-body-sm text-text-muted">{t.support.replyReopens}</p>
           )}
-          <label className="block text-sm">
-            <span className="mb-1 block font-medium text-slate-700">{t.support.reply}</span>
-            <textarea
-              value={text}
-              dir="auto"
-              rows={4}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900"
-              onChange={(e) => setText(e.target.value)}
-            />
-          </label>
+          <TextArea
+            label={t.support.reply}
+            value={text}
+            dir="auto"
+            rows={4}
+
+            onChange={(e) => setText(e.target.value)}
+          />
           <Button type="submit" disabled={!hydrated || reply.isPending || !validBody(text)}>
             {t.support.sendReply}
           </Button>
         </form>
       ) : (
-        <p className="text-sm text-slate-600" data-testid="no-reply">
+        <p className="ws-body-sm text-text-muted" data-testid="no-reply">
           {v.status === 'CLOSED' ? t.support.closed : t.support.reopenExpired}
         </p>
       )}

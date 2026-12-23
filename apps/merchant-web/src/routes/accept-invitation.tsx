@@ -3,8 +3,9 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
+import { AuthPage } from '../components/auth-page';
 import { Alert, Button, Card, errorMessages, Notice, TextField } from '../components/ui';
-import { LanguageSwitch, useDescribeError, useT } from '../i18n/i18n';
+import { useDescribeError, useT } from '../i18n/i18n';
 import { useHydrated } from '../lib/use-hydrated';
 import {
   acceptInvitation,
@@ -44,22 +45,27 @@ function AcceptInvitationPage() {
   }, []);
 
   return (
-    <main className="mx-auto mt-16 max-w-sm px-4">
-      <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">{t.invitation.title}</h1>
-        <LanguageSwitch />
-      </div>
+    <AuthPage
+      title={t.invitation.title}
+      footer={
+        <>
+          <Link to="/login" className="link">
+            {t.invitation.haveAccount}
+          </Link>
+        </>
+      }
+    >
       <Card>
         {done ? (
-          <div className="space-y-4 text-sm">
+          <div className="space-y-4 ws-body-sm">
             <Notice>{done === 'new' ? t.invitation.ready : t.invitation.joined}</Notice>
-            <Link to="/login" className="font-medium underline">
+            <Link to="/login" className="link">
               {t.common.signIn}
             </Link>
           </div>
         ) : (
           <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-1 rounded-md bg-slate-100 p-1" role="group">
+            <div className="ws-segments" role="group">
               {(['new', 'existing'] as const).map((m) => (
                 <button
                   key={m}
@@ -69,9 +75,7 @@ function AcceptInvitationPage() {
                     setMode(m);
                     setSwitchReason(null);
                   }}
-                  className={`rounded px-2 py-1.5 text-sm font-medium ${
-                    mode === m ? 'bg-white shadow-sm' : 'text-slate-600'
-                  }`}
+                  className="ws-body-sm"
                 >
                   {m === 'new' ? t.invitation.newAccount : t.invitation.existingAccount}
                 </button>
@@ -104,12 +108,7 @@ function AcceptInvitationPage() {
           </div>
         )}
       </Card>
-      <p className="mt-4 text-center text-sm">
-        <Link to="/login" className="underline">
-          {t.invitation.haveAccount}
-        </Link>
-      </p>
-    </main>
+    </AuthPage>
   );
 }
 
@@ -217,7 +216,7 @@ function NewAccountForm(props: {
           </Button>
         )}
       </form.Subscribe>
-      <p className="text-xs text-slate-500">{t.invitation.forEmail}</p>
+      <p className="ws-caption text-text-muted">{t.invitation.forEmail}</p>
     </form>
   );
 }
@@ -298,7 +297,7 @@ function ExistingAccountForm(props: {
           </Button>
           <button
             type="button"
-            className="text-sm underline"
+            className="link ws-body-sm"
             onClick={() => {
               setChallengeId(null);
               setError(null);
@@ -309,7 +308,7 @@ function ExistingAccountForm(props: {
         </>
       ) : (
         <>
-          <p className="text-sm text-slate-600">{t.invitation.existingIntro}</p>
+          <p className="ws-body-sm text-text-muted">{t.invitation.existingIntro}</p>
           <TextField
             label={t.invitation.accountPassword}
             type="password"

@@ -190,6 +190,7 @@ export const ar: Messages = {
     signingIn: 'جارٍ تسجيل الدخول…',
     forgot: 'نسيت كلمة المرور؟',
     haveInvitation: 'لديك رمز دعوة؟ انضم إلى تاجر',
+    promise: 'استقبل الطلبات، وأدر قائمتك، واعرف مستحقاتك.',
   },
 
   mfa: {
@@ -266,6 +267,7 @@ export const ar: Messages = {
   days: ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'],
 
   shell: {
+    pages: 'الصفحات',
     myBranches: 'فروعي',
   },
 
@@ -392,7 +394,8 @@ export const ar: Messages = {
     loading: 'جارٍ تحميل القائمة…',
     loadFailed: 'تعذّر تحميل القائمة. حاول مرة أخرى.',
     noCategories: 'لا توجد أقسام بعد.',
-    noCategoriesAddAbove: 'لا توجد أقسام بعد: أضف قسمًا من الأعلى.',
+    noCategoriesAddFirst: 'لا توجد أقسام بعد: أضف أول قسم.',
+    goToForms: 'أضف إلى القائمة',
     newCategory: 'قسم جديد',
     categoryName: 'اسم القسم',
     arabicCategoryName: 'اسم القسم بالعربية',
@@ -510,6 +513,7 @@ export const ar: Messages = {
     leftToAccept: (time: string) => `متبقٍ ${time} للقبول`,
     items: (n: number) => plural(n, 'صنف واحد', 'صنفان', 'أصناف', 'صنفًا'),
     confirmReturnLink: 'أكّد عند عودة البضاعة',
+    details: 'التفاصيل',
     detailsReject: 'التفاصيل / الرفض',
     loadOrderFailed: 'تعذّر تحميل الطلب.',
     orderLabel: (ref: string) => `الطلب ${ref}`,
@@ -559,7 +563,7 @@ export const ar: Messages = {
   branch: {
     reviews: 'التقييمات',
     loadFailed: 'تعذّر تحميل الفرع. حاول مرة أخرى.',
-    back: '→ فروعي',
+    back: 'العودة إلى فروعي',
     sections: 'أقسام الفرع',
     orders: 'الطلبات',
     branchAndHours: 'الفرع وأوقات العمل',

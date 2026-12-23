@@ -15,7 +15,7 @@ import {
   startDocumentUpload,
 } from '../server/documents.functions';
 import { completeUpload } from '../server/files.functions';
-import { Alert, Button, Card, SelectField } from './ui';
+import { Alert, Badge, Button, buttonClass, Card, SelectField } from './ui';
 
 type FileContentType = (typeof DOCUMENT_FILE_TYPES)[number];
 
@@ -84,28 +84,33 @@ export function DocumentsCard({ merchantId, readOnly }: { merchantId: string; re
       {documents.data && !documents.data.ok && <Alert>{describe(documents.data.error)}</Alert>}
       {error && <Alert>{error}</Alert>}
       {documents.data?.ok && list.length === 0 && (
-        <p className="text-sm text-slate-500">{t.documents.none}</p>
+        <p className="ws-body-sm text-text-muted">{t.documents.none}</p>
       )}
-      <ul className="divide-y divide-slate-100 text-sm" data-testid="documents">
+      <ul className="divide-y divide-border ws-body-sm" data-testid="documents">
         {list.map((d) => {
           const name = d.fileName ?? t.documents.type[d.type as DocumentType];
           return (
             <li key={d.id} className="flex flex-wrap items-center gap-3 py-3">
               <span className="font-medium">{t.documents.type[d.type as DocumentType]}</span>
-              <bdi className="text-slate-500">{name}</bdi>
-              <span className="text-slate-500">{date.format(new Date(String(d.createdAt)))}</span>
-              <span data-testid="document-status" data-status={d.status}>
-                {t.documents.status[d.status as 'SUBMITTED' | 'ACCEPTED' | 'REJECTED']}
-              </span>
-              {d.reviewReason && <bdi className="text-slate-500">({d.reviewReason})</bdi>}
+              <bdi className="text-text-muted">{name}</bdi>
+              <span className="text-text-muted">{date.format(new Date(String(d.createdAt)))}</span>
+              <Badge
+                tone={d.status === 'ACCEPTED' ? 'green' : d.status === 'REJECTED' ? 'red' : 'amber'}
+              >
+                <span data-testid="document-status" data-status={d.status}>
+                  {t.documents.status[d.status as 'SUBMITTED' | 'ACCEPTED' | 'REJECTED']}
+                </span>
+              </Badge>
+              {d.reviewReason && <bdi className="text-text-muted">({d.reviewReason})</bdi>}
               <span className="ms-auto flex items-center gap-2">
                 {link?.id === d.id ? (
-                  <a href={link.url} target="_blank" rel="noreferrer" className="underline">
+                  <a href={link.url} target="_blank" rel="noreferrer" className="link">
                     {t.documents.openFile}
                   </a>
                 ) : (
                   <Button
                     variant="ghost"
+                    size="sm"
                     aria-label={`${t.documents.getLink}: ${name}`}
                     disabled={!hydrated || open.isPending}
                     onClick={() => open.mutate(d.id)}
@@ -131,7 +136,7 @@ export function DocumentsCard({ merchantId, readOnly }: { merchantId: string; re
               </option>
             ))}
           </SelectField>
-          <label className="cursor-pointer text-sm underline">
+          <label className={`${buttonClass()} focus-within:outline-3`}>
             {upload.isPending ? t.documents.uploading : t.documents.upload}
             <input
               type="file"
@@ -146,7 +151,7 @@ export function DocumentsCard({ merchantId, readOnly }: { merchantId: string; re
               }}
             />
           </label>
-          <p className="w-full text-xs text-slate-500">{t.documents.rules}</p>
+          <p className="w-full ws-caption text-text-muted">{t.documents.rules}</p>
         </div>
       )}
     </Card>

@@ -21,7 +21,7 @@ export const supportAr: typeof supportEn = {
   askAboutOrder: 'اسأل الدعم عن هذا الطلب',
   number: (n) => `رقم ${n}`,
   updated: (when) => `آخر رسالة ${when}`,
-  back: '→ كل طلبات الدعم',
+  back: 'كل طلبات الدعم',
   conversation: 'المحادثة',
   you: 'أنت',
   support: 'الدعم',

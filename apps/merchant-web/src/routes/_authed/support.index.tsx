@@ -3,7 +3,18 @@ import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useRef, useState } from 'react';
 import { z } from 'zod';
-import { Alert, Badge, Button, Card, SelectField, TextField } from '../../components/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Empty,
+  Loading,
+  PageHead,
+  SelectField,
+  TextArea,
+  TextField,
+} from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { intlLocale } from '../../i18n/locale';
 import { useLive } from '../../lib/live';
@@ -66,33 +77,28 @@ function SupportPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold">{t.support.title}</h1>
-        {!writing && !orderId && (
-          <Button className="ms-auto" onClick={() => setWriting(true)}>
-            {t.support.newTicket}
-          </Button>
-        )}
-      </div>
-      <p className="max-w-3xl text-sm text-slate-600">{t.support.intro}</p>
+      <PageHead
+        title={t.support.title}
+        intro={t.support.intro}
+        actions={
+          !writing &&
+          !orderId && <Button onClick={() => setWriting(true)}>{t.support.newTicket}</Button>
+        }
+      />
       {(writing || orderId) && <NewTicket key={orderId ?? 'none'} orderId={orderId} />}
       <Card>
-        {query.isPending && <p className="text-sm text-slate-500">{t.common.loading}</p>}
+        {query.isPending && <Loading>{t.common.loading}</Loading>}
         {query.isError && <Alert>{query.error.message || t.support.loadFailed}</Alert>}
         {query.isSuccess && items.length === 0 && (
-          <p className="text-sm text-slate-500" data-testid="tickets-empty">
+          <Empty icon="chat" data-testid="tickets-empty">
             {t.support.none}
-          </p>
+          </Empty>
         )}
         {items.length > 0 && (
-          <ul className="divide-y divide-slate-100" data-testid="tickets">
+          <ul className="divide-y divide-border" data-testid="tickets">
             {items.map((ticket) => (
-              <li key={ticket.id} className="flex flex-wrap items-center gap-3 py-3 text-sm">
-                <Link
-                  to="/support/$ticketId"
-                  params={{ ticketId: ticket.id }}
-                  className="font-medium underline"
-                >
+              <li key={ticket.id} className="flex flex-wrap items-center gap-3 py-3 ws-body-sm">
+                <Link to="/support/$ticketId" params={{ ticketId: ticket.id }} className="link">
                   <bdi>{ticket.subject}</bdi>
                 </Link>
                 <span data-testid="ticket-status" data-status={ticket.status}>
@@ -100,8 +106,8 @@ function SupportPage() {
                     {t.support.statuses[ticket.status] ?? ticket.status}
                   </Badge>
                 </span>
-                <span className="text-slate-500">{t.support.number(ticket.number)}</span>
-                <span className="ms-auto text-slate-500">
+                <span className="text-text-muted">{t.support.number(ticket.number)}</span>
+                <span className="ms-auto text-text-muted">
                   {t.support.updated(when(ticket.lastMessageAt))}
                 </span>
               </li>
@@ -171,15 +177,16 @@ function NewTicket({ orderId }: { orderId: string | undefined }) {
         }}
       >
         {orderId && (
-          <p className="flex flex-wrap items-center gap-3 text-sm" data-testid="ticket-order">
+          <p className="flex flex-wrap items-center gap-3 ws-body-sm" data-testid="ticket-order">
             <span>{t.support.aboutOrder(shortRef(orderId))}</span>
-            <Link to="/support" search={{}} className="underline">
+            <Link to="/support" search={{}} className="link">
               {t.support.removeOrder}
             </Link>
           </p>
         )}
         <SelectField
           label={t.support.category}
+          errors={tried && !category ? [t.support.chooseCategory] : []}
           value={category}
           onChange={(e) => setCategory(e.target.value as TicketCategory | '')}
         >
@@ -190,7 +197,6 @@ function NewTicket({ orderId }: { orderId: string | undefined }) {
             </option>
           ))}
         </SelectField>
-        {tried && !category && <p className="text-xs text-red-600">{t.support.chooseCategory}</p>}
         <TextField
           label={t.support.subject}
           value={subject}
@@ -202,19 +208,16 @@ function NewTicket({ orderId }: { orderId: string | undefined }) {
           }
           onChange={(e) => setSubject(e.target.value)}
         />
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium text-slate-700">{t.support.message}</span>
-          <textarea
-            value={body}
-            dir="auto"
-            rows={5}
-            className="w-full rounded-md border border-slate-300 px-3 py-2 outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900"
-            onChange={(e) => setBody(e.target.value)}
-          />
-          {((tried && !validBody(body)) || refusedFields.has('body')) && (
-            <span className="mt-1 block text-xs text-red-600">{t.support.messageRule}</span>
-          )}
-        </label>
+        <TextArea
+          label={t.support.message}
+          value={body}
+          dir="auto"
+          rows={5}
+          errors={
+            (tried && !validBody(body)) || refusedFields.has('body') ? [t.support.messageRule] : []
+          }
+          onChange={(e) => setBody(e.target.value)}
+        />
         {refused && <Alert>{describe(refused)}</Alert>}
         {open.isError && <Alert>{t.support.loadFailed}</Alert>}
         <Button type="submit" disabled={!hydrated || open.isPending}>

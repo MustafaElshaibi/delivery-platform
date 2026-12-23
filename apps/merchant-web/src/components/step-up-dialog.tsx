@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useDescribeError, useT } from '../i18n/i18n';
 import { STEP_UP_EVENT, type StepUpMethod } from '../lib/step-up';
 import { stepUp } from '../server/step-up.functions';
+import { Dialog } from './dialog';
 import { Alert, Button, TextField } from './ui';
 
 /** Asks for a fresh code (or password) after a sensitive action was refused (T-AUTH-018). */
@@ -39,26 +40,23 @@ export function StepUpDialog() {
 
   if (!method) {
     return done ? (
-      <p role="status" className="bg-emerald-50 px-4 py-2 text-center text-sm text-emerald-800">
+      <p role="status" className="bg-success-soft px-4 py-3 text-center font-medium text-success">
         {t.stepUp.done}
       </p>
     ) : null;
   }
   const valid = method === 'password' ? value.length > 0 : /^\d{6}$/.test(value.trim());
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+    <Dialog kind="box" label={t.stepUp.title} onClose={() => setMethod(null)}>
       <form
-        role="dialog"
-        aria-modal="true"
-        aria-label={t.stepUp.title}
-        className="w-full max-w-sm space-y-3 rounded-lg bg-white p-5 shadow-lg"
+        className="space-y-4 p-6"
         onSubmit={(e) => {
           e.preventDefault();
           if (valid) confirm.mutate();
         }}
       >
-        <h2 className="text-lg font-semibold">{t.stepUp.title}</h2>
-        <p className="text-sm text-slate-600">{t.stepUp.intro}</p>
+        <h2 className="ws-title">{t.stepUp.title}</h2>
+        <p className="ws-muted">{t.stepUp.intro}</p>
         <TextField
           label={method === 'password' ? t.stepUp.password : t.stepUp.code}
           type={method === 'password' ? 'password' : 'text'}
@@ -79,6 +77,6 @@ export function StepUpDialog() {
           </Button>
         </div>
       </form>
-    </div>
+    </Dialog>
   );
 }

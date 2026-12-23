@@ -187,6 +187,7 @@ export const en = {
     signingIn: 'Signing in…',
     forgot: 'Forgot your password?',
     haveInvitation: 'Have an invitation code? Join a merchant',
+    promise: 'Take orders, run your menu and see what you are paid.',
   },
 
   mfa: {
@@ -267,6 +268,7 @@ export const en = {
   days: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
 
   shell: {
+    pages: 'Pages',
     myBranches: 'My branches',
   },
 
@@ -393,7 +395,8 @@ export const en = {
     loading: 'Loading the menu…',
     loadFailed: 'Could not load the menu. Try again.',
     noCategories: 'No categories yet.',
-    noCategoriesAddAbove: 'No categories yet: add one above.',
+    noCategoriesAddFirst: 'No categories yet: add the first one.',
+    goToForms: 'Add to the menu',
     newCategory: 'New category',
     categoryName: 'Category name',
     arabicCategoryName: 'Arabic category name',
@@ -510,6 +513,7 @@ export const en = {
     leftToAccept: (time: string) => `${time} left to accept`,
     items: (n: number) => `${n} item${n === 1 ? '' : 's'}`,
     confirmReturnLink: 'Confirm when the goods are back',
+    details: 'Details',
     detailsReject: 'Details / reject',
     loadOrderFailed: 'Could not load the order.',
     orderLabel: (ref: string) => `Order ${ref}`,
@@ -559,7 +563,7 @@ export const en = {
   branch: {
     reviews: 'Reviews',
     loadFailed: 'Could not load the branch. Try again.',
-    back: '← My branches',
+    back: 'Back to my branches',
     sections: 'Branch sections',
     orders: 'Orders',
     branchAndHours: 'Branch & hours',

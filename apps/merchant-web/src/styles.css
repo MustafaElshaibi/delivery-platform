@@ -1,15 +1,83 @@
 @import 'tailwindcss';
+@import '@dp/design-system/fonts.css';
+@import '@dp/design-system/tokens.css';
+@import '@dp/design-system/tailwind.css';
+/* In a layer, so that a Tailwind class on an element wins over the component's own style. */
+@import '@dp/design-system/components.css' layer(components);
 
-/* Platform colours from the branding (T-BRAND-002), set on <html> by the root route; the
-   Wassel defaults apply until then. */
-@theme inline {
-  --color-brand-primary: var(--brand-primary, #0f766e);
-  --color-brand-secondary: var(--brand-secondary, #0f172a);
-  --color-brand-accent: var(--brand-accent, #f59e0b);
-}
+@layer components {
+  /* A link inside text or a list: coloured, and underlined where colour alone would not do. */
+  .link {
+    color: var(--ws-primary);
+    font-weight: 500;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+  }
+  .link:hover {
+    text-decoration-thickness: 2px;
+  }
 
-@layer base {
-  body {
-    @apply bg-slate-50 text-slate-900 antialiased;
+  /* Page navigation: a rail beside the page, a bar under it on a phone. */
+  .nav-item {
+    display: grid;
+    justify-items: center;
+    gap: var(--ws-space-1);
+    padding: var(--ws-space-2) var(--ws-space-1);
+    border-radius: var(--ws-radius-control);
+    color: var(--ws-text-muted);
+    font: var(--ws-type-caption);
+    text-align: center;
+  }
+  .nav-item:hover {
+    color: var(--ws-text);
+  }
+  .nav-item .ws-icon {
+    inline-size: 56px;
+    block-size: 32px;
+    padding: 4px;
+    border-radius: var(--ws-radius-full);
+  }
+  .nav-item[aria-current] {
+    color: var(--ws-primary-strong);
+  }
+  .nav-item[aria-current] .ws-icon {
+    background: var(--ws-primary-soft);
+  }
+
+  /* Sections of one branch. */
+  .tab {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ws-space-2);
+    min-block-size: var(--ws-size-touch);
+    padding-inline: var(--ws-space-4);
+    border-radius: var(--ws-radius-full);
+    color: var(--ws-text-muted);
+    font: var(--ws-type-label);
+  }
+  .tab:hover {
+    background: var(--ws-surface-sunken);
+    color: var(--ws-text);
+  }
+  .tab[aria-current] {
+    background: var(--ws-primary-soft);
+    color: var(--ws-primary-strong);
+  }
+
+  dialog::backdrop {
+    background: rgb(23 14 12 / 0.5);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .drawer[open] {
+      animation: drawer-in var(--ws-motion-base) var(--ws-ease);
+    }
+  }
+  @keyframes drawer-in {
+    from {
+      opacity: 0;
+      translate: 0 12px;
+    }
   }
 }

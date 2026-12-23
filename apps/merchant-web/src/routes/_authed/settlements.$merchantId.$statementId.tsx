@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { createFileRoute } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
-import { Alert, Badge, Button, Card } from '../../components/ui';
+import { Alert, BackLink, Badge, Button, Card, Loading } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { payoutWording, position, signedMoney, stillPayableFor } from '../../lib/settlements';
 import { getSettlement } from '../../server/settlements.functions';
@@ -31,11 +31,9 @@ function StatementPage() {
   const [moreBusy, setMoreBusy] = useState(false);
   const [moreError, setMoreError] = useState('');
   const back = (
-    <Link to="/settlements/$merchantId" params={{ merchantId }} className="text-sm underline">
-      {t.settlements.back}
-    </Link>
+    <BackLink to="/settlements/$merchantId" params={{ merchantId }} label={t.settlements.back} />
   );
-  if (query.isPending) return <p className="text-sm text-slate-500">{t.common.loading}</p>;
+  if (query.isPending) return <Loading>{t.common.loading}</Loading>;
   if (!query.data?.ok) {
     return (
       <div className="space-y-4">
@@ -70,30 +68,30 @@ function StatementPage() {
       {back}
       <Card>
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-xl font-semibold">{t.settlements.title}</h1>
+          <h1 className="ws-title-lg">{t.settlements.title}</h1>
           <Badge tone={s.status === 'PAID' ? 'green' : 'slate'}>
             {t.settlements.statusNames[s.status] ?? s.status}
           </Badge>
         </div>
-        <p className="mt-3 text-lg" data-testid="statement-position">
+        <p className="ws-title-lg mt-4 text-primary" data-testid="statement-position">
           {t.settlements[pos.kind]}
           {pos.kind !== 'even' && <>: {money(pos.absolute)}</>}
         </p>
-        <dl className="mt-4 grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
+        <dl className="ws-num mt-5 grid grid-cols-2 gap-4 rounded-control bg-surface-sunken p-4 sm:grid-cols-4 [&_dd]:font-semibold">
           <div>
-            <dt className="text-xs text-slate-500">{t.settlements.broughtForward}</dt>
+            <dt className="ws-caption text-text-muted">{t.settlements.broughtForward}</dt>
             <dd>{money(s.broughtForwardMinor)}</dd>
           </div>
           <div>
-            <dt className="text-xs text-slate-500">{t.settlements.periodNet}</dt>
+            <dt className="ws-caption text-text-muted">{t.settlements.periodNet}</dt>
             <dd>{money(s.periodNetMinor)}</dd>
           </div>
           <div>
-            <dt className="text-xs text-slate-500">{t.settlements.paid}</dt>
+            <dt className="ws-caption text-text-muted">{t.settlements.paid}</dt>
             <dd data-testid="statement-paid">{money(s.paidMinor)}</dd>
           </div>
           <div>
-            <dt className="text-xs text-slate-500">{t.settlements.stillPayable}</dt>
+            <dt className="ws-caption text-text-muted">{t.settlements.stillPayable}</dt>
             <dd data-testid="statement-still">
               {still === null ? t.settlements.carriedNote : money(still)}
             </dd>
@@ -102,8 +100,8 @@ function StatementPage() {
       </Card>
       {feeOwnershipChanges.length > 0 && (
         <Card title={t.settlements.feeMoved}>
-          <p className="mb-3 text-sm text-slate-500">{t.settlements.feeMovedIntro}</p>
-          <ul className="space-y-2 text-sm" data-testid="fee-changes">
+          <p className="mb-3 ws-body-sm text-text-muted">{t.settlements.feeMovedIntro}</p>
+          <ul className="space-y-2 ws-body-sm" data-testid="fee-changes">
             {feeOwnershipChanges.map((c) => (
               <li key={c.orderId} className="flex flex-wrap items-center gap-3">
                 <span>
@@ -113,8 +111,8 @@ function StatementPage() {
                   <bdi dir="ltr">{signedMoney(c.deliveryFeeMinor, s.exponent, c.currency)}</bdi>
                 </span>
                 <span>{t.settlements.feeReason[c.reason] ?? c.reason}</span>
-                <span className="text-xs text-slate-500">
-                  <bdi dir="ltr">{when(c.changedAt)}</bdi>
+                <span className="ws-caption text-text-muted">
+                  <bdi>{when(c.changedAt)}</bdi>
                 </span>
               </li>
             ))}
@@ -123,24 +121,24 @@ function StatementPage() {
       )}
       <Card title={t.settlements.payouts}>
         {payouts.length === 0 ? (
-          <p className="text-sm text-slate-500">{t.settlements.noPayouts}</p>
+          <p className="ws-body-sm text-text-muted">{t.settlements.noPayouts}</p>
         ) : (
-          <ul className="space-y-3 text-sm" data-testid="statement-payouts">
+          <ul className="space-y-3 ws-body-sm" data-testid="statement-payouts">
             {payouts.map((p) => (
               <li key={p.id} className="flex flex-wrap items-center gap-3">
                 <Badge tone={p.status === 'SUCCEEDED' ? 'green' : 'slate'}>
                   {t.settlements.payoutWording[payoutWording(p.status)]}
                 </Badge>
                 <span>{money(p.amountMinor)}</span>
-                <span className="text-slate-500">
+                <span className="text-text-muted">
                   {t.settlements.methodNames[p.method] ?? p.method}
                 </span>
                 <span>
                   {t.settlements.destination}: <bdi dir="ltr">{p.maskedDestination}</bdi>
                 </span>
                 {p.sentAt && (
-                  <span className="text-xs text-slate-500">
-                    {t.settlements.sentAt}: <bdi dir="ltr">{when(p.sentAt)}</bdi>
+                  <span className="ws-caption text-text-muted">
+                    {t.settlements.sentAt}: <bdi>{when(p.sentAt)}</bdi>
                   </span>
                 )}
               </li>
@@ -149,36 +147,36 @@ function StatementPage() {
         )}
       </Card>
       <Card title={t.settlements.lines}>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm" data-testid="statement-lines">
-            <thead className="text-slate-500">
+        <div className="-mx-4 overflow-x-auto sm:mx-0">
+          <table className="ws-table" data-testid="statement-lines">
+            <thead className="text-text-muted">
               <tr>
-                <th className="py-2 text-start font-medium">{t.settlements.time}</th>
-                <th className="py-2 text-start font-medium">{t.settlements.lineKind}</th>
-                <th className="py-2 text-end font-medium">{t.settlements.amount}</th>
+                <th>{t.settlements.time}</th>
+                <th>{t.settlements.lineKind}</th>
+                <th className="ws-end whitespace-nowrap">{t.settlements.amount}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-border">
               {lines.map((l) => (
                 <tr key={l.lineNo}>
-                  <td className="py-2">
-                    <bdi dir="ltr">{l.occurredAt ? when(l.occurredAt) : '—'}</bdi>
+                  <td>
+                    <bdi>{l.occurredAt ? when(l.occurredAt) : '—'}</bdi>
                   </td>
-                  <td className="py-2">
+                  <td>
                     {l.lineType === 'BROUGHT_FORWARD' ? t.settlements.broughtForward : l.kind}
                     {l.orderId && (
-                      <span className="ms-2 text-xs text-slate-500">
+                      <span className="ms-2 ws-caption text-text-muted">
                         {t.settlements.order}: <bdi dir="ltr">{l.orderId.slice(0, 8)}</bdi>
                       </span>
                     )}
                   </td>
-                  <td className="py-2 text-end">{money(l.effectMinor)}</td>
+                  <td className="ws-end whitespace-nowrap">{money(l.effectMinor)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <p className="mt-3 text-xs text-slate-500" data-testid="lines-count">
+        <p className="mt-3 ws-caption text-text-muted" data-testid="lines-count">
           {t.settlements.showing(lines.length, s.lineCount)}
         </p>
         {moreError && <Alert>{moreError}</Alert>}

@@ -1,5 +1,6 @@
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { createFileRoute } from '@tanstack/react-router';
 import { DocumentsCard } from '../../components/documents-card';
+import { PageHead } from '../../components/ui';
 import { useT } from '../../i18n/i18n';
 import { useMemberships } from '../../lib/branch';
 
@@ -17,10 +18,7 @@ function DocumentsPage() {
     : undefined;
   return (
     <div className="space-y-6">
-      <Link to="/" className="text-sm underline">
-        {t.branch.back}
-      </Link>
-      <h1 className="text-2xl font-semibold">{membership?.merchantName}</h1>
+      <PageHead back={{ to: '/', label: t.branch.back }} title={membership?.merchantName} />
       <DocumentsCard
         merchantId={merchantId}
         readOnly={['SUSPENDED', 'REJECTED'].includes(membership?.merchantStatus ?? '')}

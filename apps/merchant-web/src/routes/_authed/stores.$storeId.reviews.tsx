@@ -2,7 +2,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { Stars } from '../../components/stars';
-import { Alert, Badge, Button, Card } from '../../components/ui';
+import { Alert, Badge, Button, Card, Empty, Loading } from '../../components/ui';
 import { useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { useBranch } from '../../lib/branch';
 import { listReviews } from '../../server/reviews.functions';
@@ -41,7 +41,7 @@ function ReviewsPage() {
 
   if (!store.data?.ok) return null;
   if (!allowed) return <Alert>{t.reviews.notAllowed}</Alert>;
-  if (query.isPending) return <p className="text-sm text-slate-500">{t.common.loading}</p>;
+  if (query.isPending) return <Loading>{t.common.loading}</Loading>;
   if (query.isError) return <Alert>{query.error.message || t.reviews.loadFailed}</Alert>;
 
   const items = query.data.pages.flatMap((p) => p.items);
@@ -52,36 +52,38 @@ function ReviewsPage() {
 
   return (
     <div className="space-y-4">
-      <p className="max-w-3xl text-sm text-slate-600">{t.reviews.intro}</p>
-      <p className="text-lg font-semibold" data-testid="reviews-summary">
+      <p className="max-w-3xl ws-body-sm text-text-muted">{t.reviews.intro}</p>
+      <p className="ws-title-lg" data-testid="reviews-summary">
         {rating ? t.reviews.summary(rating.average, rating.count) : t.reviews.noRating}
       </p>
       {items.length === 0 ? (
-        <p className="text-sm text-slate-500" data-testid="reviews-empty">
-          {t.reviews.empty}
-        </p>
+        <Card>
+          <Empty icon="star" data-testid="reviews-empty">
+            {t.reviews.empty}
+          </Empty>
+        </Card>
       ) : (
         <Card>
-          <ul className="divide-y divide-slate-100" data-testid="reviews-list">
+          <ul className="divide-y divide-border" data-testid="reviews-list">
             {items.map((r) => (
               <li key={r.id} className="space-y-1 py-3" data-testid="review">
-                <div className="flex flex-wrap items-center gap-3 text-sm">
+                <div className="flex flex-wrap items-center gap-3 ws-body-sm">
                   <Stars value={r.storeRating} label={t.reviews.stars(r.storeRating)} />
-                  <span className="text-slate-500">
+                  <span className="text-text-muted">
                     {t.reviews.order} <bdi dir="ltr">{shortRef(r.orderId)}</bdi>
                   </span>
-                  <span className="text-slate-500">
+                  <span className="text-text-muted">
                     <bdi>{day(r.createdAt)}</bdi>
                   </span>
                   {r.edited && <Badge tone="slate">{t.reviews.edited}</Badge>}
                 </div>
                 {r.comment ? (
                   // The customer's own words: their direction, their line breaks, never markup.
-                  <p dir="auto" className="text-sm whitespace-pre-line">
+                  <p dir="auto" className="ws-body-sm whitespace-pre-line">
                     {r.comment}
                   </p>
                 ) : (
-                  <p className="text-sm text-slate-400">{t.reviews.noComment}</p>
+                  <p className="ws-body-sm text-text-muted">{t.reviews.noComment}</p>
                 )}
               </li>
             ))}
