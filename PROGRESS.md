@@ -35,6 +35,8 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Latest verification
 
+Session 55 branch with `main` merged, 2026-12-23: API unit 756, e2e 18, integration 1,518 passed with 2 storage tests that need the real storage server, Playwright 38 admin and 12 merchant on the production builds, Flutter core 66, customer 161, courier 133. Details are in the session 55 note.
+
 Local gate of 2026-12-22, on the code now in `main`: lint, format, types, build, schema drift and OpenAPI checks pass. API unit 746 passed, 3 skipped (no Stripe key); API e2e 18; integration 100 of 100 files, 1496 passed, 2 skipped; web unit 119 admin and 52 merchant; Flutter core 66, customer 140, courier 116; Playwright 36/36 admin and 12/12 merchant. On 2026-12-23, after the customer app redesign: Flutter core 66, customer 159 (with search), API unit 754, integration as in the session 55 note (122 file-storage tests could not run), courier 133 after its redesign; after the merchant portal redesign: web unit 59 merchant, Playwright 12/12 merchant; after the admin console redesign: web unit 128 admin, Playwright 37/37 admin. The other suites were not run again (their code is unchanged). Details are in the session 54 note; what each suite covers is in [`docs/testing.md`](docs/testing.md).
 
 ## Open issues
