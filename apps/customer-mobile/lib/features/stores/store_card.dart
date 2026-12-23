@@ -7,7 +7,7 @@ import '../../core/l10n/app_strings.dart';
 import '../../core/l10n/localized.dart';
 import '../../core/routing/gate.dart';
 import '../reviews/rating_label.dart';
-import 'store_type_icon.dart';
+import 'store_pictures.dart';
 
 /// A store in a list: whether it takes orders, rating, preparation time and minimum order, all
 /// as the server computed them. A list that already says the kind or that its stores are open
@@ -18,6 +18,7 @@ class StoreCard extends StatelessWidget {
     required this.store,
     this.showKind = true,
     this.showOpen = true,
+    this.onOpen,
   });
 
   final PublicStoreDto store;
@@ -25,6 +26,9 @@ class StoreCard extends StatelessWidget {
 
   /// False where the list is of open stores. A closed store always says so.
   final bool showOpen;
+
+  /// Told when the customer opens the store from this card.
+  final VoidCallback? onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -62,13 +66,19 @@ class StoreCard extends StatelessWidget {
       child: Semantics(
         button: true,
         child: InkWell(
-          onTap: () => context.push(Routes.store(store.id)),
+          onTap: () {
+            onOpen?.call();
+            context.push(Routes.store(store.id));
+          },
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                StoreTypeTile(iconKey: store.type.icon.toJson()),
+                StoreLogo(
+                  url: store.logoUrl,
+                  iconKey: store.type.icon.toJson(),
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(

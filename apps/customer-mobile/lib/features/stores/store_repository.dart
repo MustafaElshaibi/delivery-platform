@@ -39,6 +39,14 @@ class StorePage {
   final String? nextCursor;
 }
 
+/// One page of search results; [nextCursor] is null on the last one.
+@immutable
+class SearchPage {
+  const SearchPage(this.results, this.nextCursor);
+  final List<SearchResultDto> results;
+  final String? nextCursor;
+}
+
 /// How many stores one page asks for.
 const storePageSize = 20;
 
@@ -120,6 +128,29 @@ class StoreRepository {
       ),
     );
     return StorePage(response.data, response.meta.nextCursor);
+  }
+
+  /// Stores at [point] matching [query] by name or by a product (T-CATALOG-006). The text is
+  /// sent to our API only; nothing here logs it.
+  Future<SearchPage> search(
+    GeoPoint point,
+    String query, {
+    String? marketId,
+    String? cursor,
+    CancelToken? cancelToken,
+  }) async {
+    final response = await callApi(
+      () => _mobile.api.stores.publicSearchFind(
+        lat: point.lat,
+        lng: point.lng,
+        marketId: marketId,
+        q: query,
+        limit: storePageSize,
+        cursor: cursor,
+        cancelToken: cancelToken,
+      ),
+    );
+    return SearchPage(response.data, response.meta.nextCursor);
   }
 
   Future<PublicStoreDto> store(String storeId) async => (await callApi(

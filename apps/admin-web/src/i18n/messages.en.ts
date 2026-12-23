@@ -128,8 +128,20 @@ export const en = {
     done: 'Confirmed. Do the action again.',
   },
 
+  storePictures: {
+    logo: 'Logo',
+    cover: 'Cover picture',
+    remove: (picture: string) => `Remove: ${picture}`,
+    reason: 'Reason for removing the picture',
+    explain: 'The picture is deleted and cannot be restored. The merchant is not told yet.',
+    confirm: 'Delete the picture',
+    cancel: 'Keep it',
+  },
+
   errors: {
     ...promotionErrorsEn,
+    STORE_PICTURE_CHANGED: 'The merchant changed this picture. Reload the page and look again.',
+    STORE_PICTURE_NOT_FOUND: 'This picture was already removed. Reload the page.',
     PRESCRIPTION_NOT_MARKED: 'This product is no longer marked.',
     PRESCRIPTION_ALREADY_MARKED: 'This product is already marked.',
     PRODUCT_NOT_FOUND: 'This product no longer exists.',

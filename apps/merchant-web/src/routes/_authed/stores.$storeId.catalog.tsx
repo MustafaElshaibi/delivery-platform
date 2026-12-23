@@ -9,6 +9,7 @@ import { useDescribeError, useT } from '../../i18n/i18n';
 import { catalogKey, stockKey, type StoreView, useBranch } from '../../lib/branch';
 import { toAsciiDigits } from '../../lib/digits';
 import { formatMoney, minorToInput, parseMajor } from '../../lib/money';
+import { PICTURE_TYPES, type PictureType, pictureProblem, putPicture } from '../../lib/picture';
 import { useHydrated } from '../../lib/use-hydrated';
 import type { Result } from '../../server/call';
 import {
@@ -20,12 +21,7 @@ import {
   updateCategory,
   updateProduct,
 } from '../../server/catalog.functions';
-import {
-  completeUpload,
-  PRODUCT_IMAGE_MAX_BYTES,
-  PRODUCT_IMAGE_TYPES,
-  startProductImageUpload,
-} from '../../server/files.functions';
+import { completeUpload, startPictureUpload } from '../../server/files.functions';
 
 export const Route = createFileRoute('/_authed/stores/$storeId/catalog')({
   component: CatalogPage,
@@ -706,7 +702,7 @@ function ProductPicture({
   const t = useT();
   const describe = useDescribeError();
   const hydrated = useHydrated();
-  const startFn = useServerFn(startProductImageUpload);
+  const startFn = useServerFn(startPictureUpload);
   const completeFn = useServerFn(completeUpload);
   const updateFn = useServerFn(updateProduct);
   const [busy, setBusy] = useState(false);
@@ -717,26 +713,26 @@ function ProductPicture({
 
   async function upload(file: File) {
     setError(null);
-    if (!(PRODUCT_IMAGE_TYPES as readonly string[]).includes(file.type)) {
-      return setError(t.catalog.pictureWrongType);
-    }
-    if (file.size > PRODUCT_IMAGE_MAX_BYTES) return setError(t.catalog.pictureTooLarge);
+    const problem = pictureProblem('PRODUCT_IMAGE', file);
+    if (problem === 'type') return setError(t.catalog.pictureWrongType);
+    if (problem === 'size') return setError(t.catalog.pictureTooLarge);
     setBusy(true);
     try {
       const ticket = await startFn({
         data: {
-          contentType: file.type as (typeof PRODUCT_IMAGE_TYPES)[number],
+          purpose: 'PRODUCT_IMAGE',
+          contentType: file.type as PictureType,
           sizeBytes: file.size,
           fileName: file.name,
         },
       });
       if (!ticket.ok) return setError(describe(ticket.error));
-      const put = await fetch(ticket.value.uploadUrl, {
-        method: 'PUT',
-        body: file,
-        headers: { 'Content-Type': ticket.value.headers['Content-Type'] },
-      });
-      if (!put.ok) return setError(t.catalog.pictureUploadFailed);
+      const stored = await putPicture(
+        ticket.value.uploadUrl,
+        ticket.value.headers['Content-Type'],
+        file,
+      );
+      if (!stored) return setError(t.catalog.pictureUploadFailed);
       const done = await completeFn({ data: { fileId: ticket.value.fileId } });
       if (!done.ok) return setError(describe(done.error));
       const saved = await attach.mutateAsync(done.value.id);
@@ -770,7 +766,7 @@ function ProductPicture({
               type="file"
               className="sr-only"
               aria-label={`${t.catalog.uploadPicture}: ${product.name}`}
-              accept={PRODUCT_IMAGE_TYPES.join(',')}
+              accept={PICTURE_TYPES.join(',')}
               disabled={!hydrated || busy}
               onChange={(e) => {
                 const file = e.target.files?.[0];

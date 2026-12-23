@@ -562,6 +562,7 @@ test('Operations manages geography and onboards a merchant', async ({ page }) =>
   // D-022: Operations onboards a merchant in the same market.
   const ownerEmail = `owner-${randomInt(0, 1e9)}@example.test`;
   let invitationToken = '';
+  let owner = { headers: { Authorization: '' }, storeId: '' };
 
   await test.step('switches restaurants on: a new market offers no store type', async () => {
     await page.getByRole('link', { name: 'Store types' }).click();
@@ -678,6 +679,7 @@ test('Operations manages geography and onboards a merchant', async ({ page }) =>
     const mine = await api.get('/api/v1/merchant/memberships', { headers });
     const memberships = (await mine.json()) as { data: { stores: { id: string }[] }[] };
     const storeId = memberships.data[0]!.stores[0]!.id;
+    owner = { headers, storeId };
     const category = await call(`/merchant/stores/${storeId}/categories`, { name: 'Cabinet' });
     await call(`/merchant/stores/${storeId}/products`, {
       categoryId: category.id,
@@ -703,6 +705,52 @@ test('Operations manages geography and onboards a merchant', async ({ page }) =>
     await page.keyboard.press('Enter');
     await expect(products).toContainText('No product matches.');
     await products.getByRole('button', { name: 'Close' }).click();
+  });
+
+  await test.step('takes down a branch logo that breaks the rules (T-MERCHANT-008)', async () => {
+    // The owner sets the logo through the real API and storage.
+    const api = await request.newContext({ baseURL: API_URL });
+    const { headers, storeId } = owner;
+    const image = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+      'base64',
+    );
+    const started = await api.post('/api/v1/files/uploads', {
+      headers,
+      data: { purpose: 'STORE_LOGO', contentType: 'image/png', sizeBytes: image.byteLength },
+    });
+    const ticket = (await started.json()) as { data: { fileId: string; uploadUrl: string } };
+    const put = await api.put(ticket.data.uploadUrl, {
+      data: image,
+      headers: { 'Content-Type': 'image/png' },
+    });
+    expect(put.ok()).toBe(true);
+    const fileId = ticket.data.fileId;
+    expect((await api.post(`/api/v1/files/${fileId}/complete`, { headers, data: {} })).ok()).toBe(
+      true,
+    );
+    const set = await api.patch(`/api/v1/merchant/stores/${storeId}`, {
+      headers,
+      data: { logoFileId: fileId },
+    });
+    expect(set.ok()).toBe(true);
+
+    await page.reload();
+    const branch = page.getByTestId('branch-Crater');
+    const logo = branch.getByTestId('store-picture-logo');
+    await expect(logo.getByRole('img', { name: 'Logo' })).toBeVisible();
+    await logo.getByRole('button', { name: 'Remove: Logo' }).click();
+    const confirm = logo.getByRole('button', { name: 'Delete the picture' });
+    await expect(confirm).toBeDisabled(); // a reason is required
+    await logo.getByLabel('Reason for removing the picture').fill('Shows a phone number');
+    await confirm.click();
+    await expect(branch.getByTestId('store-picture-logo')).toHaveCount(0);
+    await page.reload();
+    await expect(branch.getByTestId('branch-status')).toBeVisible();
+    await expect(branch.getByTestId('store-picture-logo')).toHaveCount(0);
+    const after = await api.get(`/api/v1/merchant/stores/${storeId}`, { headers });
+    expect(((await after.json()) as { data: { logoUrl: string | null } }).data.logoUrl).toBeNull();
+    await api.dispose();
   });
 });
 

@@ -81,6 +81,13 @@ class AppStrings {
   String get nothingOpen => _t(_K.nothingOpen);
   String get activeOrder => _t(_K.activeOrder);
   String get loadingMore => _t(_K.loadingMore);
+  String get searchHint => _t(_K.searchHint);
+  String get searchPrompt => _t(_K.searchPrompt);
+  String get recentSearches => _t(_K.recentSearches);
+  String get clearRecentSearches => _t(_K.clearRecentSearches);
+  String get clearSearch => _t(_K.clearSearch);
+  String get noSearchResults => _t(_K.noSearchResults);
+  String get moreMatches => _t(_K.moreMatches);
 
   /// When a closed branch opens next, as the server computed it in the branch's own calendar.
   String opensAt({
@@ -372,6 +379,8 @@ class AppStrings {
     'ADDRESS_MARKET_UNAVAILABLE' ||
     'MARKET_NOT_SERVING_LOCATION' => _t(_K.errMarketUnavailable),
     'MARKET_AMBIGUOUS' => _t(_K.chooseMarket),
+    'SEARCH_QUERY_INVALID' => _t(_K.errSearchQuery),
+    'SEARCH_TIMEOUT' => _t(_K.errSearchTimeout),
     'PAYMENT_METHOD_UNAVAILABLE' => _t(_K.errPaymentUnavailable),
     'MINIMUM_ORDER_NOT_MET' => _t(_K.errMinimumOrder),
     'CASH_ORDER_LIMIT' => _t(_K.errCashLimit),
@@ -716,6 +725,15 @@ enum _K {
   nothingOpen,
   activeOrder,
   loadingMore,
+  searchHint,
+  searchPrompt,
+  recentSearches,
+  clearRecentSearches,
+  clearSearch,
+  noSearchResults,
+  moreMatches,
+  errSearchQuery,
+  errSearchTimeout,
   opensTodayTpl,
   opensTomorrowTpl,
   opensOnTpl,
@@ -797,6 +815,15 @@ const _ar = <_K, String>{
   _K.nothingOpen: 'لا يوجد متجر مفتوح الآن. اختر نوعًا لرؤية متاجره.',
   _K.activeOrder: 'طلب جارٍ',
   _K.loadingMore: 'جارٍ تحميل المزيد',
+  _K.searchHint: 'ابحث عن متجر أو منتج',
+  _K.searchPrompt: 'اكتب حرفين على الأقل من اسم المتجر أو المنتج.',
+  _K.recentSearches: 'عمليات البحث الأخيرة',
+  _K.clearRecentSearches: 'مسح',
+  _K.clearSearch: 'مسح النص',
+  _K.noSearchResults: 'لا توجد نتائج تطابق بحثك عند هذا العنوان.',
+  _K.moreMatches: 'منتجات أخرى مطابقة في المتجر',
+  _K.errSearchQuery: 'جرّب بحثًا أقصر: من حرفين، وست كلمات على الأكثر.',
+  _K.errSearchTimeout: 'استغرق البحث وقتًا طويلًا. جرّب كلمة أطول أو مختلفة.',
   _K.opensTodayTpl: 'يفتح الساعة {time}',
   _K.opensTomorrowTpl: 'يفتح غدًا الساعة {time}',
   _K.opensOnTpl: 'يفتح يوم {day} الساعة {time}',
@@ -1096,6 +1123,16 @@ const _en = <_K, String>{
       'No store is open right now. Choose a kind to see its stores.',
   _K.activeOrder: 'Order in progress',
   _K.loadingMore: 'Loading more',
+  _K.searchHint: 'Search stores and products',
+  _K.searchPrompt: 'Type at least two letters of a store or product name.',
+  _K.recentSearches: 'Recent searches',
+  _K.clearRecentSearches: 'Clear',
+  _K.clearSearch: 'Clear the text',
+  _K.noSearchResults: 'Nothing at this address matches your search.',
+  _K.moreMatches: 'More matching products in this store',
+  _K.errSearchQuery: 'Try another search: 2 letters or more, 6 words at most.',
+  _K.errSearchTimeout:
+      'The search took too long. Try a longer or different word.',
   _K.opensTodayTpl: 'Opens at {time}',
   _K.opensTomorrowTpl: 'Opens tomorrow at {time}',
   _K.opensOnTpl: 'Opens {day} at {time}',

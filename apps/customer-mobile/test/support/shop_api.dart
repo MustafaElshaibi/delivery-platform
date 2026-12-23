@@ -261,6 +261,8 @@ class ShopApi {
     'hours': <Object?>[],
     'openNow': {'open': open, 'reason': open ? 'OPEN' : 'OUTSIDE_HOURS'},
     'rating': null,
+    'logoUrl': null,
+    'coverUrl': null,
   };
 
   static Map<String, Object?> product() => {

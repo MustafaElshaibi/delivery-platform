@@ -12,12 +12,16 @@ import '../../shared/widgets/form_parts.dart';
 import '../home/home_screen.dart';
 import '../reviews/rating_label.dart';
 import '../shop_providers.dart';
+import 'store_pictures.dart';
 
 /// One branch's menu: categories, products, and a sheet to choose options and add to the cart.
 class StoreScreen extends ConsumerStatefulWidget {
-  const StoreScreen({super.key, required this.storeId});
+  const StoreScreen({super.key, required this.storeId, this.productId});
 
   final String storeId;
+
+  /// A product to open once the menu has loaded (from a search result).
+  final String? productId;
 
   @override
   ConsumerState<StoreScreen> createState() => _StoreScreenState();
@@ -25,11 +29,28 @@ class StoreScreen extends ConsumerStatefulWidget {
 
 class _StoreScreenState extends ConsumerState<StoreScreen> {
   String? _categoryId;
+  bool _productOpened = false;
+
+  /// Opens the asked product's sheet, once; a product no longer on the menu just leaves the
+  /// menu open.
+  void _openAsked(PublicStoreDto? store) {
+    final productId = widget.productId;
+    if (productId == null || _productOpened || store == null) return;
+    final products = ref.watch(productsProvider(widget.storeId)).value;
+    if (products == null) return;
+    _productOpened = true;
+    final product = products.where((p) => p.id == productId).firstOrNull;
+    if (product == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _openProduct(context, store, product);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
     final store = ref.watch(storeProvider(widget.storeId));
+    _openAsked(store.value);
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -44,12 +65,28 @@ class _StoreScreenState extends ConsumerState<StoreScreen> {
         onRetry: () => ref.invalidate(storeProvider(widget.storeId)),
         data: (store) => Column(
           children: [
-            if (store.rating case final rating?)
+            if (store.coverUrl case final cover?)
+              StoreCover(
+                coverUrl: cover,
+                logoUrl: store.logoUrl,
+                iconKey: store.type.icon.toJson(),
+              ),
+            // Without a cover, a logo sits beside the rating.
+            if (store.rating != null ||
+                (store.coverUrl == null && store.logoUrl != null))
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: RatingLabel(rating: rating),
+                child: Row(
+                  spacing: 12,
+                  children: [
+                    if (store.coverUrl == null && store.logoUrl != null)
+                      StoreLogo(
+                        url: store.logoUrl,
+                        iconKey: store.type.icon.toJson(),
+                      ),
+                    if (store.rating case final rating?)
+                      RatingLabel(rating: rating),
+                  ],
                 ),
               ),
             _Offers(storeId: widget.storeId),
@@ -187,12 +224,7 @@ class _Products extends ConsumerWidget {
               trailing: Text(
                 _price(store, p.variants.isEmpty ? p.priceMinor : _lowest(p)),
               ),
-              onTap: () => showModalBottomSheet<void>(
-                context: context,
-                isScrollControlled: true,
-                showDragHandle: true,
-                builder: (_) => ProductSheet(store: store, product: p),
-              ),
+              onTap: () => _openProduct(context, store, p),
             );
           },
         );
@@ -208,6 +240,19 @@ class _Products extends ConsumerWidget {
     if (prices.isEmpty) return p.priceMinor;
     return prices.reduce((a, b) => a < b ? a : b).toString();
   }
+}
+
+void _openProduct(
+  BuildContext context,
+  PublicStoreDto store,
+  PublicProductDto product,
+) {
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (_) => ProductSheet(store: store, product: product),
+  );
 }
 
 String _price(PublicStoreDto store, String minor) => formatMoney(

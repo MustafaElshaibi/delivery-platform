@@ -132,8 +132,20 @@ export const ar: Messages = {
     done: 'تم التأكيد. كرّر الإجراء.',
   },
 
+  storePictures: {
+    logo: 'الشعار',
+    cover: 'صورة الغلاف',
+    remove: (picture: string) => `إزالة: ${picture}`,
+    reason: 'سبب إزالة الصورة',
+    explain: 'تُحذف الصورة ولا يمكن استرجاعها. لا يُبلَّغ التاجر بذلك حاليًا.',
+    confirm: 'احذف الصورة',
+    cancel: 'أبقِها',
+  },
+
   errors: {
     ...promotionErrorsAr,
+    STORE_PICTURE_CHANGED: 'غيّر التاجر هذه الصورة. أعد تحميل الصفحة وانظر مجددًا.',
+    STORE_PICTURE_NOT_FOUND: 'أُزيلت هذه الصورة من قبل. أعد تحميل الصفحة.',
     PRESCRIPTION_NOT_MARKED: 'لم تعد على هذا المنتج علامة.',
     PRESCRIPTION_ALREADY_MARKED: 'على هذا المنتج علامة من قبل.',
     PRODUCT_NOT_FOUND: 'هذا المنتج لم يعد موجودًا.',

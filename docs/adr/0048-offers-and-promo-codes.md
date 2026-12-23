@@ -53,3 +53,4 @@ A refund after completion of a discounted line proposes the line's share: the cu
 - With its own courier and cash, a store with invented customers could collect the platform's discount. The limits are the budget, the limit per customer and the uses and amounts per store on the code's detail, which staff watch.
 - One person holding both permissions can make several codes each under the own-approval amount. Every one is audited.
 - A store may end an offer staff paused and make the same one again. Staff suspend a store that keeps doing it.
+- The customer app has no screen to accept or decline a changed order, so none shows the new discount before the customer accepts (the API gives it; T-ORDER-013).

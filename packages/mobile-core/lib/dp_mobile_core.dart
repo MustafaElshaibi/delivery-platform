@@ -12,3 +12,6 @@ export 'src/networking/signed_upload.dart';
 export 'src/realtime/realtime_client.dart';
 export 'src/storage/value_store.dart';
 export 'src/networking/request_id.dart' show newRequestId, requestIdHeader;
+
+/// Cancels a generated API call whose answer is no longer wanted.
+export 'package:dio/dio.dart' show CancelToken;

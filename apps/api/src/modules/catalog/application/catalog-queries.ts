@@ -111,9 +111,7 @@ export class CatalogQueries {
   ) {}
 
   /** Public picture URLs of these products (deleted or unfinished files are absent). */
-  private async images(
-    rows: readonly { imageFileId: string | null }[],
-  ): Promise<Map<string, string>> {
+  async images(rows: readonly { imageFileId: string | null }[]): Promise<Map<string, string>> {
     const found = await this.files.publicFiles(
       'PRODUCT_IMAGE',
       rows.flatMap((r) => (r.imageFileId ? [r.imageFileId] : [])),
