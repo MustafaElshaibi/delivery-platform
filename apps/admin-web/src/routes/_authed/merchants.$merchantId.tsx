@@ -3,6 +3,7 @@ import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { DocumentsCard } from '../../components/documents-card';
+import { PrescriptionCard } from '../../components/prescription-card';
 import { Alert, Button, Card, TextField } from '../../components/ui';
 import { messagesFor, useDescribeError, useLocale, useT } from '../../i18n/i18n';
 import { intlLocale } from '../../i18n/locale';
@@ -64,6 +65,7 @@ function MerchantPage() {
   const statusFn = useServerFn(setMerchantStatus);
   const suspendFn = useServerFn(setStoreSuspension);
   const [coverageFor, setCoverageFor] = useState<string | null>(null);
+  const [prescriptionFor, setPrescriptionFor] = useState<string | null>(null);
   const key = ['admin-merchant', merchantId];
   const merchant = useQuery({ queryKey: key, queryFn: () => getFn({ data: { merchantId } }) });
   const refresh = () => queryClient.invalidateQueries({ queryKey: key });
@@ -104,6 +106,7 @@ function MerchantPage() {
   });
 
   const coverageStore = m.stores.find((s) => s.id === coverageFor) ?? null;
+  const prescriptionStore = m.stores.find((s) => s.id === prescriptionFor) ?? null;
   return (
     <div className="space-y-6">
       <Link to="/merchants" className="text-sm underline">
@@ -197,6 +200,12 @@ function MerchantPage() {
                     </Button>
                     <Button
                       variant="ghost"
+                      onClick={() => setPrescriptionFor(prescriptionFor === s.id ? null : s.id)}
+                    >
+                      {t.prescription.open}
+                    </Button>
+                    <Button
+                      variant="ghost"
                       disabled={suspension.isPending}
                       onClick={() =>
                         suspension.mutate({ storeId: s.id, suspended: s.status !== 'SUSPENDED' })
@@ -219,6 +228,15 @@ function MerchantPage() {
           storeName={coverageStore.name}
           cityId={coverageStore.cityId}
           onClose={() => setCoverageFor(null)}
+        />
+      )}
+
+      {prescriptionStore && (
+        <PrescriptionCard
+          key={prescriptionStore.id}
+          storeId={prescriptionStore.id}
+          storeName={prescriptionStore.name}
+          onClose={() => setPrescriptionFor(null)}
         />
       )}
 

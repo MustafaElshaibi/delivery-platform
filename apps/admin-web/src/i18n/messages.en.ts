@@ -127,6 +127,8 @@ export const en = {
   },
 
   errors: {
+    PRESCRIPTION_NOT_MARKED: 'This product is no longer marked.',
+    PRODUCT_NOT_FOUND: 'This product no longer exists.',
     STORE_TYPE_CODE_TAKEN: 'A store type with this code already exists.',
     STORE_TYPE_VERSION_CONFLICT: 'Someone else changed this type. Check it and try again.',
     STORE_TYPE_NOT_FOUND: 'This store type does not exist.',
@@ -552,6 +554,16 @@ export const en = {
     createMerchant: 'Create merchant',
   },
 
+  prescription: {
+    open: 'Prescription products',
+    title: 'Products that need a prescription',
+    explain:
+      'These are listed but cannot be ordered in the app. The store cannot remove the mark; you can, with a reason.',
+    none: 'No product of this branch is marked.',
+    reason: 'Reason for removing the mark (kept in the audit log)',
+    clear: 'Remove mark',
+    cleared: 'Mark removed.',
+  },
   coverage: {
     edit: 'Delivery coverage',
     title: 'Delivery coverage',

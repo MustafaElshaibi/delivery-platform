@@ -131,6 +131,8 @@ export const ar: Messages = {
   },
 
   errors: {
+    PRESCRIPTION_NOT_MARKED: 'لم تعد على هذا المنتج علامة.',
+    PRODUCT_NOT_FOUND: 'هذا المنتج لم يعد موجودًا.',
     STORE_TYPE_CODE_TAKEN: 'يوجد نوع متجر بهذا الرمز.',
     STORE_TYPE_VERSION_CONFLICT: 'عدّل شخص آخر هذا النوع. راجعه وحاول مرة أخرى.',
     STORE_TYPE_NOT_FOUND: 'نوع المتجر غير موجود.',
@@ -539,6 +541,16 @@ export const ar: Messages = {
     createMerchant: 'إنشاء التاجر',
   },
 
+  prescription: {
+    open: 'منتجات الوصفة الطبية',
+    title: 'منتجات تحتاج إلى وصفة طبية',
+    explain:
+      'تظهر في القائمة ولا يمكن طلبها من التطبيق. لا يستطيع المتجر إزالة العلامة، ويمكنك ذلك مع ذكر السبب.',
+    none: 'لا يوجد منتج عليه علامة في هذا الفرع.',
+    reason: 'سبب إزالة العلامة (يُحفظ في سجل التدقيق)',
+    clear: 'إزالة العلامة',
+    cleared: 'أُزيلت العلامة.',
+  },
   coverage: {
     edit: 'نطاق التوصيل',
     title: 'نطاق التوصيل',

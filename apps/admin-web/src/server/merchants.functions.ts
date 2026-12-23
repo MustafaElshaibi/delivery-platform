@@ -244,3 +244,50 @@ export const setStoreCoverage = createServerFn({ method: 'POST' })
       }),
     ),
   );
+
+export type PrescriptionProduct = components['schemas']['PrescriptionProductDto'];
+
+/** A branch's products marked as needing a prescription (D-069). */
+export const listPrescriptionProducts = createServerFn({ method: 'GET' })
+  .validator(z.object({ storeId: z.uuid() }))
+  .handler(async ({ data }): Promise<Result<{ products: PrescriptionProduct[] }>> =>
+    authenticated(() =>
+      withApi(async (api) => {
+        const res = await api.GET('/api/v1/admin/stores/{storeId}/prescription-products', {
+          params: { path: { storeId: data.storeId } },
+        });
+        if (!res.data) {
+          handleUnauthorized(res.response.status);
+          return { ok: false, error: failureFrom(res.error) };
+        }
+        return { ok: true, products: res.data.data };
+      }),
+    ),
+  );
+
+export const clearPrescriptionMark = createServerFn({ method: 'POST' })
+  .validator(
+    z.object({
+      storeId: z.uuid(),
+      productId: z.uuid(),
+      reason: z.string().trim().min(3).max(500),
+    }),
+  )
+  .handler(async ({ data }): Promise<Result<object>> =>
+    authenticated(() =>
+      withApi(async (api) => {
+        const res = await api.POST(
+          '/api/v1/admin/stores/{storeId}/products/{productId}/prescription-clearance',
+          {
+            params: { path: { storeId: data.storeId, productId: data.productId } },
+            body: { reason: data.reason },
+          },
+        );
+        if (!res.data) {
+          handleUnauthorized(res.response.status);
+          return { ok: false, error: failureFrom(res.error) };
+        }
+        return { ok: true };
+      }),
+    ),
+  );
