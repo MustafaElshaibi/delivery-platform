@@ -3,6 +3,7 @@
  * provide every key (the compiler checks it). Functions take the values a text includes.
  */
 import { courierErrorsEn, couriersEn } from './couriers.en';
+import { offerErrorsEn, offersEn } from './offers.en';
 import { settlementsEn } from './settlements.en';
 import { supportEn, supportErrorsEn } from './support.en';
 
@@ -25,6 +26,7 @@ export const en = {
     stars: (n: number) => `Rated ${n} out of 5`,
   },
   couriers: couriersEn,
+  offers: offersEn,
   common: {
     otherLanguage: 'العربية',
     pageNotFound: 'Page not found',
@@ -128,6 +130,7 @@ export const en = {
 
   errors: {
     ...courierErrorsEn,
+    ...offerErrorsEn,
     ...supportErrorsEn,
     RECENT_AUTH_REQUIRED: 'Confirm it is you, then do it again.',
     STEP_UP_FAILED: 'That did not match.',
@@ -538,6 +541,8 @@ export const en = {
     itemsTotal: 'Items',
     deliveryFee: 'Delivery fee',
     cashRounding: 'Cash rounding',
+    storeDiscount: 'Discount paid by your store',
+    platformDiscount: 'Discount paid by the platform',
     customerPays: 'Customer pays',
     payment: 'Payment',
     cashOnDelivery: 'Cash on delivery',

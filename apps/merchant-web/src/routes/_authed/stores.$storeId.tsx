@@ -73,6 +73,16 @@ function BranchLayout() {
             {t.branch.reviews}
           </Link>
         )}
+        {can('offers.manage') && (
+          <Link
+            to="/stores/$storeId/offers"
+            params={{ storeId }}
+            className={tab}
+            activeProps={{ className: activeTab }}
+          >
+            {t.offers.tab}
+          </Link>
+        )}
         <Link
           to="/stores/$storeId/catalog"
           params={{ storeId }}
