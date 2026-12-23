@@ -10,6 +10,8 @@ import { AuthService } from './application/auth.service.js';
 import { CourierAccountCommands } from './application/courier-account.commands.js';
 import { MerchantAccountCommands } from './application/merchant-account.commands.js';
 import { MfaService } from './application/mfa.service.js';
+import { MerchantOwnershipModule, SecondFactorPolicy } from './application/second-factor.js';
+import { SecurityNotices } from './application/security-notices.js';
 import { SessionService } from './application/session.service.js';
 import { VerificationService } from './application/verification.service.js';
 import { AccessTokenService } from './infrastructure/access-token.service.js';
@@ -29,6 +31,8 @@ const CORE_PROVIDERS: Provider[] = [
   SessionService,
   VerificationService,
   AuthService,
+  SecondFactorPolicy,
+  SecurityNotices,
   AccountService,
   MfaService,
   AdminUsersService,
@@ -45,7 +49,7 @@ const CORE_PROVIDERS: Provider[] = [
  * Public contract for other modules: AuthGuard/PermissionsGuard, the Principal type, decorators.
  */
 @Module({
-  imports: [ConfigurationCoreModule],
+  imports: [ConfigurationCoreModule, MerchantOwnershipModule],
   controllers: [AuthController, MeController, AdminUsersController, PhoneCountriesController],
   providers: [...CORE_PROVIDERS, AuthGuard, PermissionsGuard],
   exports: [

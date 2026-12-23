@@ -198,6 +198,7 @@ export const ar: Messages = {
     VALIDATION_FAILED: 'بعض الحقول غير صحيحة.',
     INVALID_INPUT: 'بعض الحقول غير صحيحة.',
     MFA_REQUIRED: 'أكمل التحقق بخطوتين أولًا.',
+    MFA_NOT_ENABLED: 'ليس لهذا الحساب عامل تحقق ثانٍ.',
     CITY_CODE_TAKEN: 'توجد مدينة بهذا الرمز.',
     INVALID_CITY: 'استخدم رمزًا من حروف لاتينية صغيرة أو أرقام أو شرطات (مثل sanaa).',
     INVALID_TIMEZONE: 'استخدم اسم منطقة زمنية IANA دقيقًا، مثل Asia/Aden.',
@@ -383,6 +384,20 @@ export const ar: Messages = {
 
   users: {
     sessions: 'الجلسات',
+    mfaReset: 'فقدان عامل التحقق الثاني',
+    mfaResetIntro:
+      'يزيل تطبيق المصادقة ورموز الاسترداد ويُنهي جلسات الحساب كلها. يُبلَّغ صاحب الحساب، ويدخل بكلمة المرور.',
+    identityCheck: 'كيف تحققت من هويته',
+    chooseIdentityCheck: 'اختر…',
+    identityChecks: {
+      IN_PERSON: 'حضر شخصيًا',
+      KNOWN_MANAGER: 'أكده مديره المعروف',
+      ONBOARDING_DOCUMENTS: 'طوبقت مستندات التسجيل',
+    },
+    mfaResetReason: 'السبب (يُسجَّل في سجل التدقيق)',
+    mfaResetHint: 'لا تكتب هنا أرقام وثائق الهوية أو بيانات شخصية أخرى.',
+    mfaResetAction: 'إعادة تعيين عامل التحقق الثاني',
+    mfaResetDone: 'أُزيل عامل التحقق الثاني وأُنهيت جميع الجلسات.',
     endSessionsIntro: 'يسجّل خروج هذا الحساب من كل الأجهزة دون إيقافه.',
     sessionsReason: 'سبب تسجيل الخروج (يُسجَّل في التدقيق)',
     endSessions: 'إنهاء كل الجلسات',

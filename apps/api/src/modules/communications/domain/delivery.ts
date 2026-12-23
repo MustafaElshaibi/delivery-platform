@@ -54,7 +54,18 @@ export interface OutboundEmail {
   marketId?: string | undefined;
 }
 
-export type OutboundMessage = OutboundCode | OutboundEmail;
+/** A short SMS that is not a code: a notice about an account's own security (D-061b). */
+export interface OutboundText {
+  referenceId: string;
+  channel: 'SMS';
+  target: string;
+  purpose: string;
+  text: string;
+  /** As in {@link OutboundCode}: chooses the market's chain. */
+  marketId?: string | undefined;
+}
+
+export type OutboundMessage = OutboundCode | OutboundEmail | OutboundText;
 
 export interface ProviderResult {
   outcome: DeliveryOutcome;

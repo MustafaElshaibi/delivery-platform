@@ -9,7 +9,9 @@ import {
   Length,
   Matches,
   MaxLength,
+  MinLength,
 } from 'class-validator';
+import { IDENTITY_CHECKS, type IdentityCheck } from '../application/admin-users.service.js';
 import { ACCOUNT_ROLES, PLATFORM_ROLES } from '../domain/permissions.js';
 
 const CLIENT_TYPES = ['CUSTOMER_APP', 'COURIER_APP', 'MERCHANT_WEB', 'ADMIN_WEB'] as const;
@@ -234,6 +236,21 @@ export class EndSessionsDto {
   reason!: string;
 }
 
+export class ResetMfaDto {
+  @ApiProperty({
+    example: 'Phone with the authenticator was lost, ticket #123',
+    description: 'No identity document numbers',
+  })
+  @IsString()
+  @MinLength(3)
+  @MaxLength(500)
+  reason!: string;
+
+  @ApiProperty({ enum: IDENTITY_CHECKS, description: 'How identity was checked' })
+  @IsIn(IDENTITY_CHECKS)
+  identityCheck!: IdentityCheck;
+}
+
 export class GrantRoleDto {
   @ApiProperty({ enum: ALL_ROLES })
   @IsIn(ALL_ROLES)
@@ -285,6 +302,13 @@ export class ProfileDto {
  * the API enforces every permission itself). */
 export class MeDto extends ProfileDto {
   @ApiProperty({ type: [String], example: ['users.read'] }) permissions!: string[];
+  @ApiProperty({
+    enum: ['SATISFIED', 'PENDING_VERIFICATION', 'ENROLLMENT_REQUIRED'],
+    description: 'This session',
+  })
+  mfaState!: string;
+  @ApiProperty({ description: 'Staff and merchant owners must keep a second factor' })
+  mfaRequired!: boolean;
 }
 
 export class SessionDto {

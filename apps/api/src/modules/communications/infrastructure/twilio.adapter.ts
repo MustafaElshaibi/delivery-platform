@@ -101,7 +101,7 @@ export class TwilioAdapter implements ProviderAdapter {
     credentials?: Record<string, string>,
     options?: SendOptions,
   ): Promise<ProviderResult> {
-    if (!('code' in message)) return { outcome: 'REJECTED', errorClass: 'CHANNEL_NOT_SUPPORTED' };
+    if ('template' in message) return { outcome: 'REJECTED', errorClass: 'CHANNEL_NOT_SUPPORTED' };
     const { accountSid, authToken, from } = credentials ?? {};
     if (!accountSid || !authToken || !from) {
       return { outcome: 'REJECTED', errorClass: 'NO_CREDENTIALS' };

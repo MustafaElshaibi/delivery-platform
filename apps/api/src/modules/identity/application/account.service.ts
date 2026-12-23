@@ -9,15 +9,16 @@ import {
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
 import { OutboxWriter } from '../../../platform/messaging/outbox.writer.js';
-import { sealForOutbox } from '../../../common/security/outbox-seal.js';
 import { ACCOUNT_NOTICE_EVENT } from './email.events.js';
 import { maskEmail, maskPhone, normalizeEmail, normalizePhone } from '../domain/identifiers.js';
-import { permissionsForSession, type Role, type SessionClient } from '../domain/permissions.js';
+import { permissionsForSession, type Role } from '../domain/permissions.js';
 import { PasswordAttempts } from './password-attempts.service.js';
 import { PasswordRules } from './password-rules.service.js';
 import { PasswordHasher } from '../infrastructure/password-hasher.js';
 import { isUniqueViolation } from './auth.service.js';
 import type { Principal, RequestContext } from './principal.js';
+import { SecondFactorPolicy } from './second-factor.js';
+import { SecurityNotices } from './security-notices.js';
 import { SessionService } from './session.service.js';
 import { VerificationService } from './verification.service.js';
 
@@ -47,11 +48,14 @@ export class AccountService {
     private readonly verification: VerificationService,
     private readonly audit: AuditLogService,
     private readonly outbox: OutboxWriter,
+    private readonly notices: SecurityNotices,
+    private readonly secondFactor: SecondFactorPolicy,
     @Inject(APP_ENV) private readonly env: AppEnv,
   ) {}
 
   /** The account as seen by one session: permissions are those of the session's application. */
-  async getProfile(userId: string, client: SessionClient) {
+  async getProfile(principal: Principal) {
+    const { userId, clientType } = principal;
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
       include: { roles: true },
@@ -67,19 +71,25 @@ export class AccountService {
       permissions: [
         ...permissionsForSession(
           user.roles.map((r) => r.role as Role),
-          client,
+          clientType,
         ),
       ].sort(),
       mfaEnabled: user.mfaEnabledAt !== null,
+      mfaState: principal.mfa,
+      mfaRequired: await this.secondFactor.requiredFor(
+        userId,
+        user.roles.map((r) => r.role as Role),
+        this.prisma,
+      ),
     };
   }
 
-  async updateDisplayName(userId: string, displayName: string, client: SessionClient) {
+  async updateDisplayName(principal: Principal, displayName: string) {
     await this.prisma.user.update({
-      where: { id: userId },
+      where: { id: principal.userId },
       data: { displayName: displayName.trim() },
     });
-    return this.getProfile(userId, client);
+    return this.getProfile(principal);
   }
 
   /** Changes the password and signs out every other session. */
@@ -305,7 +315,8 @@ export class AccountService {
                 ? { phone: challenge.target, phoneVerifiedAt: now }
                 : { email: challenge.target, emailVerifiedAt: now },
             });
-            if (!phone) await this.notify(tx, user, 'EMAIL_CHANGED', user.email);
+            // `user` still holds the old contacts, which is who is told (D-061b).
+            await this.notices.contactChanged(tx, user, phone ? 'phone' : 'email');
             // Changing a login identifier signs out every other session.
             await this.sessions.revokeAllForUser(
               tx,
@@ -399,21 +410,14 @@ export class AccountService {
   private async notify(
     tx: TransactionClient,
     user: { id: string; email: string | null },
-    notice: 'PASSWORD_CHANGED' | 'PASSWORD_RESET' | 'EMAIL_CHANGED',
-    formerEmail?: string | null,
+    notice: 'PASSWORD_CHANGED' | 'PASSWORD_RESET',
   ): Promise<void> {
     if (!user.email) return;
     await this.outbox.append(tx, {
       eventType: ACCOUNT_NOTICE_EVENT,
       aggregateType: 'user',
       aggregateId: user.id,
-      payload: {
-        userId: user.id,
-        notice,
-        ...(formerEmail
-          ? { sealedTarget: sealForOutbox(this.env.OTP_HMAC_SECRET, formerEmail) }
-          : {}),
-      },
+      payload: { userId: user.id, notice },
     });
   }
 }

@@ -19,11 +19,17 @@ import {
 } from '../domain/permissions.js';
 import { PasswordHasher } from '../infrastructure/password-hasher.js';
 import { isUniqueViolation } from './auth.service.js';
+import { MfaService } from './mfa.service.js';
 import type { Principal, RequestContext } from './principal.js';
+import { SecurityNotices } from './security-notices.js';
 import { SessionService } from './session.service.js';
 
 const forbidden = (message: string) => new DomainError('FORBIDDEN', 'FORBIDDEN', message);
 const notFound = () => new DomainError('NOT_FOUND', 'USER_NOT_FOUND', 'The user was not found.');
+
+/** How the person asking for a reset was identified; no document numbers are recorded. */
+export const IDENTITY_CHECKS = ['IN_PERSON', 'KNOWN_MANAGER', 'ONBOARDING_DOCUMENTS'] as const;
+export type IdentityCheck = (typeof IDENTITY_CHECKS)[number];
 
 /**
  * Platform administration of accounts (D-017). Privilege-escalation rules:
@@ -41,6 +47,8 @@ export class AdminUsersService {
     private readonly hasher: PasswordHasher,
     private readonly audit: AuditLogService,
     private readonly outbox: OutboxWriter,
+    private readonly mfa: MfaService,
+    private readonly notices: SecurityNotices,
   ) {}
 
   async getUser(actor: Principal, userId: string, context: RequestContext) {
@@ -137,6 +145,39 @@ export class AdminUsersService {
         payload: { userId },
       });
       await this.record(tx, actor, 'user.suspended', userId, context, { reason });
+    });
+  }
+
+  /**
+   * Removes a lost second factor (D-061c): never one's own, with a reason and how the person's
+   * identity was checked. The factor, its recovery codes and every session go in one
+   * transaction with the audit row and the notice; the person then signs in with the password
+   * and, if staff or a merchant owner, must enrol again before anything else.
+   */
+  async resetMfa(
+    actor: Principal,
+    userId: string,
+    input: { reason: string; identityCheck: IdentityCheck },
+    context: RequestContext,
+  ) {
+    this.requirePermission(actor, Permission.USERS_MFA_RESET);
+    await this.prisma.$transaction(async (tx) => {
+      // Before anything is read: a sign-in in progress is either ended too or comes after.
+      await this.sessions.lockAccount(tx, userId);
+      const target = await this.loadTarget(tx, actor, userId);
+      if (!target.mfaEnabledAt) {
+        throw new DomainError('CONFLICT', 'MFA_NOT_ENABLED', 'MFA is not enabled.');
+      }
+      await this.mfa.remove(tx, userId);
+      await this.sessions.revokeAllForUser(tx, userId, 'MFA_RESET', {
+        userId: actor.userId,
+        context,
+      });
+      await this.notices.secondFactorReset(tx, target);
+      await this.record(tx, actor, 'user.mfa_reset', userId, context, {
+        reason: input.reason,
+        identityCheck: input.identityCheck,
+      });
     });
   }
 

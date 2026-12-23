@@ -117,6 +117,7 @@ export class AuthController {
   }
 
   @Post('step-up')
+  @AllowMfaPending()
   @AuthRateLimit()
   @HttpCode(200)
   @ApiOperation({

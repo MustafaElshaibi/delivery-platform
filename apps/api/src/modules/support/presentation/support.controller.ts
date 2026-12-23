@@ -28,6 +28,8 @@ const IDEMPOTENCY = {
 /** `support.own` is granted only to the three requester applications (DC-002). */
 const requester = (p: Principal, ctx: RequestContext): Requester => ({
   userId: p.userId,
+  mfaVerified: p.mfaVerified,
+  stepUpMethod: p.stepUpMethod,
   app: p.clientType as RequesterApp,
   requestId: ctx.requestId ?? null,
 });

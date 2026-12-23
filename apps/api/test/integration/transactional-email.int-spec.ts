@@ -3,8 +3,10 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { randomInt } from 'node:crypto';
 import * as OTPAuth from 'otpauth';
 import request from 'supertest';
+import { devOtpKey } from '../../src/modules/communications/infrastructure/dev.adapter.js';
 import { PasswordHasher } from '../../src/modules/identity/infrastructure/password-hasher.js';
 import { PrismaService } from '../../src/platform/database/prisma.service.js';
+import { RedisService } from '../../src/platform/redis/redis.service.js';
 import { WorkerModule } from '../../src/worker.module.js';
 import { createTestApp } from '../helpers/create-test-app.js';
 import { emptyEventBacklog } from '../helpers/integration-module.js';
@@ -241,5 +243,91 @@ describe('Transactional email (real API + PostgreSQL + Redis + worker + SMTP)', 
       orderBy: { createdAt: 'desc' },
     });
     expect(JSON.stringify(notice.payload)).not.toContain(former);
+  });
+
+  it('tells the old phone by SMS, and the account email, when the phone changes', async () => {
+    const address = email('mover');
+    const former = await unusedPhone(prisma);
+    const next = await unusedPhone(prisma);
+    const userId = await account(address, former);
+    const auth = await signIn(former, 'CUSTOMER_APP');
+    const started = await http()
+      .post('/api/v1/me/phone/change')
+      .set(auth)
+      .send({ value: next, currentPassword: PASSWORD })
+      .expect(202);
+    const challengeId = started.body.data.challengeId as string;
+    const redis = app.get(RedisService);
+    await redis.ping();
+    const code = await until(
+      async () => (await redis.client.get(devOtpKey(challengeId))) ?? undefined,
+    );
+    await http()
+      .post(`/api/v1/me/verifications/${challengeId}/confirm`)
+      .set(auth)
+      .send({ code })
+      .expect(200);
+
+    const sms = await prisma.outboxMessage.findFirstOrThrow({
+      where: { aggregateId: userId, eventType: 'identity.account_sms_notice' },
+    });
+    const sent = await until(async () => {
+      const rows = await attempts(sms.id);
+      return rows.length ? rows : undefined;
+    });
+    expect(sent.map((a) => [a.channel, a.outcome])).toEqual([['SMS', 'ACCEPTED']]);
+    for (const secret of [former, next]) expect(JSON.stringify(sms.payload)).not.toContain(secret);
+
+    const received = await mail(address, /Your account phone number was changed/);
+    for (const secret of [next, code!]) expect(received.content).not.toContain(secret);
+    const note = await until(
+      async () =>
+        (await prisma.notification.findFirst({
+          where: { userId, type: 'ACCOUNT_CONTACT_CHANGED' },
+        })) ?? undefined,
+    );
+    expect([note.app, note.data]).toEqual(['CUSTOMER_APP', {}]);
+  });
+
+  it('changes the phone also when no SMS provider can send, and keeps the in-app notice', async () => {
+    const former = await unusedPhone(prisma);
+    const userId = await account(email('nosms'), former);
+    const auth = await signIn(former, 'CUSTOMER_APP');
+    const next = await unusedPhone(prisma);
+    const started = await http()
+      .post('/api/v1/me/phone/change')
+      .set(auth)
+      .send({ value: next, currentPassword: PASSWORD })
+      .expect(202);
+    const challengeId = started.body.data.challengeId as string;
+    const redis = app.get(RedisService);
+    await redis.ping();
+    const code = await until(
+      async () => (await redis.client.get(devOtpKey(challengeId))) ?? undefined,
+    );
+    // A configured but disabled route: no provider can take a text now.
+    const provider = await prisma.messageProvider.create({
+      data: { code: `off-${randomInt(0, 1e9).toString()}`, adapter: 'dev' },
+    });
+    await prisma.messageRoute.create({
+      data: { channel: 'SMS', providerId: provider.id, priority: 0 },
+    });
+    try {
+      await http()
+        .post(`/api/v1/me/verifications/${challengeId}/confirm`)
+        .set(auth)
+        .send({ code })
+        .expect(200);
+      await until(
+        async () =>
+          (await prisma.notification.findFirst({
+            where: { userId, type: 'ACCOUNT_CONTACT_CHANGED' },
+          })) ?? undefined,
+      );
+      const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+      expect(user.phone).toBe(next);
+    } finally {
+      await prisma.messageProvider.deleteMany({ where: { id: provider.id } });
+    }
   });
 });

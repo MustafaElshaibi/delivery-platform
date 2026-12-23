@@ -65,18 +65,21 @@ Legend: **Auth** column values are `public`, `C` (customer), `M` (merchant membe
 | POST | `/auth/password-reset/request` | public, auth rate limit | Always 202 `{requestId}` (no enumeration) |
 | POST | `/auth/password-reset/confirm` | public, auth rate limit | `{requestId, code, newPassword}`. 422 `VERIFICATION_FAILED`, 400 `WEAK_PASSWORD`. |
 | POST | `/auth/mfa/verify` | bearer (MFA pending) | `{code}` or `{recoveryCode}`. 422 `MFA_CODE_INVALID`. |
-| GET / PATCH | `/me` | bearer | Profile, including `permissions` (effective permissions computed by the server, for UI only). PATCH updates `displayName`. |
+| GET / PATCH | `/me` | bearer | Profile, including `permissions` (effective permissions computed by the server, for UI only), `mfaEnabled`, `mfaState` (of this session, computed now) and `mfaRequired` (platform staff and merchant owners). PATCH updates `displayName`. |
 | GET | `/me/sessions` | bearer | Own active sessions |
 | DELETE | `/me/sessions/:sessionId` | bearer | Own session only (another user's gives 404) |
 | POST | `/me/password` | bearer | Current password required; signs out other sessions. A wrong current password (here, on phone or email change and on password step-up) is 401 `INVALID_CREDENTIALS` and counts toward the sign-in lockout; a locked account gets the same answer and keeps its sessions. Clients must not treat this 401 as a lost session |
 | POST | `/me/phone/verification`, `/me/email/verification` | bearer | 202 `{challengeId}`. 429 `OTP_RESEND_TOO_SOON` / `OTP_LIMIT_REACHED`, 409 `ALREADY_VERIFIED`. |
-| POST | `/me/phone/change`, `/me/email/change` | bearer | `{value, currentPassword}`, then confirm the code |
+| POST | `/me/phone/change`, `/me/email/change` | bearer, recent auth (D-061b) | `{value, currentPassword}`, then confirm the code. 403 `RECENT_AUTH_REQUIRED`. The former contact is told afterwards |
 | POST | `/me/verifications/:challengeId/confirm` | bearer | `{code}` |
-| POST | `/me/mfa/totp/enroll`, `/me/mfa/totp/activate` | bearer (MFA pending) | Activation returns the recovery codes once; `endOtherSessions: true` also ends every other session |
+| POST | `/me/mfa/totp/enroll`, `/me/mfa/totp/activate` | bearer (enrolment may be required), recent auth (D-061b) | Activation returns the recovery codes once; `endOtherSessions: true` also ends every other session. Other sessions that stay must verify the new factor |
+| POST | `/me/mfa/recovery-codes` | bearer, recent auth with the second factor | Replaces all recovery codes and returns them once. 409 `MFA_NOT_ENABLED` |
+| DELETE | `/me/mfa/totp` | bearer, recent auth with the second factor | Turns the factor off and ends the other sessions. 422 `MFA_CANNOT_BE_DISABLED` for platform staff and merchant owners; 409 `MFA_NOT_ENABLED` |
 | POST | `/admin/staff` | `roles.platform.manage` | Creates a staff account; the person sets a password through password reset |
 | GET | `/admin/users/:userId` | `users.read` | Access is audited |
 | POST | `/admin/users/:userId/suspend`, `/admin/users/:userId/activate` | `users.suspend` | Suspension revokes all sessions |
 | POST | `/admin/users/:userId/sessions/revoke` | `users.suspend`, step-up | `{reason}` (audited). Ends every session without suspending; realtime sockets and push tokens of those sessions follow. Not your own account; platform staff need `roles.platform.manage` |
+| POST | `/admin/users/:userId/mfa/reset` | `users.mfa_reset` (super admin), step-up | `{reason, identityCheck: IN_PERSON\|KNOWN_MANAGER\|ONBOARDING_DOCUMENTS}` (audited; D-061c). Removes the factor and recovery codes, ends every session, tells the person. Never your own account (403); 409 `MFA_NOT_ENABLED`. Do not write identity document numbers in the reason |
 | POST / DELETE | `/admin/users/:userId/roles[/:role]` | depends on the role | Escalation rules in ADR-0006. DELETE also ends the sessions of every application the account may no longer use |
 | GET / PATCH | `/coverage`, `/admin/geo/markets/:marketId` | | **[Implemented]** Markets have `languages` (`ar`, `en`) and `defaultLanguage`; coverage returns both and Operations (`geo.manage`) set them. 422 `DEFAULT_LANGUAGE_NOT_OFFERED`. |
 | GET | `/address-rules/:country` | public | **[Implemented]** `[{name, required}]`: the typed fields that country's address form shows (ADR-0023). |
@@ -168,7 +171,9 @@ Invitations:
 
 `geo.manage` is held by OPS_ADMIN and SUPER_ADMIN (D-017c). Geo routes accept JSON bodies up to 512 kB (detailed boundaries); every other route is limited to 100 kB (413 `PAYLOAD_TOO_LARGE`). Points elsewhere in the API stay `{lat, lng}` objects. Only GeoJSON uses `[lng, lat]` arrays.
 
-While a session's MFA state is `PENDING_VERIFICATION` or `ENROLLMENT_REQUIRED`, every non-public route returns 403 `MFA_REQUIRED`. The exceptions are the routes marked "MFA may be pending".
+While a session's MFA state is `PENDING_VERIFICATION` or `ENROLLMENT_REQUIRED`, every non-public route returns 403 `MFA_REQUIRED`. The exceptions are the routes marked "MFA may be pending" (and, while enrolment is required, the enrolment and step-up routes).
+
+**Merchant owners (D-061a, `MERCHANT_OWNER_MFA_REQUIRED`):** an owner signs in to the merchant console as `ENROLLMENT_REQUIRED` until they have a factor. Wherever owner rights are used, from any application, a membership of role `OWNER` counts only when the account has a factor and this session verified it; otherwise 403 `MFA_REQUIRED` with `details[{field:"mfa", issue:"ENROLLMENT_REQUIRED"|"PENDING_VERIFICATION"}]`, and the membership and its branches are left out of lists and realtime rooms. Managers and staff are not affected.
 
 ### Pricing rules (admin) **[Implemented]** (T-PRICING-003, D-011)
 

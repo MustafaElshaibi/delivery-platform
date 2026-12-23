@@ -8,6 +8,7 @@ import { RedisService } from '../../src/platform/redis/redis.service.js';
 import { createTestApp } from '../helpers/create-test-app.js';
 import { type Auth, CRATER, marketplace, PASSWORD, rand } from '../helpers/marketplace.js';
 import { ordering } from '../helpers/ordering.js';
+import { secondFactor } from '../helpers/merchant-mfa.js';
 
 /**
  * T-REVIEW-001 against the real API and PostgreSQL: who may review what and for how long, one
@@ -506,7 +507,7 @@ describe('Reviews (real API + PostgreSQL)', () => {
         .post('/api/v1/auth/login')
         .send({ identifier: email, password: PASSWORD, clientType: 'MERCHANT_WEB' })
         .expect(200);
-      const manager = { Authorization: `Bearer ${login.body.data.accessToken as string}` };
+      const manager = await secondFactor(app, email, login.body.data);
       await get(manager, path).expect(404);
       const own = await get(manager, `/merchant/stores/${secondBranchId}/reviews`).expect(200);
       expect(own.body.data).toEqual({ items: [], nextCursor: null, rating: null });

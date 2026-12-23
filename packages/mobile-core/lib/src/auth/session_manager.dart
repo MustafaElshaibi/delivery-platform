@@ -30,6 +30,20 @@ final class SignedIn extends SessionState {
   int get hashCode => sessionId.hashCode;
 }
 
+/// Signed in with the password, and the account's second factor is still to be given (at
+/// sign-in, or because the account enrolled elsewhere while this session was running). The app
+/// shows the code screen and nothing else.
+final class SecondFactorRequired extends SessionState {
+  const SecondFactorRequired(this.sessionId);
+  final String sessionId;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SecondFactorRequired && other.sessionId == sessionId;
+  @override
+  int get hashCode => Object.hash(SecondFactorRequired, sessionId);
+}
+
 enum SignOutReason {
   /// Nothing stored at start.
   none,
@@ -64,8 +78,15 @@ final class SignInSucceeded extends SignInResult {
   final String sessionId;
 }
 
-/// The account needs a second factor. Only staff accounts have one, and they use the admin
-/// console, so the mobile apps keep no partial session and say so.
+/// The password was right and the account's second factor is asked next
+/// ([SecondFactorRequired]).
+final class SignInNeedsSecondFactor extends SignInResult {
+  const SignInNeedsSecondFactor(this.sessionId);
+  final String sessionId;
+}
+
+/// The account must first enrol a second factor, which the mobile apps do not do. Only platform
+/// staff can be in this position, and they use the admin console, so no partial session is kept.
 final class SignInNeedsMfa extends SignInResult {
   const SignInNeedsMfa();
 }
@@ -127,6 +148,8 @@ class SessionManager {
   /// The access token currently held, without refreshing.
   String? get currentAccessToken => _session?.accessToken;
 
+  String? get currentSessionId => _session?.sessionId;
+
   /// Reads stored credentials at app start.
   /// Never throws: a store that cannot be read leaves the app signed out, not stuck restoring.
   Future<void> restore() async {
@@ -135,7 +158,7 @@ class SessionManager {
     } on Object {
       _session = null;
     }
-    _set(_session == null ? const SignedOut() : SignedIn(_session!.sessionId));
+    _set(_session == null ? const SignedOut() : _stateOf(_session!));
   }
 
   /// Signs in with phone and password for this app's client type.
@@ -155,7 +178,8 @@ class SessionManager {
       ),
     );
     final tokens = response.data;
-    if (tokens.mfa != TokensResponseDtoMfa.satisfied) {
+    final pending = tokens.mfa == TokensResponseDtoMfa.pendingVerification;
+    if (!pending && tokens.mfa != TokensResponseDtoMfa.satisfied) {
       unawaited(_revoke(tokens.accessToken));
       return const SignInNeedsMfa();
     }
@@ -164,8 +188,11 @@ class SessionManager {
       accessToken: tokens.accessToken,
       accessTokenExpiresIn: tokens.accessTokenExpiresIn,
       refreshToken: tokens.refreshToken,
+      secondFactorPending: pending,
     );
-    return SignInSucceeded(tokens.sessionId);
+    return pending
+        ? SignInNeedsSecondFactor(tokens.sessionId)
+        : SignInSucceeded(tokens.sessionId);
   }
 
   /// Adopts tokens the server issued (sign-in, or registration in T-MOBILE-002).
@@ -174,16 +201,44 @@ class SessionManager {
     required String accessToken,
     required num accessTokenExpiresIn,
     required String refreshToken,
+    bool secondFactorPending = false,
   }) async {
     final session = StoredSession(
       sessionId: sessionId,
       accessToken: accessToken,
       accessTokenExpiresAt: _expiry(accessTokenExpiresIn),
       refreshToken: refreshToken,
+      secondFactorPending: secondFactorPending,
     );
     await _store.write(session);
     _session = session;
-    _set(SignedIn(sessionId));
+    _set(_stateOf(session));
+  }
+
+  /// The server refused a call of this session until the second factor is given.
+  Future<void> requireSecondFactor(String sessionId) =>
+      _markSecondFactor(sessionId, pending: true);
+
+  /// The server accepted the second factor of this session.
+  Future<void> secondFactorVerified(String sessionId) =>
+      _markSecondFactor(sessionId, pending: false);
+
+  Future<void> _markSecondFactor(
+    String sessionId, {
+    required bool pending,
+  }) async {
+    // A refresh in flight writes the tokens: change the session it leaves behind.
+    await _settleRefresh();
+    final current = _session;
+    if (current == null ||
+        current.sessionId != sessionId ||
+        current.secondFactorPending == pending) {
+      return;
+    }
+    final next = current.withSecondFactorPending(pending);
+    _session = next;
+    await _store.write(next);
+    if (identical(_session, next)) _set(_stateOf(next));
   }
 
   /// An access token that is not about to expire, refreshing first when needed; null when
@@ -225,10 +280,16 @@ class SessionManager {
       accessToken: tokens.accessToken,
       accessTokenExpiresAt: _expiry(tokens.accessTokenExpiresIn),
       refreshToken: tokens.refreshToken,
+      secondFactorPending: switch (tokens.mfa) {
+        TokensResponseDtoMfa.pendingVerification => true,
+        TokensResponseDtoMfa.satisfied => false,
+        _ => current.secondFactorPending,
+      },
     );
     // Persist first: if the app dies after this point, the stored refresh token is the live one.
     await _store.write(next);
     _session = next;
+    _set(_stateOf(next));
     return next;
   }
 
@@ -274,6 +335,11 @@ class SessionManager {
       // Best effort; the refresh token expires on its own.
     }
   }
+
+  static SessionState _stateOf(StoredSession session) =>
+      session.secondFactorPending
+      ? SecondFactorRequired(session.sessionId)
+      : SignedIn(session.sessionId);
 
   DateTime _expiry(num seconds) =>
       _now().toUtc().add(Duration(milliseconds: (seconds * 1000).round()));
