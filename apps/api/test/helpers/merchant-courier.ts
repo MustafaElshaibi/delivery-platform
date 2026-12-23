@@ -1,5 +1,6 @@
 import type { Auth, marketplace } from './marketplace.js';
 import { CRATER, PASSWORD, rand } from './marketplace.js';
+import { secondFactor } from './merchant-mfa.js';
 
 type World = ReturnType<typeof marketplace>;
 type Person = Awaited<ReturnType<World['customer']>>;
@@ -123,7 +124,7 @@ export function merchantCouriers(world: World) {
       .post('/api/v1/auth/login')
       .send({ identifier: email, password: PASSWORD, clientType: 'MERCHANT_WEB' })
       .expect(200);
-    return { Authorization: `Bearer ${login.body.data.accessToken as string}` };
+    return await secondFactor(world.app, email, login.body.data);
   }
 
   return {

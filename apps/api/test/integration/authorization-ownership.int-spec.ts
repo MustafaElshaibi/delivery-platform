@@ -5,6 +5,7 @@ import { createTestApp } from '../helpers/create-test-app.js';
 import { merchantCouriers } from '../helpers/merchant-courier.js';
 import { type Auth, CRATER, marketplace, PASSWORD, rand } from '../helpers/marketplace.js';
 import { ordering } from '../helpers/ordering.js';
+import { secondFactor } from '../helpers/merchant-mfa.js';
 
 /**
  * T-SEC-001, layer 2: real resources of one tenant, reached for by another holding the same
@@ -82,7 +83,7 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
       .post('/api/v1/auth/login')
       .send({ identifier: email, password: PASSWORD, clientType: 'MERCHANT_WEB' })
       .expect(200);
-    const auth = { Authorization: `Bearer ${login.body.data.accessToken as string}` };
+    const auth = await secondFactor(app, email, login.body.data);
     const row = await world.prisma.merchantMember.findFirstOrThrow({
       where: { merchantId, user: { email } },
     });

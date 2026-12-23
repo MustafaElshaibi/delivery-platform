@@ -8,6 +8,7 @@ import { RedisService } from '../../src/platform/redis/redis.service.js';
 import { createTestApp } from '../helpers/create-test-app.js';
 import { unusedPhone } from '../helpers/phones.js';
 import { newRegion } from '../helpers/hierarchy.js';
+import { secondFactor } from '../helpers/merchant-mfa.js';
 
 const PASSWORD = 'merchant long passphrase';
 const rand = () => randomInt(0, 1e9);
@@ -57,9 +58,7 @@ describe('Merchants, branches and memberships (real API + PostgreSQL)', () => {
       .post('/api/v1/auth/login')
       .send({ identifier: address, password: PASSWORD, clientType: 'MERCHANT_WEB' })
       .expect(expected);
-    return res.status === 200
-      ? { Authorization: `Bearer ${res.body.data.accessToken as string}` }
-      : res;
+    return res.status === 200 ? secondFactor(app, address, res.body.data) : res;
   }
 
   async function market(code: string) {
