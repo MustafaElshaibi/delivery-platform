@@ -15,9 +15,9 @@ steps:
       - (cd packages/api-client-dart && dart run swagger_parser)
       - >-
         dart format --output=none --set-exit-if-changed
-        apps/customer-mobile/lib apps/customer-mobile/test
-        apps/courier-mobile/lib apps/courier-mobile/test
-        packages/mobile-core/lib packages/mobile-core/test
+        apps/customer-mobile/lib apps/customer-mobile/test apps/customer-mobile/integration_test
+        apps/courier-mobile/lib apps/courier-mobile/test apps/courier-mobile/integration_test
+        packages/mobile-core/lib packages/mobile-core/test packages/mobile-core/integration_support
         packages/api-client-dart/lib/dp_api_client.dart
       - (cd packages/api-client-dart && dart analyze --fatal-infos)
       - for dir in packages/mobile-core apps/customer-mobile apps/courier-mobile; do (cd "$dir" && flutter analyze --fatal-infos) || exit 1; done

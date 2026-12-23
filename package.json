@@ -33,9 +33,10 @@
     "openapi:lint": "redocly lint packages/api-spec/openapi.json --format=stylish && node --test scripts/check-docs-coverage.test.mjs && node scripts/check-docs-coverage.mjs",
     "mobile:get": "flutter pub get",
     "mobile:generate": "cd packages/api-client-dart && dart run swagger_parser",
-    "mobile:format:check": "dart format --output=none --set-exit-if-changed apps/customer-mobile/lib apps/customer-mobile/test apps/courier-mobile/lib apps/courier-mobile/test packages/mobile-core/lib packages/mobile-core/test packages/api-client-dart/lib/dp_api_client.dart",
+    "mobile:format:check": "dart format --output=none --set-exit-if-changed apps/customer-mobile/lib apps/customer-mobile/test apps/customer-mobile/integration_test apps/courier-mobile/lib apps/courier-mobile/test apps/courier-mobile/integration_test packages/mobile-core/lib packages/mobile-core/test packages/mobile-core/integration_support packages/api-client-dart/lib/dp_api_client.dart",
     "mobile:analyze": "cd packages/api-client-dart && dart analyze && cd ../mobile-core && flutter analyze && cd ../../apps/customer-mobile && flutter analyze && cd ../courier-mobile && flutter analyze",
-    "mobile:test": "cd packages/mobile-core && flutter test && cd ../../apps/customer-mobile && flutter test && cd ../courier-mobile && flutter test"
+    "mobile:test": "cd packages/mobile-core && flutter test && cd ../../apps/customer-mobile && flutter test && cd ../courier-mobile && flutter test",
+    "mobile:integration": "node scripts/mobile-integration/run.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
