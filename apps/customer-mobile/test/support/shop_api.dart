@@ -326,10 +326,13 @@ class ShopApi {
         'quantity': 1,
         'unitPriceMinor': '200000',
         'lineTotalMinor': '200000',
+        'discountShareMinor': '0',
       },
     ],
     'itemsSubtotalMinor': '200000',
     'discountMinor': '0',
+    'discount': null,
+    'promoNotice': null,
     'deliveryFeeMinor': '50000',
     'serviceFeeMinor': '10000',
     'taxMinor': '0',
@@ -351,6 +354,7 @@ class ShopApi {
     'currency': 'YER',
     'confirmedPayableMinor': '260000',
     'pendingAmendment': null,
+    'discount': null,
     'items': [
       {
         'productId': productId,
@@ -364,6 +368,7 @@ class ShopApi {
         'quantity': 1,
         'unitPriceMinor': '200000',
         'lineTotalMinor': '200000',
+        'discountShareMinor': '0',
       },
     ],
     'totals': {
