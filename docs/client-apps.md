@@ -111,6 +111,8 @@ The server layer is a copy of admin-web's (sealed cookie, CSRF middleware, refre
 - **customer app:** where a nominee answers (ADR-0041). While a nomination waits for the account's verified phone, home shows an entry to the list, with accept and decline; after accepting it says that Operations must approve and that they then sign in to the courier app with the same phone. Nothing shows while loading, when there is none or when the request fails. Home carries the entry (the account area added by T-MOBILE-008 repeats it).
 - **courier app:** a signed-in courier already has a profile, so the work screen shows an entry only while a nomination waits, to decline it, and says why it cannot be accepted. On the store leg the employer is named, no pay amount is shown and the cash goes to the employer; earnings and statements say store deliveries are not counted there.
 
+**Look (T-DESIGN-004):** [design-system.md](design-system.md), "In the merchant portal".
+
 **Tests:** `apps/merchant-web/tests/unit` (Vitest, 18: session cookie, money, branch time zone, hours) and `tests/e2e/merchant-portal.spec.ts` (Playwright, 2 journeys on the real API and test DB; seeding goes through the real admin API, never raw SQL). Run with `pnpm --filter @dp/merchant-web test:e2e`; not at the same time as the other database suites.
 
 ## Mobile apps: `apps/customer-mobile`, `apps/courier-mobile` (Flutter)

@@ -4,6 +4,15 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Changed (2026-12-23): merchant portal redesign (T-DESIGN-004)
+
+- New look in both languages. My branches, Support and Account security are beside the page, or at the bottom on a phone. Each branch on the first page has a button straight to its orders.
+- An order opens in a panel at the side of the board, with accept and reject always in reach. New orders are outlined and show the time left.
+- The menu comes first and the forms for new products beside it. Stock can be counted on a phone without scrolling sideways.
+- The portal follows the dashboard's default theme (light, dark or the device's), which it ignored before, and the dashboard's main colour when that is not the platform default, in a shade that stays readable. The secondary and accent colours no longer appear in the portal.
+- Fixed: Arabic dates on statements were shown in the wrong order.
+- The web image now needs `packages/design-system`; the Dockerfile copies it.
+
 ### Changed (2026-12-23): courier app redesign (T-DESIGN-003)
 
 - New look in light and dark: burgundy with a honey bag, so it is not mistaken for the orange customer app. A bottom bar has Work, My earnings and Account; security, support and signing out moved from the top bar to Account.
