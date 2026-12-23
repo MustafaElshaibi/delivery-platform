@@ -34,6 +34,12 @@ test.beforeAll(async () => {
   seeded = await seedMerchant();
 });
 
+/** A picture of one transparent pixel. */
+const PIXEL = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+  'base64',
+);
+
 test('an invited owner runs a branch, its menu and its stock', async ({ page, context }) => {
   await test.step('anonymous visitors are sent to the login page', async () => {
     await page.goto('/');
@@ -153,6 +159,34 @@ test('an invited owner runs a branch, its menu and its stock', async ({ page, co
     await expect(page.getByLabel('Minimum order (YER)')).toHaveValue('1500.50');
   });
 
+  await test.step('sets a logo and a cover; customers see them (T-MERCHANT-007)', async () => {
+    const logo = page.getByTestId('store-logo');
+    const cover = page.getByTestId('store-cover');
+    // Not a picture: refused in the browser, nothing is uploaded.
+    await logo.getByLabel('Upload picture: Logo').setInputFiles({
+      name: 'logo.svg',
+      mimeType: 'image/svg+xml',
+      buffer: Buffer.from('<svg/>'),
+    });
+    await expect(logo.getByRole('alert')).toHaveText('Use a PNG, JPEG or WebP picture.');
+    const picture = { name: 'picture.png', mimeType: 'image/png', buffer: PIXEL };
+    await logo.getByLabel('Upload picture: Logo').setInputFiles(picture);
+    await expect(logo.getByRole('img', { name: 'Logo' })).toBeVisible({ timeout: 15_000 });
+    await expect(logo.getByRole('alert')).toHaveCount(0);
+    await cover.getByLabel('Upload picture: Cover photo').setInputFiles(picture);
+    const shown = cover.getByRole('img', { name: 'Cover photo' });
+    await expect(shown).toBeVisible({ timeout: 15_000 });
+    const src = await shown.getAttribute('src');
+    expect(src).toContain('/store-images/');
+    expect((await page.request.get(src!)).status()).toBe(200);
+
+    await cover.getByRole('button', { name: 'Remove picture' }).click();
+    await expect(shown).toHaveCount(0);
+    await page.reload(); // saved, not only shown
+    await expect(logo.getByRole('img', { name: 'Logo' })).toBeVisible();
+    await expect(cover.getByLabel('Upload picture: Cover photo')).toBeEnabled();
+  });
+
   await test.step('builds the menu: category, product with variants, simple product', async () => {
     await page.getByRole('link', { name: 'Menu & products' }).click();
     await page.getByLabel('Category name', { exact: true }).fill('Fruit');
@@ -193,10 +227,7 @@ test('an invited owner runs a branch, its menu and its stock', async ({ page, co
     await banana.getByLabel('Upload picture: Banana').setInputFiles({
       name: 'banana.png',
       mimeType: 'image/png',
-      buffer: Buffer.from(
-        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
-        'base64',
-      ),
+      buffer: PIXEL,
     });
     const image = banana.getByTestId('product-picture-image');
     await expect(image).toBeVisible({ timeout: 15_000 });

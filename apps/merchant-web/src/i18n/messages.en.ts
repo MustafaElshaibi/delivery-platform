@@ -336,6 +336,13 @@ export const en = {
   } as Record<string, string>,
 
   settings: {
+    picturesTitle: 'Logo and cover',
+    picturesHint: 'Customers see these in the app. They are shown as soon as they are uploaded.',
+    logo: 'Logo',
+    logoHint: 'Square, at least 400 by 400 pixels.',
+    cover: 'Cover photo',
+    coverHint: 'Twice as wide as it is high, for example 1600 by 800 pixels.',
+    changePicture: 'Change picture',
     takingOrders: 'Taking orders',
     branchStatus: 'Branch status:',
     managedByPlatform: (status: string) => `This branch is ${status} by the platform.`,

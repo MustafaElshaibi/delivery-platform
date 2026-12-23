@@ -44,6 +44,20 @@ export const updateStoreSettings = createServerFn({ method: 'POST' })
     ),
   );
 
+/** A branch's logo or cover (T-MERCHANT-007): a finished upload, or null to remove it. */
+export const setStorePictures = createServerFn({ method: 'POST' })
+  .validator(
+    storeRef.extend({
+      logoFileId: z.uuid().nullable().optional(),
+      coverFileId: z.uuid().nullable().optional(),
+    }),
+  )
+  .handler(async ({ data: { storeId, ...body } }) =>
+    callApi((api) =>
+      api.PATCH('/api/v1/merchant/stores/{storeId}', { params: { path: { storeId } }, body }),
+    ),
+  );
+
 export const setStoreStatus = createServerFn({ method: 'POST' })
   .validator(storeRef.extend({ status: z.enum(['ACTIVE', 'PAUSED']) }))
   .handler(async ({ data }) =>

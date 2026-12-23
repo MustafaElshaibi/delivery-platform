@@ -335,6 +335,13 @@ export const ar: Messages = {
   },
 
   settings: {
+    picturesTitle: 'الشعار وصورة الغلاف',
+    picturesHint: 'يراها العملاء في التطبيق، وتظهر فور رفعها.',
+    logo: 'الشعار',
+    logoHint: 'صورة مربعة، 400 × 400 بكسل على الأقل.',
+    cover: 'صورة الغلاف',
+    coverHint: 'عرضها ضعف ارتفاعها، مثل 1600 × 800 بكسل.',
+    changePicture: 'تغيير الصورة',
     takingOrders: 'استقبال الطلبات',
     branchStatus: 'حالة الفرع:',
     managedByPlatform: (status: string) => `حالة هذا الفرع «${status}» بقرار من المنصة.`,
