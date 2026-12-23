@@ -1,6 +1,6 @@
 # Design system
 
-> **Status:** package and preview **[Implemented]**; the look is **[Pending D-068]**. No app uses it yet: the four clients look as before until the rollout tasks (T-DESIGN-002 to 005).
+> **Status:** package and preview **[Implemented]**; the look is **[Approved, D-068a]**, the logo is **[Pending D-068d]**. No app uses it yet: the four clients look as before until the rollout tasks (T-DESIGN-002 to 005).
 
 `packages/design-system` (`@dp/design-system`) holds the look of all four clients.
 
@@ -35,7 +35,7 @@ pnpm --filter @dp/design-system test       # contrast, stale outputs, raw colour
 
 - Warm orange, burgundy and cream, close to talabat, at the owner's request of 2026-12-23. This replaces the first proposal (cobalt with arched tiles), which the owner rejected.
 - Wassel keeps its own name, mark and font. talabat's logo, wordmark, typeface and artwork are not used. The colour is close to a competitor's, so a trademark check is advised before launch (D-068a).
-- The mark is the shadda of وصّل, which also reads as a w. It is a proposal, not the approved logo (T-BRAND-003).
+- Logo: five proposals in `assets/logos.svg`, shown in use on `preview/logos.html`. The owner has not chosen one (D-068d). Until then the shadda of وصّل stands in.
 - Font: Readex Pro (SIL OFL 1.1), one family for Arabic and Latin.
 
 ## Where it came from

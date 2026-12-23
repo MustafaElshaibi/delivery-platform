@@ -527,7 +527,8 @@ Nothing here is implemented. Who needs MFA and step-up today is unchanged ([secu
 
 | ID | Question | Recommendation |
 |---|---|---|
-| **D-068a** Look | Approve warm orange (`#FF5A00`, `#D13B00`), burgundy and cream, the font Readex Pro, rounded photo tiles, and the shadda as the mark? The owner rejected the first proposal (cobalt) and asked for a warm look like talabat's (2026-12-23) | Approve on the preview page, then set the colour on the dashboard Branding page and start T-DESIGN-002. Have the closeness to talabat's orange checked for trademark risk before launch. The final logo stays with T-BRAND-003 |
+| **D-068a** Look | **Approved by the owner (2026-12-23):** warm orange (`#FF5A00`, `#D13B00`), burgundy and cream, the font Readex Pro and rounded photo tiles, after the first proposal (cobalt) was rejected | Set the colour on the dashboard Branding page with T-DESIGN-002. Have the closeness to talabat's orange checked for trademark risk before launch |
+| **D-068d** Logo | Which of the five proposals: the bag, the hoopoe, the pin (و), the happy shadda, or the road wordmark? | The bag with the road wordmark. Trademark check before anything is printed or published (T-BRAND-003) |
 | **D-068b** New features without new money rules | Add search in the app, store logo and cover, reorder, favourites, public merchant application, merchant sales summary? | Yes, in this order, after the customer app has the new look |
 | **D-068c** New features with money or scope | Offers and vouchers (who pays), subscription, promoted stores, courier tips, more services, wallet and points? | Offers first, once it is decided who pays and the accountant has reviewed it; the others after launch |
 

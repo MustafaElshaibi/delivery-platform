@@ -53,7 +53,7 @@ _Last updated: 2026-12-22 (session 55: T-DESIGN-001 to 005 added). Earlier: 2026
 
 | ID | Task | Plan | Pri | Deps | Status | Acceptance / evidence |
 | --- | --- | --- | --- | --- | --- | --- |
-| T-DESIGN-001 | Design system package and preview page | Session 55 | P1 | T-BRAND-002 | IN_REVIEW | One token file generating CSS, Tailwind and Dart; component styles; bilingual preview, light and dark. `node --test`: 7 passed. Waits for the owner's approval of the look (D-068a). [`docs/design-system.md`](docs/design-system.md) |
+| T-DESIGN-001 | Design system package and preview page | Session 55 | P1 | T-BRAND-002 | IN_REVIEW | One token file generating CSS, Tailwind and Dart; component styles; bilingual preview, light and dark. `node --test`: 7 passed. Look approved 2026-12-23 (D-068a); waits for the logo choice (D-068d). [`docs/design-system.md`](docs/design-system.md) |
 | T-DESIGN-002 | Customer app on the design system | Session 55 | P1 | D-068a | TODO | Theme from `design.dart`, bottom bar, home, store, cart, checkout, tracking; widget tests pass; seen on a phone |
 | T-DESIGN-003 | Courier app on the design system | Session 55 | P1 | T-DESIGN-002 | TODO | Offer, active job, earnings, cash; widget tests pass; seen on a phone |
 | T-DESIGN-004 | Merchant portal on the design system | Session 55 | P1 | D-068a | TODO | Shell and live orders first, then menu, stock, statements; Playwright passes |

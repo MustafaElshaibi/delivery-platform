@@ -19,7 +19,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 |---|---|---|
 | Business policies | 5/5 | – |
 | Identity and storage | 3/4 | Application IDs, logo files, flavours (T-BRAND-003) |
-| Design system | 0/5 | Owner approval of the look (T-DESIGN-001, D-068a), then the four clients (T-DESIGN-002 to 005) |
+| Design system | 0/5 | Logo choice (D-068d), then the four clients (T-DESIGN-002 to 005) |
 | P0 Requirements | 7/11 | Accountant review (T-REQ-005); payment, SMS and map provider research (T-INT-001 to 003) |
 | P1 Foundation | 20/20 | – |
 | P2 Identity and access | 23/24 | Provider evaluation in Yemen; WhatsApp codes stay off until configured (T-AUTH-016) |
@@ -71,7 +71,7 @@ Details and recommendations are in [`docs/open-decisions.md`](docs/open-decision
 7. **Identity:** application IDs, logo files, domain and trademark (T-BRAND-003).
 8. **Payment and settlement rules:** D-027 to D-034, D-044 to D-054, D-056, D-057, D-060.
 9. **Customer and courier rules:** live location wording (D-062), fraud restriction and unresolved debt (D-063), and the customer app's sentence on who sees a review.
-10. **Design:** the look (D-068a) and which talabat-like features to add (D-068b, D-068c).
+10. **Design:** the logo (D-068d) and which talabat-like features to add (D-068b, D-068c).
 
 ## Next recommended tasks
 
