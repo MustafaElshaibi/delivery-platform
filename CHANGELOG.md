@@ -4,6 +4,13 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added (2026-12-23): store logo and cover picture (T-MERCHANT-008, D-070)
+
+- Owners and managers set, replace and remove a branch's logo and cover on the branch page (`PATCH /merchant/stores/:storeId`, `logoFileId` / `coverFileId`; upload purposes `STORE_LOGO`, `STORE_COVER`). Store responses, also the public `GET /stores` and `GET /stores/:storeId`, carry `logoUrl` and `coverUrl`.
+- Staff with `merchants.manage` see both on the merchant page and take one down with a reason (`POST /admin/stores/:storeId/pictures/:slot/removal`). The file is deleted; nobody is notified yet.
+- Customer app: the logo on the store card (the kind's icon without one, while loading or on error); the cover and logo on the store page.
+- Migration `20270130100000_store_pictures`.
+
 ### Added (2026-12-23): products that need a prescription cannot be ordered (T-CATALOG-005, D-069)
 
 - Products carry `requiresPrescription` (any store type). A merchant may set it; only platform staff (`merchants.manage`) clear it, with a reason. Staff review every product of a branch, also before it opens, and set a missing mark (admin console: merchant page, "Products"; `GET /admin/stores/:storeId/products`, `…/products/:productId/prescription-mark` and `…/prescription-clearance`).

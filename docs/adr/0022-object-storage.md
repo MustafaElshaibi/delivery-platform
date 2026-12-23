@@ -39,6 +39,8 @@
    | Purpose | Visibility | Types and size | Who uploads | Who reads |
    |---|---|---|---|---|
    | `BRANDING_ASSET` | Public | PNG, JPEG or WebP, up to 2 MiB | New permission `branding.manage` (SUPER_ADMIN) | Anyone, through the public URL |
+   | `STORE_LOGO` (T-MERCHANT-008) | Public | PNG, JPEG or WebP, up to 2 MiB and 2048 px a side | `merchant.portal`; set on a branch with `store.settings` | Anyone, through the public URL |
+   | `STORE_COVER` (T-MERCHANT-008) | Public | PNG, JPEG or WebP, up to 5 MiB and 4096 px a side | As the logo | Anyone, through the public URL |
    | `COURIER_DOCUMENT` | Private | PNG, JPEG or PDF, up to 10 MiB | The courier (`courier.work`), who owns it | The owner, or Operations (`couriers.manage`). Staff reads are audited (`file.viewed`, D-023). Others get 404 |
    | `MERCHANT_DOCUMENT` (session 33) | Private | PNG, JPEG or PDF, up to 10 MiB | The merchant OWNER or `merchants.manage` | Only through the merchant document routes; the uploader has no right of their own |
 
