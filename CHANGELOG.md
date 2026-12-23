@@ -10,6 +10,14 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - **Behaviour change:** a market created from now on offers no store type until one is enabled. A branch opens only when its type is offered and its required documents are accepted.
 - Migrations `20270124100000_store_types`, `20270124100100_store_types_table`.
 
+### Fixed (2026-12-23): first database start (T-OPS-011)
+
+- The PostgreSQL health check connects over TCP to the application database, so it no longer passes on the temporary server a first start runs for its init scripts. The runbook starts the data services with `up -d --wait` before `migrate`. An existing server recreates the `postgres` container at its next `up -d` (short restart).
+
+### Fixed (2026-12-23): market chains and templates in a country with several markets (T-NOTIFY-007)
+
+- A message now carries the recipient's market when it is known: the merchant's market on invitation emails and invitation codes, otherwise the market of the customer's default address (codes and account notices). That market's SMS chain and templates then apply. It must be an active market of the phone's country; otherwise routing is as before. Registration codes have no market yet and use the country chain.
+
 ### Fixed (2026-12-22): consoles report no Content-Security-Policy violation
 
 - Both consoles tell Zod not to compile schemas in the browser. The policy blocked the attempt, and the browser reported a violation on each page of the production build. Browser tests on the VPS now run against the production builds (`E2E_WEB_BUILT`, `docs/testing.md`).
