@@ -81,7 +81,7 @@ sequenceDiagram
 **Tests:**
 
 - `apps/admin-web/tests/unit` (Vitest): cookie sealing and tamper rejection, refresh timing, refresh de-duplication, MFA routing.
-- `tests/e2e/admin-console.spec.ts` (Playwright, real API and test DB): the complete staff journey.
+- `tests/e2e/admin-console.spec.ts` (Playwright, real API and test DB): the complete staff journey. `shell.spec.ts` covers the menu and small screens.
 - Run with `pnpm --filter @dp/admin-web test:e2e`. It needs the infrastructure up and must not run at the same time as the API integration tests.
 
 ## merchant-web (T-WEB-001, T-WEB-004, implemented)

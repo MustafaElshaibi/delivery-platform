@@ -6,20 +6,20 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Latest sessions
 
-- **55** (2026-12-22): design system package and preview page, comparison with talabat; reworked on 2026-12-23 to a warm look at the owner's request; bag logo chosen; customer and courier apps and the merchant portal redesigned; search for stores and dishes added. [Note](docs/sessions/2026-12-22-session-55.md)
+- **55** (2026-12-22): design system package and preview page, comparison with talabat; reworked on 2026-12-23 to a warm look at the owner's request; bag logo chosen; customer and courier apps, merchant portal and admin console redesigned; search for stores and dishes added. [Note](docs/sessions/2026-12-22-session-55.md)
 - **54** (2026-12-22): finance reports, support tickets in every client, merchant couriers, reviews, refund and payment case screens, hold on outgoing provider money, security self-review with fixes, live order tracking, courier applications, cash-order limits, retention purges, key rotation, account security, courier-specific pay rates, incident evidence with photos from the courier app, message delivery receipts, SMS first for codes, own map tiles for Aden and choosing the address on a map. [Note](docs/sessions/2026-12-22-session-54.md)
 - **53** (2026-12-20): courier earnings statements in the courier app. [Note](docs/sessions/2026-12-20-session-53-courier-statements.md)
 - **52** (2026-12-19): online payment postings in the posting-rule registry, finance console, merchant statements. [Note](docs/sessions/2026-12-19-session-52.md)
 
 ## Current phase
 
-167 of 196 tasks are done, 24 in progress, 4 to do, 1 blocked.
+168 of 196 tasks are done, 24 in progress, 3 to do, 1 blocked.
 
 | Phase | Done | What is left |
 |---|---|---|
 | Business policies | 5/5 | – |
 | Identity and storage | 3/4 | Application IDs, logo files, flavours (T-BRAND-003) |
-| Design system | 3/6 | Customer and courier apps on a phone (T-DESIGN-002, 003), then the admin console (T-DESIGN-005) |
+| Design system | 4/6 | Customer and courier apps on a phone (T-DESIGN-002, 003) |
 | P0 Requirements | 7/11 | Accountant review (T-REQ-005); payment, SMS and map provider research (T-INT-001 to 003) |
 | P1 Foundation | 20/20 | – |
 | P2 Identity and access | 23/24 | Provider evaluation in Yemen; WhatsApp codes stay off until configured (T-AUTH-016) |
@@ -34,7 +34,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Latest verification
 
-Local gate of 2026-12-22, on the code now in `main`: lint, format, types, build, schema drift and OpenAPI checks pass. API unit 746 passed, 3 skipped (no Stripe key); API e2e 18; integration 100 of 100 files, 1496 passed, 2 skipped; web unit 119 admin and 52 merchant; Flutter core 66, customer 140, courier 116; Playwright 36/36 admin and 12/12 merchant. On 2026-12-23, after the customer app redesign: Flutter core 66, customer 159 (with search), API unit 754, integration as in the session 55 note (122 file-storage tests could not run), courier 133 after its redesign; after the merchant portal redesign: web unit 59 merchant, Playwright 12/12 merchant. The other suites were not run again (their code is unchanged). Details are in the session 54 note; what each suite covers is in [`docs/testing.md`](docs/testing.md).
+Local gate of 2026-12-22, on the code now in `main`: lint, format, types, build, schema drift and OpenAPI checks pass. API unit 746 passed, 3 skipped (no Stripe key); API e2e 18; integration 100 of 100 files, 1496 passed, 2 skipped; web unit 119 admin and 52 merchant; Flutter core 66, customer 140, courier 116; Playwright 36/36 admin and 12/12 merchant. On 2026-12-23, after the customer app redesign: Flutter core 66, customer 159 (with search), API unit 754, integration as in the session 55 note (122 file-storage tests could not run), courier 133 after its redesign; after the merchant portal redesign: web unit 59 merchant, Playwright 12/12 merchant; after the admin console redesign: web unit 128 admin, Playwright 37/37 admin. The other suites were not run again (their code is unchanged). Details are in the session 54 note; what each suite covers is in [`docs/testing.md`](docs/testing.md).
 
 ## Open issues
 

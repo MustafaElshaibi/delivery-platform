@@ -1,6 +1,6 @@
 # Design system
 
-> **Status:** package and preview **[Implemented]**; the look is **[Approved, D-068a]**, the logo is the bag **[Approved, D-068d]**. The customer and courier apps (T-DESIGN-002, 003, not yet seen on a phone) and the merchant portal (T-DESIGN-004) use it; the admin console looks as before (T-DESIGN-005).
+> **Status:** package and preview **[Implemented]**; the look is **[Approved, D-068a]**, the logo is the bag **[Approved, D-068d]**. The customer and courier apps (T-DESIGN-002, 003, not yet seen on a phone) the merchant portal (T-DESIGN-004) and the admin console (T-DESIGN-005) use it.
 
 `packages/design-system` (`@dp/design-system`) holds the look of all four clients.
 
@@ -43,7 +43,7 @@ pnpm --filter @dp/design-system test       # contrast, stale outputs, raw colour
 - `WasselTheme.light(branding)` and `.dark(branding)` build the Material theme; `context.palette` has the colours Material has no role for (header, tiles, success, warning).
 - **Courier app:** `WasselTheme.light(branding, ClientApp.courier)` has a burgundy header and honey accents instead of orange, so the two apps are never confused (T-BRAND-003). For the same reason it follows the dashboard's accent colour, not the primary one, and its logo carries the word "Courier".
 - Shared pieces without text of their own (`Panel`, `Notice`, `StatusPill`, `IconTile`, `ActionBar`, `HeaderBand`, `EmptyPanel`) are in `src/design/wassel_widgets.dart`.
-- **Dashboard colour:** an app keeps this palette while the branding still has the platform's default primary colour (teal), which nobody chose. Any other colour replaces `primary` and the header, in readable shades. A dashboard set to exactly that teal is therefore read as not set. The default itself changes with the admin console (T-DESIGN-005), which still uses it.
+- **Dashboard colour:** an app keeps this palette while the branding still has the platform's default primary colour (teal), which nobody chose. Any other colour replaces `primary` and the header, in readable shades. A dashboard set to exactly that teal is therefore read as not set; the Branding page says so.
 - `WasselLogo` and `WasselMark` draw the logo. The drawing is a copy of `assets/logos.svg`: change both. Each app writes the name out once the dashboard renames the app.
 - Readex Pro is bundled in `packages/mobile-core/fonts` with its licence, so no font is downloaded.
 - Stores have no pictures in the API, so a store shows an icon tile until D-068b is decided.
@@ -55,6 +55,13 @@ pnpm --filter @dp/design-system test       # contrast, stale outputs, raw colour
 - **Colour:** `src/lib/brand-colours.ts` returns nothing for the platform default, so Wassel orange stays. Any other colour is moved to a shade with 4.5:1 contrast in each theme and set as `--brand-primary` and `--brand-primary-dark`.
 - **Width:** pages are at most 72rem wide. A page with `data-wide` on its root (the order board) uses the whole window.
 - **Dates in Arabic:** put them in a plain `<bdi>`. `dir="ltr"` breaks their order, because the browser's Arabic format has its own direction marks. Amounts and codes do need `dir="ltr"`.
+
+## In the admin console
+
+- Built like the merchant portal; `dialog.tsx`, `icon.tsx`, `auth-page.tsx` and `brand-colours.ts` are copies, so change both.
+- **Links:** `src/components/side-nav.tsx` holds every link, its group and the permissions that show it. Add new pages there.
+- **Status colours:** `src/lib/status-tone.ts` decides the colour of a status code: green is settled, yellow waits for a person, red failed, blue is under way, and anything else stays plain. Use `StatusTag` instead of choosing a colour on a page.
+- **Red buttons** only on the step that does it, in the form that asks for the reason. In lists the same action is an outlined button.
 
 ## Where it came from
 

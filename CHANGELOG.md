@@ -4,6 +4,14 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Changed (2026-12-23): admin console redesign (T-DESIGN-005)
+
+- New look in both languages. The links across the top are now a sidebar in groups (operations, people and stores, money, prices and rules, platform, administration), or a menu on a small screen. Each person still sees only what their permissions allow.
+- The first page counts what waits for staff: deliveries without a courier, handovers waiting for a code, and failed deliveries to resolve. It adds three requests when the page opens.
+- Statuses have one set of colours on every page. Red is kept for the step that rejects or stops something, not for every row that offers it.
+- The console follows the dashboard's default theme and main colour, like the merchant portal. The Branding page previews the colour that is really used and says that the default teal means Wassel orange.
+- Fixed: Arabic dates on statements were shown in the wrong order, policy values had the unit before the number in Arabic, some dates ignored the chosen language, and a city with many overlapping areas made its page several screens wide.
+
 ### Changed (2026-12-23): merchant portal redesign (T-DESIGN-004)
 
 - New look in both languages. My branches, Support and Account security are beside the page, or at the bottom on a phone. Each branch on the first page has a button straight to its orders.
