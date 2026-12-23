@@ -12,6 +12,7 @@ Roles, permissions and sessions are described in [identity-and-access.md](identi
 | Another courier's offer | 409 `OFFER_NOT_AVAILABLE` |
 | Member in scope whose merchant role lacks the capability | 403 `FORBIDDEN` |
 | Suspended merchant | reads allowed, writes 403 `MERCHANT_NOT_ACTIVE` |
+| Merchant waiting for review (ADR-0049) | setup allowed; member and courier changes, opening a branch and public pictures 403 `MERCHANT_NOT_ACTIVE` |
 | Owner membership without a verified second factor (D-061a) | 403 `MFA_REQUIRED`; left out of lists, branch scope and realtime rooms |
 
 A resource reached through another one (an order through its branch) answers with the resource's own 404 (`MembershipAccess.forStore(..., { notFound })`), so ids of other tenants cannot be probed.

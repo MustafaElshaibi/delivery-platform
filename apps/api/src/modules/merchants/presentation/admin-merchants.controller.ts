@@ -23,6 +23,12 @@ import {
   RequirePermissions,
   RequireRecentAuth,
 } from '../../identity/identity.public.js';
+import { MerchantApplicationService } from '../application/merchant-application.service.js';
+import {
+  ApplicationQueryDto,
+  MerchantApplicationDetailDto,
+  MerchantApplicationSummaryDto,
+} from './merchant-application.dto.js';
 import { MerchantAdminService } from '../application/merchant-admin.service.js';
 import { MembershipService } from '../application/membership.service.js';
 import { StoreCoverageService } from '../application/store-coverage.service.js';
@@ -75,7 +81,24 @@ export class AdminMerchantsController {
     private readonly stores: StoreService,
     private readonly memberships: MembershipService,
     private readonly coverage: StoreCoverageService,
+    private readonly applications: MerchantApplicationService,
   ) {}
+
+  @Get('merchant-applications')
+  @ApiOperation({
+    summary: 'Store applications, newest first, up to 200 (decide with the merchant status)',
+  })
+  @ApiEnvelopedResponse(MerchantApplicationSummaryDto, { isArray: true })
+  applicationList(@Query() query: ApplicationQueryDto) {
+    return this.applications.listForStaff(query);
+  }
+
+  @Get('merchant-applications/:applicationId')
+  @ApiOperation({ summary: 'One application: applicant, branch, map position and documents' })
+  @ApiEnvelopedResponse(MerchantApplicationDetailDto)
+  application(@Param('applicationId', new ParseUUIDPipe()) applicationId: string) {
+    return this.applications.getForStaff(applicationId);
+  }
 
   @Get('merchants')
   @ApiOperation({ summary: 'List merchants (newest first, up to 200)' })

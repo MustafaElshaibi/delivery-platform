@@ -66,14 +66,32 @@ export function hasCapability(role: MerchantRoleValue, capability: MerchantCapab
   return CAPABILITIES[role].includes(capability);
 }
 
+/** What reaches other people: refused until the platform has approved the merchant. */
+const OUTWARD: readonly MerchantCapability[] = ['members.manage', 'couriers.manage'];
+
 /**
- * Member access by merchant status: setup is allowed while PENDING_REVIEW; SUSPENDED is
- * read-only; REJECTED has no access.
+ * Member access by merchant status: setup is allowed while PENDING_REVIEW, but nothing outward
+ * (inviting people, nominating couriers; opening a branch is refused by StoreService and public
+ * uploads by the upload rule); SUSPENDED is read-only; REJECTED has no access.
  */
-export function merchantAllows(status: MerchantStatusValue, write: boolean): boolean {
+export function merchantAllows(
+  status: MerchantStatusValue,
+  write: boolean,
+  capability?: MerchantCapability,
+): boolean {
   if (status === 'REJECTED') return false;
   if (status === 'SUSPENDED') return !write;
+  if (status === 'PENDING_REVIEW' && write && capability) return !OUTWARD.includes(capability);
   return true;
+}
+
+/** The capabilities a member can actually use now, for the portal's screens. */
+export function usableCapabilities(
+  role: MerchantRoleValue,
+  status: MerchantStatusValue,
+): readonly MerchantCapability[] {
+  if (status !== 'PENDING_REVIEW') return capabilitiesOf(role);
+  return capabilitiesOf(role).filter((c) => !OUTWARD.includes(c));
 }
 
 function invalid(code: string, message: string, details: ErrorDetail[] = []): DomainError {

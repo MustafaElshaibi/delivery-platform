@@ -110,6 +110,16 @@ Admin (`store_types.manage`: Operations, super admins; audited):
 
 ### Merchants and branches **[Implemented]** (T-MERCHANT-001…004, T-AUTH-006, ADR-0011)
 
+**Store applications (T-MERCHANT-009, [ADR-0049](adr/0049-store-applications.md)).** Customer app (`orders.own`, own application only):
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/me/merchant-application/options` | `{markets[{marketId, cities[], storeTypes[]}]}`: active cities of active markets and the active, enabled, unregulated kinds there |
+| POST | `/me/merchant-application` | `{marketId, cityId, storeType, name, nameAr?, addressText, location, phone?, note?}` with `Idempotency-Key`; rate limited. 201. 403 `PHONE_NOT_VERIFIED`; 404 `CITY_NOT_FOUND`; 409 `MERCHANT_APPLICATION_EXISTS`; 422 `STORE_TYPE_NOT_AVAILABLE`, `MERCHANT_APPLICATION_LIMIT` (3 in 30 days) |
+| GET | `/me/merchant-application` | The latest one: `state` (`PENDING_REVIEW`, `APPROVED`, `REJECTED`, `CLOSED`), `reason`, required `documents` with status, `consoleUrl` (from `MERCHANT_WEB_URL`, else null), `signInEmail` (null: add an email first), `mayApplyAgain`. 404 `MERCHANT_APPLICATION_NOT_FOUND` |
+
+The console reads `GET /merchant/applications` (`merchant.portal`): the caller's applications not yet approved. Staff (`merchants.manage`): `GET /admin/merchant-applications?state&marketId&cityId&storeType` (newest 200), `GET /admin/merchant-applications/:applicationId`; decide with the merchant status route (403 `MERCHANT_APPLICATION_SELF_DECISION`, 409 `MERCHANT_APPLICANT_UNAVAILABLE`). Merchant lists and detail carry `fromApplication`. While `PENDING_REVIEW`, member and courier changes and opening a branch answer 403 `MERCHANT_NOT_ACTIVE`, as does a product picture upload.
+
 Admin (`merchants.manage`: Operations, super admins; audited):
 
 | Method | Path | Notes |

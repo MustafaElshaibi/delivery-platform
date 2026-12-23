@@ -44,7 +44,8 @@ export const storeNotFound = () =>
  * - an OWNER whose account has no second factor, or whose session did not verify it → 403
  *   `MFA_REQUIRED` (D-061a; `MERCHANT_OWNER_MFA_REQUIRED`), whatever application they use;
  * - member in scope but missing the capability → 403 `FORBIDDEN`;
- * - merchant SUSPENDED (writes) or REJECTED (everything) → 403 `MERCHANT_NOT_ACTIVE`.
+ * - merchant SUSPENDED (writes), REJECTED (everything) or PENDING_REVIEW (inviting, couriers) →
+ *   403 `MERCHANT_NOT_ACTIVE`.
  */
 @Injectable()
 export class MembershipAccess implements MerchantOwnershipPort, OnModuleInit {
@@ -213,11 +214,13 @@ export class MembershipAccess implements MerchantOwnershipPort, OnModuleInit {
         ],
       );
     }
-    if (!merchantAllows(member.merchantStatus, write)) {
+    if (!merchantAllows(member.merchantStatus, write, capability)) {
       throw new DomainError(
         'FORBIDDEN',
         'MERCHANT_NOT_ACTIVE',
-        'This merchant is suspended; changes are not allowed.',
+        member.merchantStatus === 'PENDING_REVIEW'
+          ? 'This merchant is waiting for review; this is possible after approval.'
+          : 'This merchant is suspended; changes are not allowed.',
       );
     }
     if (!hasCapability(member.role, capability)) {

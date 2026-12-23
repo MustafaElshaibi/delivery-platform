@@ -162,6 +162,9 @@ export const ROUTES: Record<string, string[]> = {
     POST /me/addresses/:addressId/default
   `),
   'orders.own': lines(`
+    GET /me/merchant-application
+    GET /me/merchant-application/options
+    POST /me/merchant-application
     GET /cart
     DELETE /cart
     POST /cart/items
@@ -185,6 +188,7 @@ export const ROUTES: Record<string, string[]> = {
     POST /orders/:orderId/delivery-pin
   `),
   'merchant.portal': lines(`
+    GET /merchant/applications
     GET /merchant/memberships
     GET /merchant/stores/:storeId
     PATCH /merchant/stores/:storeId
@@ -492,6 +496,8 @@ export const ROUTES: Record<string, string[]> = {
     PATCH /admin/geo/service-areas/:areaId
   `),
   'merchants.manage': lines(`
+    GET /admin/merchant-applications
+    GET /admin/merchant-applications/:applicationId
     GET /admin/merchants
     POST /admin/merchants
     GET /admin/merchants/:merchantId
@@ -651,6 +657,7 @@ export const STEP_UP: Record<string, StepUp> = {
   'POST /me/mfa/recovery-codes': yes,
   'DELETE /me/mfa/totp': yes,
   'POST /me/courier-application': no('own application; approval is a staff action'),
+  'POST /me/merchant-application': no('own application; approval is a staff action'),
   'POST /me/notifications/read-all': no(OWN),
   'POST /me/notifications/:notificationId/read': no(OWN),
   'POST /me/device-tokens': no(OWN),

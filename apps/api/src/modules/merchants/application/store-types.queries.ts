@@ -47,6 +47,35 @@ export class StoreTypeQueries {
     });
   }
 
+  /**
+   * The types a person may name when adding a store, per market: active, enabled there and not
+   * regulated (a regulated kind is set up by the platform team, D-069).
+   */
+  async openForApplications(): Promise<(StoreTypeSummary & { marketId: string })[]> {
+    const rows = await this.prisma.storeType.findMany({
+      where: { status: 'ACTIVE', regulated: false },
+      orderBy: [{ sortOrder: 'asc' }, { code: 'asc' }],
+      select: {
+        code: true,
+        name: true,
+        nameAr: true,
+        icon: true,
+        markets: { where: { enabled: true }, select: { marketId: true } },
+      },
+    });
+    return rows.flatMap(({ markets, ...type }) =>
+      markets.map((m) => ({ ...type, marketId: m.marketId })),
+    );
+  }
+
+  /** Type facts by code, for lists. */
+  async byCodes(codes: readonly string[]): Promise<Map<string, StoreTypeFacts>> {
+    const rows = await this.prisma.storeType.findMany({
+      where: { code: { in: [...new Set(codes)] } },
+    });
+    return new Map(rows.map((r) => [r.code, r]));
+  }
+
   /** The type when it is offered in the market (active and enabled there), else null. */
   async offered(
     code: string,

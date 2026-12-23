@@ -862,4 +862,32 @@ describe('Authorization: resource ownership across tenants (real API + PostgreSQ
       await send(auths.managerA!, 'delete', `/files/${fileId}`).expect(200);
     });
   });
+
+  // T-MERCHANT-009: an application is its applicant's alone.
+  it('a store application is never shown to another account', async () => {
+    const applicant = await world.customer();
+    const geo = await world.prisma.store.findUniqueOrThrow({
+      where: { id: ids.storeA! },
+      select: { cityId: true, merchant: { select: { marketId: true } } },
+    });
+    const sent = await send(applicant.auth, 'post', '/me/merchant-application', {
+      marketId: geo.merchant.marketId,
+      cityId: geo.cityId,
+      storeType: 'RESTAURANT',
+      name: `Applied ${rand()}`,
+      addressText: 'Crater, Queen Arwa Street',
+      location: CRATER,
+    }).expect(201);
+    const mine = await send(applicant.auth, 'get', '/me/merchant-application').expect(200);
+    expect(mine.body.data.id).toBe(sent.body.data.id);
+
+    const stranger = await world.customer();
+    expect(await outcome(stranger.auth, 'get', '/me/merchant-application')).toMatchObject({
+      status: 404,
+    });
+    const theirs = await send(auths.ownerA!, 'get', '/merchant/applications').expect(200);
+    expect(theirs.body.data).toEqual([]);
+    const path = `/merchant/merchants/${sent.body.data.merchantId}/members`;
+    expect(await outcome(auths.ownerA!, 'get', path)).toMatchObject({ status: 404 });
+  });
 });

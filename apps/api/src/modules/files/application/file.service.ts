@@ -6,6 +6,7 @@ import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { OBJECT_STORAGE, type ObjectStorage } from '../../../platform/storage/object-storage.js';
 import { Permission, type Principal, type RequestContext } from '../../identity/identity.public.js';
 import { FileRemovalRules } from './file-removal-rules.js';
+import { FileUploadRules } from './file-upload-rules.js';
 import {
   type AllowedType,
   cleanFileName,
@@ -101,6 +102,7 @@ export class FileService {
     private readonly audit: AuditLogService,
     @Inject(OBJECT_STORAGE) private readonly storage: ObjectStorage,
     private readonly removal: FileRemovalRules,
+    private readonly uploads: FileUploadRules,
   ) {}
 
   private requireStorage(): void {
@@ -168,6 +170,7 @@ export class FileService {
   ): Promise<UploadTicket> {
     this.requireStorage();
     if (!this.mayUpload(principal, input.purpose)) throw forbidden();
+    await this.uploads.assert(input.purpose, principal);
     const rules = PURPOSES[input.purpose];
     if (!(rules.contentTypes as readonly string[]).includes(input.contentType)) {
       throw new DomainError(
