@@ -365,6 +365,7 @@ export const ar: Messages = {
     branchStatus: 'حالة الفرع:',
     managedByPlatform: (status: string) => `حالة هذا الفرع «${status}» بقرار من المنصة.`,
     openBranch: 'فتح الفرع',
+    opensAfterApproval: 'يمكن فتح الفرع بعد الموافقة على المتجر.',
     pauseBranch: 'إيقاف الفرع مؤقتًا',
     busyTitle: 'وضع الانشغال',
     busyUntil: (time: string, zone: string) => `لا طلبات جديدة حتى ${time} (${zone}).`,

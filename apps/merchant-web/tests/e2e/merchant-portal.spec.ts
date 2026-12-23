@@ -7,6 +7,7 @@ import {
   onlineCourier,
   passAcceptanceDeadline,
   placeOrder,
+  pendingApplicant,
   seedMerchant,
   seedOrderingBranch,
   type SeededMerchant,
@@ -518,6 +519,51 @@ test('the board follows the courier; after a failed delivery the branch confirms
       0,
     );
   });
+});
+
+test('an applicant waiting for review sees what is needed and nothing that is refused', async ({
+  browser,
+}) => {
+  const applicant = await pendingApplicant(seeded.merchantId);
+  const page = await browser.newPage({ storageState: ENGLISH });
+  try {
+    await test.step('the sign-in page says where a store is added', async () => {
+      await page.goto('/login');
+      await expect(page.getByTestId('add-your-store')).toBeVisible();
+    });
+
+    await test.step('home: the waiting panel with the needed documents', async () => {
+      await signIn(page, applicant.email, applicant.password);
+      const panel = page.getByTestId(`application-${applicant.name}`);
+      await expect(panel).toContainText('Waiting for review');
+      await expect(panel).toContainText('Upload these documents:');
+      await expect(panel.getByRole('listitem')).toHaveText(['Commercial registration']);
+      await expect(page.getByText('Awaiting platform approval')).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Documents' }).first()).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Team' })).toHaveCount(0);
+      await expect(page.getByRole('link', { name: 'Couriers' })).toHaveCount(0);
+    });
+
+    await test.step('the branch cannot be opened or given pictures yet', async () => {
+      await page
+        .getByTestId(`branches-${applicant.name}`)
+        .getByRole('link', { name: applicant.name })
+        .click();
+      await expect(page.getByTestId('store-status')).toHaveAttribute('data-status', 'PAUSED');
+      await expect(
+        page.getByText('The branch can be opened after the store is approved.'),
+      ).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Open branch' })).toHaveCount(0);
+      await expect(
+        page.getByText('Pictures can be added after the store is approved.'),
+      ).toBeVisible();
+      await expect(page.getByLabel(/^Upload picture:/)).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Save details' })).toBeVisible();
+    });
+  } finally {
+    await applicant.retireKind();
+    await page.close();
+  }
 });
 
 test('the portal is Arabic and right to left by default; English is one click away', async ({

@@ -367,6 +367,7 @@ export const en = {
     branchStatus: 'Branch status:',
     managedByPlatform: (status: string) => `This branch is ${status} by the platform.`,
     openBranch: 'Open branch',
+    opensAfterApproval: 'The branch can be opened after the store is approved.',
     pauseBranch: 'Pause branch',
     busyTitle: 'Busy mode',
     busyUntil: (time: string, zone: string) => `No new orders until ${time} (${zone}).`,

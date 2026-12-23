@@ -6,7 +6,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added (2026-12-23): "Add your store" (T-MERCHANT-009, D-070, ADR-0049)
 
-- A customer with a verified phone adds a store from the app's account screen; staff review it on the admin console page "Applications" and approve or reject it through the merchant status change. The applicant is told in the app and by push (templates `merchant.application_approved` and `…_rejected`, no reason in the text). The merchant console shows a waiting or refused store on its home page.
+- A customer with a verified phone adds a store from the app's account screen; staff review it on the admin console page "Applications" and approve or reject it through the merchant status change. The applicant is told in the app and by push (templates `merchant.application_approved` and `…_rejected`, no reason in the text). The merchant console shows a waiting or refused store on its home page, and offers no branch opening or picture upload while it waits.
 - **Behaviour change:** while a merchant is `PENDING_REVIEW`, its owners can no longer invite or remove members or manage couriers, no one (staff included) can open a branch of a pending or rejected merchant, an account whose merchants are all unapproved cannot upload product pictures or store logos and covers, and staff who are members of a merchant cannot accept, reject or withdraw its documents (`MERCHANT_DOCUMENT_SELF_REVIEW`).
 - Migration `20270201100000_merchant_applications`.
 

@@ -58,14 +58,15 @@ function BranchPage() {
   const { store, membership, can } = useBranch(storeId);
   if (!store.data?.ok) return null; // the layout shows loading and errors
   const s = store.data.value;
+  const awaitingApproval = membership?.merchantStatus === 'PENDING_REVIEW';
   return (
     <div className="space-y-6">
-      <StatusCard store={s} canEdit={can('store.settings')} />
+      <StatusCard store={s} canEdit={can('store.settings')} awaitingApproval={awaitingApproval} />
       <BusyCard store={s} canEdit={can('orders.handle')} />
       <StorePicturesCard
         store={s}
         canEdit={can('store.settings')}
-        awaitingApproval={membership?.merchantStatus === 'PENDING_REVIEW'}
+        awaitingApproval={awaitingApproval}
       />
       {/* Forms keep what the member typed; they start from the branch as loaded. */}
       <SettingsCard store={s} canEdit={can('store.settings')} />
@@ -75,7 +76,15 @@ function BranchPage() {
   );
 }
 
-function StatusCard({ store, canEdit }: { store: StoreView; canEdit: boolean }) {
+function StatusCard({
+  store,
+  canEdit,
+  awaitingApproval,
+}: {
+  store: StoreView;
+  canEdit: boolean;
+  awaitingApproval: boolean;
+}) {
   const t = useT();
   const fn = useServerFn(setStoreStatus);
   const hydrated = useHydrated();
@@ -96,7 +105,10 @@ function StatusCard({ store, canEdit }: { store: StoreView; canEdit: boolean }) 
         <p className="text-sm text-slate-500">{t.settings.managedByPlatform(label)}</p>
       )}
       <Failure result={status.data} />
-      {canEdit && !managedByPlatform && (
+      {awaitingApproval && (
+        <p className="text-sm text-amber-700">{t.settings.opensAfterApproval}</p>
+      )}
+      {canEdit && !managedByPlatform && !awaitingApproval && (
         <div className="mt-3 flex gap-3">
           {store.status === 'PAUSED' ? (
             <Button
