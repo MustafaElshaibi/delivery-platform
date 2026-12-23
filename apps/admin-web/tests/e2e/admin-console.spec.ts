@@ -112,6 +112,29 @@ test('staff sign in with MFA, suspend a customer, and sign out', async ({ page, 
     expect(me.status()).toBe(401);
   });
 
+  await test.step('a super admin resets a lost second factor after checking who it is', async () => {
+    const login = await api.post('/api/v1/auth/login', {
+      data: { identifier: phone, password: 'meadow passphrase one', clientType: 'CUSTOMER_APP' },
+    });
+    const token = ((await login.json()).data as { accessToken: string }).accessToken;
+    const headers = { Authorization: `Bearer ${token}` };
+    const enrolled = await api.post('/api/v1/me/mfa/totp/enroll', { headers });
+    const secret = ((await enrolled.json()).data as { secret: string }).secret;
+    const code = new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(secret) }).generate();
+    const activated = await api.post('/api/v1/me/mfa/totp/activate', { headers, data: { code } });
+    expect(activated.status()).toBe(200);
+
+    await page.reload();
+    const section = page.getByTestId('mfa-reset');
+    const reset = section.getByRole('button', { name: 'Reset second factor' });
+    await section.getByLabel(/Reason/).fill('E2E lost authenticator');
+    await expect(reset).toBeDisabled(); // no identity check chosen yet
+    await section.getByLabel('How you checked who they are').selectOption('IN_PERSON');
+    await reset.click();
+    await expect(section.getByRole('status')).toContainText('removed');
+    expect((await api.get('/api/v1/me', { headers })).status()).toBe(401);
+  });
+
   let serverFnUrl = '';
   await test.step('staff suspend the customer; the API cuts the customer off at once', async () => {
     await page.getByRole('link', { name: 'Users' }).click();
