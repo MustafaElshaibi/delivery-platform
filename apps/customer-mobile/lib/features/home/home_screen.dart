@@ -12,6 +12,7 @@ import '../addresses/cart_address_check.dart';
 import '../courier_application/courier_application_strings.dart';
 import '../nominations/nominations_entry.dart';
 import '../notifications/notifications_screen.dart';
+import '../search/search_field.dart';
 import '../shop_providers.dart';
 import '../stores/store_feed_view.dart';
 import '../stores/store_repository.dart';
@@ -58,6 +59,10 @@ class HomeScreen extends ConsumerWidget {
           if (me != null && !me.phoneVerified) const VerifyPhoneBanner(),
           const NominationsEntry(),
           if (address.value case final AddressDto a) _DeliverTo(address: a),
+          // Only where there is something to find.
+          if (ref.watch(browseProvider).value case KindsHere(kinds: [_, ...])
+              when address.value != null)
+            const SearchField(),
           Expanded(
             child: AsyncView(
               value: address,

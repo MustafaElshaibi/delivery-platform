@@ -15,9 +15,12 @@ import '../shop_providers.dart';
 
 /// One branch's menu: categories, products, and a sheet to choose options and add to the cart.
 class StoreScreen extends ConsumerStatefulWidget {
-  const StoreScreen({super.key, required this.storeId});
+  const StoreScreen({super.key, required this.storeId, this.productId});
 
   final String storeId;
+
+  /// A product to open once the menu has loaded (from a search result).
+  final String? productId;
 
   @override
   ConsumerState<StoreScreen> createState() => _StoreScreenState();
@@ -25,11 +28,28 @@ class StoreScreen extends ConsumerStatefulWidget {
 
 class _StoreScreenState extends ConsumerState<StoreScreen> {
   String? _categoryId;
+  bool _productOpened = false;
+
+  /// Opens the asked product's sheet, once; a product no longer on the menu just leaves the
+  /// menu open.
+  void _openAsked(PublicStoreDto? store) {
+    final productId = widget.productId;
+    if (productId == null || _productOpened || store == null) return;
+    final products = ref.watch(productsProvider(widget.storeId)).value;
+    if (products == null) return;
+    _productOpened = true;
+    final product = products.where((p) => p.id == productId).firstOrNull;
+    if (product == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _openProduct(context, store, product);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
     final store = ref.watch(storeProvider(widget.storeId));
+    _openAsked(store.value);
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -156,12 +176,7 @@ class _Products extends ConsumerWidget {
               trailing: Text(
                 _price(store, p.variants.isEmpty ? p.priceMinor : _lowest(p)),
               ),
-              onTap: () => showModalBottomSheet<void>(
-                context: context,
-                isScrollControlled: true,
-                showDragHandle: true,
-                builder: (_) => ProductSheet(store: store, product: p),
-              ),
+              onTap: () => _openProduct(context, store, p),
             );
           },
         );
@@ -177,6 +192,19 @@ class _Products extends ConsumerWidget {
     if (prices.isEmpty) return p.priceMinor;
     return prices.reduce((a, b) => a < b ? a : b).toString();
   }
+}
+
+void _openProduct(
+  BuildContext context,
+  PublicStoreDto store,
+  PublicProductDto product,
+) {
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (_) => ProductSheet(store: store, product: product),
+  );
 }
 
 String _price(PublicStoreDto store, String minor) => formatMoney(
