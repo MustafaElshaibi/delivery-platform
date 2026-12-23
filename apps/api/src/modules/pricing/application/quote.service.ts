@@ -126,7 +126,12 @@ export class QuoteService {
     private readonly storeTypes: StoreTypeQueries,
   ) {}
 
-  async price(db: TransactionClient, request: QuoteRequest, at = new Date()): Promise<PricedQuote> {
+  async price(
+    db: TransactionClient,
+    request: QuoteRequest,
+    at = new Date(),
+    options: { lockProducts?: boolean } = {},
+  ): Promise<PricedQuote> {
     if (request.lines.length === 0) throw rule('CART_EMPTY', 'The cart is empty.');
     const store = await this.merchants.storeContext(request.storeId, db);
     if (
@@ -201,7 +206,7 @@ export class QuoteService {
       throw rule('OUTSIDE_SERVICE_AREA', 'This address is outside the delivery area of the store.');
     }
 
-    const catalogLines = await this.catalog.priceLines(db, request.storeId, request.lines);
+    const catalogLines = await this.catalog.priceLines(db, request.storeId, request.lines, options);
     if (store.inventoryMode === 'TRACKED') {
       const items = await this.inventory.itemsFor(db, request.storeId, catalogLines);
       const wanted = new Map<string, number>();
@@ -475,7 +480,8 @@ export class QuoteService {
       throw new DomainError('NOT_FOUND', 'QUOTE_NOT_FOUND', 'This quote does not exist.');
     }
     const stored = await tx.priceQuote.findUniqueOrThrow({ where: { id: quoteId } });
-    const priced = await this.price(tx, request);
+    // Order creation: hold the products until the order commits (D-069).
+    const priced = await this.price(tx, request, new Date(), { lockProducts: true });
     const c = priced.components;
     const same =
       !rows[0].expired &&

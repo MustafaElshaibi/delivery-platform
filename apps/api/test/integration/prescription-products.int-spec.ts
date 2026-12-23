@@ -1,7 +1,11 @@
 import type { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { CatalogQueries } from '../../src/modules/catalog/catalog.public.js';
-import { PrismaService } from '../../src/platform/database/prisma.service.js';
+import { CheckoutService } from '../../src/modules/ordering/application/checkout.service.js';
+import { QuoteService } from '../../src/modules/pricing/pricing.public.js';
+import {
+  PrismaService,
+  type TransactionClient,
+} from '../../src/platform/database/prisma.service.js';
 import { RedisService } from '../../src/platform/redis/redis.service.js';
 import { createTestApp } from '../helpers/create-test-app.js';
 import { type Auth, CRATER, marketplace } from '../helpers/marketplace.js';
@@ -237,22 +241,47 @@ describe('Products that need a prescription (real API + PostgreSQL)', () => {
     expect(res.body.error.code).toBe('PRESCRIPTION_REQUIRED');
   });
 
-  it('holds the product against a mark while an order is being priced', async () => {
-    const product = await stocked('Patch');
-    await db.$transaction(async (tx) => {
-      await app
-        .get(CatalogQueries)
-        .priceLines(tx, shop.storeId, [{ productId: product.id, quantity: 1 }]);
-      await expect(
-        db.$transaction(async (second) => {
-          await second.$executeRaw`SET LOCAL lock_timeout = '300ms'`;
-          await second.product.update({
-            where: { id: product.id },
-            data: { requiresPrescription: true },
-          });
-        }),
-      ).rejects.toThrow(/lock timeout|55P03/);
+  /** A second connection editing the product, giving up if a lock is held on it. */
+  const editNow = (productId: string) =>
+    db.$transaction(async (second) => {
+      await second.$executeRaw`SET LOCAL lock_timeout = '300ms'`;
+      await second.product.update({
+        where: { id: productId },
+        data: { requiresPrescription: true },
+      });
     });
+  const requestOf = (tx: TransactionClient, b: { userId: string; addressId: string }) =>
+    app
+      .get(CheckoutService)
+      .request(tx, b.userId, { addressId: b.addressId, paymentMethod: 'CASH' });
+
+  it('holds the product against a mark while an order is being created', async () => {
+    const product = await stocked('Patch');
+    const b = await quoted(product.id);
+    await db.$transaction(async (tx) => {
+      await app.get(QuoteService).confirm(tx, b.quoteId, await requestOf(tx, b));
+      await expect(editNow(product.id)).rejects.toThrow(/lock timeout|55P03/);
+    });
+  });
+
+  it('takes no lock for a quote or a cart read', async () => {
+    const product = await stocked('Lozenges');
+    const b = await quoted(product.id);
+    // Pricing as a quote does holds nothing: the edit goes through while it is still open.
+    await db.$transaction(async (tx) => {
+      await app.get(QuoteService).price(tx, await requestOf(tx, b));
+      await editNow(product.id);
+    });
+    await clear(ops, shop.storeId, product.id, { reason: 'test reset' }).expect(200);
+    // And neither waits for an edit that is not committed yet (a share lock would).
+    await db.$transaction(
+      async (tx) => {
+        await tx.product.update({ where: { id: product.id }, data: { priceMinor: 95_000n } });
+        await http().get('/api/v1/cart').set(b.auth).timeout(5_000).expect(200);
+        await quote(b).timeout(5_000).expect(201);
+      },
+      { timeout: 15_000 },
+    );
   });
 
   it('never ends with an order placed after the mark, under concurrent marking', async () => {

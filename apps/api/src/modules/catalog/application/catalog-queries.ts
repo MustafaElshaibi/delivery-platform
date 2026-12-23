@@ -182,19 +182,23 @@ export class CatalogQueries {
    * INVALID_SELECTION (variant missing or not allowed, unknown or duplicate options, choice
    * limits). Runs in the caller's transaction so order creation prices what it reserves.
    *
-   * The product rows are share-locked until that transaction ends: a mark (or any other product
-   * change) either committed before and is seen here, or waits for the order to commit.
+   * `lockProducts` is for order creation only: the product rows are share-locked until the
+   * transaction ends, so a mark (or any other product change) either committed before and is
+   * seen here, or waits for the order. Cart and quote reads take no lock.
    */
   async priceLines(
     db: TransactionClient,
     storeId: string,
     selections: readonly LineSelection[],
+    options: { lockProducts?: boolean } = {},
   ): Promise<CatalogLine[]> {
     const ids = [...new Set(selections.map((s) => s.productId))];
-    await db.$queryRaw`
-      SELECT id FROM products
-       WHERE id = ANY(${ids}::uuid[]) AND store_id = ${storeId}::uuid
-       ORDER BY id FOR SHARE`;
+    if (options.lockProducts) {
+      await db.$queryRaw`
+        SELECT id FROM products
+         WHERE id = ANY(${ids}::uuid[]) AND store_id = ${storeId}::uuid
+         ORDER BY id FOR SHARE`;
+    }
     const products = await db.product.findMany({
       where: { id: { in: ids }, storeId },
       include: productInclude,
