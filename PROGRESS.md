@@ -1,25 +1,25 @@
 # Progress
 
-_Last updated: 2026-12-22, session 55. Latest handover: [`docs/sessions/2026-12-22-session-55.md`](docs/sessions/2026-12-22-session-55.md)._
+_Last updated: 2026-12-23, session 55. Latest handover: [`docs/sessions/2026-12-22-session-55.md`](docs/sessions/2026-12-22-session-55.md)._
 
 This file says where the project stands now. Task detail and evidence are in [`TASKS.md`](TASKS.md), changes in [`CHANGELOG.md`](CHANGELOG.md), and earlier sessions in [`docs/sessions/`](docs/sessions/).
 
 ## Latest sessions
 
-- **55** (2026-12-22): design system package and preview page, comparison with talabat; reworked on 2026-12-23 to a warm look at the owner's request; no app changed. [Note](docs/sessions/2026-12-22-session-55.md)
+- **55** (2026-12-22): design system package and preview page, comparison with talabat; reworked on 2026-12-23 to a warm look at the owner's request; bag logo chosen; customer app redesigned. [Note](docs/sessions/2026-12-22-session-55.md)
 - **54** (2026-12-22): finance reports, support tickets in every client, merchant couriers, reviews, refund and payment case screens, hold on outgoing provider money, security self-review with fixes, live order tracking, courier applications, cash-order limits, retention purges, key rotation, account security, courier-specific pay rates, incident evidence with photos from the courier app, message delivery receipts, SMS first for codes, own map tiles for Aden and choosing the address on a map. [Note](docs/sessions/2026-12-22-session-54.md)
 - **53** (2026-12-20): courier earnings statements in the courier app. [Note](docs/sessions/2026-12-20-session-53-courier-statements.md)
 - **52** (2026-12-19): online payment postings in the posting-rule registry, finance console, merchant statements. [Note](docs/sessions/2026-12-19-session-52.md)
 
 ## Current phase
 
-163 of 194 tasks are done, 1 in review, 22 in progress, 7 to do, 1 blocked.
+164 of 194 tasks are done, 23 in progress, 6 to do, 1 blocked.
 
 | Phase | Done | What is left |
 |---|---|---|
 | Business policies | 5/5 | – |
 | Identity and storage | 3/4 | Application IDs, logo files, flavours (T-BRAND-003) |
-| Design system | 0/5 | Logo choice (D-068d), then the four clients (T-DESIGN-002 to 005) |
+| Design system | 1/5 | Customer app on a phone (T-DESIGN-002), then the other three clients (T-DESIGN-003 to 005) |
 | P0 Requirements | 7/11 | Accountant review (T-REQ-005); payment, SMS and map provider research (T-INT-001 to 003) |
 | P1 Foundation | 20/20 | – |
 | P2 Identity and access | 23/24 | Provider evaluation in Yemen; WhatsApp codes stay off until configured (T-AUTH-016) |
@@ -34,7 +34,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Latest verification
 
-Local gate of 2026-12-22, on the code now in `main`: lint, format, types, build, schema drift and OpenAPI checks pass. API unit 746 passed, 3 skipped (no Stripe key); API e2e 18; integration 100 of 100 files, 1496 passed, 2 skipped; web unit 119 admin and 52 merchant; Flutter core 66, customer 140, courier 116; Playwright 36/36 admin and 12/12 merchant. Details are in the session 54 note; what each suite covers is in [`docs/testing.md`](docs/testing.md).
+Local gate of 2026-12-22, on the code now in `main`: lint, format, types, build, schema drift and OpenAPI checks pass. API unit 746 passed, 3 skipped (no Stripe key); API e2e 18; integration 100 of 100 files, 1496 passed, 2 skipped; web unit 119 admin and 52 merchant; Flutter core 66, customer 140, courier 116; Playwright 36/36 admin and 12/12 merchant. On 2026-12-23, after the customer app redesign: Flutter core 66, customer 150, courier 116; the other suites were not run again (their code is unchanged). Details are in the session 54 note; what each suite covers is in [`docs/testing.md`](docs/testing.md).
 
 ## Open issues
 
@@ -71,7 +71,7 @@ Details and recommendations are in [`docs/open-decisions.md`](docs/open-decision
 7. **Identity:** application IDs, logo files, domain and trademark (T-BRAND-003).
 8. **Payment and settlement rules:** D-027 to D-034, D-044 to D-054, D-056, D-057, D-060.
 9. **Customer and courier rules:** live location wording (D-062), fraud restriction and unresolved debt (D-063), and the customer app's sentence on who sees a review.
-10. **Design:** the logo (D-068d) and which talabat-like features to add (D-068b, D-068c).
+10. **Design:** which talabat-like features to add (D-068b, D-068c).
 
 ## Next recommended tasks
 

@@ -1,6 +1,6 @@
 # Design system
 
-> **Status:** package and preview **[Implemented]**; the look is **[Approved, D-068a]**, the logo is **[Pending D-068d]**. No app uses it yet: the four clients look as before until the rollout tasks (T-DESIGN-002 to 005).
+> **Status:** package and preview **[Implemented]**; the look is **[Approved, D-068a]**, the logo is the bag **[Approved, D-068d]**. The customer app uses it (T-DESIGN-002, not yet seen on a phone); the other three clients look as before (T-DESIGN-003 to 005).
 
 `packages/design-system` (`@dp/design-system`) holds the look of all four clients.
 
@@ -35,8 +35,16 @@ pnpm --filter @dp/design-system test       # contrast, stale outputs, raw colour
 
 - Warm orange, burgundy and cream, close to talabat, at the owner's request of 2026-12-23. This replaces the first proposal (cobalt with arched tiles), which the owner rejected.
 - Wassel keeps its own name, mark and font. talabat's logo, wordmark, typeface and artwork are not used. The colour is close to a competitor's, so a trademark check is advised before launch (D-068a).
-- Logo: five proposals in `assets/logos.svg`, shown in use on `preview/logos.html`. The owner has not chosen one (D-068d). Until then the shadda of وصّل stands in.
+- Logo: the bag with the road wordmark, chosen by the owner on 2026-12-23 (D-068d) from the five proposals in `assets/logos.svg`. A trademark check is still needed before it is printed or published.
 - Font: Readex Pro (SIL OFL 1.1), one family for Arabic and Latin.
+
+## In the Flutter apps
+
+- `WasselTheme.light(branding)` and `.dark(branding)` build the Material theme; `context.palette` has the colours Material has no role for (header, tiles, success, warning).
+- **Dashboard colour:** an app keeps this palette while the branding still has the platform's default primary colour (teal), which nobody chose. Any other colour replaces `primary` and the header, in readable shades. A dashboard set to exactly that teal is therefore read as not set. The default itself changes with the consoles (T-DESIGN-004, 005), which still use it.
+- `WasselLogo` and `WasselMark` draw the logo. The drawing is a copy of `assets/logos.svg`: change both. The customer app writes the name out once the dashboard renames the app.
+- Readex Pro is bundled in `packages/mobile-core/fonts` with its licence, so no font is downloaded.
+- Stores have no pictures in the API, so a store shows an icon tile until D-068b is decided. Search gets its place in the bottom bar with the same decision.
 
 ## Where it came from
 

@@ -4,6 +4,13 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Changed (2026-12-23): customer app redesign (T-DESIGN-002)
+
+- New look in light and dark, the bag logo (D-068d), Readex Pro, and a bottom bar (Home, Orders, Account). Signing out moved from the top bar to Account. Home can show restaurants or groceries only. Checkout keeps the total beside the order button. An order shows its four steps.
+- The app follows the phone's dark setting. It uses the dashboard's colour only when that is not the platform default.
+- Fixed: an order that was ready showed a raw code (`READY_FINDING_COURIER`, `READY_COURIER_ASSIGNED`) instead of words.
+- App icon and Android launch screen of the customer app show the bag.
+
 ### Added (2026-12-22): design system (T-DESIGN-001)
 
 - `@dp/design-system`: one token file that generates CSS variables, a Tailwind theme and Dart constants (`package:dp_mobile_core/design.dart`), component styles, icons and a preview page (`docs/design-system.md`). No app uses it yet, so nothing looks different.
