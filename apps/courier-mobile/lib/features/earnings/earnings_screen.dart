@@ -1,4 +1,5 @@
 import 'package:dp_api_client/dp_api_client.dart';
+import 'package:dp_mobile_core/design.dart';
 import 'package:dp_mobile_core/dp_mobile_core.dart';
 import 'package:dp_mobile_core/formatting.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +10,7 @@ import '../../core/l10n/app_strings.dart';
 import '../../core/providers.dart';
 import '../../core/routing/gate.dart';
 import '../../shared/widgets/async_view.dart';
+import '../../shared/widgets/ui.dart';
 import 'store_delivery_note.dart';
 
 typedef Earnings = EarningsDto;
@@ -65,45 +67,55 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
     final s = AppStrings.of(context).job;
     final value = ref.watch(earningsProvider(_period));
     return Scaffold(
-      appBar: AppBar(title: Text(s.earningsTitle)),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: Text(s.earningsTitle),
+      ),
       body: RefreshIndicator(
         onRefresh: () => ref.refresh(earningsProvider(_period).future),
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            const StoreDeliveryNote(),
-            Card(
-              child: ListTile(
-                key: const Key('open-statements'),
-                leading: const Icon(Icons.receipt_long_outlined),
-                title: Text(AppStrings.of(context).statements.entry),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => context.push(Routes.statements),
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SegmentedButton<EarningsPeriod>(
+                key: const Key('earnings-period'),
+                showSelectedIcon: false,
+                segments: [
+                  ButtonSegment(
+                    value: EarningsPeriod.today,
+                    label: Text(s.today),
+                  ),
+                  ButtonSegment(
+                    value: EarningsPeriod.last7Days,
+                    label: Text(s.last7Days),
+                  ),
+                ],
+                selected: {_period},
+                onSelectionChanged: (v) => setState(() => _period = v.first),
               ),
-            ),
-            const SizedBox(height: 8),
-            SegmentedButton<EarningsPeriod>(
-              key: const Key('earnings-period'),
-              segments: [
-                ButtonSegment(
-                  value: EarningsPeriod.today,
-                  label: Text(s.today),
+              const SizedBox(height: WasselSpace.s4),
+              const StoreDeliveryNote(),
+              Card(
+                margin: EdgeInsets.zero,
+                child: ListTile(
+                  key: const Key('open-statements'),
+                  minTileHeight: 60,
+                  leading: const Icon(Icons.receipt_long_outlined),
+                  title: Text(AppStrings.of(context).statements.entry),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push(Routes.statements),
                 ),
-                ButtonSegment(
-                  value: EarningsPeriod.last7Days,
-                  label: Text(s.last7Days),
-                ),
-              ],
-              selected: {_period},
-              onSelectionChanged: (v) => setState(() => _period = v.first),
-            ),
-            const SizedBox(height: 16),
-            AsyncView(
-              value: value,
-              onRetry: () => ref.invalidate(earningsProvider(_period)),
-              data: (e) => _EarningsBody(earnings: e),
-            ),
-          ],
+              ),
+              const SizedBox(height: WasselSpace.s3),
+              AsyncView(
+                value: value,
+                onRetry: () => ref.invalidate(earningsProvider(_period)),
+                data: (e) => _EarningsBody(earnings: e),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -119,7 +131,8 @@ class _EarningsBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final strings = AppStrings.of(context);
     final s = strings.job;
-    final theme = Theme.of(context);
+    final text = Theme.of(context).textTheme;
+    final palette = context.palette;
     String money(String minor) => formatMoney(
       minor,
       exponent: earnings.currencyExponent,
@@ -129,17 +142,19 @@ class _EarningsBody extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
+        Panel(
+          color: palette.deep,
+          padding: const EdgeInsets.all(WasselSpace.s5),
+          child: DefaultTextStyle.merge(
+            style: TextStyle(color: palette.onDeep),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(s.earningsTotal, style: theme.textTheme.titleSmall),
+                Text(s.earningsTotal),
                 Text(
                   money(earnings.totalMinor),
                   key: const Key('earnings-total'),
-                  style: theme.textTheme.headlineMedium,
+                  style: text.displayMedium?.copyWith(color: palette.accent),
                 ),
                 Text(
                   s.deliveries(earnings.count.toInt()),
@@ -149,26 +164,33 @@ class _EarningsBody extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: 8),
-        Text(s.earningsNote, style: theme.textTheme.bodySmall),
-        const SizedBox(height: 8),
+        const SizedBox(height: WasselSpace.s2),
+        Text(s.earningsNote, style: text.bodySmall),
+        const SizedBox(height: WasselSpace.s3),
         if (earnings.deliveries.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 24),
-            child: Text(s.earningsNone, key: const Key('earnings-empty')),
-          ),
-        for (final d in earnings.deliveries)
-          ListTile(
-            key: Key('earning-${d.deliveryId}'),
-            contentPadding: EdgeInsets.zero,
-            title: Text(d.storeName),
-            subtitle: Text(
-              '${time.formatShortMonthDay(d.deliveredAt.toLocal())} · '
-              '${time.formatTimeOfDay(TimeOfDay.fromDateTime(d.deliveredAt.toLocal()))}',
+          EmptyPanel(key: const Key('earnings-empty'), message: s.earningsNone)
+        else
+          Panel(
+            padding: const EdgeInsets.symmetric(
+              horizontal: WasselSpace.s4,
+              vertical: WasselSpace.s1,
             ),
-            trailing: Text(
-              d.payoutMinor == null ? s.payNotSet : money(d.payoutMinor!),
-              style: theme.textTheme.titleMedium,
+            child: Column(
+              children: [
+                for (final (i, d) in earnings.deliveries.indexed) ...[
+                  if (i > 0) const Divider(),
+                  AmountTile(
+                    key: Key('earning-${d.deliveryId}'),
+                    title: d.storeName,
+                    subtitle:
+                        '${time.formatShortMonthDay(d.deliveredAt.toLocal())} · '
+                        '${time.formatTimeOfDay(TimeOfDay.fromDateTime(d.deliveredAt.toLocal()))}',
+                    amount: d.payoutMinor == null
+                        ? s.payNotSet
+                        : money(d.payoutMinor!),
+                  ),
+                ],
+              ],
             ),
           ),
       ],

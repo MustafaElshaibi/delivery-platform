@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:dp_mobile_core/design.dart';
 import 'package:dp_mobile_core/formatting.dart';
 
 import '../../core/l10n/app_strings.dart';
+import 'brand_logo.dart';
 import 'phone_country.dart';
 
 /// Page frame for the account screens: scrolls with the keyboard open, readable width on tablets.
@@ -11,20 +13,26 @@ class FormPage extends StatelessWidget {
     required this.title,
     required this.children,
     this.actions,
+    this.welcome = false,
   });
 
   final String title;
   final List<Widget> children;
   final List<Widget>? actions;
 
+  /// Opens with the logo on the brand colour instead of an app bar (signing in and up).
+  final bool welcome;
+
   @override
   Widget build(BuildContext context) {
+    if (welcome) return _welcome(context);
     return Scaffold(
       appBar: AppBar(title: Text(title), actions: actions),
       body: SafeArea(
-        child: Center(
+        child: Align(
+          alignment: Alignment.topCenter,
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
               child: Column(
@@ -37,6 +45,41 @@ class FormPage extends StatelessWidget {
       ),
     );
   }
+
+  Widget _welcome(BuildContext context) => Scaffold(
+    body: SingleChildScrollView(
+      child: Column(
+        children: [
+          const HeaderBand(
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: WasselSpace.s6),
+              child: Center(child: BrandLogo(height: 56)),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(WasselSpace.s6),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      title,
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                  ),
+                  const SizedBox(height: WasselSpace.s5),
+                  ...children,
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 /// A refusal or offline message, announced to screen readers.

@@ -1,8 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:dp_mobile_core/design.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/errors/failure_message.dart';
 import '../../core/l10n/app_strings.dart';
+
+export 'package:dp_mobile_core/design.dart' show EmptyPanel;
 
 /// Loading, error (with a retry) and data states of one provider, the same way everywhere
 /// (plan §19.4). Offline shows the offline message; nothing retries by itself.
@@ -37,52 +40,14 @@ class ErrorPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(failureMessage(error, s), textAlign: TextAlign.center),
-            const SizedBox(height: 16),
-            FilledButton(onPressed: onRetry, child: Text(s.retry)),
-          ],
-        ),
+    return EmptyPanel(
+      picture: Icon(
+        Icons.cloud_off_rounded,
+        size: 40,
+        color: context.palette.onTile,
       ),
-    );
-  }
-}
-
-/// A centred message with an optional action, for empty states.
-class EmptyPanel extends StatelessWidget {
-  const EmptyPanel({super.key, required this.message, this.title, this.action});
-
-  final String? title;
-  final String message;
-  final Widget? action;
-
-  @override
-  Widget build(BuildContext context) {
-    final heading = title;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (heading != null) ...[
-              Text(
-                heading,
-                style: Theme.of(context).textTheme.titleLarge,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 8),
-            ],
-            Text(message, textAlign: TextAlign.center),
-            if (action != null) ...[const SizedBox(height: 16), action!],
-          ],
-        ),
-      ),
+      message: failureMessage(error, s),
+      action: FilledButton(onPressed: onRetry, child: Text(s.retry)),
     );
   }
 }

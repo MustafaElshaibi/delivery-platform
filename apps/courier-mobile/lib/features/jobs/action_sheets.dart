@@ -1,12 +1,14 @@
 import 'dart:async';
 
 import 'package:dp_api_client/dp_api_client.dart';
+import 'package:dp_mobile_core/design.dart';
 import 'package:dp_mobile_core/formatting.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/errors/failure_message.dart';
 import '../../core/l10n/app_strings.dart';
+import '../../shared/widgets/ui.dart';
 import '../evidence/evidence_controller.dart';
 import '../evidence/evidence_widgets.dart';
 import 'job_controller.dart';
@@ -36,6 +38,8 @@ Future<void> showDeliveredSheet(BuildContext context, ActiveDelivery d) =>
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
       builder: (_) => _DeliveredSheet(delivery: d),
     );
 
@@ -43,20 +47,26 @@ Future<void> showProblemSheet(BuildContext context, ActiveDelivery d) =>
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
       builder: (_) =>
           _ProblemSheet(delivery: DeliveryRef(d.deliveryId, d.storeName)),
     );
 
-Future<void> showGiveBackDialog(BuildContext context) =>
-    showDialog<void>(context: context, builder: (_) => const _GiveBackDialog());
+Future<void> showGiveBackDialog(BuildContext context) => showDialog<void>(
+  context: context,
+  // On the work screen's own navigator, like the sheets, so that screen knows it is covered
+  // and leaves the error to the dialog.
+  useRootNavigator: false,
+  builder: (_) => const _GiveBackDialog(),
+);
 
 /// Padding that keeps a bottom sheet above the keyboard.
 Widget _sheet(BuildContext context, List<Widget> children) => Padding(
   padding: EdgeInsets.only(
-    left: 24,
-    right: 24,
-    top: 24,
-    bottom: 24 + MediaQuery.viewInsetsOf(context).bottom,
+    left: 20,
+    right: 20,
+    bottom: 20 + MediaQuery.viewInsetsOf(context).bottom,
   ),
   child: SingleChildScrollView(
     child: Column(
@@ -73,10 +83,11 @@ Widget _error(BuildContext context, Object? problem) {
     padding: const EdgeInsets.only(bottom: 12),
     child: Semantics(
       liveRegion: true,
-      child: Text(
-        failureMessage(problem, AppStrings.of(context)),
+      child: Notice(
         key: const Key('sheet-problem'),
-        style: TextStyle(color: Theme.of(context).colorScheme.error),
+        message: failureMessage(problem, AppStrings.of(context)),
+        icon: Icons.error_outline_rounded,
+        tone: Tone.bad,
       ),
     ),
   );
@@ -139,46 +150,57 @@ class _DeliveredSheetState extends ConsumerState<_DeliveredSheet> {
       if (d.pinRequired) ..._pinSection(context, s),
       Text(s.cashTitle, style: Theme.of(context).textTheme.titleLarge),
       const SizedBox(height: 12),
-      if (d.leg == CurrentDeliveryDtoLeg.store)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Text(
-            AppStrings.of(context).nominations.handCashTo(
-              d.employerName ?? AppStrings.of(context).nominations.theStore,
-            ),
-            key: const Key('sheet-hand-cash'),
-          ),
+      MoneyBlock(
+        label: s.amountDue,
+        amount: formatMoney(
+          d.cashToCollectMinor,
+          exponent: d.currencyExponent,
+          currency: d.currency,
         ),
-      Text(
-        '${s.amountDue}: ${formatMoney(d.cashToCollectMinor, exponent: d.currencyExponent, currency: d.currency)}',
+        icon: Icons.payments_outlined,
+        tone: cashTone(d.cashToCollectMinor),
+        notes: [
+          if (d.leg == CurrentDeliveryDtoLeg.store)
+            Text(
+              AppStrings.of(context).nominations.handCashTo(
+                d.employerName ?? AppStrings.of(context).nominations.theStore,
+              ),
+              key: const Key('sheet-hand-cash'),
+            ),
+        ],
       ),
-      const SizedBox(height: 12),
+      const SizedBox(height: 16),
       TextField(
         key: const Key('cash-kept'),
         controller: _amount,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         textDirection: TextDirection.ltr,
+        style: Theme.of(context).textTheme.titleLarge,
         onChanged: (_) => setState(() {}),
         decoration: InputDecoration(
           labelText: s.cashKept,
           helperText: s.cashKeptHelp,
-          suffixText: d.currency,
+          suffix: Padding(
+            padding: const EdgeInsetsDirectional.only(start: WasselSpace.s2),
+            child: Text(d.currency),
+          ),
           errorText: minor == null ? s.amountInvalid : null,
         ),
       ),
       if (differs) ...[
         const SizedBox(height: 8),
-        Text(s.amountDiffers, key: const Key('cash-differs')),
+        Notice(key: const Key('cash-differs'), message: s.amountDiffers),
       ],
       const SizedBox(height: 16),
       _error(context, job?.problem),
       // The usual case is the only main action, and it never records a dispute.
       FilledButton(
         key: const Key('confirm-delivered'),
+        style: bigButton(context),
         onPressed: minor == null || pinMissing || (job?.busy ?? false)
             ? null
             : () => _deliver(minor, disputed: false),
-        child: Text(s.confirmDelivered),
+        child: ButtonLabel(s.confirmDelivered, busy: job?.busy ?? false),
       ),
       const SizedBox(height: 24),
       // A dispute opens a case for support, so it is apart from the main action and confirmed
@@ -214,16 +236,22 @@ class _DeliveredSheetState extends ConsumerState<_DeliveredSheet> {
     final handover = _current.handover;
     if (!_needsPin) {
       return [
-        Text(s.pinBySupport, key: const Key('pin-by-support')),
+        Notice(
+          key: const Key('pin-by-support'),
+          message: s.pinBySupport,
+          icon: Icons.check_circle_outline_rounded,
+          tone: Tone.good,
+        ),
         const SizedBox(height: 16),
       ];
     }
     if (_locked) {
       return [
-        Text(
-          s.pinLockedHelp,
+        Notice(
           key: const Key('pin-locked'),
-          style: TextStyle(color: Theme.of(context).colorScheme.error),
+          message: s.pinLockedHelp,
+          icon: Icons.lock_outline_rounded,
+          tone: Tone.bad,
         ),
         const SizedBox(height: 16),
       ];
@@ -240,6 +268,7 @@ class _DeliveredSheetState extends ConsumerState<_DeliveredSheet> {
         keyboardType: TextInputType.number,
         textDirection: TextDirection.ltr,
         maxLength: 6,
+        style: Theme.of(context).textTheme.titleLarge,
         onChanged: (_) => setState(() {}),
         decoration: InputDecoration(
           labelText: s.pinTitle,
@@ -338,15 +367,25 @@ class _ProblemSheetState extends ConsumerState<_ProblemSheet> {
         Row(
           children: [
             Expanded(child: Text(s.contactAttempts)),
-            IconButton(
+            IconButton.outlined(
+              tooltip: s.fewer,
               onPressed: _attempts == 0
                   ? null
                   : () => setState(() => _attempts--),
               icon: const Icon(Icons.remove),
             ),
-            Text('$_attempts', key: const Key('attempts')),
-            IconButton(
+            ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 44),
+              child: Text(
+                '$_attempts',
+                key: const Key('attempts'),
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+            ),
+            IconButton.outlined(
               key: const Key('attempts-more'),
+              tooltip: s.more,
               onPressed: _attempts >= 20
                   ? null
                   : () => setState(() => _attempts++),
@@ -370,6 +409,7 @@ class _ProblemSheetState extends ConsumerState<_ProblemSheet> {
       _error(context, job?.problem),
       FilledButton(
         key: const Key('send-problem'),
+        style: bigButton(context),
         onPressed: _cause == null || (job?.busy ?? false)
             ? null
             : () async {
@@ -394,7 +434,10 @@ class _ProblemSheetState extends ConsumerState<_ProblemSheet> {
                   navigator.pop();
                 }
               },
-        child: Text(_cause == null ? s.chooseCause : s.sendReport),
+        child: ButtonLabel(
+          _cause == null ? s.chooseCause : s.sendReport,
+          busy: job?.busy ?? false,
+        ),
       ),
     ]);
   }

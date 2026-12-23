@@ -111,7 +111,7 @@ void main() {
     await launch(tester, before: (api) => api.availability = 'AVAILABLE');
     expect(keepAlive.active, isTrue);
 
-    await tapText(tester, ar.signOut);
+    await signOut(tester);
 
     expect(keepAlive.active, isFalse);
   });

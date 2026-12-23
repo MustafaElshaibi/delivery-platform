@@ -1,4 +1,5 @@
 import 'package:dp_api_client/dp_api_client.dart';
+import 'package:dp_mobile_core/design.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -19,9 +20,10 @@ class StoreDeliveryNote extends ConsumerWidget {
     final s = AppStrings.of(context).nominations;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: Text(
-        s.notCounted(courier.employerName ?? s.theStore),
+      child: Notice(
         key: const Key('store-delivery-note'),
+        message: s.notCounted(courier.employerName ?? s.theStore),
+        icon: Icons.storefront_outlined,
       ),
     );
   }

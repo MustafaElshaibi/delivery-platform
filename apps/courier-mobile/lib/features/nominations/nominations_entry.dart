@@ -1,3 +1,4 @@
+import 'package:dp_mobile_core/design.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,14 +17,17 @@ class NominationsEntry extends ConsumerWidget {
     final pending = ref.watch(nominationsProvider).value;
     if (pending == null || pending.isEmpty) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.only(top: 16),
-      child: ListTile(
-        key: const Key('open-nominations'),
-        contentPadding: EdgeInsets.zero,
-        leading: const Icon(Icons.storefront_outlined),
-        title: Text(AppStrings.of(context).nominations.title),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => context.push(Routes.nominations),
+      padding: const EdgeInsets.only(bottom: WasselSpace.s3),
+      child: Card(
+        margin: EdgeInsets.zero,
+        color: context.palette.warningSoft,
+        child: ListTile(
+          key: const Key('open-nominations'),
+          leading: const Icon(Icons.storefront_outlined),
+          title: Text(AppStrings.of(context).nominations.title),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => context.push(Routes.nominations),
+        ),
       ),
     );
   }

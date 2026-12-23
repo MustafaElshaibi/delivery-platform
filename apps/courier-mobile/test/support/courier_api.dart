@@ -680,6 +680,7 @@ Future<(FakeBackend, CourierApi, ScriptedLocation)> launch(
   void Function(FakeKeepAlive keepAlive, FakeAlerts alerts)? device,
   Duration jobPoll = const Duration(hours: 1),
   void Function(FakePicker picker, MemoryValueStore memo)? photos,
+  Branding branding = Branding.wassel,
 }) async {
   final backend = FakeBackend(refreshDelay: Duration.zero);
   final api = CourierApi(backend);
@@ -704,6 +705,7 @@ Future<(FakeBackend, CourierApi, ScriptedLocation)> launch(
     ProviderScope(
       overrides: [
         mobileApiProvider.overrideWithValue(mobile),
+        initialBrandingProvider.overrideWithValue(branding),
         locationSourceProvider.overrideWithValue(location),
         reportIntervalProvider.overrideWithValue(interval),
         dutyKeepAliveProvider.overrideWithValue(keepAlive),
@@ -750,6 +752,12 @@ Future<void> nextTick(WidgetTester tester) async {
 Future<void> tapText(WidgetTester tester, String text) async {
   await tester.tap(find.text(text));
   await settle(tester);
+}
+
+/// Signs out from the account tab.
+Future<void> signOut(WidgetTester tester) async {
+  await tapKey(tester, 'open-account');
+  await tapKey(tester, 'sign-out');
 }
 
 /// What a poll does: the delivery, then an offer when online.

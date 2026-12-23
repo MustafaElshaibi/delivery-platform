@@ -1,15 +1,18 @@
 import 'dart:async';
 
 import 'package:dp_api_client/dp_api_client.dart';
+import 'package:dp_mobile_core/design.dart';
 import 'package:dp_mobile_core/formatting.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/app_strings.dart';
+import '../../shared/widgets/ui.dart';
 import 'job_controller.dart';
 
-/// The pending offer: store, straight-line distances, the courier's pay (D-011), cash to collect
-/// and a countdown by the server's clock. No customer details before acceptance (D-023).
+/// The pending offer: the courier's pay (D-011) first, then the way in straight lines, the cash
+/// to collect, and a countdown by the server's clock. No customer details before acceptance
+/// (D-023). Accept and decline are in the bar below (`job_action_bar.dart`).
 class OfferCard extends ConsumerStatefulWidget {
   const OfferCard({super.key, required this.state});
 
@@ -22,6 +25,10 @@ class OfferCard extends ConsumerStatefulWidget {
 class _OfferCardState extends ConsumerState<OfferCard> {
   Timer? _tick;
   bool _expired = false;
+
+  /// The seconds this offer had when the courier first saw it, for the length of the bar: every
+  /// poll brings a new, smaller `secondsLeft`.
+  late int _full = widget.state.offerSecondsLeft;
 
   @override
   void initState() {
@@ -41,6 +48,7 @@ class _OfferCardState extends ConsumerState<OfferCard> {
     super.didUpdateWidget(old);
     if (old.state.offer?.offerId != widget.state.offer?.offerId) {
       _expired = false;
+      _full = widget.state.offerSecondsLeft;
     }
   }
 
@@ -54,131 +62,152 @@ class _OfferCardState extends ConsumerState<OfferCard> {
   Widget build(BuildContext context) {
     final s = AppStrings.of(context).job;
     final theme = Theme.of(context);
+    final palette = context.palette;
     final offer = widget.state.offer!;
-    final controller = ref.read(jobProvider.notifier);
     final left = widget.state.offerSecondsLeft;
-    final busy = widget.state.busy;
     final nominations = AppStrings.of(context).nominations;
     // Store leg (D-014): the merchant pays its courier and takes the cash.
     final employer = offer.leg == OfferDtoLeg.store
         ? offer.employerName ?? nominations.theStore
         : null;
-    return Card(
-      key: const Key('offer-card'),
-      color: theme.colorScheme.tertiaryContainer,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(s.newOffer, style: theme.textTheme.titleMedium),
-                ),
-                Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    s.secondsLeft(left),
-                    key: const Key('offer-countdown'),
-                    style: theme.textTheme.titleMedium,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(offer.storeName, style: theme.textTheme.headlineSmall),
-            const SizedBox(height: 8),
-            Text(
-              '${s.toStore}: ${s.km(_km(offer.distanceToStoreM))} · '
-              '${s.trip}: ${s.km(_km(offer.tripDistanceM))}',
-            ),
-            Text(s.straightLine, style: theme.textTheme.bodySmall),
-            if (employer != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                nominations.paidBy(employer),
-                key: const Key('offer-paid-by'),
-                style: theme.textTheme.titleMedium,
-              ),
-            ] else if (offer.payoutMinor != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                '${s.yourPay}: ${formatMoney(offer.payoutMinor!, exponent: offer.currencyExponent, currency: offer.currency)}',
-                key: const Key('offer-pay'),
-                style: theme.textTheme.titleLarge,
-              ),
-            ],
-            if (offer.additions case final extras?) ..._extras(context, extras),
-            const SizedBox(height: 8),
-            Text(
-              '${s.cashToCollect}: ${formatMoney(offer.cashToCollectMinor, exponent: offer.currencyExponent, currency: offer.currency)}',
-              key: const Key('offer-cash'),
-              style: theme.textTheme.titleMedium,
-            ),
-            if (employer != null)
-              Text(
-                nominations.handCashTo(employer),
-                key: const Key('offer-hand-cash'),
-              ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    key: const Key('offer-decline'),
-                    onPressed: busy ? null : controller.decline,
-                    child: Text(s.decline),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton(
-                    key: const Key('offer-accept'),
-                    onPressed: busy || left == 0 ? null : controller.accept,
-                    child: busy
-                        ? const SizedBox.square(
-                            dimension: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Text(s.accept),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// The rates fixed with this offer (T-DELIVERY-012); only the ones that are set.
-  List<Widget> _extras(BuildContext context, OfferDtoAdditions extras) {
-    final s = AppStrings.of(context).job;
-    final offer = widget.state.offer!;
     String money(String minor) => formatMoney(
       minor,
       exponent: offer.currencyExponent,
       currency: offer.currency,
     );
+    final payout = offer.payoutMinor;
+    return Card(
+      key: const Key('offer-card'),
+      margin: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ColoredBox(
+            color: palette.deep,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        s.newOffer,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: palette.onDeep,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: WasselSpace.s3),
+                  Icon(Icons.timer_outlined, size: 20, color: palette.onDeep),
+                  const SizedBox(width: WasselSpace.s1),
+                  Text(
+                    s.secondsLeft(left),
+                    key: const Key('offer-countdown'),
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: palette.onDeep,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          ExcludeSemantics(
+            child: LinearProgressIndicator(
+              value: _full == 0 ? 0 : (left / _full).clamp(0, 1).toDouble(),
+              minHeight: 6,
+              color: theme.colorScheme.primary,
+              backgroundColor: palette.sunken,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(WasselSpace.s4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (employer != null)
+                  Text(
+                    nominations.paidBy(employer),
+                    key: const Key('offer-paid-by'),
+                    style: theme.textTheme.titleLarge,
+                  )
+                else if (payout != null) ...[
+                  Text(s.yourPay, style: theme.textTheme.bodySmall),
+                  Text(
+                    money(payout),
+                    key: const Key('offer-pay'),
+                    style: theme.textTheme.displayMedium,
+                  ),
+                ],
+                const SizedBox(height: WasselSpace.s4),
+                _Leg(
+                  icon: Icons.storefront_rounded,
+                  title: offer.storeName,
+                  subtitle:
+                      '${s.toStore}: ${s.km(_km(offer.distanceToStoreM))}',
+                ),
+                const SizedBox(height: WasselSpace.s3),
+                _Leg(
+                  icon: Icons.home_rounded,
+                  title: '${s.trip}: ${s.km(_km(offer.tripDistanceM))}',
+                  subtitle: s.straightLine,
+                ),
+                const SizedBox(height: WasselSpace.s4),
+                MoneyBlock(
+                  label: s.cashToCollect,
+                  amount: money(offer.cashToCollectMinor),
+                  amountKey: const Key('offer-cash'),
+                  icon: Icons.payments_outlined,
+                  tone: cashTone(offer.cashToCollectMinor),
+                  notes: [
+                    if (employer != null)
+                      Text(
+                        nominations.handCashTo(employer),
+                        key: const Key('offer-hand-cash'),
+                      ),
+                  ],
+                ),
+                if (offer.additions case final extras?)
+                  ..._extras(context, extras, money),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The rates fixed with this offer (T-DELIVERY-012); only the ones that are set.
+  List<Widget> _extras(
+    BuildContext context,
+    OfferDtoAdditions extras,
+    String Function(String minor) money,
+  ) {
+    final s = AppStrings.of(context).job;
+    final text = Theme.of(context).textTheme;
     final waiting = extras.waiting;
     final cap = waiting?.capMinor;
     final failed = extras.failedDeliveryMinor;
     final back = extras.returnTripMinor;
     return [
-      const SizedBox(height: 8),
+      const SizedBox(height: WasselSpace.s4),
       Column(
         key: const Key('offer-extras'),
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(s.extrasTitle, style: Theme.of(context).textTheme.titleSmall),
+          Text(s.extrasTitle, style: text.titleSmall),
           if (waiting != null)
             Text(
               '${s.extraWaiting(money(waiting.perMinuteMinor), waiting.graceMinutes.toInt())}'
               '${cap == null ? '' : ' (${s.extraCap(money(cap))})'}',
+              style: text.bodySmall,
             ),
-          if (failed != null) Text(s.extraFailed(money(failed))),
-          if (back != null) Text(s.extraReturn(money(back))),
+          if (failed != null)
+            Text(s.extraFailed(money(failed)), style: text.bodySmall),
+          if (back != null)
+            Text(s.extraReturn(money(back)), style: text.bodySmall),
         ],
       ),
     ];
@@ -186,4 +215,38 @@ class _OfferCardState extends ConsumerState<OfferCard> {
 
   /// Metres to kilometres with one decimal; a straight-line estimate, so no false precision.
   static String _km(num metres) => (metres / 1000).toStringAsFixed(1);
+}
+
+/// One leg of the trip.
+class _Leg extends StatelessWidget {
+  const _Leg({required this.icon, required this.title, required this.subtitle});
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        IconTile(icon: icon, color: context.palette.tilePeach, size: 44),
+        const SizedBox(width: WasselSpace.s3),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: theme.textTheme.titleMedium),
+              Text(
+                subtitle,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 }

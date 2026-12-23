@@ -98,7 +98,9 @@ class JobStrings {
   // Pay (T-DELIVERY-010, D-011).
   String get yourPay => _t(_J.yourPay);
   String get earningsTitle => _t(_J.earningsTitle);
-  String get openEarnings => _t(_J.earningsTitle);
+  String get earnedToday => _t(_J.earnedToday);
+  String get fewer => _t(_J.fewer);
+  String get more => _t(_J.more);
   String get today => _t(_J.today);
   String get last7Days => _t(_J.last7Days);
   String get earningsTotal => _t(_J.earningsTotal);
@@ -253,6 +255,9 @@ enum _J {
   errNotEligible,
   yourPay,
   earningsTitle,
+  earnedToday,
+  fewer,
+  more,
   today,
   last7Days,
   earningsTotal,
@@ -279,6 +284,9 @@ const _ar = <_J, String>{
   _J.errPinNotIssued: 'لم يفتح العميل رمزه بعد. اطلب منه فتح الطلب في التطبيق.',
   _J.yourPay: 'أجرك',
   _J.earningsTitle: 'أرباحي',
+  _J.earnedToday: 'أرباح اليوم',
+  _J.fewer: 'أقل',
+  _J.more: 'أكثر',
   _J.today: 'اليوم',
   _J.last7Days: 'آخر 7 أيام',
   _J.earningsTotal: 'المجموع',
@@ -385,6 +393,9 @@ const _en = <_J, String>{
   _J.errPinNotIssued: 'The customer has not opened their code yet. Ask them to open the order in the app.',
   _J.yourPay: 'Your pay',
   _J.earningsTitle: 'My earnings',
+  _J.earnedToday: 'Earned today',
+  _J.fewer: 'Fewer',
+  _J.more: 'More',
   _J.today: 'Today',
   _J.last7Days: 'Last 7 days',
   _J.earningsTotal: 'Total',

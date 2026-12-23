@@ -1,3 +1,5 @@
+import 'package:dp_mobile_core/design.dart';
+import 'package:dp_mobile_core/dp_mobile_core.dart';
 import 'package:cupertino_ui/cupertino_ui.dart'
     show GlobalCupertinoLocalizations;
 import 'package:flutter_localizations/flutter_localizations.dart'
@@ -35,9 +37,11 @@ class CourierApp extends ConsumerWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      // The branding's accent, not its primary colour, so the courier app is never confused
-      // with the customer app (T-BRAND-003).
-      theme: ThemeData(colorSchemeSeed: Color(branding.accent)),
+      // The design system's look (T-DESIGN-003) with the courier app's own header: burgundy, or
+      // the dashboard's accent colour once one is set, so the two apps are never confused
+      // (T-BRAND-003).
+      theme: WasselTheme.light(branding, ClientApp.courier),
+      darkTheme: WasselTheme.dark(branding, ClientApp.courier),
     );
   }
 }

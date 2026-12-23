@@ -1,4 +1,5 @@
 import 'package:dp_api_client/dp_api_client.dart';
+import 'package:dp_mobile_core/design.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -74,7 +75,6 @@ class _NominationsScreenState extends ConsumerState<NominationsScreen> {
   Widget build(BuildContext context) {
     final strings = AppStrings.of(context);
     final s = strings.nominations;
-    final theme = Theme.of(context);
     final value = ref.watch(nominationsProvider);
     final notice = _notice;
     final problem = _problem;
@@ -90,19 +90,21 @@ class _NominationsScreenState extends ConsumerState<NominationsScreen> {
             if (notice != null)
               Semantics(
                 liveRegion: true,
-                child: Text(
-                  notice,
+                child: Notice(
                   key: const Key('nomination-notice'),
-                  style: theme.textTheme.titleMedium,
+                  message: notice,
+                  icon: Icons.check_circle_outline_rounded,
+                  tone: Tone.good,
                 ),
               ),
             if (problem != null)
               Semantics(
                 liveRegion: true,
-                child: Text(
-                  failureMessage(problem, strings),
+                child: Notice(
                   key: const Key('nomination-problem'),
-                  style: TextStyle(color: theme.colorScheme.error),
+                  message: failureMessage(problem, strings),
+                  icon: Icons.error_outline_rounded,
+                  tone: Tone.bad,
                 ),
               ),
             const SizedBox(height: 8),
