@@ -31,6 +31,12 @@ export interface ListedStoreView extends PublicStoreView {
   rating: StoreRatingView | null;
 }
 
+/** Branches of one market that deliver to a point, each with its serving area. */
+export interface ServingStores {
+  marketId: string;
+  areas: ReadonlyMap<string, string>;
+}
+
 export const storeNotVisible = () =>
   new DomainError('NOT_FOUND', 'STORE_NOT_FOUND', 'This store is not available.');
 
@@ -57,12 +63,25 @@ export class PublicStores {
     point: { lat: number; lng: number },
     filter: { kind?: 'RESTAURANT' | 'GROCERY'; q?: string; marketId?: string } = {},
   ): Promise<ListedStoreView[]> {
+    const serving = await this.serving(point, filter, 100);
+    return serving ? this.list(serving, [...serving.areas.keys()]) : [];
+  }
+
+  /**
+   * The visible branches that can deliver to the point, by name, with the area that serves each;
+   * null where no market (or not the named one) delivers. `list` turns some of them into cards.
+   */
+  async serving(
+    point: { lat: number; lng: number },
+    filter: { kind?: 'RESTAURANT' | 'GROCERY'; q?: string; marketId?: string } = {},
+    limit?: number,
+  ): Promise<ServingStores | null> {
     const markets = await this.areas.marketsAt(point);
-    if (markets.length === 0) return [];
+    if (markets.length === 0) return null;
     let market = markets[0]!;
     if (filter.marketId) {
       const chosen = markets.find((m) => m.marketId === filter.marketId);
-      if (!chosen) return []; // that market does not deliver here
+      if (!chosen) return null; // that market does not deliver here
       market = chosen;
     } else if (markets.length > 1) {
       throw new DomainError(
@@ -90,7 +109,7 @@ export class PublicStores {
       },
       select: { id: true, merchantId: true, deliveryMode: true },
       orderBy: [{ name: 'asc' }, { id: 'asc' }],
-      take: 100,
+      ...(limit ? { take: limit } : {}),
     });
     // Only branches that can deliver: one that only uses its own couriers needs an approved one
     // (the same condition the quote applies). One query for the whole list.
@@ -106,14 +125,26 @@ export class PublicStores {
       deliverable.map((r) => r.id),
       point,
     );
-    const views = await Promise.all(
-      deliverable.filter((r) => serving.has(r.id)).map((r) => this.stores.view(r.id)),
-    );
+    return {
+      marketId: market.marketId,
+      areas: new Map(
+        deliverable.flatMap((r) => (serving.has(r.id) ? [[r.id, serving.get(r.id)!]] : [])),
+      ),
+    };
+  }
+
+  /** Store cards for some of the serving branches, in the order given. */
+  async list(serving: ServingStores, storeIds: readonly string[]): Promise<ListedStoreView[]> {
+    const views = await Promise.all(storeIds.map((id) => this.stores.view(id)));
     const listed = await this.withMinimum(
-      market.marketId,
-      views.map((v) => ({ view: toPublic(v), cityId: v.cityId, areaId: serving.get(v.id)! })),
+      serving.marketId,
+      views.map((v) => ({
+        view: toPublic(v),
+        cityId: v.cityId,
+        areaId: serving.areas.get(v.id),
+      })),
     );
-    return this.rated(market.marketId, listed);
+    return this.rated(serving.marketId, listed);
   }
 
   /**

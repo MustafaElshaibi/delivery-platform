@@ -5,6 +5,7 @@ import {
   type TransactionClient,
 } from '../../../platform/database/prisma.service.js';
 import { FileQueries } from '../../files/files.public.js';
+import { searchWords } from '../domain/search-text.js';
 
 /** What a customer selected for one cart or order line. */
 export interface LineSelection {
@@ -61,6 +62,13 @@ export interface PublicProduct {
     maxSelect: number;
     options: PublicOption[];
   }[];
+}
+
+/** What a search found in one branch: the best matches, and how many there are in all. */
+export interface StoreMatches {
+  storeId: string;
+  matchCount: number;
+  products: PublicProduct[];
 }
 
 export interface PublicCategory {
@@ -146,6 +154,66 @@ export class CatalogQueries {
     });
     const images = await this.images(rows);
     return rows.map((r) => toPublic(r, images));
+  }
+
+  /**
+   * Products of these branches with every word of `query` in the name or description, whatever
+   * the Arabic spelling (T-CATALOG-005). Branches with a match in a name come first; each
+   * carries at most `perStore` products.
+   */
+  async searchProducts(
+    storeIds: readonly string[],
+    query: string,
+    limit: { stores: number; perStore: number },
+  ): Promise<StoreMatches[]> {
+    const words = searchWords(query);
+    if (storeIds.length === 0 || words.length === 0) return [];
+    const patterns = words.map((w) => `%${w.replace(/[\\%_]/g, '\\$&')}%`);
+    const hits = await this.prisma.$queryRaw<{ id: string; storeId: string; matchCount: number }[]>`
+      WITH found AS (
+        SELECT p.id, p.store_id, p.sort_order, p.name,
+               p.search_name LIKE ALL(${patterns}::text[]) AS named
+        FROM products p
+        JOIN categories c ON c.id = p.category_id
+        WHERE p.store_id = ANY(${storeIds}::uuid[])
+          AND p.deleted_at IS NULL AND p.is_active AND p.is_available AND c.is_active
+          AND p.search_name || ' ' || p.search_details LIKE ALL(${patterns}::text[])
+      ), ranked AS (
+        SELECT f.*,
+               row_number() OVER (
+                 PARTITION BY store_id ORDER BY named DESC, sort_order, name, id
+               ) AS place,
+               count(*) OVER (PARTITION BY store_id)::int AS matches,
+               bool_or(named) OVER (PARTITION BY store_id) AS store_named
+        FROM found f
+      ), stores AS (
+        SELECT store_id FROM ranked WHERE place = 1
+        ORDER BY store_named DESC, matches DESC, store_id
+        LIMIT ${limit.stores}
+      )
+      SELECT r.id, r.store_id AS "storeId", r.matches AS "matchCount"
+      FROM ranked r JOIN stores s USING (store_id)
+      WHERE r.place <= ${limit.perStore}
+      ORDER BY r.store_named DESC, r.matches DESC, r.store_id, r.place`;
+    const rows = await this.prisma.product.findMany({
+      where: { id: { in: hits.map((h) => h.id) } },
+      include: productInclude,
+    });
+    const images = await this.images(rows);
+    const products = new Map(rows.map((r) => [r.id, toPublic(r, images)]));
+    const found = new Map<string, StoreMatches>();
+    for (const hit of hits) {
+      const product = products.get(hit.id);
+      if (!product) continue;
+      const store = found.get(hit.storeId) ?? {
+        storeId: hit.storeId,
+        matchCount: hit.matchCount,
+        products: [],
+      };
+      store.products.push(product);
+      found.set(hit.storeId, store);
+    }
+    return [...found.values()];
   }
 
   async publicProduct(productId: string): Promise<(PublicProduct & { storeId: string }) | null> {

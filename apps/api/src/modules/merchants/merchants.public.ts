@@ -9,6 +9,7 @@ export {
   type ListedStoreView,
   PublicStores,
   type PublicStoreView,
+  type ServingStores,
   storeNotVisible,
 } from './application/public-stores.js';
 export {
@@ -27,4 +28,5 @@ export {
   StoreRatingRegistry,
 } from './application/store-rating-port.js';
 export { effectiveMinimumOrder, type MerchantCapability } from './domain/merchant-rules.js';
+export { PublicStoreDto, StoresNearQueryDto } from './presentation/public-stores.controller.js';
 export { InventoryModeDto, StoreDto, StoreRatingDto } from './presentation/merchant.dto.js';

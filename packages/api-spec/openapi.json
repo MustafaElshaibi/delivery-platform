@@ -13965,6 +13965,119 @@
         "security": []
       }
     },
+    "/api/v1/products/search": {
+      "get": {
+        "operationId": "PublicCatalog_searchProducts",
+        "parameters": [
+          {
+            "name": "lat",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": 12.7797,
+              "type": "number"
+            }
+          },
+          {
+            "name": "lng",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": 45.0367,
+              "type": "number"
+            }
+          },
+          {
+            "name": "marketId",
+            "required": false,
+            "in": "query",
+            "description": "Required where markets overlap (409 MARKET_AMBIGUOUS lists them; see GET /coverage)",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": true,
+            "in": "query",
+            "description": "Words that must all be in the name or description, in any order. Arabic spelling differences (أ/ا, ة/ه, ى/ي, vowel marks) do not matter",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ProductSearchResultDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Products by name across the branches that deliver to a point (T-CATALOG-005), at most 30 branches, open ones first; 409 MARKET_AMBIGUOUS as for GET /stores",
+        "tags": [
+          "stores"
+        ],
+        "security": []
+      }
+    },
     "/api/v1/products/{productId}": {
       "get": {
         "operationId": "PublicCatalog_product",
@@ -49155,6 +49268,30 @@
           "imageUrl",
           "variants",
           "optionGroups"
+        ]
+      },
+      "ProductSearchResultDto": {
+        "type": "object",
+        "properties": {
+          "store": {
+            "$ref": "#/components/schemas/PublicStoreDto"
+          },
+          "matchCount": {
+            "type": "number",
+            "description": "Matching products of this branch, also those not in `products`"
+          },
+          "products": {
+            "description": "The best matches, at most 3",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicProductDto"
+            }
+          }
+        },
+        "required": [
+          "store",
+          "matchCount",
+          "products"
         ]
       },
       "ScopeCityDto": {

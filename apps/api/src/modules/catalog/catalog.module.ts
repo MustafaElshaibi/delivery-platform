@@ -5,6 +5,7 @@ import { MerchantsModule } from '../merchants/merchants.module.js';
 import { CatalogQueries } from './application/catalog-queries.js';
 import { CatalogService } from './application/catalog.service.js';
 import { ProductImageRemoval } from './application/product-image-removal.js';
+import { ProductSearch } from './application/product-search.js';
 import { AdminCatalogController } from './presentation/admin-catalog.controller.js';
 import { MerchantCatalogController } from './presentation/merchant-catalog.controller.js';
 import { PublicCatalogController } from './presentation/public-catalog.controller.js';
@@ -17,7 +18,7 @@ import { PublicCatalogController } from './presentation/public-catalog.controlle
 @Module({
   imports: [MerchantsModule, InventoryModule, FilesModule],
   controllers: [MerchantCatalogController, AdminCatalogController, PublicCatalogController],
-  providers: [CatalogService, CatalogQueries, ProductImageRemoval],
+  providers: [CatalogService, CatalogQueries, ProductSearch, ProductImageRemoval],
   exports: [CatalogService, CatalogQueries],
 })
 export class CatalogModule {}
