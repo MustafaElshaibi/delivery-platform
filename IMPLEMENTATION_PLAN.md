@@ -276,3 +276,9 @@ The core outbox and BullMQ work was moved to Phase 1 under D-001.
 
 - **Tasks:** T-OPS-001 to T-OPS-009, T-SEC-004.
 - **Acceptance:** Every item on the plan §25 checklist has evidence (mapped in [`docs/requirements-traceability.md`](docs/requirements-traceability.md)).
+
+## Phase 11: Growth, any kind of store (approved 2026-12-23)
+
+- **Goal:** the owner adds any kind of store without code, and customers find it by category and search. Scope and order: [`docs/growth-plan.md`](docs/growth-plan.md).
+- **Depends on:** Phases 3 to 9. It does not delay the pilot: Phase 10 still decides when the platform may launch.
+- **Exit criteria:** a kind that did not exist in code is created in the admin console, switched on in a market, and serves a delivered and settled order.
