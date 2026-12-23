@@ -6,7 +6,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Latest sessions
 
-- **55** (2026-12-22): design system package and preview page, comparison with talabat; no app changed. [Note](docs/sessions/2026-12-22-session-55.md)
+- **55** (2026-12-22): design system package and preview page, comparison with talabat; reworked on 2026-12-23 to a warm look at the owner's request; no app changed. [Note](docs/sessions/2026-12-22-session-55.md)
 - **54** (2026-12-22): finance reports, support tickets in every client, merchant couriers, reviews, refund and payment case screens, hold on outgoing provider money, security self-review with fixes, live order tracking, courier applications, cash-order limits, retention purges, key rotation, account security, courier-specific pay rates, incident evidence with photos from the courier app, message delivery receipts, SMS first for codes, own map tiles for Aden and choosing the address on a map. [Note](docs/sessions/2026-12-22-session-54.md)
 - **53** (2026-12-20): courier earnings statements in the courier app. [Note](docs/sessions/2026-12-20-session-53-courier-statements.md)
 - **52** (2026-12-19): online payment postings in the posting-rule registry, finance console, merchant statements. [Note](docs/sessions/2026-12-19-session-52.md)

@@ -4,14 +4,14 @@
 
 `packages/design-system` (`@dp/design-system`) holds the look of all four clients.
 
-| File | Purpose |
-|---|---|
-| `tokens/tokens.json` | The only place where a colour, size or duration is written |
-| `css/tokens.css`, `css/tailwind.css` | Generated: CSS variables (`--ws-*`, light and dark) and a Tailwind 4 theme (`bg-surface`, `rounded-card`) |
-| `packages/mobile-core/lib/src/design/wassel_tokens.dart` | Generated: the same values for Flutter (`package:dp_mobile_core/design.dart`) |
-| `css/fonts.css`, `css/components.css` | Self-hosted fonts; component classes (`ws-btn`, `ws-store`, `ws-track`…) |
-| `assets/sprite.svg` | Brand mark, icons (`i-*`), placeholder pictures (`p-*`) |
-| `preview/preview.html` | The preview page |
+| File                                                     | Purpose                                                                                                   |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `tokens/tokens.json`                                     | The only place where a colour, size or duration is written                                                |
+| `css/tokens.css`, `css/tailwind.css`                     | Generated: CSS variables (`--ws-*`, light and dark) and a Tailwind 4 theme (`bg-surface`, `rounded-card`) |
+| `packages/mobile-core/lib/src/design/wassel_tokens.dart` | Generated: the same values for Flutter (`package:dp_mobile_core/design.dart`)                             |
+| `css/fonts.css`, `css/components.css`                    | Self-hosted font; component classes (`ws-btn`, `ws-store`, `ws-track`…)                                   |
+| `assets/sprite.svg`                                      | Brand mark, icons (`i-*`)                                                                                 |
+| `preview/preview.html`, `preview/images/`                | The preview page and its sample pictures (not for the apps, see below)                                    |
 
 ```bash
 pnpm --filter @dp/design-system generate   # after editing tokens.json
@@ -22,8 +22,10 @@ pnpm --filter @dp/design-system test       # contrast, stale outputs, raw colour
 ## Rules
 
 - **Colour by job.** Use semantic names (`primary`, `success`, `text-muted`), never a ramp step or a hex value. `accent` (honey) is for offers and the rating star only.
-- **The dashboard's brand colour wins.** `primary` reads `--brand-primary` (T-BRAND-002) and falls back to cobalt. Dark mode reads `--brand-primary-dark`, which the branding policy does not have yet. The contrast tests cover the default palette, not a colour typed in the dashboard.
-- **The arch (`ws-pane`) means a place to go into:** a service, a store, an empty screen's way out. Do not use it for buttons, people or plain cards.
+- **The dashboard's brand colour wins.** `primary` reads `--brand-primary` (T-BRAND-002) and falls back to deep orange `#D13B00`; the bright header (`#FF5A00`) follows the dashboard colour too, once one is set. Dark mode reads `--brand-primary-dark`, which the branding policy does not have yet. The contrast tests cover the default palette, not a colour typed in the dashboard.
+- **Two oranges, two jobs.** Bright `#FF5A00` (`header`) is for large areas; white on it reaches only 3.1:1, so it carries icons and text of 19 px bold or more. Deep `#D13B00` (`primary`) is for buttons and links (4.8:1).
+- **The tile (`ws-tile`) starts everything people can go into:** a service, a store, a dish. Photos fill it; cut-out pictures (`data-cutout`) sit on its warm ground.
+- **Round what is pressed, square off what is read.** Buttons, search and chips are pills; cards and tiles are 20 px; fields 14 px.
 - **State in words.** A badge always has a label; colour supports it. Mark state with real attributes (`aria-pressed`, `aria-current`, `disabled`); the styles read them.
 - **Arabic first.** Logical properties only. Directional icons take `ws-flip`. Codes stay left to right. Money and times in tabular digits.
 - **Touch targets** are 44 px or more; text contrast is 4.5:1 or more in both themes; reduced motion stops all animation.
@@ -31,25 +33,26 @@ pnpm --filter @dp/design-system test       # contrast, stale outputs, raw colour
 
 ## Identity
 
-- Cobalt, because the large delivery apps in the region already use orange, yellow, green and red.
-- Service colours follow stained-glass windows. Only restaurants and groceries exist (`StoreKind`); the pharmacy, sweets and parcel colours are reserved.
+- Warm orange, burgundy and cream, close to talabat, at the owner's request of 2026-12-23. This replaces the first proposal (cobalt with arched tiles), which the owner rejected.
+- Wassel keeps its own name, mark and font. talabat's logo, wordmark, typeface and artwork are not used. The colour is close to a competitor's, so a trademark check is advised before launch (D-068a).
 - The mark is the shadda of وصّل, which also reads as a w. It is a proposal, not the approved logo (T-BRAND-003).
-- Fonts: Alexandria (headings, prices) and IBM Plex Sans Arabic (text), both SIL OFL 1.1, both with Arabic and Latin.
+- Font: Readex Pro (SIL OFL 1.1), one family for Arabic and Latin.
 
 ## Where it came from
 
-- **Figma file** "Talabat Mobile UI Design System, Starter Kit (ICA Lab 03, GIU)": a student lab kit with 3 colours, 6 Poppins styles, a sitemap and 3 wireframes; no components, no Arabic. Used: the information architecture and wireframe structure. Not used: talabat's colour, logo, font or artwork, and the restaurants' logos and photos.
-- **talabat's sites** (UAE home, corporate, UAE partner page), read as page text on 2026-12-22. Their pages were not seen rendered: they block automated browsers.
+- **Figma file** "Talabat Mobile UI Design System, Starter Kit (ICA Lab 03, GIU)": the three wireframes (home, food delivery, store page) set the screen structure, and its 3D category pictures and food photos are the sample pictures. Its brand logos are not used.
+- **The sample pictures have no known owner or licence.** They stay inside `preview/`; real store photos replace them before anything ships.
+- **talabat's sites** (UAE home, corporate, UAE partner page), read on 2026-12-22 and 23: colours `#FF5A00`, `#D13B00`, `#411517`, `#F4EDE3`, taken from their page source; and the store card (wide photo, time and delivery fee on it, logo tile over the corner), from the app picture on their home page.
 - Press reports for the subscription and advertising figures, through search summaries.
 
 ## talabat compared with Wassel
 
-| Feature | Wassel today | Proposal |
-|---|---|---|
-| Search and filters | `GET /stores?q=` and products `q` exist; no search in the customer app | Search tab, then cuisine tags and filters |
-| Bottom bar | Actions in the top bar | Home, Search, Orders, Account |
-| Store logo and cover | Product photos only | Two store images |
-| Reorder, favourites | None | Reorder re-checks price and stock |
-| Merchant sign-up | Staff create merchants; couriers can apply | Public application reviewed by Operations |
-| Merchant sales summary | Orders and statements | Daily sales, top items, rejections |
-| Offers, subscription, promoted stores, tips, more services, wallet and points | None | Owner decision first (D-068): each changes money or scope |
+| Feature                                                                       | Wassel today                                                           | Proposal                                                  |
+| ----------------------------------------------------------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------- |
+| Search and filters                                                            | `GET /stores?q=` and products `q` exist; no search in the customer app | Search tab, then cuisine tags and filters                 |
+| Bottom bar                                                                    | Actions in the top bar                                                 | Home, Search, Orders, Account                             |
+| Store logo and cover                                                          | Product photos only                                                    | Two store images                                          |
+| Reorder, favourites                                                           | None                                                                   | Reorder re-checks price and stock                         |
+| Merchant sign-up                                                              | Staff create merchants; couriers can apply                             | Public application reviewed by Operations                 |
+| Merchant sales summary                                                        | Orders and statements                                                  | Daily sales, top items, rejections                        |
+| Offers, subscription, promoted stores, tips, more services, wallet and points | None                                                                   | Owner decision first (D-068): each changes money or scope |
