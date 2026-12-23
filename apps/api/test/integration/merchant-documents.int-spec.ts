@@ -6,6 +6,7 @@ import { RedisService } from '../../src/platform/redis/redis.service.js';
 import { setupStorage } from '../../src/platform/storage/storage-setup.js';
 import { createTestApp } from '../helpers/create-test-app.js';
 import { type Auth, marketplace, PASSWORD, rand } from '../helpers/marketplace.js';
+import { secondFactor } from '../helpers/merchant-mfa.js';
 
 const PDF = new TextEncoder().encode('%PDF-1.7\n% commercial registration\n%%EOF\n');
 
@@ -89,7 +90,7 @@ describe('Merchant verification documents (real API + PostgreSQL + storage)', ()
       .expect(200);
     return {
       memberId: row.id,
-      auth: { Authorization: `Bearer ${login.body.data.accessToken as string}` },
+      auth: await secondFactor(app, email, login.body.data),
     };
   }
 

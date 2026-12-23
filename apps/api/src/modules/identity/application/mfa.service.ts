@@ -5,7 +5,10 @@ import { APP_ENV } from '../../../config/config.module.js';
 import type { AppEnv } from '../../../config/env.js';
 import { DomainError } from '../../../common/errors/domain-error.js';
 import { AuditLogService } from '../../../platform/audit/audit-log.service.js';
-import { PrismaService } from '../../../platform/database/prisma.service.js';
+import {
+  PrismaService,
+  type TransactionClient,
+} from '../../../platform/database/prisma.service.js';
 import { lockMinutesAfter } from '../domain/client-policy.js';
 import {
   decryptSecret,
@@ -15,12 +18,21 @@ import {
 } from '../infrastructure/security-crypto.js';
 import { PasswordAttempts } from './password-attempts.service.js';
 import type { Principal, RequestContext } from './principal.js';
+import { SecondFactorPolicy } from './second-factor.js';
+import { SecurityNotices } from './security-notices.js';
 import { SessionService } from './session.service.js';
 
 const PERIOD_SECONDS = 30;
 const RECOVERY_CODE_COUNT = 10;
 /** Wrong MFA codes allowed per session before the session is revoked. */
 export const MFA_MAX_FAILED_ATTEMPTS = 5;
+
+const newRecoveryCodes = () =>
+  Array.from({ length: RECOVERY_CODE_COUNT }, () =>
+    randomBytes(5)
+      .toString('hex')
+      .replace(/(.{5})(.{5})/, '$1-$2'),
+  );
 
 const invalidCode = () =>
   new DomainError('RULE_VIOLATION', 'MFA_CODE_INVALID', 'The authentication code is not valid.');
@@ -39,6 +51,8 @@ export class MfaService {
     private readonly attempts: PasswordAttempts,
     private readonly sessions: SessionService,
     private readonly audit: AuditLogService,
+    private readonly policy: SecondFactorPolicy,
+    private readonly notices: SecurityNotices,
     @Inject(APP_ENV) private readonly env: AppEnv,
   ) {}
 
@@ -75,11 +89,7 @@ export class MfaService {
     const step = this.matchStep(user.mfaSecretEnc, user.id, code);
     if (step === null) throw invalidCode();
 
-    const recoveryCodes = Array.from({ length: RECOVERY_CODE_COUNT }, () =>
-      randomBytes(5)
-        .toString('hex')
-        .replace(/(.{5})(.{5})/, '$1-$2'),
-    );
+    const recoveryCodes = newRecoveryCodes();
     await this.prisma.$transaction(async (tx) => {
       const enabled = await tx.user.updateMany({
         where: { id: user.id, mfaEnabledAt: null },
@@ -88,16 +98,16 @@ export class MfaService {
       if (enabled.count !== 1) {
         throw new DomainError('CONFLICT', 'MFA_ALREADY_ENABLED', 'MFA is already enabled.');
       }
-      await tx.mfaRecoveryCode.deleteMany({ where: { userId: user.id } });
-      await tx.mfaRecoveryCode.createMany({
-        data: recoveryCodes.map((c) => ({
-          userId: user.id,
-          codeHash: this.recoveryHash(user.id, c),
-        })),
-      });
+      await this.storeRecoveryCodes(tx, user.id, recoveryCodes);
+      await this.notices.secondFactorAdded(tx, user);
       await tx.userSession.update({
         where: { id: principal.sessionId },
         data: { mfaVerifiedAt: new Date(), recentAuthAt: new Date() },
+      });
+      // A proof made with an earlier factor says nothing about this one.
+      await tx.userSession.updateMany({
+        where: { userId: user.id, id: { not: principal.sessionId } },
+        data: { mfaVerifiedAt: null, recentAuthAt: null },
       });
       if (endOtherSessions) {
         await this.sessions.revokeAllForUser(
@@ -177,7 +187,8 @@ export class MfaService {
     input: { code?: string; recoveryCode?: string; password?: string },
     context: RequestContext,
   ): Promise<void> {
-    if (principal.mfa !== 'SATISFIED') {
+    // A session that still has to enrol proves itself with the password, then enrols.
+    if (principal.mfa === 'PENDING_VERIFICATION') {
       throw new DomainError('CONFLICT', 'MFA_NOT_SATISFIED', 'Complete sign-in first.');
     }
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: principal.userId } });
@@ -219,6 +230,106 @@ export class MfaService {
         tx,
       );
     });
+  }
+
+  /** Replaces the recovery codes; the old ones stop working (needs recent authentication). */
+  async regenerateRecoveryCodes(
+    principal: Principal,
+    context: RequestContext,
+  ): Promise<{ recoveryCodes: string[] }> {
+    const recoveryCodes = newRecoveryCodes();
+    await this.prisma.$transaction(async (tx) => {
+      await this.sessions.lockAccount(tx, principal.userId);
+      await this.assertEnabled(tx, principal.userId);
+      await this.storeRecoveryCodes(tx, principal.userId, recoveryCodes);
+      await this.notices.recoveryCodesReplaced(tx, principal.userId);
+      await this.record(tx, principal, 'auth.mfa_recovery_codes_replaced', context);
+    });
+    return { recoveryCodes };
+  }
+
+  /**
+   * Turns the second factor off, for those who are not required to have one (D-061a). Every other
+   * session ends: one that is still waiting for a code must not become a full session.
+   */
+  async disable(principal: Principal, context: RequestContext): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      await this.sessions.lockAccount(tx, principal.userId);
+      await this.assertEnabled(tx, principal.userId);
+      const roles = await this.sessions.heldRoles(tx, principal.userId);
+      if (await this.policy.requiredFor(principal.userId, roles, tx)) {
+        throw new DomainError(
+          'RULE_VIOLATION',
+          'MFA_CANNOT_BE_DISABLED',
+          'This account must keep multi-factor authentication.',
+        );
+      }
+      await this.remove(tx, principal.userId);
+      await this.notices.secondFactorTurnedOff(
+        tx,
+        await tx.user.findUniqueOrThrow({
+          where: { id: principal.userId },
+          select: { id: true, email: true, phone: true },
+        }),
+      );
+      await this.sessions.revokeAllForUser(
+        tx,
+        principal.userId,
+        'MFA_DISABLED',
+        { userId: principal.userId, context },
+        principal.sessionId,
+      );
+      await this.record(tx, principal, 'auth.mfa_disabled', context);
+    });
+  }
+
+  /** Deletes the factor and its recovery codes; no session keeps an earlier proof. */
+  async remove(tx: TransactionClient, userId: string): Promise<void> {
+    await tx.user.update({
+      where: { id: userId },
+      data: { mfaEnabledAt: null, mfaSecretEnc: null, mfaLastUsedStep: null },
+    });
+    await tx.mfaRecoveryCode.deleteMany({ where: { userId } });
+    await tx.userSession.updateMany({
+      where: { userId },
+      data: { mfaVerifiedAt: null, recentAuthAt: null },
+    });
+  }
+
+  private async assertEnabled(tx: TransactionClient, userId: string): Promise<void> {
+    const { mfaEnabledAt } = await tx.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { mfaEnabledAt: true },
+    });
+    if (!mfaEnabledAt) {
+      throw new DomainError('CONFLICT', 'MFA_NOT_ENABLED', 'MFA is not enabled.');
+    }
+  }
+
+  private async storeRecoveryCodes(tx: TransactionClient, userId: string, codes: string[]) {
+    await tx.mfaRecoveryCode.deleteMany({ where: { userId } });
+    await tx.mfaRecoveryCode.createMany({
+      data: codes.map((c) => ({ userId, codeHash: this.recoveryHash(userId, c) })),
+    });
+  }
+
+  private record(
+    tx: TransactionClient,
+    principal: Principal,
+    action: string,
+    context: RequestContext,
+  ) {
+    return this.audit.record(
+      {
+        actorType: 'USER',
+        actorId: principal.userId,
+        action,
+        resourceType: 'user',
+        resourceId: principal.userId,
+        requestId: context.requestId ?? null,
+      },
+      tx,
+    );
   }
 
   /** Accepts a TOTP code (once per time step) or an unused recovery code. */

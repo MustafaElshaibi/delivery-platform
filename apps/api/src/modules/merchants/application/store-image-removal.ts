@@ -2,7 +2,7 @@ import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { DomainError } from '../../../common/errors/domain-error.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { FileRemovalRules } from '../../files/files.public.js';
-import { MembershipAccess } from './membership-access.js';
+import { MembershipAccess, type MemberPrincipal } from './membership-access.js';
 
 /**
  * A branch's logo or cover belongs to the branch, not to whoever uploaded it: removing the file
@@ -18,17 +18,17 @@ export class StoreImageRemoval implements OnModuleInit {
   ) {}
 
   onModuleInit(): void {
-    this.rules.register('STORE_IMAGE', (fileId, userId) => this.allows(fileId, userId));
+    this.rules.register('STORE_IMAGE', (fileId, by) => this.allows(fileId, by));
   }
 
-  private async allows(fileId: string, userId: string): Promise<boolean> {
+  private async allows(fileId: string, by: MemberPrincipal): Promise<boolean> {
     const used = await this.prisma.store.findMany({
       where: { OR: [{ logoFileId: fileId }, { coverFileId: fileId }] },
       select: { id: true },
     });
     for (const { id } of used) {
       try {
-        await this.access.forStore(userId, id, 'store.settings', { write: true });
+        await this.access.forStore(by, id, 'store.settings', { write: true });
       } catch (error) {
         if (error instanceof DomainError) return false;
         throw error;

@@ -6,6 +6,7 @@ import request from 'supertest';
 import { PasswordHasher } from '../../src/modules/identity/infrastructure/password-hasher.js';
 import { PrismaService } from '../../src/platform/database/prisma.service.js';
 import { randomPhone, unusedPhone } from './phones.js';
+import { secondFactor } from './merchant-mfa.js';
 
 /**
  * Builds marketplace data through the real API for Phase 4+ integration tests: platform staff,
@@ -215,7 +216,7 @@ export function marketplace(app: INestApplication) {
       .post('/api/v1/auth/login')
       .send({ identifier: email, password: PASSWORD, clientType: 'MERCHANT_WEB' })
       .expect(200);
-    const owner = { Authorization: `Bearer ${login.body.data.accessToken as string}` };
+    const owner = await secondFactor(app, email, login.body.data);
     const allWeek = Array.from({ length: 7 }, (_, dayOfWeek) => ({
       dayOfWeek,
       opens: '00:00',
@@ -332,5 +333,6 @@ export function marketplace(app: INestApplication) {
     customer,
     courier,
     marketCashLimit,
+    app,
   };
 }

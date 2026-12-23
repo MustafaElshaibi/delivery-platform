@@ -11,6 +11,7 @@ import {
   seedOrderingBranch,
   type SeededMerchant,
   signIn,
+  takeRecoveryCode,
   startSearch,
 } from './helpers';
 import { ENGLISH } from './env';
@@ -542,6 +543,10 @@ test('the portal is Arabic and right to left by default; English is one click aw
   await test.step('signed in, the branches and the board are Arabic too', async () => {
     await page.getByLabel('كلمة المرور').fill(OWNER_PASSWORD);
     await page.getByRole('button', { name: 'تسجيل الدخول' }).click();
+    // The owner enrolled earlier in this file: the second factor is asked, in Arabic too.
+    await page.getByRole('button', { name: 'استخدم رمز استرداد' }).click();
+    await page.getByLabel('رمز الاسترداد').fill(takeRecoveryCode(seeded.ownerEmail));
+    await page.getByRole('button', { name: 'تحقق' }).click();
     await expect(page.getByRole('heading', { name: 'فروعي' })).toBeVisible();
     await page
       .getByTestId(`branches-${seeded.merchantName}`)

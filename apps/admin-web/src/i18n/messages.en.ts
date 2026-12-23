@@ -197,6 +197,7 @@ export const en = {
     VALIDATION_FAILED: 'Some fields are not valid.',
     INVALID_INPUT: 'Some fields are not valid.',
     MFA_REQUIRED: 'Complete two-factor authentication first.',
+    MFA_NOT_ENABLED: 'This account has no second factor.',
     CITY_CODE_TAKEN: 'A city with this code already exists.',
     INVALID_CITY: 'Use a code of lowercase letters, digits or dashes (for example sanaa).',
     INVALID_TIMEZONE: 'Use an exact IANA time zone name, for example Asia/Aden.',
@@ -407,6 +408,20 @@ export const en = {
   } as Record<string, string>,
 
   users: {
+    mfaReset: 'Lost second factor',
+    mfaResetIntro:
+      'Removes the authenticator and recovery codes and signs the account out everywhere. The person is told, and signs in with their password.',
+    identityCheck: 'How you checked who they are',
+    chooseIdentityCheck: 'Choose…',
+    identityChecks: {
+      IN_PERSON: 'Seen in person',
+      KNOWN_MANAGER: 'Confirmed by their known manager',
+      ONBOARDING_DOCUMENTS: 'Checked against the onboarding documents',
+    },
+    mfaResetReason: 'Reason (recorded in the audit log)',
+    mfaResetHint: 'Do not write identity document numbers or other personal details here.',
+    mfaResetAction: 'Reset second factor',
+    mfaResetDone: 'The second factor was removed and every session was ended.',
     sessions: 'Sessions',
     endSessionsIntro: 'Signs this account out of every device without suspending it.',
     sessionsReason: 'Why are you ending them? (audited)',

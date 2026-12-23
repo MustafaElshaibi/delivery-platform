@@ -153,7 +153,7 @@ export class IncidentService {
       include: { delivery: { select: DELIVERY_FIELDS } },
     });
     if (!incident) throw notFound();
-    await this.access.forStore(principal.userId, incident.delivery.storeId, 'orders.handle', {
+    await this.access.forStore(principal, incident.delivery.storeId, 'orders.handle', {
       write: true,
       notFound,
     });

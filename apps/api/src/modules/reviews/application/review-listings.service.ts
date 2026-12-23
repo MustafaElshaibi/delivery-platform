@@ -4,6 +4,7 @@ import { PolicyResolver } from '../../configuration/configuration.public.js';
 import { AccountDirectory } from '../../identity/identity.public.js';
 import {
   MembershipAccess,
+  type MemberPrincipal,
   MerchantQueries,
   PublicStores,
   storeNotVisible,
@@ -131,11 +132,11 @@ export class ReviewListings {
 
   /** Branch scope and the `reviews.view` capability; hidden reviews are not listed. */
   async forMember(
-    userId: string,
+    who: MemberPrincipal,
     storeId: string,
     options: { cursor?: string | undefined; limit?: number | undefined },
   ): Promise<Page<MerchantReview> & { rating: RatingSummary | null }> {
-    await this.access.forStore(userId, storeId, 'reviews.view', { write: false });
+    await this.access.forStore(who, storeId, 'reviews.view', { write: false });
     const limit = options.limit ?? 20;
     const rows = await this.prisma.review.findMany({
       where: {

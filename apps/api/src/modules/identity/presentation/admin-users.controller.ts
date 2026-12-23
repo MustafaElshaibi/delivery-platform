@@ -24,6 +24,7 @@ import {
   CreateStaffDto,
   EndSessionsDto,
   GrantRoleDto,
+  ResetMfaDto,
   StatusResponseDto,
   SuspendUserDto,
   UserIdResponseDto,
@@ -113,6 +114,25 @@ export class AdminUsersController {
     @ReqContext() ctx: RequestContext,
   ) {
     await this.admin.endSessions(actor, userId, body.reason, ctx);
+    return { status: 'ok' };
+  }
+
+  @RequireRecentAuth()
+  @Post('users/:userId/mfa/reset')
+  @RequirePermissions(Permission.USERS_MFA_RESET)
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Remove a lost second factor and end all sessions (super admin; never your own)',
+  })
+  @ApiEnvelopedResponse(StatusResponseDto)
+  @ApiErrorResponses(400, 409)
+  async resetMfa(
+    @CurrentPrincipal() actor: Principal,
+    @Param('userId', new ParseUUIDPipe()) userId: string,
+    @Body() body: ResetMfaDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    await this.admin.resetMfa(actor, userId, body, ctx);
     return { status: 'ok' };
   }
 

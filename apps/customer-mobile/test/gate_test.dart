@@ -147,4 +147,23 @@ void main() {
       '/verify-phone?next=%2Fcheckout',
     );
   });
+
+  test('second factor pending: only the code screen, and no loop', () {
+    const pending = SecondFactorRequired('s');
+    for (final l in [...everywhere, Routes.secondFactor]) {
+      expect(
+        gate(session: pending, profile: ProfileStatus.none, location: l),
+        l == Routes.secondFactor ? null : Routes.secondFactor,
+        reason: l,
+      );
+    }
+    expect(
+      gate(
+        session: signedIn,
+        profile: ProfileStatus.ready,
+        location: Routes.secondFactor,
+      ),
+      Routes.home,
+    );
+  });
 }

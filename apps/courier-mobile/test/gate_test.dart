@@ -60,4 +60,19 @@ void main() {
       }
     }
   });
+
+  test('second factor pending: only the code screen, and no loop', () {
+    const pending = SecondFactorRequired('s');
+    for (final l in [...everywhere, Routes.secondFactor]) {
+      expect(
+        gate(session: pending, dutyLoaded: false, location: l),
+        l == Routes.secondFactor ? null : Routes.secondFactor,
+        reason: l,
+      );
+    }
+    expect(
+      gate(session: signedIn, dutyLoaded: true, location: Routes.secondFactor),
+      Routes.work,
+    );
+  });
 }

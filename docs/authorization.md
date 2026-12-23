@@ -12,6 +12,7 @@ Roles, permissions and sessions are described in [identity-and-access.md](identi
 | Another courier's offer | 409 `OFFER_NOT_AVAILABLE` |
 | Member in scope whose merchant role lacks the capability | 403 `FORBIDDEN` |
 | Suspended merchant | reads allowed, writes 403 `MERCHANT_NOT_ACTIVE` |
+| Owner membership without a verified second factor (D-061a) | 403 `MFA_REQUIRED`; left out of lists, branch scope and realtime rooms |
 
 A resource reached through another one (an order through its branch) answers with the resource's own 404 (`MembershipAccess.forStore(..., { notFound })`), so ids of other tenants cannot be probed.
 
@@ -21,10 +22,13 @@ A resource reached through another one (an order through its branch) answers wit
 |---|---|
 | `authorization-routes.int-spec.ts` | Every authenticated route. The running app's routes and `@RequirePermissions` match the hand-written [matrix](../apps/api/test/helpers/authz-matrix.ts); no session → 401; each of 7 personas (customer, courier, merchant owner, support, finance, operations, super admin) is refused exactly where the permission is missing; a suspended customer, courier, owner and staff member get 401 on every route; step-up per route (below); permissions decided in services (role grants, staff accounts, policy changes) |
 | `authorization-ownership.int-spec.ts` | Real resources of one tenant requested by another with the same permission, with positive controls; merchant member roles and branch scope |
+| `owner-second-factor.int-spec.ts` | Owners without a factor on every `merchant.portal` route (merchant console and customer app); becoming an owner on an open session; realtime; fresh proof for sign-in settings; factor reset |
 | `role-revocation.int-spec.ts` | Losing a role ends the sessions of its application and no other: REST, refresh, sign-in, push tokens |
 | `realtime.int-spec.ts` | Server-assigned rooms; revoked sessions and removed members leave; what an open socket loses at the periodic re-check |
 
 A new authenticated route fails the first suite until it is added to the matrix: its permission in `ROUTES` and, unless it is a `GET` without step-up, one line in `STEP_UP` (`yes`, or `no('why')`). A new business policy needs a line in `POLICY_STEP_UP`. When a route takes a resource id, also add an ownership row to the second suite.
+
+Anything that acts on a merchant membership must go through `MembershipAccess`: it is the only place the owner second-factor rule is applied. Pass it the request's principal (`mfaVerified`), never a bare user id; for a question about another account use `relatesToStore`.
 
 ## Step-up per route (T-AUTH-018)
 

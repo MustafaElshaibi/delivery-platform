@@ -4,6 +4,14 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Security (2026-12-23): second factor for merchant owners (T-AUTH-022, ADR-0047)
+
+- **Behaviour change:** merchant owners must set up TOTP. Until they have, the merchant console shows only the set-up, and owner memberships are refused (403 `MFA_REQUIRED`) from every application. New `MERCHANT_OWNER_MFA_REQUIRED` (default true; must be true when deployed). Managers and staff may turn a factor on and off.
+- **Behaviour change:** enrolment and phone or email changes answer 403 `RECENT_AUTH_REQUIRED` without a recent confirmation. The former contact is told.
+- Customer and courier apps: an account with a second factor signs in with the authenticator or a recovery code. No enrolment in the apps.
+- The holder is told when a second factor is added or turned off (in-app and email, or SMS without one), and in the app when recovery codes are replaced.
+- New: `POST /me/mfa/recovery-codes`, `DELETE /me/mfa/totp`, `POST /admin/users/:userId/mfa/reset` (`users.mfa_reset`, super admin). `GET /me` adds `mfaState` and `mfaRequired`.
+
 ### Added (2026-12-23): Operations remove unsuitable pictures (T-MERCHANT-010)
 
 - On a merchant's page in the admin console, **Pictures** shows a branch's logo, cover and product pictures. Staff who manage merchants delete one with a reason, which goes to the audit log. The picture is deleted from storage and cannot be restored or used again.

@@ -11,19 +11,49 @@ import type { IntegrationEventJob } from '../../../platform/messaging/outbox.typ
 import {
   type AccountNotice,
   TransactionalEmail,
+  TransactionalSms,
 } from '../../communications/communications.public.js';
-import { ACCOUNT_NOTICE_EVENT, STAFF_INVITED_EVENT } from '../application/email.events.js';
+import {
+  ACCOUNT_NOTICE_EVENT,
+  ACCOUNT_SMS_NOTICE_EVENT,
+  STAFF_INVITED_EVENT,
+} from '../application/email.events.js';
 import { RecipientMarkets } from '../application/recipient-markets.js';
 
-const NOTICES: readonly string[] = ['PASSWORD_CHANGED', 'PASSWORD_RESET', 'EMAIL_CHANGED'];
+const NOTICES: readonly string[] = [
+  'PASSWORD_CHANGED',
+  'PASSWORD_RESET',
+  'EMAIL_CHANGED',
+  'PHONE_CHANGED',
+  'MFA_RESET',
+  'MFA_ENABLED',
+  'MFA_DISABLED',
+];
 
-/** Staff invitations and account notices: one handler per event type. */
+/** SMS notices, Arabic then English. They name no code, address or number. */
+const SMS_NOTICES: Readonly<Record<string, string>> = {
+  PHONE_CHANGED:
+    'وصّل: تم تغيير رقم هاتف حسابك. إن لم تكن أنت فتواصل مع الدعم.\n' +
+    'Wassel: your account phone number was changed. Not you? Contact support.',
+  MFA_RESET:
+    'وصّل: أزيلت خطوة التحقق الثانية من حسابك. إن لم تطلب ذلك فتواصل مع الدعم.\n' +
+    'Wassel: your second sign-in step was removed. Not you? Contact support.',
+  MFA_ENABLED:
+    'وصّل: أضيفت خطوة تحقق ثانية إلى حسابك. إن لم تكن أنت فتواصل مع الدعم.\n' +
+    'Wassel: a second sign-in step was added to your account. Not you? Contact support.',
+  MFA_DISABLED:
+    'وصّل: أوقفت خطوة التحقق الثانية في حسابك. إن لم تكن أنت فتواصل مع الدعم.\n' +
+    'Wassel: the second sign-in step of your account was turned off. Not you? Contact support.',
+};
+
+/** Staff invitations and account notices (email and SMS): one handler per event type. */
 @Injectable()
 export class AccountEmailSenders implements OnModuleInit {
   constructor(
     private readonly prisma: PrismaService,
     private readonly registry: EventHandlerRegistry,
     private readonly email: TransactionalEmail,
+    private readonly sms: TransactionalSms,
     private readonly recipientMarkets: RecipientMarkets,
     @Inject(APP_ENV) private readonly env: AppEnv,
   ) {}
@@ -31,6 +61,9 @@ export class AccountEmailSenders implements OnModuleInit {
   onModuleInit(): void {
     this.register('identity.send-staff-invitation', STAFF_INVITED_EVENT, (e) => this.staff(e));
     this.register('identity.send-account-notice', ACCOUNT_NOTICE_EVENT, (e) => this.notice(e));
+    this.register('identity.send-account-sms-notice', ACCOUNT_SMS_NOTICE_EVENT, (e) =>
+      this.smsNotice(e),
+    );
   }
 
   private register(consumer: string, eventType: string, handle: ExternalEventHandler['handle']) {
@@ -65,6 +98,27 @@ export class AccountEmailSenders implements OnModuleInit {
       event.messageId,
       to,
       { kind: 'account_notice', notice: notice as AccountNotice },
+      typeof userId === 'string' ? await this.recipientMarkets.of(userId) : undefined,
+    );
+  }
+
+  /** Always to the sealed number: the one the account had when the change was made. */
+  private async smsNotice(event: IntegrationEventJob): Promise<void> {
+    const { notice, sealedTarget } = event.payload;
+    const text = typeof notice === 'string' ? SMS_NOTICES[notice] : undefined;
+    if (!text || typeof sealedTarget !== 'string') return;
+    const to = openFromOutbox(
+      this.env.OTP_HMAC_SECRET,
+      sealedTarget,
+      this.env.OUTBOX_SEAL_PREVIOUS_SECRETS,
+    );
+    if (!to) return;
+    const userId = event.payload['userId'];
+    await this.sms.deliver(
+      event.messageId,
+      to,
+      notice as string,
+      text,
       typeof userId === 'string' ? await this.recipientMarkets.of(userId) : undefined,
     );
   }

@@ -70,7 +70,7 @@ export class MerchantPortalController {
   @ApiOperation({ summary: 'Merchants and branches I can work with, with my capabilities' })
   @ApiEnvelopedResponse(MembershipDto, { isArray: true })
   memberships_(@CurrentPrincipal() p: Principal) {
-    return this.portal.memberships(p.userId);
+    return this.portal.memberships(p);
   }
 
   @Get('stores/:storeId')
@@ -80,7 +80,7 @@ export class MerchantPortalController {
     @CurrentPrincipal() p: Principal,
     @Param('storeId', new ParseUUIDPipe()) storeId: string,
   ) {
-    await this.access.forStore(p.userId, storeId, 'merchant.view', { write: false });
+    await this.access.forStore(p, storeId, 'merchant.view', { write: false });
     return this.stores.view(storeId);
   }
 
@@ -91,7 +91,7 @@ export class MerchantPortalController {
     @CurrentPrincipal() p: Principal,
     @Param('storeId', new ParseUUIDPipe()) storeId: string,
   ) {
-    await this.access.forStore(p.userId, storeId, 'merchant.view', { write: false });
+    await this.access.forStore(p, storeId, 'merchant.view', { write: false });
     return this.coverage.view(storeId);
   }
 
@@ -106,7 +106,7 @@ export class MerchantPortalController {
     @Body() body: MerchantStoreSettingsDto,
     @ReqContext() ctx: RequestContext,
   ) {
-    await this.access.forStore(principal.userId, storeId, 'store.settings', { write: true });
+    await this.access.forStore(principal, storeId, 'store.settings', { write: true });
     return this.stores.updateMerchantSettings(storeId, body, { principal, ctx });
   }
 
@@ -120,7 +120,7 @@ export class MerchantPortalController {
     @Body() body: StoreStatusChangeDto,
     @ReqContext() ctx: RequestContext,
   ) {
-    await this.access.forStore(principal.userId, storeId, 'store.settings', { write: true });
+    await this.access.forStore(principal, storeId, 'store.settings', { write: true });
     return this.stores.setMerchantStatus(storeId, body.status, { principal, ctx });
   }
 
@@ -133,7 +133,7 @@ export class MerchantPortalController {
     @Body() body: HoursDto,
     @ReqContext() ctx: RequestContext,
   ) {
-    await this.access.forStore(principal.userId, storeId, 'store.hours', { write: true });
+    await this.access.forStore(principal, storeId, 'store.hours', { write: true });
     return this.stores.replaceHours(storeId, body.intervals, { principal, ctx });
   }
 
@@ -146,7 +146,7 @@ export class MerchantPortalController {
     @Body() body: ClosureDto,
     @ReqContext() ctx: RequestContext,
   ) {
-    await this.access.forStore(principal.userId, storeId, 'store.hours', { write: true });
+    await this.access.forStore(principal, storeId, 'store.hours', { write: true });
     return this.stores.addClosure(
       storeId,
       { startsAt: new Date(body.startsAt), endsAt: new Date(body.endsAt), reason: body.reason },
@@ -163,7 +163,7 @@ export class MerchantPortalController {
     @Param('closureId', new ParseUUIDPipe()) closureId: string,
     @ReqContext() ctx: RequestContext,
   ) {
-    await this.access.forStore(principal.userId, storeId, 'store.hours', { write: true });
+    await this.access.forStore(principal, storeId, 'store.hours', { write: true });
     return this.stores.removeClosure(storeId, closureId, { principal, ctx });
   }
 
@@ -176,7 +176,7 @@ export class MerchantPortalController {
     @Body() body: BusyDto,
     @ReqContext() ctx: RequestContext,
   ) {
-    await this.access.forStore(principal.userId, storeId, 'orders.handle', { write: true });
+    await this.access.forStore(principal, storeId, 'orders.handle', { write: true });
     return this.stores.setBusy(storeId, body.minutes, { principal, ctx });
   }
 
@@ -187,7 +187,7 @@ export class MerchantPortalController {
     @CurrentPrincipal() p: Principal,
     @Param('merchantId', new ParseUUIDPipe()) merchantId: string,
   ) {
-    await this.access.forMerchant(p.userId, merchantId, 'members.manage', { write: false });
+    await this.access.forMerchant(p, merchantId, 'members.manage', { write: false });
     return this.memberships.members(merchantId);
   }
 
@@ -203,7 +203,7 @@ export class MerchantPortalController {
     @Body() body: InvitationDto,
     @ReqContext() ctx: RequestContext,
   ) {
-    await this.access.forMerchant(principal.userId, merchantId, 'members.manage', { write: true });
+    await this.access.forMerchant(principal, merchantId, 'members.manage', { write: true });
     return this.memberships.invite(merchantId, body, { principal, ctx, asPlatformStaff: false });
   }
 
@@ -217,7 +217,7 @@ export class MerchantPortalController {
     @Param('memberId', new ParseUUIDPipe()) memberId: string,
     @ReqContext() ctx: RequestContext,
   ) {
-    await this.access.forMerchant(principal.userId, merchantId, 'members.manage', { write: true });
+    await this.access.forMerchant(principal, merchantId, 'members.manage', { write: true });
     await this.memberships.removeMember(merchantId, memberId, { principal, ctx });
     return { status: 'ok' };
   }

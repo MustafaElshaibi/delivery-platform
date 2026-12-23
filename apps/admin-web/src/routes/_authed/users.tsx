@@ -24,6 +24,7 @@ import {
   getUser,
   grantRole,
   liftCashBlock,
+  resetUserMfa,
   revokeRole,
   suspendUser,
 } from '../../server/users.functions';
@@ -159,6 +160,7 @@ function UserDetails({ userId }: { userId: string }) {
         </Button>
       )}
       <EndSessionsSection userId={userId} />
+      <MfaResetSection userId={userId} enabled={u.mfaEnabled} />
       {u.roles.includes('CUSTOMER') && <CashBlockSection userId={userId} />}
       <RolesSection userId={userId} roles={u.roles} />
     </Card>
@@ -201,6 +203,73 @@ function EndSessionsSection({ userId }: { userId: string }) {
           {t.users.endSessions}
         </Button>
       </div>
+    </section>
+  );
+}
+
+const IDENTITY_CHECKS = ['IN_PERSON', 'KNOWN_MANAGER', 'ONBOARDING_DOCUMENTS'] as const;
+type IdentityCheck = (typeof IDENTITY_CHECKS)[number];
+
+/** Removes a lost second factor after the person's identity was checked (D-061c). */
+function MfaResetSection({ userId, enabled }: { userId: string; enabled: boolean }) {
+  const t = useT();
+  const describe = useDescribeError();
+  const queryClient = useQueryClient();
+  const resetFn = useServerFn(resetUserMfa);
+  const { profile } = Route.useRouteContext();
+  const [reason, setReason] = useState('');
+  const [check, setCheck] = useState<IdentityCheck | ''>('');
+  const reset = useMutation({
+    mutationFn: (identityCheck: IdentityCheck) =>
+      resetFn({ data: { userId, reason, identityCheck } }),
+    onSuccess: async (result) => {
+      if (!result.ok) return;
+      setReason('');
+      setCheck('');
+      await queryClient.invalidateQueries({ queryKey: ['admin-user', userId] });
+    },
+  });
+  if (!hasPermission(profile, 'users.mfa_reset') || profile.id === userId) return null;
+  if (!enabled && !reset.data?.ok) return null;
+  return (
+    <section className="mt-8 border-t border-border pt-6" data-testid="mfa-reset">
+      <h3 className="mb-3 font-semibold">{t.users.mfaReset}</h3>
+      {reset.data?.ok ? (
+        <Notice>{t.users.mfaResetDone}</Notice>
+      ) : (
+        <>
+          <p className="mb-3 ws-body-sm text-text-muted">{t.users.mfaResetIntro}</p>
+          {reset.data && !reset.data.ok && <Alert>{describe(reset.data.error)}</Alert>}
+          <label className="ws-field mb-3">
+            <span className="ws-field__label">{t.users.identityCheck}</span>
+            <select
+              value={check}
+              onChange={(e) => setCheck(IDENTITY_CHECKS.find((c) => c === e.target.value) ?? '')}
+              className="ws-input"
+            >
+              <option value="">{t.users.chooseIdentityCheck}</option>
+              {IDENTITY_CHECKS.map((c) => (
+                <option key={c} value={c}>
+                  {t.users.identityChecks[c]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <TextField
+            label={t.users.mfaResetReason}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+          <p className="mt-1 mb-3 ws-caption text-text-muted">{t.users.mfaResetHint}</p>
+          <Button
+            variant="danger"
+            disabled={!check || reason.trim().length < 3 || reset.isPending}
+            onClick={() => check && reset.mutate(check)}
+          >
+            {t.users.mfaResetAction}
+          </Button>
+        </>
+      )}
     </section>
   );
 }

@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
+import type { Principal } from '../../identity/identity.public.js';
 import type { FilePurposeValue } from '../domain/file-rules.js';
 
 /** May this account still remove the file, given what it is used for? */
-export type FileRemovalRule = (fileId: string, userId: string) => Promise<boolean>;
+export type FileRemovalRule = (fileId: string, by: Principal) => Promise<boolean>;
 
 /**
  * Uploading a file does not make it the uploader's for ever: once another module uses it (a
@@ -17,8 +18,8 @@ export class FileRemovalRules {
     this.rules.set(purpose, rule);
   }
 
-  async allows(purpose: FilePurposeValue, fileId: string, userId: string): Promise<boolean> {
+  async allows(purpose: FilePurposeValue, fileId: string, by: Principal): Promise<boolean> {
     const rule = this.rules.get(purpose);
-    return rule ? rule(fileId, userId) : true;
+    return rule ? rule(fileId, by) : true;
   }
 }

@@ -13,7 +13,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Current phase
 
-170 of 210 tasks are done, 1 in review, 26 in progress, 11 to do, 2 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
+171 of 210 tasks are done, 1 in review, 25 in progress, 11 to do, 2 blocked. On 2026-12-23 Phase 11 (growth), the design system and two tasks in Phases 2 and 10 were added.
 
 | Phase | Done | What is left |
 |---|---|---|
@@ -22,7 +22,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 | Design system | 4/6 | Customer and courier apps on a phone (T-DESIGN-002, 003) |
 | P0 Requirements | 7/11 | Accountant review (T-REQ-005); payment, SMS and map provider research (T-INT-001 to 003) |
 | P1 Foundation | 20/20 | – |
-| P2 Identity and access | 23/25 | Second factor for store owners in progress (T-AUTH-022). Provider evaluation in Yemen; WhatsApp codes stay off until configured (T-AUTH-016) |
+| P2 Identity and access | 24/25 | Provider evaluation in Yemen; WhatsApp codes stay off until configured (T-AUTH-016) |
 | P3 Geography, merchants, catalog | 22/22 | – |
 | P4 Cart, pricing, orders | 15/16 | Distance-based fees (T-PRICING-005) |
 | P5 Merchant operations | 7/7 | – |

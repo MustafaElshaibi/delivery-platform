@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, Link, useRouter } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { type FormEvent, useState } from 'react';
 import {
   Alert,
   Badge,
   Button,
+  buttonClass,
   Card,
   Loading,
   Notice,
@@ -21,6 +22,8 @@ import {
   endOtherSessions,
   endSession,
   listSessions,
+  newRecoveryCodes,
+  turnOffMfa,
 } from '../../server/account.functions';
 
 export const Route = createFileRoute('/_authed/account')({ component: AccountPage });
@@ -33,6 +36,7 @@ function AccountPage() {
     <div className="space-y-6">
       <PageHead title={t.account.title} />
       <PasswordCard />
+      <SecondFactorCard />
       <SessionsCard />
     </div>
   );
@@ -120,6 +124,89 @@ function PasswordCard() {
           {t.account.changePassword}
         </Button>
       </form>
+    </Card>
+  );
+}
+
+/**
+ * Set up, new recovery codes, and turning it off for people it is not required of. The API
+ * demands a fresh code for the last two; the shared dialog asks for it.
+ */
+function SecondFactorCard() {
+  const t = useT();
+  const describe = useDescribeError();
+  const router = useRouter();
+  const hydrated = useHydrated();
+  const { profile } = Route.useRouteContext();
+  const codesFn = useServerFn(newRecoveryCodes);
+  const offFn = useServerFn(turnOffMfa);
+  const [asked, setAsked] = useState(false);
+  const codes = useMutation({ mutationFn: () => codesFn() });
+  const off = useMutation({
+    mutationFn: () => offFn(),
+    onSuccess: async (result) => {
+      if (!result.ok) return;
+      setAsked(false);
+      codes.reset();
+      await router.invalidate();
+    },
+  });
+  const failed = [codes.data, off.data].find((r) => r && !r.ok);
+
+  return (
+    <Card title={t.account.mfaTitle}>
+      {!profile.mfaEnabled ? (
+        <>
+          <p className="mb-4 ws-body-sm text-text-muted">{t.account.mfaOff}</p>
+          <Link to="/mfa/setup" className={buttonClass()}>
+            {t.account.mfaSetUp}
+          </Link>
+        </>
+      ) : (
+        <div className="space-y-4">
+          <p className="ws-body-sm text-text-muted">
+            {profile.mfaRequired ? t.account.mfaRequired : t.account.mfaOn}
+          </p>
+          {failed && !failed.ok && <Alert>{describe(failed.error)}</Alert>}
+          {(codes.isError || off.isError) && <Alert>{t.account.loadFailed}</Alert>}
+          {codes.data?.ok && (
+            <>
+              <p className="ws-body-sm text-text-muted">{t.mfa.saveCodesBody}</p>
+              <ul
+                data-testid="recovery-codes"
+                dir="ltr"
+                className="grid max-w-sm grid-cols-2 gap-2 font-mono ws-body-sm"
+              >
+                {codes.data.recoveryCodes.map((code) => (
+                  <li key={code} className="rounded-sm bg-surface-sunken px-2 py-1">
+                    {code}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={!hydrated || codes.isPending}
+              onClick={() => codes.mutate()}
+            >
+              {t.account.newCodes}
+            </Button>
+            {!profile.mfaRequired && (
+              <Button
+                type="button"
+                variant="danger"
+                disabled={!hydrated || off.isPending}
+                onClick={() => (asked ? off.mutate() : setAsked(true))}
+              >
+                {asked ? t.account.mfaTurnOffConfirm : t.account.mfaTurnOff}
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
     </Card>
   );
 }

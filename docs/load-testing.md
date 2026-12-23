@@ -33,7 +33,7 @@ NFR-11 ([requirements.md](requirements.md)) proposes: p95 below **300 ms** for r
    SEED_ALLOW_STAGING=true LOAD_TEST_PASSWORD='<long passphrase>' pnpm --filter @dp/api load:seed
    ```
 
-   It creates the branch `Load Test Kitchen`, its owner, 120 customers and 200 couriers (`LOAD_CUSTOMERS`, `LOAD_COURIERS`), and prints `LOAD_MARKET_ID`. Keep the password out of files and the shell history.
+   It creates the branch `Load Test Kitchen`, a manager for it (`load-owner@loadtest.example`; not an owner, because owners need a second factor, D-061a, which the script cannot answer; on a server seeded before this, change that member's role to manager first), 120 customers and 200 couriers (`LOAD_CUSTOMERS`, `LOAD_COURIERS`), and prints `LOAD_MARKET_ID`. Keep the password out of files and the shell history.
 3. **Rate limits.** All virtual users come from one address. For the test window only, raise these in the staging API's environment and restart it, then restore them:
 
    | Variable | Default | For a run |

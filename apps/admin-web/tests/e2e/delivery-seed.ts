@@ -1,3 +1,4 @@
+import * as OTPAuth from 'otpauth';
 import { randomInt, randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { API_URL, apiTestEnv } from './env';
@@ -278,6 +279,10 @@ export async function seedDeliveryBranch(): Promise<DeliveryBranch> {
     clientType: 'MERCHANT_WEB',
   });
   const ot = owner.accessToken;
+  // A merchant owner needs a second factor before using owner rights (D-061a).
+  const { secret } = await api<{ secret: string }>('POST', '/me/mfa/totp/enroll', {}, ot);
+  const ownerCode = new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(secret) }).generate();
+  await api('POST', '/me/mfa/totp/activate', { code: ownerCode }, ot);
   const allWeek = Array.from({ length: 7 }, (_, dayOfWeek) => ({
     dayOfWeek,
     opens: '00:00',

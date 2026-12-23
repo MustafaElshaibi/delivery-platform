@@ -1,6 +1,8 @@
 import type { INestApplication } from '@nestjs/common';
 import { APP_ENV } from '../../src/config/config.module.js';
 import type { AppEnv } from '../../src/config/env.js';
+import { FileRemovalRules } from '../../src/modules/files/files.public.js';
+import type { Principal } from '../../src/modules/identity/identity.public.js';
 import { RedisService } from '../../src/platform/redis/redis.service.js';
 import { setupStorage } from '../../src/platform/storage/storage-setup.js';
 import { createTestApp } from '../helpers/create-test-app.js';
@@ -130,6 +132,23 @@ describe('Store logo and cover (real API + PostgreSQL + storage)', () => {
     await http().delete(`/api/v1/files/${logo.fileId}`).set(other.owner).expect(404);
     await http().delete(`/api/v1/files/${logo.fileId}`).set(shop.owner).expect(200);
     expect((await seen()).logoUrl).toBeNull();
+  });
+
+  it('an owner whose session lacks the second factor cannot remove a picture (D-061a)', async () => {
+    const logo = await upload(shop.owner);
+    await settings(shop.owner, shop.storeId, { logoFileId: logo.fileId }).expect(200);
+    const { ownerId } = await world.prisma.storedFile.findUniqueOrThrow({
+      where: { id: logo.fileId },
+      select: { ownerId: true },
+    });
+    const allowed = (mfaVerified: boolean) =>
+      app.get(FileRemovalRules).allows('STORE_IMAGE', logo.fileId, {
+        userId: ownerId,
+        mfaVerified,
+        stepUpMethod: 'password',
+      } as Principal);
+    expect(await allowed(false)).toBe(false);
+    expect(await allowed(true)).toBe(true);
   });
 
   describe('Operations take down an unsuitable picture (T-MERCHANT-010)', () => {

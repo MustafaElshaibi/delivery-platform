@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { z } from '../lib/zod';
 import { useHydrated } from '../lib/use-hydrated';
 import { AuthPage } from '../components/auth-page';
+import { StepUpDialog } from '../components/step-up-dialog';
 import {
   Alert,
   Button,
@@ -16,6 +17,7 @@ import {
   TextField,
 } from '../components/ui';
 import { useDescribeError, useT } from '../i18n/i18n';
+import { askStepUp } from '../lib/step-up';
 import { activateMfa, beginMfaEnrollment, getAuthState } from '../server/auth.functions';
 
 export const Route = createFileRoute('/mfa/setup')({
@@ -46,7 +48,11 @@ function MfaSetupPage() {
     onSubmit: async ({ value }) => {
       setError(null);
       const result = await activateFn({ data: { ...value, endOtherSessions: endOthers } });
-      if (!result.ok) return setError(describe(result.error));
+      if (!result.ok) {
+        // Not a react-query mutation, so the router does not open the dialog by itself.
+        askStepUp(result);
+        return setError(describe(result.error));
+      }
       setRecoveryCodes(result.recoveryCodes);
     },
   });
@@ -78,6 +84,8 @@ function MfaSetupPage() {
   const enrollment = begin.data?.ok ? begin.data : null;
   return (
     <AuthPage title={t.mfa.setupTitle}>
+      {/* Enrolment needs a recent sign-in (D-061b); this page is outside the signed-in layout. */}
+      <StepUpDialog />
       <Card>
         <p className="mb-4 ws-body-sm text-text-muted">{t.mfa.setupBody}</p>
         {begin.data && !begin.data.ok && <Alert>{describe(begin.data.error)}</Alert>}
