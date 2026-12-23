@@ -130,6 +130,20 @@ describe('parseEnv', () => {
     ).toThrow(/mail catcher/);
   });
 
+  it('keeps the second factor of staff and merchant owners on where deployed', () => {
+    expect(parseEnv(valid).MERCHANT_OWNER_MFA_REQUIRED).toBe(true);
+    for (const name of ['ADMIN_MFA_REQUIRED', 'MERCHANT_OWNER_MFA_REQUIRED']) {
+      expect(() => parseEnv({ ...valid, [name]: 'false' })).not.toThrow();
+      let issues = '';
+      try {
+        parseEnv({ ...valid, NODE_ENV: 'production', [name]: 'false' });
+      } catch (error) {
+        issues = (error as ConfigValidationError).issues.join('\n');
+      }
+      expect(issues).toContain(name);
+    }
+  });
+
   it('forbids Swagger in production', () => {
     expect(() =>
       parseEnv({

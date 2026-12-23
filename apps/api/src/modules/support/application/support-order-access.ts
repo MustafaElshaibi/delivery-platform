@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { DomainError } from '../../../common/errors/domain-error.js';
 import type { TransactionClient } from '../../../platform/database/prisma.service.js';
 import { CourierAssignmentQueries } from '../../delivery/delivery.public.js';
-import { MembershipAccess } from '../../merchants/merchants.public.js';
+import { MembershipAccess, type MemberPrincipal } from '../../merchants/merchants.public.js';
 import { OrderParties, type OrderReferenceView } from '../../ordering/ordering.public.js';
 
 /** The applications a ticket can belong to (DC-002); staff are not requesters. */
@@ -35,16 +35,33 @@ export class SupportOrderAccess {
 
   /** For a requester: the order must exist and be theirs in this application (else 404). */
   async requireOwn(
-    userId: string,
-    app: RequesterApp,
+    who: MemberPrincipal & { app: RequesterApp },
     orderId: string,
     db: TransactionClient,
   ): Promise<OrderReferenceView> {
     const order = await this.require(orderId, db);
-    if (!(await this.relates(userId, app, order, db))) throw orderNotFound();
+    if (who.app !== 'MERCHANT_WEB') {
+      if (!(await this.relates(who.userId, who.app, order, db))) throw orderNotFound();
+      return order;
+    }
+    try {
+      // The member's own act, so the member rules apply. Reading is enough: a suspended
+      // merchant may still ask for help.
+      await this.members.forStore(
+        who,
+        order.storeId,
+        'orders.handle',
+        { write: false, notFound: orderNotFound },
+        db,
+      );
+    } catch (error) {
+      if (error instanceof DomainError) throw orderNotFound();
+      throw error;
+    }
     return order;
   }
 
+  /** Whether the order concerns another account, for staff opening a ticket for them. */
   async relates(
     userId: string,
     app: RequesterApp,
@@ -57,20 +74,7 @@ export class SupportOrderAccess {
       case 'COURIER_APP':
         return this.assignments.wasAssigned(order.orderId, userId, db);
       case 'MERCHANT_WEB':
-        try {
-          // Reading is enough: a suspended merchant may still ask for help.
-          await this.members.forStore(
-            userId,
-            order.storeId,
-            'orders.handle',
-            { write: false, notFound: orderNotFound },
-            db,
-          );
-          return true;
-        } catch (error) {
-          if (error instanceof DomainError) return false;
-          throw error;
-        }
+        return this.members.relatesToStore(userId, order.storeId, 'orders.handle', db);
     }
   }
 }

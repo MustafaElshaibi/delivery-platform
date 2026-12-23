@@ -10,6 +10,7 @@ import type { Stream } from '../../src/modules/settlement/domain/statement.js';
 import { PrismaService } from '../../src/platform/database/prisma.service.js';
 import { createTestApp } from '../helpers/create-test-app.js';
 import { type Auth, marketplace } from '../helpers/marketplace.js';
+import { secondFactor } from '../helpers/merchant-mfa.js';
 
 /**
  * T-SETTLEMENT-004 R4 (settlement-lifecycle §4 and §6): statements built from the ledger, claims,
@@ -836,7 +837,7 @@ describe('Settlement statements (real PostgreSQL)', () => {
         .post('/api/v1/auth/login')
         .send({ identifier: email, password: 'S3cure-Passw0rd!', clientType: 'MERCHANT_WEB' })
         .expect(200);
-      return { Authorization: `Bearer ${login.body.data.accessToken as string}` };
+      return await secondFactor(app, email, login.body.data);
     }
 
     beforeAll(async () => {

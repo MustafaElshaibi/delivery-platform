@@ -6,6 +6,7 @@ import pg from 'pg';
 import { DispatchService } from '../../src/modules/delivery/application/dispatch.service.js';
 import { PrismaService } from '../../src/platform/database/prisma.service.js';
 import { RedisService } from '../../src/platform/redis/redis.service.js';
+import { secondFactor } from '../helpers/merchant-mfa.js';
 import { createTestApp } from '../helpers/create-test-app.js';
 import { type Auth, CRATER, marketplace, rand } from '../helpers/marketplace.js';
 import { ordering } from '../helpers/ordering.js';
@@ -300,7 +301,7 @@ describe('Store types (real API + PostgreSQL + Redis)', () => {
     const shop = {
       merchantId,
       storeId: store.body.data.id as string,
-      owner: { Authorization: `Bearer ${login.body.data.accessToken as string}` },
+      owner: await secondFactor(app, email, login.body.data),
     };
     await http()
       .put(`/api/v1/merchant/stores/${shop.storeId}/hours`)

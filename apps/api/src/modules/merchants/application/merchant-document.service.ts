@@ -63,7 +63,7 @@ export class MerchantDocumentService {
   /** Controllers require merchants.manage before passing `asPlatformStaff`. */
   private async authorize(merchantId: string, actor: DocumentActor, write: boolean) {
     if (!actor.asPlatformStaff) {
-      await this.access.forMerchant(actor.principal.userId, merchantId, 'documents.manage', {
+      await this.access.forMerchant(actor.principal, merchantId, 'documents.manage', {
         write,
       });
       return;

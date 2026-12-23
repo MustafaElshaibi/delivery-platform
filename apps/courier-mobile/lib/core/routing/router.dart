@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../features/account/security_page.dart';
 import '../../features/authentication/presentation/reset_password_screen.dart';
+import '../../features/authentication/presentation/second_factor_page.dart';
 import '../../features/authentication/presentation/sign_in_screen.dart';
 import '../../features/nominations/nominations_screen.dart';
 import '../../features/notifications/notifications_screen.dart';
@@ -36,6 +37,10 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: Routes.splash, builder: (_, _) => const SplashScreen()),
       GoRoute(path: Routes.signIn, builder: (_, _) => const SignInScreen()),
+      GoRoute(
+        path: Routes.secondFactor,
+        builder: (_, _) => const SecondFactorPage(),
+      ),
       GoRoute(
         path: Routes.resetPassword,
         builder: (_, _) => const ResetPasswordScreen(),

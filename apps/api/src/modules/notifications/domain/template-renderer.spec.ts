@@ -169,7 +169,7 @@ describe('registry', () => {
     ]) {
       expect(templateKey(key)).toBeDefined();
     }
-    expect(KEY_OF_NOTIFICATION_TYPE.size).toBe(18);
+    expect(KEY_OF_NOTIFICATION_TYPE.size).toBe(23);
   });
   it('declares no sensitive variable on a push-capable key', () => {
     for (const k of TEMPLATE_KEYS.filter((x) => x.channels.includes('PUSH'))) {
@@ -192,6 +192,10 @@ describe('registry', () => {
       ['account.password_reset_code', { kind: 'code', purpose: 'PASSWORD_RESET', code: '111' }],
       ['account.password_changed', { kind: 'account_notice', notice: 'PASSWORD_CHANGED' }],
       ['account.email_changed', { kind: 'account_notice', notice: 'EMAIL_CHANGED' }],
+      ['account.phone_changed', { kind: 'account_notice', notice: 'PHONE_CHANGED' }],
+      ['account.second_factor_removed', { kind: 'account_notice', notice: 'MFA_RESET' }],
+      ['account.second_factor_added', { kind: 'account_notice', notice: 'MFA_ENABLED' }],
+      ['account.second_factor_turned_off', { kind: 'account_notice', notice: 'MFA_DISABLED' }],
     ];
     for (const [key, template] of cases) {
       const d = def(key);

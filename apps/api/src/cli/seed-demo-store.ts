@@ -74,6 +74,7 @@ async function main(): Promise<void> {
       mfa: 'SATISFIED',
       recentAuth: true,
       stepUpMethod: 'totp',
+      mfaVerified: true,
     };
     const actor = { principal, ctx: { requestId: null, userAgent: 'cli/seed-demo-store' } };
 

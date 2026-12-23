@@ -6,6 +6,8 @@
 export const Permission = {
   USERS_READ: 'users.read',
   USERS_SUSPEND: 'users.suspend',
+  /** Remove another account's lost second factor (D-061c). SUPER_ADMIN only; needs step-up. */
+  USERS_MFA_RESET: 'users.mfa_reset',
   /** Grant/revoke CUSTOMER/COURIER roles (courier onboarding, D-022 pending). */
   ROLES_ACCOUNT_MANAGE: 'roles.account.manage',
   /** Grant/revoke platform staff roles. SUPER_ADMIN only. */

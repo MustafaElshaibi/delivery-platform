@@ -15,8 +15,8 @@ Severity is this review's own judgement of the risk for this platform, not part 
 | V3 Web frontend security | 17 | 0 | 0 | 1 | 1 |
 | V4 API and web service | 7 | 0 | 0 | 1 | 2 |
 | V5 File handling | 6 | 0 | 1 | 1 | 1 |
-| V6 Authentication | 25 | 1 | 1 | 4 | 4 |
-| V7 Session management | 11 | 0 | 1 | 3 | 3 |
+| V6 Authentication | 26 | 1 | 0 | 4 | 4 |
+| V7 Session management | 12 | 0 | 0 | 3 | 3 |
 | V8 Authorization | 6 | 0 | 0 | 1 | 0 |
 | V9 Self-contained tokens | 7 | 0 | 0 | 0 | 0 |
 | V10 OAuth and OIDC | 0 | 0 | 0 | 0 | 29 |
@@ -27,15 +27,13 @@ Severity is this review's own judgement of the risk for this platform, not part 
 | V15 Secure coding and architecture | 9 | 0 | 2 | 2 | 0 |
 | V16 Security logging and error handling | 7 | 0 | 1 | 8 | 0 |
 | V17 WebRTC | 0 | 0 | 0 | 0 | 7 |
-| **Total (253)** | 149 | 1 | 9 | 36 | 58 |
+| **Total (253)** | 151 | 1 | 7 | 36 | 58 |
 
 ## Open findings, most severe first
 
 | # | Severity | Finding | ASVS | What it needs |
 |---|---|---|---|---|
-| 1 | High | Merchant, customer and courier accounts have no second factor. | 6.3.3 | Owner decision (D-061a). |
-| 2 | Medium | TOTP can be enrolled, and contact details changed, without a fresh or second-factor proof. | 7.5.1 | Owner decision (D-061b). |
-| 3 | Medium | A lost second factor with no recovery codes cannot be reset. | 6.4.4 | Owner decision and a support procedure (D-061c). |
+| 1 | High | Courier and customer accounts have no second factor (merchant owners now must have one). | 6.3.3 | Couriers: a code on a new device, waiting for the SMS provider (D-061a). Customers: not for now (owner). |
 | 4 | Medium | Plaintext traffic inside the deployment. | 12.3 | Owner decision (D-061f). |
 | 5 | Medium | Logs stay on the host, and nothing alerts on them. | 16.4.3 | Owner: a log service (D-061e). |
 | 6 | Medium | Uploaded files are not virus-scanned. | 5.4.3 | Owner: scanner and cost (D-061e). |
@@ -46,6 +44,7 @@ The Low findings are the remaining "Not met (Low)" rows below.
 
 ## Fixed during this review
 
+- T-AUTH-022 (2026-12-23, former findings 2 and 3 and part of 1): a second factor for merchant owners (D-061a), a fresh proof before enrolment and phone or email changes with a notice to the old contact (D-061b), and a super-admin reset of a lost factor (D-061c). ADR-0047.
 - AES-GCM decryption requires the full 16-byte tag (API secret box, both consoles' session cookies).
 - API responses carry `Cache-Control: no-store`.
 - The Socket.IO handshake refuses a browser `Origin` outside `CORS_ORIGINS`.
@@ -160,12 +159,12 @@ The Low findings are the remaining "Not met (Low)" rows below.
 | V6.2.12 | Not met (Low) | Only the bundled list of 10,000, taken from leaked data (`apps/api/src/modules/identity/domain/common-passwords.ts`); no full breached-password set or service. |
 | V6.3.1 | Met | Progressive lockout and per-IP and per-identifier limits (`apps/api/src/modules/identity/domain/client-policy.ts`; `identity.int-spec.ts`). Sign-in, invitation acceptance and every check of the current password (password, phone or email change, password step-up) count the attempt before verifying it, so parallel guesses cannot exceed the limit (`apps/api/src/modules/identity/application/password-attempts.service.ts`; `account-security.int-spec.ts`). |
 | V6.3.2 | Met | No built-in account; the first admin is created explicitly (`apps/api/src/cli/bootstrap-admin.ts`); demo seeds refuse production (`apps/api/src/cli/seed-demo-store.ts:44`). |
-| V6.3.3 | Not met (High) | Multi-factor is required for platform staff only. Merchant, customer and courier accounts sign in with a password alone. |
+| V6.3.3 | Not met (High) | Multi-factor is required for platform staff and for merchant owners (enforced where owner rights are used; `owner-second-factor.int-spec.ts`), and offered to other merchant members. Courier and customer accounts are not required to have one; an account that has a factor is asked for it in the mobile apps too. A first enrolment is proved by the password alone: whoever knows the password of an owner who has not enrolled can enrol their own authenticator. The mitigation is notice: the holder is told in the app and by email, or SMS without one, when a factor is added or turned off (in the app when recovery codes are replaced), and a super administrator can remove a factor that is not theirs. |
 | V6.3.4 | Met | Pathways are listed in `docs/identity-and-access.md`; all password checks share `checkPassword` (`apps/api/src/modules/identity/application/auth.service.ts:190`). |
 | V6.4.1 | Met | Invitation tokens are 256-bit and expire (`apps/api/src/modules/merchants/application/membership.service.ts:126`, `:128`); staff get an unusable random password (`apps/api/src/modules/identity/application/admin-users.service.ts:87`). |
 | V6.4.2 | Met | No hints or security questions. |
 | V6.4.3 | Met | Reset revokes every session and leaves MFA in place (`apps/api/src/modules/identity/application/account.service.ts:165`; `identity.int-spec.ts`, "password reset via OTP revokes all sessions"). |
-| V6.4.4 | Not met (Medium) | No way to reset a lost second factor when the recovery codes are gone, so no identity-proofing procedure either. |
+| V6.4.4 | Met | A super administrator resets a lost factor after checking identity (in person, known manager or onboarding documents), never their own; audited, every session ends and the person is told (`apps/api/src/modules/identity/application/admin-users.service.ts`; `owner-second-factor.int-spec.ts`; `docs/runbooks/support-procedures.md`). That the check was really made rests on the procedure. |
 | V6.5.1 | Met | TOTP step used once (`apps/api/src/modules/identity/application/mfa.service.ts:217`); challenges consumed once; `identity.int-spec.ts`, "MFA codes cannot be replayed". |
 | V6.5.2 | Not met (Low) | Recovery codes (40 bits) and OTPs are stored as keyed HMAC-SHA256, not with a password hashing function and per-code salt (`apps/api/src/common/security/codes.ts:16`). |
 | V6.5.3, V6.5.4 | Met | CSPRNG: `apps/api/src/common/security/codes.ts:5`, `apps/api/src/modules/identity/application/mfa.service.ts:45`, `:73`. |
@@ -190,7 +189,7 @@ The Low findings are the remaining "Not met (Low)" rows below.
 | V7.4.3 | Met | Password and identifier changes end the other sessions; turning MFA on offers to (`endOtherSessions`, ticked in the consoles; `account-security.int-spec.ts`). |
 | V7.4.4 | Met | `apps/merchant-web/src/routes/_authed.tsx` (header button), `apps/customer-mobile/lib/features/home/home_screen.dart:43`, `apps/courier-mobile/lib/features/work/work_screen.dart:73`. |
 | V7.4.5 | Not met (Low) | Staff with `users.suspend` can end one account's sessions without suspending it, with step-up, reason and audit (`POST /admin/users/:userId/sessions/revoke`; `account-security.int-spec.ts`). There is still no action for all users. |
-| V7.5.1 | Not met (Medium) | Phone and email changes ask for the password, not the second factor. Enrolling TOTP needs no fresh proof (`apps/api/src/modules/identity/presentation/me.controller.ts:154`): whoever holds a signed-in session of an account without MFA can add their own factor and lock the owner out. The matrix records this as intended ("first enrolment only"); it should be decided again. |
+| V7.5.1 | Met | Enrolment and phone or email changes need a recent proof, with the second factor where one exists; the former contact is told (`apps/api/src/modules/identity/presentation/me.controller.ts`; `owner-second-factor.int-spec.ts`, `transactional-email.int-spec.ts`). The notice reaches a former phone only where an SMS provider is configured. A password change asks for the current password, not the second factor. |
 | V7.5.2 | Not met (Low) | Both consoles and both apps list the signed-in devices and end one or all others (`account.tsx`, `security_screen.dart`). Ending a session does not ask to authenticate again. |
 
 ## V8 Authorization

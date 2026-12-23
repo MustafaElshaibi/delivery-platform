@@ -9,10 +9,11 @@ import {
 } from '../../../platform/database/prisma.service.js';
 import { OutboxWriter } from '../../../platform/messaging/outbox.writer.js';
 import { type ClientTypeValue, mayUseClient } from '../domain/client-policy.js';
-import { hasPlatformRole, permissionsForSession, type Role } from '../domain/permissions.js';
+import { permissionsForSession, type Role } from '../domain/permissions.js';
 import { AccessTokenService } from '../infrastructure/access-token.service.js';
 import { generateOpaqueToken, sha256 } from '../infrastructure/security-crypto.js';
 import type { MfaState, Principal, RequestContext } from './principal.js';
+import { SecondFactorPolicy } from './second-factor.js';
 
 export interface IssuedTokens {
   accessToken: string;
@@ -55,6 +56,7 @@ export class SessionService {
     private readonly tokens: AccessTokenService,
     private readonly audit: AuditLogService,
     private readonly outbox: OutboxWriter,
+    private readonly secondFactor: SecondFactorPolicy,
     @Inject(APP_ENV) private readonly env: AppEnv,
   ) {}
 
@@ -71,8 +73,9 @@ export class SessionService {
       data: {
         userId,
         clientType,
-        // A fresh password login is a proof; with MFA the code is (set when verified).
-        recentAuthAt: mfa === 'SATISFIED' ? new Date() : null,
+        // A fresh password login is a proof; with MFA the code is (set when verified). An
+        // account that still has to enrol has nothing but the password (D-061b).
+        recentAuthAt: mfa === 'PENDING_VERIFICATION' ? null : new Date(),
         absoluteExpiresAt: new Date(Date.now() + policy.absoluteMinutes * 60_000),
         idleTimeoutSeconds: policy.idleMinutes * 60,
         userAgent: context.userAgent?.slice(0, 256) ?? null,
@@ -133,7 +136,7 @@ export class SessionService {
         accessTokenExpiresIn: this.tokens.ttlSeconds,
         refreshToken: next,
         sessionId: session.id,
-        mfa: this.mfaState(session),
+        mfa: await this.mfaState(session, tx),
       };
     });
     if (!outcome) {
@@ -183,7 +186,8 @@ export class SessionService {
       roles,
       // DC-002: limited to what the session's application may do.
       permissions: permissionsForSession(roles, session.clientType),
-      mfa: this.mfaState(session),
+      mfa: await this.mfaState(session, this.prisma),
+      mfaVerified: session.user.mfaEnabledAt !== null && session.mfaVerifiedAt !== null,
       recentAuth:
         session.recentAuthAt !== null &&
         Date.now() - session.recentAuthAt.getTime() < this.env.STEP_UP_MAX_AGE_MINUTES * 60_000,
@@ -286,12 +290,20 @@ export class SessionService {
     return ids.length;
   }
 
-  mfaState(session: Pick<SessionRow, 'mfaVerifiedAt' | 'user'>): MfaState {
+  /** The MFA state of one session, read from the database on every call. */
+  async mfaState(
+    session: Pick<SessionRow, 'userId' | 'clientType' | 'mfaVerifiedAt' | 'user'>,
+    db: TransactionClient,
+  ): Promise<MfaState> {
     if (session.user.mfaEnabledAt) {
       return session.mfaVerifiedAt ? 'SATISFIED' : 'PENDING_VERIFICATION';
     }
     const roles = session.user.roles.map((r) => r.role);
-    return this.env.ADMIN_MFA_REQUIRED && hasPlatformRole(roles)
+    if (this.secondFactor.requiredForStaff(roles)) return 'ENROLLMENT_REQUIRED';
+    // Owners are asked to enrol in the merchant console only; elsewhere they are customers or
+    // couriers, and owner rights are refused where they are used (MembershipAccess).
+    return session.clientType === 'MERCHANT_WEB' &&
+      (await this.secondFactor.requiredForOwner(session.userId, db))
       ? 'ENROLLMENT_REQUIRED'
       : 'SATISFIED';
   }

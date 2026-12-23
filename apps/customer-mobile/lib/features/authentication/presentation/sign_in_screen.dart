@@ -55,9 +55,21 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
+    final ended =
+        ref.watch(sessionStateProvider).value ==
+        const SignedOut(SignOutReason.sessionEnded);
     return FormPage(
       title: s.signInTitle,
       children: [
+        if (ended)
+          Card(
+            key: const Key('session-ended'),
+            color: Theme.of(context).colorScheme.errorContainer,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Text(s.errSessionEnded),
+            ),
+          ),
         Form(
           key: _form,
           child: AutofillGroup(

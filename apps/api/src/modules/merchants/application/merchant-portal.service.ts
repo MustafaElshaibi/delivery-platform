@@ -5,7 +5,7 @@ import {
   type MerchantCapability,
   type MerchantRoleValue,
 } from '../domain/merchant-rules.js';
-import { MembershipAccess } from './membership-access.js';
+import { MembershipAccess, type MemberPrincipal } from './membership-access.js';
 import { StoreService, type StoreView } from './store.service.js';
 
 export interface MembershipView {
@@ -27,8 +27,8 @@ export class MerchantPortalService {
     private readonly stores: StoreService,
   ) {}
 
-  async memberships(userId: string): Promise<MembershipView[]> {
-    const members = await this.access.listFor(userId);
+  async memberships(who: MemberPrincipal): Promise<MembershipView[]> {
+    const members = await this.access.listFor(who);
     const merchants = await this.prisma.merchant.findMany({
       where: { id: { in: members.map((m) => m.merchantId) } },
       select: { id: true, name: true },

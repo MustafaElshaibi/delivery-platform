@@ -5,6 +5,7 @@ import { MarketQueries } from '../geo/geo.public.js';
 import { EmailTemplateText } from './application/email-template-text.js';
 import { MessageRouter, PROVIDER_ADAPTERS } from './application/message-router.js';
 import { TransactionalEmail } from './application/transactional-email.js';
+import { TransactionalSms } from './application/transactional-sms.js';
 import type { ProviderAdapter } from './domain/delivery.js';
 import { DevProviderAdapter } from './infrastructure/dev.adapter.js';
 import { HttpSmsAdapter } from './infrastructure/httpsms.adapter.js';
@@ -40,7 +41,8 @@ import { WhatsAppAdapter } from './infrastructure/whatsapp.adapter.js';
     MarketQueries,
     MessageRouter,
     TransactionalEmail,
+    TransactionalSms,
   ],
-  exports: [MessageRouter, TransactionalEmail, PROVIDER_ADAPTERS],
+  exports: [MessageRouter, TransactionalEmail, TransactionalSms, PROVIDER_ADAPTERS],
 })
 export class CommunicationsModule {}

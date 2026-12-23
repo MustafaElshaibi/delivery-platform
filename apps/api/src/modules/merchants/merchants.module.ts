@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { FilesModule } from '../files/files.module.js';
 import { GeoModule } from '../geo/geo.module.js';
 import { IdentityModule } from '../identity/identity.module.js';
+import { MerchantOwnershipModule } from '../identity/identity.public.js';
 import { MerchantDocumentService } from './application/merchant-document.service.js';
 import { MerchantAdminService } from './application/merchant-admin.service.js';
 import { MerchantPortalService } from './application/merchant-portal.service.js';
@@ -30,7 +31,14 @@ import { PublicStoresController } from './presentation/public-stores.controller.
  * merchant_documents, store_types, store_type_markets. Public contract: MembershipAccess and StoreService (merchants.public.ts).
  */
 @Module({
-  imports: [ConfigurationCoreModule, IdentityModule, GeoModule, FilesModule, StoreRatingModule],
+  imports: [
+    ConfigurationCoreModule,
+    IdentityModule,
+    MerchantOwnershipModule,
+    GeoModule,
+    FilesModule,
+    StoreRatingModule,
+  ],
   controllers: [
     AdminMerchantsController,
     MerchantPortalController,

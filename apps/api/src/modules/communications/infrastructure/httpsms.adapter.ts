@@ -109,7 +109,7 @@ export class HttpSmsAdapter implements ProviderAdapter {
     message: OutboundMessage,
     credentials?: Record<string, string>,
   ): Promise<ProviderResult> {
-    if (!('code' in message)) return { outcome: 'REJECTED', errorClass: 'CHANNEL_NOT_SUPPORTED' };
+    if ('template' in message) return { outcome: 'REJECTED', errorClass: 'CHANNEL_NOT_SUPPORTED' };
     const { apiKey, from } = credentials ?? {};
     if (!apiKey || !from) return { outcome: 'REJECTED', errorClass: 'NO_CREDENTIALS' };
     const response = await postToProvider(`${this.baseUrl}/v1/messages/send`, {

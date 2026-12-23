@@ -15,7 +15,7 @@ import { AuthRateLimit } from '../../../platform/rate-limit/rate-limit.js';
 import { AccountService } from '../application/account.service.js';
 import { MfaService } from '../application/mfa.service.js';
 import type { Principal, RequestContext } from '../application/principal.js';
-import { AllowMfaPending, CurrentPrincipal, ReqContext } from './auth.guards.js';
+import { AllowMfaPending, CurrentPrincipal, ReqContext, RequireRecentAuth } from './auth.guards.js';
 import {
   ChallengeResponseDto,
   ChangeIdentifierDto,
@@ -44,14 +44,14 @@ export class MeController {
   @ApiOperation({ summary: 'Current account' })
   @ApiEnvelopedResponse(MeDto)
   profile(@CurrentPrincipal() principal: Principal) {
-    return this.account.getProfile(principal.userId, principal.clientType);
+    return this.account.getProfile(principal);
   }
 
   @Patch()
   @ApiOperation({ summary: 'Update display name' })
   @ApiEnvelopedResponse(MeDto)
   update(@CurrentPrincipal() principal: Principal, @Body() body: UpdateProfileDto) {
-    return this.account.updateDisplayName(principal.userId, body.displayName, principal.clientType);
+    return this.account.updateDisplayName(principal, body.displayName);
   }
 
   @Get('sessions')
@@ -107,6 +107,7 @@ export class MeController {
   }
 
   @Post('phone/change')
+  @RequireRecentAuth()
   @AuthRateLimit()
   @HttpCode(202)
   @ApiOperation({ summary: 'Change phone: re-enter password, then confirm the code sent to it' })
@@ -127,6 +128,7 @@ export class MeController {
   }
 
   @Post('email/change')
+  @RequireRecentAuth()
   @AuthRateLimit()
   @HttpCode(202)
   @ApiOperation({ summary: 'Change email: re-enter password, then confirm the code sent to it' })
@@ -163,6 +165,7 @@ export class MeController {
 
   @Post('mfa/totp/enroll')
   @AllowMfaPending()
+  @RequireRecentAuth()
   @HttpCode(200)
   @ApiOperation({ summary: 'Start TOTP enrollment' })
   @ApiEnvelopedResponse(MfaEnrollmentDto)
@@ -172,6 +175,7 @@ export class MeController {
 
   @Post('mfa/totp/activate')
   @AllowMfaPending()
+  @RequireRecentAuth()
   @AuthRateLimit()
   @HttpCode(200)
   @ApiOperation({ summary: 'Activate TOTP with a first code; returns recovery codes once' })
@@ -182,5 +186,28 @@ export class MeController {
     @ReqContext() ctx: RequestContext,
   ) {
     return this.mfa.activate(principal, body.code, ctx, body.endOtherSessions ?? false);
+  }
+
+  @Post('mfa/recovery-codes')
+  @RequireRecentAuth()
+  @AuthRateLimit()
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Replace the recovery codes; returns the new ones once' })
+  @ApiEnvelopedResponse(RecoveryCodesDto)
+  @ApiErrorResponses(409)
+  recoveryCodes(@CurrentPrincipal() principal: Principal, @ReqContext() ctx: RequestContext) {
+    return this.mfa.regenerateRecoveryCodes(principal, ctx);
+  }
+
+  @Delete('mfa/totp')
+  @RequireRecentAuth()
+  @ApiOperation({
+    summary: 'Turn the second factor off (not for staff or merchant owners who must have it)',
+  })
+  @ApiEnvelopedResponse(StatusResponseDto)
+  @ApiErrorResponses(409, 422)
+  async disableMfa(@CurrentPrincipal() principal: Principal, @ReqContext() ctx: RequestContext) {
+    await this.mfa.disable(principal, ctx);
+    return { status: 'ok' };
   }
 }

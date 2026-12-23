@@ -122,7 +122,7 @@ export class MerchantCouriersController {
     @CurrentPrincipal() p: Principal,
     @Param('merchantId', new ParseUUIDPipe()) merchantId: string,
   ) {
-    return this.couriers.couriers(p.userId, merchantId);
+    return this.couriers.couriers(p, merchantId);
   }
 
   @Get('nominations')
@@ -132,7 +132,7 @@ export class MerchantCouriersController {
     @CurrentPrincipal() p: Principal,
     @Param('merchantId', new ParseUUIDPipe()) merchantId: string,
   ) {
-    return this.couriers.nominations(p.userId, merchantId);
+    return this.couriers.nominations(p, merchantId);
   }
 
   @Post('nominations')

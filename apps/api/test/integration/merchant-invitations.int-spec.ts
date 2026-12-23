@@ -12,6 +12,7 @@ import { offerStoreTypes } from '../helpers/store-types.js';
 import { createTestApp } from '../helpers/create-test-app.js';
 import { emptyEventBacklog } from '../helpers/integration-module.js';
 import { newRegion } from '../helpers/hierarchy.js';
+import { secondFactor } from '../helpers/merchant-mfa.js';
 
 const PASSWORD = 'invitation long passphrase';
 const rand = () => randomInt(0, 1e9);
@@ -135,7 +136,7 @@ describe('Existing-account merchant invitations (real API + PostgreSQL + Redis +
     });
     expect((await acceptNew(token)).status).toBe(200);
     const login = await merchantLogin(ownerEmail).expect(200);
-    const owner = { Authorization: `Bearer ${login.body.data.accessToken as string}` };
+    const owner = await secondFactor(app, ownerEmail, login.body.data);
     return { merchantId, s1, s2, owner, ownerEmail };
   }
 
@@ -400,7 +401,7 @@ describe('Existing-account merchant invitations (real API + PostgreSQL + Redis +
     });
     expect((await acceptNew(ownerToken)).status).toBe(200);
     const second = await merchantLogin(secondOwnerEmail).expect(200);
-    const secondAuth = { Authorization: `Bearer ${second.body.data.accessToken as string}` };
+    const secondAuth = await secondFactor(app, secondOwnerEmail, second.body.data);
     const b = await existingAccount();
     const tokenB = await inviteStaff(secondAuth, merchantId, b.email, [s1]);
     const members = await http()
