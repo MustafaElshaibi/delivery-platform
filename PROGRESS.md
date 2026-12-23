@@ -12,7 +12,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Current phase
 
-165 of 203 tasks are done, 23 in progress, 13 to do, 2 blocked. The total grew by 14 on 2026-12-23: Phase 11 (growth) and two tasks in Phases 2 and 10.
+166 of 203 tasks are done, 22 in progress, 13 to do, 2 blocked. The total grew by 14 on 2026-12-23: Phase 11 (growth) and two tasks in Phases 2 and 10.
 
 | Phase | Done | What is left |
 |---|---|---|
@@ -29,7 +29,7 @@ This file says where the project stands now. Task detail and evidence are in [`T
 | P8 Payments and settlements | 12/15 | Live Stripe test account (T-PAYMENT-007); accountant approval, P3m and P12 (T-SETTLEMENT-002); payout provider accounts (T-SETTLEMENT-007) |
 | P9 Applications | 20/23 | Push with the app closed (T-MOBILE-004); a phone test of the address map (T-MOBILE-009); device tests (T-E2E-001) |
 | P10 Performance, security, pilot | 2/12 | T-OPS-001 to 008 and T-SEC-004 in progress; pilot checklist blocked (T-OPS-009) |
-| P11 Growth | 0/12 | Any kind of store: types as data in progress (T-MERCHANT-007); order of work in [`docs/growth-plan.md`](docs/growth-plan.md) |
+| P11 Growth | 1/12 | Customer home by category is next (T-MOBILE-010); order of work in [`docs/growth-plan.md`](docs/growth-plan.md) |
 
 ## Latest verification
 

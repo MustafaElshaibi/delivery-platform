@@ -77,8 +77,6 @@ class AppStrings {
   String get storeClosedNow => _t(_K.storeClosedNow);
   String get storeTemporarilyClosed => _t(_K.storeTemporarilyClosed);
   String get storeUnavailableShort => _t(_K.storeUnavailableShort);
-  String get restaurant => _t(_K.restaurant);
-  String get grocery => _t(_K.grocery);
   String get myOrders => _t(_K.myOrders);
   String get notifications => _t(_K.notifications);
   String get markAllRead => _t(_K.markAllRead);
@@ -439,8 +437,6 @@ enum _K {
   storeClosedNow,
   storeTemporarilyClosed,
   storeUnavailableShort,
-  restaurant,
-  grocery,
   prepTimeTpl,
   minimumOrderTpl,
   viewCartTpl,
@@ -692,8 +688,6 @@ const _ar = <_K, String>{
   _K.storeClosedNow: 'مغلق الآن',
   _K.storeTemporarilyClosed: 'مغلق مؤقتًا',
   _K.storeUnavailableShort: 'غير متاح',
-  _K.restaurant: 'مطعم',
-  _K.grocery: 'بقالة',
   _K.prepTimeTpl: '{n} دقيقة',
   _K.minimumOrderTpl: 'الحد الأدنى للطلب {amount}',
   _K.viewCartTpl: 'السلة ({n})',
@@ -953,8 +947,6 @@ const _en = <_K, String>{
   _K.storeClosedNow: 'Closed now',
   _K.storeTemporarilyClosed: 'Temporarily closed',
   _K.storeUnavailableShort: 'Unavailable',
-  _K.restaurant: 'Restaurant',
-  _K.grocery: 'Grocery',
   _K.prepTimeTpl: '{n} min',
   _K.minimumOrderTpl: 'Minimum order {amount}',
   _K.viewCartTpl: 'Cart ({n})',

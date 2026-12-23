@@ -55,6 +55,8 @@ import {
   MerchantDocumentDto,
   MerchantDocumentLinkDto,
   ReviewMerchantDocumentDto,
+  WithdrawMerchantDocumentDto,
+  WithdrawnMerchantDocumentDto,
 } from './merchant-document.dto.js';
 import { OkDto } from '../../../platform/http/ok.dto.js';
 
@@ -260,6 +262,24 @@ export class AdminMerchantsController {
     @ReqContext() ctx: RequestContext,
   ) {
     return this.documents.review(merchantId, documentId, body, {
+      principal,
+      ctx,
+      asPlatformStaff: true,
+    });
+  }
+
+  @Post('merchants/:merchantId/documents/:documentId/withdrawal')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Withdraw the acceptance of a document, with a reason' })
+  @ApiEnvelopedResponse(WithdrawnMerchantDocumentDto)
+  documentWithdrawal(
+    @CurrentPrincipal() principal: Principal,
+    @Param('merchantId', new ParseUUIDPipe()) merchantId: string,
+    @Param('documentId', new ParseUUIDPipe()) documentId: string,
+    @Body() body: WithdrawMerchantDocumentDto,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.documents.withdrawAcceptance(merchantId, documentId, body.reason, {
       principal,
       ctx,
       asPlatformStaff: true,

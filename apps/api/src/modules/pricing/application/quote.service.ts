@@ -20,6 +20,7 @@ import {
   StoreCourierRegistry,
   StoreCoverageService,
   StoreService,
+  StoreTypeQueries,
 } from '../../merchants/merchants.public.js';
 import { PaymentRegistryService } from '../../payments/payments.public.js';
 import { computeQuote, type QuoteComponents } from '../domain/quote.js';
@@ -76,7 +77,9 @@ export interface PricedQuote {
   };
   prepTimeMinutes: number;
   inventoryMode: 'AVAILABILITY_ONLY' | 'TRACKED';
-  storeKind: 'RESTAURANT' | 'GROCERY';
+  storeKind: string;
+  /** The type's rule when priced (D-015); what the order stores is the chosen policy. */
+  asksMissingItems: boolean;
   deliveryMode: 'PLATFORM_ONLY' | 'STORE_ONLY' | 'STORE_FIRST_THEN_PLATFORM';
 }
 
@@ -120,6 +123,7 @@ export class QuoteService {
     private readonly areas: ServiceAreaQueries,
     private readonly paymentRoutes: PaymentRegistryService,
     private readonly storeCouriers: StoreCourierRegistry,
+    private readonly storeTypes: StoreTypeQueries,
   ) {}
 
   async price(db: TransactionClient, request: QuoteRequest, at = new Date()): Promise<PricedQuote> {
@@ -133,6 +137,8 @@ export class QuoteService {
     ) {
       throw rule('STORE_UNAVAILABLE', 'This store is not taking orders.');
     }
+    // D-068: the type is still offered in the market; a regulated one still has its documents.
+    const storeType = await this.storeTypes.assertOrderable(store, db);
     // D-014: a branch that only uses its own couriers needs an approved one; never switch to
     // platform couriers silently (payments §4.4). STORE_FIRST falls back on the record.
     if (store.deliveryMode === 'STORE_ONLY') {
@@ -280,6 +286,7 @@ export class QuoteService {
       prepTimeMinutes: store.prepTimeMinutes,
       inventoryMode: store.inventoryMode,
       storeKind: store.kind,
+      asksMissingItems: storeType.asksMissingItems,
       deliveryMode: store.deliveryMode,
     };
   }

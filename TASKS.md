@@ -23,8 +23,8 @@ _Last updated: 2026-12-22 (session 54: T-SETTLEMENT-005, T-SUPPORT-001, T-WEB-00
 | P8 Payments & settlements | 15 | 12 | 0 | 3 | 0 | 0 |
 | P9 Applications | 23 | 20 | 0 | 3 | 0 | 0 |
 | P10 Perf, security, pilot | 12 | 2 | 0 | 9 | 1 | 0 |
-| P11 Growth | 12 | 0 | 0 | 1 | 1 | 10 |
-| **Total** | **203** | **165** | **0** | **23** | **2** | **13** |
+| P11 Growth | 12 | 1 | 0 | 0 | 1 | 10 |
+| **Total** | **203** | **166** | **0** | **22** | **2** | **13** |
 
 `BLOCKED` in P2–P10 means "waiting on an upstream phase and/or an open decision"; the specific blocker is listed per task.
 
@@ -506,7 +506,7 @@ Approved 2026-12-23 (D-068 to D-070). Order and reasons: [`docs/growth-plan.md`]
 
 | ID | Title | § | Pri | Deps | Status | Acceptance (summary) |
 |---|---|---|---|---|---|---|
-| T-MERCHANT-007 | Store types as data, switched on per market | D-068, D-069 | P1 | T-MERCHANT-001 | IN_PROGRESS | The owner adds a new kind of store in the admin console and sells from it without a code change; required documents are checked before a branch opens; a home kitchen's address is hidden from customers; restaurants and groceries behave as before |
+| T-MERCHANT-007 | Store types as data, switched on per market | D-068, D-069 | P1 | T-MERCHANT-001 | DONE | The owner adds a new kind of store in the admin console and sells from it without a code change; required documents are checked before a branch opens; a home kitchen's address is hidden from customers; restaurants and groceries behave as before. DONE (2026-12-23, ADR-0046): tables `store_types` and `store_type_markets`; admin page and `/admin/store-types`; public `GET /store-types`; a new market offers nothing until a type is switched on; regulated types need step-up and a reason; required documents gate opening, and withdrawing one pauses the branches that need it; a hidden address is rounded, and no courier position shows within 1,000 m of it. Seeded: restaurant, grocery, supermarket, shop, bakery, home kitchen, pharmacy (inactive). Tests: `store-types`, `tracking` int-specs, admin journey |
 | T-MOBILE-010 | Customer home by category | D-068 | P1 | T-MERCHANT-007 | TODO | Only kinds with a visible store at the address; stores of one kind; open-now and rating filters; Arabic and English |
 | T-CATALOG-005 | Products that need a prescription | D-069 | P1 | T-MERCHANT-007 | TODO | A marked product is refused by the server in cart, quote and order; the app says why |
 | T-CATALOG-006 | Search across stores and products | D-070 | P1 | T-MERCHANT-007 | TODO | Same visibility and market rules as the store list; tolerant of Arabic spelling forms; indexed and measured |

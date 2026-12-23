@@ -578,7 +578,8 @@ model Market {
   ledgerAdjustments     LedgerAdjustment[]
   supportTickets        SupportTicket[]
 
-  reviews Review[]
+  reviews    Review[]
+  storeTypes StoreTypeMarket[]
 
   @@map("markets")
 }
@@ -623,9 +624,55 @@ enum StoreStatus {
   SUSPENDED
 }
 
-enum StoreKind {
-  RESTAURANT
-  GROCERY
+enum StoreTypeStatus {
+  ACTIVE
+  INACTIVE
+}
+
+/// Owner: merchants. What kind of shop a branch is (D-068, ADR-0046): managed data. `code` never
+/// changes (trigger); rows are never deleted.
+model StoreType {
+  id                   String                 @id @default(uuid(7)) @db.Uuid
+  code                 String                 @unique
+  name                 String
+  nameAr               String                 @map("name_ar")
+  /// A key of the icon allow-list in merchants/domain/store-types.ts.
+  icon                 String
+  sortOrder            Int                    @default(0) @map("sort_order")
+  status               StoreTypeStatus        @default(ACTIVE)
+  /// Used when a branch is created without a mode (D-010).
+  defaultInventoryMode InventoryMode          @map("default_inventory_mode")
+  /// Checkout must carry the missing-items choice (D-015).
+  asksMissingItems     Boolean                @default(false) @map("asks_missing_items")
+  /// Customers never get the exact address or point (home kitchens).
+  hidesAddress         Boolean                @default(false) @map("hides_address")
+  /// Quotes and orders also need the required documents; enabling needs the strong permission.
+  regulated            Boolean                @default(false)
+  /// A branch opens only while its merchant has an ACCEPTED document of each.
+  requiredDocuments    MerchantDocumentType[] @default([]) @map("required_documents")
+  version              Int                    @default(0)
+  createdAt            DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime               @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  markets              StoreTypeMarket[]
+  stores               Store[]
+  commissionRules      CommissionRule[]
+
+  @@map("store_types")
+}
+
+/// Owner: merchants. A type is offered in a market only while its row here is enabled.
+model StoreTypeMarket {
+  storeTypeId String    @map("store_type_id") @db.Uuid
+  storeType   StoreType @relation(fields: [storeTypeId], references: [id], onDelete: Restrict)
+  marketId    String    @map("market_id") @db.Uuid
+  market      Market    @relation(fields: [marketId], references: [id], onDelete: Restrict)
+  enabled     Boolean
+  updatedBy   String?   @map("updated_by") @db.Uuid
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@id([storeTypeId, marketId])
+  @@index([marketId])
+  @@map("store_type_markets")
 }
 
 enum DeliveryMode {
@@ -685,6 +732,8 @@ enum MerchantDocumentType {
   OWNER_ID
   TAX_CERTIFICATE
   OTHER
+  ACTIVITY_LICENCE
+  FOOD_SAFETY
 }
 
 enum MerchantDocumentStatus {
@@ -721,7 +770,9 @@ model Store {
   city              City                  @relation(fields: [cityId], references: [id], onDelete: Restrict)
   name              String
   nameAr            String?               @map("name_ar")
-  kind              StoreKind
+  /// store_types.code
+  kind              String
+  storeType         StoreType             @relation(fields: [kind], references: [code], onDelete: Restrict, onUpdate: Restrict)
   addressText       String                @map("address_text")
   latitude          Float
   longitude         Float
@@ -762,6 +813,7 @@ model Store {
 
   @@index([merchantId])
   @@index([cityId])
+  @@index([kind])
   @@map("stores")
 }
 
@@ -1082,7 +1134,8 @@ model CommissionRule {
   scope       PricingScope
   scopeId     String             @map("scope_id") @db.Uuid
   /// CATEGORY scope only (scopeId is then the market).
-  storeKind   StoreKind?         @map("store_kind")
+  storeKind   String?            @map("store_kind")
+  storeType   StoreType?         @relation(fields: [storeKind], references: [code], onDelete: Restrict, onUpdate: Restrict)
   /// A temporary rate: has an end date, wins over the standard rate of its own scope.
   promotional Boolean            @default(false)
   version     Int
@@ -2121,30 +2174,30 @@ model CourierAdditionRule {
 /// proposals decided by a second person (four eyes). Append-only; nothing posts to the ledger yet
 /// (T-SETTLEMENT-006). Reductions are not supported: amounts are positive.
 model CourierPayAddition {
-  id           String                @id @default(uuid(7)) @db.Uuid
-  deliveryId   String                @map("delivery_id") @db.Uuid
-  delivery     Delivery              @relation(fields: [deliveryId], references: [id], onDelete: Restrict)
-  assignmentId String                @map("assignment_id") @db.Uuid
-  assignment   DeliveryAssignment    @relation(fields: [assignmentId], references: [id], onDelete: Restrict)
-  courierId    String                @map("courier_id") @db.Uuid
-  courier      CourierProfile        @relation(fields: [courierId], references: [userId], onDelete: Restrict)
-  marketId     String                @map("market_id") @db.Uuid
-  currency     String                @db.Char(3)
+  id           String                       @id @default(uuid(7)) @db.Uuid
+  deliveryId   String                       @map("delivery_id") @db.Uuid
+  delivery     Delivery                     @relation(fields: [deliveryId], references: [id], onDelete: Restrict)
+  assignmentId String                       @map("assignment_id") @db.Uuid
+  assignment   DeliveryAssignment           @relation(fields: [assignmentId], references: [id], onDelete: Restrict)
+  courierId    String                       @map("courier_id") @db.Uuid
+  courier      CourierProfile               @relation(fields: [courierId], references: [userId], onDelete: Restrict)
+  marketId     String                       @map("market_id") @db.Uuid
+  currency     String                       @db.Char(3)
   kind         CourierAdditionKind
-  amountMinor  BigInt                @map("amount_minor")
-  ruleId       String?               @map("rule_id") @db.Uuid
-  rule         CourierAdditionRule?  @relation(fields: [ruleId], references: [id], onDelete: Restrict)
-  ruleVersion  Int?                  @map("rule_version")
+  amountMinor  BigInt                       @map("amount_minor")
+  ruleId       String?                      @map("rule_id") @db.Uuid
+  rule         CourierAdditionRule?         @relation(fields: [ruleId], references: [id], onDelete: Restrict)
+  ruleVersion  Int?                         @map("rule_version")
   /// What the amount was calculated from (minutes waited, grace, cap), for the audit trail.
   details      Json?
   reason       String?
-  status       CourierAdditionStatus @default(APPROVED)
+  status       CourierAdditionStatus        @default(APPROVED)
   /// Null for calculated rows; the proposer for manual ones.
-  proposedBy   String?               @map("proposed_by") @db.Uuid
-  createdAt    DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
-  decidedBy    String?               @map("decided_by") @db.Uuid
-  decidedAt    DateTime?             @map("decided_at") @db.Timestamptz(3)
-  decisionNote String?               @map("decision_note")
+  proposedBy   String?                      @map("proposed_by") @db.Uuid
+  createdAt    DateTime                     @default(now()) @map("created_at") @db.Timestamptz(3)
+  decidedBy    String?                      @map("decided_by") @db.Uuid
+  decidedAt    DateTime?                    @map("decided_at") @db.Timestamptz(3)
+  decisionNote String?                      @map("decision_note")
   reversals    CourierPayAdditionReversal[]
 
   @@index([courierId, createdAt])
@@ -2872,20 +2925,20 @@ model MessageRoute {
 
 /// Owner: communications. One handover to one provider. Never holds the code or the target.
 model MessageDeliveryAttempt {
-  id           String           @id @default(uuid(7)) @db.Uuid
-  referenceId  String           @map("reference_id") @db.Uuid
-  channel      ChallengeChannel
-  providerCode String           @map("provider_code")
-  adapter      String
-  outcome      DeliveryOutcome
-  errorClass   String?          @map("error_class")
-  latencyMs    Int              @map("latency_ms")
+  id                  String           @id @default(uuid(7)) @db.Uuid
+  referenceId         String           @map("reference_id") @db.Uuid
+  channel             ChallengeChannel
+  providerCode        String           @map("provider_code")
+  adapter             String
+  outcome             DeliveryOutcome
+  errorClass          String?          @map("error_class")
+  latencyMs           Int              @map("latency_ms")
   /// SHA-256 (hex) of the provider's message id; the id itself can encode the phone number.
-  providerMessageHash String?   @map("provider_message_hash")
+  providerMessageHash String?          @map("provider_message_hash")
   /// What the send answer said it cost: an exact decimal string and the currency it named.
-  priceAmount   String?         @map("price_amount")
-  priceCurrency String?         @map("price_currency")
-  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  priceAmount         String?          @map("price_amount")
+  priceCurrency       String?          @map("price_currency")
+  createdAt           DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@index([referenceId])
   @@index([providerCode, createdAt])

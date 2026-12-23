@@ -57,6 +57,8 @@ export const en = {
     type: {
       COMMERCIAL_REGISTRATION: 'Commercial registration',
       OWNER_ID: 'Owner ID',
+      ACTIVITY_LICENCE: 'Activity licence',
+      FOOD_SAFETY: 'Food safety document',
       TAX_CERTIFICATE: 'Tax certificate',
       OTHER: 'Other',
     },
@@ -270,8 +272,6 @@ export const en = {
     BUSY: 'Busy: not taking new orders',
     OUTSIDE_HOURS: 'Outside opening hours',
   } as Record<string, string>,
-
-  storeKind: { GROCERY: 'Grocery', RESTAURANT: 'Restaurant' } as Record<string, string>,
 
   /** 0 = Sunday, as the API defines dayOfWeek. */
   days: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],

@@ -114,7 +114,7 @@ export const createStore = createServerFn({ method: 'POST' })
     z.object({
       merchantId: z.uuid(),
       name: z.string().trim().min(1).max(150),
-      kind: z.enum(['RESTAURANT', 'GROCERY']),
+      kind: z.string().regex(/^[A-Z][A-Z0-9_]{1,31}$/),
       cityId: z.uuid(),
       addressText: z.string().trim().min(5).max(500),
       lat: z.number().min(-90).max(90),

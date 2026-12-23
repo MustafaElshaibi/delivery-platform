@@ -5,10 +5,10 @@ import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { FileQueries } from '../../files/files.public.js';
 import type { Principal, RequestContext } from '../../identity/identity.public.js';
 import { cleanText, merchantAllows } from '../domain/merchant-rules.js';
+import type { MerchantDocumentTypeValue } from '../domain/store-types.js';
 import { MembershipAccess, merchantNotFound } from './membership-access.js';
+import { StoreService } from './store.service.js';
 
-export type MerchantDocumentTypeValue =
-  'COMMERCIAL_REGISTRATION' | 'OWNER_ID' | 'TAX_CERTIFICATE' | 'OTHER';
 export type MerchantDocumentStatusValue = 'SUBMITTED' | 'ACCEPTED' | 'REJECTED';
 
 export interface MerchantDocumentView {
@@ -57,6 +57,7 @@ export class MerchantDocumentService {
     private readonly access: MembershipAccess,
     private readonly files: FileQueries,
     private readonly audit: AuditLogService,
+    private readonly stores: StoreService,
   ) {}
 
   /** Controllers require merchants.manage before passing `asPlatformStaff`. */
@@ -196,6 +197,63 @@ export class MerchantDocumentService {
       return doc;
     });
     return (await this.views([row]))[0]!;
+  }
+
+  /**
+   * Staff only. Withdraws an acceptance (a document that turned out wrong or no longer valid):
+   * ACCEPTED → REJECTED, once. When it was the merchant's last accepted document of its type,
+   * open branches that require it are paused and cannot reopen; a regulated type also refuses new
+   * orders. The original decision stays in the audit log.
+   */
+  async withdrawAcceptance(
+    merchantId: string,
+    documentId: string,
+    reason: string,
+    actor: DocumentActor,
+  ): Promise<MerchantDocumentView & { pausedBranches: number }> {
+    const why = cleanText(reason, 'reason', 3, 500);
+    const { row, paused } = await this.prisma.$transaction(async (tx) => {
+      // Serialises with opening a branch (StoreService) and with another withdrawal.
+      await tx.$queryRaw`SELECT 1 FROM merchants WHERE id = ${merchantId}::uuid FOR NO KEY UPDATE`;
+      const { count } = await tx.merchantDocument.updateMany({
+        where: { id: documentId, merchantId, status: 'ACCEPTED' },
+        data: {
+          status: 'REJECTED',
+          reviewReason: why,
+          reviewedById: actor.principal.userId,
+          reviewedAt: new Date(),
+        },
+      });
+      const doc = await tx.merchantDocument.findFirst({ where: { id: documentId, merchantId } });
+      if (!doc) throw documentNotFound();
+      if (count !== 1) {
+        throw new DomainError(
+          'CONFLICT',
+          'DOCUMENT_NOT_ACCEPTED',
+          'Only an accepted document can be withdrawn.',
+        );
+      }
+      const left = await tx.merchantDocument.count({
+        where: { merchantId, type: doc.type, status: 'ACCEPTED' },
+      });
+      const paused = left
+        ? 0
+        : await this.stores.pauseForMissingDocument(tx, merchantId, doc.type, actor, doc.id);
+      await this.audit.record(
+        {
+          actorType: 'USER',
+          actorId: actor.principal.userId,
+          action: 'merchant.document_acceptance_withdrawn',
+          resourceType: 'merchant_document',
+          resourceId: doc.id,
+          requestId: actor.ctx.requestId ?? null,
+          metadata: { merchantId, reason: why, pausedBranches: paused },
+        },
+        tx,
+      );
+      return { row: doc, paused };
+    });
+    return { ...(await this.views([row]))[0]!, pausedBranches: paused };
   }
 
   private async views(rows: Row[]): Promise<MerchantDocumentView[]> {

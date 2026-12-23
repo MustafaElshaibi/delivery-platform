@@ -37,6 +37,7 @@ import { Route as AuthedPoliciesRouteImport } from './routes/_authed/policies'
 import { Route as AuthedRetentionRouteImport } from './routes/_authed/retention'
 import { Route as AuthedReviewsRouteImport } from './routes/_authed/reviews'
 import { Route as AuthedStaffRouteImport } from './routes/_authed/staff'
+import { Route as AuthedStoreTypesRouteImport } from './routes/_authed/store-types'
 import { Route as AuthedUsersRouteImport } from './routes/_authed/users'
 import { Route as MfaSetupRouteImport } from './routes/mfa.setup'
 import { Route as MfaVerifyRouteImport } from './routes/mfa.verify'
@@ -212,6 +213,11 @@ const AuthedReviewsRoute = AuthedReviewsRouteImport.update({
 const AuthedStaffRoute = AuthedStaffRouteImport.update({
   id: '/staff',
   path: '/staff',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedStoreTypesRoute = AuthedStoreTypesRouteImport.update({
+  id: '/store-types',
+  path: '/store-types',
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedUsersRoute = AuthedUsersRouteImport.update({
@@ -433,6 +439,7 @@ export interface FileRoutesByFullPath {
   '/retention': typeof AuthedRetentionRoute
   '/reviews': typeof AuthedReviewsRoute
   '/staff': typeof AuthedStaffRoute
+  '/store-types': typeof AuthedStoreTypesRoute
   '/users': typeof AuthedUsersRoute
   '/mfa/setup': typeof MfaSetupRoute
   '/mfa/verify': typeof MfaVerifyRoute
@@ -495,6 +502,7 @@ export interface FileRoutesByTo {
   '/retention': typeof AuthedRetentionRoute
   '/reviews': typeof AuthedReviewsRoute
   '/staff': typeof AuthedStaffRoute
+  '/store-types': typeof AuthedStoreTypesRoute
   '/users': typeof AuthedUsersRoute
   '/mfa/setup': typeof MfaSetupRoute
   '/mfa/verify': typeof MfaVerifyRoute
@@ -561,6 +569,7 @@ export interface FileRoutesById {
   '/_authed/retention': typeof AuthedRetentionRoute
   '/_authed/reviews': typeof AuthedReviewsRoute
   '/_authed/staff': typeof AuthedStaffRoute
+  '/_authed/store-types': typeof AuthedStoreTypesRoute
   '/_authed/users': typeof AuthedUsersRoute
   '/mfa/setup': typeof MfaSetupRoute
   '/mfa/verify': typeof MfaVerifyRoute
@@ -628,6 +637,7 @@ export interface FileRouteTypes {
     | '/retention'
     | '/reviews'
     | '/staff'
+    | '/store-types'
     | '/users'
     | '/mfa/setup'
     | '/mfa/verify'
@@ -690,6 +700,7 @@ export interface FileRouteTypes {
     | '/retention'
     | '/reviews'
     | '/staff'
+    | '/store-types'
     | '/users'
     | '/mfa/setup'
     | '/mfa/verify'
@@ -755,6 +766,7 @@ export interface FileRouteTypes {
     | '/_authed/retention'
     | '/_authed/reviews'
     | '/_authed/staff'
+    | '/_authed/store-types'
     | '/_authed/users'
     | '/mfa/setup'
     | '/mfa/verify'
@@ -1001,6 +1013,13 @@ declare module '@tanstack/react-router' {
       path: '/staff'
       fullPath: '/staff'
       preLoaderRoute: typeof AuthedStaffRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/store-types': {
+      id: '/_authed/store-types'
+      path: '/store-types'
+      fullPath: '/store-types'
+      preLoaderRoute: typeof AuthedStoreTypesRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/users': {
@@ -1319,6 +1338,7 @@ interface AuthedRouteChildren {
   AuthedRetentionRoute: typeof AuthedRetentionRoute
   AuthedReviewsRoute: typeof AuthedReviewsRoute
   AuthedStaffRoute: typeof AuthedStaffRoute
+  AuthedStoreTypesRoute: typeof AuthedStoreTypesRoute
   AuthedUsersRoute: typeof AuthedUsersRoute
   AuthedIndexRoute: typeof AuthedIndexRoute
   AuthedCourierDirectoryCourierIdRoute: typeof AuthedCourierDirectoryCourierIdRoute
@@ -1360,6 +1380,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedRetentionRoute: AuthedRetentionRoute,
   AuthedReviewsRoute: AuthedReviewsRoute,
   AuthedStaffRoute: AuthedStaffRoute,
+  AuthedStoreTypesRoute: AuthedStoreTypesRoute,
   AuthedUsersRoute: AuthedUsersRoute,
   AuthedIndexRoute: AuthedIndexRoute,
   AuthedCourierDirectoryCourierIdRoute: AuthedCourierDirectoryCourierIdRoute,

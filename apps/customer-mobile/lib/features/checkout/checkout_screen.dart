@@ -91,7 +91,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       context.go(Routes.verifyThen(Routes.checkout));
       return;
     }
-    if (store.kind == PublicStoreDtoKind.grocery && _missingItems == null) {
+    if (store.type.asksMissingItems && _missingItems == null) {
       setState(() => _error = s.forCode('MISSING_ITEMS_POLICY_REQUIRED'));
       return;
     }
@@ -107,7 +107,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             quoteId: quote.quoteId,
             addressId: addressId,
             idempotencyKey: key,
-            missingItemsPolicy: store.kind == PublicStoreDtoKind.grocery
+            missingItemsPolicy: store.type.asksMissingItems
                 ? _missingItems
                 : null,
           );
@@ -263,7 +263,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           leading: const Icon(Icons.payments_outlined),
           title: Text(s.payCash),
         ),
-        if (store.kind == PublicStoreDtoKind.grocery) ...[
+        if (store.type.asksMissingItems) ...[
           Text(s.missingItemsTitle, style: theme.textTheme.titleSmall),
           RadioGroup<PlaceOrderDtoMissingItemsPolicy>(
             groupValue: _missingItems,

@@ -1,8 +1,10 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsIn, IsString, IsUUID, Length } from 'class-validator';
-import type { MerchantDocumentTypeValue } from '../application/merchant-document.service.js';
+import {
+  MERCHANT_DOCUMENT_TYPES as TYPES,
+  type MerchantDocumentTypeValue,
+} from '../domain/store-types.js';
 
-const TYPES = ['COMMERCIAL_REGISTRATION', 'OWNER_ID', 'TAX_CERTIFICATE', 'OTHER'] as const;
 const STATUSES = ['SUBMITTED', 'ACCEPTED', 'REJECTED'] as const;
 const DECISIONS = ['ACCEPTED', 'REJECTED'] as const;
 
@@ -24,6 +26,13 @@ export class ReviewMerchantDocumentDto {
   reason!: string;
 }
 
+export class WithdrawMerchantDocumentDto {
+  @ApiProperty({ description: 'Shown to the merchant owners' })
+  @IsString()
+  @Length(3, 500)
+  reason!: string;
+}
+
 export class MerchantDocumentDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ format: 'uuid' }) merchantId!: string;
@@ -35,6 +44,11 @@ export class MerchantDocumentDto {
   @ApiProperty({ type: String, nullable: true }) reviewReason!: string | null;
   @ApiProperty({ type: Date, nullable: true }) reviewedAt!: Date | null;
   @ApiProperty() createdAt!: Date;
+}
+
+export class WithdrawnMerchantDocumentDto extends MerchantDocumentDto {
+  @ApiProperty({ description: 'Open branches paused because the document is now missing' })
+  pausedBranches!: number;
 }
 
 export class MerchantDocumentLinkDto {

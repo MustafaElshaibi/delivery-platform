@@ -180,7 +180,7 @@ class StoreCard extends StatelessWidget {
     final s = AppStrings.of(context);
     final minimum = store.minimumOrderMinor;
     final details = [
-      store.kind == PublicStoreDtoKind.grocery ? s.grocery : s.restaurant,
+      localizedName(s, store.type.name, store.type.nameAr),
       s.prepTime(store.prepTimeMinutes.toInt()),
       if (minimum != null && !isZeroMinor(minimum))
         s.minimumOrder(

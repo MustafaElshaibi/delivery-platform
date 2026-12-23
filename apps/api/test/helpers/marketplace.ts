@@ -1,4 +1,5 @@
 import { newRegion } from './hierarchy.js';
+import { offerStoreTypes } from './store-types.js';
 import type { INestApplication } from '@nestjs/common';
 import { randomInt } from 'node:crypto';
 import * as OTPAuth from 'otpauth';
@@ -120,6 +121,7 @@ export function marketplace(app: INestApplication) {
       .send({ code, name: code, currencyCode, countryCode: 'YE', cashRoundingMinor: '100' })
       .expect(201);
     const marketId = market.body.data.id as string;
+    await offerStoreTypes(app, ops, marketId);
     const regionId = await newRegion(http, ops);
     await configureMarket(marketId, currencyCode);
     await http()
@@ -169,7 +171,7 @@ export function marketplace(app: INestApplication) {
   async function merchantWithStore(
     ops: Auth,
     geo: { marketId: string; cityId: string },
-    options: { kind?: 'RESTAURANT' | 'GROCERY'; minimumOrderMinor?: string } = {},
+    options: { kind?: string; minimumOrderMinor?: string } = {},
   ) {
     const m = await http()
       .post('/api/v1/admin/merchants')

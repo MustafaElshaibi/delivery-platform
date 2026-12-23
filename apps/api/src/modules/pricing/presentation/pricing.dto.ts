@@ -14,7 +14,6 @@ import {
   ValidateIf,
 } from 'class-validator';
 import {
-  BUSINESS_CATEGORIES,
   COMMISSION_SCOPES,
   DELIVERY_FEE_SCOPES,
   PRICING_SCOPES,
@@ -76,13 +75,14 @@ export class CreateCommissionRuleDto extends RuleBaseDto {
   @IsIn(COMMISSION_SCOPES)
   scope!: (typeof COMMISSION_SCOPES)[number];
   @ApiPropertyOptional({
-    enum: BUSINESS_CATEGORIES,
+    type: String,
     nullable: true,
-    description: 'CATEGORY scope only',
+    description: 'CATEGORY scope only: the code of an active store type',
   })
   @IsOptional()
-  @IsIn(BUSINESS_CATEGORIES)
-  storeKind?: (typeof BUSINESS_CATEGORIES)[number] | null;
+  @IsString()
+  @Length(2, 32)
+  storeKind?: string | null;
   @ApiPropertyOptional({
     description: 'Temporary rate: needs validUntil; wins over the standard rate of its scope',
   })
@@ -124,7 +124,7 @@ export class RuleDto {
   @ApiPropertyOptional({ enum: ['PERCENTAGE', 'FIXED'] }) strategy?: string;
   @ApiPropertyOptional({ type: Number, nullable: true }) rateBps?: number | null;
   @ApiPropertyOptional({ type: String, nullable: true }) fixedMinor?: string | null;
-  @ApiPropertyOptional({ enum: BUSINESS_CATEGORIES, nullable: true }) storeKind?: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) storeKind?: string | null;
   @ApiPropertyOptional() promotional?: boolean;
   @ApiPropertyOptional({ type: String, nullable: true }) originAreaId?: string | null;
   @ApiProperty() validFrom!: Date;
@@ -153,7 +153,7 @@ class AreaOverrideDto {
 
 export class EffectiveCommissionDto {
   @ApiProperty({ format: 'uuid' }) storeId!: string;
-  @ApiProperty({ enum: BUSINESS_CATEGORIES }) storeKind!: string;
+  @ApiProperty({ description: 'Store type code' }) storeKind!: string;
   @ApiProperty({ format: 'uuid' }) merchantId!: string;
   @ApiProperty({ format: 'uuid' }) marketId!: string;
   @ApiProperty({ type: String, nullable: true }) serviceAreaId!: string | null;
@@ -184,6 +184,13 @@ class ScopeMerchantDto {
   @ApiProperty() name!: string;
 }
 
+class ScopeStoreTypeDto {
+  @ApiProperty() code!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty() nameAr!: string;
+  @ApiProperty({ enum: ['ACTIVE', 'INACTIVE'] }) status!: string;
+}
+
 class ScopeStoreDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty() name!: string;
@@ -192,6 +199,7 @@ class ScopeStoreDto {
 }
 
 export class PricingScopeOptionsDto {
+  @ApiProperty({ type: [ScopeStoreTypeDto] }) storeTypes!: ScopeStoreTypeDto[];
   @ApiProperty({ format: 'uuid' }) marketId!: string;
   @ApiProperty() marketName!: string;
   @ApiProperty() currency!: string;
