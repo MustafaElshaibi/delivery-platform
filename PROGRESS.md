@@ -6,20 +6,20 @@ This file says where the project stands now. Task detail and evidence are in [`T
 
 ## Latest sessions
 
-- **55** (2026-12-22): design system package and preview page, comparison with talabat; reworked on 2026-12-23 to a warm look at the owner's request; bag logo chosen; customer app redesigned; search for stores and dishes added. [Note](docs/sessions/2026-12-22-session-55.md)
+- **55** (2026-12-22): design system package and preview page, comparison with talabat; reworked on 2026-12-23 to a warm look at the owner's request; bag logo chosen; customer and courier apps redesigned; search for stores and dishes added. [Note](docs/sessions/2026-12-22-session-55.md)
 - **54** (2026-12-22): finance reports, support tickets in every client, merchant couriers, reviews, refund and payment case screens, hold on outgoing provider money, security self-review with fixes, live order tracking, courier applications, cash-order limits, retention purges, key rotation, account security, courier-specific pay rates, incident evidence with photos from the courier app, message delivery receipts, SMS first for codes, own map tiles for Aden and choosing the address on a map. [Note](docs/sessions/2026-12-22-session-54.md)
 - **53** (2026-12-20): courier earnings statements in the courier app. [Note](docs/sessions/2026-12-20-session-53-courier-statements.md)
 - **52** (2026-12-19): online payment postings in the posting-rule registry, finance console, merchant statements. [Note](docs/sessions/2026-12-19-session-52.md)
 
 ## Current phase
 
-166 of 196 tasks are done, 23 in progress, 6 to do, 1 blocked.
+166 of 196 tasks are done, 24 in progress, 5 to do, 1 blocked.
 
 | Phase | Done | What is left |
 |---|---|---|
 | Business policies | 5/5 | – |
 | Identity and storage | 3/4 | Application IDs, logo files, flavours (T-BRAND-003) |
-| Design system | 2/6 | Customer app on a phone (T-DESIGN-002), then the other three clients (T-DESIGN-003 to 005) |
+| Design system | 2/6 | Customer and courier apps on a phone (T-DESIGN-002, 003), then the two consoles (T-DESIGN-004, 005) |
 | P0 Requirements | 7/11 | Accountant review (T-REQ-005); payment, SMS and map provider research (T-INT-001 to 003) |
 | P1 Foundation | 20/20 | – |
 | P2 Identity and access | 23/24 | Provider evaluation in Yemen; WhatsApp codes stay off until configured (T-AUTH-016) |

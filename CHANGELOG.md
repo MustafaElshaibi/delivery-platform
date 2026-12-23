@@ -4,6 +4,13 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Changed (2026-12-23): courier app redesign (T-DESIGN-003)
+
+- New look in light and dark: burgundy with a honey bag, so it is not mistaken for the orange customer app. A bottom bar has Work, My earnings and Account; security, support and signing out moved from the top bar to Account.
+- The offer shows the pay first, then distances and cash. Accept and Decline, or the next step of the delivery, stay at the bottom in reach without scrolling. The work screen shows today's pay between jobs, which adds one earnings request at start and after each delivery.
+- The app follows the phone's dark setting. It uses the dashboard's accent colour only when that is not the platform default.
+- App icon and Android launch screen show the bag. Notifications have their own flat icon, because Android cannot show the new launcher icon there.
+
 ### Added (2026-12-23): dish search across stores (T-CATALOG-005)
 
 - `GET /products/search` finds products in all branches that deliver to a point; the customer app's Search tab shows them under each store.

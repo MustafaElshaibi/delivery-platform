@@ -185,6 +185,8 @@ Courier offline rule (plan §21.2 #10): before any state-changing action after a
 **Courier app (session 21, T-MOBILE-005):**
 
 - **Screens:** sign-in (COURIER_APP), password reset and a work screen with name, status, vehicle and the online/offline switch. Accounts that are not approved couriers are told why.
+- **Look (T-DESIGN-003):** Work, My earnings and Account are tabs of one `StatefulShellRoute` (`shared/widgets/app_shell.dart`); every other screen opens above the bar. The answer to an offer and the next step of a delivery are in `features/jobs/job_action_bar.dart`, below the scrolling part. While there is a job, the online/offline header shrinks to one line. Today's pay is read from `GET /courier/earnings`; if that fails, the card is hidden. There is no "cash with you" figure, because the courier API has none.
+- **Notification icon:** `drawable/ic_notification`, named only from Dart, so `res/raw/keep.xml` keeps it in release builds.
 - **Going online** takes a location fix first (permission, GPS), then sets AVAILABLE and sends that fix at once. Without a location the courier stays offline: online but invisible to dispatch would be worse.
 - **While online and in the foreground** a position goes every 15 s; dispatch ignores positions older than 2 minutes (D-008). Sharing stops when the courier goes offline, signs out or leaves the app. On return the profile is fetched again (Operations may have changed it) and sharing restarts if still online.
 - **`COURIER_NOT_ON_DUTY`** on a send means the server no longer sees the courier online: the profile is reloaded and sharing stops.
@@ -192,7 +194,7 @@ Courier offline rule (plan §21.2 #10): before any state-changing action after a
 - **Background sharing** (screen off, other app in front) is T-MOBILE-007.
 - **Verified on an Android 14 phone:** sign-in, online, 5 positions in about a minute, offline, sign-out.
 
-**Earnings (session 24, T-DELIVERY-010):** the work screen's pay icon opens **My earnings**: today or the last 7 days (from local midnight), the total, the number of deliveries (Arabic number agreement) and each delivered order with its pay. Only orders handed to the customer count.
+**Earnings (session 24, T-DELIVERY-010):** the bottom bar opens **My earnings**: today or the last 7 days (from local midnight), the total, the number of deliveries (Arabic number agreement) and each delivered order with its pay. Only orders handed to the customer count.
 
 **Photos of a failed delivery (T-DELIVERY-014, D-066; no phone or Android/iOS build tried yet):**
 
@@ -260,7 +262,7 @@ API and rules: [ADR-0040](adr/0040-support-tickets.md). Requesters list, open, r
 
 - **Both Flutter apps:** the repository, texts (ar/en) and screens are shared in mobile-core (`package:dp_mobile_core/support.dart`); each app adds routes `/support`, `/support/new?orderId=` and `/support/:ticketId`. One Idempotency-Key per content, kept on retry. The list and thread refetch on a live `SUPPORT_*` notification for that app and on reconnect (a half-typed reply is kept). The in-app notification list shows the two support types and opens the ticket.
   - **Customer:** account area (`/account`, from the home app bar) and "Support" on an order, which names it.
-  - **Courier:** a button on the work screen and "Support" on the current delivery, which names its order (`orderId` on `GET /courier/deliveries/current`). A courier without the courier role (suspended or not approved) cannot sign in to the app, so writes from the customer app instead.
+  - **Courier:** an entry in the Account tab and "Support" on the current delivery, which names its order (`orderId` on `GET /courier/deliveries/current`). A courier without the courier role (suspended or not approved) cannot sign in to the app, so writes from the customer app instead.
 - **merchant-web:** `/support` and `/support/:ticketId`, for every signed-in member (`support.own`; the API lists the member's own tickets opened from the portal). "Ask support about this order" on the order panel names the order. No notification list: the pages refetch on the live event.
 
 ## Courier application (T-MOBILE-008)
