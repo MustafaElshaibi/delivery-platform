@@ -11,7 +11,12 @@ import {
   RequirePermissions,
 } from '../../identity/identity.public.js';
 import { StaffStoreOffersService } from '../application/staff-store-offers.service.js';
-import { PromoCodeActionDto, PromotionDto, StoreOffersQuery } from './promotion.dto.js';
+import {
+  PromoCodeActionDto,
+  PromotionDto,
+  StaffStoreOfferDto,
+  StoreOffersQuery,
+} from './promotion.dto.js';
 
 /** Store offers as staff see them (ADR-0048): they can only stop one. */
 @ApiTags('admin')
@@ -23,7 +28,7 @@ export class AdminStoreOffersController {
   @Get()
   @RequirePermissions(Permission.PROMOTIONS_READ)
   @ApiOperation({ summary: 'Store offers, newest first, paged (`meta.nextCursor`)' })
-  @ApiEnvelopedResponse(PromotionDto, { isArray: true, paged: true })
+  @ApiEnvelopedResponse(StaffStoreOfferDto, { isArray: true, paged: true })
   list(@Query() query: StoreOffersQuery) {
     return this.offers.list({ ...query, limit: query.limit ?? CAPPED_PAGE_SIZE });
   }

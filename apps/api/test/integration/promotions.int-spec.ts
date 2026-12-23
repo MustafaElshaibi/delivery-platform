@@ -996,6 +996,7 @@ describe('Offers and promo codes (real API + PostgreSQL)', () => {
             (l: Money['lines'][number]) => l.discountShareMinor,
           ),
         ).toEqual(['27996', '12497']);
+        expect(view.body.data.pendingAmendment.proposedDiscountMinor).toBe('40493');
         await post(t.c.auth, `/orders/${t.orderId}/amendment/${decision}`, {
           expectedStatus: 'PLACED',
         }).expect(200);
@@ -1149,6 +1150,7 @@ describe('Offers and promo codes (real API + PostgreSQL)', () => {
         `/admin/store-offers?storeId=${shop.shop.storeId}&status=ACTIVE&marketId=${shop.geo.marketId}`,
       ).expect(200);
       expect(list.body.data.map((o: { id: string }) => o.id)).toContain(mine.id);
+      expect(list.body.data[0].storeName).toEqual(expect.any(String));
       await post(w.finance, `/admin/store-offers/${mine.id}/pause`, {
         expectedVersion: 1,
         reason: 'No permission',
@@ -1178,6 +1180,26 @@ describe('Offers and promo codes (real API + PostgreSQL)', () => {
           where: { resourceId: mine.id, action: { startsWith: 'promotion.staff_' } },
         }),
       ).toBe(3);
+    });
+
+    it('a customer is told the names of running offers, never money or funding', async () => {
+      const other = await workedShop();
+      const mine = await offer(other.shop, { amountMinor: '100' });
+      const read = () => http().get(`/api/v1/stores/${other.shop.storeId}/offers`);
+      expect((await read().expect(200)).body.data).toEqual([
+        { id: mine.id, name: expect.any(String), nameAr: null },
+      ]);
+      await offer(other.shop, { amountMinor: '100', firstOrderOnly: true });
+      expect((await read().expect(200)).body.data).toHaveLength(1);
+      await post(
+        other.shop.owner,
+        `/merchant/stores/${other.shop.storeId}/offers/${mine.id}/pause`,
+        {
+          expectedVersion: mine.version,
+        },
+      ).expect(200);
+      expect((await read().expect(200)).body.data).toEqual([]);
+      await http().get(`/api/v1/stores/${mine.id}/offers`).expect(404);
     });
 
     it('a branch holds at most 30 unfinished offers', async () => {

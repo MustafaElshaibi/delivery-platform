@@ -626,6 +626,7 @@ export const PUBLIC_ROUTES: string[] = [
   'GET /store-types',
   'GET /stores',
   'GET /stores/:storeId',
+  'GET /stores/:storeId/offers',
   'GET /stores/:storeId/products',
   'GET /stores/:storeId/reviews',
   'POST /auth/login',

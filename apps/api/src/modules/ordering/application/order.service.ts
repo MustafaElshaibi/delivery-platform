@@ -58,6 +58,7 @@ export interface OrderView {
     id: string;
     deadlineAt: Date;
     proposedPayableMinor: string;
+    proposedDiscountMinor: string;
     lines: {
       orderItemId: string;
       quantity: number;
@@ -591,6 +592,9 @@ export class OrderService {
             id: pending.id,
             deadlineAt: pending.deadlineAt,
             proposedPayableMinor: pending.payableMinor.toString(),
+            proposedDiscountMinor: (
+              pending.merchantDiscountMinor + pending.platformDiscountMinor
+            ).toString(),
             lines: revisionLines(pending.lines),
           }
         : null,

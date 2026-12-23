@@ -177,3 +177,13 @@ export class PromoCodeDetailDto extends PromotionDto {
   @ApiProperty({ type: [CodeStoreUseDto], description: 'The 20 stores with the largest amounts' })
   stores!: CodeStoreUseDto[];
 }
+
+export class PublicStoreOfferDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty({ type: String, nullable: true }) nameAr!: string | null;
+}
+
+export class StaffStoreOfferDto extends PromotionDto {
+  @ApiProperty({ type: String, nullable: true }) storeName!: string | null;
+}

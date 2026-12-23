@@ -106,6 +106,8 @@ export class PendingAmendmentDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty() deadlineAt!: Date;
   @ApiProperty() proposedPayableMinor!: string;
+  @ApiProperty({ description: 'The discount the order would have if approved' })
+  proposedDiscountMinor!: string;
   @ApiProperty({ type: [ProposedAmendmentLineDto] }) lines!: ProposedAmendmentLineDto[];
 }
 

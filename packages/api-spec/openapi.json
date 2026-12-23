@@ -21362,7 +21362,7 @@
                     "data": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/PromotionDto"
+                        "$ref": "#/components/schemas/StaffStoreOfferDto"
                       }
                     },
                     "meta": {
@@ -21798,6 +21798,80 @@
         "tags": [
           "admin"
         ]
+      }
+    },
+    "/api/v1/stores/{storeId}/offers": {
+      "get": {
+        "operationId": "PublicStoreOffers_list",
+        "parameters": [
+          {
+            "name": "storeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PublicStoreOfferDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelopeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Names of a visible branch’s running offers",
+        "tags": [
+          "stores"
+        ],
+        "security": []
       }
     },
     "/api/v1/admin/settlements/runs": {
@@ -56277,6 +56351,190 @@
           "budgetMinor"
         ]
       },
+      "StaffStoreOfferDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "marketId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storeId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "currency": {
+            "type": "string"
+          },
+          "fundedBy": {
+            "type": "string",
+            "enum": [
+              "MERCHANT",
+              "PLATFORM"
+            ]
+          },
+          "code": {
+            "type": "string",
+            "nullable": true
+          },
+          "name": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string",
+            "nullable": true
+          },
+          "discountType": {
+            "type": "string",
+            "enum": [
+              "PERCENTAGE",
+              "FIXED"
+            ]
+          },
+          "rateBps": {
+            "type": "number",
+            "nullable": true
+          },
+          "maxDiscountMinor": {
+            "type": "string",
+            "nullable": true
+          },
+          "amountMinor": {
+            "type": "string",
+            "nullable": true
+          },
+          "productIds": {
+            "nullable": true,
+            "description": "Null: the whole store",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "storeIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "storeTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "minItemsMinor": {
+            "type": "string",
+            "nullable": true
+          },
+          "firstOrderOnly": {
+            "type": "boolean"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "budgetMinor": {
+            "type": "string",
+            "nullable": true
+          },
+          "reservedMinor": {
+            "type": "string",
+            "description": "Held by orders not yet ended"
+          },
+          "spentMinor": {
+            "type": "string",
+            "description": "Used by completed orders"
+          },
+          "perCustomerLimit": {
+            "type": "number",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "ACTIVE",
+              "PAUSED",
+              "ENDED"
+            ]
+          },
+          "pausedByStaff": {
+            "type": "boolean",
+            "description": "The platform paused it; the merchant cannot resume it"
+          },
+          "version": {
+            "type": "number"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "storeName": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "marketId",
+          "storeId",
+          "currency",
+          "fundedBy",
+          "code",
+          "name",
+          "nameAr",
+          "discountType",
+          "rateBps",
+          "maxDiscountMinor",
+          "amountMinor",
+          "productIds",
+          "storeIds",
+          "storeTypes",
+          "minItemsMinor",
+          "firstOrderOnly",
+          "startsAt",
+          "endsAt",
+          "budgetMinor",
+          "reservedMinor",
+          "spentMinor",
+          "perCustomerLimit",
+          "status",
+          "pausedByStaff",
+          "version",
+          "createdAt",
+          "storeName"
+        ]
+      },
+      "PublicStoreOfferDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "nameAr"
+        ]
+      },
       "SettlementRunDto": {
         "type": "object",
         "properties": {
@@ -59128,6 +59386,10 @@
           "proposedPayableMinor": {
             "type": "string"
           },
+          "proposedDiscountMinor": {
+            "type": "string",
+            "description": "The discount the order would have if approved"
+          },
           "lines": {
             "type": "array",
             "items": {
@@ -59139,6 +59401,7 @@
           "id",
           "deadlineAt",
           "proposedPayableMinor",
+          "proposedDiscountMinor",
           "lines"
         ]
       },

@@ -3,6 +3,7 @@ import { AuditLogService } from '../../../platform/audit/audit-log.service.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { pageOfRows, type Paged } from '../../../platform/http/paging.js';
 import type { Principal, RequestContext } from '../../identity/identity.public.js';
+import { MerchantQueries } from '../../merchants/merchants.public.js';
 import { assertMove } from '../domain/promotion-rules.js';
 import {
   lockPromotion,
@@ -23,6 +24,7 @@ export class StaffStoreOffersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditLogService,
+    private readonly merchants: MerchantQueries,
   ) {}
 
   async list(query: {
@@ -31,7 +33,7 @@ export class StaffStoreOffersService {
     status?: 'DRAFT' | 'ACTIVE' | 'PAUSED' | 'ENDED';
     cursor?: string;
     limit: number;
-  }): Promise<Paged<PromotionView>> {
+  }): Promise<Paged<PromotionView & { storeName: string | null }>> {
     const rows = await this.prisma.promotion.findMany({
       where: {
         fundedBy: 'MERCHANT',
@@ -44,7 +46,11 @@ export class StaffStoreOffersService {
       take: query.limit + 1,
       include: promotionInclude,
     });
-    return pageOfRows(rows, query.limit, promotionView);
+    const names = await this.merchants.storeNames(rows.map((r) => r.storeId!));
+    return pageOfRows(rows, query.limit, (r) => ({
+      ...promotionView(r),
+      storeName: names.get(r.storeId!) ?? null,
+    }));
   }
 
   async act(

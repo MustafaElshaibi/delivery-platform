@@ -497,10 +497,14 @@ Store offers for staff (they can only stop one):
 
 | Method | Path | Permission | Notes |
 |---|---|---|---|
-| GET | `/admin/store-offers` | `promotions.read` | `?marketId&storeId&status`, paged |
+| GET | `/admin/store-offers` | `promotions.read` | `?marketId&storeId&status`, paged; each row adds `storeName` |
 | POST | `/admin/store-offers/:offerId/pause` | `promotions.manage` | `{expectedVersion, reason}`; the store cannot resume it (also takes over the store's own pause) |
 | POST | `/admin/store-offers/:offerId/release` | `promotions.manage` | Same body; lifts the staff pause, the offer stays paused |
 | POST | `/admin/store-offers/:offerId/end` | `promotions.manage` | Same body |
+
+Public: `GET /stores/:storeId/offers` answers `[{id, name, nameAr}]` of the running offers of a visible branch (404 otherwise), without money, funding or codes; first-order offers and offers with no budget left are not listed.
+
+A pending amendment on `GET /orders/:orderId` adds `proposedDiscountMinor`.
 
 Management errors: 404 `PROMOTION_NOT_FOUND`; 409 `VERSION_CONFLICT`, `PROMOTION_STATE_CONFLICT`; 400 `PROMOTION_INVALID`, `PROMOTION_PRODUCTS_INVALID`, `PROMOTION_STORES_INVALID`; 422 `PROMOTION_LIMITS_NOT_CONFIGURED`, `PROMOTION_OVER_LIMIT`, `PROMOTION_BUDGET_NOT_RAISED`, `PROMOTION_RAISE_NEEDS_NEW_CODE` (a code's budget raised above the own-approval amount, in any state), `PROMOTION_STORE_LIMIT` (30 unfinished offers on the branch); 409 `PROMOTION_PAUSED_BY_STAFF` (merchant resume). A draft cannot be edited: end it and make another. Every write is audited.
 
