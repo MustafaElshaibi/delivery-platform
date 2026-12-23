@@ -14,6 +14,7 @@ import { StoreCourierRegistry } from './application/store-courier-port.js';
 import { MembershipService } from './application/membership.service.js';
 import { StoreRatingModule } from './application/store-rating-port.js';
 import { StoreService } from './application/store.service.js';
+import { StorePictures } from './application/store-pictures.service.js';
 import { StoreTypeQueries } from './application/store-types.queries.js';
 import { StoreTypesAdminService } from './application/store-types-admin.service.js';
 import { AdminStoreTypesController } from './presentation/admin-store-types.controller.js';
@@ -51,6 +52,7 @@ import { PublicStoresController } from './presentation/public-stores.controller.
     MembershipAccess,
     MembershipService,
     StoreService,
+    StorePictures,
     StoreTypeQueries,
     StoreTypesAdminService,
     MerchantAdminService,

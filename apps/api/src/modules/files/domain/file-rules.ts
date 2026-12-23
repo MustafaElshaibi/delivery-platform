@@ -10,7 +10,9 @@ export type FilePurposeValue =
   | 'REFUND_EVIDENCE'
   | 'PAYOUT_EVIDENCE'
   | 'LEDGER_ADJUSTMENT_EVIDENCE'
-  | 'INCIDENT_EVIDENCE';
+  | 'INCIDENT_EVIDENCE'
+  | 'STORE_LOGO'
+  | 'STORE_COVER';
 export type FileStatusValue = 'PENDING' | 'READY' | 'REJECTED' | 'EXPIRED' | 'DELETED';
 
 const MiB = 1024 * 1024;
@@ -23,6 +25,8 @@ export interface PurposeRules {
   contentTypes: readonly AllowedType[];
   /** Folder of the final object key. */
   folder: string;
+  /** Images: the longest side accepted, where stricter than the general limit. */
+  maxImageSide?: number;
 }
 
 export type AllowedType = 'image/png' | 'image/jpeg' | 'image/webp' | 'application/pdf';
@@ -45,6 +49,22 @@ export const PURPOSES: Record<FilePurposeValue, PurposeRules> = {
     maxBytes: 5 * MiB,
     contentTypes: ['image/png', 'image/jpeg', 'image/webp'],
     folder: 'product-images',
+  },
+  // A branch's logo, shown square (T-MERCHANT-008). Pixels are not resized, so keep it small.
+  STORE_LOGO: {
+    isPublic: true,
+    maxBytes: 2 * MiB,
+    contentTypes: ['image/png', 'image/jpeg', 'image/webp'],
+    folder: 'store-logos',
+    maxImageSide: 2048,
+  },
+  // A branch's cover, shown wide (T-MERCHANT-008).
+  STORE_COVER: {
+    isPublic: true,
+    maxBytes: 5 * MiB,
+    contentTypes: ['image/png', 'image/jpeg', 'image/webp'],
+    folder: 'store-covers',
+    maxImageSide: 4096,
   },
   // A courier's verification documents (D-022): private to the courier and Operations.
   COURIER_DOCUMENT: {
